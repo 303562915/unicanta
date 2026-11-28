@@ -42,6 +42,20 @@
   "url": "https://github.com/LibChecker/LibChecker"
  },
  {
+  "agrees": 46,
+  "applied": true,
+  "author": "开发者",
+  "author_id": "10003",
+  "category": "system",
+  "created_at": "2026-11-28T16:47:31.934949+00:00",
+  "disagrees": 0,
+  "id": 43,
+  "license": "",
+  "name": "unicanta",
+  "summary": "免root卸载系统预装：按品牌/机型/ROM判定SAFE/RISKY/CRITICAL三档，删错能看出是哪一批、一键全装回。",
+  "url": "https://github.com/303562915/unicanta"
+ },
+ {
   "agrees": 45,
   "applied": true,
   "author": "开发者",
@@ -306,20 +320,6 @@
   "name": "Fossify Gallery",
   "summary": "轻量相册，替换掉带广告和云推送的系统相册。",
   "url": "https://github.com/FossifyOrg/Gallery"
- },
- {
-  "agrees": 45,
-  "applied": false,
-  "author": "开发者",
-  "author_id": "10003",
-  "category": "system",
-  "created_at": "2026-11-28T16:47:31.934949+00:00",
-  "disagrees": 0,
-  "id": 43,
-  "license": "",
-  "name": "unicanta",
-  "summary": "免root卸载系统预装：按品牌/机型/ROM判定SAFE/RISKY/CRITICAL三档，删错能看出是哪一批、一键全装回。",
-  "url": "https://github.com/303562915/unicanta"
  },
  {
   "agrees": 36,
