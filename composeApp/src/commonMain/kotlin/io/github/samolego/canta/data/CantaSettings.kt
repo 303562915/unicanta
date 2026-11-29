@@ -35,6 +35,14 @@ private const val MAX_CHAT_SAVED = 100
 private const val MAX_CHAT_SAVED_CHARS = 4000
 
 /**
+ * 「已经识别过的分享码剪贴板文本」最多存多少字。
+ *
+ * 分享出去的是一句话加一个分享码（见 `ShareCode.message`），几百字就到顶了；剪贴板里可能被
+ * 粘进来整篇文章，那份内容不值得原样写进设置文件。
+ */
+private const val MAX_CONSUMED_SHARE_CODE_CHARS = 2000
+
+/**
  * 一条被本机收藏的聊天消息。
  *
  * 只活在这台设备上（见 [AppSettingsProto.chatSaved]），所以字段按"重新打开时画得出来"来定：
@@ -238,6 +246,13 @@ class CantaSettings(storage: AppBlobStorage) {
 
     /** 界面语言的存储值，**同步**读（空串 = 跟随系统）；理由同 [planScopeNow]。 */
     val appLanguageNow: String get() = store.state.value.appLanguage
+    /**
+     * 已经打开过的那一段剪贴板文本（分享码识别去重用），空串 = 没识别过任何东西。
+     *
+     * 落盘的理由见 [AppSettingsProto.consumedShareCode]：这份记忆必须跨进程，否则每次冷启动都会
+     * 把剪贴板里那个方案再打开一遍。
+     */
+    val consumedShareCodeFlow: Flow<String> = field { it.consumedShareCode }
     /** Whether the "no VPN" reminder was switched off on this install; see [AppSettingsProto.hideVpnNotice]. */
     val hideVpnNoticeFlow = field { it.hideVpnNotice }
     /** The question the start-up lock asks, by id; empty means the app opens straight away. */
@@ -462,6 +477,14 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setSearchDescriptions(enabled: Boolean) = update { it.copy(searchDescriptions = enabled) }
     /** 记下「选择机型」挑的是哪一台；空串 = 全部机型。 */
     suspend fun setPlanScope(scope: String) = update { it.copy(planScope = scope.trim()) }
+    /**
+     * 记下这一整段剪贴板文本已经被分享码识别处理过了。
+     *
+     * 存原样（只有长度上限），不去空白也不解析：判据是"下一段文本与这一段逐字相同即为同一次复制"，
+     * 任何归一化都会让两段不同的文字被当成同一段，那就又变成"识别不到新的复制"了。
+     */
+    suspend fun setConsumedShareCode(text: String) =
+        update { it.copy(consumedShareCode = text.take(MAX_CONSUMED_SHARE_CODE_CHARS)) }
 
     /**
      * 记下（或清掉）一个会话的草稿。[text] 空串等于删除这一条。

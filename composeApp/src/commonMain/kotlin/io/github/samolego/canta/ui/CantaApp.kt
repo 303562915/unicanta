@@ -1003,25 +1003,31 @@ private fun CantaNavigation(
     // A share code pasted into the clipboard before the app was opened: read it once, then open
     // that plan as soon as the app itself is on screen (not over onboarding).
     //
-    // "Once" is the whole point. The clipboard holds the code until something replaces it, so a
-    // read on every composition opens the same plan again and again — which is what "它识别很多次"
-    // was. The code that was acted on is remembered here, and reading again never re-opens it.
+    // "Once" is the whole point, and it has to outlive the process. The clipboard keeps the code
+    // until something replaces it, so a read on every cold start opened the same plan again and
+    // again — that is what "它识别无数次" was. The text that was acted on is remembered in the
+    // settings now (see `AppSettingsProto.consumedShareCode`), so a restart, a return from the
+    // background and a recomposition all compare against it and open nothing. Only a genuinely
+    // different clipboard text counts as a new copy.
     var sharedPlan by remember { mutableStateOf<Long?>(null) }
-    /** The clipboard text already acted on: reading it again must not open the same plan twice. */
-    var consumedText by remember { mutableStateOf<String?>(null) }
+    /** 这次读到的整段剪贴板文本：真正打开方案之后才记成"已处理"。 */
+    var sharedPlanText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         val text = platform.readClipboard()
-        val found = ShareCode.parse(text)
-        // Compared against the whole text, not just the id: copying the same code again replaces
-        // the clipboard, and a person who does that expects it to open again. Nothing but a fresh
-        // copy changes this string, so a recomposition still opens nothing.
-        if (found != null && text != consumedText) sharedPlan = found
+        val found = ShareCode.parse(text) ?: return@LaunchedEffect
+        // 比较的是**落盘的那一份**，不是内存里的 `remember`：进程重建之后只有它还在。
+        if (text == deps.settings.consumedShareCodeFlow.first()) return@LaunchedEffect
+        sharedPlanText = text
+        sharedPlan = found
     }
     LaunchedEffect(sharedPlan, currentRoute) {
         val planId = sharedPlan ?: return@LaunchedEffect
         if (currentRoute != Screen.Main.route) return@LaunchedEffect
         sharedPlan = null
-        consumedText = platform.readClipboard()
+        // 落盘放在打开这一步：识别到了却没走到主界面（还在 onboarding、进程正好被杀）时，
+        // 这一份留到下次启动重试，不会白丢一次复制。
+        sharedPlanText?.let { deps.settings.setConsumedShareCode(it) }
+        sharedPlanText = null
         platform.showMessage("识别到分享码，正在打开方案 #$planId")
         navController.navigate(Screen.PlanDetail.routeFor(planId))
     }

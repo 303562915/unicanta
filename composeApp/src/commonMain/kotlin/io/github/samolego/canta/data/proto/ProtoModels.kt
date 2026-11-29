@@ -375,6 +375,16 @@ data class AppSettingsProto(
      * 所以做成开关，默认不搜。
      */
     @ProtoNumber(58) val searchDescriptions: Boolean = false,
+    /**
+     * 已经打开过的那一段剪贴板文本：分享码识别只用它去重。
+     *
+     * 为什么要落盘：剪贴板里的分享码在有人替换它之前一直存在，而"读到的这一份是不是已经处理过"
+     * 只要有一样东西跨进程记住就够了。以前这份记忆放在 Compose 的 `remember` 里，进程一重建就
+     * 归零，同一个方案会在每次冷启动/被系统回收后再被打开一遍——那正是"它识别无数次"。
+     * 存整段文本而不是方案号：同一段文字才算同一次识别，换一段文字（哪怕指向同一个方案）就是
+     * 一次新的复制。
+     */
+    @ProtoNumber(60) val consumedShareCode: String = "",
 )
 
 /**
