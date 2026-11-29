@@ -60,6 +60,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -77,6 +78,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.samolego.canta.data.cache.ScreenCache
+import io.github.samolego.canta.data.community.ChatMessage
 import io.github.samolego.canta.data.community.ChatMessageCache
 import io.github.samolego.canta.data.community.ChatUnread
 import io.github.samolego.canta.data.community.Conversation
@@ -109,8 +111,11 @@ import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.util.currentTimeMillis
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.decodeToImageBitmap
 
 /**
  * 页面在前台时多久问一次后端：没有推送，靠这一行让列表跟上别人的动作。
@@ -141,13 +146,35 @@ private const val IdentityGraceMs: Long = 2_500L
 private const val PinnedTintAlpha: Float = 0.06f
 
 /** 预取几个会话的消息：够覆盖「刚聊过的那几个」，再多就是替没打开的页面花流量。 */
-private const val WarmConversationLimit = 4
+private const val WarmConversationLimit = 6
 
 /** 每个会话预取多少条：和聊天页首屏那一页一致。 */
 private const val WarmMessageLimit = 30
 
 /** 两次预取之间停一下：并发打出去只会抢同一条连接。 */
 private const val WarmPauseMillis = 150L
+private const val WarmImageLimit = 2
+
+private suspend fun warmImages(repository: SocialRepository, messages: List<ChatMessage>) {
+    for (message in messages.asReversed().filter { it.kind == "image" }.take(WarmImageLimit)) {
+        val path = message.body
+        if (path.isBlank() || ChatImagePreviewCache.get(path) != null) continue
+        val bytes = repository.downloadChatImage(path) ?: continue
+        val bitmap = withContext(Dispatchers.Default) {
+            runCatching { bytes.decodeToImageBitmap() }.getOrNull()
+        } ?: continue
+        ChatImagePreviewCache.put(path, bitmap)
+    }
+}
+
+private fun messagePreview(body: String, kind: String = "text"): String {
+    val text = body.trim()
+    val directImage = (text.startsWith("https://", true) || text.startsWith("http://", true)) &&
+        text.contains("/file/") && !text.contains(' ')
+    val bucketImage = !text.contains(' ') && text.endsWith(".jpg", true) &&
+        (text.contains('/') || text.contains("chat-images"))
+    return if (kind == "image" || directImage || bucketImage) "[图片]" else body
+}
 
 /** 头像那一排最多画多少位最近联系人：再多就不是「最近」了。 */
 private const val RecentContactCap: Int = 8
@@ -514,12 +541,14 @@ fun MessagesScreen(
     LaunchedEffect(owner, conversations.map { it.id }, reloads) {
         if (owner.isEmpty()) return@LaunchedEffect
         val targets = conversations
-            .filter { it.isGroup || it.unread > 0 }
+            .filter { it.lastAt.isNotBlank() }
             .sortedByDescending { it.lastAt }
             .take(WarmConversationLimit)
         for (conversation in targets) {
             if (conversation.id <= 0L || conversation.id in warmedConversations) continue
-            if (ChatMessageCache.get(conversation.id) != null) {
+            val cachedMessages = ChatMessageCache.get(conversation.id)
+            if (cachedMessages != null) {
+                warmImages(repository, cachedMessages)
                 warmedConversations += conversation.id
                 continue
             }
@@ -531,6 +560,7 @@ fun MessagesScreen(
             )
             if (fresh.isNotEmpty()) {
                 ChatMessageCache.put(conversation.id, fresh)
+                warmImages(repository, fresh)
                 warmedConversations += conversation.id
             }
             // 一条一条来：四个请求同时打出去只会抢同一条连接，反而更慢。
@@ -1117,7 +1147,7 @@ fun MessagesScreen(
                                 glyph = FlGlyphs.appsList,
                                 circle = GroupGreen,
                                 title = "折叠的群聊",
-                                subtitle = latestGroup?.lastBody?.ifBlank { "还没有消息" } ?: "",
+                                subtitle = latestGroup?.let { messagePreview(it.lastBody).ifBlank { "还没有消息" } } ?: "",
                                 unread = groupUnread,
                                 onClick = {
                                     val group = latestGroup
@@ -1786,7 +1816,7 @@ private fun searchHitsOf(
             hits += SearchHit(
                 key = key,
                 label = conversation.label,
-                subtitle = conversation.lastBody.ifBlank { "还没有消息" },
+                subtitle = messagePreview(conversation.lastBody).ifBlank { "还没有消息" },
                 conversation = conversation,
             )
         }
@@ -2306,7 +2336,7 @@ private fun ConversationRow(
                         Spacer(Modifier.width(4.dp))
                     }
                     Text(
-                        text = conversation.lastBody.ifBlank { "还没有消息" },
+                        text = messagePreview(conversation.lastBody).ifBlank { "还没有消息" },
                         style = FlText.caption2,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,

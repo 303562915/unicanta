@@ -290,6 +290,7 @@ fun UserProfileScreen(
                         Spacer(Modifier.height(10.dp))
                         ProfileBio(
                             bio = shown?.bio.orEmpty(),
+                            deviceLabel = shown?.deviceLabel.orEmpty(),
                             editable = viewer == owner && viewer.isNotEmpty(),
                             problem = problem,
                             onEdit = {
@@ -706,6 +707,7 @@ private fun ProfileStat(value: Int, label: String, modifier: Modifier = Modifier
 @Composable
 private fun ProfileBio(
     bio: String,
+    deviceLabel: String,
     editable: Boolean,
     problem: String?,
     onEdit: () -> Unit,
@@ -757,6 +759,14 @@ private fun ProfileBio(
                 .background(scheme.surfaceContainerHighest)
                 .padding(horizontal = 6.dp, vertical = 2.dp),
         )
+        if (deviceLabel.isNotBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "设备：$deviceLabel",
+                style = FlText.caption2,
+                color = scheme.onSurfaceVariant,
+            )
+        }
         if (problem != null) {
             Spacer(Modifier.height(6.dp))
             Text(

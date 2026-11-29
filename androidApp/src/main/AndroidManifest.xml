@@ -27,6 +27,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- 聊天输入栏的「语音转文字」要录音；只在点麦克风时申请（运行权限），不后台听。 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The chat attachment panel can optionally show recent images, including Android 14's selected subset. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <!-- Android 13 起通知是运行时权限。不给的话新消息只在 app 里计数，通知栏什么也不弹；
          申请入口在设置的「消息通知」开关上（见 AndroidCantaPlatform.requestNotifyPermission）。 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

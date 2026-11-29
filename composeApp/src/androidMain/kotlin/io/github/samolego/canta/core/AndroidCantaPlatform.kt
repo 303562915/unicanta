@@ -1,23 +1,30 @@
 package io.github.samolego.canta.core
 
+import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Base64
+import android.util.Size
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -29,6 +36,7 @@ import androidx.fragment.app.FragmentActivity
 import io.github.samolego.canta.core.root.rootMayBeAvailable
 import io.github.samolego.canta.core.shizuku.ShizukuPermission
 import io.github.samolego.canta.core.shizuku.ShizukuShell
+import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.util.LogUtils
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -67,6 +75,8 @@ class AndroidCantaPlatform(
 
     companion object {
         private const val TAG = "AndroidCantaPlatform"
+        private const val RECENT_CHAT_PHOTO_LIMIT = 24
+        private const val CHAT_THUMBNAIL_SIZE = 192
 
         /**
          * 压缩后长边的上限（像素）。2048 够聊天里点开放大看，再大就只是流量：一张 4000×3000 的
@@ -194,10 +204,12 @@ class AndroidCantaPlatform(
     private val updateInstall = Mutex()
 
     /** 相册挑选器：在 [attachActivity] 里注册，注册之后才能 launch。 */
-    private var imagePicker: ActivityResultLauncher<String>? = null
+    private var imagePicker: ActivityResultLauncher<PickVisualMediaRequest>? = null
+    private var pendingImage: CompletableDeferred<Uri?>? = null
 
-    /** 正在等哪一次挑选的结果；同一时刻只会有一个。 */
-    private var pendingImage: CompletableDeferred<ByteArray?>? = null
+    private var chatPhotoPermissionLauncher: ActivityResultLauncher<Array<String>>? = null
+    private var pendingChatPhotoPermission: CompletableDeferred<Unit>? = null
+    private var requestedChatPhotoPermission = false
 
     /**
      * 通知栏那一条。第一次真正要弹（或被问"能不能弹"）的时候才建：一个从不看消息的启动不该
@@ -256,17 +268,17 @@ class AndroidCantaPlatform(
     fun attachActivity(activity: FragmentActivity) {
         biometricActivity = activity
         // 必须在这里注册（Activity 还没进入 STARTED），之后再注册会抛 IllegalStateException。
-        imagePicker = activity.registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        imagePicker = activity.registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             val waiting = pendingImage
             pendingImage = null
-            if (uri == null) {
-                waiting?.complete(null)
-            } else {
-                val bytes = runCatching {
-                    activity.contentResolver.openInputStream(uri)?.use { stream -> stream.readBytes() }
-                }.getOrNull()
-                waiting?.complete(bytes)
-            }
+            waiting?.complete(uri)
+        }
+        chatPhotoPermissionLauncher = activity.registerForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions(),
+        ) {
+            val waiting = pendingChatPhotoPermission
+            pendingChatPhotoPermission = null
+            waiting?.complete(Unit)
         }
         // 通知权限同理：`registerForActivityResult` 必须在 Activity 进入 STARTED 之前登记。
         notifyPermissionLauncher = activity.registerForActivityResult(
@@ -328,12 +340,15 @@ class AndroidCantaPlatform(
 
     /** Detach the activity when it is destroyed. */
     fun detachActivity(activity: FragmentActivity) {
-        if (biometricActivity === activity) {
-            biometricActivity = null
-        }
+        if (biometricActivity !== activity) return
+        biometricActivity = null
         // 活动没了，挂着的挑选器也就没用了：再点图片会重新进 attachActivity 注册。
         imagePicker = null
+        pendingImage?.complete(null)
         pendingImage = null
+        chatPhotoPermissionLauncher = null
+        pendingChatPhotoPermission?.complete(Unit)
+        pendingChatPhotoPermission = null
         notifyPermissionLauncher = null
         pendingNotifyPermission = null
         textFilePicker = null
@@ -422,15 +437,145 @@ class AndroidCantaPlatform(
      * "没有图片"，不弹错误：取消不是失败。
      */
     override suspend fun pickImage(): ByteArray? {
-        val launcher = imagePicker ?: return null
-        val waiting = CompletableDeferred<ByteArray?>()
-        pendingImage = waiting
-        withContext(Dispatchers.Main) { launcher.launch("image/*") }
-        val bytes = withTimeoutOrNull(180_000L) { waiting.await() }
-        if (pendingImage === waiting) {
-            pendingImage = null
+        val uri = withContext(Dispatchers.Main.immediate) {
+            val launcher = imagePicker ?: return@withContext null
+            if (pendingImage != null || pendingChatPhotoPermission != null) return@withContext null
+            val waiting = CompletableDeferred<Uri?>()
+            pendingImage = waiting
+            try {
+                launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            } catch (_: ActivityNotFoundException) {
+                pendingImage = null
+                return@withContext null
+            } catch (_: IllegalStateException) {
+                pendingImage = null
+                return@withContext null
+            } catch (_: SecurityException) {
+                pendingImage = null
+                return@withContext null
+            }
+            // Keep the slot reserved until the launcher returns, even if this screen leaves.
+            // The callback clears the slot; a late result must never go to a newer chat.
+            waiting.await()
+        } ?: return null
+        return readImageUri(uri)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun chatPhotoPermissions(): Array<String> = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> arrayOf(
+            Manifest.permission.READ_MEDIA_IMAGES,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+        )
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
+        else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+
+    private fun hasChatPhotoAccess(): Boolean = chatPhotoPermissions().any {
+        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private suspend fun ensureChatPhotoAccess(): Boolean = withContext(Dispatchers.Main.immediate) {
+        if (hasChatPhotoAccess()) return@withContext true
+        pendingChatPhotoPermission?.let {
+            withTimeoutOrNull(180_000L) { it.await() }
+            return@withContext hasChatPhotoAccess()
         }
-        return bytes
+        val launcher = chatPhotoPermissionLauncher ?: return@withContext false
+        // Do not reopen the permission dialog on every panel visit after denial.
+        if (requestedChatPhotoPermission || pendingImage != null) return@withContext false
+        val waiting = CompletableDeferred<Unit>()
+        pendingChatPhotoPermission = waiting
+        requestedChatPhotoPermission = true
+        try {
+            launcher.launch(chatPhotoPermissions())
+        } catch (_: IllegalStateException) {
+            pendingChatPhotoPermission = null
+            requestedChatPhotoPermission = false
+            return@withContext false
+        } catch (_: SecurityException) {
+            pendingChatPhotoPermission = null
+            return@withContext false
+        }
+        withTimeoutOrNull(180_000L) { waiting.await() }
+        if (pendingChatPhotoPermission === waiting) pendingChatPhotoPermission = null
+        hasChatPhotoAccess()
+    }
+
+    @Suppress("DEPRECATION")
+    override suspend fun recentChatPhotos(): List<RecentChatPhoto> {
+        if (!ensureChatPhotoAccess()) return emptyList()
+        return withContext(Dispatchers.IO) {
+            val resolver = context.contentResolver
+            val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            val idColumn = MediaStore.Images.Media._ID
+            val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC, $idColumn DESC"
+            val rows = mediaOrNull {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val args = Bundle().apply {
+                        putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, sortOrder)
+                        putInt(ContentResolver.QUERY_ARG_LIMIT, RECENT_CHAT_PHOTO_LIMIT)
+                    }
+                    resolver.query(collection, arrayOf(idColumn), args, null)
+                } else {
+                    resolver.query(collection, arrayOf(idColumn), null, null, sortOrder)
+                }
+            } ?: return@withContext emptyList()
+
+            val ids = mediaOrNull {
+                rows.use { cursor ->
+                    buildList {
+                        while (size < RECENT_CHAT_PHOTO_LIMIT && cursor.moveToNext()) add(cursor.getLong(0))
+                    }
+                }
+            } ?: return@withContext emptyList()
+
+            ids.mapNotNull { id ->
+                coroutineContext.ensureActive()
+                val uri = ContentUris.withAppendedId(collection, id)
+                mediaOrNull {
+                    val thumbnail = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        resolver.loadThumbnail(uri, Size(CHAT_THUMBNAIL_SIZE, CHAT_THUMBNAIL_SIZE), null)
+                    } else {
+                        MediaStore.Images.Thumbnails.getThumbnail(
+                            resolver, id, MediaStore.Images.Thumbnails.MICRO_KIND, null,
+                        )
+                    } ?: return@mediaOrNull null
+                    try {
+                        val output = ByteArrayOutputStream()
+                        if (thumbnail.compress(Bitmap.CompressFormat.JPEG, 82, output)) {
+                            RecentChatPhoto(id.toString(), output.toByteArray())
+                        } else {
+                            null
+                        }
+                    } finally {
+                        thumbnail.recycle()
+                    }
+                }
+            }
+        }
+    }
+
+    override suspend fun readChatPhoto(id: String): ByteArray? {
+        val mediaId = id.toLongOrNull()?.takeIf { it > 0 } ?: return null
+        if (!hasChatPhotoAccess()) return null
+        val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, mediaId)
+        val bytes = readImageUri(uri) ?: return null
+        // Re-encode local gallery selections before handing them to the chat uploader.
+        return withContext(Dispatchers.Default) { compressImage(bytes, ImageBed.MAX_BYTES) }
+    }
+
+    private suspend fun readImageUri(uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
+        mediaOrNull { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }
+    }
+
+    private inline fun <T> mediaOrNull(block: () -> T): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        // Permissions may change during a query, or a photo may be deleted before it is opened.
+        null
     }
 
     /**

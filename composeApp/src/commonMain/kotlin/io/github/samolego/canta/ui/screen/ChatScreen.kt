@@ -62,6 +62,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -111,6 +112,7 @@ import io.github.samolego.canta.data.community.OfficialGroups
 import io.github.samolego.canta.data.community.PersonCard
 import io.github.samolego.canta.data.community.ShareCard
 import io.github.samolego.canta.data.community.SocialRepository
+import io.github.samolego.canta.core.RecentChatPhoto
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.ui.component.AuthorLabel
 import io.github.samolego.canta.ui.component.CantaDialog
@@ -239,6 +241,19 @@ private val ChatImagePlaceholderHeight = 120.dp
 
 /** 图片的圆角：比气泡的 14 小一点，图按 12 收边更像一张卡片。 */
 private val ChatImageShape = RoundedCornerShape(12.dp)
+
+internal object ChatImagePreviewCache {
+    private const val Limit = 32
+    private val images = linkedMapOf<String, ImageBitmap>()
+
+    fun get(path: String): ImageBitmap? = images[path]
+
+    fun put(path: String, image: ImageBitmap) {
+        images.remove(path)
+        images[path] = image
+        while (images.size > Limit) images.remove(images.keys.first())
+    }
+}
 
 /** 一页读多少条：首屏和往上翻历史用同一个数，翻页就用这个数往回退一屏。 */
 private const val ChatPageSize = 30
@@ -418,6 +433,8 @@ fun ChatScreen(
     onOpenProfile: (owner: String) -> Unit = {},
     /** 让平台挑一张图片：桌面/网页没有相册，返回 null。 */
     pickImage: suspend () -> ByteArray? = { null },
+    recentChatPhotos: suspend () -> List<RecentChatPhoto> = { emptyList() },
+    readChatPhoto: suspend (String) -> ByteArray? = { null },
     /**
      * 把一张图压到 2.5MB（[ImageBed.MAX_BYTES]）以内：由上层接平台能力
      * （`{ platform.compressImage(it, ImageBed.MAX_BYTES) }`），压不动就回答 null。
@@ -542,6 +559,8 @@ fun ChatScreen(
     /** 置顶/取消置顶的一句话结果；和图片那句反馈共用输入框上方那一行。 */
     var actionHint by remember { mutableStateOf<String?>(null) }
     var showMore by remember { mutableStateOf(false) }
+    var chatSearchOpen by rememberSaveable(conversationId) { mutableStateOf(false) }
+    var chatSearchQuery by rememberSaveable(conversationId) { mutableStateOf("") }
     /** 表情面板开没开：和 [showMore] 互斥，拉开一个就把另一个收回去。 */
     var showEmotions by remember { mutableStateOf(false) }
     /** @ 面板开没开：只有群聊才给这个入口，私聊 @ 谁都没有意义。 */
@@ -553,12 +572,27 @@ fun ChatScreen(
      * 点一下输入框，键盘会起来、面板必须同时收起，否则两半屏幕各占一块。
      */
     var composerFocused by remember { mutableStateOf(false) }
+    var voiceMode by remember(conversationId) { mutableStateOf(false) }
+    var requestComposerFocus by remember(conversationId) { mutableStateOf(false) }
     /** 三个面板里有没有开着的：只有互斥成立，这条才成立。 */
     val panelOpen = showMore || showEmotions || showMentions
     // 焦点与键盘的唯一持有处：开面板要收键盘、面板要回键盘，都从这里走。
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val composerFocus = remember { FocusRequester() }
+    LaunchedEffect(voiceMode, requestComposerFocus) {
+        if (!voiceMode && requestComposerFocus && !blocked && setupGate.ready) {
+            requestComposerFocus = false
+            composerFocus.requestFocus()
+            keyboardController?.show()
+        }
+    }
+
+    fun openComposerKeyboard() {
+        voiceMode = false
+        requestComposerFocus = true
+    }
+
 
     /** 三个面板一起收掉：互斥从此只有一个出口，不必每个回调手抄一遍。 */
     fun closePanels() {
@@ -664,6 +698,9 @@ fun ChatScreen(
     var forwardHint by remember { mutableStateOf<String?>(null) }
     /** 正在选图或传图：挡住重复点「图片」，同时底部那一行亮「正在发送图片…」。 */
     var sendingImage by remember { mutableStateOf(false) }
+    var selectedRecentPhoto by remember(conversationId) { mutableStateOf<String?>(null) }
+    var pendingImage by remember(conversationId) { mutableStateOf<PendingChatImage?>(null) }
+    var pendingImageFailed by remember(conversationId) { mutableStateOf(false) }
     /**
      * 更多面板那四个钮的一句话反馈：图片没传成/没发出去、别的钮点了不该动，
      * 都借输入框下面这一行说，2 秒后自己灭掉。
@@ -721,13 +758,7 @@ fun ChatScreen(
     val listState = rememberLazyListState()
     /** 正在全屏看哪张图（消息体里那个图片地址）；null 表示查看器没开。 */
     var viewingImage by remember { mutableStateOf<String?>(null) }
-    /**
-     * 已经解码好的图，按图片地址存。
-     *
-     * 只为了让查看器"点开就能看"：气泡那边刚解码完的那张直接拿来用，不必为了放大再下一次；
-     * 同一个会话里翻回去点第二次也是立刻出来。不设上限——它跟这个页面的生命周期一样长，
-     * 而一个会话里的图本来就有限（超过 10 天后端就标过期了）。
-     */
+    /** 解码图片在消息页与聊天页之间共用，且由 [ChatImagePreviewCache] 限制内存占用。 */
     val decodedImages = remember { mutableStateMapOf<String, ImageBitmap>() }
 
     // 草稿回填：只在本地还空着的时候接受一次。人在打字时存储里那个旧值不该把它盖掉。
@@ -1133,7 +1164,11 @@ fun ChatScreen(
             if (sent != null) {
                 pendingSends = pendingSends.filterNot { it.id == local.id }
                 pendingFailed = pendingFailed - local.id
-                messages = chatAppend(messages, if (local.kind == StickerKind) sent.copy(kind = StickerKind) else sent)
+                val confirmed = messages.firstOrNull { it.id == sent.id } ?: sent.copy(
+                    replyBody = local.replyBody,
+                    replySenderName = local.replySenderName,
+                )
+                messages = chatAppend(messages, if (local.kind == StickerKind) confirmed.copy(kind = StickerKind) else confirmed)
                 // 这条点到了 @群聊AI：自己催几次，别等 cron 那一分钟。
                 if (isGroup && ChatAiTrigger.containsMatchIn(local.body)) {
                     scope.launch { waitForAiReply() }
@@ -1177,7 +1212,7 @@ fun ChatScreen(
         } else if (body.isNotEmpty()) {
             val mentions = pendingMentions
             // 引用块要的那两样在清掉 replyTarget 之前取好。
-            val summary = replyTarget?.body?.take(60).orEmpty()
+            val summary = replyTarget?.quotePreview().orEmpty()
             val name = replyTarget?.label.orEmpty()
             sendOptimistically(body, mentions, replyTarget?.id, summary, name, "text")
             draft = ""
@@ -1203,7 +1238,7 @@ fun ChatScreen(
             // 和图、文字一样先画后发：那一颗立刻出现在气泡里，圈转完就落定。
             // 打上的 kind 是**本机标记**：这一条画成大贴纸，后端不认，刷新合并时由
             // [mergeMessages] 保住它。
-            val summary = replyTarget?.body?.take(60).orEmpty()
+            val summary = replyTarget?.quotePreview().orEmpty()
             val name = replyTarget?.label.orEmpty()
             sendOptimistically(
                 emotion.token,
@@ -1234,18 +1269,52 @@ fun ChatScreen(
      * （`https://.../file/...`），气泡照着它直接 GET 就能画。上传成功但登记失败时，图已经躺在图床
      * 上了，这一层没有删它的接口，所以只提示，不假装撤回过。
      */
-    val sendImage: () -> Unit = {
+    val uploadPendingImage: (PendingChatImage) -> Unit = { pending ->
+        if (!sendingImage) {
+            scope.launch {
+                sendingImage = true
+                pendingImageFailed = false
+                imageHint = null
+                try {
+                    val id = ImageBed.chatImageId(
+                        conversationId = conversationId,
+                        stamp = pending.stamp,
+                        salt = Random.nextInt(1_000_000),
+                    )
+                    val url = repository.uploadChatImageToImageBed(id, pending.bytes, "image/jpeg")
+                    val sent = url?.let { repository.sendImageMessage(owner, conversationId, it) }
+                    if (sent != null) {
+                        pendingSends = pendingSends.filterNot { it.id == pending.message.id }
+                        pendingFailed = pendingFailed - pending.message.id
+                        decodedImages.remove(pending.message.body)
+                        messages = chatAppend(messages, sent)
+                        pendingImage = null
+                        showMore = false
+                    } else {
+                        pendingImageFailed = true
+                        pendingFailed = pendingFailed + pending.message.id
+                        imageHint = "图片没发出去，点图片重试"
+                    }
+                } finally {
+                    sendingImage = false
+                }
+            }
+        }
+    }
+
+    fun selectAndSendImage(source: suspend () -> ByteArray?) {
         if (!setupGate.ready) {
-            // 发图也是发言：先挡住，别让人白挑一张、压一遍、传上去。
             imageHint = setupGate.refusal
+        } else if (!sendingImage && pendingImage != null) {
+            imageHint = "请先点击聊天中发送失败的图片重试"
         } else if (!sendingImage) {
             scope.launch {
                 sendingImage = true
                 imageHint = null
+                var queued: PendingChatImage? = null
                 try {
-                    val picked = pickImage()
+                    val picked = source()
                     if (picked != null) {
-                        // 压图是同步的重活，挪到后台线程：直接在这儿调会让那几百毫秒卡在界面上。
                         val bytes = if (picked.size > ImageBed.MAX_BYTES) {
                             withContext(Dispatchers.Default) { compressImage(picked) }
                         } else {
@@ -1254,34 +1323,59 @@ fun ChatScreen(
                         if (bytes == null || bytes.size > ImageBed.MAX_BYTES) {
                             imageHint = "这张图超过 2.5MB，压不下来，换一张或先在相册里裁一下"
                         } else {
-                            // 目录按会话分（`unicanta/群聊/<会话号>/`）：时间戳加随机数让同一张图重发
-                            // 也不撞名，图床是"重名就 409"的。
-                            val id = ImageBed.chatImageId(
-                                conversationId = conversationId,
-                                stamp = currentTimeMillis(),
-                                salt = Random.nextInt(1_000_000),
-                            )
-                            val url = repository.uploadChatImageToImageBed(id, bytes, "image/jpeg")
-                            if (url == null) {
-                                imageHint = "图片没上传成，检查代理后再试"
-                            } else {
-                                val sent = repository.sendImageMessage(owner, conversationId, url)
-                                if (sent == null) {
-                                    imageHint = "图片没发出去"
-                                } else {
-                                    messages = chatAppend(messages, sent)
-                                    // 发出去就把面板收起来：让人直接看见那张图落到了最下面。
-                                    showMore = false
-                                }
+                            val preview = withContext(Dispatchers.Default) {
+                                runCatching { bytes.decodeToImageBitmap() }.getOrNull()
                             }
+                            if (preview == null) {
+                                imageHint = "图片预览失败，换一张再试"
+                                return@launch
+                            }
+                            val pending = PendingChatImage(
+                                bytes = bytes,
+                                stamp = currentTimeMillis(),
+                                message = ChatMessage(
+                                    id = -(pendingSeq + 1),
+                                    sender = owner,
+                                    senderName = userName,
+                                    body = "pending-image-${pendingSeq + 1}",
+                                    createdAt = "",
+                                    kind = "image",
+                                ),
+                            )
+                            pendingSeq += 1
+                            decodedImages[pending.message.body] = preview
+                            pendingImage = pending
+                            pendingImageFailed = false
+                            pendingSends = pendingSends + pending.message
+                            showMore = false
+                            queued = pending
                         }
                     }
                 } finally {
-                    // 选图被打断（换会话、页面走了）也要把闸门放开，否则这个钮再也点不动。
                     sendingImage = false
                 }
+                queued?.let(uploadPendingImage)
             }
         }
+    }
+
+    selectedRecentPhoto?.let { id ->
+        CantaDialog(
+            title = "发送照片？",
+            onDismissRequest = { selectedRecentPhoto = null },
+            buttons = {
+                TextButton(onClick = { selectedRecentPhoto = null }) { Text("取消") }
+                TextButton(onClick = {
+                    selectedRecentPhoto = null
+                    selectAndSendImage {
+                        readChatPhoto(id) ?: run {
+                            imageHint = "照片已不可用，请从相册重新选择"
+                            null
+                        }
+                    }
+                }) { Text("发送") }
+            },
+        ) { Text("发送到当前聊天") }
     }
 
     /** 快捷短语 / 语音 / 表情都往输入框里塞字：前面有字又不是空格就隔开一个。 */
@@ -1495,10 +1589,23 @@ fun ChatScreen(
     // （见发送那两处改成了 [chatAppend]）。但 `key = message.id` 一旦重复，Compose 抛的是
     // `Key ... was already used`，整个聊天页当场消失——比少一条重复消息严重得多，
     // 所以渲染这一层也去一次重，宁可少画一条也不要崩。
-    val ordered = messages.distinctBy { message -> message.id }.asReversed()
+    // 搜索在本机已加载的消息上过滤，避免只查当前页时误触发高频后端请求。
+    val ordered = messages
+        .distinctBy { message -> message.id }
+        .filter { message ->
+            chatSearchQuery.isBlank() || message.body.contains(chatSearchQuery, ignoreCase = true)
+        }
+        .asReversed()
+    LaunchedEffect(chatSearchQuery, ordered.size) {
+        if (chatSearchQuery.isNotBlank() && ordered.isNotEmpty()) {
+            settled = true
+            listState.scrollToItem(0)
+        }
+    }
 
     // 已读回执挂在自己**最后一条**下面：微信、抖音都是这个位置，人也只在那儿找。
     // 判据是"别人的读位置比这条的创建时间晚"——后端每人只存一个 last_read_at，不存每条回执。
+    val quotedMessages = remember(messages) { messages.associateBy { it.id } }
     val lastMine = messages.lastOrNull { it.sender == owner }
     val lastMineAt = lastMine?.let { epochSecondsOf(it.createdAt) }
     val readBy = if (lastMineAt == null) {
@@ -1532,6 +1639,13 @@ fun ChatScreen(
                 // 群头像地址来自会话详情；空串就是没设过，画群名首字。
                 groupAvatar = detail?.avatar.orEmpty(),
                 typingLine = typingLine,
+                searchOpen = chatSearchOpen,
+                searchQuery = chatSearchQuery,
+                onSearchOpenChange = { open ->
+                    chatSearchOpen = open
+                    if (!open) chatSearchQuery = ""
+                },
+                onSearchQueryChange = { chatSearchQuery = it },
                 onNavigateBack = onNavigateBack,
                 onOpenGroupInfo = onOpenGroupInfo,
                 onOpenProfile = onOpenProfile,
@@ -1592,6 +1706,9 @@ fun ChatScreen(
                 )
             }
             loadError?.let { reason -> ChatErrorLine(reason) }
+            if (chatSearchQuery.isNotBlank()) {
+                ChatErrorLine(if (ordered.isEmpty()) "已加载的消息里没有匹配项" else "${ordered.size} 条匹配消息")
+            }
             // 翻译失败那句只借一次机会：它和 loadError 同一个样式，两秒后自己收走。
             translateHint?.let { line -> ChatErrorLine(line) }
             Box(
@@ -1606,7 +1723,7 @@ fun ChatScreen(
                 when {
                     loading -> Text("…", fontSize = 12.sp, modifier = Modifier.padding(14.dp))
 
-                    messages.isEmpty() -> Column(modifier = Modifier.padding(16.dp)) {
+                    messages.isEmpty() && pendingSends.isEmpty() -> Column(modifier = Modifier.padding(16.dp)) {
                         Text(
                             text = "还没有消息，打个招呼吧",
                             fontSize = 13.sp,
@@ -1640,7 +1757,9 @@ fun ChatScreen(
                                 repository = repository,
                                 imageCache = decodedImages,
                                 message = local,
+                                quotedMessage = local.replyTo?.let { quotedMessages[it] },
                                 mine = true,
+                                onOpenImage = null,
                                 myLabel = userName.ifBlank { "我" },
                                 myAvatarUrl = personAvatarUrl(owner),
                                 myAvatarBackground = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
@@ -1649,12 +1768,26 @@ fun ChatScreen(
                                 status = if (failed) ChatSendStatus.FAILED else ChatSendStatus.SENDING,
                                 onRetry = if (failed) {
                                     {
-                                        pendingFailed = pendingFailed - local.id
-                                        deliver(local)
+                                        val image = pendingImage
+                                        if (image?.message?.id == local.id) {
+                                            pendingFailed = pendingFailed - local.id
+                                            pendingImageFailed = false
+                                            uploadPendingImage(image)
+                                        } else {
+                                            pendingFailed = pendingFailed - local.id
+                                            deliver(local)
+                                        }
                                     }
                                 } else {
                                     null
                                 },
+                                onDiscard = if (failed && local.kind == "image") ({
+                                    pendingSends = pendingSends.filterNot { it.id == local.id }
+                                    pendingFailed = pendingFailed - local.id
+                                    decodedImages.remove(local.body)
+                                    pendingImage = null
+                                    imageHint = null
+                                }) else null,
                             )
                         }
                         // 日期分隔画在每条消息自己的 item 里，不额外占一个索引：
@@ -1718,6 +1851,7 @@ fun ChatScreen(
                                         myAvatarLetterColor = Color.White,
                                         // 群聊里别人的气泡要说清是谁：一对一的对方不用说，页面标题就是名字。
                                         showSender = grouped && message.sender != owner,
+                                         senderDeviceLabel = detail?.members?.firstOrNull { it.owner == message.sender }?.deviceLabel.orEmpty(),
                                         // 点头像看那个人的主页：自己那条不画头像，这个回调也就不给。
                                         // 群里谁发言谁有自己的一张头像，身份就是 message.sender。
                                         // AI 那条除外：它的 sender 是个占位值，主页上根本没有这个人，
@@ -1800,6 +1934,7 @@ fun ChatScreen(
                                             null
                                         },
                                         translation = translations[message.id],
+                                        quotedMessage = message.replyTo?.let { quotedMessages[it] },
                                         // 回执只挂在自己最后一条下面：每条都挂会把整屏变成一堆小字。
                                         receipt = if (message.id == lastMine?.id) receiptText else null,
                                         // 长按对方的头像 = 直接 @ 他；私聊里没有可 @ 的人。
@@ -1811,8 +1946,7 @@ fun ChatScreen(
                                                         name = message.label,
                                                     ),
                                                 )
-                                                composerFocus.requestFocus()
-                                                keyboardController?.show()
+                                                openComposerKeyboard()
                                             }
                                         } else {
                                             null
@@ -1849,23 +1983,17 @@ fun ChatScreen(
                     }
                 }
             }
-            // 快捷表情只在「默认态」出现：面板一拉开，这一排就挤在面板和输入栏中间了。
-            // 背景完全透明：不铺底色、不套底板，就是五颗图浮在消息区和输入栏之间。
-            if (!panelOpen && draft.isEmpty()) {
-                ChatStickerStrip(onPick = sendSticker, background = Color.Transparent)
-            }
-            if (showMore) {
-                // 四个钮里「图片」真能用，其余三个点一下给一句话，不当哑巴按钮。
-                // 群里开关关着时，「图片」也走那句话那条路——按下去不会掉进一个被后端拒掉的流程。
-                val pickImage: () -> Unit = if (imagesAllowed) {
-                    sendImage
-                } else {
-                    { imageHint = "这个群关闭了发图片，等群主打开" }
+            if (!blocked && setupGate.ready) {
+                if (showMore && imagesAllowed) {
+                    ChatRecentPhotos(recentChatPhotos) { id ->
+                        if (!sendingImage) selectedRecentPhoto = id
+                    }
+                } else if (!panelOpen && !composerFocused && draft.isEmpty()) {
+                    ChatStickerStrip(onPick = sendSticker, onAi = if (grouped) ({
+                        insert("@群聊AI ")
+                        openComposerKeyboard()
+                    }) else null)
                 }
-                ChatMorePanel(
-                    onPickImage = pickImage,
-                    onUnavailable = { imageHint = "只支持发图片" },
-                )
             }
             if (showEmotions) {
                 // 表情面板：贴在输入栏上方。点一颗只是把 token（如 [偷笑]）放进草稿，
@@ -1880,8 +2008,7 @@ fun ChatScreen(
                     onDelete = { draft = dropLastSticker(draft) },
                     onKeyboard = {
                         showEmotions = false
-                        composerFocus.requestFocus()
-                        keyboardController?.show()
+                        openComposerKeyboard()
                     },
                     onSend = send,
                     canSend = draft.isNotBlank() && !sending && setupGate.ready,
@@ -1904,7 +2031,7 @@ fun ChatScreen(
             replyTarget?.let { target ->
                 ReplyComposerBar(
                     name = target.label,
-                    body = if (target.kind == "text") target.body else "图片",
+                    body = target.quotePreview(),
                     onCancel = { replyTarget = null },
                 )
             }
@@ -1918,6 +2045,11 @@ fun ChatScreen(
                 sending = sending,
                 onSend = send,
                 onInsert = insert,
+                onSearch = { chatSearchOpen = true },
+                voiceMode = voiceMode,
+                onVoiceModeChange = { voiceMode = it },
+                onOpenKeyboard = ::openComposerKeyboard,
+                onEnterVoice = { closePanels() },
                 showMore = showMore,
                 onToggleMore = {
                     if (showMore) {
@@ -1966,6 +2098,15 @@ fun ChatScreen(
                 // 没设名字/头像：输入栏整条换成一行说明，和拉黑同一个形状。
                 gateHint = setupGate.prompt,
             )
+            if (showMore && !blocked && setupGate.ready) {
+                ChatMorePanel(
+                    onPickImage = {
+                        if (imagesAllowed) selectAndSendImage(pickImage)
+                        else imageHint = "这个群关闭了发图片，等群主打开"
+                    },
+                    onUnavailable = { imageHint = "该功能暂未开放" },
+                )
+            }
             // 图片这一路的提示与文字那条同款：传的时候一直亮，失败了才说话，成功了不说话。
             if (sendingImage) {
                 Text(
@@ -2170,6 +2311,10 @@ private fun ChatTopBar(
     groupAvatar: String = "",
     /** 「X 正在输入…」；空串表示没人打字（这时群聊退回写「群聊」）。 */
     typingLine: String = "",
+    searchOpen: Boolean = false,
+    searchQuery: String = "",
+    onSearchOpenChange: (Boolean) -> Unit = {},
+    onSearchQueryChange: (String) -> Unit = {},
     onNavigateBack: () -> Unit,
     onOpenGroupInfo: () -> Unit,
     onOpenProfile: (String) -> Unit,
@@ -2261,6 +2406,14 @@ private fun ChatTopBar(
                     )
                 }
             }
+            FlBarButton(
+                glyph = FlGlyphs.search,
+                contentDescription = if (searchOpen) "关闭聊天搜索" else "搜索聊天记录",
+                onClick = { onSearchOpenChange(!searchOpen) },
+                size = 36.dp,
+                iconSize = 18.dp,
+                filled = false,
+            )
             ChatFoldButton(
                 expanded = entriesOpen,
                 dot = announcement.isNotBlank() ||
@@ -2271,6 +2424,22 @@ private fun ChatTopBar(
                     // 收起来时连展开的那一块也一起收掉：下次点开是干净的一排入口。
                     if (!entriesOpen) section = ChatHeaderSection.Chat
                 },
+            )
+        }
+        AnimatedVisibility(visible = searchOpen) {
+            BasicTextField(
+                value = searchQuery,
+                onValueChange = onSearchQueryChange,
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 14.sp, color = scheme.onSurface),
+                cursorBrush = SolidColor(ChatSendPink),
+                decorationBox = { inner ->
+                    Box {
+                        if (searchQuery.isEmpty()) Text("搜索本页已加载的消息", color = scheme.onSurfaceVariant, fontSize = 13.sp)
+                        inner()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
         AnimatedVisibility(visible = entriesOpen) {
@@ -2530,13 +2699,12 @@ private fun ChatAnnouncementBanner(
     ) {
         FlGlyphIcon(glyph = FlGlyphs.info, size = 16.dp, tint = scheme.primary)
         Spacer(Modifier.width(8.dp))
-        Text(
-            text = text,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
+        EmotionText(
+            body = text,
+            fontSize = 13,
+            lineHeight = 18,
             color = scheme.onSurface,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         FlBarButton(
@@ -2576,13 +2744,12 @@ private fun ChatAnnouncementCard(text: String) {
             fontWeight = FontWeight.SemiBold,
             color = scheme.primary,
         )
-        Text(
-            text = text.ifBlank { "这个群还没有公告。" },
-            fontSize = 13.sp,
-            lineHeight = 19.sp,
+        EmotionText(
+            body = text.ifBlank { "这个群还没有公告。" },
+            fontSize = 13,
+            lineHeight = 19,
             color = if (text.isBlank()) scheme.onSurfaceVariant else scheme.onSurface,
             maxLines = if (expanded) Int.MAX_VALUE else 3,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp),
         )
         // 短公告不给「展开全文」：点了没变化比没这个入口更让人困惑。
@@ -2829,6 +2996,7 @@ private fun ChatBubble(
     myAvatarBackground: Color? = null,
     myAvatarLetterColor: Color = Color.White,
     showSender: Boolean,
+    senderDeviceLabel: String = "",
     onAvatarClick: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
     /** 撤回这条的回调；只有自己的消息、且还在时限内才给，菜单里才出现「撤回」。 */
@@ -2861,6 +3029,7 @@ private fun ChatBubble(
     onTranslate: (() -> Unit)? = null,
     /** 这一条翻出来的译文；null 表示没翻过，气泡下面就不多一行。 */
     translation: String? = null,
+    quotedMessage: ChatMessage? = null,
     /** 气泡下面那行小字（自己最后一条的「已读」）；null 表示不画。 */
     receipt: String? = null,
     /** 长按对方头像：在输入框里 @ 他。null 表示这一页不给（私聊、或者自己那一侧）。 */
@@ -2881,6 +3050,7 @@ private fun ChatBubble(
     status: ChatSendStatus = ChatSendStatus.SENT,
     /** 失败时点这一条重发；[status] 不是 FAILED 时不用给。 */
     onRetry: (() -> Unit)? = null,
+    onDiscard: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val menuable = onLongPress != null || onReply != null || onForward != null ||
@@ -2959,6 +3129,16 @@ private fun ChatBubble(
                         maxLines = 1,
                         modifier = Modifier.padding(start = 6.dp, bottom = 5.dp),
                     )
+                    if (senderDeviceLabel.isNotBlank()) {
+                        Text(
+                            text = senderDeviceLabel,
+                            style = TextStyle(fontSize = 8.sp),
+                            color = colors.outline,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 5.dp),
+                        )
+                    }
                     // 别人在群里点了我：名字后面挂一个「@你」。比整条高亮更省事，也不会让人
                     // 把"被点名"和"刚好有人说了一句话"看混。
                     if (mentionsMe) {
@@ -2980,11 +3160,11 @@ private fun ChatBubble(
                         // 点击看大图，长按仍是菜单：两个手势分开挂，谁也不吃谁。
                         // 没给 [onOpenImage]（比如过期的图）时就不挂点击，免得点下去什么反应都没有。
                         .then(
-                            if (onOpenImage != null) {
+                            if (onOpenImage != null || onRetry != null) {
                                 Modifier.combinedClickable(
-                                    onClickLabel = "查看大图",
+                                    onClickLabel = if (status == ChatSendStatus.FAILED) "重试发送图片" else "查看大图",
                                     onLongClickLabel = "打开图片菜单",
-                                    onClick = onOpenImage,
+                                    onClick = { if (status == ChatSendStatus.FAILED) onRetry?.invoke() else onOpenImage?.invoke() },
                                     onLongClick = longPress,
                                 )
                             } else {
@@ -2992,13 +3172,30 @@ private fun ChatBubble(
                             },
                         )
                         // 给了点击那一路就不必再挂 holdModifier：它会和上面的 combinedClickable 抢事件。
-                        .then(if (onOpenImage == null) holdModifier else Modifier),
+                        .then(if (onOpenImage == null && onRetry == null) holdModifier else Modifier),
                 ) {
                     ChatImageBody(
                         repository = repository,
                         objectPath = message.body,
                         cache = imageCache,
                     )
+                    if (status == ChatSendStatus.SENDING) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center).size(24.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    }
+                    if (status == ChatSendStatus.FAILED) {
+                        Text(
+                            text = "发送失败 · 点此重试",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                                .background(Color.Black.copy(alpha = 0.58f), RoundedCornerShape(4.dp))
+                                .clickable(onClick = { onRetry?.invoke() })
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
                     if (menuable) {
                         // 图片的菜单不画「复制」（canCopy = false）：正文是图片地址不是话。
                         ChatBubbleMenu(
@@ -3102,8 +3299,9 @@ private fun ChatBubble(
                         // 折起来压在下面。有引用才画，没引用时这一列和以前一模一样。
                         if (message.replyTo != null) {
                             ChatQuoteBlock(
-                                senderName = message.replySenderName,
-                                body = message.replyBody,
+                                senderName = quotedMessage?.label ?: message.replySenderName,
+                                body = quotedMessage?.quotePreview() ?: legacyQuotePreview(message.replyBody),
+                                removed = quotedMessage?.removed == true,
                                 mine = mine,
                             )
                             Spacer(Modifier.height(5.dp))
@@ -3119,6 +3317,7 @@ private fun ChatBubble(
                             // 自己的气泡底色是主色，@ 再上主色就看不见了：用 onPrimary 反过来提亮。
                             mentionColor = if (mine) colors.onPrimary else colors.primary,
                             stickerScale = if (stickers == 1) 2f else 1f,
+                            urlColor = if (mine) Color.White else null,
                         )
                     }
                     if (menuable) {
@@ -3197,6 +3396,9 @@ private fun ChatBubble(
                         color = if (failed) colors.error else colors.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp),
                     )
+                }
+                if (failed && onDiscard != null) {
+                    TextButton(onClick = onDiscard) { Text("放弃发送", fontSize = 11.sp) }
                 }
             }
         }
@@ -3324,6 +3526,24 @@ private fun ChatPersonCard(card: PersonCard, mine: Boolean) {
     }
 }
 
+private fun ChatMessage.quotePreview(): String = when {
+    removed -> ""
+    kind == "image" -> "[图片]"
+    kind == "expired" -> "[图片已过期]"
+    kind == "share" -> "[分享卡片]"
+    kind == "card" -> "[名片]"
+    else -> body.take(60)
+}
+
+// 旧接口只返回正文前 60 字，没有引用类型。
+private val LegacyQuoteImagePath = Regex("""/?[0-9]+/[0-9]+-[0-9]+\.jpg""")
+
+private fun legacyQuotePreview(body: String): String = when {
+    body.startsWith("${ImageBed.BASE_URL}/file/") -> "[图片]"
+    LegacyQuoteImagePath.matches(body) -> "[图片]"
+    else -> body
+}
+
 /**
  * 气泡里的引用块：左边一条竖线，右边「某某：原话前几句」。
  *
@@ -3333,11 +3553,10 @@ private fun ChatPersonCard(card: PersonCard, mine: Boolean) {
  * 颜色跟着气泡底色走：自己的气泡是主色，竖线和字都得换成 onPrimary 的淡色，
  * 否则一道主色竖线画在主色底上等于没画。
  *
- * 摘要是空的 = 被引的那条已经撤回：后端每次读的时候现取，撤回后就空了。这里必须说一句，
- * 否则引用块只剩「某某：」后面一片空白，看着像界面出了问题。
+ * 空摘要也可能是接口没返回，只有确认原消息撤回才显示撤回提示。
  */
 @Composable
-private fun ChatQuoteBlock(senderName: String, body: String, mine: Boolean) {
+private fun ChatQuoteBlock(senderName: String, body: String, removed: Boolean, mine: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val lineColor = if (mine) {
         scheme.onPrimary.copy(alpha = 0.5f)
@@ -3359,10 +3578,10 @@ private fun ChatQuoteBlock(senderName: String, body: String, mine: Boolean) {
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            text = if (body.isBlank()) {
-                "该消息已撤回"
-            } else {
-                "${senderName.ifBlank { "某人" }}：$body"
+            text = when {
+                removed -> "该消息已撤回"
+                body.isBlank() -> "原消息暂不可见"
+                else -> "${senderName.ifBlank { "某人" }}：$body"
             },
             fontSize = 10.sp,
             lineHeight = 13.sp,
@@ -3523,7 +3742,7 @@ private fun ChatImageBody(
     // 键是路径：同一个 slot 换了图就重新取。滚出去再滚回来会再取一次，但不会留着上一张。
     LaunchedEffect(objectPath) {
         // 缓存里已经有就直接用，不再问一次网络。
-        val cached = cache[objectPath]
+        val cached = cache[objectPath] ?: ChatImagePreviewCache.get(objectPath)
         if (cached != null) {
             bitmap = cached
             failed = false
@@ -3531,7 +3750,7 @@ private fun ChatImageBody(
         }
         bitmap = null
         failed = false
-        if (objectPath.isBlank()) {
+        if (objectPath.isBlank() || objectPath.startsWith("pending-image-")) {
             failed = true
             return@LaunchedEffect
         }
@@ -3542,6 +3761,7 @@ private fun ChatImageBody(
         } else {
             bitmap = decoded
             cache[objectPath] = decoded
+            ChatImagePreviewCache.put(objectPath, decoded)
         }
     }
 
@@ -3605,7 +3825,7 @@ private fun ChatImageViewer(
     var offset by remember(objectPath) { mutableStateOf(Offset.Zero) }
 
     LaunchedEffect(objectPath) {
-        val cached = cache[objectPath]
+        val cached = cache[objectPath] ?: ChatImagePreviewCache.get(objectPath)
         if (cached != null) {
             bitmap = cached
             return@LaunchedEffect
@@ -3617,6 +3837,7 @@ private fun ChatImageViewer(
         } else {
             bitmap = decoded
             cache[objectPath] = decoded
+            ChatImagePreviewCache.put(objectPath, decoded)
         }
     }
 
@@ -3720,85 +3941,98 @@ private fun ChatNewMessagesPill(count: Int, onClick: () -> Unit) {
  * 只留五颗图 + 点击区域；[background] 留着给以后真要铺底的地方显式传。
  */
 @Composable
-private fun ChatStickerStrip(
-    onPick: (Emotion) -> Unit,
-    background: Color = Color.Transparent,
-) {
+private fun ChatStickerStrip(onPick: (Emotion) -> Unit, onAi: (() -> Unit)?) {
+    val colors = MaterialTheme.colorScheme
+    val stickers = listOf("weixiao" to "打招呼", "bixin" to "比心", "ai" to "群聊AI", "zan" to "赞", "wulian" to "捂脸")
     LazyRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (background == Color.Transparent) Modifier else Modifier.background(background)),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth().background(composerBarColor(colors)),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(ChatQuickStickers) { key ->
-            val emotion = emotionOf(key) ?: return@items
-            // 表情本身就是头像大小的图，别再套一个灰圆底：底下那份底色让一整排看起来像一排按钮，
-            // 而且表情的边缘（透明的部分）会被那块灰补成圆的，图案显得又小又糊。直接画图。
-            Image(
-                painter = painterResource(emotion.resource),
-                contentDescription = emotion.name,
-                modifier = Modifier
-                    .size(32.dp)
-                    .clickable(onClickLabel = emotion.name) { onPick(emotion) },
-            )
+        items(stickers, key = { it.first }) { (key, label) ->
+            val emotion = emotionOf(key)
+            val click = if (key == "ai") onAi else emotion?.let { sticker -> { onPick(sticker) } }
+            if (click != null) {
+                Row(
+                    Modifier.height(32.dp).clip(RoundedCornerShape(9.dp))
+                        .background(chatComposerSurface(colors)).clickable(onClickLabel = label, onClick = click)
+                        .padding(horizontal = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (emotion != null) {
+                        Image(painterResource(emotion.resource), null, Modifier.size(18.dp))
+                    } else {
+                        Text("@", color = Color(0xFF2089ED), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(label, fontSize = 13.sp, color = colors.onSurface)
+                }
+            }
         }
     }
 }
 
-/**
- * 「更多」面板：四个圆形按钮，只有第一个真的能用。
- *
- * 「图片」走 [onPickImage]（选图 → 上传 → 登记，见 `ChatScreen` 里的 sendImage）；视频、位置、
- * 文件这三样后端还没有落点，所以它们只借 [onUnavailable] 说一句「只支持发图片」——
- * 点了什么都不发生比说一句更让人以为按钮坏了。
- */
 @Composable
-private fun ChatMorePanel(
-    onPickImage: () -> Unit,
-    onUnavailable: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        ChatMoreCell(glyph = FlGlyphs.iconTile, label = "图片", onClick = onPickImage)
-        ChatMoreCell(glyph = FlGlyphs.eye, label = "视频", onClick = onUnavailable)
-        ChatMoreCell(glyph = FlGlyphs.pin, label = "位置", onClick = onUnavailable)
-        ChatMoreCell(glyph = FlGlyphs.importFile, label = "文件", onClick = onUnavailable)
+private fun ChatRecentPhotos(load: suspend () -> List<RecentChatPhoto>, onPick: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    var photos by remember { mutableStateOf<List<Pair<String, ImageBitmap>>?>(null) }
+    LaunchedEffect(Unit) {
+        val recent = load()
+        photos = withContext(Dispatchers.Default) {
+            recent.mapNotNull { photo ->
+                runCatching { photo.thumbnail.decodeToImageBitmap() }.getOrNull()?.let { photo.id to it }
+            }
+        }
     }
-}
-
-/** 更多面板里的一格：一个灰圆 + 底下一行字。整格都能点（圆子太小，手指对不准）。 */
-@Composable
-private fun ChatMoreCell(glyph: FlGlyph, label: String, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClickLabel = label, onClick = onClick)
-            .padding(vertical = 2.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .background(scheme.surfaceContainerHigh, CircleShape),
-            contentAlignment = Alignment.Center,
+    val shown = photos
+    if (shown.isNullOrEmpty()) {
+        ChatErrorLine(if (shown == null) "正在读取最近照片…" else "暂无可预览照片，可从相册选择")
+    } else {
+        LazyRow(
+            Modifier.fillMaxWidth().background(composerBarColor(colors)),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            FlGlyphIcon(glyph = glyph, size = 18.dp, tint = scheme.onSurfaceVariant)
+            items(shown, key = { it.first }) { (id, bitmap) ->
+                Image(bitmap, "发送照片", Modifier.size(69.dp).clip(RoundedCornerShape(5.dp))
+                    .clickable(onClickLabel = "发送这张照片") { onPick(id) }, contentScale = ContentScale.Crop)
+            }
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = label,
-            style = FlText.caption2,
-            color = scheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+    }
+}
+
+@Composable
+private fun ChatMorePanel(onPickImage: () -> Unit, onUnavailable: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().background(composerBarColor(colors))
+            .padding(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(Modifier.fillMaxWidth()) {
+            ChatMoreCell(FlGlyphs.iconTile, "相册", onPickImage, Modifier.weight(1f))
+            ChatMoreCell(FlGlyphs.eye, "拍摄", onUnavailable, Modifier.weight(1f))
+            ChatMoreCell(FlGlyphs.iconTile, "红包", onUnavailable, Modifier.weight(1f))
+            ChatMoreCell(FlGlyphs.pin, "位置", onUnavailable, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth()) {
+            ChatMoreCell(FlGlyphs.star, "我的喜欢", onUnavailable, Modifier.weight(1f))
+            ChatMoreCell(FlGlyphs.link, "接龙", onUnavailable, Modifier.weight(1f))
+            ChatMoreCell(FlGlyphs.checkCircle, "打卡", onUnavailable, Modifier.weight(1f))
+            ChatMoreCell(FlGlyphs.importFile, "文件", onUnavailable, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ChatMoreCell(glyph: FlGlyph, label: String, onClick: () -> Unit, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier.clickable(onClickLabel = label, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(62.dp).background(chatComposerSurface(colors), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+            FlGlyphIcon(glyph = glyph, size = 27.dp, tint = colors.onSurface)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(label, fontSize = 13.sp, color = colors.onSurface)
     }
 }
 
@@ -4062,6 +4296,11 @@ private fun ChatComposer(
     sending: Boolean,
     onSend: () -> Unit,
     onInsert: (String) -> Unit,
+    onSearch: () -> Unit,
+    voiceMode: Boolean,
+    onVoiceModeChange: (Boolean) -> Unit,
+    onOpenKeyboard: () -> Unit,
+    onEnterVoice: () -> Unit,
     showMore: Boolean,
     onToggleMore: () -> Unit,
     showEmotions: Boolean = false,
@@ -4108,121 +4347,156 @@ private fun ChatComposer(
             field = TextFieldValue(draft, selection = TextRange(draft.length))
         }
     }
-    // 语音转文字：系统自带识别服务，认出来的字直接落进草稿（见 util/VoiceInput）。
     val voice = rememberVoiceInput()
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(composerBarColor(colors)),
-    ) {
+    val insertRecognized by rememberUpdatedState(onInsert)
+    var holding by remember { mutableStateOf(false) }
+    val changeVoiceMode by rememberUpdatedState(onVoiceModeChange)
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    androidx.compose.runtime.DisposableEffect(voiceMode, voice) {
+        onDispose { if (voiceMode) voice.stop() }
+    }
+    val typing = draft.isNotBlank()
+    Column(Modifier.fillMaxWidth().background(composerBarColor(colors))) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 3.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp)
+                .clip(RoundedCornerShape(9.dp)).background(chatComposerSurface(colors))
+                .heightIn(min = 44.dp).padding(horizontal = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FlBarButton(
-                glyph = FlGlyphs.grid2x2,
-                contentDescription = if (showMore) "收起更多" else "展开更多",
-                onClick = onToggleMore,
-                size = 48.dp,
-                iconSize = 26.dp,
-                filled = false,
-            )
-            // 输入栏左边的 @ 不再显示（用户要求）：MentionPanel 与 onMention 都还在，
-            // 以后要恢复入口就在这里把 MentionKey 放回来。
-            Spacer(Modifier.width(4.dp))
-            BasicTextField(
-                // TextFieldValue 版：文本和光标一起交出，从外面插字之后光标才跟得上（见 field 的注释）。
-                value = field,
-                onValueChange = { next ->
-                    field = next
-                    onDraftChange(next.text)
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    // 40dp 起、120dp 封顶：先长到五行，再往上翻，消息区始终留着。
-                    .heightIn(min = 40.dp, max = 120.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(composerFieldColor(colors))
-                    .focusRequester(fieldFocus)
-                    .onFocusChanged { onFocusedChange(it.isFocused) }
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                textStyle = TextStyle(fontSize = 14.sp, color = colors.onSurface),
-                // 光标用发送键那个粉：同一个动作的两种表示。
-                cursorBrush = SolidColor(ChatSendPink),
-                maxLines = 5,
-                decorationBox = { inner ->
-                    if (field.text.isEmpty()) {
-                        Text(
-                            // 面板开着：只说「发消息」；点进去（键盘在）：加上「按住说话」。
-                            text = when {
-                                panelOpen -> "发消息"
-                                focused -> "发消息或按住说话..."
-                                else -> "发消息"
-                            },
-                            fontSize = 14.sp,
-                            color = composerPlaceholderColor(colors),
-                            // 一行放不下就截断：折成两行会把输入框从 40dp 撑高，一行栏变两行。
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+            ChatComposerKey(
+                if (typing && !voiceMode) FlGlyphs.search else FlGlyphs.grid2x2,
+                if (typing && !voiceMode) "搜索聊天记录" else "更多功能",
+                if (typing && !voiceMode) onSearch else {
+                    {
+                        voice.stop()
+                        changeVoiceMode(false)
+                        onToggleMore()
                     }
-                    inner()
                 },
             )
-            Spacer(Modifier.width(6.dp))
-            if (draft.isNotBlank() && !voice.listening) {
-                ChatSendPill(text = "发送", enabled = !sending, onClick = onSend)
+            if (voiceMode) {
+                Box(
+                    Modifier.weight(1f).heightIn(min = 44.dp).fillMaxWidth()
+                        .pointerInput(voice) {
+                            detectTapGestures(onPress = {
+                                holding = true
+                                voice.start { text ->
+                                    insertRecognized(text)
+                                    changeVoiceMode(false)
+                                }
+                                try {
+                                    if (tryAwaitRelease()) voice.finish() else voice.stop()
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    voice.stop()
+                                    throw e
+                                } finally {
+                                    holding = false
+                                }
+                            })
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (holding) "松开 结束" else "按住 说话", fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                }
+                Box(Modifier.size(44.dp).clickable(onClickLabel = "切换到键盘") {
+                    voice.stop()
+                    changeVoiceMode(false)
+                    onOpenKeyboard()
+                }, contentAlignment = Alignment.Center) {
+                    val tint = colors.onSurface
+                    Canvas(Modifier.size(27.dp)) {
+                        val stroke = 1.5.dp.toPx()
+                        drawCircle(tint, radius = (size.minDimension - stroke) / 2f,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                        val unit = size.width / 10f
+                        for (r in 0..1) for (c in 0..2) {
+                            drawRect(tint, topLeft = Offset(unit * (3 + c * 1.6f), unit * (3 + r * 1.6f)),
+                                size = androidx.compose.ui.geometry.Size(unit, unit))
+                        }
+                        drawLine(tint, Offset(unit * 3, unit * 6.8f), Offset(unit * 7.2f, unit * 6.8f), stroke)
+                    }
+                }
             } else {
-                // 语音：点一下交给系统的语音识别，识别中这颗变高亮，再点一下就是停。
-                FlBarButton(
-                    glyph = FlGlyphs.voiceWave,
-                    contentDescription = if (voice.listening) "停止语音输入" else "语音输入",
-                    onClick = {
-                        if (voice.listening) {
-                            voice.stop()
-                        } else {
-                            voice.start { onInsert(it) }
+                BasicTextField(
+                    value = field,
+                    onValueChange = { next -> field = next; onDraftChange(next.text) },
+                    modifier = Modifier.weight(1f).heightIn(min = 40.dp, max = 120.dp)
+                        .focusRequester(fieldFocus).onFocusChanged { onFocusedChange(it.isFocused) }
+                        .padding(start = 5.dp, end = 3.dp, top = 9.dp, bottom = 9.dp),
+                    textStyle = TextStyle(fontSize = 16.sp, color = colors.onSurface),
+                    cursorBrush = SolidColor(ChatSendPink),
+                    maxLines = 5,
+                    decorationBox = { inner ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (field.text.isEmpty()) {
+                                Text(if (panelOpen || focused) "发消息" else "发消息或按住说话...",
+                                    fontSize = 16.sp, color = composerPlaceholderColor(colors),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            inner()
                         }
                     },
-                    size = 44.dp,
-                    iconSize = 24.dp,
-                    selected = voice.listening,
-                    backgroundOverride = colors.surfaceContainerHigh,
                 )
+                if (!typing) {
+                    ChatComposerKey(FlGlyphs.voiceWave, "切换按住说话", onClick = {
+                        onEnterVoice()
+                        focusManager.clearFocus(force = true)
+                        keyboard?.hide()
+                        changeVoiceMode(true)
+                    })
+                }
+                ChatComposerKey(FlGlyphs.smile, if (showEmotions) "收起表情" else "表情", onToggleEmotions)
+                if (typing) {
+                    Box(Modifier.padding(end = 3.dp).width(49.dp).height(32.dp).clip(CircleShape)
+                        .background(ChatSendPink.copy(alpha = if (sending) 0.45f else 1f))
+                        .clickable(enabled = !sending, onClickLabel = "发送", onClick = onSend),
+                        contentAlignment = Alignment.Center) {
+                        FlGlyphIcon(FlGlyphs.send, size = 21.dp, tint = Color.White, fill = 1f)
+                    }
+                } else {
+                    ChatComposerKey(if (showMore) FlGlyphs.close else FlGlyphs.addCircle,
+                        if (showMore) "收起更多" else "更多", onToggleMore, ring = showMore)
+                }
             }
-            Spacer(Modifier.width(4.dp))
-            FlBarButton(
-                glyph = FlGlyphs.smile,
-                contentDescription = if (showEmotions) "收起表情" else "表情",
-                onClick = onToggleEmotions,
-                size = 44.dp,
-                iconSize = 24.dp,
-                backgroundOverride = colors.surfaceContainerHigh,
-            )
-            Spacer(Modifier.width(4.dp))
-            FlBarButton(
-                glyph = FlGlyphs.addCircle,
-                contentDescription = "更多",
-                onClick = onToggleMore,
-                size = 44.dp,
-                iconSize = 24.dp,
-                backgroundOverride = colors.surfaceContainerHigh,
-            )
         }
-        // 「正在听…」「没听清」「需要麦克风权限」都落在这行小字里：说话的时候屏幕上总得有点反应。
-        voice.message?.let { hint ->
-            Text(
-                text = hint,
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-                color = if (voice.listening) colors.primary else colors.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
-            )
+        if (voiceMode) voice.message?.let { hint ->
+            ChatErrorLine(hint)
+        }
+    }
+}
+
+private fun chatComposerSurface(colors: ColorScheme): Color =
+    if (colors.isDark) colors.surfaceContainerHigh else Color.White
+
+@Composable
+private fun ChatComposerKey(glyph: FlGlyph, label: String, onClick: () -> Unit, ring: Boolean = false) {
+    val tint = MaterialTheme.colorScheme.onSurface
+    Box(Modifier.size(42.dp).clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center) {
+        if (ring) Canvas(Modifier.size(26.dp)) {
+            val stroke = 1.5.dp.toPx()
+            drawCircle(tint, radius = (size.minDimension - stroke) / 2f,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+        }
+        if (glyph == FlGlyphs.voiceWave) {
+            Canvas(Modifier.size(26.dp)) {
+                val stroke = 1.5.dp.toPx()
+                val u = size.width / 24f
+                drawCircle(tint, radius = (size.minDimension - stroke) / 2f,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                drawCircle(tint, 1.1f * u, Offset(8f * u, 12f * u))
+                for (radius in listOf(4f, 7.5f)) {
+                    drawArc(tint, -57f, 114f, false,
+                        topLeft = Offset((8f - radius) * u, (12f - radius) * u),
+                        size = androidx.compose.ui.geometry.Size(2 * radius * u, 2 * radius * u),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                    )
+                }
+            }
+        } else {
+            FlGlyphIcon(glyph, size = if (ring) 15.dp else 29.dp, tint = tint)
         }
     }
 }
@@ -4342,6 +4616,12 @@ private fun chatErrorOf(reason: String?, network: Boolean): String? = when {
  * 由真消息替换掉；后端明确拒了才变 [FAILED]，点那一条就重发。
  */
 private enum class ChatSendStatus { SENT, SENDING, FAILED }
+
+private data class PendingChatImage(
+    val bytes: ByteArray,
+    val stamp: Long,
+    val message: ChatMessage,
+)
 
 /**
  * 服务端允许撤回多久。这条线在 `message_delete` 里，客户端改不动也不该去改。

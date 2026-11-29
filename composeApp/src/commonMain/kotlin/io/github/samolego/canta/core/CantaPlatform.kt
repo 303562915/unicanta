@@ -62,6 +62,9 @@ data class InstallAttempt(
     }
 }
 
+/** A recent local photo with an opaque ID and encoded thumbnail bytes. */
+data class RecentChatPhoto(val id: String, val thumbnail: ByteArray)
+
 /**
  * Abstraction over small, UI-facing platform capabilities so the shared UI
  * can remain target-agnostic. Each platform provides its own implementation.
@@ -281,6 +284,12 @@ interface CantaPlatform {
      * 目标沿用默认实现回答 null，调用方把 null 当成"没有图片"（用户取消也是这样），不报错。
      */
     suspend fun pickImage(): ByteArray? = null
+
+    /** Newest accessible photos first. Call from the attachment panel; Android may request access. */
+    suspend fun recentChatPhotos(): List<RecentChatPhoto> = emptyList()
+
+    /** Read a listed photo by ID, or return null if it is no longer accessible. Use [pickImage] as the fallback. */
+    suspend fun readChatPhoto(id: String): ByteArray? = null
 
     /**
      * 把一张图压到 [maxBytes] 以内；压不动就回答 null。平台没有解码能力时也回答 null。

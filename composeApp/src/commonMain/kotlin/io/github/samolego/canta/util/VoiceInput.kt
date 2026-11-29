@@ -25,6 +25,9 @@ interface VoiceInput {
 
     /** 停止听，之后不会再回调。 */
     fun stop()
+
+    /** 松手后结束采集，保留本轮识别结果。 */
+    fun finish() = stop()
 }
 
 @Composable

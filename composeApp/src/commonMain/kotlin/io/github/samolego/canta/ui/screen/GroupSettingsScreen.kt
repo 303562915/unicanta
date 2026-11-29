@@ -674,7 +674,7 @@ fun GroupSettingsScreen(
                             title = "群聊 AI",
                             // 没有配置 key 时写「未配置」而不是「已关闭」：这两件事不一样，
                             // 一个是没人开，一个是开了也没用。
-                            subtitle = "已开启 · 群里 @群聊AI 召唤",
+                            subtitle = "仅群主可管理群资料与成员；群里 @群聊AI 召唤",
                             onClick = { onMessage("在群里发 @群聊AI 就会有人接话；没配置模型时不会有回复") },
                         )
                         AppLinkCard(
@@ -1048,6 +1048,12 @@ private fun GroupMembersCard(
     onOpenProfile: (String) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    var query by remember { mutableStateOf("") }
+    val visibleMembers = remember(members, query) {
+        if (query.isBlank()) members else members.filter {
+            it.label.contains(query.trim(), ignoreCase = true) || it.owner.contains(query.trim(), ignoreCase = true)
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1076,13 +1082,30 @@ private fun GroupMembersCard(
             SettingsChevron()
         }
         Spacer(Modifier.height(10.dp))
+        BasicTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            textStyle = TextStyle(fontSize = 13.sp, color = scheme.onSurface),
+            decorationBox = { inner ->
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp)
+                        .clip(RoundedCornerShape(6.dp)).background(scheme.surfaceContainerHigh)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                ) {
+                    if (query.isEmpty()) Text("搜索成员", fontSize = 13.sp, color = scheme.onSurfaceVariant)
+                    inner()
+                }
+            },
+        )
+        Spacer(Modifier.height(10.dp))
         LazyHorizontalGrid(
             rows = GridCells.Fixed(1),
             modifier = Modifier.fillMaxWidth().height(72.dp),
             contentPadding = PaddingValues(horizontal = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            items(members, key = { it.owner }) { member ->
+            items(visibleMembers, key = { it.owner }) { member ->
                 // 「群聊AI」是群里的机器人，不是一个人：点它没有主页可进，也不该被群主踢掉。
                 val isBot = member.owner == AiSender
                 Column(

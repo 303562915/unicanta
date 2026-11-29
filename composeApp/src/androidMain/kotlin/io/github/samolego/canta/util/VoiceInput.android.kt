@@ -161,6 +161,11 @@ actual fun rememberVoiceInput(): VoiceInput {
                 }
             }
 
+            override fun finish() {
+                if (!listeningState.value) return
+                if (runCatching { recognizer?.stopListening() }.isFailure) stop()
+            }
+
             override fun stop() {
                 messageState.value = null
                 cancelListening()

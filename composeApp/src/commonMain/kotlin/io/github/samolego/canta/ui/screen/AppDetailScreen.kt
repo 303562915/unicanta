@@ -41,6 +41,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlaylistAddCheck
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -89,6 +90,8 @@ import io.github.samolego.canta.data.community.LevelFixRepository
 import io.github.samolego.canta.data.community.StampSummary
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.SocialRepository
+import io.github.samolego.canta.data.community.Conversation
+import io.github.samolego.canta.data.community.ShareCard
 import io.github.samolego.canta.data.community.FIRST_REPLY_BATCH
 import io.github.samolego.canta.data.community.NEXT_REPLY_BATCH
 import io.github.samolego.canta.data.community.threadOf
@@ -105,6 +108,7 @@ import io.github.samolego.canta.ui.component.CommentComposer
 import io.github.samolego.canta.ui.component.dismissInputOnTap
 import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.PickConversationDialog
 import io.github.samolego.canta.ui.component.StampMark
 import io.github.samolego.canta.ui.component.commentThreads
 import io.github.samolego.canta.ui.component.CantaDialog
@@ -375,6 +379,7 @@ fun AppDetailScreen(
     social: SocialRepository? = null,
     /** 分享时署谁的名字；和 [voter] 是同一个身份，分开一个参数只是让调用点读起来更清楚。 */
     owner: String = "",
+    onSendShare: suspend (ShareCard, Conversation) -> Boolean = { _, _ -> false },
     /**
      * 直接在这一页卸载这个包；null 表示这个调用点没有接上卸载能力。
      *
@@ -1011,6 +1016,15 @@ fun AppDetailScreen(
                             )
                         }
                     }
+                    if (social != null) {
+                        IconButton(onClick = { sharing = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "分享应用",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
                 },
             )
             // The drawer: a scrim that fades and a panel that slides in from the right, both drawn
@@ -1046,6 +1060,20 @@ fun AppDetailScreen(
                 )
             }
         }
+    }
+    if (sharing && social != null) {
+        val title = app?.name ?: packageName
+        PickConversationDialog(
+            repository = social,
+            owner = owner,
+            title = "分享应用",
+            preview = title,
+            doneHint = "已分享",
+            onPick = { target ->
+                onSendShare(ShareCard(kind = "app", target = packageName, title = title), target)
+            },
+            onDismiss = { sharing = false },
+        )
     }
 }
 

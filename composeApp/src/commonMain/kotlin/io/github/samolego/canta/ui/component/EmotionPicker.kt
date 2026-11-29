@@ -276,11 +276,20 @@ fun EmotionText(
      * 一张表情才会被当成图看，而不是被当成一个字符。
      */
     stickerScale: Float = 1f,
+    urlColor: Color? = null,
 ) {
     val spans = remember(body) { parseEmotionBody(body) }
     if (spans.none { it is EmotionSpan.Sticker }) {
+        val annotated = buildAnnotatedString {
+            append(chatBodyStyled(body, mentionColor))
+            if (urlColor != null && (body.contains("http://") || body.contains("https://"))) {
+                ChatUrlPattern.findAll(body).forEach { hit ->
+                    addStyle(SpanStyle(color = urlColor), hit.range.first, hit.range.last + 1)
+                }
+            }
+        }
         Text(
-            text = chatBodyStyled(body, mentionColor),
+            text = annotated,
             fontSize = fontSize.sp,
             lineHeight = lineHeight.sp,
             color = color,

@@ -72,6 +72,7 @@ import io.github.samolego.canta.data.community.OfficialGroups
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.PostStore
 import io.github.samolego.canta.data.community.SocialRepository
+import io.github.samolego.canta.data.community.Conversation
 import io.github.samolego.canta.data.community.SponsorStore
 import io.github.samolego.canta.data.community.unreadSince
 import io.github.samolego.canta.data.SavedChat
@@ -182,7 +183,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
@@ -1726,6 +1729,7 @@ private fun CantaNavigation(
                     handler = handler,
                     deps = deps,
                     communityRepository = communityRepository,
+                    socialRepository = socialRepository,
                     appListViewModel = appListViewModel,
                     platform = platform,
                     setupGate = setupGate,
@@ -1748,6 +1752,7 @@ private fun CantaNavigation(
                     handler = handler,
                     deps = deps,
                     communityRepository = communityRepository,
+                    socialRepository = socialRepository,
                     appListViewModel = appListViewModel,
                     platform = platform,
                     setupGate = setupGate,
@@ -1771,6 +1776,7 @@ private fun CantaNavigation(
                     handler = handler,
                     deps = deps,
                     communityRepository = communityRepository,
+                    socialRepository = socialRepository,
                     appListViewModel = appListViewModel,
                     platform = platform,
                     mainViewModel = mainViewModel,
@@ -1793,6 +1799,7 @@ private fun CantaNavigation(
                     handler = handler,
                     deps = deps,
                     communityRepository = communityRepository,
+                    socialRepository = socialRepository,
                     appListViewModel = appListViewModel,
                     platform = platform,
                     mainViewModel = mainViewModel,
@@ -2136,10 +2143,14 @@ private fun CantaNavigation(
                         navController.navigate(Screen.Uploader.routeFor(person))
                     },
                     // 发图片：相册由平台层拉起来，桌面/网页没有相册就回答 null，页面静默放弃。
-                    pickImage = { platform.pickImage() },
-                    // 超 2.5MB 的图先压：平台有解码能力（Android）就压，没有就回答 null，
-                    // 页面据此说"换一张"，不会把原图硬塞上去。
+                    pickImage = {
+                        platform.pickImage()?.let { bytes ->
+                            withContext(Dispatchers.Default) { platform.compressImage(bytes, ImageBed.MAX_BYTES) }
+                        }
+                    },
                     compressImage = { bytes -> platform.compressImage(bytes, ImageBed.MAX_BYTES) },
+                    recentChatPhotos = { platform.recentChatPhotos() },
+                    readChatPhoto = { id -> platform.readChatPhoto(id) },
                     // 草稿：进来时把这一条上次没发完的话填回去，改动由页面防抖后写回。
                     initialDraft = chatDrafts.firstOrNull { it.first == conversationId }?.second.orEmpty(),
                     onDraftPersist = { text -> settingsViewModel.saveChatDraft(conversationId, text) },
@@ -2596,6 +2607,7 @@ private fun PlanDetailRoute(
     handler: CantaHandler,
     deps: CantaAppDependencies,
     communityRepository: PlanRepository,
+    socialRepository: SocialRepository,
     appListViewModel: AppListViewModel,
     platform: CantaPlatform,
     /** 名字与头像设过了没有：没设过这一页的评论发不出去。 */
@@ -2627,6 +2639,18 @@ private fun PlanDetailRoute(
         notes = deps.notes,
         owner = planIdentity.owner.ifEmpty { planIdentity.token },
         token = planIdentity.token,
+        social = socialRepository,
+        shareOwner = planIdentity.owner.ifEmpty { planIdentity.token },
+        onSendShare = { plan, target ->
+            socialRepository.sendShare(
+                owner = planIdentity.owner.ifEmpty { planIdentity.token },
+                conversation = target.id,
+                kind = "plan",
+                target = plan.id.toString(),
+                title = plan.title,
+                note = plan.deviceLabel,
+            ) != null
+        },
         onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
         // "Use this plan": select its packages on the app list and go there, so the uninstall action
         // is one tap away. 方案是别人那台手机上录的：本机没有的包直接跳过——对着不存在的包跑一遍，
@@ -2683,6 +2707,7 @@ private fun AppDetailRoute(
     handler: CantaHandler,
     deps: CantaAppDependencies,
     communityRepository: PlanRepository,
+    socialRepository: SocialRepository,
     appListViewModel: AppListViewModel,
     platform: CantaPlatform,
     mainViewModel: MainViewModel,
@@ -2718,6 +2743,18 @@ private fun AppDetailRoute(
         onOpenUrl = { platform.openUrl(it) },
         onNavigateBack = { navController.navigateUp() },
         repository = communityRepository,
+        social = socialRepository,
+        owner = appVoter,
+        onSendShare = { card, target ->
+            socialRepository.sendShare(
+                owner = appVoter,
+                conversation = target.id,
+                kind = card.kind,
+                target = card.target,
+                title = card.title,
+                note = card.note,
+            ) != null
+        },
         voter = appVoter,
         token = appToken,
         onOpenDescriptionFixes = { pkg ->

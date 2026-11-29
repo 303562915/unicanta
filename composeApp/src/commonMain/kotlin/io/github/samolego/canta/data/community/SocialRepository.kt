@@ -3,6 +3,7 @@ package io.github.samolego.canta.data.community
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.util.TelemetryConfig
 import io.github.samolego.canta.util.currentTimeMillis
+import io.github.samolego.canta.util.romLabelOf
 import kotlin.random.Random
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -273,7 +274,18 @@ data class ChatMessage(
 data class ConversationMember(
     val owner: String,
     val name: String,
+    val model: String = "",
+    val marketName: String = "",
+    val rom: String = "",
+    val romVersion: Int = 0,
+    val romBuild: String = "",
 ) {
+
+    val deviceLabel: String
+        get() = buildList {
+            marketName.ifBlank { model }.takeIf { it.isNotBlank() }?.let(::add)
+            rom.takeIf { it.isNotBlank() }?.let { add(romLabelOf(it, romVersion, romBuild)) }
+        }.joinToString(" · ")
 
     /** 成员列表上那一行字；没名字就亮编号。 */
     val label: String
@@ -427,7 +439,18 @@ data class SocialUserProfile(
      * 只到省一级、不存原始 IP：这是给别人看的一行灰字，不是定位。
      */
     val ipRegion: String = "",
+    val model: String = "",
+    val marketName: String = "",
+    val rom: String = "",
+    val romVersion: Int = 0,
+    val romBuild: String = "",
 ) {
+
+    val deviceLabel: String
+        get() = buildList {
+            marketName.ifBlank { model }.takeIf { it.isNotBlank() }?.let(::add)
+            rom.takeIf { it.isNotBlank() }?.let { add(romLabelOf(it, romVersion, romBuild)) }
+        }.joinToString(" · ")
 
     /** 主页标题那一行字：有名字用名字，没有就亮编号。 */
     val label: String
@@ -601,6 +624,11 @@ class SocialRepository(
             bio = row.textOf("bio"),
             // 后端还没查出来、或者这个人的请求没带回 IP，这里就是空串，页面显示「未知」。
             ipRegion = row.textOf("ip_region"),
+            model = row.textOf("model"),
+            marketName = row.textOf("market_name"),
+            rom = row.textOf("rom"),
+            romVersion = row.intOf("rom_version"),
+            romBuild = row.textOf("rom_build"),
         )
     }
 
@@ -1903,7 +1931,15 @@ class SocialRepository(
             val display = member.textOf("name")
             // 既没有身份也没有名字的成员画不出来，也退不掉，直接丢掉。
             if (owner.isEmpty() && display.isEmpty()) return@mapNotNull null
-            ConversationMember(owner = owner, name = display)
+            ConversationMember(
+                owner = owner,
+                name = display,
+                model = member.textOf("model"),
+                marketName = member.textOf("market_name"),
+                rom = member.textOf("rom"),
+                romVersion = member.intOf("rom_version"),
+                romBuild = member.textOf("rom_build"),
+            )
         }
     }
 

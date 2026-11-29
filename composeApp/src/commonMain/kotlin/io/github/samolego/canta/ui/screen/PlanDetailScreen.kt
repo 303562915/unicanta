@@ -86,6 +86,8 @@ import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.cache.stableMerge
 import kotlinx.serialization.Serializable
 import io.github.samolego.canta.data.community.CommunityPlan
+import io.github.samolego.canta.data.community.Conversation
+import io.github.samolego.canta.data.community.SocialRepository
 import io.github.samolego.canta.data.community.PackageRank
 import io.github.samolego.canta.data.community.AppNoteStore
 import io.github.samolego.canta.data.community.CommentOrder
@@ -126,6 +128,7 @@ import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.PlanDanmaku
 import io.github.samolego.canta.ui.component.PackageSearchField
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.PickConversationDialog
 import io.github.samolego.canta.ui.component.commentThreads
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CheckboxRow
@@ -224,8 +227,11 @@ fun PlanDetailScreen(
     onOpenApp: (String) -> Unit = {},
     /** Selects the plan's packages on the app list and goes there. */
     onUsePlan: (List<String>) -> Unit = {},
-    /** Shares this plan: copies its code to the clipboard. */
+    /** Shares this plan to the clipboard and, when provided, to a chat conversation. */
     onShare: (CommunityPlan) -> Unit = {},
+    social: SocialRepository? = null,
+    shareOwner: String = owner,
+    onSendShare: suspend (CommunityPlan, Conversation) -> Boolean = { _, _ -> false },
     /**
      * The comment this page was opened on, from the inbox: its thread is put first and opened, so
      * "somebody answered you" leads to the answer rather than to the top of the page.
@@ -268,6 +274,7 @@ fun PlanDetailScreen(
     var replyTo by remember { mutableStateOf<PlanComment?>(null) }
     /** The comment the delete confirmation is about. */
     var pendingDelete by remember { mutableStateOf<PlanComment?>(null) }
+    var sharing by remember { mutableStateOf(false) }
     /** Threads the reader opened with "展开 N 条回复", by their own key; see [threadKey]. */
     var expandedThreads by remember { mutableStateOf(setOf<Long>()) }
     /** How many answers each open thread shows; absent means the first batch. */
@@ -573,6 +580,21 @@ fun PlanDetailScreen(
         }
     }
 
+    if (sharing && social != null) {
+        val sharedPlan = plan
+        if (sharedPlan != null) {
+            PickConversationDialog(
+                repository = social,
+                owner = shareOwner,
+                title = "分享方案",
+                preview = sharedPlan.title,
+                doneHint = "已分享",
+                onPick = { target -> onSendShare(sharedPlan, target) },
+                onDismiss = { sharing = false },
+            )
+        }
+    }
+
     pendingDelete?.let { comment ->
         CantaDialog(
             onDismissRequest = { pendingDelete = null },
@@ -792,7 +814,7 @@ fun PlanDetailScreen(
                         }
                         // The share glyph, not the clipboard one: what the button does is hand the
                         // plan to somebody else, and only the mechanism is a copy.
-                        IconButton(onClick = { onShare(current) }, modifier = Modifier.size(32.dp)) {
+                        IconButton(onClick = { if (social != null) sharing = true else onShare(current) }, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 imageVector = Icons.Default.Share,
                                 contentDescription = "分享方案",
