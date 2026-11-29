@@ -6432,6 +6432,18 @@
   "target": "com.qualcomm.qti.workloadclassifier"
  },
  {
+  "author": "夜色时光",
+  "author_id": "16519",
+  "body": "如果你的设备小米视频已经卸载，请不要卸载媒体查看器，因为会导致视频，音乐，图片无法查看，当然，也有其他替代品。",
+  "created_at": "2026-11-29T11:45:57.472108+00:00",
+  "device_model": "Redmi K50",
+  "id": 885,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 2.0.10",
+  "target": "com.miui.mediaviewer"
+ },
+ {
   "author": "#10869",
   "author_id": "10869",
   "body": "我卸载了才几分钟，屏幕卡住什么都操作不了，黑屏然后出现软重启恢复模式，再查看，这个软件就安装回去了，下载不掉",

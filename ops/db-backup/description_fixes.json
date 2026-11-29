@@ -192,6 +192,30 @@
   "pkg": "com.hihonor.gtxdrivers"
  },
  {
+  "agrees": 1,
+  "applied": false,
+  "author": "夜色时光",
+  "author_id": "16519",
+  "body": "媒体查看器是一款可以查看视频，图片，音乐的查看器，为什么会有这个组件？\n因为小米视频卸载之后，就是它来接替播放视频文件。当然，也可以卸载，设备不会变砖。但是你需要找一个其他三方软件的播放器，否则你设备内的文件无法查看",
+  "created_at": "2026-11-29T11:48:34.37486+00:00",
+  "disagrees": 0,
+  "id": 26,
+  "note": "",
+  "pkg": "com.miui.mediaviewer"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "ABYSS",
+  "author_id": "16785",
+  "body": "管理游戏超分辨率和滤镜等功能的游戏助手扩展组件。",
+  "created_at": "2026-11-29T11:53:25.263977+00:00",
+  "disagrees": 0,
+  "id": 27,
+  "note": "",
+  "pkg": "com.oplus.colorx"
+ },
+ {
   "agrees": 50,
   "applied": true,
   "author": "开发者",
