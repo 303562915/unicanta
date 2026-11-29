@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -66,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -146,10 +148,10 @@ import org.jetbrains.compose.resources.stringResource
 private val PACKAGE_ICON = 34.dp
 
 /**
- * The filter's place in the list: the header is 0, the packages' section title is 1, and the field
- * follows it. Opening the filter scrolls to this index.
+ * The hero is first, followed by the packages' section title and its optional search field.
  */
-private const val PACKAGE_FILTER_INDEX = 2
+private const val PACKAGE_SECTION_INDEX = 1
+private const val PACKAGE_FILTER_INDEX = PACKAGE_SECTION_INDEX + 1
 
 /**
  * 这一页的一屏快照，进程级存着（见 [ScreenCache]）：进来先把上一份画出来，网络回来再顶掉。
@@ -1066,7 +1068,9 @@ private fun PlanDetailContent(
     val flash = remember { Animatable(0f) }
     // 评论头之前可能有这几块：hero(1)、段标题(1)、包过滤框(0/1)、过滤没命中的那行(0/1)、包行。
     val filterMissed = needle.isNotEmpty() && ranked.isEmpty()
-    val commentSectionIndex = 2 + (if (searchOpen) 1 else 0) + (if (filterMissed) 1 else 0) + ranked.size
+    val commentSectionIndex = PACKAGE_FILTER_INDEX + (if (searchOpen) 1 else 0) +
+        (if (filterMissed) 1 else 0) + ranked.size
+    val scrollScope = rememberCoroutineScope()
     LaunchedEffect(anchorCommentId, threads, commentSectionIndex) {
         if (anchorCommentId <= 0L) return@LaunchedEffect
         if (!anchorOpened) {
@@ -1138,6 +1142,12 @@ private fun PlanDetailContent(
                 profile = profile,
                 onVote = onVote,
                 onUsePlan = onUsePlan,
+                onJumpToPackages = {
+                    scrollScope.launch { listState.animateScrollToItem(PACKAGE_SECTION_INDEX) }
+                },
+                onJumpToComments = {
+                    scrollScope.launch { listState.animateScrollToItem(commentSectionIndex) }
+                },
                 coverage = coverage,
                 onOpenUploader = onOpenUploader,
                 onEditNote = onEditNote,
@@ -1362,6 +1372,8 @@ private fun PlanHero(
     profile: DeviceProfile? = null,
     onVote: () -> Unit,
     onUsePlan: () -> Unit,
+    onJumpToPackages: () -> Unit,
+    onJumpToComments: () -> Unit,
     /** The other phones this package set was proven on, most-proven first; empty when unknown. */
     coverage: List<DeviceCoverage> = emptyList(),
     /** Opens this uploader's own page; null when there is no identity to open. */
@@ -1600,14 +1612,14 @@ private fun PlanHero(
                         label = stringResource(Res.string.plan_detail_stats_packages),
                         count = plan.packages.size,
                         color = colors.onPrimaryContainer,
-                        modifier = Modifier.padding(start = 8.dp),
+                        modifier = Modifier.planCountButton(onClick = onJumpToPackages),
                     )
                     PlanCount(
                         icon = Icons.Outlined.ChatBubbleOutline,
                         label = stringResource(Res.string.plan_detail_stats_comments),
                         count = plan.comments,
                         color = colors.onPrimaryContainer,
-                        modifier = Modifier.padding(start = 12.dp),
+                        modifier = Modifier.planCountButton(onClick = onJumpToComments),
                     )
                 }
             }
@@ -1724,19 +1736,42 @@ private fun PlanCount(
 
 @Composable
 private fun VoteAction(liked: Boolean, votes: Int, onVote: () -> Unit) {
+    val scale = remember { Animatable(1f) }
+    var animationRequest by remember { mutableIntStateOf(0) }
     val colors = MaterialTheme.colorScheme
+
+    LaunchedEffect(animationRequest) {
+        if (animationRequest == 0) return@LaunchedEffect
+        scale.snapTo(0.82f)
+        scale.animateTo(1.18f, spring(dampingRatio = 0.42f, stiffness = 760f))
+        scale.animateTo(1f, spring(dampingRatio = 0.58f, stiffness = 560f))
+    }
+
     PlanCount(
         icon = if (liked) Icons.Filled.ThumbUp else Icons.Outlined.OutlinedThumbUp,
         label = stringResource(Res.string.plan_detail_stats_votes),
         count = votes,
         color = if (liked) colors.primary else colors.onPrimaryContainer,
         modifier = Modifier
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+            }
             .clip(RoundedCornerShape(percent = 50))
-            .clickable(enabled = !liked, role = Role.Button, onClick = onVote)
+            .clickable(role = Role.Button) {
+                animationRequest++
+                if (!liked) onVote()
+            }
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .padding(horizontal = 8.dp),
     )
 }
+
+private fun Modifier.planCountButton(enabled: Boolean = true, onClick: () -> Unit): Modifier =
+    clip(RoundedCornerShape(percent = 50))
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+        .padding(horizontal = 8.dp)
 
 /** A small label: "测试", "重启验证", "我的方案". */
 @Composable
