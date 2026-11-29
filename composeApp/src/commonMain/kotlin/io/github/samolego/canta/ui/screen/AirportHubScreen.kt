@@ -31,8 +31,11 @@ import io.github.samolego.canta.util.IdentitySetup
  * 评论区、订阅链接全都各有一套；再塞第三格众筹，那一页就变成四个系统挤在一条分段控件上。
  * 搬出来之后，推荐页只回答「装什么应用」，这一页只回答「用哪家机场、跟谁合买」。
  *
- * 三格共用一份 [AirportTabState]：在排行榜投的一票，切回推荐那一格立刻是新票数；
+ * 三格共用一个 [AirportTabState]：在排行榜投的一票，切回推荐那一格立刻是新票数；
  * 从这一页点进详情页投的票，回来也是新的（详情页与这里拿的是同一个实例）。
+ *
+ * 第四格「价目」不读社区后端：它按价格 / 流量 / 周期筛一份随包发的第三方目录
+ * （[AirportPriceTab]），所以后端抽风时这一格照样能用。
  *
  * @param state 机场列表的跨页快照，由调用方持有（与机场详情页共用）。
  * @param onOpenAirport 点开一条机场：交给调用方导航到 [AirportDetailScreen]。
@@ -82,6 +85,7 @@ fun AirportHubScreen(
                         FlSegment("airport", "推荐"),
                         FlSegment("airport-vote", "投票"),
                         FlSegment("crowd", "众筹"),
+                        FlSegment("price", "价目"),
                     ),
                     selectedIndex = tab,
                     onSelect = { tab = it },
@@ -118,13 +122,19 @@ fun AirportHubScreen(
             )
 
             // 合买：另一条数据线（`CrowdAirport`），见 [AirportCrowdTab]。
-            else -> AirportCrowdTab(
+            2 -> AirportCrowdTab(
                 repository = repository,
                 platform = platform,
                 author = author,
                 authorId = authorId,
                 modifier = Modifier.fillMaxSize().padding(padding),
                 setupGate = setupGate,
+            )
+
+            // 价目：随包发的第三方目录，按价格 / 流量 / 周期筛（见 [AirportPriceTab]）。
+            else -> AirportPriceTab(
+                platform = platform,
+                modifier = Modifier.fillMaxSize().padding(padding),
             )
         }
     }
