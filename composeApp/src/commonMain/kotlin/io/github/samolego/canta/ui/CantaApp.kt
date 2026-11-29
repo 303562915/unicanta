@@ -1098,6 +1098,15 @@ private fun CantaNavigation(
                 )
             }
             composable(Screen.Main.route) {
+                // 应用列表「搜不到这个包」那一屏要上报时用的署名：与评论、方案同一份身份。
+                // 这里现取而不是从别处传：主界面是第一个页面，那时身份往往还没被读过一次。
+                var listAuthor by remember { mutableStateOf("") }
+                var listIdentity by remember { mutableStateOf("") }
+                LaunchedEffect(Unit) {
+                    listAuthor = DeviceIdentity.displayName(deps.settings)
+                    val identity = DeviceIdentity.current(deps.settings)
+                    listIdentity = identity.owner.ifEmpty { identity.token }
+                }
                 MainScreen(
                     handler = handler,
                     platform = platform,
@@ -1110,6 +1119,9 @@ private fun CantaNavigation(
                     closeApp = closeApp,
                     // 全选不再藏在「连点版本号」后面：它默认隐藏，勾了一个应用才出现（见 AppList）。
                     enableSelectAll = true,
+                    repository = communityRepository,
+                    author = listAuthor,
+                    authorId = listIdentity,
                 )
             }
             composable(route = Screen.Rules.route) {

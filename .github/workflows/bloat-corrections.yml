@@ -1,11 +1,16 @@
 name: 🛠️ Bloat corrections
 
-# 把「级别修正」合并进 `site/bloat/level_fixes.json`，之后手机从这份静态文件读到新级别。
+# 把「级别修正」与「用户上报的新包」合并进 `site/bloat/level_fixes.json`，之后手机从这份
+# 静态文件读到新级别、也读到总库里原本没有的那几个包。
 #
-# 两条来源，一个出口：
+# 三条来源，一个出口：
 #   1. **应用里提的提案 + 投票**（主路径）：客户端调 `level_fix_add` / `level_fix_vote` 写库，
 #      票数够了后端把那条标成 applied；本工作流把 applied 但还没下发的取出来合并进 JSON。
 #   2. **issue 表单**（兜底）：维护者核实后打 `level-fix-confirm` 标签，同样合并进 JSON。
+#   3. **用户上报的新包**：客户端调 `package_addition_add` / `package_addition_vote` 写库，
+#      位置在应用列表「搜不到这个包」那一屏（包被人删了、本机扫不到，总库里也没有）。
+#      票够了之后同样并进这份表 —— 客户端把「表里有、名单里没有」的包当成社区收录的条目画
+#      （见 `BloatOverrides.extrasMissingFrom`），所以不需要第二个下发源、也不需要多发请求。
 #
 # 约束（别改成"客户端直连数据库"）：修正表是**静态文件**。数据库那一侧是按请求数撑着的（Free 档
 # 426 MB，2026-11-25 三次全站白屏就是请求量压垮的，见 ops-notes/backend-incident-2026-11-25.md），
@@ -95,6 +100,42 @@ jobs:
           ROWS=$(echo "$RESP" | jq -c '[.[0].rows[]? | {id: .id, pkg: .pkg, removal: .removal, notes: .notes}]')
           echo "rows=$ROWS" >> "$GITHUB_OUTPUT"
 
+      # ---------------------------------------------------------------- 新增包那条腿
+      # 名单里没有、用户从应用里上报、票够了的包。与级别修正同一个出口（静态文件），
+      # 但落点是 `site/bloat/bloat_extra.json`：`bloat-list-sync.yml` 每周用上游名单覆盖
+      # bloat_list.json，再把 extra 里缺的补进去，所以写在这里的包不会被同步冲掉。
+      - name: 📦 Fetch approved new packages from the backend
+        id: additions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: axuhfogeovtsbxokqccf
+        run: |
+          set -euo pipefail
+          # package_addition_pending()：票够了、还没合并进 JSON 的那几条。
+          # 函数不存在（迁移还没推）时按"没有新包"跳过，不是错误。
+          SQL="select coalesce(public.package_addition_pending(), '[]'::jsonb) as rows"
+          set +e
+          RESP=$(printf '%s' "$SQL" | jq -Rs '{query: .}' | curl -sS --fail-with-body -X POST \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @- 2>&1)
+          CODE=$?
+          set -e
+          if [ "$CODE" -ne 0 ]; then
+            if echo "$RESP" | grep -q 'does not exist'; then
+              echo "::warning::数据库还没有 package_addition_pending()（迁移未推），本轮跳过新增包那条腿。"
+              echo "rows=[]" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::查 package_addition_pending() 失败：$RESP"
+            exit 1
+          fi
+          echo "--- pending additions ---"
+          echo "$RESP"
+          ROWS=$(echo "$RESP" | jq -c '[.[0].rows[]? | {id: .id, pkg: .pkg, name: .name, removal: .removal, notes: .notes, author: .author, device: .device}]')
+          echo "rows=$ROWS" >> "$GITHUB_OUTPUT"
+
       # ---------------------------------------------------------------- issue 那条腿
       - name: 📥 Read the issue (if any)
         id: read
@@ -166,6 +207,7 @@ jobs:
         env:
           ISSUE: ${{ github.event.issue.number || inputs.issue }}
           VOTE_ROWS: ${{ steps.votes.outputs.rows }}
+          ADDITION_ROWS: ${{ steps.additions.outputs.rows }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -176,6 +218,7 @@ jobs:
           packages = data.setdefault('packages', {})
           allowed = {'Recommended', 'Advanced', 'Expert', 'Unsafe', 'System'}
           published_ids = []
+          published_addition_ids = []
           merged_any = False
 
           # ---- 投票通过的（数据库那条腿）
@@ -223,19 +266,64 @@ jobs:
               merged_any = True
               print(f'merged by issue: {pkg} -> {entry_in["proposed"]}')
 
+          # ---- 新增包那条腿：**也写进 level_fixes.json**。
+          #      为什么不写 bloat_extra.json：那张表要等 bloat-list-sync 每周并进名单，而这条链路
+          #      （后端票够了 → 静态文件 → 手机下一次核对）本来就走 level_fixes.json。客户端把
+          #      「修正表里有、名单里没有」的包当成社区收录的条目画出来（见 BloatOverrides /
+          #      withOverrides），所以一份文件就够，不需要第二个源、也不需要多一次联网。
+          additions = json.loads(os.environ.get('ADDITION_ROWS') or '[]')
+          list_data = json.load(open(os.environ['LIST'], encoding='utf-8'))
+          for row in additions:
+              pkg = (row.get('pkg') or '').strip()
+              removal = (row.get('removal') or '').strip()
+              if not pkg or removal not in allowed:
+                  print(f'::warning::跳过不合法的新增包：{row}')
+                  continue
+              if pkg in list_data:
+                  # 名单里已经有这个包了：上报本身没有意义，只把它标成已处理。
+                  print(f'skipped (already in the bloat list): {pkg}')
+                  if row.get('id'):
+                      published_addition_ids.append(int(row['id']))
+                  continue
+              existing = packages.get(pkg)
+              if existing and existing.get('source') == 'maintainer':
+                  print(f'::warning::{pkg} 是我们自己写下的一条，上报不覆盖它')
+                  if row.get('id'):
+                      published_addition_ids.append(int(row['id']))
+                  continue
+              name = (row.get('name') or '').strip() or pkg
+              why = (row.get('notes') or '').strip()
+              who = (row.get('author') or '').strip() or 'anonymous'
+              device = (row.get('device') or '').strip()
+              note = name if not why else f'{name}：{why}'
+              tails = [x for x in (device, f'社区上报 by {who}') if x]
+              if tails:
+                  note += '（' + '；'.join(tails) + '）'
+              packages[pkg] = {
+                  'removal': removal,
+                  'source': 'community',
+                  'issue': 0,
+                  'notes': {'zh': note, 'en': note},
+              }
+              if row.get('id'):
+                  published_addition_ids.append(int(row['id']))
+              merged_any = True
+              print(f'added by report: {pkg} -> {removal}')
+
           # 一条都没合并就别动文件。以前 version/updated 是无条件改的，于是"没有新修正"也会
           # 产生一个只把 version 加一的提交（012e1ed 就是这样），`git diff --cached --quiet`
           # 那个"没变化就不提交"的闸门永远不生效。
-          if not merged_any:
-              print('没有任何新修正，文件保持原样。')
-              sys.exit(0)
-
-          data['version'] = int(data.get('version', 1)) + 1
-          data['updated'] = datetime.date.today().isoformat()
-          json.dump(data, open(path, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
-          open(path, 'a', encoding='utf-8').write('\n')
-          if published_ids:
-              open('/tmp/published_ids.json', 'w').write(json.dumps(published_ids))
+          if merged_any:
+              data['version'] = int(data.get('version', 1)) + 1
+              data['updated'] = datetime.date.today().isoformat()
+              json.dump(data, open(path, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+              open(path, 'a', encoding='utf-8').write('\n')
+              if published_ids:
+                  open('/tmp/published_ids.json', 'w').write(json.dumps(published_ids))
+          else:
+              print('没有任何新修正，level_fixes.json 保持原样。')
+          if published_addition_ids:
+              open('/tmp/published_addition_ids.json', 'w').write(json.dumps(published_addition_ids))
           PY
 
       - name: 🚀 Commit & push
@@ -246,10 +334,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$TARGET"
           if git diff --cached --quiet; then
-            echo "修正表没变化，不提交。"
+            echo "修正表（含用户上报的新包）没变化，不提交。"
             exit 0
           fi
-          git commit -m "fix(bloat): 合并级别修正（投票通过的与 issue 确认的）"
+          git commit -m "fix(bloat): 合并级别修正与用户上报的新包（投票通过的与 issue 确认的）"
           git push origin HEAD:master
 
       - name: ✅ Mark them published
@@ -260,13 +348,30 @@ jobs:
         run: |
           set -euo pipefail
           IDS=$(cat /tmp/published_ids.json)
-          SQL="select public.level_fix_mark_published('$IDS'::bigint[]) as marked"
+          # 用 json 数组转 bigint[]，不吃 array literal 的格式（'[1,2]' 不是合法写法）。
+          SQL="select public.level_fix_mark_published(array(select jsonb_array_elements_text('$IDS'::jsonb)::bigint)) as marked"
           printf '%s' "$SQL" | jq -Rs '{query: .}' | curl -fsS --fail-with-body -X POST \
             "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             -H "Content-Type: application/json" \
             --data-binary @-
           echo "marked published: $IDS"
+
+      - name: ✅ Mark the new packages published
+        if: ${{ !inputs.dry_run && hashFiles('/tmp/published_addition_ids.json') != '' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: axuhfogeovtsbxokqccf
+        run: |
+          set -euo pipefail
+          IDS=$(cat /tmp/published_addition_ids.json)
+          SQL="select public.package_addition_mark_published(array(select jsonb_array_elements_text('$IDS'::jsonb)::bigint)) as marked"
+          printf '%s' "$SQL" | jq -Rs '{query: .}' | curl -fsS --fail-with-body -X POST \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @-
+          echo "marked published additions: $IDS"
 
       - name: 💬 Tell the reporter
         if: always() && github.event.issue.number

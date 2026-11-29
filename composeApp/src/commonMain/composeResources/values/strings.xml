@@ -737,4 +737,16 @@
     <string name="package_name_copied">Package name copied</string>
     <string name="settings_group_language">Language</string>
     <string name="language_system">Follow system</string>
+    <string name="package_report_entry">Report “%1$s” to the library</string>
+    <string name="package_open_in_library">Open it in the library</string>
+    <string name="package_report_title">Report a package</string>
+    <string name="package_report_hint">For a package that is not on this phone and not in the library — for example one somebody removed by mistake. Enough agreements and it enters the library, so every phone can look it up.</string>
+    <string name="package_report_pkg_label">Package name</string>
+    <string name="package_report_name_label">What it is</string>
+    <string name="package_report_level_label">Suggested level</string>
+    <string name="package_report_notes_label">Why it belongs in the library</string>
+    <string name="package_report_submit">Submit</string>
+    <string name="package_report_submitting">Submitting</string>
+    <string name="package_report_ok">Submitted. %1$d more agreements and it enters the library.</string>
+    <string name="package_report_already">Already in the library.</string>
 </resources>

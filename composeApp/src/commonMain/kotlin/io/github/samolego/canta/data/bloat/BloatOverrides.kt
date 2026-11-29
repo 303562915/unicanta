@@ -106,6 +106,32 @@ class BloatOverrides(
         return data.copy(description = description, badgeInfo = badge, translated = true)
     }
 
+    /**
+     * 修正表里有、名单里没有的那些包，按 [BloatData] 拼好。
+     *
+     * 为什么需要：**用户上报进总库的包**就是从这里下发的（见 `bloat-corrections.yml` 里
+     * `package_addition` 那条腿）。它本来就不在上游名单里，没有"上游条目"可以叠——只按
+     * [apply] 那样逐条改已有的包，那条修正落在 map 上无处可去，界面上仍然搜不到这个包。
+     * 所以这一类要能"从表里长出一条来"：级别取表里的，说明取表里的 notes。
+     *
+     * [known] 是名单里已经有的包名；这些交给 [apply]，这里不重复造。
+     */
+    fun extrasMissingFrom(known: Set<String>): Map<String, BloatData> {
+        if (size == 0) return emptyMap()
+        var built: MutableMap<String, BloatData>? = null
+        table.packages.forEach { (pkg, entry) ->
+            if (pkg in known) return@forEach
+            val badge = AppBadgeInfo.byNameIgnoreCaseOrNull(entry.removal)
+            val note = entry.notes[language]?.takeIf { it.isNotBlank() }
+                ?: entry.notes["en"]?.takeIf { it.isNotBlank() }
+            // 级别和说明都没有的一条画不出任何东西：当作没有这条。
+            if (badge == null && note == null) return@forEach
+            (built ?: LinkedHashMap<String, BloatData>().also { built = it })[pkg] =
+                BloatData(description = note, badgeInfo = badge, translated = note != null)
+        }
+        return built ?: emptyMap()
+    }
+
     companion object {
         /** Path of the corrections under `composeResources`. */
         const val RESOURCE_PATH = "files/bloat_overrides.json"
@@ -164,6 +190,10 @@ internal fun Map<String, BloatData>.withOverrides(overrides: BloatOverrides): Ma
             patched
         }
     }
+    // 表里有、名单里没有的包（用户上报进总库的那些）在这里长出来。它们多半也不在这台手机上，
+    // 于是不会出现在应用列表里——但详情页与本机装了它的手机都能读到这一条。
+    val extras = overrides.extrasMissingFrom(keys)
     // Most packages are not in the table: hand back the original map instead of a copy of it.
-    return if (replaced) out else this
+    if (!replaced && extras.isEmpty()) return this
+    return if (extras.isEmpty()) out else out + extras
 }

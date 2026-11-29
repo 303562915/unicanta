@@ -1502,6 +1502,22 @@ class PlanRepository(
         )
     }.getOrNull()
 
+    // ---------------------------------------------------------------- 总库上报（新增包）
+
+    /**
+     * 上报一个总库里没有的包（`package_addition_add`）。
+     *
+     * [body] 由 [PackageAdditionsRepository] 拼，这里只转发：那一路的参数（包名、名字、档位、
+     * 说明、机型、署名、凭据）与别处不同，塞进这个仓储签名只会更长。
+     */
+    suspend fun addPackageAddition(body: String): String? = rpc("package_addition_add", body)
+
+    /** 给一条新增包上报投票（`package_addition_vote`），返回投完之后的整份状态。 */
+    suspend fun votePackageAddition(body: String): String? = rpc("package_addition_vote", body)
+
+    /** 这个包在总库里有没有档案（`package_addition_get`）；null 表示没有，或者这次没问到。 */
+    suspend fun packageAddition(body: String): String? = rpc("package_addition_get", body)
+
     // ---------------------------------------------------------------- comments
 
     /**

@@ -677,4 +677,16 @@
     <string name="package_name_copied">包名已复制</string>
     <string name="settings_group_language">语言</string>
     <string name="language_system">跟随系统</string>
+    <string name="package_report_entry">把「%1$s」上报到总库</string>
+    <string name="package_open_in_library">在总库里查看</string>
+    <string name="package_report_title">上报一个包</string>
+    <string name="package_report_hint">给一个本机没有、总库里也没有的包用——比如有人误删之后重启，它就不在机器上了。认同票凑够之后它会进总库，所有手机都能查到它是什么。</string>
+    <string name="package_report_pkg_label">包名</string>
+    <string name="package_report_name_label">它是什么</string>
+    <string name="package_report_level_label">建议档位</string>
+    <string name="package_report_notes_label">为什么该收进总库</string>
+    <string name="package_report_submit">提交</string>
+    <string name="package_report_submitting">提交中</string>
+    <string name="package_report_ok">已提交。还需 %1$d 个认同就进总库。</string>
+    <string name="package_report_already">已经在总库里了。</string>
 </resources>

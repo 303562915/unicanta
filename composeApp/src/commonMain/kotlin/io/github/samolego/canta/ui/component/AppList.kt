@@ -27,16 +27,23 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.community.LevelFixResult
+import io.github.samolego.canta.data.community.PackageAdditionsRepository
+import io.github.samolego.canta.data.community.PlanRepository
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
@@ -48,12 +55,16 @@ import io.github.samolego.canta.generated.resources.loading_badges
 import io.github.samolego.canta.generated.resources.no_apps_found
 import io.github.samolego.canta.generated.resources.num_selected_apps
 import io.github.samolego.canta.generated.resources.package_name_copied
+import io.github.samolego.canta.generated.resources.package_report_already
+import io.github.samolego.canta.generated.resources.package_report_ok
 import io.github.samolego.canta.generated.resources.select_all
 import io.github.samolego.canta.generated.resources.selected_apps
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.ui.dialog.AppInfoDialog
+import io.github.samolego.canta.ui.dialog.PackageMissingHint
+import io.github.samolego.canta.ui.dialog.PackageReportDialog
 import io.github.samolego.canta.ui.fl.FlProgressBar
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
@@ -90,6 +101,16 @@ fun AppList(
      * 那时点一下还是弹 [AppInfoDialog]。
      */
     onOpenAppPage: (String) -> Unit = {},
+    /**
+     * 社区仓储：只在「搜不到」那一屏用到（把一个总库里没有的包上报进去）。
+     *
+     * null = 这个调用点接不上后端（测试、或社区功能整体关掉），那一屏就照旧只写一行「没有找到」。
+     */
+    repository: PlanRepository? = null,
+    /** 上报时署谁的名字，与评论、方案同一份身份。 */
+    author: String = "",
+    /** 身份号：上报的票记在它名下，一人一包一票靠它。 */
+    authorId: String = "",
 ) {
     var showAppDialog by remember { mutableStateOf<AppInfo?>(null) }
 
@@ -109,6 +130,20 @@ fun AppList(
     }
 
     val appList by remember { derivedStateOf { appListModel.appList.filter(appType::matches) } }
+
+    // ---- 搜不到时上报一个「总库里没有的包」
+    //
+    // 这一屏是唯一知道"用户想找一个包、而本机没有它"的地方：搜索框里有字、列表是空的。
+    // 正好也是上报的入口该出现的地方 —— 让人再去别处找入口，他根本不知道该去哪找。
+    val scope = rememberCoroutineScope()
+    val additions = remember(repository) { repository?.let { PackageAdditionsRepository(it) } }
+    var showReport by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
+    var reportError by remember { mutableStateOf<String?>(null) }
+    var deviceLabel by remember { mutableStateOf("") }
+    LaunchedEffect(handler) {
+        deviceLabel = runCatching { handler.deviceProfile()?.shortLabel() }.getOrNull().orEmpty()
+    }
     val selectedAppList by remember { derivedStateOf { appListModel.selectedAppsSorted.filter(appType::matches) } }
     /** The list is showing removals, so "Canta never touched this" is only a question here. */
     fun neverInstalled(app: AppInfo): Boolean =
@@ -129,6 +164,60 @@ fun AppList(
                 handler = handler,
                 onDismiss = { showAppDialog = null },
             )
+        }
+
+        // 上报一张「总库里没有的包」的表。仓储为 null 时这块整段不画（见参数注释）。
+        if (showReport) {
+            val current = additions
+            if (current != null) {
+                PackageReportDialog(
+                    initialPackage = appListModel.searchQuery.trim(),
+                    deviceLabel = deviceLabel,
+                    submitting = reporting,
+                    error = reportError,
+                    onDismiss = {
+                        if (!reporting) {
+                            showReport = false
+                            reportError = null
+                        }
+                    },
+                    onSubmit = { pkg, name, removal, notes ->
+                        reporting = true
+                        reportError = null
+                        scope.launch {
+                            val result = current.report(
+                                pkg = pkg,
+                                name = name,
+                                // 对话框里存的是枚举名，后端与名单要的是 `Recommended` 这套写法。
+                                removal = AppBadgeInfo.entries
+                                    .firstOrNull { it.name == removal }?.listName ?: removal,
+                                notes = notes,
+                                device = deviceLabel,
+                                author = author,
+                                authorId = authorId,
+                            )
+                            when (result) {
+                                is LevelFixResult.Ok -> {
+                                    showReport = false
+                                    val value = result.value
+                                    platform.showMessage(
+                                        if (value.published) {
+                                            getString(Res.string.package_report_already)
+                                        } else {
+                                            getString(
+                                                Res.string.package_report_ok,
+                                                (value.needed - value.agrees).coerceAtLeast(0),
+                                            )
+                                        }
+                                    )
+                                }
+                                is LevelFixResult.Failed -> reportError = result.reason
+                            }
+                            reporting = false
+                        }
+                    },
+                )
+            }
         }
 
         // Said before the list, not after a search that finds nothing: a list that is missing two
@@ -282,7 +371,26 @@ fun AppList(
                         .fillMaxWidth()
                         .fillMaxHeight(),
                     contentAlignment = Alignment.Center
-                ) { Text(stringResource(Res.string.no_apps_found)) }
+                ) {
+                    // 搜索框里有字而列表一条都没有 = 这台机器上没有这个包。这时给出的不是「再试
+                    // 一次」，而是「把它报给总库」：包被人删掉之后本机就扫不到它，上游名单也未必
+                    // 收过它，两边都没有的时候，能查/能删的唯一办法就是有人先把它写进库里。
+                    if (additions != null && appListModel.searchQuery.isNotBlank()) {
+                        PackageMissingHint(
+                            query = appListModel.searchQuery.trim(),
+                            onReport = {
+                                reportError = null
+                                showReport = true
+                            },
+                            // 总库认识这个包时，直接打开它那一页：说明、级别、别人的投票都在那里。
+                            // 详情页本来就带 fallback（本机没有包时用总库那条画），所以这一下不会
+                            // 打开一页空白。
+                            onOpen = { onOpenAppPage(appListModel.searchQuery.trim()) },
+                        )
+                    } else {
+                        Text(stringResource(Res.string.no_apps_found))
+                    }
+                }
             }
         }
     }

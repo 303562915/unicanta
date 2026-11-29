@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.history.OperationKind
 import io.github.samolego.canta.data.history.OperationLogStore
 import io.github.samolego.canta.data.history.RestoreMode
@@ -91,6 +92,16 @@ fun MainScreen(
     navigateToPage: (route: String) -> Unit,
     closeApp: () -> Unit,
     enableSelectAll: Boolean,
+    /**
+     * 社区仓储：只给应用列表「搜不到」那一屏用（把一个总库里没有的包上报进去）。
+     *
+     * null = 这个调用点接不上后端，那一屏就照旧只写「没有找到」。
+     */
+    repository: PlanRepository? = null,
+    /** 上报署谁的名字，与评论、方案同一份身份。 */
+    author: String = "",
+    /** 身份号：上报的票记在它名下。 */
+    authorId: String = "",
 ) {
     // Reversing a record runs on the page's own scope: the dialog is already closed by then.
     val reverseScope = rememberCoroutineScope()
@@ -244,6 +255,10 @@ fun MainScreen(
                             onOpenAppPage = { packageName ->
                                 navigateToPage(Screen.AppDetail.routeForApp(packageName))
                             },
+                            // 「搜不到这个包」那一屏的上报入口：仓储、名字、身份号一起交下去。
+                            repository = repository,
+                            author = author,
+                            authorId = authorId,
                         )
                     }
                 }
