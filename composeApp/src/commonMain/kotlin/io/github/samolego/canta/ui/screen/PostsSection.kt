@@ -36,6 +36,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.BasicTextField
@@ -134,7 +135,6 @@ import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
@@ -941,7 +941,6 @@ private fun PostsFab(
     onToggle: () -> Unit,
     onNewPost: () -> Unit,
     onDrafts: () -> Unit,
-    onRefresh: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     // 展开进度：0 = 收起（圆 + primaryContainer），1 = 展开（方形继续用 primary）。
@@ -982,12 +981,8 @@ private fun PostsFab(
         verticalArrangement = if (open) Arrangement.spacedBy(4.dp) else Arrangement.Top,
     ) {
         // 弹出：每项从 0.2 缩放到 1 并淡入，收起时反向（`m3e_fab_menu.dart` 的 `_buildItem`）。
-        FabAction(
-            visible = open,
-            icon = Icons.Rounded.Refresh,
-            label = "刷新",
-            onClick = onRefresh,
-        )
+        // 「刷新」那一项已经删掉：列表本身支持下拉刷新，FAB 里再放一颗只是把
+        // "写"这个主动作挤远一格。剩下的两项都是写作入口。
         if (canWrite) {
             // 顺序照 `M3eFabMenu`：离 FAB 最近的是"写新帖"（主动作），草稿在它上面一格。
             FabAction(
@@ -2271,13 +2266,6 @@ internal fun PostsScreen(
                         onDrafts = {
                             fabOpen = false
                             draftList.firstOrNull()?.let { startCompose(it) }
-                        },
-                        onRefresh = {
-                            fabOpen = false
-                            if (!refreshing) {
-                                refreshing = true
-                                reloadKey++
-                            }
                         },
                     )
                 }
@@ -3921,6 +3909,20 @@ private fun PostThreadPane(
     }
 
     /**
+     * 当前视口所在的**楼层号**（1 起，含主楼），底栏那个「12 / 208 层」读它。
+     *
+     * 与 [visibleFloorId] 分开一层而不是直接在底栏里算：底栏是常驻的 56dp，
+     * 让它自己去扫 `comments` 就等于每次滚动都重建整条底栏；这里多一层 `derivedStateOf`，
+     * 只有"跨过一层楼"才算出一个新数字。
+     */
+    val visibleFloorNumber: State<Int> = remember(visibleFloorId, comments) {
+        derivedStateOf {
+            val id = visibleFloorId.value
+            if (id == 0L) 1 else comments.indexOfFirst { it.id == id }.let { if (it < 0) 1 else it + 2 }
+        }
+    }
+
+    /**
      * 参与者名单的数据：`comments` 按 [authorKeyOf] 分组，**层数降序、同层数按首次出现先后**。
      *
      * 为什么复用 [authorKeyOf] 而不是在这里再写一遍 `authorId.ifBlank { author }`：名单里
@@ -4734,6 +4736,15 @@ private fun PostThreadPane(
                 locked = shown.locked,
                 // 认不出身份的人写不了回帖，胶囊文字换成"登录后参与讨论"而不是点了才报错。
                 enabled = authorId.isNotBlank(),
+                // 楼层提示与横拖定位：数字由上层那个 `derivedStateOf` 提供（只跨层才变），
+                // 拖动时按目标楼层直接 `scrollToItem` —— 与「跳到第几楼」「回复 #N」同一个落位口径。
+                currentFloor = visibleFloorNumber,
+                totalFloors = comments.size + 1,
+                onScrubToFloor = { target ->
+                    val replyIndex = (target - 2).coerceIn(0, (comments.size - 1).coerceAtLeast(0))
+                    val itemIndex = if (target <= 1) 1 else FLOORS_FIRST + replyIndex
+                    scope.launch { listState.scrollToItem(itemIndex) }
+                },
                 // 胶囊上那句「回复 #N · 名字」：楼层号 = 它在 `comments` 里的位置 + 2（主楼是 #1）。
                 // 按 **id** 找而不是记住 index：列表会被刷新换血，index 在两次刷新之间可能已经变了，
                 // 存 id 就永远对得上正确的那一层。找不到（比如这一楼刚被别人删掉）就退回只写名字，
@@ -7745,6 +7756,12 @@ private fun NestedRepliesList(
 private fun ReplyBar(
     saved: Boolean,
     onToggleSave: (() -> Unit)?,
+    /** 当前视口所在楼层（1 起，含主楼），由上层用 `derivedStateOf` 算好。 */
+    currentFloor: State<Int>,
+    /** 总层数（含主楼）。 */
+    totalFloors: Int,
+    /** 横拖定位：目标楼层（1 起）。 */
+    onScrubToFloor: (Int) -> Unit,
     reply: String,
     busy: Boolean,
     locked: Boolean,
@@ -7849,9 +7866,14 @@ private fun ReplyBar(
                 )
             }
 
-            // 底栏右侧只有一颗收藏书签。「12 / 208」那块楼层计数已经撤掉：
-            // 它是开发时用的位置读数，对读者没有用处（底下一行小字写着两个数字，还得自己想
-            // "200 是什么"），而目录入口顶栏「更多 → 目录」里本来就有，不需要第二处。
+            // 楼层提示「12 / 208 层」：**我只在末尾加了「层」字**，让人一眼知道那两个数在说什么。
+            // 它同时是 fluxdo 那条底栏手势的落点：**横向拖动这块数字可以逐层定位**
+            //（见 [FloorScrubber]），所以不再是一块纯显示的小字。
+            FloorScrubber(
+                currentFloor = currentFloor,
+                totalFloors = totalFloors,
+                onScrubToFloor = onScrubToFloor,
+            )
             if (onToggleSave != null) {
                 androidx.compose.material3.IconButton(onClick = { onToggleSave() }, modifier = Modifier.size(40.dp)) {
                     Icon(
@@ -7875,6 +7897,65 @@ private fun ReplyBar(
                 onOpenChange(false)
             },
             onDismiss = { onOpenChange(false) },
+        )
+    }
+}
+
+/**
+ * 底栏右侧的楼层提示「12 / 208 层」，同时是**横向拖动定位**的手势面。
+ *
+ * 数值与位置照 fluxdo `topic_bottom_bar.dart:243-313`：底栏里 `Expanded(回复入口)` 之后紧跟
+ * 楼层计数；那边整条栏还挂着一层 `TopicBarGestures`，横向拖动就在楼层之间扫、
+ * 拖到哪层就滚到哪层（`_scrubTarget` / `TopicScrubTracker`）。这里只移植其中
+ * **最常用的一条**：横拖定位。长按扇形菜单、上滑快捷动作要配一整套可配置动作表，
+ * 属于另一件事。
+ *
+ * 实现上的取舍：
+ *  - 拖动**按比例**换算，不是"拖动多少像素翻多少层"：200 层时后者要么太灵、要么拖到底也走不完。
+ *  - 每跨过一层才回调一次（`target != currentFloor.value`），不是每帧都滚 —— 否则一帧几十次
+ *    `scrollToItem` 会把列表拖到卡死。
+ *  - 松手不回弹、不重新定位：位置已经由拖动过程滚过去了，松手再滚一次只会抖一下。
+ *
+ * 「层」这个字是本仓加的：原来只写两个数字，读者看不出那是"第几层 / 共几层"。
+ */
+@Composable
+private fun FloorScrubber(
+    currentFloor: State<Int>,
+    totalFloors: Int,
+    onScrubToFloor: (Int) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val floor by currentFloor
+    val span = (totalFloors - 1).coerceAtLeast(1)
+    Box(
+        modifier = Modifier
+            .height(56.dp)
+            .width(84.dp)
+            .pointerInput(totalFloors) {
+                var startFraction = 0f
+                var accum = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        startFraction = ((currentFloor.value - 1).toFloat() / span).coerceIn(0f, 1f)
+                        accum = 0f
+                    },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        accum += dragAmount
+                        val barWidth = size.width.toFloat().coerceAtLeast(1f)
+                        val fraction = (startFraction + accum / barWidth).coerceIn(0f, 1f)
+                        val target = (fraction * span).roundToInt() + 1
+                        if (target != currentFloor.value) onScrubToFloor(target)
+                    },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "$floor / $totalFloors 层",
+            style = MaterialTheme.typography.labelSmall,
+            color = scheme.onSurfaceVariant,
+            maxLines = 1,
         )
     }
 }
