@@ -225,6 +225,7 @@ import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.cache.stableMerge
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.CommunityPost
+import io.github.samolego.canta.data.community.PostBoost
 import io.github.samolego.canta.data.community.PostComment
 import io.github.samolego.canta.data.community.PostDraft
 import io.github.samolego.canta.data.community.PostDraftStore
@@ -305,6 +306,14 @@ private const val POST_BODY_LIMIT = 8000
  * `FLOORS_FIRST + i`，与跨天分隔的条数无关。哪天往楼层前面再插一项，改这个数就行。
  */
 private const val FLOORS_FIRST = 3
+
+/**
+ * 一条 boost 最多几个字。
+ *
+ * 16 是 fluxdo 那边的口径（`boost_input.dart:57` 的 `_maxVisibleLength = 16`）：超过就不是
+ * "补一句"而是"回一帖"了，那边也是超过就转成回复。本仓在输入框里直接截断到这个数。
+ */
+private const val BOOST_LIMIT = 16
 
 /**
  * 「上次读到哪一屏」停手多久才写一次盘（毫秒）。
@@ -1191,6 +1200,8 @@ internal fun PostsScreen(
     var reloadKey by remember { mutableIntStateOf(0) }
     /** 正在进行的那一件事：`like:7` / `reply:7` / `delete:7`。 */
     var busyKey by remember { mutableStateOf<String?>(null) }
+    /** 正在发 boost：与 [busyKey] 分开，它只挡 boost 输入框那颗提交钮。 */
+    var boostBusy by remember { mutableStateOf(false) }
     /**
      * 已读 / 收藏变了就 +1。
      *
@@ -1773,8 +1784,31 @@ internal fun PostsScreen(
         }
     }
 
-    val sendReply: () -> Unit = send@{
-        val current = store ?: return@send
+    /**
+     * 发一条 boost（微反应气泡）：一句话，十几个字以内。
+     *
+     * 与点赞同一个落点：成功后 `reloadKey++` 让详情重新拉一遍（boost 在后端是独立一行，
+     * 本地不拼一份假数据），失败把后端那句理由原样弹出来。
+     */
+    val sendBoost: (String) -> Unit = boost@{ body ->
+        val current = store ?: return@boost
+        val open = thread?.post ?: return@boost
+        val text = body.trim()
+        if (text.isEmpty() || boostBusy) return@boost
+        boostBusy = true
+        scope.launch {
+            val ok = current.boost(open.id, text, author)
+            boostBusy = false
+            if (ok) {
+                reloadKey++
+                platform.showMessage("已 boost")
+            } else {
+                platform.showMessage(current.reason ?: "boost 没发出去：检查一下网络")
+            }
+        }
+    }
+
+    val sendReply: () -> Unit = send@{        val current = store ?: return@send
         val text = reply.trim()
         if (text.isEmpty() || busyKey != null || openId <= 0L) return@send
         busyKey = "reply:$openId"
@@ -2287,6 +2321,10 @@ internal fun PostsScreen(
                 // 它才拿着 `listState` —— 与目录面板、帖内搜索同一个理由（那一层拿得到状态才动）。
                 positions = positions,
                 saved = reads?.isSaved(openId) == true,
+                // Boost 气泡：跟详情一起回来（`PostStore.get` 顺手拉一次 `post_boosts_for`）。
+                boosts = thread?.boosts.orEmpty(),
+                boostBusy = boostBusy,
+                onBoost = sendBoost,
                 // 续读条只在「打开之前确实有新的回帖」时才出现（见 [resumeUnread]）；
                 // `null`（还没问过）与 `false` 都是"不出现"——没有未读时那一格一个组合项都不建。
                 resumeUnread = resumeUnread == true,
@@ -3595,6 +3633,12 @@ private fun PostThreadPane(
     onSend: () -> Unit,
     onToggleLike: () -> Unit,
     onToggleSave: () -> Unit,
+    /** 帖子下面的 boost 气泡（见 [PostBoost]）。老后端没有这张表时是空表。 */
+    boosts: List<PostBoost> = emptyList(),
+    /** 正在发 boost：挡住输入框里那颗提交钮，避免连点发两条。 */
+    boostBusy: Boolean = false,
+    /** 发一条 boost；正文已在 [PostsScreen] 里 trim 过一遍。 */
+    onBoost: (String) -> Unit = {},
     onQuote: (PostComment) -> Unit,
     onCopy: () -> Unit,
     /**
@@ -3662,6 +3706,8 @@ private fun PostThreadPane(
     // （fluxdo `post_action_bar.dart:270` 的 `leftButton` 就是那颗回复胶囊）：
     // 两处各自 remember 一份，就会出现"点了胶囊、底下的面板没反应"。
     var composerOpen by remember { mutableStateOf(false) }
+    /** boost 输入对话框开着没有。换帖时收起（与 `composerOpen` 同一个理由）。 */
+    var boostDialogOpen by remember(post?.id) { mutableStateOf(false) }
     // 换到另一条帖子时把面板收掉：`remember` 会跟着这个 composable 活到下一次换帖，
     // 不清的话从 A 帖的面板"穿"到 B 帖上，人会以为自己刚才在 B 里写了什么。
     LaunchedEffect(post?.id) { composerOpen = false }
@@ -4345,6 +4391,17 @@ private fun PostThreadPane(
                                             })
                                         }
                                     }
+                                    // Boost 气泡：动作行下面一排"头像 + 一句话"，末尾一颗「＋ boost」。
+                                    // 一条都没有、也写不了的时候整块不建 —— 高度与没有这个功能时一样。
+                                    if (boosts.isNotEmpty() || (authorId.isNotBlank() && !shown.locked)) {
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        BoostRow(
+                                            boosts = boosts,
+                                            canAdd = authorId.isNotBlank() && !shown.locked,
+                                            busy = boostBusy,
+                                            onAdd = { boostDialogOpen = true },
+                                        )
+                                    }
                                 }
                             },
                         )
@@ -4765,6 +4822,19 @@ private fun PostThreadPane(
                 onChange = onReplyChange,
                 onSend = onSend,
             )
+
+            // boost 输入框：一句话，十几个字。发出去了由上层 `reloadKey++` 重新拉一遍，
+            // 这里不等结果就关掉（失败理由走 toast，和点赞/回帖同一条路）。
+            if (boostDialogOpen) {
+                BoostDialog(
+                    busy = boostBusy,
+                    onDismiss = { boostDialogOpen = false },
+                    onSubmit = { text ->
+                        boostDialogOpen = false
+                        onBoost(text)
+                    },
+                )
+            }
 
             // ---- 目录面板（[PostTocSheet]）----
             //
@@ -7898,6 +7968,141 @@ private fun ReplyBar(
             },
             onDismiss = { onOpenChange(false) },
         )
+    }
+}
+
+/**
+ * 帖子下面的 Boost 气泡行：一排「头像 + 一句话」，末尾一颗「＋ boost」。
+ *
+ * 形状照 fluxdo `boost_bubble.dart:69-108`：`surfaceContainerHighest α0.4` 底、圆角 12、
+ * 左 3 / 右 6 的内边距、头像 **20dp** + 4dp、文字 `bodySmall` 单行省略、气泡最大宽 220。
+ *
+ * 只画**一行、横滚**：boost 是"路过看一眼"的东西，多到要换行就会把正文顶下去；
+ * 看全部走详情页的展开（后续），这里不做。
+ */
+@Composable
+private fun BoostRow(
+    boosts: List<PostBoost>,
+    canAdd: Boolean,
+    busy: Boolean,
+    onAdd: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        boosts.forEach { boost ->
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(scheme.surfaceContainerHighest.copy(alpha = 0.4f))
+                    .padding(start = 3.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PostAvatar(
+                    name = boost.author.ifBlank { "匿" },
+                    seed = boost.authorId.ifEmpty { boost.author },
+                    size = 20.dp,
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = boost.body,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 160.dp),
+                )
+            }
+        }
+        if (canAdd) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable(
+                        enabled = !busy,
+                        role = Role.Button,
+                        onClickLabel = "发一条 boost",
+                        onClick = onAdd,
+                    )
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = scheme.primary,
+                )
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(
+                    text = "boost",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.primary,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Boost 输入框：一句话，最多 [BOOST_LIMIT] 个字。
+ *
+ * 为什么不做成底部浮层（fluxdo 那个 `showBoostInputSheet` 带表情面板、键盘顶起）：
+ * 本仓这条只是"补一句短评"，一格的 `BasicAlertDialog` 就够，也不会和回复面板抢键盘高度。
+ * 超过上限时**就地截断**而不是弹错：`take` 之后输入框里就是最终会发出去的那一份，
+ * 不会出现"看着写了 30 字、发出去只剩 16 字"。
+ */
+@Composable
+private fun BoostDialog(
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onSubmit: (String) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var text by remember { mutableStateOf("") }
+    BasicAlertDialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = FlSurfaceLevel.Block.colorOf(scheme),
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text(
+                    text = "发一条 boost",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "一句话，最多 $BOOST_LIMIT 个字；长一点的内容请回帖。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { next -> text = next.take(BOOST_LIMIT) },
+                    singleLine = true,
+                    placeholder = { Text("说一句…") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) { Text("取消") }
+                    TextButton(
+                        onClick = { onSubmit(text.trim()) },
+                        enabled = text.isNotBlank() && !busy,
+                    ) { Text(if (busy) "发出中…" else "发出") }
+                }
+            }
+        }
     }
 }
 

@@ -82,10 +82,33 @@ data class PostComment(
     val replyToAuthor: String = "",
 )
 
+/**
+ * 一条 Boost：挂在帖子下面的一句话（微反应气泡）。
+ *
+ * 字段缺了退回默认值，理由与 [CommunityPost] 一样：老后端没有这张表、或者这次没发，
+ * 画面上只是没有气泡，不该整条帖子画不出来。
+ */
+@Serializable
+data class PostBoost(
+    val id: Long = 0L,
+    val postId: Long = 0L,
+    val author: String = "",
+    val authorId: String = "",
+    val body: String = "",
+    val createdAt: String = "",
+)
+
 /** 一条帖子的详情：正文全文、回帖（后端按时间正序，最多 200 条）和汇总数。 */
 data class PostThread(
     val post: CommunityPost,
     val comments: List<PostComment> = emptyList(),
+    /**
+     * 帖子下面的 Boost 气泡（见 [PostBoost]）。
+     *
+     * 老后端没有 `post_boosts_for` 时是空表 —— 拉不到不等于"没人 boost"，但页面对这两种情况
+     * 都是"不画气泡"，所以不做区分。
+     */
+    val boosts: List<PostBoost> = emptyList(),
 )
 
 /**
@@ -157,7 +180,16 @@ class PostStore(private val rpc: CommunityRpc) {
             val answer = json.parseToJsonElement(text).jsonObject
             val post = answer["post"]?.jsonObject?.let(::parsePost) ?: return@runCatching null
             val comments = answer["comments"]?.jsonArray?.map(::parseComment).orEmpty()
-            PostThread(post = post, comments = comments)
+            // Boost 单独拉一次：它挂在另一张表上，塞进 `post_get` 就得改那个已经在线上跑的
+            // 函数（返回结构一变，老客户端全得跟着动）。这里多一次很小的请求，换的是
+            // "详情页只有一个函数可能坏"。
+            val boosts = runCatching {
+                rpc.post(
+                    "post_boosts_for",
+                    buildJsonObject { put("p_post_id", id) }.toString(),
+                )?.let { body -> json.parseToJsonElement(body).jsonArray.map(::parseBoost) }
+            }.getOrNull().orEmpty()
+            PostThread(post = post, comments = comments, boosts = boosts)
         }.getOrNull()
     }
 
@@ -254,6 +286,35 @@ class PostStore(private val rpc: CommunityRpc) {
         val likes = answer["likes"]?.jsonPrimitive?.longOrNull?.toInt() ?: return null
         val mineLike = answer["mine_like"]?.jsonPrimitive?.booleanOrNull == true
         return likes to mineLike
+    }
+
+    /**
+     * 给这条帖子发一句 boost（微反应气泡）：一句话，默认十几字以内。
+     *
+     * 成功 true；同一个人对同一条帖子只能留一条（后端唯一索引），重复发会落成
+     * `already`，[lastError] 里写着理由。认不出身份、帖子不在、正文空都是 false。
+     */
+    suspend fun boost(postId: Long, body: String, author: String): Boolean {
+        lastError = null
+        if (postId <= 0L || body.isBlank()) return false
+        val proof = rpc.token()
+        val payload = buildJsonObject {
+            put("p_post_id", postId)
+            put("p_body", body.trim())
+            put("p_author", author)
+            if (proof.isNotEmpty()) put("p_token", proof)
+        }.toString()
+        val text = rpc.post("post_boost_add", payload) ?: return false
+        val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
+        answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
+        when (answer["reason"]?.jsonPrimitive?.contentOrNull) {
+            "already" -> lastError = "这条帖子你已经 boost 过了"
+            "too_long" -> lastError = "boost 最多十几个字，长一点的内容去回帖"
+            "empty" -> lastError = "写一句再发"
+            "no_identity" -> lastError = "认不出身份，boost 记不上"
+            "no_post" -> lastError = "这条帖子不在了"
+        }
+        return answer["ok"]?.jsonPrimitive?.booleanOrNull == true
     }
 
     /**
@@ -357,8 +418,16 @@ class PostStore(private val rpc: CommunityRpc) {
             createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             // 引用关系：老后端的回答里没有这两个键，`?.` 一路落空 → 0L / ""，按"不是回复"画。
             // `reply_to_id` 后端发的是 null（没引用）或数字，`longOrNull` 都接得住，null 也退回 0L。
-            replyToId = o["reply_to_id"]?.jsonPrimitive?.longOrNull ?: 0L,
-            replyToAuthor = o["reply_to_author"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+    /** 一条 boost。字段缺了就退回默认值，理由同 [parseComment]。 */
+    private fun parseBoost(element: JsonElement): PostBoost {
+        val o = element.jsonObject
+        return PostBoost(
+            id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
+            postId = o["post_id"]?.jsonPrimitive?.longOrNull ?: 0L,
+            author = o["author"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            authorId = o["author_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            body = o["body"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
         )
     }
 }
