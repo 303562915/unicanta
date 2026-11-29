@@ -104,12 +104,20 @@ class ShareCodeTest {
     }
 
     @Test
-    fun platformsWithoutATimestampNeverBlockACopy() {
+    fun platformsWithoutATimestampFallBackToTheText() {
         val text = ShareCode.message(42, "极度精简")
         val record = ShareCode.consumedRecord(0L, text)
-        // 拿不到戳（桌面、网页、反射被系统拦下的机器）：不能拿"文字相同"当"同一次复制"，
-        // 否则人重新复制一遍却打不开。这一层回答 false，进程内去重由调用方管。
-        assertFalse(ShareCode.alreadyConsumed(record, 0L, text))
-        assertFalse(ShareCode.alreadyConsumed(text, 5_000L, text))
+        // 拿不到戳（桌面、网页、反射被系统拦下的机器）：只能按文字比，
+        // 同一段文字不会被重复打开——「复制一次只识别一次」优先。
+        assertTrue(ShareCode.alreadyConsumed(record, 0L, text))
+        assertFalse(ShareCode.alreadyConsumed(record, 0L, ShareCode.message(43, "另一份")))
+    }
+
+    @Test
+    fun anOldRecordWithoutATimestampStillCounts() {
+        // 更早的实现只存了正文（没有分隔符）：升级之后那份记录也要能认出来，不能重复打开。
+        val text = ShareCode.message(42, "极度精简")
+        assertTrue(ShareCode.alreadyConsumed(text, 5_000L, text))
+        assertFalse(ShareCode.alreadyConsumed(text, 5_000L, ShareCode.message(43, "另一份")))
     }
 }

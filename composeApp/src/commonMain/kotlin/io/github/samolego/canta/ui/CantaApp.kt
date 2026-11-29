@@ -1018,10 +1018,11 @@ private fun CantaNavigation(
     // until something replaces it, so a read on every cold start opened the same plan again and
     // again — that is what "它识别无数次" was. The text that was acted on is remembered in the
     // settings now (see `AppSettingsProto.consumedShareCode`), together with the clipboard
-    // timestamp, so a restart, a return from the background and a recomposition all open nothing
-    // while copying the very same sentence again still opens the plan once more.
+    // timestamp, so a restart, a return from the background and a recomposition all open nothing.
+    // 判据见 [ShareCode.alreadyConsumed]：有戳比戳（同一段文字重新复制仍会打开），
+    // 拿不到戳就比文本（宁可少开一次，也不重复打开）。
     var sharedPlan by remember { mutableStateOf<Long?>(null) }
-    /** 本次运行里已经打开过的剪贴板文本：拿不到时间戳时靠它挡住"同一次启动里重复打开"。 */
+    /** 本次运行里已经打开过的剪贴板文本：进程内的第二道防线。 */
     val openedShareCodes = remember { mutableSetOf<String>() }
     /** 这次读到的那份内容的时间戳与正文：真正打开方案之后才记成"已处理"。 */
     var sharedPlanStamp by remember { mutableStateOf(0L) }
@@ -1031,8 +1032,7 @@ private fun CantaNavigation(
         val found = ShareCode.parse(text) ?: return@LaunchedEffect
         val stamp = platform.clipboardStamp()
         val stored = deps.settings.consumedShareCodeFlow.first()
-        // 判断只看时间戳（见 [ShareCode.alreadyConsumed]）：戳一样 = 同一份内容，什么都不做。
-        // 拿不到戳就当作新的复制，交给下面的 `openedShareCodes` 管住本次运行内的重复。
+        // 已经处理过就不再打开（见 [ShareCode.alreadyConsumed]：有戳比戳，没戳比文本）。
         if (ShareCode.alreadyConsumed(stored, stamp, text)) {
             LogUtils.i(SHARE_TAG, "剪贴板里的分享码 #$found 已经打开过（stamp=$stamp），不再重复")
             return@LaunchedEffect
