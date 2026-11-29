@@ -383,6 +383,18 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setShowAirportTab(show: Boolean) = update { it.copy(showAirportTab = show) }
     suspend fun setRecommendationsListMode(list: Boolean) = update { it.copy(recommendationsListMode = list) }
     suspend fun setShowDevicePhoto(show: Boolean) = update { it.copy(showDevicePhoto = show) }
+
+    /**
+     * 把「显示机型与照片」按新默认关一次（只做一次）。
+     *
+     * 出厂值本来就是 `false`；这里管的是升级上来的机器——早期版本默认把它开着，于是老用户手里
+     * 一直是"显示机型与照片"。用 [AppSettingsProto.devicePhotoDefaultedOff] 当标记位，只写一次：
+     * 之后用户在设置里打开，就一直是打开的，不会被下一次启动改回去。
+     */
+    suspend fun applyDevicePhotoDefaultOff() = update {
+        if (it.devicePhotoDefaultedOff) it
+        else it.copy(showDevicePhoto = false, devicePhotoDefaultedOff = true)
+    }
     suspend fun setAutoInstallUpdates(auto: Boolean) = update { it.copy(autoInstallUpdates = auto) }
     suspend fun setConfirmBeforeInstall(confirm: Boolean) = update { it.copy(confirmBeforeInstall = confirm) }
     /**

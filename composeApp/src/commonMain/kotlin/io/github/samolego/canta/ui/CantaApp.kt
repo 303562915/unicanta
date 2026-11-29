@@ -292,6 +292,13 @@ private const val DHIZUKU_PACKAGE = "com.rosan.dhizuku"
 private const val DHIZUKU_URL = "https://github.com/iamr0s/Dhizuku/releases"
 
 /**
+ * 分享码识别的日志标签：日志页筛它就能看到每次启动读到什么、为什么打开或跳过。
+ *
+ * 用 INFO 而不是 DEBUG：这一条只在启动时写一行，不刷屏，但"复制了却没反应"的现场只能靠它。
+ */
+private const val SHARE_TAG = "ShareCode"
+
+/**
  * The root managers whose own screen has to be visited to change an answer. Kept next to the
  * names detection uses in `PrivilegeChain`: a grant lives in that app, not in an API Canta can
  * call, so the best this side can do is open it.
@@ -489,6 +496,10 @@ private fun CantaNavigation(
 
     val navController = rememberNavController()
     val coroutineScope = rememberCoroutineScope()
+
+    // 「显示机型与照片」按新默认关一次（只做一次，见 `CantaSettings.applyDevicePhotoDefaultOff`）：
+    // 出厂是关的，升级上来的机器里可能是开着的，这里把它对齐一次，之后尊重用户自己的选择。
+    LaunchedEffect(Unit) { deps.settings.applyDevicePhotoDefaultOff() }
 
     val appListViewModel: AppListViewModel = viewModel {
         AppListViewModel(
@@ -1010,6 +1021,8 @@ private fun CantaNavigation(
     // timestamp, so a restart, a return from the background and a recomposition all open nothing
     // while copying the very same sentence again still opens the plan once more.
     var sharedPlan by remember { mutableStateOf<Long?>(null) }
+    /** 本次运行里已经打开过的剪贴板文本：拿不到时间戳时靠它挡住"同一次启动里重复打开"。 */
+    val openedShareCodes = remember { mutableSetOf<String>() }
     /** 这次读到的那份内容的时间戳与正文：真正打开方案之后才记成"已处理"。 */
     var sharedPlanStamp by remember { mutableStateOf(0L) }
     var sharedPlanText by remember { mutableStateOf<String?>(null) }
@@ -1017,11 +1030,18 @@ private fun CantaNavigation(
         val text = platform.readClipboard() ?: return@LaunchedEffect
         val found = ShareCode.parse(text) ?: return@LaunchedEffect
         val stamp = platform.clipboardStamp()
-        // 比较的是**落盘的那一份**，不是内存里的 `remember`：进程重建之后只有它还在。
-        // 判据见 [ShareCode.alreadyConsumed]：时间戳不同就是又复制了一次，同一段文字也照常打开。
-        if (ShareCode.alreadyConsumed(deps.settings.consumedShareCodeFlow.first(), stamp, text)) {
+        val stored = deps.settings.consumedShareCodeFlow.first()
+        // 判断只看时间戳（见 [ShareCode.alreadyConsumed]）：戳一样 = 同一份内容，什么都不做。
+        // 拿不到戳就当作新的复制，交给下面的 `openedShareCodes` 管住本次运行内的重复。
+        if (ShareCode.alreadyConsumed(stored, stamp, text)) {
+            LogUtils.i(SHARE_TAG, "剪贴板里的分享码 #$found 已经打开过（stamp=$stamp），不再重复")
             return@LaunchedEffect
         }
+        if (!openedShareCodes.add(text)) {
+            LogUtils.i(SHARE_TAG, "本次运行已经打开过分享码 #$found，不再重复")
+            return@LaunchedEffect
+        }
+        LogUtils.i(SHARE_TAG, "识别到分享码 #$found（stamp=$stamp），准备打开")
         sharedPlanStamp = stamp
         sharedPlanText = text
         sharedPlan = found

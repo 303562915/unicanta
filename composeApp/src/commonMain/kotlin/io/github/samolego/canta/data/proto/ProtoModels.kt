@@ -385,6 +385,14 @@ data class AppSettingsProto(
      * 一次新的复制。
      */
     @ProtoNumber(60) val consumedShareCode: String = "",
+    /**
+     * 「显示机型与照片」这个开关的默认值是否已经按"关"应用过一次。
+     *
+     * 出厂值本来就是关的，但升级上来的机器里可能是开着的（早期版本默认开过），所以升级后的
+     * 第一次启动要把它关一次。标记位保证只写一次：之后用户在设置里自己打开，就一直是打开的，
+     * 不会被下一次启动改回去。
+     */
+    @ProtoNumber(61) val devicePhotoDefaultedOff: Boolean = false,
 )
 
 /**
