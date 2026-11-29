@@ -686,6 +686,7 @@
     <string name="recommend_apk_minutes">%1$d min %2$d s</string>
     <string name="recommend_apk_latest">latest %1$s</string>
     <string name="recommend_apk_up_to_date">up to date</string>
+    <string name="recommend_apk_prerelease_fallback">No stable release — using the latest pre-release %1$s</string>
     <string name="recommend_apk_almost">Almost done</string>
     <string name="recommend_apk_speed">%1$s/s</string>
     <string name="comment_section_title">Comments</string>

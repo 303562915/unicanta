@@ -186,32 +186,74 @@ private fun abiRank(assetName: String, abis: List<String>): Int {
     return if (index >= 0) index else abis.size + 1
 }
 
+/** 认得出就是 release 对象表；`/releases?per_page=N` 给数组，`/releases/latest` 给一个对象。null = 认不出。 */
+private fun releaseObjects(json: String): List<JsonObject>? {
+    val root = runCatching { Json.parseToJsonElement(json) }.getOrNull() ?: return null
+    return when (root) {
+        is JsonArray -> root.mapNotNull { it as? JsonObject }
+        is JsonObject -> listOf(root)
+        else -> null
+    }
+}
+
+/** `published_at` 原样取出来比字典序；没有这个字段的排最后（空串最小）。 */
+private fun publishedOf(release: JsonObject): String =
+    release["published_at"]?.jsonPrimitive?.contentOrNull.orEmpty()
+
+/** 这条 release 里的资产名与大小。 */
+private fun assetNames(release: JsonObject): List<Pair<String, Long>> =
+    (release["assets"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty().map { asset ->
+        asset["name"]?.jsonPrimitive?.contentOrNull.orEmpty() to
+            (asset["size"]?.jsonPrimitive?.longOrNull ?: 0L)
+    }
+
+/** 一条 release 里真的挑得出可安装 APK 吗——挑得出就把它变成 [GithubApk]。 */
+private fun apkFrom(release: JsonObject, abis: List<String>): GithubApk? {
+    val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+    if (tag.isEmpty()) return null
+    val assets = (release["assets"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+    val index = pickApkAsset(assetNames(release), abis) ?: return null
+    val asset = assets.getOrNull(index) ?: return null
+    val assetName = asset["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+    val downloadUrl = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull.orEmpty()
+    if (downloadUrl.isBlank()) return null
+    return GithubApk(
+        tag = tag,
+        assetName = assetName,
+        size = asset["size"]?.jsonPrimitive?.longOrNull ?: 0L,
+        downloadUrl = downloadUrl,
+        publishedAt = publishedOf(release),
+        prerelease = release["prerelease"]?.jsonPrimitive?.booleanOrNull == true,
+        // 与挑包时同一个判断（见 [abiOf]）：界面说"为你选的 X 包"时不会和实际挑的包打架。
+        abi = abiOf(assetName),
+    )
+}
+
+/** 这条 release 里有没有"看起来能装"的 APK（不看架构）：用来把 [ReleasePick.WrongAbi] 与 NoApk 分开。 */
+private fun hasAnyApk(release: JsonObject): Boolean = assetNames(release).any { (name, _) ->
+    val lower = name.lowercase()
+    lower.endsWith(".apk") && NOT_AN_APK.none { lower.contains(it) }
+}
+
 /**
- * 把 GitHub releases 的回答解析成一条 [GithubApk]。
+ * 把 GitHub releases 的回答解析成一条 [GithubApk]，只认 [channel] 那一条通道。
  *
  * 手写 JsonElement 而不是 `@Serializable` 模型：这里只用得上七八个字段，GitHub 那份回答里
  * 其它键（`author`、`assets[].uploader`、`body`）每加一个都要改模型，不值得。
  *
- * 两种回答形状都吃：`/releases?per_page=N` 给数组，`/releases/latest` 直接给一个对象。
  * 选条目的次序：
- *   1. 顶层是数组，`draft == true` 的跳过；
+ *   1. `draft == true` 的跳过；
  *   2. [channel] 决定 `prerelease` 要真还是要假；
- *   3. 按 `published_at` 降序取第一条（ISO 时间字符串可以直接比字典序；没有这个字段的排最后）；
- *   4. 从这一条的 `assets[]` 里按 [pickApkAsset] 挑一个（[abis] 一起传下去），取它的
- *      `browser_download_url`；[abiOf] 认出来的架构写进 [GithubApk.abi]。
+ *   3. 按 `published_at` 降序取第一条；
+ *   4. 从这一条的 `assets[]` 里按 [pickApkAsset] 挑一个（[abis] 一起传下去）。
  */
 internal fun parseReleases(
     json: String,
     channel: ApkChannel,
     abis: List<String> = emptyList(),
 ): ReleasePick {
-    val root = runCatching { Json.parseToJsonElement(json) }.getOrNull()
-        ?: return ReleasePick.BadAnswer
-    val releases = when (root) {
-        is JsonArray -> root.mapNotNull { it as? JsonObject }
-        is JsonObject -> listOf(root)
-        else -> return ReleasePick.BadAnswer
-    }.filter { release ->
+    val all = releaseObjects(json) ?: return ReleasePick.BadAnswer
+    val matching = all.filter { release ->
         if (release["draft"]?.jsonPrimitive?.booleanOrNull == true) return@filter false
         val prerelease = release["prerelease"]?.jsonPrimitive?.booleanOrNull == true
         when (channel) {
@@ -219,40 +261,29 @@ internal fun parseReleases(
             ApkChannel.DEVELOPMENT -> prerelease
         }
     }
-    // 降序 + 空串排最后：没有 published_at 的条目字典序最小，正好落在末尾。
-    val release = releases
-        .sortedByDescending { it["published_at"]?.jsonPrimitive?.contentOrNull.orEmpty() }
-        .firstOrNull() ?: return ReleasePick.NoRelease
-    val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-    if (tag.isEmpty()) return ReleasePick.NoApk
+    if (matching.isEmpty()) return ReleasePick.NoRelease
+    val newest = matching.sortedByDescending(::publishedOf).first()
+    return apkFrom(newest, abis)?.let { ReleasePick.Found(it) }
+        ?: if (hasAnyApk(newest)) ReleasePick.WrongAbi else ReleasePick.NoApk
+}
 
-    val assets = (release["assets"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
-    val names = assets.map { asset ->
-        asset["name"]?.jsonPrimitive?.contentOrNull.orEmpty() to
-            (asset["size"]?.jsonPrimitive?.longOrNull ?: 0L)
+/**
+ * 「这个项目没有正式版」时的那条退路：从列表里挑**最新一条真的挂了可安装 APK** 的 release，
+ * 不看它标没标预发布。
+ *
+ * 存在的理由是一个真实形状：有些项目从不在 GitHub 发正式版，只把 beta/dev 打成预发布（VLC 的
+ * 每个 tag 都是 `3.7.2-beta03` 这种），而它们的预发布里确实挂着能装的 APK。对用户来说"有包就
+ * 装"比"通道名字对不对"重要，所以稳定通道 404 后走这里，挑到的 [GithubApk.prerelease] 是真实值，
+ * 界面照实说"这是预发布"。
+ */
+internal fun parseNewestWithApk(json: String, abis: List<String> = emptyList()): ReleasePick {
+    val candidates = releaseObjects(json)
+        ?.filter { it["draft"]?.jsonPrimitive?.booleanOrNull != true }
+        ?.sortedByDescending(::publishedOf)
+        ?: return ReleasePick.BadAnswer
+    if (candidates.isEmpty()) return ReleasePick.NoRelease
+    for (release in candidates) {
+        apkFrom(release, abis)?.let { return ReleasePick.Found(it) }
     }
-    // 「一个 .apk 都没有」与「有 .apk 但都不适配这台设备」是两件事，说法不同（见 ReleasePick）。
-    val anyApk = names.any { (name, _) ->
-        val lower = name.lowercase()
-        lower.endsWith(".apk") && NOT_AN_APK.none { lower.contains(it) }
-    }
-    val asset = assets.getOrNull(
-        pickApkAsset(names, abis) ?: return if (anyApk) ReleasePick.WrongAbi else ReleasePick.NoApk,
-    ) ?: return if (anyApk) ReleasePick.WrongAbi else ReleasePick.NoApk
-    val assetName = asset["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
-    val downloadUrl = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull.orEmpty()
-    if (downloadUrl.isBlank()) return ReleasePick.NoApk
-
-    return ReleasePick.Found(
-        GithubApk(
-            tag = tag,
-            assetName = assetName,
-            size = asset["size"]?.jsonPrimitive?.longOrNull ?: 0L,
-            downloadUrl = downloadUrl,
-            publishedAt = release["published_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            prerelease = release["prerelease"]?.jsonPrimitive?.booleanOrNull == true,
-            // 与挑包时同一个判断（见 [abiOf]）：界面说"为你选的 X 包"时不会和实际挑的包打架。
-            abi = abiOf(assetName),
-        ),
-    )
+    return if (candidates.any(::hasAnyApk)) ReleasePick.WrongAbi else ReleasePick.NoApk
 }

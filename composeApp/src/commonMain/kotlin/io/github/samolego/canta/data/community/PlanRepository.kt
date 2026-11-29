@@ -12,17 +12,18 @@ import io.github.samolego.canta.data.recommend.CommunityAirport
 import io.github.samolego.canta.data.recommend.CrowdAirport
 import io.github.samolego.canta.data.recommend.CrowdPledgeResult
 import io.github.samolego.canta.data.recommend.GithubApk
-import io.github.samolego.canta.data.recommend.ReleasePick
 import io.github.samolego.canta.data.recommend.PointLedgerEntry
 import io.github.samolego.canta.data.recommend.PointOffer
 import io.github.samolego.canta.data.recommend.PointOrder
 import io.github.samolego.canta.data.recommend.PointRedeemResult
 import io.github.samolego.canta.data.recommend.PointShelf
 import io.github.samolego.canta.data.recommend.PointsAccount
+import io.github.samolego.canta.data.recommend.ReleasePick
 import io.github.samolego.canta.data.recommend.SuggestedApp
 import io.github.samolego.canta.data.recommend.SuggestedAppVote
 import io.github.samolego.canta.data.recommend.githubOwnerOf
 import io.github.samolego.canta.data.recommend.githubRepoOf
+import io.github.samolego.canta.data.recommend.parseNewestWithApk
 import io.github.samolego.canta.data.recommend.parseReleases
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.TelemetryConfig
@@ -68,6 +69,15 @@ private const val RELEASES_TIMEOUT_MS = 15_000L
 
 /** GitHub 对没有 User-Agent 的匿名请求直接回 403，所以这条必须有；仓库名沿用这个名字。 */
 private const val GITHUB_USER_AGENT = "UniCanta"
+
+/**
+ * GitHub 直装包查一次缓存多久。
+ *
+ * 详情页会为同一个仓库问两遍（进页面问"最新是多少"、点下载再问一次），而匿名额度是每小时 60 次：
+ * 连续翻几个条目就能打满，打满之后**所有**条目都显示"限流了"。64 秒足够挡住这一轮重复问，
+ * 又不至于让刚发的版本迟迟不出现。
+ */
+private const val GITHUB_APK_CACHE_MILLIS = 64_000L
 
 /**
  * 离线快照的默认地址（两份）：`db-backup.yml` 每天导出的 `site/db/plans.json`。
@@ -640,6 +650,14 @@ class PlanRepository(
 
     /** Which identity [servedSinceCount] belongs to: another account's rows are not evidence here. */
     private var servedOwner: String = ""
+
+    /**
+     * GitHub 直装包的短缓存：`owner/repo|通道|abis` → （查的时刻，答案）。
+     *
+     * 答案是 `GithubApk?`，null 也缓存——"这个项目确实没有可装的包"同样是结论，重复问一遍
+     * 只会白白吃掉匿名额度。
+     */
+    private val githubApkCache = mutableMapOf<String, Pair<Long, GithubApk?>>()
 
     /** What one call to the backend came back as. */
     private sealed interface Call {
@@ -2176,42 +2194,65 @@ class PlanRepository(
         // 认不出 `owner/repo` 就无从发起请求：和「404」是同一个结论，只是不必走一趟网络。
         if (owner.isEmpty() || repo.isEmpty()) return null
 
+        // 短缓存：进详情页读"最新版本是多少"和点下载会各问一次，同一个仓库在两分钟内问两遍没有意义，
+        // 而 anonymously 的额度是每小时 60 次——连续点几个条目就能打满，那时所有条目都变成"限流了"。
+        val cacheKey = "$owner/$repo|${channel.name}|${abis.joinToString(",")}"
+        val now = currentTimeMillis()
+        githubApkCache[cacheKey]?.let { (at, cached) ->
+            if (now - at < GITHUB_APK_CACHE_MILLIS) return cached
+        }
+
         // 两条通道打不同的端点，不是一个端点筛两遍：
         //  - 稳定版走 `/releases/latest`。GitHub 保证这条**只**回最新的非预发布、非草稿的 release，
         //    所以它不会被一个每夜发版的仓库用二十条预发布挤到后面去——用 `?per_page=N` 列表筛
         //    `prerelease = false` 就会踩这个坑，热门仓库的正式版能被挤出前 N 条。
         //  - 开发版反过来，列表里筛 `prerelease = true`，取最新的那条。
         val base = "https://api.github.com/repos/$owner/$repo/releases"
-        val url = when (channel) {
-            ApkChannel.STABLE -> "$base/latest"
-            ApkChannel.DEVELOPMENT -> "$base?per_page=20"
-        }
-        val answered = runCatching {
-            withTimeoutOrNull(RELEASES_TIMEOUT_MS) {
-                val response = client.get(url) {
-                    // 没有 User-Agent 的匿名请求会被 GitHub 直接 403。
-                    header(HttpHeaders.UserAgent, GITHUB_USER_AGENT)
-                    header(HttpHeaders.Accept, "application/vnd.github+json")
-                }
-                response.status.value to response.bodyAsText()
-            }
-        }.getOrNull()
+        val answer = fetchGithub(
+            when (channel) {
+                ApkChannel.STABLE -> "$base/latest"
+                ApkChannel.DEVELOPMENT -> "$base?per_page=20"
+            },
+        )
         // 一句都没答上：没网、超时、被代理吞掉。与 rpc 的 Unreachable 同一种处理，但这里要多写
         // 一句 lastError——[lastFailureWasNetwork] 是给 rpc 那套调用方看的约定，详情页只看 lastError，
         // 只置标志位会让"没网"在页面上显示成"这个仓库没有可直装的 APK"。
-        if (answered == null) {
+        if (answer == null) {
             lastFailureWasNetwork = true
             lastError = "连不上 GitHub（网络或代理），稍后再试"
             return null
         }
-        val (status, text) = answered
-        when {
-            // `/releases/latest` 在没有正式发布时就是 404。那是"这个项目没有正式版"，不是仓库不存在：
-            // 一句话指出下一步该点哪里（切开发版），比通用的"没有可直装的 APK"有用得多。
+        val (status, text) = answer
+        val picked = when {
+            status in 200..299 -> parseReleases(text, channel, abis)
+
+            // `/releases/latest` 在没有正式发布时就是 404。以前这里让用户自己切「开发版」，
+            // 那是一个多余的步骤：有些项目从不在 GitHub 发正式版，只把 beta/dev 打成预发布
+            // （VLC 的每个 tag 都是 `3.7.2-beta03`），而它们的预发布里确实挂着能装的 APK。
+            // 所以这里直接退一步，找"最新一条真的挂了 APK 的 release"，挑到的 `prerelease`
+            // 是真实值，界面上照实标"预发布"。
             status == 404 && channel == ApkChannel.STABLE -> {
-                lastError = "这个项目没有正式版（Release），切到「开发版」看看"
-                return null
+                val list = fetchGithub("$base?per_page=20")
+                if (list == null) {
+                    lastFailureWasNetwork = true
+                    lastError = "连不上 GitHub（网络或代理），稍后再试"
+                    return null
+                }
+                when (list.first) {
+                    in 200..299 -> parseNewestWithApk(list.second, abis)
+                    // 列表也 404：这个仓库一条 release 都没有。
+                    404 -> ReleasePick.NoRelease
+                    403, 429 -> {
+                        lastError = "GitHub 限流了（匿名每小时 60 次），过几分钟再试"
+                        return null
+                    }
+                    else -> {
+                        lastError = "GitHub 回了 HTTP ${list.first}"
+                        return null
+                    }
+                }
             }
+
             status == 404 -> {
                 lastError = "这个仓库在 GitHub 上查不到（可能已改名，或者根本没发过 Release）"
                 return null
@@ -2220,17 +2261,18 @@ class PlanRepository(
                 lastError = "GitHub 限流了（匿名每小时 60 次），过几分钟再试"
                 return null
             }
-            status !in 200..299 -> {
+            else -> {
                 lastError = "GitHub 回了 HTTP $status"
                 return null
             }
         }
-        // 三种"没挑到包"要分开说：这个通道没有 release / 有 release 但没挂 APK / 回答认不出来。
-        return when (val picked = parseReleases(text, channel, abis)) {
+        // 四种"没挑到包"要分开说：没有该通道的 release / 有 release 但没挂 APK / 挂了但架构都不
+        // 适配 / 回答认不出来。一句通用文案盖住全部，就是上一版最容易被问「咋回事」的地方。
+        val resolved = when (picked) {
             is ReleasePick.Found -> picked.apk
             ReleasePick.NoRelease -> {
                 lastError = when (channel) {
-                    ApkChannel.STABLE -> "这个项目没有正式版（Release），切到「开发版」看看"
+                    ApkChannel.STABLE -> "这个项目没有正式版，也没有挂着 APK 的预发布版"
                     ApkChannel.DEVELOPMENT -> "这个项目还没有预发布版（开发版）"
                 }
                 null
@@ -2249,7 +2291,25 @@ class PlanRepository(
                 null
             }
         }
+        githubApkCache[cacheKey] = now to resolved
+        // 缓存不无限长：条目就那么多，超过 64 条时先把过期的清掉（过期的本来也不会命中）。
+        if (githubApkCache.size > 64) {
+            githubApkCache.entries.removeAll { (_, v) -> now - v.first >= GITHUB_APK_CACHE_MILLIS }
+        }
+        return resolved
     }
+
+    /** 一趟 GitHub API：`状态码 to 正文`；没答上（超时 / 断网 / 代理吞掉）是 null。 */
+    private suspend fun fetchGithub(url: String): Pair<Int, String>? = runCatching {
+        withTimeoutOrNull(RELEASES_TIMEOUT_MS) {
+            val response = client.get(url) {
+                // 没有 User-Agent 的匿名请求会被 GitHub 直接 403。
+                header(HttpHeaders.UserAgent, GITHUB_USER_AGENT)
+                header(HttpHeaders.Accept, "application/vnd.github+json")
+            }
+            response.status.value to response.bodyAsText()
+        }
+    }.getOrNull()
 
     // ---------------------------------------------------------------- 机场（订阅分享 + 投票 + 打分）
 

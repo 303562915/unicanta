@@ -84,6 +84,7 @@ import io.github.samolego.canta.generated.resources.recommend_apk_looking
 import io.github.samolego.canta.generated.resources.recommend_apk_minutes
 import io.github.samolego.canta.generated.resources.recommend_apk_none
 import io.github.samolego.canta.generated.resources.recommend_apk_prerelease
+import io.github.samolego.canta.generated.resources.recommend_apk_prerelease_fallback
 import io.github.samolego.canta.generated.resources.recommend_apk_remaining
 import io.github.samolego.canta.generated.resources.recommend_apk_removed
 import io.github.samolego.canta.generated.resources.recommend_apk_same_version
@@ -937,6 +938,14 @@ private class ApkSlot(scope: CoroutineScope) {
     var foundAbi by mutableStateOf("")
 
     /**
+     * 稳定通道没找到正式版、退而用了预发布时，那个 tag；null = 就是所选通道里的包，没什么好说的。
+     *
+     * 这一栏必须说出来：用户点的是「稳定版」，装上的是 `3.80.0-alpha07` 这种，不说清楚等于
+     * 界面在骗人。
+     */
+    var fallbackNotice by mutableStateOf<String?>(null)
+
+    /**
      * 上一次点「下载并安装」时发现"本机已经是这个版本"，这里存着那个版本号（按钮下面显示一句提示）。
      *
      * 存版本号而不是布尔：那句话里要写"本机已经是 v1.2.3"。它同时就是**下一次点击跳过比对、
@@ -966,6 +975,7 @@ private class ApkSlot(scope: CoroutineScope) {
         // 换条目 / 重新进页面：上一轮那句"再点一次是重装"和上一轮那个架构都说的是别的事了。
         sameVersionNotice = null
         foundAbi = ""
+        fallbackNotice = null
         // 只有"这里装过"才问最新版：省额度，也让没装过的人看到的界面不夹一句无关的版本号。
         latest = if (last != null && repository != null) {
             repository.githubApk(url, ApkChannel.STABLE, platform.supportedAbis())?.tag
@@ -1048,6 +1058,10 @@ private fun RecommendApkBox(
             }
             // 资产认得出是给哪个架构的：在下载区那行小字里说出来，人才能判断"这台机器能不能用"。
             apk.foundAbi = found.abi
+            // 选的是「稳定版」却拿到了预发布：只有一种来路——这个项目在 GitHub 上没有正式版，
+            // 数据层退而取了最新一条挂着 APK 的预发布（见 `githubApk` 里 404 那条分支）。
+            // 必须说出来，否则界面拿着一份 alpha 包说它是"稳定版"。
+            apk.fallbackNotice = if (wanted == ApkChannel.STABLE && found.prerelease) found.tag else null
             // 本机已经是这个版本：先不下这 30 MB，把话摆在按钮下面（「本机已经是 X，再装一次是重装」）。
             // 判据见 [sameVersionAs]；再点一次就走下面真正的下载，不会被这个分支拦住第二遍。
             val local = apk.installed
@@ -1240,6 +1254,16 @@ private fun RecommendApkBox(
         }
 
         ApkFlowStatus(flow = flow)
+
+        // 「稳定版」这一栏拿到的是预发布：说清是哪一份，别让界面把 alpha 说成稳定版。
+        apk.fallbackNotice?.let { tag ->
+            Text(
+                text = stringResource(Res.string.recommend_apk_prerelease_fallback, tag),
+                fontSize = 11.sp,
+                color = scheme.primary,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
 
         // 选中的资产是给哪个架构的：认得出才说，认不出（空串）就不说——那会是句没信息量的话。
         if (apk.foundAbi.isNotBlank()) {
