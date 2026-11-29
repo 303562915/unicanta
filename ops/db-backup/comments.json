@@ -6360,6 +6360,30 @@
   "target": "600"
  },
  {
+  "author": "K100PM",
+  "author_id": "11255",
+  "body": "请问一下，你是 OS3 哪一版本？",
+  "created_at": "2026-11-29T08:32:12.782264+00:00",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 878,
+  "kind": "plan",
+  "parent_id": 839,
+  "system_name": "HyperOS 3.0.301",
+  "target": "74"
+ },
+ {
+  "author": "江南烟雨",
+  "author_id": "15017",
+  "body": "可以删除，我的就卸载了，没什么影响。",
+  "created_at": "2026-11-29T08:35:18.372623+00:00",
+  "device_model": "Xiaomi 17 Max",
+  "id": 879,
+  "kind": "app",
+  "parent_id": 834,
+  "system_name": "HyperOS 3.0.310",
+  "target": "com.android.avatarpicker"
+ },
+ {
   "author": "听风说你",
   "author_id": "10049",
   "body": "我之前是澎湃3的时候测试的，因为看到酷安有人说这个卸载会导致关联启动增加息屏功耗的问题，你可以自己复测一下看看现在澎湃4还会不会这样，至于关联启动的APP名字我也记不住啊，小米一堆乱七八糟英文字母的软件，而且有的是搜不到的那种",
