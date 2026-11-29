@@ -2121,7 +2121,10 @@ private fun CantaNavigation(
                 }
                 val chatOwner = chatIdentity.owner.ifEmpty { chatIdentity.token }
                 val cachedChat = remember(chatOwner, conversationId) {
-                    ConversationCache.get(chatOwner)?.conversations?.firstOrNull { it.id == conversationId }
+                    // 冷启动时身份还没读出来，owner 是空串；这时用上一份快照兜首帧，
+                    // 否则群聊会先按"私聊"画一帧，等网络回来才换成群名和群头像。
+                    (ConversationCache.get(chatOwner) ?: ConversationCache.getRecent())
+                        ?.conversations?.firstOrNull { it.id == conversationId }
                 }
                 var fetchedChat by remember(chatOwner, conversationId) {
                     mutableStateOf<io.github.samolego.canta.data.community.Conversation?>(null)
@@ -2142,9 +2145,12 @@ private fun CantaNavigation(
                     chatIdentity = DeviceIdentity.current(deps.settings)
                 }
                 LaunchedEffect(chatOwner, conversationId) {
-                    if (chatOwner.isNotEmpty() && conversationId > 0L && cachedChat == null) {
-                        fetchedChat = socialRepository.conversationsFor(chatOwner)
+                    if (chatOwner.isNotEmpty() && conversationId > 0L) {
+                        // 有缓存也照问一次：群名、群头像、群/私聊身份都可能被别人改过，
+                        // 但只用来顶掉缓存里那一份，拉不到就保持缓存。
+                        socialRepository.conversationsFor(chatOwner)
                             .firstOrNull { it.id == conversationId }
+                            ?.let { fetchedChat = it }
                     }
                 }
                 ChatScreen(

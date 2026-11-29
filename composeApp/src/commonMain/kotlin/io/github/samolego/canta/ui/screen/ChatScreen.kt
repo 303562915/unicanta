@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.AiSender
 import io.github.samolego.canta.data.community.ChatLiveSource
 import io.github.samolego.canta.data.community.ChatMessage
@@ -139,7 +140,7 @@ import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.util.rememberVoiceInput
-import kotlin.random.Random
+import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -427,8 +428,11 @@ fun ChatScreen(
     title: String,
     isGroup: Boolean,
     onNavigateBack: () -> Unit,
+    initialPeer: String = "",
+    initialGroupAvatar: String = "",
     memberCount: Int = 0,
     onOpenGroupInfo: () -> Unit = {},
+    onOpenGroupMembers: (() -> Unit)? = null,
     /** 点头像/顶栏抬头，打开那个人的主页。 */
     onOpenProfile: (owner: String) -> Unit = {},
     /** 让平台挑一张图片：桌面/网页没有相册，返回 null。 */
@@ -706,7 +710,13 @@ fun ChatScreen(
      * 都借输入框下面这一行说，2 秒后自己灭掉。
      */
     var imageHint by remember { mutableStateOf<String?>(null) }
-    var detail by remember { mutableStateOf<ConversationDetail?>(null) }
+    val detailKey = "screen:chat-detail:$owner:$conversationId"
+    var detail by remember(detailKey) {
+        mutableStateOf(if (owner.isNotBlank()) ScreenCache.get<ConversationDetail>(detailKey) else null)
+    }
+    val grouped = isGroup || detail?.isGroup == true
+    val peerMember = if (grouped) null else detail?.members?.firstOrNull { it.owner != owner }
+    val peerOwner = if (grouped) "" else peerMember?.owner.orEmpty().ifBlank { initialPeer }
     /**
      * 本群公告的正文（私聊恒为空）与它的指纹。
      *
@@ -786,7 +796,6 @@ fun ChatScreen(
         // 有缓存就直接画缓存，不点 loading：那几行刚才还在屏幕上。
         loading = messages.isEmpty()
         loadError = null
-        detail = null
         tailId = null
         settled = false
         firstPaintDone = false
@@ -826,7 +835,10 @@ fun ChatScreen(
         }
         loading = false
         markReadNow()
-        detail = repository.conversationDetail(owner, conversationId)
+        repository.conversationDetail(owner, conversationId)?.let { fresh ->
+            detail = fresh
+            if (owner.isNotBlank()) ScreenCache.put(detailKey, fresh)
+        }
         // 群置顶消息：和详情一起问一次就够。置顶不常变，改的那一下自己会重拉（见 togglePinMessage）。
         pinnedMessages = if (detail?.isGroup == true) {
             // 读不到就是空列表：置顶拉不动不该让整页报错，入口行那格会老实说「还没有置顶消息」。
@@ -1102,8 +1114,9 @@ fun ChatScreen(
             total > 0 && (info.visibleItemsInfo.maxOfOrNull { it.index } ?: -1) >= total - 1
         }
     }
+    var quoteJump by remember(conversationId) { mutableStateOf<Long?>(null) }
     LaunchedEffect(atTop, conversationId, settled) {
-        if (!settled || !atTop || loadingEarlier) return@LaunchedEffect
+        if (!settled || !atTop || loadingEarlier || quoteJump != null || chatSearchQuery.isNotBlank()) return@LaunchedEffect
         val oldest = messages.firstOrNull() ?: return@LaunchedEffect
         loadingEarlier = true
         try {
@@ -1276,12 +1289,18 @@ fun ChatScreen(
                 pendingImageFailed = false
                 imageHint = null
                 try {
-                    val id = ImageBed.chatImageId(
+                    val url = repository.reuseOrUploadChatImage(
                         conversationId = conversationId,
-                        stamp = pending.stamp,
-                        salt = Random.nextInt(1_000_000),
+                        day = BeijingTime.dayKey(Instant.fromEpochMilliseconds(pending.stamp).toString()),
+                        peerAccount = pending.peerAccount,
+                        digest = pending.digest,
+                        bytes = pending.bytes,
+                        recentImageUrls = messages.asReversed().asSequence()
+                            .filter { it.kind == "image" && !it.removed }
+                            .map { it.body }
+                            .filter { ImageBed.isChatImageOf(it, conversationId, pending.digest, pending.peerAccount) }
+                            .distinct().take(3).toList(),
                     )
-                    val url = repository.uploadChatImageToImageBed(id, pending.bytes, "image/jpeg")
                     val sent = url?.let { repository.sendImageMessage(owner, conversationId, it) }
                     if (sent != null) {
                         pendingSends = pendingSends.filterNot { it.id == pending.message.id }
@@ -1305,6 +1324,8 @@ fun ChatScreen(
     fun selectAndSendImage(source: suspend () -> ByteArray?) {
         if (!setupGate.ready) {
             imageHint = setupGate.refusal
+        } else if (!grouped && peerOwner.isBlank()) {
+            imageHint = "正在读取会话资料，请稍后再发图"
         } else if (!sendingImage && pendingImage != null) {
             imageHint = "请先点击聊天中发送失败的图片重试"
         } else if (!sendingImage) {
@@ -1333,6 +1354,8 @@ fun ChatScreen(
                             val pending = PendingChatImage(
                                 bytes = bytes,
                                 stamp = currentTimeMillis(),
+                                peerAccount = if (grouped) null else peerOwner,
+                                digest = withContext(Dispatchers.Default) { ImageBed.sha256Hex(bytes) },
                                 message = ChatMessage(
                                     id = -(pendingSeq + 1),
                                     sender = owner,
@@ -1568,19 +1591,22 @@ fun ChatScreen(
         }
     }
 
-    // 观感上的群聊：形参说不是、但详情说是，就按群聊画（同一个判据见 ConversationDetail.isGroup）。
-    val grouped = isGroup || detail?.isGroup == true
     // 能不能发图：私聊一直可以；群里看群主那个「允许群成员发图片」开关（detail.allowImage）。
     // 关着的时候后端 `message_send_image` 也会拒，所以这里是把后端那条裁决先说给人听，
     // 不是"偷偷藏一个按钮"。群主自己不受限（后端也放他过）：他要能先把图放进群里。
     val imagesAllowed = !grouped || detail?.allowImage == true || detail?.isOwner(owner) == true
     // 标题：形参空的时候用详情里的群名，都空就叫「私聊」；人数优先用调用方给的，没有数成员。
-    val heading = title.ifBlank { detail?.title.orEmpty() }.ifBlank { "私聊" }
+    val heading = if (grouped) {
+        detail?.title.orEmpty().ifBlank { title }.ifBlank { "群聊" }
+    } else {
+        peerMember?.name.orEmpty().ifBlank { title }
+            .ifBlank { peerOwner.takeIf { it.isNotBlank() }?.let { "#$it" }.orEmpty() }
+            .ifBlank { "聊天" }
+    }
     // 人数用后端给的总数：`members` 只有前 200 个（官方群几千人），数它会数少。
     val members = if (memberCount > 0) memberCount else detail?.memberTotal ?: 0
     // 私聊里"另一个人"的身份：详情成员表里第一个不是自己的那个。取不到就是空串，
     // 顶栏据此不挂点击——宁可点不动，也不要推开一张没有内容的主页。
-    val peerOwner = detail?.members?.firstOrNull { member -> member.owner != owner }?.owner.orEmpty()
 
     // 列表是从底部往上排的（LazyColumn 的 reverseLayout），所以喂给 items 的是倒过来的视图：
     // index 0 是最新那条、index + 1 才是更旧的那条。它只是个视图，不复制列表。
@@ -1606,6 +1632,70 @@ fun ChatScreen(
     // 已读回执挂在自己**最后一条**下面：微信、抖音都是这个位置，人也只在那儿找。
     // 判据是"别人的读位置比这条的创建时间晚"——后端每人只存一个 last_read_at，不存每条回执。
     val quotedMessages = remember(messages) { messages.associateBy { it.id } }
+    var highlightedQuote by remember(conversationId) { mutableStateOf<Long?>(null) }
+    val jumpToQuote: (Long) -> Unit = { id ->
+        if (quoteJump == null) quoteJump = id
+    }
+    LaunchedEffect(quoteJump, owner, conversationId) {
+        val target = quoteJump ?: return@LaunchedEffect
+        try {
+            // 保留连续历史，不把远处的原消息单独插到当前首屏。
+            var reachedHistoryStart = false
+            for (page in 0 until 12) {
+                if (messages.any { it.id == target }) break
+                val oldest = messages.minOfOrNull { it.id } ?: break
+                if (target >= oldest) {
+                    // 磁盘缓存会跳过部分卡片；按 ID 补查缺口，仍走会话可见性校验。
+                    val original = repository.messagesBefore(owner, conversationId, target + 1, limit = 1)
+                        .firstOrNull { it.id == target }
+                    if (original != null) {
+                        messages = mergeMessages(messages, listOf(original))
+                    } else if (repository.lastError != null || repository.lastFailureWasNetwork) {
+                        actionHint = "原消息加载失败，请再试一次"
+                        return@LaunchedEffect
+                    }
+                    break
+                }
+                val older = repository.messagesBefore(owner, conversationId, oldest, ChatPageSize)
+                if (older.none { it.id < oldest }) {
+                    if (repository.lastError != null || repository.lastFailureWasNetwork) {
+                        actionHint = "原消息加载失败，请再试一次"
+                        return@LaunchedEffect
+                    }
+                    reachedHistoryStart = true
+                    break
+                }
+                messages = mergeMessages(messages, older)
+            }
+            if (messages.none { it.id == target }) {
+                actionHint = if (!reachedHistoryStart && (messages.minOfOrNull { it.id } ?: 0) > target) {
+                    "原消息不在已加载范围内，可向上翻阅后再试"
+                } else {
+                    "原消息暂不可见"
+                }
+                return@LaunchedEffect
+            }
+            chatSearchOpen = false
+            chatSearchQuery = ""
+            closePanels()
+            dismissKeyboard()
+            firstPaintDone = true
+            withFrameNanos { }
+            val index = messages.asReversed().distinctBy { it.id }.indexOfFirst { it.id == target }
+            if (index >= 0) {
+                listState.scrollToItem(index + pendingSends.size)
+                highlightedQuote = target
+            }
+        } finally {
+            quoteJump = null
+        }
+    }
+    LaunchedEffect(highlightedQuote) {
+        if (highlightedQuote != null) {
+            delay(1600)
+            highlightedQuote = null
+        }
+    }
     val lastMine = messages.lastOrNull { it.sender == owner }
     val lastMineAt = lastMine?.let { epochSecondsOf(it.createdAt) }
     val readBy = if (lastMineAt == null) {
@@ -1637,7 +1727,7 @@ fun ChatScreen(
                 groupMembers = detail?.members.orEmpty(),
                 conversationId = conversationId,
                 // 群头像地址来自会话详情；空串就是没设过，画群名首字。
-                groupAvatar = detail?.avatar.orEmpty(),
+                groupAvatar = detail?.avatar?.takeIf { it.isNotBlank() } ?: initialGroupAvatar,
                 typingLine = typingLine,
                 searchOpen = chatSearchOpen,
                 searchQuery = chatSearchQuery,
@@ -1648,6 +1738,7 @@ fun ChatScreen(
                 onSearchQueryChange = { chatSearchQuery = it },
                 onNavigateBack = onNavigateBack,
                 onOpenGroupInfo = onOpenGroupInfo,
+                onOpenGroupMembers = onOpenGroupMembers?.takeIf { detail?.isOwner(owner) == true },
                 onOpenProfile = onOpenProfile,
                 pinned = pinned,
                 muted = muted,
@@ -1706,6 +1797,7 @@ fun ChatScreen(
                 )
             }
             loadError?.let { reason -> ChatErrorLine(reason) }
+            if (quoteJump != null) ChatErrorLine("正在定位原消息…")
             if (chatSearchQuery.isNotBlank()) {
                 ChatErrorLine(if (ordered.isEmpty()) "已加载的消息里没有匹配项" else "${ordered.size} 条匹配消息")
             }
@@ -1758,6 +1850,7 @@ fun ChatScreen(
                                 imageCache = decodedImages,
                                 message = local,
                                 quotedMessage = local.replyTo?.let { quotedMessages[it] },
+                                onQuoteClick = local.replyTo?.let { id -> { jumpToQuote(id) } },
                                 mine = true,
                                 onOpenImage = null,
                                 myLabel = userName.ifBlank { "我" },
@@ -1804,7 +1897,10 @@ fun ChatScreen(
                                 if (before != null && now != null) now - before else null
                             }
                             val showStamp = newDay || (gap != null && gap >= ChatStampGapSeconds)
-                            Column(modifier = Modifier.fillMaxWidth()) {
+                            val highlight = if (highlightedQuote == message.id) {
+                                Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                            } else Modifier
+                            Column(modifier = Modifier.fillMaxWidth().then(highlight)) {
                                 if (showStamp) {
                                     val stamp = if (newDay) {
                                         chatDayStampOf(message.createdAt)
@@ -1935,6 +2031,7 @@ fun ChatScreen(
                                         },
                                         translation = translations[message.id],
                                         quotedMessage = message.replyTo?.let { quotedMessages[it] },
+                                        onQuoteClick = message.replyTo?.let { id -> { jumpToQuote(id) } },
                                         // 回执只挂在自己最后一条下面：每条都挂会把整屏变成一堆小字。
                                         receipt = if (message.id == lastMine?.id) receiptText else null,
                                         // 长按对方的头像 = 直接 @ 他；私聊里没有可 @ 的人。
@@ -2317,6 +2414,7 @@ private fun ChatTopBar(
     onSearchQueryChange: (String) -> Unit = {},
     onNavigateBack: () -> Unit,
     onOpenGroupInfo: () -> Unit,
+    onOpenGroupMembers: (() -> Unit)?,
     onOpenProfile: (String) -> Unit,
     pinned: Boolean = false,
     muted: Boolean = false,
@@ -2397,9 +2495,9 @@ private fun ChatTopBar(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (typingLine.isNotEmpty()) {
+                if (typingLine.isNotEmpty() || (!isGroup && peerOwner.isNotBlank())) {
                     Text(
-                        text = typingLine,
+                        text = listOfNotNull(peerOwner.takeIf { !isGroup && it.isNotBlank() }?.let { "账号 #$it" }, typingLine.takeIf { it.isNotBlank() }).joinToString(" · "),
                         style = FlText.caption2,
                         color = scheme.primary,
                         maxLines = 1,
@@ -2460,6 +2558,7 @@ private fun ChatTopBar(
                     }
                 },
                 // 「设置」不进展开区：收起这排，直接进群设置页（群名、群头像、公告、进群码都在那儿）。
+                onOpenMembers = onOpenGroupMembers,
                 onOpenSettings = {
                     entriesOpen = false
                     section = ChatHeaderSection.Chat
@@ -2573,6 +2672,7 @@ private fun ChatHeaderEntries(
     onPick: (ChatHeaderSection) -> Unit,
     /** 第五格「设置」：直接进群设置页，不在顶栏里展开任何东西（用户 2026-11-27 定的）。 */
     onOpenSettings: () -> Unit,
+    onOpenMembers: (() -> Unit)?,
 ) {
     Row(
         modifier = Modifier
@@ -2619,6 +2719,15 @@ private fun ChatHeaderEntries(
             modifier = Modifier.weight(1f),
             onClick = onOpenSettings,
         )
+        if (onOpenMembers != null) {
+            ChatEntryCell(
+                label = "成员",
+                selected = false,
+                dot = false,
+                modifier = Modifier.weight(1f),
+                onClick = onOpenMembers,
+            )
+        }
     }
 }
 
@@ -3030,6 +3139,7 @@ private fun ChatBubble(
     /** 这一条翻出来的译文；null 表示没翻过，气泡下面就不多一行。 */
     translation: String? = null,
     quotedMessage: ChatMessage? = null,
+    onQuoteClick: (() -> Unit)? = null,
     /** 气泡下面那行小字（自己最后一条的「已读」）；null 表示不画。 */
     receipt: String? = null,
     /** 长按对方头像：在输入框里 @ 他。null 表示这一页不给（私聊、或者自己那一侧）。 */
@@ -3066,7 +3176,7 @@ private fun ChatBubble(
     val isCard = shareCard != null || personCard != null
     // 只有「点输入框上面那排快捷表情直接发出去」的那一条才算贴纸（本地 kind 标记，后端不认也不校验）。
     // 从表情面板选进草稿再发的，仍旧是普通消息：一颗表情老老实实待在气泡里，和以前一样。
-    val soloSticker = if (message.kind == StickerKind) {
+    val soloSticker = if (message.kind == StickerKind && message.replyTo == null) {
         remember(message.body) {
             parseEmotionBody(message.body).singleOrNull() as? EmotionSpan.Sticker
         }
@@ -3303,6 +3413,7 @@ private fun ChatBubble(
                                 body = quotedMessage?.quotePreview() ?: legacyQuotePreview(message.replyBody),
                                 removed = quotedMessage?.removed == true,
                                 mine = mine,
+                                onClick = onQuoteClick,
                             )
                             Spacer(Modifier.height(5.dp))
                         }
@@ -3556,7 +3667,7 @@ private fun legacyQuotePreview(body: String): String = when {
  * 空摘要也可能是接口没返回，只有确认原消息撤回才显示撤回提示。
  */
 @Composable
-private fun ChatQuoteBlock(senderName: String, body: String, removed: Boolean, mine: Boolean) {
+private fun ChatQuoteBlock(senderName: String, body: String, removed: Boolean, mine: Boolean, onClick: (() -> Unit)?) {
     val scheme = MaterialTheme.colorScheme
     val lineColor = if (mine) {
         scheme.onPrimary.copy(alpha = 0.5f)
@@ -3568,7 +3679,11 @@ private fun ChatQuoteBlock(senderName: String, body: String, removed: Boolean, m
     } else {
         scheme.onSurfaceVariant
     }
-    Row(modifier = Modifier.widthIn(max = 230.dp)) {
+    Row(
+        modifier = Modifier.widthIn(max = 230.dp).then(
+            if (onClick != null) Modifier.clickable(onClickLabel = "跳到原消息", onClick = onClick) else Modifier,
+        ),
+    ) {
         Box(
             modifier = Modifier
                 .width(2.dp)
@@ -4379,13 +4494,14 @@ private fun ChatComposer(
                 Box(
                     Modifier.weight(1f).heightIn(min = 44.dp).fillMaxWidth()
                         .pointerInput(voice) {
-                            detectTapGestures(onPress = {
+                            detectTapGestures(onPress = press@{
+                                if (voice.listening) return@press
                                 holding = true
-                                voice.start { text ->
-                                    insertRecognized(text)
-                                    changeVoiceMode(false)
-                                }
                                 try {
+                                    voice.start { text ->
+                                        insertRecognized(text)
+                                        changeVoiceMode(false)
+                                    }
                                     if (tryAwaitRelease()) voice.finish() else voice.stop()
                                 } catch (e: kotlinx.coroutines.CancellationException) {
                                     voice.stop()
@@ -4397,8 +4513,12 @@ private fun ChatComposer(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(if (holding) "松开 结束" else "按住 说话", fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                    val voiceLabel = when {
+                        holding -> "松开 结束"
+                        voice.listening -> "正在识别…"
+                        else -> "按住 说话"
+                    }
+                    Text(voiceLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                 }
                 Box(Modifier.size(44.dp).clickable(onClickLabel = "切换到键盘") {
                     voice.stop()
@@ -4620,6 +4740,8 @@ private enum class ChatSendStatus { SENT, SENDING, FAILED }
 private data class PendingChatImage(
     val bytes: ByteArray,
     val stamp: Long,
+    val digest: String,
+    val peerAccount: String?,
     val message: ChatMessage,
 )
 

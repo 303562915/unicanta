@@ -8,6 +8,7 @@ import kotlin.random.Random
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import io.ktor.client.request.head
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.put
@@ -1566,7 +1567,7 @@ class SocialRepository(
     /**
      * 把 [bytes] 传到图床的 [id]，返回能直接读的完整地址；失败返回 null，原因进 [lastError]。
      *
-     * [id] 形如 `unicanta/群聊/12/1699999-314.jpg`（见 [ImageBed.chatImageId]）：目录那一段交给
+     * [id] 形如 `unicanta/群聊/12/2026-11-29/<sha256>.jpg`（见 [ImageBed.chatImageId]）：目录那一段交给
      * `folder`、文件名交给 `fileName`。图床的 `folder` 优先于 `fileName` 里的目录，两个都传是为了
      * 让"放在哪"在请求里看得见，不用去猜谁优先。
      *
@@ -1587,8 +1588,7 @@ class SocialRepository(
          * 重名时覆盖（`overwrite=1`）还是让图床拿 409 拒绝（`overwrite=0`，默认，聊天图用这个）。
          *
          * 头像必须覆盖：名字固定成 `<owner>.jpg`，不覆盖的话**第一次之后再也换不了**头像，而"换头像"
-         * 正是这个功能的全部内容。聊天图反过来：id 每次都是新的，覆盖只会在撞名时把上一条消息的图
-         * 悄悄换掉，所以那边保持 `false`。
+         * 正是这个功能的全部内容。聊天图按内容命名，必须保持 `false`，让旧消息继续引用原对象。
          */
         overwrite: Boolean = false,
     ): String? {
@@ -1765,6 +1765,42 @@ class SocialRepository(
             }
         }
     }
+
+    private val chatPeerAccount = Regex("[0-9]{1,19}")
+
+    /** 先验证同会话的候选图床对象，上传始终禁止覆盖。 */
+    suspend fun reuseOrUploadChatImage(
+        conversationId: Long,
+        day: String,
+        digest: String,
+        bytes: ByteArray,
+        recentImageUrls: List<String>,
+        peerAccount: String? = null,
+    ): String? {
+        if (conversationId <= 0 || day.isBlank() || bytes.isEmpty()) return null
+        if (peerAccount != null && !chatPeerAccount.matches(peerAccount)) return null
+        val id = ImageBed.chatImageId(conversationId, day, digest, peerAccount)
+        val today = ImageBed.fileUrl(id)
+        for (url in (recentImageUrls.take(3) + today).distinct()) {
+            if (ImageBed.isChatImageOf(url, conversationId, digest, peerAccount) && chatImageExists(url)) return url
+        }
+        val uploaded = uploadChatImageToImageBed(id, bytes)
+        if (uploaded != null) return uploaded
+        // 文件名就是内容指纹：上传被拒（图床对同名对象回 409）说明这张图已经在了，
+        // 直接用它的公开地址，不必再传一份。
+        if (chatImageExists(today)) return today
+        return if (lastError != null && !lastFailureWasNetwork) today else null
+    }
+
+    private suspend fun chatImageExists(url: String): Boolean = withTimeoutOrNull(2_500L) {
+        try {
+            client.head(url).status.isSuccess()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    } == true
 
     /**
      * 清掉 [days] 天前的聊天图片，返回被清掉的消息条数。

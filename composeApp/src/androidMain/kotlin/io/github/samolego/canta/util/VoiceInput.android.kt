@@ -7,6 +7,8 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -44,35 +46,38 @@ private fun Context.hasMicPermission(): Boolean =
 @Composable
 actual fun rememberVoiceInput(): VoiceInput {
     val context = LocalContext.current
-    val recognizer = remember(context) {
-        val usable = runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false)
-        if (usable) {
-            runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
-        } else {
-            null
-        }
+    val recognitionAvailable = remember(context) {
+        runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false)
     }
-    // 识别器是系统服务代理，页面走掉要还回去，不然会一直占着麦克风。
-    DisposableEffect(recognizer) {
-        onDispose { runCatching { recognizer?.destroy() } }
-    }
-
-    val listeningState = remember { mutableStateOf(false) }
-    val messageState = remember { mutableStateOf<String?>(null) }
-
-    fun cancelListening() {
-        listeningState.value = false
-        runCatching { recognizer?.cancel() }
-    }
-
-    return remember(context, recognizer) {
+    val voice = remember(context, recognitionAvailable) {
         object : VoiceInput {
-            override val available: Boolean get() = recognizer != null
-            override val listening: Boolean get() = listeningState.value
+            private val handler = Handler(Looper.getMainLooper())
+            private val finishTimeout = Runnable {
+                clearSession()
+                messageState.value = "语音服务未返回结果，请再试一次"
+            }
+            private var engine: SpeechRecognizer? = null
+            private var ready = false
+            private var released = false
+            private var ended = false
+            private var finishSent = false
+            override val available: Boolean = recognitionAvailable
+            override val listening: Boolean get() = active.value
+            private val active = mutableStateOf(false)
+            private val messageState = mutableStateOf<String?>(null)
             override val message: String? get() = messageState.value
 
+            private fun clearSession() {
+                handler.removeCallbacks(finishTimeout)
+                val previous = engine
+                engine = null
+                active.value = false
+                runCatching { previous?.destroy() }
+            }
+
             override fun start(onText: (String) -> Unit) {
-                val engine = recognizer ?: run {
+                if (engine != null) return
+                if (!available) {
                     messageState.value = "这台设备没有语音识别"
                     return
                 }
@@ -87,24 +92,41 @@ actual fun rememberVoiceInput(): VoiceInput {
                     }
                     return
                 }
-                // 上一次还没结束就再点：先收掉，再开一轮，免得两条录音叠在一起。
-                runCatching { engine.cancel() }
-
-                engine.setRecognitionListener(object : RecognitionListener {
+                val session = runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
+                if (session == null) {
+                    messageState.value = "启动语音识别失败，请再试一次"
+                    return
+                }
+                engine = session
+                ready = false
+                released = false
+                ended = false
+                finishSent = false
+                session.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {
-                        messageState.value = "正在听…"
+                        if (engine !== session) return
+                        ready = true
+                        if (released) finish() else messageState.value = "正在听…"
                     }
 
-                    override fun onBeginningOfSpeech() = Unit
+                    override fun onBeginningOfSpeech() {
+                        if (engine !== session || ready) return
+                        // Some speech engines begin without sending onReadyForSpeech first.
+                        ready = true
+                        if (released) finish() else messageState.value = "正在听…"
+                    }
 
                     override fun onRmsChanged(rmsdB: Float) = Unit
 
                     override fun onBufferReceived(buffer: ByteArray?) = Unit
 
-                    override fun onEndOfSpeech() = Unit
+                    override fun onEndOfSpeech() {
+                        if (engine === session) ended = true
+                    }
 
                     override fun onError(error: Int) {
-                        listeningState.value = false
+                        if (engine !== session) return
+                        clearSession()
                         messageState.value = when (error) {
                             SpeechRecognizer.ERROR_NO_MATCH,
                             SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
@@ -117,13 +139,14 @@ actual fun rememberVoiceInput(): VoiceInput {
                             -> "识别服务连不上网"
 
                             SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "识别器还在忙，等一下再点"
-                            SpeechRecognizer.ERROR_CLIENT -> "语音识别被打断"
+                            SpeechRecognizer.ERROR_CLIENT -> "系统语音识别未完成，请重新按住说话"
                             else -> "语音识别失败（$error）"
                         }
                     }
 
                     override fun onResults(results: Bundle?) {
-                        listeningState.value = false
+                        if (engine !== session) return
+                        clearSession()
                         val text = results
                             ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                             ?.firstOrNull()
@@ -152,24 +175,37 @@ actual fun rememberVoiceInput(): VoiceInput {
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                     putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
                 }
-                listeningState.value = true
+                active.value = true
                 messageState.value = "正在听…"
-                val started = runCatching { engine.startListening(intent) }.isSuccess
+                val started = runCatching { session.startListening(intent) }.isSuccess
                 if (!started) {
-                    listeningState.value = false
+                    clearSession()
                     messageState.value = "启动语音识别失败，再点一次"
                 }
             }
 
             override fun finish() {
-                if (!listeningState.value) return
-                if (runCatching { recognizer?.stopListening() }.isFailure) stop()
+                val session = engine ?: return
+                if (!released) handler.postDelayed(finishTimeout, 12_000L)
+                released = true
+                messageState.value = "正在识别…"
+                // 快速松手时服务可能还没就绪，等 onReadyForSpeech 再结束采集。
+                if (!ready || ended || finishSent) return
+                finishSent = true
+                if (runCatching { session.stopListening() }.isFailure) {
+                    clearSession()
+                    messageState.value = "语音识别未完成，请再试一次"
+                }
             }
 
             override fun stop() {
+                clearSession()
                 messageState.value = null
-                cancelListening()
             }
         }
     }
+    DisposableEffect(voice) {
+        onDispose { voice.stop() }
+    }
+    return voice
 }

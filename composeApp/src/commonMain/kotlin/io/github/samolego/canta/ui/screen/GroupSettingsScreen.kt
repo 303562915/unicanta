@@ -126,6 +126,7 @@ private data class GroupSettingsSnapshot(
     val allowImage: Boolean = false,
     /** 群头像直链：不带它，从缓存画出来的这一页会先掉回群名首字，像头像丢了。 */
     val avatar: String = "",
+    val memberCount: Int = 0,
 ) {
     /** 还原成页面用的详情；会话号不在快照里，由调用方按当前的 [conversationId] 补上。 */
     fun toDetail(conversationId: Long): ConversationDetail = ConversationDetail(
@@ -143,6 +144,7 @@ private data class GroupSettingsSnapshot(
         // 否则详情对象会说「没折叠」而开关是开着的。
         myFolded = folded,
         allowImage = allowImage,
+        memberCount = memberCount,
     )
 }
 
@@ -166,6 +168,7 @@ private fun settingsSnapshotOf(
     pinned = pinned,
     allowImage = detail.allowImage,
     avatar = detail.avatar,
+    memberCount = detail.memberCount,
 )
 
 /**
@@ -174,7 +177,7 @@ private fun settingsSnapshotOf(
  * 和群资料页**分开一格**：两页要的字段不一样（这一页多简介、昵称与三个开关），塞进同一格会让
  * 对方读到一份缺字段的快照。不同群当然更不能共用。
  */
-private fun groupSettingsCacheKey(conversationId: Long): String =
+internal fun groupSettingsCacheKey(conversationId: Long): String =
     if (conversationId <= 0L) "" else "screen:groupsettings:$conversationId"
 
 /**
@@ -195,6 +198,7 @@ fun GroupSettingsScreen(
     conversationId: Long,
     onNavigateBack: () -> Unit,
     onOpenProfile: (String) -> Unit,
+    onOpenMembers: () -> Unit,
     onMessage: (String) -> Unit,
     /** 查找聊天内容：跳到消息页并把搜索框打开。null 表示这一处不给入口（比如从别处直接进来）。 */
     onOpenSearch: (() -> Unit)? = null,
@@ -569,10 +573,11 @@ fun GroupSettingsScreen(
                         GroupMembersCard(
                             members = current.members,
                             total = current.memberTotal,
-                            kickable = current.isOwner(owner),
+                            groupOwner = current.createdBy,
                             onKick = { member -> kickTarget = member },
                             onAdd = { adding = true },
                             onOpenProfile = onOpenProfile,
+                            onOpenMembers = onOpenMembers,
                         )
                     }
                 }
@@ -852,36 +857,22 @@ fun GroupSettingsScreen(
         }
     }
 
-    // 踢人
     val target = kickTarget
-    if (target != null) {
-        CantaDialog(
-            onDismissRequest = { if (!kicking) kickTarget = null },
-            title = "移出群聊",
-            buttons = {
-                TextButton(onClick = { if (!kicking) kickTarget = null }) { Text("取消") }
-                TextButton(
-                    onClick = {
-                        if (kicking) return@TextButton
-                        scope.launch {
-                            kicking = true
-                            val ok = repository.kickMember(owner, conversationId, target.owner)
-                            kicking = false
-                            kickTarget = null
-                            if (ok) reloads++ else onMessage("没移成，检查代理后再试")
-                        }
-                    },
-                    enabled = !kicking,
-                ) { Text(if (kicking) "处理中…" else "移出") }
+    if (target != null && current?.isOwner(owner) == true) {
+        KickGroupMemberDialog(
+            target = target,
+            busy = kicking,
+            onDismiss = { kickTarget = null },
+            onConfirm = {
+                kicking = true
+                scope.launch {
+                    val ok = repository.kickMember(owner, conversationId, target.owner)
+                    kicking = false
+                    kickTarget = null
+                    if (ok) reloads++ else onMessage("没移成，检查代理后再试")
+                }
             },
-        ) {
-            Text(
-                text = "把「${target.label}」移出这个群？移出之后他收不到群消息，历史也留在群里带不走。",
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                color = colors.onSurfaceVariant,
-            )
-        }
+        )
     }
 
     // 分享群聊：选一个会话，把邀请链接当一条消息发过去。
@@ -1042,18 +1033,13 @@ private fun GroupMembersCard(
     members: List<ConversationMember>,
     /** 群里一共多少人：`members` 只有前 200 个（官方群几千人），人数不能用 `members.size`。 */
     total: Int,
-    kickable: Boolean,
+    groupOwner: String,
     onKick: (ConversationMember) -> Unit,
     onAdd: () -> Unit,
     onOpenProfile: (String) -> Unit,
+    onOpenMembers: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    var query by remember { mutableStateOf("") }
-    val visibleMembers = remember(members, query) {
-        if (query.isBlank()) members else members.filter {
-            it.label.contains(query.trim(), ignoreCase = true) || it.owner.contains(query.trim(), ignoreCase = true)
-        }
-    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1063,7 +1049,9 @@ private fun GroupMembersCard(
             .padding(vertical = 12.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+            modifier = Modifier.fillMaxWidth()
+                .clickable(onClickLabel = "查看更多群成员", onClick = onOpenMembers)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -1078,36 +1066,22 @@ private fun GroupMembersCard(
                 fontSize = 11.sp,
                 color = scheme.onSurfaceVariant,
             )
+            Spacer(Modifier.width(10.dp))
+            Text("更多", fontSize = 12.sp, color = scheme.onSurfaceVariant)
             Spacer(Modifier.width(4.dp))
             SettingsChevron()
         }
-        Spacer(Modifier.height(10.dp))
-        BasicTextField(
-            value = query,
-            onValueChange = { query = it },
-            singleLine = true,
-            textStyle = TextStyle(fontSize = 13.sp, color = scheme.onSurface),
-            decorationBox = { inner ->
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp)
-                        .clip(RoundedCornerShape(6.dp)).background(scheme.surfaceContainerHigh)
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                ) {
-                    if (query.isEmpty()) Text("搜索成员", fontSize = 13.sp, color = scheme.onSurfaceVariant)
-                    inner()
-                }
-            },
-        )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(4.dp))
         LazyHorizontalGrid(
             rows = GridCells.Fixed(1),
             modifier = Modifier.fillMaxWidth().height(72.dp),
             contentPadding = PaddingValues(horizontal = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            items(visibleMembers, key = { it.owner }) { member ->
+            items(members, key = { it.owner }) { member ->
                 // 「群聊AI」是群里的机器人，不是一个人：点它没有主页可进，也不该被群主踢掉。
                 val isBot = member.owner == AiSender
+                val kickable = !isBot && member.owner != groupOwner
                 Column(
                     modifier = Modifier
                         .widthIn(max = 56.dp)

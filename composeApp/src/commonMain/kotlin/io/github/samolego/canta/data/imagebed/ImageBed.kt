@@ -1,6 +1,7 @@
 package io.github.samolego.canta.data.imagebed
 
 import kotlin.random.Random
+import org.kotlincrypto.hash.sha2.SHA256
 
 /**
  * 图片放在哪儿、地址怎么拼：一个自建的 Cloudflare ImageBed（就是 `cloudflare-imgbed` 那套的部署）。
@@ -99,20 +100,43 @@ object ImageBed {
     /** [id] 的公开地址。读图不需要任何鉴权。 */
     fun fileUrl(id: String): String = "$BASE_URL/file/" + encodePath(id.trimStart('/'))
 
+    /** 内容指纹：同一张图（字节相同）在任何设备上得到同一个文件名。 */
+    fun sha256Hex(bytes: ByteArray): String =
+        SHA256().digest(bytes).joinToString("") { byte ->
+            val value = byte.toInt() and 0xFF
+            "0123456789abcdef"[value shr 4].toString() + "0123456789abcdef"[value and 0xF]
+        }
+
     /**
-     * 聊天图片的 id：`unicanta/群聊/<会话号>/<时间戳>-<随机数>.jpg`。
-     *
-     * 带时间戳和随机数是为了让"同一张图再发一次"落到两个对象上：图床是"重名就 409"的，
-     * 固定的名字会让第二次发图直接失败，而覆盖又会让上一条消息换图。
+     * 聊天图片按会话和北京时间日期分目录；私聊再按对方账号分目录，同一天的相同内容使用同一个
+     * SHA-256 文件名。
      */
-    fun chatImageId(conversationId: Long, stamp: Long, salt: Int): String =
-        "$CHAT_FOLDER/$conversationId/$stamp-$salt.jpg"
+    fun chatImageId(conversationId: Long, day: String, digest: String, peerAccount: String? = null): String =
+        if (peerAccount == null) "$CHAT_FOLDER/$conversationId/$day/$digest.jpg"
+        else "$ROOT/私聊/$peerAccount/$day/$digest.jpg"
+
+    /**
+     * 是不是本项目图床里"同一天、同内容"的那张图。
+     *
+     * 只比日期目录和文件名，不比会话目录：字节相同就是同一张图，换个会话再发一次直接用
+     * 已有链接（这正是去重要达到的效果）。升级前那批随机文件名对不上，自然不会被误认。
+     */
+    fun isChatImageOf(url: String, conversationId: Long, digest: String, peerAccount: String? = null): Boolean {
+        val normalized = percentEscape.replace(url) { it.value.uppercase() }
+        val base = BASE_URL + "/file/"
+        if (!normalized.startsWith(base)) return false
+        val parts = normalized.removePrefix(base).split('/')
+        if (parts.size < 3) return false
+        return chatImageDay.matches(parts[parts.size - 2]) && parts.last() == "$digest.jpg"
+    }
+
+    private val chatImageDay = Regex("""\d{4}-\d{2}-\d{2}""")
+    private val percentEscape = Regex("%[0-9a-fA-F]{2}")
 
     /**
      * 头像的 id：`unicanta/头像/<owner>.jpg`，**[owner] 一个人一个名字**。
      *
-     * 和 [chatImageId] 正好相反：聊天图每发一次要落到新对象上（否则上一条消息会换图），头像则是
-     * "重传就是换一张"。名字固定，所以上传时必须带 `overwrite=1`（见
+     * 聊天图按内容复用且不覆盖，头像则是"重传就是换一张"。名字固定，所以上传时必须带 `overwrite=1`（见
      * `SocialRepository.uploadAvatar`），否则图床会拿 409 把第二次上传挡回去。
      */
     fun avatarId(owner: String): String = "$AVATAR_FOLDER/${owner.trim()}.jpg"
