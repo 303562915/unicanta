@@ -252,6 +252,18 @@
   "pkg": "com.android.browser"
  },
  {
+  "agrees": 1,
+  "applied": false,
+  "author": "秋海棠之泪",
+  "author_id": "10177",
+  "body": "删除后侧边栏全屏翻译会失效无法使用",
+  "created_at": "2026-11-29T16:58:07.184595+00:00",
+  "disagrees": 0,
+  "id": 30,
+  "note": "",
+  "pkg": "com.vivo.agent"
+ },
+ {
   "agrees": 10,
   "applied": false,
   "author": "#10239",
