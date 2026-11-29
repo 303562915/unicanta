@@ -17603,6 +17603,34 @@
   "title": "卸载遥测和hiview日记套件，可正常开机重启。 · HONOR GT"
  },
  {
+  "brand": "OPPO",
+  "codename": "OP5E11L1",
+  "created_at": "2026-11-29T19:04:34.207876+00:00",
+  "id": 623,
+  "is_test": false,
+  "market_name": "OPPO Find X9 Pro",
+  "model": "PLG110",
+  "note": "",
+  "owner": "16770",
+  "packages": [
+   "com.oppo.ctautoregist",
+   "com.mobiletools.systemhelper",
+   "com.oplus.appdetail",
+   "com.sohu.inputmethod.sogouoem",
+   "com.coloros.phonemanager",
+   "com.heytap.browser",
+   "com.oplus.customize.coreapp",
+   "com.heytap.pictorial"
+  ],
+  "reboot_verified": true,
+  "rebooted_at": "2026-11-29T19:04:33.345003+00:00",
+  "rom": "coloros",
+  "rom_build": "V17.0.0",
+  "rom_version": 17,
+  "sdk": 37,
+  "title": "OPPO Find X9 Pro"
+ },
+ {
   "brand": "Vivo",
   "codename": "PD2364",
   "created_at": "2026-11-22T07:15:12.717548+00:00",
