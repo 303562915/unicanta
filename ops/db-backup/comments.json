@@ -6528,6 +6528,30 @@
   "target": "70"
  },
  {
+  "author": "爱刷机的老头",
+  "author_id": "16787",
+  "body": "删除了打印不了文档",
+  "created_at": "2026-11-29T15:14:08.807706+00:00",
+  "device_model": "REDMI K80 Pro",
+  "id": 894,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.miui.contentextension"
+ },
+ {
+  "author": "#16799",
+  "author_id": "16799",
+  "body": "早",
+  "created_at": "2026-11-29T15:14:22.100574+00:00",
+  "device_model": "REDMI K100 Pro",
+  "id": 895,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4",
+  "target": "com.xiaomi.aireco"
+ },
+ {
   "author": "Jesse",
   "author_id": "10231",
   "body": "好的",
