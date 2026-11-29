@@ -111,6 +111,7 @@ import io.github.samolego.canta.ui.component.NameTag
 import io.github.samolego.canta.ui.component.PlanScope
 import io.github.samolego.canta.ui.component.PlanScopeBar
 import io.github.samolego.canta.ui.component.PlanScopeDialog
+import io.github.samolego.canta.ui.component.ScopeActionIcons
 import io.github.samolego.canta.ui.component.label
 import io.github.samolego.canta.ui.component.memoryKey
 import io.github.samolego.canta.ui.component.rememberRememberedListState
@@ -787,22 +788,43 @@ fun SafetyRulesScreen(
                     }
                 },
                 footer = {
-                    FlSegmentedControl(
-                        segments = listOf(
-                            FlSegment("apps", stringResource(Res.string.safety_tab_apps)),
-                            FlSegment("plans", stringResource(Res.string.safety_tab_plans)),
-                        ),
-                        selectedIndex = tab,
-                        onSelect = { tab = it },
-                        // The switch is on the page band now, not on the photo: it takes the
-                        // ordinary groove colours and the ordinary side inset.
-                        insetHorizontal = 16.dp,
-                    )
-                    Spacer(Modifier.height(4.dp))
+                    // 版本行现在只说版本号：机型已经在标题胶囊里选过了。原来挤在这一行右端的
+                    // 「全」和搜索，搬到切换控件右边——一行只干一件事，顶栏也就短下来。
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FlSegmentedControl(
+                            segments = listOf(
+                                FlSegment("apps", stringResource(Res.string.safety_tab_apps)),
+                                FlSegment("plans", stringResource(Res.string.safety_tab_plans)),
+                            ),
+                            selectedIndex = tab,
+                            onSelect = { tab = it },
+                            // The switch is on the page band now, not on the photo: it takes the
+                            // ordinary groove colours and the ordinary side inset.
+                            insetHorizontal = 16.dp,
+                            // 上下留白收窄一档：这一行右边多了两颗图标，整条顶栏不该跟着变高。
+                            verticalPadding = 4.dp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        // 「搜索也认应用介绍」：常驻在这儿，因为它是一条全局规则（应用页顶栏的
+                        // 搜索同样吃它），藏进搜索框就变成"只有打开了搜索的人才找得到"。
+                        ScopeActionIcons(
+                            searching = searchPackages,
+                            onSearch = {
+                                searchPackages = !searchPackages
+                                if (!searchPackages) packageQuery = ""
+                            },
+                            descriptions = searchDescriptions,
+                            onToggleDescriptions = {
+                                scope.launch { settings.setSearchDescriptions(!searchDescriptions) }
+                            },
+                        )
+                    }
+                    Spacer(Modifier.height(2.dp))
                     PlanScopeBar(
                         scope = resolvedScope,
-                        ownLabel = ownLabel,
-                        onOpen = { pickerOpen = true },
                         // The builds are capsules of their own: picking one changes the list on the
                         // spot instead of making the reader open the sheet for a value the bar can
                         // already show.
@@ -810,18 +832,6 @@ fun SafetyRulesScreen(
                             (resolvedScope as? PlanScope.Other)?.let { open ->
                                 pickScope(PlanScope.Other(open.model, build))
                             }
-                        },
-                        // On the switch bar because that is where the list it filters is read from,
-                        // and because the switch itself already owns the taps on the chips.
-                        searching = searchPackages,
-                        onSearch = {
-                            searchPackages = !searchPackages
-                            if (!searchPackages) packageQuery = ""
-                        },
-                        // 常驻那颗「介绍」：点了搜索结果也认应用介绍里的字，默认关着。
-                        descriptions = searchDescriptions,
-                        onToggleDescriptions = {
-                            scope.launch { settings.setSearchDescriptions(!searchDescriptions) }
                         },
                     )
                 },

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -218,130 +217,34 @@ fun PlanScope.buildLabel(): String? = when (this) {
 }
 
 /**
- * The bar under the page switch: which phone, and which of its builds — the state the list below is
- * drawn from.
+ * 顶部那两颗动作图标：「搜索也认介绍」与「搜索」。
  *
- * The model capsule *is* the button: it carries the chevron that says "there is a list behind
- * this", and the tap target is the capsule itself, not the empty row it sits in. The search button
- * on the right belongs to the list under the switch, not to the phone: it filters rows by package.
+ * 原来它们挂在版本胶囊那一行的右端，和机型胶囊挤在同一条行里。机型已经在上面选定了
+ * （见 `DeviceHero` 的标题胶囊），这一行只剩版本号，所以两颗图标搬到上面去，紧挨着
+ * 「应用 / 方案」切换：一行只放一行字，上下留白也就跟着小下来了。
  *
- * The builds are capsules of their own, in one row that scrolls sideways instead of wrapping: a
- * model can have a dozen system versions, and a wrapped row would push the ranking down by three
- * lines before the first app. Reaching the rest costs one horizontal swipe.
- *
- * There is no "全部版本" capsule. Opening a phone already means every build of it — a capsule for a
- * choice that has already been made is a button that does nothing visible. Tapping the current build
- * again is how it goes back to every build, which is where the page started.
- *
- * [onSelectBuild] picks a build directly; null keeps the older single capsule for callers with no
- * reload story to hang on it.
+ * 抽成一个函数是因为调用方只有「安全规则」页一处，但两个按钮的形状/配色是一套语言，
+ * 分散写迟早会走样。
  */
 @Composable
-fun PlanScopeBar(
-    scope: PlanScope,
-    ownLabel: String,
-    onOpen: () -> Unit,
+fun ScopeActionIcons(
+    searching: Boolean,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Null hides the button: a page with no package list under it has nothing to filter. */
-    onSearch: (() -> Unit)? = null,
-    searching: Boolean = false,
-    /**
-     * 「搜索也认应用介绍」这颗常驻按钮的值与回调：null 不画。放在这一行而不是藏在搜索框里，
-     * 是因为它是一条全局规则（应用页顶栏的搜索同样吃它），藏进搜索框就变成"只有打开了搜索的人
-     * 才找得到"。
-     */
     descriptions: Boolean = false,
+    /** null 不画：没有「搜索也认介绍」这条规则的页面不该多一颗按钮。 */
     onToggleDescriptions: (() -> Unit)? = null,
-    /**
-     * Switch to another build of the opened model, right here, without opening the sheet. `null`
-     * means "every build". The caller does the reload — this only reports what was tapped.
-     */
-    onSelectBuild: ((CatalogBuild?) -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val openedScope = scope as? PlanScope.Other
-    // One entry per build: a LazyRow key has to be unique, and the client groups builds by
-    // (rom, version, build) rather than trusting the row count the backend sent. Two builds of one
-    // major version ("16.0.3", "16.0.501") are two entries here — that is the whole point.
-    val builds = openedScope?.model?.builds.orEmpty().distinctBy { it.key }
-    val currentBuild = openedScope?.build
-    val selectedBuildIndex = builds.indexOfFirst { build ->
-        currentBuild != null && currentBuild.key == build.key
-    }
-    // Hoisted out of the branch below: a state remembered inside it would be discarded and rebuilt
-    // whenever the bar flips between "has builds" and "has none", and the scroll position with it.
-    val buildRowState = rememberLazyListState()
-    // Keyed on the model as well as the index: two phones can both have their selected build at
-    // position 2, and an index-only key would leave the second one's capsule off screen.
-    LaunchedEffect(openedScope?.model?.model, selectedBuildIndex) {
-        if (builds.isEmpty()) return@LaunchedEffect
-        // Nothing selected means "every build", and that row starts at its first capsule.
-        buildRowState.animateScrollToItem(if (selectedBuildIndex >= 0) selectedBuildIndex else 0)
-    }
     Row(
-        // Not clickable as a row any more: a row-wide target under a lone chip is what made the
-        // tap feel like it landed somewhere other than where the finger went.
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, top = 2.dp, end = 6.dp, bottom = 2.dp),
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ScopeChip(
-            text = scope.label(ownLabel),
-            selected = true,
-            onClick = onOpen,
-            // The chevron is the hint: a capsule with an arrow on it is read as a list that
-            // opens, which is exactly what it does.
-            chevron = true,
-            // Outlined, not filled: the filled capsule is the heading's job, where it says
-            // which phone the page is about. This one is the list's scope — the same model
-            // name on purpose, so the two never look like two different things to switch.
-            outlined = true,
-            // Capped so a long name ("REDMI K100 Pro Max") cannot eat the whole row: the builds
-            // after it are the point of this line, and they need room to start.
-            modifier = Modifier.widthIn(max = 168.dp),
-        )
-        if (openedScope != null && onSelectBuild != null && builds.isNotEmpty()) {
-            Spacer(Modifier.width(6.dp))
-            LazyRow(
-                state = buildRowState,
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                contentPadding = PaddingValues(end = 4.dp),
-            ) {
-                items(builds, key = { it.key }) { build ->
-                    val selected = currentBuild != null && currentBuild.key == build.key
-                    ScopeChip(
-                        text = build.versionLabel,
-                        selected = selected,
-                        // Tapping the selected build again steps back to every build of the model.
-                        onClick = { onSelectBuild(if (selected) null else build) },
-                        outlined = true,
-                    )
-                }
-            }
-        } else {
-            scope.buildLabel()?.let { build ->
-                Spacer(Modifier.width(6.dp))
-                // The build stays a plain capsule: it is the finer half of the scope, and two
-                // outline capsules side by side would read as two equal choices instead of
-                // "this phone, and then this build of it".
-                ScopeChip(
-                    text = build,
-                    selected = false,
-                    onClick = onOpen,
-                    chevron = true,
-                    modifier = Modifier.widthIn(max = 168.dp),
-                )
-            }
-            Spacer(Modifier.weight(1f))
-        }
         if (onToggleDescriptions != null) {
-            // 常驻在这儿而不是藏在搜索框里：它是一条全局规则（应用页顶栏的搜索同样吃它），
+            // 常驻而不是藏在搜索框里：它是一条全局规则（应用页顶栏的搜索同样吃它），
             // 藏进搜索框就变成"只有打开了搜索的人才找得到"。
-            IconButton(onClick = onToggleDescriptions) {
-                // 汉字加一圈描边：关着是空心圆环，点亮变成实心圆——和这一行其它胶囊同一套语言。
+            IconButton(onClick = onToggleDescriptions, modifier = Modifier.size(34.dp)) {
+                // 汉字加一圈描边：关着是空心圆环，点亮变成实心圆——和页面其它胶囊同一套语言。
                 Box(
                     modifier = Modifier
                         .size(24.dp)
@@ -363,19 +266,87 @@ fun PlanScopeBar(
                 }
             }
         }
-        if (onSearch != null) {
-            // Its own tap target: the chip switches the phone, this narrows the list, so one never
-            // shadows the other.
-            IconButton(onClick = onSearch) {
-                Icon(
-                    imageVector = if (searching) Icons.Default.Close else Icons.Default.Search,
-                    contentDescription = if (searching) "关闭搜索" else "搜索包名",
-                    modifier = Modifier.size(18.dp),
-                    // Muted, not primary: the chip beside it is the page's one action here, and a
-                    // second equally loud icon reads as a second way to switch the phone.
-                    tint = colors.onSurfaceVariant,
-                )
-            }
+        IconButton(onClick = onSearch, modifier = Modifier.size(34.dp)) {
+            Icon(
+                imageVector = if (searching) Icons.Default.Close else Icons.Default.Search,
+                contentDescription = if (searching) "关闭搜索" else "搜索包名",
+                modifier = Modifier.size(18.dp),
+                // Muted, not primary: the page switch beside it is the loud thing on this line.
+                tint = colors.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * 版本号那一行：当前机型的所有系统版本，横向滚动，选中哪个下面就是哪一份列表。
+ *
+ * 这一行**只说版本号**：机型已经在上面（`DeviceHero` 的标题胶囊）选过，再在这儿重复一次
+ * 机型名只是让人以为有两处不同的东西要切。机型胶囊去掉之后，行里也就不需要那颗箭头了，
+ * 整行高度、上下留白一起收窄，列表能更高一点。
+ *
+ * 胶囊矮一档（`dense`）：10sp 字配 26dp 高，手指仍然好点，但三行顶栏加起来不再占掉半屏。
+ *
+ * 目录还没回来 / 这个范围没有版本（「全部机型」「本机」）时整行不画：一行空白比没有这一行
+ * 更让人困惑。
+ *
+ * [onSelectBuild] 直接切版本（null = 全部版本），重载由调用方负责 —— 这里只报告点了什么。
+ */
+@Composable
+fun PlanScopeBar(
+    scope: PlanScope,
+    onSelectBuild: (CatalogBuild?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val openedScope = scope as? PlanScope.Other
+    // One entry per build: a LazyRow key has to be unique, and the client groups builds by
+    // (rom, version, build) rather than trusting the row count the backend sent. Two builds of one
+    // major version ("16.0.3", "16.0.501") are two entries here — that is the whole point.
+    val builds = openedScope?.model?.builds.orEmpty().distinctBy { it.key }
+    val currentBuild = openedScope?.build
+    val selectedBuildIndex = builds.indexOfFirst { build ->
+        currentBuild != null && currentBuild.key == build.key
+    }
+    // 状态提到早退之前：这一行可能在「有版本 / 没有版本」之间来回切，滚动位置不该跟着重来。
+    val buildRowState = rememberLazyListState()
+    // Keyed on the model as well as the index: two phones can both have their selected build at
+    // position 2, and an index-only key would leave the second one's capsule off screen.
+    LaunchedEffect(openedScope?.model?.model, selectedBuildIndex) {
+        if (builds.isEmpty()) return@LaunchedEffect
+        // 第一个胶囊是「全部版本」，所以选中项的序号要 +1。
+        buildRowState.animateScrollToItem(if (selectedBuildIndex >= 0) selectedBuildIndex + 1 else 0)
+    }
+    if (openedScope == null || builds.isEmpty()) return
+    LazyRow(
+        state = buildRowState,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 1.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        contentPadding = PaddingValues(start = 16.dp, end = 8.dp),
+    ) {
+        // 「全部版本」现在必须自己占一格：机型胶囊走了，原来"再点一次当前版本就回到全部"的
+        // 那个入口跟着没了，没有这一格就退不回去。
+        item(key = "all-builds") {
+            ScopeChip(
+                text = "全部版本",
+                selected = currentBuild == null,
+                onClick = { onSelectBuild(null) },
+                outlined = true,
+                dense = true,
+            )
+        }
+        items(builds, key = { it.key }) { build ->
+            val selected = currentBuild != null && currentBuild.key == build.key
+            ScopeChip(
+                text = build.versionLabel,
+                selected = selected,
+                // Tapping the selected build again steps back to every build of the model.
+                onClick = { onSelectBuild(if (selected) null else build) },
+                outlined = true,
+                dense = true,
+            )
         }
     }
 }
@@ -750,6 +721,8 @@ private fun ScopeChip(
     chevron: Boolean = false,
     /** Drawn as an outline instead of a filled capsule: a filter, not the page's subject. */
     outlined: Boolean = false,
+    /** 矮一档：10sp 字配 26dp 高，用在顶部那行版本胶囊上，让整条顶栏不至于占掉半屏。 */
+    dense: Boolean = false,
     /** Room for the caller to cap the width, so a long model name cannot own the row. */
     modifier: Modifier = Modifier,
 ) {
@@ -773,7 +746,7 @@ private fun ScopeChip(
         // come in rows under the page band, and at 40 they read as a second band of their own and
         // push the list down the page.
         modifier = modifier
-            .heightIn(min = 32.dp)
+            .heightIn(min = if (dense) 26.dp else 32.dp)
             // Clipped before the tap: an unclipped ripple draws a square inside a capsule.
             .clip(shape)
             .background(container, shape)
@@ -788,7 +761,12 @@ private fun ScopeChip(
                 }
             )
             .clickable(onClick = onClick)
-            .padding(start = 10.dp, end = if (chevron) 7.dp else 10.dp, top = 5.dp, bottom = 5.dp),
+            .padding(
+                start = 10.dp,
+                end = if (chevron) 7.dp else 10.dp,
+                top = if (dense) 3.dp else 5.dp,
+                bottom = if (dense) 3.dp else 5.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
