@@ -302,6 +302,14 @@ interface CantaPlatform {
      */
     fun apkFileInfo(path: String): ApkFileInfo? = null
 
+    /**
+     * 更新目录里是否已经躺着一个**完整**的、文件名为 [fileName] 的 APK（上次下完但没装成的那份）。
+     *
+     * 有就返回它的绝对路径；没有、不是完整的 APK（下了一半）、或者这个平台没有更新目录，返回 null。
+     * 只读：不移动、不删除、不下载。调用方据此把按钮从「下载并安装」改成「安装（已下载）」。
+     */
+    fun cachedApkPath(fileName: String): String? = null
+
     /** 这台手机上装着的 [packageName]；没装返回 null。 */
     fun installedApp(packageName: String): InstalledApp? = null
 

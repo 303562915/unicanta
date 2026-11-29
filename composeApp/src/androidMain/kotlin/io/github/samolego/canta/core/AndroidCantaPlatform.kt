@@ -1643,6 +1643,30 @@ class AndroidCantaPlatform(
     }.getOrNull()
 
     /**
+     * 更新目录里那份已经下完、却还没装成的 [fileName]；没有就回答 null。
+     *
+     * 目录与 [downloadUpdateLocked] 完全一致（`getExternalFilesDir("updates")`，拿不到才退到
+     * `filesDir`），文件名就是调用方交给 [downloadUpdate] 的那个名字——那条路径上也正是
+     * [downloadUpdate] 会直接返回"已存在"的位置。
+     *
+     * 判据是 [isCompleteApk] 而不是 `exists()`：下载器失败时会留着半截包，`pm install` 读不了它，
+     * 界面却会照着 `exists()` 画出一个骗人的「安装（已下载）」。
+     *
+     * 只读：不移动、不删除、不下载，也不看 hash 与 sidecar——那是 [downloadUpdateLocked] 内部
+     * 决定"要不要重下"的事，这里只回答"能不能直接拿去装"。
+     *
+     * [fileName] 为空或带路径分隔符时直接回答 null：拼出目录外的路径没有意义。
+     */
+    override fun cachedApkPath(fileName: String): String? = runCatching {
+        if (fileName.isBlank()) return@runCatching null
+        if (fileName.contains('/') || fileName.contains('\\')) return@runCatching null
+        val directory = context.getExternalFilesDir("updates") ?: context.filesDir
+        val candidate = File(directory, fileName)
+        if (!candidate.isFile || !isCompleteApk(candidate)) return@runCatching null
+        candidate.absolutePath
+    }.getOrNull()
+
+    /**
      * 这台手机上装着的这个包；没装回答 null（`NameNotFoundException` 就在 runCatching 里）。
      *
      * 用来显示"装没装、装的哪个版本、要不要更新"：推荐详情页拿它的版本号与 release 里的比。
