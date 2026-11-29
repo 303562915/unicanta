@@ -6456,6 +6456,18 @@
   "target": "140"
  },
  {
+  "author": "蔡徐坤",
+  "author_id": "11578",
+  "body": "应用",
+  "created_at": "2026-11-29T14:55:45.703372+00:00",
+  "device_model": "REDMI K80 Pro",
+  "id": 889,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.3",
+  "target": "492"
+ },
+ {
   "author": "#10869",
   "author_id": "10869",
   "body": "我卸载了才几分钟，屏幕卡住什么都操作不了，黑屏然后出现软重启恢复模式，再查看，这个软件就安装回去了，下载不掉",
@@ -6466,6 +6478,54 @@
   "parent_id": null,
   "system_name": "HyperOS 1",
   "target": "com.miui.analytics"
+ },
+ {
+  "author": "elias",
+  "author_id": "10003",
+  "body": "卸载会导致重启, 不要卸载",
+  "created_at": "2026-11-29T14:56:57.803736+00:00",
+  "device_model": "Redmi K70",
+  "id": 890,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.se.overlay.target"
+ },
+ {
+  "author": "elias",
+  "author_id": "10003",
+  "body": "k90U，卸载一些以后，现在有个问题就是重启过后，输入密码验证的时候，即使输的是正确的，也解不了锁，输个几遍也是这样。等次数用完，提示等候30秒之后再输就又可以解锁了。后来试着重启先不输，等待大概30秒之后输，还是那个样子。我另一个小米11跟这台卸载的都是同样的，重启就没有这个问题。现在搞不懂是哪个进程的问题了。最终锁定是这个",
+  "created_at": "2026-11-29T14:59:07.484607+00:00",
+  "device_model": "Redmi K70",
+  "id": 891,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.se.overlay.target"
+ },
+ {
+  "author": "Sherlock",
+  "author_id": "12214",
+  "body": "我给他卸载了，但是那些小组件都显示不出来了，如果你喜欢的话，就只能停用，不能卸载",
+  "created_at": "2026-11-29T15:00:40.586759+00:00",
+  "device_model": "OPPO Find X9 Pro",
+  "id": 892,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 17.0.0",
+  "target": "com.nearme.instant.platform"
+ },
+ {
+  "author": "elias",
+  "author_id": "10003",
+  "body": "有人反馈 com.android.se.overlay.target 会重启",
+  "created_at": "2026-11-29T15:00:41.43265+00:00",
+  "device_model": "Redmi K70",
+  "id": 893,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "70"
  },
  {
   "author": "Jesse",
