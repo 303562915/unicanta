@@ -1639,6 +1639,36 @@ class AndroidCantaPlatform(
     }.getOrNull()
 
     /**
+     * 打开刚刚从推荐详情页装好的那个第三方应用的主界面。
+     *
+     * 与 [openApp] 同一套判断（都是 `getLaunchIntentForPackage` 是否回答 null），但用途不同：
+     * [openApp] 是"去特权管理器里授权"，这是详情页装完之后的「打开」按钮，所以要多记一句日志——
+     * 装上了却打不开时（ROM 把这个包禁用、入口只留给别的应用），日志里得说得清是哪种。
+     *
+     * 用 `getLaunchIntentForPackage` 而不是自己拼 `MAIN` + `LAUNCHER` 的隐式 intent：后者在没有
+     * 唯一入口时会弹选择器（用户看到的是一排图标），而这里要的是一个确定的"打开 / 打不开"。
+     * `FLAG_ACTIVITY_NEW_TASK` 必须有：调用点可能不在 Activity 上。
+     *
+     * 抛出来的一切（`ActivityNotFoundException`、包被禁用、权限拒绝）都收成 false，不往上抛：
+     * 这是按钮的可用性判断，不该让详情页崩掉。
+     */
+    override fun launchApp(packageName: String): Boolean {
+        if (packageName.isBlank()) return false
+        return runCatching {
+            val intent = context.packageManager.getLaunchIntentForPackage(packageName)
+            if (intent == null) {
+                // 没装、纯后台服务、或者入口只以 Activity 别名的形式给别人用，都是这一支。
+                LogUtils.w(RECOMMEND_TAG, "打不开 $packageName：没有可启动的入口")
+                return@runCatching false
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            true
+        }.onFailure { LogUtils.w(RECOMMEND_TAG, "打不开 $packageName：${it.message}") }
+            .getOrDefault(false)
+    }
+
+    /**
      * 取 `versionCode`，顺带处理 `longVersionCode` 的 API 差异。
      *
      * `PackageInfo.longVersionCode` 是 API 28（Android 9，`Build.VERSION_CODES.P`）才有的：

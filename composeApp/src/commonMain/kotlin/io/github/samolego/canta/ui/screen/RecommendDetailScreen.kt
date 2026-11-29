@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.samolego.canta.core.ApkFileInfo
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.INSTALL_PROGRESS_UNKNOWN
 import io.github.samolego.canta.core.InstallStage
@@ -83,6 +84,12 @@ import io.github.samolego.canta.generated.resources.recommend_apk_latest
 import io.github.samolego.canta.generated.resources.recommend_apk_looking
 import io.github.samolego.canta.generated.resources.recommend_apk_minutes
 import io.github.samolego.canta.generated.resources.recommend_apk_none
+import io.github.samolego.canta.generated.resources.recommend_apk_open
+import io.github.samolego.canta.generated.resources.recommend_apk_open_failed
+import io.github.samolego.canta.generated.resources.recommend_apk_plan_downgrade
+import io.github.samolego.canta.generated.resources.recommend_apk_plan_install
+import io.github.samolego.canta.generated.resources.recommend_apk_plan_reinstall
+import io.github.samolego.canta.generated.resources.recommend_apk_plan_update
 import io.github.samolego.canta.generated.resources.recommend_apk_prerelease
 import io.github.samolego.canta.generated.resources.recommend_apk_prerelease_fallback
 import io.github.samolego.canta.generated.resources.recommend_apk_remaining
@@ -153,6 +160,14 @@ private data class DetailEntry(
     /** 这条替换掉的系统包；社区条目没有这一栏，就是空表。 */
     val replaces: List<String>,
     /**
+     * 这个项目装上以后的包名（`applicationId`）；不知道的时候是空串（社区条目一律如此）。
+     *
+     * 有它才能回答"**没从这里装过**的人本机装没装、装的是哪个版本"：`rememberedApkInstall(url)`
+     * 只知道"上次从这里装的那一份"，从别处装的、系统自带的根本查不到。名字来自目录条目的
+     * `packageName`（见 [detailOf]），空串时 [ApkSlot.refresh] 才退回去读本地记录。
+     */
+    val packageName: String = "",
+    /**
      * 社区条目本身，含票数、我投过什么、够不够票上榜；目录条目是 null。
      *
      * 留住整条而不是只留几个数：投票之后要按 [voteStateOf] 重算"还差几票"，而那句话是从这条
@@ -172,6 +187,8 @@ private fun detailOf(app: RecommendedApp): DetailEntry = DetailEntry(
     tileMark = app.tileMark,
     accent = app.accent,
     replaces = app.replacesPackages,
+    // 目录条目自己写着包名：进页面就能查"本机装没装"，不必先从这里装过一次。
+    packageName = app.packageName,
 )
 
 /** 社区条目 → 详情页那一份。 */
@@ -185,6 +202,8 @@ private fun detailOf(app: SuggestedApp): DetailEntry = DetailEntry(
     tileMark = app.tileMark,
     accent = "",
     replaces = emptyList(),
+    // 社区条目没有包名这一栏：只能靠"上次从这里装过"的本地记录去查（见 [ApkSlot.refresh]）。
+    packageName = "",
     suggestion = app,
 )
 
@@ -527,8 +546,12 @@ fun RecommendDetailScreen(
                     // 本机装没装、装的是哪个版本、有没有新版：进页面读一次（有装过记录才会去问一次
                     // GitHub）。挂在这一层而不是那块 UI 里：那块是 `LazyColumn` 的第 0 项，往下滚到
                     // 评论就离开组合了，`LaunchedEffect` 会跟着取消、滚回来又重新跑一遍。
-                    LaunchedEffect(loaded.url, loaded.name) {
-                        apk.refresh(platform, repository, loaded.url)
+                    //
+                    // 键里带上 `packageName`：它决定"查本机哪个包"，换了就是另一件事。不把整个
+                    // `loaded` 当键是刻意的——投票会 `copy` 出一个新 entry，那时 URL 和包名都没变，
+                    // 拿对象当键会让这一趟重新跑、白花一次 GitHub 额度。
+                    LaunchedEffect(loaded.url, loaded.name, loaded.packageName) {
+                        apk.refresh(platform, repository, loaded)
                     }
                     val threads = remember(comments, order) { comments.threads().inOrder(order) }
                     LazyColumn(
@@ -909,7 +932,37 @@ private sealed interface ApkFlow {
     data class Failed(val text: String) : ApkFlow
 
     /** 装上了：[tag] 是装上去的那个 release。 */
-    data class Done(val tag: String) : ApkFlow
+    data class Done(
+        val tag: String,
+        /**
+         * 这次读到的包名（装之前 `apkFileInfo(path)` 那一份）：装完之后的「打开」靠它。
+         * 空串 = 读不出来，那时不画那个按钮——点了没反应的按钮不如不画。
+         */
+        val packageName: String = "",
+    ) : ApkFlow
+}
+
+/**
+ * 装之前那一次比较：点下去是"新装 / 更新 / 重装 / 降级"。
+ *
+ * 判定必须在调 `installApk` **之前**做完（装成功平台层就删包，`apkFileInfo` 再读不到东西），
+ * 所以算完的结果存在 [ApkSlot.plan] 里，装完 / 装失败时那一行还留着。
+ *
+ * 版本说法统一走 [versionText]：`versionName` 可能是空串，那时用 `versionCode` 顶上，
+ * 不能显示一格空。
+ */
+private sealed interface ApkPlan {
+    /** 本机没有这个包：[incoming] 是要装上去的版本。 */
+    data class Install(val incoming: String) : ApkPlan
+
+    /** 本机那个包比新包旧：[from] 是本机版本，[to] 是要装上去的版本。 */
+    data class Update(val from: String, val to: String) : ApkPlan
+
+    /** 两边 `versionCode` 一样：装了也是把同一版重写一遍。 */
+    data class Reinstall(val version: String) : ApkPlan
+
+    /** 本机版本更高：系统多半会拒（`INSTALL_FAILED_VERSION_DOWNGRADE`），所以文案要先把这话说在前头。 */
+    data class Downgrade(val from: String, val to: String) : ApkPlan
 }
 
 /**
@@ -931,7 +984,12 @@ private class ApkSlot(scope: CoroutineScope) {
     /** 这条项目上次在这台手机上装成功时记下的东西；null = 从来没在这里装过。 */
     var remembered by mutableStateOf<RememberedApk?>(null)
 
-    /** 记住的那个包**现在**还在不在本机；null = 不在，或者根本没记住包名（无从查起）。 */
+    /**
+     * 这套包**现在**在不在这台手机上；null = 不在，或者根本不知道包名（无从查起）。
+     *
+     * 查的是哪个包：先看目录条目自带的 `packageName`，没有才退回"上次从这里装过"的记录
+     * （见 [refresh]）。所以没从这里装过、甚至从没打开过这一页的人，也能看到"本机已装 X"。
+     */
     var installed by mutableStateOf<InstalledApp?>(null)
 
     /** 这次查到的资产是给哪个架构的（`arm64-v8a` 这种）；空串 = 认不出，不显示那句小字。 */
@@ -963,21 +1021,42 @@ private class ApkSlot(scope: CoroutineScope) {
     var latest by mutableStateOf<String?>(null)
 
     /**
+     * 这一次点下去是"新装 / 更新 / 重装 / 降级"；null = 还没比过（[ApkFlow.Idle]）或读不出包信息。
+     *
+     * 为什么留在这里而不是只活在 `start` 那个协程里：判定的依据是 `apkFileInfo(path)` 读到的那个
+     * `info`，而 `installApk` 成功之后平台层会把包删掉——装完再读就只剩 null。所以判定在装之前
+     * 算完、存在这一层，装完（[ApkFlow.Done]）和装失败（[ApkFlow.Failed]）时那一行照样说得出来。
+     */
+    var plan by mutableStateOf<ApkPlan?>(null)
+
+    /**
      * 读一次本机状态：记住的那条 + 那个包现在还在不在 + 最新版本是多少。进页面时读一次。
      *
-     * `suspend` 不只是为了写法统一：查最新版本那一步真的要发一次请求（仅当有装过记录时）。
+     * 查包名的顺序是 [DetailEntry.packageName] → 上次从这里装过记下的包名：目录条目自带包名，
+     * 所以"从没在推荐页装过、甚至从别处装的那一份"也能在进页面时就说出"本机已装 X"；
+     * 社区条目没有这一栏，还是只能靠本地记录。
+     *
+     * 签名收整个 [entry] 而不是 `(url, packageName)`：两个都是 `String`，挨着排的同类参数调用时
+     * 写反了编译器也不吭声；这里本来就要这条目自己的几样东西，给它一整份更不容易错。
+     *
+     * `suspend` 不只是为了写法统一：查最新版本那一步真的要发一次请求（仅当本机装着这个包时）。
      */
-    suspend fun refresh(platform: CantaPlatform, repository: PlanRepository?, url: String) {
+    suspend fun refresh(platform: CantaPlatform, repository: PlanRepository?, entry: DetailEntry) {
+        val url = entry.url
         val last = platform.rememberedApkInstall(url)
         remembered = last
-        // 包名是空串就是"上次读不出包名"，那时不敢问"还在不在"——问了也只会拿一个无关的答案。
-        installed = last?.packageName?.takeIf { it.isNotEmpty() }?.let { platform.installedApp(it) }
-        // 换条目 / 重新进页面：上一轮那句"再点一次是重装"和上一轮那个架构都说的是别的事了。
+        // 包名是空串就是"不知道是哪个包"，那时不敢问"还在不在"——问了也只会拿一个无关的答案。
+        val packageName = entry.packageName.ifBlank { last?.packageName.orEmpty() }
+        installed = packageName.takeIf { it.isNotEmpty() }?.let { platform.installedApp(it) }
+        // 换条目 / 重新进页面：上一轮那句"再点一次是重装"、上一轮的判定和那个架构都说的是别的事了。
         sameVersionNotice = null
+        plan = null
         foundAbi = ""
         fallbackNotice = null
-        // 只有"这里装过"才问最新版：省额度，也让没装过的人看到的界面不夹一句无关的版本号。
-        latest = if (last != null && repository != null) {
+        // 本机装着就问一次最新版：那是"要不要更新"唯一能替人回答的地方，也是这一页存在的理由。
+        // 判据是 `installed` 而不是"这里装过"——目录条目自带包名，从商店/F-Droid 装的那一份同样
+        // 该看到有没有新版。额度靠 `githubApk` 里的 64 秒缓存挡重复，翻回去再进来不会又打一次。
+        latest = if (installed != null && repository != null) {
             repository.githubApk(url, ApkChannel.STABLE, platform.supportedAbis())?.tag
         } else {
             null
@@ -1032,6 +1111,8 @@ private fun RecommendApkBox(
         UpdateDownloadFailure.UNKNOWN to stringResource(Res.string.about_download_failed),
     )
     val otherDownloadLabel = stringResource(Res.string.about_download_failed)
+    /** 「打开」没打开时那一句：先在这里读出来，回调（不在组合里）调不了 `stringResource`。 */
+    val openFailedLabel = stringResource(Res.string.recommend_apk_open_failed)
 
     val start: () -> Unit = start@{
         if (busy) return@start
@@ -1042,6 +1123,8 @@ private fun RecommendApkBox(
         val reinstalling = apk.sameVersionNotice != null
         apk.sameVersionNotice = null
         apk.foundAbi = ""
+        // 上一轮那行"这次是更新 X → Y"说的是另一份包：新一轮从空的开始，等读到包信息再算。
+        apk.plan = null
         apk.flow = ApkFlow.Looking
         apk.scope.launch {
             if (repo == null) {
@@ -1122,6 +1205,12 @@ private fun RecommendApkBox(
             // 最后能读它的时刻）。读不出来就是 null，绝不编版本号——那会让下一次的"是不是同一版"
             // 判断踩在一个假数字上。
             val info = platform.apkFileInfo(path)
+            // 装上之前比一次本机：新装 / 更新 / 重装 / 降级。位置就是这里——**必须在
+            // `installApk` 之前**，因为那一步成功会把包删掉，再读 `apkFileInfo` 只剩 null。
+            // 算完的结果存进 [ApkSlot.plan]，所以装完 / 装失败时按钮下面那一行还在。
+            val before = info?.packageName?.takeIf { it.isNotEmpty() }
+                ?.let { platform.installedApp(it) }
+            apk.plan = planOf(info, before)
             val attempt = platform.installApk(path) { stage, percent ->
                 // `percent` 是这一步内部的进度：只有 PUSHING 有真实百分比，其余是 INSTALL_PROGRESS_UNKNOWN。
                 val inner = percent.takeIf { it != INSTALL_PROGRESS_UNKNOWN }
@@ -1132,7 +1221,8 @@ private fun RecommendApkBox(
                 )
             }
             if (attempt.succeeded) {
-                apk.flow = ApkFlow.Done(found.tag)
+                // 包名一起带进结束态：装完之后那个「打开」按钮就要它（见 [ApkFlow.Done]）。
+                apk.flow = ApkFlow.Done(found.tag, info?.packageName.orEmpty())
                 val last = RememberedApk(
                     packageName = info?.packageName.orEmpty(),
                     versionName = info?.versionName.orEmpty(),
@@ -1157,7 +1247,12 @@ private fun RecommendApkBox(
     val latestTag = apk.latest
     val localLine: String? = when {
         localInstalled != null -> {
-            val base = stringResource(Res.string.recommend_apk_installed, localInstalled.versionName)
+            // 版本说法走 [versionText]：本机那一份的 `versionName` 也可能是空串，那时写
+            // "本机已装 " 后面跟一片空白，等于什么都没说。
+            val base = stringResource(
+                Res.string.recommend_apk_installed,
+                versionText(localInstalled.versionName, localInstalled.versionCode),
+            )
             // 有 tag 才补"这里装过 X"：没有 tag（老记录）就只剩版本，多说一句是编出来的。
             val tag = localRemembered?.tag.orEmpty()
             val here = if (tag.isBlank()) {
@@ -1201,8 +1296,9 @@ private fun RecommendApkBox(
                 onClick = {
                     apk.channel = ApkChannel.STABLE
                     apk.flow = ApkFlow.Idle
-                    // 换通道等于换一个包：上一轮那句"本机已经是这个版本"说的是另一栏的版本。
+                    // 换通道等于换一个包：上一轮那句"本机已经是这个版本"、上一轮的判定说的都是另一栏的版本。
                     apk.sameVersionNotice = null
+                    apk.plan = null
                 },
             )
             Spacer(modifier = Modifier.width(6.dp))
@@ -1214,6 +1310,7 @@ private fun RecommendApkBox(
                     apk.channel = ApkChannel.DEVELOPMENT
                     apk.flow = ApkFlow.Idle
                     apk.sameVersionNotice = null
+                    apk.plan = null
                 },
             )
             Spacer(modifier = Modifier.width(6.dp))
@@ -1253,7 +1350,24 @@ private fun RecommendApkBox(
             )
         }
 
-        ApkFlowStatus(flow = flow)
+        // 装之前算好的那一步：新装 / 更新 / 重装 / 降级。读不出包信息（`apkFileInfo` 返回 null）
+        // 时是 null，这一行整个不画——猜一个"应该算新装"比不说更糟。它出现在下载完、真正开始装
+        // 之前，装完 / 装失败也留着（见 [ApkSlot.plan]）。
+        apk.plan?.let { plan ->
+            Text(
+                text = planLabel(plan),
+                fontSize = 11.sp,
+                // 降级那一句是警告：系统多半会拒，颜色跟着换，别让它看起来和"更新"一样。
+                color = if (plan is ApkPlan.Downgrade) scheme.error else scheme.primary,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+
+        ApkFlowStatus(flow = flow, onOpen = { pkg ->
+            // 打不开就说出来：`launchApp` 返回 false 的意思是"这个应用没有可启动的入口"（纯后台
+            // 服务、只给别人用的 Activity 别名），人不知道这件事就会以为装坏了。
+            if (!platform.launchApp(pkg)) platform.showMessage(openFailedLabel)
+        })
 
         // 「稳定版」这一栏拿到的是预发布：说清是哪一份，别让界面把 alpha 说成稳定版。
         apk.fallbackNotice?.let { tag ->
@@ -1310,13 +1424,15 @@ private fun ChannelChip(
 }
 
 /**
- * 按钮下面那一行：下载进度 / 安装阶段 / 失败原因 / 装上的版本。
+ * 按钮下面那一行：下载进度 / 安装阶段 / 失败原因 / 装上的版本，装上了还带一个「打开」。
  *
  * 失败照原话说，不翻译、不加前缀：`INSTALL_FAILED_UPDATE_INCOMPATIBLE` 这种原文才搜得到，
  * 也只有它说清了"该先卸载"。
+ *
+ * @param onOpen 装完之后点「打开」：参数是这次装上的包名（[ApkFlow.Done.packageName]）。
  */
 @Composable
-private fun ApkFlowStatus(flow: ApkFlow) {
+private fun ApkFlowStatus(flow: ApkFlow, onOpen: (String) -> Unit = {}) {
     // 查 release 的进度写在按钮上（「查询中…」），这一行只在真的有进度 / 结果时才出现。
     if (flow is ApkFlow.Idle || flow is ApkFlow.Looking) return
     val scheme = MaterialTheme.colorScheme
@@ -1373,14 +1489,40 @@ private fun ApkFlowStatus(flow: ApkFlow) {
             text = flow.text
             color = scheme.error
         }
-        is ApkFlow.Done -> text = "✓ ${flow.tag}"
+        // 装上了这一态单独画：那行 ✓ tag 后面还要跟一个「打开」，它不是一句纯文本。
+        is ApkFlow.Done -> Unit
     }
-    Text(
-        text = text,
-        fontSize = 11.sp,
-        color = color,
-        modifier = Modifier.padding(top = 8.dp),
-    )
+    val done = flow as? ApkFlow.Done
+    if (done != null) {
+        // ✓ tag 和「打开」同一行：刚装完的人下一件事就是打开它，中间不该隔着一次滚动。
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(top = 8.dp),
+        ) {
+            Text(text = "✓ ${done.tag}", fontSize = 11.sp, color = color)
+            // 包名读不出来（`apkFileInfo` 返回 null）就不画这个按钮：那会是一个点了只能弹一句
+            // "打不开"的按钮，不如不画。
+            if (done.packageName.isNotBlank()) {
+                TextButton(
+                    onClick = { onOpen(done.packageName) },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.padding(start = 2.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.recommend_apk_open),
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+        }
+    } else {
+        Text(
+            text = text,
+            fontSize = 11.sp,
+            color = color,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
     if (showsBar) {
         Spacer(modifier = Modifier.height(6.dp))
         // 与关于页同一根条（[FlProgressBar]）：`null` 是不确定进度，画那趟来回扫的动画而不是 0%。
@@ -1405,9 +1547,48 @@ private fun installFailureText(failure: String): String {
     }
 }
 
+/**
+ * 版本怎么说：有 `versionName` 就用它，空串退到 `versionCode`（显示成 `1234` 这样的数字）。
+ *
+ * 有些包只写了 `versionCode`，`versionName` 读出来是空串；那时宁可写一个数字，也不能在
+ * 「更新 X → Y」里留一格空白——那句话本来就是给人看"从哪一版到哪一版"的。
+ */
+private fun versionText(versionName: String, versionCode: Long): String =
+    versionName.trim().ifEmpty { versionCode.toString() }
+
+/**
+ * 这次点下去算什么：新装 / 更新 / 重装 / 降级。
+ *
+ * @param info 那个 APK 里写的身份，读不出来是 null（那时返回 null：不知道该和谁比）。
+ * @param local 本机装着的那一份，没装是 null。
+ *
+ * 只比 `versionCode`：那是 Android 自己用来比较新旧的那个数。`versionName` 是给人看的，
+ * `1.0` 与 `1.0.1` 用字符串比大小会得出相反的结论（本文件上面那个 [sameVersionAs] 是另一件事：
+ * 它比的是"本机装的这个和最新 release 是不是同一版"，用的是 tag 里的数字）。
+ */
+private fun planOf(info: ApkFileInfo?, local: InstalledApp?): ApkPlan? {
+    if (info == null) return null
+    val incoming = versionText(info.versionName, info.versionCode)
+    if (local == null) return ApkPlan.Install(incoming)
+    val mine = versionText(local.versionName, local.versionCode)
+    return when {
+        local.versionCode < info.versionCode -> ApkPlan.Update(mine, incoming)
+        local.versionCode > info.versionCode -> ApkPlan.Downgrade(mine, incoming)
+        else -> ApkPlan.Reinstall(incoming)
+    }
+}
+
+/** 判定那一行的说法：四句话都在资源里（`values/` 是英文兜底，`values-zh-rCN/` 是中文）。 */
+@Composable
+private fun planLabel(plan: ApkPlan): String = when (plan) {
+    is ApkPlan.Install -> stringResource(Res.string.recommend_apk_plan_install, plan.incoming)
+    is ApkPlan.Update -> stringResource(Res.string.recommend_apk_plan_update, plan.from, plan.to)
+    is ApkPlan.Reinstall -> stringResource(Res.string.recommend_apk_plan_reinstall, plan.version)
+    is ApkPlan.Downgrade -> stringResource(Res.string.recommend_apk_plan_downgrade, plan.from, plan.to)
+}
+
 /** 测速的平滑系数：每份新采样占三成，数字跟着动但不会一格一格乱跳。 */
 private const val SPEED_ALPHA = 0.3
-
 /** 两次回调之间短于这个毫秒数就不算速度：除出来的全是噪声（回调可能连着来好几下）。 */
 private const val SPEED_SAMPLE_MS = 120L
 

@@ -296,6 +296,14 @@ interface CantaPlatform {
     /** 这台手机上装着的 [packageName]；没装返回 null。 */
     fun installedApp(packageName: String): InstalledApp? = null
 
+    /**
+     * 打开 [packageName] 这个应用的主界面。
+     *
+     * 返回 false 表示打不开：系统里没装、它没有可启动的入口（纯后台服务 / 只提供 Activity 别名给
+     * 别的应用），或者系统拒绝启动。调用方据此把「打开」按钮画成不可点，而不是让用户点了没反应。
+     */
+    fun launchApp(packageName: String): Boolean = false
+
     /** 这个 GitHub 项目上次从推荐页装的那一份；没记录返回 null。 */
     fun rememberedApkInstall(projectUrl: String): RememberedApk? = null
 

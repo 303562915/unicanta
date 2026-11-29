@@ -689,6 +689,12 @@
     <string name="recommend_apk_prerelease_fallback">No stable release — using the latest pre-release %1$s</string>
     <string name="recommend_apk_almost">Almost done</string>
     <string name="recommend_apk_speed">%1$s/s</string>
+    <string name="recommend_apk_plan_install">Install %1$s</string>
+    <string name="recommend_apk_plan_update">Update %1$s → %2$s</string>
+    <string name="recommend_apk_plan_reinstall">Reinstall %1$s</string>
+    <string name="recommend_apk_plan_downgrade">Downgrade %1$s → %2$s (may be rejected)</string>
+    <string name="recommend_apk_open">Open</string>
+    <string name="recommend_apk_open_failed">Failed to open: this app has no launchable entry</string>
     <string name="comment_section_title">Comments</string>
     <string name="airport_detail_title">Airport</string>
     <string name="airport_detail_loading">Reading the airport…</string>

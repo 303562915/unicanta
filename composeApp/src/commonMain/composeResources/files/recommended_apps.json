@@ -29,6 +29,7 @@
   },
   {
    "id": "shizuku",
+   "packageName": "moe.shizuku.privileged.api",
    "name": "Shizuku",
    "author": "RikkaApps",
    "category": "system",
@@ -40,6 +41,7 @@
   },
   {
    "id": "dhizuku",
+   "packageName": "com.iamr0s.dhizuku",
    "name": "Dhizuku",
    "author": "iamr0s",
    "category": "system",
@@ -51,6 +53,7 @@
   },
   {
    "id": "canta",
+   "packageName": "io.github.samolego.canta",
    "name": "Canta",
    "author": "samolego",
    "category": "system",
@@ -62,6 +65,7 @@
   },
   {
    "id": "hail",
+   "packageName": "com.aistra.hail",
    "name": "Hail",
    "author": "aistra0528",
    "category": "system",
@@ -73,6 +77,7 @@
   },
   {
    "id": "app-manager",
+   "packageName": "io.github.muntashirakon.AppManager",
    "name": "App Manager",
    "author": "MuntashirAkon",
    "category": "system",
@@ -84,6 +89,7 @@
   },
   {
    "id": "obtainium",
+   "packageName": "dev.imranr.obtainium",
    "name": "Obtainium",
    "author": "ImranR98",
    "category": "store",
@@ -96,6 +102,7 @@
   },
   {
    "id": "droid-ify",
+   "packageName": "com.looker.droidify",
    "name": "Droid-ify",
    "author": "Droid-ify",
    "category": "store",
@@ -107,6 +114,7 @@
   },
   {
    "id": "aurora-store",
+   "packageName": "com.aurora.store",
    "name": "Aurora Store",
    "author": "whyorean",
    "category": "store",
@@ -130,6 +138,7 @@
   },
   {
    "id": "aegis",
+   "packageName": "com.beemdevelopment.aegis",
    "name": "Aegis",
    "author": "beemdevelopment",
    "category": "privacy",
@@ -141,6 +150,7 @@
   },
   {
    "id": "bitwarden",
+   "packageName": "com.x8bit.bitwarden",
    "name": "Bitwarden",
    "author": "bitwarden",
    "category": "privacy",
@@ -152,6 +162,7 @@
   },
   {
    "id": "signal",
+   "packageName": "org.thoughtcrime.securesms",
    "name": "Signal",
    "author": "signalapp",
    "category": "privacy",
@@ -163,6 +174,7 @@
   },
   {
    "id": "adaway",
+   "packageName": "org.adaway",
    "name": "AdAway",
    "author": "AdAway",
    "category": "privacy",
@@ -186,6 +198,7 @@
   },
   {
    "id": "material-files",
+   "packageName": "me.zhanghai.android.files",
    "name": "Material Files",
    "author": "zhanghai",
    "category": "files",
@@ -197,6 +210,7 @@
   },
   {
    "id": "localsend",
+   "packageName": "org.localsend.localsend_app",
    "name": "LocalSend",
    "author": "localsend",
    "category": "files",
@@ -219,6 +233,7 @@
   },
   {
    "id": "seal",
+   "packageName": "com.junkfood.seal",
    "name": "Seal",
    "author": "JunkFood02",
    "category": "media",
@@ -230,6 +245,7 @@
   },
   {
    "id": "image-toolbox",
+   "packageName": "ru.tech.imageresizershrinker",
    "name": "Image Toolbox",
    "author": "T8RIN",
    "category": "files",
@@ -241,6 +257,7 @@
   },
   {
    "id": "newpipe",
+   "packageName": "org.schabi.newpipe",
    "name": "NewPipe",
    "author": "TeamNewPipe",
    "category": "media",
@@ -252,6 +269,7 @@
   },
   {
    "id": "libretube",
+   "packageName": "com.github.libretube",
    "name": "LibreTube",
    "author": "libre-tube",
    "category": "media",
@@ -274,6 +292,7 @@
   },
   {
    "id": "readyou",
+   "packageName": "me.ash.reader",
    "name": "ReadYou",
    "author": "ReadYouApp",
    "category": "media",
@@ -285,6 +304,7 @@
   },
   {
    "id": "auxio",
+   "packageName": "org.oxycblt.auxio",
    "name": "Auxio",
    "author": "OxygenCobalt",
    "category": "media",
@@ -296,6 +316,7 @@
   },
   {
    "id": "antennapod",
+   "packageName": "de.danoeh.antennapod",
    "name": "AntennaPod",
    "author": "AntennaPod",
    "category": "media",
@@ -307,6 +328,7 @@
   },
   {
    "id": "vlc",
+   "packageName": "org.videolan.vlc",
    "name": "VLC",
    "author": "videolan",
    "category": "media",
@@ -329,6 +351,7 @@
   },
   {
    "id": "termux",
+   "packageName": "com.termux",
    "name": "Termux",
    "author": "termux",
    "category": "tools",
@@ -340,6 +363,7 @@
   },
   {
    "id": "fcitx5-android",
+   "packageName": "org.fcitx.fcitx5.android",
    "name": "Fcitx5 for Android",
    "author": "fcitx5-android",
    "category": "tools",
@@ -351,6 +375,7 @@
   },
   {
    "id": "heliboard",
+   "packageName": "helium314.keyboard",
    "name": "HeliBoard",
    "author": "HeliBorg",
    "category": "tools",
@@ -362,6 +387,7 @@
   },
   {
    "id": "kde-connect",
+   "packageName": "org.kde.kdeconnect_tp",
    "name": "KDE Connect",
    "author": "KDE",
    "category": "tools",
@@ -428,6 +454,7 @@
   },
   {
    "id": "connectbot",
+   "packageName": "org.connectbot",
    "name": "ConnectBot",
    "author": "connectbot",
    "category": "tools",
@@ -439,6 +466,7 @@
   },
   {
    "id": "wifianalyzer",
+   "packageName": "com.vrem.wifianalyzer",
    "name": "WiFiAnalyzer",
    "author": "VREM Software Development",
    "category": "tools",

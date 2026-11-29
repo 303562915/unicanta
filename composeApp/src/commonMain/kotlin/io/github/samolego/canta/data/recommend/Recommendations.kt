@@ -28,6 +28,13 @@ data class RecommendedApp(
     val accent: String = "",
     val featured: Boolean = false,
     val replacesPackages: List<String> = emptyList(),
+    /**
+     * 这个项目装上以后的包名（`applicationId`），界面拿它查"本机装没装、装的哪个版本"。
+     *
+     * 只能手工维护：GitHub 的 release 里没有这个字段，读 APK 又要先下载。空串表示不知道——
+     * 那时界面不显示本机版本，等用户真正装过一次由本地记录补上（见 `CantaPlatform.rememberApkInstall`）。
+     */
+    val packageName: String = "",
 ) {
     /** What to draw in the tile: the catalog's mark, or the first character of the name. */
     val tileMark: String
