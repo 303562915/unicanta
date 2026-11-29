@@ -159,9 +159,8 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-// 底栏那块「12 / 208」拿到的是 `PostThreadPane` 里那个 `derivedStateOf` 的**状态对象本身**
-// （不是 `.value`）：只有把"读"这件事留在 `FloorCounter` 自己的组合作用域里，滚动时才只有
-// 那一块重组（理由写在 `FloorCounter` 的 KDoc 里）。
+// `State` 用来接 `visibleFloorId`：那是 `derivedStateOf` 算出来的"当前视口楼层"，
+// 目录面板读它做高亮。
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -2457,7 +2456,6 @@ internal fun PostsScreen(
                     // "全读完"= 读且没有新回复；一次都没读过的帖子不算（那一档是"未读"）。
                     reads != null && reads.hasHistory() && !reads.isUnread(post.id, post.comments)
                 },
-                savedOf = { post -> reads?.isSaved(post.id) == true },
                 savedTotal = reads?.savedIds()?.size ?: 0,
                 onLongPress = { post ->
                     val store = reads
@@ -2655,8 +2653,6 @@ private fun PostListPane(
     unreadOf: (CommunityPost) -> Boolean,
     /** 这条帖子是不是"已经全读完了"：标题与元信息在那一档统一退灰（`topic_card.dart` 的 isFullyRead）。 */
     readOf: (CommunityPost) -> Boolean,
-    /** 这条帖子是不是收起来了。 */
-    savedOf: (CommunityPost) -> Boolean,
     /** 收藏一共几条（不一定都在已加载的列表里，空态文案要区分这两件事）。 */
     savedTotal: Int,
     /** 长按一张卡片：切收藏。 */
@@ -2754,7 +2750,6 @@ private fun PostListPane(
                                 mine = authorId.isNotBlank() && post.authorId == authorId,
                                 unread = unreadOf(post),
                                 read = readOf(post),
-                                saved = savedOf(post),
                                 onClick = { onOpen(post) },
                                 onLongClick = { onLongPress(post) },
                             )
@@ -2811,7 +2806,6 @@ private fun PostListPane(
                         mine = authorId.isNotBlank() && post.authorId == authorId,
                         unread = unreadOf(post),
                         read = readOf(post),
-                        saved = savedOf(post),
                         onClick = { onOpen(post) },
                         onLongClick = { onLongPress(post) },
                     )
@@ -3105,16 +3099,8 @@ private fun PostCard(
     mine: Boolean,
     unread: Boolean,
     read: Boolean,
-    saved: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    /**
-     * 收藏 / 取消收藏：右下角那颗星。
-     *
-     * 与长按是同一个动作（[onLongClick]），单给一颗星是因为「收藏这条帖子」本来就是列表上会
-     * 反复做的动作，藏在一个只有长按才知道的手势里等于没有按钮。
-     */
-    onToggleSave: () -> Unit = onLongClick,
 ) {
     val scheme = MaterialTheme.colorScheme
     val stamp = relativeStamp(post.createdAt)
@@ -3245,10 +3231,6 @@ private fun PostCard(
                             if (mine) {
                                 Spacer(modifier = Modifier.width(5.dp))
                                 PostBadge(text = "我", color = scheme.primary)
-                            }
-                            if (saved) {
-                                Spacer(modifier = Modifier.width(5.dp))
-                                PostBadge(text = "收藏", color = scheme.secondary, foreground = scheme.onSecondary)
                             }
                             if (stamp.isNotBlank()) {
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -3913,12 +3895,11 @@ private fun PostThreadPane(
     }
 
     /**
-     * **当前视口所在楼层的 id**（`0L` = 在主楼那一屏）。全文件只有这一处算它，两个地方读它：
+     * **当前视口所在楼层的 id**（`0L` = 在主楼那一屏）。全文件只有这一处算它，读它的地方是
+     * 目录面板（[PostTocSheet]）的"你在这一层"高亮。
      *
-     * 1. 目录面板（[PostTocSheet]）的"你在这一层"高亮；
-     * 2. 底栏那块「12 / 208」楼层计数（[FloorCounter]）—— 通过把**这个状态对象本身**传下去，
-     *    而不是传一个 `Int`：传值的话滚动一次就换一次参数，`ReplyBar` 整条（含胶囊里那段
-     *    `buildAnnotatedString`）每帧重建一次；传 State 则由读它的那一小块去承担重组。
+     * 底栏那块「12 / 208」楼层计数已经撤掉（读者看不出那个数是什么意思），所以这份状态现在
+     * 只在面板打开时才被读 —— 面板关着的时候它一个组合都不会触发。
      *
      * 值怎么算：`firstVisibleItemIndex` 是**渲染序列**里的位置 —— 过滤态下它同样是 `floorRows`
      * 的下标（见 `floorRows` 的注释），两种状态通用。前三格（thread-header / op / thread-head）
@@ -4768,14 +4749,6 @@ private fun PostThreadPane(
                 // 面板开关在 `PostThreadPane` 那一层：动作行左侧那颗回复胶囊也要开它。
                 open = composerOpen,
                 onOpenChange = { composerOpen = it },
-                // 底栏右侧那块「12 / 208」：**传状态对象本身**，不传算好的数字 ——
-                // 传数字等于让 `listState` 的每一次滚动都换一次 `ReplyBar` 的参数，
-                // 整条 56dp 底栏（含胶囊里那段 `buildAnnotatedString`）跟着每帧重建。
-                currentFloorId = visibleFloorId,
-                comments = comments,
-                // 点计数 = 打开目录面板：底栏这个位置就是"我在哪 / 去哪"的入口，与参考一致
-                // （见 [FloorCounter] 的 KDoc）。
-                onOpenToc = onOpenToc,
                 saved = saved,
                 onToggleSave = onToggleSave.takeIf { authorId.isNotBlank() },
                 onChange = onReplyChange,
@@ -6294,16 +6267,13 @@ private fun ScrollToLatestButton(
 }
 
 /**
- * 楼层之间的**日期分隔线**：一条 0.5dp 横线，正中间一块页面底色的小标签，写着「今天 / 昨天 / M月d日」。
+ * 楼层之间的**日期分隔**：只写一行「今天 / 昨天 / M月d日」，**不画线**。
  *
- * 照 fluxdo `post_segment_frame.dart:97-148`（日期标签骑在楼层底边框上：
- * `FractionalTranslation(0, ±0.5)` + 居中 + `padding h10 v1` + `labelSmall 11` +
- * `onSurfaceVariant α0.6`）。
+ * 上一版这里自己带一条 0.5dp 横线，而每层楼底部本来就有一条分隔线 —— 跨天的那一格于是出现
+ * 「线的上面还有一条线」两条横线，读起来像两块内容被人为切开两次。楼层自己那条线已经是分隔，
+ * 日期只需要作为一条批注居中摆在那道缝里。
  *
- * 为什么值得做：本仓的楼里只有 `relativeStamp`（"3 分钟前"），一层层往下滚十几层就分不清
- * "这是上午那批人还是隔天回的"。分隔线只在线**跨天**时插一条，不跨天的楼层一点额外高度都不占。
- *
- * 标签底色必须不透明（页面色）：它是用来把线"咬断"的，透明的话线会从字下面穿过去。
+ * 标签底色用页面色（[postsPageColor]）：它压在两道楼层之间，底色不透明才不会跟楼层的底色混掉。
  */
 @OptIn(kotlin.time.ExperimentalTime::class)
 @Composable
@@ -6317,25 +6287,16 @@ private fun FloorDateSeparator(iso: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            // 左右 16 与楼层自己的边距对齐，线不从屏幕边上长出来。
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .height(20.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.5.dp)
-                .background(scheme.outlineVariant.copy(alpha = 0.5f)),
-        )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
             color = metaTint(scheme.onSurfaceVariant, 0.6f),
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                // 不透明页面色：它是用来把线"咬断"的，透明的话线会从字下面穿过去。
-                .background(scheme.surface)
+                .background(postsPageColor())
                 .padding(horizontal = 10.dp, vertical = 1.dp),
             maxLines = 1,
         )
@@ -7774,9 +7735,8 @@ private fun NestedRepliesList(
  * - 胶囊：`surfaceContainerHighest` 底 + 全圆角（`radius(9999)`，`:455`），
  *   **高 40**、水平内边距 `14`（`:354`）、`edit_rounded` 图标 **18dp** + 8dp 间距、文案 `bodyMedium`
  * - 文案随状态变：没登录 / 已关闭 / 正常时的「写下你的回复…」/ 有草稿时的摘要（`:358-385`）
- * - 胶囊**右侧**再挂一块楼层计数「12 / 208」（[FloorCounter]）：参考在同一条 Row 里就是
- *   `Expanded(回复入口)` 紧跟计数（`:255-268`），本仓没有收藏/筛选，所以它紧贴胶囊右边；
- *   点它开目录面板（`:267` 的 `onTap: onOpenTimeline`）。
+ * - 胶囊**右侧**只剩一颗收藏书签。楼层计数「12 / 208」已经撤掉：那是一块开发时用的位置读数，
+ *   读者看到底下一行小字写着两个数字，还得自己想"200 是什么"，而目录入口在顶栏「更多 → 目录」里。
  *
  * 为什么不再是一行 `OutlinedTextField`：真输入框贴在最底下，只要一出现就整个被键盘顶走、
  * 或者被键盘盖住，而且列表只剩半屏。fluxdo 的做法是"点一下才升起面板"，读帖时不占高度。
@@ -7789,18 +7749,6 @@ private fun ReplyBar(
     busy: Boolean,
     locked: Boolean,
     enabled: Boolean,
-    /**
-     * 当前视口所在楼层的 id（`0L` = 主楼），即 `PostThreadPane` 里那个 `derivedStateOf` 的**状态本身**。
-     *
-     * **这里只转手、不读**：`FloorCounter` 才是唯一读 `.value` 的地方。要是在本函数的 body 里读，
-     * 读的归属就是 `ReplyBar` 这个作用域 —— `listState` 一动，整条底栏（包括胶囊里那段
-     * `buildAnnotatedString` 与 `lineSequence`）每帧重建一次，而它们跟楼层号一点关系都没有。
-     */
-    currentFloorId: State<Long>,
-    /** 楼层列表（只用来把"当前楼层的 id"换成楼层号、以及算总层数 `size + 1`）；不含主楼。 */
-    comments: List<PostComment>,
-    /** 点右侧那块计数 → 打开目录面板（[PostTocSheet]）；见 [FloorCounter] 的 KDoc。 */
-    onOpenToc: () -> Unit = {},
     /**
      * 这一次要挂到哪一楼下面（`楼层号 to 名字`）；null 表示普通回帖。
      *
@@ -7901,15 +7849,9 @@ private fun ReplyBar(
                 )
             }
 
-            // 楼层计数「12 / 208」：假输入框胶囊**右侧**、面板里那颗发送钮**左侧**这一格
-            // （本仓底栏只有胶囊，发送在升起的面板里，所以它落在胶囊右边）。
-            // 位置照参考 `topic_bottom_bar.dart:255-290` 的 `Row { Expanded(回复入口), 计数, 收藏, 筛选 }`：
-            // 参考里计数就在回复入口和右侧动作之间，本仓没有收藏/筛选，它就紧贴胶囊右边。
-            FloorCounter(
-                comments = comments,
-                currentFloorId = currentFloorId,
-                onOpenToc = onOpenToc,
-            )
+            // 底栏右侧只有一颗收藏书签。「12 / 208」那块楼层计数已经撤掉：
+            // 它是开发时用的位置读数，对读者没有用处（底下一行小字写着两个数字，还得自己想
+            // "200 是什么"），而目录入口顶栏「更多 → 目录」里本来就有，不需要第二处。
             if (onToggleSave != null) {
                 androidx.compose.material3.IconButton(onClick = { onToggleSave() }, modifier = Modifier.size(40.dp)) {
                     Icon(
@@ -7935,81 +7877,6 @@ private fun ReplyBar(
             onDismiss = { onOpenChange(false) },
         )
     }
-}
-
-/**
- * 底栏右侧那块楼层计数：`12 / 208`（当前视口楼层号 / 总层数，**含主楼**）。
- *
- * 数值与位置照参考 `topic_bottom_bar.dart:243-313`：那条 56dp 的操作行里，`Expanded(回复入口)`
- * 之后紧跟计数（`:255-268` 的 `Row { Expanded(_buildReplyEntry), 计数, 收藏, 筛选 }`），
- * 也就是"回复入口在左、位置读数在右"；`:296-313` 那条贴顶的 2dp 进度线讲的是同一件事
- * （读到哪儿了），只是形态不同 —— 本仓没有那条线（进度轨是列表右侧那根 3dp 的 [FloorProgressTrack]），
- * 所以这块文字就是唯一的"位置读数"。
- *
- * **为什么计数放在底栏**：读长帖时"我现在第几层 / 这帖一共多少层"是随时会冒出来的问题，
- * 而底栏是唯一**常驻**不动的一行（列表在滚、顶栏随内容滚走）。更实际的一层理由：它旁边紧挨着的
- * 就是回复入口，而这块计数点下去打开的是目录面板 —— 同一个位置既回答"我在哪"，
- * 又给出"我要去哪"的入口。参考把它的 `onTap` 直接挂成 `onOpenTimeline`（`:267`），是同一个想法。
- *
- * **为什么用 `derivedStateOf`，且读的位置在这一层**：`ReplyBar` 是常驻的 56dp，若让它在 body 里
- * 直接读 `listState.firstVisibleItemIndex`，列表每滚一格它就整体重建一次 —— 胶囊里那段
- * `buildAnnotatedString`、`lineSequence` 取草稿首行、三处 `withStyle` 全部重算一遍，
- * 而它们跟楼层号毫无关系。把"读"收进本函数有两个效果：
- *  ① `derivedStateOf` 自带等值判断，只在**算出来的字符串真的变了**（跨过一层楼）时才通知，
- *     同层内滚动几十像素不算变化；
- *  ② 通知到的是**本函数**的组合作用域，重建范围就只到这块 `Text`。
- * 传给 [ReplyBar] 的因此是 `State` 对象本身而不是算好的数字 —— 传数字会让参数变化，
- * `ReplyBar` 照样整条重组，那这番功夫就白费了。
- *
- * 显示口径：
- *  - 主楼那一屏（`id == 0L`）显示 `1 / N`：前三格 item（header / 主楼 / thread-head）都算"在主楼"；
- *  - 第 i 条回复显示 `i + 2`（与 `floorLabelOf`、卡片上的 `#N`、[PostJumpDialog] 的 `maxFloor`
- *    同一个"含主楼"的换算，一个数都不另算）；
- *  - 总数是 `comments.size + 1`：主楼也算一层，所以只有主楼的帖子就是 `1 / 1`；
- *  - `comments` 为空时**照样显示**（`1 / 1`），不隐藏：底栏忽然少一块会让人以为计数坏了，
- *    而 `1 / 1` 本身就是正确信息（这帖只有主楼）。
- *  - 当前 id 不在 `comments` 里（那一层刚被删）时退回 `1`，不显示 `-1`。
- */
-@Composable
-private fun FloorCounter(
-    comments: List<PostComment>,
-    currentFloorId: State<Long>,
-    onOpenToc: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    // 全文件唯一读 `currentFloorId.value` 的地方（理由见上面的 KDoc）。
-    // `indexOfFirst` 也放在这里：它只在**楼层号真的变了**时跑一遍（200 层 = 200 次整数比较，
-    // 可忽略），而不是每帧都跑 —— 这正是 `derivedStateOf` 与"直接在 body 里算"的区别。
-    val label by remember(currentFloorId, comments) {
-        derivedStateOf {
-            val id = currentFloorId.value
-            val current = if (id == 0L) {
-                1
-            } else {
-                comments.indexOfFirst { it.id == id }.let { if (it < 0) 1 else it + 2 }
-            }
-            "$current / ${comments.size + 1}"
-        }
-    }
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelSmall,
-        color = scheme.onSurfaceVariant,
-        maxLines = 1,
-        modifier = Modifier
-            // 左右各 8dp 的**间距**：这 8dp 在点击区外面（modifier 链从外到内，padding 在前），
-            // 所以它只是把计数与胶囊、与屏幕右边缘隔开，不会让点击区伸进胶囊里。
-            .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(50))
-            .clickable(
-                role = Role.Button,
-                // 读屏念"打开目录"而不是"按钮"：这块数字的作用不是"显示"而是"入口"。
-                onClickLabel = "打开目录",
-                onClick = onOpenToc,
-            )
-            // 点击区自己的内衬：整块计数（含上下）都能点中，且不改变文字的视觉位置。
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-    )
 }
 
 /**
