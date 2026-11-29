@@ -45,6 +45,7 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.no_apps_found
 import io.github.samolego.canta.generated.resources.package_open_in_library
+import io.github.samolego.canta.generated.resources.package_report_entry
 import io.github.samolego.canta.generated.resources.package_report_hint
 import io.github.samolego.canta.generated.resources.package_report_level_label
 import io.github.samolego.canta.generated.resources.package_report_name_label
