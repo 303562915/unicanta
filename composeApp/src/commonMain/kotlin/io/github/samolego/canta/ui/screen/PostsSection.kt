@@ -86,6 +86,7 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -112,6 +113,7 @@ import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 // 举报：楼层「更多」菜单里那一项与举报面板的标题都用它（Rounded 集，必须单独 import，
 // 这仓库漏过一次 import 直接 `Unresolved reference`）。
 import androidx.compose.material.icons.rounded.Flag
@@ -3168,9 +3170,9 @@ private fun PostCard(
             .semantics {
                 if (unread) stateDescription = "有未读"
             }
-            .padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 10.dp),
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 14.dp),
 ) {
-        // 列表项只画两行：标题 → 8dp → 署名块。正文摘要与首图缩略都不再画。
+        // 标题独占首行，作者与分类信息在下方横向排列。
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
@@ -3193,7 +3195,7 @@ private fun PostCard(
                         text = post.title.ifBlank { "（无标题）" },
                         // 15sp / 行高 1.3：与 `TopicCardStyle.titleFontSize` 的默认值同一个数，
                         // 行高 19.5 就是 `topic_card.dart:314` 的 `height: 1.3`。
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 19.5.sp),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 21.sp),
                         // 读完的帖子退一档：w600 → w500（`topic_card.dart:313` 的 `isFullyRead ? w500 : w600`）
                         fontWeight = if (read) FontWeight.Medium else FontWeight.SemiBold,
                         color = titleColor,
@@ -3207,9 +3209,8 @@ private fun PostCard(
                 }
 
                 // 行1.5 的摘要删掉了：列表项只显示标题（顺序回到 标题 →[8]→ 署名）。
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                // 行2：头像跨两行（radius 16 = 直径 32），右边上下两行小字。
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -3217,47 +3218,18 @@ private fun PostCard(
                     PostAvatar(
                         name = post.author.ifBlank { "匿" },
                         seed = post.authorId.ifEmpty { post.author },
-                        size = 32.dp,
+                        size = 40.dp,
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        // 行A：署名（占满）+ 时间。未读时时间也用主色，和那个点呼应。
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            // 「帖子」这一枚和方案卡上的「方案」是成对的两枚：收藏页把两类摆在一起时，
-                            // 读者靠这一枚分清这一行是什么。
-                            PostBadge(
-                                text = "帖子",
-                                color = scheme.primary.copy(alpha = 0.14f),
-                                foreground = scheme.primary,
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
                             AuthorLabel(
                                 name = post.author.ifBlank { "匿名" },
-                                // 署名行 **12sp / 行高 16**（`labelMedium` → FlTypography 的
-                                // `FlText.caption1`，见 `FlTypography.kt:50`）。
-                                //
-                                // 参考 `topic_card.dart:822-832` 这一行是 `labelSmall`（11sp）；
-                                // 本仓上一版写 `labelLarge`（`FlText.callout`，16sp/21）——
-                                // 比同一张卡里的摘要（`bodySmall` 13sp）**还大**，
-                                // 「谁说的」压过「说了什么」，卡片的层级是颠倒的。
-                                //
-                                // 为什么不直接取参考的 11：本仓这张卡的标题 15sp、缩略 72dp
-                                // 都比参考大一号（参考 `TopicCardStyle.titleFontSize = 15` 但整卡
-                                // 更紧凑），整体大一档时把署名一个人压到 11 会显得字"抖"、
-                                // 与旁边 13sp 的摘要差两档；取 12 只差一档，层级清楚又不塌。
-                                //
-                                // 这一行里**只有主文案**动：右边的时间戳仍是 `labelSmall`，
-                                // 徽章 / 图标 / 颜色都不碰。
-                                style = MaterialTheme.typography.labelMedium,
-                                // 读过就跟着元信息色退灰，未读提亮到 onSurface×0.85（`topic_card.dart:825-827`）
-                                color = if (read) {
-                                    metaTint(scheme.onSurfaceVariant, 0.6f)
-                                } else {
-                                    metaTint(scheme.onSurface, 0.85f)
-                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (read) metaTint(scheme.onSurfaceVariant, 0.6f) else scheme.onSurface,
                                 maxLines = 1,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
@@ -3267,23 +3239,13 @@ private fun PostCard(
                             }
                             if (saved) {
                                 Spacer(modifier = Modifier.width(5.dp))
-                                PostBadge(
-                                    text = "收藏",
-                                    color = scheme.secondary,
-                                    foreground = scheme.onSecondary,
-                                )
+                                PostBadge(text = "收藏", color = scheme.secondary, foreground = scheme.onSecondary)
                             }
                             Spacer(modifier = Modifier.weight(1f))
                             if (stamp.isNotBlank()) {
-                                Text(
-                                    text = stamp,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = timeColor,
-                                    maxLines = 1,
-                                )
+                                Text(stamp, style = MaterialTheme.typography.labelMedium, color = timeColor, maxLines = 1)
                             }
                         }
-                        // 行B：分类 + 标签（占满）+ 赞 / 回复。
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -3292,19 +3254,15 @@ private fun PostCard(
                                 category = post.category,
                                 tags = post.tags,
                                 maxTags = 2,
-                                // 全读完时整行退灰：fluxdo 是 0.55（`topic_card.dart:851`）。
                                 dim = if (read) 0.55f else 1f,
                                 categoryColor = post.categoryColor,
                                 modifier = Modifier.weight(1f),
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            PostMetric(glyph = Icons.Rounded.Favorite, count = post.likes, active = post.mineLike)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            // 回复数用主色：一列里它是最想让人点进去的那个数。
-                            PostMetric(glyph = Icons.Rounded.ChatBubble, count = post.comments, active = true)
+                            PostMetric(glyph = Icons.Outlined.FavoriteBorder, count = post.likes, active = post.mineLike)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            PostMetric(glyph = Icons.Outlined.ChatBubbleOutline, count = post.comments, active = false)
                             Spacer(modifier = Modifier.width(6.dp))
-                            // 收藏星：这一颗是按钮，不是统计。点一下收 / 取消收，和长按同一件事——
-                            // 原来只藏在长按里，等于"没有按钮"。
                             Box(
                                 modifier = Modifier
                                     .size(24.dp)
