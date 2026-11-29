@@ -34,29 +34,30 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.recommend.AirportCatalog
 import io.github.samolego.canta.data.recommend.CatalogAirport
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 
 /**
- * 机场页的第四格「价目」：按价格、流量、付费周期筛一份随包发的机场目录。
+ * 机场页的第四格「价目」：按价格、流量、付费周期筛一份随包发的参考价目。
  *
- * 数据来自第三方导航站（华润赢）的公开价目，抓取时存进
- * `files/airports_catalog.json`。**不联网也能筛**：站点本身被 Cloudflare 挡着，每次打开都去抓
- * 不现实；要更新就跑 `tools/scrape-huarun-jichang.ps1` 再发版。
+ * 数据随包发（`files/airports_catalog.json`），**不联网也能筛**。
  *
  * 与另外三格的分工：
  *
  *   * 推荐 / 投票：社区里**人**贴的机场，靠投票决定值不值得看；
  *   * 众筹：一群人合买同一家的订阅；
- *   * 价目（这一格）：**钱**的事——多少钱、多少流量、哪种周期最划算，点一条去站点看详情。
+ *   * 价目（这一格）：**钱**的事——多少钱、多少流量、哪种周期最划算。
+ *
+ * 点一条走 [onOpenEntry]，打开的是本应用自己的详情页（[AirportPriceDetailScreen]）；
+ * 这一格**不放任何外部链接**：第三方导航站不是这条的目的，看官网走社区里用户贴的那一条。
  */
 @Composable
 internal fun AirportPriceTab(
-    platform: CantaPlatform,
     modifier: Modifier = Modifier,
+    /** 点一条：交给调用方打开应用内的详情页。 */
+    onOpenEntry: (CatalogAirport) -> Unit = {},
 ) {
     var catalog by remember { mutableStateOf<AirportCatalog?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -113,8 +114,8 @@ internal fun AirportPriceTab(
 
     Column(modifier = modifier.fillMaxSize()) {
         Text(
-            text = "第三方导航站整理的价目（抓取于 ${loaded.fetchedAt.take(10)}）。" +
-                "价格是那站的参考金额，以各家官网为准；点一条去那边看详情。",
+            text = "参考价目（数据随应用更新，抓取于 ${loaded.fetchedAt.take(10)}）。" +
+                "价格是参考金额，以各家官网为准；点一条看参数。",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
@@ -199,7 +200,7 @@ internal fun AirportPriceTab(
             items(filtered, key = { "price-${it.slug}-${it.name}" }) { entry ->
                 PriceRow(
                     entry = entry,
-                    onClick = { if (entry.url.isNotBlank()) platform.openUrl(entry.url) },
+                    onClick = { onOpenEntry(entry) },
                 )
             }
         }
@@ -309,7 +310,7 @@ private fun PriceRow(entry: CatalogAirport, onClick: () -> Unit) {
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = "详情",
+            text = "看参数",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = scheme.primary,

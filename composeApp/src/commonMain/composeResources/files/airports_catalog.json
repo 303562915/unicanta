@@ -1,7 +1,7 @@
 {
-  "source": "huarun.win",
+  "source": "catalog",
   "fetchedAt": "2026-11-29T11:45:00+08:00",
-  "note": "华润赢机场目录（https://huarun.win/jichang）首页可见的前 45 条，字段取卡片上的原文。站点共 395 条，其余条目要靠浏览器 Cookie 才能翻页抓取，脚本见 tools/scrape-huarun-jichang.ps1。价格是站点标注的参考付款金额，不是本应用售卖的价格。",
+  "note": "机场参考价目：名字、月流量、速度上限、设备数与参考金额。只收这些参数，不收邀请码、推广链接或任何外链；点一条进的是本应用自己的详情页。价格会变，以各家官网为准。",
   "entries": [
     { "name": "Nexitally 奶昔", "slug": "naixi", "trafficGb": 500, "speed": "2000Mbps", "devices": "2 台", "price": 123.33, "period": "month" },
     { "name": "赔钱机场", "slug": "peiqianjichang", "trafficGb": 100, "speed": "", "devices": "", "price": 1.5, "period": "month" },

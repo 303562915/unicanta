@@ -6,38 +6,38 @@ import kotlinx.serialization.json.Json
 import kotlin.math.round
 
 /**
- * 机场价目目录：一个第三方导航站（华润赢）上按价格 / 流量 / 周期列出来的机场。
+ * 机场价目目录：按价格 / 流量 / 周期列出来的一份参考价目。
  *
  * 为什么单独一份、而不是塞进社区后端的 `airport_entries`：
  *
- *   * 那边是**用户贴的**条目（谁用着好、值得投一票），这边是**别人整理的价目**（谁多少钱、多少流量）。
+ *   * 那边是**用户贴的**条目（谁用着好、值得投一票），这边是**整理好的价目**（谁多少钱、多少流量）。
  *     两件事的维护者不同，混在一张表里就会互相覆盖。
  *   * 这边不需要投票、不需要评论区，只需要能按价格和流量筛。
  *
- * 数据随包发（`files/airports_catalog.json`），不联网也能筛：站点本身被 Cloudflare 挡着，
- * 每次打开都去抓不现实，抓取脚本见 `tools/scrape-huarun-jichang.ps1`。
+ * 数据随包发（`files/airports_catalog.json`），不联网也能筛。
  *
- * **价格是站点标注的参考金额，不是本应用卖的价格**；最终以各家官网为准。
+ * **这里只放"多少钱、多少流量"这类事实，不放任何外链**：不做导流，点一条进的是本应用自己的
+ * 详情页（[io.github.samolego.canta.ui.screen.AirportPriceDetailScreen]）；要看这家的官网，
+ * 走社区里用户贴的那一条（`CommunityAirport.url`）。
+ *
+ * 价格是参考金额，不是本应用售卖的价格；最终以各家官网为准。邀请码 / 推广参数一律不收录。
  */
 @Serializable
 data class CatalogAirport(
     val name: String = "",
-    /** 站点上这一条的路径名，用来拼详情页地址。 */
+    /** 这一条在目录里的稳定标识：只当本地 key 与详情页路由参数用，不拼成任何网址。 */
     val slug: String = "",
-    /** 套餐月流量，GB。0 表示站点没标。 */
+    /** 套餐月流量，GB。0 表示没标。 */
     val trafficGb: Int = 0,
     /** 速度上限原文（`2000Mbps` / `不限速` / 空）。 */
     val speed: String = "",
     /** 设备数原文（`2 台` / `不限制` / 空）。 */
     val devices: String = "",
-    /** 站点标注的参考付款金额，元。 */
+    /** 参考付款金额，元。 */
     val price: Double = 0.0,
     /** `month` / `quarter` / `half` / `year` / `week` / `day` / `once` / `unknown`。 */
     val period: String = "unknown",
 ) {
-    /** 站点上这一条的详情页。 */
-    val url: String get() = "https://huarun.win/jichang/$slug"
-
     /** 周期怎么说：`月付` / `季付` / `按量`……认不出的写「价格未标」。 */
     val periodLabel: String
         get() = when (period) {

@@ -71,6 +71,7 @@ import io.github.samolego.canta.data.community.LevelFixRepository
 import io.github.samolego.canta.data.community.OfficialGroups
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.PostStore
+import io.github.samolego.canta.data.community.ConversationCache
 import io.github.samolego.canta.data.community.SocialRepository
 import io.github.samolego.canta.data.community.Conversation
 import io.github.samolego.canta.data.community.SponsorStore
@@ -117,6 +118,7 @@ import io.github.samolego.canta.ui.navigation.Screen
 import io.github.samolego.canta.ui.screen.AboutScreen
 import io.github.samolego.canta.ui.screen.AirportDetailScreen
 import io.github.samolego.canta.ui.screen.AirportHubScreen
+import io.github.samolego.canta.ui.screen.AirportPriceDetailScreen
 import io.github.samolego.canta.ui.screen.AirportTabState
 import io.github.samolego.canta.ui.screen.AppDetailScreen
 import io.github.samolego.canta.ui.screen.AudioWhitelistScreen
@@ -132,6 +134,7 @@ import io.github.samolego.canta.ui.screen.WeeklyRankScreen
 import io.github.samolego.canta.ui.screen.StoreScreen
 import io.github.samolego.canta.ui.screen.ChatScreen
 import io.github.samolego.canta.ui.screen.CreateGroupScreen
+import io.github.samolego.canta.ui.screen.GroupMembersScreen
 import io.github.samolego.canta.ui.screen.GroupSettingsScreen
 import io.github.samolego.canta.ui.screen.FollowListScreen
 import io.github.samolego.canta.ui.screen.GroupsScreen
@@ -1240,7 +1243,7 @@ private fun CantaNavigation(
                 )
             }
             composable(route = Screen.Airports.route) {
-                // 机场独立页（推荐 / 投票 / 众筹）：从设置页那一行进来。
+                // 机场独立页（推荐 / 投票 / 众筹 / 价目）：底栏那一格进来。
                 // 快照与机场详情页共用同一个实例，详情里投的票 / 取到的订阅回来直接是新的。
                 var hubAuthor by remember { mutableStateOf("") }
                 var hubIdentity by remember { mutableStateOf(Identity("")) }
@@ -1259,7 +1262,33 @@ private fun CantaNavigation(
                             launchSingleTop = true
                         }
                     },
+                    // 价目点一条：应用内那一页，不跳外部站点。
+                    onOpenPriceDetail = { catalog ->
+                        navController.navigate(Screen.AirportPriceDetail.routeFor(catalog.slug)) {
+                            launchSingleTop = true
+                        }
+                    },
                     setupGate = setupGate,
+                )
+            }
+            composable(route = Screen.AirportPriceDetail.route) { entry ->
+                // 价目一条的整页：参数从目录读，社区同名条目在页面里自己问。
+                val priceSlug = entry.arguments?.let { a ->
+                    runCatching { a.read { if (contains("slug")) getString("slug") else null } }.getOrNull()
+                }.orEmpty()
+                var priceIdentity by remember { mutableStateOf(Identity("")) }
+                LaunchedEffect(Unit) { priceIdentity = DeviceIdentity.current(deps.settings) }
+                AirportPriceDetailScreen(
+                    slug = priceSlug,
+                    onNavigateBack = { navController.navigateUp() },
+                    repository = communityRepository,
+                    who = priceIdentity.owner.ifEmpty { priceIdentity.token },
+                    // 社区里真有这家：进我们自己那份详情（投票、评论、订阅都在那儿）。
+                    onOpenCommunity = { airport ->
+                        navController.navigate(Screen.AirportDetail.routeFor(airport.id)) {
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
             composable(route = Screen.Posts.route) {
@@ -2086,19 +2115,20 @@ private fun CantaNavigation(
                         }.getOrNull()
                     }
                     ?.toLongOrNull() ?: 0L
-                var chatName by remember { mutableStateOf("") }
-                var chatIdentity by remember { mutableStateOf(Identity("")) }
-                // A chat is opened by id, and the route only carries the id: the name over the
-                // messages is read back from the conversation list, so a group says its own name
-                // and a direct chat says the other person's instead of a generic "私聊".
-                var chatTitle by remember { mutableStateOf("") }
-                // 知道是群就直接按群开始：列表里那一行本来就是群，没必要先当私聊画一帧。
-                // 「知道是群就不降级」：后面问回来的那一行只有在**确认是群**时才把它写成 true，
-                // 问回来的是别的（拉取失败、列表里没有这一行）就保持原样——把群误画成私聊的代价是
-                // 别人的头像和名字全没了，比多留一帧群样式贵得多。
-                var chatIsGroup by remember { mutableStateOf(knownGroup) }
-                // 私聊对面是谁：拉黑名单里存的是身份号，所以这里要的是 peer 而不是标题。
-                var chatPeer by remember { mutableStateOf("") }
+                var chatName by remember(conversationId) { mutableStateOf("") }
+                var chatIdentity by remember(conversationId) {
+                    mutableStateOf(DeviceIdentity.remembered() ?: writtenIdentity)
+                }
+                val chatOwner = chatIdentity.owner.ifEmpty { chatIdentity.token }
+                val cachedChat = remember(chatOwner, conversationId) {
+                    ConversationCache.get(chatOwner)?.conversations?.firstOrNull { it.id == conversationId }
+                }
+                var fetchedChat by remember(chatOwner, conversationId) {
+                    mutableStateOf<io.github.samolego.canta.data.community.Conversation?>(null)
+                }
+                val chatRow = fetchedChat ?: cachedChat
+                val chatIsGroup = knownGroup || chatRow?.isGroup == true
+                val chatPeer = chatRow?.peer.orEmpty()
                 // 草稿按会话存：离开这一页再回来，上次没说完的话还在。读取用 StateFlow，
                 // 所以在别处改了草稿这里也会跟着刷新。
                 val chatDrafts by settingsViewModel.chatDrafts.collectAsStateWithLifecycle()
@@ -2109,22 +2139,12 @@ private fun CantaNavigation(
                 val chatBlockedPeers by settingsViewModel.blockedPeers.collectAsStateWithLifecycle()
                 LaunchedEffect(conversationId) {
                     chatName = DeviceIdentity.displayName(deps.settings)
-                    val identity = DeviceIdentity.current(deps.settings)
-                    chatIdentity = identity
-                    if (conversationId > 0L) {
-                        val self = identity.owner.ifEmpty { identity.token }
-                        val opened = socialRepository.conversationsFor(self)
+                    chatIdentity = DeviceIdentity.current(deps.settings)
+                }
+                LaunchedEffect(chatOwner, conversationId) {
+                    if (chatOwner.isNotEmpty() && conversationId > 0L && cachedChat == null) {
+                        fetchedChat = socialRepository.conversationsFor(chatOwner)
                             .firstOrNull { it.id == conversationId }
-                        // 没名字的群（早期测试留下的空群）在消息页不列，但人可能从退回来的路由
-                        // 直接进到这里：给顶栏一句话，别让标题空着。
-                        // 用 `?:` 收口而不是在链上继续挂 `?.`：`?.let` 之后缺省值是 null，整条链的类型
-                        // 就是 String?，发进 `chatTitle: String` 那一侧就报 nullable receiver。
-                        chatTitle = opened
-                            ?.let { row -> row.title.ifBlank { row.peerName.ifBlank { row.peer } } }
-                            .orEmpty()
-                            .ifBlank { if (opened?.isGroup == true) OfficialGroups.UNNAMED_GROUP_LABEL else "" }
-                        chatIsGroup = chatIsGroup || opened?.isGroup == true
-                        chatPeer = opened?.peer.orEmpty().ifEmpty { opened?.peerName.orEmpty() }
                     }
                 }
                 ChatScreen(
@@ -2132,11 +2152,16 @@ private fun CantaNavigation(
                     owner = chatIdentity.owner.ifEmpty { chatIdentity.token },
                     userName = chatName,
                     conversationId = conversationId,
-                    title = chatTitle,
+                    title = if (chatIsGroup) chatRow?.title.orEmpty() else chatRow?.peerName.orEmpty(),
+                    initialPeer = chatPeer,
+                    initialGroupAvatar = chatRow?.avatar.orEmpty(),
                     isGroup = chatIsGroup,
                     onNavigateBack = { navController.navigateUp() },
                     onOpenGroupInfo = {
                         navController.navigate(Screen.GroupInfo.routeFor(conversationId))
+                    },
+                    onOpenGroupMembers = {
+                        navController.navigate(Screen.GroupMembers.routeFor(conversationId))
                     },
                     // 点头像看那个人的主页：私聊的对端，或群里发言的那个人。
                     onOpenProfile = { person ->
@@ -2231,6 +2256,7 @@ private fun CantaNavigation(
                     onOpenProfile = { person ->
                         navController.navigate(Screen.Uploader.routeFor(person))
                     },
+                    onOpenMembers = { navController.navigate(Screen.GroupMembers.routeFor(groupId)) },
                     onMessage = { line -> coroutineScope.launch { platform.showMessage(line) } },
                     // 「查找聊天内容」：回到消息页，那里有搜索框（会话 / 联系人 / 消息三段）。
                     // 不把搜索词带过去——从群资料页出发时还没有词，人是要去**开始**找。
@@ -2243,6 +2269,25 @@ private fun CantaNavigation(
                     compressAvatar = { bytes, crop ->
                         platform.compressAvatar(bytes, crop, ImageBed.AVATAR_MAX_BYTES)
                     },
+                )
+            }
+            composable(route = Screen.GroupMembers.route) { entry ->
+                val groupId = entry.arguments
+                    ?.let { args ->
+                        runCatching {
+                            args.read { if (contains("conversationId")) getString("conversationId") else null }
+                        }.getOrNull()
+                    }
+                    ?.toLongOrNull() ?: 0L
+                var identity by remember { mutableStateOf(Identity("")) }
+                LaunchedEffect(Unit) { identity = DeviceIdentity.current(deps.settings) }
+                GroupMembersScreen(
+                    repository = socialRepository,
+                    owner = identity.owner.ifEmpty { identity.token },
+                    conversationId = groupId,
+                    onNavigateBack = { navController.navigateUp() },
+                    onOpenProfile = { person -> navController.navigate(Screen.Uploader.routeFor(person)) },
+                    onMessage = { line -> coroutineScope.launch { platform.showMessage(line) } },
                 )
             }
             composable(route = Screen.Groups.route) {

@@ -110,6 +110,17 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     }
 
     /**
+     * 价目里一条的整页：参考金额、周期、月流量、速度、设备数，以及"社区里有没有这家"。
+     *
+     * 路径里放目录自己的稳定标识（slug），**不拼任何外部地址**——这一页是应用内的，不往第三方
+     * 导航站导流；要看官网走社区里用户贴的那一条（[AirportDetail]）。
+     */
+    data object AirportPriceDetail : Screen("airport-price/{slug}") {
+        /** 具体路由：`airport-price/naixi`。 */
+        fun routeFor(slug: String) = "airport-price/$slug"
+    }
+
+    /**
      * 「机场」独立页：推荐 / 投票 / 众筹三格（见 [io.github.samolego.canta.ui.screen.AirportHubScreen]）。
      *
      * 从 [Settings] 那一行点进来，不占底栏。以前机场两格挤在 [Recommendations] 的分段控件上，
@@ -228,6 +239,11 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     data object GroupInfo : Screen("group/{conversationId}") {
         /** Concrete route for conversation [id]. */
         fun routeFor(id: Long) = "group/$id"
+    }
+
+    /** 群主从群设置或聊天顶栏打开的成员列表。 */
+    data object GroupMembers : Screen("group-members/{conversationId}") {
+        fun routeFor(id: Long) = "group-members/$id"
     }
 
     /** 这个身份折叠起来的那些群，从消息页「折叠的群聊」进去；没折叠的群留在消息页主列表里。 */

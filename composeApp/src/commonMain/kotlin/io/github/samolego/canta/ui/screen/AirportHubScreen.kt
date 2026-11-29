@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.community.PlanRepository
+import io.github.samolego.canta.data.recommend.CatalogAirport
 import io.github.samolego.canta.data.recommend.CommunityAirport
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlSegment
@@ -55,6 +56,8 @@ fun AirportHubScreen(
      */
     onNavigateBack: (() -> Unit)? = null,
     onOpenAirport: (CommunityAirport) -> Unit = {},
+    /** 价目点开一条：交给调用方打开应用内的价目详情页（[AirportPriceDetailScreen]）。 */
+    onOpenPriceDetail: (CatalogAirport) -> Unit = {},
     setupGate: IdentitySetup = IdentitySetup.UNSET,
 ) {
     /** 0 推荐 / 1 投票 / 2 众筹。存着它，从这里进详情再回来还停在原来那一格。 */
@@ -131,10 +134,10 @@ fun AirportHubScreen(
                 setupGate = setupGate,
             )
 
-            // 价目：随包发的第三方目录，按价格 / 流量 / 周期筛（见 [AirportPriceTab]）。
+            // 价目：随包发的参考价目，按价格 / 流量 / 周期筛（见 [AirportPriceTab]）。
             else -> AirportPriceTab(
-                platform = platform,
                 modifier = Modifier.fillMaxSize().padding(padding),
+                onOpenEntry = onOpenPriceDetail,
             )
         }
     }
