@@ -29,7 +29,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.rounded.Star
@@ -117,6 +116,8 @@ import io.github.samolego.canta.ui.component.memoryKey
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.component.storedScopeOf
 import io.github.samolego.canta.ui.component.toStoredValue
+import io.github.samolego.canta.ui.fl.FlBarButton
+import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.dialog.UploadPlanDialog
@@ -374,8 +375,17 @@ fun SafetyRulesScreen(
     val scope = rememberCoroutineScope()
     val fallbackRepository = remember { PlanRepository(HttpClient()) }
     val repo = repository ?: fallbackRepository
-    var plans by remember { mutableStateOf<List<CommunityPlan>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    // 这一份列表的键：范围一换就是另一份列表（见 `PlanScope.memoryKey`）。
+    val listScopeKey = remember(planScope) { planScope.memoryKey() }
+    // 页面级的列表快照（见 [ScopeListSnapshot]）：这一页是二级页，点进应用详情再返回会**整页重新
+    // 组合**，`remember` 里的东西全没了。没有这一步，返回后列表从空开始：先转圈、再等一趟网络，
+    // 用户看到的就是「点进去出来它又刷新了」。先画出上次这一份，再让下面的 `LaunchedEffect`
+    // 去后端核对——内容真变了才替换。
+    //
+    // 键用 `planScope`（不含目录补齐），所以目录晚到不会把记着的这一份丢掉。
+    val rememberedPlans = remember(listScopeKey) { ScopeListSnapshot.get(listScopeKey).orEmpty() }
+    var plans by remember(listScopeKey) { mutableStateOf(rememberedPlans) }
+    var loading by remember(listScopeKey) { mutableStateOf(rememberedPlans.isEmpty()) }
     // The device this phone's plans were asked for; retried explicitly when the answer was empty
     // or the request did not arrive.
     var reloads by remember { mutableIntStateOf(0) }
@@ -395,14 +405,9 @@ fun SafetyRulesScreen(
     // The install's own identity: a token created once, plus the number the backend gave it.
     var identity by remember { mutableStateOf(Identity("")) }
 
-    // 换了范围就把上一份 rows 清掉、把「加载中」立起来。这是 [pickScope] / 发布后切回本机写进设置的
-    // **后果**，所以放在对被观察值的反应里，而不是放在点击那一刻：无论谁写下这个值，列表都不会拿旧
-    // 范围的数据顶着新范围的名字显示一帧，也不会因为漏写而"点了没反应"。
-    //
-    // 注意它**只在范围真的换了**时跑：用 `remember` 记住上一次的范围，第一次组合只记录不清列表
-    // ——否则从应用详情返回的那一帧就会把刚恢复的列表清空，列表随即重画，那正是「闪一下」的来源。
-    //
-    // 放在这一组 `remember` 之后，是因为它要读 `plans` / `loading` / `notice`。
+    // 换了范围，列表状态本身会跟着 `listScopeKey` 重建：新范围有快照就先画快照、没有才是空表
+    // + 加载中。这里只记住上一次的范围，把上一份留下的提示清掉；**不要**在这儿清列表——
+    // 从应用详情返回的那一帧同样会进这个 effect，清一次就是把刚恢复的列表抹掉（"闪一下"的根源）。
     var lastScope by remember { mutableStateOf<PlanScope?>(null) }
     // 键用记忆里的 `planScope`（而非 `resolvedScope`）：目录补上计数/版本胶囊不算"换了范围"，
     // 不该因此清空列表。真正换了机型，`planScope` 必然变。
@@ -410,9 +415,15 @@ fun SafetyRulesScreen(
         val previous = lastScope
         lastScope = planScope
         if (previous == null || previous == planScope) return@LaunchedEffect
-        plans = emptyList()
-        loading = true
+        // 列表本身由 `remember(listScopeKey)` 重建：换范围 = 换一份状态，初值就是新范围那份快照
+        // （没有快照才是空表 + 加载中）。这里只管上一范围留下的提示，别再把刚恢复的列表清掉。
         notice = null
+    }
+
+    // 列表一变就记进这次运行的快照（返回时画的是它）。空表不记：清空是换范围的中间态，
+    // 把空表写进去等于下次返回时依旧从空白开始。
+    LaunchedEffect(plans, listScopeKey) {
+        if (plans.isNotEmpty()) ScopeListSnapshot.put(listScopeKey, plans)
     }
 
     val apps = appListViewModel.apps
@@ -617,7 +628,9 @@ fun SafetyRulesScreen(
                     loading = false
                     return@LaunchedEffect
                 }
-                plans = fetched.orEmpty().withoutDuplicates().map { plan ->
+                // 内容没变就不换：返回时手上这份是从快照恢复的，后端答的还是那几条时重写一遍只是
+                // 让列表白重画（看着像又刷了一下）。变了才换，与另外两个范围同一套判断。
+                val next = fetched.orEmpty().withoutDuplicates().map { plan ->
                     // A backend without the device columns sends no model: the scope already says
                     // which phone these rows belong to, and the warning about using them needs it.
                     if (plan.model.isNotBlank()) {
@@ -633,6 +646,7 @@ fun SafetyRulesScreen(
                         )
                     }
                 }
+                if (next != plans) plans = next
                 loading = false
             }
         }
@@ -756,17 +770,17 @@ fun SafetyRulesScreen(
                 // 「上传本机方案」的图标按钮贴着计数器：群里有人找半天没找到分享入口，因为它原来只在
                 // 「本机」范围下才出现在右下角。现在它常驻顶端，任何范围下都在。
                 countersLeading = {
-                    IconButton(
+                    // 上传本机方案：淡主色圆底 + 24dp 描边箭头，按下去缩一下（FlBarButton）。
+                    // 原来那颗 20dp 的实心 FileUpload 在标题旁边太轻，很多人根本没看见这个入口。
+                    FlBarButton(
+                        glyph = FlGlyphs.upload,
+                        contentDescription = stringResource(Res.string.plans_upload_cta),
                         onClick = openUpload,
-                        modifier = Modifier.size(34.dp),
-                    ) {
-                        Icon(
-                            Icons.Default.FileUpload,
-                            contentDescription = stringResource(Res.string.plans_upload_cta),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                        size = 40.dp,
+                        iconSize = 24.dp,
+                        selected = true,
+                        backgroundOverride = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    )
                 },
                 counters = buildList {
                     // The reboot proof is this install's own: it means nothing under another model,
@@ -1751,5 +1765,32 @@ private fun EmptyCard(
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
+    }
+}
+
+
+/**
+ * 这次运行里各「范围」的列表快照：键是 `PlanScope.memoryKey()`。
+ *
+ * 为什么需要它：安全页是二级页，点进应用详情再返回时整页会重新组合，`remember` 出来的列表
+ * 跟着没了。`PlanCache` 只存「全部机型」和「本机」两份（他机的列表**故意不入盘**：那会在下次
+ * 冷启动时被当成"你的"），于是「某台他机 / 某个版本」这一档每次返回都要从空白重新拉一遍——
+ * 用户看到的就是「点进去出来它又刷新了」。
+ *
+ * 只在这一次运行里记着、不落盘：冷启动仍然从缓存 + 网络开始，语义与以前一致。条数上限很小，
+ * 一个页面同时只会看一两个范围，翻多了就丢最早那一份。
+ */
+private object ScopeListSnapshot {
+    private const val LIMIT = 6
+    private val byScope = mutableMapOf<String, List<CommunityPlan>>()
+
+    fun get(key: String): List<CommunityPlan>? = byScope[key]
+
+    fun put(key: String, plans: List<CommunityPlan>) {
+        if (plans.isEmpty()) return
+        if (key !in byScope && byScope.size >= LIMIT) {
+            byScope.keys.firstOrNull()?.let { byScope.remove(it) }
+        }
+        byScope[key] = plans
     }
 }

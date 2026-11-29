@@ -532,6 +532,43 @@ object FlGlyphs {
     )
 
     /**
+     * 上传：一支向上的箭头，压在一只开口的托盘上 —— 「把这一份交上去」。
+     *
+     * 安全页顶栏那颗「上传本机方案」用它，比 Material 的实心 `FileUpload` 轻，
+     * 和页面其它 FlClash 图标是同一套笔画。箭头立在托盘上方、不穿进盘里：
+     * 22dp 缩放下两者仍然分得开，不会糊成一个色块。
+     *
+     * 三笔都显式写 `Line`：`FlGlyphIcon` 默认 `fill = 0f`，而 `drawBody` 在这一档直接
+     * return（见 Glyph.kt）—— 留默认 `Body` 的话托盘与箭头都不画，按钮会是空的。
+     */
+    val upload = FlGlyph(
+        matchTextDirection = false,
+        shapes = listOf(
+            GlyphPolyline(
+                listOf(GlyphVertex(12f, 15.6f, 0f), GlyphVertex(12f, 3.9f, 0f)),
+                role = GlyphRole.Line,
+            ),
+            GlyphPolyline(
+                listOf(
+                    GlyphVertex(7.4f, 8.5f, 0f),
+                    GlyphVertex(12f, 3.9f, 0.4f),
+                    GlyphVertex(16.6f, 8.5f, 0f),
+                ),
+                role = GlyphRole.Line,
+            ),
+            GlyphPolyline(
+                listOf(
+                    GlyphVertex(4.4f, 14.4f, 0f),
+                    GlyphVertex(4.4f, 19.8f, 1.8f),
+                    GlyphVertex(19.6f, 19.8f, 1.8f),
+                    GlyphVertex(19.6f, 14.4f, 0f),
+                ),
+                role = GlyphRole.Line,
+            ),
+        ),
+    )
+
+    /**
      * 五角星：区块标题前面那颗「这是挑出来的内容」的记号。
      *
      * FlClash 原版没有星（它的区块头用竖条），这里补一颗：外接圆半径 8.4、五个尖角，
