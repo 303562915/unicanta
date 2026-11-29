@@ -9,6 +9,7 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -47,6 +48,7 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentLength
 import io.ktor.utils.io.readAvailable
+import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -111,6 +113,18 @@ class AndroidCantaPlatform(
 
         /** 「存储到」界面的默认类型：名单是 JSON，但用户常把它改名成 .txt，所以按纯文本给。 */
         private const val SAVE_MIME = "text/plain"
+
+        /**
+         * 推荐页安装记录最多留几条。
+         *
+         * 这是给详情页用的一份纯缓存，一个 GitHub 项目一条，正常用户一辈子碰不到 200 条。
+         * 到了上限就按 JSON 对象键顺序丢掉最旧的，防止这个文件无限长（每条也就几十字节，
+         * 但没上限的东西迟早会被写坏）。
+         */
+        private const val REMEMBERED_INSTALL_LIMIT = 200
+
+        /** 推荐页那套记录（读 APK、装没装、上次装的 tag）用的日志 tag，与更新链路分开。 */
+        private const val RECOMMEND_TAG = "Recommend"
 
         /** Suffix of the file that records the SHA-256 of a downloaded APK, next to the APK. */
         private const val HASH_SUFFIX = ".sha256"
@@ -1579,6 +1593,198 @@ class AndroidCantaPlatform(
                 LogUtils.w(LogUtils.UPDATE_TAG, "装上了但删不掉安装包：${leftover.absolutePath}")
             }
         }
+    }
+
+    // ---- 社区推荐详情页：按本机 ABI 选包、看本机装没装、记住上次装的是哪个 tag ----
+
+    /**
+     * 这台手机支持的 ABI，最优先的在前。
+     *
+     * `Build.SUPPORTED_ABIS` 自己的顺序就是"该先挑哪个"的顺序（64 位在前），所以直接透传、
+     * 不排序也不去重：调用方拿它去资产名里找 `arm64-v8a` / `armeabi-v7a` 这些字样。
+     */
+    override fun supportedAbis(): List<String> =
+        runCatching { Build.SUPPORTED_ABIS.toList() }.getOrDefault(emptyList())
+
+    /**
+     * 读磁盘上这个 APK 自己写的包名与版本。
+     *
+     * **只在装之前有用**：[installApk] 装成功之后会把本地那份包删掉，装完再读只会得到 null。
+     * 不是 APK、文件不在、ROM 的包解析器闹脾气，一律回答 null —— 这是一个"用来决定显示什么"的
+     * 探测，不值得让详情页崩掉。
+     */
+    override fun apkFileInfo(path: String): ApkFileInfo? = runCatching {
+        context.packageManager.getPackageArchiveInfo(path, 0)?.let { archive ->
+            ApkFileInfo(
+                packageName = archive.packageName,
+                versionName = archive.versionName.orEmpty(),
+                versionCode = versionCodeOf(archive),
+            )
+        }
+    }.getOrNull()
+
+    /**
+     * 这台手机上装着的这个包；没装回答 null（`NameNotFoundException` 就在 runCatching 里）。
+     *
+     * 用来显示"装没装、装的哪个版本、要不要更新"：推荐详情页拿它的版本号与 release 里的比。
+     */
+    override fun installedApp(packageName: String): InstalledApp? = runCatching {
+        context.packageManager.getPackageInfo(packageName, 0)?.let { info ->
+            InstalledApp(
+                packageName = info.packageName,
+                versionName = info.versionName.orEmpty(),
+                versionCode = versionCodeOf(info),
+            )
+        }
+    }.getOrNull()
+
+    /**
+     * 取 `versionCode`，顺带处理 `longVersionCode` 的 API 差异。
+     *
+     * `PackageInfo.longVersionCode` 是 API 28（Android 9，`Build.VERSION_CODES.P`）才有的：
+     * 无脑调它在 8.1 及以下会 `NoSuchMethodError`，所以按 SDK_INT 分支；老系统上那个被弃用的
+     * `versionCode` 是 int，窄但真实（老 APK 的版本号本来就装不进 int 之外），用 `toLong()` 抬上来。
+     * 分支写在方法里而不是内联，是因为 `@Suppress("DEPRECATION")` 只能罩住一个声明。
+     */
+    private fun versionCodeOf(info: PackageInfo): Long {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return info.longVersionCode
+        @Suppress("DEPRECATION")
+        val legacy = info.versionCode
+        return legacy.toLong()
+    }
+
+    /**
+     * 推荐页安装记录落在 app 私有目录里的一个 JSON 文件，**不进 CantaSettings**。
+     *
+     * 理由是成本：`CantaSettings` 那套是 Proto DataStore，加字段要动 schema 与迁移，为一个"上次
+     * 装的是哪个 tag"的缓存不值当；这个文件删了也只是让详情页少一句提示，不影响任何功能。
+     */
+    private val recommendInstallsFile: File by lazy { File(context.filesDir, "recommend-installs.json") }
+
+    /**
+     * 进程内的那份记录，[rememberedApkInstall] 与 [rememberApkInstall] 都读它。
+     *
+     * `LinkedHashMap` 保插入顺序，第 200 条之后丢最旧的靠的就是它。第一次用到才读磁盘，
+     * 写完立刻同步这份内存副本 —— 详情页每次组合都读一遍磁盘是没必要的开销。
+     */
+    private val recommendInstalls = LinkedHashMap<String, RememberedApk>()
+
+    /** [recommendInstalls] 是否已经从磁盘读过一次。 */
+    private var recommendInstallsLoaded = false
+
+    /**
+     * 读写 [recommendInstalls] 的锁。
+     *
+     * 组合线程会读、安装完的回调会写，两边都可能不在主线程上，直接动同一个 LinkedHashMap
+     * 会撞出 `ConcurrentModificationException`。
+     */
+    private val recommendInstallsLock = Any()
+
+    /** 这个项目上次从推荐页装的那一份；没记录（或记录读不出来）回答 null。 */
+    override fun rememberedApkInstall(projectUrl: String): RememberedApk? =
+        synchronized(recommendInstallsLock) {
+            loadRecommendInstallsLocked()[recommendInstallKey(projectUrl)]
+        }
+
+    /** 记下这次推荐页安装；写失败只记日志，不把详情页拖崩。 */
+    override fun rememberApkInstall(projectUrl: String, info: RememberedApk) {
+        synchronized(recommendInstallsLock) {
+            val entries = loadRecommendInstallsLocked()
+            val key = recommendInstallKey(projectUrl)
+            // 先删再放：同一个项目又装了一次时，这一条要挪到"最新"，否则它可能因为位置最旧
+            // 在下一次裁剪里被自己刚写的值删掉。
+            entries.remove(key)
+            entries[key] = info
+            trimRecommendInstallsLocked(entries)
+            writeRecommendInstallsLocked(entries)
+        }
+    }
+
+    /**
+     * 记录用的键：小写 + 去掉尾部斜杠。
+     *
+     * 同一个仓库会被写成 `https://github.com/a/b` 和 `https://github.com/a/b/` 两种，GitHub 的
+     * 仓库名大小写也不敏感，所以这里先归一化，免得同一次安装记成两条。
+     */
+    private fun recommendInstallKey(projectUrl: String): String =
+        projectUrl.trim().trimEnd('/').lowercase()
+
+    /** 读一次磁盘，之后直接回答内存里那份；文件不在、坏掉、读不动都当成"没有记录"。 */
+    private fun loadRecommendInstallsLocked(): LinkedHashMap<String, RememberedApk> {
+        if (recommendInstallsLoaded) return recommendInstalls
+        recommendInstallsLoaded = true
+
+        val file = recommendInstallsFile
+        if (!file.isFile) return recommendInstalls
+
+        val parsed = runCatching { readRecommendInstallsFromDisk(file) }
+            .onFailure { LogUtils.w(RECOMMEND_TAG, "读不了推荐页安装记录：$it") }
+            .getOrDefault(emptyMap())
+        recommendInstalls.putAll(parsed)
+
+        trimRecommendInstallsLocked(recommendInstalls)
+        return recommendInstalls
+    }
+
+    /**
+     * 把文件里的 JSON 解析成一个按文件顺序排列的记录表。
+     *
+     * 单独一个函数（而不是内联在 `runCatching {}` 里）是为了能用普通的 `continue` 跳过坏条目：
+     * 内联 lambda 里的 `continue` 只在很新的 Kotlin 上才允许，没必要为这点小事踩版本差异。
+     */
+    private fun readRecommendInstallsFromDisk(file: File): Map<String, RememberedApk> {
+        val parsed = LinkedHashMap<String, RememberedApk>()
+        val root = JSONObject(file.readText())
+        val keys = root.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val item = root.optJSONObject(key) ?: continue
+            // 没有 `p` 的条目等于没写包名，留着也没法判断"装没装"，直接跳过。
+            val packageName = item.optString("p")
+            if (packageName.isEmpty()) continue
+            parsed[key] = RememberedApk(
+                packageName = packageName,
+                versionName = item.optString("v"),
+                tag = item.optString("t"),
+            )
+        }
+        return parsed
+    }
+
+    /** 超过 [REMEMBERED_INSTALL_LIMIT] 条就丢最旧的（`LinkedHashMap` 的迭代顺序 = 插入顺序）。 */
+    private fun trimRecommendInstallsLocked(entries: LinkedHashMap<String, RememberedApk>) {
+        while (entries.size > REMEMBERED_INSTALL_LIMIT) {
+            val oldest = entries.keys.firstOrNull() ?: return
+            entries.remove(oldest)
+        }
+    }
+
+    /**
+     * 把整份记录写回磁盘：先写 `.tmp` 再改名，写到一半被杀掉也不会留下一个半截的 JSON。
+     *
+     * 写失败只 `LogUtils.w` 一行：这一次"没记住"最多让详情页少一句提示，绝不能因此让安装流程崩掉。
+     */
+    private fun writeRecommendInstallsLocked(entries: Map<String, RememberedApk>) {
+        runCatching {
+            val root = JSONObject()
+            for ((key, value) in entries) {
+                root.put(
+                    key,
+                    JSONObject()
+                        .put("p", value.packageName)
+                        .put("v", value.versionName)
+                        .put("t", value.tag),
+                )
+            }
+            val text = root.toString()
+            val temp = File(recommendInstallsFile.absolutePath + ".tmp")
+            temp.writeText(text)
+            if (!temp.renameTo(recommendInstallsFile)) {
+                // 有些文件系统不让 rename 覆盖已存在的文件；退一步直接写目标文件。
+                recommendInstallsFile.writeText(text)
+                temp.delete()
+            }
+        }.onFailure { LogUtils.w(RECOMMEND_TAG, "记不住这次推荐页安装：$it") }
     }
 
     /**

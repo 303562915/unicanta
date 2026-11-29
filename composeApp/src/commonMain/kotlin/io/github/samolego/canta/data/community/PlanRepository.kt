@@ -12,6 +12,7 @@ import io.github.samolego.canta.data.recommend.CommunityAirport
 import io.github.samolego.canta.data.recommend.CrowdAirport
 import io.github.samolego.canta.data.recommend.CrowdPledgeResult
 import io.github.samolego.canta.data.recommend.GithubApk
+import io.github.samolego.canta.data.recommend.ReleasePick
 import io.github.samolego.canta.data.recommend.PointLedgerEntry
 import io.github.samolego.canta.data.recommend.PointOffer
 import io.github.samolego.canta.data.recommend.PointOrder
@@ -2158,8 +2159,16 @@ class PlanRepository(
      *   - 403 / 429 → 限流，换句「过几分钟再试」；
      *   - 200 但没挑到资产（这条通道没有 release、或者 release 里没有安装包）→ **不写**
      *     [lastError]：那不是故障，页面说「没有可直装的 APK」就够，不必编一个错误出来。
+     *
+     * [abis] 是这台设备的 ABI（最优先的在前，Android 上就是 `Build.SUPPORTED_ABIS`）：
+     * 挑包要用它排除装不上的架构，界面上那句"为你选的 arm64-v8a 包"也来自同一个判断。
+     * 留空表示调用方不知道（桌面 / 网页 / 测试），那时按资产名猜档位，不会因为缺这个参数少挑出一个包。
      */
-    suspend fun githubApk(projectUrl: String, channel: ApkChannel): GithubApk? {
+    suspend fun githubApk(
+        projectUrl: String,
+        channel: ApkChannel,
+        abis: List<String> = emptyList(),
+    ): GithubApk? {
         // 这一趟不发 rpc，两个错误字段是上一次调用留下来的；先清掉（见 markAnswered 的注释）。
         markAnswered()
         val owner = githubOwnerOf(projectUrl)
@@ -2197,11 +2206,14 @@ class PlanRepository(
         }
         val (status, text) = answered
         when {
-            // `/releases/latest` 在没有正式发布时就是 404。那是"这个仓库没有稳定版"，不是仓库不存在，
-            // 所以不写 lastError：页面说"没有可直装的 APK"就够了。
-            status == 404 && channel == ApkChannel.STABLE -> return null
+            // `/releases/latest` 在没有正式发布时就是 404。那是"这个项目没有正式版"，不是仓库不存在：
+            // 一句话指出下一步该点哪里（切开发版），比通用的"没有可直装的 APK"有用得多。
+            status == 404 && channel == ApkChannel.STABLE -> {
+                lastError = "这个项目没有正式版（Release），切到「开发版」看看"
+                return null
+            }
             status == 404 -> {
-                lastError = "这个仓库在 GitHub 上查不到（可能已改名或没有 Release）"
+                lastError = "这个仓库在 GitHub 上查不到（可能已改名，或者根本没发过 Release）"
                 return null
             }
             status == 403 || status == 429 -> {
@@ -2213,7 +2225,30 @@ class PlanRepository(
                 return null
             }
         }
-        return parseReleases(text, channel)
+        // 三种"没挑到包"要分开说：这个通道没有 release / 有 release 但没挂 APK / 回答认不出来。
+        return when (val picked = parseReleases(text, channel, abis)) {
+            is ReleasePick.Found -> picked.apk
+            ReleasePick.NoRelease -> {
+                lastError = when (channel) {
+                    ApkChannel.STABLE -> "这个项目没有正式版（Release），切到「开发版」看看"
+                    ApkChannel.DEVELOPMENT -> "这个项目还没有预发布版（开发版）"
+                }
+                null
+            }
+            ReleasePick.NoApk -> {
+                lastError = "这个 release 没挂 APK 附件，只发了源码或校验文件"
+                null
+            }
+            ReleasePick.WrongAbi -> {
+                // 有包，但没有一个给这台机器的：值得去 Release 页面看一眼，所以说清是架构问题。
+                lastError = "这个 release 的 APK 都不适配这台设备的架构"
+                null
+            }
+            ReleasePick.BadAnswer -> {
+                lastError = "GitHub 的回答认不出来（可能被代理改写了）"
+                null
+            }
+        }
     }
 
     // ---------------------------------------------------------------- 机场（订阅分享 + 投票 + 打分）

@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.INSTALL_PROGRESS_UNKNOWN
 import io.github.samolego.canta.core.InstallStage
+import io.github.samolego.canta.core.InstalledApp
+import io.github.samolego.canta.core.RememberedApk
 import io.github.samolego.canta.core.UpdateDownload
 import io.github.samolego.canta.core.UpdateDownloadFailure
 import io.github.samolego.canta.data.community.COMMENT_KIND_RECOMMEND
@@ -71,11 +73,23 @@ import io.github.samolego.canta.generated.resources.about_download_failed_timeou
 import io.github.samolego.canta.generated.resources.about_download_failed_unsupported
 import io.github.samolego.canta.generated.resources.comment_section_title
 import io.github.samolego.canta.generated.resources.plan_comment_send
+import io.github.samolego.canta.generated.resources.recommend_apk_almost
 import io.github.samolego.canta.generated.resources.recommend_apk_dev
 import io.github.samolego.canta.generated.resources.recommend_apk_download
+import io.github.samolego.canta.generated.resources.recommend_apk_for_abi
+import io.github.samolego.canta.generated.resources.recommend_apk_here_installed
+import io.github.samolego.canta.generated.resources.recommend_apk_installed
+import io.github.samolego.canta.generated.resources.recommend_apk_latest
 import io.github.samolego.canta.generated.resources.recommend_apk_looking
+import io.github.samolego.canta.generated.resources.recommend_apk_minutes
 import io.github.samolego.canta.generated.resources.recommend_apk_none
 import io.github.samolego.canta.generated.resources.recommend_apk_prerelease
+import io.github.samolego.canta.generated.resources.recommend_apk_remaining
+import io.github.samolego.canta.generated.resources.recommend_apk_removed
+import io.github.samolego.canta.generated.resources.recommend_apk_same_version
+import io.github.samolego.canta.generated.resources.recommend_apk_seconds
+import io.github.samolego.canta.generated.resources.recommend_apk_speed
+import io.github.samolego.canta.generated.resources.recommend_apk_up_to_date
 import io.github.samolego.canta.generated.resources.recommend_apk_stable
 import io.github.samolego.canta.generated.resources.recommend_apk_stage_installing
 import io.github.samolego.canta.generated.resources.recommend_apk_stage_preparing
@@ -103,6 +117,7 @@ import io.github.samolego.canta.ui.component.threadKey
 import io.github.samolego.canta.ui.fl.FlProgressBar
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.IdentitySetup
+import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.util.formatFileSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -508,6 +523,12 @@ fun RecommendDetailScreen(
                     val installed = remember(loaded, installedPackages) {
                         loaded.replaces.filter { it in installedPackages }
                     }
+                    // 本机装没装、装的是哪个版本、有没有新版：进页面读一次（有装过记录才会去问一次
+                    // GitHub）。挂在这一层而不是那块 UI 里：那块是 `LazyColumn` 的第 0 项，往下滚到
+                    // 评论就离开组合了，`LaunchedEffect` 会跟着取消、滚回来又重新跑一遍。
+                    LaunchedEffect(loaded.url, loaded.name) {
+                        apk.refresh(platform, repository, loaded.url)
+                    }
                     val threads = remember(comments, order) { comments.threads().inOrder(order) }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
@@ -860,13 +881,28 @@ private sealed interface ApkFlow {
     data object Looking : ApkFlow
 
     /**
-     * 正在下载。[percent] 为 null 表示服务器没报总长（那时只报已收字节，不编百分比）；
+     * 正在下载。[percent] 为 null 表示服务器没报总长（那时只报已收字节，不编百分比；
+     * [total] <= 0 也是这个意思）；[speedBytesPerSecond] 是平滑过的瞬时速度，0 = 还测不出来；
      * 进程被系统杀掉时这一段会重新开始，下载器自己会续传，见 `CantaPlatform.downloadUpdate`。
      */
-    data class Downloading(val percent: Int?, val received: Long, val total: Long) : ApkFlow
+    data class Downloading(
+        val percent: Int?,
+        val received: Long,
+        val total: Long,
+        val speedBytesPerSecond: Double = 0.0,
+    ) : ApkFlow
 
-    /** 正在安装：[stageLabel] 是这一步的短标签，[percent] 为 null 表示这一步量不出进度。 */
-    data class Installing(val stageLabel: String, val percent: Int?) : ApkFlow
+    /**
+     * 正在安装。
+     *
+     * 两个百分比不是一个东西：[percent] 是**这一步内部**的真实进度（只有 PUSHING 有，其余量不出，
+     * 那时是 null）；[overall] 是把它折算到 0–100 的**整体**进度（见 [overallProgress]，算不出时 null）。
+     */
+    data class Installing(
+        val stageLabel: String,
+        val percent: Int?,
+        val overall: Int?,
+    ) : ApkFlow
 
     /** 失败：[text] 是后端 / 平台 / `pm` 给的原文。 */
     data class Failed(val text: String) : ApkFlow
@@ -890,6 +926,53 @@ private class ApkSlot(scope: CoroutineScope) {
     var channel by mutableStateOf(ApkChannel.STABLE)
 
     var flow by mutableStateOf<ApkFlow>(ApkFlow.Idle)
+
+    /** 这条项目上次在这台手机上装成功时记下的东西；null = 从来没在这里装过。 */
+    var remembered by mutableStateOf<RememberedApk?>(null)
+
+    /** 记住的那个包**现在**还在不在本机；null = 不在，或者根本没记住包名（无从查起）。 */
+    var installed by mutableStateOf<InstalledApp?>(null)
+
+    /** 这次查到的资产是给哪个架构的（`arm64-v8a` 这种）；空串 = 认不出，不显示那句小字。 */
+    var foundAbi by mutableStateOf("")
+
+    /**
+     * 上一次点「下载并安装」时发现"本机已经是这个版本"，这里存着那个版本号（按钮下面显示一句提示）。
+     *
+     * 存版本号而不是布尔：那句话里要写"本机已经是 v1.2.3"。它同时就是**下一次点击跳过比对、
+     * 直接下载**的开关——见 [RecommendApkBox] 里 `reinstalling` 那段：重装永远允许，只是不能被
+     * 一声不响地重复下 30 MB。
+     */
+    var sameVersionNotice by mutableStateOf<String?>(null)
+
+    /**
+     * 这条项目**最新**的 release tag；null = 没查（没记录）或没查到。
+     *
+     * 只在"这里装过一次"时才查：GitHub 匿名额度是每小时 60 次，每开一个详情页就查一次会把它
+     * 打满，而没装过的人也不关心"最新是多少"。有了它，状态那一行才能回答"要不要更新"。
+     */
+    var latest by mutableStateOf<String?>(null)
+
+    /**
+     * 读一次本机状态：记住的那条 + 那个包现在还在不在 + 最新版本是多少。进页面时读一次。
+     *
+     * `suspend` 不只是为了写法统一：查最新版本那一步真的要发一次请求（仅当有装过记录时）。
+     */
+    suspend fun refresh(platform: CantaPlatform, repository: PlanRepository?, url: String) {
+        val last = platform.rememberedApkInstall(url)
+        remembered = last
+        // 包名是空串就是"上次读不出包名"，那时不敢问"还在不在"——问了也只会拿一个无关的答案。
+        installed = last?.packageName?.takeIf { it.isNotEmpty() }?.let { platform.installedApp(it) }
+        // 换条目 / 重新进页面：上一轮那句"再点一次是重装"和上一轮那个架构都说的是别的事了。
+        sameVersionNotice = null
+        foundAbi = ""
+        // 只有"这里装过"才问最新版：省额度，也让没装过的人看到的界面不夹一句无关的版本号。
+        latest = if (last != null && repository != null) {
+            repository.githubApk(url, ApkChannel.STABLE, platform.supportedAbis())?.tag
+        } else {
+            null
+        }
+    }
 }
 
 /**
@@ -944,17 +1027,33 @@ private fun RecommendApkBox(
         if (busy) return@start
         val repo = repository
         val wanted = apk.channel
+        // 上一次点击只留了一句"本机已经是这个版本"（下面那个 `sameVersionNotice`）：这一轮跳过比对，
+        // 真的装。重装是允许的，提示只需要让人知道"这次多下 30 MB 是为了重装"。
+        val reinstalling = apk.sameVersionNotice != null
+        apk.sameVersionNotice = null
+        apk.foundAbi = ""
         apk.flow = ApkFlow.Looking
         apk.scope.launch {
             if (repo == null) {
                 apk.flow = ApkFlow.Failed("社区后端没连上，这个仓库的 APK 查不了。")
                 return@launch
             }
-            // 查 release：null 有两种意思，靠 `lastError` 分开——限流 / 404 是它写好的原因，
+            // 查 release：abi 一起交给数据层，让它按这台机器能跑的架构挑包（空表 = 认不出，按老规则挑）。
+            // null 有两种意思，靠 `lastError` 分开——限流 / 404 是它写好的原因，
             // 没写就是"这个仓库确实没有可装的包"（不是网络问题，重试也没用）。
-            val found = repo.githubApk(entry.url, wanted)
+            val found = repo.githubApk(entry.url, wanted, platform.supportedAbis())
             if (found == null) {
                 apk.flow = ApkFlow.Failed(repo.lastError ?: noneLabel)
+                return@launch
+            }
+            // 资产认得出是给哪个架构的：在下载区那行小字里说出来，人才能判断"这台机器能不能用"。
+            apk.foundAbi = found.abi
+            // 本机已经是这个版本：先不下这 30 MB，把话摆在按钮下面（「本机已经是 X，再装一次是重装」）。
+            // 判据见 [sameVersionAs]；再点一次就走下面真正的下载，不会被这个分支拦住第二遍。
+            val local = apk.installed
+            if (!reinstalling && local != null && sameVersionAs(local.versionName, found.tag)) {
+                apk.sameVersionNotice = local.versionName
+                apk.flow = ApkFlow.Idle
                 return@launch
             }
             // 落到本机：文件名**必须带 tag**。`downloadUpdate` 见到同名且完整的文件就不下载、
@@ -965,12 +1064,37 @@ private fun RecommendApkBox(
             val fileName = (found.assetName.ifBlank {
                 found.downloadUrl.substringAfterLast('/').substringBefore('?')
             }.ifBlank { "app.apk" }).let { "$safeTag-$it" }
+            // 测速：相邻两次回调的「字节差 / 时间差」是瞬时速度，再按 α 做指数平滑（EMA），
+            // 免得数字在 2 MB/s 和 9 MB/s 之间乱跳。间隔太短的采样直接跳过——除出来的全是噪声。
+            var lastAt = 0L
+            var lastBytes = -1L
+            var speed = 0.0
             val download = platform.downloadUpdate(found.downloadUrl, fileName) { received, total ->
+                val now = currentTimeMillis()
+                if (lastBytes < 0L) {
+                    // 第一次回调只记起点：这一下没有"上一次"，算不出速度。
+                    lastAt = now
+                    lastBytes = received
+                } else if (now - lastAt >= SPEED_SAMPLE_MS) {
+                    val delta = received - lastBytes
+                    if (delta >= 0L) {
+                        val instant = delta * 1000.0 / (now - lastAt)
+                        // 第一份有效采样直接当真值，后面的往它上面滑。
+                        speed = if (speed <= 0.0) {
+                            instant
+                        } else {
+                            speed * (1 - SPEED_ALPHA) + instant * SPEED_ALPHA
+                        }
+                    }
+                    lastAt = now
+                    lastBytes = received
+                }
                 // 总长 <= 0 就是服务器没报长度：这时百分比是 null，画不确定进度条 + 已收字节数。
                 apk.flow = ApkFlow.Downloading(
                     percent = if (total > 0) ((received * 100) / total).toInt().coerceIn(0, 100) else null,
                     received = received,
                     total = total,
+                    speedBytesPerSecond = speed,
                 )
             }
             val path = when (download) {
@@ -980,14 +1104,30 @@ private fun RecommendApkBox(
                     return@launch
                 }
             }
+            // 装之前先读包信息：装成功之后平台层会把包删掉（下载 `Done`、还没调 `installApk` 就是
+            // 最后能读它的时刻）。读不出来就是 null，绝不编版本号——那会让下一次的"是不是同一版"
+            // 判断踩在一个假数字上。
+            val info = platform.apkFileInfo(path)
             val attempt = platform.installApk(path) { stage, percent ->
+                // `percent` 是这一步内部的进度：只有 PUSHING 有真实百分比，其余是 INSTALL_PROGRESS_UNKNOWN。
+                val inner = percent.takeIf { it != INSTALL_PROGRESS_UNKNOWN }
                 apk.flow = ApkFlow.Installing(
                     stageLabel = stageLabels[stage] ?: stage.name,
-                    percent = percent.takeIf { it != INSTALL_PROGRESS_UNKNOWN },
+                    percent = inner,
+                    overall = overallProgress(stage, inner),
                 )
             }
             if (attempt.succeeded) {
                 apk.flow = ApkFlow.Done(found.tag)
+                val last = RememberedApk(
+                    packageName = info?.packageName.orEmpty(),
+                    versionName = info?.versionName.orEmpty(),
+                    tag = found.tag,
+                )
+                platform.rememberApkInstall(entry.url, last)
+                // 本机状态那两行当场换掉：不用重进页面也知道"本机已装 X"。
+                apk.remembered = last
+                apk.installed = last.packageName.takeIf { it.isNotEmpty() }?.let { platform.installedApp(it) }
                 platform.showMessage("已安装 ${entry.name}")
             } else {
                 apk.flow = ApkFlow.Failed(installFailureText(attempt.failure.orEmpty()))
@@ -995,20 +1135,72 @@ private fun RecommendApkBox(
         }
     }
 
+    // 本机状态那一行（11sp）：进页面时读一次，装完再刷一次。
+    // 分支顺序是"现在还在吗"优先于"上次装过"——两句话说的是两件事，混在一起说就等于什么都没说。
+    // 最后再补一段"要不要更新"：那是这一行唯一能替人做判断的地方，但只有真查到了最新版才说。
+    val localInstalled = apk.installed
+    val localRemembered = apk.remembered
+    val latestTag = apk.latest
+    val localLine: String? = when {
+        localInstalled != null -> {
+            val base = stringResource(Res.string.recommend_apk_installed, localInstalled.versionName)
+            // 有 tag 才补"这里装过 X"：没有 tag（老记录）就只剩版本，多说一句是编出来的。
+            val tag = localRemembered?.tag.orEmpty()
+            val here = if (tag.isBlank()) {
+                ""
+            } else {
+                " · " + stringResource(Res.string.recommend_apk_here_installed, tag)
+            }
+            // 最新版本没查到（没记录 / 网络 / 限流）就什么都不说，不猜"应该是最新"。
+            val freshness = when {
+                latestTag == null -> ""
+                sameVersionAs(localInstalled.versionName, latestTag) ->
+                    " · " + stringResource(Res.string.recommend_apk_up_to_date)
+                else -> " · " + stringResource(Res.string.recommend_apk_latest, latestTag)
+            }
+            base + here + freshness
+        }
+        // 记住的那条读不出包名 / 版本（`apkFileInfo` 当时返回 null）：只剩 tag 能说。这时既不能说
+        // "本机已装"（不知道装的是谁、也查不到在不在），也不能说"已经卸载"（那是猜的）。
+        localRemembered != null && localRemembered.versionName.isBlank() ->
+            stringResource(Res.string.recommend_apk_here_installed, localRemembered.tag)
+        localRemembered != null -> stringResource(Res.string.recommend_apk_removed, localRemembered.tag)
+        // 两样都没有：这一行整个不画（"未检测"这种噪音不如不写）。
+        else -> null
+    }
+
     Column(modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
+        localLine?.let { line ->
+            Text(
+                text = line,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
+
         Row(verticalAlignment = Alignment.CenterVertically) {
             ChannelChip(
                 label = stringResource(Res.string.recommend_apk_stable),
                 selected = channel == ApkChannel.STABLE,
                 enabled = !busy,
-                onClick = { apk.channel = ApkChannel.STABLE; apk.flow = ApkFlow.Idle },
+                onClick = {
+                    apk.channel = ApkChannel.STABLE
+                    apk.flow = ApkFlow.Idle
+                    // 换通道等于换一个包：上一轮那句"本机已经是这个版本"说的是另一栏的版本。
+                    apk.sameVersionNotice = null
+                },
             )
             Spacer(modifier = Modifier.width(6.dp))
             ChannelChip(
                 label = stringResource(Res.string.recommend_apk_dev),
                 selected = channel == ApkChannel.DEVELOPMENT,
                 enabled = !busy,
-                onClick = { apk.channel = ApkChannel.DEVELOPMENT; apk.flow = ApkFlow.Idle },
+                onClick = {
+                    apk.channel = ApkChannel.DEVELOPMENT
+                    apk.flow = ApkFlow.Idle
+                    apk.sameVersionNotice = null
+                },
             )
             Spacer(modifier = Modifier.width(6.dp))
             // 「预发布」只是开发版旁边的一句小注：它说的是那一栏出来的包是 prerelease，
@@ -1036,7 +1228,28 @@ private fun RecommendApkBox(
             )
         }
 
+        // 版本一致时那一步只走到这里：话摆在按钮下面，按钮照样能点，点第二次就真的装（见 `start` 里
+        // 的 `reinstalling`）。不弹确认框是刻意的——这一页旁边就是评论，弹窗会挡住人正在看的东西。
+        apk.sameVersionNotice?.let { version ->
+            Text(
+                text = stringResource(Res.string.recommend_apk_same_version, version),
+                fontSize = 11.sp,
+                color = scheme.primary,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+
         ApkFlowStatus(flow = flow)
+
+        // 选中的资产是给哪个架构的：认得出才说，认不出（空串）就不说——那会是句没信息量的话。
+        if (apk.foundAbi.isNotBlank()) {
+            Text(
+                text = stringResource(Res.string.recommend_apk_for_abi, apk.foundAbi),
+                fontSize = 11.sp,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
     }
 }
 
@@ -1091,18 +1304,45 @@ private fun ApkFlowStatus(flow: ApkFlow) {
         ApkFlow.Idle, ApkFlow.Looking -> Unit
         is ApkFlow.Downloading -> {
             // 百分比在代码里拼：资源里写 `%%` 在 Compose 的格式化器里不会转义（AGENTS.md 12.2）。
-            val landed = formatFileSize(flow.received)
-            text = when {
-                flow.percent == null -> landed
-                flow.total > 0 -> "${flow.percent}% · $landed / ${formatFileSize(flow.total)}"
-                else -> "${flow.percent}% · $landed"
+            // 每段都只在自己说得清的时候出现：不知道总长就不写百分比、不写剩余时间，
+            // 速度还测不出来就只写已收字节——数字越少越可信。
+            val parts = mutableListOf<String>()
+            if (flow.percent != null && flow.total > 0) parts += "${flow.percent}%"
+            parts += if (flow.total > 0) {
+                "${formatFileSize(flow.received)} / ${formatFileSize(flow.total)}"
+            } else {
+                formatFileSize(flow.received)
             }
+            val speed = flow.speedBytesPerSecond
+            if (speed > 0.0) {
+                // 速度用同一把尺子量"每秒多少字节"：`formatFileSize` 的输出 + `/s` 就是 MB/s。
+                parts += stringResource(Res.string.recommend_apk_speed, formatFileSize(speed.toLong()))
+                if (flow.total > 0) {
+                    val leftSeconds = (flow.total - flow.received).coerceAtLeast(0L) / speed
+                    parts += if (leftSeconds < 1.0) {
+                        stringResource(Res.string.recommend_apk_almost)
+                    } else {
+                        stringResource(
+                            Res.string.recommend_apk_remaining,
+                            durationText(leftSeconds.toLong()),
+                        )
+                    }
+                }
+            }
+            text = parts.joinToString(" · ")
             bar = flow.percent?.div(100f)
             showsBar = true
         }
         is ApkFlow.Installing -> {
-            text = flow.percent?.let { "${flow.stageLabel} · $it%" } ?: "${flow.stageLabel}…"
-            bar = flow.percent?.div(100f)
+            // 有整体百分比就写出来（`安装中 · 63%`），没有就只留阶段 + 省略号（`推送安装包…`）。
+            text = if (flow.percent != null && flow.overall != null) {
+                "${flow.stageLabel} · ${flow.overall}%"
+            } else {
+                "${flow.stageLabel}…"
+            }
+            // 条走的是**整体**进度，不是这一步的：`overall/100f` 一路只会往上爬，
+            // 不会在切换阶段时往回跳。null 才交给不确定动画。
+            bar = flow.overall?.div(100f)
             showsBar = true
         }
         is ApkFlow.Failed -> {
@@ -1140,3 +1380,73 @@ private fun installFailureText(failure: String): String {
         reason
     }
 }
+
+/** 测速的平滑系数：每份新采样占三成，数字跟着动但不会一格一格乱跳。 */
+private const val SPEED_ALPHA = 0.3
+
+/** 两次回调之间短于这个毫秒数就不算速度：除出来的全是噪声（回调可能连着来好几下）。 */
+private const val SPEED_SAMPLE_MS = 120L
+
+/**
+ * 把一个安装阶段折算成 0–100 的整体进度。
+ *
+ * 分段：准备 0–5、推送到临时目录 5–30、分块推送 30–70、`pm install` 70–95、root 兜底 95–100。
+ * 只有 [InstallStage.PUSHING] 有真实百分比，其余三段取自己那一段的**起点**：那是"至少走到这儿了"，
+ * 而且四段拼起来单调不减（PUSHING 的 100% 正好落在 INSTALLING 的起点 70%）。
+ * 不取终点是刻意的——写 95% 然后卡住，看起来像"马上就好"，等的人会一直等下去。
+ */
+private fun overallProgress(stage: InstallStage, percent: Int?): Int? = when (stage) {
+    // 前两步量不出进度：给 0 / 5 就是让进度条定格在一格不动，看着像卡住。null → 不确定动画。
+    InstallStage.PREPARING -> null
+    InstallStage.STAGING -> null
+    InstallStage.PUSHING -> 30 + ((percent ?: 0).coerceIn(0, 100) * 40) / 100
+    InstallStage.INSTALLING -> 70
+    InstallStage.ROOT -> 95
+}
+
+/**
+ * 从 "v1.2.3" / "1.2.3-beta" / "v1.2.3-N1A14Lite" 里取 1、2、3；取不到返回空表。
+ *
+ * 只认**第一段**连续的数字加小数点（`\d+(\.\d+)*`）：后面那些 `N1A14Lite`、`beta`、`-rc2` 是标签的
+ * 装饰，不是版本号的一部分，把它们算进来会让「v1.2.3」和「v1.2.3-N1A14Lite」永远对不上。
+ * 取不到（`nightly`、空串）就是空表——调用方据此"不做判断"。
+ */
+private fun versionNumbers(text: String): List<Int> {
+    val head = Regex("""\d+(?:\.\d+)*""").find(text)?.value ?: return emptyList()
+    return head.split('.').mapNotNull { it.toIntOrNull() }
+}
+
+/**
+ * 本机装的那个版本和最新 release 是不是**同一个**版本。
+ *
+ * 判据（宁可多下一次，也不把人拦在更新外面）：
+ *  - 两边都取得到数字、**段数相同**、且每一位都相同 → 同一个版本（`v1.2.3` 与 `1.2.3`、
+ *    `v1.2.3-N1A14Lite` 与 `1.2.3` 都算）；
+ *  - 段数不同就是不同：`1.7` 与 `1.7.5` 前两段一样，但后者明显是新的；
+ *  - 任一边取不到数字 → 不做判断（返回 false，人自己看那两个版本号）。
+ */
+private fun sameVersionAs(installedVersion: String, latestTag: String): Boolean {
+    val mine = versionNumbers(installedVersion)
+    val his = versionNumbers(latestTag)
+    if (mine.isEmpty() || his.isEmpty()) return false
+    if (mine.size != his.size) return false
+    return mine.indices.all { mine[it] == his[it] }
+}
+
+/**
+ * 剩余时间的短说法：`18 秒` / `1 分 40 秒`（英文界面是 `18 s` / `1 min 40 s`）。
+ *
+ * 过 60 秒就走分 + 秒，而不是「剩 100 秒」——三位数的秒没人换算得过来。单位走资源而不是写死在
+ * 这里：`values/` 是英文兜底，硬写「秒」会让英文界面出现中英混排。
+ */
+@Composable
+private fun durationText(seconds: Long): String =
+    if (seconds < 60L) {
+        stringResource(Res.string.recommend_apk_seconds, seconds.toInt())
+    } else {
+        stringResource(
+            Res.string.recommend_apk_minutes,
+            (seconds / 60L).toInt(),
+            (seconds % 60L).toInt(),
+        )
+    }

@@ -62,6 +62,21 @@ data class InstallAttempt(
     }
 }
 
+/**
+ * 一个 APK 文件里写的身份；读不出来（不是 APK / 文件不在）为 null。
+ *
+ * 社区推荐详情页要在装之前读它：按本机 ABI 选资产、判断"这台手机装的是哪个版本"都靠这几个
+ * 字段。读的理由是时序——[CantaPlatform.installApk] 装成功之后会把本地那个 APK 删掉，装完
+ * 再读就什么都读不到了。
+ */
+data class ApkFileInfo(val packageName: String, val versionName: String, val versionCode: Long)
+
+/** 系统里装着的一份应用。 */
+data class InstalledApp(val packageName: String, val versionName: String, val versionCode: Long)
+
+/** 上次从「推荐详情页」装的那一份：包名、版本名、release tag。 */
+data class RememberedApk(val packageName: String, val versionName: String, val tag: String)
+
 /** A recent local photo with an opaque ID and encoded thumbnail bytes. */
 data class RecentChatPhoto(val id: String, val thumbnail: ByteArray)
 
@@ -262,6 +277,30 @@ interface CantaPlatform {
         path: String,
         onStage: (InstallStage, Int) -> Unit = { _, _ -> },
     ): InstallAttempt = InstallAttempt.refused("this build cannot install apks")
+
+    /**
+     * 这台设备支持的 ABI，最优先的在前（Android 的 `Build.SUPPORTED_ABIS`）。
+     *
+     * 空表 = 这个平台没有这个概念，调用方退回"按资产名猜架构"：桌面、网页没有"给这台手机装
+     * 哪个包"这件事，默认实现回答空表就是正确答案。
+     */
+    fun supportedAbis(): List<String> = emptyList()
+
+    /**
+     * 读磁盘上 [path] 那个 APK 的包名与版本。装之前读——[installApk] 成功后会删掉这个文件。
+     *
+     * 读不出来（不是 APK、文件不在、解析失败）回答 null，不抛：调用方据此退到"按资产名判断"。
+     */
+    fun apkFileInfo(path: String): ApkFileInfo? = null
+
+    /** 这台手机上装着的 [packageName]；没装返回 null。 */
+    fun installedApp(packageName: String): InstalledApp? = null
+
+    /** 这个 GitHub 项目上次从推荐页装的那一份；没记录返回 null。 */
+    fun rememberedApkInstall(projectUrl: String): RememberedApk? = null
+
+    /** 记下"这个项目用推荐页装了一份"，下次进详情页用它判断本机版本与是否需要更新。 */
+    fun rememberApkInstall(projectUrl: String, info: RememberedApk) = Unit
 
     /**
      * Hands the APK at [path] to the system package installer through a content:// URI the
