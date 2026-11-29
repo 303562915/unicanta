@@ -84,6 +84,18 @@
   "pkg": "com.xiaomi.hypercomm"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "Algernon",
+  "author_id": "14979",
+  "body": "主打远程协助与安全守护，可远程操作长辈手机帮忙设置，还能实时查看位置、设置安全区域，并支持SOS一键求助\n澎湃OS4无法再单独关闭未成年人模式",
+  "created_at": "2026-11-29T02:09:57.363661+00:00",
+  "disagrees": 0,
+  "id": 17,
+  "note": "",
+  "pkg": "com.miui.greenguard"
+ },
+ {
   "agrees": 50,
   "applied": true,
   "author": "开发者",
