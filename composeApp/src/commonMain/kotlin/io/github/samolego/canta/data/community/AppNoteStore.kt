@@ -204,6 +204,21 @@ class AppNoteStore(private val storage: AppBlobStorage) {
     }
 
     /**
+     * 撤回点赞：本机不再记着这一票，下次进来也不会画成已点赞。
+     *
+     * 只改本地这一份；票本身在后端由 `plan_unvote` 删（见 `PlanRepository.unvote`）。
+     * 后端没删成功时调用方会把它重新记回来，所以这里不用做补偿。
+     */
+    suspend fun markPlanUnliked(planId: Long) {
+        ensureLoaded()
+        mutex.withLock {
+            if (planId !in _likedPlans.value) return@withLock
+            _likedPlans.value = _likedPlans.value - planId
+            persistLocked()
+        }
+    }
+
+    /**
      * Stores what this install says about removing [pkg]: true = the phone was fine without it,
      * false = it broke something. Voting again simply replaces the earlier answer, matching the
      * one-vote-per-install the backend keeps.

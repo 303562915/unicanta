@@ -541,14 +541,35 @@ fun PlanDetailScreen(
         }
     }
 
+    // 点一下投票，再点一下撤回。两边的失败都退回原状态：界面上的「已点赞」必须和后端那一行
+    // 对得上，否则下次进来票数会莫名其妙地少一个或多一个。
     val vote: () -> Unit = {
         val current = plan
-        if (current != null && !liked) {
-            liked = true
-            scope.launch {
-                notes?.markPlanLiked(current.id)
-                val votes = repository.vote(current.id, commentAuthor) ?: return@launch
-                plan = current.copy(votes = votes)
+        if (current != null) {
+            if (liked) {
+                liked = false
+                scope.launch {
+                    notes?.markPlanUnliked(current.id)
+                    val votes = repository.unvote(current.id, commentAuthor)
+                    if (votes == null) {
+                        liked = true
+                        notes?.markPlanLiked(current.id)
+                    } else {
+                        plan = current.copy(votes = votes)
+                    }
+                }
+            } else {
+                liked = true
+                scope.launch {
+                    notes?.markPlanLiked(current.id)
+                    val votes = repository.vote(current.id, commentAuthor)
+                    if (votes == null) {
+                        liked = false
+                        notes?.markPlanUnliked(current.id)
+                    } else {
+                        plan = current.copy(votes = votes)
+                    }
+                }
             }
         }
     }
@@ -1796,11 +1817,11 @@ private fun VoteAction(liked: Boolean, votes: Int, onVote: () -> Unit) {
         scale.animateTo(1.16f, spring(dampingRatio = 0.36f, stiffness = 420f))
         scale.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 300f))
     }
-    // 烟花：1.3 秒走完。第一版 620ms 太快——还没看清就没了。
+    // 礼花：1.4 秒走完——冲出去、散开、落下来，三个节拍都看得清。
     LaunchedEffect(burstRequest) {
         if (burstRequest == 0) return@LaunchedEffect
         burst.snapTo(0f)
-        burst.animateTo(1f, tween(durationMillis = 1300, easing = LinearEasing))
+        burst.animateTo(1f, tween(durationMillis = 1400, easing = LinearEasing))
     }
 
     // 外层不裁切：烟花要画到按钮外面去，裁了就只能看见按钮里那一小块。
@@ -1822,61 +1843,92 @@ private fun VoteAction(liked: Boolean, votes: Int, onVote: () -> Unit) {
             val fade = (1f - progress).coerceIn(0f, 1f)
             val center = Offset(size.width / 2f, size.height / 2f)
             val maxRadius = size.minDimension / 2f
+            // 礼花往左上冲：按钮在卡片右下角，这个方向才有一整块空地让它跑完，
+            // 换成往上或往右都会被卡片的圆角切掉一半。
+            val jetAngle = (-128f) * (PI.toFloat() / 180f)
+            val jetDir = Offset(cos(jetAngle), sin(jetAngle))
 
-            // 起手那一下的白闪：只在前 22% 里存在，给「炸开」一个瞬间。
-            if (progress < 0.22f) {
-                val flash = 1f - progress / 0.22f
+            // 起手那下白闪，只活在前 18% 里。
+            if (progress < 0.18f) {
+                val flash = 1f - progress / 0.18f
                 drawCircle(
                     color = Color.White.copy(alpha = 0.55f * flash),
-                    radius = maxRadius * 0.16f * (0.6f + flash * 0.4f),
+                    radius = maxRadius * 0.13f * (0.5f + flash),
                     center = center,
                 )
             }
-            // 外圈光环：跟着粒子一起散，最后淡掉。
+
+            // 万花筒：六瓣、每瓣三层、正中一分正反镜像，转一点角度让它活着。
+            // 它负责「好看」，礼花那束负责「朝一个方向冲」。
+            repeat(6) { petal ->
+                val base = petal * 60f + eased * 30f
+                repeat(3) { layer ->
+                    val spread = (layer - 1) * 15f
+                    repeat(2) { side ->
+                        val sign = if (side == 0) 1f else -1f
+                        val angle = (base + spread * sign) * (PI.toFloat() / 180f)
+                        val direction = Offset(cos(angle), sin(angle))
+                        val reach = maxRadius * (0.26f + 0.62f * eased)
+                        val color = burstColors[(petal + layer * 2) % burstColors.size]
+                        drawCircle(
+                            color = color.copy(alpha = 0.85f * fade),
+                            radius = (2.8f - 1.3f * eased).dp.toPx(),
+                            center = center + direction * reach,
+                        )
+                    }
+                }
+            }
+
+            // 花心一圈短弧，让中间不是空的。
             drawCircle(
-                color = burstColors[1].copy(alpha = 0.30f * fade),
-                radius = maxRadius * (0.18f + 0.82f * eased),
+                color = burstColors[6 % burstColors.size].copy(alpha = 0.35f * fade),
+                radius = maxRadius * (0.12f + 0.20f * eased),
                 center = center,
-                style = Stroke(width = 2.dp.toPx()),
+                style = Stroke(width = 1.6.dp.toPx()),
             )
 
-            // 十六根火花：每根一个稍不同的出发时间，看起来才是「散开」而不是「一圈同进退」。
-            val sparks = 16
+            // 礼花本体：十八颗火星，挤在一条 ±16° 的窄锥里朝左上冲，越靠后出发的飞得越远。
+            val sparks = 18
             repeat(sparks) { index ->
-                val stagger = (index % 4) * 0.06f
-                val local = ((eased - stagger) / 0.94f).coerceIn(0f, 1f)
+                val launch = index * 0.032f
+                val local = ((eased - launch) / (1f - 0.032f * sparks)).coerceIn(0f, 1f)
                 if (local <= 0f) return@repeat
-                val angle = (index * (360f / sparks) + eased * 26f) *
-                    (PI.toFloat() / 180f)
+                // 每颗在自己的车道里，偏一点角度，冲出去才是「一束」而不是一条线。
+                val lane = ((index % 9) - 4) / 4f
+                val angle = jetAngle + lane * 16f * (PI.toFloat() / 180f)
                 val direction = Offset(cos(angle), sin(angle))
+                val travel = maxRadius * (0.15f + 1.05f * local)
+                val head = center + direction * travel
+                // 尾巴跟着速度拖长，最后收干净。
+                val tailLength = maxRadius * 0.34f * (0.25f + local)
+                val tail = head - direction * tailLength
                 val color = burstColors[index % burstColors.size]
-                val reach = maxRadius * (0.30f + 0.68f * local)
-                val head = center + direction * reach
-                // 尾巴：走了一半之后就拖长，像粒子的速度线。
-                val tail = center + direction * (reach * (0.72f - 0.10f * local))
                 drawLine(
-                    color = color.copy(alpha = 0.85f * fade),
+                    color = color.copy(alpha = 0.8f * fade),
                     start = tail,
                     end = head,
-                    strokeWidth = (2.6f - 1.0f * local).dp.toPx(),
+                    strokeWidth = (2.4f - 1.0f * local).dp.toPx(),
                 )
                 drawCircle(
                     color = color.copy(alpha = fade),
-                    radius = (3.4f - 1.6f * local).dp.toPx(),
+                    radius = (3.2f - 1.5f * local).dp.toPx(),
                     center = head,
                 )
             }
 
-            // 内圈八颗小星，反向自转，让中心不空。
-            repeat(8) { index ->
-                val angle = (-index * 45f + eased * 40f) * (PI.toFloat() / 180f)
+            // 礼花尾端撒下来的碎屑：反方向飘一点，像礼花落下来。
+            repeat(10) { index ->
+                val local = (eased * 1.1f - index * 0.05f).coerceIn(0f, 1f)
+                if (local <= 0f) return@repeat
+                val side = ((index % 5) - 2) / 2f
+                val angle = (jetAngle + 180f + side * 40f) * (PI.toFloat() / 180f)
                 val direction = Offset(cos(angle), sin(angle))
-                val reach = maxRadius * (0.20f + 0.30f * eased)
+                val drift = maxRadius * (0.18f + 0.5f * local)
                 drawCircle(
-                    color = burstColors[(index + 3) % burstColors.size]
-                        .copy(alpha = 0.75f * fade),
-                    radius = 2.dp.toPx(),
-                    center = center + direction * reach,
+                    color = burstColors[(index + 4) % burstColors.size]
+                        .copy(alpha = 0.55f * fade),
+                    radius = 1.7.dp.toPx(),
+                    center = center + jetDir * (maxRadius * 0.25f * local) + direction * drift,
                 )
             }
         }
@@ -1887,12 +1939,14 @@ private fun VoteAction(liked: Boolean, votes: Int, onVote: () -> Unit) {
                 .sizeIn(minWidth = 56.dp, minHeight = 56.dp)
                 .clip(RoundedCornerShape(percent = 50))
                 .clickable(role = Role.Button) {
+                    // 只在「变成本机点过赞」的那一下放烟花、响一声；取消点赞只回弹一下，
+                    // 庆祝是给投票的，不是给撤票的。
                     if (!liked) {
                         burstRequest++
                         sound.play()
-                        onVote()
                     }
                     animationRequest++
+                    onVote()
                 },
             contentAlignment = Alignment.Center,
         ) {

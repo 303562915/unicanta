@@ -1388,6 +1388,23 @@ class PlanRepository(
     }
 
     /**
+     * 撤回这一票：把本机写进 [plan_votes] 的那一行删掉，返回删完之后的票数。
+     *
+     * 与 [vote] 对称的一条 RPC（`plan_unvote`，见 `20261129160000_plan_unvote.sql`）。
+     * 后端没有这个函数时返回 null，调用方据此把界面退回「已点赞」——宁可显示旧状态，
+     * 也不要显示一个只在本机成立、别人的票数里并不存在的「已取消」。
+     */
+    suspend fun unvote(planId: Long, voter: String): Int? {
+        val proof = callerToken()
+        val body = buildJsonObject {
+            put("p_id", planId)
+            put("p_voter", voter)
+            if (proof.isNotEmpty()) put("p_token", proof)
+        }.toString()
+        return rpc("plan_unvote", body)?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.longOrNull?.toInt() }.getOrNull() }
+    }
+
+    /**
      * What people say about removing [pkg]: this device's votes and everybody's, in one call.
      * Null when the backend cannot be reached (or the table is not there yet).
      */
