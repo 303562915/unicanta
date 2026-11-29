@@ -1,15 +1,18 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,8 +70,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -1737,34 +1741,67 @@ private fun PlanCount(
 @Composable
 private fun VoteAction(liked: Boolean, votes: Int, onVote: () -> Unit) {
     val scale = remember { Animatable(1f) }
+    val burst = remember { Animatable(1f) }
+    var burstRequest by remember { mutableIntStateOf(0) }
     var animationRequest by remember { mutableIntStateOf(0) }
     val colors = MaterialTheme.colorScheme
+    val burstColors = listOf(
+        Color(0xFFFF5A5F), Color(0xFFFFC145), Color(0xFF35C7A5),
+        Color(0xFF4D9FFF), Color(0xFFB06CFF), Color(0xFFFF8A3D),
+    )
 
     LaunchedEffect(animationRequest) {
         if (animationRequest == 0) return@LaunchedEffect
-        scale.snapTo(0.82f)
-        scale.animateTo(1.18f, spring(dampingRatio = 0.42f, stiffness = 760f))
-        scale.animateTo(1f, spring(dampingRatio = 0.58f, stiffness = 560f))
+        scale.snapTo(0.78f)
+        launch { scale.animateTo(1.2f, spring(dampingRatio = 0.38f, stiffness = 700f)) }
+        scale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 520f))
+    }
+    LaunchedEffect(burstRequest) {
+        if (burstRequest == 0) return@LaunchedEffect
+        burst.snapTo(0f)
+        burst.animateTo(1f, tween(620, easing = FastOutSlowInEasing))
     }
 
-    PlanCount(
-        icon = if (liked) Icons.Filled.ThumbUp else Icons.Outlined.OutlinedThumbUp,
-        label = stringResource(Res.string.plan_detail_stats_votes),
-        count = votes,
-        color = if (liked) colors.primary else colors.onPrimaryContainer,
+    Box(
         modifier = Modifier
-            .graphicsLayer {
+            .sizeIn(minWidth = 52.dp, minHeight = 52.dp)
+            .clickable(role = Role.Button) {
+                if (!liked) {
+                    burstRequest++
+                    onVote()
+                }
+                animationRequest++
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            if (burst.value < 1f) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val progress = burst.value
+                val radius = size.minDimension * (0.12f + 0.38f * progress)
+                val alpha = (1f - progress).coerceIn(0f, 1f)
+                repeat(12) { index ->
+                    val angle = (index * 30f - 90f) * (kotlin.math.PI.toFloat() / 180f)
+                    val direction = Offset(kotlin.math.cos(angle), kotlin.math.sin(angle))
+                    val color = burstColors[index % burstColors.size].copy(alpha = alpha)
+                    val inner = center + direction * (radius * 0.45f)
+                    val outer = center + direction * radius
+                    drawLine(color, inner, outer, strokeWidth = 2.dp.toPx())
+                    drawCircle(color, radius = 1.8.dp.toPx(), center = outer)
+                }
+            }
+        }
+        PlanCount(
+            icon = if (liked) Icons.Filled.ThumbUp else Icons.Outlined.OutlinedThumbUp,
+            label = stringResource(Res.string.plan_detail_stats_votes),
+            count = votes,
+            color = if (liked) colors.primary else colors.onPrimaryContainer,
+            modifier = Modifier.graphicsLayer {
                 scaleX = scale.value
                 scaleY = scale.value
-            }
-            .clip(RoundedCornerShape(percent = 50))
-            .clickable(role = Role.Button) {
-                animationRequest++
-                if (!liked) onVote()
-            }
-            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .padding(horizontal = 8.dp),
-    )
+            },
+        )
+    }
 }
 
 private fun Modifier.planCountButton(enabled: Boolean = true, onClick: () -> Unit): Modifier =
