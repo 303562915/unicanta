@@ -2,6 +2,7 @@ package io.github.samolego.canta.ui.screen
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -70,8 +71,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -147,11 +151,21 @@ import io.github.samolego.canta.util.SafetyRules
 import io.github.samolego.canta.util.SafetyStatus
 import io.github.samolego.canta.util.SafetyVerdict
 import io.github.samolego.canta.util.romLabelOf
+import io.github.samolego.canta.util.rememberLikeSound
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** Icon size of a package row: small enough to fit a plan of twenty packages on one screen. */
 private val PACKAGE_ICON = 34.dp
+
+/**
+ * 点赞烟花的画布边长。比按钮（56dp）大得多：烟花要散到按钮外面才像烟花，
+ * 而不是在按钮里原地冒个泡。它用 `layout` 报 0 尺寸，所以撑不动这一行。
+ */
+private val LIKE_BURST_SIZE = 190.dp
 
 /**
  * The hero is first, followed by the packages' section title and its optional search field.
@@ -1762,66 +1776,137 @@ private fun PlanCount(
 @Composable
 private fun VoteAction(liked: Boolean, votes: Int, onVote: () -> Unit) {
     val scale = remember { Animatable(1f) }
-    val burst = remember { Animatable(1f) }
+    val burst = remember { Animatable(0f) }
     var burstRequest by remember { mutableIntStateOf(0) }
     var animationRequest by remember { mutableIntStateOf(0) }
+    val sound = rememberLikeSound()
     val colors = MaterialTheme.colorScheme
-    val burstColors = listOf(
-        Color(0xFFFF5A5F), Color(0xFFFFC145), Color(0xFF35C7A5),
-        Color(0xFF4D9FFF), Color(0xFFB06CFF), Color(0xFFFF8A3D),
-    )
+    val burstColors = remember {
+        listOf(
+            Color(0xFFFF5A5F), Color(0xFFFFC145), Color(0xFF35C7A5),
+            Color(0xFF4D9FFF), Color(0xFFB06CFF), Color(0xFFFF8A3D),
+            Color(0xFFFFE066), Color(0xFF66E0FF),
+        )
+    }
 
+    // 图标本身：按下缩一点，随后两级弹回。慢一点、弹得久一点，手感才像「按到了」。
     LaunchedEffect(animationRequest) {
         if (animationRequest == 0) return@LaunchedEffect
         scale.snapTo(0.78f)
-        launch { scale.animateTo(1.2f, spring(dampingRatio = 0.38f, stiffness = 700f)) }
-        scale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 520f))
+        scale.animateTo(1.16f, spring(dampingRatio = 0.36f, stiffness = 420f))
+        scale.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 300f))
     }
+    // 烟花：1.3 秒走完。第一版 620ms 太快——还没看清就没了。
     LaunchedEffect(burstRequest) {
         if (burstRequest == 0) return@LaunchedEffect
         burst.snapTo(0f)
-        burst.animateTo(1f, tween(620, easing = FastOutSlowInEasing))
+        burst.animateTo(1f, tween(durationMillis = 1300, easing = LinearEasing))
     }
 
-    Box(
-        modifier = Modifier
-            .sizeIn(minWidth = 52.dp, minHeight = 52.dp)
-            .clickable(role = Role.Button) {
-                if (!liked) {
-                    burstRequest++
-                    onVote()
+    // 外层不裁切：烟花要画到按钮外面去，裁了就只能看见按钮里那一小块。
+    Box(contentAlignment = Alignment.Center) {
+        // 画在按钮外面一大圈，但不参与测量（layout 报 0 尺寸）：烟花再大也撑不动这一行。
+        Canvas(
+            Modifier.layout { measurable, _ ->
+                val side = LIKE_BURST_SIZE.roundToPx()
+                val placeable = measurable.measure(Constraints.fixed(side, side))
+                layout(0, 0) {
+                    // 站在父容器中心：位置由 contentAlignment 定好，这里只把它往外摊开。
+                    placeable.place(-side / 2, -side / 2)
                 }
-                animationRequest++
             },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.matchParentSize()) {
-            if (burst.value < 1f) {
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val progress = burst.value
-                val radius = size.minDimension * (0.12f + 0.38f * progress)
-                val alpha = (1f - progress).coerceIn(0f, 1f)
-                repeat(12) { index ->
-                    val angle = (index * 30f - 90f) * (kotlin.math.PI.toFloat() / 180f)
-                    val direction = Offset(kotlin.math.cos(angle), kotlin.math.sin(angle))
-                    val color = burstColors[index % burstColors.size].copy(alpha = alpha)
-                    val inner = center + direction * (radius * 0.45f)
-                    val outer = center + direction * radius
-                    drawLine(color, inner, outer, strokeWidth = 2.dp.toPx())
-                    drawCircle(color, radius = 1.8.dp.toPx(), center = outer)
-                }
+        ) {
+            val progress = burst.value
+            if (progress <= 0f || progress >= 1f) return@Canvas
+            val eased = FastOutSlowInEasing.transform(progress)
+            val fade = (1f - progress).coerceIn(0f, 1f)
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val maxRadius = size.minDimension / 2f
+
+            // 起手那一下的白闪：只在前 22% 里存在，给「炸开」一个瞬间。
+            if (progress < 0.22f) {
+                val flash = 1f - progress / 0.22f
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.55f * flash),
+                    radius = maxRadius * 0.16f * (0.6f + flash * 0.4f),
+                    center = center,
+                )
+            }
+            // 外圈光环：跟着粒子一起散，最后淡掉。
+            drawCircle(
+                color = burstColors[1].copy(alpha = 0.30f * fade),
+                radius = maxRadius * (0.18f + 0.82f * eased),
+                center = center,
+                style = Stroke(width = 2.dp.toPx()),
+            )
+
+            // 十六根火花：每根一个稍不同的出发时间，看起来才是「散开」而不是「一圈同进退」。
+            val sparks = 16
+            repeat(sparks) { index ->
+                val stagger = (index % 4) * 0.06f
+                val local = ((eased - stagger) / 0.94f).coerceIn(0f, 1f)
+                if (local <= 0f) return@repeat
+                val angle = (index * (360f / sparks) + eased * 26f) *
+                    (PI.toFloat() / 180f)
+                val direction = Offset(cos(angle), sin(angle))
+                val color = burstColors[index % burstColors.size]
+                val reach = maxRadius * (0.30f + 0.68f * local)
+                val head = center + direction * reach
+                // 尾巴：走了一半之后就拖长，像粒子的速度线。
+                val tail = center + direction * (reach * (0.72f - 0.10f * local))
+                drawLine(
+                    color = color.copy(alpha = 0.85f * fade),
+                    start = tail,
+                    end = head,
+                    strokeWidth = (2.6f - 1.0f * local).dp.toPx(),
+                )
+                drawCircle(
+                    color = color.copy(alpha = fade),
+                    radius = (3.4f - 1.6f * local).dp.toPx(),
+                    center = head,
+                )
+            }
+
+            // 内圈八颗小星，反向自转，让中心不空。
+            repeat(8) { index ->
+                val angle = (-index * 45f + eased * 40f) * (PI.toFloat() / 180f)
+                val direction = Offset(cos(angle), sin(angle))
+                val reach = maxRadius * (0.20f + 0.30f * eased)
+                drawCircle(
+                    color = burstColors[(index + 3) % burstColors.size]
+                        .copy(alpha = 0.75f * fade),
+                    radius = 2.dp.toPx(),
+                    center = center + direction * reach,
+                )
             }
         }
-        PlanCount(
-            icon = if (liked) Icons.Filled.ThumbUp else Icons.Outlined.OutlinedThumbUp,
-            label = stringResource(Res.string.plan_detail_stats_votes),
-            count = votes,
-            color = if (liked) colors.primary else colors.onPrimaryContainer,
-            modifier = Modifier.graphicsLayer {
-                scaleX = scale.value
-                scaleY = scale.value
-            },
-        )
+
+        // 点击区、涟漪、按压态都只属于这一层：裁成圆之后涟漪不会再画出灰色方块。
+        Box(
+            modifier = Modifier
+                .sizeIn(minWidth = 56.dp, minHeight = 56.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .clickable(role = Role.Button) {
+                    if (!liked) {
+                        burstRequest++
+                        sound.play()
+                        onVote()
+                    }
+                    animationRequest++
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            PlanCount(
+                icon = if (liked) Icons.Filled.ThumbUp else Icons.Outlined.OutlinedThumbUp,
+                label = stringResource(Res.string.plan_detail_stats_votes),
+                count = votes,
+                color = if (liked) colors.primary else colors.onPrimaryContainer,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = scale.value
+                    scaleY = scale.value
+                },
+            )
+        }
     }
 }
 
