@@ -87,6 +87,8 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -711,6 +713,12 @@ private val NESTED_BUTTON = 28.dp
 /** 嵌套正文 13sp / 1.4 = 18sp（源码 `_embeddedFontSize = 13` / `_embeddedLineHeight = 1.4`）。 */
 private val NESTED_FONT = 13.sp
 private val NESTED_LINE = 18.sp
+
+@Composable
+private fun postsPageColor(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (scheme.isDark) scheme.surface else Color(0xFFF7F7F7)
+}
 
 /** 列表上方的四个口径：最新（后端原序）、热门（赞与回复算出来的热度）、收藏、我的。 */
 private enum class PostBoard(val label: String) {
@@ -2046,12 +2054,17 @@ internal fun PostsScreen(
 
     // 分类侧栏要连顶栏一起盖住（遮罩从屏幕最上面压下来），所以 Scaffold 外面套一层 Box：
     // 抽屉是它的第二个孩子，画在 Scaffold 之上。Scaffold 自己仍占满整屏。
+    val threadListState = androidx.compose.runtime.key(openId) { rememberLazyListState() }
+    val showThreadTitle by remember(threadListState) {
+        derivedStateOf { threadListState.firstVisibleItemIndex > 0 }
+    }
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
+        containerColor = if (composing && openId <= 0L) MaterialTheme.colorScheme.surface else postsPageColor(),
         topBar = {
             when {
                 openId > 0L -> ScreenTopBar(
-                    title = thread?.post?.title?.ifBlank { "帖子" } ?: "帖子",
+                    title = if (showThreadTitle) thread?.post?.title.orEmpty() else "",
                     onNavigateBack = closeThread,
                     // 详情页顶栏高度 **56dp**、标题**左对齐**：fluxdo 这里就是 Flutter 原生
                     // `AppBar`（`kToolbarHeight = 56`、`centerTitle: false`、
@@ -2081,12 +2094,6 @@ internal fun PostsScreen(
                             // **不画的条件**（不是画成灰钮）：认不出身份（`authorId` 为空）或盘上那份
                             // 收藏表还没起来（`reads == null`）。这两种情况下 `toggleSaved` 点了也不会
                             // 生效，一颗按不出反应的钮比没有更让人迷惑。
-                            if (reads != null && authorId.isNotBlank()) {
-                                TopBarSaveButton(
-                                    saved = reads?.isSaved(openId) == true,
-                                    onClick = toggleOpenSaved,
-                                )
-                            }
                             // 「帖内搜索」图标钮：照 fluxdo 的 AppBar actions
                             // （`_buildAppBarActions`，`topic_detail_page.dart:1706` 的
                             // `_buildSearchAction` —— 那边顶栏是 **搜索 + 更多** 两颗，
@@ -2189,7 +2196,7 @@ internal fun PostsScreen(
                             // 顶栏与**页面**同色：Scaffold 的默认底色是 `colorScheme.surface`（主题的页面底色），
 // 而不是 `FlSurfaceLevel.Page`（那是 `surfaceContainer`，浅色主题下比页面亮一档，栏就会
 // 显出一条比正文底色浅的带子）。所以这里传 `surface`，不传 Page。
-                            background = MaterialTheme.colorScheme.surface,
+                            background = postsPageColor(),
                         )
                         DropdownMenu(
                             expanded = filterMenuOpen,
@@ -2272,6 +2279,7 @@ internal fun PostsScreen(
     ) { padding ->
         when {
             openId > 0L -> PostThreadPane(
+                listState = threadListState,
                 post = thread?.post,
                 comments = thread?.comments.orEmpty(),
                 loading = threadLoading,
@@ -3102,22 +3110,10 @@ private fun PostCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val stamp = relativeStamp(post.createdAt)
-    // 列表只画标题：正文摘要（`excerpt`）与正文首图缩略图都不再显示。
-    // 三档颜色，照 `topic_card.dart:288-293`：
-    //   未读       标题 onSurface             元信息 onSurfaceVariant ×0.8
-    //   读过没读完 标题 onSurfaceVariant×0.75  元信息 onSurfaceVariant ×0.8
-    //   全读完     标题 onSurfaceVariant×0.75  元信息 onSurfaceVariant ×0.6
-    val titleColor = if (read) {
-        metaTint(scheme.onSurfaceVariant, 0.75f)
-    } else {
-        scheme.onSurface
-    }
-    // 时间那一格：未读用主色（和右上角那颗点呼应），其余跟着元信息色走。
-    val timeColor = if (unread) {
-        scheme.primary
-    } else {
-        metaTint(scheme.onSurfaceVariant, if (read) 0.6f else 0.8f)
-    }
+    val cardInk = if (scheme.isDark) scheme.onSurface else Color(0xFF1B1B1B)
+    val titleColor = cardInk
+    val timeColor = cardInk
+    val metaColor = if (scheme.isDark) scheme.onSurfaceVariant else Color(0xFF666666)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -3127,7 +3123,7 @@ private fun PostCard(
             // 这里再写一遍等于 24，卡片会明显缩进、跟搜索胶囊的左缘对不齐。
             .padding(bottom = 8.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(FlSurfaceLevel.Block.colorOf(scheme))
+            .background(if (scheme.isDark) scheme.surfaceContainerHigh else Color(0xFFF0F0F0))
             // 未读点**画在背景层上**，不进布局（为什么这么画见 [PostCard] 的 KDoc「未读点为什么这样画」）。
             // 这一条排在 `background` 之后、内边距之前，所以 `size` 就是卡片自身的尺寸
             // （宽 = 这一列的宽度；高 = 卡片高，卡间距那 8dp 已经被上面的 `padding(bottom = 8)` 扣掉），
@@ -3170,7 +3166,7 @@ private fun PostCard(
             .semantics {
                 if (unread) stateDescription = "有未读"
             }
-            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 14.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
 ) {
         // 标题独占首行，作者与分类信息在下方横向排列。
         Row(
@@ -3209,7 +3205,7 @@ private fun PostCard(
                 }
 
                 // 行1.5 的摘要删掉了：列表项只显示标题（顺序回到 标题 →[8]→ 署名）。
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -3218,20 +3214,20 @@ private fun PostCard(
                     PostAvatar(
                         name = post.author.ifBlank { "匿" },
                         seed = post.authorId.ifEmpty { post.author },
-                        size = 40.dp,
+                        size = 32.dp,
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AuthorLabel(
                                 name = post.author.ifBlank { "匿名" },
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium),
                                 color = if (read) metaTint(scheme.onSurfaceVariant, 0.6f) else scheme.onSurface,
                                 maxLines = 1,
-                                modifier = Modifier.weight(1f, fill = false),
+                                modifier = Modifier.weight(1f),
                             )
                             if (mine) {
                                 Spacer(modifier = Modifier.width(5.dp))
@@ -3241,41 +3237,31 @@ private fun PostCard(
                                 Spacer(modifier = Modifier.width(5.dp))
                                 PostBadge(text = "收藏", color = scheme.secondary, foreground = scheme.onSecondary)
                             }
-                            Spacer(modifier = Modifier.weight(1f))
                             if (stamp.isNotBlank()) {
-                                Text(stamp, style = MaterialTheme.typography.labelMedium, color = timeColor, maxLines = 1)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stamp, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = timeColor, maxLines = 1)
                             }
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            PostMetaChips(
-                                category = post.category,
-                                tags = post.tags,
-                                maxTags = 2,
-                                dim = if (read) 0.55f else 1f,
-                                categoryColor = post.categoryColor,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            PostMetric(glyph = Icons.Outlined.FavoriteBorder, count = post.likes, active = post.mineLike)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            PostMetric(glyph = Icons.Outlined.ChatBubbleOutline, count = post.comments, active = false)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(RoundedCornerShape(percent = 50))
-                                    .clickable(onClick = onToggleSave),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = if (saved) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                                    contentDescription = if (saved) "取消收藏" else "收藏这条帖子",
-                                    modifier = Modifier.size(15.dp),
-                                    tint = if (saved) scheme.primary else metaTint(scheme.onSurfaceVariant, 0.75f),
+                            Box(Modifier.weight(1f)) {
+                                PostMetaChips(
+                                    category = post.category,
+                                    tags = post.tags,
+                                    categoryColor = post.categoryColor,
+                                    dim = 1f,
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
+                            }
+                            if (post.likes > 0 || post.comments > 0) Spacer(Modifier.width(8.dp))
+                            if (post.likes > 0) {
+                                PostMetric(Icons.Outlined.FavoriteBorder, post.likes, metaColor)
+                            }
+                            if (post.comments > 0) {
+                                if (post.likes > 0) Spacer(Modifier.width(8.dp))
+                                PostMetric(Icons.Outlined.ChatBubbleOutline, post.comments, metaColor)
                             }
                         }
                     }
@@ -3292,12 +3278,7 @@ private fun PostCard(
  * 一眼认得出的形状，所以用 Material 的 outlined 版，颜色跟着主题走。
  */
 @Composable
-private fun PostMetric(glyph: ImageVector, count: Int, active: Boolean) {
-    val scheme = MaterialTheme.colorScheme
-    // fluxdo `topic_card.dart:909-939`：统计图标与数字都是 `onSurfaceVariant @ 0.75`，
-    // 只有"我赞过了"才换成 primary。本仓原来用 `outline`（比 onSurfaceVariant 更淡），
-    // 整行会显得比作者名还弱，与源码的层级相反。
-    val ink = if (active) scheme.primary else metaTint(scheme.onSurfaceVariant, 0.75f)
+private fun PostMetric(glyph: ImageVector, count: Int, ink: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             imageVector = glyph,
@@ -3333,7 +3314,7 @@ private fun PostSkeletonCard() {
             // 和真卡片同一套边距口径：外面只有 bottom = 8，左右交给列表的 contentPadding。
             .padding(bottom = 8.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(FlSurfaceLevel.Block.colorOf(scheme))
+            .background(if (scheme.isDark) scheme.surfaceContainerHigh else Color(0xFFF0F0F0))
             .padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -3590,6 +3571,7 @@ private fun reportableFloor(
  */
 @Composable
 private fun PostThreadPane(
+    listState: LazyListState,
     post: CommunityPost?,
     comments: List<PostComment>,
     loading: Boolean,
@@ -3692,7 +3674,6 @@ private fun PostThreadPane(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val listState = rememberLazyListState()
     // 下拉刷新控件自己的状态（阈值、回弹动画）。与列表状态分开：`listState` 还管着跳楼、
     // 目录/搜索的"现在第几层"、「回到最新」浮钮，掺进刷新状态会让那几处跟着指示器一起重组。
     val pullState = rememberPullToRefreshState()
@@ -4328,13 +4309,12 @@ private fun PostThreadPane(
                                         enabled = !shown.locked && authorId.isNotBlank(),
                                         onClick = { composerOpen = true },
                                     )
-                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(Modifier.weight(1f))
                                     FloorPill(
-                                        label = if (busyKey == "like:${shown.id}") "…"
-                                        else "${shown.likes}",
+                                        label = if (busyKey == "like:${shown.id}") "…" else shown.likes.takeIf { it > 0 }?.toString().orEmpty(),
                                         icon = {
                                             Icon(
-                                                imageVector = Icons.Rounded.Favorite,
+                                                imageVector = if (shown.mineLike) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
                                                 contentDescription = null,
                                                 // 心形 **20dp**（`post_action_bar.dart:538-541` 的
                                                 // `Icon(Symbols.favorite_rounded, size: 20)`）：
@@ -4352,23 +4332,24 @@ private fun PostThreadPane(
                                         enabled = busyKey == null,
                                         onClick = onToggleLike,
                                     )
-                                    Spacer(modifier = Modifier.weight(1f))
-                                    // 复制整帖（标题、作者、正文、标签）：「这帖转给我看看」最省事的做法。
-                                    FloorCircleButton(
-                                        label = "复制帖子",
-                                        tint = scheme.onSurfaceVariant,
-                                        onClick = onCopy,
-                                    ) {
-                                        Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp))
+                                    if (!shown.locked && authorId.isNotBlank()) {
+                                        Spacer(Modifier.width(8.dp))
+                                        FloorCircleButton("回复", scheme.onSurfaceVariant, onClick = { composerOpen = true }) {
+                                            Icon(Icons.AutoMirrored.Rounded.Reply, null, Modifier.size(18.dp))
+                                        }
                                     }
-                                    // 收藏放在这里而不是顶栏：顶栏已经有删除，再挤一个按钮标题就要被压扁了。
-                                    // 已收藏时星实心 + 主色，与 fluxdo 的选中态同一个表达式。
-                                    FloorCircleButton(
-                                        label = if (saved) "取消收藏" else "收藏",
-                                        tint = if (saved) scheme.primary else scheme.onSurfaceVariant,
-                                        onClick = onToggleSave,
-                                    ) {
-                                        Icon(Icons.Rounded.Star, null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    var actionsOpen by remember { mutableStateOf(false) }
+                                    Box {
+                                        FloorCircleButton("更多", scheme.onSurfaceVariant, onClick = { actionsOpen = true }) {
+                                            Icon(Icons.Rounded.MoreHoriz, null, Modifier.size(18.dp))
+                                        }
+                                        DropdownMenu(expanded = actionsOpen, onDismissRequest = { actionsOpen = false }) {
+                                            DropdownMenuItem(text = { Text("复制帖子") }, onClick = {
+                                                actionsOpen = false
+                                                onCopy()
+                                            })
+                                        }
                                     }
                                 }
                             },
@@ -4421,7 +4402,6 @@ private fun PostThreadPane(
                                 },
                             )
                         }
-                        PostSectionHeader(label = "回复", count = shown.comments)
                         // 「只看此人」开着时的说明条：200 层的帖子里只剩三层，不写清楚"为什么"，
                         // 看的人只会以为楼层丢了。出口（「看全部」）就放在同一行 ——
                         // 不让人再回去翻某一层楼的菜单找出口。
@@ -4664,19 +4644,20 @@ private fun PostThreadPane(
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                     }
-                                    if (!shown.locked) {
-                                        // 「引用回复」= 一颗 36dp 正圆（照 `post_action_bar.dart:386-397`
-                                        // 的 `reply_rounded` 圆形按钮）。本仓的引用是"把原文塞进回复框"
-                                        // 而不是内联展开，所以这一颗是**动作**，与源码同一个位置、同一个形状。
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    if (!shown.locked && authorId.isNotBlank()) {
                                         FloorCircleButton(
                                             label = "引用回复",
                                             tint = scheme.onSurfaceVariant,
-                                            onClick = { onQuote(comment) },
+                                            onClick = {
+                                                onQuote(comment)
+                                                composerOpen = true
+                                            },
                                         ) {
-                                            Icon(Icons.Rounded.FormatQuote, null, Modifier.size(18.dp))
+                                            Icon(Icons.AutoMirrored.Rounded.Reply, null, Modifier.size(18.dp))
                                         }
+                                        Spacer(Modifier.width(8.dp))
                                     }
-                                    Spacer(modifier = Modifier.weight(1f))
                                     // 「更多」：复制本楼 / 跳到本楼顶部 / 只看此人（看全部）/ 举报。
                                     // 前三种动作是**只读**的，所以锁帖也照给 —— 与顶栏那颗
                                     // `DetailMoreMenu` 同一个口径（锁帖只挡编辑与删除）；
@@ -4784,6 +4765,8 @@ private fun PostThreadPane(
                 // 点计数 = 打开目录面板：底栏这个位置就是"我在哪 / 去哪"的入口，与参考一致
                 // （见 [FloorCounter] 的 KDoc）。
                 onOpenToc = onOpenToc,
+                saved = saved,
+                onToggleSave = onToggleSave.takeIf { authorId.isNotBlank() },
                 onChange = onReplyChange,
                 onSend = onSend,
             )
@@ -5622,14 +5605,10 @@ private fun FloorPill(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon()
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = ink,
-            maxLines = 1,
-        )
+        if (label.isNotEmpty()) {
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
+        }
     }
 }
 
@@ -6572,10 +6551,11 @@ private fun PostFloorCard(
     // （源码 `post_segment_frame.dart:152-160` 同色同透明度）。摘出来单独一个值，是因为折叠态
     // 那层渐变遮罩的**终点色必须与它一模一样** —— 写死 `scheme.surface` 的话，已删楼层/换主题
     // 时遮罩底部会现出一条颜色不同的横带。
+    val pageBackground = postsPageColor()
     val floorBackground = if (deleted) {
-        scheme.errorContainer.copy(alpha = 0.15f).compositeOver(scheme.surface)
+        scheme.errorContainer.copy(alpha = 0.15f).compositeOver(pageBackground)
     } else {
-        scheme.surface
+        pageBackground
     }
     // 要不要折：只有调用点给了动作、且正文确实长（800 字 / 20 行）才折。按 `body` 记忆 ——
     // 列表刷新时没变的正文不重算，O(n) 只付一次。`remember` 放在 `&&` 前面（而不是后面）：
@@ -6610,11 +6590,7 @@ private fun PostFloorCard(
             // 层间空白会把"楼"切断成一屏一屏；14 是折中值 ——
             // 算式：14（本层底）+ 4（LazyColumn 层间距）+ 14（下一层顶）= **32**，
             // 与参考的 16 + 16 = 32 完全一致，所以层间距保持 4 不动、不必再动 `spacedBy`。
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-            // 0.5dp 分隔线，颜色 `outlineVariant α0.5`（`post_segment_frame.dart:47`）。
-            // `.drawBehind` 排在 `.padding(…)` **之后**，所以它的 `size` 是内容区尺寸：线等于
-            // "满宽 − 32"，与 fluxdo 的 `Border(bottom)`（画在内容边界上）同一个宽度，
-            // 也和 header 末尾那条 `HorizontalDivider`（同样处在 16dp 内容区里）对齐。
+            // 分隔线和高亮轨都贴着楼层外缘，正文仍保留 16dp 内边距。
             .drawBehind {
                 // 被跳过来的那一层：左侧 3dp 主色竖条，整层高（含上下 padding，源码同样是
                 // `top: 0, bottom: 0`）。淡出后 `barColor` 的 alpha 归 0，画了也看不见。
@@ -6633,7 +6609,8 @@ private fun PostFloorCard(
                     end = Offset(size.width, size.height - w / 2f),
                     strokeWidth = w,
                 )
-            },
+            }
+            .padding(16.dp),
     ) {
         // 已删的那一层整块退到 60%（`post_segment_frame.dart:158-160` 的 `Opacity(opacity: 0.6)`）。
         // 只包内容、不包底色与竖条：源码那个 RepaintBoundary 同样只包「内容」，
@@ -7793,6 +7770,8 @@ private fun NestedRepliesList(
  */
 @Composable
 private fun ReplyBar(
+    saved: Boolean,
+    onToggleSave: (() -> Unit)?,
     reply: String,
     busy: Boolean,
     locked: Boolean,
@@ -7918,6 +7897,15 @@ private fun ReplyBar(
                 currentFloorId = currentFloorId,
                 onOpenToc = onOpenToc,
             )
+            if (onToggleSave != null) {
+                androidx.compose.material3.IconButton(onClick = { onToggleSave() }, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        if (saved) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                        if (saved) "取消收藏" else "收藏",
+                        tint = if (saved) scheme.primary else scheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 
