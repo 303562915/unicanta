@@ -82,6 +82,7 @@ import io.github.samolego.canta.data.community.AppNoteStore
 import io.github.samolego.canta.data.community.AppReview
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.DescriptionFix
+import io.github.samolego.canta.data.community.PackageVerdict
 import io.github.samolego.canta.data.community.PackageVotes
 import io.github.samolego.canta.data.community.PlanComment
 import io.github.samolego.canta.data.community.LevelFixRepository
@@ -148,7 +149,7 @@ private const val COMMENT_SECTION_INDEX = 1
 @Serializable
 private data class AppDetailSnapshot(
     val votes: PackageVotes,
-    val mine: Boolean?,
+    val mine: PackageVerdict?,
     val comments: List<PlanComment>,
     val fixes: List<DescriptionFix>,
     val relatedPlans: List<CommunityPlan>,
@@ -185,7 +186,7 @@ private const val DETAIL_TTL_MILLIS = 60_000L
  */
 private data class AppDetailCacheEntry(
     val votes: PackageVotes? = null,
-    val mine: Boolean? = null,
+    val mine: PackageVerdict? = null,
     val comments: List<PlanComment>? = null,
     val fixes: List<DescriptionFix>? = null,
     val at: Long = 0L,
@@ -250,7 +251,7 @@ private object AppDetailCache {
     fun putDetail(
         tag: String,
         votes: PackageVotes? = null,
-        mine: Boolean? = null,
+        mine: PackageVerdict? = null,
         mineLoaded: Boolean = false,
         comments: List<PlanComment>? = null,
         fixes: List<DescriptionFix>? = null,
@@ -568,7 +569,7 @@ fun AppDetailScreen(
         if (repo == null) {
             // 没有后端：这一页只剩本机自己的记录，缓存里那些社区内容在这一屏上不再成立。
             votes = PackageVotes.EMPTY
-            mine = notes.packageVerdict(packageName)
+            mine = PackageVerdict.ofLocal(notes.packageVerdict(packageName))
             comments = emptyList()
             descriptionFixes = emptyList()
             return@LaunchedEffect
@@ -584,7 +585,7 @@ fun AppDetailScreen(
             warm.fixes?.let { descriptionFixes = it }
             // 缓存里 `mine` 是 null 表示「还没投过」或者「上一次没问着后端」，两种都退回本机笔记，
             // 和下面拉取路径的兜底是同一句。
-            mine = warm.mine ?: notes.packageVerdict(packageName)
+            mine = warm.mine ?: PackageVerdict.ofLocal(notes.packageVerdict(packageName))
             return@LaunchedEffect
         }
         // 四个查询各自记成败：`lastError` / `lastFailureWasNetwork` 每调一次就被重写，所以每次
@@ -609,7 +610,7 @@ fun AppDetailScreen(
         // The backend's copy of this install's vote wins over the local one: it is what the counts
         // next to it were computed from, and it survives a reinstall. 问不到的时候保留屏幕上那一份。
         if (voter.isEmpty() || voteOk) {
-            mine = backendVote ?: notes.packageVerdict(packageName)
+            mine = backendVote ?: PackageVerdict.ofLocal(notes.packageVerdict(packageName))
         }
         // 只写这一次真的拿到的组：失败的那一组留 null，缓存里上一次的值不动，和屏幕上留着旧的
         // 是同一件事；四组全挂时这次调用不会把时间戳往前推，下次打开照旧重试。
@@ -624,31 +625,44 @@ fun AppDetailScreen(
         saveToCache()
     }
 
-    val castVote: (Boolean) -> Unit = { canRemove ->
+    /**
+     * 本机笔记只有两态：能删 / 不能删。「不知道」在这份笔记里的意思是"没有结论"，
+     * 所以是删掉那一条，而不是塞一个假值——后端不通时页面拿它兜底，兜出来的应当是"没表态"，
+     * 不是我替自己编出来的一个判断。
+     */
+    suspend fun rememberVerdict(verdict: PackageVerdict) {
+        when (verdict) {
+            PackageVerdict.CAN_REMOVE -> notes.setPackageVerdict(packageName, true)
+            PackageVerdict.CANNOT_REMOVE -> notes.setPackageVerdict(packageName, false)
+            PackageVerdict.UNKNOWN -> notes.clearPackageVerdict(packageName)
+        }
+    }
+
+    val castVote: (PackageVerdict) -> Unit = { verdict ->
         if (!voting) {
             scope.launch {
                 voting = true
                 voteError = null
-                val fresh = repository?.votePackage(packageName, voter, canRemove, profile)
+                val fresh = repository?.votePackage(packageName, voter, verdict, profile)
                 if (fresh == null) {
                     // Nothing was recorded: keep the page showing what the server still says.
                     voteError = repository?.lastError?.let { "投票没记上：$it" } ?: "投票没发出去，检查一下网络。"
                     if (repository == null) {
                         // No backend configured: the vote is this phone's own note, as before.
-                        mine = canRemove
-                        notes.setPackageVerdict(packageName, canRemove)
+                        mine = verdict
+                        rememberVerdict(verdict)
                     }
                 } else {
-                    mine = canRemove
+                    mine = verdict
                     votes = fresh
-                    notes.setPackageVerdict(packageName, canRemove)
+                    rememberVerdict(verdict)
                     // 票数变了，缓存也跟着变：否则下次进来先画出来的是投之前那个数。
                     saveToCache()
                     // 顺手打破 TTL：投票返回的就是新鲜计数，没有理由再等 60 秒才看到自己那一票。
                     AppDetailCache.putDetail(
                         tag = cacheTag,
                         votes = fresh,
-                        mine = canRemove,
+                        mine = verdict,
                         mineLoaded = true,
                     )
                 }
@@ -677,7 +691,7 @@ fun AppDetailScreen(
                         model = profile?.displayModel.orEmpty(),
                         sdk = profile?.sdk ?: 0,
                         createdAt = "",
-                        removable = mine == true,
+                        removable = mine == PackageVerdict.CAN_REMOVE,
                         system = profile?.systemLabel().orEmpty(),
                     ),
                 )
@@ -1051,10 +1065,10 @@ private fun AppHero(
     scope: Int,
     onScopeChange: (Int) -> Unit,
     profile: DeviceProfile?,
-    mine: Boolean?,
+    mine: PackageVerdict?,
     voting: Boolean,
     voteError: String? = null,
-    onVote: (Boolean) -> Unit,
+    onVote: (PackageVerdict) -> Unit,
     /** The community's corrections of this app's description; empty when nobody filed one. */
     fixes: List<DescriptionFix> = emptyList(),
     onOpenDescriptionFixes: () -> Unit = {},
@@ -1357,10 +1371,10 @@ private fun VoteBlock(
     onSystemsExpandedChange: (Boolean) -> Unit,
     onScopeChange: (Int) -> Unit,
     profile: DeviceProfile?,
-    mine: Boolean?,
+    mine: PackageVerdict?,
     voting: Boolean,
     voteError: String? = null,
-    onVote: (Boolean) -> Unit,
+    onVote: (PackageVerdict) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val systemVotes = votes.bySystem[selectedSystem]
@@ -1373,6 +1387,13 @@ private fun VoteBlock(
         1 -> votes.allCannotRemove
         2 -> systemVotes?.second ?: 0
         else -> votes.cannotRemove
+    }
+    // 「不知道」的票数：不是票，只用来写一句「N 人不知道」。scope 2 的 breakdown 后端同样带
+    // 一份 unknown（没有就是 0），与 showed 的 yes/no 是同一个系统版本。
+    val unknown = when (scope) {
+        1 -> votes.allUnknown
+        2 -> votes.bySystemUnknown[selectedSystem] ?: 0
+        else -> votes.unknown
     }
     val total = canRemove + cannotRemove
     val share = if (total == 0) 0f else canRemove.toFloat() / total
@@ -1497,7 +1518,14 @@ private fun VoteBlock(
                 append(" · 共 ")
                 append(total)
                 append(" 票")
-                if (total == 0) append(" · 还没有人投票，你可以是第一票")
+                // 「不知道」不是票：它不进上面的比例，也不进这个总数，只单独说一句有多少人说了不知道——
+                // 那几个人的意思是"这事儿我说不准"，不是"我投了第三方"。
+                if (unknown > 0) {
+                    append(" · ")
+                    append(unknown)
+                    append(" 人不知道")
+                }
+                if (total == 0 && unknown == 0) append(" · 还没有人投票，你可以是第一票")
             },
             style = FlText.caption2,
             color = scheme.onSurfaceVariant,
@@ -1511,25 +1539,34 @@ private fun VoteBlock(
             VoteButton(
                 label = "可以删",
                 color = CAN_REMOVE,
-                selected = mine == true,
+                selected = mine == PackageVerdict.CAN_REMOVE,
                 enabled = !voting,
-                onClick = { onVote(true) },
+                onClick = { onVote(PackageVerdict.CAN_REMOVE) },
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             VoteButton(
                 label = "不可以删",
                 color = CANNOT_REMOVE,
-                selected = mine == false,
+                selected = mine == PackageVerdict.CANNOT_REMOVE,
                 enabled = !voting,
-                onClick = { onVote(false) },
+                onClick = { onVote(PackageVerdict.CANNOT_REMOVE) },
+            )
+            Spacer(Modifier.width(8.dp))
+            // 「不知道」用中性色：它不是第三种结论，是一句"我拿不准"，别给它一个和两边并列的强色。
+            VoteButton(
+                label = "不知道",
+                color = scheme.onSurfaceVariant,
+                selected = mine == PackageVerdict.UNKNOWN,
+                enabled = !voting,
+                onClick = { onVote(PackageVerdict.UNKNOWN) },
             )
         }
         Text(
             text = when {
                 voting -> "正在投票…"
                 voteError != null -> voteError
-                mine != null -> "本机已投：${if (mine) "可以删" else "不可以删"}（再投一次就是改票）"
-                else -> "点选你的判断"
+                mine != null -> "本机已投：${mine?.label.orEmpty()}（再投一次就是改票）"
+                else -> "点选你的判断；拿不准就点「不知道」，那不算票"
             },
             style = FlText.caption2,
             color = if (voteError != null) scheme.error else scheme.onSurfaceVariant,

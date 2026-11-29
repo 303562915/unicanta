@@ -219,6 +219,24 @@ class AppNoteStore(private val storage: AppBlobStorage) {
     }
 
     /**
+     * 忘掉这一栏：用于表态成「不知道」。
+     *
+     * 本地这一份只有两态（true/false），装不下"不确定"；「不知道」在后端是一行 `can_remove is null`，
+     * 本机这边对应的就是"没有结论"，所以删掉这一条而不是塞一个假值——后端不通时页面拿它兜底，
+     * 兜底出来的应当是"没表态"，不是一个编出来的判断。
+     */
+    suspend fun clearPackageVerdict(pkg: String) {
+        ensureLoaded()
+        mutex.withLock {
+            if (!_packageVerdicts.value.containsKey(pkg)) return@withLock
+            val updated = _packageVerdicts.value.toMutableMap()
+            updated.remove(pkg)
+            _packageVerdicts.value = updated
+            persistLocked()
+        }
+    }
+
+    /**
      * Remembers that every reply up to [id] has been read, so the red dot clears.
      *
      * It only ever moves forwards: opening an old page after a newer one must not make an answer

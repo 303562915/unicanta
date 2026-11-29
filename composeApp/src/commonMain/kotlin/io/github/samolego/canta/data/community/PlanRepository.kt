@@ -282,10 +282,47 @@ data class PlanComment(
 data class CommentLikes(val likes: Int = 0, val liked: Boolean = false)
 
 /**
+ * 本机对一个包的表态：可以删 / 不可以删 / 不知道。
+ *
+ * 加「不知道」的原因和级别修正那一页一样：一个没见过、也没试过的包，本来就只有两句话可选，
+ * 硬选一边等于往票箱里塞噪声——而且这一票会算进「X 人可以删 · 60%」那个比例里。
+ * 表态成 [UNKNOWN] 表示「我看过这个问题，但我不确定」；它**不进任何比例的分母**，
+ * 后端 `package_vote_counts` 的 yes/no 只数 true/false（`can_remove` 为 null 的行天然被排除）。
+ *
+ * [wire] 就是后端 `package_vote_choice` 收的那三个值。
+ */
+@Serializable
+enum class PackageVerdict(val wire: String, val label: String) {
+    CAN_REMOVE("yes", "可以删"),
+    CANNOT_REMOVE("no", "不可以删"),
+    UNKNOWN("unknown", "不知道"),
+    ;
+
+    companion object {
+        /** 后端 `package_my_vote_choice` 回的值；认不出来是 null（等于"没问到"）。 */
+        fun ofWire(raw: String?): PackageVerdict? =
+            values().firstOrNull { it.wire == raw?.trim()?.lowercase() }
+
+        /**
+         * 本机笔记（`AppNoteStore.packageVerdicts`）只有两态：那是在「不知道」之前存的，
+         * true = 可以删、false = 不可以删、null = 这一栏本来就没有记录。
+         */
+        fun ofLocal(canRemove: Boolean?): PackageVerdict? = when (canRemove) {
+            true -> CAN_REMOVE
+            false -> CANNOT_REMOVE
+            null -> null
+        }
+    }
+}
+
+/**
  * What people said about removing one package: "it was fine" against "it broke something".
  *
  * Two scopes at once, because both are worth seeing: [canRemove]/[cannotRemove] only count the
  * votes cast on this model and ROM version, the `all` ones count every device.
+ *
+ * [unknown]/[allUnknown] 只是"有多少人说了不知道"，**不是票**：它们不进 [total] / [share]，
+ * 页面单独写成一句「N 人不知道”。因为拿一句弃权去摊薄那个百分比是没有道理的。
  */
 @Serializable
 data class PackageVotes(
@@ -294,6 +331,10 @@ data class PackageVotes(
     val allCanRemove: Int = 0,
     val allCannotRemove: Int = 0,
     val bySystem: Map<String, Pair<Int, Int>> = emptyMap(),
+    val unknown: Int = 0,
+    val allUnknown: Int = 0,
+    /** 每个系统版本里说「不知道」的人数；与 [bySystem] 同一个键。 */
+    val bySystemUnknown: Map<String, Int> = emptyMap(),
 ) {
     /** Votes on this device. */
     val total: Int get() = canRemove + cannotRemove
@@ -1363,13 +1404,14 @@ class PlanRepository(
     }
 
     /**
-     * Records that [voter] says [canRemove] about [pkg] on this device, and answers the fresh
-     * counts. Voting again replaces the earlier vote, so the same call changes someone's mind.
+     * Records that [voter] says [verdict] about [pkg] on this device, and answers the fresh
+     * counts. Voting again replaces the earlier vote, so the same call changes someone's mind —
+     * 包括改成「不知道」（`can_remove` 存 null，yes/no 计数自然把它排除）。
      */
     suspend fun votePackage(
         pkg: String,
         voter: String,
-        canRemove: Boolean,
+        verdict: PackageVerdict,
         profile: DeviceProfile?,
     ): PackageVotes? {
         if (voter.isEmpty()) return null
@@ -1378,7 +1420,7 @@ class PlanRepository(
         val body = buildJsonObject {
             put("p_pkg", pkg)
             put("p_voter", voter)
-            put("p_can_remove", canRemove)
+            put("p_choice", verdict.wire)
             put("p_brand", profile?.brand.orEmpty())
             put("p_model", profile?.model.orEmpty())
             put("p_codename", profile?.device.orEmpty())
@@ -1387,7 +1429,7 @@ class PlanRepository(
             put("p_sdk", profile?.sdk ?: 0)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc("package_vote", body) ?: return null
+        val text = rpc("package_vote_choice", body) ?: return null
         return parseVotes(text)
     }
 
@@ -1398,12 +1440,18 @@ class PlanRepository(
             (counts["yes"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0) to
                 (counts["no"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0)
         }
+        val systemsUnknown = o["systems"]?.jsonObject.orEmpty().mapValues { (_, value) ->
+            value.jsonObject["unknown"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0
+        }.filterValues { it > 0 }
         PackageVotes(
             canRemove = o["yes"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
             cannotRemove = o["no"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
             allCanRemove = o["all_yes"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
             allCannotRemove = o["all_no"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
             bySystem = systems,
+            unknown = o["unknown"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            allUnknown = o["all_unknown"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            bySystemUnknown = systemsUnknown,
         )
     }.getOrNull()
 
@@ -1623,20 +1671,23 @@ class PlanRepository(
     }.getOrNull()
 
     /**
-     * Which side this install picked for [pkg]: true, false, or null when it never voted.
+     * What this install said about [pkg]: can remove, cannot remove, unknown, or null when it never
+     * voted / the call did not get through.
      *
      * Asked of the backend rather than remembered locally, so the page agrees with the count after a
      * reinstall or a second device. Null also comes back when the call fails; the page keeps its
      * local memory in that case instead of clearing a vote it knows about.
      */
-    suspend fun myPackageVote(pkg: String, voter: String): Boolean? {
+    suspend fun myPackageVote(pkg: String, voter: String): PackageVerdict? {
         if (pkg.isEmpty() || voter.isEmpty()) return null
         val body = buildJsonObject {
             put("p_pkg", pkg)
             put("p_voter", voter)
         }.toString()
-        val text = rpc("package_my_vote", body) ?: return null
-        return runCatching { json.parseToJsonElement(text).jsonPrimitive.booleanOrNull }.getOrNull()
+        val text = rpc("package_my_vote_choice", body) ?: return null
+        return PackageVerdict.ofWire(runCatching {
+            json.parseToJsonElement(text).jsonPrimitive.contentOrNull
+        }.getOrNull())
     }
 
     /**
