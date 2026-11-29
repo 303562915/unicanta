@@ -524,7 +524,7 @@ class AndroidCantaPlatform(
 
             val ids = mediaOrNull {
                 rows.use { cursor ->
-                    buildList {
+                    buildList<Long> {
                         while (size < RECENT_CHAT_PHOTO_LIMIT && cursor.moveToNext()) add(cursor.getLong(0))
                     }
                 }
