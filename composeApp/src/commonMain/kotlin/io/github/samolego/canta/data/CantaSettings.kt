@@ -35,14 +35,6 @@ private const val MAX_CHAT_SAVED = 100
 private const val MAX_CHAT_SAVED_CHARS = 4000
 
 /**
- * 「已经识别过的分享码剪贴板文本」最多存多少字。
- *
- * 分享出去的是一句话加一个分享码（见 `ShareCode.message`），几百字就到顶了；剪贴板里可能被
- * 粘进来整篇文章，那份内容不值得原样写进设置文件。
- */
-private const val MAX_CONSUMED_SHARE_CODE_CHARS = 2000
-
-/**
  * 一条被本机收藏的聊天消息。
  *
  * 只活在这台设备上（见 [AppSettingsProto.chatSaved]），所以字段按"重新打开时画得出来"来定：
@@ -478,13 +470,13 @@ class CantaSettings(storage: AppBlobStorage) {
     /** 记下「选择机型」挑的是哪一台；空串 = 全部机型。 */
     suspend fun setPlanScope(scope: String) = update { it.copy(planScope = scope.trim()) }
     /**
-     * 记下这一整段剪贴板文本已经被分享码识别处理过了。
+     * 记下这一次处理过的剪贴板内容（`ShareCode.consumedRecord` 拼出来的 `时间戳\r正文` 一行）。
      *
-     * 存原样（只有长度上限），不去空白也不解析：判据是"下一段文本与这一段逐字相同即为同一次复制"，
-     * 任何归一化都会让两段不同的文字被当成同一段，那就又变成"识别不到新的复制"了。
+     * 这里不截断：长度已经由 `ShareCode` 那一侧管住，再截一次会把尾部的正文切掉，判据就永远
+     * 对不上，于是又变成"每次启动都打开一遍"。
      */
-    suspend fun setConsumedShareCode(text: String) =
-        update { it.copy(consumedShareCode = text.take(MAX_CONSUMED_SHARE_CODE_CHARS)) }
+    suspend fun setConsumedShareCode(record: String) =
+        update { it.copy(consumedShareCode = record) }
 
     /**
      * 记下（或清掉）一个会话的草稿。[text] 空串等于删除这一条。

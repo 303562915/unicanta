@@ -84,4 +84,39 @@ class ShareCodeTest {
         assertEquals(4, ShareCode.checksumOf(999_999).length)
         assertTrue(ShareCode.checksumOf(999_999).all { it in "0123456789ABCDEF" })
     }
+
+    @Test
+    fun theSameClipboardContentIsOnlyOpenedOnce() {
+        val text = ShareCode.message(42, "极度精简")
+        val record = ShareCode.consumedRecord(1_000L, text)
+        // 同一份内容：戳一样，哪怕正文再读一遍也不该再打开。
+        assertTrue(ShareCode.alreadyConsumed(record, 1_000L, text))
+        // 什么都没记过：一定当作新的。
+        assertFalse(ShareCode.alreadyConsumed("", 1_000L, text))
+    }
+
+    @Test
+    fun copyingTheSameSentenceAgainOpensItAgain() {
+        val text = ShareCode.message(42, "极度精简")
+        val record = ShareCode.consumedRecord(1_000L, text)
+        // 同一段文字被重新复制：正文逐字相同，只有剪贴板时间戳变了。
+        assertFalse(ShareCode.alreadyConsumed(record, 2_000L, text))
+    }
+
+    @Test
+    fun platformsWithoutATimestampFallBackToTheText() {
+        val text = ShareCode.message(42, "极度精简")
+        val record = ShareCode.consumedRecord(0L, text)
+        // 拿不到戳（桌面、网页、测试）：只能按文字比，同一段文字不会被重复打开。
+        assertTrue(ShareCode.alreadyConsumed(record, 0L, text))
+        assertFalse(ShareCode.alreadyConsumed(record, 0L, ShareCode.message(43, "另一份")))
+    }
+
+    @Test
+    fun anOldRecordWithoutATimestampStillCounts() {
+        // 上一次实现只存了正文（没有分隔符）：升级之后那份记录也要能认出来，不能重复打开。
+        val text = ShareCode.message(42, "极度精简")
+        assertTrue(ShareCode.alreadyConsumed(text, 5_000L, text))
+        assertFalse(ShareCode.alreadyConsumed(text, 5_000L, ShareCode.message(43, "另一份")))
+    }
 }

@@ -68,6 +68,39 @@ object ShareCode {
     /** True when [text] carries a valid share code, i.e. [parse] would open something. */
     fun isCode(text: String?): Boolean = parse(text) != null
 
+    /** 已处理记录里时间戳与正文之间的分隔符；剪贴板正文的换行是 `\n`，`\r` 不会混进来。 */
+    private const val RECORD_SEPARATOR = '\r'
+
+    /** 已处理记录里最多保留多少字正文（与 `CantaSettings` 那边同一个上限）。 */
+    private const val MAX_RECORDED_CHARS = 2000
+
+    /**
+     * 把这一次处理过的剪贴板内容记成一行：`<stamp>\r<正文>`。
+     *
+     * [stamp] 是剪贴板内容的时间戳（平台拿不到就是 0）。为什么要它：判断「同一份内容」和
+     * 「同一段文字」不是一回事——同一段文字被重新复制一次，人期待它再打开；同一份内容在冷启动、
+     * 回到前台、界面重组后被重复读到，则什么都不该发生。只有时间戳能区分这两种情况。
+     */
+    fun consumedRecord(stamp: Long, text: String): String =
+        "$stamp$RECORD_SEPARATOR${text.take(MAX_RECORDED_CHARS)}"
+
+    /**
+     * [text]（时间戳 [stamp]）是不是已经在 [record] 里处理过。
+     *
+     * 两边都有有效时间戳时只看戳：戳一样就是同一份内容（不重复打开），戳不同就是又复制了一次
+     * （哪怕是同一段文字，也照常打开）。拿不到戳的平台退回逐字比较——那条路仍然保证「复制一次
+     * 只识别一次」，只是同一段文字再复制不会重开。
+     */
+    fun alreadyConsumed(record: String, stamp: Long, text: String): Boolean {
+        if (record.isEmpty()) return false
+        val at = record.indexOf(RECORD_SEPARATOR)
+        // 没有分隔符 = 老格式（只存了正文）或被手改过：只能按文字比。
+        if (at <= 0) return record == text.take(MAX_RECORDED_CHARS)
+        val storedStamp = record.take(at).toLongOrNull() ?: return false
+        if (storedStamp > 0L && stamp > 0L) return storedStamp == stamp
+        return record.substring(at + 1) == text.take(MAX_RECORDED_CHARS)
+    }
+
     /**
      * Four upper-case hex characters derived from [planId]: FNV-1a over its digits, folded to 16
      * bits. Written out by hand instead of using `hashCode()`, because that differs between the

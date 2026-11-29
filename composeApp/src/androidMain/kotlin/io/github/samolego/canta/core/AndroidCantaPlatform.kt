@@ -3,6 +3,7 @@ package io.github.samolego.canta.core
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.ContentResolver
 import android.content.ContentUris
@@ -1048,6 +1049,24 @@ class AndroidCantaPlatform(
         val clip = clipboard.primaryClip ?: return null
         if (clip.itemCount == 0) return null
         return clip.getItemAt(0).text?.toString()
+    }
+
+    /**
+     * 剪贴板内容的时间戳：每次 `setPrimaryClip` 都会变，分享码识别用它区分「同一段文字又被复制了
+     * 一次」（该再打开）与「同一份内容被重复读到」（什么都不做）。
+     *
+     * Android 12L（API 32）起有公开的 `ClipDescription.getTimestamp()`；更早的版本读同名的隐藏
+     * 字段（`mTimestamp`，反射）。两条路都拿不到就回答 0，调用方退回逐字比较。
+     */
+    override fun clipboardStamp(): Long {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return 0L
+        val description = clipboard.primaryClipDescription ?: return 0L
+        if (Build.VERSION.SDK_INT >= 32) return description.timestamp
+        return runCatching {
+            val field = ClipDescription::class.java.getDeclaredField("mTimestamp")
+            field.isAccessible = true
+            (field.get(description) as? Long) ?: 0L
+        }.getOrDefault(0L)
     }
 
     /**

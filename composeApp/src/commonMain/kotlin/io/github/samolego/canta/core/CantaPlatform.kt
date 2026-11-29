@@ -174,6 +174,15 @@ interface CantaPlatform {
     fun readClipboard(): String?
 
     /**
+     * 剪贴板当前内容的时间戳（毫秒），每次有人复制都会变；拿不到的平台回答 0。
+     *
+     * 为什么要它：分享码识别靠「这份内容处理过没有」去重，而判断"是同一份"和"是同一段文字"不是
+     * 一回事——同一段文字被重新复制一次，人期待它再打开一遍，只有时间戳能区分。Android 覆盖这个
+     * 方法（见 `AndroidCantaPlatform.clipboardStamp`）；桌面、网页与测试沿用 0，判据退回逐字比较。
+     */
+    fun clipboardStamp(): Long = 0L
+
+    /**
      * Writes [content] to a file the user can pull off the device without the app: on Android
      * `Download/Canta/[fileName]`, on the desktop the user's Downloads folder. Returns where the
      * file landed, or null where there is no such place (the web build).

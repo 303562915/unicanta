@@ -1006,17 +1006,23 @@ private fun CantaNavigation(
     // "Once" is the whole point, and it has to outlive the process. The clipboard keeps the code
     // until something replaces it, so a read on every cold start opened the same plan again and
     // again — that is what "它识别无数次" was. The text that was acted on is remembered in the
-    // settings now (see `AppSettingsProto.consumedShareCode`), so a restart, a return from the
-    // background and a recomposition all compare against it and open nothing. Only a genuinely
-    // different clipboard text counts as a new copy.
+    // settings now (see `AppSettingsProto.consumedShareCode`), together with the clipboard
+    // timestamp, so a restart, a return from the background and a recomposition all open nothing
+    // while copying the very same sentence again still opens the plan once more.
     var sharedPlan by remember { mutableStateOf<Long?>(null) }
-    /** 这次读到的整段剪贴板文本：真正打开方案之后才记成"已处理"。 */
+    /** 这次读到的那份内容的时间戳与正文：真正打开方案之后才记成"已处理"。 */
+    var sharedPlanStamp by remember { mutableStateOf(0L) }
     var sharedPlanText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
-        val text = platform.readClipboard()
+        val text = platform.readClipboard() ?: return@LaunchedEffect
         val found = ShareCode.parse(text) ?: return@LaunchedEffect
+        val stamp = platform.clipboardStamp()
         // 比较的是**落盘的那一份**，不是内存里的 `remember`：进程重建之后只有它还在。
-        if (text == deps.settings.consumedShareCodeFlow.first()) return@LaunchedEffect
+        // 判据见 [ShareCode.alreadyConsumed]：时间戳不同就是又复制了一次，同一段文字也照常打开。
+        if (ShareCode.alreadyConsumed(deps.settings.consumedShareCodeFlow.first(), stamp, text)) {
+            return@LaunchedEffect
+        }
+        sharedPlanStamp = stamp
         sharedPlanText = text
         sharedPlan = found
     }
@@ -1026,7 +1032,9 @@ private fun CantaNavigation(
         sharedPlan = null
         // 落盘放在打开这一步：识别到了却没走到主界面（还在 onboarding、进程正好被杀）时，
         // 这一份留到下次启动重试，不会白丢一次复制。
-        sharedPlanText?.let { deps.settings.setConsumedShareCode(it) }
+        sharedPlanText?.let { text ->
+            deps.settings.setConsumedShareCode(ShareCode.consumedRecord(sharedPlanStamp, text))
+        }
         sharedPlanText = null
         platform.showMessage("识别到分享码，正在打开方案 #$planId")
         navController.navigate(Screen.PlanDetail.routeFor(planId))
