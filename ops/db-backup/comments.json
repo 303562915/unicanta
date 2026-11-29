@@ -6684,6 +6684,18 @@
   "target": "com.jiaohua_browser"
  },
  {
+  "author": "1",
+  "author_id": "12450",
+  "body": "管理无线连接（WiFi、移动数据、蓝牙）和设备通信（互传、投屏），可能影响定位功能，有查到跟广告分析相关",
+  "created_at": "2026-11-29T18:53:59.02944+00:00",
+  "device_model": "Xiaomi 17",
+  "id": 906,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "com.miui.wmsvc"
+ },
+ {
   "author": "#10132",
   "author_id": "10132",
   "body": "我删掉了，看着耗电还好",
