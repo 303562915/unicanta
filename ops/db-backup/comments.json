@@ -6576,6 +6576,30 @@
   "target": "com.xiaomi.mtb"
  },
  {
+  "author": "1",
+  "author_id": "12450",
+  "body": "或许影响多开，",
+  "created_at": "2026-11-29T15:39:46.732177+00:00",
+  "device_model": "Xiaomi 17",
+  "id": 898,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "com.android.managedprovisioning"
+ },
+ {
+  "author": "elias",
+  "author_id": "10003",
+  "body": "同问",
+  "created_at": "2026-11-29T15:44:25.635588+00:00",
+  "device_model": "Redmi K70",
+  "id": 899,
+  "kind": "app",
+  "parent_id": 155,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.miui.guardprovider"
+ },
+ {
   "author": "Jesse",
   "author_id": "10231",
   "body": "好的",

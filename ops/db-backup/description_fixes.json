@@ -228,6 +228,18 @@
   "pkg": "com.nearme.instant.card"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "Starking^",
+  "author_id": "12063",
+  "body": "负责快应用本地资源分发、本地缓存推送、流体云卡片本地交付；社区标注删掉之后部分 APP 的流体云卡片消失，全屏快应用本身视固件依赖情况可能还能跑，但整套快应用体验残缺。",
+  "created_at": "2026-11-29T15:42:39.061282+00:00",
+  "disagrees": 0,
+  "id": 29,
+  "note": "",
+  "pkg": "com.oppo.instant.local.service"
+ },
+ {
   "agrees": 50,
   "applied": true,
   "author": "开发者",
