@@ -432,7 +432,7 @@ fun ChatScreen(
     initialGroupAvatar: String = "",
     memberCount: Int = 0,
     onOpenGroupInfo: () -> Unit = {},
-    onOpenGroupMembers: (() -> Unit)? = null,
+
     /** 点头像/顶栏抬头，打开那个人的主页。 */
     onOpenProfile: (owner: String) -> Unit = {},
     /** 让平台挑一张图片：桌面/网页没有相册，返回 null。 */
@@ -1738,7 +1738,7 @@ fun ChatScreen(
                 onSearchQueryChange = { chatSearchQuery = it },
                 onNavigateBack = onNavigateBack,
                 onOpenGroupInfo = onOpenGroupInfo,
-                onOpenGroupMembers = onOpenGroupMembers?.takeIf { detail?.isOwner(owner) == true },
+
                 onOpenProfile = onOpenProfile,
                 pinned = pinned,
                 muted = muted,
@@ -2414,7 +2414,7 @@ private fun ChatTopBar(
     onSearchQueryChange: (String) -> Unit = {},
     onNavigateBack: () -> Unit,
     onOpenGroupInfo: () -> Unit,
-    onOpenGroupMembers: (() -> Unit)?,
+
     onOpenProfile: (String) -> Unit,
     pinned: Boolean = false,
     muted: Boolean = false,
@@ -2558,7 +2558,7 @@ private fun ChatTopBar(
                     }
                 },
                 // 「设置」不进展开区：收起这排，直接进群设置页（群名、群头像、公告、进群码都在那儿）。
-                onOpenMembers = onOpenGroupMembers,
+
                 onOpenSettings = {
                     entriesOpen = false
                     section = ChatHeaderSection.Chat
@@ -2672,7 +2672,7 @@ private fun ChatHeaderEntries(
     onPick: (ChatHeaderSection) -> Unit,
     /** 第五格「设置」：直接进群设置页，不在顶栏里展开任何东西（用户 2026-11-27 定的）。 */
     onOpenSettings: () -> Unit,
-    onOpenMembers: (() -> Unit)?,
+
 ) {
     Row(
         modifier = Modifier
@@ -2719,15 +2719,6 @@ private fun ChatHeaderEntries(
             modifier = Modifier.weight(1f),
             onClick = onOpenSettings,
         )
-        if (onOpenMembers != null) {
-            ChatEntryCell(
-                label = "成员",
-                selected = false,
-                dot = false,
-                modifier = Modifier.weight(1f),
-                onClick = onOpenMembers,
-            )
-        }
     }
 }
 

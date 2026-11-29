@@ -288,6 +288,7 @@ fun PlanDetailScreen(
     /** The comment the delete confirmation is about. */
     var pendingDelete by remember { mutableStateOf<PlanComment?>(null) }
     var sharing by remember { mutableStateOf(false) }
+    var shareMenu by remember { mutableStateOf(false) }
     /** Threads the reader opened with "展开 N 条回复", by their own key; see [threadKey]. */
     var expandedThreads by remember { mutableStateOf(setOf<Long>()) }
     /** How many answers each open thread shows; absent means the first batch. */
@@ -614,6 +615,30 @@ fun PlanDetailScreen(
         }
     }
 
+    if (shareMenu) {
+        val picked = plan
+        CantaDialog(
+            onDismissRequest = { shareMenu = false },
+            title = "分享方案",
+            buttons = {
+                TextButton(onClick = { shareMenu = false }) { Text("取消") }
+            },
+        ) {
+            if (picked != null) {
+                TextButton(onClick = {
+                    shareMenu = false
+                    onShare(picked)
+                }) { Text("复制分享码") }
+                TextButton(onClick = {
+                    shareMenu = false
+                    sharing = social != null
+                    if (social == null) onShare(picked)
+                }) { Text("发送到聊天") }
+            } else {
+                Text("方案还没加载好，稍后再试", fontSize = 12.sp)
+            }
+        }
+    }
     if (sharing && social != null) {
         val sharedPlan = plan
         if (sharedPlan != null) {
@@ -848,7 +873,7 @@ fun PlanDetailScreen(
                         }
                         // The share glyph, not the clipboard one: what the button does is hand the
                         // plan to somebody else, and only the mechanism is a copy.
-                        IconButton(onClick = { if (social != null) sharing = true else onShare(current) }, modifier = Modifier.size(32.dp)) {
+                        IconButton(onClick = { if (social != null) shareMenu = true else onShare(current) }, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 imageVector = Icons.Default.Share,
                                 contentDescription = "分享方案",

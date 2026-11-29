@@ -179,8 +179,11 @@ fun PickConversationDialog(
 
             else -> LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                 items(loaded, key = { it.id }) { target ->
-                    val label = target.title.ifBlank { target.peerName }.ifBlank { "会话" }
-                    Row(
+                    val label = if (target.isGroup) {
+                        target.title.ifBlank { "群聊" }
+                    } else {
+                        target.title.ifBlank { target.peerName }.ifBlank { "会话" }
+                    }                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
@@ -203,14 +206,23 @@ fun PickConversationDialog(
                             .padding(horizontal = 6.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        PersonAvatar(
-                            name = label,
-                            // 私聊用对面那个人的身份号取照片；群聊没有 peer，落回群名首字。
-                            owner = target.peer,
-                            size = 32.dp,
-                            background = scheme.primary.copy(alpha = 0.12f),
-                            letterColor = scheme.primary,
-                        )
+                        if (target.isGroup) {
+                            // 群聊画真正的群头像；没有群头像才落回群名首字。
+                            GroupAvatarView(
+                                name = label,
+                                avatarUrl = target.avatar,
+                                size = 32.dp,
+                            )
+                        } else {
+                            PersonAvatar(
+                                name = label,
+                                // 私聊用对面那个人的身份号取照片。
+                                owner = target.peer,
+                                size = 32.dp,
+                                background = scheme.primary.copy(alpha = 0.12f),
+                                letterColor = scheme.primary,
+                            )
+                        }
                         Spacer(Modifier.width(10.dp))
                         Text(
                             text = label,

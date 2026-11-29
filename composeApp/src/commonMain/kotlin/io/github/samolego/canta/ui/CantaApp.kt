@@ -2166,9 +2166,7 @@ private fun CantaNavigation(
                     onOpenGroupInfo = {
                         navController.navigate(Screen.GroupInfo.routeFor(conversationId))
                     },
-                    onOpenGroupMembers = {
-                        navController.navigate(Screen.GroupMembers.routeFor(conversationId))
-                    },
+                    // 成员列表只从群设置的「更多」进，聊天顶栏不再单独放一格。
                     // 点头像看那个人的主页：私聊的对端，或群里发言的那个人。
                     onOpenProfile = { person ->
                         navController.navigate(Screen.Uploader.routeFor(person))
