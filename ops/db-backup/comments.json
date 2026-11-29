@@ -6552,6 +6552,30 @@
   "target": "com.xiaomi.aireco"
  },
  {
+  "author": "elias",
+  "author_id": "10003",
+  "body": "不要卸载，不要冻结，会重启！",
+  "created_at": "2026-11-29T15:18:28.014052+00:00",
+  "device_model": "Redmi K70",
+  "id": 896,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.miui.packageinstaller"
+ },
+ {
+  "author": "1",
+  "author_id": "12450",
+  "body": "失去鲁班的智能调度能力后，应用启动速度、多任务切换流畅度可能有所降低；游戏、高负载场景的帧率稳定性和功耗控制会变差，续航可能出现小幅缩水。",
+  "created_at": "2026-11-29T15:23:36.523886+00:00",
+  "device_model": "Xiaomi 17",
+  "id": 897,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "com.xiaomi.mtb"
+ },
+ {
   "author": "Jesse",
   "author_id": "10231",
   "body": "好的",
