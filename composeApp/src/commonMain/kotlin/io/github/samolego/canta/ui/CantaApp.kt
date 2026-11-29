@@ -737,6 +737,8 @@ private fun CantaNavigation(
     val showTweaksTab by settingsViewModel.showTweaksTab.collectAsStateWithLifecycle()
     val showRecommendTab by settingsViewModel.showRecommendTab.collectAsStateWithLifecycle()
     val showPostsTab by settingsViewModel.showPostsTab.collectAsStateWithLifecycle()
+    // 机场那一格：出厂关着，在设置 → 底栏槽位里点亮才上底栏（推荐 / 投票 / 众筹一整页）。
+    val showAirportTab by settingsViewModel.showAirportTab.collectAsStateWithLifecycle()
     // 商城那一格不再读：它已经从底栏挪到设置页里（见 [SettingsScreen] 的 onOpenStore），
     // 存着的 `showStoreTab` 因此没有读者，但字段留着——老安装的设置文件里那个值不必迁移。
 
@@ -1249,7 +1251,6 @@ private fun CantaNavigation(
                     author = hubAuthor,
                     authorId = hubIdentity.owner.ifEmpty { hubIdentity.token },
                     state = airportTabState,
-                    onNavigateBack = { navController.navigateUp() },
                     onOpenAirport = { airport ->
                         navController.navigate(Screen.AirportDetail.routeFor(airport.id)) {
                             launchSingleTop = true
@@ -1694,8 +1695,9 @@ private fun CantaNavigation(
                     },
                     onOpenTheme = { navController.navigate(Screen.Theme.route) },
                     onOpenDeletionList = { navController.navigate(Screen.DeletionList.route) },
-                    // 机场（推荐 / 投票 / 众筹）整页：从这一页那一行点进去，不占底栏。
-                    onOpenAirports = { navController.navigate(Screen.Airports.route) },
+                    // 机场页只在底栏那一格（设置 → 底栏槽位）；这里保留的是"点亮没点亮"这一位。
+                    showAirports = showAirportTab,
+                    onToggleAirports = settingsViewModel::saveShowAirportTab,
                     // 救急用的文件：删掉的包还在系统分区里，恢复命令得在电脑上跑。
                     // 生成的批处理交给分享面板（发到电脑），打不开面板的构建就留在下载目录。
                     onExportRestoreScript = { mode ->
@@ -2320,6 +2322,7 @@ private fun CantaNavigation(
                         showTweaks = showTweaksTab,
                         showRecommend = showRecommendTab,
                         showPosts = showPostsTab,
+                        showAirport = showAirportTab,
                         // 商城不再占底栏的一格：它挪到设置页里那一行（见 [SettingsScreen] 的 onOpenStore），
                         // 底栏留给每天都要点的几页。
                         // Nothing to point at while the queue itself is open: that page is the dot.
@@ -2439,6 +2442,9 @@ private val BOTTOM_BAR_ROUTES = setOf(
     Screen.Rules.route,
     Screen.Tweaks.route,
     Screen.Recommendations.route,
+    // 机场页（推荐 / 投票 / 众筹）：底栏槽位点亮后就是底栏的一格，所以它和别的底栏页一样
+    // 常驻，点进来顶栏不画返回箭头。
+    Screen.Airports.route,
     // 帖子是底栏上的一格，跟上面几页一样：点进来底栏还在，顶栏也不画返回箭头。
     Screen.Posts.route,
     // 商城**不在**这里：它从设置页那一行进，是二级页，顶栏带返回箭头。
@@ -2454,6 +2460,7 @@ private object BarKey {
     const val POSTS = "posts"
     const val TWEAKS = "tweaks"
     const val RECOMMEND = "recommend"
+    const val AIRPORT = "airport"
     const val MESSAGES = "messages"
     const val SETTINGS = "settings"
 }
@@ -2471,6 +2478,8 @@ private fun bottomBarItems(
     showRecommend: Boolean,
     /** 帖子页要不要占一格：出厂就在（见 [showPostsTab][io.github.samolego.canta.data.proto.AppSettingsProto]），设置里可以关掉。 */
     showPosts: Boolean = true,
+    /** 机场页（推荐 / 投票 / 众筹）要不要占一格：出厂关着，设置里点亮才出现。 */
+    showAirport: Boolean = false,
     showVoteDot: Boolean = false,
     /** How many votes are new: shown as the number in the marker, when there is one to show. */
     showVoteCount: Int = 0,
@@ -2498,6 +2507,18 @@ private fun bottomBarItems(
                 votesOpen,
                 dot = showVoteDot,
                 badge = if (votesOpen) 0 else showVoteCount,
+            ),
+        )
+    }
+    if (showAirport) {
+        // 机场那一整页（推荐 / 投票 / 众筹）。出厂关着：它在设置 → 底栏槽位里点亮才出现，
+        // 与工具、推荐、帖子同一条规则。
+        add(
+            BottomBarItem(
+                BarKey.AIRPORT,
+                FlGlyphs.connections,
+                "机场",
+                route == Screen.Airports.route,
             ),
         )
     }
@@ -2548,6 +2569,7 @@ private fun onBottomBarSelect(
         BarKey.RULES -> navController.navigateSingleTop(Screen.Rules.route)
         BarKey.TWEAKS -> navController.navigateSingleTop(Screen.Tweaks.route)
         BarKey.RECOMMEND -> navController.navigateSingleTop(Screen.Recommendations.route)
+        BarKey.AIRPORT -> navController.navigateSingleTop(Screen.Airports.route)
         BarKey.POSTS -> navController.navigateSingleTop(Screen.Posts.route)
         BarKey.MESSAGES -> navController.navigateSingleTop(Screen.Messages.route)
         BarKey.SETTINGS -> navController.navigateSingleTop(Screen.Mine.route)

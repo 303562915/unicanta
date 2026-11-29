@@ -88,6 +88,13 @@ data class AppSettingsProto(
      */
     @ProtoNumber(47) val showStoreTab: Boolean = true,
     /**
+     * 底栏给「机场」页留一格（推荐 / 投票 / 众筹）。
+     *
+     * 出厂关着：机场是"用哪家、跟谁合买"的附加页，不是每天都点的那几格；要的人自己在设置的
+     * 底栏槽位里点亮。设置页不再单独摆一行入口——入口只有底栏这一处，少一个"从哪进"的岔路。
+     */
+    @ProtoNumber(59) val showAirportTab: Boolean = false,
+    /**
      * When on, a new release is downloaded as soon as the update check finds one, and the app
      * installs it through Shizuku right after the download. The extra confirmation is the
      * [confirmBeforeInstall] switch, off by default.

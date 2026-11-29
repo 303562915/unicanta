@@ -101,6 +101,23 @@ class AirportTabState {
     }
 
     /**
+     * 「现在就重新拉一遍」：顶栏那个刷新键和「每次进页面都重拉」都走这里。
+     *
+     * 两件事一起做，缺一不可：
+     *
+     *   * `loadedKey = -1` 让下一趟 effect 不拿「已加载过」提前返回；
+     *   * `reloadKey++` 是那次 effect 的触发条件。
+     *
+     * **失败时列表不会自己写 `loadedKey`**（见 `RecommendationsAirportTab` 里那次拉取）：
+     * 上一次若是断网/后端抽风时拉的，`loadedKey` 会停在旧值，页面看起来"进来了就是空的、
+     * 切来切去也不重拉"。这个方法是那种状态下唯一能把它救回来的开关。
+     */
+    fun refresh() {
+        loadedKey = -1
+        reloadKey++
+    }
+
+    /**
      * 详情页取到订阅链接之后：记进列表这一份，回去那张卡片就直接写「复制订阅」，不用再取一趟。
      *
      * 空串不记：那是"这次没取到"，记住它只会让下次点击以为已经拿到。
@@ -255,11 +272,13 @@ internal fun RecommendationsAirportTab(
         if (freshAirports != null) {
             airports = freshAirports
             error = null
+            // **只有真拿到才记「这一屏已经是最新的」**：以前不管成败都写，一次断网就把这一格
+            // 钉死在空列表上——切 tab、退出重进都不再拉，屏幕上永远是「还没有」。
+            state.loadedKey = reloadKey
         } else {
-            error = repo.lastError ?: "机场列表没拉到，检查一下网络或代理。"
+            error = (repo.lastError ?: "机场列表没拉到，检查一下网络或代理。") + "（点右上角刷新再试）"
         }
         loading = false
-        state.loadedKey = reloadKey
     }
 
     val vote: (CommunityAirport, Boolean) -> Unit = vote@{ entry, agree ->

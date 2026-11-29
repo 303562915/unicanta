@@ -287,9 +287,11 @@ fun AppBarSlotsCard(
     showTweaks: Boolean,
     showRecommend: Boolean,
     showPosts: Boolean,
+    showAirports: Boolean = false,
     onToggleTweaks: (Boolean) -> Unit,
     onToggleRecommend: (Boolean) -> Unit,
     onTogglePosts: (Boolean) -> Unit,
+    onToggleAirports: (Boolean) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val fixed = listOf(
@@ -317,8 +319,14 @@ fun AppBarSlotsCard(
             lit = showPosts,
             onToggle = { onTogglePosts(!showPosts) },
         ),
-        // 商城不再是一格：它整页挪进了设置页（见 `SettingsScreen` 的「商城」那一行），
-        // 这里只剩"底栏上还要不要多一个入口"的那三页。
+        // 机场：推荐 / 投票 / 众筹三格整页。与上面三页同类——底栏留一格、点亮才出现；
+        // 设置页不再单独摆一行「机场」入口，入口只有这里。
+        BarSlot(
+            FlGlyphs.connections,
+            "机场",
+            lit = showAirports,
+            onToggle = { onToggleAirports(!showAirports) },
+        ),
     )
     Column(
         modifier = Modifier
@@ -347,11 +355,9 @@ fun AppBarSlotsCard(
             modifier = Modifier.padding(horizontal = 4.dp),
         )
         Spacer(Modifier.height(4.dp))
-        // 第二行：可选，点了就亮/灭。
+        // 第二行：可选，点了就亮/灭。四格正好占满一行（工具 / 推荐 / 帖子 / 机场）。
         Row(modifier = Modifier.fillMaxWidth()) {
             optional.forEach { slot -> BarSlotChip(slot, Modifier.weight(1f)) }
-            // 三格只占四分之一宽各一，剩下的补一个空位，免得它们被拉得比第一行还宽。
-            Box(modifier = Modifier.weight(1f))
         }
     }
 }

@@ -135,6 +135,8 @@ class SettingsViewModel(
     val showPostsTab = settingsStore.showPostsTabFlow.state(true)
     /** 底栏要不要给商城页留一格：出厂开着，与帖子同类。 */
     val showStoreTab = settingsStore.showStoreTabFlow.state(true)
+    /** 底栏要不要给机场页（推荐 / 投票 / 众筹）留一格：出厂关着，自己在设置里点亮。 */
+    val showAirportTab = settingsStore.showAirportTabFlow.state(false)
 
     /** Which arrangement the recommendations page was left in: false grid, true list. */
     val recommendationsListMode = settingsStore.recommendationsListModeFlow.state(false)
@@ -351,6 +353,7 @@ class SettingsViewModel(
     fun saveShowTweaksTab(show: Boolean) = save { setShowTweaksTab(show) }
     fun saveShowRecommendTab(show: Boolean) = save { setShowRecommendTab(show) }
     fun saveShowPostsTab(show: Boolean) = save { setShowPostsTab(show) }
+    fun saveShowAirportTab(show: Boolean) = save { setShowAirportTab(show) }
     fun saveShowStoreTab(show: Boolean) = save { setShowStoreTab(show) }
     fun saveRecommendationsListMode(list: Boolean) = save { setRecommendationsListMode(list) }
     fun saveShowDevicePhoto(show: Boolean) = save { setShowDevicePhoto(show) }
