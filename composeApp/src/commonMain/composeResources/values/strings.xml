@@ -647,7 +647,7 @@
     <string name="recommend_details">Details for %1$s</string>
     <string name="recommend_close">Close</string>
     <string name="recommend_open_browser">Open in browser</string>
-    <string name="recommend_detail_hint">The button opens the project page in your browser. Canta only keeps the link and installs nothing from here.</string>
+    <string name="recommend_detail_hint">The download button below pulls this project&#39;s newest APK from GitHub and installs it on this phone; the browser button only opens the project page.</string>
     <string name="recommend_switch_grid">Switch to grid layout</string>
     <string name="recommend_switch_list">Switch to list layout</string>
     <string name="recommend_tab_list">Apps</string>
@@ -665,6 +665,17 @@
     <string name="recommend_detail_loading">Reading the entry…</string>
     <string name="recommend_detail_missing">This entry is not on the list any more.</string>
     <string name="recommend_detail_back">Back to the list</string>
+    <string name="recommend_apk_stable">Stable</string>
+    <string name="recommend_apk_dev">Development</string>
+    <string name="recommend_apk_prerelease">pre-release</string>
+    <string name="recommend_apk_download">Download and install</string>
+    <string name="recommend_apk_looking">Looking it up…</string>
+    <string name="recommend_apk_none">This repository has no APK attached that can be installed directly.</string>
+    <string name="recommend_apk_stage_preparing">Preparing</string>
+    <string name="recommend_apk_stage_staging">Staging the file</string>
+    <string name="recommend_apk_stage_installing">Installing</string>
+    <string name="recommend_apk_stage_root">Installing as root</string>
+    <string name="recommend_apk_stage_pushing">Pushing the APK</string>
     <string name="comment_section_title">Comments</string>
     <string name="airport_detail_title">Airport</string>
     <string name="airport_detail_loading">Reading the airport…</string>

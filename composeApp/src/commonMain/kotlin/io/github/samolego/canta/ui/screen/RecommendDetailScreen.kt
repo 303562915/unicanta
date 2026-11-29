@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -34,12 +36,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.core.INSTALL_PROGRESS_UNKNOWN
+import io.github.samolego.canta.core.InstallStage
+import io.github.samolego.canta.core.UpdateDownload
+import io.github.samolego.canta.core.UpdateDownloadFailure
 import io.github.samolego.canta.data.community.COMMENT_KIND_RECOMMEND
 import io.github.samolego.canta.data.community.CommentOrder
 import io.github.samolego.canta.data.community.FIRST_REPLY_BATCH
@@ -50,13 +57,31 @@ import io.github.samolego.canta.data.community.inOrder
 import io.github.samolego.canta.data.community.recommendCommentTarget
 import io.github.samolego.canta.data.community.threads
 import io.github.samolego.canta.data.community.updatedComment
+import io.github.samolego.canta.data.recommend.ApkChannel
 import io.github.samolego.canta.data.recommend.RecommendedApp
 import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.data.recommend.SuggestedApp
 import io.github.samolego.canta.data.recommend.SuggestedAppVote
+import io.github.samolego.canta.data.recommend.githubProjectUrl
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.about_download_failed
+import io.github.samolego.canta.generated.resources.about_download_failed_network
+import io.github.samolego.canta.generated.resources.about_download_failed_storage
+import io.github.samolego.canta.generated.resources.about_download_failed_timeout
+import io.github.samolego.canta.generated.resources.about_download_failed_unsupported
 import io.github.samolego.canta.generated.resources.comment_section_title
 import io.github.samolego.canta.generated.resources.plan_comment_send
+import io.github.samolego.canta.generated.resources.recommend_apk_dev
+import io.github.samolego.canta.generated.resources.recommend_apk_download
+import io.github.samolego.canta.generated.resources.recommend_apk_looking
+import io.github.samolego.canta.generated.resources.recommend_apk_none
+import io.github.samolego.canta.generated.resources.recommend_apk_prerelease
+import io.github.samolego.canta.generated.resources.recommend_apk_stable
+import io.github.samolego.canta.generated.resources.recommend_apk_stage_installing
+import io.github.samolego.canta.generated.resources.recommend_apk_stage_preparing
+import io.github.samolego.canta.generated.resources.recommend_apk_stage_pushing
+import io.github.samolego.canta.generated.resources.recommend_apk_stage_root
+import io.github.samolego.canta.generated.resources.recommend_apk_stage_staging
 import io.github.samolego.canta.generated.resources.recommend_by
 import io.github.samolego.canta.generated.resources.recommend_close
 import io.github.samolego.canta.generated.resources.recommend_comment_empty
@@ -75,8 +100,11 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.commentThreads
 import io.github.samolego.canta.ui.component.dismissInputOnTap
 import io.github.samolego.canta.ui.component.threadKey
+import io.github.samolego.canta.ui.fl.FlProgressBar
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.IdentitySetup
+import io.github.samolego.canta.util.formatFileSize
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -205,6 +233,14 @@ fun RecommendDetailScreen(
     var loadError by remember(source, key) { mutableStateOf<String?>(null) }
     /** 正在投的那一票：同一时刻只发一趟。 */
     var voting by remember(source, key) { mutableStateOf(false) }
+    /**
+     * 「下载并安装」那条流程：通道、状态、跑它的协程域。
+     *
+     * 挂在这一层而不是挂在那块 UI 上：它是 `LazyColumn` 的第 0 项，滚到评论那边就离开组合了，
+     * 自己 `remember` 的状态会回到 Idle、`rememberCoroutineScope` 的协程会被取消——一次正在跑的
+     * 下载会因为"往下滚了一下"而静默停掉。放在页面这一层，滚到哪它都继续跑，回来还能看到进度。
+     */
+    val apk = remember(source, key) { ApkSlot(scope) }
 
     // 评论：与方案详情页同一套——线程、排序、展开、回复、删除、点赞、底部发表框。
     var comments by remember(source, key) { mutableStateOf<List<PlanComment>>(emptyList()) }
@@ -483,6 +519,10 @@ fun RecommendDetailScreen(
                                 entry = loaded,
                                 installed = installed,
                                 accent = remember(loaded.accent, key) { accentOf(loaded.accent, key) },
+                                // 「从 GitHub 直接装」那一段要的同一份平台与后端：取 release、下载、安装都在这两个上。
+                                platform = platform,
+                                repository = repository,
+                                apk = apk,
                                 onOpen = { platform.openUrl(loaded.url) },
                                 onOpenApp = onOpenApp,
                                 // 投票只对社区条目、且只有接上了后端调用时才是可点的；
@@ -603,7 +643,8 @@ private fun CenteredNote(text: String) {
 }
 
 /**
- * 条目本身的那一段：图标、名字、作者/许可证、分类、介绍、票数状态、能替换的包，和一个去浏览器的按钮。
+ * 条目本身的那一段：图标、名字、作者/许可证、分类、介绍、票数状态、能替换的包，一个「从 GitHub
+ * 下载并安装」，和一个去浏览器的按钮。
  *
  * 「能替换掉这些」只在其中还有包装在本机时才画（[installed]）：那些包都没了的时候，
  * 这一栏已经不是下一步，只是一段历史。
@@ -613,6 +654,12 @@ private fun RecommendHero(
     entry: DetailEntry,
     installed: List<String>,
     accent: Color,
+    /** 下载 / 安装用的平台能力（下载目录、`pm install`）。 */
+    platform: CantaPlatform,
+    /** 取这个仓库的最新 APK（[PlanRepository.githubApk]）；没连上后端时是 null。 */
+    repository: PlanRepository?,
+    /** 「下载并安装」那条流程在页面这一层的东西（见 [ApkSlot]）。 */
+    apk: ApkSlot,
     onOpen: () -> Unit,
     onOpenApp: (String) -> Unit,
     /** 能不能投票：社区条目 + 有身份 + 调用方接了后端调用。 */
@@ -773,6 +820,15 @@ private fun RecommendHero(
             }
         }
 
+        // 「从 GitHub 下载并安装」摆在「在浏览器打开」上面：能把包直接装上的那条路是下一步，
+        // 浏览器是它不成时的退路（见 [RecommendApkBox]）。
+        //
+        // 只在 `owner/repo` 这种项目页上画：目录里有两个条目不是 GitHub（Via 的官网、F-Droid 的包页），
+        // 对它们说"这个仓库没有可直装的 APK"是把话说到别处去了——那一栏干脆不出现。
+        if (githubProjectUrl(entry.url) != null) {
+            RecommendApkBox(entry = entry, platform = platform, repository = repository, apk = apk)
+        }
+
         Button(
             onClick = onOpen,
             modifier = Modifier.padding(top = 14.dp),
@@ -787,5 +843,300 @@ private fun RecommendHero(
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
+    }
+}
+
+/**
+ * 「下载并安装」这一块自己那台状态机。
+ *
+ * [Done] 与 [Failed] 都是**结束态**：只在它们和 [Idle] 上按钮才是可点的，剩下的两种是"正在跑"。
+ * 这正是"一次只允许一条"的判据——见 [RecommendApkBox] 里为什么必须挡住第二条。
+ */
+private sealed interface ApkFlow {
+    /** 还没查过 release，也没下载过。 */
+    data object Idle : ApkFlow
+
+    /** 正在查这个仓库的 release（按钮上写「查询中…」）。 */
+    data object Looking : ApkFlow
+
+    /**
+     * 正在下载。[percent] 为 null 表示服务器没报总长（那时只报已收字节，不编百分比）；
+     * 进程被系统杀掉时这一段会重新开始，下载器自己会续传，见 `CantaPlatform.downloadUpdate`。
+     */
+    data class Downloading(val percent: Int?, val received: Long, val total: Long) : ApkFlow
+
+    /** 正在安装：[stageLabel] 是这一步的短标签，[percent] 为 null 表示这一步量不出进度。 */
+    data class Installing(val stageLabel: String, val percent: Int?) : ApkFlow
+
+    /** 失败：[text] 是后端 / 平台 / `pm` 给的原文。 */
+    data class Failed(val text: String) : ApkFlow
+
+    /** 装上了：[tag] 是装上去的那个 release。 */
+    data class Done(val tag: String) : ApkFlow
+}
+
+/**
+ * 一条「下载并安装」流程在**页面这一层**的东西：选中的通道、现在的状态、跑它的协程域。
+ *
+ * 为什么不干脆都放在 [RecommendApkBox] 里：那个盒子是 `LazyColumn` 的第 0 项，滚到评论区时它就
+ * 离开组合了——自己 `remember` 的状态会重置成 Idle，`rememberCoroutineScope` 的协程会被取消，
+ * 于是一次正在跑的下载会因为"往下滚了一下"而静默停掉。这里的协程域是页面那一个
+ * （`rememberCoroutineScope()`），所以滚到哪都继续跑完，滚回来还能看见进度。
+ */
+private class ApkSlot(scope: CoroutineScope) {
+    /** 跑这条流程的协程域：页面的那一个，不是盒子自己的。 */
+    val scope: CoroutineScope = scope
+
+    var channel by mutableStateOf(ApkChannel.STABLE)
+
+    var flow by mutableStateOf<ApkFlow>(ApkFlow.Idle)
+}
+
+/**
+ * 「从 GitHub 下载这个项目的最新 APK 并装上」那一块：两个通道 chip、一个主按钮，下面一行进度/结果。
+ *
+ * 为什么放在详情页里而不是又开一个弹窗：这一页本来就是"要不要装它"的答案页，装的动作贴在它下面，
+ * 人不用从弹窗里记住"我要装哪个"，也少了关掉弹窗之后不知道刚才装没装上的那一步。
+ *
+ * **一次只跑一条**：跑着的时候按钮和两个 chip 全灰。理由不是防手抖——下载目录是所有下载共用
+ * 的那一个，两条并发会互相把对方的包删掉（`downloadUpdate` 会清同名旧包），最后两条都装不上。
+ *
+ * 状态与协程域都在页面那一层（[ApkSlot]），不在这块 UI 里：滚到评论区时这里会离开组合。
+ */
+@Composable
+private fun RecommendApkBox(
+    entry: DetailEntry,
+    platform: CantaPlatform,
+    repository: PlanRepository?,
+    apk: ApkSlot,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val channel = apk.channel
+    val flow = apk.flow
+    /** 有东西在跑：按钮和两个 chip 一起禁用。 */
+    val busy = flow is ApkFlow.Looking || flow is ApkFlow.Downloading || flow is ApkFlow.Installing
+
+    // 下面这几句在组合里先读出来：下载 / 安装的回调都不在组合里，那里调不了 `stringResource`。
+    val downloadLabel = stringResource(Res.string.recommend_apk_download)
+    val lookingLabel = stringResource(Res.string.recommend_apk_looking)
+    val noneLabel = stringResource(Res.string.recommend_apk_none)
+    /** 安装阶段的短标签：关于页那套长句子在这里一行放不下，也不该复用（那边说的是自更新）。 */
+    val stageLabels = mapOf(
+        InstallStage.PREPARING to stringResource(Res.string.recommend_apk_stage_preparing),
+        InstallStage.STAGING to stringResource(Res.string.recommend_apk_stage_staging),
+        InstallStage.INSTALLING to stringResource(Res.string.recommend_apk_stage_installing),
+        InstallStage.ROOT to stringResource(Res.string.recommend_apk_stage_root),
+        // 分块推送到 /data/local/tmp 那一段：它是唯一带真实百分比的一步，不能落到 `stage.name`
+        // 去显示成英文 "PUSHING · 37%"。
+        InstallStage.PUSHING to stringResource(Res.string.recommend_apk_stage_pushing),
+    )
+    /** 下载失败是枚举，句子和关于页共用同一批（`about_download_failed_*`），这里不另造一套说法。 */
+    val downloadFailures = mapOf(
+        UpdateDownloadFailure.NETWORK to stringResource(Res.string.about_download_failed_network),
+        UpdateDownloadFailure.TIMEOUT to stringResource(Res.string.about_download_failed_timeout),
+        UpdateDownloadFailure.STORAGE to stringResource(Res.string.about_download_failed_storage),
+        UpdateDownloadFailure.UNSUPPORTED to stringResource(Res.string.about_download_failed_unsupported),
+        UpdateDownloadFailure.UNKNOWN to stringResource(Res.string.about_download_failed),
+    )
+    val otherDownloadLabel = stringResource(Res.string.about_download_failed)
+
+    val start: () -> Unit = start@{
+        if (busy) return@start
+        val repo = repository
+        val wanted = apk.channel
+        apk.flow = ApkFlow.Looking
+        apk.scope.launch {
+            if (repo == null) {
+                apk.flow = ApkFlow.Failed("社区后端没连上，这个仓库的 APK 查不了。")
+                return@launch
+            }
+            // 查 release：null 有两种意思，靠 `lastError` 分开——限流 / 404 是它写好的原因，
+            // 没写就是"这个仓库确实没有可装的包"（不是网络问题，重试也没用）。
+            val found = repo.githubApk(entry.url, wanted)
+            if (found == null) {
+                apk.flow = ApkFlow.Failed(repo.lastError ?: noneLabel)
+                return@launch
+            }
+            // 落到本机：文件名**必须带 tag**。`downloadUpdate` 见到同名且完整的文件就不下载、
+            // 直接把旧路径交回来，而很多仓库每个版本的资产名是固定的（`app-release.apk`）：
+            // 不带 tag 的话，v1.0 的包还在磁盘上时升到 v2.0，会一声不响地把 v1.0 装一遍。
+            // tag 里的 `/` 之类不能进文件名，换成下划线。
+            val safeTag = found.tag.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val fileName = (found.assetName.ifBlank {
+                found.downloadUrl.substringAfterLast('/').substringBefore('?')
+            }.ifBlank { "app.apk" }).let { "$safeTag-$it" }
+            val download = platform.downloadUpdate(found.downloadUrl, fileName) { received, total ->
+                // 总长 <= 0 就是服务器没报长度：这时百分比是 null，画不确定进度条 + 已收字节数。
+                apk.flow = ApkFlow.Downloading(
+                    percent = if (total > 0) ((received * 100) / total).toInt().coerceIn(0, 100) else null,
+                    received = received,
+                    total = total,
+                )
+            }
+            val path = when (download) {
+                is UpdateDownload.Done -> download.path
+                is UpdateDownload.Failed -> {
+                    apk.flow = ApkFlow.Failed(downloadFailures[download.failure] ?: otherDownloadLabel)
+                    return@launch
+                }
+            }
+            val attempt = platform.installApk(path) { stage, percent ->
+                apk.flow = ApkFlow.Installing(
+                    stageLabel = stageLabels[stage] ?: stage.name,
+                    percent = percent.takeIf { it != INSTALL_PROGRESS_UNKNOWN },
+                )
+            }
+            if (attempt.succeeded) {
+                apk.flow = ApkFlow.Done(found.tag)
+                platform.showMessage("已安装 ${entry.name}")
+            } else {
+                apk.flow = ApkFlow.Failed(installFailureText(attempt.failure.orEmpty()))
+            }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ChannelChip(
+                label = stringResource(Res.string.recommend_apk_stable),
+                selected = channel == ApkChannel.STABLE,
+                enabled = !busy,
+                onClick = { apk.channel = ApkChannel.STABLE; apk.flow = ApkFlow.Idle },
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            ChannelChip(
+                label = stringResource(Res.string.recommend_apk_dev),
+                selected = channel == ApkChannel.DEVELOPMENT,
+                enabled = !busy,
+                onClick = { apk.channel = ApkChannel.DEVELOPMENT; apk.flow = ApkFlow.Idle },
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            // 「预发布」只是开发版旁边的一句小注：它说的是那一栏出来的包是 prerelease，
+            // 不是第三个可选项，所以它不跟着 chip 一起变灰。
+            Text(
+                text = stringResource(Res.string.recommend_apk_prerelease),
+                fontSize = 10.sp,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+
+        Button(
+            onClick = start,
+            enabled = !busy,
+            modifier = Modifier.padding(top = 8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Download,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = if (flow is ApkFlow.Looking) lookingLabel else downloadLabel,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+
+        ApkFlowStatus(flow = flow)
+    }
+}
+
+/**
+ * 一个通道 chip：选中的那个用容器的底色，没选中的只有字。
+ *
+ * 禁用（[enabled] 为 false）时整块变淡而不是消失：它说的是"现在不能换"，不是"没有这一项"。
+ */
+@Composable
+private fun ChannelChip(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(8.dp)
+    Surface(
+        shape = shape,
+        color = if (selected) scheme.secondaryContainer else scheme.surfaceVariant,
+        modifier = Modifier
+            .clip(shape)
+            .alpha(if (enabled) 1f else 0.45f)
+            .clickable(enabled = enabled, onClick = onClick),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+        )
+    }
+}
+
+/**
+ * 按钮下面那一行：下载进度 / 安装阶段 / 失败原因 / 装上的版本。
+ *
+ * 失败照原话说，不翻译、不加前缀：`INSTALL_FAILED_UPDATE_INCOMPATIBLE` 这种原文才搜得到，
+ * 也只有它说清了"该先卸载"。
+ */
+@Composable
+private fun ApkFlowStatus(flow: ApkFlow) {
+    // 查 release 的进度写在按钮上（「查询中…」），这一行只在真的有进度 / 结果时才出现。
+    if (flow is ApkFlow.Idle || flow is ApkFlow.Looking) return
+    val scheme = MaterialTheme.colorScheme
+    var text = ""
+    var color = scheme.primary
+    var bar: Float? = null
+    var showsBar = false
+    when (flow) {
+        ApkFlow.Idle, ApkFlow.Looking -> Unit
+        is ApkFlow.Downloading -> {
+            // 百分比在代码里拼：资源里写 `%%` 在 Compose 的格式化器里不会转义（AGENTS.md 12.2）。
+            val landed = formatFileSize(flow.received)
+            text = when {
+                flow.percent == null -> landed
+                flow.total > 0 -> "${flow.percent}% · $landed / ${formatFileSize(flow.total)}"
+                else -> "${flow.percent}% · $landed"
+            }
+            bar = flow.percent?.div(100f)
+            showsBar = true
+        }
+        is ApkFlow.Installing -> {
+            text = flow.percent?.let { "${flow.stageLabel} · $it%" } ?: "${flow.stageLabel}…"
+            bar = flow.percent?.div(100f)
+            showsBar = true
+        }
+        is ApkFlow.Failed -> {
+            text = flow.text
+            color = scheme.error
+        }
+        is ApkFlow.Done -> text = "✓ ${flow.tag}"
+    }
+    Text(
+        text = text,
+        fontSize = 11.sp,
+        color = color,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    if (showsBar) {
+        Spacer(modifier = Modifier.height(6.dp))
+        // 与关于页同一根条（[FlProgressBar]）：`null` 是不确定进度，画那趟来回扫的动画而不是 0%。
+        FlProgressBar(progress = bar)
+    }
+}
+
+/**
+ * 安装失败那句话：`InstallAttempt.failure` 里已经是原文（`pm` 说的、运行时说的），照原样用，
+ * 只在这一句明显是"签名冲突"时补一句下一步。
+ *
+ * 签名冲突是**唯一**该补这一句的情况：装过 F-Droid 那份、或别的签名重打包的那份，`pm` 除了
+ * `INSTALL_FAILED_UPDATE_INCOMPATIBLE` 不会说别的，而人看到的只是一串大写常量。
+ */
+private fun installFailureText(failure: String): String {
+    val reason = failure.trim().ifEmpty { "安装没成功，但没拿到原因。" }
+    val upper = reason.uppercase()
+    return if ("UPDATE_INCOMPATIBLE" in upper || "SIGNATURE" in upper) {
+        "$reason\n已装过别的版本，先卸载再装。"
+    } else {
+        reason
     }
 }

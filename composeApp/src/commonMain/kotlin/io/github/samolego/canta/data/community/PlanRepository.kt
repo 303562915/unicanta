@@ -6,10 +6,12 @@ import io.github.samolego.canta.data.recommend.AirportDetail
 import io.github.samolego.canta.data.recommend.AirportRatingResult
 import io.github.samolego.canta.data.recommend.AirportSubscription
 import io.github.samolego.canta.data.recommend.AirportVoteResult
+import io.github.samolego.canta.data.recommend.ApkChannel
 import io.github.samolego.canta.data.recommend.CheckInResult
 import io.github.samolego.canta.data.recommend.CommunityAirport
 import io.github.samolego.canta.data.recommend.CrowdAirport
 import io.github.samolego.canta.data.recommend.CrowdPledgeResult
+import io.github.samolego.canta.data.recommend.GithubApk
 import io.github.samolego.canta.data.recommend.PointLedgerEntry
 import io.github.samolego.canta.data.recommend.PointOffer
 import io.github.samolego.canta.data.recommend.PointOrder
@@ -18,6 +20,9 @@ import io.github.samolego.canta.data.recommend.PointShelf
 import io.github.samolego.canta.data.recommend.PointsAccount
 import io.github.samolego.canta.data.recommend.SuggestedApp
 import io.github.samolego.canta.data.recommend.SuggestedAppVote
+import io.github.samolego.canta.data.recommend.githubOwnerOf
+import io.github.samolego.canta.data.recommend.githubRepoOf
+import io.github.samolego.canta.data.recommend.parseReleases
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.TelemetryConfig
 import io.github.samolego.canta.util.androidReleaseOf
@@ -56,6 +61,12 @@ private const val RPC_TIMEOUT_MS = 30_000L
 
 /** How long the preflight waits for any answer at all: a phone with no route must be told quickly. */
 private const val PROBE_TIMEOUT_MS = 6_000L
+
+/** GitHub 的 releases 接口最多等这么久：它只是列一份资产清单，不该比后端那趟还慢。 */
+private const val RELEASES_TIMEOUT_MS = 15_000L
+
+/** GitHub 对没有 User-Agent 的匿名请求直接回 403，所以这条必须有；仓库名沿用这个名字。 */
+private const val GITHUB_USER_AGENT = "UniCanta"
 
 /**
  * 离线快照的默认地址（两份）：`db-backup.yml` 每天导出的 `site/db/plans.json`。
@@ -2130,6 +2141,79 @@ class PlanRepository(
             needed = o["needed"]?.jsonPrimitive?.longOrNull?.toInt() ?: SuggestedApp.VOTES_NEEDED,
             shareNeeded = o["share"]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: SuggestedApp.SHARE_NEEDED,
         )
+    }
+
+    // ---------------------------------------------------------------- 推荐条目的 GitHub 直装包
+
+    /**
+     * 某个 GitHub 项目按 [channel] 挑出来的一个可直接安装的 APK；没有就是 null。
+     *
+     * 走 GitHub 的 REST API，**不走 [rpc]**：那边发的是 Supabase 的地址、带 apikey，这里要的是
+     * `api.github.com` 和 `Accept: application/vnd.github+json`。所以错误状态由这里自己写，
+     * 但规矩与 [rpc] 一致（答得上 = [lastFailureWasNetwork] 为 false）。
+     *
+     * 返回 null 的含义，调用方靠 [lastError] 分辨：
+     *   - 地址不是 `owner/repo`、仓库 404（开发版那条 404 才是仓库不存在，稳定版的 404 只是
+     *     "没有正式发布"）→ 有一句中文错误，页面可以原样读出来；
+     *   - 403 / 429 → 限流，换句「过几分钟再试」；
+     *   - 200 但没挑到资产（这条通道没有 release、或者 release 里没有安装包）→ **不写**
+     *     [lastError]：那不是故障，页面说「没有可直装的 APK」就够，不必编一个错误出来。
+     */
+    suspend fun githubApk(projectUrl: String, channel: ApkChannel): GithubApk? {
+        // 这一趟不发 rpc，两个错误字段是上一次调用留下来的；先清掉（见 markAnswered 的注释）。
+        markAnswered()
+        val owner = githubOwnerOf(projectUrl)
+        val repo = githubRepoOf(projectUrl)
+        // 认不出 `owner/repo` 就无从发起请求：和「404」是同一个结论，只是不必走一趟网络。
+        if (owner.isEmpty() || repo.isEmpty()) return null
+
+        // 两条通道打不同的端点，不是一个端点筛两遍：
+        //  - 稳定版走 `/releases/latest`。GitHub 保证这条**只**回最新的非预发布、非草稿的 release，
+        //    所以它不会被一个每夜发版的仓库用二十条预发布挤到后面去——用 `?per_page=N` 列表筛
+        //    `prerelease = false` 就会踩这个坑，热门仓库的正式版能被挤出前 N 条。
+        //  - 开发版反过来，列表里筛 `prerelease = true`，取最新的那条。
+        val base = "https://api.github.com/repos/$owner/$repo/releases"
+        val url = when (channel) {
+            ApkChannel.STABLE -> "$base/latest"
+            ApkChannel.DEVELOPMENT -> "$base?per_page=20"
+        }
+        val answered = runCatching {
+            withTimeoutOrNull(RELEASES_TIMEOUT_MS) {
+                val response = client.get(url) {
+                    // 没有 User-Agent 的匿名请求会被 GitHub 直接 403。
+                    header(HttpHeaders.UserAgent, GITHUB_USER_AGENT)
+                    header(HttpHeaders.Accept, "application/vnd.github+json")
+                }
+                response.status.value to response.bodyAsText()
+            }
+        }.getOrNull()
+        // 一句都没答上：没网、超时、被代理吞掉。与 rpc 的 Unreachable 同一种处理，但这里要多写
+        // 一句 lastError——[lastFailureWasNetwork] 是给 rpc 那套调用方看的约定，详情页只看 lastError，
+        // 只置标志位会让"没网"在页面上显示成"这个仓库没有可直装的 APK"。
+        if (answered == null) {
+            lastFailureWasNetwork = true
+            lastError = "连不上 GitHub（网络或代理），稍后再试"
+            return null
+        }
+        val (status, text) = answered
+        when {
+            // `/releases/latest` 在没有正式发布时就是 404。那是"这个仓库没有稳定版"，不是仓库不存在，
+            // 所以不写 lastError：页面说"没有可直装的 APK"就够了。
+            status == 404 && channel == ApkChannel.STABLE -> return null
+            status == 404 -> {
+                lastError = "这个仓库在 GitHub 上查不到（可能已改名或没有 Release）"
+                return null
+            }
+            status == 403 || status == 429 -> {
+                lastError = "GitHub 限流了（匿名每小时 60 次），过几分钟再试"
+                return null
+            }
+            status !in 200..299 -> {
+                lastError = "GitHub 回了 HTTP $status"
+                return null
+            }
+        }
+        return parseReleases(text, channel)
     }
 
     // ---------------------------------------------------------------- 机场（订阅分享 + 投票 + 打分）

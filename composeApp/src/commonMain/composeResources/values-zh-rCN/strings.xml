@@ -586,7 +586,7 @@
     <string name="recommend_details">查看 %1$s 的详情</string>
     <string name="recommend_close">关闭</string>
     <string name="recommend_open_browser">在浏览器打开</string>
-    <string name="recommend_detail_hint">这个按钮会在浏览器里打开项目主页。Canta 只存链接，不会从这里装任何东西。</string>
+    <string name="recommend_detail_hint">下面的下载按钮会从这个项目的 GitHub 取最新 APK 直接装到这台手机上；「在浏览器打开」只打开项目主页。</string>
     <string name="recommend_switch_grid">切换成网格排列</string>
     <string name="recommend_switch_list">切换成列表排列</string>
     <string name="recommend_tab_list">应用推荐</string>
@@ -604,6 +604,17 @@
     <string name="recommend_detail_loading">正在读取…</string>
     <string name="recommend_detail_missing">这条推荐没找到。可能已经从列表里下掉了。</string>
     <string name="recommend_detail_back">返回列表</string>
+    <string name="recommend_apk_stable">稳定版</string>
+    <string name="recommend_apk_dev">开发版</string>
+    <string name="recommend_apk_prerelease">预发布</string>
+    <string name="recommend_apk_download">下载并安装</string>
+    <string name="recommend_apk_looking">查询中…</string>
+    <string name="recommend_apk_none">这个仓库没有可直接安装的 APK 附件</string>
+    <string name="recommend_apk_stage_preparing">准备</string>
+    <string name="recommend_apk_stage_staging">推送到临时目录</string>
+    <string name="recommend_apk_stage_installing">安装中</string>
+    <string name="recommend_apk_stage_root">用 root 安装</string>
+    <string name="recommend_apk_stage_pushing">推送安装包</string>
     <string name="comment_section_title">评论</string>
     <string name="airport_detail_title">机场详情</string>
     <string name="airport_detail_loading">正在读取机场…</string>

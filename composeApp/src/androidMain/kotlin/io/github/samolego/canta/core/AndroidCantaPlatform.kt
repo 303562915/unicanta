@@ -1536,6 +1536,52 @@ class AndroidCantaPlatform(
         }
 
     /**
+     * 装一个第三方的 APK（社区推荐页直装开源应用），走与 [installUpdate] 完全相同的四条通道。
+     *
+     * 与自更新只有两处不同，都在这里说清：
+     *
+     *  1. `allowForeign = true`：不校验包名 —— 第三方应用的包名当然不是本应用，那段校验本来防的
+     *     是"debug 版把自己装成第二个应用"，对别人的包没有意义；
+     *  2. 不做 [wasReplacedSince] 那段补充判断：它查的是**本应用**的 `lastUpdateTime`，第三方装
+     *     上与否跟这个值毫无关系，套上去会把"没装上"报成"装上了"。
+     *
+     * 成功之后本地这份包就没用了：删掉 [path] 与下载器留下的 `path.part`；失败保留，用户点重试
+     * 不必重新下载。删除失败只记日志，不改变返回值。
+     */
+    override suspend fun installApk(
+        path: String,
+        onStage: (InstallStage, Int) -> Unit,
+    ): InstallAttempt =
+        // 与自更新同一把锁：`pm install` 一次只能有一个，两条路同时跑会抢同一个 /data/local/tmp 暂存名。
+        updateInstall.withLock {
+            LogUtils.i(LogUtils.UPDATE_TAG, "开始安装第三方 APK：$path")
+            onStage(InstallStage.PREPARING, INSTALL_PROGRESS_UNKNOWN)
+            val attempt = installUpdateLocked(path, onStage, allowForeign = true)
+            if (attempt.succeeded) {
+                removeInstalledApk(path)
+            } else {
+                LogUtils.w(LogUtils.UPDATE_TAG, "第三方 APK 没装上，包留着可重试：${attempt.failure}")
+            }
+            attempt
+        }
+
+    /**
+     * 装好之后删掉本地那份包和它的 `.part` 残留。
+     *
+     * [installUpdateLocked] 在每条成功通道上已经删过包本身一次，所以这里通常只剩 `.part`（下载
+     * 中断留下的那份）。先 `exists()` 再删，是为了不把"本来就没了"记成删除失败；真删不掉只写一句
+     * 日志 —— 装上了就是装上了，不该因为留了一个几十 MB 的死包把结果改报成失败。
+     */
+    private fun removeInstalledApk(path: String) {
+        for (leftover in listOf(File(path), File("$path.part"))) {
+            if (!leftover.exists()) continue
+            if (!leftover.delete()) {
+                LogUtils.w(LogUtils.UPDATE_TAG, "装上了但删不掉安装包：${leftover.absolutePath}")
+            }
+        }
+    }
+
+    /**
      * Whether this package was updated at or after [since], epoch milliseconds.
      *
      * A two-second margin: `lastUpdateTime` comes from the package manager's own clock and can be
@@ -1546,10 +1592,18 @@ class AndroidCantaPlatform(
         context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime >= since - 2_000L
     }.getOrDefault(false)
 
-    /** The body of [installUpdate]; only ever runs while [updateInstall] is held. */
+    /**
+     * The body of [installUpdate] and [installApk]; only ever runs while [updateInstall] is held.
+     *
+     * [allowForeign] = true 意思是「这个包是别人的应用」：跳过「包名必须是本应用」那一段，并且不给
+     * `pm install` 传 `-d`（理由见 [pmInstallArgs]）。其余每一步 —— 四条通道、逐通道报告、判断
+     * "运行时没就绪"还是"这个包装不上"、装上后删本地那份包 —— 两种安装完全一样，所以自更新那条路
+     * 的行为一个字都不变。
+     */
     private suspend fun installUpdateLocked(
         path: String,
         onStage: (InstallStage, Int) -> Unit,
+        allowForeign: Boolean = false,
     ): InstallAttempt = withContext(Dispatchers.IO) {
         val file = File(path)
         if (!file.exists()) return@withContext InstallAttempt.refused("安装包不见了：$path")
@@ -1557,13 +1611,18 @@ class AndroidCantaPlatform(
         // A debug install downloads the same release APK, and `pm install` would happily put that
         // second copy next to this one under its own package name — a second Canta, not an update.
         // Refused with a sentence that says exactly that.
-        val archiveName = runCatching {
-            context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)?.packageName
-        }.getOrNull()
-        if (archiveName != null && archiveName != context.packageName) {
-            return@withContext InstallAttempt.refused(
-                "这个安装包的包名是 $archiveName，当前应用是 ${context.packageName}，它不会覆盖安装",
-            )
+        //
+        // 第三方安装跳过这一段：社区推荐页装的本来就是别人的应用，包名必然不等于本应用，照自更新的
+        // 规则判断只会得到一句「它不会覆盖安装」。连读到包名那一步也一起跳过，省一次解包。
+        if (!allowForeign) {
+            val archiveName = runCatching {
+                context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)?.packageName
+            }.getOrNull()
+            if (archiveName != null && archiveName != context.packageName) {
+                return@withContext InstallAttempt.refused(
+                    "这个安装包的包名是 $archiveName，当前应用是 ${context.packageName}，它不会覆盖安装",
+                )
+            }
         }
 
         // Every home the APK is offered to `pm` through, cheapest first, plus the root shell as the
@@ -1656,6 +1715,7 @@ class AndroidCantaPlatform(
                             source = stagedPath,
                             expectedBytes = file.length(),
                             onStage = onStage,
+                            allowForeign = allowForeign,
                         )
                     }
                     if (copied) {
@@ -1666,7 +1726,7 @@ class AndroidCantaPlatform(
 
                     // 2) MediaStore 写不进去（没有 Download 权限 / 存储不可写）、或 shell 读不到
                     //    公共目录时退回 base64 分块推送：慢，但只要有 Shizuku 就能成。
-                    if (tryChannel("Shizuku·临时目录（推送）") { installViaTmp(file, onStage) }) {
+                    if (tryChannel("Shizuku·临时目录（推送）") { installViaTmp(file, onStage, allowForeign) }) {
                         announceSuccess("Shizuku·临时目录（推送）")
                         file.delete()
                         return@withContext InstallAttempt.Success
@@ -1677,7 +1737,7 @@ class AndroidCantaPlatform(
                     //    留原文即可。
                     if (tryChannel("Shizuku·应用目录", quiet = true) {
                             onStage(InstallStage.INSTALLING, INSTALL_PROGRESS_UNKNOWN)
-                            runInstall(file.absolutePath)
+                            runInstall(file.absolutePath, allowForeign)
                         }) {
                         announceSuccess("Shizuku·应用目录")
                         file.delete()
@@ -1685,7 +1745,7 @@ class AndroidCantaPlatform(
                     }
                     if (stagedPath != null && tryChannel("Shizuku·下载目录", quiet = true) {
                             onStage(InstallStage.INSTALLING, INSTALL_PROGRESS_UNKNOWN)
-                            runInstall(stagedPath)
+                            runInstall(stagedPath, allowForeign)
                         }) {
                         announceSuccess("Shizuku·下载目录")
                         file.delete()
@@ -1700,7 +1760,7 @@ class AndroidCantaPlatform(
                 // Q 之前没有 scoped storage，`pm` 直接读得到应用目录：那条最快的路先走。
                 if (tryChannel("Shizuku·应用目录") {
                         onStage(InstallStage.INSTALLING, INSTALL_PROGRESS_UNKNOWN)
-                        runInstall(file.absolutePath)
+                        runInstall(file.absolutePath, allowForeign)
                     }) {
                     announceSuccess("Shizuku·应用目录")
                     file.delete()
@@ -1716,7 +1776,7 @@ class AndroidCantaPlatform(
                     val (stagedPath, stagedUri) = staged
                     val installed = tryChannel("Shizuku·下载目录") {
                         onStage(InstallStage.INSTALLING, INSTALL_PROGRESS_UNKNOWN)
-                        runInstall(stagedPath)
+                        runInstall(stagedPath, allowForeign)
                     }
                     runCatching { stagedUri?.let { context.contentResolver.delete(it, null, null) } }
                     if (installed) {
@@ -1727,7 +1787,7 @@ class AndroidCantaPlatform(
                 }
 
                 // The chunked push to /data/local/tmp is the path that works wherever Shizuku does.
-                if (tryChannel("Shizuku·临时目录") { installViaTmp(file, onStage) }) {
+                if (tryChannel("Shizuku·临时目录") { installViaTmp(file, onStage, allowForeign) }) {
                     announceSuccess("Shizuku·临时目录")
                     file.delete()
                     return@withContext InstallAttempt.Success
@@ -1753,7 +1813,7 @@ class AndroidCantaPlatform(
         } else if (attempts.values.any { looksLikeAccessProblem(it) }) {
             if (tryChannel("root") {
                     onStage(InstallStage.ROOT, INSTALL_PROGRESS_UNKNOWN)
-                    installAsRoot(file.absolutePath)
+                    installAsRoot(file.absolutePath, allowForeign)
                 }) {
                 announceSuccess("root")
                 file.delete()
@@ -1846,8 +1906,11 @@ class AndroidCantaPlatform(
      * otherwise hold the install open forever, and "安装中" that never ends is exactly the report
      * this whole path exists to stop.
      */
-    private suspend fun installAsRoot(path: String): String? = withContext(Dispatchers.IO) {
-        val direct = runRootInstall(path)
+    private suspend fun installAsRoot(
+        path: String,
+        allowForeign: Boolean,
+    ): String? = withContext(Dispatchers.IO) {
+        val direct = runRootInstall(path, allowForeign)
         if (direct == null) return@withContext null
         val staged = copyIntoCache(File(path)) ?: return@withContext direct
         try {
@@ -1859,17 +1922,17 @@ class AndroidCantaPlatform(
                 val why = (copied.stdout + copied.stderr).trim().take(200)
                 return@withContext "$direct\nroot 也读不到这个包：${why.ifBlank { "cp 退出码 ${copied.exitCode}" }}"
             }
-            runRootInstall(ROOT_TMP_APK)
+            runRootInstall(ROOT_TMP_APK, allowForeign)
         } finally {
             staged.delete()
             runCatching { RootShell.session.run("rm -f '$ROOT_TMP_APK'") }
         }
     }
 
-    /** One root `pm install -r -d` of [where]; null on success, otherwise what root printed. */
-    private suspend fun runRootInstall(where: String): String? {
+    /** One root `pm install` of [where]; null on success, otherwise what root printed. */
+    private suspend fun runRootInstall(where: String, allowForeign: Boolean): String? {
         val result = RootShell.session.run(
-            "pm install -r -d ${shellQuote(where)}",
+            pmInstallArgs(where, allowForeign),
             timeoutMs = ROOT_INSTALL_TIMEOUT_MILLIS,
         )
         if (result.exitCode == 0 && !result.stdout.contains("Failure", ignoreCase = true)) return null
@@ -1888,9 +1951,24 @@ class AndroidCantaPlatform(
         copy
     }.getOrNull()
 
-    /** One `pm install -r -d` of [where]; null on success, otherwise the output that explains it. */
-    private suspend fun runInstall(where: String): String? {
-        val result = shell.run("pm install -r -d ${shellQuote(where)}", timeoutMs = PM_INSTALL_TIMEOUT_MILLIS)
+    /**
+     * The `pm install` command line for [where].
+     *
+     * `-r` 换掉已装的同包名版本并保留数据，两种安装都要。`-d` 允许 versionCode 降级，**只有自更新
+     * 需要它**（debug 版的 versionCode 比发布版低，不给 `-d` 就装不上）；第三方安装带上它，等于允许把
+     * 用户手机上**更新的**那份（商店或 F-Droid 装的）换成社区里这份旧的 —— 那是对别人的应用动手，
+     * 所以只传 `-r`：真要降级时 `pm` 会回一句 `INSTALL_FAILED_VERSION_DOWNGRADE`，用户看得懂。
+     */
+    private fun pmInstallArgs(where: String, allowForeign: Boolean): String =
+        if (allowForeign) {
+            "pm install -r ${shellQuote(where)}"
+        } else {
+            "pm install -r -d ${shellQuote(where)}"
+        }
+
+    /** One `pm install` of [where]; null on success, otherwise the output that explains it. */
+    private suspend fun runInstall(where: String, allowForeign: Boolean): String? {
+        val result = shell.run(pmInstallArgs(where, allowForeign), timeoutMs = PM_INSTALL_TIMEOUT_MILLIS)
         if (result.ok && !result.output.contains("Failure", ignoreCase = true)) return null
         return refusalText(result, "pm install 没有输出")
     }
@@ -1980,6 +2058,7 @@ class AndroidCantaPlatform(
         source: String,
         expectedBytes: Long,
         onStage: (InstallStage, Int) -> Unit,
+        allowForeign: Boolean,
     ): String? {
         val target = "/data/local/tmp/.canta-update.apk"
         val prepared = shell.run("rm -f '$target'")
@@ -1994,7 +2073,7 @@ class AndroidCantaPlatform(
             shell.run("rm -f '$target'")
             return "复制到 /data/local/tmp 失败：${refusalText(copy, "没有输出").take(200)}"
         }
-        val failure = runInstall(target)
+        val failure = runInstall(target, allowForeign)
         shell.run("rm -f '$target'")
         return failure
     }
@@ -2005,7 +2084,11 @@ class AndroidCantaPlatform(
      * legal `sh -c` script; the pushed byte count is verified before `pm install` runs, and both
      * temporaries are removed afterwards whatever the outcome.
      */
-    private suspend fun installViaTmp(file: File, onStage: (InstallStage, Int) -> Unit): String? {
+    private suspend fun installViaTmp(
+        file: File,
+        onStage: (InstallStage, Int) -> Unit,
+        allowForeign: Boolean,
+    ): String? {
         val base = "/data/local/tmp/.canta-update"
         val prepared = shell.run("rm -f '$base.b64' '$base.apk'")
         // Nothing to push into if the shell is not there: say that, instead of allocating a
@@ -2036,7 +2119,7 @@ class AndroidCantaPlatform(
             shell.run("rm -f '$base.b64' '$base.apk'")
             return "暂存的 APK 校验失败：${refusalText(verify, "没有输出").take(200)}"
         }
-        val failure = runInstall("$base.apk")
+        val failure = runInstall("$base.apk", allowForeign)
         shell.run("rm -f '$base.apk'")
         return failure
     }

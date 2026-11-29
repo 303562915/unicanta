@@ -253,6 +253,17 @@ interface CantaPlatform {
     ): InstallAttempt = InstallAttempt.refused("this build cannot install updates")
 
     /**
+     * 安装磁盘上的任意 APK —— 社区推荐页直装第三方开源应用用这条，走与自更新相同的四条通道。
+     *
+     * 与 [installUpdate] 的区别只有一处：不检查包名是不是本应用，所以不会把"装别人的应用"当成
+     * "更新失败"。装成功之后由实现方删除这个安装包；失败时保留，用户点重试不必重新下载。
+     */
+    suspend fun installApk(
+        path: String,
+        onStage: (InstallStage, Int) -> Unit = { _, _ -> },
+    ): InstallAttempt = InstallAttempt.refused("this build cannot install apks")
+
+    /**
      * Hands the APK at [path] to the system package installer through a content:// URI the
      * installer is granted read access to — the path-agnostic way to install, used when the
      * privileged `pm install` cannot read any location the app can write (scoped storage hides

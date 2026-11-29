@@ -182,3 +182,7 @@ private fun isBareProjectPath(text: String): Boolean {
     val first = text.substringBefore('/')
     return text.contains('/') && first.isNotEmpty() && !first.contains('.')
 }
+
+/** `repo` of a GitHub project page: the second half the releases API needs. */
+fun githubRepoOf(url: String): String =
+    GITHUB_PROJECT.matchEntire(url.trim())?.groupValues?.getOrNull(2).orEmpty()
