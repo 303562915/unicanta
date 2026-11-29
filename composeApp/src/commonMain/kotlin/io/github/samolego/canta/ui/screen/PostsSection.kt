@@ -8079,6 +8079,7 @@ private fun BoostRow(
  * 不会出现"看着写了 30 字、发出去只剩 16 字"。
  */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun BoostDialog(
     busy: Boolean,
     onDismiss: () -> Unit,

@@ -418,6 +418,13 @@ class PostStore(private val rpc: CommunityRpc) {
             createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             // 引用关系：老后端的回答里没有这两个键，`?.` 一路落空 → 0L / ""，按"不是回复"画。
             // `reply_to_id` 后端发的是 null（没引用）或数字，`longOrNull` 都接得住，null 也退回 0L。
+            replyToId = o["reply_to_id"]?.jsonPrimitive?.longOrNull ?: 0L,
+            // 名字是后端从被引用的那一楼抄下来的（见 `20261127200000_post_reply_to.sql`），
+            // 客户端不用再自己去列表里查一遍。
+            replyToAuthor = o["reply_to_author"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+        )
+    }
+
     /** 一条 boost。字段缺了就退回默认值，理由同 [parseComment]。 */
     private fun parseBoost(element: JsonElement): PostBoost {
         val o = element.jsonObject
