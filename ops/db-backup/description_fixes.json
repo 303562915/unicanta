@@ -264,6 +264,30 @@
   "pkg": "com.vivo.agent"
  },
  {
+  "agrees": 1,
+  "applied": false,
+  "author": "paeufh",
+  "author_id": "16471",
+  "body": "系统日志、CHR故障事件(Wi-Fi/蓝牙/GPS/通话/ modem/电池等)、已安装应用列表与各应用使用时长、设备UDID与SN、CellID与精确位置、通话次数与时长。日志写在/data/log/、/data/log/ \nLogService/、/data/log/hiview_temp/等目录。",
+  "created_at": "2026-11-29T17:55:28.407661+00:00",
+  "disagrees": 0,
+  "id": 31,
+  "note": "",
+  "pkg": "com.hihonor.hiview"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
+  "author": "paeufh",
+  "author_id": "16471",
+  "body": "把HiView收集的日志打包成zip，通过HTTPS上传到荣耀云(中国区日志服务器\nlogservice-drcn.dt.hihonorcloud.com,配置服务\nconfigserver-drcn.platform.hihonorcloud.com) 上传前先向服务器查询上传地址与上传信息，请求带HMAC-SHA256签名。按包内隐私声明，数据于中国境内服务器，留存2年(器件相关日志5 年)。",
+  "created_at": "2026-11-29T17:57:49.443312+00:00",
+  "disagrees": 0,
+  "id": 32,
+  "note": "",
+  "pkg": "com.hihonor.hiviewtunnel"
+ },
+ {
   "agrees": 10,
   "applied": false,
   "author": "#10239",
