@@ -3144,12 +3144,14 @@ private fun PostCard(
                 // `Border.all` 的"描边占盒内"口径一致，见 `post_header_section.dart:334-345`）。
                 val stroke = 1.5.dp.toPx()
                 val radius = 4.dp.toPx() - stroke / 2f
-                // 位置：右上角，落在卡片右侧 12dp 内边距那条沟里（点的右缘离卡边 2dp），
-                // 所以它永远压不到标题文字；纵向对齐标题**首行**的中线 = 顶内边距 10dp
-                // + 首行行高 19.5sp 的一半（标题的 `lineHeight = 19.5.sp`）。
+                // 位置：右上角，落在卡片右侧 12dp 内边距那条沟里，但**往里收**一点 ——
+                // 点中心距右边 16dp，于是右缘离卡边 12dp（正好压在内边距线上）。
+                // 上一版是 6dp（右缘离卡边 2dp），贴着圆角，看着像顶到屏幕边上去。
+                // 纵向对齐标题**首行**的中线 = 顶内边距 10dp + 首行行高 22sp 的一半
+                // （标题现在是 16sp / 22sp，旧值 19.5 是上一版 15sp 的遗留）。
                 val center = Offset(
-                    x = size.width - 6.dp.toPx(),
-                    y = 10.dp.toPx() + 19.5.sp.toPx() / 2f,
+                    x = size.width - 16.dp.toPx(),
+                    y = 10.dp.toPx() + 22.sp.toPx() / 2f,
                 )
                 drawCircle(color = scheme.primary, radius = radius, center = center)
                 // 描边用 `surface`（`post_header_section.dart:340-343` 的
