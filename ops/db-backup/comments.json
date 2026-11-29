@@ -6204,6 +6204,66 @@
   "target": "com.oplus.sauhelper"
  },
  {
+  "author": "M1111",
+  "author_id": "16498",
+  "body": "这个冒险版仅适合年轻人自己折腾尝试，不建议给家里什么都不懂的长辈卸载这么多，尤其是不在家的年轻人，亲戚也不懂操作。出了问题只能找懂操作的熟人，或者跑手机维修店远程指导。",
+  "created_at": "2026-11-29T04:54:03.17296+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 863,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "585"
+ },
+ {
+  "author": "老虎哥",
+  "author_id": "16540",
+  "body": "这就是个普通的第三方应用，有其他的可以替代。",
+  "created_at": "2026-11-29T04:54:21.59128+00:00",
+  "device_model": "Redmi Pad SE",
+  "id": 864,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 2.0.209",
+  "target": "io.github.samolego.canta"
+ },
+ {
+  "author": "耄耋大王",
+  "author_id": "12675",
+  "body": "删了会异常发热，能接受的可以删",
+  "created_at": "2026-11-29T04:55:28.818862+00:00",
+  "device_model": "REDMI K80 Ultra",
+  "id": 865,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.miui.analytics"
+ },
+ {
+  "author": "M1111",
+  "author_id": "16498",
+  "body": "之前OS3出现过接打电话声音卡顿和听不到声音问题，恢复运营商服务、RegService、HyperPhone 跟运营商和手机通话相关的应用，重启手机就好了。",
+  "created_at": "2026-11-29T04:56:16.430106+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 866,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "585"
+ },
+ {
+  "author": "M1111",
+  "author_id": "16498",
+  "body": "卸载的应用基本上都是scene进程列表看到有后台占用的，那些默认安卓图标的，看不到后台进程的，没有去卸载。卸载的目标是在不影响主力日用的前提下，适当的精简不需要的功能应用，节省出1～2G内存，减少后台内存占用和后台耗电。",
+  "created_at": "2026-11-29T05:00:33.9868+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 867,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "585"
+ },
+ {
   "author": "听风说你",
   "author_id": "10049",
   "body": "我之前是澎湃3的时候测试的，因为看到酷安有人说这个卸载会导致关联启动增加息屏功耗的问题，你可以自己复测一下看看现在澎湃4还会不会这样，至于关联启动的APP名字我也记不住啊，小米一堆乱七八糟英文字母的软件，而且有的是搜不到的那种",
