@@ -239,7 +239,7 @@
  },
  {
   "agree": 45,
-  "applied": false,
+  "applied": true,
   "author": "magiclex",
   "author_id": "12045",
   "category": "tools",

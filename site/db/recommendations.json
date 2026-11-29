@@ -98,6 +98,20 @@
   "url": "https://github.com/gkd-kit/gkd"
  },
  {
+  "agrees": 45,
+  "applied": true,
+  "author": "magiclex",
+  "author_id": "12045",
+  "category": "tools",
+  "created_at": "2026-11-24T13:00:18.679829+00:00",
+  "disagrees": 0,
+  "id": 25,
+  "license": "",
+  "name": "InstallerX-Revived",
+  "summary": "一款应用安装程序",
+  "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
+ },
+ {
   "agrees": 43,
   "applied": true,
   "author": "开发者",
@@ -180,20 +194,6 @@
   "name": "AppOpsNext",
   "summary": "系统App权限控制管理应用",
   "url": "https://github.com/1zumiii/AppOpsNext"
- },
- {
-  "agrees": 45,
-  "applied": false,
-  "author": "magiclex",
-  "author_id": "12045",
-  "category": "tools",
-  "created_at": "2026-11-24T13:00:18.679829+00:00",
-  "disagrees": 0,
-  "id": 25,
-  "license": "",
-  "name": "InstallerX-Revived",
-  "summary": "一款应用安装程序",
-  "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
   "agrees": 45,
