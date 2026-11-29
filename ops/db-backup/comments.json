@@ -144,18 +144,6 @@
   "target": "com.xiaomi.macro"
  },
  {
-  "author": "西瓜太好吃了",
-  "author_id": "10148",
-  "body": "卸了这个主题会卡一下",
-  "created_at": "2026-11-22T11:50:31.608832+00:00",
-  "device_model": "Xiaomi 17 Pro Max",
-  "id": 112,
-  "kind": "app",
-  "parent_id": null,
-  "system_name": "HyperOS 4",
-  "target": "com.miui.systemAdSolution"
- },
- {
   "author": "开发者",
   "author_id": "10003",
   "body": "也能卸载吧[安排]",
