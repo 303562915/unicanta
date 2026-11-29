@@ -36,8 +36,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
@@ -6166,16 +6167,37 @@ private fun FloorProgressTrack(
             // 条还没到 alpha 1（首屏 / 没有列表）时整块不挂手势 —— 看不见的东西不该吃点击。
             .then(
                 if (trackAlpha > 0.01f && total > 1) {
-                    // 键只用 `total`：点击换算要读它，而它在一次滚动里不变，
+                    // 键只用 `total`：换算要读它，而它在一次滚动里不变，
                     // 所以这个 pointerInput 不会跟着滚动重建。
+                    //
+                    // **按下就跳、按住拖动跟着走**（照 fluxdo `topic_reading_rail.dart:86-91`
+                    // 的 `_commit`）：只挂 `detectTapGestures` 时，手指按住往上拖是没有任何反应的，
+                    // 而这根轨道的用法就是"按住往下撸"，没人会一格一格点。
+                    // 用 `awaitEachGesture` 自己处理按下与移动，而不是两个 `detect*` 叠在一起：
+                    // 两个手势检测器会互相抢第一个事件，轻点就失效了。
                     Modifier.pointerInput(total) {
-                        detectTapGestures { offset ->
+                        var lastTarget = -1
+                        fun jumpTo(y: Float) {
                             val height = size.height.toFloat().coerceAtLeast(1f)
-                            val fraction = (offset.y / height).coerceIn(0f, 1f)
-                            val target = (fraction * (total - 1))
-                                .roundToInt()
-                                .coerceIn(0, total - 1)
-                            scope.launch { listState.animateScrollToItem(target) }
+                            val fraction = (y / height).coerceIn(0f, 1f)
+                            val target = (fraction * (total - 1)).roundToInt().coerceIn(0, total - 1)
+                            // 同一格不重复滚：拖动过程中每帧都会走到这里，重复发同一个目标
+                            // 只会让列表反复对齐、抖成一条。
+                            if (target == lastTarget) return
+                            lastTarget = target
+                            scope.launch { listState.scrollToItem(target) }
+                        }
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            jumpTo(down.position.y)
+                            down.consume()
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) break
+                                jumpTo(change.position.y)
+                                change.consume()
+                            }
                         }
                     }
                 } else {
