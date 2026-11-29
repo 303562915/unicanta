@@ -2181,6 +2181,10 @@ class PlanRepository(
      * [abis] 是这台设备的 ABI（最优先的在前，Android 上就是 `Build.SUPPORTED_ABIS`）：
      * 挑包要用它排除装不上的架构，界面上那句"为你选的 arm64-v8a 包"也来自同一个判断。
      * 留空表示调用方不知道（桌面 / 网页 / 测试），那时按资产名猜档位，不会因为缺这个参数少挑出一个包。
+     *
+     * 回来的 [GithubApk] 除了"挑中的那一个"，还带 [GithubApk.assets]：这条 release 里全部可下载
+     * APK，本机能装的在前，第一条恒等于挑中的那个。缓存存的就是这个对象本身，清单跟着一起命中，
+     * 不必为了让详情页列出所有架构再跑一趟 GitHub（匿名额度每小时只有 60 次）。
      */
     suspend fun githubApk(
         projectUrl: String,

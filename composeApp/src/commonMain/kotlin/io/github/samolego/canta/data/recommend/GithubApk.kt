@@ -11,6 +11,21 @@ import kotlinx.serialization.json.longOrNull
 /** 用户能选的发布通道。 */
 enum class ApkChannel { STABLE, DEVELOPMENT }
 
+/**
+ * 一条 release 里的一个可下载 APK。
+ *
+ * [abi] 是能直接显示给用户看的架构标签：`arm64-v8a` / `armeabi-v7a` / `x86_64` / `x86` /
+ * `universal` / 空串（认不出来）。[compatible] 是"这台设备的架构装得上它"——universal 与
+ * 没有架构标记的包都算装得上。
+ */
+data class GithubAsset(
+    val name: String,
+    val size: Long,
+    val downloadUrl: String,
+    val abi: String,
+    val compatible: Boolean,
+)
+
 /** 从某个 GitHub 仓库的 releases 里挑出来的一条可选安装包。 */
 data class GithubApk(
     val tag: String,
@@ -28,6 +43,12 @@ data class GithubApk(
      * 才知道挑错了（见 [abiOf]）。
      */
     val abi: String = "",
+    /**
+     * 这条 release 里的全部可下载 APK，**按"这台设备优先"排好序**：本机能装的在前（顺序与
+     * [pickApkAsset] 的档位一致），装不上的在后。空表表示调用方没要（老调用点）或这条 release
+     * 一个 APK 都没有。
+     */
+    val assets: List<GithubAsset> = emptyList(),
 )
 
 /**
@@ -71,7 +92,7 @@ private val NOT_AN_APK = listOf("sources", "symbols", "mapping", ".sha256", ".as
 private val ABI_MARKERS: List<Pair<String, List<String>>> = listOf(
     "arm64-v8a" to listOf("arm64-v8a", "arm64"),
     "armeabi-v7a" to listOf("armeabi-v7a", "armv7", "armeabi"),
-    "x86_64" to listOf("x86_64"),
+    "x86_64" to listOf("x86_64", "amd64", "x64"),
     "x86" to listOf("x86"),
 )
 
@@ -212,7 +233,9 @@ private fun apkFrom(release: JsonObject, abis: List<String>): GithubApk? {
     val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
     if (tag.isEmpty()) return null
     val assets = (release["assets"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
-    val index = pickApkAsset(assetNames(release), abis) ?: return null
+    // 名称与大小只解析一次：挑包与列清单用的是同一份，索引才对得上（见 [assetNames]）。
+    val names = assetNames(release)
+    val index = pickApkAsset(names, abis) ?: return null
     val asset = assets.getOrNull(index) ?: return null
     val assetName = asset["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
     val downloadUrl = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull.orEmpty()
@@ -226,6 +249,8 @@ private fun apkFrom(release: JsonObject, abis: List<String>): GithubApk? {
         prerelease = release["prerelease"]?.jsonPrimitive?.booleanOrNull == true,
         // 与挑包时同一个判断（见 [abiOf]）：界面说"为你选的 X 包"时不会和实际挑的包打架。
         abi = abiOf(assetName),
+        // 同一条 release 的完整清单（本机能装的在前）：详情页据此逐条列出来让人自己选。
+        assets = githubAssetsOf(assets, abis),
     )
 }
 
@@ -233,6 +258,51 @@ private fun apkFrom(release: JsonObject, abis: List<String>): GithubApk? {
 private fun hasAnyApk(release: JsonObject): Boolean = assetNames(release).any { (name, _) ->
     val lower = name.lowercase()
     lower.endsWith(".apk") && NOT_AN_APK.none { lower.contains(it) }
+}
+
+/**
+ * 把这条 release 里的**全部**可下载 APK 列成 [GithubAsset]，次序就是界面该给人看的次序。
+ *
+ * 三个判断一律复用挑包那几个私有函数（[abiOf] / [runsOnAssetAbi] / [abiRank] / [apkRank]），
+ * 不另写一套：界面"推荐"的包与实际挑中的包必须是同一个，两处各判一遍迟早打架。
+ *
+ * 次序：
+ *   1. 本机能装的在前（[GithubAsset.compatible]）——装不上的排在后面仍然列出，让人看得见"这个
+ *      release 到底发了哪些架构"，而不是只有一条"都不适配"；
+ *   2. 本机能装的之内按 [abiRank] 升序（`abis` 为空时按 [apkRank]），档位定义见 [pickApkAsset]；
+ *   3. 同档按大小降序：完整包在前，split APK 的分支在后。
+ *
+ * 于是第一条恒等于 [pickApkAsset] 在这个资产表上选中的那一个：`pickApkAsset` 是在"装得上的"
+ * 那些里取（`abiRank`, 大小降序）的最小值，而这里的可装分组用的正是同一个键。
+ */
+private fun githubAssetsOf(assets: List<JsonObject>, abis: List<String>): List<GithubAsset> {
+    // 与 [pickApkAsset] 里的同名局部函数逐字一致：`.apk` 结尾且不是源码包/校验文件那一类。
+    fun installable(name: String): Boolean {
+        val lower = name.lowercase()
+        return lower.endsWith(".apk") && NOT_AN_APK.none { lower.contains(it) }
+    }
+    val supported = abis.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+    // `abis` 为空表示平台不知道架构（桌面 / 网页 / 测试），那时与 [pickApkAsset] 一样退回纯名称档位。
+    fun rankOf(name: String): Int = if (supported.isEmpty()) apkRank(name) else abiRank(name, supported)
+    return assets.mapNotNull { asset ->
+        val name = asset["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        if (!installable(name)) return@mapNotNull null
+        // 没有下载地址的条目点了也没反应，与挑包时一样直接跳过。
+        val url = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        if (url.isBlank()) return@mapNotNull null
+        GithubAsset(
+            name = name,
+            size = asset["size"]?.jsonPrimitive?.longOrNull ?: 0L,
+            downloadUrl = url,
+            abi = abiOf(name),
+            compatible = supported.isEmpty() || runsOnAssetAbi(name.lowercase(), supported),
+        )
+    }.sortedWith(
+        // 0 = 本机能装，1 = 装不上：装得上的整体在前，档位只在各自组内比较。
+        compareBy<GithubAsset> { if (it.compatible) 0 else 1 }
+            .thenBy { rankOf(it.name) }
+            .thenByDescending { it.size },
+    )
 }
 
 /**

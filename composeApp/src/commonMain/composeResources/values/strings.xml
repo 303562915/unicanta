@@ -695,6 +695,10 @@
     <string name="recommend_apk_plan_downgrade">Downgrade %1$s → %2$s (may be rejected)</string>
     <string name="recommend_apk_open">Open</string>
     <string name="recommend_apk_open_failed">Failed to open: this app has no launchable entry</string>
+    <string name="recommend_apk_assets_hint">The build that fits this device is picked for you — tap another one to change it.</string>
+    <string name="recommend_apk_asset_compatible">fits this device</string>
+    <string name="recommend_apk_assets_more">%1$d more assets — see the release page</string>
+    <string name="recommend_apk_confirm_download">Download this one</string>
     <string name="comment_section_title">Comments</string>
     <string name="airport_detail_title">Airport</string>
     <string name="airport_detail_loading">Reading the airport…</string>
