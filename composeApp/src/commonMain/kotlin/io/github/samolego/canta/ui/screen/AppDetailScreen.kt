@@ -83,9 +83,12 @@ import io.github.samolego.canta.data.community.AppNoteStore
 import io.github.samolego.canta.data.community.AppReview
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.DescriptionFix
+import io.github.samolego.canta.data.community.PackageAdditionsRepository
+import io.github.samolego.canta.data.community.PackageAddition
 import io.github.samolego.canta.data.community.PackageVerdict
 import io.github.samolego.canta.data.community.PackageVotes
 import io.github.samolego.canta.data.community.PlanComment
+import io.github.samolego.canta.data.community.LevelFixResult
 import io.github.samolego.canta.data.community.LevelFixRepository
 import io.github.samolego.canta.data.community.StampSummary
 import io.github.samolego.canta.data.community.PlanRepository
@@ -107,11 +110,13 @@ import io.github.samolego.canta.ui.component.AppIconImage
 import io.github.samolego.canta.ui.component.CommentComposer
 import io.github.samolego.canta.ui.component.dismissInputOnTap
 import io.github.samolego.canta.ui.component.PersonAvatar
+import io.github.samolego.canta.ui.component.PackageLibraryCard
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.PickConversationDialog
 import io.github.samolego.canta.ui.component.StampMark
 import io.github.samolego.canta.ui.component.commentThreads
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.dialog.PackageReportDialog
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlTopBarCompactHeight
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -756,6 +761,100 @@ fun AppDetailScreen(
         }
     }
 
+    // ---- 本机有、总库里没有的包：上报 + 认同/不认同
+    //
+    // 只在「本机装着（app != null）而总库没有条目（fallback == null）」时出现：那正是名单缺一条
+    // 的情况 —— 他手里有这个包，别处查不到它是什么。这一页本来就会为这个包发几个请求，所以这里
+    // 只多问一次，而且只在这种缺条目的包上问；库里已经有条目的包一个字都不发。
+    val additionsRepo = remember(repository) { repository?.let { PackageAdditionsRepository(it) } }
+    var addition by remember(packageName) { mutableStateOf<PackageAddition?>(null) }
+    var additionChecked by remember(packageName) { mutableStateOf(false) }
+    var libraryBusy by remember { mutableStateOf(false) }
+    var libraryNotice by remember(packageName) { mutableStateOf<String?>(null) }
+    var additionFormOpen by remember { mutableStateOf(false) }
+    var additionSubmitting by remember { mutableStateOf(false) }
+    var additionFormError by remember { mutableStateOf<String?>(null) }
+    val missingFromLibrary = app != null && fallback == null && additionsRepo != null
+
+    LaunchedEffect(packageName, additionsRepo, app, fallback) {
+        val repo = additionsRepo ?: return@LaunchedEffect
+        if (app == null || fallback != null) {
+            addition = null
+            return@LaunchedEffect
+        }
+        if (additionChecked) return@LaunchedEffect
+        additionChecked = true
+        addition = repo.state(packageName, voter)
+    }
+
+    val submitAddition: (String, String, String, String) -> Unit = { pkg, name, removal, notes ->
+        val repo = additionsRepo
+        if (repo != null) {
+            additionSubmitting = true
+            additionFormError = null
+            scope.launch {
+                // 表单里存的是枚举名，后端与名单要的是 `Recommended` 这套写法。
+                val result = repo.report(
+                    pkg = pkg,
+                    name = name,
+                    removal = AppBadgeInfo.entries.firstOrNull { it.name == removal }?.listName ?: removal,
+                    notes = notes,
+                    device = profile?.shortLabel().orEmpty(),
+                    author = author,
+                    authorId = voter,
+                )
+                when (result) {
+                    is LevelFixResult.Ok -> {
+                        addition = result.value
+                        additionFormOpen = false
+                        libraryNotice = "已上报：它已经进库，下一次名单更新之后所有手机都查得到它。"
+                    }
+                    is LevelFixResult.Failed -> additionFormError = result.reason
+                }
+                additionSubmitting = false
+            }
+        }
+    }
+
+    val voteAddition: (Boolean) -> Unit = { agree ->
+        val repo = additionsRepo
+        val current = addition
+        if (voter.isEmpty()) {
+            libraryNotice = "本机还没有身份，先设置名字和头像"
+        } else if (repo != null && current != null) {
+            libraryBusy = true
+            scope.launch {
+                when (val result = repo.vote(current.id, voter, agree)) {
+                    is LevelFixResult.Ok -> {
+                        addition = result.value
+                        libraryNotice = if (agree) "已记下你的认同" else "已记下你的不认同"
+                    }
+                    is LevelFixResult.Failed -> libraryNotice = "没记上：${result.reason}"
+                }
+                libraryBusy = false
+            }
+        }
+    }
+
+    if (additionFormOpen) {
+        PackageReportDialog(
+            initialPackage = packageName,
+            deviceLabel = profile?.shortLabel().orEmpty(),
+            // 本机装着它：名字与档位从这一行带过去，人只需要补一句"它是什么"。
+            initialName = app?.name.orEmpty(),
+            initialRemoval = app?.badgeInfo?.name,
+            submitting = additionSubmitting,
+            error = additionFormError,
+            onDismiss = {
+                if (!additionSubmitting) {
+                    additionFormOpen = false
+                    additionFormError = null
+                }
+            },
+            onSubmit = submitAddition,
+        )
+    }
+
     pendingDelete?.let { comment ->
         CantaDialog(
             onDismissRequest = { pendingDelete = null },
@@ -912,6 +1011,22 @@ fun AppDetailScreen(
                     // 本机没有这个包（方案里带着别的机型的包）时，说明与级别从总库那条取。
                     fallback = fallback,
                 )
+            }
+            // 本机有、库里没有：名单缺一条，让看见这个包的人把它补进来（见 PackageLibraryCard）。
+            if (missingFromLibrary) {
+                item {
+                    PackageLibraryCard(
+                        packageName = packageName,
+                        addition = addition,
+                        busy = libraryBusy,
+                        notice = libraryNotice,
+                        onReport = {
+                            additionFormError = null
+                            additionFormOpen = true
+                        },
+                        onVote = voteAddition,
+                    )
+                }
             }
             item { SectionHeading("评论 · ${visibleComments.size}") }
             // The count above is the scoped one; say what it left out, so a short thread does not

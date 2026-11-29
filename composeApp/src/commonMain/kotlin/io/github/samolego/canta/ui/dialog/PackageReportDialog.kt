@@ -90,11 +90,16 @@ fun PackageReportDialog(
     onDismiss: () -> Unit,
     submitting: Boolean = false,
     error: String? = null,
+    /** 本机装着这个包时，名字与建议档位从它身上带过来：能少打两个字就少打两个字。 */
+    initialName: String = "",
+    initialRemoval: String? = null,
 ) {
     var pkg by rememberSaveable(initialPackage) { mutableStateOf(initialPackage) }
-    var name by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable(initialName) { mutableStateOf(initialName) }
     var notes by rememberSaveable { mutableStateOf("") }
-    var removal by rememberSaveable { mutableStateOf(AppBadgeInfo.RECOMMENDED.name) }
+    var removal by rememberSaveable(initialRemoval ?: "") {
+        mutableStateOf(initialRemoval ?: AppBadgeInfo.RECOMMENDED.name)
+    }
 
     val close: () -> Unit = { if (!submitting) onDismiss() }
     val notesTooShort = notes.trim().length < PackageAddition.NOTES_MIN

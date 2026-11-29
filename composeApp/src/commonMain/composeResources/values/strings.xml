@@ -747,6 +747,15 @@
     <string name="package_report_notes_label">Why it belongs in the library</string>
     <string name="package_report_submit">Submit</string>
     <string name="package_report_submitting">Submitting</string>
-    <string name="package_report_ok">Submitted. %1$d more agreements and it enters the library.</string>
+    <string name="package_report_ok">Submitted. It is in the library now; every phone sees it after the next list update.</string>
     <string name="package_report_already">Already in the library.</string>
+    <string name="package_library_title">This package is not in the library</string>
+    <string name="package_library_hint">It is installed on this phone, but the library has no entry for it. Report it and every phone can look up what it is.</string>
+    <string name="package_library_report">Report it</string>
+    <string name="package_library_reported">Reported by the community</string>
+    <string name="package_library_pending">Queued for the next list update</string>
+    <string name="package_library_in">In the library</string>
+    <string name="package_library_agree">Agree</string>
+    <string name="package_library_disagree">Disagree</string>
+    <string name="package_library_votes">%1$d agree · %2$d disagree</string>
 </resources>

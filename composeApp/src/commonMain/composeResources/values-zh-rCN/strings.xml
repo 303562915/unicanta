@@ -687,6 +687,15 @@
     <string name="package_report_notes_label">为什么该收进总库</string>
     <string name="package_report_submit">提交</string>
     <string name="package_report_submitting">提交中</string>
-    <string name="package_report_ok">已提交。还需 %1$d 个认同就进总库。</string>
+    <string name="package_report_ok">已提交：它已经进库，下一次名单更新之后所有手机都查得到它。</string>
     <string name="package_report_already">已经在总库里了。</string>
+    <string name="package_library_title">这个包不在总库里</string>
+    <string name="package_library_hint">它装在这台手机上，但总库里没有它的条目。上报之后所有手机都查得到它是什么。</string>
+    <string name="package_library_report">上报到总库</string>
+    <string name="package_library_reported">社区上报</string>
+    <string name="package_library_pending">已进库，等下一次名单更新</string>
+    <string name="package_library_in">已在总库</string>
+    <string name="package_library_agree">认同</string>
+    <string name="package_library_disagree">不认同</string>
+    <string name="package_library_votes">%1$d 人认同 · %2$d 人不认同</string>
 </resources>

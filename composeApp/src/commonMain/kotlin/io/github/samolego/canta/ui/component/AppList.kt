@@ -204,10 +204,9 @@ fun AppList(
                                         if (value.published) {
                                             getString(Res.string.package_report_already)
                                         } else {
-                                            getString(
-                                                Res.string.package_report_ok,
-                                                (value.needed - value.agrees).coerceAtLeast(0),
-                                            )
+                                            // 门槛是「提交即进库」（见 package_addition_needed），所以这里
+                                            // 说的话是"已经进库、等下发"，不再是"还差几票"。
+                                            getString(Res.string.package_report_ok)
                                         }
                                     )
                                 }
