@@ -4461,8 +4461,9 @@ private fun ChatComposer(
     val changeVoiceMode by rememberUpdatedState(onVoiceModeChange)
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    androidx.compose.runtime.DisposableEffect(voiceMode, voice) {
-        onDispose { if (voiceMode) voice.stop() }
+    // 识别器跟着页面活：只在离开这一页时销毁。切键盘/切语音模式不算离开，不能 release。
+    androidx.compose.runtime.DisposableEffect(voice) {
+        onDispose { voice.release() }
     }
     val typing = draft.isNotBlank()
     Column(Modifier.fillMaxWidth().background(composerBarColor(colors))) {
@@ -4495,6 +4496,8 @@ private fun ChatComposer(
                                         insertRecognized(text)
                                         changeVoiceMode(false)
                                     }
+                                    // 没真的开始（没权限/没引擎）就别显示「松开 结束」。
+                                    if (!voice.listening) holding = false
                                     if (tryAwaitRelease()) voice.finish() else voice.stop()
                                 } catch (e: kotlinx.coroutines.CancellationException) {
                                     voice.stop()

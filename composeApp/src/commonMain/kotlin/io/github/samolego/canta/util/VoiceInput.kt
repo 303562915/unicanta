@@ -28,6 +28,9 @@ interface VoiceInput {
 
     /** 松手后结束采集，保留本轮识别结果。 */
     fun finish() = stop()
+
+    /** 页面离开时调用：Android 上才真正销毁识别器，桌面/网页就是 [stop]。 */
+    fun release() = stop()
 }
 
 @Composable
