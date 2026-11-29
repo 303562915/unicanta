@@ -1663,6 +1663,12 @@ internal fun PostsScreen(
             editorError = "标题不能空"
             return@pub
         }
+        // 话题是发帖的必填项：列表里"这帖属于哪一类"要靠它区分，允许空发就会出现
+        // 一片分不出类别的帖子（历史上的老帖就是这么来的）。
+        if (category.isBlank()) {
+            editorError = "先选一个话题再发"
+            return@pub
+        }
         val draftId = editorId
         val editing = editingPostId
         // 输入框里那半截标签也一起发上去：写完了没按逗号的那一个，人也当它是标签。
@@ -2163,7 +2169,9 @@ internal fun PostsScreen(
                         // 改帖时这颗按钮的含义是"保存修改"，仍然是同一个位置、同一个形状。
                         PublishCircleButton(
                             busy = posting,
-                            enabled = canWrite && !posting && setupGate.ready,
+                            // 话题是必填：没选话题时这颗按钮直接灰着（与"没设名字"同一档），
+                            // 而不是让人点一下再被对话框挡回来。
+                            enabled = canWrite && !posting && setupGate.ready && category.isNotBlank(),
                             onClick = publish,
                         )
                         // 「更多」：草稿状态的**唯一**去处（见 [ComposerDraftMenuButton]）。
@@ -3189,11 +3197,10 @@ private fun PostCard(
                     }
                     Text(
                         text = post.title.ifBlank { "（无标题）" },
-                        // 15sp / 行高 1.3：与 `TopicCardStyle.titleFontSize` 的默认值同一个数，
-                        // 行高 19.5 就是 `topic_card.dart:314` 的 `height: 1.3`。
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 21.sp),
-                        // 读完的帖子退一档：w600 → w500（`topic_card.dart:313` 的 `isFullyRead ? w500 : w600`）
-                        fontWeight = if (read) FontWeight.Medium else FontWeight.SemiBold,
+                        // 标题：**17sp / 行高 23 / 加粗**。论坛列表最该被扫读的是标题，
+                        // 上一版 16sp w600 与下面的署名行（16sp w500）几乎同重，主次拉不开。
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 17.sp, lineHeight = 23.sp),
+                        fontWeight = if (read) FontWeight.SemiBold else FontWeight.Bold,
                         color = titleColor,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -3228,6 +3235,9 @@ private fun PostCard(
                                 color = if (read) metaTint(scheme.onSurfaceVariant, 0.6f) else scheme.onSurface,
                                 maxLines = 1,
                                 modifier = Modifier.weight(1f),
+                                // 帖子里直接显示署名（装机码也照原样），不画骨架条：
+                                // "谁说的"是列表第一眼要读的东西，换成灰块等于没写。
+                                placeholderForDefault = false,
                             )
                             if (mine) {
                                 Spacer(modifier = Modifier.width(5.dp))
@@ -3255,14 +3265,12 @@ private fun PostCard(
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
-                            if (post.likes > 0 || post.comments > 0) Spacer(Modifier.width(8.dp))
-                            if (post.likes > 0) {
-                                PostMetric(Icons.Outlined.FavoriteBorder, post.likes, metaColor)
-                            }
-                            if (post.comments > 0) {
-                                if (post.likes > 0) Spacer(Modifier.width(8.dp))
-                                PostMetric(Icons.Outlined.ChatBubbleOutline, post.comments, metaColor)
-                            }
+                            // 点赞与评论**永远画**：0 也要写出来（"没人赞、没人回"本身就是信息，
+                            // 藏起来会让人以为这帖还没加载完）。位置固定在右端，数字对齐。
+                            Spacer(Modifier.width(8.dp))
+                            PostMetric(Icons.Outlined.FavoriteBorder, post.likes, metaColor)
+                            Spacer(Modifier.width(8.dp))
+                            PostMetric(Icons.Outlined.ChatBubbleOutline, post.comments, metaColor)
                         }
                     }
                 }
@@ -6663,6 +6671,8 @@ private fun PostFloorCard(
                                 color = scheme.onSurface,
                                 maxLines = 1,
                                 modifier = Modifier.weight(1f, fill = false),
+                                // 楼层也直接显示署名：帖子正文里"谁说的"不能用灰块。
+                                placeholderForDefault = false,
                             )
                             badges.forEach { badge ->
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -8465,6 +8475,43 @@ private fun PostEditorPane(
                 textAlign = TextAlign.End,
             )
             }
+            Spacer(modifier = Modifier.height(12.dp))
+
+            /*
+             * 属性条：**第一个是话题，后面才是标签**。
+             *
+             * 为什么必须摆在标题下面第一行：发帖时"这帖属于哪一类"决定它出现在列表哪一栏，
+             * 是比标签、比分享方案都更靠前的一项。上一版把这条属性条整行弄丢了，编辑器里
+             * 根本没有打开话题面板的入口 —— 于是发出去的帖子 `category` 全是空串，
+             * 列表里一片分不出类别（历史上那批老帖就是这么来的）。
+             *
+             * 话题没选时胶囊写「选择话题（必选）」并吃强调色：这是必填项，不是可选装饰。
+             */
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ComposerPill(
+                    text = if (category.isBlank()) "选择话题（必选）" else category,
+                    accent = category.isBlank(),
+                    onClick = { categorySheetOpen = true },
+                    dropdown = true,
+                )
+                ComposerPill(
+                    text = if (tags.isEmpty()) "+ 添加标签" else "标签 ${tags.size}",
+                    accent = false,
+                    onClick = { tagSheetOpen = true },
+                )
+                onInsertShare?.let { insert ->
+                    ComposerPill(
+                        text = "分享方案",
+                        accent = false,
+                        onClick = insert,
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             if (previewing) {
@@ -8591,20 +8638,9 @@ private fun PostEditorPane(
      */
     if (categorySheetOpen) {
         ComposerPickerSheet(
-            title = "选择分类",
+            title = "选择话题（必选）",
             onDismiss = { categorySheetOpen = false },
         ) {
-            // 第一项是"不选"：分类本来就可以空着（后端当字符串存，空串合法），
-            // 没有这一项的话，选错了就只能再点一次同一个才能取消。
-            PickerOptionRow(
-                label = "不选分类",
-                picked = category.isBlank(),
-                color = null,
-                onClick = {
-                    onCategoryChange("")
-                    categorySheetOpen = false
-                },
-            )
             POST_CATEGORIES.forEach { label ->
                 PickerOptionRow(
                     label = label,
@@ -9276,13 +9312,10 @@ private fun PostMetaChips(
     /** 后端下发的分类色（`#RRGGBB`）；空串就退回按名字哈希取兜底色。 */
     categoryColor: String = "",
 ) {
-    if (category.isBlank() && tags.isEmpty()) return
     val scheme = MaterialTheme.colorScheme
     val shown = tags.take(maxTags)
     val hidden = tags.size - shown.size
-    // 元信息小字：未读 0.8；全读完是 **0.6 × 0.55 两层**（`topic_card.dart:850-851`：
-    // metaColor 先取 0.6，再乘 `opacityFactor = 0.55`）。两档不能拿同一个 0.8 当底去乘 dim，
-    // 那会把已读档算成 0.44，比 fluxdo 亮一截。
+    // 元信息小字：全读完那一档再压一层（`topic_card.dart:850-851` 的 `0.6 × 0.55`）。
     val metaColor = if (dim < 1f) {
         metaTint(scheme.onSurfaceVariant, 0.6f * dim)
     } else {
@@ -9293,6 +9326,8 @@ private fun PostMetaChips(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // 话题（分类）**永远是第一项**，后面才是标签。没有话题的老帖子也不留白：
+        // 写一句「未选话题」并压成警示色，提醒这条是历史数据、该补上一个。
         if (category.isNotBlank()) {
             // 分类：一个小色块 + 名字（Discourse 的样子）。色块让"这帖属于哪一类"变成一眼可见的
             // 颜色；颜色优先用后端下发的那一格（见 [categoryTint]），没有才按名字哈希兜底。
@@ -9308,6 +9343,22 @@ private fun PostMetaChips(
                     text = category,
                     style = MaterialTheme.typography.labelSmall,
                     color = metaColor,
+                    maxLines = 1,
+                )
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(scheme.error.copy(alpha = 0.55f)),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "未选话题",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.error.copy(alpha = 0.85f),
                     maxLines = 1,
                 )
             }

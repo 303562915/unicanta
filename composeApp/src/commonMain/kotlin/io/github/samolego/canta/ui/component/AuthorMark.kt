@@ -170,8 +170,16 @@ fun AuthorLabel(
     style: TextStyle = MaterialTheme.typography.labelSmall,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     maxLines: Int = 1,
+    /**
+     * 没改名的装机码要不要换成骨架占位条 + 红点。
+     *
+     * 默认 true（聊天、会话、群成员那几处沿用"还没起名"的占位语言）。帖子列表与楼层传
+     * false：那两处第一行就是论坛里的"谁说的"，必须一眼看清署名；把名字换成一条灰块，
+     * 读者不但不知道是谁，还会以为这一条没加载好。
+     */
+    placeholderForDefault: Boolean = true,
 ) {
-    if (!isDefaultAuthorName(name)) {
+    if (!placeholderForDefault || !isDefaultAuthorName(name)) {
         Text(
             text = name,
             style = style,
