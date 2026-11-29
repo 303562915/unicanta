@@ -114,6 +114,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
@@ -168,12 +172,31 @@ private suspend fun warmImages(repository: SocialRepository, messages: List<Chat
 }
 
 private fun messagePreview(body: String, kind: String = "text"): String {
+    // 分享卡片/名片在库里是 JSON，直接摆出来就是一段大括号。会话列表只给一句人话。
+    previewOfCard(body, kind)?.let { return it }
     val text = body.trim()
     val directImage = (text.startsWith("https://", true) || text.startsWith("http://", true)) &&
         text.contains("/file/") && !text.contains(' ')
     val bucketImage = !text.contains(' ') && text.endsWith(".jpg", true) &&
         (text.contains('/') || text.contains("chat-images"))
     return if (kind == "image" || directImage || bucketImage) "[图片]" else body
+}
+
+private fun previewOfCard(body: String, kind: String): String? {
+    if (kind == "share" || kind == "card" || body.trimStart().startsWith("{")) {
+        val obj = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
+        if (obj != null) {
+            fun text(key: String) = runCatching { obj[key]?.jsonPrimitive?.contentOrNull }.getOrNull().orEmpty()
+            val title = text("n")
+            return when {
+                text("k") == "plan" -> "[方案]" + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+                text("k") == "app" -> "[应用]" + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+                text("o").isNotBlank() -> "[名片]" + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+                else -> null
+            }
+        }
+    }
+    return null
 }
 
 /** 头像那一排最多画多少位最近联系人：再多就不是「最近」了。 */

@@ -290,7 +290,11 @@ fun UserProfileScreen(
                         Spacer(Modifier.height(10.dp))
                         ProfileBio(
                             bio = shown?.bio.orEmpty(),
-                            deviceLabel = shown?.deviceLabel.orEmpty(),
+                            deviceLabel = shown?.deviceLabel?.takeIf { it.isNotBlank() }
+                                // 老数据没有设备字段时，用他最近上传的方案里的机型兜底。
+                                ?: plans.firstNotNullOfOrNull { plan ->
+                                    plan.deviceLabel.takeIf { it.isNotBlank() }
+                                }.orEmpty(),
                             editable = viewer == owner && viewer.isNotEmpty(),
                             problem = problem,
                             onEdit = {

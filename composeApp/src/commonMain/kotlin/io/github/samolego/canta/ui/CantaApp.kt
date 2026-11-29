@@ -2167,6 +2167,17 @@ private fun CantaNavigation(
                         navController.navigate(Screen.GroupInfo.routeFor(conversationId))
                     },
                     // 成员列表只从群设置的「更多」进，聊天顶栏不再单独放一格。
+                    // 点分享卡片：方案进方案详情，应用进应用详情；以前没接线，卡片点了没反应。
+                    onOpenShare = { card ->
+                        when (card.kind) {
+                            "plan" -> card.planId?.let { id ->
+                                navController.navigate(Screen.PlanDetail.routeFor(id))
+                            }
+                            "app" -> if (card.target.isNotBlank()) {
+                                navController.navigate(Screen.AppDetail.routeForApp(card.target))
+                            }
+                        }
+                    },
                     // 点头像看那个人的主页：私聊的对端，或群里发言的那个人。
                     onOpenProfile = { person ->
                         navController.navigate(Screen.Uploader.routeFor(person))
@@ -2852,6 +2863,8 @@ private fun noticeBody(lastBody: String): String {
         text.contains("/file/") && !text.contains(' ')
     return when {
         text.isEmpty() -> "新消息"
+        // 分享卡片/名片在库里是 JSON：通知栏不能大字报一串大括号。
+        text.startsWith("{") && (text.contains("\"k\"") || text.contains("\"o\"")) -> "[卡片]"
         text.startsWith("/") && !text.contains(' ') -> "[图片]"
         looksLikeImageUrl -> "[图片]"
         // 通知栏正文两三行就是极限，长消息在通知里截断比撑成一大块更容易读；点进去是全文。

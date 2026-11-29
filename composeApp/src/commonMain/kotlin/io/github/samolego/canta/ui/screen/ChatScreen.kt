@@ -3164,7 +3164,9 @@ private fun ChatBubble(
     // 先取到局部变量，省得下面每处都写 `message.share`——那样 Kotlin 不一定能智能转换。
     val shareCard = message.share
     val personCard = message.card
-    val isCard = shareCard != null || personCard != null
+    // 解析失败也按卡片画一句"打不开"，别把 body 里那段 JSON 当聊天内容摆出来。
+    val isCard = shareCard != null || personCard != null ||
+        message.kind == "share" || message.kind == "card"
     // 只有「点输入框上面那排快捷表情直接发出去」的那一条才算贴纸（本地 kind 标记，后端不认也不校验）。
     // 从表情面板选进草稿再发的，仍旧是普通消息：一颗表情老老实实待在气泡里，和以前一样。
     val soloSticker = if (message.kind == StickerKind && message.replyTo == null) {

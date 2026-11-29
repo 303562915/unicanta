@@ -183,7 +183,8 @@ fun PickConversationDialog(
                         target.title.ifBlank { "群聊" }
                     } else {
                         target.title.ifBlank { target.peerName }.ifBlank { "会话" }
-                    }                    Row(
+                    }
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
