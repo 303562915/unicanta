@@ -79,14 +79,21 @@ class BloatOverridesTest {
         assertEquals(AppBadgeInfo.ADVANCED, patched.badgeInfo)
     }
 
-    /** An entry for a package the list does not carry is inert, not a crash. */
+    /**
+     * 名单里没有的包**以修正内容长出来**，而不是被丢掉。
+     *
+     * 这条曾经断言 "keys 不变"——那时修正是纯覆盖，表里多出来的包无处可去。后来上报进总库的包
+     * 要靠这条路进名单（见 `withOverrides` 里 `extrasMissingFrom` 的注释），断言跟着改成新语义：
+     * 原条目一个不少、也没被改，新条目来自修正本身。
+     */
     @Test
-    fun aCorrectionForAnAbsentPackageChangesNothing() {
+    fun aCorrectionForAnAbsentPackageGrowsIntoTheMap() {
         val table = overrides("com.nowhere" to BloatOverrideEntry(removal = "Expert"))
 
         val patched = published.withOverrides(table)
 
-        assertEquals(published.keys, patched.keys)
+        assertTrue(patched.keys.containsAll(published.keys), patched.keys.toString())
+        assertTrue(patched.containsKey("com.nowhere"), patched.keys.toString())
         assertEquals(AppBadgeInfo.RECOMMENDED, patched.getValue("com.qualcomm.location").badgeInfo)
     }
 
