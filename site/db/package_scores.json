@@ -23839,7 +23839,7 @@
     "pkg": "com.xiaomi.xaee",
     "small_batch": true,
     "uninstalls": 16,
-    "updated_at": "2026-11-29T09:44:16.902553+00:00",
+    "updated_at": "2026-11-29T22:58:45.414405+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -25203,7 +25203,7 @@
     "pkg": "com.xiaomi.xaee",
     "small_batch": true,
     "uninstalls": 7,
-    "updated_at": "2026-11-29T09:44:16.902553+00:00",
+    "updated_at": "2026-11-29T22:58:45.414405+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -45834,8 +45834,8 @@
    {
     "pkg": "com.google.android.youtube",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-25T10:27:27.086582+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-11-29T22:51:01.366967+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -46610,9 +46610,9 @@
    },
    {
     "pkg": "com.samsung.android.kidsinstaller",
-    "small_batch": false,
-    "uninstalls": 11,
-    "updated_at": "2026-11-29T09:39:20.265064+00:00",
+    "small_batch": true,
+    "uninstalls": 12,
+    "updated_at": "2026-11-29T22:56:22.335095+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -47374,8 +47374,8 @@
    {
     "pkg": "com.samsung.gpuwatchapp",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-11-27T09:55:47.680786+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-11-29T22:52:19.075408+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -47563,8 +47563,8 @@
    {
     "pkg": "com.sec.android.app.billing",
     "small_batch": false,
-    "uninstalls": 2,
-    "updated_at": "2026-11-28T19:53:22.264072+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-11-29T22:56:22.335095+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -52381,8 +52381,8 @@
    {
     "pkg": "com.google.android.youtube",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-11-23T01:34:02.790826+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-11-29T22:51:01.366967+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -52877,9 +52877,9 @@
    },
    {
     "pkg": "com.samsung.android.kidsinstaller",
-    "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-11-29T09:39:20.265064+00:00",
+    "small_batch": true,
+    "uninstalls": 6,
+    "updated_at": "2026-11-29T22:56:22.335095+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -53382,8 +53382,8 @@
    {
     "pkg": "com.samsung.gpuwatchapp",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-11-23T01:34:02.790826+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-11-29T22:52:19.075408+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -53508,8 +53508,8 @@
    {
     "pkg": "com.sec.android.app.billing",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-11-23T01:34:02.790826+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-11-29T22:56:22.335095+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
