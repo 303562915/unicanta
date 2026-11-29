@@ -300,6 +300,18 @@
   "pkg": "com.hihonor.hiviewpush"
  },
  {
+  "agrees": 1,
+  "applied": false,
+  "author": "cjddd",
+  "author_id": "16588",
+  "body": "VIVO /iQOO的Device Management：同时承载移动DM 与电信自注册（含天通卫星短信自注册），可被云端拉配置并自升级。纯Shizuku 会被 vivo PMS 保护名单拦(DELETE FAILED_USER_RESTRICTED, 停用报Cannot disable .. no root permission);TelemetryCleaner 实测 Root 下可卸载并可用install-existing 恢复，Dhizuku 路径社区已成功实测通过遥测组件清理V1.6版本里的Shizuku 模式新增可选的「Dhizuku增强」通道可成功删除。（原理：在纯 shell 身份(UID 2000)被系统卸载或冻结拦截时，自动通过已激活并授权的 Dhizuku（设备所有者）代理Packagelnstaller / DevicePolicyManager处理主空间受保护组件)（来源：Eynnzerr/\nTelemetryCleaner /Cjddd的实测报告)",
+  "created_at": "2026-11-29T20:50:38.030608+00:00",
+  "disagrees": 0,
+  "id": 34,
+  "note": "这条是3周前的说明，遥测组件清理作者Eynnzerr已于三天前更新APP",
+  "pkg": "com.vivo.devicereg"
+ },
+ {
   "agrees": 10,
   "applied": false,
   "author": "#10239",
