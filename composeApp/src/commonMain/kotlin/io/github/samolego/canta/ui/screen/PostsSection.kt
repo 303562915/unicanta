@@ -3197,9 +3197,8 @@ private fun PostCard(
                     }
                     Text(
                         text = post.title.ifBlank { "（无标题）" },
-                        // 标题：**17sp / 行高 23 / 加粗**。论坛列表最该被扫读的是标题，
-                        // 上一版 16sp w600 与下面的署名行（16sp w500）几乎同重，主次拉不开。
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 17.sp, lineHeight = 23.sp),
+                        // 标题：**16sp / 行高 22 / 加粗**。比正文大一档，又不像 17sp 那样压住整张卡。
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 22.sp),
                         fontWeight = if (read) FontWeight.SemiBold else FontWeight.Bold,
                         color = titleColor,
                         maxLines = 2,
@@ -3231,7 +3230,9 @@ private fun PostCard(
                         ) {
                             AuthorLabel(
                                 name = post.author.ifBlank { "匿名" },
-                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium),
+                                // 署名与下面那行话题**同一号**（`labelSmall`），只是加粗：
+                                // 头像旁边的名字是"谁说的"，不是第二个标题，比标题小一档才分得出主次。
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = if (read) metaTint(scheme.onSurfaceVariant, 0.6f) else scheme.onSurface,
                                 maxLines = 1,
                                 modifier = Modifier.weight(1f),
