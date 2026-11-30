@@ -126,7 +126,7 @@ class Recommendations(private val set: RecommendedAppSet) {
         const val RESOURCE_PATH = "files/recommended_apps.json"
 
         /** The category groups, in display order. */
-        val CATEGORIES = listOf("system", "store", "privacy", "files", "media", "tools")
+        val CATEGORIES = listOf("system", "store", "privacy", "files", "media", "tools", "vpn")
 
         /** The bundled catalog; an unreadable file leaves the page empty rather than crashing. */
         suspend fun bundled(): Recommendations = runCatching {

@@ -1,6 +1,6 @@
 {
- "version": 6,
- "updated": "2026-11-27",
+ "version": 7,
+ "updated": "2026-11-30",
  "apps": [
   {
    "id": "via",
@@ -502,6 +502,223 @@
     "com.sohu.inputmethod.sogou.nubia"
    ],
    "summary": "Rime 系的开源中文输入法，26 键 / 九键 / 双拼五笔都支持，词库和皮肤全本地；装它就能把预装的搜狗输入法卸掉。"
+  },
+  {
+   "id": "vpn-v2rayng",
+   "packageName": "com.v2ray.ang",
+   "name": "v2rayNG",
+   "author": "2dust",
+   "category": "vpn",
+   "mark": "v2",
+   "accent": "#2563EB",
+   "url": "https://github.com/2dust/v2rayNG",
+   "summary": "面向 Android 的 V2Ray 图形客户端，导入节点就能用，GeoIP / GeoSite 参与路由；综合排名第一。"
+  },
+  {
+   "id": "vpn-flclash",
+   "packageName": "com.follow.clash",
+   "name": "FlClash",
+   "author": "concord-net",
+   "category": "vpn",
+   "mark": "F",
+   "accent": "#16A34A",
+   "url": "https://github.com/concord-net/FlClash",
+   "summary": "基于 Mihomo 的开源多平台客户端：订阅导入、WebDAV 同步、TUN 模式，Android 上也能用。"
+  },
+  {
+   "id": "vpn-cmfa",
+   "packageName": "com.github.metacubex.clash.meta",
+   "name": "Clash Meta for Android",
+   "author": "MetaCubeX",
+   "category": "vpn",
+   "mark": "CM",
+   "accent": "#7C3AED",
+   "url": "https://github.com/MetaCubeX/ClashMetaForAndroid",
+   "summary": "MetaCubeX 官方的 Android Mihomo 客户端，以规则隧道和 Clash 配置为主要工作方式，订阅一点就通。"
+  },
+  {
+   "id": "vpn-sing-box",
+   "packageName": "io.nekohasekai.sfa",
+   "name": "sing-box",
+   "author": "SagerNet",
+   "category": "vpn",
+   "mark": "S",
+   "accent": "#0891B2",
+   "url": "https://github.com/SagerNet/sing-box",
+   "summary": "sing-box 官方的通用代理平台与图形客户端：多协议出入站、DNS 和规则路由都在里面。"
+  },
+  {
+   "id": "vpn-bettbox",
+   "name": "Bettbox",
+   "author": "appshubcc",
+   "category": "vpn",
+   "mark": "B",
+   "accent": "#EA580C",
+   "url": "https://github.com/appshubcc/Bettbox",
+   "summary": "基于 FlClash 早期版本重构的 Mihomo 客户端，订阅、规则分流、智能启停，Android 上还有休眠控制。"
+  },
+  {
+   "id": "vpn-hiddify",
+   "packageName": "app.hiddify.com",
+   "name": "Hiddify",
+   "author": "hiddify",
+   "category": "vpn",
+   "mark": "H",
+   "accent": "#DB2777",
+   "url": "https://github.com/hiddify/hiddify-app",
+   "summary": "基于 sing-box 的多端客户端：远程配置、自动选点、TUN 模式、订阅自动更新；源码公开但许可证带非商业限制。"
+  },
+  {
+   "id": "vpn-karing",
+   "name": "Karing",
+   "author": "KaringX",
+   "category": "vpn",
+   "mark": "K",
+   "accent": "#4F46E5",
+   "openSource": false,
+   "url": "https://github.com/KaringX/karing",
+   "summary": "基于 sing-box 的 Flutter 客户端，Clash / V2Ray / sing-box 订阅都能导，带预设与自定义路由；源码不完整。"
+  },
+  {
+   "id": "vpn-shadowsocks",
+   "packageName": "com.github.shadowsocks",
+   "name": "Shadowsocks Android",
+   "author": "shadowsocks",
+   "category": "vpn",
+   "mark": "SS",
+   "accent": "#0F766E",
+   "url": "https://github.com/shadowsocks/shadowsocks-android",
+   "summary": "Shadowsocks 官方 Android 客户端，用 shadowsocks-rust 作内核，系统 VPN 接管流量。"
+  },
+  {
+   "id": "vpn-surfboard",
+   "packageName": "com.getsurfboard",
+   "name": "Surfboard",
+   "author": "getsurfboard",
+   "category": "vpn",
+   "mark": "SF",
+   "accent": "#B45309",
+   "openSource": false,
+   "url": "https://github.com/getsurfboard/surfboard",
+   "summary": "兼容 Surge 配置的 Android 代理工具，规则分流、策略组与订阅管理是它的主要能力；源码未公开。"
+  },
+  {
+   "id": "vpn-insightbox",
+   "name": "InsightBox",
+   "author": "v2rayInsight",
+   "category": "vpn",
+   "mark": "IB",
+   "accent": "#9333EA",
+   "openSource": false,
+   "url": "https://t.me/v2rayInsight/287",
+   "summary": "由 NekoBox for Android 派生的 sing-box 客户端，订阅导入、收藏与规则代理；只从官方频道分发，源码未公开。"
+  },
+  {
+   "id": "vpn-clash-mi",
+   "name": "Clash Mi",
+   "author": "KaringX",
+   "category": "vpn",
+   "mark": "Mi",
+   "accent": "#0284C7",
+   "openSource": false,
+   "url": "https://github.com/KaringX/clashmi",
+   "summary": "Flutter 写的 Mihomo 多端客户端，支持 YAML 配置、订阅导入和内置 Zashboard；源码不完整。"
+  },
+  {
+   "id": "vpn-happ",
+   "name": "Happ Proxy",
+   "author": "Happ",
+   "category": "vpn",
+   "mark": "Hp",
+   "accent": "#C026D3",
+   "openSource": false,
+   "url": "https://github.com/Happ-proxy/happ-desktop",
+   "summary": "基于 Xray-core 的跨平台节点管理客户端，多协议节点、订阅与灵活的规则路由；源码未公开。"
+  },
+  {
+   "id": "vpn-mconnect",
+   "name": "MConnect",
+   "author": "Mundo Connect",
+   "category": "vpn",
+   "mark": "MC",
+   "accent": "#059669",
+   "openSource": false,
+   "url": "https://t.me/mconnectofficial/189",
+   "summary": "Mundo Connect 跨平台客户端，官方频道发 Android / iOS / 鸿蒙 / Mac 安装包，另有测试内核版本；源码未公开。"
+  },
+  {
+   "id": "vpn-diodos",
+   "name": "Diodos Android",
+   "author": "Devi766",
+   "category": "vpn",
+   "mark": "D",
+   "accent": "#D97706",
+   "openSource": false,
+   "url": "https://github.com/Devi766/Diodos-Android",
+   "summary": "原名 FlyClash Android：Mihomo 客户端，订阅管理、脚本覆写、配置编辑、网络诊断和自定义仪表盘；源码未公开。"
+  },
+  {
+   "id": "vpn-outline",
+   "packageName": "org.outline.android.client",
+   "name": "Outline",
+   "author": "Outline",
+   "category": "vpn",
+   "mark": "O",
+   "accent": "#1D4ED8",
+   "url": "https://github.com/Jigsaw-Code/outline-apps",
+   "summary": "Outline 官方开源客户端，用别人给的访问密钥连 Outline 服务器，自己搭一个也只要一条命令。"
+  },
+  {
+   "id": "vpn-incy",
+   "name": "incy",
+   "author": "incy",
+   "category": "vpn",
+   "mark": "i",
+   "accent": "#475569",
+   "openSource": false,
+   "url": "https://apps.apple.com/app/incy/id6756943388",
+   "summary": "面向 Android / iOS / Mac 的服务器连接工具，链接或订阅导入、自动更新、连接质量监控；源码未公开。"
+  },
+  {
+   "id": "vpn-interstellar",
+   "name": "Interstellar",
+   "author": "zn0wii",
+   "category": "vpn",
+   "license": "MIT",
+   "mark": "IS",
+   "accent": "#6D28D9",
+   "url": "https://github.com/zn0wii/satelite-one",
+   "summary": "Kotlin / Compose 写的 Android 代理客户端，sing-box / Mihomo / Xray 可切换，订阅、分应用代理都有；早期开发阶段。"
+  },
+  {
+   "id": "vpn-yumebox",
+   "name": "YumeBox",
+   "author": "YumeYucca",
+   "category": "vpn",
+   "mark": "Y",
+   "accent": "#E11D48",
+   "url": "https://github.com/YumeYucca/YumeBox",
+   "summary": "基于 Mihomo 的开源 Android 客户端，尽量保留原始配置不动，规则分流与策略组管理做得很细。"
+  },
+  {
+   "id": "vpn-anyportal",
+   "name": "AnyPortal",
+   "author": "AnyPortal",
+   "category": "vpn",
+   "mark": "AP",
+   "accent": "#0E7490",
+   "url": "https://github.com/AnyPortal/AnyPortal",
+   "summary": "能配置和管理 Xray、V2Ray、sing-box、Clash、Mihomo 的开源多端图形工具，订阅、配置注入、TUN 都有。"
+  },
+  {
+   "id": "vpn-box-for-root",
+   "name": "Box for Root",
+   "author": "boxproxy",
+   "category": "vpn",
+   "mark": "BR",
+   "accent": "#334155",
+   "url": "https://github.com/boxproxy/box",
+   "summary": "boxproxy 的 Android Root 透明代理模块，支持 Magisk / KernelSU / APatch，统一管理 Mihomo、sing-box、Xray 内核；需要 Root。"
   }
  ]
 }

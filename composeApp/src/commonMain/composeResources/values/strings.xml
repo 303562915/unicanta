@@ -640,6 +640,7 @@
     <string name="recommend_cat_files">Files and transfer</string>
     <string name="recommend_cat_media">Media and reading</string>
     <string name="recommend_cat_tools">Tools and productivity</string>
+    <string name="recommend_cat_vpn">Proxy and VPN</string>
     <string name="tweaks_run">Run</string>
     <string name="tweaks_running">Running %1$s…</string>
     <string name="tweaks_run_done">Done.</string>

@@ -579,6 +579,7 @@
     <string name="recommend_cat_files">文件与传输</string>
     <string name="recommend_cat_media">影音与阅读</string>
     <string name="recommend_cat_tools">效率与工具</string>
+    <string name="recommend_cat_vpn">科学上网</string>
     <string name="tweaks_run">执行</string>
     <string name="tweaks_running">正在执行：%1$s</string>
     <string name="tweaks_run_done">跑完了。</string>

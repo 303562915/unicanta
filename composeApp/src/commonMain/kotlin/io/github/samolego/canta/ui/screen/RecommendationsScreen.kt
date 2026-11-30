@@ -106,6 +106,7 @@ import io.github.samolego.canta.generated.resources.recommend_cat_privacy
 import io.github.samolego.canta.generated.resources.recommend_cat_store
 import io.github.samolego.canta.generated.resources.recommend_cat_system
 import io.github.samolego.canta.generated.resources.recommend_cat_tools
+import io.github.samolego.canta.generated.resources.recommend_cat_vpn
 import io.github.samolego.canta.generated.resources.recommend_details
 import io.github.samolego.canta.generated.resources.recommend_empty
 import io.github.samolego.canta.generated.resources.recommend_footer
@@ -1255,7 +1256,7 @@ private fun SuggestEntryRow(onClick: () -> Unit, inset: Dp = 6.dp) {
 }
 
 /** The six category keys, in the order the page lists them. */
-private val ComposerCategories = listOf("system", "store", "privacy", "files", "media", "tools")
+private val ComposerCategories = listOf("system", "store", "privacy", "files", "media", "tools", "vpn")
 
 /**
  * The submission form: the GitHub project page, what the app is called, where it belongs, one
@@ -1517,6 +1518,7 @@ internal fun categoryLabel(key: String): String = when (key) {
     "files" -> stringResource(Res.string.recommend_cat_files)
     "media" -> stringResource(Res.string.recommend_cat_media)
     "tools" -> stringResource(Res.string.recommend_cat_tools)
+    "vpn" -> stringResource(Res.string.recommend_cat_vpn)
     else -> key
 }
 
