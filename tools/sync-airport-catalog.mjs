@@ -37,11 +37,14 @@ const LIMIT = (() => {
   return i >= 0 ? Number(process.argv[i + 1]) || 0 : 0
 })()
 const DEBUG = process.env.DEBUG === '1'
-const CONCURRENCY = 2
+const CONCURRENCY = 1
 const REQ_TIMEOUT = 45000
 const RETRIES = 2
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/** 列表页里混进来的非机场链接。 */
+const NON_AIRPORT_SLUGS = new Set(['page', 'buy', 'jichang'])
 
 async function readViaReader(path) {
   const url = READER + BASE + path
@@ -226,7 +229,7 @@ async function main() {
         failed.push({ slug, error: String(e && e.message ? e.message : e) })
       }
       if (entries.length % 10 === 0) console.log(`[page] ${entries.length}/${targets.length}`)
-      await sleep(350 + Math.floor(Math.random() * 350))
+      await sleep(900 + Math.floor(Math.random() * 600))
     }
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker))
