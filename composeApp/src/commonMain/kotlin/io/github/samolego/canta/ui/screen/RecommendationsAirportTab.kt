@@ -75,7 +75,7 @@ import org.jetbrains.compose.resources.stringResource
  * 点开是机场详情。这份文件留着，是因为下面这些东西还住在这里、别处都在用：
  *
  *   * [AirportTabState]：机场列表的跨页快照（排行页、详情页共用同一个实例）；
- *   * [AirportComposerDialog]：「分享一个机场」的表单；
+ *   * [AirportComposerSheet]：「分享一个机场」的表单；
  *   * [AirportVotePill]、`AirportAgree` / `AirportDisagree`、`AirportTileSize`：票与图标的样式。
  *
  * 旧的两格（推荐 / 投票）连同"过线才上架"的判定一起下线了：现在所有机场直接上，认同一票就是点赞。
@@ -450,7 +450,7 @@ internal fun RecommendationsAirportTab(
     }
 
     if (airportComposer) {
-        AirportComposerDialog(
+        AirportComposerSheet(
             submitting = airportBusy,
             error = airportError,
             onDismiss = {
