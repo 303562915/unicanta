@@ -59,8 +59,9 @@ fun AirportHubScreen(
     // `loadedKey` 又已经被写上（旧逻辑），进来就是一片空。`refresh()` 把这两件事一起归位。
     LaunchedEffect(state) { state.refresh() }
 
-    // 条数挂在标签上（原来写在列表里的「机场推荐 63」）：两格宽度够，标签里写数字不会截断。
-    val rankLabel = if (state.airports.isEmpty()) "排行" else "排行 ${state.airports.size}"
+    // 条数挂在标签上：数字由榜单自己写回（社区条目 + 价目条目合并后的条数），
+    // 与列表里实际看到的条数是同一个来源，不会出现"标签 68、列表 66"。
+    val rankLabel = if (state.mergedCount > 0) "排行 ${state.mergedCount}" else "排行"
 
     Scaffold(
         topBar = {

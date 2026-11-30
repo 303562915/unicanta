@@ -90,6 +90,14 @@ class AirportTabState {
     var loadedKey by mutableIntStateOf(-1)
 
     /**
+     * 榜单上现在一共几条（社区条目 + 只在价目里的条目，合并去重后）。
+     *
+     * 由 [AirportRankTab] 写回、机场页拿去显示在 tab 标签上。**只有这一个数**：标签与列表用同一份，
+     * 不会出现"标签写 68、列表只有 66"这种对不上的情况。
+     */
+    var mergedCount by mutableIntStateOf(0)
+
+    /**
      * 详情页改了一条（投票 / 打分）之后：把新的那条写回列表这一份，并让列表下一趟重拉。
      *
      * 只改 `airports` 是不够的：`reloadKey` 不变时列表会拿 `loadedKey == reloadKey` 判断"这一屏

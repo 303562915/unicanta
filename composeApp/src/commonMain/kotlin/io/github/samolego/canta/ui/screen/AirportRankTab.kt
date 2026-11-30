@@ -172,6 +172,9 @@ internal fun AirportRankTab(
         rows
     }
 
+    // 这个数就是 tab 标签上那个数：榜单算出来几条，标签写几条，两处不会对不上。
+    LaunchedEffect(merged.size) { state.mergedCount = merged.size }
+
     val band = PriceBands[bandIndex.coerceIn(0, PriceBands.lastIndex)]
     val filtered = remember(merged, period, bandIndex, minTraffic, sort) {
         merged
@@ -209,13 +212,6 @@ internal fun AirportRankTab(
         }
 
         else -> Column(modifier = modifier.fillMaxSize()) {
-            Text(
-                text = "所有机场都在这里，认同一票就是点赞；按价格 / 流量 / 周期筛。",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp),
-            )
-
             FilterRow(label = "周期") {
                 listOf(
                     "all" to "全部",
@@ -256,32 +252,15 @@ internal fun AirportRankTab(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "${filtered.size} 家",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (error != null) "没拉到社区列表" else "共 ${merged.size} 条",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
+            // 条数不在这里写：它挂在 tab 上（见 AirportHubScreen 的 rankLabel），
+            // 这里只保留"没拉到"这种必须说的情况。
             if (error != null) {
                 Text(
                     text = error.orEmpty(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 2.dp),
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 6.dp),
                 )
             }
 
@@ -302,7 +281,7 @@ internal fun AirportRankTab(
                 if (filtered.isEmpty()) {
                     item(key = "rank-empty") {
                         Text(
-                            text = "这几档没有对得上的。放宽一个条件再看。",
+                            text = "没有符合这些条件的。",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth()
@@ -438,10 +417,10 @@ private fun ShareRow(onClick: () -> Unit) {
                 color = scheme.onSurface,
             )
             Text(
-                text = "贴官网和订阅就行；上架之后大家点赞，票数代表多少人说它值得看。",
+                text = "贴官网和订阅就行",
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
