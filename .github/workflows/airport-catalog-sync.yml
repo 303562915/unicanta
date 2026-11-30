@@ -87,4 +87,12 @@ jobs:
             exit 0
           fi
           git commit -m "chore(airports): 同步机场目录 ${STATS}"
-          git push origin HEAD:master
+          # 别的会话也在推 master：直接 push 会被 "fetch first" 打回，先 rebase 再推，最多试 3 次。
+          for i in 1 2 3; do
+            if git pull --rebase --autostash origin master && git push origin HEAD:master; then
+              echo "pushed on attempt $i"
+              break
+            fi
+            echo "::warning::push attempt $i failed, retrying"
+            sleep 5
+          done
