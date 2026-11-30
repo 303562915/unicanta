@@ -1524,7 +1524,9 @@ private fun CatalogSearchPill(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            // 行高就是胶囊高度：紧贴顶栏（那下面只有它自己的 4dp 留白），不多垫一层。
+            // 行高就是胶囊高度，再整体上移 4dp：把顶栏底下那条固定留白也吃掉，胶囊上沿直接贴着
+            // 顶栏内容的底边。负 offset 只影响绘制，不移动下面的分段控件。
+            .offset(y = (-4).dp)
             .height(40.dp * (1f - morph))
             .clipToBounds(),
         verticalArrangement = Arrangement.Center,
