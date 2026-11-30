@@ -7,10 +7,10 @@
    "name": "Via 浏览器",
    "author": "Tu Yafeng",
    "category": "tools",
-   "license": "GPL-3.0",
    "mark": "V",
    "accent": "#16A34A",
    "featured": true,
+   "openSource": false,
    "url": "https://viayoo.com/",
    "replacesPackages": ["com.android.browser", "com.mi.globalbrowser"],
    "summary": "轻量、简洁的 Android 浏览器，可替代部分系统自带浏览器。"

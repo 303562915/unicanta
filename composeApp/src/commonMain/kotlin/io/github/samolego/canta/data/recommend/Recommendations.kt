@@ -35,6 +35,14 @@ data class RecommendedApp(
      * 那时界面不显示本机版本，等用户真正装过一次由本地记录补上（见 `CantaPlatform.rememberApkInstall`）。
      */
     val packageName: String = "",
+    /**
+     * 这个条目是不是开源项目。
+     *
+     * 目录里绝大多数是 GitHub 上的开源项目；也有几款**闭源但好用**（Via 浏览器那种）——它们照样
+     * 值得推荐，只是详情页不谈"从 GitHub 下载 / 更新"，只留右上角那条去浏览器的链接，图标上也不
+     * 打「开源」标。默认 true：新条目几乎都是开源的，闭源的要显式写 `"openSource": false`。
+     */
+    val openSource: Boolean = true,
 ) {
     /** What to draw in the tile: the catalog's mark, or the first character of the name. */
     val tileMark: String

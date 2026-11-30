@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -123,12 +124,14 @@ import io.github.samolego.canta.generated.resources.recommend_apk_stage_preparin
 import io.github.samolego.canta.generated.resources.recommend_apk_stage_pushing
 import io.github.samolego.canta.generated.resources.recommend_apk_stage_root
 import io.github.samolego.canta.generated.resources.recommend_apk_stage_staging
+import io.github.samolego.canta.generated.resources.recommend_apk_update_to
 import io.github.samolego.canta.generated.resources.recommend_apk_version_assets
 import io.github.samolego.canta.generated.resources.recommend_apk_version_prerelease
 import io.github.samolego.canta.generated.resources.recommend_apk_version_stable
 import io.github.samolego.canta.generated.resources.recommend_apk_versions_title
 import io.github.samolego.canta.generated.resources.recommend_by
 import io.github.samolego.canta.generated.resources.recommend_close
+import io.github.samolego.canta.generated.resources.recommend_closed_hint
 import io.github.samolego.canta.generated.resources.recommend_comment_empty
 import io.github.samolego.canta.generated.resources.recommend_detail_back
 import io.github.samolego.canta.generated.resources.recommend_detail_hint
@@ -136,6 +139,7 @@ import io.github.samolego.canta.generated.resources.recommend_detail_loading
 import io.github.samolego.canta.generated.resources.recommend_detail_missing
 import io.github.samolego.canta.generated.resources.recommend_detail_title
 import io.github.samolego.canta.generated.resources.recommend_open_browser
+import io.github.samolego.canta.generated.resources.recommend_open_source
 import io.github.samolego.canta.generated.resources.recommend_uninstall_hint
 import io.github.samolego.canta.generated.resources.recommend_uninstall_short
 import io.github.samolego.canta.ui.component.CantaDialog
@@ -194,6 +198,14 @@ private data class DetailEntry(
      */
     val packageName: String = "",
     /**
+     * 这条是不是开源项目。
+     *
+     * 闭源的（Via 浏览器那种"好用但没开源"的）不讲"从 GitHub 下载 / 更新"：详情页里那块整个不画，
+     * 只留顶栏右上角那条去浏览器 / 官网的按钮。目录条目自己带这个字段，社区条目一律是开源的
+     * （提交表单只收 GitHub 项目）。
+     */
+    val openSource: Boolean = true,
+    /**
      * 社区条目本身，含票数、我投过什么、够不够票上榜；目录条目是 null。
      *
      * 留住整条而不是只留几个数：投票之后要按 [voteStateOf] 重算"还差几票"，而那句话是从这条
@@ -215,6 +227,8 @@ private fun detailOf(app: RecommendedApp): DetailEntry = DetailEntry(
     replaces = app.replacesPackages,
     // 目录条目自己写着包名：进页面就能查"本机装没装"，不必先从这里装过一次。
     packageName = app.packageName,
+    // 闭源的条目不谈下载 / 更新（见 [DetailEntry.openSource]）。
+    openSource = app.openSource,
 )
 
 /** 社区条目 → 详情页那一份。 */
@@ -509,9 +523,22 @@ fun RecommendDetailScreen(
 
     Scaffold(
         topBar = {
+            val browserUrl = entry?.url.orEmpty()
             ScreenTopBar(
                 title = entry?.name.orEmpty().ifBlank { stringResource(Res.string.recommend_detail_title) },
                 onNavigateBack = onNavigateBack,
+                actions = {
+                    // 「在浏览器打开」搬到顶栏右上角（用户要求）：它是这一页的次要出口，不该压在评论区
+                    // 上面；闭源条目（Via 那种）更是**只有**这一个出口，正文里不再摆按钮。
+                    if (browserUrl.isNotBlank()) {
+                        IconButton(onClick = { platform.openUrl(browserUrl) }) {
+                            Icon(
+                                imageVector = Icons.Default.OpenInNew,
+                                contentDescription = stringResource(Res.string.recommend_open_browser),
+                            )
+                        }
+                    }
+                },
             )
         },
         bottomBar = {
@@ -594,7 +621,6 @@ fun RecommendDetailScreen(
                                 platform = platform,
                                 repository = repository,
                                 apk = apk,
-                                onOpen = { platform.openUrl(loaded.url) },
                                 onOpenApp = onOpenApp,
                                 // 投票只对社区条目、且只有接上了后端调用时才是可点的；
                                 // 目录条目本来就不投票，那一块整个不画（见 [RecommendHero]）。
@@ -714,11 +740,14 @@ private fun CenteredNote(text: String) {
 }
 
 /**
- * 条目本身的那一段：图标、名字、作者/许可证、分类、介绍、票数状态、能替换的包，一个「从 GitHub
- * 下载并安装」，和一个去浏览器的按钮。
+ * 条目本身的那一段：图标、名字、作者/许可证、分类、介绍、票数状态、能替换的包，和一个「从 GitHub
+ * 下载并安装」。
  *
  * 「能替换掉这些」只在其中还有包装在本机时才画（[installed]）：那些包都没了的时候，
  * 这一栏已经不是下一步，只是一段历史。
+ *
+ * 「在浏览器打开」不在这一段里：它搬到了顶栏右上角（见 [RecommendDetailScreen] 的 `actions`）。
+ * 闭源条目（[DetailEntry.openSource] 为 false）没有下载 / 更新那一块，只留顶栏那条链接。
  */
 @Composable
 private fun RecommendHero(
@@ -731,7 +760,6 @@ private fun RecommendHero(
     repository: PlanRepository?,
     /** 「下载并安装」那条流程在页面这一层的东西（见 [ApkSlot]）。 */
     apk: ApkSlot,
-    onOpen: () -> Unit,
     onOpenApp: (String) -> Unit,
     /** 能不能投票：社区条目 + 有身份 + 调用方接了后端调用。 */
     canVote: Boolean = false,
@@ -750,7 +778,13 @@ private fun RecommendHero(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            AppTile(mark = entry.tileMark, accent = accent, size = HeroTileSize, corner = 16.dp)
+            AppTile(
+                mark = entry.tileMark,
+                accent = accent,
+                size = HeroTileSize,
+                corner = 16.dp,
+                badge = if (entry.openSource) stringResource(Res.string.recommend_open_source) else null,
+            )
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
@@ -857,7 +891,11 @@ private fun RecommendHero(
         }
 
         Text(
-            text = stringResource(Res.string.recommend_detail_hint),
+            text = if (entry.openSource) {
+                stringResource(Res.string.recommend_detail_hint)
+            } else {
+                stringResource(Res.string.recommend_closed_hint)
+            },
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 12.dp),
@@ -891,28 +929,13 @@ private fun RecommendHero(
             }
         }
 
-        // 「从 GitHub 下载并安装」摆在「在浏览器打开」上面：能把包直接装上的那条路是下一步，
-        // 浏览器是它不成时的退路（见 [RecommendApkBox]）。
+        // 「从 GitHub 下载并安装」：
         //
-        // 只在 `owner/repo` 这种项目页上画：目录里有两个条目不是 GitHub（Via 的官网、F-Droid 的包页），
-        // 对它们说"这个仓库没有可直装的 APK"是把话说到别处去了——那一栏干脆不出现。
-        if (githubProjectUrl(entry.url) != null) {
+        // 只在**开源**条目、且 `owner/repo` 这种项目页上画：闭源的（Via 那种）在应用里不提供下载，
+        // 只留顶栏那条去浏览器的链接；目录里那两个不是 GitHub 的条目（F-Droid 的包页）对它们说
+        // "这个仓库没有可直装的 APK"也是把话说到别处去了——那一块干脆不出现。
+        if (entry.openSource && githubProjectUrl(entry.url) != null) {
             RecommendApkBox(entry = entry, platform = platform, repository = repository, apk = apk)
-        }
-
-        Button(
-            onClick = onOpen,
-            modifier = Modifier.padding(top = 14.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Default.OpenInNew,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = stringResource(Res.string.recommend_open_browser),
-                modifier = Modifier.padding(start = 8.dp),
-            )
         }
     }
 }
@@ -1399,6 +1422,13 @@ private fun RecommendApkBox(
         }
     }
 
+    // 「开源的就直接在下面列出开发版 / 稳定版」：进页面就替人查一次版本列表，不必先点一下
+    // 「下载并安装」。只在有后端、还没查过（[ApkSlot.flow] 是 Idle）时做一次——状态存在页面那一层，
+    // 滚到评论区再滚回来不会重查；网断了就是那一句失败，点按钮可以重来。
+    LaunchedEffect(entry.url, repository) {
+        if (repository != null && githubProjectUrl(entry.url) != null && apk.flow is ApkFlow.Idle) start()
+    }
+
     /**
      * 版本列表摊开着时，主按钮按下的就是这个：把"选中的版本 + 选中的资产"交给 [downloadAndInstall]。
      *
@@ -1641,7 +1671,18 @@ private fun RecommendApkBox(
                     is ApkFlow.Looking -> lookingLabel
                     // 命中缓存（[ApkSlot.cachedPath] 非空）时这一份包已经在磁盘上了：按钮别再说"下载"。
                     is ApkFlow.VersionPick -> if (apk.cachedPath != null) cachedLabel else confirmLabel
-                    else -> downloadLabel
+                    // 本机装着、而且查到了更新的正式版：按钮直接说「更新到 X」。这一页最常见的一步
+                    // 就是"把它换成新版本"，让按钮说出目标版本比"下载并安装"更好懂。
+                    else -> {
+                        val outdated = localInstalled?.versionName?.let { mine ->
+                            latestTag?.takeIf { newerThan(it, mine) == true }
+                        }
+                        if (outdated != null) {
+                            stringResource(Res.string.recommend_apk_update_to, outdated)
+                        } else {
+                            downloadLabel
+                        }
+                    }
                 },
                 modifier = Modifier.padding(start = 8.dp),
             )

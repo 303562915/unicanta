@@ -1,6 +1,6 @@
 package io.github.samolego.canta.ui.screen
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,6 +21,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -33,7 +35,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.Button
@@ -60,10 +61,19 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -94,6 +104,7 @@ import io.github.samolego.canta.generated.resources.recommend_details
 import io.github.samolego.canta.generated.resources.recommend_empty
 import io.github.samolego.canta.generated.resources.recommend_featured
 import io.github.samolego.canta.generated.resources.recommend_footer
+import io.github.samolego.canta.generated.resources.recommend_open_source
 import io.github.samolego.canta.generated.resources.recommend_switch_grid
 import io.github.samolego.canta.generated.resources.recommend_switch_list
 import io.github.samolego.canta.generated.resources.recommend_tab_list
@@ -122,6 +133,9 @@ private val TileSize = 46.dp
 
 /** The tile of a grid cell, which has no room for a summary under it. */
 private val CellTileSize = 56.dp
+
+/** The tile of one list card: a little smaller than the grid cell, since the row is tighter now. */
+private val CardTileSize = 44.dp
 
 /** The tile of a proposed app's row, which has to stay one line tall. */
 private val RowTileSize = 30.dp
@@ -252,8 +266,33 @@ fun RecommendationsScreen(
     var catalog by remember(cacheKey) { mutableStateOf<Recommendations?>(null) }
     /** What the search box holds; empty shows the whole catalog, categories and all. */
     var query by rememberSaveable { mutableStateOf("") }
+    /** 选中的分类；空串 = 全部。分类横条就画在列表最上面（见 [CategoryRail]）。 */
+    var categoryPick by rememberSaveable { mutableStateOf("") }
     /** Which half is showing. The list is what the bar leads here for, so it opens first. */
     var tab by rememberSaveable { mutableIntStateOf(TAB_LIST) }
+
+    // 顶栏那颗搜索胶囊：上滑时随内容收进顶栏（与帖子页同一个手感，见 PostsSection 的 headerScroll）。
+    // 收到底就只剩顶栏右上角那一颗搜索图标，点它展开并聚焦；搜索框里有字、或正在输入时锁着不收。
+    val searchFocus = remember { FocusRequester() }
+    var searchFocused by remember { mutableStateOf(false) }
+    var requestSearchFocus by remember { mutableStateOf(false) }
+    val searchRange = with(LocalDensity.current) { 44.dp.toPx() }
+    var searchOffset by remember { mutableStateOf(0f) }
+    val searchProgress = (searchOffset / searchRange).coerceIn(0f, 1f)
+    val headerScroll = remember(searchRange, searchFocused, query, tab) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (tab != TAB_LIST) return Offset.Zero
+                if (searchFocused || query.isNotBlank()) return Offset.Zero
+                val previous = searchOffset
+                searchOffset = (searchOffset - available.y).coerceIn(0f, searchRange)
+                return Offset(0f, previous - searchOffset)
+            }
+        }
+    }
+    LaunchedEffect(searchFocused, query, tab) {
+        if (searchFocused || query.isNotBlank() || tab != TAB_LIST) searchOffset = 0f
+    }
 
     // 四格也能左右滑：点标签换一格，手指左右滑也换。`tabs` 只管手势，`tab` 仍然是"现在看的是哪一格"——
     // 顶栏那个版式按钮、投票那一格的点、以及各分支的判断都还读 `tab`，滑动只负责把它改掉。
@@ -286,6 +325,17 @@ fun RecommendationsScreen(
     ScrollToTopEffect(listGridState)
     ScrollToTopEffect(listColumnState)
     ScrollToTopEffect(voteQueueState)
+    // 滑回顶部：搜索胶囊重新展开。与帖子页同一条判据（列表在第一项、且偏移为 0）。
+    LaunchedEffect(listGridState) {
+        snapshotFlow {
+            listGridState.firstVisibleItemIndex == 0 && listGridState.firstVisibleItemScrollOffset == 0
+        }.collect { atTop -> if (atTop) searchOffset = 0f }
+    }
+    LaunchedEffect(listColumnState) {
+        snapshotFlow {
+            listColumnState.firstVisibleItemIndex == 0 && listColumnState.firstVisibleItemScrollOffset == 0
+        }.collect { atTop -> if (atTop) searchOffset = 0f }
+    }
 
     // The open half: the queue of proposed apps, how the votes stand, and the form that files one.
     // 队列先从缓存摆上：有上一份时这一半立刻有内容，不再等那一趟网络。
@@ -335,7 +385,11 @@ fun RecommendationsScreen(
     LaunchedEffect(tab, suggested, cacheOwner) {
         if (tab == TAB_VOTE) onVoteQueueSeen(appliedQueueFingerprint(suggested, cacheOwner))
     }
-    val groups = remember(loaded) { loaded?.grouped().orEmpty() }
+    val allGroups = remember(loaded) { loaded?.grouped().orEmpty() }
+    // 选中某个分类就只留那一组；分类横条（[CategoryRail]）改的就是这一个键。
+    val groups = remember(allGroups, categoryPick) {
+        if (categoryPick.isEmpty()) allGroups else allGroups.filter { it.first == categoryPick }
+    }
     // The pinned group is the shipped featured entries plus every proposal that cleared the bar:
     // the queue already badges those as 上榜, so they have to be findable under the same heading.
     val featured = remember(loaded, suggested) {
@@ -344,8 +398,12 @@ fun RecommendationsScreen(
     }
     // While a search is running the category headings go away: a result is a result wherever it is
     // filed, and a heading with one row under it is noise.
-    val found = remember(loaded, query) { loaded?.search(query).orEmpty() }
+    val found = remember(loaded, query, categoryPick) {
+        loaded?.search(query).orEmpty().filter { categoryPick.isEmpty() || it.category == categoryPick }
+    }
     val searching = query.isNotBlank()
+    /** 每个分类有几个条目：分类横条上的数字从这一份来，不另算一遍。 */
+    val categoryCounts = remember(allGroups) { allGroups.associate { (key, apps) -> key to apps.size } }
     val canVote = authorId.isNotEmpty() || author.isNotEmpty()
 
     val submit: (String, String, String, String, String) -> Unit = submit@{ name, url, summary, category, license ->
@@ -415,6 +473,18 @@ fun RecommendationsScreen(
                     title = stringResource(Res.string.recommend_title),
                     actions = {
                         if (tab == TAB_LIST) {
+                            // 搜索胶囊收到底之后，这里就是那颗入口：点一下把它放出来并聚焦。
+                            if (searchProgress >= 0.98f) {
+                                IconButton(onClick = {
+                                    searchOffset = 0f
+                                    requestSearchFocus = true
+                                }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = "搜索应用",
+                                    )
+                                }
+                            }
                             IconButton(onClick = onToggleLayout) {
                                 Icon(
                                     imageVector = if (asGrid) Icons.Default.ViewList else Icons.Default.GridView,
@@ -426,6 +496,19 @@ fun RecommendationsScreen(
                         }
                     },
                 )
+                // 搜索胶囊挂在顶栏下面、两块控件上面：上滑随内容收起来（与帖子页同一个手感），
+                // 收到底就只剩上面那颗图标，不再占一行高度。
+                if (tab == TAB_LIST) {
+                    CatalogSearchPill(
+                        query = query,
+                        onQueryChange = { query = it },
+                        progress = searchProgress,
+                        focusRequester = searchFocus,
+                        requestFocus = requestSearchFocus,
+                        onFocusRequested = { requestSearchFocus = false },
+                        onFocusChange = { searchFocused = it },
+                    )
+                }
                 // 两块当一个控制：应用目录、社区投票。机场那一整块（推荐 / 投票 / 众筹）在
                 // 设置页进去的独立页里（[AirportHubScreen]），不再挤在这条控件上。
                 FlSegmentedControl(
@@ -438,6 +521,8 @@ fun RecommendationsScreen(
                     // 新上榜的点画在「投票」这一格上：那条消息是投票区的，不是整页的。
                     // 组件自己把它画在标签右上角，不占布局、不参与读屏文本。
                     dots = if (newApplied > 0) setOf(TAB_VOTE) else emptySet(),
+                    // 紧贴顶栏：默认 8dp 会在标题和这条控件之间留出一条没人用的缝。
+                    verticalPadding = 4.dp,
                 )
             }
         },
@@ -462,7 +547,7 @@ fun RecommendationsScreen(
         // 所以这里不再叠一层，否则翻页时左右两页的留白会对不齐。
         HorizontalPager(
             state = tabs,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().nestedScroll(headerScroll),
         ) { shown ->
             if (shown == TAB_VOTE) {
                 // 已上榜的从投票队列里移走：票已经够了、决定已经下了，再在这里列一次只是在请人
@@ -512,8 +597,12 @@ fun RecommendationsScreen(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
-                        CatalogSearchField(query = query, onQueryChange = { query = it })
+                    item(key = "categories", span = { GridItemSpan(maxLineSpan) }) {
+                        CategoryRail(
+                            selected = categoryPick,
+                            counts = categoryCounts,
+                            onSelect = { categoryPick = it },
+                        )
                     }
 
                     if (loaded.apps.isEmpty()) {
@@ -527,13 +616,13 @@ fun RecommendationsScreen(
                             }
                         }
                         gridItems(found, key = { "hit-${it.id}" }) { app ->
-                            AppGridCell(app = app, featured = app.featured, onClick = { openDetails(app) })
+                            AppGridCell(app = app, onClick = { openDetails(app) })
                         }
                         item(key = "footer", span = { GridItemSpan(maxLineSpan) }) {
                             FooterNote(found.size)
                         }
                     } else {
-                        if (featured.isNotEmpty()) {
+                        if (categoryPick.isEmpty() && featured.isNotEmpty()) {
                             item(key = "featured-head", span = { GridItemSpan(maxLineSpan) }) {
                                 SectionHeader(
                                     label = stringResource(Res.string.recommend_featured),
@@ -541,7 +630,7 @@ fun RecommendationsScreen(
                                 )
                             }
                             gridItems(featured, key = { "featured-${it.id}" }) { app ->
-                                AppGridCell(app = app, featured = true, onClick = { openDetails(app) })
+                                AppGridCell(app = app, onClick = { openDetails(app) })
                             }
                         }
 
@@ -550,7 +639,7 @@ fun RecommendationsScreen(
                                 SectionHeader(label = categoryLabel(category), count = apps.size)
                             }
                             gridItems(apps, key = { it.id }) { app ->
-                                AppGridCell(app = app, featured = false, onClick = { openDetails(app) })
+                                AppGridCell(app = app, onClick = { openDetails(app) })
                             }
                         }
 
@@ -565,8 +654,12 @@ fun RecommendationsScreen(
                     state = listColumnState,
                     contentPadding = PaddingValues(bottom = BarRoom),
                 ) {
-                    item(key = "search") {
-                        CatalogSearchField(query = query, onQueryChange = { query = it }, inset = 16.dp)
+                    item(key = "categories") {
+                        CategoryRail(
+                            selected = categoryPick,
+                            counts = categoryCounts,
+                            onSelect = { categoryPick = it },
+                        )
                     }
 
                     if (loaded.apps.isEmpty()) {
@@ -578,11 +671,11 @@ fun RecommendationsScreen(
                             item(key = "no-hits") { NoHits(query = query, inset = 16.dp) }
                         }
                         items(found, key = { "hit-${it.id}" }) { app ->
-                            RecommendationCard(app = app, featured = app.featured, onClick = { openDetails(app) })
+                            RecommendationCard(app = app, onClick = { openDetails(app) })
                         }
                         item(key = "footer") { FooterNote(found.size, inset = 16.dp) }
                     } else {
-                        if (featured.isNotEmpty()) {
+                        if (categoryPick.isEmpty() && featured.isNotEmpty()) {
                             item(key = "featured-head") {
                                 SectionHeader(
                                     label = stringResource(Res.string.recommend_featured),
@@ -591,7 +684,7 @@ fun RecommendationsScreen(
                                 )
                             }
                             items(featured, key = { "featured-${it.id}" }) { app ->
-                                RecommendationCard(app = app, featured = true, onClick = { openDetails(app) })
+                                RecommendationCard(app = app, onClick = { openDetails(app) })
                             }
                         }
 
@@ -600,7 +693,7 @@ fun RecommendationsScreen(
                                 SectionHeader(label = categoryLabel(category), count = apps.size, inset = 16.dp)
                             }
                             items(apps, key = { it.id }) { app ->
-                                RecommendationCard(app = app, featured = false, onClick = { openDetails(app) })
+                                RecommendationCard(app = app, onClick = { openDetails(app) })
                             }
                         }
 
@@ -871,17 +964,19 @@ internal fun CompactVote(
 
 /**
  * One app as a tile: the icon stand-in and its name, nothing else. The author is not repeated under
- * it — a tap opens the sheet where the whole entry is, author and licence included, and a name
- * written twice on two lines reads as a bug rather than as credit. A pinned entry keeps the primary
- * ring around its tile, since the group heading alone is easy to scroll past.
+ * it — a tap opens the page where the whole entry is, author and licence included, and a name
+ * written twice on two lines reads as a bug rather than as credit.
+ *
+ * 站内推荐不再给图标加外圈颜色（用户要求去掉）：这一格只靠位置和分组说话，开源的条目由
+ * 图标右上角那枚「开源」小标认出来。
  */
 @Composable
 private fun AppGridCell(
     app: RecommendedApp,
-    featured: Boolean,
     onClick: () -> Unit,
 ) {
     val accent = remember(app.accent, app.id) { accentOf(app.accent, app.id) }
+    val badge = if (app.openSource) stringResource(Res.string.recommend_open_source) else null
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
@@ -899,7 +994,7 @@ private fun AppGridCell(
             accent = accent,
             size = CellTileSize,
             corner = 16.dp,
-            ring = if (featured) MaterialTheme.colorScheme.primary else null,
+            badge = badge,
         )
         Text(
             text = app.name,
@@ -913,28 +1008,101 @@ private fun AppGridCell(
 }
 
 /**
- * One app as a row: tile, name, licence, and a sentence about it. A pinned card is drawn with a
- * primary outline so it reads as the one to look at first. The author is deliberately absent — the
- * sheet has it, and the line used to repeat the app's own name for the entries made by the account
- * they are named after.
+ * The catalogue's category rail: one horizontally scrolling row of chips above the list.
+ *
+ * 一行横着的分类（"全部" + 六个分类），点一下只看那一类；再点「全部」回到分组视图。
+ * 横着放而不是横着分组标题：分类是**筛选项**，不是内容本身的层级，竖着摆会让人以为列表被切成
+ * 好几个页面。
+ */
+@Composable
+private fun CategoryRail(
+    selected: String,
+    counts: Map<String, Int>,
+    onSelect: (String) -> Unit,
+) {
+    val total = remember(counts) { counts.values.sum() }
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        item(key = "cat-all") {
+            CategoryChip(
+                label = "全部",
+                count = total,
+                selected = selected.isEmpty(),
+                onClick = { onSelect("") },
+            )
+        }
+        items(Recommendations.CATEGORIES, key = { "cat-$it" }) { key ->
+            val count = counts[key] ?: 0
+            if (count > 0) {
+                CategoryChip(
+                    label = categoryLabel(key),
+                    count = count,
+                    selected = selected == key,
+                    onClick = { onSelect(key) },
+                )
+            }
+        }
+    }
+}
+
+/** One chip of [CategoryRail]: label, count, and a filled state for the one in use. */
+@Composable
+private fun CategoryChip(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(percent = 50))
+            .background(if (selected) scheme.primary else FlSurfaceLevel.Page.raised.colorOf(scheme))
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) scheme.onPrimary else scheme.onSurface,
+            maxLines = 1,
+        )
+        if (count > 0) {
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = count.toString(),
+                fontSize = 10.sp,
+                color = if (selected) scheme.onPrimary.copy(alpha = 0.75f) else scheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * One app as a row: tile, name with its licence on the same line, and one sentence about it.
+ *
+ * 收紧过（用户要求）：许可证跟在名字后面，不再单独占一行；名字最多两行、介绍一行，超了截断；
+ * 右侧那个外链图标去掉了——整张卡点下去就是进详情页，不需要再画一个"点这里"的符号。
+ * 站内推荐也不再加外框颜色：分组标题已经说明了它是什么。
  */
 @Composable
 private fun RecommendationCard(
     app: RecommendedApp,
-    featured: Boolean,
     onClick: () -> Unit,
 ) {
     val accent = remember(app.accent, app.id) { accentOf(app.accent, app.id) }
-    val meta = app.license.trim().ifEmpty { null }.orEmpty()
+    val license = app.license.trim()
+    val badge = if (app.openSource) stringResource(Res.string.recommend_open_source) else null
 
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        border = if (featured) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
-        } else {
-            null
-        },
     ) {
         Row(
             modifier = Modifier
@@ -944,45 +1112,42 @@ private fun RecommendationCard(
                     role = Role.Button,
                     onClick = onClick,
                 )
-                .padding(14.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppTile(mark = app.tileMark, accent = accent, size = TileSize, corner = 14.dp)
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = app.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (meta.isNotEmpty()) {
+            AppTile(mark = app.tileMark, accent = accent, size = CardTileSize, corner = 13.dp, badge = badge)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = meta,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        text = app.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (license.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = license,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 if (app.summary.isNotBlank()) {
                     Text(
                         text = app.summary,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 3,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.Default.OpenInNew,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
         }
     }
 }
@@ -1189,7 +1354,11 @@ private fun SuggestComposerDialog(
 /**
  * The stand-in icon: a rounded tile filled with the app's accent colour and its mark drawn white on
  * top, so a list with no images still reads as a list of apps rather than a list of links. [ring]
- * draws an outline around it, which is how a pinned entry is marked.
+ * draws an outline around it.
+ *
+ * [badge] is the small tag pinned to the tile's top-right corner ("开源"); null draws nothing. It is
+ * laid over the tile instead of inside the layout, so a tile with a badge is exactly as big as one
+ * without — otherwise every icon in a row would shift by its width.
  */
 @Composable
 internal fun AppTile(
@@ -1198,29 +1367,47 @@ internal fun AppTile(
     size: Dp,
     corner: Dp,
     ring: Color? = null,
+    badge: String? = null,
 ) {
     val shape = RoundedCornerShape(corner)
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(lerp(accent, Color.White, 0.18f), lerp(accent, Color.Black, 0.18f))))
-            .then(if (ring != null) Modifier.border(1.5.dp, ring, shape) else Modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = mark,
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            // Two characters need to be smaller to stay inside the tile.
-            fontSize = when {
-                mark.length > 1 -> if (size < RowTileSize) 10.sp else 15.sp
-                size > TileSize -> 23.sp
-                size < RowTileSize -> 14.sp
-                else -> 19.sp
-            },
-            maxLines = 1,
-        )
+    Box {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(shape)
+                .background(Brush.linearGradient(listOf(lerp(accent, Color.White, 0.18f), lerp(accent, Color.Black, 0.18f))))
+                .then(if (ring != null) Modifier.border(1.5.dp, ring, shape) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = mark,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                // Two characters need to be smaller to stay inside the tile.
+                fontSize = when {
+                    mark.length > 1 -> if (size < RowTileSize) 10.sp else 15.sp
+                    size > TileSize -> 23.sp
+                    size < RowTileSize -> 14.sp
+                    else -> 19.sp
+                },
+                maxLines = 1,
+            )
+        }
+        if (badge != null) {
+            Text(
+                text = badge,
+                color = Color.White,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 4.dp, y = (-4).dp)
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(SuggestAgree)
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+            )
+        }
     }
 }
 
@@ -1279,61 +1466,92 @@ internal fun categoryLabel(key: String): String = when (key) {
  * It searches the replaced package names as well as the prose, because pasting a package out of a
  * debloat list is how people arrive at "what can replace this" — the name of the app is the answer,
  * not the thing they know.
+ *
+ * 它挂在顶栏下面，随列表上滑收进去（与帖子页同一套手感）：[progress] 0 是展开、1 是收起，行高和
+ * 胶囊宽度一起收；收到 0.98 以上就不再画，那时入口是顶栏右上角那颗搜索图标。
+ * [requestFocus] 是"从图标展开并聚焦"那一下，用完回调 [onFocusRequested] 清掉。
  */
 @Composable
-private fun CatalogSearchField(
+private fun CatalogSearchPill(
     query: String,
     onQueryChange: (String) -> Unit,
-    inset: Dp = 6.dp,
+    progress: Float,
+    focusRequester: FocusRequester,
+    requestFocus: Boolean,
+    onFocusRequested: () -> Unit,
+    onFocusChange: (Boolean) -> Unit,
 ) {
+    if (progress >= 0.98f) return
     val colors = MaterialTheme.colorScheme
-    Row(
+    val morph = FastOutSlowInEasing.transform(progress)
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = inset, end = inset, top = 10.dp)
-            .height(36.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(colors.surfaceContainerHigh)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .height(44.dp * (1f - morph))
+            .clipToBounds(),
+        verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            imageVector = Icons.Default.Search,
-            contentDescription = null,
-            modifier = Modifier.size(15.dp),
-            tint = colors.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (query.isEmpty()) {
-                Text(
-                    text = "搜应用、作者，或系统包名",
-                    fontSize = 12.sp,
-                    color = colors.outline,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = Modifier.fillMaxWidth(),
-                textStyle = TextStyle(fontSize = 13.sp, color = colors.onSurface),
-                cursorBrush = SolidColor(colors.primary),
-                singleLine = true,
-            )
-        }
-        if (query.isNotEmpty()) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "清空搜索",
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            Row(
                 modifier = Modifier
-                    .size(26.dp)
-                    .clip(RoundedCornerShape(50))
-                    .clickable { onQueryChange("") }
-                    .padding(5.dp),
-                tint = colors.onSurfaceVariant,
-            )
+                    .fillMaxWidth(1f - morph * 0.82f)
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(colors.surfaceContainerHigh)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                    tint = colors.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = "搜应用、作者，或系统包名",
+                            fontSize = 12.sp,
+                            color = colors.outline,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                            .onFocusChanged { onFocusChange(it.isFocused) },
+                        textStyle = TextStyle(fontSize = 13.sp, color = colors.onSurface),
+                        cursorBrush = SolidColor(colors.primary),
+                        singleLine = true,
+                    )
+                }
+                if (query.isNotEmpty()) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "清空搜索",
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(RoundedCornerShape(50))
+                            .clickable { onQueryChange("") }
+                            .padding(5.dp),
+                        tint = colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+    LaunchedEffect(requestFocus) {
+        if (requestFocus) {
+            focusRequester.requestFocus()
+            onFocusRequested()
         }
     }
 }

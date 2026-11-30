@@ -566,6 +566,7 @@
     <string name="tweaks_restore_done">已装回 %1$d 个，失败 %2$d 个。</string>
     <string name="recommend_title">应用推荐</string>
     <string name="recommend_featured">本站推荐</string>
+    <string name="recommend_open_source">开源</string>
     <string name="recommend_by">作者 %1$s</string>
     <string name="recommend_open">在浏览器里打开 %1$s</string>
     <string name="recommend_empty">推荐列表暂时是空的。</string>
@@ -590,7 +591,8 @@
     <string name="recommend_details">查看 %1$s 的详情</string>
     <string name="recommend_close">关闭</string>
     <string name="recommend_open_browser">在浏览器打开</string>
-    <string name="recommend_detail_hint">下面的下载按钮会从这个项目的 GitHub 取最新 APK 直接装到这台手机上；「在浏览器打开」只打开项目主页。</string>
+    <string name="recommend_detail_hint">下面的下载按钮会从这个项目的 GitHub 取最新 APK 直接装到这台手机上；右上角那个按钮只打开项目主页。</string>
+    <string name="recommend_closed_hint">这个没开源，应用里不提供下载和更新；右上角的按钮会打开它自己的页面。</string>
     <string name="recommend_switch_grid">切换成网格排列</string>
     <string name="recommend_switch_list">切换成列表排列</string>
     <string name="recommend_tab_list">应用推荐</string>
@@ -609,6 +611,7 @@
     <string name="recommend_detail_missing">这条推荐没找到。可能已经从列表里下掉了。</string>
     <string name="recommend_detail_back">返回列表</string>
     <string name="recommend_apk_download">下载并安装</string>
+    <string name="recommend_apk_update_to">更新到 %1$s</string>
     <string name="recommend_apk_looking">查询中…</string>
     <string name="recommend_apk_none">这个仓库没有可直接安装的 APK 附件</string>
     <string name="recommend_apk_stage_preparing">准备</string>

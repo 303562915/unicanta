@@ -627,6 +627,7 @@
     <string name="tweaks_restore_done">%1$d put back, %2$d failed.</string>
     <string name="recommend_title">App recommendations</string>
     <string name="recommend_featured">Featured</string>
+    <string name="recommend_open_source">Open src</string>
     <string name="recommend_by">by %1$s</string>
     <string name="recommend_open">Open %1$s in the browser</string>
     <string name="recommend_empty">The recommendation list is empty right now.</string>
@@ -651,7 +652,8 @@
     <string name="recommend_details">Details for %1$s</string>
     <string name="recommend_close">Close</string>
     <string name="recommend_open_browser">Open in browser</string>
-    <string name="recommend_detail_hint">The download button below pulls this project&#39;s newest APK from GitHub and installs it on this phone; the browser button only opens the project page.</string>
+    <string name="recommend_detail_hint">The download button below pulls this project&#39;s newest APK from GitHub and installs it on this phone; the button at the top right only opens the project page.</string>
+    <string name="recommend_closed_hint">This app is not open source, so there is no in-app download or update here: the button at the top right opens its own page.</string>
     <string name="recommend_switch_grid">Switch to grid layout</string>
     <string name="recommend_switch_list">Switch to list layout</string>
     <string name="recommend_tab_list">Apps</string>
@@ -670,6 +672,7 @@
     <string name="recommend_detail_missing">This entry is not on the list any more.</string>
     <string name="recommend_detail_back">Back to the list</string>
     <string name="recommend_apk_download">Download and install</string>
+    <string name="recommend_apk_update_to">Update to %1$s</string>
     <string name="recommend_apk_looking">Looking it up…</string>
     <string name="recommend_apk_none">This repository has no APK attached that can be installed directly.</string>
     <string name="recommend_apk_stage_preparing">Preparing</string>
