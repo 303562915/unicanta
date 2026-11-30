@@ -6780,6 +6780,30 @@
   "target": "android"
  },
  {
+  "author": "paeufh",
+  "author_id": "16471",
+  "body": "可以停用。",
+  "created_at": "2026-11-30T01:24:41.887558+00:00",
+  "device_model": "HONOR GT",
+  "id": 914,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MagicOS 10.0.0",
+  "target": "com.hihonor.ouc"
+ },
+ {
+  "author": "#11019",
+  "author_id": "11019",
+  "body": "应用安装器？能卸载？系统更新提示，可以卸载吗？",
+  "created_at": "2026-11-30T01:25:45.855455+00:00",
+  "device_model": "一加 Ace 7",
+  "id": 915,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "Android",
+  "target": "76"
+ },
+ {
   "author": "zako～zako～",
   "author_id": "10829",
   "body": "root禁用没问题👏",
