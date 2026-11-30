@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.Share
@@ -389,6 +390,8 @@ fun AppDetailScreen(
     /** 分享时署谁的名字；和 [voter] 是同一个身份，分开一个参数只是让调用点读起来更清楚。 */
     owner: String = "",
     onSendShare: suspend (ShareCard, Conversation) -> Boolean = { _, _ -> false },
+    /** 分享面板里那颗「复制」动作：应用详情复制包名，交给上层写剪贴板并提示。 */
+    onCopyShareLink: (String) -> Unit = {},
     /**
      * 直接在这一页卸载这个包；null 表示这个调用点没有接上卸载能力。
      *
@@ -1192,11 +1195,34 @@ fun AppDetailScreen(
         PickConversationDialog(
             repository = social,
             owner = owner,
-            title = "分享应用",
+            title = "分享应用卡片",
             preview = title,
             doneHint = "已分享",
+            extraAction = {
+                // 复制的不是网页链接：这个包没有能公开的网页地址，而「包名」对本应用的用户
+                // 最有用——粘进搜索框就找得到它。
+                TextButton(onClick = {
+                    onCopyShareLink(packageName)
+                    sharing = false
+                }) {
+                    Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("复制包名")
+                }
+            },
             onPick = { target ->
-                onSendShare(ShareCard(kind = "app", target = packageName, title = title), target)
+                onSendShare(
+                    ShareCard(
+                        kind = "app",
+                        target = packageName,
+                        title = title,
+                        note = buildString {
+                            append("Android 应用")
+                            if (!app?.versionName.isNullOrBlank()) append(" · ").append(app?.versionName)
+                        },
+                    ),
+                    target,
+                )
             },
             onDismiss = { sharing = false },
         )

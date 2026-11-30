@@ -2786,6 +2786,12 @@ private fun PlanDetailRoute(
                 note = plan.deviceLabel,
             ) != null
         },
+        onCopyShareLink = { plan ->
+            // 不拼网页地址：方案没有可公开的静态页面，分享码才是接收方在应用里能打开的那一份。
+            val code = ShareCode.of(plan.id)
+            platform.copyToClipboard(ShareCode.message(plan.id, plan.title, plan.deviceLabel))
+            platform.showMessage("分享码已复制：$code")
+        },
         onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
         // "Use this plan": select its packages on the app list and go there, so the uninstall action
         // is one tap away. 方案是别人那台手机上录的：本机没有的包直接跳过——对着不存在的包跑一遍，
@@ -2889,6 +2895,12 @@ private fun AppDetailRoute(
                 title = card.title,
                 note = card.note,
             ) != null
+        },
+        // 分享面板里的「复制」：应用详情复制的是包名（本应用的用户粘进搜索框就能找到它），
+        // 方案详情复制的是分享码（接收方在本应用里粘贴就打开这一份）。
+        onCopyShareLink = { text ->
+            platform.copyToClipboard(text)
+            platform.showMessage("已复制")
         },
         voter = appVoter,
         token = appToken,

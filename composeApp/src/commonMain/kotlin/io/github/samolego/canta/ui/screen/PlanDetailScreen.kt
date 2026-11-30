@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Warning
@@ -237,6 +238,8 @@ fun PlanDetailScreen(
     social: SocialRepository? = null,
     shareOwner: String = owner,
     onSendShare: suspend (CommunityPlan, Conversation) -> Boolean = { _, _ -> false },
+    /** 分享菜单里的「复制」：方案没有可公开的网页地址，复制的是能被本应用识别的分享码。 */
+    onCopyShareLink: (CommunityPlan) -> Unit = onShare,
     /**
      * The comment this page was opened on, from the inbox: its thread is put first and opened, so
      * "somebody answered you" leads to the answer rather than to the top of the page.
@@ -619,13 +622,22 @@ fun PlanDetailScreen(
             if (picked != null) {
                 TextButton(onClick = {
                     shareMenu = false
-                    onShare(picked)
-                }) { Text("复制分享码") }
-                TextButton(onClick = {
-                    shareMenu = false
-                    sharing = social != null
-                    if (social == null) onShare(picked)
-                }) { Text("发送到聊天") }
+                    onCopyShareLink(picked)
+                }) {
+                    Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("复制分享码 / 链接")
+                }
+                if (social != null) {
+                    TextButton(onClick = {
+                        shareMenu = false
+                        sharing = true
+                    }) {
+                        Icon(Icons.Default.Share, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("发送卡片到聊天")
+                    }
+                }
             } else {
                 Text("方案还没加载好，稍后再试", fontSize = 12.sp)
             }
@@ -637,9 +649,19 @@ fun PlanDetailScreen(
             PickConversationDialog(
                 repository = social,
                 owner = shareOwner,
-                title = "分享方案",
+                title = "分享方案卡片",
                 preview = sharedPlan.title,
                 doneHint = "已分享",
+                extraAction = {
+                    TextButton(onClick = {
+                        onCopyShareLink(sharedPlan)
+                        sharing = false
+                    }) {
+                        Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("复制链接")
+                    }
+                },
                 onPick = { target -> onSendShare(sharedPlan, target) },
                 onDismiss = { sharing = false },
             )
