@@ -231,14 +231,20 @@ fun RowScope.AppLinkTile(
     }
 }
 
-/** [AppCardPair] 里的一半：标题一行，右边一个开关。同样是 [RowScope] 扩展，理由同上。 */
+/**
+ * [AppCardPair] 里的一半：标题，右边一个开关。同样是 [RowScope] 扩展，理由同上。
+ *
+ * [glyph] 可以给 null：两格并排时空出的那 28dp 正好够标题多放两个字，标题长的格子就把它让出来。
+ * [subtitle] 是标题下面一行小字（写不下会省略），只放"这两个开关有什么区别"这类必须说清的一句。
+ */
 @Composable
 fun RowScope.AppToggleTile(
-    glyph: FlGlyph,
+    glyph: FlGlyph? = null,
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    subtitle: String = "",
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -250,16 +256,32 @@ fun RowScope.AppToggleTile(
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FlGlyphIcon(glyph = glyph, size = 19.dp, tint = scheme.primary, fill = 0.2f)
-        Spacer(Modifier.width(9.dp))
-        Text(
-            text = title,
-            style = FlText.subheadline,
-            color = scheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        if (glyph != null) {
+            FlGlyphIcon(glyph = glyph, size = 19.dp, tint = scheme.primary, fill = 0.2f)
+            Spacer(Modifier.width(9.dp))
+        }
+        Column(
             modifier = Modifier.weight(1f),
-        )
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = title,
+                style = FlText.subheadline,
+                color = scheme.onSurface,
+                // 有副标题时允许折两行：标题长一点的格子（比如「自动下载更新」）折行比省略号好读。
+                maxLines = if (subtitle.isEmpty()) 1 else 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle.isNotEmpty()) {
+                Text(
+                    text = subtitle,
+                    style = FlText.caption2,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         Spacer(Modifier.width(6.dp))
         SettingsSwitch(checked)
     }

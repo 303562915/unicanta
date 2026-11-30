@@ -6,9 +6,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,6 +59,7 @@ import io.github.samolego.canta.generated.resources.about_auto_install_hint
 import io.github.samolego.canta.generated.resources.about_auto_install_retry
 import io.github.samolego.canta.generated.resources.about_auto_install_retry_hint
 import io.github.samolego.canta.generated.resources.about_confirm_install
+import io.github.samolego.canta.generated.resources.about_confirm_install_hint
 import io.github.samolego.canta.generated.resources.about_download_cancel
 import io.github.samolego.canta.generated.resources.about_download_page
 import io.github.samolego.canta.generated.resources.about_downloading
@@ -69,8 +72,7 @@ import io.github.samolego.canta.generated.resources.about_contributors
 import io.github.samolego.canta.generated.resources.about_coolapk
 import io.github.samolego.canta.generated.resources.about_coolapk_hint
 import io.github.samolego.canta.generated.resources.about_latest_download
-import io.github.samolego.canta.generated.resources.about_telemetry_guide
-import io.github.samolego.canta.generated.resources.about_telemetry_guide_hint
+import io.github.samolego.canta.generated.resources.about_telemetry_guide_short
 import io.github.samolego.canta.generated.resources.about_qq_group
 import io.github.samolego.canta.generated.resources.about_qq_group_copied
 import io.github.samolego.canta.generated.resources.about_qq_group_hint
@@ -110,7 +112,7 @@ import io.github.samolego.canta.generated.resources.update_channel_stable
 import io.github.samolego.canta.ui.component.AppCardCorner
 import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.component.AppLinkCard
-import io.github.samolego.canta.ui.component.AppToggleCard
+import io.github.samolego.canta.ui.component.AppToggleTile
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.ScreenTopBar
@@ -303,7 +305,7 @@ internal fun AboutScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(top = 6.dp, bottom = 28.dp),
         ) {
-            AppHero()
+            AppHero(onOpenTelemetryGuide = onOpenTelemetryGuide)
             Spacer(Modifier.height(16.dp))
 
             UpdateCard(
@@ -366,26 +368,37 @@ internal fun AboutScreen(
             )
             Spacer(Modifier.height(10.dp))
 
-            AppToggleCard(
-                glyph = FlGlyphs.cloudDownload,
-                title = stringResource(Res.string.about_auto_install),
-                subtitle = stringResource(Res.string.about_auto_install_hint),
-                checked = autoInstallUpdates,
-                onCheckedChange = { enabled ->
-                    settingsViewModel.saveAutoInstallUpdates(enabled)
-                    // 关 = 别替我下：正在跑的那一趟如果是自动开的，当场停掉（人手点的不动）。
-                    if (!enabled) updateCenter.onAutoDownloadDisabled()
-                    // Turning it on with a release already waiting starts the download right away.
-                    val pending = updateState
-                    if (enabled && pending is UpdateState.Available) updateCenter.startDownload(pending.release)
-                },
-            )
-            AppToggleCard(
-                glyph = FlGlyphs.warning,
-                title = stringResource(Res.string.about_confirm_install),
-                checked = confirmBeforeInstall,
-                onCheckedChange = settingsViewModel::saveConfirmBeforeInstall,
-            )
+            // 两个更新开关并排：都只有一句标题，一上一行纯浪费高度。
+            // 「自动下载更新」关着时说明写在副标题里，免得又被当成"关了还是自己下"。
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AppCardInset, vertical = 4.dp)
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AppToggleTile(
+                    title = stringResource(Res.string.about_auto_install),
+                    subtitle = stringResource(Res.string.about_auto_install_hint),
+                    checked = autoInstallUpdates,
+                    onCheckedChange = { enabled ->
+                        settingsViewModel.saveAutoInstallUpdates(enabled)
+                        // 关 = 别替我下：正在跑的那一趟如果是自动开的，当场停掉（人手点的不动）。
+                        if (!enabled) updateCenter.onAutoDownloadDisabled()
+                        // Turning it on with a release already waiting starts the download right away.
+                        val pending = updateState
+                        if (enabled && pending is UpdateState.Available) updateCenter.startDownload(pending.release)
+                    },
+                    modifier = Modifier.fillMaxHeight(),
+                )
+                AppToggleTile(
+                    title = stringResource(Res.string.about_confirm_install),
+                    subtitle = stringResource(Res.string.about_confirm_install_hint),
+                    checked = confirmBeforeInstall,
+                    onCheckedChange = settingsViewModel::saveConfirmBeforeInstall,
+                    modifier = Modifier.fillMaxHeight(),
+                )
+            }
             Spacer(Modifier.height(10.dp))
             // The author first: the two entries people look for when they want to ask something,
             // each opened in its own app when it is installed and on the web page otherwise.
@@ -431,14 +444,8 @@ internal fun AboutScreen(
                 subtitle = DOWNLOAD_PAGE_URL,
                 onClick = { platform.openUrl(DOWNLOAD_PAGE_URL) },
             )
-            // 遥测组件指南：群里反复问的「这个包能不能删」「为什么删了报失败」在这里一次说清，
-            // 按厂商分段，每一行给出 Shizuku / Dhizuku / Root 三条通道的结论。
-            AppLinkCard(
-                glyph = FlGlyphs.warning,
-                title = stringResource(Res.string.about_telemetry_guide),
-                subtitle = stringResource(Res.string.about_telemetry_guide_hint),
-                onClick = onOpenTelemetryGuide,
-            )
+            // 遥测组件指南不在这张列表里：它的入口挪到最上面那张软件卡片的右侧（见 [AppHero]），
+            // 底部这条占一整行、还压着「最近更新」，翻到这里的人才看得到。
             // 「最近更新」放最下面，而且默认折叠：它答的是「最近几版改了什么」，是翻到底才要找的东西，
             // 不该压在版本号和更新卡片上面。展开与否记在设置里，下次进来还是这个样子。
             if (updateCenter.history.isNotEmpty()) {
@@ -454,9 +461,15 @@ internal fun AboutScreen(
     }
 }
 
-/** The app itself: icon tile, name, version, one line about what it does. */
+/**
+ * The app itself: icon tile, name, version, one line about what it does — and, on the right of that
+ * block, the way into the telemetry guide.
+ *
+ * 指南原来在页面底部占一整行：那是「翻到底才看得到」的位置，而群里问「这个包能不能删」的人
+ * 一进来就找它。这里只留一个图标加两个字，占的是名字右侧本来就空着的那块地方。
+ */
 @Composable
-private fun AppHero() {
+private fun AppHero(onOpenTelemetryGuide: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -474,7 +487,7 @@ private fun AppHero() {
             FlGlyphIcon(glyph = FlGlyphs.iconTile, size = 32.dp, tint = scheme.onPrimary, fill = 1f)
         }
         Spacer(Modifier.width(14.dp))
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(text = APP_NAME, style = FlText.title2, color = scheme.onSurface)
             Text(
                 // A development build carries the same version name as the release it was cut
@@ -495,6 +508,35 @@ private fun AppHero() {
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        Spacer(Modifier.width(10.dp))
+        TelemetryGuideChip(onClick = onOpenTelemetryGuide)
+    }
+}
+
+/**
+ * 软件卡片右侧那一小格：一个信息图标加两个字，点进「遥测组件卸载指南」。
+ *
+ * 只写"遥测组件"四个字：这块地方窄，而点进来的人第一眼要的是入口，不是标题全称。
+ */
+@Composable
+private fun TelemetryGuideChip(onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(scheme.primary.copy(alpha = 0.12f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FlGlyphIcon(glyph = FlGlyphs.info, size = 13.dp, tint = scheme.primary, fill = 0.2f)
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = stringResource(Res.string.about_telemetry_guide_short),
+            style = FlText.caption1,
+            color = scheme.primary,
+            maxLines = 1,
+        )
     }
 }
 

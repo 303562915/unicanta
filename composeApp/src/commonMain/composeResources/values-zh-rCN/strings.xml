@@ -97,7 +97,7 @@
     <string name="close">关闭</string>
     <string name="canta_description">UniCanta 是一个开源的卸载工具，可借助 Shizuku 删除系统和用户应用程序。通过 UniCanta，您无需电脑辅助即可随心精简设备。\n\n特别感谢 %1$s。\n没有他们的协助，UniCanta 将无法做到如今的程度。</string>
     <string name="search_apps">搜索应用</string>
-    <string name="auto_update_bloat_list">自动更新应用的标注列表</string>
+    <string name="auto_update_bloat_list">更新应用名单</string>
     <string name="auto_update_bloat_list_description">每周检查一次名单和分级修正；平时用本地那份，不等网络。</string>
     <string name="settings">设置</string>
     <string name="confirm_uninstall">确认卸载</string>
@@ -224,9 +224,10 @@
     <string name="about_update_failed_bad_answer">检查失败：返回的不是发布数据，代理可能改写了响应</string>
     <string name="about_update_download_toast">检测到更新 %1$s，正在下载</string>
     <string name="about_update_store_managed">由 F-Droid 安装，请从商店更新</string>
-    <string name="about_auto_install">自动下载更新包</string>
-    <string name="about_auto_install_hint">关掉后只提示新版本，不会自己下载</string>
+    <string name="about_auto_install">自动下载更新</string>
+    <string name="about_auto_install_hint">关掉只提示新版本</string>
     <string name="about_confirm_install">安装前确认</string>
+    <string name="about_confirm_install_hint">下载完先问再装</string>
     <string name="update_channel">更新渠道</string>
     <string name="update_channel_stable">稳定版</string>
     <string name="update_channel_dev">开发版</string>
@@ -301,6 +302,7 @@
     <string name="about_latest_download">最新版本下载</string>
     <string name="about_telemetry_guide">遥测组件卸载指南</string>
     <string name="about_telemetry_guide_hint">各厂商装了什么、能看见哪些权限、哪条通道能卸掉</string>
+    <string name="about_telemetry_guide_short">遥测组件</string>
     <string name="telemetry_guide_title">遥测组件指南</string>
     <string name="description_source">描述来自 UAD 标注库，原文为英文</string>
     <string name="description_translated_source">描述由本应用译自 UAD 标注库</string>

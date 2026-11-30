@@ -282,9 +282,10 @@ fun SettingsScreen(
             }
 
             // 前两个开关并排：标题都短，一上一行纯浪费高度。
+            // 「更新应用名单」不放图标：不带图标那 28dp 正好够把「应用」两个字写全，
+            // 免得和「关于」页那个 App 自身的自动更新混成一件东西。
             AppCardPair {
                 AppToggleTile(
-                    glyph = FlGlyphs.cloudDownload,
                     title = stringResource(Res.string.auto_update_bloat_list),
                     checked = autoUpdateBloatList,
                     onCheckedChange = settingsViewModel::saveAutoUpdateBloatList,
