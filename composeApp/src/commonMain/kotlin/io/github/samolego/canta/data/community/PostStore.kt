@@ -318,6 +318,32 @@ class PostStore(private val rpc: CommunityRpc) {
     }
 
     /**
+     * 撤掉自己发的那条 boost（[boost] 的逆操作）。只有发的人本人能撤 —— 后端按身份码判断，
+     * 认不出来就拒绝，不看署名。
+     *
+     * 成功 true；boost 已经被撤/不在了、不是自己发的、认不出身份都是 false，理由写进 [lastError]。
+     * 与 [boost] 同一套口径：只带 [CommunityRpc.token]，不发"我是谁"。
+     */
+    suspend fun deleteBoost(boostId: Long): Boolean {
+        lastError = null
+        if (boostId <= 0L) return false
+        val proof = rpc.token()
+        val payload = buildJsonObject {
+            put("p_boost_id", boostId)
+            if (proof.isNotEmpty()) put("p_token", proof)
+        }.toString()
+        val text = rpc.post("post_boost_delete", payload) ?: return false
+        val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
+        answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
+        when (answer["reason"]?.jsonPrimitive?.contentOrNull) {
+            "not_found" -> lastError = "这条 boost 已经不在了"
+            "forbidden" -> lastError = "只能撤掉自己发的 boost"
+            "no_identity" -> lastError = "认不出身份，撤不了这条 boost"
+        }
+        return answer["ok"]?.jsonPrimitive?.booleanOrNull == true
+    }
+
+    /**
      * 删一帖：只有作者本人能删（后端按身份码判断，认不出来就拒绝）。成功 true，其余 false，
      * 理由在 [lastError]。
      */

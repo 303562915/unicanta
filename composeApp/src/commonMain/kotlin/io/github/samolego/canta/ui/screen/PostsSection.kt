@@ -166,6 +166,7 @@ import androidx.compose.runtime.LaunchedEffect
 // `State` 用来接 `visibleFloorId`：那是 `derivedStateOf` 算出来的"当前视口楼层"，
 // 目录面板读它做高亮。
 import androidx.compose.runtime.State
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -202,6 +203,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 // 列表卡片的「有未读」：圆点是 `drawBehind` 画的、没有节点，读屏要靠 stateDescription 才知道
@@ -260,6 +265,7 @@ import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.ShareCode
 import io.github.samolego.canta.util.currentTimeMillis
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -330,6 +336,53 @@ private const val BOOST_LIMIT = 16
  * 回复胶囊这类"从容的单击常超过 200ms"，阈值放到系统默认的 500 会让人以为没反应。
  */
 private const val LONG_PRESS_MS = 420L
+
+/**
+ * 底栏楼层提示「上滑」的触发距离。
+ *
+ * 56 照 fluxdo `topic_bar_gestures.dart:22` 的 `_kSwipeTriggerDistance = 56.0`
+ * （Flutter 逻辑像素 ≈ dp），判定式是同文件 `:465` 的 `start.dy - current.dy >= 56`：
+ * 半个底栏高，拇指一划就到，又不至于被"想点一下"擦出来。
+ */
+private val SWIPE_UP_TRIGGER = 56.dp
+
+/**
+ * 上滑胶囊离底栏**下沿**的距离 = 栏高 56 + 间距 8。
+ *
+ * 用"距下沿"而不是"距上沿负偏移"：不必知道胶囊自身高度，armed 时缩放 1.04 也不会让它跳。
+ */
+private val SWIPE_UP_PILL_LIFT = 64.dp
+
+/**
+ * 底栏楼层提示上滑时要执行的那一个动作（对应 fluxdo `ProgressGestureAction` 的一项）。
+ *
+ * 本仓只有四件真有的动作（见 [QuickActionsDialog]），上滑默认绑「回到开头」。
+ */
+private data class SwipeUpAction(
+    val label: String,
+    val icon: ImageVector,
+    val onPick: () -> Unit,
+)
+
+/**
+ * 上滑进行中的瞬时状态；null = 没在滑，胶囊不画。
+ *
+ * 为什么不放在 [FloorScrubber] 里 `remember`：胶囊要画在底栏**上方**，而 `FloorScrubber`
+ * 位于 `Surface` 内、Surface 自带 `clip(shape)`，向上溢出会被裁掉。状态提到 [ReplyBar]、
+ * 胶囊画成 Surface 的兄弟节点，才绕得开那道裁剪。
+ */
+private data class SwipeUpHint(
+    val action: SwipeUpAction,
+    /** 0..1 = 已上滑距离 / [SWIPE_UP_TRIGGER]（fluxdo `:662` 同式）。 */
+    val progress: Float,
+    /** 当前是否已越过阈值：松手就会执行（fluxdo `_swipeTriggerable`，`:465`）。 */
+    val armed: Boolean,
+)
+
+/**
+ * 一次手势越过 touch slop 时定下的分支：定下来就不再改（对应 fluxdo `_scrubAxis` 单次赋值）。
+ */
+private enum class ScrubBranch { Horizontal, SwipeUp, Swallow, Tap }
 
 /**
  * 「上次读到哪一屏」停手多久才写一次盘（毫秒）。
@@ -4822,6 +4875,11 @@ private fun PostThreadPane(
                 },
                 onOpenQuickActions = { quickActionsOpen = true },
                 onOpenToc = onOpenToc,
+                // 上滑这一格 → 回到开头。对应 fluxdo `ProgressGestureAction.scrollToTop`
+                //（`topic_detail_page.dart:2723-2724` → `_scrollToTop()`）。
+                swipeUp = SwipeUpAction("回到开头", Icons.Rounded.ArrowUpward) {
+                    scope.launch { listState.animateScrollToItem(0) }
+                },
                 // 胶囊上那句「回复 #N · 名字」：楼层号 = 它在 `comments` 里的位置 + 2（主楼是 #1）。
                 // 按 **id** 找而不是记住 index：列表会被刷新换血，index 在两次刷新之间可能已经变了，
                 // 存 id 就永远对得上正确的那一层。找不到（比如这一楼刚被别人删掉）就退回只写名字，
@@ -7924,15 +7982,25 @@ private fun ReplyBar(
      */
     open: Boolean = false,
     onOpenChange: (Boolean) -> Unit = {},
+    /**
+     * 上滑楼层提示 → 执行这一个动作（照 fluxdo 的 `progressGestureSwipeUp`）。
+     *
+     * null 时这一格不接上滑：`FloorScrubber` 会把纵向滑动原样吞掉，与改造前逐字一致。
+     */
+    swipeUp: SwipeUpAction? = null,
     onChange: (String) -> Unit,
     onSend: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     // 关着时这一栏只有那颗胶囊；开着才画遮罩与面板（`composerOpen` 来自上层，见上）。
+    // 上滑胶囊的瞬时状态：写在 `FloorScrubber` 的手势里、读在这里 —— 胶囊是 Surface 的
+    // 兄弟节点，不在它内部（Surface 自带 clip(shape)，画在里面会被裁掉上面那一截）。
+    val swipeHint = remember { mutableStateOf<SwipeUpHint?>(null) }
 
     // 这条底栏**不再吃 `imePadding`**：它里面已经没有真输入框了（只在点开的面板里有），
 // 键盘弹起时它不需要让位；垫了的话面板开着的那段时间，底栏会被顶起一条空白，
 // 面板底部到键盘之间就多出一道缝。
+    Box {
     Surface(color = FlSurfaceLevel.Block.colorOf(scheme)) {
         Row(
             modifier = Modifier
@@ -8022,6 +8090,8 @@ private fun ReplyBar(
                 onLongPress = { onOpenQuickActions() },
                 // 轻点这一格 → 目录：这是它原来就有的入口。
                 onTap = onOpenToc,
+                swipeUp = swipeUp,
+                swipeHint = swipeHint,
             )
             if (onToggleSave != null) {
                 androidx.compose.material3.IconButton(onClick = { onToggleSave() }, modifier = Modifier.size(40.dp)) {
@@ -8032,6 +8102,17 @@ private fun ReplyBar(
                     )
                 }
             }
+        }
+    }
+        // 上滑胶囊：贴在底栏**上沿之上** 8dp。用「距下沿 SWIPE_UP_PILL_LIFT」而不是「距上沿
+        // 负 offset」，这样不必知道胶囊自身高度，armed 缩放时也不会跳。
+        swipeHint.value?.let { hint ->
+            SwipeUpPill(
+                hint = hint,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = SWIPE_UP_PILL_LIFT),
+            )
         }
     }
 
@@ -8523,22 +8604,27 @@ private fun QuickActionsDialog(
 }
 
 /**
- * 底栏右侧的楼层提示「12 / 208 层」，同时是**两种手势**的落点：
+ * 底栏右侧的楼层提示「12 / 208 层」，同时是**三种手势**的落点：
  *
  *  - **横向拖动**：在楼层之间扫，拖到哪层就滚到哪层（fluxdo 的 `_scrubTarget` / `TopicScrubTracker`）；
  *  - **长按**：弹出快捷动作面板（[QuickActionsDialog]），对应 fluxdo 那条
- *    `RadialLongPressMenu`（`topic_bar_gestures.dart:174-199`，阈值 420ms）。
+ *    `RadialLongPressMenu`（`topic_bar_gestures.dart:174-199`，阈值 420ms）；
+ *  - **上滑**：执行 [swipeUp] 那一个动作，判定照 fluxdo `_handleSwipeStart/Update/End`
+ *    （`:433-481`）：距离 56dp、只认向上、越阈值只震动、**松手才执行**。
  *
  * 为什么长按挂在**这一格**而不是整条底栏：整条栏里有回复胶囊、收藏书签、发送中的输入框，
  * 每一个都有自己的点击语义；父级再挂一个长按，手指按在胶囊上 420ms 会先被它抢走，
- * 变成"想回复却弹出菜单"。这一格本来就只有"位置读数"这一个职责，横拖与长按都属于它。
+ * 变成"想回复却弹出菜单"。这一格本来就只有"位置读数"这一个职责，三种手势都属于它。
  *
  * 实现上的取舍：
  *  - 拖动**按位移累积**换算，不是"按手指在控件里的绝对位置"：这一格只有 84dp 宽，
  *    绝对位置会把 200 层压成 84 个像素点，一碰就跳到底。
  *  - 每跨过一层才回调一次（`target != currentFloor.value`），不是每帧都滚。
- *  - 按下 420ms 内位移没超过 touch slop 才算长按；一旦超过就转成拖动，
- *    两者不会同时成立 —— 否则拖到一半松手会把菜单弹出来。
+ *  - 三条手势靠**一次定向**互斥：越过 touch slop 的那一刻按主导轴定分支
+ *    （`|dx| ≥ |dy|` → 横拖；否则看 `dy` 正负），定下来本次手势不再改道；
+ *    420ms 内没动过 slop 才是长按（超时）或轻点（先松手）。
+ *  - 「向下」显式吞掉：改造前 `getDistance() > touchSlop` 不看方向，纵向拖也会进横拖循环、
+ *    累计位移恒为 0，等于什么也没发生 —— [ScrubBranch.Swallow] 与那个行为逐字等价。
  *
  * 「层」这个字是本仓加的：原来只写两个数字，读者看不出那是"第几层 / 共几层"。
  */
@@ -8551,60 +8637,139 @@ private fun FloorScrubber(
     onLongPress: (() -> Unit)? = null,
     /** 轻点这一格：打开目录。null 时不响应（只做读数）。 */
     onTap: (() -> Unit)? = null,
+    /** 上滑到底时执行的动作。null 时不接上滑，这一格只剩横拖 / 长按 / 轻点。 */
+    swipeUp: SwipeUpAction? = null,
+    /**
+     * 上滑过程中的瞬时状态，由外层（[ReplyBar]）读来画那颗胶囊。
+     * null 时上滑照常判定、照常触发，只是没有视觉反馈（单独复用本组件时用得上）。
+     */
+    swipeHint: MutableState<SwipeUpHint?>? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val floor by currentFloor
     val span = (totalFloors - 1).coerceAtLeast(1)
+    val haptics = LocalHapticFeedback.current
+    // dp → px 在组合里取一次：手势块里就不用再依赖 Density 接收者。
+    val triggerPx = with(LocalDensity.current) { SWIPE_UP_TRIGGER.toPx() }
     Box(
         modifier = Modifier
             .height(56.dp)
             .width(84.dp)
-            .pointerInput(totalFloors, onLongPress) {
+            .pointerInput(totalFloors, onLongPress, onTap, swipeUp) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     down.consume()
                     val startFraction = ((currentFloor.value - 1).toFloat() / span).coerceIn(0f, 1f)
-                    // 先等一小段，看这一下是"按住"还是"拖动"。
+                    val slop = viewConfiguration.touchSlop
+                    // ① 先等一小段，看这一下是"按住"、"轻点"还是"拖动"。
                     // `withTimeoutOrNull` 超时（= null）就是手指按住没动：那是长按。
-                    val dragging = withTimeoutOrNull(LONG_PRESS_MS) {
+                    val branch = withTimeoutOrNull(LONG_PRESS_MS) {
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id }
-                                ?: return@withTimeoutOrNull false
-                            if (!change.pressed) return@withTimeoutOrNull false
-                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                                return@withTimeoutOrNull true
+                                ?: return@withTimeoutOrNull ScrubBranch.Swallow
+                            if (!change.pressed) return@withTimeoutOrNull ScrubBranch.Tap
+                            val dx = change.position.x - down.position.x
+                            val dy = change.position.y - down.position.y
+                            if (dx * dx + dy * dy > slop * slop) {
+                                // ② 定向：主导轴定分支，本次手势不再改道。
+                                //    `|dx| ≥ |dy|` 保留"横拖定位"这条既有主动作的地位。
+                                return@withTimeoutOrNull when {
+                                    abs(dx) >= abs(dy) -> ScrubBranch.Horizontal
+                                    dy < 0f -> ScrubBranch.SwipeUp
+                                    else -> ScrubBranch.Swallow
+                                }
                             }
                         }
                         @Suppress("UNREACHABLE_CODE")
-                        false
+                        ScrubBranch.Tap
                     }
-                    if (dragging == null) {
+
+                    if (branch == null) {
                         // 长按：先把这一下消费掉再等手指抬起，否则 up 会落到刚弹出的面板上，
                         // 面板一开就关。
                         onLongPress?.invoke()
                         waitForUpOrCancellation()
                         return@awaitEachGesture
                     }
-                    if (!dragging) {
+                    if (branch == ScrubBranch.Tap) {
                         // 按下后 420ms 内就松手了：那是**轻点**。这一格原来的语义就是
                         // "点一下打开目录"（位置读数同时是入口），手势改造不能把这个弄丢。
                         onTap?.invoke()
                         return@awaitEachGesture
                     }
-                    val barWidth = size.width.toFloat().coerceAtLeast(1f)
-                    var accum = 0f
-                    var lastX = down.position.x
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        accum += change.position.x - lastX
-                        lastX = change.position.x
-                        val fraction = (startFraction + accum / barWidth).coerceIn(0f, 1f)
-                        val target = (fraction * span).roundToInt() + 1
-                        if (target != currentFloor.value) onScrubToFloor(target)
-                        change.consume()
+                    if (branch == ScrubBranch.Swallow) {
+                        // 向下 / 斜下：改造前也是"什么也没发生"，这里只是把它写成一句话。
+                        waitForUpOrCancellation()
+                        return@awaitEachGesture
+                    }
+
+                    if (branch == ScrubBranch.Horizontal) {
+                        val barWidth = size.width.toFloat().coerceAtLeast(1f)
+                        var accum = 0f
+                        var lastX = down.position.x
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            accum += change.position.x - lastX
+                            lastX = change.position.x
+                            val fraction = (startFraction + accum / barWidth).coerceIn(0f, 1f)
+                            val target = (fraction * span).roundToInt() + 1
+                            if (target != currentFloor.value) onScrubToFloor(target)
+                            change.consume()
+                        }
+                        return@awaitEachGesture
+                    }
+
+                    // ④ 上滑（fluxdo `:461-481`）。
+                    val action = swipeUp
+                    val hint = swipeHint
+                    if (action == null) {
+                        // 没配上滑动作：整段吞掉 —— 与改造前完全一致（那时纵向拖也是空转）。
+                        waitForUpOrCancellation()
+                        return@awaitEachGesture
+                    }
+                    var armed = false
+                    var cancelled = false
+                    // 起手就把胶囊推上去（fluxdo `:457-458` 在 sweep start 时插 overlay）。
+                    hint?.value = SwipeUpHint(action, progress = 0f, armed = false)
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null) {
+                                cancelled = true
+                                break
+                            }
+                            // 被别处消费 = 这一下被别人抢走（Compose 里 ACTION_CANCEL 与 release
+                            // 同为 pressed=false，这是唯一便宜的区分方式）。
+                            if (event.changes.any { it.isConsumed }) {
+                                cancelled = true
+                                break
+                            }
+                            // **只看最终位置、不锁存**：划出去再退回来，松手不触发（fluxdo `:465`）。
+                            val travel = down.position.y - change.position.y
+                            val progress = (travel / triggerPx).coerceIn(0f, 1f)
+                            val nowArmed = travel >= triggerPx
+                            if (nowArmed && !armed) {
+                                // 只在"跨越"那一下震（fluxdo `:466-469` 的 lightImpact）。
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            }
+                            armed = nowArmed
+                            hint?.value = SwipeUpHint(action, progress, nowArmed)
+                            change.consume()
+                            if (!change.pressed) break
+                        }
+                    } finally {
+                        // 松手 / 取消都会走到：胶囊先撤，再执行动作（对应 fluxdo `:476-480`
+                        // 的"先 remove 再 onAction"），否则面板会盖在胶囊下面。
+                        hint?.value = null
+                    }
+                    if (!cancelled && armed) {
+                        // 松手确认：一次更重的震动 + 执行（fluxdo `:477-479`）。
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        action.onPick()
                     }
                 }
             },
@@ -8616,6 +8781,68 @@ private fun FloorScrubber(
             color = scheme.onSurfaceVariant,
             maxLines = 1,
         )
+    }
+}
+
+/**
+ * 上滑指示胶囊：底栏上方那颗「图标 + 动作名」。
+ *
+ * 三条视觉规则照 fluxdo `_SwipePreviewOverlay`（`topic_bar_gestures.dart:638-731`）：
+ *  - 底色按 progress 从 `surfaceContainerHighest` 往 `primary` 渗 **0.4**（`:672`），
+ *    越阈值直接整颗 `primary` + `onPrimary`（`:667-676`）；
+ *  - 越阈值时放大 **1.04**、**140ms**（`:693-696`；曲线那边是 easeOutBack，这里用
+ *    `FastOutSlowInEasing` —— 本仓已有 import，且回弹曲线在 34dp 的小胶囊上看不出差别）；
+ *  - elevation 3 → **6**（`:702`），图标 **18** + 间距 **6** + `labelMedium` `w600`（`:712-721`）。
+ *
+ * 没有照搬的两点：
+ *  - fluxdo 的胶囊跟着手指走（基线在上方 56，最多再跟 56，`:663-665`）。这一格只有 84dp 宽、
+ *    位置固定，跟随反而会把它甩到回复胶囊上，所以只做"从底栏上沿浮起来"。
+ *  - 那边有进出场动画（`AnimatedScale`），这边只在 armed 变化时缩放；消失是直接撤掉
+ *    （fluxdo `:476-480` 也是立刻 remove，没有出场动画）。
+ */
+@Composable
+private fun SwipeUpPill(hint: SwipeUpHint, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val armed = hint.armed
+    val background = if (armed) {
+        scheme.primary
+    } else {
+        // `lerp` 是 `androidx.compose.ui.graphics.lerp`，不是 `Color.lerp`。
+        lerp(scheme.surfaceContainerHighest, scheme.primary, hint.progress * 0.4f)
+    }
+    val foreground = if (armed) scheme.onPrimary else scheme.onSurface
+    val scale by animateFloatAsState(
+        targetValue = if (armed) 1.04f else 1f,
+        animationSpec = tween(140, easing = FastOutSlowInEasing),
+        label = "swipeUpPillScale",
+    )
+    Surface(
+        modifier = modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
+        shape = RoundedCornerShape(percent = 50),
+        color = background,
+        shadowElevation = if (armed) 6.dp else 3.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = hint.action.icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = foreground,
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = hint.action.label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = foreground,
+            )
+        }
     }
 }
 
