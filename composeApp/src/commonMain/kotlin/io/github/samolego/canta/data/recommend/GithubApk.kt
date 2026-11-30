@@ -88,10 +88,22 @@ private val NOT_AN_APK = listOf("sources", "symbols", "mapping", ".sha256", ".as
  *
  * **顺序有用**：`x86_64` 必须排在 `x86` 前面，否则 `app-x86_64.apk` 会被当成 32 位的 x86，
  * 在一台只有 x86 的模拟器上被选中、在真机上却是另一回事。
+ *
+ * 组内是**子串匹配**（`it in name`，见 [abiMarkerOf]），所以每条都只能是"出现就一定指这个架构"的片段：
+ *   - `aarch64` 是 arm64 的另一种写法（RustDesk 的 `rustdesk-1.5.3-aarch64-signed.apk`，以及一批项目的
+ *     `ksud-aarch64-*` / `scrcpy-macos-aarch64-*`）。它含 `arch` 不含 `arm`，不会被 `armv7` 那一组抢走，
+ *     也不会反过来命中别人；
+ *   - `arm64v8a` 是 `arm64-v8a` 的另一种写法（`arm64_v8a` / `arm64v8` 这类也被同组的 `arm64`
+ *     子串覆盖，不必单列：这里只留"用到就找得到"的那几条）；
+ *   - `arm32v7` / `armv7l` / `armv7a` / `arm32` 都是 armeabi-v7a 的写法（LocalSend 的
+ *     `LocalSend-1.19.0-android-arm32v7.apk`、一批 Linux 构建的 `armv7l`）。
+ *     `arm32` 会顺带命中 `arm32v7`，两个在同一组，无所谓；`armv7` 同样覆盖 `armv7l` / `armv7a`；
+ *   - **不加裸 `arm`**：`arm in name` 会把 `alarm` / `warm` / `warmup` 认成 32 位 ARM，比认不出来更糟。
+ *     加了 `arm32` 之后 `app-warm32.apk` 这种仍会命中（同一组、同一档，代价只是排序而不是排除）。
  */
 private val ABI_MARKERS: List<Pair<String, List<String>>> = listOf(
-    "arm64-v8a" to listOf("arm64-v8a", "arm64"),
-    "armeabi-v7a" to listOf("armeabi-v7a", "armv7", "armeabi"),
+    "arm64-v8a" to listOf("arm64-v8a", "arm64v8a", "arm64", "aarch64"),
+    "armeabi-v7a" to listOf("armeabi-v7a", "armv7l", "armv7a", "armv7", "arm32v7", "arm32", "armeabi"),
     "x86_64" to listOf("x86_64", "amd64", "x64"),
     "x86" to listOf("x86"),
 )
@@ -144,7 +156,9 @@ private fun runsOnAssetAbi(name: String, abis: List<String>): Boolean {
  *      架构标记** → 中间档：一个包装所有架构，但它比不过一个正好为这台机器编的包；
  *   5. 其余认不出的 → 最后，但仍然可选；
  *   6. 名字里带 `debug` 的**排在最后而不是排除**：有些仓库只发 debug 包，排除等于说它没有包；
- *   7. 同一档取**最大**的那个：一个 release 里几个 APK 同时存在时，最大的是完整包，
+ *   7. **同一架构档里再按 [variantRank] 分「变体档」**（0 正式 / 1 中性 / 2 降权）：测试签名包、
+ *      `nouserlib` 这类裁剪包不该因为大了几十字节就压过正式包；
+ *   8. 同一档取**最大**的那个：一个 release 里几个 APK 同时存在时，最大的是完整包，
  *      其余多半是 split APK 的一支，单独装上去会缺 arm64 那一半。
  */
 internal fun pickApkAsset(assets: List<Pair<String, Long>>, abis: List<String> = emptyList()): Int? {
@@ -155,17 +169,23 @@ internal fun pickApkAsset(assets: List<Pair<String, Long>>, abis: List<String> =
     val candidates = assets.indices.filter { installable(assets[it].first) }
     if (candidates.isEmpty()) return null
     val supported = abis.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-    // 没有本机 ABI（桌面 / 网页 / 测试）→ 保持原来的纯名称档位，别在这里改变既有行为。
+    // 没有本机 ABI（桌面 / 网页 / 测试）→ 保持原来的纯名称档位，别在这里改变既有行为；
+    // 变体档同样插在名称档之后、体积之前（与下面那条链、与 [githubAssetsOf] 的顺序一致）。
     if (supported.isEmpty()) {
         return candidates.minWithOrNull(
-            compareBy<Int> { apkRank(assets[it].first) }.thenByDescending { assets[it].second },
+            compareBy<Int> { apkRank(assets[it].first) }
+                .thenBy { variantRank(assets[it].first) }
+                .thenByDescending { assets[it].second },
         )
     }
     // 装不上的架构整个排掉；排完之后一个都不剩，就是"这个 release 没有这台机器能装的包"。
     val usable = candidates.filter { runsOnAssetAbi(assets[it].first.lowercase(), supported) }
     if (usable.isEmpty()) return null
     return usable.minWithOrNull(
-        compareBy<Int> { abiRank(assets[it].first, supported) }.thenByDescending { assets[it].second },
+        compareBy<Int> { abiRank(assets[it].first, supported) }
+            // 架构档之后、体积之前：只有架构同档的两个包才比变体（见 [variantRank]）。
+            .thenBy { variantRank(assets[it].first) }
+            .thenByDescending { assets[it].second },
     )
 }
 
@@ -205,6 +225,51 @@ private fun abiRank(assetName: String, abis: List<String>): Int {
     val index = abis.indexOfFirst { abi -> abiKeyOf(abi) == marker }
     // 认不出的（ABI 表里没有的那种）落在最后，但仍然可选：宁可装个说不清的，也别一个都不给。
     return if (index >= 0) index else abis.size + 1
+}
+
+/**
+ * 名字里那些"这不是正式包"的标记：测试签名、没签名、裁剪过、快照、CI 构建、测试/预览版。
+ *
+ * `drop-in` 也在里面：Shizuku+ 的 `Shizuku+-Drop-In-v13.6.0.r2551.apk` 与正式包
+ * `Shizuku+-v13.6.0.r2551.apk` **体积一模一样**（8420046），体积分不出来，只能靠名字判它是换了包装的变体。
+ */
+private val NON_FORMAL_MARKERS = listOf(
+    "testkey", "unsigned", "nouserlib", "snapshot", "nightly", "ci-", "-test",
+    "alpha", "beta", "debug", "drop-in",
+)
+
+/** 名字里算「正式包」的标记；命中这些、又没命中 [NON_FORMAL_MARKERS] 的排最前。 */
+private val FORMAL_MARKERS = listOf("release", "stable", "universal")
+
+/**
+ * `-rel` 这种缩写版的 `release`，但**必须按词边界判**：`app-1.2-rel.apk` 是正式包，
+ * 而 `SCENE-N1-….10-Alpha14Lite-Relay.apk` 里那个 `-Rel` 是 `Relay`（中继变体）的前半截，
+ * 不是正式包——纯子串匹配会把中继包抬到正式档。
+ */
+private val FORMAL_REL = Regex("""(^|[-_.])rel([-_.]|$)""")
+
+/**
+ * 资产名的「变体档」，越小越优先：**0 正式包 / 1 中性 / 2 降权**。比 [abiRank] 细一层，
+ * 只在**同一个架构档之内**比较（位置见 [pickApkAsset] 与 [githubAssetsOf] 的排序链）。
+ *
+ * 存在的理由是一类真实事故：同一条 release 里两个包架构相同、体积只差几十字节，
+ * 「同档取最大」于是把测试签名包 / 裁剪包挑走了：
+ *   - `Dhizuku_v2.13.1-testkey.apk` 比 `Dhizuku_v2.13.1.apk` 大 119 字节 → 装的是测试签名包；
+ *   - `HeliBoard_4.2-nouserlib.apk` 比 `HeliBoard_4.2-release.apk` 大 14 字节 → 选错变体。
+ * 体积说明不了"哪个是正式包"，名字能。
+ *
+ * **这是降权，不是排除**：有些仓库只发 debug / nightly 包（Termux 的每一个资产都带
+ * `github-debug`），排除等于说它没有包。`debug` 已经由 [apkRank] / [abiRank] 放到最后一档，
+ * 这里再给 2 只是让它在"降权"这一档里也不至于靠体积翻到前面去；正式包（0）永远在它前面。
+ */
+private fun variantRank(name: String): Int {
+    val lower = name.lowercase()
+    // 降权先判：`app-release-unsigned.apk` 既像正式包又带 `unsigned`，结论必须是降权。
+    if (NON_FORMAL_MARKERS.any { it in lower }) return 2
+    if (FORMAL_MARKERS.any { it in lower }) return 0
+    if (FORMAL_REL.containsMatchIn(lower)) return 0
+    // 认不出的、纯版本号命名的（`NewPipe_v0.29.3.apk`、`aegis-v3.4.3.apk`）：中间。
+    return 1
 }
 
 /** 认得出就是 release 对象表；`/releases?per_page=N` 给数组，`/releases/latest` 给一个对象。null = 认不出。 */
@@ -263,17 +328,19 @@ private fun hasAnyApk(release: JsonObject): Boolean = assetNames(release).any { 
 /**
  * 把这条 release 里的**全部**可下载 APK 列成 [GithubAsset]，次序就是界面该给人看的次序。
  *
- * 三个判断一律复用挑包那几个私有函数（[abiOf] / [runsOnAssetAbi] / [abiRank] / [apkRank]），
- * 不另写一套：界面"推荐"的包与实际挑中的包必须是同一个，两处各判一遍迟早打架。
+ * 三个判断一律复用挑包那几个私有函数（[abiOf] / [runsOnAssetAbi] / [abiRank] / [apkRank] /
+ * [variantRank]），不另写一套：界面"推荐"的包与实际挑中的包必须是同一个，两处各判一遍迟早打架。
  *
  * 次序：
  *   1. 本机能装的在前（[GithubAsset.compatible]）——装不上的排在后面仍然列出，让人看得见"这个
  *      release 到底发了哪些架构"，而不是只有一条"都不适配"；
  *   2. 本机能装的之内按 [abiRank] 升序（`abis` 为空时按 [apkRank]），档位定义见 [pickApkAsset]；
- *   3. 同档按大小降序：完整包在前，split APK 的分支在后。
+ *   3. 同一架构档里按 [variantRank] 升序：正式包在前，测试签名 / 裁剪 / debug 这类变体在后；
+ *   4. 同档按大小降序：完整包在前，split APK 的分支在后。
  *
  * 于是第一条恒等于 [pickApkAsset] 在这个资产表上选中的那一个：`pickApkAsset` 是在"装得上的"
- * 那些里取（`abiRank`, 大小降序）的最小值，而这里的可装分组用的正是同一个键。
+ * 那些里取（`abiRank`, `variantRank`, 大小降序）的最小值，而这里的可装分组用的正是同一个键、
+ * 同一个顺序——两处的键必须逐项相同，否则"详情页第一条"与"默认下载的那个"会不是同一个包。
  */
 private fun githubAssetsOf(assets: List<JsonObject>, abis: List<String>): List<GithubAsset> {
     // 与 [pickApkAsset] 里的同名局部函数逐字一致：`.apk` 结尾且不是源码包/校验文件那一类。
@@ -301,6 +368,8 @@ private fun githubAssetsOf(assets: List<JsonObject>, abis: List<String>): List<G
         // 0 = 本机能装，1 = 装不上：装得上的整体在前，档位只在各自组内比较。
         compareBy<GithubAsset> { if (it.compatible) 0 else 1 }
             .thenBy { rankOf(it.name) }
+            // 与 [pickApkAsset] 的链逐项一致：架构档之后、体积之前（见 [variantRank]）。
+            .thenBy { variantRank(it.name) }
             .thenByDescending { it.size },
     )
 }

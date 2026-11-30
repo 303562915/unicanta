@@ -2402,7 +2402,22 @@ class PlanRepository(
         return rows
     }
 
-    /** 一趟 GitHub API：`状态码 to 正文`；没答上（超时 / 断网 / 代理吞掉）是 null。 */
+    /**
+     * 一趟 GitHub API：`状态码 to 正文`；没答上（超时 / 断网 / 代理吞掉）是 null。
+     *
+     * **改名仓库的 301 由 ktor 自己跟，这里不手写重试**：ktor 3.6 的 `HttpRedirect` 插件默认就是开的
+     * （`HttpClientConfig.followRedirects` 默认 `true`，会自动跟到最终地址），而 [client] 是调用方传进来的
+     * 裸 `HttpClient()`（`CantaApp` 与 `SafetyRulesScreen` 两处，都没有把它显式关掉），所以 `owner/repo`
+     * 改名后 GitHub 回的 301 会被跟到新地址，这边拿到的直接是 200 + 正文。
+     *
+     * 不自己读 `Location` 再请求一次的两个理由：① 插件已经跟过了，再手写一遍只是重复同一件事；
+     * ② 要换 client 就得改构造，那是这个类里 `rpc` / 快照 / HEAD 探测共用的同一个 client，
+     * 为了一条 GitHub 请求去动它，会把别的请求一起改掉。
+     *
+     * 唯一要留意的退化情形：如果将来 `followRedirects` 被关掉，301 会落进调用方的
+     * `else -> "GitHub 回了 HTTP $status"` 分支（见 [githubApk] / [githubReleases]），屏幕上就是
+     * 「GitHub 回了 HTTP 301」——那时才需要在这里补一次 `Location` 重试（最多 3 跳）。
+     */
     private suspend fun fetchGithub(url: String): Pair<Int, String>? = runCatching {
         withTimeoutOrNull(RELEASES_TIMEOUT_MS) {
             val response = client.get(url) {
