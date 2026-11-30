@@ -435,6 +435,8 @@ fun ChatScreen(
 
     /** 点头像/顶栏抬头，打开那个人的主页。 */
     onOpenProfile: (owner: String) -> Unit = {},
+    /** 打开正文里的链接（公告、置顶内容）；默认什么都不做，由上层接到平台浏览器。 */
+    onOpenUrl: (String) -> Unit = {},
     /** 让平台挑一张图片：桌面/网页没有相册，返回 null。 */
     pickImage: suspend () -> ByteArray? = { null },
     recentChatPhotos: suspend () -> List<RecentChatPhoto> = { emptyList() },
@@ -1788,6 +1790,7 @@ fun ChatScreen(
             ) {
                 ChatAnnouncementBanner(
                     text = noticeText,
+                    onOpenUrl = onOpenUrl,
                     onOpen = { showAnnouncement = true },
                     onClose = {
                         // 关掉也算确认：这一条不再自动出现，换新公告（指纹变了）才会再来一次。
@@ -2322,11 +2325,12 @@ fun ChatScreen(
                     style = FlText.headline,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Text(
-                    text = detail?.announcement.orEmpty().ifBlank { "这个群还没有公告。" },
-                    fontSize = 14.sp,
-                    lineHeight = 21.sp,
+                EmotionText(
+                    body = detail?.announcement.orEmpty().ifBlank { "这个群还没有公告。" },
+                    fontSize = 14,
+                    lineHeight = 21,
                     color = MaterialTheme.colorScheme.onSurface,
+                    onOpenUrl = onOpenUrl,
                     modifier = Modifier.padding(top = 10.dp),
                 )
                 Text(
@@ -2570,7 +2574,10 @@ private fun ChatTopBar(
         // 只在入口行开着时画——入口行收起来，下面这一块跟着一起收，不留一条没来由的卡片。
         if (entriesOpen) {
             when (section) {
-                ChatHeaderSection.Announcement -> ChatAnnouncementCard(text = announcement)
+                ChatHeaderSection.Announcement -> ChatAnnouncementCard(
+                    text = announcement,
+                    onOpenUrl = onOpenUrl,
+                )
                 ChatHeaderSection.Pinned -> ChatMessageListCard(
                     title = "置顶消息",
                     messages = pinnedMessages,
@@ -2783,6 +2790,7 @@ private fun ChatEntryCell(
 @Composable
 private fun ChatAnnouncementBanner(
     text: String,
+    onOpenUrl: (String) -> Unit,
     onOpen: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -2793,7 +2801,6 @@ private fun ChatAnnouncementBanner(
             .padding(horizontal = 10.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(scheme.secondaryContainer.copy(alpha = 0.55f))
-            .clickable(onClickLabel = "看群公告全文", onClick = onOpen)
             .padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -2805,7 +2812,17 @@ private fun ChatAnnouncementBanner(
             lineHeight = 18,
             color = scheme.onSurface,
             maxLines = 2,
+            // 卡片本身不再吃点击：链接要能直接跳，读全文挪到右边那颗「全文」。
+            onOpenUrl = onOpenUrl,
             modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = "全文",
+            fontSize = 12.sp,
+            color = scheme.primary,
+            modifier = Modifier
+                .padding(start = 6.dp)
+                .clickable(onClickLabel = "看群公告全文", onClick = onOpen),
         )
         FlBarButton(
             glyph = FlGlyphs.close,
@@ -2827,7 +2844,7 @@ private fun ChatAnnouncementBanner(
  * 没有公告的时候也说一句，而不是画一个空白框：这一格点了要有回应，不然人以为按钮坏了。
  */
 @Composable
-private fun ChatAnnouncementCard(text: String) {
+private fun ChatAnnouncementCard(text: String, onOpenUrl: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     var expanded by remember(text) { mutableStateOf(false) }
     Column(
@@ -2850,6 +2867,7 @@ private fun ChatAnnouncementCard(text: String) {
             lineHeight = 19,
             color = if (text.isBlank()) scheme.onSurfaceVariant else scheme.onSurface,
             maxLines = if (expanded) Int.MAX_VALUE else 3,
+            onOpenUrl = onOpenUrl,
             modifier = Modifier.padding(top = 4.dp),
         )
         // 短公告不给「展开全文」：点了没变化比没这个入口更让人困惑。

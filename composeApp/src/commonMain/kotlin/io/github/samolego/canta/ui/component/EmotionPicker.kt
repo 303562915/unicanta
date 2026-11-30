@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -227,7 +228,11 @@ private fun AnnotatedString.Builder.appendMentioned(text: String, color: Color?)
  *
  * 链接那一截不再参与 `@` 处理——一个地址里的 `@` 是邮箱的一部分，标成提及只会看着像错的。
  */
-private fun chatBodyStyled(body: String, mentionColor: Color?): AnnotatedString =
+private fun chatBodyStyled(
+    body: String,
+    mentionColor: Color?,
+    onOpenUrl: ((String) -> Unit)? = null,
+): AnnotatedString =
     if (!body.contains("http://") && !body.contains("https://")) {
         if (mentionColor == null) AnnotatedString(body) else mentionStyled(body, mentionColor)
     } else {
@@ -236,7 +241,8 @@ private fun chatBodyStyled(body: String, mentionColor: Color?): AnnotatedString 
             ChatUrlPattern.findAll(body).forEach { hit ->
                 appendMentioned(body.substring(cursor, hit.range.first), mentionColor)
                 val url = hit.value
-                withLink(LinkAnnotation.Url(url = url)) {
+                val listener = onOpenUrl?.let { open -> LinkInteractionListener { open(url) } }
+                withLink(LinkAnnotation.Url(url = url, linkInteractionListener = listener)) {
                     withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
                         append(url)
                     }
@@ -277,11 +283,13 @@ fun EmotionText(
      */
     stickerScale: Float = 1f,
     urlColor: Color? = null,
+    /** 点正文里的链接时交给谁打开；null 就交给平台默认的 UriHandler。 */
+    onOpenUrl: ((String) -> Unit)? = null,
 ) {
     val spans = remember(body) { parseEmotionBody(body) }
     if (spans.none { it is EmotionSpan.Sticker }) {
         val annotated = buildAnnotatedString {
-            append(chatBodyStyled(body, mentionColor))
+            append(chatBodyStyled(body, mentionColor, onOpenUrl))
             if (urlColor != null && (body.contains("http://") || body.contains("https://"))) {
                 ChatUrlPattern.findAll(body).forEach { hit ->
                     addStyle(SpanStyle(color = urlColor), hit.range.first, hit.range.last + 1)
