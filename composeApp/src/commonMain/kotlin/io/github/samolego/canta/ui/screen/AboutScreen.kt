@@ -164,11 +164,13 @@ private val QQ_GROUP_SCHEMES = listOf(
 private val IconTile = 62.dp
 
 /**
- * 图床（Cloudflare ImgBed，页面上写的是 Sanyue ImgHub）的通用地址，也就是自更新走的那条
- * 「国内镜像」的站。它不跟版本号走：具体 APK 由自更新按发布清单里的 `file_bed` 去取，
- * 这里只给一个永远打得开的入口。
+ * 国内镜像的发布页：图床（Cloudflare ImgBed）上托管的那份下载页，APK 与页面由同一条流水线一起发布。
+ *
+ * 为什么不写「下载页」的 GitHub Pages 域名：这个域名国内直连更稳，而且它本来就是自更新走的
+ * 那条镜像线路的站；页面自己不跟版本号走，版本号由页面里的 latest 清单现读。
  */
-private const val MIRROR_FILE_BED = "https://cloudflare-imgbed-erh.pages.dev/"
+private const val MIRROR_DOWNLOAD_PAGE =
+    "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/download/index.html"
 
 /** 赞助榜一格里的头像直径。 */
 private val SponsorAvatar = 34.dp
@@ -558,7 +560,7 @@ private fun LatestDownloadCard(onOpenUrl: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     var expanded by remember { mutableStateOf(false) }
     val upstream = "$UPDATE_REPO_URL/releases"
-    val mirror = MIRROR_FILE_BED
+    val mirror = MIRROR_DOWNLOAD_PAGE
     Column(
         modifier = Modifier
             .fillMaxWidth()
