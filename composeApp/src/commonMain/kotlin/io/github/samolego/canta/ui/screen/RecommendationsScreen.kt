@@ -684,8 +684,12 @@ fun RecommendationsScreen(
                         }
                     } else {
                         groups.forEach { (category, apps) ->
-                            item(key = "head-$category", span = { GridItemSpan(maxLineSpan) }) {
-                                SectionHeader(label = categoryLabel(category), count = apps.size)
+                            // 上面那颗分类 chip 已经写着"现在看的是哪一类"，这里只在「全部」时
+                            // 才需要分组标题；不然同一句话会出现两次。
+                            if (categoryPick.isEmpty()) {
+                                item(key = "head-$category", span = { GridItemSpan(maxLineSpan) }) {
+                                    SectionHeader(label = categoryLabel(category), count = apps.size)
+                                }
                             }
                             gridItems(apps, key = { it.id }) { app ->
                                 AppGridCell(app = app, onClick = { openDetails(app) })
@@ -725,8 +729,11 @@ fun RecommendationsScreen(
                         item(key = "footer") { FooterNote(found.size, inset = 16.dp) }
                     } else {
                         groups.forEach { (category, apps) ->
-                            item(key = "head-$category") {
-                                SectionHeader(label = categoryLabel(category), count = apps.size, inset = 16.dp)
+                            // 同上一处：选着某一类时不再重复画它的标题，「全部」时才分组。
+                            if (categoryPick.isEmpty()) {
+                                item(key = "head-$category") {
+                                    SectionHeader(label = categoryLabel(category), count = apps.size, inset = 16.dp)
+                                }
                             }
                             items(apps, key = { it.id }) { app ->
                                 RecommendationCard(app = app, onClick = { openDetails(app) })
