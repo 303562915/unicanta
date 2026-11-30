@@ -1651,6 +1651,28 @@ fun ChatScreen(
     // 已读回执挂在自己**最后一条**下面：微信、抖音都是这个位置，人也只在那儿找。
     // 判据是"别人的读位置比这条的创建时间晚"——后端每人只存一个 last_read_at，不存每条回执。
     val quotedMessages = remember(messages) { messages.associateBy { it.id } }
+    // 成员表里查不到某个发言人时（不是发言人、或者排在 200 条之外），按身份号问一次主页，
+    // 拿他的机型补上。问到的结果只活在这一页，不进缓存：机型会换，下次进来重问一次最省心。
+    val senderDevices = remember(conversationId) { mutableStateMapOf<String, String>() }
+    LaunchedEffect(detail, messages) {
+        val known = detail?.members.orEmpty().mapNotNull { member ->
+            member.owner.takeIf { member.deviceLabel.isNotBlank() }
+        }.toSet()
+        val missing = messages.asSequence()
+            .map { message -> message.sender }
+            .filter { sender -> sender.isNotBlank() && sender != owner }
+            .distinct()
+            .filterNot { sender -> sender in known || senderDevices.containsKey(sender) }
+            .take(8)
+            .toList()
+        for (sender in missing) {
+            val label = runCatching { repository.userProfile(sender, owner)?.deviceLabel }
+                .getOrNull()
+                .orEmpty()
+            // 查不到也记一个空串：不然每次重组都会把这个人的请求再发一遍。
+            senderDevices[sender] = label
+        }
+    }
     var highlightedQuote by remember(conversationId) { mutableStateOf<Long?>(null) }
     val jumpToQuote: (Long) -> Unit = { id ->
         if (quoteJump == null) quoteJump = id
@@ -1969,7 +1991,11 @@ fun ChatScreen(
                                         myAvatarLetterColor = Color.White,
                                         // 群聊里别人的气泡要说清是谁：一对一的对方不用说，页面标题就是名字。
                                         showSender = grouped && message.sender != owner,
-                                         senderDeviceLabel = detail?.members?.firstOrNull { it.owner == message.sender }?.deviceLabel.orEmpty(),
+                                        senderDeviceLabel = detail?.members
+                                            ?.firstOrNull { it.owner == message.sender }
+                                            ?.deviceLabel
+                                            .orEmpty()
+                                            .ifBlank { senderDevices[message.sender].orEmpty() },
                                         // 点头像看那个人的主页：自己那条不画头像，这个回调也就不给。
                                         // 群里谁发言谁有自己的一张头像，身份就是 message.sender。
                                         // AI 那条除外：它的 sender 是个占位值，主页上根本没有这个人，
