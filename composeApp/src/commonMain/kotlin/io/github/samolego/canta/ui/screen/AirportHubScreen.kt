@@ -4,14 +4,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -57,6 +60,9 @@ fun AirportHubScreen(
 ) {
     /** 0 排行 / 1 众筹。存着它，从这里进详情再回来还停在原来那一格。 */
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    /** 榜单的筛选条件：右上角那颗按钮打开底部面板改它，切 tab 也还在。 */
+    var filters by remember { mutableStateOf(AirportFilters()) }
+    var filterOpen by remember { mutableStateOf(false) }
 
     // 每次从底栏/别处进这一页都重新拉一次：上一次可能是在后端抽风时拉的，那时列表留在空、
     // `loadedKey` 又已经被写上（旧逻辑），进来就是一片空。`refresh()` 把这两件事一起归位。
@@ -73,11 +79,16 @@ fun AirportHubScreen(
                     onNavigateBack = onNavigateBack,
                     title = "机场",
                     actions = {
-                        // 拉不到时唯一的补救：不弹窗、不讲道理，重拉一次。
-                        IconButton(onClick = { state.refresh() }) {
+                        // 右上角只留筛选（刷新改成下拉了）：点开从底下弹出条件面板。
+                        IconButton(onClick = { filterOpen = true }) {
                             Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "刷新机场列表",
+                                imageVector = Icons.Default.FilterList,
+                                contentDescription = "筛选",
+                                tint = if (filters.active) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                             )
                         }
                     },
@@ -90,7 +101,7 @@ fun AirportHubScreen(
                     selectedIndex = tab,
                     onSelect = { tab = it },
                     // 贴近顶栏：这一条默认上下各留 8dp，和上面的标题之间空出多余的一条缝。
-                    verticalPadding = 2.dp,
+                    verticalPadding = 0.dp,
                 )
             }
         },
@@ -103,6 +114,7 @@ fun AirportHubScreen(
                 author = author,
                 authorId = authorId,
                 state = state,
+                filters = filters,
                 modifier = Modifier.fillMaxSize().padding(padding),
                 setupGate = setupGate,
                 onOpenAirport = onOpenAirport,
@@ -119,5 +131,14 @@ fun AirportHubScreen(
                 onOpenGroup = onOpenGroup,
             )
         }
+    }
+
+    // 筛选面板：底部弹出，条件与榜单共用同一份状态。
+    if (filterOpen) {
+        AirportFiltersSheet(
+            filters = filters,
+            onChange = { filters = it },
+            onDismiss = { filterOpen = false },
+        )
     }
 }

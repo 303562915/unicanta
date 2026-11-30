@@ -2,7 +2,6 @@ package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,9 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,6 +70,8 @@ internal fun AirportRankTab(
     author: String,
     authorId: String,
     state: AirportTabState,
+    /** 筛选条件：由机场页持有（右上角那颗按钮打开的底部面板改它），榜单只负责按它过滤。 */
+    filters: AirportFilters = AirportFilters(),
     modifier: Modifier = Modifier,
     setupGate: IdentitySetup = IdentitySetup.UNSET,
     onOpenAirport: (CommunityAirport) -> Unit = {},
@@ -89,13 +90,8 @@ internal fun AirportRankTab(
     var composerOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var composerError by remember { mutableStateOf<String?>(null) }
-
-    /** 筛选取值。`all` = 不限。 */
-    var period by remember { mutableStateOf("all") }
-    var bandIndex by remember { mutableIntStateOf(0) }
-    var minTraffic by remember { mutableIntStateOf(0) }
-    /** `votes`（票多到少）/ `price`（月价低到高）/ `traffic`（流量多到少）/ `name`。 */
-    var sort by remember { mutableStateOf("votes") }
+    /** 下拉刷新的转圈：只由手势置位，拉完（无论成败）复位。 */
+    var refreshing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { catalog = AirportCatalog.bundled() }
 
@@ -123,9 +119,10 @@ internal fun AirportRankTab(
             // 只有真拿到才记「这一屏已经是最新的」：失败也写会把这一格钉死在空列表上。
             state.loadedKey = reloadKey
         } else {
-            error = (repo.lastError ?: "机场列表没拉到，检查一下网络或代理。") + "（点右上角刷新再试）"
+            error = (repo.lastError ?: "机场列表没拉到，检查一下网络或代理。") + "（下拉再试）"
         }
         loading = false
+        refreshing = false
     }
 
     val vote: (CommunityAirport, Boolean) -> Unit = vote@{ entry, agree ->
@@ -175,12 +172,12 @@ internal fun AirportRankTab(
     // 这个数就是 tab 标签上那个数：榜单算出来几条，标签写几条，两处不会对不上。
     LaunchedEffect(merged.size) { state.mergedCount = merged.size }
 
-    val band = PriceBands[bandIndex.coerceIn(0, PriceBands.lastIndex)]
-    val filtered = remember(merged, period, bandIndex, minTraffic, sort) {
+    val band = AirportPriceBands[filters.bandIndex.coerceIn(0, AirportPriceBands.lastIndex)]
+    val filtered = remember(merged, filters) {
         merged
             .asSequence()
             .filter { row ->
-                period == "all" || row.catalog?.period == period
+                filters.period == "all" || row.catalog?.period == filters.period
             }
             .filter { row ->
                 // 「不限价格」不筛；其余档位要求这条有月价，且落在区间里。
@@ -191,9 +188,9 @@ internal fun AirportRankTab(
                     perMonth >= band.min && (band.max == null || perMonth < band.max)
                 }
             }
-            .filter { row -> minTraffic <= 0 || (row.trafficGb ?: 0) >= minTraffic }
+            .filter { row -> filters.minTraffic <= 0 || (row.trafficGb ?: 0) >= filters.minTraffic }
             .sortedWith(
-                when (sort) {
+                when (filters.sort) {
                     "price" -> compareBy<RankEntry> { it.monthCny ?: Double.MAX_VALUE }
                         .thenByDescending { it.votes }
                     "traffic" -> compareByDescending<RankEntry> { it.trafficGb ?: 0 }
@@ -211,93 +208,62 @@ internal fun AirportRankTab(
             CircularProgressIndicator()
         }
 
-        else -> Column(modifier = modifier.fillMaxSize()) {
-            FilterRow(label = "周期") {
-                listOf(
-                    "all" to "全部",
-                    "month" to "月付",
-                    "quarter" to "季付",
-                    "half" to "半年付",
-                    "year" to "年付",
-                    "once" to "按量",
-                ).forEach { (value, text) ->
-                    FilterChip(text = text, selected = period == value) { period = value }
-                }
-            }
-
-            FilterRow(label = "月价") {
-                PriceBands.forEachIndexed { index, priceBand ->
-                    FilterChip(
-                        text = priceBand.label,
-                        selected = bandIndex == index,
-                    ) { bandIndex = index }
-                }
-            }
-
-            FilterRow(label = "月流量") {
-                listOf(0 to "全部", 100 to "≥100G", 200 to "≥200G", 500 to "≥500G", 1000 to "≥1000G")
-                    .forEach { (value, text) ->
-                        FilterChip(text = text, selected = minTraffic == value) { minTraffic = value }
-                    }
-            }
-
-            FilterRow(label = "排序") {
-                listOf(
-                    "votes" to "点赞多",
-                    "price" to "月价低",
-                    "traffic" to "流量多",
-                    "name" to "名字",
-                ).forEach { (value, text) ->
-                    FilterChip(text = text, selected = sort == value) { sort = value }
-                }
-            }
-
-            // 条数不在这里写：它挂在 tab 上（见 AirportHubScreen 的 rankLabel），
-            // 这里只保留"没拉到"这种必须说的情况。
-            if (error != null) {
-                Text(
-                    text = error.orEmpty(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 6.dp),
-                )
-            }
-
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                state = listState,
-                contentPadding = PaddingValues(bottom = 96.dp),
-            ) {
-                item(key = "rank-share") {
-                    ShareRow(
-                        onClick = {
-                            composerError = null
-                            composerOpen = true
-                        },
+        else -> PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = {
+                refreshing = true
+                state.refresh()
+            },
+            modifier = modifier.fillMaxSize(),
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // 筛选条件不在这里：它们收在顶栏「筛选」打开的底部面板里（见 AirportFiltersSheet），
+                // 列表这一屏只放机场。
+                if (error != null) {
+                    Text(
+                        text = error.orEmpty(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 6.dp),
                     )
                 }
 
-                if (filtered.isEmpty()) {
-                    item(key = "rank-empty") {
-                        Text(
-                            text = "没有符合这些条件的。",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    state = listState,
+                    contentPadding = PaddingValues(bottom = 96.dp),
+                ) {
+                    item(key = "rank-share") {
+                        ShareRow(
+                            onClick = {
+                                composerError = null
+                                composerOpen = true
+                            },
                         )
                     }
-                }
 
-                items(filtered, key = { "rank-${it.key}" }) { row ->
-                    RankRow(
-                        row = row,
-                        voting = row.community != null && votingId == row.community.id,
-                        canVote = who.isNotEmpty(),
-                        onOpen = { row.community?.let(onOpenAirport) },
-                        onVote = { agree -> row.community?.let { vote(it, agree) } },
-                    )
+                    if (filtered.isEmpty()) {
+                        item(key = "rank-empty") {
+                            Text(
+                                text = "没有符合这些条件的。",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                            )
+                        }
+                    }
+
+                    items(filtered, key = { "rank-${it.key}" }) { row ->
+                        RankRow(
+                            row = row,
+                            voting = row.community != null && votingId == row.community.id,
+                            canVote = who.isNotEmpty(),
+                            onOpen = { row.community?.let(onOpenAirport) },
+                            onVote = { agree -> row.community?.let { vote(it, agree) } },
+                        )
+                    }
                 }
             }
         }
@@ -541,55 +507,3 @@ private fun RankRow(
     }
 }
 
-/** 一组筛选条件：左边小标题，右边一排可横向滑动的胶囊。 */
-@Composable
-private fun FilterRow(label: String, content: @Composable () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 16.dp, end = 6.dp),
-        )
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(end = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            content()
-        }
-    }
-}
-
-/** 一个可点的筛选胶囊。 */
-@Composable
-private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
-        modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    )
-}
-
-/** 价格档：下标 0 是「不限」，其余是左闭右开区间。 */
-private data class PriceBand(val label: String, val min: Double, val max: Double?)
-
-private val PriceBands = listOf(
-    PriceBand("不限", 0.0, null),
-    PriceBand("≤5", 0.0, 5.0),
-    PriceBand("5–10", 5.0, 10.0),
-    PriceBand("10–20", 10.0, 20.0),
-    PriceBand("20–50", 20.0, 50.0),
-    PriceBand("50–100", 50.0, 100.0),
-    PriceBand("100–200", 100.0, 200.0),
-    PriceBand("200+", 200.0, null),
-)
