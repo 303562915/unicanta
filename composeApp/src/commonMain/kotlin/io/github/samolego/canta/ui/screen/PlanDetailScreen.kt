@@ -1,12 +1,9 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.gestures.scrollBy
@@ -71,11 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -129,7 +122,9 @@ import io.github.samolego.canta.ui.component.CommentComposer
 import io.github.samolego.canta.ui.component.dismissInputOnTap
 import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.PlanDanmaku
+import io.github.samolego.canta.ui.component.LikeBurstOverlay
 import io.github.samolego.canta.ui.component.PackageSearchField
+import io.github.samolego.canta.ui.component.rememberLikeBurstState
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.PickConversationDialog
 import io.github.samolego.canta.ui.component.commentThreads
@@ -152,9 +147,6 @@ import io.github.samolego.canta.util.SafetyStatus
 import io.github.samolego.canta.util.SafetyVerdict
 import io.github.samolego.canta.util.romLabelOf
 import io.github.samolego.canta.util.rememberLikeSound
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -1822,18 +1814,11 @@ private fun PlanCount(
 @Composable
 private fun VoteAction(liked: Boolean, votes: Int, onVote: () -> Unit) {
     val scale = remember { Animatable(1f) }
-    val burst = remember { Animatable(0f) }
-    var burstRequest by remember { mutableIntStateOf(0) }
+    val burst = rememberLikeBurstState()
+    val scope = rememberCoroutineScope()
     var animationRequest by remember { mutableIntStateOf(0) }
     val sound = rememberLikeSound()
     val colors = MaterialTheme.colorScheme
-    val burstColors = remember {
-        listOf(
-            Color(0xFFFF5A5F), Color(0xFFFFC145), Color(0xFF35C7A5),
-            Color(0xFF4D9FFF), Color(0xFFB06CFF), Color(0xFFFF8A3D),
-            Color(0xFFFFE066), Color(0xFF66E0FF),
-        )
-    }
 
     // 图标本身：按下缩一点，随后两级弹回。慢一点、弹得久一点，手感才像「按到了」。
     LaunchedEffect(animationRequest) {
@@ -1842,132 +1827,20 @@ private fun VoteAction(liked: Boolean, votes: Int, onVote: () -> Unit) {
         scale.animateTo(1.16f, spring(dampingRatio = 0.36f, stiffness = 420f))
         scale.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 300f))
     }
-    // 礼花：1.4 秒走完——冲出去、散开、落下来，三个节拍都看得清。
-    LaunchedEffect(burstRequest) {
-        if (burstRequest == 0) return@LaunchedEffect
-        burst.snapTo(0f)
-        burst.animateTo(1f, tween(durationMillis = 1400, easing = LinearEasing))
-    }
 
-    // 外层不裁切：烟花要画到按钮外面去，裁了就只能看见按钮里那一小块。
+    // 外层不裁切：礼花要画到按钮外面去，裁了就只能看见按钮里那一小块。
     Box(contentAlignment = Alignment.Center) {
-        // 画在按钮外面一大圈，但不参与测量（layout 报 0 尺寸）：烟花再大也撑不动这一行。
-        Canvas(
-            Modifier.layout { measurable, _ ->
-                val side = LIKE_BURST_SIZE.roundToPx()
-                val placeable = measurable.measure(Constraints.fixed(side, side))
-                layout(0, 0) {
-                    // 站在父容器中心：位置由 contentAlignment 定好，这里只把它往外摊开。
-                    placeable.place(-side / 2, -side / 2)
-                }
-            },
-        ) {
-            val progress = burst.value
-            if (progress <= 0f || progress >= 1f) return@Canvas
-            val eased = FastOutSlowInEasing.transform(progress)
-            val fade = (1f - progress).coerceIn(0f, 1f)
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val maxRadius = size.minDimension / 2f
-            // 礼花往左上冲：按钮在卡片右下角，这个方向才有一整块空地让它跑完，
-            // 换成往上或往右都会被卡片的圆角切掉一半。
-            val jetAngle = (-128f) * (PI.toFloat() / 180f)
-            val jetDir = Offset(cos(jetAngle), sin(jetAngle))
-
-            // 起手那下白闪，只活在前 18% 里。
-            if (progress < 0.18f) {
-                val flash = 1f - progress / 0.18f
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.55f * flash),
-                    radius = maxRadius * 0.13f * (0.5f + flash),
-                    center = center,
-                )
-            }
-
-            // 万花筒：六瓣、每瓣三层、正中一分正反镜像，转一点角度让它活着。
-            // 它负责「好看」，礼花那束负责「朝一个方向冲」。
-            repeat(6) { petal ->
-                val base = petal * 60f + eased * 30f
-                repeat(3) { layer ->
-                    val spread = (layer - 1) * 15f
-                    repeat(2) { side ->
-                        val sign = if (side == 0) 1f else -1f
-                        val angle = (base + spread * sign) * (PI.toFloat() / 180f)
-                        val direction = Offset(cos(angle), sin(angle))
-                        val reach = maxRadius * (0.26f + 0.62f * eased)
-                        val color = burstColors[(petal + layer * 2) % burstColors.size]
-                        drawCircle(
-                            color = color.copy(alpha = 0.85f * fade),
-                            radius = (2.8f - 1.3f * eased).dp.toPx(),
-                            center = center + direction * reach,
-                        )
-                    }
-                }
-            }
-
-            // 花心一圈短弧，让中间不是空的。
-            drawCircle(
-                color = burstColors[6 % burstColors.size].copy(alpha = 0.35f * fade),
-                radius = maxRadius * (0.12f + 0.20f * eased),
-                center = center,
-                style = Stroke(width = 1.6.dp.toPx()),
-            )
-
-            // 礼花本体：十八颗火星，挤在一条 ±16° 的窄锥里朝左上冲，越靠后出发的飞得越远。
-            val sparks = 18
-            repeat(sparks) { index ->
-                val launch = index * 0.032f
-                val local = ((eased - launch) / (1f - 0.032f * sparks)).coerceIn(0f, 1f)
-                if (local <= 0f) return@repeat
-                // 每颗在自己的车道里，偏一点角度，冲出去才是「一束」而不是一条线。
-                val lane = ((index % 9) - 4) / 4f
-                val angle = jetAngle + lane * 16f * (PI.toFloat() / 180f)
-                val direction = Offset(cos(angle), sin(angle))
-                val travel = maxRadius * (0.15f + 1.05f * local)
-                val head = center + direction * travel
-                // 尾巴跟着速度拖长，最后收干净。
-                val tailLength = maxRadius * 0.34f * (0.25f + local)
-                val tail = head - direction * tailLength
-                val color = burstColors[index % burstColors.size]
-                drawLine(
-                    color = color.copy(alpha = 0.8f * fade),
-                    start = tail,
-                    end = head,
-                    strokeWidth = (2.4f - 1.0f * local).dp.toPx(),
-                )
-                drawCircle(
-                    color = color.copy(alpha = fade),
-                    radius = (3.2f - 1.5f * local).dp.toPx(),
-                    center = head,
-                )
-            }
-
-            // 礼花尾端撒下来的碎屑：反方向飘一点，像礼花落下来。
-            repeat(10) { index ->
-                val local = (eased * 1.1f - index * 0.05f).coerceIn(0f, 1f)
-                if (local <= 0f) return@repeat
-                val side = ((index % 5) - 2) / 2f
-                val angle = (jetAngle + 180f + side * 40f) * (PI.toFloat() / 180f)
-                val direction = Offset(cos(angle), sin(angle))
-                val drift = maxRadius * (0.18f + 0.5f * local)
-                drawCircle(
-                    color = burstColors[(index + 4) % burstColors.size]
-                        .copy(alpha = 0.55f * fade),
-                    radius = 1.7.dp.toPx(),
-                    center = center + jetDir * (maxRadius * 0.25f * local) + direction * drift,
-                )
-            }
-        }
-
+        LikeBurstOverlay(burst, LIKE_BURST_SIZE)
         // 点击区、涟漪、按压态都只属于这一层：裁成圆之后涟漪不会再画出灰色方块。
         Box(
             modifier = Modifier
                 .sizeIn(minWidth = 56.dp, minHeight = 56.dp)
                 .clip(RoundedCornerShape(percent = 50))
                 .clickable(role = Role.Button) {
-                    // 只在「变成本机点过赞」的那一下放烟花、响一声；取消点赞只回弹一下，
+                    // 只在「变成本机点过赞」的那一下放礼花、响一声；取消点赞只回弹一下，
                     // 庆祝是给投票的，不是给撤票的。
                     if (!liked) {
-                        burstRequest++
+                        scope.launch { burst.play() }
                         sound.play()
                     }
                     animationRequest++

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -106,6 +107,8 @@ import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.dataAgeLabel
 import io.github.samolego.canta.ui.component.dismissInputOnTap
 import io.github.samolego.canta.ui.component.DeviceHero
+import io.github.samolego.canta.ui.component.LikeBurstOverlay
+import io.github.samolego.canta.ui.component.LikeBurstState
 import io.github.samolego.canta.ui.component.NameTag
 import io.github.samolego.canta.ui.component.PlanScope
 import io.github.samolego.canta.ui.component.PlanScopeBar
@@ -113,6 +116,7 @@ import io.github.samolego.canta.ui.component.PlanScopeDialog
 import io.github.samolego.canta.ui.component.ScopeActionIcons
 import io.github.samolego.canta.ui.component.label
 import io.github.samolego.canta.ui.component.memoryKey
+import io.github.samolego.canta.ui.component.rememberLikeBurstState
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.component.storedScopeOf
 import io.github.samolego.canta.ui.component.toStoredValue
@@ -131,6 +135,7 @@ import io.github.samolego.canta.util.SafetyRules
 import io.github.samolego.canta.util.SafetyStatus
 import io.github.samolego.canta.util.SafetyVerdict
 import io.github.samolego.canta.util.romLabelOf
+import io.github.samolego.canta.util.rememberLikeSound
 import io.github.samolego.canta.util.romName
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.delay
@@ -152,6 +157,12 @@ private val ROW_ICON = 32.dp
 
 /** How often the plans of this phone are asked for before the page accepts an empty answer. */
 private const val PLAN_ATTEMPTS = 3
+
+/**
+ * 点赞礼花的画布边长。比卡片里的按钮（约 51×23）大得多：礼花本来就要散到按钮外面去。
+ * 画布由 `layout` 报 0 尺寸，所以这个数字只决定「散多远」，不参与布局。
+ */
+private val PLAN_CARD_BURST = 170.dp
 
 /** Waits between those attempts: a phone that just booted is often not on the network yet. */
 private val PLAN_RETRY_DELAYS = longArrayOf(1_000L, 3_000L)
@@ -691,14 +702,30 @@ fun SafetyRulesScreen(
             checkReach()
         }
     }
+    // 点一下投出去，再点一下撤回——与方案详情页那一颗心同一套行为（`plan_vote` / `plan_unvote`）。
+    // 两边失败都把 `liked` 退回原样：界面上的「已赞」必须和后端那一行对得上，
+    // 否则退出再进来，票数会莫名其妙地多一个或少一个。
     val vote: (CommunityPlan) -> Unit = { plan ->
-        if (plan.id !in liked) {
+        val voter = owner.ifEmpty { "u-" + Random.nextLong().toString(16) }
+        if (plan.id in liked) {
+            liked = liked - plan.id
+            scope.launch {
+                val votes = repo.unvote(plan.id, voter)
+                if (votes == null) {
+                    liked = liked + plan.id
+                } else {
+                    plans = plans.map { if (it.id == plan.id) it.copy(votes = votes) else it }
+                    persistPlans(plans)
+                }
+            }
+        } else {
             liked = liked + plan.id
             scope.launch {
-                val votes = repo.vote(
-                    plan.id,
-                    owner.ifEmpty { "u-" + Random.nextLong().toString(16) },
-                ) ?: return@launch
+                val votes = repo.vote(plan.id, voter)
+                if (votes == null) {
+                    liked = liked - plan.id
+                    return@launch
+                }
                 plans = plans.map { if (it.id == plan.id) it.copy(votes = votes) else it }
                 // 这一票也要进缓存：不然退出再进来，先画出来的还是投票之前那一份票数。
                 persistPlans(plans)
@@ -1555,117 +1582,146 @@ internal fun PlanCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val author = plan.authorName
+    // 礼花的状态挂在卡片这一层而不是按钮里：画布要画到卡片**外面**去（见下面那个 Box），
+    // 而卡片自己会裁切圆角，画在卡片里就等于只放一半。
+    val burst = rememberLikeBurstState()
 
-    Card(
-        modifier = modifier.fillMaxWidth().clickable(onClick = onOpen),
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = RoundedCornerShape(16.dp),
-    ) {
-        Column(modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 8.dp, bottom = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // The rank leads: the position itself is the recommendation.
-                if (rank != null) {
-                    RankBadge(position = rank)
+    Box(modifier = modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
+            colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            Column(modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 8.dp, bottom = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // The rank leads: the position itself is the recommendation.
+                    if (rank != null) {
+                        RankBadge(position = rank)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    // 这是什么：方案卡上立一枚「方案」标签，帖子那边立「帖子」，收藏页把两类混在一页
+                    // 时读者才分得清（两栏各一张卡时也一样，标签是那一行的身份）。
+                    NameTag(
+                        label = "方案",
+                        container = colors.primary.copy(alpha = 0.14f),
+                        content = colors.primary,
+                    )
                     Spacer(Modifier.width(8.dp))
-                }
-                // 这是什么：方案卡上立一枚「方案」标签，帖子那边立「帖子」，收藏页把两类混在一页
-                // 时读者才分得清（两栏各一张卡时也一样，标签是那一行的身份）。
-                NameTag(
-                    label = "方案",
-                    container = colors.primary.copy(alpha = 0.14f),
-                    content = colors.primary,
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = plan.title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                // The test mark goes with the numbers on the right: it qualifies the plan, it is
-                // not part of its name.
-                if (plan.isTest) {
-                    Spacer(Modifier.width(6.dp))
-                    TestChip()
-                }
-                if (foreign) {
-                    Spacer(Modifier.width(6.dp))
-                    ForeignChip()
-                }
-                if (onToggleSave != null) {
-                    IconButton(onClick = onToggleSave, modifier = Modifier.size(28.dp)) {
-                        Icon(
-                            imageVector = if (saved) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                            contentDescription = if (saved) "取消收藏" else "收藏这个方案",
-                            modifier = Modifier.size(16.dp),
-                            tint = if (saved) colors.primary else colors.outline,
-                        )
+                    Text(
+                        text = plan.title,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    // The test mark goes with the numbers on the right: it qualifies the plan, it is
+                    // not part of its name.
+                    if (plan.isTest) {
+                        Spacer(Modifier.width(6.dp))
+                        TestChip()
+                    }
+                    if (foreign) {
+                        Spacer(Modifier.width(6.dp))
+                        ForeignChip()
+                    }
+                    if (onToggleSave != null) {
+                        IconButton(onClick = onToggleSave, modifier = Modifier.size(28.dp)) {
+                            Icon(
+                                imageVector = if (saved) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                contentDescription = if (saved) "取消收藏" else "收藏这个方案",
+                                modifier = Modifier.size(16.dp),
+                                tint = if (saved) colors.primary else colors.outline,
+                            )
+                        }
+                    }
+                    if (mine && onDelete != null) {
+                        IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = colors.error,
+                            )
+                        }
                     }
                 }
-                if (mine && onDelete != null) {
-                    IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                        Icon(
-                            Icons.Default.Delete,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = colors.error,
-                        )
+                if (plan.note.isNotEmpty()) {
+                    Text(
+                        text = plan.note,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                Row(
+                    modifier = Modifier.padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        // "12 包 · 3 评论 · 2026-11-18 · @李雷（Redmi K70）": the author closes the line,
+                        // so who wrote it reads after when it was written — and the phone follows the
+                        // name, because "does this plan fit mine?" is the question the row is read for,
+                        // and a name alone does not answer it.
+                        //
+                        // The model is the marketing name ("Redmi K70"), never the code the ROM reports
+                        // in `ro.product.model` ("23113RKC6C"): nobody recognises the code, and it is
+                        // what the uploader's own settings show as blank on the older rows.
+                        text = buildString {
+                            append("${plan.packages.size} 包 · ${plan.comments} 评论 · ${plan.rebootedAt.take(10)}")
+                            if (author.isNotEmpty()) append(" · @$author")
+                            val phone = plan.marketName.ifBlank { plan.model }
+                            if (phone.isNotBlank()) append("（$phone）")
+                        },
+                        fontSize = 9.sp,
+                        color = colors.outline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (onVote != null) {
+                        VoteButton(votes = plan.votes, liked = liked, burst = burst, onVote = onVote)
                     }
                 }
             }
-            if (plan.note.isNotEmpty()) {
-                Text(
-                    text = plan.note,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-            Row(
-                modifier = Modifier.padding(top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        }
+        // 礼花画在卡片外面。卡片自己裁 16dp 圆角，画在里面只看得见按下那一小块；
+        // 这一层贴在卡片右下角、对准点赞按钮的中心，所以它飘出来的火星不会被卡片边缘切掉。
+        if (onVote != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    // 卡片右内边距 8dp + 按钮半个宽约 26dp、底内边距 10dp + 半个高约 12dp。
+                    .offset(x = -34.dp, y = -22.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    // "12 包 · 3 评论 · 2026-11-18 · @李雷（Redmi K70）": the author closes the line,
-                    // so who wrote it reads after when it was written — and the phone follows the
-                    // name, because "does this plan fit mine?" is the question the row is read for,
-                    // and a name alone does not answer it.
-                    //
-                    // The model is the marketing name ("Redmi K70"), never the code the ROM reports
-                    // in `ro.product.model` ("23113RKC6C"): nobody recognises the code, and it is
-                    // what the uploader's own settings show as blank on the older rows.
-                    text = buildString {
-                        append("${plan.packages.size} 包 · ${plan.comments} 评论 · ${plan.rebootedAt.take(10)}")
-                        if (author.isNotEmpty()) append(" · @$author")
-                        val phone = plan.marketName.ifBlank { plan.model }
-                        if (phone.isNotBlank()) append("（$phone）")
-                    },
-                    fontSize = 9.sp,
-                    color = colors.outline,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (onVote != null) VoteButton(votes = plan.votes, liked = liked, onVote = onVote)
+                LikeBurstOverlay(burst, PLAN_CARD_BURST)
             }
         }
     }
 }
 
 /**
- * The like button: it springs when tapped and fills in once this install has voted — one vote per
- * phone, which is what the backend counts.
+ * The like button: it springs and sets off the same firework as the plan's own page — one vote per
+ * phone, which is what the backend counts, and a second tap takes it back.
+ *
+ * 礼花由卡片那一层画（[PLAN_CARD_BURST]），这里只负责放：卡片裁了 16dp 圆角，
+ * 画在这个小胶囊里就等于只放半个。
  */
 @Composable
-private fun VoteButton(votes: Int, liked: Boolean, onVote: () -> Unit) {
+private fun VoteButton(
+    votes: Int,
+    liked: Boolean,
+    burst: LikeBurstState,
+    onVote: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val scale = remember { Animatable(1f) }
+    val sound = rememberLikeSound()
     val colors = MaterialTheme.colorScheme
     val content = if (liked) colors.primary else colors.onSurfaceVariant
     Row(
@@ -1678,8 +1734,14 @@ private fun VoteButton(votes: Int, liked: Boolean, onVote: () -> Unit) {
             .background(if (liked) colors.primary.copy(alpha = 0.16f) else colors.surfaceContainerHighest)
             .clickable {
                 scope.launch {
-                    scale.animateTo(1.3f, spring(stiffness = 900f))
-                    scale.animateTo(1f, spring(stiffness = 420f))
+                    scale.snapTo(0.86f)
+                    scale.animateTo(1.14f, spring(dampingRatio = 0.38f, stiffness = 420f))
+                    scale.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 300f))
+                }
+                // 只有「投出去」那一下放礼花、响一声；取消点赞只是回弹。
+                if (!liked) {
+                    scope.launch { burst.play() }
+                    sound.play()
                 }
                 onVote()
             }
