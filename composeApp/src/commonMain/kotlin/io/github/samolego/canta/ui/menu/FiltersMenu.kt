@@ -37,7 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.filter_show_all
+import io.github.samolego.canta.generated.resources.filter_pick_category
 import io.github.samolego.canta.generated.resources.filter_show_system
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
@@ -47,19 +47,25 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * 应用列表顶栏那一个筛选按钮：**一个点击，四个状态，循环**。
  *
- * 1. 亮着的机器人 = 只显示系统应用（分类是「全部」）。
- * 2. 点一下 → 暗着的九宫格 = 显示全部（系统 + 用户应用）。
- * 3. 再点一下 → **打开分类面板**：全部 / 系统应用 / 用户应用 / 未分类 / 已停用 /
- *    推荐卸载 / 进阶 / 专家 / 不安全。面板被点外面关掉也回到状态 1。
- * 4. 选一个分类 → 图标变成漏斗、带颜色，表示"正在按分类筛"。
- * 5. 再点一下 → 清掉分类、回到状态 1（机器人），于是 系统 → 全部 → 面板 → 分类 → 系统 绕回原点。
+ * ```
+ * 机器人 ──点──▶ 九宫格 ──点──▶ 分类面板 ──选一类──▶ 漏斗
+ *   ▲  只看系统     显示全部      （这是一次动作，      按分类筛
+ *   └──────────────────────────── 不是常驻状态）◀── 点一下清掉 ──┘
+ * ```
  *
- * 选分类时会**顺手把「只看系统应用」关掉**：分类自己就决定了看哪些应用，再叠加一层
- * 「只看系统」的话，「用户应用」「未分类」这类分类会一条都出不来（用户反馈的
- * 「选了没反应，还是只有系统应用」就是这个）。
+ * 1. 机器人（亮）= [Filter.system]，只看系统应用。装上应用就是这个状态（与原版 Canta 一致）。
+ * 2. 九宫格 = [Filter.any]，系统 + 用户应用都在。
+ * 3. 在「全部」上再点一下 → 弹分类面板：全部 / 系统应用 / 用户应用 / 未分类 / 已停用 /
+ *    推荐卸载 / 进阶 / 专家 / 不安全。**面板点外面关掉就停在「全部」**——用户刚点的就是
+ *    「全部」，把它退回只看系统是在跟人对着干；想再选就再点一下。
+ * 4. 选中一类 → 漏斗（带色）。再点一下清掉分类，回到机器人。
+ *
+ * 「看哪些应用」和「按哪一类筛」是同一件事，只有 [AppListViewModel.selectedFilter] 一个状态，
+ * 没有并行的 `onlySystem` 布尔：两个开关同时生效时会出现「只看系统 + 用户应用 = 空列表」，
+ * 用户看到的就是"选了没反应"。
  *
  * 三个 tab（已安装 / 未安装 / 已停用）共用同一份筛选状态，所以切 tab 时选中的分类留着，
- * 只是每页按自己能匹配上的条目筛。
+ * 只是每页按自己能匹配上的条目筛（「已停用」那一类由列表页负责翻到对应 tab）。
  *
  * 几何、按压动画与 [io.github.samolego.canta.ui.fl.FlBarButton] 逐项一致，混在顶栏里看不出区别。
  */
@@ -72,20 +78,18 @@ fun FilterToggleButton(
      */
     onPickFilter: (Filter) -> Unit = {},
 ) {
-    val onlySystem = appListViewModel.onlySystem
     val filter = appListViewModel.selectedFilter
-    // 分类生效 = 选中的是除「全部 / 系统应用」以外的分类。这两个不是"按分类筛"，是看哪些应用。
+    // 漏斗 = 选中的是「分类」，不是「看哪些应用」的那两个视图。
     val filtering = filter != Filter.any && filter != Filter.system
-    val systemView = !filtering && (filter == Filter.system || onlySystem)
     val scheme = MaterialTheme.colorScheme
     var showMenu by remember { mutableStateOf(false) }
 
     val description = when {
         filtering -> "分类：${stringResource(filter.label)}"
-        systemView -> stringResource(Res.string.filter_show_system)
-        else -> stringResource(Res.string.filter_show_all)
+        filter == Filter.system -> stringResource(Res.string.filter_show_system)
+        else -> stringResource(Res.string.filter_pick_category)
     }
-    val tint = if (filtering || systemView) scheme.primary else scheme.onSurface
+    val tint = if (filter == Filter.system) scheme.primary else scheme.onSurface
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -108,17 +112,11 @@ fun FilterToggleButton(
                     onClickLabel = description,
                     onClick = {
                         when {
-                            // 分类筛完再点：清掉分类、同时退回只看系统，状态 4 → 状态 1，闭环。
-                            filtering -> {
-                                appListViewModel.selectedFilter = Filter.any
-                                appListViewModel.onlySystem = true
-                            }
+                            // 分类筛完再点：清掉分类，回到只看系统，漏斗 → 机器人，闭环。
+                            filtering -> appListViewModel.selectedFilter = Filter.system
                             // 只看系统 → 全部（系统 + 用户）。
-                            systemView -> {
-                                appListViewModel.selectedFilter = Filter.any
-                                appListViewModel.onlySystem = false
-                            }
-                            // 全部 → 分类面板（状态 3）。
+                            filter == Filter.system -> appListViewModel.selectedFilter = Filter.any
+                            // 全部 → 分类面板。
                             else -> showMenu = true
                         }
                     },
@@ -129,11 +127,11 @@ fun FilterToggleButton(
                 filtering -> Icon(
                     imageVector = Icons.Default.FilterList,
                     contentDescription = description,
-                    tint = tint,
+                    tint = scheme.primary,
                     modifier = Modifier.size(24.dp),
                 )
 
-                systemView -> Icon(
+                filter == Filter.system -> Icon(
                     imageVector = Icons.Default.Android,
                     contentDescription = description,
                     tint = tint,
@@ -151,17 +149,10 @@ fun FilterToggleButton(
         CategoryFilterMenu(
             expanded = showMenu,
             selected = filter,
-            // 没选分类就关掉面板：退回状态 1，别停在"全部"上反复弹面板。
-            onDismiss = {
-                showMenu = false
-                appListViewModel.selectedFilter = Filter.any
-                appListViewModel.onlySystem = true
-            },
+            // 关掉面板只收起面板：视图留在「全部」，那是用户点进来的地方。
+            onDismiss = { showMenu = false },
             onPick = { picked ->
                 appListViewModel.selectedFilter = picked
-                // 分类自己决定看哪些应用；不关掉「只看系统」的话，「用户应用」「未分类」
-                // 这些分类会被再过滤一遍，列表看起来就是"选了没反应"。
-                appListViewModel.onlySystem = false
                 showMenu = false
                 onPickFilter(picked)
             },
