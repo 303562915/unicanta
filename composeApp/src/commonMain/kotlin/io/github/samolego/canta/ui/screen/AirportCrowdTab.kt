@@ -444,7 +444,7 @@ private fun CrowdDetailSheet(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = entry.name.ifBlank { "未命名众筹" },
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
                 modifier = Modifier.weight(1f),
@@ -516,7 +516,7 @@ private fun DetailLine(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(76.dp),
         )
@@ -557,30 +557,29 @@ private fun CrowdComposerSheet(
             .imePadding()
             .padding(horizontal = AppCardInset, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
         Text(
             text = "发起一个众筹",
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
         )
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("机场 / 商家名字") },
+            label = { Text("机场 / 商家名字", style = MaterialTheme.typography.labelSmall) },
             singleLine = true,
+            textStyle = MaterialTheme.typography.bodySmall,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(
             value = url,
             onValueChange = { url = it },
-            label = { Text("官网或邀请页（可空）") },
+            label = { Text("官网或邀请页（可空）", style = MaterialTheme.typography.labelSmall) },
             singleLine = true,
+            textStyle = MaterialTheme.typography.bodySmall,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(modifier = Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -588,29 +587,32 @@ private fun CrowdComposerSheet(
             OutlinedTextField(
                 value = share,
                 onValueChange = { share = it },
-                label = { Text("人均") },
-                placeholder = { Text("18") },
+                label = { Text("人均", style = MaterialTheme.typography.labelSmall) },
+                placeholder = { Text("18", style = MaterialTheme.typography.bodySmall) },
                 singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                 modifier = Modifier.weight(1f),
             )
             OutlinedTextField(
                 value = totalText,
                 onValueChange = { totalText = it.filter { c -> c.isDigit() || c == '.' }.take(8) },
-                label = { Text("整单总价") },
+                label = { Text("整单总价", style = MaterialTheme.typography.labelSmall) },
                 singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                 modifier = Modifier.weight(1f),
             )
-            OutlinedTextField(
-                value = targetText,
-                onValueChange = { text -> targetText = text.filter { it.isDigit() }.take(3) },
-                label = { Text("几人") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                modifier = Modifier.weight(0.7f),
-            )
         }
+        OutlinedTextField(
+            value = targetText,
+            onValueChange = { text -> targetText = text.filter { it.isDigit() }.take(3) },
+            label = { Text("几人开团", style = MaterialTheme.typography.labelSmall) },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodySmall,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(modifier = Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
