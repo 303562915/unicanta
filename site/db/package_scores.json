@@ -11212,7 +11212,7 @@
     "pkg": "com.android.adservices.api",
     "small_batch": true,
     "uninstalls": 28,
-    "updated_at": "2026-11-29T15:55:42.648901+00:00",
+    "updated_at": "2026-11-30T06:56:53.238959+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -12409,7 +12409,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 90,
-    "updated_at": "2026-11-30T05:47:51.064705+00:00",
+    "updated_at": "2026-11-30T06:56:53.238959+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -13724,8 +13724,8 @@
    {
     "pkg": "com.vivo.vhomeguide",
     "small_batch": true,
-    "uninstalls": 18,
-    "updated_at": "2026-11-30T02:43:21.17293+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-11-30T06:52:37.76633+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18177,8 +18177,8 @@
    {
     "pkg": "com.vivo.vhomeguide",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-11-24T01:31:45.232393+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-11-30T06:52:37.76633+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -18338,7 +18338,7 @@
     "pkg": "com.android.adservices.api",
     "small_batch": true,
     "uninstalls": 10,
-    "updated_at": "2026-11-29T14:13:22.863512+00:00",
+    "updated_at": "2026-11-30T06:56:53.238959+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18898,7 +18898,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 37,
-    "updated_at": "2026-11-30T01:58:28.275399+00:00",
+    "updated_at": "2026-11-30T06:56:53.238959+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -21317,8 +21317,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": false,
-    "uninstalls": 281,
-    "updated_at": "2026-11-30T06:16:10.669156+00:00",
+    "uninstalls": 282,
+    "updated_at": "2026-11-30T06:58:44.809704+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -22591,8 +22591,8 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 500,
-    "updated_at": "2026-11-30T06:38:19.917691+00:00",
+    "uninstalls": 501,
+    "updated_at": "2026-11-30T06:57:19.306543+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -22633,8 +22633,8 @@
    {
     "pkg": "com.miui.backup",
     "small_batch": false,
-    "uninstalls": 149,
-    "updated_at": "2026-11-30T04:35:12.784798+00:00",
+    "uninstalls": 150,
+    "updated_at": "2026-11-30T06:58:59.370412+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -23816,8 +23816,8 @@
    {
     "pkg": "com.xiaomi.joyose",
     "small_batch": false,
-    "uninstalls": 96,
-    "updated_at": "2026-11-30T06:25:33.222471+00:00",
+    "uninstalls": 97,
+    "updated_at": "2026-11-30T06:46:27.37655+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -23886,8 +23886,8 @@
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": false,
-    "uninstalls": 529,
-    "updated_at": "2026-11-30T06:42:06.412716+00:00",
+    "uninstalls": 530,
+    "updated_at": "2026-11-30T06:57:19.306543+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24004,9 +24004,9 @@
    },
    {
     "pkg": "com.xiaomi.type",
-    "small_batch": false,
-    "uninstalls": 237,
-    "updated_at": "2026-11-30T05:53:02.201063+00:00",
+    "small_batch": true,
+    "uninstalls": 238,
+    "updated_at": "2026-11-30T06:59:53.588025+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29839,8 +29839,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": false,
-    "uninstalls": 219,
-    "updated_at": "2026-11-30T03:38:07.348355+00:00",
+    "uninstalls": 220,
+    "updated_at": "2026-11-30T06:58:44.809704+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30721,8 +30721,8 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 328,
-    "updated_at": "2026-11-30T06:38:19.917691+00:00",
+    "uninstalls": 329,
+    "updated_at": "2026-11-30T06:57:19.306543+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30756,8 +30756,8 @@
    {
     "pkg": "com.miui.backup",
     "small_batch": false,
-    "uninstalls": 119,
-    "updated_at": "2026-11-29T19:28:57.479165+00:00",
+    "uninstalls": 120,
+    "updated_at": "2026-11-30T06:58:59.370412+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -31610,8 +31610,8 @@
    {
     "pkg": "com.xiaomi.joyose",
     "small_batch": true,
-    "uninstalls": 39,
-    "updated_at": "2026-11-30T06:25:33.222471+00:00",
+    "uninstalls": 40,
+    "updated_at": "2026-11-30T06:46:27.37655+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -31666,8 +31666,8 @@
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": false,
-    "uninstalls": 398,
-    "updated_at": "2026-11-30T06:42:06.412716+00:00",
+    "uninstalls": 399,
+    "updated_at": "2026-11-30T06:57:19.306543+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31770,9 +31770,9 @@
    },
    {
     "pkg": "com.xiaomi.type",
-    "small_batch": false,
-    "uninstalls": 237,
-    "updated_at": "2026-11-30T05:53:02.201063+00:00",
+    "small_batch": true,
+    "uninstalls": 238,
+    "updated_at": "2026-11-30T06:59:53.588025+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32541,8 +32541,8 @@
     "pkg": "com.hihonor.detectrepair",
     "small_batch": true,
     "uninstalls": 17,
-    "updated_at": "2026-11-30T06:23:14.274668+00:00",
-    "verdict": "BREAKS"
+    "updated_at": "2026-11-30T06:56:40.045941+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.deviceauth",
@@ -35763,8 +35763,8 @@
     "pkg": "com.hihonor.detectrepair",
     "small_batch": true,
     "uninstalls": 14,
-    "updated_at": "2026-11-30T06:23:14.274668+00:00",
-    "verdict": "BREAKS"
+    "updated_at": "2026-11-30T06:56:40.045941+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.deviceauth",
@@ -47079,8 +47079,8 @@
    {
     "pkg": "com.samsung.android.game.gos",
     "small_batch": true,
-    "uninstalls": 10,
-    "updated_at": "2026-11-29T20:05:46.22681+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-11-30T06:57:01.293601+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -48921,6 +48921,13 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-11-21T16:46:01.782025+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.samsung.android.game.gos",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-11-30T06:57:01.293601+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
