@@ -188,8 +188,8 @@
    {
     "pkg": "com.android.egg",
     "small_batch": false,
-    "uninstalls": 46,
-    "updated_at": "2026-11-30T04:06:35.060873+00:00",
+    "uninstalls": 47,
+    "updated_at": "2026-11-30T05:18:49.625117+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -7328,8 +7328,8 @@
    {
     "pkg": "com.android.egg",
     "small_batch": false,
-    "uninstalls": 31,
-    "updated_at": "2026-11-30T04:06:35.060873+00:00",
+    "uninstalls": 32,
+    "updated_at": "2026-11-30T05:18:49.625117+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -13255,8 +13255,8 @@
    {
     "pkg": "com.vivo.hybrid",
     "small_batch": true,
-    "uninstalls": 24,
-    "updated_at": "2026-11-29T15:46:36.985649+00:00",
+    "uninstalls": 25,
+    "updated_at": "2026-11-30T05:27:25.504782+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -17891,8 +17891,8 @@
    {
     "pkg": "com.vivo.hybrid",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-11-28T11:07:43.955851+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-11-30T05:27:25.504782+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -22733,7 +22733,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 749,
-    "updated_at": "2026-11-30T04:35:12.784798+00:00",
+    "updated_at": "2026-11-30T05:23:08.522646+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -22775,7 +22775,7 @@
     "pkg": "com.miui.misightservice",
     "small_batch": false,
     "uninstalls": 580,
-    "updated_at": "2026-11-30T04:35:12.784798+00:00",
+    "updated_at": "2026-11-30T05:23:08.522646+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -22901,7 +22901,7 @@
     "pkg": "com.miui.qr",
     "small_batch": false,
     "uninstalls": 187,
-    "updated_at": "2026-11-30T04:35:12.784798+00:00",
+    "updated_at": "2026-11-30T05:27:54.215475+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -23097,7 +23097,7 @@
     "pkg": "com.miui.vsimcore",
     "small_batch": false,
     "uninstalls": 230,
-    "updated_at": "2026-11-30T04:35:12.784798+00:00",
+    "updated_at": "2026-11-30T05:27:54.215475+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30807,7 +30807,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 496,
-    "updated_at": "2026-11-30T03:46:36.858854+00:00",
+    "updated_at": "2026-11-30T05:23:08.522646+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30835,7 +30835,7 @@
     "pkg": "com.miui.misightservice",
     "small_batch": false,
     "uninstalls": 426,
-    "updated_at": "2026-11-30T04:13:59.251364+00:00",
+    "updated_at": "2026-11-30T05:23:08.522646+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30912,7 +30912,7 @@
     "pkg": "com.miui.qr",
     "small_batch": false,
     "uninstalls": 136,
-    "updated_at": "2026-11-30T04:34:19.944488+00:00",
+    "updated_at": "2026-11-30T05:27:54.215475+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31045,7 +31045,7 @@
     "pkg": "com.miui.vsimcore",
     "small_batch": false,
     "uninstalls": 166,
-    "updated_at": "2026-11-30T04:34:19.944488+00:00",
+    "updated_at": "2026-11-30T05:27:54.215475+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32807,8 +32807,8 @@
    {
     "pkg": "com.hihonor.magazine",
     "small_batch": true,
-    "uninstalls": 26,
-    "updated_at": "2026-11-30T03:25:42.297585+00:00",
+    "uninstalls": 27,
+    "updated_at": "2026-11-30T05:18:58.270764+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -32982,15 +32982,15 @@
    {
     "pkg": "com.hihonor.quickengine",
     "small_batch": true,
-    "uninstalls": 22,
-    "updated_at": "2026-11-29T06:38:37.181801+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-11-30T05:19:35.930861+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.quickgame",
     "small_batch": true,
-    "uninstalls": 33,
-    "updated_at": "2026-11-30T02:59:36.407296+00:00",
+    "uninstalls": 34,
+    "updated_at": "2026-11-30T05:18:58.270764+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36001,9 +36001,9 @@
    {
     "pkg": "com.hihonor.magazine",
     "small_batch": true,
-    "uninstalls": 20,
-    "updated_at": "2026-11-30T03:25:42.297585+00:00",
-    "verdict": "BREAKS"
+    "uninstalls": 21,
+    "updated_at": "2026-11-30T05:18:58.270764+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.hihonor.mageruntime",
@@ -36169,15 +36169,15 @@
    {
     "pkg": "com.hihonor.quickengine",
     "small_batch": false,
-    "uninstalls": 14,
-    "updated_at": "2026-11-29T06:38:37.181801+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-11-30T05:19:35.930861+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.quickgame",
     "small_batch": true,
-    "uninstalls": 23,
-    "updated_at": "2026-11-30T02:59:36.354519+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-11-30T05:18:58.270764+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -60138,7 +60138,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 44,
-    "updated_at": "2026-11-29T10:58:30.94553+00:00",
+    "updated_at": "2026-11-30T05:17:23.63736+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -60768,7 +60768,7 @@
     "pkg": "com.oplus.customize.coreapp",
     "small_batch": false,
     "uninstalls": 31,
-    "updated_at": "2026-11-28T13:21:58.983348+00:00",
+    "updated_at": "2026-11-30T05:17:23.63736+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -61293,7 +61293,7 @@
     "pkg": "com.oppo.ctautoregist",
     "small_batch": false,
     "uninstalls": 30,
-    "updated_at": "2026-11-29T10:58:30.94553+00:00",
+    "updated_at": "2026-11-30T05:17:23.63736+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -64862,7 +64862,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 43,
-    "updated_at": "2026-11-29T10:58:30.94553+00:00",
+    "updated_at": "2026-11-30T05:17:23.63736+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -65338,7 +65338,7 @@
     "pkg": "com.oplus.customize.coreapp",
     "small_batch": false,
     "uninstalls": 31,
-    "updated_at": "2026-11-28T13:21:58.983348+00:00",
+    "updated_at": "2026-11-30T05:17:23.63736+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -65856,7 +65856,7 @@
     "pkg": "com.oppo.ctautoregist",
     "small_batch": false,
     "uninstalls": 30,
-    "updated_at": "2026-11-29T10:58:30.94553+00:00",
+    "updated_at": "2026-11-30T05:17:23.63736+00:00",
     "verdict": "BREAKS"
    },
    {
