@@ -110,17 +110,6 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     }
 
     /**
-     * 价目里一条的整页：参考金额、周期、月流量、速度、设备数，以及"社区里有没有这家"。
-     *
-     * 路径里放目录自己的稳定标识（slug），**不拼任何外部地址**——这一页是应用内的，不往第三方
-     * 导航站导流；要看官网走社区里用户贴的那一条（[AirportDetail]）。
-     */
-    data object AirportPriceDetail : Screen("airport-price/{slug}") {
-        /** 具体路由：`airport-price/naixi`。 */
-        fun routeFor(slug: String) = "airport-price/$slug"
-    }
-
-    /**
      * 「机场」独立页：推荐 / 投票 / 众筹三格（见 [io.github.samolego.canta.ui.screen.AirportHubScreen]）。
      *
      * 从 [Settings] 那一行点进来，不占底栏。以前机场两格挤在 [Recommendations] 的分段控件上，

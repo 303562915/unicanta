@@ -118,7 +118,6 @@ import io.github.samolego.canta.ui.navigation.Screen
 import io.github.samolego.canta.ui.screen.AboutScreen
 import io.github.samolego.canta.ui.screen.AirportDetailScreen
 import io.github.samolego.canta.ui.screen.AirportHubScreen
-import io.github.samolego.canta.ui.screen.AirportPriceDetailScreen
 import io.github.samolego.canta.ui.screen.AirportTabState
 import io.github.samolego.canta.ui.screen.AppDetailScreen
 import io.github.samolego.canta.ui.screen.AudioWhitelistScreen
@@ -1297,7 +1296,7 @@ private fun CantaNavigation(
                 )
             }
             composable(route = Screen.Airports.route) {
-                // 机场独立页（推荐 / 投票 / 众筹 / 价目）：底栏那一格进来。
+                // 机场独立页（排行 / 众筹）：底栏那一格进来。
                 // 快照与机场详情页共用同一个实例，详情里投的票 / 取到的订阅回来直接是新的。
                 var hubAuthor by remember { mutableStateOf("") }
                 var hubIdentity by remember { mutableStateOf(Identity("")) }
@@ -1316,33 +1315,7 @@ private fun CantaNavigation(
                             launchSingleTop = true
                         }
                     },
-                    // 价目点一条：应用内那一页，不跳外部站点。
-                    onOpenPriceDetail = { catalog ->
-                        navController.navigate(Screen.AirportPriceDetail.routeFor(catalog.slug)) {
-                            launchSingleTop = true
-                        }
-                    },
                     setupGate = setupGate,
-                )
-            }
-            composable(route = Screen.AirportPriceDetail.route) { entry ->
-                // 价目一条的整页：参数从目录读，社区同名条目在页面里自己问。
-                val priceSlug = entry.arguments?.let { a ->
-                    runCatching { a.read { if (contains("slug")) getString("slug") else null } }.getOrNull()
-                }.orEmpty()
-                var priceIdentity by remember { mutableStateOf(Identity("")) }
-                LaunchedEffect(Unit) { priceIdentity = DeviceIdentity.current(deps.settings) }
-                AirportPriceDetailScreen(
-                    slug = priceSlug,
-                    onNavigateBack = { navController.navigateUp() },
-                    repository = communityRepository,
-                    who = priceIdentity.owner.ifEmpty { priceIdentity.token },
-                    // 社区里真有这家：进我们自己那份详情（投票、评论、订阅都在那儿）。
-                    onOpenCommunity = { airport ->
-                        navController.navigate(Screen.AirportDetail.routeFor(airport.id)) {
-                            launchSingleTop = true
-                        }
-                    },
                 )
             }
             composable(route = Screen.Posts.route) {

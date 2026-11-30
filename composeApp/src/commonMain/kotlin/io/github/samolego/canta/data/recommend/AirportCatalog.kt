@@ -16,8 +16,8 @@ import kotlin.math.round
  *
  * 数据随包发（`files/airports_catalog.json`），不联网也能筛。
  *
- * **这里只放"多少钱、多少流量"这类事实，不放任何外链**：不做导流，点一条进的是本应用自己的
- * 详情页（[io.github.samolego.canta.ui.screen.AirportPriceDetailScreen]）；要看这家的官网，
+ * **这里只放"多少钱、多少流量"这类事实，不放任何外链**：不做导流。参数按名字并进机场列表与
+ * 机场详情页（[io.github.samolego.canta.ui.screen.AirportRankTab]），不再单独一页；要看这家的官网，
  * 走社区里用户贴的那一条（`CommunityAirport.url`）。
  *
  * 价格是参考金额，不是本应用售卖的价格；最终以各家官网为准。邀请码 / 推广参数一律不收录。

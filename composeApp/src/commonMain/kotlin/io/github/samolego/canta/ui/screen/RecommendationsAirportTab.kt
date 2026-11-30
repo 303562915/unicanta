@@ -70,6 +70,16 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * 跨「切走再切回来」要留住的那一份。
  *
+ * **这一格已经不再被机场页使用**：机场只剩「排行 / 众筹」两格，榜单由 [AirportRankTab] 画，
+ * 点开是机场详情。这份文件留着，是因为下面这些东西还住在这里、别处都在用：
+ *
+ *   * [AirportTabState]：机场列表的跨页快照（排行页、详情页共用同一个实例）；
+ *   * [AirportComposerDialog]：「分享一个机场」的表单；
+ *   * [AirportVotePill]、`AirportAgree` / `AirportDisagree`、`AirportTileSize`：票与图标的样式。
+ *
+ * 旧的两格（推荐 / 投票）连同"过线才上架"的判定一起下线了：现在所有机场直接上，认同一票就是点赞。
+ */
+ *
  * 这一块只在「机场」和「机场投票」这两格组合，切到应用目录再切回来整棵子树会被丢掉，于是列表、
  * 已取到的订阅和滚动位置全部归零，还要重跑五趟网络。放在这里由推荐页持有（它是常驻的），
  * 回来时先画上一份、数据还在就不重拉。两格共用同一个实例：在榜单里投的一票，切回机场那一格
@@ -890,7 +900,7 @@ internal fun AirportVotePill(
 
 /** 货架上的一件商品：标题、价格、库存，和兑换按钮。 */
 @Composable
-private fun AirportComposerDialog(
+internal fun AirportComposerDialog(
     submitting: Boolean,
     error: String?,
     onDismiss: () -> Unit,

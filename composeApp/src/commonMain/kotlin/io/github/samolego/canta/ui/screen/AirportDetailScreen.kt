@@ -44,6 +44,8 @@ import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.inOrder
 import io.github.samolego.canta.data.community.threads
 import io.github.samolego.canta.data.community.updatedComment
+import io.github.samolego.canta.data.recommend.AirportCatalog
+import io.github.samolego.canta.data.recommend.CatalogAirport
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.airport_comment_empty
 import io.github.samolego.canta.generated.resources.airport_detail_intro
@@ -147,6 +149,13 @@ fun AirportDetailScreen(
     var subscribeUrl by remember(airportId) {
         mutableStateOf(state.subscriptions[airportId].orEmpty())
     }
+    /**
+     * 参考价目里同名的那一条：价格 / 流量 / 速度 / 设备。
+     *
+     * 详情页原来只有社区那份 `detail`，而它多数是空的（上传的人没填）。价目那份是整理过的，
+     * 按名字对上就用它把空格补上——用户要的"参数直接放到详情里"就是这一步。
+     */
+    var priceEntry by remember(airportId) { mutableStateOf<CatalogAirport?>(null) }
 
     // 评论：与推荐条目、方案详情页同一套。
     var comments by remember(airportId) { mutableStateOf<List<PlanComment>>(emptyList()) }
@@ -182,14 +191,20 @@ fun AirportDetailScreen(
         loading = false
     }
 
+    // 价目：按名字对一条，用来补详情里空着的那几格。读不到就只是没有补充，不当错误。
+    LaunchedEffect(entry?.name) {
+        val name = entry?.name ?: return@LaunchedEffect
+        priceEntry = AirportCatalog.bundled().entries
+            .firstOrNull { it.name.equals(name, ignoreCase = true) }
+    }
+
     LaunchedEffect(airportId, who, reloadKey) {
         val repo = repository
         if (repo == null) {
             commentsLoading = false
             commentsError = "社区后端没连上，评论拉不到。"
             return@LaunchedEffect
-        }
-        commentsLoading = true
+        }        commentsLoading = true
         val fresh = repo.airportComments(airportId, who)
         // `airportComments` 失败时给的是空表：要读 lastError 才分得开"没人评论"和"没拉到"。
         if (repo.lastError != null || repo.lastFailureWasNetwork) {
@@ -206,10 +221,9 @@ fun AirportDetailScreen(
         val current = entry
         when {
             repo == null -> platform.showMessage("社区后端没连上，投票没发出去。")
-            // `ballotSettled` 也挡住：按钮在结算后会换成「投票结束」，但两台设备/刚拉过列表时会
-            // 出现"屏幕上还是按钮、服务端已经过线"，而 `airport_vote` 照收不误——那一票会把刚
-            // 结束的一轮又推回未结算，两个按钮重新冒出来。与榜单那一行同一个判断。
-            current == null || busy || current.ballotSettled -> Unit
+            // 只有"这一条不在手里"和"上一趟还没回来"才挡：点赞没有结算这回事，
+            // 票数再多也照点（它只是"多少人觉得值得看"，不决定上不上架）。
+            current == null || busy -> Unit
             else -> {
                 // busy 在协程外面置上：同一帧里点两下都会走到这里，第二下会把第一下的标记覆盖掉。
                 busy = true
@@ -445,13 +459,21 @@ fun AirportDetailScreen(
                 else -> {
                     val canAct = who.isNotEmpty()
                     val threads = remember(comments, order) { comments.threads().inOrder(order) }
-                    // 价格到协议：一行一条，缺哪条少哪条，不写"未填"。在组合里拼好再交给懒列表：
+                    // 价格到协议：一行一条，缺哪条少哪条，不写"未填"。社区那份填了的优先，
+                    // 空着的用价目补上（两份都是"参考"）。在组合里拼好再交给懒列表：
                     // 列表的内容 lambda 不是 @Composable，`stringResource` 只能在 item 里面或这里读。
+                    val priced = priceEntry
+                    fun filled(communityValue: String, fromCatalog: String?): String =
+                        communityValue.ifBlank { fromCatalog.orEmpty() }
                     val rows = listOf(
-                        stringResource(Res.string.airport_field_price) to loaded.detail.price,
-                        stringResource(Res.string.airport_field_traffic) to loaded.detail.traffic,
-                        stringResource(Res.string.airport_field_speed) to loaded.detail.speed,
-                        stringResource(Res.string.airport_field_devices) to loaded.detail.devices,
+                        stringResource(Res.string.airport_field_price) to
+                            filled(loaded.detail.price, priced?.priceLabel),
+                        stringResource(Res.string.airport_field_traffic) to
+                            filled(loaded.detail.traffic, priced?.trafficLabel),
+                        stringResource(Res.string.airport_field_speed) to
+                            filled(loaded.detail.speed, priced?.speed),
+                        stringResource(Res.string.airport_field_devices) to
+                            filled(loaded.detail.devices, priced?.devices),
                         stringResource(Res.string.airport_field_protocols) to loaded.detail.protocols,
                         stringResource(Res.string.airport_field_site) to loaded.url,
                     ).filter { it.second.isNotBlank() }
@@ -597,32 +619,25 @@ fun AirportDetailScreen(
                                     color = scheme.primary,
                                 )
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    // 票数够、认同率也够：这一轮已经结束，两个按钮换成「投票结束」，
-                                    // 与榜单那一行同一个判断（见 CommunityAirport.ballotSettled）。
-                                    if (loaded.ballotSettled) {
-                                        // 过线的说清去哪了：它已经不在候选池里，回列表要切到「机场推荐」找。
-                                    SettledVote(
-                                        label = if (loaded.approved) "已进「机场推荐」" else "投票结束",
+                                    // 点赞，不是"投票决定上不上架"：认同一票就是赞，没有过线就结束这回事，
+                                    // 所以两个按钮一直在，票数只说明多少人觉得这家值得看。
+                                    AirportVotePill(
+                                        label = "认同",
+                                        count = loaded.agrees,
+                                        selected = loaded.mine == true,
+                                        color = AirportAgree,
+                                        enabled = canAct && !busy,
+                                        onClick = { vote(true) },
                                     )
-                                    } else {
-                                        AirportVotePill(
-                                            label = "认同",
-                                            count = loaded.agrees,
-                                            selected = loaded.mine == true,
-                                            color = AirportAgree,
-                                            enabled = canAct && !busy,
-                                            onClick = { vote(true) },
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        AirportVotePill(
-                                            label = "不认同",
-                                            count = loaded.disagrees,
-                                            selected = loaded.mine == false,
-                                            color = AirportDisagree,
-                                            enabled = canAct && !busy,
-                                            onClick = { vote(false) },
-                                        )
-                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    AirportVotePill(
+                                        label = "不认同",
+                                        count = loaded.disagrees,
+                                        selected = loaded.mine == false,
+                                        color = AirportDisagree,
+                                        enabled = canAct && !busy,
+                                        onClick = { vote(false) },
+                                    )
                                     Spacer(modifier = Modifier.weight(1f))
                                     if (!canAct) {
                                         Text(
@@ -633,9 +648,9 @@ fun AirportDetailScreen(
                                     }
                                 }
                                 Text(
-                                    text = airportVoteStateOf(loaded),
+                                    text = "${loaded.agrees} 人认同 · ${loaded.disagrees} 人不认同",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (loaded.ballotSettled) scheme.primary else scheme.onSurfaceVariant,
+                                    color = scheme.onSurfaceVariant,
                                 )
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     StarRow(
