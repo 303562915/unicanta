@@ -709,6 +709,9 @@
     <string name="recommend_apk_show_all_assets">Show all %1$d assets</string>
     <string name="recommend_apk_hide_all_assets">Show less</string>
     <string name="recommend_apk_versions_title">Versions</string>
+    <string name="recommend_apk_channel_stable">Stable</string>
+    <string name="recommend_apk_channel_dev">Dev</string>
+    <string name="recommend_apk_channel_empty">No version in this channel yet.</string>
     <string name="recommend_apk_version_stable">stable</string>
     <string name="recommend_apk_version_prerelease">pre-release</string>
     <string name="recommend_apk_version_assets">%1$d assets</string>

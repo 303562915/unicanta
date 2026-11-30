@@ -648,6 +648,9 @@
     <string name="recommend_apk_show_all_assets">显示全部 %1$d 个资源</string>
     <string name="recommend_apk_hide_all_assets">收起</string>
     <string name="recommend_apk_versions_title">版本</string>
+    <string name="recommend_apk_channel_stable">稳定版</string>
+    <string name="recommend_apk_channel_dev">开发版</string>
+    <string name="recommend_apk_channel_empty">这个通道还没有版本。</string>
     <string name="recommend_apk_version_stable">正式版</string>
     <string name="recommend_apk_version_prerelease">预发布</string>
     <string name="recommend_apk_version_assets">%1$d 个安装包</string>

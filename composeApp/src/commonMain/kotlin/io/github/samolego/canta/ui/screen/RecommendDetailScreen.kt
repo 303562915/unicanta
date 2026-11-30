@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -125,6 +126,9 @@ import io.github.samolego.canta.generated.resources.recommend_apk_stage_pushing
 import io.github.samolego.canta.generated.resources.recommend_apk_stage_root
 import io.github.samolego.canta.generated.resources.recommend_apk_stage_staging
 import io.github.samolego.canta.generated.resources.recommend_apk_update_to
+import io.github.samolego.canta.generated.resources.recommend_apk_channel_dev
+import io.github.samolego.canta.generated.resources.recommend_apk_channel_empty
+import io.github.samolego.canta.generated.resources.recommend_apk_channel_stable
 import io.github.samolego.canta.generated.resources.recommend_apk_version_assets
 import io.github.samolego.canta.generated.resources.recommend_apk_version_prerelease
 import io.github.samolego.canta.generated.resources.recommend_apk_version_stable
@@ -963,8 +967,14 @@ private sealed interface ApkFlow {
     /**
      * 查到了版本列表，等用户选版本 / 选包 / 确认。
      *
-     * [releases] 是 `githubReleases` 给的那一份，**新在前**；[selectedRelease] 是它的下标，
-     * 默认是最新的那个正式版（没有正式版才退到最新那一版，见 [defaultReleaseIndex]）。
+     * [releases] 是 `githubReleases` 给的那一份，**新在前**。列表按 [channel] 分成两条通道，
+     * 上面两个小 tab 切（稳定版 / 开发版）：一屏里混着正式版和预发布版，人会以为自己选的是稳定版；
+     * 分开放之后，每一格只回答一个问题。
+     *
+     * [selectedTag] 存的是 tag 而不是下标：切通道、展开全部时下标都会变，tag 不会——"选的是哪一版"
+     * 这件事不该因为上面换了个 tab 就漂到别的版本上去。选中项一定属于 [channel]（[assetOf] 取不到
+     * 就是空）。
+     *
      * [selectedAsset] 是所选版本 [GithubRelease.assets] 的下标——资源列表永远跟着选中的版本走。
      * 按钮在这一态写「确认下载」，点下去才真的开始下载选中的那一条（见 [RecommendApkBox] 的 `confirm`）。
      *
@@ -973,10 +983,21 @@ private sealed interface ApkFlow {
      */
     data class VersionPick(
         val releases: List<GithubRelease>,
-        val selectedRelease: Int = 0,
+        val selectedTag: String = "",
         val selectedAsset: Int = 0,
+        val channel: ApkChannel = ApkChannel.STABLE,
         val showAllReleases: Boolean = false,
-    ) : ApkFlow
+    ) : ApkFlow {
+        /** 这一条通道里的版本，新在前：稳定版 = 正式版，开发版 = 预发布。 */
+        val channelReleases: List<GithubRelease>
+            get() = releases.filter {
+                if (channel == ApkChannel.STABLE) !it.prerelease else it.prerelease
+            }
+
+        /** 当前通道里选中的那一版；tag 对不上（换了通道、列表变了）时退回最新的那一版。 */
+        val release: GithubRelease?
+            get() = channelReleases.firstOrNull { it.tag == selectedTag } ?: channelReleases.firstOrNull()
+    }
 
     /**
      * 正在下载。[percent] 为 null 表示服务器没报总长（那时只报已收字节，不编百分比；
@@ -1404,24 +1425,30 @@ private fun RecommendApkBox(
                 apk.flow = ApkFlow.Failed(repo.lastError ?: noVersionsLabel)
                 return@launch
             }
-            // 默认选中最新的那个正式版（没有正式版才退到最新那一版）：大多数人按下去就不用再点什么。
-            val index = defaultReleaseIndex(releases)
-            val release = releases[index]
-            val asset = release.assets.getOrNull(0)
+            // 默认落在稳定版那一格、选最新那个正式版；整仓只有预发布时才落到开发版那一格。
+            // 大多数人按下去就不用再点什么，而"这台机器装的是不是稳定版"永远有人在意。
+            val channel = if (releases.any { !it.prerelease }) {
+                ApkChannel.STABLE
+            } else {
+                ApkChannel.DEVELOPMENT
+            }
+            val pick = ApkFlow.VersionPick(
+                releases = releases,
+                channel = channel,
+                selectedAsset = 0,
+            )
+            val release = pick.release
+            val asset = release?.assets?.getOrNull(0)
             // 资产认得出是给哪个架构的：在下载区那行小字里说出来，人才能判断"这台机器能不能用"。
             apk.foundAbi = asset?.abi.orEmpty()
             // 默认选中那一版的第一条包上次是不是已经下完：只查这一次（`File.exists` 是 IO，
             // 不能放在组合里每次重组都跑），结果存进 [ApkSlot.cachedPath]，按钮据此改说法。
-            apk.cachedPath = asset?.let { cachedPathOf(release.tag, it) }
+            apk.cachedPath = if (release != null && asset != null) cachedPathOf(release.tag, asset) else null
             apk.showAllAssets = false
             // 「本机是不是最新」的基准换成列表里最新的那个正式版：进页面那次 `githubApk` 只在本机
             // 装着时才有，这次查到的更准，也顺带把没装过的人那份补上。
             latestStableTagOf(releases)?.let { apk.latest = it }
-            apk.flow = ApkFlow.VersionPick(
-                releases = releases,
-                selectedRelease = index,
-                selectedAsset = 0,
-            )
+            apk.flow = pick.copy(selectedTag = release?.tag.orEmpty())
         }
     }
 
@@ -1444,9 +1471,9 @@ private fun RecommendApkBox(
     val confirm: () -> Unit = confirm@{
         val picked = apk.flow as? ApkFlow.VersionPick ?: return@confirm
         if (busy) return@confirm
-        val release = picked.releases.getOrNull(picked.selectedRelease)
+        val release = picked.release
         if (release == null) {
-            apk.flow = ApkFlow.Failed("版本列表变了，重新查一次再选。")
+            apk.flow = ApkFlow.Failed("这个通道里没有版本，换上面那一格再选。")
             return@confirm
         }
         val asset = release.assets.getOrNull(picked.selectedAsset)
@@ -1602,34 +1629,45 @@ private fun RecommendApkBox(
             }
         }
 
-        // 版本列表（原来这里是「稳定版 / 开发版」两颗 chip）：进页面**不查**，第一次点「下载并安装」
-        // 才拉一次（见 `start`），查完就摊在这里——哪一版、什么时候发的、有几个包、适不适配本机，
-        // 一行说清。选中哪一版，下面的资产列表就跟着换（见 `onSelect`）。
+        // 版本：上面两格（稳定版 / 开发版）切通道，下面列这一格的版本。进页面就查一次（见 `start` 与
+        // 上面那条 `LaunchedEffect`），查完就摊在这里——什么时候发的、几个包、适不适配本机，一行说清。
+        // 选中哪一版，下面的资产列表就跟着换。
         picking?.let { picked ->
             ReleasePicker(
-                releases = picked.releases,
-                selected = picked.selectedRelease,
-                showAll = picked.showAllReleases,
+                picked = picked,
                 enabled = !busy,
-                onSelect = { index ->
-                    val release = picked.releases.getOrNull(index)
-                    if (release != null) {
-                        // 选中项存在状态里而不是这块 UI 的 `remember`：滚到评论区时这里会离开组合，
-                        // 回来还得看到刚才选的是哪一版（与 [ApkSlot] 同一个理由）。
-                        apk.flow = picked.copy(selectedRelease = index, selectedAsset = 0)
-                        // 换版本等于换一个包：上一轮那句"本机已经是这个版本"、上一轮的判定说的都是
-                        // 别的版本，一起作废。
-                        apk.sameVersionNotice = null
-                        apk.plan = null
-                        // 资产默认选这一版的第一条（数据层按本机优先排好）：架构那行与缓存都跟它重算。
-                        val asset = release.assets.firstOrNull()
-                        apk.foundAbi = asset?.abi.orEmpty()
-                        // **每一版、每条资产的缓存命中与否都不一样**（文件名里带 tag + 资产名）：
-                        // 换一版就重算一次。这也是唯一该在这里做 IO 的时刻——点一下换一版，不是每次重组。
-                        apk.cachedPath = asset?.let { cachedPathOf(release.tag, it) }
-                        // 「全部摊开」说的是上一版那几条之外的展开状态：换版本先收起。
-                        apk.showAllAssets = false
+                onChannelChange = { channel ->
+                    // 换通道等于换一批版本：选中项退回那一格最新的版本（tag 一起写进去，否则列表里
+                    // 没有任何一行显示成选中的），上一轮的说法与判定一起作废。
+                    val switched = picked.copy(channel = channel, selectedAsset = 0, showAllReleases = false)
+                    val chosen = switched.release
+                    val asset = chosen?.assets?.firstOrNull()
+                    apk.flow = switched.copy(selectedTag = chosen?.tag.orEmpty())
+                    apk.sameVersionNotice = null
+                    apk.plan = null
+                    apk.foundAbi = asset?.abi.orEmpty()
+                    apk.cachedPath = if (chosen != null && asset != null) {
+                        cachedPathOf(chosen.tag, asset)
+                    } else {
+                        null
                     }
+                    apk.showAllAssets = false
+                },
+                onSelect = { release ->
+                    // 选中项存 tag 而不是下标：上面两格一换，下标就换了意思（见 [ApkFlow.VersionPick]）。
+                    apk.flow = picked.copy(selectedTag = release.tag, selectedAsset = 0)
+                    // 换版本等于换一个包：上一轮那句"本机已经是这个版本"、上一轮的判定说的都是
+                    // 别的版本，一起作废。
+                    apk.sameVersionNotice = null
+                    apk.plan = null
+                    // 资产默认选这一版的第一条（数据层按本机优先排好）：架构那行与缓存都跟它重算。
+                    val asset = release.assets.firstOrNull()
+                    apk.foundAbi = asset?.abi.orEmpty()
+                    // **每一版、每条资产的缓存命中与否都不一样**（文件名里带 tag + 资产名）：
+                    // 换一版就重算一次。这也是唯一该在这里做 IO 的时刻——点一下换一版，不是每次重组。
+                    apk.cachedPath = asset?.let { cachedPathOf(release.tag, it) }
+                    // 「全部摊开」说的是上一版那几条之外的展开状态：换版本先收起。
+                    apk.showAllAssets = false
                 },
                 onToggleShowAll = {
                     apk.flow = picked.copy(showAllReleases = !picked.showAllReleases)
@@ -1716,7 +1754,7 @@ private fun RecommendApkBox(
         // 选中那一版的资产摊在这里（不是弹窗）：默认选中第一条，点整行换选中的那一条，
         // 按上面的「确认下载」才真的开始下载。它和进度条不共存——一确认就进 [ApkFlow.Downloading]。
         picking?.let { picked ->
-            val release = picked.releases.getOrNull(picked.selectedRelease)
+            val release = picked.release
             if (release != null) {
                 if (release.assets.isEmpty()) {
                     // 这一版一个 APK 都没挂（只发了源码包 / 符号表）：别让人对着空列表点确认。
@@ -1798,74 +1836,140 @@ private fun RecommendApkBox(
 private const val APK_RELEASE_PICKER_MAX = 5
 
 /**
- * 版本列表：内联画在「下载并安装」按钮**上方**——不是弹窗，也不再是两颗 chip。
+ * 版本：上面两格通道（稳定版 / 开发版），下面列这一格的版本。
  *
- * 为什么换成列表：两颗 chip（稳定版 / 开发版）只能看到"那个通道里的那一版"，想装上一版、想绕开
- * 刚出的坏版本，都没有入口。列表把"有哪些版本、选哪个"一次说清：tag、正式版还是预发布、多久以前
- * 发的、几个安装包、适不适配本机——都在一行里。选中哪一版，下面 [ApkAssetPicker] 列的就是那一版
- * 的资产（见 [RecommendApkBox] 的 `onSelect`）。
+ * 为什么分两格：混在一个列表里，人会以为自己在装稳定版，却点到了 `-dev` 那一行——"正式版还是
+ * 预发布"那半句小字谁也不会逐行读。分开之后每一格只回答一个问题，列表也短了一半。
  *
- * 默认选最新的正式版（[defaultReleaseIndex]）：只有一个版本、或者只有预发布时，它就在第一位。
- * 超过 [APK_RELEASE_PICKER_MAX] 版时末尾给一个「显示全部 N 个版本 / 收起」，展开状态由调用方持有
+ * 默认落在稳定版那一格、选最新的正式版（见 [RecommendApkBox] 的 `start`）。超过
+ * [APK_RELEASE_PICKER_MAX] 版时末尾给一个「显示全部 N 个版本 / 收起」，展开状态由调用方持有
  * （[ApkFlow.VersionPick.showAllReleases]）：滚走再回来仍然摊着。
  *
  * @param enabled 有东西正在下载 / 安装时为 false：整块变淡但仍然在——它说的是"现在不能换"，不是"没有版本"。
  */
 @Composable
 private fun ReleasePicker(
-    releases: List<GithubRelease>,
-    selected: Int,
-    showAll: Boolean,
+    picked: ApkFlow.VersionPick,
     enabled: Boolean,
-    onSelect: (Int) -> Unit,
+    onChannelChange: (ApkChannel) -> Unit,
+    onSelect: (GithubRelease) -> Unit,
     onToggleShowAll: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val title = stringResource(Res.string.recommend_apk_versions_title)
-    // 收起时只摆前 N 版；展开时全列。`take` 不改变前 N 版的下标顺序，所以 `onSelect(index)`
-    // 在两种状态下都直接用 `releases` 的下标。
-    val shown = if (showAll) releases else releases.take(APK_RELEASE_PICKER_MAX)
+    val list = picked.channelReleases
+    val stableCount = picked.releases.count { !it.prerelease }
+    val devCount = picked.releases.count { it.prerelease }
+    val shown = if (picked.showAllReleases) list else list.take(APK_RELEASE_PICKER_MAX)
 
     Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-        Text(
-            text = title,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = scheme.primary,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        shown.forEachIndexed { index, release ->
-            ReleaseRow(
-                release = release,
-                selected = index == selected,
-                enabled = enabled,
-                onClick = { onSelect(index) },
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.primary,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            ChannelChip(
+                label = stringResource(Res.string.recommend_apk_channel_stable),
+                count = stableCount,
+                selected = picked.channel == ApkChannel.STABLE,
+                enabled = enabled && stableCount > 0,
+                onClick = { onChannelChange(ApkChannel.STABLE) },
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            ChannelChip(
+                label = stringResource(Res.string.recommend_apk_channel_dev),
+                count = devCount,
+                selected = picked.channel == ApkChannel.DEVELOPMENT,
+                enabled = enabled && devCount > 0,
+                onClick = { onChannelChange(ApkChannel.DEVELOPMENT) },
             )
         }
-        if (releases.size > APK_RELEASE_PICKER_MAX) {
-            TextButton(
-                onClick = onToggleShowAll,
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                modifier = Modifier.padding(top = 2.dp),
-            ) {
-                Text(
-                    text = if (showAll) {
-                        stringResource(Res.string.recommend_apk_hide_all_versions)
-                    } else {
-                        stringResource(Res.string.recommend_apk_show_all_versions, releases.size)
-                    },
-                    fontSize = 11.sp,
+        Spacer(modifier = Modifier.height(6.dp))
+        if (list.isEmpty()) {
+            // 这一格一条都没有：说清楚是"这个通道没有版本"，不是"查不到"——上面的数字已经写着了。
+            Text(
+                text = stringResource(Res.string.recommend_apk_channel_empty),
+                fontSize = 10.sp,
+                color = scheme.onSurfaceVariant,
+            )
+        } else {
+            shown.forEach { release ->
+                ReleaseRow(
+                    release = release,
+                    selected = release.tag == picked.selectedTag,
+                    enabled = enabled,
+                    onClick = { onSelect(release) },
                 )
+            }
+            if (list.size > APK_RELEASE_PICKER_MAX) {
+                TextButton(
+                    onClick = onToggleShowAll,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                    modifier = Modifier.padding(top = 2.dp),
+                ) {
+                    Text(
+                        text = if (picked.showAllReleases) {
+                            stringResource(Res.string.recommend_apk_hide_all_versions)
+                        } else {
+                            stringResource(Res.string.recommend_apk_show_all_versions, list.size)
+                        },
+                        fontSize = 11.sp,
+                    )
+                }
             }
         }
     }
 }
 
 /**
- * 版本列表里的一行：圆点 + tag（一行截断）+ 一行小字（类型 · 相对时间 · 安装包数量 · 适配本机）。
+ * 通道那一格：只有两种，所以是两颗小 chip，不用整条分段控件——那控件 38dp 高，这一行还放不下别的。
+ * 这一格没有版本时变淡且点不动（[enabled] 为 false），免得切过去只剩一句空话。
+ */
+@Composable
+private fun ChannelChip(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(percent = 50))
+            .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
+            .alpha(if (enabled || selected) 1f else 0.45f)
+            .clickable(enabled = enabled, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) scheme.onPrimary else scheme.onSurface,
+            maxLines = 1,
+        )
+        if (count > 0) {
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = count.toString(),
+                fontSize = 9.sp,
+                color = if (selected) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * 版本列表里的一行：圆点 + tag（一行截断）+ 一行小字（相对时间 · 安装包数量 · 适配本机）。
  *
- * 类型必须写出来：`v0.9.6-dev` 这种 tag 光看名字未必看得出是预发布，而"装的是 alpha"这件事不能
- * 靠 tag 的命名习惯去猜。相对时间取不到（`publishedAt` 是空串 / 解析不了）就整段省掉，不写"未知"。
+ * 类型（正式版 / 预发布）不在这里写了：上面那两格已经决定了看的是哪一条通道，逐行再标一遍是噪音。
+ * 相对时间取不到（`publishedAt` 是空串 / 解析不了）就整段省掉，不写"未知"。
  *
  * @param enabled 只在"有东西在跑"时为 false：整行变淡，但仍然看得出选的是哪一版。
  */
@@ -1877,20 +1981,12 @@ private fun ReleaseRow(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val kind = stringResource(
-        if (release.prerelease) {
-            Res.string.recommend_apk_version_prerelease
-        } else {
-            Res.string.recommend_apk_version_stable
-        },
-    )
     val assetsLabel = stringResource(Res.string.recommend_apk_version_assets, release.assets.size)
     val fitsLabel = stringResource(Res.string.recommend_apk_asset_compatible)
     // 这一版里至少有一个包装得上这台机器才标「适配本机」：整版都不适配时标了等于骗人。
     val fits = release.assets.any { it.compatible }
     val age = releaseAgeLabel(release.publishedAt)
     val meta = buildList {
-        add(kind)
         if (age != null) add(age)
         add(assetsLabel)
         if (fits) add(fitsLabel)
@@ -2439,14 +2535,6 @@ private fun newerThan(latestTag: String, localVersion: String): Boolean? {
     }
     return false
 }
-
-/**
- * 版本列表默认选中哪一版：**最新的正式版**；一个正式版都没有（只发预发布的项目）才退到最新那一版。
- *
- * 列表本身新在前（`githubReleases` 的约定），所以"最新"就是下标最小的那个。
- */
-private fun defaultReleaseIndex(releases: List<GithubRelease>): Int =
-    releases.indexOfFirst { !it.prerelease }.takeIf { it >= 0 } ?: 0
 
 /**
  * 版本列表里"最新正式版"的 tag；一个正式版都没有时取最新那一版的 tag；空表是 null。
