@@ -140,21 +140,19 @@ internal fun AirportCrowdTab(
                 )
                 entries = entries.map { if (it.id == entry.id) updated else it }
                 if (sheetEntry?.id == entry.id) sheetEntry = updated
-                platform.showMessage(
-                    if (fresh.funded) {
-                        "「${entry.name}」人数够了，群已开"
-                    } else {
-                        val left = (fresh.target - fresh.joined).coerceAtLeast(1)
-                        "已认筹「${entry.name}」，还差 $left 人开群"
-                    },
-                )
+                // 加入即入群：后端在认筹那一刻就把人加进群了，这里直接把人送进群，
+                // 不用再回来点一次「进群」。
+                val joinedGroupId = fresh.groupId ?: entry.groupId
+                if (joinedGroupId != null) {
+                    platform.showMessage("已加入「${entry.name}」，进群了")
+                    onOpenGroup(joinedGroupId)
+                } else {
+                    platform.showMessage("已加入「${entry.name}」")
+                }
                 reloadKey++
             }
         }
     }
-
-    // 顶部那个「进群」：只有**筹够了**的团才给群，没凑够的群进去也只有半车人。
-    val fundedGroup = entries.firstOrNull { it.isFunded && it.groupId != null }?.groupId
 
     when {
         loading -> Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -162,24 +160,7 @@ internal fun AirportCrowdTab(
         }
 
         else -> Column(modifier = modifier.fillMaxSize()) {
-            // 顶部只有这一行：左边一句状态，右边「进群」（筹够了才有）。没有区块标题、没有页脚说明。
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 0.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = if (fundedGroup != null) "合买群已开" else "筹够人数才开群",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                if (fundedGroup != null) {
-                    TextButton(onClick = { onOpenGroup(fundedGroup) }) { Text("进群") }
-                }
-            }
-
+            // 没有顶部提示了：状态就在每一行里，动作也在行里（加入 / 进群同一个位置）。
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(bottom = 96.dp),
@@ -206,9 +187,22 @@ internal fun AirportCrowdTab(
                 }
 
                 items(entries, key = { "crowd-${it.id}" }) { entry ->
+                    // 一个位置两种状态：还没认筹 → 「加入」；认过、群也有了 → 「进群」。
+                    // 群在发起时就建好了、认筹即入群，所以这两个动作之间没有第三种状态。
+                    val joinedGroup = entry.groupId
+                    val action = when {
+                        joinedGroup != null && entry.mine -> "进群"
+                        entry.joinable -> "加入"
+                        else -> null
+                    }
                     CrowdRow(
                         entry = entry,
                         onClick = { sheetEntry = entry },
+                        action = action,
+                        busy = pledgingId == entry.id,
+                        onAction = {
+                            if (action == "进群" && joinedGroup != null) onOpenGroup(joinedGroup) else pledge(entry)
+                        },
                     )
                 }
             }
@@ -338,7 +332,14 @@ private fun CrowdEntryRow(onClick: () -> Unit) {
  * 行里不再塞认筹按钮：那个动作在详情里，先看清金额和细节再按，比在列表里误触要好。
  */
 @Composable
-private fun CrowdRow(entry: CrowdAirport, onClick: () -> Unit) {
+private fun CrowdRow(
+    entry: CrowdAirport,
+    onClick: () -> Unit,
+    /** 行里那颗动作按钮：`加入` / `进群`，null = 这一团既不归我、也不能加入。 */
+    action: String? = null,
+    busy: Boolean = false,
+    onAction: () -> Unit = {},
+) {
     val scheme = MaterialTheme.colorScheme
     val funded = entry.status.equals("funded", ignoreCase = true)
     Row(
@@ -408,6 +409,20 @@ private fun CrowdRow(entry: CrowdAirport, onClick: () -> Unit) {
             }
         }
         Spacer(modifier = Modifier.width(8.dp))
+        if (action != null) {
+            Text(
+                text = action,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (busy) scheme.onSurfaceVariant else scheme.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(scheme.primary.copy(alpha = 0.12f))
+                    .clickable(enabled = !busy, role = Role.Button, onClick = onAction)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
         // 一个图标：点开就是发车细节（底部弹出）。
         Box(
             modifier = Modifier
