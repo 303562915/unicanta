@@ -11,13 +11,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,7 +52,6 @@ import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.recommend.CrowdAirport
 import io.github.samolego.canta.ui.component.AppCardInset
-import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -230,50 +232,61 @@ internal fun AirportCrowdTab(
     }
 
     if (composerOpen) {
-        CrowdComposerDialog(
-            submitting = submitting,
-            error = composerError,
-            onDismiss = {
-                composerOpen = false
-                composerError = null
-            },
-            onSubmit = submit@{ name, url, share, period, total, target, details ->
-                val repo = repository
-                if (!setupGate.ready) {
-                    composerError = setupGate.refusal
-                    return@submit
-                }
-                if (repo == null) {
-                    composerError = "社区后端没连上，提交没发出去。"
-                    return@submit
-                }
-                scope.launch {
-                    submitting = true
+        // 发起也是从底下弹（与详情、筛选同一套），不是中间那种弹窗。
+        ModalBottomSheet(
+            onDismissRequest = {
+                if (!submitting) {
+                    composerOpen = false
                     composerError = null
-                    val id = repo.addCrowdAirport(
-                        name = name,
-                        url = url,
-                        share = share,
-                        summary = details.take(200),
-                        target = target,
-                        author = author,
-                        authorId = who,
-                        period = period,
-                        total = total,
-                        details = details,
-                        makeGroup = true,
-                    )
-                    submitting = false
-                    if (id != null) {
-                        composerOpen = false
-                        reloadKey++
-                        platform.showMessage("已发起，合买群也建好了")
-                    } else {
-                        composerError = repo.lastError ?: "没发出去：检查一下网络再试"
-                    }
                 }
             },
-        )
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            CrowdComposerSheet(
+                submitting = submitting,
+                error = composerError,
+                onDismiss = {
+                    composerOpen = false
+                    composerError = null
+                },
+                onSubmit = submit@{ name, url, share, period, total, target, details ->
+                    val repo = repository
+                    if (!setupGate.ready) {
+                        composerError = setupGate.refusal
+                        return@submit
+                    }
+                    if (repo == null) {
+                        composerError = "社区后端没连上，提交没发出去。"
+                        return@submit
+                    }
+                    scope.launch {
+                        submitting = true
+                        composerError = null
+                        val id = repo.addCrowdAirport(
+                            name = name,
+                            url = url,
+                            share = share,
+                            summary = details.take(200),
+                            target = target,
+                            author = author,
+                            authorId = who,
+                            period = period,
+                            total = total,
+                            details = details,
+                            makeGroup = true,
+                        )
+                        submitting = false
+                        if (id != null) {
+                            composerOpen = false
+                            reloadKey++
+                            platform.showMessage("已发起，合买群也建好了")
+                        } else {
+                            composerError = repo.lastError ?: "没发出去：检查一下网络再试"
+                        }
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -522,7 +535,7 @@ private fun DetailLine(label: String, value: String) {
  * 只收两样硬条件：名字不能空、目标人数在 1–999。其余能空——先有人认、再谈细节也是一种用法。
  */
 @Composable
-private fun CrowdComposerDialog(
+private fun CrowdComposerSheet(
     submitting: Boolean,
     error: String?,
     onDismiss: () -> Unit,
@@ -536,30 +549,21 @@ private fun CrowdComposerDialog(
     var targetText by remember { mutableStateOf("10") }
     var details by remember { mutableStateOf("") }
 
-    CantaDialog(
-        onDismissRequest = onDismiss,
-        title = "发起一个众筹",
-        scrollable = true,
-        buttons = {
-            TextButton(onClick = onDismiss, enabled = !submitting) { Text("取消") }
-            TextButton(
-                onClick = {
-                    onSubmit(
-                        name.trim(),
-                        url.trim(),
-                        share.trim(),
-                        period,
-                        totalText.trim().toDoubleOrNull(),
-                        targetText.trim().toIntOrNull() ?: 10,
-                        details.trim(),
-                    )
-                },
-                enabled = !submitting && name.isNotBlank(),
-            ) {
-                Text(if (submitting) "提交中…" else "发起")
-            }
-        },
+    // 直接铺在底部弹层里（外面那层 ModalBottomSheet 已经给了圆角与贴底），不再套中间弹窗。
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .padding(horizontal = AppCardInset, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Text(
+            text = "发起一个众筹",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
@@ -632,13 +636,38 @@ private fun CrowdComposerDialog(
             modifier = Modifier.fillMaxWidth(),
         )
         if (error != null) {
-            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = error,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.error,
             )
         }
+
+        // 按钮在底部：表单滚到哪儿都够得着。
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onDismiss, enabled = !submitting) { Text("取消") }
+            Button(
+                onClick = {
+                    onSubmit(
+                        name.trim(),
+                        url.trim(),
+                        share.trim(),
+                        period,
+                        totalText.trim().toDoubleOrNull(),
+                        targetText.trim().toIntOrNull() ?: 10,
+                        details.trim(),
+                    )
+                },
+                enabled = !submitting && name.isNotBlank(),
+            ) {
+                Text(if (submitting) "提交中…" else "发起")
+            }
+        }
+        Spacer(Modifier.height(18.dp))
     }
 }
 
