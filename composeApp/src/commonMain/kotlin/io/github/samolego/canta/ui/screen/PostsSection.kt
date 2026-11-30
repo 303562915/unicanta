@@ -8285,6 +8285,7 @@ private fun BoostAddButton(busy: Boolean, onAdd: () -> Unit) {
  * 用一格 `BasicAlertDialog` 代替 —— 内容一样、位置不同，但不会多引一个第三方库。
  */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun BoostGroupDialog(group: BoostGroup, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     BasicAlertDialog(onDismissRequest = onDismiss) {
@@ -8415,6 +8416,7 @@ private data class QuickAction(
  * 不做 fluxdo 那些"导出长图 / 在浏览器打开 / 阅读设置"：本仓没有对应能力，摆上去就是死键。
  */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun QuickActionsDialog(
     onDismiss: () -> Unit,
     actions: List<QuickAction>,
