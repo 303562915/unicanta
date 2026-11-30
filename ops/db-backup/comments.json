@@ -6744,6 +6744,30 @@
   "target": "com.miui.analytics"
  },
  {
+  "author": "hackabi",
+  "author_id": "17059",
+  "body": "这玩意卸不掉",
+  "created_at": "2026-11-30T00:03:30.532921+00:00",
+  "device_model": "酷派大观 Y60 Lite",
+  "id": 910,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Android",
+  "target": "com.freeme.secureguard"
+ },
+ {
+  "author": "LYQ",
+  "author_id": "17068",
+  "body": "不建议删，弹幕通知还是挺方便的",
+  "created_at": "2026-11-30T00:07:08.581851+00:00",
+  "device_model": "REDMI K70 Ultra",
+  "id": 911,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.xiaomi.barrage"
+ },
+ {
   "author": "zako～zako～",
   "author_id": "10829",
   "body": "root禁用没问题👏",
