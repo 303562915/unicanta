@@ -188,7 +188,12 @@ const val AiSender: String = "ai"
  */
 @Serializable
 data class ShareCard(
-    /** `"app"` 或 `"plan"`；后端只放行这两种。 */
+    /**
+     * `"app"`（包名）、`"plan"`（方案 id）或 `"recommend"`（推荐条目，目标是 `"<source>:<key>"`）。
+     *
+     * 前两种是"这台手机上有什么"，第三种是"我推荐你装什么"：点开进推荐详情页，那里才有下载、
+     * 版本和评论。推荐那条存的就是详情页路由的两个参数，不再另存一条 URL。
+     */
     val kind: String,
     val target: String,
     val title: String = "",
@@ -198,6 +203,21 @@ data class ShareCard(
     /** 方案那条要走 `plan/{id}`，而路由要的是数字：不是数字就当没有，别拼出一个打不开的路由。 */
     val planId: Long?
         get() = target.toLongOrNull()?.takeIf { it > 0L }
+
+    /**
+     * 推荐卡片的目标拆成（来源, id）：`"app:cyime"` / `"suggestion:42"`。
+     *
+     * 认不出（没有冒号、来源不认识、id 是空）就返回 null：卡片照样显示，只是点了不跳。
+     */
+    val recommendPair: Pair<String, String>?
+        get() {
+            if (kind != "recommend") return null
+            val at = target.indexOf(':')
+            if (at <= 0 || at == target.length - 1) return null
+            val source = target.substring(0, at)
+            if (source != "app" && source != "suggestion") return null
+            return source to target.substring(at + 1)
+        }
 }
 
 /**
@@ -988,7 +1008,7 @@ class SocialRepository(
         note: String = "",
     ): ChatMessage? {
         if (owner.isEmpty() || conversation <= 0L || target.isBlank()) return null
-        if (kind != "app" && kind != "plan") return null
+        if (kind != "app" && kind != "plan" && kind != "recommend") return null
         val proof = callerToken()
         val payload = buildJsonObject {
             put("p_owner", owner)
@@ -2061,7 +2081,7 @@ class SocialRepository(
         val obj = runCatching { parse(row.textOf("body"))?.jsonObject }.getOrNull() ?: return null
         val kind = obj.textOf("k")
         val target = obj.textOf("t")
-        if (kind != "app" && kind != "plan") return null
+        if (kind != "app" && kind != "plan" && kind != "recommend") return null
         if (target.isBlank()) return null
         return ShareCard(
             kind = kind,

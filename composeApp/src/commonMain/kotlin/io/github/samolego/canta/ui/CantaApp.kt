@@ -2274,6 +2274,10 @@ private fun CantaNavigation(
                             "app" -> if (card.target.isNotBlank()) {
                                 navController.navigate(Screen.AppDetail.routeForApp(card.target))
                             }
+                            // 推荐条目：目标就是推荐详情页路由的两段（`app:<id>` / `suggestion:<id>`）。
+                            "recommend" -> card.recommendPair?.let { (source, key) ->
+                                navController.navigate(Screen.RecommendDetail.routeFor(source, key))
+                            }
                         }
                     },
                     // 点头像看那个人的主页：私聊的对端，或群里发言的那个人。

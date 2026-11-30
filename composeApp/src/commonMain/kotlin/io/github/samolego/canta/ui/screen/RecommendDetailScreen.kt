@@ -789,7 +789,18 @@ fun RecommendDetailScreen(
                         sharing = false
                     }) { Text("复制链接") }
                 },
-                onPick = { target -> social.sendMessage(me, target.id, text) != null },
+                // 分享发的是**卡片**，不是一段链接：对方在聊天里看到的是名字 + 一句介绍，
+                // 点开直接进这一页（目标就是本页路由的两段参数），下载 / 版本 / 评论都在那边。
+                onPick = { target ->
+                    social.sendShare(
+                        owner = me,
+                        conversation = target.id,
+                        kind = "recommend",
+                        target = "$source:$key",
+                        title = shared.name,
+                        note = note,
+                    ) != null
+                },
                 onDismiss = { sharing = false },
             )
         }

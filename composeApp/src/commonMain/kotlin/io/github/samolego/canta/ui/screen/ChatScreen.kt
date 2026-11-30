@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -3548,65 +3549,91 @@ private fun ChatBubble(
 }
 
 /**
- * 分享卡片：左边一个图标方块，右边标题加一行备注，最下面一行小字说这是应用还是方案。
+ * 一张分享卡片：图标、标题、类型、一句说明，底下一行「打开 ›」。
  *
- * 底色不跟气泡走主色：卡片是一块内容，不是"我说的一句话"。自己的分享给一层很淡的主色底，
- * 只是为了让右边一眼看出是谁发的，不至于把里面的字都逼着反过来排。
+ * 为什么做成卡片而不是一段文字：聊天里「发了个链接」和「分享了一个应用 / 方案 / 推荐」是两件事，
+ * 后者应当点得开、看得出是什么。类型（应用 / 方案 / 推荐）单独做成一颗小胶囊，扫过列表时一眼能分；
+ * 底部分隔线加「打开 ›」是那句"这张卡能点"的唯一提示——点整张卡都会跳。
  *
- * 宽度卡在 [ChatCardMaxWidth]：一个长应用名不该把整条消息撑到屏幕边上，那会让人找不到哪儿是头。
+ * [mine] 只决定底色：自己发的用主题色淡淡铺一层，别人的用容器色，两种在同一个列表里分得开、
+ * 又不至于像两种不同的卡片。
  */
 @Composable
 private fun ChatShareCard(share: ShareCard, mine: Boolean) {
     val colors = MaterialTheme.colorScheme
-    Row(
+    val shape = RoundedCornerShape(14.dp)
+    val accent = colors.primary
+    val kindLabel = when (share.kind) {
+        "app" -> "应用"
+        "plan" -> "方案"
+        "recommend" -> "推荐"
+        else -> "分享"
+    }
+    val glyph = when (share.kind) {
+        "app" -> FlGlyphs.iconTile
+        "plan" -> FlGlyphs.appsList
+        else -> FlGlyphs.profiles
+    }
+    Column(
         modifier = Modifier
             .widthIn(max = ChatCardMaxWidth)
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                if (mine) colors.primary.copy(alpha = 0.10f) else colors.surfaceContainerHigh,
-            )
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(shape)
+            .background(if (mine) accent.copy(alpha = 0.10f) else colors.surfaceContainerHigh)
+            .border(1.dp, colors.outlineVariant.copy(alpha = 0.45f), shape)
+            .padding(11.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(colors.primary.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            FlGlyphIcon(
-                // 应用用九宫格、方案用清单：两种卡片标题旁边的小字已经写了类型，
-                // 图标只是让它们在聊天列表里扫过去时能分开。
-                glyph = if (share.kind == "app") FlGlyphs.iconTile else FlGlyphs.appsList,
-                size = 20.dp,
-                tint = colors.primary,
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                FlGlyphIcon(glyph = glyph, size = 22.dp, tint = accent)
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = share.title.ifBlank { share.target },
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = kindLabel,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = accent,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(accent.copy(alpha = 0.12f))
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                )
+            }
         }
-        Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f, fill = false)) {
+        if (share.note.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
             Text(
-                text = share.title.ifBlank { share.target },
-                fontSize = 13.sp,
-                color = colors.onSurface,
+                text = share.note,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                color = colors.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (share.note.isNotBlank()) {
-                Text(
-                    text = share.note,
-                    fontSize = 11.sp,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Text(
-                text = if (share.kind == "app") "应用" else "方案",
-                fontSize = 9.sp,
-                color = colors.outline,
-                maxLines = 1,
-            )
+        }
+        Spacer(Modifier.height(9.dp))
+        HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.35f))
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text = "打开", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = accent)
+            Spacer(Modifier.width(3.dp))
+            Text(text = "›", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = accent)
         }
     }
 }
