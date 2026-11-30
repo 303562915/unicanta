@@ -60,6 +60,9 @@ jobs:
       - name: Sync catalog
         env:
           DEBUG: ${{ github.event.inputs.debug == 'true' && '1' || '' }}
+          # 可选：在仓库 Secrets 里加 JINA_API_KEY（r.jina.ai 免费申请）就能脱离匿名额度，
+          # 没那么紧的限速。没配也照跑，只是撞上 429/401 的概率高（脚本会退避重试 + 沿用上次数据）。
+          JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
         run: |
           ARGS=""
           if [ -n "${{ github.event.inputs.limit }}" ]; then ARGS="--limit ${{ github.event.inputs.limit }}"; fi

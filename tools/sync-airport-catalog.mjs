@@ -52,10 +52,10 @@ async function readViaReader(path) {
     const ac = new AbortController()
     const timer = setTimeout(() => ac.abort(), REQ_TIMEOUT)
     try {
-      const res = await fetch(url, {
-        signal: ac.signal,
-        headers: { 'X-Return-Format': 'markdown', 'X-Timeout': '30' },
-      })
+      const headers = { 'X-Return-Format': 'markdown', 'X-Timeout': '30' }
+      // 匿名层额度很紧（跑两轮就 429/401）：仓库里配了 JINA_API_KEY 就带上，没配也能跑。
+      if (process.env.JINA_API_KEY) headers.Authorization = `Bearer ${process.env.JINA_API_KEY}`
+      const res = await fetch(url, { signal: ac.signal, headers })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const text = await res.text()
       if (!text || text.length < 200) throw new Error(`short body (${text.length})`)
