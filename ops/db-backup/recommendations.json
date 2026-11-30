@@ -28,7 +28,7 @@
   "url": "https://github.com/LSPosed/LSPosed"
  },
  {
-  "agree": 21,
+  "agree": 22,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -84,7 +84,7 @@
   "url": "https://github.com/LibChecker/LibChecker"
  },
  {
-  "agree": 23,
+  "agree": 24,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -98,7 +98,7 @@
   "url": "https://github.com/ImranR98/Obtainium"
  },
  {
-  "agree": 26,
+  "agree": 27,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -112,7 +112,7 @@
   "url": "https://github.com/termux/termux-app"
  },
  {
-  "agree": 25,
+  "agree": 26,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -126,7 +126,7 @@
   "url": "https://github.com/ReVanced/revanced-manager"
  },
  {
-  "agree": 26,
+  "agree": 27,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -196,7 +196,7 @@
   "url": "https://github.com/d4rken-org/sdmaid-se"
  },
  {
-  "agree": 26,
+  "agree": 27,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -210,7 +210,7 @@
   "url": "https://github.com/localsend/localsend"
  },
  {
-  "agree": 20,
+  "agree": 21,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -252,7 +252,7 @@
   "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
-  "agree": 0,
+  "agree": 1,
   "applied": false,
   "author": "#12149",
   "author_id": "12149",
@@ -266,7 +266,7 @@
   "url": "https://github.com/troikoss/Pensum"
  },
  {
-  "agree": 0,
+  "agree": 1,
   "applied": false,
   "author": "#12149",
   "author_id": "12149",
@@ -294,7 +294,7 @@
   "url": "https://github.com/ybblab/Jiumi"
  },
  {
-  "agree": 2,
+  "agree": 3,
   "applied": false,
   "author": "我是你爹",
   "author_id": "10362",
@@ -322,7 +322,7 @@
   "url": "https://github.com/NeoApplications/Neo-Store"
  },
  {
-  "agree": 3,
+  "agree": 4,
   "applied": false,
   "author": "阿方",
   "author_id": "10543",
@@ -350,7 +350,7 @@
   "url": "https://github.com/Cyletix/CyIME"
  },
  {
-  "agree": 1,
+  "agree": 2,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -364,7 +364,7 @@
   "url": "https://github.com/sky22333/skyadb"
  },
  {
-  "agree": 1,
+  "agree": 2,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -378,7 +378,7 @@
   "url": "https://github.com/rustdesk/rustdesk"
  },
  {
-  "agree": 2,
+  "agree": 3,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -462,7 +462,7 @@
   "url": "https://github.com/TrackerControl/tracker-control-android"
  },
  {
-  "agree": 25,
+  "agree": 26,
   "applied": false,
   "author": "开发者",
   "author_id": "10003",
@@ -532,7 +532,7 @@
   "url": "https://github.com/303562915/unicanta"
  },
  {
-  "agree": 1,
+  "agree": 2,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -560,7 +560,7 @@
   "url": "https://github.com/jay3-yy/BiliPai"
  },
  {
-  "agree": 0,
+  "agree": 1,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -574,7 +574,7 @@
   "url": "https://github.com/concord-net/FlClash"
  },
  {
-  "agree": 0,
+  "agree": 1,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -586,6 +586,20 @@
   "name": "哈基米",
   "summary": "以Rust为核心实现的本地TLS代理，用于直连 GitHub、Pixiv、AO3、E-Hentai、Hanime、Steam、Poipiku、Hugging Face 站点，支持Windows/macOS/Android",
   "url": "https://github.com/NLick47/hakimi"
+ },
+ {
+  "agree": 1,
+  "applied": false,
+  "author": "muzu",
+  "author_id": "17228",
+  "category": "tools",
+  "created_at": "2026-11-30T07:29:14.546556+00:00",
+  "disagree": 0,
+  "id": 48,
+  "license": "",
+  "name": "云析",
+  "summary": "YunX云析 ✨一个安卓 网盘解析 + 视频平台解析 下载app✨",
+  "url": "https://github.com/CYQawa/YunX"
  },
  {
   "agree": 36,
