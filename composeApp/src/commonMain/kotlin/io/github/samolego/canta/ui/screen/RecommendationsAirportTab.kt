@@ -79,16 +79,6 @@ import org.jetbrains.compose.resources.stringResource
  *
  * 旧的两格（推荐 / 投票）连同"过线才上架"的判定一起下线了：现在所有机场直接上，认同一票就是点赞。
  */
- *
- * 这一块只在「机场」和「机场投票」这两格组合，切到应用目录再切回来整棵子树会被丢掉，于是列表、
- * 已取到的订阅和滚动位置全部归零，还要重跑五趟网络。放在这里由推荐页持有（它是常驻的），
- * 回来时先画上一份、数据还在就不重拉。两格共用同一个实例：在榜单里投的一票，切回机场那一格
- * 立刻就是新的票数。
- *
- * 它是 **public** 而不是 internal：机场详情是另一条路由（[AirportDetailScreen]），那一页和这一页
- * 必须拿到同一个实例才谈得上"详情里投的票，回来列表就变了"。公开类型不能出现在公开函数的参数
- * 里，所以这里不能是 internal；这个类本身没有别处会用到的秘密，只是一个 UI 快照。
- */
 class AirportTabState {
     var airports by mutableStateOf<List<CommunityAirport>>(emptyList())
     var loading by mutableStateOf(true)

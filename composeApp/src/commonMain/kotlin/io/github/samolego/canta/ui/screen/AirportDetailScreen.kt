@@ -204,7 +204,8 @@ fun AirportDetailScreen(
             commentsLoading = false
             commentsError = "社区后端没连上，评论拉不到。"
             return@LaunchedEffect
-        }        commentsLoading = true
+        }
+        commentsLoading = true
         val fresh = repo.airportComments(airportId, who)
         // `airportComments` 失败时给的是空表：要读 lastError 才分得开"没人评论"和"没拉到"。
         if (repo.lastError != null || repo.lastFailureWasNetwork) {
