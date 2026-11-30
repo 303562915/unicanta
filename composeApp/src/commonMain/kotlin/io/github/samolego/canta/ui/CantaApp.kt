@@ -1576,8 +1576,17 @@ private fun CantaNavigation(
                     onOpenSettings = { navController.navigate(Screen.Settings.route) },
                     onOpenMyComments = { navController.navigate(Screen.MyComments.route) },
                     onOpenAbout = { navController.navigate(Screen.About.route) },
-                    // 身份卡点一下进个人主页：改名与换头像都在那一页。
+                    // 身份卡上的**头像**与**右边那支笔**才进改资料那一页：改名与换头像都在那儿。
                     onOpenProfile = { navController.navigate(Screen.Profile.route) },
+                    // 身份卡正文（名字那一片）去**我自己的个人主页**：别人点我名字看到的就是那一页
+                    // （作品、收藏、关注、留言）。身份号还没读出来（读身份是异步的）时先不跳，
+                    // 免得带着空 owner 打开一个「上传者」空页。
+                    onOpenMyHome = {
+                        val me = mineIdentity.owner.ifEmpty { mineIdentity.token }
+                        if (me.isNotEmpty()) {
+                            navController.navigate(Screen.Uploader.routeFor(me)) { launchSingleTop = true }
+                        }
+                    },
                     // 商城入口在这一页（底栏那一格已经撤掉）：积分、积分商城、兑换中心都在那一页。
                     onOpenStore = { navController.navigate(Screen.Store.route) { launchSingleTop = true } },
                     // 兜底过的地址（存着为空就按身份号推），清完应用数据这张卡也不会退回首字。
@@ -1892,6 +1901,8 @@ private fun CantaNavigation(
                         }
                     },
                     onNavigateBack = { navController.navigateUp() },
+                    // 看自己的主页时那一行是「编辑资料」而不是关注/私聊：落到改名换头像那一页。
+                    onEditProfile = { navController.navigate(Screen.Profile.route) },
                     onOpenFollows = { followers ->
                         navController.navigate(Screen.FollowList.routeFor(owner, followers))
                     },

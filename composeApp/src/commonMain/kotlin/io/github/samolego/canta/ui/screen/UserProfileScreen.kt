@@ -162,6 +162,14 @@ fun UserProfileScreen(
      * 收藏只在本机；null 时这里不画星、"收藏"那一栏也就只有一句空态。
      */
     savedPlans: PlanSavedStore? = null,
+    /**
+     * 看的是**自己**的主页时，那颗「编辑资料」按哪去（见 [ProfileActionRow] 的 `isSelf`）。
+     *
+     * 「我的」页那张身份卡现在点正文就到这一页，所以这条路径是常态而不是边角：自己看自己时
+     * 「+ 关注」「私聊」都没有意义（关注自己写不进去，私聊自己是跟自己开会话），整行换成一颗
+     * 「编辑资料」，落到改名换头像那一页。
+     */
+    onEditProfile: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -308,6 +316,9 @@ fun UserProfileScreen(
                         ProfileActionRow(
                             following = following,
                             busy = busy,
+                            // 自己看自己：不画「+ 关注」和「私聊」（写了也没用），换成一颗「编辑资料」。
+                            isSelf = viewer.isNotEmpty() && viewer == owner,
+                            onEditProfile = onEditProfile,
                             onToggleFollow = {
                                 when {
                                     busy -> Unit
@@ -786,6 +797,10 @@ private fun ProfileBio(
  * 关注 + 私信：左边整宽的关注按钮（红底白字，已关注换灰底描边），右边一个方形的私信钮。
  *
  * [busy] 是上一条关注请求还没回来：这时按钮不重复发请求，只把字换成「处理中」。
+ *
+ * [isSelf] 为真（看的是自己的主页）时整行只留一颗「编辑资料」：关注自己没有意义，私聊自己
+ * 只是跟自己开一个会话，名片递给自己也不该出现在这里。那颗按钮落到改名换头像那一页
+ * （[onEditProfile]）。
  */
 @Composable
 private fun ProfileActionRow(
@@ -795,8 +810,38 @@ private fun ProfileActionRow(
     onOpenChat: () -> Unit,
     /** 把这个人的名片发给谁；null 表示这一处不提供（比如自己都还没有身份）。 */
     onShare: (() -> Unit)? = null,
+    /** 这是自己的主页。 */
+    isSelf: Boolean = false,
+    /** [isSelf] 时那颗「编辑资料」的出口。 */
+    onEditProfile: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
+    if (isSelf) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(FollowHeight)
+                    .clip(ActionShape)
+                    .background(scheme.surfaceContainerHigh)
+                    .border(1.dp, scheme.outlineVariant, ActionShape)
+                    .clickable(onClick = onEditProfile),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "编辑资料",
+                    style = FlText.callout,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
+        return
+    }
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),

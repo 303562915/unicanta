@@ -47,7 +47,6 @@ import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.profile_default_name
-import io.github.samolego.canta.generated.resources.profile_edit_name
 import io.github.samolego.canta.ui.component.AppLinkCard
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.component.ScreenTopBar
@@ -96,8 +95,20 @@ fun MineScreen(
     onOpenMyComments: () -> Unit,
     /** 打开关于页：版本、更新与联系作者都在那边。 */
     onOpenAbout: () -> Unit = {},
-    /** 打开个人主页：头像、名字、身份号都在那儿改；这一页的身份卡点一下就进去。 */
+    /**
+     * 打开**改资料**那一页（`ProfileScreen`：改名、换头像、看身份号）。
+     *
+     * 只有身份卡上的**头像**和右边那支**笔**才走这里：那张卡还兼着"看我的主页"的入口，
+     * 整卡点击改成去主页之后，改资料这件事必须留一个明确的手指落点（见 [onOpenMyHome]）。
+     */
     onOpenProfile: () -> Unit = {},
+    /**
+     * 打开**我自己的个人主页**（`UserProfileScreen`，也就是别人点我名字看到的那一页）。
+     *
+     * 身份卡正文（名字那一大片）点这里：那一页才是"我对外长什么样"——作品、收藏、关注、
+     * 别人的留言都在那儿；改名字换头像不是看主页时要做的事，所以拆成两个落点。
+     */
+    onOpenMyHome: () -> Unit = {},
     /**
      * 打开商城：积分、积分商城、兑换中心（CDK 码池）。
      *
@@ -175,14 +186,16 @@ fun MineScreen(
                 .verticalScroll(mineScroll)
                 .padding(top = 8.dp, bottom = FloatingBarRoom),
         ) {
-            // 身份在最上面：头像、名字，点一下进个人主页（改名与换头像都在那一页）。
+            // 身份在最上面：头像、名字，卡片正文点一下看**自己的个人主页**，
+            // 头像与右边那支笔点一下才进**改资料**那一页（改名、换头像）。
             SettingsGroup {
                 UserCard(
                     name = userName,
                     identityUserId = identityUserId,
                     avatarUrl = avatarUrl,
                     setup = setup,
-                    onOpen = onOpenProfile,
+                    onOpenEdit = onOpenProfile,
+                    onOpenHome = onOpenMyHome,
                 )
             }
             Spacer(Modifier.height(10.dp))
@@ -247,10 +260,16 @@ fun MineScreen(
 
 /**
  * Who the page belongs to: the avatar (the picture they set, or the first character of the name),
- * the name itself, and a tap that opens the profile page where both are edited.
+ * the name itself, and the two taps this card now carries.
  *
- * 改名与换头像都搬去了个人主页（`ProfileScreen`）：那一页要相册、要压缩、要跟图床说话，
- * 一套流程三处失败，塞在「我的」这张卡片里既点不开也说不清。这张卡片现在只是入口。
+ * 原来整张卡只有一个出口（进 `ProfileScreen` 改名换头像）。但那张卡看起来是"我"这个人，
+ * 用户点它最想看的其实是**自己的主页**长什么样——所以现在拆成两个落点：
+ *
+ *  * 卡片正文（名字那一大片，也就是点进空白处）= 自己的个人主页（`UserProfileScreen`）；
+ *  * 头像、右下角那支笔、以及右边那支笔 = 改资料那一页（`ProfileScreen`）。
+ *
+ * 改资料要走相册、压缩、图床三步，是个"动手改"的动作，不该由"点我自己一下"触发；
+ * 头像与笔本来就在视觉上写着"这里能改"，把它们留作出口既够明白，也不会误触。
  */
 @Composable
 private fun UserCard(
@@ -259,7 +278,10 @@ private fun UserCard(
     avatarUrl: String = "",
     /** 名字与头像设过了没有；没设过就发言发不出去，卡片要把这一条说出来。 */
     setup: IdentitySetup = IdentitySetup.UNSET,
-    onOpen: () -> Unit,
+    /** 点头像或点笔：进改资料那一页。 */
+    onOpenEdit: () -> Unit,
+    /** 点卡片正文：看自己的个人主页。 */
+    onOpenHome: () -> Unit,
 ) {
     val defaultName = stringResource(Res.string.profile_default_name)
     // What this install is called when nobody picked a name: the number the backend gave it —
@@ -293,12 +315,20 @@ private fun UserCard(
             .padding(horizontal = 6.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (unnamed || incomplete) Color(0xFFFFE96B).copy(alpha = highlight) else Color.Transparent)
-            .clickable(onClick = onOpen)
+            .clickable(onClick = onOpenHome)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 头像 + 右下角那支小笔：这一页的头像本身就是「换头像」的入口（点进个人主页，在那儿裁剪、上传）。
-        Box(contentAlignment = Alignment.BottomEnd) {
+        // 头像 + 右下角那支小笔：**这两个才是"改资料"的出口**（点进 `ProfileScreen`，在那儿裁剪、上传）。
+        // 外面这一层 Box 只是加一圈内边距，把 38dp 的头像扩成 46dp 的手指落点——卡片正文点的是主页，
+        // 头像这一下必须稳，否则想换头像的人会先被带去看主页。
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onOpenEdit)
+                .padding(4.dp),
+            contentAlignment = Alignment.BottomEnd,
+        ) {
             UserAvatar(name = shown, url = avatarUrl, size = 38.dp)
             Box(
                 modifier = Modifier
@@ -350,21 +380,32 @@ private fun UserCard(
                     unnamed -> {
                         // The number is quoted back, so the request is about something the reader can
                         // see on screen rather than an abstract "rename yourself".
-                        "点这里起个名字，别拿 $shown 当名字"
+                        // 出口是头像/笔（卡片正文现在是"看主页"），所以这句得把手指指到笔上。
+                        "点右边的笔起个名字，别拿 $shown 当名字"
                     }
-                    incomplete -> setup.prompt.replaceFirst("先去「我的 → 个人主页」", "点这里")
-                    else -> stringResource(Res.string.profile_edit_name)
+                    incomplete -> setup.prompt.replaceFirst("先去「我的 → 个人主页」", "点右边的笔")
+                    // 什么都不差时：说清这张卡现在是两个落点，免得点一下发现"进了主页、没在改"。
+                    else -> "点这里看你的主页 · 点头像或右边的笔去改"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (unnamed || incomplete) glowText else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Icon(
-            imageVector = Icons.Default.Edit,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint = if (unnamed || incomplete) glowText else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // 右边那支笔：和头像一样是"改资料"的出口，套一个 36dp 的透明点击区（图标本身只有 18dp）。
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onOpenEdit),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Edit,
+                contentDescription = "改名字、换头像",
+                modifier = Modifier.size(18.dp),
+                tint = if (unnamed || incomplete) glowText else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
