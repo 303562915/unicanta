@@ -465,6 +465,9 @@ fun RecommendationsScreen(
             modifier = Modifier.fillMaxSize(),
         ) { shown ->
             if (shown == TAB_VOTE) {
+                // 已上榜的从投票队列里移走：票已经够了、决定已经下了，再在这里列一次只是在请人
+                // 对一件定下来的事重投一次。上榜的那条在上面的推荐列表里（featured 组）出现。
+                val queue = remember(suggested) { suggested.filter { !it.applied } }
                 // The queue on its own page: what others filed, one line each, and the form that adds
                 // one. Nothing of the catalog here — this half is a list to work through.
                 LazyColumn(
@@ -473,12 +476,12 @@ fun RecommendationsScreen(
                     contentPadding = PaddingValues(bottom = BarRoom),
                 ) {
                     item(key = "suggest-new") { SuggestEntryRow(onClick = openSuggest, inset = 16.dp) }
-                    if (suggested.isNotEmpty()) {
+                    if (queue.isNotEmpty()) {
                         item(key = "community-head") {
-                            SectionHeader(label = "大家推荐的", count = suggested.size, inset = 16.dp)
+                            SectionHeader(label = "大家推荐的", count = queue.size, inset = 16.dp)
                         }
-                        items(suggested.size, key = { "suggest-$it" }) { index ->
-                            val entry = suggested[index]
+                        items(queue.size, key = { "suggest-$it" }) { index ->
+                            val entry = queue[index]
                             SuggestedRow(
                                 app = entry,
                                 voting = votingId == entry.id,
@@ -487,6 +490,11 @@ fun RecommendationsScreen(
                                 onVote = { agree -> vote(entry, agree) },
                                 onOpen = { openSuggestion(entry) },
                             )
+                        }
+                    } else if (suggested.isNotEmpty()) {
+                        // 拉到了内容、但每一条都已经上榜：这不是"没人推荐"，说清楚去哪儿看。
+                        item(key = "all-applied") {
+                            CommunityHint(text = "都上榜了，去上面的推荐列表看", inset = 16.dp)
                         }
                     } else if (suggestError != null) {
                         item(key = "suggest-error") {

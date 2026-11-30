@@ -357,3 +357,188 @@ internal fun parseNewestWithApk(json: String, abis: List<String> = emptyList()):
     }
     return if (candidates.any(::hasAnyApk)) ReleasePick.WrongAbi else ReleasePick.NoApk
 }
+
+/**
+ * 一条 release 的概要：详情页据此把"这个项目有哪些版本"列出来。
+ *
+ * [assets] 只放能直接装的那些（与 [GithubApk.assets] 同一套过滤与排序，本机能装的在前）；
+ * [imageUrls] 是 release notes 里出现的图片直链，已去重、限制前 6 张——正文是 Markdown 或
+ * HTML，它只为"看一眼这个版本改了什么"服务，不做完整渲染。
+ */
+data class GithubRelease(
+    val tag: String,
+    val title: String,
+    val prerelease: Boolean,
+    val publishedAt: String,
+    val assets: List<GithubAsset>,
+    val imageUrls: List<String>,
+    /** 正文纯文本：去掉图片语法与 HTML 标签，供界面折叠显示一两行。 */
+    val summary: String,
+)
+
+/** release notes 里最多列几张图：这里只为"看一眼这个版本改了什么"，不做相册。 */
+private const val MAX_RELEASE_IMAGES = 6
+
+/** [GithubRelease.summary] 最多留多少字（界面折成一两行，剩下的靠点进 Release 页看）。 */
+private const val RELEASE_SUMMARY_MAX_CHARS = 300
+
+/**
+ * Markdown 图片：`![alt](url)`、`![](url)`、带标题的 `![alt](url "title")`。
+ *
+ * 只取圆括号里的**第一个词**（到空白或 `)` 或 `>` 为止）当 URL：GitHub 上这两种写法都常见，
+ * 而 `title` 那部分与图片地址无关。`<url>` 这种尖括号包起来的写法也认（`[^)\s>]` 会把 `>` 排除掉）。
+ */
+private val MARKDOWN_IMAGE = Regex("""!\[[^\]]*]\(\s*<?([^)\s>]+)""")
+
+/** HTML 图片：`<img ... src="url" ...>`，单双引号都认（GitHub 的 README 里两种都有）。 */
+private val HTML_IMAGE = Regex("""<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+
+/**
+ * **整段** Markdown 图片（含 `)` 与可选的 `"title"`）：摘要用它整段删掉。
+ *
+ * 不能直接拿 [MARKDOWN_IMAGE] 删：那个只为"取地址"而停在一半，剩下的 `)` / `"title")`
+ * 会以零碎符号的形式留在摘要里（实测就是 `) ) > "t") />` 这种噪声）。
+ */
+private val MARKDOWN_IMAGE_FULL =
+    Regex("""!\[[^\]]*]\(\s*<?[^)\s>]+>?(?:\s+["'][^"']*["'])?\s*\)""")
+
+/** 普通 Markdown 链接：只留文字，摘要里不该出现一长串 `https://…`。 */
+private val MARKDOWN_LINK = Regex("""\[([^\]]*)]\([^)]*\)""")
+
+/** 全部 HTML 标签。整段删掉 `<img …>`、`<br>`、`</details>` 这类都靠它（摘要用）。 */
+private val HTML_TAG = Regex("""<[^>]*>""")
+
+/** 行首的 `#` / `###` 标题标记，连同它后面的空格一起去掉，正文就退化成普通句子。 */
+private val HEADING_MARKER = Regex("""(?m)^[ \t]*#{1,6}[ \t]*""")
+
+/** 行首的列表标记（`-` / `*` / `+`）。要求标记后面有空格，免得把行首的 `**加粗**` 当列表。 */
+private val LIST_MARKER = Regex("""(?m)^[ \t]*[-*+][ \t]+""")
+
+/** `**` / `__` 这种成对的强调标记；单字符的 `*` / `_` 不动，那是词里的东西。 */
+private val EMPHASIS_MARKER = Regex("""\*\*|__""")
+
+/** 连续空白（含换行、缩进）压成一个空格。 */
+private val WHITESPACE = Regex("""\s+""")
+
+/** 常见图片后缀；判断前会先切掉 `?查询串` 与 `#片段`（camo 的直链长成 `…png?jwt=…`）。 */
+private val IMAGE_SUFFIXES = listOf(".png", ".jpg", ".jpeg", ".webp", ".gif")
+
+/**
+ * GitHub 把正文里的图片挂在下面这三个域名上，它们**不带**图片后缀（`user-images.githubusercontent.com/123/abc`），
+ * 所以除了后缀还要认域名。
+ */
+private val IMAGE_HOSTS = listOf(
+    "user-images.githubusercontent.com",
+    "private-user-images.githubusercontent.com",
+    "camo.githubusercontent.com",
+)
+
+/**
+ * 这一条算不算"可以给界面显示的图片直链"。
+ *
+ * 三条：http(s) 开头；要么路径以图片后缀结尾，要么落在 [IMAGE_HOSTS] 里。
+ * 其余一律丢掉——`avatars.githubusercontent.com` 那种圆头像、相对路径、`data:` 内联图
+ * 在折叠列表里没有意义。
+ */
+private fun isReleaseImageUrl(raw: String): Boolean {
+    val url = raw.trim()
+    val lower = url.lowercase()
+    if (!lower.startsWith("http://") && !lower.startsWith("https://")) return false
+    // 后缀判断要在切掉查询串之后做：`…/a.png?raw=true` 用整串判会全部落空。
+    val path = lower.substringBefore('#').substringBefore('?')
+    if (IMAGE_SUFFIXES.any { path.endsWith(it) }) return true
+    return IMAGE_HOSTS.any { lower.contains(it) }
+}
+
+/**
+ * 正文里的图片直链，按**在正文里出现的顺序**去重、最多 [MAX_RELEASE_IMAGES] 张。
+ *
+ * 两套语法（Markdown / HTML）先各自找出位置再一起排序，而不是"先抽完 Markdown 再抽 HTML"：
+ * 后者会把顺序变成"所有 Markdown 图在前、所有 HTML 图在后"，和正文对不上。
+ */
+private fun imageUrlsOf(body: String): List<String> {
+    if (body.isBlank()) return emptyList()
+    val hits = buildList {
+        MARKDOWN_IMAGE.findAll(body).forEach { add(it.range.first to it.groupValues[1]) }
+        HTML_IMAGE.findAll(body).forEach { add(it.range.first to it.groupValues[1]) }
+    }.sortedBy { it.first }
+    val urls = LinkedHashSet<String>()
+    for ((_, raw) in hits) {
+        // 尖括号包裹的写法（`![a](<https://…>)`）在这里脱掉。
+        val url = raw.trim().trim('<', '>').trim()
+        if (!isReleaseImageUrl(url)) continue
+        urls += url
+        if (urls.size >= MAX_RELEASE_IMAGES) break
+    }
+    return urls.toList()
+}
+
+/**
+ * 正文压成一句话：去掉图片语法、链接地址、HTML 标签、标题/列表/强调标记与反引号，
+ * 连续空白折叠成一个空格，最后截到 [RELEASE_SUMMARY_MAX_CHARS] 字。
+ *
+ * 不做完整渲染是刻意的：详情页只用它填折叠状态的那一两行，真正的正文留给点进去看。
+ */
+private fun summaryOf(body: String): String {
+    if (body.isBlank()) return ""
+    var text = body
+    // 图片整段删掉（含地址、`title` 与收尾括号）；HTML 的 `<img …>` 交给下面的 [HTML_TAG]
+    // 整段吃掉，不用 [HTML_IMAGE]——那个只匹配到 `src="…"` 为止，会留下一截 `/>`。
+    text = MARKDOWN_IMAGE_FULL.replace(text, " ")
+    text = MARKDOWN_LINK.replace(text, "$1")
+    text = HTML_TAG.replace(text, " ")
+    text = HEADING_MARKER.replace(text, "")
+    text = LIST_MARKER.replace(text, "")
+    text = EMPHASIS_MARKER.replace(text, "")
+    text = text.replace("`", "")
+    text = WHITESPACE.replace(text, " ").trim()
+    return if (text.length <= RELEASE_SUMMARY_MAX_CHARS) text else text.take(RELEASE_SUMMARY_MAX_CHARS)
+}
+
+/**
+ * 把 `/releases?per_page=N` 的回答解析成"这个项目有哪些版本"，新在前。
+ *
+ * 与 [parseReleases] 的分工：那个回答"某一条通道里最新的是哪一版、装不装得上"，这个回答
+ * "一共有哪些版本、各能不能装"——详情页要把正式版 / 预发布 / 测试版一次列全，才能说清
+ * 默认该选哪个。
+ *
+ * 几条规矩：
+ *   1. 只认数组或单个对象（[releaseObjects]）；不是 JSON 就返回**空表**，不抛——详情页宁肯
+ *      少一块内容，也不能因为一个仓库的坏回答把整页炸掉；
+ *   2. `draft == true` 的跳过：草稿在 GitHub 上除了维护者谁都看不见；
+ *   3. 按 `published_at` 降序；`tag_name` 为空的条目跳过（没有 tag 就没法标识，也没法下载）；
+ *   4. `title` 取 `name`，为空退回 `tag_name`——很多仓库的 `name` 是空的；
+ *   5. `assets` 复用 [githubAssetsOf]：与 [GithubApk.assets] 是同一份清单、同一个次序，
+ *      详情页"这条 release 有哪些包"和"默认该装哪个"不会打架；
+ *   6. `imageUrls` / `summary` 都只从 `body` 里取，取完就不再保留全文。
+ *
+ * [limit] 是条数上限（默认 20，与 `per_page=20` 对齐）；`<= 0` 返回空表。
+ */
+internal fun parseReleaseList(
+    json: String,
+    abis: List<String> = emptyList(),
+    limit: Int = 20,
+): List<GithubRelease> {
+    if (limit <= 0) return emptyList()
+    val all = releaseObjects(json) ?: return emptyList()
+    return all
+        .filter { it["draft"]?.jsonPrimitive?.booleanOrNull != true }
+        .sortedByDescending(::publishedOf)
+        .mapNotNull { release ->
+            val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            if (tag.isEmpty()) return@mapNotNull null
+            val name = release["name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val body = release["body"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val assets = (release["assets"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+            GithubRelease(
+                tag = tag,
+                title = name.ifEmpty { tag },
+                prerelease = release["prerelease"]?.jsonPrimitive?.booleanOrNull == true,
+                publishedAt = publishedOf(release),
+                assets = githubAssetsOf(assets, abis),
+                imageUrls = imageUrlsOf(body),
+                summary = summaryOf(body),
+            )
+        }
+        .take(limit)
+}

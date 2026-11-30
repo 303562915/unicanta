@@ -666,9 +666,6 @@
     <string name="recommend_detail_loading">Reading the entry…</string>
     <string name="recommend_detail_missing">This entry is not on the list any more.</string>
     <string name="recommend_detail_back">Back to the list</string>
-    <string name="recommend_apk_stable">Stable</string>
-    <string name="recommend_apk_dev">Development</string>
-    <string name="recommend_apk_prerelease">pre-release</string>
     <string name="recommend_apk_download">Download and install</string>
     <string name="recommend_apk_looking">Looking it up…</string>
     <string name="recommend_apk_none">This repository has no APK attached that can be installed directly.</string>
@@ -686,8 +683,6 @@
     <string name="recommend_apk_seconds">%1$d s</string>
     <string name="recommend_apk_minutes">%1$d min %2$d s</string>
     <string name="recommend_apk_latest">latest %1$s</string>
-    <string name="recommend_apk_up_to_date">up to date</string>
-    <string name="recommend_apk_prerelease_fallback">No stable release — using the latest pre-release %1$s</string>
     <string name="recommend_apk_almost">Almost done</string>
     <string name="recommend_apk_speed">%1$s/s</string>
     <string name="recommend_apk_plan_install">Install %1$s</string>
@@ -705,6 +700,17 @@
     <string name="recommend_apk_asset_selected">will download the %1$s build</string>
     <string name="recommend_apk_show_all_assets">Show all %1$d assets</string>
     <string name="recommend_apk_hide_all_assets">Show less</string>
+    <string name="recommend_apk_versions_title">Versions</string>
+    <string name="recommend_apk_version_stable">stable</string>
+    <string name="recommend_apk_version_prerelease">pre-release</string>
+    <string name="recommend_apk_version_assets">%1$d assets</string>
+    <string name="recommend_apk_show_all_versions">Show all %1$d versions</string>
+    <string name="recommend_apk_hide_all_versions">Show less</string>
+    <string name="recommend_apk_no_versions">This project has not published any releases.</string>
+    <string name="recommend_apk_local_none">Not installed on this phone</string>
+    <string name="recommend_apk_local_latest">This phone: %1$s · up to date</string>
+    <string name="recommend_apk_local_outdated">This phone: %1$s · update to %2$s</string>
+    <string name="recommend_apk_notes_images">Release notes have %1$d images — tap one to view</string>
     <string name="comment_section_title">Comments</string>
     <string name="airport_detail_title">Airport</string>
     <string name="airport_detail_loading">Reading the airport…</string>

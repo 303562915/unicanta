@@ -12,6 +12,7 @@ import io.github.samolego.canta.data.recommend.CommunityAirport
 import io.github.samolego.canta.data.recommend.CrowdAirport
 import io.github.samolego.canta.data.recommend.CrowdPledgeResult
 import io.github.samolego.canta.data.recommend.GithubApk
+import io.github.samolego.canta.data.recommend.GithubRelease
 import io.github.samolego.canta.data.recommend.PointLedgerEntry
 import io.github.samolego.canta.data.recommend.PointOffer
 import io.github.samolego.canta.data.recommend.PointOrder
@@ -24,6 +25,7 @@ import io.github.samolego.canta.data.recommend.SuggestedAppVote
 import io.github.samolego.canta.data.recommend.githubOwnerOf
 import io.github.samolego.canta.data.recommend.githubRepoOf
 import io.github.samolego.canta.data.recommend.parseNewestWithApk
+import io.github.samolego.canta.data.recommend.parseReleaseList
 import io.github.samolego.canta.data.recommend.parseReleases
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.TelemetryConfig
@@ -658,6 +660,19 @@ class PlanRepository(
      * 只会白白吃掉匿名额度。
      */
     private val githubApkCache = mutableMapOf<String, Pair<Long, GithubApk?>>()
+
+    /**
+     * 「这个项目有哪些版本」的短缓存：`owner/repo|abis` → （查的时刻，列表）。
+     *
+     * 与 [githubApkCache] **分开两张表**，TTL 却用同一个 [GITHUB_APK_CACHE_MILLIS]：
+     *   - 分开是因为 key 的语义不同，硬塞进一张表（例如把 `ApkChannel` 那一段写成 `"all"`）会让
+     *     两边互相污染——一次通道查询失败留下的 null 会被当成"这个项目没有版本"；
+     *   - 同一个 TTL 是因为它们打的是同一个受限资源：匿名每小时 60 次。详情页进来就会连着问
+     *     「有哪些版本」和「默认那条装不装得上」，两条都按 64 秒挡一遍，正好是同一轮页面刷新。
+     *
+     * key 里不放通道：这一趟要的就是全部通道一次列全。
+     */
+    private val githubReleasesCache = mutableMapOf<String, Pair<Long, List<GithubRelease>>>()
 
     /** What one call to the backend came back as. */
     private sealed interface Call {
@@ -2317,6 +2332,74 @@ class PlanRepository(
             githubApkCache.entries.removeAll { (_, v) -> now - v.first >= GITHUB_APK_CACHE_MILLIS }
         }
         return resolved
+    }
+
+    /**
+     * 这个项目的版本列表（新在前）。null 表示这一次没查到（网络 / 限流 / 404），与"查到了但一个版本
+     * 都没有"（空表）是两件事。
+     *
+     * 错误照 [githubApk] 的规矩写进 [lastError]；命中缓存时不写。
+     *
+     * 与 [githubApk] 的分工：那条回答"按这个通道挑一个包"，这条回答"一共有哪些版本、各能不能装"。
+     * 详情页要的是后者——把正式版 / 预发布 / 测试版一次列全，再说默认该选哪个；按通道各问一遍
+     * 既列不全（同一通道里还有更老的版本），又白白多花两次匿名额度。
+     *
+     * 端点固定 `?per_page=20`，不带通道参数：GitHub 的每个 tag 都在这一个数组里，
+     * `prerelease` 字段自己就说明了它属于哪个通道。
+     *
+     * [abis] 与 [githubApk] 同义（本机 ABI，最优先的在前）：每条的 [GithubRelease.assets] 用它
+     * 决定哪些包排在前面、哪些标成装不上。
+     */
+    suspend fun githubReleases(
+        projectUrl: String,
+        abis: List<String> = emptyList(),
+    ): List<GithubRelease>? {
+        // 与 [githubApk] 一样：这一趟不发 rpc，错误字段是上一次调用留下来的。
+        markAnswered()
+        val owner = githubOwnerOf(projectUrl)
+        val repo = githubRepoOf(projectUrl)
+        // 认不出 `owner/repo` 就无从发起请求：与"404"同一个结论，只是不必走一趟网络。
+        if (owner.isEmpty() || repo.isEmpty()) return null
+
+        // key 里带 abis：同一条 release 对本机和另一台机器的排序不同（谁能装在前），
+        // 所以不同 ABI 的答案不能互相命中。不带通道，见 [githubReleasesCache]。
+        val cacheKey = "$owner/$repo|${abis.joinToString(",")}"
+        val now = currentTimeMillis()
+        githubReleasesCache[cacheKey]?.let { (at, cached) ->
+            if (now - at < GITHUB_APK_CACHE_MILLIS) return cached
+        }
+
+        val answer = fetchGithub("https://api.github.com/repos/$owner/$repo/releases?per_page=20")
+        // 一句都没答上：没网、超时、被代理吞掉。与 [githubApk] 同一种处理，并且必须把
+        // lastError 一起写上——详情页只看 lastError，只置标志位会让"没网"显示成"这个项目没有版本"。
+        if (answer == null) {
+            lastFailureWasNetwork = true
+            lastError = "连不上 GitHub（网络或代理），稍后再试"
+            return null
+        }
+        val (status, text) = answer
+        val rows = when {
+            status in 200..299 -> parseReleaseList(text, abis)
+            status == 403 || status == 429 -> {
+                lastError = "GitHub 限流了（匿名每小时 60 次），过几分钟再试"
+                return null
+            }
+            status == 404 -> {
+                lastError = "这个仓库在 GitHub 上查不到（可能已改名）"
+                return null
+            }
+            else -> {
+                lastError = "GitHub 回了 HTTP $status"
+                return null
+            }
+        }
+        // 失败不进缓存（表里存不下 null）：下一轮该再问一次，而不是把"限流了"钉在页面上 64 秒。
+        githubReleasesCache[cacheKey] = now to rows
+        // 与 [githubApkCache] 同一套清理：条目就那么多，超过 64 条时先扔掉已经过期的。
+        if (githubReleasesCache.size > 64) {
+            githubReleasesCache.entries.removeAll { (_, v) -> now - v.first >= GITHUB_APK_CACHE_MILLIS }
+        }
+        return rows
     }
 
     /** 一趟 GitHub API：`状态码 to 正文`；没答上（超时 / 断网 / 代理吞掉）是 null。 */

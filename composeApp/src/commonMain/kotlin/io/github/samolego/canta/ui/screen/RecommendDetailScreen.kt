@@ -1,8 +1,10 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,7 +68,7 @@ import io.github.samolego.canta.data.community.threads
 import io.github.samolego.canta.data.community.updatedComment
 import io.github.samolego.canta.data.recommend.ApkChannel
 import io.github.samolego.canta.data.recommend.GithubAsset
-import io.github.samolego.canta.data.recommend.GithubApk
+import io.github.samolego.canta.data.recommend.GithubRelease
 import io.github.samolego.canta.data.recommend.RecommendedApp
 import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.data.recommend.SuggestedApp
@@ -84,39 +88,45 @@ import io.github.samolego.canta.generated.resources.recommend_apk_asset_selected
 import io.github.samolego.canta.generated.resources.recommend_apk_assets_hint
 import io.github.samolego.canta.generated.resources.recommend_apk_cached_hint
 import io.github.samolego.canta.generated.resources.recommend_apk_confirm_download
-import io.github.samolego.canta.generated.resources.recommend_apk_dev
 import io.github.samolego.canta.generated.resources.recommend_apk_device_abi
 import io.github.samolego.canta.generated.resources.recommend_apk_download
 import io.github.samolego.canta.generated.resources.recommend_apk_for_abi
 import io.github.samolego.canta.generated.resources.recommend_apk_here_installed
 import io.github.samolego.canta.generated.resources.recommend_apk_hide_all_assets
+import io.github.samolego.canta.generated.resources.recommend_apk_hide_all_versions
 import io.github.samolego.canta.generated.resources.recommend_apk_install_cached
 import io.github.samolego.canta.generated.resources.recommend_apk_installed
 import io.github.samolego.canta.generated.resources.recommend_apk_latest
+import io.github.samolego.canta.generated.resources.recommend_apk_local_latest
+import io.github.samolego.canta.generated.resources.recommend_apk_local_none
+import io.github.samolego.canta.generated.resources.recommend_apk_local_outdated
 import io.github.samolego.canta.generated.resources.recommend_apk_looking
 import io.github.samolego.canta.generated.resources.recommend_apk_minutes
+import io.github.samolego.canta.generated.resources.recommend_apk_no_versions
 import io.github.samolego.canta.generated.resources.recommend_apk_none
+import io.github.samolego.canta.generated.resources.recommend_apk_notes_images
 import io.github.samolego.canta.generated.resources.recommend_apk_open
 import io.github.samolego.canta.generated.resources.recommend_apk_open_failed
 import io.github.samolego.canta.generated.resources.recommend_apk_plan_downgrade
 import io.github.samolego.canta.generated.resources.recommend_apk_plan_install
 import io.github.samolego.canta.generated.resources.recommend_apk_plan_reinstall
 import io.github.samolego.canta.generated.resources.recommend_apk_plan_update
-import io.github.samolego.canta.generated.resources.recommend_apk_prerelease
-import io.github.samolego.canta.generated.resources.recommend_apk_prerelease_fallback
 import io.github.samolego.canta.generated.resources.recommend_apk_remaining
 import io.github.samolego.canta.generated.resources.recommend_apk_removed
 import io.github.samolego.canta.generated.resources.recommend_apk_same_version
 import io.github.samolego.canta.generated.resources.recommend_apk_seconds
 import io.github.samolego.canta.generated.resources.recommend_apk_show_all_assets
+import io.github.samolego.canta.generated.resources.recommend_apk_show_all_versions
 import io.github.samolego.canta.generated.resources.recommend_apk_speed
-import io.github.samolego.canta.generated.resources.recommend_apk_up_to_date
-import io.github.samolego.canta.generated.resources.recommend_apk_stable
 import io.github.samolego.canta.generated.resources.recommend_apk_stage_installing
 import io.github.samolego.canta.generated.resources.recommend_apk_stage_preparing
 import io.github.samolego.canta.generated.resources.recommend_apk_stage_pushing
 import io.github.samolego.canta.generated.resources.recommend_apk_stage_root
 import io.github.samolego.canta.generated.resources.recommend_apk_stage_staging
+import io.github.samolego.canta.generated.resources.recommend_apk_version_assets
+import io.github.samolego.canta.generated.resources.recommend_apk_version_prerelease
+import io.github.samolego.canta.generated.resources.recommend_apk_version_stable
+import io.github.samolego.canta.generated.resources.recommend_apk_versions_title
 import io.github.samolego.canta.generated.resources.recommend_by
 import io.github.samolego.canta.generated.resources.recommend_close
 import io.github.samolego.canta.generated.resources.recommend_comment_empty
@@ -131,15 +141,18 @@ import io.github.samolego.canta.generated.resources.recommend_uninstall_short
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CommentComposer
 import io.github.samolego.canta.ui.component.CommentOrderRow
+import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.commentThreads
 import io.github.samolego.canta.ui.component.dismissInputOnTap
 import io.github.samolego.canta.ui.component.threadKey
 import io.github.samolego.canta.ui.fl.FlProgressBar
+import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.util.formatFileSize
+import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -907,11 +920,11 @@ private fun RecommendHero(
 /**
  * 「下载并安装」这一块自己那台状态机。
  *
- * [Done] 与 [Failed] 都是**结束态**：只在它们、[Idle] 和 [Choosing] 上按钮才是可点的，剩下的三种
+ * [Done] 与 [Failed] 都是**结束态**：只在它们、[Idle] 和 [VersionPick] 上按钮才是可点的，剩下三种
  * （[Looking] / [Downloading] / [Installing]）是"正在跑"。这正是"一次只允许一条"的判据——
  * 见 [RecommendApkBox] 里为什么必须挡住第二条。
  *
- * [Choosing] 是个中间站而不是"正在跑"：它只把这条 release 的资源摊开让人挑，一个字节都还没下，
+ * [VersionPick] 是个中间站而不是"正在跑"：它把查到的版本列表摊开，一个字节都还没下，
  * 也没占住下载目录，所以它不进 `busy`。
  */
 private sealed interface ApkFlow {
@@ -922,16 +935,21 @@ private sealed interface ApkFlow {
     data object Looking : ApkFlow
 
     /**
-     * 查到了，把这条 release 的资源摊开让人选：默认选中第一个（数据层按本机优先排好）。
+     * 查到了版本列表，等用户选版本 / 选包 / 确认。
      *
-     * [assets] 就是数据层给的那一份，[selected] 是它的下标；按钮在这一态写「确认下载」，
-     * 点下去才真的开始下载选中的那一条（见 [RecommendApkBox] 里的 `confirm`）。
+     * [releases] 是 `githubReleases` 给的那一份，**新在前**；[selectedRelease] 是它的下标，
+     * 默认是最新的那个正式版（没有正式版才退到最新那一版，见 [defaultReleaseIndex]）。
+     * [selectedAsset] 是所选版本 [GithubRelease.assets] 的下标——资源列表永远跟着选中的版本走。
+     * 按钮在这一态写「确认下载」，点下去才真的开始下载选中的那一条（见 [RecommendApkBox] 的 `confirm`）。
+     *
+     * 版本列表是否摊开了全部条目存在这里（[showAllReleases]）而不是那块 UI 的 `remember`：
+     * 那一块是 `LazyColumn` 的第 0 项，滚到评论区就离开组合，`remember` 会退回"只露 5 个"。
      */
-    data class Choosing(
-        val tag: String,
-        val prerelease: Boolean,
-        val assets: List<GithubAsset>,
-        val selected: Int = 0,
+    data class VersionPick(
+        val releases: List<GithubRelease>,
+        val selectedRelease: Int = 0,
+        val selectedAsset: Int = 0,
+        val showAllReleases: Boolean = false,
     ) : ApkFlow
 
     /**
@@ -1007,8 +1025,12 @@ private class ApkSlot(scope: CoroutineScope) {
     /** 跑这条流程的协程域：页面的那一个，不是盒子自己的。 */
     val scope: CoroutineScope = scope
 
-    var channel by mutableStateOf(ApkChannel.STABLE)
-
+    /**
+     * 这条流程现在的状态。
+     *
+     * 原来这里还有一份 `channel`（稳定版 / 开发版两颗 chip 谁选中）：现在换成版本列表，
+     * "选哪一版"整个落进 [ApkFlow.VersionPick]，页面这一层不再另存一份，避免两处说法打架。
+     */
     var flow by mutableStateOf<ApkFlow>(ApkFlow.Idle)
 
     /** 这条项目上次在这台手机上装成功时记下的东西；null = 从来没在这里装过。 */
@@ -1026,15 +1048,7 @@ private class ApkSlot(scope: CoroutineScope) {
     var foundAbi by mutableStateOf("")
 
     /**
-     * 稳定通道没找到正式版、退而用了预发布时，那个 tag；null = 就是所选通道里的包，没什么好说的。
-     *
-     * 这一栏必须说出来：用户点的是「稳定版」，装上的是 `3.80.0-alpha07` 这种，不说清楚等于
-     * 界面在骗人。
-     */
-    var fallbackNotice by mutableStateOf<String?>(null)
-
-    /**
-     * 上一次点「下载并安装」时发现"本机已经是这个版本"，这里存着那个版本号（按钮下面显示一句提示）。
+     * 上一次点「确认下载」时发现"本机已经是这个版本"，这里存着那个版本号（按钮下面显示一句提示）。
      *
      * 存版本号而不是布尔：那句话里要写"本机已经是 v1.2.3"。它同时就是**下一次点击跳过比对、
      * 直接下载**的开关——见 [RecommendApkBox] 里 `reinstalling` 那段：重装永远允许，只是不能被
@@ -1043,10 +1057,11 @@ private class ApkSlot(scope: CoroutineScope) {
     var sameVersionNotice by mutableStateOf<String?>(null)
 
     /**
-     * 这条项目**最新**的 release tag；null = 没查（没记录）或没查到。
+     * 这条项目**最新正式版**的 release tag；null = 没查（没记录）或没查到。
      *
-     * 只在"这里装过一次"时才查：GitHub 匿名额度是每小时 60 次，每开一个详情页就查一次会把它
-     * 打满，而没装过的人也不关心"最新是多少"。有了它，状态那一行才能回答"要不要更新"。
+     * 两个来路：进页面时只在"本机装着这个包"时问一次（`githubApk`，额度靠它内置的 64 秒缓存挡
+     * 重复）；点了「下载并安装」查到版本列表之后，用列表里最新的那个正式版改写（见
+     * [latestStableTagOf]）。有了它，状态那一行才能回答"本机是不是最新"。
      */
     var latest by mutableStateOf<String?>(null)
 
@@ -1062,12 +1077,13 @@ private class ApkSlot(scope: CoroutineScope) {
     /**
      * 选中的那条资产上次**已经下完**留在更新目录里的路径；null = 没下过（或还没查）。
      *
-     * 只在进入 [ApkFlow.Choosing]、切到另一条资产时才查一次（`cachedApkPath` 会 `File.exists`，是 IO，
-     * 不能放在组合里每次重组都跑）。查出来非空就说明按「确认下载」不用再下一次——见
-     * [RecommendApkBox] 里 `confirm` 与 [downloadAndInstall] 的 `cachedPath` 参数。
+     * 只在进入 [ApkFlow.VersionPick]、换版本、切到另一条资产时才重算一次（`cachedApkPath` 会
+     * `File.exists`，是 IO，不能放在组合里每次重组都跑）。算的时候用的是"当前选中的版本 tag +
+     * 选中资产"，也就是 [cachedPathOf] 的两样参数。查出来非空就说明按「确认下载」不用再下一次——
+     * 见 [RecommendApkBox] 里 `confirm` 与 [downloadAndInstall] 的 `cachedPath` 参数。
      *
      * 清空的时机：[refresh]（换条目 / 重进页面）、[RecommendApkBox] 的 `start` 开头（重新查询）、
-     * 换通道（那时 [flow] 直接回 [ApkFlow.Idle]，缓存说的是另一栏的包）、装成功之后（平台层把包删了）。
+     * 换版本（那对 (tag, 资产) 换了，缓存说的是上一版的包）、装成功之后（平台层把包删了）。
      */
     var cachedPath by mutableStateOf<String?>(null)
 
@@ -1075,7 +1091,7 @@ private class ApkSlot(scope: CoroutineScope) {
      * 资源列表是否摊开了全部条目（[APK_ASSET_PICKER_MAX] 之外那些）。
      *
      * 放在这一层而不是 `ApkAssetPicker` 自己的 `remember`：那个盒子是 `LazyColumn` 的第 0 项，
-     * 滚到评论区就离开组合，`remember` 会退回"收起"，滚回来又得再点一次。换通道 / 重新查询时收起。
+     * 滚到评论区就离开组合，`remember` 会退回"收起"，滚回来又得再点一次。换版本 / 重新查询时收起。
      */
     var showAllAssets by mutableStateOf(false)
 
@@ -1102,13 +1118,14 @@ private class ApkSlot(scope: CoroutineScope) {
         sameVersionNotice = null
         plan = null
         foundAbi = ""
-        fallbackNotice = null
         // 缓存路径与"全部摊开"说的都是上一个条目 / 上一次选中的那一条资产：换条目先一起丢掉。
         cachedPath = null
         showAllAssets = false
         // 本机装着就问一次最新版：那是"要不要更新"唯一能替人回答的地方，也是这一页存在的理由。
         // 判据是 `installed` 而不是"这里装过"——目录条目自带包名，从商店/F-Droid 装的那一份同样
         // 该看到有没有新版。额度靠 `githubApk` 里的 64 秒缓存挡重复，翻回去再进来不会又打一次。
+        // 进页面**不查版本列表**（那是另一笔更大的额度）：列表只在第一次点「下载并安装」时拉，
+        // 那时再拿列表里最新的正式版改写这一栏。
         latest = if (installed != null && repository != null) {
             repository.githubApk(url, ApkChannel.STABLE, platform.supportedAbis())?.tag
         } else {
@@ -1139,17 +1156,18 @@ private fun apkFileName(tag: String, assetName: String, downloadUrl: String): St
 }
 
 /**
- * 「从 GitHub 下载这个项目的最新 APK 并装上」那一块：两个通道 chip、一个主按钮，下面一行进度/结果。
+ * 「从 GitHub 下载这个项目的 APK 并装上」那一块：本机状态行、版本列表、一个主按钮，下面一行进度/结果。
  *
- * 查到 release 之后**不直接开下**：这条 release 挂着好几个 APK 的时候，先把资源列表内联摊在按钮
- * 下面（[ApkAssetPicker]），默认选中数据层替这台机器挑的那一个，按「确认下载」才真的下载
- * （[ApkFlow.Choosing]）。一个包都没有 / 老逻辑没给列表时，还是原来的"查到就下"。
+ * 查到版本列表之后**不直接开下**：先把版本摊在按钮**上方**（[ReleasePicker]），默认选最新的那个正式版；
+ * 选中哪一版，按钮**下方**就列那一版的安装包（[ApkAssetPicker]），默认选第一条，按「确认下载」才真的
+ * 下载（[ApkFlow.VersionPick]）。选定版本之后 release notes 里的图也画在资产列表下面
+ * （[ReleaseNotesImages]）。
  *
  * 为什么放在详情页里而不是又开一个弹窗：这一页本来就是"要不要装它"的答案页，装的动作贴在它下面，
  * 人不用从弹窗里记住"我要装哪个"，也少了关掉弹窗之后不知道刚才装没装上的那一步。
  *
- * **一次只跑一条**：跑着的时候按钮和两个 chip 全灰。理由不是防手抖——下载目录是所有下载共用
- * 的那一个，两条并发会互相把对方的包删掉（`downloadUpdate` 会清同名旧包），最后两条都装不上。
+ * **一次只跑一条**：跑着的时候按钮和版本列表全灰。理由不是防手抖——下载目录是所有下载共用的
+ * 那一个，两条并发会互相把对方的包删掉（`downloadUpdate` 会清同名旧包），最后两条都装不上。
  *
  * 状态与协程域都在页面那一层（[ApkSlot]），不在这块 UI 里：滚到评论区时这里会离开组合。
  */
@@ -1161,17 +1179,16 @@ private fun RecommendApkBox(
     apk: ApkSlot,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val channel = apk.channel
     val flow = apk.flow
-    /** 有东西在跑：按钮和两个 chip 一起禁用。 */
+    /** 有东西在跑：按钮和版本列表一起禁用。 */
     val busy = flow is ApkFlow.Looking || flow is ApkFlow.Downloading || flow is ApkFlow.Installing
     /**
-     * 资源列表正摊开着（[ApkFlow.Choosing]）；null = 没在选。
+     * 版本列表正摊开着（[ApkFlow.VersionPick]）；null = 还没查。
      *
      * 它**不算**"有东西在跑"：一个字节都还没下，也没占住下载目录，所以不进 [busy]。区别只在一处——
      * 主按钮在这一态换一句话（「确认下载」），见下面 `Button` 里那行 `when`。
      */
-    val choosing = flow as? ApkFlow.Choosing
+    val picking = flow as? ApkFlow.VersionPick
 
     // 下面这几句在组合里先读出来：下载 / 安装的回调都不在组合里，那里调不了 `stringResource`。
     val downloadLabel = stringResource(Res.string.recommend_apk_download)
@@ -1183,6 +1200,8 @@ private fun RecommendApkBox(
     /** 上面那个按钮为什么变成「安装（已下载）」：不说清楚，人会以为这次的包是坏的。 */
     val cachedHint = stringResource(Res.string.recommend_apk_cached_hint)
     val noneLabel = stringResource(Res.string.recommend_apk_none)
+    /** 查到了版本列表，但一个版本都没有：和"没查到"是两件事，说法也不同。 */
+    val noVersionsLabel = stringResource(Res.string.recommend_apk_no_versions)
     /** 安装阶段的短标签：关于页那套长句子在这里一行放不下，也不该复用（那边说的是自更新）。 */
     val stageLabels = mapOf(
         InstallStage.PREPARING to stringResource(Res.string.recommend_apk_stage_preparing),
@@ -1208,10 +1227,9 @@ private fun RecommendApkBox(
     /**
      * 真正开始下载并安装**一个**资产：下载进度、测速、装前判定、`installApk`、「打开」全在这一段。
      *
-     * 为什么拆成函数而不是留在下面那个 `start` 里：现在有两个入口——查到 release 只有一份包时直接
-     * 用它（[GithubApk.assets] 为空的老逻辑），或者用户在资源列表里选了某一条之后按「确认下载」
-     * （[ApkFlow.Choosing]）。两处要跑的是同一段，复制一遍迟早两边说法不一样。所以"这一份是哪个
-     * tag、哪个资产名、哪个下载地址、哪个架构"一律由调用方传进来，这里不再从 `found` 上取。
+     * 为什么拆成函数而不是留在下面那个 `confirm` 里：版本列表里点哪一版、选哪条包，都走同一段；
+     * 复制一遍迟早两边说法不一样。所以"这一份是哪个 tag、哪个资产名、哪个下载地址、哪个架构"
+     * 一律由调用方传进来，这里不再从版本列表上取。
      *
      * 要在协程里调（`downloadUpdate` / `installApk` 都是 suspend）；状态写进 [ApkSlot]，调用方
      * 只负责先把 [ApkFlow] 摆成"正在跑"。
@@ -1320,23 +1338,27 @@ private fun RecommendApkBox(
      * 这条资产如果上次已经下完留在更新目录里，返回它的路径；否则 null。
      *
      * 名字由 [apkFileName] 算，和 [downloadAndInstall] 里真正落盘用的那一个**同源**，所以"命中"
-     * 说的就是同一份包。只在进 [ApkFlow.Choosing]、换选中项时才调（`File.exists` 是 IO）。
+     * 说的就是同一份包。只在进 [ApkFlow.VersionPick]、换版本、换选中项时才调（`File.exists` 是 IO）。
      */
     fun cachedPathOf(tag: String, asset: GithubAsset): String? =
         platform.cachedApkPath(apkFileName(tag, asset.name, asset.downloadUrl))
 
+    /**
+     * 第一次点「下载并安装」：**这时才**去拉版本列表。
+     *
+     * 为什么不在进页面时拉：`githubReleases` 花的是另一笔 GitHub 额度（匿名每小时 60 次），而这一页
+     * 大多数人只是看看简介和评论，不装东西。所以进页面只读本机状态（[ApkSlot.refresh]），版本列表
+     * 等到真有人要装的时候再查这一次。
+     *
+     * 查到之后**先不下**：进 [ApkFlow.VersionPick]，由用户挑版本、挑包，按「确认下载」才动手。
+     */
     val start: () -> Unit = start@{
         if (busy) return@start
         val repo = repository
-        val wanted = apk.channel
-        // 上一次点击只留了一句"本机已经是这个版本"（下面那个 `sameVersionNotice`）：这一轮跳过比对，
-        // 真的装。重装是允许的，提示只需要让人知道"这次多下 30 MB 是为了重装"。
-        val reinstalling = apk.sameVersionNotice != null
+        // 上一轮留下的说法 / 判定 / 缓存说的都是别的版本：这一轮从干净的开始。
         apk.sameVersionNotice = null
         apk.foundAbi = ""
-        // 上一轮那行"这次是更新 X → Y"说的是另一份包：新一轮从空的开始，等读到包信息再算。
         apk.plan = null
-        // 重新查询等于换一对 (tag, 资产)：上一轮的缓存路径与"全部摊开"都作废。
         apk.cachedPath = null
         apk.showAllAssets = false
         apk.flow = ApkFlow.Looking
@@ -1345,77 +1367,82 @@ private fun RecommendApkBox(
                 apk.flow = ApkFlow.Failed("社区后端没连上，这个仓库的 APK 查不了。")
                 return@launch
             }
-            // 查 release：abi 一起交给数据层，让它按这台机器能跑的架构挑包（空表 = 认不出，按老规则挑）。
-            // null 有两种意思，靠 `lastError` 分开——限流 / 404 是它写好的原因，
-            // 没写就是"这个仓库确实没有可装的包"（不是网络问题，重试也没用）。
-            val found = repo.githubApk(entry.url, wanted, platform.supportedAbis())
-            if (found == null) {
+            // 版本列表：abi 一起交给数据层，让它标出哪些资产适配这台机器（空表 = 认不出，不挑）。
+            // null 与空表是两件事：null = 这次没查到（网络 / 限流），空表 = 查到了但一个版本都没有。
+            val releases = repo.githubReleases(entry.url, platform.supportedAbis())
+            if (releases == null) {
                 apk.flow = ApkFlow.Failed(repo.lastError ?: noneLabel)
                 return@launch
             }
+            if (releases.isEmpty()) {
+                apk.flow = ApkFlow.Failed(repo.lastError ?: noVersionsLabel)
+                return@launch
+            }
+            // 默认选中最新的那个正式版（没有正式版才退到最新那一版）：大多数人按下去就不用再点什么。
+            val index = defaultReleaseIndex(releases)
+            val release = releases[index]
+            val asset = release.assets.getOrNull(0)
             // 资产认得出是给哪个架构的：在下载区那行小字里说出来，人才能判断"这台机器能不能用"。
-            apk.foundAbi = found.abi
-            // 选的是「稳定版」却拿到了预发布：只有一种来路——这个项目在 GitHub 上没有正式版，
-            // 数据层退而取了最新一条挂着 APK 的预发布（见 `githubApk` 里 404 那条分支）。
-            // 必须说出来，否则界面拿着一份 alpha 包说它是"稳定版"。
-            apk.fallbackNotice = if (wanted == ApkChannel.STABLE && found.prerelease) found.tag else null
-            // 本机已经是这个版本：先不下这 30 MB，把话摆在按钮下面（「本机已经是 X，再装一次是重装」）。
-            // 判据见 [sameVersionAs]；再点一次就走下面真正的下载，不会被这个分支拦住第二遍。
-            val local = apk.installed
-            if (!reinstalling && local != null && sameVersionAs(local.versionName, found.tag)) {
-                apk.sameVersionNotice = local.versionName
-                apk.flow = ApkFlow.Idle
-                return@launch
-            }
-            // 有资源列表：**先不下载**，把这条 release 的资源摊开让人选（见 [ApkFlow.Choosing]）。
-            // 默认选中第一条——数据层已经按"本机优先"排好序，第一条就是它替这台机器挑的那一个。
-            // 列表为空（老调用点，或这条 release 一个 APK 都没有）就走下面原来的直接下载，不卡住人。
-            if (found.assets.isNotEmpty()) {
-                // 进选择态之前问一次"默认选中那条上次是不是已经下完"：只查这一次（`File.exists` 是 IO，
-                // 不能放在组合里每次重组都跑），结果存进 [ApkSlot.cachedPath]，按钮据此改说法。
-                apk.cachedPath = found.assets.getOrNull(0)?.let { cachedPathOf(found.tag, it) }
-                apk.showAllAssets = false
-                apk.flow = ApkFlow.Choosing(
-                    tag = found.tag,
-                    prerelease = found.prerelease,
-                    assets = found.assets,
-                )
-                return@launch
-            }
-            downloadAndInstall(
-                tag = found.tag,
-                assetName = found.assetName,
-                downloadUrl = found.downloadUrl,
-                abi = found.abi,
+            apk.foundAbi = asset?.abi.orEmpty()
+            // 默认选中那一版的第一条包上次是不是已经下完：只查这一次（`File.exists` 是 IO，
+            // 不能放在组合里每次重组都跑），结果存进 [ApkSlot.cachedPath]，按钮据此改说法。
+            apk.cachedPath = asset?.let { cachedPathOf(release.tag, it) }
+            apk.showAllAssets = false
+            // 「本机是不是最新」的基准换成列表里最新的那个正式版：进页面那次 `githubApk` 只在本机
+            // 装着时才有，这次查到的更准，也顺带把没装过的人那份补上。
+            latestStableTagOf(releases)?.let { apk.latest = it }
+            apk.flow = ApkFlow.VersionPick(
+                releases = releases,
+                selectedRelease = index,
+                selectedAsset = 0,
             )
         }
     }
 
     /**
-     * 资源列表摊开着时，主按钮按下的就是这个：把用户选中的那一条交给 [downloadAndInstall]。
+     * 版本列表摊开着时，主按钮按下的就是这个：把"选中的版本 + 选中的资产"交给 [downloadAndInstall]。
      *
-     * 选中项读不出来（列表空了 / 下标越界）就照实说一句失败，不静默什么都不做——按了没反应比
-     * 报一句错更糟。这里不碰 `sameVersionNotice`：那句"本机已经是 X"是查询那一步判断的，选资产
-     * 这一步没资格改它。
+     * 选中项读不出来（列表变了 / 下标越界）就照实说一句失败，不静默什么都不做——按了没反应比
+     * 报一句错更糟。
+     *
+     * 本机已经是所选版本时**先不下**：只在按钮下面摆一句"再点一次是重装"（[ApkSlot.sameVersionNotice]），
+     * 判据是 [sameVersionAs]；第二次点击跳过这一步真的装（`reinstalling`），不会被这个分支拦住第二遍。
      */
     val confirm: () -> Unit = confirm@{
-        val picked = apk.flow as? ApkFlow.Choosing ?: return@confirm
+        val picked = apk.flow as? ApkFlow.VersionPick ?: return@confirm
         if (busy) return@confirm
-        val asset = picked.assets.getOrNull(picked.selected)
-        if (asset == null) {
-            apk.flow = ApkFlow.Failed("这条 release 的资源列表是空的，重新查一次再选。")
+        val release = picked.releases.getOrNull(picked.selectedRelease)
+        if (release == null) {
+            apk.flow = ApkFlow.Failed("版本列表变了，重新查一次再选。")
             return@confirm
         }
+        val asset = release.assets.getOrNull(picked.selectedAsset)
+        if (asset == null) {
+            apk.flow = ApkFlow.Failed("这一版没有可安装的包，换一个版本。")
+            return@confirm
+        }
+        // 上一次点击只留了一句"本机已经是这个版本"：这一轮跳过比对，真的装。重装是允许的，
+        // 提示只需要让人知道"这次多下 30 MB 是为了重装"。
+        val reinstalling = apk.sameVersionNotice != null
+        apk.sameVersionNotice = null
         // 上一轮那行"这次是更新 X → Y"说的是另一份包：这一轮从空的开始，等读到包信息再算。
         apk.plan = null
+        val local = apk.installed
+        if (!reinstalling && local != null && sameVersionAs(local.versionName, release.tag)) {
+            apk.sameVersionNotice = local.versionName
+            return@confirm
+        }
         // 上次已经下完的那一份：这一轮一个字节都不下（见 [downloadAndInstall] 的 `cachedPath`）。
-        // 缓存本来就是按选中项算的，这里再用**同一个** [apkFileName] 核对一次路径尾名：万一以后有哪条
-        // 分支漏了重置 `cachedPath`，这个比对会把"拿上一份包装上去"挡掉，而不是安静地装错版本。
-        val expectedName = apkFileName(picked.tag, asset.name, asset.downloadUrl)
+        // 缓存本来就是按"选中的版本 + 选中的资产"算的，这里再用**同一个** [apkFileName] 核对一次
+        // 路径尾名：万一以后有哪条分支漏了重置 `cachedPath`，这个比对会把"拿上一份包装上去"挡掉，
+        // 而不是安静地装错版本。
+        val expectedName = apkFileName(release.tag, asset.name, asset.downloadUrl)
         val cached = apk.cachedPath?.takeIf { path ->
             path.substringAfterLast('/').substringAfterLast('\\') == expectedName
         }
-        // 先把状态摆成"正在跑"：按钮和两个 chip 在这一帧就灰掉，不必等第一次进度回调才动。
+        // 选中的这一条是给哪个架构的：下载区那行小字照它说（换版本 / 换资产都会跟着换）。
+        apk.foundAbi = asset.abi
+        // 先把状态摆成"正在跑"：按钮和版本列表在这一帧就灰掉，不必等第一次进度回调才动。
         // 命中缓存时没有下载那一段，不能写"0 / 0 B"——直接摆成安装的第一阶段（准备）。
         apk.flow = if (cached != null) {
             ApkFlow.Installing(
@@ -1431,11 +1458,10 @@ private fun RecommendApkBox(
                 speedBytesPerSecond = 0.0,
             )
         }
-        // 下载源就是这一条资产：tag 用 release 的，文件名 / 地址 / 架构用资产自己的。
-        val tag = picked.tag
+        // 下载源就是这一条资产：tag 用所选版本的，文件名 / 地址 / 架构用资产自己的。
         apk.scope.launch {
             downloadAndInstall(
-                tag = tag,
+                tag = release.tag,
                 assetName = asset.name,
                 downloadUrl = asset.downloadUrl,
                 abi = asset.abi,
@@ -1444,9 +1470,9 @@ private fun RecommendApkBox(
         }
     }
 
-    // 本机状态那一行（11sp）：进页面时读一次，装完再刷一次。
+    // 本机状态那一行（11sp）：进页面时读一次，装完 / 查到版本列表时再刷。
     // 分支顺序是"现在还在吗"优先于"上次装过"——两句话说的是两件事，混在一起说就等于什么都没说。
-    // 最后再补一段"要不要更新"：那是这一行唯一能替人做判断的地方，但只有真查到了最新版才说。
+    // 装着的这一支要回答"本机是不是最新"，三态见下面 `verdict`。
     val localInstalled = apk.installed
     val localRemembered = apk.remembered
     val latestTag = apk.latest
@@ -1454,10 +1480,7 @@ private fun RecommendApkBox(
         localInstalled != null -> {
             // 版本说法走 [versionText]：本机那一份的 `versionName` 也可能是空串，那时写
             // "本机已装 " 后面跟一片空白，等于什么都没说。
-            val base = stringResource(
-                Res.string.recommend_apk_installed,
-                versionText(localInstalled.versionName, localInstalled.versionCode),
-            )
+            val mine = versionText(localInstalled.versionName, localInstalled.versionCode)
             // 有 tag 才补"这里装过 X"：没有 tag（老记录）就只剩版本，多说一句是编出来的。
             val tag = localRemembered?.tag.orEmpty()
             val here = if (tag.isBlank()) {
@@ -1465,21 +1488,28 @@ private fun RecommendApkBox(
             } else {
                 " · " + stringResource(Res.string.recommend_apk_here_installed, tag)
             }
-            // 最新版本没查到（没记录 / 网络 / 限流）就什么都不说，不猜"应该是最新"。
-            val freshness = when {
-                latestTag == null -> ""
-                sameVersionAs(localInstalled.versionName, latestTag) ->
-                    " · " + stringResource(Res.string.recommend_apk_up_to_date)
-                else -> " · " + stringResource(Res.string.recommend_apk_latest, latestTag)
+            // 三态：比得出来就说"已是最新"或"可更新到 X"，比不出来（任一边取不到数字版本）就只把
+            // 两个版本并列摆出来，不下结论。最新版本没查到（没记录 / 网络 / 限流）时什么都不说，
+            // 不猜"应该是最新"。
+            val verdict = when {
+                latestTag == null -> stringResource(Res.string.recommend_apk_installed, mine)
+                newerThan(latestTag, localInstalled.versionName) == true ->
+                    stringResource(Res.string.recommend_apk_local_outdated, mine, latestTag)
+                newerThan(latestTag, localInstalled.versionName) == false ->
+                    stringResource(Res.string.recommend_apk_local_latest, mine)
+                else -> stringResource(Res.string.recommend_apk_installed, mine) +
+                    " · " + stringResource(Res.string.recommend_apk_latest, latestTag)
             }
-            base + here + freshness
+            verdict + here
         }
         // 记住的那条读不出包名 / 版本（`apkFileInfo` 当时返回 null）：只剩 tag 能说。这时既不能说
         // "本机已装"（不知道装的是谁、也查不到在不在），也不能说"已经卸载"（那是猜的）。
         localRemembered != null && localRemembered.versionName.isBlank() ->
             stringResource(Res.string.recommend_apk_here_installed, localRemembered.tag)
         localRemembered != null -> stringResource(Res.string.recommend_apk_removed, localRemembered.tag)
-        // 两样都没有：这一行整个不画（"未检测"这种噪音不如不写）。
+        // 知道包名、本机又查不到它：这才敢说"未安装"（不知道包名的人说了就是猜的）。
+        entry.packageName.isNotBlank() -> stringResource(Res.string.recommend_apk_local_none)
+        // 什么都不知道：这一行整个不画（"未检测"这种噪音不如不写）。
         else -> null
     }
 
@@ -1539,49 +1569,43 @@ private fun RecommendApkBox(
             }
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ChannelChip(
-                label = stringResource(Res.string.recommend_apk_stable),
-                selected = channel == ApkChannel.STABLE,
+        // 版本列表（原来这里是「稳定版 / 开发版」两颗 chip）：进页面**不查**，第一次点「下载并安装」
+        // 才拉一次（见 `start`），查完就摊在这里——哪一版、什么时候发的、有几个包、适不适配本机，
+        // 一行说清。选中哪一版，下面的资产列表就跟着换（见 `onSelect`）。
+        picking?.let { picked ->
+            ReleasePicker(
+                releases = picked.releases,
+                selected = picked.selectedRelease,
+                showAll = picked.showAllReleases,
                 enabled = !busy,
-                onClick = {
-                    apk.channel = ApkChannel.STABLE
-                    apk.flow = ApkFlow.Idle
-                    // 换通道等于换一个包：上一轮那句"本机已经是这个版本"、上一轮的判定说的都是另一栏的版本。
-                    apk.sameVersionNotice = null
-                    apk.plan = null
-                    // 缓存路径与"全部摊开"也是那一栏的：换栏先清掉，下次查询时重算。
-                    apk.cachedPath = null
-                    apk.showAllAssets = false
+                onSelect = { index ->
+                    val release = picked.releases.getOrNull(index)
+                    if (release != null) {
+                        // 选中项存在状态里而不是这块 UI 的 `remember`：滚到评论区时这里会离开组合，
+                        // 回来还得看到刚才选的是哪一版（与 [ApkSlot] 同一个理由）。
+                        apk.flow = picked.copy(selectedRelease = index, selectedAsset = 0)
+                        // 换版本等于换一个包：上一轮那句"本机已经是这个版本"、上一轮的判定说的都是
+                        // 别的版本，一起作废。
+                        apk.sameVersionNotice = null
+                        apk.plan = null
+                        // 资产默认选这一版的第一条（数据层按本机优先排好）：架构那行与缓存都跟它重算。
+                        val asset = release.assets.firstOrNull()
+                        apk.foundAbi = asset?.abi.orEmpty()
+                        // **每一版、每条资产的缓存命中与否都不一样**（文件名里带 tag + 资产名）：
+                        // 换一版就重算一次。这也是唯一该在这里做 IO 的时刻——点一下换一版，不是每次重组。
+                        apk.cachedPath = asset?.let { cachedPathOf(release.tag, it) }
+                        // 「全部摊开」说的是上一版那几条之外的展开状态：换版本先收起。
+                        apk.showAllAssets = false
+                    }
                 },
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            ChannelChip(
-                label = stringResource(Res.string.recommend_apk_dev),
-                selected = channel == ApkChannel.DEVELOPMENT,
-                enabled = !busy,
-                onClick = {
-                    apk.channel = ApkChannel.DEVELOPMENT
-                    apk.flow = ApkFlow.Idle
-                    apk.sameVersionNotice = null
-                    apk.plan = null
-                    // 同上：缓存路径与展开状态说的是上一栏那一对 (tag, 资产)。
-                    apk.cachedPath = null
-                    apk.showAllAssets = false
+                onToggleShowAll = {
+                    apk.flow = picked.copy(showAllReleases = !picked.showAllReleases)
                 },
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            // 「预发布」只是开发版旁边的一句小注：它说的是那一栏出来的包是 prerelease，
-            // 不是第三个可选项，所以它不跟着 chip 一起变灰。
-            Text(
-                text = stringResource(Res.string.recommend_apk_prerelease),
-                fontSize = 10.sp,
-                color = scheme.onSurfaceVariant,
             )
         }
 
         // 「本机架构」单独一行：它是"这些包里哪个能装"的上下文，不是某一条资产的属性，
-        // 所以位置固定在 chips 下面、按钮上面——换选中项 / 换状态都不会让它跳位。
+        // 所以位置固定在版本列表下面、按钮上面——换版本 / 换选中项 / 换状态都不会让它跳位。
         // 认不出（桌面 / 网页取不到 abi）就不画这一行；已经选中了某条资产时后面拼一句"将下载 X 包"，
         // 那和下面那句 `recommend_apk_for_abi` 说的是两件事：这里配的是"本机 + 选中"，那里只说选中。
         if (deviceAbi != null) {
@@ -1601,9 +1625,9 @@ private fun RecommendApkBox(
         }
 
         Button(
-            // 一个按钮两件事：列表摊开时（[ApkFlow.Choosing]）按它是"下载 / 直接装我选中的那一条"，
-            // 其余时候按它是"去查 release / 再查一次"。
-            onClick = { if (apk.flow is ApkFlow.Choosing) confirm() else start() },
+            // 一个按钮两件事：版本列表摊开时（[ApkFlow.VersionPick]）按它是"下载 / 装我选中的那一版
+            // 那一条"，其余时候按它是"去查版本列表 / 再查一次"。
+            onClick = { if (apk.flow is ApkFlow.VersionPick) confirm() else start() },
             enabled = !busy,
             modifier = Modifier.padding(top = 8.dp),
         ) {
@@ -1616,7 +1640,7 @@ private fun RecommendApkBox(
                 text = when (flow) {
                     is ApkFlow.Looking -> lookingLabel
                     // 命中缓存（[ApkSlot.cachedPath] 非空）时这一份包已经在磁盘上了：按钮别再说"下载"。
-                    is ApkFlow.Choosing -> if (apk.cachedPath != null) cachedLabel else confirmLabel
+                    is ApkFlow.VersionPick -> if (apk.cachedPath != null) cachedLabel else confirmLabel
                     else -> downloadLabel
                 },
                 modifier = Modifier.padding(start = 8.dp),
@@ -1625,7 +1649,7 @@ private fun RecommendApkBox(
 
         // 命中缓存时按钮下面补一句：为什么这次不用等下 30 MB。只在选择态说——一按下去就进
         // [ApkFlow.Installing]，进度那一行接管说法。
-        if (flow is ApkFlow.Choosing && apk.cachedPath != null) {
+        if (flow is ApkFlow.VersionPick && apk.cachedPath != null) {
             Text(
                 text = cachedHint,
                 fontSize = 11.sp,
@@ -1634,7 +1658,7 @@ private fun RecommendApkBox(
             )
         }
 
-        // 版本一致时那一步只走到这里：话摆在按钮下面，按钮照样能点，点第二次就真的装（见 `start` 里
+        // 版本一致时那一步只走到这里：话摆在按钮下面，按钮照样能点，点第二次就真的装（见 `confirm` 里
         // 的 `reinstalling`）。不弹确认框是刻意的——这一页旁边就是评论，弹窗会挡住人正在看的东西。
         apk.sameVersionNotice?.let { version ->
             Text(
@@ -1645,28 +1669,51 @@ private fun RecommendApkBox(
             )
         }
 
-        // 查到 release 之后资源摊在这里（不是弹窗）：默认选中第一条，点整行换选中的那一条，
+        // 选中那一版的资产摊在这里（不是弹窗）：默认选中第一条，点整行换选中的那一条，
         // 按上面的「确认下载」才真的开始下载。它和进度条不共存——一确认就进 [ApkFlow.Downloading]。
-        choosing?.let { picking ->
-            ApkAssetPicker(
-                flow = picking,
-                // 展开状态存在 [ApkSlot] 里（滚走不丢），这里只传进去和回写。
-                showAll = apk.showAllAssets,
-                onToggleShowAll = { apk.showAllAssets = !apk.showAllAssets },
-                onSelect = { index ->
-                    val asset = picking.assets.getOrNull(index)
-                    if (asset != null) {
-                        // 选中项存在状态里而不是这块 UI 的 `remember`：滚到评论区时这里会离开组合，
-                        // 回来还得看到刚才选的是哪一条（与 [ApkSlot] 同一个理由）。
-                        apk.flow = picking.copy(selected = index)
-                        // 按钮下面那句"为 X 准备的包"跟着选中的资产走：选错了架构要当场看得出来。
-                        apk.foundAbi = asset.abi
-                        // **每条资产的缓存命中与否都不一样**（文件名里带资产名）：换一条就重算一次。
-                        // 这也是唯一该在这里做 IO 的时刻——点一下换一条，不是每次重组。
-                        apk.cachedPath = cachedPathOf(picking.tag, asset)
-                    }
-                },
-            )
+        picking?.let { picked ->
+            val release = picked.releases.getOrNull(picked.selectedRelease)
+            if (release != null) {
+                if (release.assets.isEmpty()) {
+                    // 这一版一个 APK 都没挂（只发了源码包 / 符号表）：别让人对着空列表点确认。
+                    Text(
+                        text = noneLabel,
+                        fontSize = 11.sp,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                } else {
+                    ApkAssetPicker(
+                        tag = release.tag,
+                        prerelease = release.prerelease,
+                        assets = release.assets,
+                        selected = picked.selectedAsset,
+                        // 展开状态存在 [ApkSlot] 里（滚走不丢），这里只传进去和回写。
+                        showAll = apk.showAllAssets,
+                        onToggleShowAll = { apk.showAllAssets = !apk.showAllAssets },
+                        onSelect = { index ->
+                            val asset = release.assets.getOrNull(index)
+                            if (asset != null) {
+                                // 选中项存在状态里而不是这块 UI 的 `remember`：滚到评论区时这里会
+                                // 离开组合，回来还得看到刚才选的是哪一条（与 [ApkSlot] 同一个理由）。
+                                apk.flow = picked.copy(selectedAsset = index)
+                                // 按钮下面那句"为 X 准备的包"跟着选中的资产走：选错了架构要当场看得出来。
+                                apk.foundAbi = asset.abi
+                                // **每条资产的缓存命中与否都不一样**（文件名里带资产名）：换一条就重算
+                                // 一次。这也是唯一该在这里做 IO 的时刻——点一下换一条，不是每次重组。
+                                apk.cachedPath = cachedPathOf(release.tag, asset)
+                            }
+                        },
+                    )
+                }
+                // release notes 里的图：资产列表**下面**最多 3 张缩略图，点开去浏览器看原图。
+                if (release.imageUrls.isNotEmpty()) {
+                    ReleaseNotesImages(
+                        urls = release.imageUrls,
+                        onOpen = { url -> platform.openUrl(url) },
+                    )
+                }
+            }
         }
 
         // 装之前算好的那一步：新装 / 更新 / 重装 / 降级。读不出包信息（`apkFileInfo` 返回 null）
@@ -1688,16 +1735,6 @@ private fun RecommendApkBox(
             if (!platform.launchApp(pkg)) platform.showMessage(openFailedLabel)
         })
 
-        // 「稳定版」这一栏拿到的是预发布：说清是哪一份，别让界面把 alpha 说成稳定版。
-        apk.fallbackNotice?.let { tag ->
-            Text(
-                text = stringResource(Res.string.recommend_apk_prerelease_fallback, tag),
-                fontSize = 11.sp,
-                color = scheme.primary,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
-
         // 选中的资产是给哪个架构的：认得出才说，认不出（空串）就不说——那会是句没信息量的话。
         if (apk.foundAbi.isNotBlank()) {
             Text(
@@ -1711,34 +1748,242 @@ private fun RecommendApkBox(
 }
 
 /**
- * 一个通道 chip：选中的那个用容器的底色，没选中的只有字。
+ * 版本列表**收起时**最多摆这么多版：这块本身是 `LazyColumn` 的第 0 项，十几版一次铺开会把按钮
+ * 顶到屏幕外。多的收起来，由「显示全部 N 个版本」按需摊开。
+ */
+private const val APK_RELEASE_PICKER_MAX = 5
+
+/**
+ * 版本列表：内联画在「下载并安装」按钮**上方**——不是弹窗，也不再是两颗 chip。
  *
- * 禁用（[enabled] 为 false）时整块变淡而不是消失：它说的是"现在不能换"，不是"没有这一项"。
+ * 为什么换成列表：两颗 chip（稳定版 / 开发版）只能看到"那个通道里的那一版"，想装上一版、想绕开
+ * 刚出的坏版本，都没有入口。列表把"有哪些版本、选哪个"一次说清：tag、正式版还是预发布、多久以前
+ * 发的、几个安装包、适不适配本机——都在一行里。选中哪一版，下面 [ApkAssetPicker] 列的就是那一版
+ * 的资产（见 [RecommendApkBox] 的 `onSelect`）。
+ *
+ * 默认选最新的正式版（[defaultReleaseIndex]）：只有一个版本、或者只有预发布时，它就在第一位。
+ * 超过 [APK_RELEASE_PICKER_MAX] 版时末尾给一个「显示全部 N 个版本 / 收起」，展开状态由调用方持有
+ * （[ApkFlow.VersionPick.showAllReleases]）：滚走再回来仍然摊着。
+ *
+ * @param enabled 有东西正在下载 / 安装时为 false：整块变淡但仍然在——它说的是"现在不能换"，不是"没有版本"。
  */
 @Composable
-private fun ChannelChip(
-    label: String,
+private fun ReleasePicker(
+    releases: List<GithubRelease>,
+    selected: Int,
+    showAll: Boolean,
+    enabled: Boolean,
+    onSelect: (Int) -> Unit,
+    onToggleShowAll: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val title = stringResource(Res.string.recommend_apk_versions_title)
+    // 收起时只摆前 N 版；展开时全列。`take` 不改变前 N 版的下标顺序，所以 `onSelect(index)`
+    // 在两种状态下都直接用 `releases` 的下标。
+    val shown = if (showAll) releases else releases.take(APK_RELEASE_PICKER_MAX)
+
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Text(
+            text = title,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.primary,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        shown.forEachIndexed { index, release ->
+            ReleaseRow(
+                release = release,
+                selected = index == selected,
+                enabled = enabled,
+                onClick = { onSelect(index) },
+            )
+        }
+        if (releases.size > APK_RELEASE_PICKER_MAX) {
+            TextButton(
+                onClick = onToggleShowAll,
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                modifier = Modifier.padding(top = 2.dp),
+            ) {
+                Text(
+                    text = if (showAll) {
+                        stringResource(Res.string.recommend_apk_hide_all_versions)
+                    } else {
+                        stringResource(Res.string.recommend_apk_show_all_versions, releases.size)
+                    },
+                    fontSize = 11.sp,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 版本列表里的一行：圆点 + tag（一行截断）+ 一行小字（类型 · 相对时间 · 安装包数量 · 适配本机）。
+ *
+ * 类型必须写出来：`v0.9.6-dev` 这种 tag 光看名字未必看得出是预发布，而"装的是 alpha"这件事不能
+ * 靠 tag 的命名习惯去猜。相对时间取不到（`publishedAt` 是空串 / 解析不了）就整段省掉，不写"未知"。
+ *
+ * @param enabled 只在"有东西在跑"时为 false：整行变淡，但仍然看得出选的是哪一版。
+ */
+@Composable
+private fun ReleaseRow(
+    release: GithubRelease,
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(8.dp)
-    Surface(
-        shape = shape,
-        color = if (selected) scheme.secondaryContainer else scheme.surfaceVariant,
+    val kind = stringResource(
+        if (release.prerelease) {
+            Res.string.recommend_apk_version_prerelease
+        } else {
+            Res.string.recommend_apk_version_stable
+        },
+    )
+    val assetsLabel = stringResource(Res.string.recommend_apk_version_assets, release.assets.size)
+    val fitsLabel = stringResource(Res.string.recommend_apk_asset_compatible)
+    // 这一版里至少有一个包装得上这台机器才标「适配本机」：整版都不适配时标了等于骗人。
+    val fits = release.assets.any { it.compatible }
+    val age = releaseAgeLabel(release.publishedAt)
+    val meta = buildList {
+        add(kind)
+        if (age != null) add(age)
+        add(assetsLabel)
+        if (fits) add(fitsLabel)
+    }.joinToString(" · ")
+
+    Row(
         modifier = Modifier
-            .clip(shape)
+            .fillMaxWidth()
+            .padding(vertical = 1.dp)
+            .clip(RoundedCornerShape(8.dp))
+            // 选中那一行铺一层容器色（与资产列表同一个做法）：只有小圆点的话，一屏几行看下来
+            // 不知道该看哪。
+            .background(
+                if (selected) scheme.secondaryContainer.copy(alpha = 0.55f) else Color.Transparent,
+            )
             .alpha(if (enabled) 1f else 0.45f)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        AssetRadio(selected = selected)
+        Spacer(modifier = Modifier.width(7.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = release.tag,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                // 一行截断：`v1.2.3-rc1-nightly-20261130` 这种 tag 换行会把整列顶得高低不齐。
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = meta,
+                fontSize = 10.sp,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
+}
+
+/**
+ * release notes 里最多画几张缩略图。3 张：再多人也不会往下翻，反正点开就是浏览器。
+ */
+private const val APK_NOTES_IMAGE_MAX = 3
+
+/** release notes 缩略图的圆角，与正文图 / 方图墙同一档 8dp。 */
+private val NotesImageShape = RoundedCornerShape(8.dp)
+
+/**
+ * 所选版本的 release notes 图：最多 [APK_NOTES_IMAGE_MAX] 张，一张一行、铺满内容宽、16:9 裁切。
+ *
+ * 图片加载直接用项目里现成的那一套——`PostImageCache`（`ui/component/PostImage.kt`：Ktor 取字节 +
+ * `decodeToImageBitmap()` 解码 + 内存缓存，正文图与聊天图走的就是它），不在这里另写一套网络加载。
+ * 复用它的另一个好处是同一张图在帖子正文里出现过时这里是缓存命中，不再下一次。
+ *
+ * 点一下**去浏览器看原图**（`platform.openUrl`），不是进全屏查看器：release notes 的图往往是长截图，
+ * 这一格只承担"这一版附了图"的信息，看细节交给浏览器。加载失败的那一格也照样可点——同一张图在
+ * 浏览器里是打得开的。
+ *
+ * 最下面那行小字（`recommend_apk_notes_images`）**不可点**：它只是说明"有几张图"，动作在图上。
+ */
+@Composable
+private fun ReleaseNotesImages(urls: List<String>, onOpen: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val shown = urls.map { it.trim() }.filter { it.isNotEmpty() }.take(APK_NOTES_IMAGE_MAX)
+    if (shown.isEmpty()) return
+    val note = stringResource(Res.string.recommend_apk_notes_images, urls.size)
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        shown.forEach { url ->
+            ReleaseNotesImage(url = url, onClickLabel = note, onOpen = { onOpen(url) })
+        }
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            text = note,
+            fontSize = 10.sp,
+            color = scheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * 一张 release notes 缩略图：16:9、`Crop` 裁切、圆角 8dp，加载中 / 失败都留同一块灰底。
+ *
+ * 三态与正文图（`PostImage`）同源：没到 → 灰底 + 「加载中…」；到了 → 铺满裁切；失败 → 灰底 +
+ * 「图片加载失败」，点下去仍然能去浏览器看。
+ */
+@Composable
+private fun ReleaseNotesImage(url: String, onClickLabel: String, onOpen: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    var bitmap by remember(url) { mutableStateOf<ImageBitmap?>(null) }
+    var failed by remember(url) { mutableStateOf(false) }
+
+    LaunchedEffect(url) {
+        // 先看缓存：同一张图在正文 / 聊天里已经解过就直接拿来画，不再下一次网络。
+        val cached = PostImageCache.get(url)
+        if (cached != null) {
+            bitmap = cached
+            failed = false
+            return@LaunchedEffect
+        }
+        bitmap = null
+        failed = false
+        val decoded = PostImageCache.load(url)
+        bitmap = decoded
+        failed = decoded == null
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            // 高度按 16:9 定死：图还没到时也占住位置，下面那行小字不会在加载完成时往上跳。
+            .aspectRatio(16f / 9f)
+            .clip(NotesImageShape)
+            .background(scheme.surfaceContainerHigh)
+            .clickable(onClickLabel = onClickLabel, onClick = onOpen),
+        contentAlignment = Alignment.Center,
+    ) {
+        val loaded = bitmap
+        if (loaded != null) {
+            Image(
+                bitmap = loaded,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text(
+                text = if (failed) "图片加载失败" else "加载中…",
+                fontSize = 10.sp,
+                color = scheme.outline,
+            )
+        }
     }
 }
 
@@ -1765,32 +2010,42 @@ private const val APK_ASSET_PICKER_MAX = 6
  * 展开状态由调用方持有（[ApkSlot.showAllAssets]）：滚走再回来仍然摊着，不会莫名其妙收回去。
  * 展开时就是 `forEach` 直接铺——这里**不能**换成 `LazyColumn`，外层已经是 `LazyColumn`。
  *
+ * 列表永远说的是**当前选中的那一版**（[tag] / [prerelease] / [assets] 都由调用方从
+ * [ApkFlow.VersionPick] 里取出来）：换版本就是换这一整份，不留上一次的残留。
+ *
+ * @param tag 所选版本的 tag（标题上要写是哪个版本）。
+ * @param prerelease 所选版本是不是预发布：装的是 alpha 就不能让人以为装的是稳定版。
+ * @param assets 所选版本的全部资产（数据层已按"本机优先"排好）。
+ * @param selected 选中第几条（`assets` 的下标）。
  * @param showAll 是否已展开全部条目（状态在调用方）。
  * @param onToggleShowAll 点「显示全部 / 收起」时调用。
- * @param onSelect 点中第几条（下标是 [ApkFlow.Choosing.assets] 的下标，不是可见列表的下标）。
+ * @param onSelect 点中第几条（下标是 `assets` 的下标，不是可见列表的下标）。
  */
 @Composable
 private fun ApkAssetPicker(
-    flow: ApkFlow.Choosing,
+    tag: String,
+    prerelease: Boolean,
+    assets: List<GithubAsset>,
+    selected: Int,
     showAll: Boolean,
     onToggleShowAll: () -> Unit,
     onSelect: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val stableLabel = stringResource(Res.string.recommend_apk_stable)
-    val prereleaseLabel = stringResource(Res.string.recommend_apk_prerelease)
+    val stableLabel = stringResource(Res.string.recommend_apk_version_stable)
+    val prereleaseLabel = stringResource(Res.string.recommend_apk_version_prerelease)
     val hint = stringResource(Res.string.recommend_apk_assets_hint)
     val compatibleLabel = stringResource(Res.string.recommend_apk_asset_compatible)
     // 收起时只摆前 N 条；展开时全列。两种状态下都保留下标：`take` 不改变前 N 条的下标顺序，
     // 展开后就是 `assets` 本身，所以 `onSelect(index)` 在两种状态下都直接用同一个下标。
-    val shown = if (showAll) flow.assets else flow.assets.take(APK_ASSET_PICKER_MAX)
-    val canToggle = flow.assets.size > APK_ASSET_PICKER_MAX
+    val shown = if (showAll) assets else assets.take(APK_ASSET_PICKER_MAX)
+    val canToggle = assets.size > APK_ASSET_PICKER_MAX
 
     Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
-        // 标题：哪一条 release、是稳定版还是预发布。预发布必须说出来——装的是 alpha 就不能让人
-        // 以为装的是稳定版（和上面那句 `fallbackNotice` 是同一个理由）。
+        // 标题：哪一版、是正式版还是预发布。预发布必须说出来——装的是 alpha 就不能让人
+        // 以为装的是稳定版（与版本列表那一行的类型标签同一个理由）。
         Text(
-            text = "〔" + (if (flow.prerelease) prereleaseLabel else stableLabel) + "〕 " + flow.tag,
+            text = "〔" + (if (prerelease) prereleaseLabel else stableLabel) + "〕 " + tag,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = scheme.primary,
@@ -1803,7 +2058,7 @@ private fun ApkAssetPicker(
         )
         Spacer(modifier = Modifier.height(6.dp))
         shown.forEachIndexed { index, asset ->
-            val selected = index == flow.selected
+            val picked = index == selected
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1811,7 +2066,7 @@ private fun ApkAssetPicker(
                     .clip(RoundedCornerShape(8.dp))
                     // 选中那一行铺一层容器色：只有小圆点的话，一屏几行看下来不知道该看哪。
                     .background(
-                        if (selected) scheme.secondaryContainer.copy(alpha = 0.55f) else Color.Transparent,
+                        if (picked) scheme.secondaryContainer.copy(alpha = 0.55f) else Color.Transparent,
                     )
                     // 装不上的整行变淡，但仍然可点。
                     .alpha(if (asset.compatible) 1f else 0.45f)
@@ -1819,7 +2074,7 @@ private fun ApkAssetPicker(
                     .padding(horizontal = 6.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AssetRadio(selected = selected)
+                AssetRadio(selected = picked)
                 Spacer(modifier = Modifier.width(7.dp))
                 Text(
                     text = asset.name,
@@ -1866,7 +2121,7 @@ private fun ApkAssetPicker(
                     text = if (showAll) {
                         stringResource(Res.string.recommend_apk_hide_all_assets)
                     } else {
-                        stringResource(Res.string.recommend_apk_show_all_assets, flow.assets.size)
+                        stringResource(Res.string.recommend_apk_show_all_assets, assets.size)
                     },
                     fontSize = 11.sp,
                 )
@@ -1912,16 +2167,16 @@ private fun AssetRadio(selected: Boolean) {
  */
 @Composable
 private fun ApkFlowStatus(flow: ApkFlow, onOpen: (String) -> Unit = {}) {
-    // 查 release 的进度写在按钮上（「查询中…」），这一行只在真的有进度 / 结果时才出现；
-    // 资源列表摊开时（[ApkFlow.Choosing]）也一样——那时候屏幕上是那份列表，不是进度。
-    if (flow is ApkFlow.Idle || flow is ApkFlow.Looking || flow is ApkFlow.Choosing) return
+    // 查版本列表的进度写在按钮上（「查询中…」），这一行只在真的有进度 / 结果时才出现；
+    // 版本列表摊开时（[ApkFlow.VersionPick]）也一样——那时候屏幕上是那份列表，不是进度。
+    if (flow is ApkFlow.Idle || flow is ApkFlow.Looking || flow is ApkFlow.VersionPick) return
     val scheme = MaterialTheme.colorScheme
     var text = ""
     var color = scheme.primary
     var bar: Float? = null
     var showsBar = false
     when (flow) {
-        ApkFlow.Idle, ApkFlow.Looking, is ApkFlow.Choosing -> Unit
+        ApkFlow.Idle, ApkFlow.Looking, is ApkFlow.VersionPick -> Unit
         is ApkFlow.Downloading -> {
             // 百分比在代码里拼：资源里写 `%%` 在 Compose 的格式化器里不会转义（AGENTS.md 12.2）。
             // 每段都只在自己说得清的时候出现：不知道总长就不写百分比、不写剩余时间，
@@ -2116,6 +2371,71 @@ private fun sameVersionAs(installedVersion: String, latestTag: String): Boolean 
     if (mine.isEmpty() || his.isEmpty()) return false
     if (mine.size != his.size) return false
     return mine.indices.all { mine[it] == his[it] }
+}
+
+/**
+ * 最新版 [latestTag] 是不是比本机 [localVersion] 更新。
+ *
+ * 返回 `true` 有新版、`false` 本机不比它旧、`null` **比不出来**（任一边取不到数字版本，
+ * 例如 `nightly` 这种 tag）——比不出来就只把两个版本号并列摆出来，不替人下结论。
+ *
+ * 与 [sameVersionAs] 的分工：那个回答"是不是同一版"（段数不同就算不同），这个回答"谁更新"
+ * （段数不同就补齐 0 再逐段比，所以 `1.7` 与 `1.7.0` 算一样新，`1.7` 比 `1.7.5` 旧）。
+ * `1.10.0` 与 `1.9.0` 也是按数字比 10 > 9，不是按字符串比。
+ */
+private fun newerThan(latestTag: String, localVersion: String): Boolean? {
+    val his = versionNumbers(latestTag)
+    val mine = versionNumbers(localVersion)
+    if (his.isEmpty() || mine.isEmpty()) return null
+    for (segment in 0 until maxOf(his.size, mine.size)) {
+        // 缺的那几段按 0 算：`1.7` 就是 `1.7.0`，不至于因为段数不同就判成"不一样"。
+        val theirs = his.getOrElse(segment) { 0 }
+        val ours = mine.getOrElse(segment) { 0 }
+        if (theirs != ours) return theirs > ours
+    }
+    return false
+}
+
+/**
+ * 版本列表默认选中哪一版：**最新的正式版**；一个正式版都没有（只发预发布的项目）才退到最新那一版。
+ *
+ * 列表本身新在前（`githubReleases` 的约定），所以"最新"就是下标最小的那个。
+ */
+private fun defaultReleaseIndex(releases: List<GithubRelease>): Int =
+    releases.indexOfFirst { !it.prerelease }.takeIf { it >= 0 } ?: 0
+
+/**
+ * 版本列表里"最新正式版"的 tag；一个正式版都没有时取最新那一版的 tag；空表是 null。
+ *
+ * 「本机是不是最新」拿它当基准（见 [RecommendApkBox] 里 `localLine` 的三态）：页面进来时那次
+ * `githubApk` 只在本机装着时才有，查过列表之后用这一份更准。
+ */
+private fun latestStableTagOf(releases: List<GithubRelease>): String? =
+    releases.firstOrNull { !it.prerelease }?.tag ?: releases.firstOrNull()?.tag
+
+/**
+ * 一条 release 是多久以前发的：`刚刚` / `12 分钟前` / `3 小时前` / `2 天前` / `3 个月前` / `2 年前`。
+ *
+ * 为什么不直接用本仓现成的那两个：`relativeStamp` 会把"昨天"写成 `昨天 18:30`（日历说法，
+ * 版本列表要的是"隔了多久"，绝对时间一律不写），`dataAgeLabel` 只到"天"。
+ *
+ * 取不到时间（`publishedAt` 是空串 / 解析不了）返回 null，调用方把这一段整个省掉——不写"未知"。
+ */
+@OptIn(ExperimentalTime::class)
+private fun releaseAgeLabel(publishedAt: String): String? {
+    val at = BeijingTime.instantOf(publishedAt) ?: return null
+    // 用本机时钟算差值：发布时刻是服务端的一个瞬间，界面只关心"隔了多久"。
+    val elapsedMillis = currentTimeMillis() - at.toEpochMilliseconds()
+    // 设备时钟比服务器慢一点时会算出负数：当"刚刚"，不写"负 3 分钟前"。
+    if (elapsedMillis < 60_000L) return "刚刚"
+    val minutes = elapsedMillis / 60_000L
+    if (minutes < 60L) return "$minutes 分钟前"
+    val hours = minutes / 60L
+    if (hours < 24L) return "$hours 小时前"
+    val days = hours / 24L
+    if (days < 30L) return "$days 天前"
+    if (days < 365L) return "${days / 30L} 个月前"
+    return "${days / 365L} 年前"
 }
 
 /**
