@@ -1579,10 +1579,14 @@ private fun CantaNavigation(
                     // 身份卡上的**头像**与**右边那支笔**才进改资料那一页：改名与换头像都在那儿。
                     onOpenProfile = { navController.navigate(Screen.Profile.route) },
                     // 身份卡正文（名字那一片）去**我自己的个人主页**：别人点我名字看到的就是那一页
-                    // （作品、收藏、关注、留言）。身份号还没读出来（读身份是异步的）时先不跳，
-                    // 免得带着空 owner 打开一个「上传者」空页。
+                    // （作品、收藏、关注、留言）。
+                    //
+                    // **不要拿 token 兜底**：还没绑号时（首启没走完 bind、绑定失败、离线）`owner` 是空的，
+                    // 而 `token` 一定有值——它落到 `user/<token>` 上就是把这个安装的私钥当昵称画在
+                    // 封面上（看图床推地址、进导航路由、进 ScreenCache 键），而且那一页连人都查不到。
+                    // 号还没到就什么都不做，点第二下就有了（和 `CantaApp` 里别的「看某人主页」同一个写法）。
                     onOpenMyHome = {
-                        val me = mineIdentity.owner.ifEmpty { mineIdentity.token }
+                        val me = mineIdentity.owner
                         if (me.isNotEmpty()) {
                             navController.navigate(Screen.Uploader.routeFor(me)) { launchSingleTop = true }
                         }
