@@ -142,6 +142,13 @@ internal class UpdateCenter(
 
     private var downloadJob: Job? = null
 
+    /**
+     * 这一趟下载是谁开的：true = 自动（启动轮询 / 进关于页），false = 人手点的。
+     *
+     * 只有自动那一趟会跟着「自动下载更新包」开关停：开关一关，正在下的那份就停下；手点的不受影响。
+     */
+    private var downloadAuto = false
+
     /** 正在下（或刚下完）的那个版本，取消下载之后要退回到它，而不是退回一张空白卡片。 */
     private var lastRelease: UpdateRelease? = null
 
@@ -200,14 +207,21 @@ internal class UpdateCenter(
      * 这样"进这一页就能看到进度/结果"不必先点一下「检查更新」——查到新版本时 [check] 会直接开始
      * 下载，于是卡片上立刻就是进度条。一分钟的间隔是挡"来回切页把检查配额点光"。
      */
-    fun checkOnEnter() {
+    fun checkOnEnter(auto: Boolean = true) {
         if (state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing) return
         if (currentTimeMillis() - lastCheckAt < ENTER_CHECK_INTERVAL_MS) return
-        check()
+        check(auto = auto)
     }
 
-    /** 手动检查：走 API（答得干净），失败会把原因写在卡片上并留一行。 */
-    fun check() {
+    /**
+     * 检查一次：走 API（答得干净），失败会把原因写在卡片上并留一行。
+     *
+     * [auto] 说的是「查到新版本要不要**直接下**」。只有两条路是自动的（启动轮询、进关于页那一次），
+     * 它们必须尊重「自动下载更新包」这个开关：关掉之后查到新版本就停在「可以下载」，等人自己点。
+     * 以前这个参数不存在，于是关掉开关的人一进关于页照样被下一份 30 MB —— 「我明明关了它还是自己下」
+     * 就是这么来的。
+     */
+    fun check(auto: Boolean = true) {
         if (state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing) return
         lastCheckAt = currentTimeMillis()
         // A store build cannot be replaced by this repo's APK: its signature is the store's.
@@ -274,9 +288,9 @@ internal class UpdateCenter(
                     LogUtils.i(LogUtils.UPDATE_TAG, "决定：已经是最新，不下也不装")
                     state = UpdateState.Latest
                 }
-                // 检测到新版本就**直接下**。以前这里还要过一遍「自动下载更新包」开关：关掉它的机器
-                // 点一次检查，只得到一张「点击前往下载」的卡片，还得再点一次——"检测到了却不下载"
-                // 就是那么来的。现在那个开关只管**启动后要不要自己查**（后台轮询），查到了就下。
+                // 自动查到的版本直接下（[auto] = true）；人手点「检查更新」时也一样，那本来就是明确要求。
+                // 「自动下载更新包」关着的时候，两条自动路径（启动轮询 / 进关于页）传 auto = false，
+                // 查到了停在「可以下载」等人点，不再替他下 —— 见 [check] 的参数说明。
                 // 例外：上次自动安装失败过的这一版，再下一遍只会再失败一次，留成手点。
                 label == skipped -> {
                     LogUtils.i(LogUtils.UPDATE_TAG, "决定：$label 上次自动安装失败过，停在「可下载」等手点")
@@ -288,7 +302,12 @@ internal class UpdateCenter(
                     LogUtils.i(LogUtils.UPDATE_TAG, "决定：$label 失败次数到顶，停在「可下载」不自动再下")
                     state = UpdateState.Available(label, found)
                 }
-                else -> startDownload(found, auto = true)
+                else -> if (auto) {
+                    startDownload(found, auto = true)
+                } else {
+                    LogUtils.i(LogUtils.UPDATE_TAG, "决定：$label 有新版本，但自动下载关着，停在「可下载」等手点")
+                    state = UpdateState.Available(label, found)
+                }
             }
         }
     }
@@ -317,6 +336,7 @@ internal class UpdateCenter(
         }
         downloadJob?.cancel()
         lastRelease = release
+        downloadAuto = auto
         // 源顺序：图床（国内直连）→ 下载页直链 → GitHub。自动更新与手点走的是同一条 startDownload。
         val routes = release.downloadRoutes()
         LogUtils.i(
@@ -476,6 +496,7 @@ internal class UpdateCenter(
         if (state !is UpdateState.Downloading) return
         downloadJob?.cancel()
         downloadJob = null
+        downloadAuto = false
         val release = lastRelease
         state = release?.let { UpdateState.Available(updateLabel(it), it) } ?: UpdateState.Idle
         release?.let { stopped ->
@@ -491,6 +512,18 @@ internal class UpdateCenter(
                 )
             }
         }
+    }
+
+    /**
+     * 「自动下载更新包」被关掉时调一次：如果正在下的那一趟就是自动开的，就停下。
+     *
+     * 关开关的意思是「别替我下」，那就包括当下这一份；停下后退回「可以下载」，想装的人再点一下。
+     * 人手点的那一趟不受影响 —— 那不是"自动"。
+     */
+    fun onAutoDownloadDisabled() {
+        if (!downloadAuto || state !is UpdateState.Downloading) return
+        LogUtils.i(LogUtils.UPDATE_TAG, "自动下载已关闭：停掉正在跑的这一趟")
+        cancelDownload()
     }
 
     /**

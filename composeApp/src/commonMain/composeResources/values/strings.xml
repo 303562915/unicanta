@@ -421,6 +421,7 @@
     <string name="about_update_download_toast">Update %1$s detected — downloading</string>
     <string name="about_update_store_managed">Installed from F-Droid — update it there</string>
     <string name="about_auto_install">Download updates automatically</string>
+    <string name="about_auto_install_hint">Off: you are only told about a new version, nothing is downloaded</string>
     <string name="about_confirm_install">Confirm before installing</string>
     <string name="update_channel">Update channel</string>
     <string name="update_channel_stable">Stable</string>

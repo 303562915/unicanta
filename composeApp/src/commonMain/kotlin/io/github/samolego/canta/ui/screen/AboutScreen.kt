@@ -53,6 +53,7 @@ import io.github.samolego.canta.generated.resources.about_check_update
 import io.github.samolego.canta.generated.resources.about_check_update_action
 import io.github.samolego.canta.generated.resources.about_check_update_hint
 import io.github.samolego.canta.generated.resources.about_auto_install
+import io.github.samolego.canta.generated.resources.about_auto_install_hint
 import io.github.samolego.canta.generated.resources.about_auto_install_retry
 import io.github.samolego.canta.generated.resources.about_auto_install_retry_hint
 import io.github.samolego.canta.generated.resources.about_confirm_install
@@ -273,7 +274,7 @@ internal fun AboutScreen(
     // 都是一次新的组合；以前它无条件跑，于是"自动下载正在进行时点进关于页"会把那趟下载掐掉，
     // 看到的就是"没在更新"。现在用记住的上一个值比对，第一次进来不算换。
     var channelSeen by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(updateChannel) {
+    LaunchedEffect(updateChannel, autoInstallUpdates) {
         val channel = updateChannel ?: return@LaunchedEffect
         if (channelSeen == null) {
             channelSeen = channel
@@ -284,7 +285,8 @@ internal fun AboutScreen(
         updateCenter.loadHistory(force = true)
         // 进这一页就自己查一次（一分钟内查过就不重复）：查到新版本会**直接开始下载**，
         // 所以卡片上立刻就是进度条，不用先点一下「检查更新」。
-        updateCenter.checkOnEnter()
+        // 但「自动下载更新包」关着的时候只查不下：停在「可以下载」，等人自己点那一下。
+        updateCenter.checkOnEnter(auto = autoInstallUpdates)
     }
     // Read here, not in the tap handler: `getString` suspends, and a click is not a suspend call.
     val qqGroupCopied = stringResource(Res.string.about_qq_group_copied)
@@ -309,7 +311,7 @@ internal fun AboutScreen(
                 // Only while the row has nothing of its own to say: a found release, a download or
                 // an install all speak for themselves, and a dot over them would be a second voice.
                 fresh = updateAvailable && updateState == UpdateState.Idle,
-                onCheck = { updateCenter.check() },
+                onCheck = { updateCenter.check(auto = autoInstallUpdates) },
                 onOpenRelease = {
                     (updateState as? UpdateState.Available)?.let { updateCenter.startDownload(it.release) }
                 },
@@ -367,9 +369,12 @@ internal fun AboutScreen(
             AppToggleCard(
                 glyph = FlGlyphs.cloudDownload,
                 title = stringResource(Res.string.about_auto_install),
+                subtitle = stringResource(Res.string.about_auto_install_hint),
                 checked = autoInstallUpdates,
                 onCheckedChange = { enabled ->
                     settingsViewModel.saveAutoInstallUpdates(enabled)
+                    // 关 = 别替我下：正在跑的那一趟如果是自动开的，当场停掉（人手点的不动）。
+                    if (!enabled) updateCenter.onAutoDownloadDisabled()
                     // Turning it on with a release already waiting starts the download right away.
                     val pending = updateState
                     if (enabled && pending is UpdateState.Available) updateCenter.startDownload(pending.release)
