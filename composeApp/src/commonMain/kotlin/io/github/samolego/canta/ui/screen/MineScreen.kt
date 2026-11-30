@@ -8,13 +8,13 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +47,8 @@ import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.profile_default_name
+import io.github.samolego.canta.ui.component.AppCardRowGap
+import io.github.samolego.canta.ui.component.AppCardRowInset
 import io.github.samolego.canta.ui.component.AppLinkCard
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.component.ScreenTopBar
@@ -185,10 +187,17 @@ fun MineScreen(
                 .padding(padding)
                 .verticalScroll(mineScroll)
                 .padding(top = 8.dp, bottom = FloatingBarRoom),
+            // 一页里所有卡片之间的行距都交给这一个数字，卡片自己不再插 Spacer：
+            // 原来上半截有 10dp 的 Spacer、下半截（设置 / 关于）一张也没有，
+            // 于是同一页里上面松、下面挤。见 AppCards.kt 的 AppCardRowGap。
+            verticalArrangement = Arrangement.spacedBy(AppCardRowGap),
         ) {
             // 身份在最上面：头像、名字，卡片正文点一下看**自己的个人主页**，
             // 头像与右边那支笔点一下才进**改资料**那一页（改名、换头像）。
-            SettingsGroup {
+            //
+            // 外面这层 [AppCardRowInset] 是补 [SettingsGroup] 没有的那点呼吸：其它卡片自带
+            // 4dp 上下留白，这一张没有的话，它到「我的方案」之间会比别处窄 4dp。
+            SettingsGroup(modifier = Modifier.padding(vertical = AppCardRowInset)) {
                 UserCard(
                     name = userName,
                     identityUserId = identityUserId,
@@ -198,7 +207,6 @@ fun MineScreen(
                     onOpenHome = onOpenMyHome,
                 )
             }
-            Spacer(Modifier.height(10.dp))
 
             // 我上传过的方案：点进去是「我的方案」，一行一个，能删。
             //
@@ -217,7 +225,6 @@ fun MineScreen(
                 onClick = onOpenMyComments,
                 trailing = planCount?.let { "$it 个" } ?: "",
             )
-            Spacer(Modifier.height(10.dp))
 
             // 收藏：方案与帖子两栏。摆在「我的方案」下面，因为两者都是"我留着的那些东西"，
             // 只是一个是自己传的、一个是别人写的。
@@ -227,7 +234,6 @@ fun MineScreen(
                 subtitle = "收起来的方案与帖子，分两栏看",
                 onClick = onOpenFavorites,
             )
-            Spacer(Modifier.height(10.dp))
 
             // 商城：积分、积分商城、兑换中心。底栏那一格撤掉之后，入口在这里——
             // 和「我的方案」挨着，因为两者都是"我在这台手机上攒下的东西"。
@@ -237,7 +243,6 @@ fun MineScreen(
                 subtitle = "积分、积分商城与兑换中心",
                 onClick = onOpenStore,
             )
-            Spacer(Modifier.height(10.dp))
 
             // 开关都在那一页：外观、通用、权限、底栏、启动密码。
             AppLinkCard(

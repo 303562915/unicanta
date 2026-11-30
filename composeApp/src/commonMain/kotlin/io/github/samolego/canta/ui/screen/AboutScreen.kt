@@ -114,6 +114,8 @@ import io.github.samolego.canta.generated.resources.update_channel_dev
 import io.github.samolego.canta.generated.resources.update_channel_stable
 import io.github.samolego.canta.ui.component.AppCardCorner
 import io.github.samolego.canta.ui.component.AppCardInset
+import io.github.samolego.canta.ui.component.AppCardRowGap
+import io.github.samolego.canta.ui.component.AppCardRowInset
 import io.github.samolego.canta.ui.component.AppLinkCard
 import io.github.samolego.canta.ui.component.AppToggleTile
 import io.github.samolego.canta.ui.component.CantaDialog
@@ -317,9 +319,12 @@ internal fun AboutScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(top = 6.dp, bottom = 28.dp),
+            // 每张卡片之间只有这一个行距，页面里不再自己插 Spacer：原来「最近更新」前面 16dp、
+            // 更新卡片之间 10dp、赞助榜与「最新版本下载」之间 0dp（只剩卡片自带的 4dp），
+            // 翻到底就是一段一段疏密不一。见 AppCards.kt 的 AppCardRowGap。
+            verticalArrangement = Arrangement.spacedBy(AppCardRowGap),
         ) {
             AppHero(onOpenTelemetryGuide = onOpenTelemetryGuide)
-            Spacer(Modifier.height(16.dp))
 
             UpdateCard(
                 state = updateState,
@@ -336,7 +341,6 @@ internal fun AboutScreen(
             // — the same page the check reads, which needs nothing from this app.
             when {
                 updateState is UpdateState.Downloading -> {
-                    Spacer(Modifier.height(10.dp))
                     AppLinkCard(
                         glyph = FlGlyphs.close,
                         title = stringResource(Res.string.about_download_cancel),
@@ -347,7 +351,6 @@ internal fun AboutScreen(
                 // Every failure gets the page, not only a failed download: an install that no
                 // privileged route would take is still an APK the reader can fetch and tap by hand.
                 updateState is UpdateState.FailedWith || updateState is UpdateState.Failed -> {
-                    Spacer(Modifier.height(10.dp))
                     AppLinkCard(
                         glyph = FlGlyphs.link,
                         title = stringResource(Res.string.about_download_page),
@@ -359,7 +362,6 @@ internal fun AboutScreen(
             // A build that failed to install on its own is remembered, so the start-up check stops
             // retrying it. This is the way back: one tap clears the mark and asks again.
             if (skippedAutoInstall.isNotBlank()) {
-                Spacer(Modifier.height(10.dp))
                 AppLinkCard(
                     glyph = FlGlyphs.cloudDownload,
                     title = stringResource(Res.string.about_auto_install_retry),
@@ -374,19 +376,17 @@ internal fun AboutScreen(
                     },
                 )
             }
-            Spacer(Modifier.height(10.dp))
             UpdateChannelCard(
                 channel = updateChannel,
                 onChannelSelected = { settingsViewModel.saveUpdateChannel(it) },
             )
-            Spacer(Modifier.height(10.dp))
 
             // 两个更新开关并排：都只有一句标题，一上一行纯浪费高度。
             // 「自动下载更新」关着时说明写在副标题里，免得又被当成"关了还是自己下"。
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = AppCardInset, vertical = 4.dp)
+                    .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
                     .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -412,7 +412,6 @@ internal fun AboutScreen(
                     modifier = Modifier.fillMaxHeight(),
                 )
             }
-            Spacer(Modifier.height(10.dp))
             // The author first: the two entries people look for when they want to ask something,
             // each opened in its own app when it is installed and on the web page otherwise.
             AppLinkCard(
@@ -457,7 +456,6 @@ internal fun AboutScreen(
             // 「最近更新」放最下面，而且默认折叠：它答的是「最近几版改了什么」，是翻到底才要找的东西，
             // 不该压在版本号和更新卡片上面。展开与否记在设置里，下次进来还是这个样子。
             if (updateCenter.history.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
                 UpdateHistoryCard(
                     entries = updateCenter.history,
                     expanded = historyExpanded,
@@ -564,7 +562,7 @@ private fun LatestDownloadCard(onOpenUrl: (String) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = AppCardInset, vertical = 4.dp)
+            .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
             .clip(RoundedCornerShape(AppCardCorner))
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .padding(horizontal = 14.dp, vertical = 11.dp),
@@ -716,7 +714,7 @@ private fun UpdateCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = AppCardInset)
+            .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
             .clip(RoundedCornerShape(AppCardCorner))
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             // A failure is the one state where a second tap is the obvious next move, so the row
@@ -797,7 +795,7 @@ private fun UpdateChannelCard(channel: String?, onChannelSelected: (String) -> U
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = AppCardInset)
+            .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
             .clip(RoundedCornerShape(AppCardCorner))
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .clickable(enabled = channel != null) { expanded = true }
@@ -854,7 +852,7 @@ private fun UpdateHistoryCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = AppCardInset)
+            .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
             .clip(RoundedCornerShape(AppCardCorner))
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -973,7 +971,7 @@ private fun SponsorWallCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = AppCardInset)
+            .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
             .clip(RoundedCornerShape(AppCardCorner))
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .padding(horizontal = 14.dp, vertical = 12.dp),

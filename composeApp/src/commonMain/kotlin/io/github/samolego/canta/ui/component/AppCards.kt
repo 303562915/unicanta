@@ -45,6 +45,24 @@ internal val AppCardInset = 13.dp
 internal val AppCardCorner = 12.dp
 
 /**
+ * 卡片自己的上下呼吸：紧贴卡片边缘的那一点留白，不算「行距」。
+ *
+ * 它的存在只为触感（手指点到卡片边缘时不至于贴死），**不是**卡片之间的间距——
+ * 行与行之间隔多远由页面统一给，见 [AppCardRowGap]。
+ */
+internal val AppCardRowInset = 4.dp
+
+/**
+ * 卡片列的行距：一页里每两张卡片之间该隔多远，只有这一个数字。
+ *
+ * 原来两页各写各的：有的地方 `Spacer(10.dp)`、有的地方什么都没有（只靠卡片自带的 4dp），
+ * 于是同一页里上半截松、下半截挤——「设置」「关于」两张挨在一起只有 8dp，而「我的方案」
+ * 「收藏」之间是 18dp。现在页面的 `Column` 一律
+ * `verticalArrangement = Arrangement.spacedBy(AppCardRowGap)`，卡片自己不再额外加 `Spacer`。
+ */
+internal val AppCardRowGap = 10.dp
+
+/**
  * 一张卡片里的一个开关：[title] 一行，[subtitle] 可选一行小字。
  *
  * 整行都是可点的目标，右侧是 [SettingsSwitch]。
@@ -61,7 +79,7 @@ fun AppToggleCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = AppCardInset, vertical = 4.dp)
+            .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
             .clip(RoundedCornerShape(AppCardCorner))
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .clickable { onCheckedChange(!checked) }
@@ -114,7 +132,7 @@ fun AppLinkCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = AppCardInset, vertical = 4.dp)
+            .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
             .clip(RoundedCornerShape(AppCardCorner))
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .clickable(onClick = onClick)
@@ -175,7 +193,7 @@ fun AppCardPair(content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = AppCardInset, vertical = 4.dp),
+            .padding(horizontal = AppCardInset, vertical = AppCardRowInset),
         horizontalArrangement = Arrangement.spacedBy(PairGap),
     ) {
         content()
@@ -353,7 +371,7 @@ fun AppBarSlotsCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = AppCardInset, vertical = 4.dp)
+            .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
             .clip(RoundedCornerShape(AppCardCorner))
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .padding(horizontal = 10.dp, vertical = 11.dp),
