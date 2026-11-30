@@ -1315,6 +1315,12 @@ private fun CantaNavigation(
                             launchSingleTop = true
                         }
                     },
+                    // 众筹「进群」：群也是我们自己的会话（Screen.ChatGroup），不跳任何外部链接。
+                    onOpenGroup = { group ->
+                        navController.navigate(Screen.ChatGroup.routeFor(group)) {
+                            launchSingleTop = true
+                        }
+                    },
                     setupGate = setupGate,
                 )
             }

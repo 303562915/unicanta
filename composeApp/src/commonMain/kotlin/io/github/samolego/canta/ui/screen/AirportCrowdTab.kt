@@ -18,11 +18,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,26 +48,27 @@ import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.recommend.CrowdAirport
+import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.fl.FlGlyphIcon
+import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
 
 /**
- * 机场页的第三格「众筹机场」：一群人合买同一家的订阅，凑够人数就开团。
+ * 机场页第二格「众筹」：一群人合买同一家的订阅，凑够人数就开团。
  *
- * 与「排行」那一格分开一条数据线，理由写在 [CrowdAirport] 上：榜单说的是「这家怎么样、多少钱」，
- * 众筹说的是「这单谁一起出钱」，两套门槛混在一张表里改一边就会牵动另一边。
+ * 三件事都在这边完成，不往任何外部站点导流：
  *
- * 后端还没推众筹那张表时，`crowdAirports` 返回 null：这一格说「没拉到、可能还没开」，
- * 而不是画成一条都没有——后者会让人以为按钮没生效。
+ *   * **发起**：名字、人均、周期、总价、目标人数、发车细节；发起时顺手建一个合买群；
+ *   * **进群**：顶部一个「进群」直接进我们自己的群聊（`conversations`），以后认筹的人后端自动拉进来；
+ *   * **认筹**：详情从底上弹出来（[ModalBottomSheet]），参数与细节都在那里，行里只留一行摘要。
  *
- * @param repository 社区后端；null 时只显示说明。
- * @param platform 用来提示、开链接。
- * @param author / [authorId] 身份：发起的众筹挂在它上面。
- * @param setupGate 名字与头像设过了没有：没设过能认筹，但发起不了新的（见 [IdentitySetup]）。
+ * @param onOpenGroup 进群：交给调用方导航到群聊（`Screen.ChatGroup`）。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AirportCrowdTab(
     repository: PlanRepository?,
@@ -72,6 +77,7 @@ internal fun AirportCrowdTab(
     authorId: String,
     modifier: Modifier = Modifier,
     setupGate: IdentitySetup = IdentitySetup.UNSET,
+    onOpenGroup: (Long) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
@@ -86,6 +92,9 @@ internal fun AirportCrowdTab(
     var composerOpen by remember { mutableStateOf(false) }
     var submitting by remember { mutableStateOf(false) }
     var composerError by remember { mutableStateOf<String?>(null) }
+    /** 底部弹窗里正在看的那一条；null = 没开。 */
+    var sheetEntry by remember { mutableStateOf<CrowdAirport?>(null) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
 
     LaunchedEffect(repository, who, reloadKey) {
         val repo = repository
@@ -119,73 +128,108 @@ internal fun AirportCrowdTab(
             if (fresh == null) {
                 platform.showMessage("没认上：${repo.lastError ?: "检查一下网络再试"}")
             } else {
-                // 就地换掉这一行的三个数，并让列表下一趟重拉（别的设备也会有人跟进，人数不是死的）。
-                entries = entries.map { row ->
-                    if (row.id == entry.id) {
-                        row.copy(
-                            joined = fresh.joined,
-                            target = fresh.target,
-                            status = fresh.status,
-                            pledged = fresh.pledged,
-                        )
-                    } else {
-                        row
-                    }
-                }
+                // 认筹即入群：后端把他拉进去了，这里顺手把详情里的群号也更新上。
+                val updated = entry.copy(
+                    joined = fresh.joined,
+                    target = fresh.target,
+                    status = fresh.status,
+                    pledged = fresh.pledged,
+                    groupId = fresh.groupId ?: entry.groupId,
+                )
+                entries = entries.map { if (it.id == entry.id) updated else it }
+                if (sheetEntry?.id == entry.id) sheetEntry = updated
                 platform.showMessage(
-                    if (fresh.funded) "「${entry.name}」人数够了，等发起人开团" else "已认筹「${entry.name}」",
+                    if (fresh.funded) "「${entry.name}」人数够了，群里见" else "已认筹「${entry.name}」，已拉进群",
                 )
                 reloadKey++
             }
         }
     }
 
+    // 顶部那个「进群」：进正在开的合买群（列表里第一条带群的）。
+    val groupOfOpen = entries.firstOrNull { it.groupId != null }?.groupId
+
     when {
         loading -> Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
 
-        else -> LazyColumn(
-            modifier = modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 96.dp),
-        ) {
-            item(key = "crowd-new") {
-                CrowdEntryRow(
-                    onClick = {
-                        composerError = null
-                        composerOpen = true
-                    },
+        else -> Column(modifier = modifier.fillMaxSize()) {
+            // 顶部只有这一行：左边一句状态，右边「进群」。没有区块标题、没有页脚说明。
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (groupOfOpen != null) "合买群已开" else "还没有合买群",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
                 )
-            }
-
-            item(key = "crowd-head") {
-                CrowdSectionHeader(label = "众筹合买", count = entries.size)
-            }
-
-            if (entries.isEmpty()) {
-                item(key = "crowd-empty") {
-                    CrowdNote(
-                        text = error
-                            ?: "还没有人发起众筹。想合买哪家，点上面那一行贴出来；人数凑够了，发起人再统一买。",
-                    )
+                TextButton(
+                    onClick = {
+                        val group = groupOfOpen
+                        if (group != null) {
+                            onOpenGroup(group)
+                        } else {
+                            platform.showMessage("还没有合买群，发起一条众筹就会自动建")
+                        }
+                    },
+                ) {
+                    Text("进群")
                 }
             }
 
-            items(entries, key = { "crowd-${it.id}" }) { entry ->
-                CrowdRow(
-                    entry = entry,
-                    pledging = pledgingId == entry.id,
-                    onClick = { if (entry.url.isNotBlank()) platform.openUrl(entry.url) },
-                    onPledge = { pledge(entry) },
-                )
-            }
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = 96.dp),
+            ) {
+                item(key = "crowd-new") {
+                    CrowdEntryRow(
+                        onClick = {
+                            composerError = null
+                            composerOpen = true
+                        },
+                    )
+                }
 
-            item(key = "crowd-foot") {
-                CrowdNote(
-                    text = "众筹只是把愿意合买的人聚在一起，钱不走这里：人数凑够后由发起人联系大家，" +
-                        "订阅怎么分、用多久，写在每一条的说明里。",
-                )
+                if (entries.isEmpty()) {
+                    item(key = "crowd-empty") {
+                        Text(
+                            text = error ?: "还没有人发起众筹。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                        )
+                    }
+                }
+
+                items(entries, key = { "crowd-${it.id}" }) { entry ->
+                    CrowdRow(
+                        entry = entry,
+                        onClick = { sheetEntry = entry },
+                    )
+                }
             }
+        }
+    }
+
+    // 发车细节：从底下弹出来（不是中间那种弹窗），行里只留一行摘要。
+    val shown = sheetEntry
+    if (shown != null) {
+        ModalBottomSheet(
+            onDismissRequest = { sheetEntry = null },
+            sheetState = sheetState,
+        ) {
+            CrowdDetailSheet(
+                entry = shown,
+                pledging = pledgingId == shown.id,
+                onOpenGroup = onOpenGroup,
+                onPledge = { pledge(shown) },
+            )
         }
     }
 
@@ -197,7 +241,7 @@ internal fun AirportCrowdTab(
                 composerOpen = false
                 composerError = null
             },
-            onSubmit = submit@{ name, url, share, target, summary ->
+            onSubmit = submit@{ name, url, share, period, total, target, details ->
                 val repo = repository
                 if (!setupGate.ready) {
                     composerError = setupGate.refusal
@@ -214,16 +258,20 @@ internal fun AirportCrowdTab(
                         name = name,
                         url = url,
                         share = share,
-                        summary = summary,
+                        summary = details.take(200),
                         target = target,
                         author = author,
                         authorId = who,
+                        period = period,
+                        total = total,
+                        details = details,
+                        makeGroup = true,
                     )
                     submitting = false
                     if (id != null) {
                         composerOpen = false
                         reloadKey++
-                        platform.showMessage("已发起，等大家来认筹")
+                        platform.showMessage("已发起，合买群也建好了")
                     } else {
                         composerError = repo.lastError ?: "没发出去：检查一下网络再试"
                     }
@@ -265,65 +313,25 @@ private fun CrowdEntryRow(onClick: () -> Unit) {
                 color = scheme.onSurface,
             )
             Text(
-                text = "贴名字、官网、每人分摊和目标人数；人凑够了再统一买。",
+                text = "填好金额和发车细节，自动建群",
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
-/** 区块标题，与机场那两格的 SectionHeader 同一副样子。 */
-@Composable
-private fun CrowdSectionHeader(label: String, count: Int) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** 一句解释 / 空状态 / 页脚。 */
-@Composable
-private fun CrowdNote(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
-    )
-}
-
 /**
- * 众筹列表的一行：图标、名字、分摊与人数组，以及一个认筹键。
+ * 众筹列表的一行：名字、状态、金额与周期、人数进度，右侧一个图标打开发车细节。
  *
- * 整行点开官网（有链接的时候），「认筹」是行里唯一一个按钮——与机场推荐那一格同一个理由：
- * 一条能点的行里有几个按钮，点哪儿算点哪儿就说不清了。
+ * 行里不再塞认筹按钮：那个动作在详情里，先看清金额和细节再按，比在列表里误触要好。
  */
 @Composable
-private fun CrowdRow(
-    entry: CrowdAirport,
-    pledging: Boolean,
-    onClick: () -> Unit,
-    onPledge: () -> Unit,
-) {
+private fun CrowdRow(entry: CrowdAirport, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val funded = entry.status.equals("funded", ignoreCase = true)
-    val closed = entry.status.equals("closed", ignoreCase = true)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -370,94 +378,166 @@ private fun CrowdRow(
                         .padding(horizontal = 5.dp, vertical = 1.dp),
                 )
             }
+            // 金额 · 周期 · 人数：用户要的"周期金额都显示"就在这一行。
             Text(
-                text = entry.metaLine,
+                text = listOfNotNull(
+                    entry.amountLine.ifBlank { null },
+                    "已认筹 ${entry.joined} / ${entry.target.coerceAtLeast(1)} 人",
+                ).joinToString(" · "),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (entry.summary.isNotBlank()) {
+            if (entry.totalLine.isNotEmpty()) {
                 Text(
-                    text = entry.summary,
+                    text = entry.totalLine,
                     style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    color = scheme.primary,
+                    maxLines = 1,
                 )
             }
-            Text(
-                text = entry.progressLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (funded) scheme.primary else scheme.onSurfaceVariant,
-                maxLines = 1,
-            )
         }
         Spacer(modifier = Modifier.width(8.dp))
-        when {
-            entry.mine -> CrowdTag(text = "我发起的")
-            entry.pledged -> CrowdTag(text = "已认筹", emphasized = true)
-            closed -> CrowdTag(text = "已关闭")
-            funded -> CrowdTag(text = "已凑够", emphasized = true)
-            else -> CrowdPledgeButton(
-                label = if (pledging) "认筹中…" else "认筹",
-                enabled = !pledging,
-                onClick = onPledge,
-            )
+        // 一个图标：点开就是发车细节（底部弹出）。
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .clickable(role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            FlGlyphIcon(glyph = FlGlyphs.info, size = 17.dp, tint = scheme.primary)
         }
     }
 }
 
-/** 行尾一个小胶囊：不是可点的，只是把状态写出来。 */
+/**
+ * 发车细节（底部弹出）：金额、周期、总价、人数、发起人、说明、细节，以及「进群」「认筹」。
+ *
+ * 全部是本应用自己的数据：群在我们这边（`conversations`），不出现任何外部链接或邀请码。
+ */
 @Composable
-private fun CrowdTag(text: String, emphasized: Boolean = false) {
+private fun CrowdDetailSheet(
+    entry: CrowdAirport,
+    pledging: Boolean,
+    onOpenGroup: (Long) -> Unit,
+    onPledge: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        color = if (emphasized) scheme.onPrimary else scheme.onSurfaceVariant,
+    val group = entry.groupId
+    Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .background(if (emphasized) scheme.primary else FlSurfaceLevel.Page.raised.colorOf(scheme))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-    )
+            .fillMaxWidth()
+            .padding(horizontal = AppCardInset, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = entry.name.ifBlank { "未命名众筹" },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = entry.statusLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSecondaryContainer,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(scheme.secondaryContainer)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
+
+        DetailLine("人均", entry.share.ifBlank { "未填" })
+        DetailLine("周期", entry.periodLabel.ifBlank { "未填" })
+        DetailLine("整单总价", entry.groupTotal?.let { "¥${it.toString().removeSuffix(".0")}" } ?: "未填")
+        DetailLine("人数", "已认筹 ${entry.joined} / ${entry.target.coerceAtLeast(1)} 人 · ${entry.progressLabel}")
+        if (entry.author.isNotBlank()) DetailLine("发起人", entry.author)
+        if (entry.summary.isNotBlank()) DetailLine("说明", entry.summary)
+        if (entry.details.isNotBlank()) DetailLine("发车细节", entry.details)
+
+        Spacer(modifier = Modifier.height(2.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (group != null) {
+                TextButton(onClick = { onOpenGroup(group) }) { Text("进群") }
+            } else {
+                Text(
+                    text = "还没建群",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            when {
+                entry.mine -> Text(
+                    text = "我发起的",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+                entry.pledged -> Text(
+                    text = "已认筹",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.primary,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+                entry.joinable -> Button(onClick = onPledge, enabled = !pledging) {
+                    Text(if (pledging) "认筹中…" else "认筹")
+                }
+                else -> Text(
+                    text = entry.statusLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(18.dp))
+    }
 }
 
-/** 「认筹」：一个小一号的主色按钮。 */
+/** 详情里的一行：左边名字，右边值（可换行）。 */
 @Composable
-private fun CrowdPledgeButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.SemiBold,
-        color = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant,
-        modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .background(if (enabled) scheme.primary else scheme.surfaceContainerHigh)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    )
+private fun DetailLine(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(76.dp),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+    }
 }
 
 /**
- * 发起一团众筹：名字、官网、每人分摊、目标人数、说明。
+ * 发起一团众筹：名字、官网、人均、周期、总价、目标人数、发车细节。
  *
- * 门槛只收两样：名字不能空、目标人数在 1–999。官网与分摊可以是空的——先有人认，再谈价，
- * 这两格是给「已经问清楚价」的人写的。
+ * 只收两样硬条件：名字不能空、目标人数在 1–999。其余能空——先有人认、再谈细节也是一种用法。
  */
 @Composable
 private fun CrowdComposerDialog(
     submitting: Boolean,
     error: String?,
     onDismiss: () -> Unit,
-    onSubmit: (name: String, url: String, share: String, target: Int, summary: String) -> Unit,
+    onSubmit: (name: String, url: String, share: String, period: String, total: Double?, target: Int, details: String) -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var share by remember { mutableStateOf("") }
+    var period by remember { mutableStateOf("month") }
+    var totalText by remember { mutableStateOf("") }
     var targetText by remember { mutableStateOf("10") }
-    var summary by remember { mutableStateOf("") }
+    var details by remember { mutableStateOf("") }
 
     CantaDialog(
         onDismissRequest = onDismiss,
@@ -471,8 +551,10 @@ private fun CrowdComposerDialog(
                         name.trim(),
                         url.trim(),
                         share.trim(),
+                        period,
+                        totalText.trim().toDoubleOrNull(),
                         targetText.trim().toIntOrNull() ?: 10,
-                        summary.trim(),
+                        details.trim(),
                     )
                 },
                 enabled = !submitting && name.isNotBlank(),
@@ -505,27 +587,51 @@ private fun CrowdComposerDialog(
             OutlinedTextField(
                 value = share,
                 onValueChange = { share = it },
-                label = { Text("每人分摊") },
-                placeholder = { Text("¥18 / 人 / 季") },
+                label = { Text("人均") },
+                placeholder = { Text("18") },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = totalText,
+                onValueChange = { totalText = it.filter { c -> c.isDigit() || c == '.' }.take(8) },
+                label = { Text("整单总价") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                 modifier = Modifier.weight(1f),
             )
             OutlinedTextField(
                 value = targetText,
                 onValueChange = { text -> targetText = text.filter { it.isDigit() }.take(3) },
-                label = { Text("几人开团") },
+                label = { Text("几人") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                modifier = Modifier.weight(0.6f),
+                modifier = Modifier.weight(0.7f),
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            listOf(
+                "month" to "月付",
+                "quarter" to "季付",
+                "half" to "半年",
+                "year" to "年付",
+                "once" to "按量",
+            ).forEach { (value, text) ->
+                PeriodChip(text = text, selected = period == value) { period = value }
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(
-            value = summary,
-            onValueChange = { summary = it },
-            label = { Text("说明：几个人怎么分、用多久") },
+            value = details,
+            onValueChange = { details = it },
+            label = { Text("发车细节：几号开、怎么分、谁收钱") },
             minLines = 2,
-            maxLines = 4,
+            maxLines = 5,
             modifier = Modifier.fillMaxWidth(),
         )
         if (error != null) {
@@ -537,4 +643,21 @@ private fun CrowdComposerDialog(
             )
         }
     }
+}
+
+/** 周期选择里的一个小胶囊。 */
+@Composable
+private fun PeriodChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+        modifier = Modifier
+            .clip(RoundedCornerShape(percent = 50))
+            .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
 }

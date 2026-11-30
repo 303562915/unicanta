@@ -50,6 +50,8 @@ fun AirportHubScreen(
      */
     onNavigateBack: (() -> Unit)? = null,
     onOpenAirport: (CommunityAirport) -> Unit = {},
+    /** 众筹「进群」：交给调用方导航到群聊（`Screen.ChatGroup`）。 */
+    onOpenGroup: (Long) -> Unit = {},
     setupGate: IdentitySetup = IdentitySetup.UNSET,
 ) {
     /** 0 排行 / 1 众筹。存着它，从这里进详情再回来还停在原来那一格。 */
@@ -111,6 +113,7 @@ fun AirportHubScreen(
                 authorId = authorId,
                 modifier = Modifier.fillMaxSize().padding(padding),
                 setupGate = setupGate,
+                onOpenGroup = onOpenGroup,
             )
         }
     }

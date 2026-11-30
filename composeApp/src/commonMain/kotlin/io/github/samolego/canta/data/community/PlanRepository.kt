@@ -2585,6 +2585,14 @@ class PlanRepository(
         target: Int = 10,
         author: String = "",
         authorId: String = "",
+        /** 周期：`month` / `quarter` / `half` / `year` / `once`；空串 = 不填。 */
+        period: String = "",
+        /** 整单总价；null = 只贴人均。 */
+        total: Double? = null,
+        /** 发车细节：几号开、怎么分、谁收钱。 */
+        details: String = "",
+        /** 顺手在我们这边建一个合买群（发起人自动在群里，认筹的人后端会拉进来）。 */
+        makeGroup: Boolean = true,
     ): Long? {
         if (name.isBlank()) return null
         val proof = callerToken()
@@ -2596,6 +2604,10 @@ class PlanRepository(
             put("p_target", target.coerceIn(1, 999))
             put("p_author", author)
             put("p_author_id", authorId)
+            put("p_period", period)
+            if (total != null) put("p_total", total)
+            put("p_details", details)
+            put("p_make_group", makeGroup)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         val text = rpc("crowd_airport_add", payload) ?: return null
@@ -2625,6 +2637,7 @@ class PlanRepository(
                 target = o["target"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
                 status = o["status"]?.jsonPrimitive?.contentOrNull.orEmpty().ifBlank { "open" },
                 pledged = o["pledged"]?.jsonPrimitive?.booleanOrNull == true,
+                groupId = o["group_id"]?.jsonPrimitive?.longOrNull,
             )
         }.getOrNull()
     }
@@ -2646,6 +2659,10 @@ class PlanRepository(
             status = o["status"]?.jsonPrimitive?.contentOrNull.orEmpty().ifBlank { "open" },
             pledged = o["pledged"]?.jsonPrimitive?.booleanOrNull == true,
             mine = o["mine"]?.jsonPrimitive?.booleanOrNull == true,
+            period = o["period"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            groupTotal = o["total_price"]?.jsonPrimitive?.doubleOrNull,
+            details = o["details"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            groupId = o["group_id"]?.jsonPrimitive?.longOrNull,
         )
     }
 

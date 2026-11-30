@@ -30,9 +30,39 @@ data class CrowdAirport(
     val pledged: Boolean = false,
     /** 是不是这个身份自己发起的：自己发起的可以看，但不再重复认筹。 */
     val mine: Boolean = false,
+    /** 周期：`month` / `quarter` / `half` / `year` / `once`，空串 = 没填。 */
+    val period: String = "",
+    /** 整单总价；null = 只贴了人均。 */
+    val groupTotal: Double? = null,
+    /** 发车细节：几号开、怎么分、谁收钱、注意事项。 */
+    val details: String = "",
+    /** 我们这边的合买群（`conversations.id`）；null = 还没建群。 */
+    val groupId: Long? = null,
 ) {
     /** 图标方块里的字，与机场条目一致。 */
     val tileMark: String get() = name.trim().take(1).ifBlank { "?" }
+
+    /** 周期怎么说：`月付` / `季付` / `按量`；没填就给空串（那一行不画）。 */
+    val periodLabel: String
+        get() = when (period.lowercase()) {
+            "month" -> "月付"
+            "quarter" -> "季付"
+            "half" -> "半年付"
+            "year" -> "年付"
+            "once" -> "按量"
+            else -> ""
+        }
+
+    /** 「¥18/人 · 季付」：金额与周期拼一行；两样都没有就是空串。 */
+    val amountLine: String
+        get() = listOfNotNull(
+            share.ifBlank { null }?.let { if (it.startsWith("¥")) "$it/人" else "¥$it/人" },
+            periodLabel.ifBlank { null },
+        ).joinToString(" · ")
+
+    /** 总价那一格：`整单 ¥108`；没填就不画。 */
+    val totalLine: String
+        get() = groupTotal?.let { "整单 ¥${it.toString().removeSuffix(".0")}" }.orEmpty()
 
     /** 0f–1f；目标人数为 0 时按 0 算，不除以零。 */
     val progress: Float
@@ -71,6 +101,8 @@ data class CrowdPledgeResult(
     val target: Int = 0,
     val status: String = "open",
     val pledged: Boolean = false,
+    /** 认筹之后被拉进的合买群；null = 这一条还没建群。 */
+    val groupId: Long? = null,
 ) {
     /** 这一次认筹把这一团凑够了：页面据此说一句「凑够了」。 */
     val funded: Boolean get() = status.equals("funded", ignoreCase = true)
