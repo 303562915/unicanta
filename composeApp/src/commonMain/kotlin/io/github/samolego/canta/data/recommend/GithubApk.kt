@@ -84,6 +84,18 @@ sealed interface ReleasePick {
 private val NOT_AN_APK = listOf("sources", "symbols", "mapping", ".sha256", ".asc", ".json", ".txt")
 
 /**
+ * 这个资产名是不是一个能装的 APK：`.apk` 结尾，且不是 [NOT_AN_APK] 里那一类。
+ *
+ * 提成函数是因为它有两个调用方：API 那条路解析 `assets[]`（[pickApkAsset] / [githubAssetsOf]），
+ * 以及网页通道解析 `expanded_assets` 的 HTML（[parseExpandedAssets]，见 `GithubWeb.kt`）。
+ * 两处必须是同一条判据，否则限流兜底时详情页会把 `app.apk.sha256`、`sources.zip` 也列成可下载项。
+ */
+internal fun installableApkName(name: String): Boolean {
+    val lower = name.lowercase()
+    return lower.endsWith(".apk") && NOT_AN_APK.none { lower.contains(it) }
+}
+
+/**
  * 一个架构在资产名里可能出现的几种写法。
  *
  * **顺序有用**：`x86_64` 必须排在 `x86` 前面，否则 `app-x86_64.apk` 会被当成 32 位的 x86，
@@ -134,7 +146,7 @@ private fun abiKeyOf(abi: String): String {
 }
 
 /** 名字标着的架构，[abis]（已小写）里有没有能跑它的。没有标记的包谁都能装。 */
-private fun runsOnAssetAbi(name: String, abis: List<String>): Boolean {
+internal fun runsOnAssetAbi(name: String, abis: List<String>): Boolean {
     val marker = abiMarkerOf(name)
     if (marker.isEmpty()) return true
     return abis.any { abi -> abiKeyOf(abi) == marker }
@@ -162,11 +174,7 @@ private fun runsOnAssetAbi(name: String, abis: List<String>): Boolean {
  *      其余多半是 split APK 的一支，单独装上去会缺 arm64 那一半。
  */
 internal fun pickApkAsset(assets: List<Pair<String, Long>>, abis: List<String> = emptyList()): Int? {
-    fun installable(name: String): Boolean {
-        val lower = name.lowercase()
-        return lower.endsWith(".apk") && NOT_AN_APK.none { lower.contains(it) }
-    }
-    val candidates = assets.indices.filter { installable(assets[it].first) }
+    val candidates = assets.indices.filter { installableApkName(assets[it].first) }
     if (candidates.isEmpty()) return null
     val supported = abis.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
     // 没有本机 ABI（桌面 / 网页 / 测试）→ 保持原来的纯名称档位，别在这里改变既有行为；
@@ -320,10 +328,8 @@ private fun apkFrom(release: JsonObject, abis: List<String>): GithubApk? {
 }
 
 /** 这条 release 里有没有"看起来能装"的 APK（不看架构）：用来把 [ReleasePick.WrongAbi] 与 NoApk 分开。 */
-private fun hasAnyApk(release: JsonObject): Boolean = assetNames(release).any { (name, _) ->
-    val lower = name.lowercase()
-    lower.endsWith(".apk") && NOT_AN_APK.none { lower.contains(it) }
-}
+private fun hasAnyApk(release: JsonObject): Boolean =
+    assetNames(release).any { (name, _) -> installableApkName(name) }
 
 /**
  * 把这条 release 里的**全部**可下载 APK 列成 [GithubAsset]，次序就是界面该给人看的次序。
@@ -343,17 +349,10 @@ private fun hasAnyApk(release: JsonObject): Boolean = assetNames(release).any { 
  * 同一个顺序——两处的键必须逐项相同，否则"详情页第一条"与"默认下载的那个"会不是同一个包。
  */
 private fun githubAssetsOf(assets: List<JsonObject>, abis: List<String>): List<GithubAsset> {
-    // 与 [pickApkAsset] 里的同名局部函数逐字一致：`.apk` 结尾且不是源码包/校验文件那一类。
-    fun installable(name: String): Boolean {
-        val lower = name.lowercase()
-        return lower.endsWith(".apk") && NOT_AN_APK.none { lower.contains(it) }
-    }
     val supported = abis.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-    // `abis` 为空表示平台不知道架构（桌面 / 网页 / 测试），那时与 [pickApkAsset] 一样退回纯名称档位。
-    fun rankOf(name: String): Int = if (supported.isEmpty()) apkRank(name) else abiRank(name, supported)
     return assets.mapNotNull { asset ->
         val name = asset["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
-        if (!installable(name)) return@mapNotNull null
+        if (!installableApkName(name)) return@mapNotNull null
         // 没有下载地址的条目点了也没反应，与挑包时一样直接跳过。
         val url = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull.orEmpty()
         if (url.isBlank()) return@mapNotNull null
@@ -364,13 +363,62 @@ private fun githubAssetsOf(assets: List<JsonObject>, abis: List<String>): List<G
             abi = abiOf(name),
             compatible = supported.isEmpty() || runsOnAssetAbi(name.lowercase(), supported),
         )
-    }.sortedWith(
+    }.let { sortGithubAssets(it, abis) }
+}
+
+/**
+ * 把一份 [GithubAsset] 清单按界面该给人看的次序排好：本机能装的在前，然后架构档、变体档、体积。
+ *
+ * 键与 [pickApkAsset] 的排序链逐项一致（`abiRank`/`apkRank` → `variantRank` → 体积降序），
+ * 所以排完之后第一条恒等于"默认该装的那个"。抽出来是因为**网页通道**
+ * （`GithubWeb.kt` 解析 atom + expanded_assets）拿到的资产不是 JSON，但必须按同一把尺子排，
+ * 否则限流兜底挑出来的包和正常通道挑出来的不是同一个。
+ */
+internal fun sortGithubAssets(assets: List<GithubAsset>, abis: List<String>): List<GithubAsset> {
+    val supported = abis.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+    fun rankOf(name: String): Int = if (supported.isEmpty()) apkRank(name) else abiRank(name, supported)
+    return assets.sortedWith(
         // 0 = 本机能装，1 = 装不上：装得上的整体在前，档位只在各自组内比较。
         compareBy<GithubAsset> { if (it.compatible) 0 else 1 }
             .thenBy { rankOf(it.name) }
             // 与 [pickApkAsset] 的链逐项一致：架构档之后、体积之前（见 [variantRank]）。
             .thenBy { variantRank(it.name) }
             .thenByDescending { it.size },
+    )
+}
+
+/**
+ * 从一份**已经解析好**的资产表里挑一条 release 的结论；等价于 [apkFrom] 对 JSON 做的事。
+ *
+ * 供网页通道使用（见 `GithubWeb.kt`）：那条路拿到的是 `expanded_assets` 的 HTML，不是 GitHub 的
+ * JSON，但"挑哪个包"必须与 API 那条路完全一样，所以这里复用 [pickApkAsset] 与 [sortGithubAssets]。
+ */
+internal fun releasePickFromAssets(
+    tag: String,
+    publishedAt: String,
+    prerelease: Boolean,
+    assets: List<GithubAsset>,
+    abis: List<String> = emptyList(),
+): ReleasePick {
+    val sorted = sortGithubAssets(assets, abis)
+    val index = pickApkAsset(sorted.map { it.name to it.size }, abis)
+        ?: return if (sorted.any { it.name.lowercase().endsWith(".apk") }) {
+            ReleasePick.WrongAbi
+        } else {
+            ReleasePick.NoApk
+        }
+    val asset = sorted[index]
+    return ReleasePick.Found(
+        GithubApk(
+            tag = tag,
+            assetName = asset.name,
+            size = asset.size,
+            downloadUrl = asset.downloadUrl,
+            publishedAt = publishedAt,
+            prerelease = prerelease,
+            abi = asset.abi.ifEmpty { abiOf(asset.name) },
+            assets = sorted,
+        ),
     )
 }
 

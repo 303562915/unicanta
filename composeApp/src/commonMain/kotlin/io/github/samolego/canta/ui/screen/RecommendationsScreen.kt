@@ -84,6 +84,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -296,13 +297,15 @@ fun RecommendationsScreen(
     /** Which half is showing. The list is what the bar leads here for, so it opens first. */
     var tab by rememberSaveable { mutableIntStateOf(TAB_LIST) }
 
-    // 顶栏那颗搜索胶囊：上滑时随内容收进顶栏（与帖子页同一个手感，见 PostsSection 的 headerScroll）。
-    // 收到底就只剩顶栏右上角那一颗搜索图标，点它展开并聚焦；搜索框里有字、或正在输入时锁着不收。
+    // 顶栏那颗搜索胶囊：**默认收起**，只留顶栏右上角一颗搜索图标；点它才展开输入框并聚焦。
+    // 以前是反过来（默认展开、上滑才收进顶栏），一进页面就先占掉一整行 40dp，而这一页第一眼
+    // 要看的是分类横条和条目本身。收起状态下 `searchOffset == searchRange`，展开时归零；
+    // 展开后失焦且没输入内容会自动收回那一格，不必再点一次。
     val searchFocus = remember { FocusRequester() }
     var searchFocused by remember { mutableStateOf(false) }
     var requestSearchFocus by remember { mutableStateOf(false) }
     val searchRange = with(LocalDensity.current) { 44.dp.toPx() }
-    var searchOffset by remember { mutableStateOf(0f) }
+    var searchOffset by remember { mutableStateOf(searchRange) }
     val searchProgress = (searchOffset / searchRange).coerceIn(0f, 1f)
     val headerScroll = remember(searchRange, searchFocused, query, tab) {
         object : NestedScrollConnection {
@@ -315,8 +318,8 @@ fun RecommendationsScreen(
             }
         }
     }
-    LaunchedEffect(searchFocused, query, tab) {
-        if (searchFocused || query.isNotBlank() || tab != TAB_LIST) searchOffset = 0f
+    LaunchedEffect(searchFocused, query) {
+        if (searchFocused || query.isNotBlank()) searchOffset = 0f
     }
 
     // 四格也能左右滑：点标签换一格，手指左右滑也换。`tabs` 只管手势，`tab` 仍然是"现在看的是哪一格"——
@@ -350,17 +353,6 @@ fun RecommendationsScreen(
     ScrollToTopEffect(listGridState)
     ScrollToTopEffect(listColumnState)
     ScrollToTopEffect(voteQueueState)
-    // 滑回顶部：搜索胶囊重新展开。与帖子页同一条判据（列表在第一项、且偏移为 0）。
-    LaunchedEffect(listGridState) {
-        snapshotFlow {
-            listGridState.firstVisibleItemIndex == 0 && listGridState.firstVisibleItemScrollOffset == 0
-        }.collect { atTop -> if (atTop) searchOffset = 0f }
-    }
-    LaunchedEffect(listColumnState) {
-        snapshotFlow {
-            listColumnState.firstVisibleItemIndex == 0 && listColumnState.firstVisibleItemScrollOffset == 0
-        }.collect { atTop -> if (atTop) searchOffset = 0f }
-    }
 
     // The open half: the queue of proposed apps, how the votes stand, and the form that files one.
     // 队列先从缓存摆上：有上一份时这一半立刻有内容，不再等那一趟网络。
@@ -577,7 +569,12 @@ fun RecommendationsScreen(
                                 focusRequester = searchFocus,
                                 requestFocus = requestSearchFocus,
                                 onFocusRequested = { requestSearchFocus = false },
-                                onFocusChange = { searchFocused = it },
+                                onFocusChange = { focused ->
+                                    searchFocused = focused
+                                    // 失焦且没输入内容：收回顶栏那一格，页面回到"只有分类和条目"的样子。
+                                    if (!focused && query.isBlank()) searchOffset = searchRange
+                                },
+                                onDismiss = { searchOffset = searchRange },
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -1599,6 +1596,9 @@ internal fun categoryLabel(key: String): String = when (key) {
  * 那时答案是应用名，而不是他手里的那个包名。
  *
  * [requestFocus] 是"从顶栏那颗图标展开并聚焦"那一下，用完回调 [onFocusRequested] 清掉。
+ *
+ * [onDismiss] 是右侧那颗收起按钮（只在输入框空着时出现）：这一页默认不收着输入框，展开了就得
+ * 有一个"关掉它"的出口，否则只能靠失焦——而点空白处不会让输入框失焦，键盘会一直挂着。
  */
 @Composable
 private fun CatalogSearchField(
@@ -1609,8 +1609,10 @@ private fun CatalogSearchField(
     onFocusRequested: () -> Unit,
     onFocusChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onDismiss: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val focusManager = LocalFocusManager.current
     BasicTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -1657,6 +1659,29 @@ private fun CatalogSearchField(
                                 role = Role.Button,
                                 onClickLabel = "清空搜索",
                                 onClick = { onQueryChange("") },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = scheme.onSurfaceVariant,
+                        )
+                    }
+                } else if (onDismiss != null) {
+                    // 空着的时候这颗是"收起搜索框"：清空与收起对空输入框是同一件事，不必两颗。
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = "收起搜索",
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    onDismiss()
+                                },
                             ),
                         contentAlignment = Alignment.Center,
                     ) {

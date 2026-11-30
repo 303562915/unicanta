@@ -7,11 +7,13 @@ import io.github.samolego.canta.data.recommend.AirportRatingResult
 import io.github.samolego.canta.data.recommend.AirportSubscription
 import io.github.samolego.canta.data.recommend.AirportVoteResult
 import io.github.samolego.canta.data.recommend.ApkChannel
+import io.github.samolego.canta.data.recommend.AtomRelease
 import io.github.samolego.canta.data.recommend.CheckInResult
 import io.github.samolego.canta.data.recommend.CommunityAirport
 import io.github.samolego.canta.data.recommend.CrowdAirport
 import io.github.samolego.canta.data.recommend.CrowdPledgeResult
 import io.github.samolego.canta.data.recommend.GithubApk
+import io.github.samolego.canta.data.recommend.GithubAsset
 import io.github.samolego.canta.data.recommend.GithubRelease
 import io.github.samolego.canta.data.recommend.PointLedgerEntry
 import io.github.samolego.canta.data.recommend.PointOffer
@@ -24,9 +26,13 @@ import io.github.samolego.canta.data.recommend.SuggestedApp
 import io.github.samolego.canta.data.recommend.SuggestedAppVote
 import io.github.samolego.canta.data.recommend.githubOwnerOf
 import io.github.samolego.canta.data.recommend.githubRepoOf
+import io.github.samolego.canta.data.recommend.parseExpandedAssets
 import io.github.samolego.canta.data.recommend.parseNewestWithApk
+import io.github.samolego.canta.data.recommend.parseReleaseAtom
 import io.github.samolego.canta.data.recommend.parseReleaseList
 import io.github.samolego.canta.data.recommend.parseReleases
+import io.github.samolego.canta.data.recommend.releasePickFromAssets
+import io.github.samolego.canta.data.recommend.sortGithubAssets
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.TelemetryConfig
 import io.github.samolego.canta.util.androidReleaseOf
@@ -73,13 +79,42 @@ private const val RELEASES_TIMEOUT_MS = 15_000L
 private const val GITHUB_USER_AGENT = "UniCanta"
 
 /**
+ * 网页通道的 User-Agent：`github.com` 的页面是给人看的，用浏览器式的串更稳（有些中间层会拦
+ * 非浏览器 UA 的 HTML 请求）。
+ */
+private const val GITHUB_WEB_USER_AGENT =
+    "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) UniCanta"
+
+/**
  * GitHub 直装包查一次缓存多久。
  *
  * 详情页会为同一个仓库问两遍（进页面问"最新是多少"、点下载再问一次），而匿名额度是每小时 60 次：
- * 连续翻几个条目就能打满，打满之后**所有**条目都显示"限流了"。64 秒足够挡住这一轮重复问，
- * 又不至于让刚发的版本迟迟不出现。
+ * 连续翻几个条目就能打满，打满之后**所有**条目都显示"限流了"。
+ *
+ * **10 分钟**（原 64 秒）。原因是那 60 次是**按出口 IP** 算的，不是按人：走机场的人几千个共用一个
+ * 出口，64 秒的缓存在热门节点上根本挡不住重复请求。10 分钟还是"发一版十分钟内就能看到"的量级，
+ * 对"版本里多了哪一版"这件事没有可感知的延迟。
  */
-private const val GITHUB_APK_CACHE_MILLIS = 64_000L
+private const val GITHUB_APK_CACHE_MILLIS = 600_000L
+
+/**
+ * 被 GitHub 回过一次 403/429 之后，多久之内不再打 API。
+ *
+ * 这段窗口里所有 GitHub 请求都走网页通道（`releases.atom` + `expanded_assets`，不计匿名额度）。
+ * 存在的理由：额度是按小时恢复的，不知道具体还剩多少时，连续重试只会把 60 次里的一小撮继续烧掉，
+ * 而且每一次都换来一个 403 加一句"限流了"。冷却 3 分钟是折中：够短，额度真的回来了（别人用了
+ * 一轮之后）能立刻恢复；够长，不在一分钟内把每个条目都试一遍。
+ */
+private const val GITHUB_API_COOLDOWN_MILLIS = 180_000L
+
+/**
+ * 网页通道一次最多探几条 release 的资产清单。
+ *
+ * 每条要单独请求一次 `expanded_assets/{tag}`，探太多就把"省 API 额度"换成"发一堆网页请求"。
+ * 5 条足够覆盖"最新几条里总有一条挂着 APK"的常见形状；都不挂包时，剩下的结论本来就是
+ * 「这个项目没有可直装的包」，多探也没有用。
+ */
+private const val GITHUB_WEB_LOOKUPS = 5
 
 /**
  * 离线快照的默认地址（两份）：`db-backup.yml` 每天导出的 `site/db/plans.json`。
@@ -673,6 +708,14 @@ class PlanRepository(
      * key 里不放通道：这一趟要的就是全部通道一次列全。
      */
     private val githubReleasesCache = mutableMapOf<String, Pair<Long, List<GithubRelease>>>()
+
+    /**
+     * 上一次被 GitHub 回 403/429 的时刻 + [GITHUB_API_COOLDOWN_MILLIS]；在此之前不再打 API。
+     *
+     * 只有一个数、没有按仓库分开：额度是按**出口 IP** 算的，一个仓库撞限流就说明这个 IP 已经被
+     * 别人用完了，换下一个仓库去问只会同样被回 403——而每一次 403 都是一次真实请求。
+     */
+    private var githubApiBlockedUntil = 0L
 
     /** What one call to the backend came back as. */
     private sealed interface Call {
@@ -2243,6 +2286,11 @@ class PlanRepository(
         //    `prerelease = false` 就会踩这个坑，热门仓库的正式版能被挤出前 N 条。
         //  - 开发版反过来，列表里筛 `prerelease = true`，取最新的那条。
         val base = "https://api.github.com/repos/$owner/$repo/releases"
+        // 冷却窗口里一律不打 API：上一次 403/429 已经证明这个出口 IP 的额度被用完了，再问只是
+        // 用同一本账上的次数换回同一个 403。网页通道答得出"哪一版、哪个包、下载地址"，够下载了。
+        if (currentTimeMillis() < githubApiBlockedUntil) {
+            return answerFromWeb(owner, repo, channel, abis, cacheKey)
+        }
         val answer = fetchGithub(
             when (channel) {
                 ApkChannel.STABLE -> "$base/latest"
@@ -2278,8 +2326,8 @@ class PlanRepository(
                     // 列表也 404：这个仓库一条 release 都没有。
                     404 -> ReleasePick.NoRelease
                     403, 429 -> {
-                        lastError = "GitHub 限流了（匿名每小时 60 次），过几分钟再试"
-                        return null
+                        githubApiBlockedUntil = currentTimeMillis() + GITHUB_API_COOLDOWN_MILLIS
+                        return answerFromWeb(owner, repo, channel, abis, cacheKey)
                     }
                     else -> {
                         lastError = "GitHub 回了 HTTP ${list.first}"
@@ -2293,8 +2341,10 @@ class PlanRepository(
                 return null
             }
             status == 403 || status == 429 -> {
-                lastError = "GitHub 限流了（匿名每小时 60 次），过几分钟再试"
-                return null
+                // 匿名额度（按出口 IP，每小时 60 次）被别人用完了：不动声色地改走网页通道，
+                // 用户要的是"能装"，不是"知道哪条通道被限流了"。
+                githubApiBlockedUntil = currentTimeMillis() + GITHUB_API_COOLDOWN_MILLIS
+                return answerFromWeb(owner, repo, channel, abis, cacheKey)
             }
             else -> {
                 lastError = "GitHub 回了 HTTP $status"
@@ -2326,11 +2376,7 @@ class PlanRepository(
                 null
             }
         }
-        githubApkCache[cacheKey] = now to resolved
-        // 缓存不无限长：条目就那么多，超过 64 条时先把过期的清掉（过期的本来也不会命中）。
-        if (githubApkCache.size > 64) {
-            githubApkCache.entries.removeAll { (_, v) -> now - v.first >= GITHUB_APK_CACHE_MILLIS }
-        }
+        rememberApk(cacheKey, resolved)
         return resolved
     }
 
@@ -2369,6 +2415,10 @@ class PlanRepository(
             if (now - at < GITHUB_APK_CACHE_MILLIS) return cached
         }
 
+        // 冷却窗口里不打 API，直接读网页（理由见 [githubApiBlockedUntil]）。
+        if (currentTimeMillis() < githubApiBlockedUntil) {
+            return releasesFromWeb(owner, repo, abis, cacheKey)
+        }
         val answer = fetchGithub("https://api.github.com/repos/$owner/$repo/releases?per_page=20")
         // 一句都没答上：没网、超时、被代理吞掉。与 [githubApk] 同一种处理，并且必须把
         // lastError 一起写上——详情页只看 lastError，只置标志位会让"没网"显示成"这个项目没有版本"。
@@ -2381,8 +2431,8 @@ class PlanRepository(
         val rows = when {
             status in 200..299 -> parseReleaseList(text, abis)
             status == 403 || status == 429 -> {
-                lastError = "GitHub 限流了（匿名每小时 60 次），过几分钟再试"
-                return null
+                githubApiBlockedUntil = currentTimeMillis() + GITHUB_API_COOLDOWN_MILLIS
+                return releasesFromWeb(owner, repo, abis, cacheKey)
             }
             status == 404 -> {
                 lastError = "这个仓库在 GitHub 上查不到（可能已改名）"
@@ -2393,12 +2443,8 @@ class PlanRepository(
                 return null
             }
         }
-        // 失败不进缓存（表里存不下 null）：下一轮该再问一次，而不是把"限流了"钉在页面上 64 秒。
-        githubReleasesCache[cacheKey] = now to rows
-        // 与 [githubApkCache] 同一套清理：条目就那么多，超过 64 条时先扔掉已经过期的。
-        if (githubReleasesCache.size > 64) {
-            githubReleasesCache.entries.removeAll { (_, v) -> now - v.first >= GITHUB_APK_CACHE_MILLIS }
-        }
+        // 失败不进缓存（表里存不下 null）：下一轮该再问一次，而不是把"限流了"钉在页面上。
+        rememberReleases(cacheKey, rows)
         return rows
     }
 
@@ -2428,6 +2474,182 @@ class PlanRepository(
             response.status.value to response.bodyAsText()
         }
     }.getOrNull()
+
+    // ---------------------------------------------------------------- GitHub 网页通道（限流兜底）
+
+    /**
+     * 一趟 `github.com` 的网页请求；200 之外的什么都不算答上（null）。
+     *
+     * 与 [fetchGithub] 的区别只有两处：Accept 是 HTML / atom 而不是 GitHub 的 JSON 媒体类型，
+     * User-Agent 换成浏览器式的（[GITHUB_WEB_USER_AGENT]）。**这一趟不消耗匿名 API 额度**——
+     * 额度那本账只记 `api.github.com`，网页是普通 HTTP 请求。
+     */
+    private suspend fun fetchWebText(url: String): String? = runCatching {
+        withTimeoutOrNull(RELEASES_TIMEOUT_MS) {
+            val response = client.get(url) {
+                header(HttpHeaders.UserAgent, GITHUB_WEB_USER_AGENT)
+                header(HttpHeaders.Accept, "text/html,application/xhtml+xml,application/atom+xml")
+            }
+            if (response.status.value in 200..299) response.bodyAsText() else null
+        }
+    }.getOrNull()
+
+    /** 这个仓库的 tag 列表（来自 `releases.atom`，新在前）；null = 连网页都没答上。 */
+    private suspend fun webAtom(owner: String, repo: String): List<AtomRelease>? =
+        fetchWebText("https://github.com/$owner/$repo/releases.atom")?.let(::parseReleaseAtom)
+
+    /** 这个 tag 挂的资产（来自 `expanded_assets` 片段）；null = 那一段没拿到。 */
+    private suspend fun webAssets(
+        owner: String,
+        repo: String,
+        tag: String,
+        abis: List<String>,
+    ): List<GithubAsset>? =
+        fetchWebText("https://github.com/$owner/$repo/releases/expanded_assets/${encodeTagPath(tag)}")
+            ?.let { parseExpandedAssets(it, abis) }
+
+    /**
+     * 网页通道的「按通道挑一个包」：与 API 那条路同一个结论类型，也给同一个 [lastError] 文案。
+     *
+     * 通道的偏好靠**排序**而不是筛选：atom 里没有真的 `prerelease` 字段（只有
+     * [looksLikePrerelease] 的猜测），硬筛会把猜错的那一版整个丢掉；排到后面去则不影响
+     * "这条通道没有包时退而求其次"——那正是 API 那条路在 404 之后做的事。
+     */
+    private suspend fun pickFromWeb(
+        owner: String,
+        repo: String,
+        channel: ApkChannel,
+        abis: List<String>,
+    ): ReleasePick? {
+        val entries = webAtom(owner, repo) ?: return null
+        if (entries.isEmpty()) return ReleasePick.NoRelease
+        val preferred = when (channel) {
+            ApkChannel.STABLE -> entries.filter { !it.prerelease } + entries.filter { it.prerelease }
+            ApkChannel.DEVELOPMENT -> entries.filter { it.prerelease } + entries.filter { !it.prerelease }
+        }
+        var sawApk = false
+        for (entry in preferred.take(GITHUB_WEB_LOOKUPS)) {
+            val assets = webAssets(owner, repo, entry.tag, abis) ?: continue
+            // 网页通道解析完只留能装的 APK（见 parseExpandedAssets）：非空就说明这条挂了包，
+            // 挑不出可装的只能是架构不对——这正是 [ReleasePick.WrongAbi] 与 NoApk 的分界。
+            if (assets.isEmpty()) continue
+            sawApk = true
+            val pick = releasePickFromAssets(entry.tag, entry.updatedAt, entry.prerelease, assets, abis)
+            if (pick is ReleasePick.Found) return pick
+        }
+        return if (sawApk) ReleasePick.WrongAbi else ReleasePick.NoApk
+    }
+
+    /** [githubApk] 的限流分支：走网页通道，写完 [lastError] 与缓存后返回。 */
+    private suspend fun answerFromWeb(
+        owner: String,
+        repo: String,
+        channel: ApkChannel,
+        abis: List<String>,
+        cacheKey: String,
+    ): GithubApk? {
+        // 网页通道**根本没答上**（断网 / 超时 / 被代理吞掉）时直接返回、不进缓存：
+        // 那不是"这个项目没有包"，缓存它等于把一次瞬时网络故障钉死 10 分钟，而 [lastError]
+        // 又会被下一次 [markAnswered] 清掉——页面于是显示成"没有可直装的 APK"。
+        val pick = pickFromWeb(owner, repo, channel, abis) ?: run {
+            lastError = "GitHub 限流了（匿名每小时 60 次），网页通道也没答上，过几分钟再试"
+            return null
+        }
+        val resolved = when (pick) {
+            is ReleasePick.Found -> pick.apk
+            ReleasePick.NoRelease -> {
+                lastError = when (channel) {
+                    ApkChannel.STABLE -> "这个项目没有正式版，也没有挂着 APK 的预发布版"
+                    ApkChannel.DEVELOPMENT -> "这个项目还没有预发布版（开发版）"
+                }
+                null
+            }
+            ReleasePick.NoApk -> {
+                lastError = "这个 release 没挂 APK 附件，只发了源码或校验文件"
+                null
+            }
+            ReleasePick.WrongAbi -> {
+                lastError = "这个 release 的 APK 都不适配这台设备的架构"
+                null
+            }
+            ReleasePick.BadAnswer -> {
+                lastError = "GitHub 的网页回答认不出来"
+                null
+            }
+        }
+        rememberApk(cacheKey, resolved)
+        return resolved
+    }
+
+    /**
+     * [githubReleases] 的限流分支：atom 给 tag、`expanded_assets` 给资产，拼出同样的版本列表。
+     *
+     * 两块内容是网页通道拿不到的，这里按"少说"处理：[GithubRelease.summary] 空串（正文在
+     * Release 页上，折叠的那一两行宁可空着也不编），[GithubRelease.imageUrls] 空表。
+     */
+    private suspend fun releasesFromWeb(
+        owner: String,
+        repo: String,
+        abis: List<String>,
+        cacheKey: String,
+    ): List<GithubRelease>? {
+        val entries = webAtom(owner, repo)
+        if (entries == null) {
+            lastError = "GitHub 限流了（匿名每小时 60 次），网页通道也没答上，过几分钟再试"
+            return null
+        }
+        val rows = entries.take(GITHUB_WEB_LOOKUPS).map { entry ->
+            val assets = webAssets(owner, repo, entry.tag, abis).orEmpty()
+            GithubRelease(
+                tag = entry.tag,
+                title = entry.title,
+                prerelease = entry.prerelease,
+                publishedAt = entry.updatedAt,
+                assets = sortGithubAssets(assets, abis),
+                imageUrls = emptyList(),
+                summary = "",
+            )
+        }
+        rememberReleases(cacheKey, rows)
+        return rows
+    }
+
+    private fun rememberApk(cacheKey: String, apk: GithubApk?) {
+        val now = currentTimeMillis()
+        githubApkCache[cacheKey] = now to apk
+        // 缓存不无限长：条目就那么多，超过 64 条时先把过期的清掉（过期的本来也不会命中）。
+        if (githubApkCache.size > 64) {
+            githubApkCache.entries.removeAll { (_, v) -> now - v.first >= GITHUB_APK_CACHE_MILLIS }
+        }
+    }
+
+    private fun rememberReleases(cacheKey: String, rows: List<GithubRelease>) {
+        val now = currentTimeMillis()
+        githubReleasesCache[cacheKey] = now to rows
+        if (githubReleasesCache.size > 64) {
+            githubReleasesCache.entries.removeAll { (_, v) -> now - v.first >= GITHUB_APK_CACHE_MILLIS }
+        }
+    }
+
+    /**
+     * tag 放进 URL 路径时的转义：`v1.2.3` 原样，`feature/x` → `feature%2Fx`，空格 → `%20`。
+     *
+     * 手写而不是借 ktor 的路径编码：这里只认一条规则——非 unreserved 一律按字节转义。ktor 的
+     * `encodeURLPath` / `encodeURLPathPart` 对 `/` 的处理正好相反，选错一个就把 tag 里的斜杠变成
+     * 路径分隔符，`expanded_assets/{tag}` 于是 404。
+     */
+    private fun encodeTagPath(tag: String): String = buildString {
+        for (byte in tag.encodeToByteArray()) {
+            val code = byte.toInt() and 0xFF
+            val ch = code.toChar()
+            if (code < 0x80 && (ch.isLetterOrDigit() || ch == '-' || ch == '.' || ch == '_' || ch == '~')) {
+                append(ch)
+            } else {
+                append('%')
+                append(code.toString(16).uppercase().padStart(2, '0'))
+            }
+        }
+    }
 
     // ---------------------------------------------------------------- 机场（订阅分享 + 投票 + 打分）
 
