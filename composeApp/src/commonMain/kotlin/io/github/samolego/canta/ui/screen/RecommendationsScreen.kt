@@ -1524,14 +1524,15 @@ private fun CatalogSearchPill(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp * (1f - morph))
+            // 行高就是胶囊高度：紧贴顶栏（那下面只有它自己的 4dp 留白），不多垫一层。
+            .height(40.dp * (1f - morph))
             .clipToBounds(),
         verticalArrangement = Arrangement.Center,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 76.dp, top = 4.dp),
+                .padding(start = 16.dp, end = 76.dp),
             horizontalArrangement = Arrangement.End,
         ) {
             BasicTextField(
