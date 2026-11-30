@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,6 +65,7 @@ import io.github.samolego.canta.data.community.FIRST_REPLY_BATCH
 import io.github.samolego.canta.data.community.NEXT_REPLY_BATCH
 import io.github.samolego.canta.data.community.PlanComment
 import io.github.samolego.canta.data.community.PlanRepository
+import io.github.samolego.canta.data.community.SocialRepository
 import io.github.samolego.canta.data.community.inOrder
 import io.github.samolego.canta.data.community.recommendCommentTarget
 import io.github.samolego.canta.data.community.threads
@@ -149,6 +151,7 @@ import io.github.samolego.canta.generated.resources.recommend_uninstall_short
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CommentComposer
 import io.github.samolego.canta.ui.component.CommentOrderRow
+import io.github.samolego.canta.ui.component.PickConversationDialog
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.commentThreads
@@ -303,6 +306,13 @@ fun RecommendDetailScreen(
     /** 名字与头像设过了没有：没设过这条线程收不了评论（见 [IdentitySetup]）。 */
     setupGate: IdentitySetup = IdentitySetup.UNSET,
     /**
+     * 聊天后端：有它顶栏才有「分享」——发给私聊 / 群，或者把链接复制走。
+     *
+     * 用 [SocialRepository] 而不是 [PlanRepository]：消息那条路（会话列表、发消息）在社交后端上，
+     * 方案后端没有发送口。null 时分享按钮整个不画，而不是画一颗点了没反应的按钮。
+     */
+    social: SocialRepository? = null,
+    /**
      * 按应用名在本机找一个包名（轻量兜底）。
      *
      * 目录里大多数条目登记了 `applicationId`，直接 `getPackageInfo` 就能回答"装没装"；少数条目
@@ -347,6 +357,8 @@ fun RecommendDetailScreen(
     var submitFailed by remember(source, key) { mutableStateOf(false) }
     var sendError by remember(source, key) { mutableStateOf<String?>(null) }
     var pickerOpen by remember { mutableStateOf(false) }
+    /** 分享面板（选会话 / 复制链接）开着没有。 */
+    var sharing by remember(source, key) { mutableStateOf(false) }
 
     LaunchedEffect(source, key, me) {
         loading = true
@@ -546,6 +558,15 @@ fun RecommendDetailScreen(
                 title = entry?.name.orEmpty().ifBlank { stringResource(Res.string.recommend_detail_title) },
                 onNavigateBack = onNavigateBack,
                 actions = {
+                    // 分享：发给私聊 / 群，或者把链接复制走。后端接上了、条目也读到了才画。
+                    if (social != null && entry != null) {
+                        IconButton(onClick = { sharing = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "分享",
+                            )
+                        }
+                    }
                     // 「在浏览器打开」搬到顶栏右上角（用户要求）：它是这一页的次要出口，不该压在评论区
                     // 上面；闭源条目（Via 那种）更是**只有**这一个出口，正文里不再摆按钮。
                     if (browserUrl.isNotBlank()) {
@@ -741,6 +762,36 @@ fun RecommendDetailScreen(
                     }
                 }
             }
+        }
+    }
+
+    // 分享：一次点击里两个出口——发给某个私聊 / 群，或者直接把链接复制走。
+    // 文本用「名字 + 一句介绍 + 链接」：收到的人不装本应用也点得开。
+    if (sharing && social != null) {
+        val shared = entry
+        if (shared != null) {
+            val note = shared.summary.trim()
+            val text = buildString {
+                append(shared.name)
+                if (note.isNotEmpty()) append('\n').append(note)
+                append('\n').append(shared.url)
+            }
+            PickConversationDialog(
+                repository = social,
+                owner = me,
+                title = "分享",
+                preview = text,
+                doneHint = "已分享",
+                extraAction = {
+                    TextButton(onClick = {
+                        platform.copyToClipboard(text)
+                        platform.showMessage("链接已复制")
+                        sharing = false
+                    }) { Text("复制链接") }
+                },
+                onPick = { target -> social.sendMessage(me, target.id, text) != null },
+                onDismiss = { sharing = false },
+            )
         }
     }
 }

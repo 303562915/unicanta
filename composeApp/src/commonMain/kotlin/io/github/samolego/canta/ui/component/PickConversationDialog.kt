@@ -79,6 +79,13 @@ fun PickConversationDialog(
     preview: String,
     /** 成功那一下说什么（「已转发」「已分享」「已发送」）。 */
     doneHint: String = "已发送",
+    /**
+     * 按钮栏里那颗额外动作，比如「复制链接」。
+     *
+     * 为什么挂在按钮栏而不是自己再开一层弹窗：分享一个东西时"发给谁"和"直接复制走"是同一个决定的
+     * 两个出口，放进一次点击里，人不用先选"想怎么分享"。
+     */
+    extraAction: (@Composable () -> Unit)? = null,
     onPick: suspend (Conversation) -> Boolean,
     onDismiss: () -> Unit,
 ) {
@@ -133,6 +140,7 @@ fun PickConversationDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = title,
         buttons = {
+            extraAction?.invoke()
             TextButton(onClick = onDismiss) { Text("取消") }
         },
     ) {

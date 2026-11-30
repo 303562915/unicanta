@@ -1239,6 +1239,8 @@ private fun CantaNavigation(
                     key = detailKey,
                     platform = platform,
                     repository = communityRepository,
+                    // 分享（私聊 / 群 / 复制链接）走社交后端：消息那条路在 SocialRepository 上。
+                    social = socialRepository,
                     // 与推荐页同一份"这台手机装着什么"：详情页里"能替换哪些包"要据此过滤。
                     installedPackages = appListViewModel.apps.map { it.packageName }.toSet(),
                     author = detailAuthor,
