@@ -62,6 +62,9 @@ fun CantaTopBar(
     appListViewModel: AppListViewModel,
     /** 选完分类的出口：列表页用它把「已停用」那一类翻到已停用页去。 */
     onPickFilter: (Filter) -> Unit = {},
+    /** 列表行上「可卸 / 可停」那两枚标记开着没有；开关就在右上角那个菜单里。 */
+    capabilityBadgesOn: Boolean = false,
+    onToggleCapabilityBadges: () -> Unit = {},
 ) {
     var showMoreOptionsMenu by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
@@ -109,6 +112,8 @@ fun CantaTopBar(
                 showBadgeInfoDialog = openBadgesInfoDialog,
                 navigateToPage = navigateToPage,
                 onDismiss = { showMoreOptionsMenu = false },
+                capabilityBadgesOn = capabilityBadgesOn,
+                onToggleCapabilityBadges = onToggleCapabilityBadges,
             )
         },
     )

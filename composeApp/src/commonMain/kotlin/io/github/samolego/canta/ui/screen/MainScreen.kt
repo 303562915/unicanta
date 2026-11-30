@@ -111,6 +111,8 @@ fun MainScreen(
     // reboot, and whether a tap on a row opens the app page instead of reversing it.
     val clearRecordsAfterBoot by settingsViewModel.clearRecordsAfterBoot.collectAsStateWithLifecycle()
     val recordTapOpensDetail by settingsViewModel.recordTapOpensDetail.collectAsStateWithLifecycle()
+    // 列表行上「可卸 / 可停」那两枚标记：出厂关，开关在右上角菜单里（见 CantaTopBar）。
+    val showCapabilityBadges by settingsViewModel.showCapabilityBadges.collectAsStateWithLifecycle()
 
     // Pager state is hoisted to CantaNavigation so a page opened elsewhere knows the tab.
     val currentTab = AppsTab.entries[pagerState.currentPage]
@@ -148,6 +150,11 @@ fun MainScreen(
                     if (pagerState.currentPage != page) {
                         reverseScope.launch { pagerState.animateScrollToPage(page) }
                     }
+                },
+                // 「可卸 / 可停」两枚标记的开关：出厂关，就在右上角菜单里、日志上面那一行。
+                capabilityBadgesOn = showCapabilityBadges,
+                onToggleCapabilityBadges = {
+                    settingsViewModel.saveShowCapabilityBadges(!showCapabilityBadges)
                 },
             )
         },
@@ -269,6 +276,8 @@ fun MainScreen(
                             repository = repository,
                             author = author,
                             authorId = authorId,
+                            // 「可卸 / 可停」标记：出厂不画，菜单里打开才画。
+                            showCapabilityBadges = showCapabilityBadges,
                         )
                     }
                 }

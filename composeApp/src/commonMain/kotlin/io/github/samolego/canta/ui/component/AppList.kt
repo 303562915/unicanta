@@ -112,6 +112,13 @@ fun AppList(
     author: String = "",
     /** 身份号：上报的票记在它名下，一人一包一票靠它。 */
     authorId: String = "",
+    /**
+     * 每行要不要标出「可卸 / 可停」（见 [capabilityOf]）。
+     *
+     * **出厂关**：那是诊断信息，一屏十一行、每行两枚彩块，第一次装的人会当成状态告警。开关在
+     * 应用页右上角那个菜单里，跟「日志」挨着（`MoreOptionsMenu`）。
+     */
+    showCapabilityBadges: Boolean = false,
 ) {
     var showAppDialog by remember { mutableStateOf<AppInfo?>(null) }
 
@@ -367,8 +374,9 @@ fun AppList(
                             },
                             onOpen = { openApp(appInfo) },
                             // 只在「已安装」这一格说这件事：另外两格做的是恢复 / 启用，拿卸载与
-                            // 停用的判断贴在那两行上只会说错话。
-                            capability = if (appType == AppsType.INSTALLED) {
+                            // 停用的判断贴在那两行上只会说错话。而且出厂不画——要它的人在菜单里
+                            // 打开那一条（见 [showCapabilityBadges]）。
+                            capability = if (appType == AppsType.INSTALLED && showCapabilityBadges) {
                                 capabilityOf(appInfo, deviceRom, privilege)
                             } else {
                                 null

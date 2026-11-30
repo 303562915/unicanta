@@ -326,6 +326,8 @@ class CantaSettings(storage: AppBlobStorage) {
     val appTapOpensDialogFlow: Flow<Boolean> = field { it.appTapOpensDialog }
     /** The boot the records check last ran on; see [AppSettingsProto.recordsBootId]. */
     val recordsBootIdFlow = field { it.recordsBootId }
+    /** 应用列表每一行要不要标「可卸 / 可停」；出厂关，见 [AppSettingsProto.showCapabilityBadges]。 */
+    val showCapabilityBadgesFlow = field { it.showCapabilityBadges }
     /** The vote queue as this install last saw it; see [AppSettingsProto.votesSeen]. */
     val votesSeenFlow: Flow<String> = field { it.votesSeen }
     val onboardingVersionFlow = field { it.onboardingVersion }
@@ -559,6 +561,8 @@ class CantaSettings(storage: AppBlobStorage) {
     /** 列表里点一个包：弹小窗（`true`）或直接进详情页（`false`，出厂）。 */
     suspend fun setAppTapOpensDialog(showsDialog: Boolean) = update { it.copy(appTapOpensDialog = showsDialog) }
     suspend fun setRecordsBootId(bootId: String) = update { it.copy(recordsBootId = bootId) }
+    /** 应用列表要不要标出「可卸 / 可停」；见 [AppSettingsProto.showCapabilityBadges]。 */
+    suspend fun setShowCapabilityBadges(show: Boolean) = update { it.copy(showCapabilityBadges = show) }
 
     suspend fun setVotesSeen(fingerprint: String) = update { it.copy(votesSeen = fingerprint) }
     suspend fun setOnboardingVersion(version: Int) = update { it.copy(onboardingVersion = version) }

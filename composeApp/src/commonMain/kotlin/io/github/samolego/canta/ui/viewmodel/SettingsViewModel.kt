@@ -148,6 +148,12 @@ class SettingsViewModel(
     val clearRecordsAfterBoot = settingsStore.clearRecordsAfterBootFlow.state(false)
 
     /**
+     * 应用列表每一行要不要标「可卸 / 可停」（见 `PackageCapability`）。**出厂关**，
+     * 开关在应用页右上角那个菜单里，跟「日志」挨着。
+     */
+    val showCapabilityBadges = settingsStore.showCapabilityBadgesFlow.state(false)
+
+    /**
      * 记录页里点一行是进详情页（`true`）还是直接反向操作（`false`，出厂）；
      * 见 `AppSettingsProto.recordTapOpensDetail`。
      */
@@ -360,6 +366,8 @@ class SettingsViewModel(
     fun saveRecommendationsListMode(list: Boolean) = save { setRecommendationsListMode(list) }
     fun saveShowDevicePhoto(show: Boolean) = save { setShowDevicePhoto(show) }
     fun saveClearRecordsAfterBoot(clear: Boolean) = save { setClearRecordsAfterBoot(clear) }
+    /** 应用列表要不要标「可卸 / 可停」；出厂关，开关在应用页右上角那个菜单里。 */
+    fun saveShowCapabilityBadges(show: Boolean) = save { setShowCapabilityBadges(show) }
     /** 记录页里点一行：进详情页（`true`）或直接恢复 / 卸载（`false`，出厂）。 */
     fun saveRecordTapOpensDetail(detail: Boolean) = save { setRecordTapOpensDetail(detail) }
     /** 列表里点一个包：弹小窗（`true`）或直接进详情页（`false`，出厂）。 */

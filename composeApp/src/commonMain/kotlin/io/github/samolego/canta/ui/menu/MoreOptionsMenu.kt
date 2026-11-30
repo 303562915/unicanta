@@ -1,8 +1,11 @@
 package io.github.samolego.canta.ui.menu
 
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -16,8 +19,12 @@ import io.github.samolego.canta.ui.navigation.Screen
 /**
  * 应用页右上角那个「更多」。
  *
- * 只留两样：标记说明与日志。**设置与预设都已撤掉**——它们各自有正经入口（设置从底栏「我的」
- * 进，预设从设置页进），放在这个下拉里等于同一页两处门。之前的「我的」也是同一个理由撤的。
+ * 三样：标记说明、日志、「可卸/可停」标记的开关。**设置与预设都已撤掉**——它们各自有正经入口
+ * （设置从底栏「我的」进，预设从设置页进），放在这个下拉里等于同一页两处门。之前的「我的」也是
+ * 同一个理由撤的。
+ *
+ * 那个开关留在这一格，是因为它管的就是这一页的列表：谁在列表上想看清"这台机器拿这个包有没有
+ * 办法"，手就在这一格，不必为此跳去设置。出厂关着——见 [io.github.samolego.canta.data.proto.AppSettingsProto.showCapabilityBadges]。
  */
 @Composable
 fun MoreOptionsMenu(
@@ -25,6 +32,9 @@ fun MoreOptionsMenu(
         showBadgeInfoDialog: () -> Unit,
         navigateToPage: (route: String) -> Unit,
         onDismiss: () -> Unit,
+        /** 「可卸 / 可停」那两枚标记现在开着没有：开着的菜单项右边打勾。 */
+        capabilityBadgesOn: Boolean = false,
+        onToggleCapabilityBadges: () -> Unit = {},
 ) {
 
     DropdownMenu(
@@ -37,6 +47,22 @@ fun MoreOptionsMenu(
                 text = { Text(stringResource(Res.string.badge_info)) },
                 onClick = {
                     showBadgeInfoDialog()
+                    onDismiss()
+                }
+        )
+
+        // 「可卸 / 可停」标记：一个开关项，选中就带一枚勾。点完就关菜单——它管的是背后的列表，
+        // 关上才看得见列表变成什么样。
+        val check: (@Composable () -> Unit)? = if (capabilityBadgesOn) {
+            { Icon(Icons.Default.Check, contentDescription = null) }
+        } else {
+            null
+        }
+        DropdownMenuItem(
+                text = { Text("可卸 / 可停标记") },
+                trailingIcon = check,
+                onClick = {
+                    onToggleCapabilityBadges()
                     onDismiss()
                 }
         )

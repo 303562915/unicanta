@@ -401,6 +401,14 @@ data class AppSettingsProto(
      * 存的是"开关"而不是音量：这里没有一个可以调的音量，是一声固定轻度的提示。
      */
     @ProtoNumber(62) val likeSound: Boolean = false,
+    /**
+     * 应用列表里要不要每一行标出「可卸 / 可停」这两枚标记。**出厂关**。
+     *
+     * 关着的理由：这两枚是诊断信息，不是每个人每次都要读的东西——一屏十一行、每行两枚彩块，
+     * 第一次装的人会以为那是什么状态告警。想知道"这个包在这台机器上动不动得了"的人，在菜单里
+     * 打开一次就够，那个选择留在这台手机上。
+     */
+    @ProtoNumber(63) val showCapabilityBadges: Boolean = false,
 )
 
 /**
