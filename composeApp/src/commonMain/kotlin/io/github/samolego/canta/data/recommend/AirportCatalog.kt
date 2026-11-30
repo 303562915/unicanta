@@ -128,3 +128,38 @@ internal fun money(value: Double): String {
         else -> "$whole.${rest.toString().padStart(2, '0')}"
     }
 }
+
+/**
+ * 名字归一，用来把社区条目和价目条目对成同一条。
+ *
+ * 两边的写法常差一点点：`FlowerCloud 花云` 与 `FlowerCloud`、`一分机场` 与 `一分`、
+ * `Kuromis 库洛米机场` 与 `Kuromis`。只按完全相同匹配会大面积对不上，详情页就看不到价格。
+ *
+ * 所以：小写、去掉空格与标点、**再去掉结尾那几个通用词**（机场 / VPN / 加速器 / 云 / 网络 /
+ * 网络加速器 / telecom / network）——只用于匹配，显示的名字一个字都不改。
+ */
+internal fun normalizeAirportName(name: String): String {
+    var text = name.lowercase()
+        .replace(" ", "")
+        .replace("\u3000", "")
+        .replace("　", "")
+        .replace("（", "")
+        .replace("）", "")
+        .replace("(", "")
+        .replace(")", "")
+    // 反复剥：有些名字是「XX 云机场」这种两层后缀。
+    val suffixes = listOf(
+        "网络加速器", "加速器", "机场", "vpn", "telecom", "network", "云",
+    )
+    var changed = true
+    while (changed) {
+        changed = false
+        for (suffix in suffixes) {
+            if (text.length > suffix.length && text.endsWith(suffix)) {
+                text = text.removeSuffix(suffix)
+                changed = true
+            }
+        }
+    }
+    return text
+}

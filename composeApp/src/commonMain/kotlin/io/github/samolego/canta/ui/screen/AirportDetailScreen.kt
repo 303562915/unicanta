@@ -45,6 +45,8 @@ import io.github.samolego.canta.data.community.inOrder
 import io.github.samolego.canta.data.community.threads
 import io.github.samolego.canta.data.community.updatedComment
 import io.github.samolego.canta.data.recommend.AirportCatalog
+import io.github.samolego.canta.data.recommend.money
+import io.github.samolego.canta.data.recommend.normalizeAirportName
 import io.github.samolego.canta.data.recommend.CatalogAirport
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.airport_comment_empty
@@ -194,8 +196,9 @@ fun AirportDetailScreen(
     // 价目：按名字对一条，用来补详情里空着的那几格。读不到就只是没有补充，不当错误。
     LaunchedEffect(entry?.name) {
         val name = entry?.name ?: return@LaunchedEffect
+        val wanted = normalizeAirportName(name)
         priceEntry = AirportCatalog.bundled().entries
-            .firstOrNull { it.name.equals(name, ignoreCase = true) }
+            .firstOrNull { normalizeAirportName(it.name) == wanted }
     }
 
     LaunchedEffect(airportId, who, reloadKey) {
@@ -583,6 +586,35 @@ fun AirportDetailScreen(
                             }
                         }
 
+                        // 参考价目：社区那份 detail 多数是空的，价目那份按名字对上了就整条摆出来，
+                        // 标一句"参考"——它来自整理好的目录，不是发帖人填的。
+                        val pricedRow = priced
+                        if (pricedRow != null) {
+                            item(key = "catalog-price") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
+                                        .padding(horizontal = 11.dp, vertical = 9.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Text(
+                                        text = "参考价目",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = scheme.primary,
+                                    )
+                                    CatalogRow("参考金额", "¥${money(pricedRow.price)}")
+                                    CatalogRow("付费周期", pricedRow.periodLabel)
+                                    pricedRow.cnyPerMonth?.let { CatalogRow("折合月价", "≈ ¥${money(it)} / 月") }
+                                    CatalogRow("套餐流量", pricedRow.trafficLabel.ifEmpty { "未标注" })
+                                    CatalogRow("速度上限", pricedRow.speed.ifBlank { "未标注" })
+                                    CatalogRow("设备数", pricedRow.devices.ifBlank { "未标注" })
+                                }
+                            }
+                        }
+
                         if (loaded.summary.isNotBlank() || loaded.detail.note.isNotBlank()) {
                             item(key = "intro") {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -827,5 +859,25 @@ fun AirportDetailScreen(
                 }
             }
         }
+    }
+}
+
+/** 「参考价目」那一块里的一行：左边名字，右边值（与上面参数格同一副样子）。 */
+@Composable
+private fun CatalogRow(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(FieldLabelWidth),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
     }
 }

@@ -5,6 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,8 +60,6 @@ import io.github.samolego.canta.generated.resources.recommend_airport_vote_empty
 import io.github.samolego.canta.generated.resources.recommend_airport_vote_foot
 import io.github.samolego.canta.generated.resources.recommend_tab_airport
 import io.github.samolego.canta.generated.resources.recommend_tab_airport_vote
-import io.github.samolego.canta.ui.component.CantaDialog
-import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -896,9 +897,9 @@ internal fun AirportVotePill(
     }
 }
 
-/** 货架上的一件商品：标题、价格、库存，和兑换按钮。 */
+/** 「分享一个机场」的表单：铺在底部弹层里（调用方包一层 `ModalBottomSheet`）。 */
 @Composable
-internal fun AirportComposerDialog(
+internal fun AirportComposerSheet(
     submitting: Boolean,
     error: String?,
     onDismiss: () -> Unit,
@@ -915,27 +916,20 @@ internal fun AirportComposerDialog(
 
     val canSend = name.trim().isNotEmpty() && !submitting && setupGate.ready
 
-    CantaDialog(
-        onDismissRequest = onDismiss,
-        title = "分享一个机场",
-        widthFraction = WIDE_DIALOG_WIDTH,
-        scrollable = true,
-        buttons = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-            Button(
-                enabled = canSend,
-                onClick = {
-                    onSubmit(
-                        name.trim(),
-                        AirportKinds[kindIndex].first,
-                        url.trim(),
-                        subscribeUrl.trim(),
-                        summary.trim(),
-                    )
-                },
-            ) { Text(if (submitting) "正在提交…" else "提交") }
-        },
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Text(
+            text = "分享一个机场",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSurface,
+        )
         // 差哪一步先摆出来：藏在灰按钮里没人看得懂。
         if (!setupGate.ready) {
             Text(
@@ -1000,8 +994,26 @@ internal fun AirportComposerDialog(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         )
         if (error != null) {
-            Spacer(modifier = Modifier.height(6.dp))
             Text(text = error, style = MaterialTheme.typography.labelSmall, color = scheme.error)
         }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        ) {
+            TextButton(onClick = onDismiss, enabled = !submitting) { Text("取消") }
+            Button(
+                enabled = canSend,
+                onClick = {
+                    onSubmit(
+                        name.trim(),
+                        AirportKinds[kindIndex].first,
+                        url.trim(),
+                        subscribeUrl.trim(),
+                        summary.trim(),
+                    )
+                },
+            ) { Text(if (submitting) "正在提交…" else "提交") }
+        }
+        Spacer(Modifier.height(18.dp))
     }
 }

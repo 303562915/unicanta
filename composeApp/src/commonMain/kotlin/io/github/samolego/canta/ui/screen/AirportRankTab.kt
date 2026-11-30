@@ -17,9 +17,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +44,7 @@ import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.recommend.AirportCatalog
 import io.github.samolego.canta.data.recommend.CatalogAirport
 import io.github.samolego.canta.data.recommend.CommunityAirport
+import io.github.samolego.canta.data.recommend.normalizeAirportName
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
@@ -63,6 +67,7 @@ import kotlinx.coroutines.launch
  * @param state 社区机场的跨页快照，由调用方持有（与机场详情页共用）。
  * @param onOpenAirport 点开一条社区机场：进 [AirportDetailScreen]。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AirportRankTab(
     repository: PlanRepository?,
@@ -270,48 +275,59 @@ internal fun AirportRankTab(
     }
 
     if (composerOpen) {
-        AirportComposerDialog(
-            submitting = busy,
-            error = composerError,
-            onDismiss = {
-                composerOpen = false
-                composerError = null
-            },
-            onSubmit = submit@{ name, kind, url, subscribeUrl, summary ->
-                val repo = repository
-                if (!setupGate.ready) {
-                    composerError = setupGate.refusal
-                    return@submit
-                }
-                if (repo == null) {
-                    composerError = "社区后端没连上，提交没发出去。"
-                    return@submit
-                }
-                scope.launch {
-                    busy = true
+        // 分享也是从底下弹（与详情、筛选、发起众筹同一套）。
+        ModalBottomSheet(
+            onDismissRequest = {
+                if (!busy) {
+                    composerOpen = false
                     composerError = null
-                    val id = repo.addAirport(
-                        name = name,
-                        url = url,
-                        subscribeUrl = subscribeUrl,
-                        kind = kind,
-                        summary = summary,
-                        author = author,
-                        authorId = who,
-                    )
-                    busy = false
-                    if (id != null) {
-                        composerOpen = false
-                        reloadKey++
-                        listState.scrollToItem(0)
-                        platform.showMessage("已分享，等大家来点赞")
-                    } else {
-                        composerError = repo.lastError ?: "没发出去：检查一下网络再试"
-                    }
                 }
             },
-            setupGate = setupGate,
-        )
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            AirportComposerSheet(
+                submitting = busy,
+                error = composerError,
+                onDismiss = {
+                    composerOpen = false
+                    composerError = null
+                },
+                onSubmit = submit@{ name, kind, url, subscribeUrl, summary ->
+                    val repo = repository
+                    if (!setupGate.ready) {
+                        composerError = setupGate.refusal
+                        return@submit
+                    }
+                    if (repo == null) {
+                        composerError = "社区后端没连上，提交没发出去。"
+                        return@submit
+                    }
+                    scope.launch {
+                        busy = true
+                        composerError = null
+                        val id = repo.addAirport(
+                            name = name,
+                            url = url,
+                            subscribeUrl = subscribeUrl,
+                            kind = kind,
+                            summary = summary,
+                            author = author,
+                            authorId = who,
+                        )
+                        busy = false
+                        if (id != null) {
+                            composerOpen = false
+                            reloadKey++
+                            listState.scrollToItem(0)
+                            platform.showMessage("已分享，等大家来点赞")
+                        } else {
+                            composerError = repo.lastError ?: "没发出去：检查一下网络再试"
+                        }
+                    }
+                },
+                setupGate = setupGate,
+            )
+        }
     }
 }
 
@@ -347,9 +363,8 @@ private data class RankEntry(val community: CommunityAirport?, val catalog: Cata
     val trafficGb: Int? get() = catalog?.trafficGb?.takeIf { it > 0 }
 }
 
-/** 名字归一：忽略大小写与空白，够把「Nexitally 奶昔」与「nexitally奶昔」当成同一条。 */
-private fun normalizeName(name: String): String =
-    name.lowercase().replace(" ", "").replace("\u3000", "").replace("　", "")
+/** 名字归一：与详情页共用一套规则（见 `normalizeAirportName`），两边才对得上同一条。 */
+private fun normalizeName(name: String): String = normalizeAirportName(name)
 
 /** 列表最上面那一行：分享一个机场（与原来的入口同一副样子）。 */
 @Composable
