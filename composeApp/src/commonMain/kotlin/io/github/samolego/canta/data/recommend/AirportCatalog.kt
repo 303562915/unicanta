@@ -37,6 +37,13 @@ data class CatalogAirport(
     val price: Double = 0.0,
     /** `month` / `quarter` / `half` / `year` / `week` / `day` / `once` / `unknown`。 */
     val period: String = "unknown",
+    /**
+     * 这一家的套餐明细：一档一行（名字、流量、速度、设备数、价格、周期）。
+     *
+     * 列表页只给"最低那一档"，详情页要回答"有几种、各多少钱"，所以把详情页那几档也带进来。
+     * 空表 = 还没抓过这家，页面就只显示上面那几格。
+     */
+    val plans: List<CatalogPlan> = emptyList(),
 ) {
     /** 周期怎么说：`月付` / `季付` / `按量`……认不出的写「价格未标」。 */
     val periodLabel: String
@@ -87,8 +94,57 @@ data class CatalogAirport(
     val tileMark: String get() = name.trim().take(1).ifBlank { "?" }
 }
 
-/** 一整份目录（随包发的那一份）。 */
-data class AirportCatalog(
+/** 一档套餐：详情页里"有几种、各多少钱"那几行。 */
+@Serializable
+data class CatalogPlan(
+    val name: String = "",
+    /** 月流量，GB；0 = 不限或没标（名字里一般写了"不限流量"）。 */
+    val trafficGb: Int = 0,
+    val speed: String = "",
+    val devices: String = "",
+    val price: Double = 0.0,
+    /** `month` / `quarter` / `half` / `year` / `week` / `day` / `once` / `unknown`。 */
+    val period: String = "unknown",
+) {
+    val periodLabel: String
+        get() = when (period) {
+            "month" -> "月付"
+            "quarter" -> "季付"
+            "half" -> "半年付"
+            "year" -> "年付"
+            "week" -> "周付"
+            "day" -> "日付"
+            "once" -> "按量"
+            else -> ""
+        }
+
+    /** 折合月价；按量/日付没有月价。 */
+    val cnyPerMonth: Double?
+        get() = when (period) {
+            "month" -> price
+            "quarter" -> price / 3
+            "half" -> price / 6
+            "year" -> price / 12
+            else -> null
+        }
+
+    /** 「¥128 年付 · ≈¥10.67/月」。 */
+    val priceLabel: String
+        get() {
+            val base = "¥${money(price)}" + periodLabel.ifBlank { "" }
+            val perMonth = cnyPerMonth
+            return if (perMonth != null && period != "month") "$base · ≈¥${money(perMonth)}/月" else base
+        }
+
+    /** 一行摘要：`100GB · ¥2 月付`。 */
+    val line: String
+        get() = listOfNotNull(
+            if (trafficGb > 0) "$trafficGb GB" else null,
+            priceLabel,
+        ).joinToString(" · ")
+}
+
+/** 一整份目录（随包发的那一份）。 */data class AirportCatalog(
     val entries: List<CatalogAirport> = emptyList(),
     /** 抓取时间，原文；页面用它说清"这是哪天的价"。 */
     val fetchedAt: String = "",

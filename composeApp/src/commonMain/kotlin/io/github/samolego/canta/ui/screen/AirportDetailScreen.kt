@@ -615,6 +615,47 @@ fun AirportDetailScreen(
                             }
                         }
 
+                        // 套餐明细：这一家有几档、各多少钱。数据来自逐页抓取的套餐表，
+                        // 没抓过的那几家这里是空表，页面只显示上面那几格。
+                        if (pricedRow != null && pricedRow.plans.isNotEmpty()) {
+                            item(key = "catalog-plans") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
+                                        .padding(horizontal = 11.dp, vertical = 9.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Text(
+                                        text = "套餐 ${pricedRow.plans.size} 款",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = scheme.primary,
+                                    )
+                                    pricedRow.plans.forEach { plan ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.Top,
+                                        ) {
+                                            Text(
+                                                text = plan.name.ifBlank { "套餐" },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = scheme.onSurface,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            Text(
+                                                text = plan.line,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = scheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         if (loaded.summary.isNotBlank() || loaded.detail.note.isNotBlank()) {
                             item(key = "intro") {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
