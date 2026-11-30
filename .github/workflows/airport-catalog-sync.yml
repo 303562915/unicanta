@@ -1,0 +1,96 @@
+name: ✈️ Airport catalog sync
+
+# 每天抓一次机场目录（机场的套餐 + 当前活动），写进 site/airports/catalog.json 并提交。
+# 客户端从 Pages 上读这份文件（与 site/db/plans.json 同一套路），所以不用发版就能更新。
+#
+# 为什么用 Playwright：那站挡直连，而且列表页 398 张卡片是前端渲染的（纯 HTML 只有前 45 张）。
+#
+# 只在内容真的变了才提交：`updatedAt` 每次都变，不比对就每天一条空提交。
+
+on:
+  schedule:
+    # UTC 03:23 → 北京 11:23。避开整点，减少被目标站节流的机会。
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: '只抓前 N 家（调试解析用，留空 = 全部）'
+        required: false
+        default: ''
+      debug:
+        description: '打印解析失败的页面正文'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: airport-catalog-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Keep previous catalog for diff
+        run: |
+          mkdir -p site/airports
+          if [ -f site/airports/catalog.json ]; then
+            cp site/airports/catalog.json /tmp/catalog.old.json
+            echo "previous catalog kept"
+          else
+            echo "no previous catalog"
+          fi
+
+      - name: Install Playwright
+        working-directory: tools
+        run: |
+          npm init -y >/dev/null 2>&1 || true
+          npm i playwright@1.49.0 --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Scrape catalog
+        env:
+          DEBUG: ${{ github.event.inputs.debug == 'true' && '1' || '' }}
+        run: |
+          ARGS=""
+          if [ -n "${{ github.event.inputs.limit }}" ]; then ARGS="--limit ${{ github.event.inputs.limit }}"; fi
+          node tools/sync-airport-catalog.mjs $ARGS
+
+      - name: Commit when content changed
+        run: |
+          OUT=site/airports/catalog.json
+          if [ ! -f "$OUT" ]; then
+            echo "::error::$OUT 没生成"
+            exit 1
+          fi
+          STATS=$(node -e 'const fs=require("fs");const d=JSON.parse(fs.readFileSync("site/airports/catalog.json","utf8"));const e=d.entries||[];process.stdout.write(e.length+" 家 / "+e.reduce((n,x)=>n+(x.plans?x.plans.length:0),0)+" 档 / "+e.filter(x=>x.promo).length+" 个活动")')
+          echo "::notice::机场目录 ${STATS}"
+          CHANGED=$(node -e 'const fs=require("fs");const now=JSON.parse(fs.readFileSync("site/airports/catalog.json","utf8")).entries||[];let old=null;try{old=JSON.parse(fs.readFileSync("/tmp/catalog.old.json","utf8")).entries}catch{}process.stdout.write(!old||JSON.stringify(old)!==JSON.stringify(now)?"1":"0")')
+          if [ "$CHANGED" = "0" ]; then
+            echo "::notice::机场目录没变化，跳过提交"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add site/airports
+          if git diff --cached --quiet; then
+            echo "::notice::没有需要提交的改动"
+            exit 0
+          fi
+          git commit -m "chore(airports): 同步机场目录 ${STATS}"
+          git push origin HEAD:master
