@@ -121,6 +121,7 @@ import io.github.samolego.canta.generated.resources.recommend_tab_list
 import io.github.samolego.canta.generated.resources.recommend_tab_vote
 import io.github.samolego.canta.generated.resources.recommend_title
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.rememberRememberedGridState
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
@@ -1422,21 +1423,11 @@ private fun SuggestComposerDialog(
 }
 
 /**
- * The stand-in icon: a rounded tile filled with the app's accent colour and its mark drawn white on
- * top, so a list with no images still reads as a list of apps rather than a list of links. [ring]
- * draws an outline around it.
+ * 打包在 APK 里的图标（`files/…png`）：读一次就留在进程里。
  *
- * [icon] 是这个条目自带的图片（`files/recommend_icons/…png`）；有图就画图，没有才退回 [mark]
- * 那个色块。两类条目因此能出现在同一屏里而不显得像两套设计。
- *
- * [badge] 是"图标右上角那一块"（"闭源"），不是浮在图标上的小胶囊：右上角画一块四分之一圆，
- * 字贴在那个角里，整块被图标的圆角裁掉，和图标是一体的。null 时什么都不画。
- */
-/**
- * 打包在 `files/recommend_icons/` 里的图标：读一次就留在进程里。
- *
- * 同一个图标在网格、列表、详情页里各出现一次，每次都 `Res.readBytes` + 解码是白花；几十 KB 的
- * 位图留一份完全负担得起。读失败（文件缺了 / 解不开）返回 null，格子退回 [mark] 画的色块。
+ * 「科学上网」那 20 个条目现在走图床直链（见 [rememberTileIcon]），这条路留给"没有图床也要带图"
+ * 的条目；同一个图标在网格、列表、详情页里各出现一次，每次都 `Res.readBytes` + 解码是白花。
+ * 读失败返回 null，格子退回色块。
  */
 private object BundledIcons {
     private val cache = mutableMapOf<String, ImageBitmap?>()
@@ -1449,16 +1440,36 @@ private object BundledIcons {
     }
 }
 
-/** 一张打包图标的解码结果；[path] 为空（条目没有图）时是 null。 */
+/**
+ * 一个条目的图标：[source] 是图床直链（`http…`）就走 [PostImageCache]（内存缓存 + 20 秒超时，
+ * 与正文图同一张表），否则当成打包资源读。为空（条目没有图）或不认识时返回 null，
+ * 格子退回 [mark] 画的色块——图床不通的时候列表也不会空一格。
+ */
 @Composable
-private fun rememberBundledIcon(path: String?): ImageBitmap? {
-    if (path.isNullOrBlank()) return null
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, path) {
-        value = BundledIcons.load(path)
+private fun rememberTileIcon(source: String?): ImageBitmap? {
+    if (source.isNullOrBlank()) return null
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, source) {
+        value = if (source.startsWith("http", ignoreCase = true)) {
+            PostImageCache.load(source)
+        } else {
+            BundledIcons.load(source)
+        }
     }
     return bitmap
 }
 
+/**
+ * The stand-in icon: a rounded tile filled with the app's accent colour and its mark drawn white on
+ * top, so a list with no images still reads as a list of apps rather than a list of links. [ring]
+ * draws an outline around it.
+ *
+ * [icon] 是这个条目自带的图标：图床直链（`https://…/file/unicanta/推荐图标/x.png`）或打包在
+ * APK 里的路径（`files/…png`）。有图就画图，没有才退回 [mark] 那个色块——两类条目因此能出现在
+ * 同一屏里而不显得像两套设计。
+ *
+ * [badge] 是"图标右上角那一块"（"闭源"），不是浮在图标上的小胶囊：右上角画一块四分之一圆，
+ * 字贴在那个角里，整块被图标的圆角裁掉，和图标是一体的。null 时什么都不画。
+ */
 @Composable
 internal fun AppTile(
     mark: String,
@@ -1470,7 +1481,7 @@ internal fun AppTile(
     icon: String? = null,
 ) {
     val shape = RoundedCornerShape(corner)
-    val bitmap = rememberBundledIcon(icon)
+    val bitmap = rememberTileIcon(icon)
     Box(modifier = Modifier.size(size).clip(shape)) {
         if (bitmap != null) {
             Image(

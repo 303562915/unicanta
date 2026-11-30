@@ -189,7 +189,7 @@ private data class DetailEntry(
     val summary: String,
     val license: String,
     val tileMark: String,
-    /** 打包图标的资源路径（`files/recommend_icons/…png`）；空串 = 没有图，退回 [tileMark] 那个色块。 */
+    /** 条目图标：图床直链或打包资源路径；空串 = 没有图，退回 [tileMark] 那个色块。 */
     val icon: String = "",
     /** 目录条目自带的图标底色；社区条目没有这一项，空串时按 [key] 现挑一个（见 [accentOf]）。 */
     val accent: String,
