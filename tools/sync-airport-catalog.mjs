@@ -139,17 +139,28 @@ async function main() {
 
   console.log('[list] opening', BASE + '/jichang')
   await page.goto(BASE + '/jichang', { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT })
-  await page.waitForSelector('a[href^="/jichang/"]', { timeout: NAV_TIMEOUT })
+  await page.waitForTimeout(4000)
+  const title = await page.title()
+  const anchors = await page.$$eval('a', (as) => as.length)
+  const sample = await page.$$eval('a[href*="/jichang/"]', (as) =>
+    as.map((a) => a.getAttribute('href')).slice(0, 5),
+  )
+  console.log('[diag] title =', title, '| anchors =', anchors, '| jichang links =', JSON.stringify(sample))
+  if (/just a moment|attention required|安全验证|请稍候/i.test(title)) {
+    console.log('[diag] body =', (await page.evaluate(() => document.body.innerText || '')).slice(0, 800))
+    throw new Error('blocked by a Cloudflare challenge in the headless browser')
+  }
+  await page.waitForSelector('a[href*="/jichang/"]', { timeout: NAV_TIMEOUT })
   // 卡片是懒渲染的：滚到底两次，把 398 张都拉出来。
   for (let i = 0; i < 6; i++) {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
     await page.waitForTimeout(900)
   }
 
-  const slugs = await page.$$eval('a[href^="/jichang/"]', (as) =>
+  const slugs = await page.$$eval('a[href*="/jichang/"]', (as) =>
     as
       .map((a) => a.getAttribute('href') || '')
-      .map((h) => h.replace(/^\//, ''))
+      .map((h) => h.replace(/^https?:\/\/[^/]+/, '').replace(/^\//, ''))
       .filter((h) => /^jichang\/[\w.-]+$/.test(h))
       .map((h) => h.split('/')[1])
       .filter((s) => s && s !== 'jichang'),
