@@ -1173,14 +1173,10 @@ private fun CantaNavigation(
                 // so the page opens the way it was left rather than resetting to the grid.
                 var recommendAuthor by remember { mutableStateOf("") }
                 var recommendIdentity by remember { mutableStateOf("") }
-                // 这一页顶上的「权限来源」卡：三条通道各走到哪一步。进这一页读一次——每次从
-                // Shizuku / Dhizuku 那边回来都会重建这个目的地，所以装完、授权完再看就是新的。
-                var recommendPrivileges by remember { mutableStateOf(emptyList<PrivilegeChoice>()) }
                 LaunchedEffect(Unit) {
                     recommendAuthor = DeviceIdentity.displayName(deps.settings)
                     val identity = DeviceIdentity.current(deps.settings)
                     recommendIdentity = identity.owner.ifEmpty { identity.token }
-                    recommendPrivileges = handler.privilegeChoices()
                 }
                 val listMode by settingsViewModel.recommendationsListMode.collectAsStateWithLifecycle()
                 RecommendationsScreen(
@@ -1214,36 +1210,6 @@ private fun CantaNavigation(
                     },
                     // 名字/头像没设完：推荐能看能投，但提交不了新条目。
                     setupGate = setupGate,
-                    // 权限来源卡：这一页推的就是那几个运行时，装完"还差授权"这一步得在同一处说。
-                    privilegeChoices = recommendPrivileges,
-                    // 每行只做一件事：把用户送到那条通道自己的应用（没装就去下载页）。授权本身
-                    // 只能在那边给，所以这里不调 authorize——在推荐页弹一次 su，读起来像这个页面
-                    // 在要权限，而不是那条通道在要。
-                    onPrivilegeRoute = { kind, installed ->
-                        when (kind) {
-                            PrivilegeKind.SHIZUKU -> {
-                                val opened = installed &&
-                                    (platform.openApp(STELLAR_PACKAGE) || platform.openApp(SHIZUKU_PACKAGE))
-                                if (!opened) platform.openUrl(STELLAR_URL)
-                            }
-
-                            PrivilegeKind.DHIZUKU -> {
-                                val opened = installed && platform.openApp(DHIZUKU_PACKAGE)
-                                if (!opened) platform.openUrl(DHIZUKU_URL)
-                            }
-
-                            PrivilegeKind.ROOT -> {
-                                val opened = ROOT_MANAGER_PACKAGES.any { platform.openApp(it) }
-                                if (!opened) platform.showMessage("去 root 管理器里给 UniCanta 授权")
-                            }
-
-                            PrivilegeKind.NONE -> Unit
-                        }
-                    },
-                    // 整张选择表（切换通道、重新检测）在设置里，卡上那句话就是把用户送过去。
-                    onOpenPrivilegeSettings = {
-                        navController.navigate(Screen.Settings.route) { launchSingleTop = true }
-                    },
                 )
             }
             composable(route = Screen.RecommendDetail.route) { entry ->

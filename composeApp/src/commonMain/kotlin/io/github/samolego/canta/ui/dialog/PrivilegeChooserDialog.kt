@@ -180,7 +180,7 @@ private fun PrivilegeChoiceRow(
                 }
             }
             Text(
-                text = privilegeStatusText(choice),
+                text = statusText(choice),
                 style = FlText.caption2,
                 color = if (granted) accent else scheme.onSurfaceVariant,
             )
@@ -251,13 +251,9 @@ private fun CurrentTag() {
  * How far [choice] got, in one word: the settings row says the same thing, so the two pages agree
  * without either of them repeating a sentence. Root has a case of its own — a phone with no `su`
  * at all has nothing to grant.
- *
- * `internal` because the recommendations page draws the same three routes in its own card
- * (`PrivilegeCard`): two pages naming one state with two different words is how "已授权" and
- * "已就绪" start meaning different things to the same user.
  */
 @Composable
-internal fun privilegeStatusText(choice: PrivilegeChoice): String = when {
+private fun statusText(choice: PrivilegeChoice): String = when {
     choice.kind == PrivilegeKind.ROOT && !choice.installed ->
         stringResource(Res.string.privilege_chooser_no_root)
 
