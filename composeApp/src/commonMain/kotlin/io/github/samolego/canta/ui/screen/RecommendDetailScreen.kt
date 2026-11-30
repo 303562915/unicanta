@@ -336,14 +336,17 @@ fun RecommendDetailScreen(
     LaunchedEffect(source, key, me) {
         loading = true
         loadError = null
-        val found = when (source) {
-            RECOMMEND_SOURCE_APP -> Recommendations.bundled().apps
-                .firstOrNull { it.id == key }
-                ?.let(::detailOf)
+        // 目录条目按字符串 id 找；带 [COMMUNITY_ID_PREFIX] 的一律当作社区条目——推荐列表里
+        // 「上榜」的那几条就是社区条目包成目录卡片的样子，它不在目录里（见 `openDetails`）。
+        // 这里再收一次前缀，是为了返回栈 / 老链接里留下的派生 id 也能打开对的那一条。
+        val communityKey = key.removePrefix(COMMUNITY_ID_PREFIX)
+        val found = when {
+            source == RECOMMEND_SOURCE_APP && communityKey == key ->
+                Recommendations.bundled().apps.firstOrNull { it.id == key }?.let(::detailOf)
 
             else -> {
                 val repo = repository
-                val id = key.toLongOrNull() ?: 0L
+                val id = communityKey.toLongOrNull() ?: 0L
                 if (repo == null) {
                     loadError = "社区后端没连上，这条推荐现在读不到。"
                     null

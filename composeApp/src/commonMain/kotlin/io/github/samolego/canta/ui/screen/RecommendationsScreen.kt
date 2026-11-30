@@ -150,6 +150,15 @@ private const val TAB_LIST = 0
 /** The second half: the community's queue — the form that files one, and the votes it collects. */
 private const val TAB_VOTE = 1
 
+/**
+ * 社区条目被包成目录卡片（[SuggestedApp.asPinned]）时 id 的前缀。
+ *
+ * 派生的 id 必须和目录条目分得开：详情页是按 id 在目录里找的，撞上一个同名目录条目就会打开错的
+ * 那一条；反过来，带这个前缀就说明"这条的真身在社区队列里"——见 `RecommendationsScreen` 里的
+ * `openDetails`：它按前缀把条目交回社区源，否则点开会是"这条推荐没找到"。
+ */
+internal const val COMMUNITY_ID_PREFIX: String = "community-"
+
 /** Green for "这个应用该进列表", the same pass colour the other votes use. */
 internal val SuggestAgree = Color(0xFF2FA84F)
 
@@ -548,8 +557,17 @@ fun RecommendationsScreen(
 
         // 点开一个条目：这一页只说出「来源 + id」，详情那一整页由调用方导航过去
         // （见 [Screen.RecommendDetail]）。这里不再留 detail / suggestionDetail 两个开关。
+        //
+        // 上榜的社区条目是从队列里包成目录卡片的（id 带 [COMMUNITY_ID_PREFIX]，见 [asPinned]）：
+        // 它在目录里并不存在，按 `app` 源去找必然是"这条推荐没找到"。所以带前缀的一律交回社区源，
+        // 用去掉前缀的那个数字 id 去取。
         val openDetails: (RecommendedApp) -> Unit = { app ->
-            onOpenDetail(RECOMMEND_SOURCE_APP, app.id)
+            val communityId = app.id.removePrefix(COMMUNITY_ID_PREFIX)
+            if (communityId != app.id) {
+                onOpenDetail(RECOMMEND_SOURCE_SUGGESTION, communityId)
+            } else {
+                onOpenDetail(RECOMMEND_SOURCE_APP, app.id)
+            }
         }
         val openSuggestion: (SuggestedApp) -> Unit = { app ->
             onOpenDetail(RECOMMEND_SOURCE_SUGGESTION, app.id.toString())
@@ -736,7 +754,7 @@ fun RecommendationsScreen(
  * once it is under the pinned heading. The id is prefixed so it cannot collide with a shipped one.
  */
 private fun SuggestedApp.asPinned(): RecommendedApp = RecommendedApp(
-    id = "community-$id",
+    id = "$COMMUNITY_ID_PREFIX$id",
     name = name,
     author = author,
     category = category,
