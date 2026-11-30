@@ -38,7 +38,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
@@ -259,9 +259,12 @@ import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.ShareCode
 import io.github.samolego.canta.util.currentTimeMillis
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
@@ -318,6 +321,14 @@ private const val FLOORS_FIRST = 3
  * "补一句"而是"回一帖"了，那边也是超过就转成回复。本仓在输入框里直接截断到这个数。
  */
 private const val BOOST_LIMIT = 16
+
+/**
+ * 底栏那一格「N / M 层」按住多久算长按（毫秒）。
+ *
+ * 420 照 fluxdo `topic_bar_gestures.dart:85` 的 `_longPressTimeout = 420ms`：那一条底下还有
+ * 回复胶囊这类"从容的单击常超过 200ms"，阈值放到系统默认的 500 会让人以为没反应。
+ */
+private const val LONG_PRESS_MS = 420L
 
 /**
  * 「上次读到哪一屏」停手多久才写一次盘（毫秒）。
@@ -3712,6 +3723,8 @@ private fun PostThreadPane(
     var composerOpen by remember { mutableStateOf(false) }
     /** boost 输入对话框开着没有。换帖时收起（与 `composerOpen` 同一个理由）。 */
     var boostDialogOpen by remember(post?.id) { mutableStateOf(false) }
+    /** 长按楼层提示弹出的快捷动作面板。 */
+    var quickActionsOpen by remember(post?.id) { mutableStateOf(false) }
     // 换到另一条帖子时把面板收掉：`remember` 会跟着这个 composable 活到下一次换帖，
     // 不清的话从 A 帖的面板"穿"到 B 帖上，人会以为自己刚才在 B 里写了什么。
     LaunchedEffect(post?.id) { composerOpen = false }
@@ -4806,6 +4819,7 @@ private fun PostThreadPane(
                     val itemIndex = if (target <= 1) 1 else FLOORS_FIRST + replyIndex
                     scope.launch { listState.scrollToItem(itemIndex) }
                 },
+                onOpenQuickActions = { quickActionsOpen = true },
                 // 胶囊上那句「回复 #N · 名字」：楼层号 = 它在 `comments` 里的位置 + 2（主楼是 #1）。
                 // 按 **id** 找而不是记住 index：列表会被刷新换血，index 在两次刷新之间可能已经变了，
                 // 存 id 就永远对得上正确的那一层。找不到（比如这一楼刚被别人删掉）就退回只写名字，
@@ -4837,6 +4851,36 @@ private fun PostThreadPane(
                         boostDialogOpen = false
                         onBoost(text)
                     },
+                )
+            }
+
+            // 长按楼层提示弹出的快捷动作：只用本仓真有的四件事。
+            if (quickActionsOpen) {
+                QuickActionsDialog(
+                    onDismiss = { quickActionsOpen = false },
+                    actions = listOf(
+                        QuickAction(
+                            label = "回复",
+                            icon = Icons.AutoMirrored.Rounded.Reply,
+                            enabled = !shown.locked && authorId.isNotBlank(),
+                            onPick = { composerOpen = true },
+                        ),
+                        QuickAction(
+                            label = if (saved) "取消收藏" else "收藏",
+                            icon = if (saved) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            onPick = { onToggleSave() },
+                        ),
+                        QuickAction(
+                            label = "目录",
+                            icon = Icons.AutoMirrored.Rounded.FormatListBulleted,
+                            onPick = { onOpenToc() },
+                        ),
+                        QuickAction(
+                            label = "回到开头",
+                            icon = Icons.Rounded.KeyboardArrowUp,
+                            onPick = { scope.launch { listState.animateScrollToItem(0) } },
+                        ),
+                    ),
                 )
             }
 
@@ -7857,6 +7901,8 @@ private fun ReplyBar(
     totalFloors: Int,
     /** 横拖定位：目标楼层（1 起）。 */
     onScrubToFloor: (Int) -> Unit,
+    /** 长按楼层提示 → 快捷动作面板（面板由上层画，这里只报"按了"）。 */
+    onOpenQuickActions: () -> Unit = {},
     reply: String,
     busy: Boolean,
     locked: Boolean,
@@ -7968,6 +8014,8 @@ private fun ReplyBar(
                 currentFloor = currentFloor,
                 totalFloors = totalFloors,
                 onScrubToFloor = onScrubToFloor,
+                // 长按这一格 → 快捷动作面板（横拖已经占了水平方向，长按是第二个手势）。
+                onLongPress = { onOpenQuickActions() },
             )
             if (onToggleSave != null) {
                 androidx.compose.material3.IconButton(onClick = { onToggleSave() }, modifier = Modifier.size(40.dp)) {
@@ -8346,20 +8394,141 @@ private fun BoostDialog(
     }
 }
 
+/** 快捷动作面板里的一项。 */
+private data class QuickAction(
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val enabled: Boolean = true,
+    val onPick: () -> Unit,
+)
+
 /**
- * 底栏右侧的楼层提示「12 / 208 层」，同时是**横向拖动定位**的手势面。
+ * 长按底栏楼层提示时弹出的**扇形快捷动作**，照 fluxdo `TopicBarGestures` 的
+ * `RadialLongPressMenu`（`topic_bar_gestures.dart:174-199` + `radial_menu.dart`）。
  *
- * 数值与位置照 fluxdo `topic_bottom_bar.dart:243-313`：底栏里 `Expanded(回复入口)` 之后紧跟
- * 楼层计数；那边整条栏还挂着一层 `TopicBarGestures`，横向拖动就在楼层之间扫、
- * 拖到哪层就滚到哪层（`_scrubTarget` / `TopicScrubTracker`）。这里只移植其中
- * **最常用的一条**：横拖定位。长按扇形菜单、上滑快捷动作要配一整套可配置动作表，
- * 属于另一件事。
+ * 那边是一个真正的扇形弹出层：圆心钉在手指正上方的栏顶边，按钮沿上半圆排开，
+ * 按角度选中最靠近手指的那个。本仓没有那套 overlay 组件，这里用 `BasicAlertDialog`
+ * 画同一组按钮、同一个上半圆排布（角度均分，圆心在面板底部中央）。
+ * 差别只在入口位置：那边跟手指走，这边固定在屏幕中央偏下 —— 都用同一套动作。
+ *
+ * 动作只有本仓真有的四件：回复 / 收藏 / 目录 / 回到开头。
+ * 不做 fluxdo 那些"导出长图 / 在浏览器打开 / 阅读设置"：本仓没有对应能力，摆上去就是死键。
+ */
+@Composable
+private fun QuickActionsDialog(
+    onDismiss: () -> Unit,
+    actions: List<QuickAction>,
+) {
+    val scheme = MaterialTheme.colorScheme
+    // 面板里一格的尺寸：48dp 的圆 + 6dp + 一行 11sp 的文字。
+    val cellWidth = 74.dp
+    val cellHeight = 76.dp
+    val radius = 96.dp
+    BasicAlertDialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = FlSurfaceLevel.Block.colorOf(scheme),
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
+                Text(
+                    text = "快捷动作",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(196.dp),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    actions.forEachIndexed { index, action ->
+                        // 上半圆均分：第一项在最左（180°），最后一项在最右（0°）。
+                        // 不用 0..180 的端点值，改成每一项占「半格」偏移，两头都不会贴到边。
+                        val t = (index + 0.5f) / actions.size
+                        val angle = Math.PI * (1.0 - t)
+                        val dx = (cos(angle) * radius.value).toFloat().dp
+                        // 子项按底边对齐，所以要额外把自身高度的一半补回去，
+                        // 让"格子中心"落在圆周上而不是底边落在圆周上。
+                        val dy = (-sin(angle) * radius.value).toFloat().dp + (cellHeight / 2)
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .offset(x = dx, y = dy)
+                                .width(cellWidth)
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable(
+                                    enabled = action.enabled,
+                                    role = Role.Button,
+                                    onClickLabel = action.label,
+                                    onClick = {
+                                        onDismiss()
+                                        action.onPick()
+                                    },
+                                )
+                                .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (action.enabled) {
+                                            scheme.primaryContainer
+                                        } else {
+                                            scheme.surfaceContainerHighest
+                                        },
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = action.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(22.dp),
+                                    tint = if (action.enabled) {
+                                        scheme.onPrimaryContainer
+                                    } else {
+                                        scheme.onSurfaceVariant.copy(alpha = 0.38f)
+                                    },
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = action.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (action.enabled) {
+                                    scheme.onSurface
+                                } else {
+                                    scheme.onSurfaceVariant.copy(alpha = 0.38f)
+                                },
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 底栏右侧的楼层提示「12 / 208 层」，同时是**两种手势**的落点：
+ *
+ *  - **横向拖动**：在楼层之间扫，拖到哪层就滚到哪层（fluxdo 的 `_scrubTarget` / `TopicScrubTracker`）；
+ *  - **长按**：弹出快捷动作面板（[QuickActionsDialog]），对应 fluxdo 那条
+ *    `RadialLongPressMenu`（`topic_bar_gestures.dart:174-199`，阈值 420ms）。
+ *
+ * 为什么长按挂在**这一格**而不是整条底栏：整条栏里有回复胶囊、收藏书签、发送中的输入框，
+ * 每一个都有自己的点击语义；父级再挂一个长按，手指按在胶囊上 420ms 会先被它抢走，
+ * 变成"想回复却弹出菜单"。这一格本来就只有"位置读数"这一个职责，横拖与长按都属于它。
  *
  * 实现上的取舍：
- *  - 拖动**按比例**换算，不是"拖动多少像素翻多少层"：200 层时后者要么太灵、要么拖到底也走不完。
- *  - 每跨过一层才回调一次（`target != currentFloor.value`），不是每帧都滚 —— 否则一帧几十次
- *    `scrollToItem` 会把列表拖到卡死。
- *  - 松手不回弹、不重新定位：位置已经由拖动过程滚过去了，松手再滚一次只会抖一下。
+ *  - 拖动**按位移累积**换算，不是"按手指在控件里的绝对位置"：这一格只有 84dp 宽，
+ *    绝对位置会把 200 层压成 84 个像素点，一碰就跳到底。
+ *  - 每跨过一层才回调一次（`target != currentFloor.value`），不是每帧都滚。
+ *  - 按下 420ms 内位移没超过 touch slop 才算长按；一旦超过就转成拖动，
+ *    两者不会同时成立 —— 否则拖到一半松手会把菜单弹出来。
  *
  * 「层」这个字是本仓加的：原来只写两个数字，读者看不出那是"第几层 / 共几层"。
  */
@@ -8368,6 +8537,8 @@ private fun FloorScrubber(
     currentFloor: State<Int>,
     totalFloors: Int,
     onScrubToFloor: (Int) -> Unit,
+    /** 长按这一格：打开快捷动作面板。null 时不挂长按。 */
+    onLongPress: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val floor by currentFloor
@@ -8376,23 +8547,49 @@ private fun FloorScrubber(
         modifier = Modifier
             .height(56.dp)
             .width(84.dp)
-            .pointerInput(totalFloors) {
-                var startFraction = 0f
-                var accum = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = {
-                        startFraction = ((currentFloor.value - 1).toFloat() / span).coerceIn(0f, 1f)
-                        accum = 0f
-                    },
-                    onHorizontalDrag = { change, dragAmount ->
-                        change.consume()
-                        accum += dragAmount
-                        val barWidth = size.width.toFloat().coerceAtLeast(1f)
+            .pointerInput(totalFloors, onLongPress) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    val startFraction = ((currentFloor.value - 1).toFloat() / span).coerceIn(0f, 1f)
+                    // 先等一小段，看这一下是"按住"还是"拖动"。
+                    // `withTimeoutOrNull` 超时（= null）就是手指按住没动：那是长按。
+                    val dragging = withTimeoutOrNull(LONG_PRESS_MS) {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                                ?: return@withTimeoutOrNull false
+                            if (!change.pressed) return@withTimeoutOrNull false
+                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                return@withTimeoutOrNull true
+                            }
+                        }
+                        @Suppress("UNREACHABLE_CODE")
+                        false
+                    }
+                    if (dragging == null) {
+                        // 长按：先把这一下消费掉再等手指抬起，否则 up 会落到刚弹出的面板上，
+                        // 面板一开就关。
+                        onLongPress?.invoke()
+                        waitForUpOrCancellation()
+                        return@awaitEachGesture
+                    }
+                    if (!dragging) return@awaitEachGesture
+                    val barWidth = size.width.toFloat().coerceAtLeast(1f)
+                    var accum = 0f
+                    var lastX = down.position.x
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        accum += change.position.x - lastX
+                        lastX = change.position.x
                         val fraction = (startFraction + accum / barWidth).coerceIn(0f, 1f)
                         val target = (fraction * span).roundToInt() + 1
                         if (target != currentFloor.value) onScrubToFloor(target)
-                    },
-                )
+                        change.consume()
+                    }
+                }
             },
         contentAlignment = Alignment.Center,
     ) {
