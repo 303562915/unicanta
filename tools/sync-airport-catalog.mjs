@@ -147,9 +147,15 @@ export function parsePromo(text) {
   }
 }
 
+/** 详情页第一个 `## 标题` 就是机场名；「社区 / 套餐 / 关于这份目录」是页内小节，跳过。 */
+const SECTION_TITLES = /^(社区|套餐|关于这份目录|官网当前套餐|纠错|手机查看)/
+
 function parseName(text, slug) {
-  const m = /^## ([^\n]+)/m.exec(text)
-  return m ? stripMarks(m[1]).trim() || slug : slug
+  for (const m of text.matchAll(/^## ([^\n]+)$/gm)) {
+    const name = stripMarks(m[1]).trim()
+    if (name && !SECTION_TITLES.test(name)) return name
+  }
+  return slug
 }
 
 async function main() {
