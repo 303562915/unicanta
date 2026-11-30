@@ -7284,6 +7284,18 @@
   "target": "com.android.browser"
  },
  {
+  "author": "某人",
+  "author_id": "12149",
+  "body": "高通801时代还有个csr调试工具，是高通给厂家调试蓝牙用的，正式包一般会移除，当年小米开发板部分版本多一套这个包，被人逆向过，csr改版qcc芯片就又多了这个包，有人逆向但是是个空包，厂家没有删除，应该是其他装一起附赠的蓝牙wifi等驱动有调用或者检查。",
+  "created_at": "2026-11-30T19:39:24.746243+00:00",
+  "device_model": "Mi 10S",
+  "id": 952,
+  "kind": "app",
+  "parent_id": 536,
+  "system_name": "HyperOS 1.0.4",
+  "target": "com.qti.qcc"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "咋样，是不是快了些",
