@@ -13,6 +13,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -771,6 +772,21 @@ fun ChatScreen(
     val listState = rememberLazyListState()
     /** 正在全屏看哪张图（消息体里那个图片地址）；null 表示查看器没开。 */
     var viewingImage by remember { mutableStateOf<String?>(null) }
+    // 全屏查看时可以左右滑的那一串：同一会话里所有还能看的图片，按时间从旧到新。
+    // 只看 `kind == "image"` 且没撤回的：撤回/过期的图点开也画不出来，翻到它只是多一次失败。
+    val imagePaths = remember(messages) {
+        messages
+            .asSequence()
+            .filter { message ->
+                message.kind == "image" &&
+                    !message.removed &&
+                    message.body.isNotBlank() &&
+                    !message.body.startsWith("pending-image-")
+            }
+            .map { message -> message.body }
+            .distinct()
+            .toList()
+    }
     /** 解码图片在消息页与聊天页之间共用，且由 [ChatImagePreviewCache] 限制内存占用。 */
     val decodedImages = remember { mutableStateMapOf<String, ImageBitmap>() }
 
@@ -2307,7 +2323,8 @@ fun ChatScreen(
     viewingImage?.let { path ->
         ChatImageViewer(
             repository = repository,
-            objectPath = path,
+            paths = imagePaths,
+            initialPath = path,
             cache = decodedImages,
             onDismiss = { viewingImage = null },
         )
@@ -3984,30 +4001,54 @@ private fun ChatImageBody(
 @Composable
 private fun ChatImageViewer(
     repository: SocialRepository,
-    objectPath: String,
+    /** 可以左右滑的整串图片（旧 → 新）。只有一张时就退化成原来的单图查看。 */
+    paths: List<String>,
+    /** 点开的是哪一张；不在 [paths] 里（比如刚撤回）就退回第一张。 */
+    initialPath: String,
     cache: MutableMap<String, ImageBitmap>,
     onDismiss: () -> Unit,
 ) {
+    val initialIndex = remember(initialPath, paths) {
+        paths.indexOf(initialPath).takeIf { it >= 0 } ?: 0
+    }
+    var index by remember(initialPath, paths) { mutableStateOf(initialIndex) }
+    val objectPath = paths.getOrNull(index) ?: initialPath
     var bitmap by remember(objectPath) { mutableStateOf<ImageBitmap?>(null) }
     var failed by remember(objectPath) { mutableStateOf(false) }
     var scale by remember(objectPath) { mutableStateOf(1f) }
     var offset by remember(objectPath) { mutableStateOf(Offset.Zero) }
 
+    suspend fun load(path: String): ImageBitmap? {
+        (cache[path] ?: ChatImagePreviewCache.get(path))?.let { return it }
+        val bytes = repository.downloadChatImage(path)
+        val decoded = bytes?.let { raw -> runCatching { raw.decodeToImageBitmap() }.getOrNull() } ?: return null
+        cache[path] = decoded
+        ChatImagePreviewCache.put(path, decoded)
+        return decoded
+    }
+
     LaunchedEffect(objectPath) {
         val cached = cache[objectPath] ?: ChatImagePreviewCache.get(objectPath)
         if (cached != null) {
             bitmap = cached
+            failed = false
             return@LaunchedEffect
         }
-        val bytes = repository.downloadChatImage(objectPath)
-        val decoded = bytes?.let { raw -> runCatching { raw.decodeToImageBitmap() }.getOrNull() }
-        if (decoded == null) {
-            failed = true
-        } else {
-            bitmap = decoded
-            cache[objectPath] = decoded
-            ChatImagePreviewCache.put(objectPath, decoded)
+        val decoded = load(objectPath)
+        if (decoded == null) failed = true else bitmap = decoded
+    }
+
+    // 相邻两张先取回来：滑过去才是立刻的，不用等一次网络。
+    LaunchedEffect(objectPath, paths.size) {
+        for (near in listOf(index - 1, index + 1)) {
+            paths.getOrNull(near)?.let { path -> if (cache[path] == null) load(path) }
         }
+    }
+
+    // 换了一张就把缩放和位移归零：上一张放大过，下一张跟着歪着进来最别扭。
+    LaunchedEffect(objectPath) {
+        scale = 1f
+        offset = Offset.Zero
     }
 
     Dialog(
@@ -4036,12 +4077,31 @@ private fun ChatImageViewer(
                         },
                     )
                 }
-                .pointerInput(Unit) {
+                .pointerInput(objectPath) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         val next = (scale * zoom).coerceIn(1f, ChatImageMaxZoom)
                         scale = next
                         offset = if (next <= 1f) Offset.Zero else offset + pan
                     }
+                }
+                // 只有没放大时才接管横向拖动：放大后那一层是拖图看细节，不能被翻页抢走。
+                .pointerInput(objectPath, scale, paths.size) {
+                    if (scale > 1f || paths.size <= 1) return@pointerInput
+                    var dragged = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragged = 0f },
+                        onDragEnd = {
+                            val threshold = 56.dp.toPx()
+                            if (dragged < -threshold) {
+                                index = (index + 1).coerceAtMost(paths.lastIndex)
+                            } else if (dragged > threshold) {
+                                index = (index - 1).coerceAtLeast(0)
+                            }
+                            dragged = 0f
+                        },
+                        onDragCancel = { dragged = 0f },
+                        onHorizontalDrag = { _, delta -> dragged += delta },
+                    )
                 },
         ) {
             val loaded = bitmap
@@ -4067,6 +4127,20 @@ private fun ChatImageViewer(
                     modifier = Modifier.align(Alignment.Center),
                 )
             }
+            // 页码：几张图里现在是第几张，左右还能不能滑一眼就看出来。
+            if (paths.size > 1) {
+                Text(
+                    text = "${index + 1} / ${paths.size}",
+                    fontSize = 12.sp,
+                    color = Color.White.copy(alpha = 0.8f),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(bottom = 18.dp)
+                        .background(Color.Black.copy(alpha = 0.38f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
             // 右上角的 ×：点图本身也能关，但放一个明确的出口，免得有人不敢点。
             Box(
                 modifier = Modifier
@@ -4084,7 +4158,6 @@ private fun ChatImageViewer(
         }
     }
 }
-
 /** 右下角那个「⌃ 新消息(N)」胶囊：不在最底、并且真有新消息的时候才出现，点了滚到最新一条。 */
 @Composable
 private fun ChatNewMessagesPill(count: Int, onClick: () -> Unit) {
