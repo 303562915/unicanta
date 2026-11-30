@@ -6948,6 +6948,30 @@
   "target": "com.xiaomi.aicr"
  },
  {
+  "author": "甲乙丙丁戊",
+  "author_id": "13672",
+  "body": "微信大部分链接本来就没法跳转",
+  "created_at": "2026-11-30T10:28:01.653278+00:00",
+  "device_model": "Redmi K60",
+  "id": 927,
+  "kind": "app",
+  "parent_id": 130,
+  "system_name": "HyperOS 2.0.202",
+  "target": "com.miui.hybrid"
+ },
+ {
+  "author": "大大怪",
+  "author_id": "16296",
+  "body": "这个挺有用的",
+  "created_at": "2026-11-30T10:29:07.01557+00:00",
+  "device_model": "Redmi Note 12T Pro",
+  "id": 928,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MIUI 140",
+  "target": "com.miui.yellowpage"
+ },
+ {
   "author": "zako～zako～",
   "author_id": "10829",
   "body": "删掉也可以",
