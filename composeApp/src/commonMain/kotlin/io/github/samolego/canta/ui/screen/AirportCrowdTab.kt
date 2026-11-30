@@ -557,6 +557,7 @@ private fun CrowdComposerSheet(
             .imePadding()
             .padding(horizontal = AppCardInset, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Text(
             text = "发起一个众筹",
             style = MaterialTheme.typography.titleSmall,
@@ -632,9 +633,10 @@ private fun CrowdComposerSheet(
         OutlinedTextField(
             value = details,
             onValueChange = { details = it },
-            label = { Text("发车细节：几号开、怎么分、谁收钱") },
+            label = { Text("发车细节：几号开、怎么分、谁收钱", style = MaterialTheme.typography.labelSmall) },
             minLines = 2,
             maxLines = 5,
+            textStyle = MaterialTheme.typography.bodySmall,
             modifier = Modifier.fillMaxWidth(),
         )
         if (error != null) {
