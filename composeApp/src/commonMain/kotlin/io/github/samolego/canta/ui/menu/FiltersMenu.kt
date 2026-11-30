@@ -45,12 +45,13 @@ import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * 应用列表顶栏那一个筛选按钮：**一个点击，四个状态，循环**。
+ * 应用列表顶栏那一个筛选按钮：**一个点击，四个状态**。
  *
  * ```
  * 机器人 ──点──▶ 九宫格 ──点──▶ 分类面板 ──选一类──▶ 漏斗
- *   ▲  只看系统     显示全部      （这是一次动作，      按分类筛
- *   └──────────────────────────── 不是常驻状态）◀── 点一下清掉 ──┘
+ *   ▲  只看系统     显示全部        │                     │
+ *   │                              │                     │
+ *   └──── 面板第一项「系统应用」◀───┴──── 点漏斗再开面板 ◀──┘
  * ```
  *
  * 1. 机器人（亮）= [Filter.system]，只看系统应用。装上应用就是这个状态（与原版 Canta 一致）。
@@ -58,7 +59,12 @@ import org.jetbrains.compose.resources.stringResource
  * 3. 在「全部」上再点一下 → 弹分类面板：全部 / 系统应用 / 用户应用 / 未分类 / 已停用 /
  *    推荐卸载 / 进阶 / 专家 / 不安全。**面板点外面关掉就停在「全部」**——用户刚点的就是
  *    「全部」，把它退回只看系统是在跟人对着干；想再选就再点一下。
- * 4. 选中一类 → 漏斗（带色）。再点一下清掉分类，回到机器人。
+ * 4. 选中一类 → 漏斗（带色）。
+ *
+ * **分类选着的时候再点，也是开面板，不是清掉分类。** 之前那一下是"清掉分类、退回机器人"，
+ * 于是选完一类之后这颗按钮就只剩"撤销"一个用处：想换一类得先撤销、再点一次回全部、再点一次
+ * 才见到面板，三步之外还容易把刚才那类点没了。清空分类这件事改由面板第一项「全部」（或
+ * 「系统应用」）承担：那个动作是"我选这一类"，说得清；按钮上的那一下则是"我要换一个看法"。
  *
  * 「看哪些应用」和「按哪一类筛」是同一件事，只有 [AppListViewModel.selectedFilter] 一个状态，
  * 没有并行的 `onlySystem` 布尔：两个开关同时生效时会出现「只看系统 + 用户应用 = 空列表」，
@@ -111,13 +117,13 @@ fun FilterToggleButton(
                     role = Role.Button,
                     onClickLabel = description,
                     onClick = {
-                        when {
-                            // 分类筛完再点：清掉分类，回到只看系统，漏斗 → 机器人，闭环。
-                            filtering -> appListViewModel.selectedFilter = Filter.system
-                            // 只看系统 → 全部（系统 + 用户）。
-                            filter == Filter.system -> appListViewModel.selectedFilter = Filter.any
-                            // 全部 → 分类面板。
-                            else -> showMenu = true
+                        // 只有「只看系统」这一格是直接前进到「全部」的；其余两种（全部、已选
+                        // 某一类）都打开面板。**已选分类时不再清空**——那一下以前是回到机器人，
+                        // 于是选完一类这颗按钮就等于"撤销"，想换一类得撤销两次才见到面板。
+                        if (filter == Filter.system) {
+                            appListViewModel.selectedFilter = Filter.any
+                        } else {
+                            showMenu = true
                         }
                     },
                 ),
