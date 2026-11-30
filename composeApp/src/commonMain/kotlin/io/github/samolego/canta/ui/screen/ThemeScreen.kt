@@ -43,15 +43,20 @@ import io.github.samolego.canta.generated.resources.theme_mode_auto
 import io.github.samolego.canta.generated.resources.theme_mode_dark
 import io.github.samolego.canta.generated.resources.theme_mode_light
 import io.github.samolego.canta.generated.resources.theme_mode_system
+import io.github.samolego.canta.generated.resources.theme_like_sound
+import io.github.samolego.canta.generated.resources.theme_like_sound_desc
 import io.github.samolego.canta.generated.resources.theme_preview
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingsGroup
+import io.github.samolego.canta.ui.component.SwitchSettingsItem
 import io.github.samolego.canta.ui.fl.FlAccent
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.fl.FlThemeMode
 import io.github.samolego.canta.ui.fl.relativeLuminance
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
+import io.github.samolego.canta.util.LikeSoundGate
+import io.github.samolego.canta.util.rememberLikeSound
 import org.jetbrains.compose.resources.stringResource
 
 /** Side inset inside a card: the same 14dp the rows of the settings lists use. */
@@ -81,6 +86,7 @@ fun ThemeScreen(
 ) {
     val themeAccent by settingsViewModel.themeAccent.collectAsStateWithLifecycle()
     val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
+    val likeSoundOn by settingsViewModel.likeSound.collectAsStateWithLifecycle()
     val accent = FlAccent.ofArgb(themeAccent)
 
     Scaffold(
@@ -121,6 +127,25 @@ fun ThemeScreen(
                     selectedIndex = FlThemeMode.ofStored(themeMode).ordinal,
                     onSelect = { settingsViewModel.saveThemeMode(FlThemeMode.entries[it].stored) },
                     insetHorizontal = ThemeRowInset,
+                )
+            }
+
+            // 点赞提示音：出厂关（见 AppSettingsProto.likeSound）。打开的那一下当场响一声，
+            // 不必先去点一条方案才知道它是什么声音；关掉就不再响。
+            val likeSound = rememberLikeSound()
+            Spacer(modifier = Modifier.height(ThemeGroupGap))
+            SettingsGroup {
+                SwitchSettingsItem(
+                    title = stringResource(Res.string.theme_like_sound),
+                    description = stringResource(Res.string.theme_like_sound_desc),
+                    checked = likeSoundOn,
+                    onCheckedChange = { on ->
+                        settingsViewModel.saveLikeSound(on)
+                        // 闸门当场改：这一声试听走的就是点赞时那条路，不需要等设置流回来。
+                        LikeSoundGate.enabled = on
+                        if (on) likeSound.play()
+                    },
+                    divider = false,
                 )
             }
         }

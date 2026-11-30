@@ -393,6 +393,14 @@ data class AppSettingsProto(
      * 不会被下一次启动改回去。
      */
     @ProtoNumber(61) val devicePhotoDefaultedOff: Boolean = false,
+    /**
+     * 点赞时要不要响一声。出厂关：手指点一下本来就是无声的动作，突然出声是打扰，
+     * 尤其在地铁上或开会时——所以这个开关默认必须是不响，想听的人自己去主题页打开。
+     *
+     * 只管「点赞」这一种声音：方案、帖子、评论四处点赞按钮都读它（见 `LikeSoundGate`）。
+     * 存的是"开关"而不是音量：这里没有一个可以调的音量，是一声固定轻度的提示。
+     */
+    @ProtoNumber(62) val likeSound: Boolean = false,
 )
 
 /**

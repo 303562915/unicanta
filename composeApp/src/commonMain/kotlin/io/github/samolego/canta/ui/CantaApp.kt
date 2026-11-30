@@ -171,6 +171,7 @@ import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import io.github.samolego.canta.util.Identity
 import io.github.samolego.canta.util.CrashReportStore
 import io.github.samolego.canta.util.DeviceIdentity
+import io.github.samolego.canta.util.LikeSoundGate
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.LogUtils
@@ -383,6 +384,10 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     }
     val themeAccent by settingsViewModel.themeAccent.collectAsStateWithLifecycle()
     val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
+    // 点赞提示音：开关在主题页，出厂关。这里把它读成一份进程级的状态（见 [LikeSoundGate]），
+    // 四处点赞按钮只管调 play()，不必各自把设置传到最深一层。
+    val likeSoundEnabled by settingsViewModel.likeSound.collectAsStateWithLifecycle()
+    LaunchedEffect(likeSoundEnabled) { LikeSoundGate.enabled = likeSoundEnabled }
     // 界面语言：空串 = 跟随系统。它与主题同一层生效（见 `CantaTheme`），换语言等于整页按新语言重画。
     val appLanguage by settingsViewModel.appLanguage.collectAsStateWithLifecycle()
 

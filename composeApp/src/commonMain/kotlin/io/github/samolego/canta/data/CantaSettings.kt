@@ -229,6 +229,10 @@ class CantaSettings(storage: AppBlobStorage) {
     /** Dark mode: 0 follows the system, 1 forces light, 2 forces dark, 3 follows the hour (19:00–07:00 dark); see [AppSettingsProto.themeMode]. */
     val themeModeFlow: Flow<Int> = field { it.themeMode }
     /**
+     * 点赞提示音开着没有（出厂关）。开关在主题页；见 [AppSettingsProto.likeSound]。
+     */
+    val likeSoundFlow = field { it.likeSound }
+    /**
      * 手动挑的界面语言，BCP-47 标签；空串 = 跟随系统。见 [AppSettingsProto.appLanguage]。
      *
      * 这一格同时决定「进来第一帧用哪种语言」：读的是同步的一份（见 [appLanguageNow]），
@@ -453,6 +457,8 @@ class CantaSettings(storage: AppBlobStorage) {
     }
     suspend fun setThemeAccent(argb: Int) = update { it.copy(themeAccent = argb) }
     suspend fun setThemeMode(mode: Int) = update { it.copy(themeMode = mode.coerceIn(0, 3)) }
+    /** 点赞提示音的开关；见 [AppSettingsProto.likeSound]。 */
+    suspend fun setLikeSound(on: Boolean) = update { it.copy(likeSound = on) }
     /**
      * 记下界面语言（BCP-47 标签）；空串 = 跟随系统。
      *

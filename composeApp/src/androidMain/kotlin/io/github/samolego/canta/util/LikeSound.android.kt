@@ -49,6 +49,8 @@ private class AndroidLikeSound : LikeSound {
     private var lastPlayedAt = 0L
 
     override fun play() {
+        // 设置里没打开（出厂就是关）就一声都不响：见 [LikeSoundGate]。
+        if (!LikeSoundGate.enabled) return
         if (unavailable) return
         // 连点两下不该叠成两声：400ms 内只放第一次。
         val now = System.currentTimeMillis()

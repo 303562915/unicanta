@@ -175,6 +175,8 @@ class SettingsViewModel(
     val themeAccent = settingsStore.themeAccentFlow.state(0)
     /** Dark mode: 0 follows the system, 1 forces light, 2 forces dark. */
     val themeMode = settingsStore.themeModeFlow.state(0)
+    /** 点赞提示音开着没有；出厂关，开关在主题页。 */
+    val likeSound = settingsStore.likeSoundFlow.state(false)
 
     /**
      * 手动挑的界面语言，BCP-47 标签；空串 = 跟随系统。
@@ -379,6 +381,7 @@ class SettingsViewModel(
     fun saveUpdateChannel(channel: String) = save { setUpdateChannel(channel) }
     fun saveThemeAccent(argb: Int) = save { setThemeAccent(argb) }
     fun saveThemeMode(mode: Int) = save { setThemeMode(mode) }
+    fun saveLikeSound(on: Boolean) = save { setLikeSound(on) }
 
     /** 选一门界面语言（BCP-47 标签）；空串 = 跟随系统。 */
     fun saveAppLanguage(tag: String) = save { setAppLanguage(tag) }
