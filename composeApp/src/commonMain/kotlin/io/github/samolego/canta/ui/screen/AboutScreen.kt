@@ -163,6 +163,14 @@ private val QQ_GROUP_SCHEMES = listOf(
 /** Height the icon tile is drawn at. */
 private val IconTile = 62.dp
 
+/**
+ * 图床（Cloudflare ImgBed）上放 APK 的目录，也就是自更新走的那条「国内镜像」。
+ *
+ * 具体文件按版本命名（稳定版 `stable-<版本>.apk`、开发版 `latest-<构建号>.apk`），所以真正点开的是
+ * 发布清单里那条 `file_bed`（见 [LatestDownloadCard]）；这个常量只是清单还没读到时的那条退路。
+ */
+private const val MIRROR_FILE_BED = "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apk/"
+
 /** 赞助榜一格里的头像直径。 */
 private val SponsorAvatar = 34.dp
 
@@ -440,9 +448,9 @@ internal fun AboutScreen(
                 onToggle = { settingsViewModel.saveSponsorsExpanded(!sponsorsExpanded) },
                 onOpenProfile = onOpenProfile,
             )
-            // 「最新版本下载」：点一下就地展开两条路——国内镜像（下载页，直连快）与 GitHub 原地址。
+            // 「最新版本下载」：点一下就地展开两条路——国内镜像（图床，直连快）与 GitHub 原地址。
             // 以前点它直接开浏览器进下载页，站内镜像和原地址都只有维护者自己知道。
-            LatestDownloadCard(onOpenUrl = { platform.openUrl(it) })
+            LatestDownloadCard(updateCenter = updateCenter, onOpenUrl = { platform.openUrl(it) })
             // 遥测组件指南不在这张列表里：它的入口挪到最上面那张软件卡片的右侧（见 [AppHero]），
             // 底部这条占一整行、还压着「最近更新」，翻到这里的人才看得到。
             // 「最近更新」放最下面，而且默认折叠：它答的是「最近几版改了什么」，是翻到底才要找的东西，
@@ -542,14 +550,19 @@ private fun TelemetryGuideChip(onClick: () -> Unit) {
 /**
  * 「最新版本下载」：一行标题，点一下就地展开两条路，再点收起。
  *
- * 为什么不再是一点就开浏览器：下载有两条路——站内下载页（国内直连，版本号、APK、校验和都在那一屏）
- * 和 GitHub releases 原地址（对得上 tag、能给第三方核对）。以前只有第一条约捷径，原地址得自己拼。
+ * 为什么不再是一点就开浏览器：下载有两条路——**图床镜像**（Cloudflare ImgBed，国内直连）和
+ * GitHub releases 原地址（对得上 tag、能给第三方核对）。以前只有第一条捷径，原地址得自己拼。
+ *
+ * 图床上的文件名带版本号（稳定版 `stable-<版本>.apk`、开发版 `latest-<构建号>.apk`），所以直链
+ * 取自发布清单（`latest.json` 的 `file_bed`，由 [UpdateCenter.lastKnownRelease] 带进来）；
+ * 没读到清单时退回图床的目录地址，点开还是同一个地方。
  */
 @Composable
-private fun LatestDownloadCard(onOpenUrl: (String) -> Unit) {
+private fun LatestDownloadCard(updateCenter: UpdateCenter, onOpenUrl: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     var expanded by remember { mutableStateOf(false) }
     val upstream = "$UPDATE_REPO_URL/releases/latest"
+    val mirror = updateCenter.lastKnownRelease?.mirrorUrl?.takeIf { it.isNotBlank() } ?: MIRROR_FILE_BED
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -588,8 +601,8 @@ private fun LatestDownloadCard(onOpenUrl: (String) -> Unit) {
             Spacer(Modifier.height(6.dp))
             DownloadRouteRow(
                 label = stringResource(Res.string.about_download_mirror),
-                url = DOWNLOAD_PAGE_URL,
-                onClick = { onOpenUrl(DOWNLOAD_PAGE_URL) },
+                url = mirror,
+                onClick = { onOpenUrl(mirror) },
             )
             Spacer(Modifier.height(2.dp))
             DownloadRouteRow(
