@@ -226,7 +226,7 @@ class CantaSettings(storage: AppBlobStorage) {
     val skippedAutoInstallVersionFlow = field { it.skippedAutoInstallVersion }
     /** The accent the app draws with, as ARGB; 0 is FlClash's own `#007AFF`; see [AppSettingsProto.themeAccent]. */
     val themeAccentFlow: Flow<Int> = field { it.themeAccent }
-    /** Dark mode: 0 follows the system, 1 forces light, 2 forces dark; see [AppSettingsProto.themeMode]. */
+    /** Dark mode: 0 follows the system, 1 forces light, 2 forces dark, 3 follows the hour (19:00–07:00 dark); see [AppSettingsProto.themeMode]. */
     val themeModeFlow: Flow<Int> = field { it.themeMode }
     /**
      * 手动挑的界面语言，BCP-47 标签；空串 = 跟随系统。见 [AppSettingsProto.appLanguage]。
@@ -452,7 +452,7 @@ class CantaSettings(storage: AppBlobStorage) {
         proto.copy(installFailureCounts = kept)
     }
     suspend fun setThemeAccent(argb: Int) = update { it.copy(themeAccent = argb) }
-    suspend fun setThemeMode(mode: Int) = update { it.copy(themeMode = mode.coerceIn(0, 2)) }
+    suspend fun setThemeMode(mode: Int) = update { it.copy(themeMode = mode.coerceIn(0, 3)) }
     /**
      * 记下界面语言（BCP-47 标签）；空串 = 跟随系统。
      *

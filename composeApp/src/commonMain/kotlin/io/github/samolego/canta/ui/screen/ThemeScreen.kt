@@ -39,6 +39,7 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.settings_group_theme
 import io.github.samolego.canta.generated.resources.theme_accent
 import io.github.samolego.canta.generated.resources.theme_mode
+import io.github.samolego.canta.generated.resources.theme_mode_auto
 import io.github.samolego.canta.generated.resources.theme_mode_dark
 import io.github.samolego.canta.generated.resources.theme_mode_light
 import io.github.samolego.canta.generated.resources.theme_mode_system
@@ -114,6 +115,8 @@ fun ThemeScreen(
                         FlSegment("system", stringResource(Res.string.theme_mode_system)),
                         FlSegment("light", stringResource(Res.string.theme_mode_light)),
                         FlSegment("dark", stringResource(Res.string.theme_mode_dark)),
+                        // 第四格：白天浅色、晚上深色（19:00–07:00），不必等系统那套日落定时。
+                        FlSegment("auto", stringResource(Res.string.theme_mode_auto)),
                     ),
                     selectedIndex = FlThemeMode.ofStored(themeMode).ordinal,
                     onSelect = { settingsViewModel.saveThemeMode(FlThemeMode.entries[it].stored) },

@@ -178,6 +178,7 @@ import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.SafetyRules
 import io.github.samolego.canta.util.ShareCode
 import io.github.samolego.canta.util.currentTimeMillis
+import io.github.samolego.canta.util.isNightNow
 import io.github.samolego.canta.util.TelemetryConfig
 import io.github.samolego.canta.BuildInfo
 import io.ktor.client.HttpClient
@@ -395,10 +396,22 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { settingsViewModel.markSessionLocked() }
 
     val systemDark = isSystemInDarkTheme()
-    val darkTheme = when (FlThemeMode.ofStored(themeMode)) {
+    val themeModeNow = FlThemeMode.ofStored(themeMode)
+    // 「跟随时间」：进这一页时按钟点定一次，之后一分钟看一次表——19:00 那一刻正开着应用的人
+    // 不用重启才等到深色。只在 Auto 时才起这个循环，别的模式一次都不跑。
+    var timedDark by remember { mutableStateOf(isNightNow()) }
+    LaunchedEffect(themeModeNow) {
+        if (themeModeNow != FlThemeMode.Auto) return@LaunchedEffect
+        while (true) {
+            timedDark = isNightNow()
+            delay(60_000)
+        }
+    }
+    val darkTheme = when (themeModeNow) {
         FlThemeMode.Light -> false
         FlThemeMode.Dark -> true
         FlThemeMode.System -> systemDark
+        FlThemeMode.Auto -> timedDark
     }
     CantaTheme(
         darkTheme = darkTheme,
@@ -1574,6 +1587,15 @@ private fun CantaNavigation(
                         deps.deletionList.snapshotFrom(gone.map { it to true }, frozen)
                     },
                     deviceLabel = { appListViewModel.deviceLabel() },
+                    // 救急用的文件：删掉的包还在系统分区里，恢复命令得在电脑上跑。
+                    // 生成的批处理交给分享面板（发到电脑），打不开面板的构建就留在下载目录。
+                    // 入口在这一页（原来是设置页里并排的一格），因为它要恢复的正是这一页记下的东西。
+                    onExportRestoreScript = { mode ->
+                        coroutineScope.launch {
+                            val exported = deps.history.shareRestoreScript(mode)
+                            platform.showMessage(restoreExportMessage(exported))
+                        }
+                    },
                 )
             }
             composable(route = Screen.Mine.route) {
@@ -1776,14 +1798,6 @@ private fun CantaNavigation(
                     // 机场页只在底栏那一格（设置 → 底栏槽位）；这里保留的是"点亮没点亮"这一位。
                     showAirports = showAirportTab,
                     onToggleAirports = settingsViewModel::saveShowAirportTab,
-                    // 救急用的文件：删掉的包还在系统分区里，恢复命令得在电脑上跑。
-                    // 生成的批处理交给分享面板（发到电脑），打不开面板的构建就留在下载目录。
-                    onExportRestoreScript = { mode ->
-                        coroutineScope.launch {
-                            val exported = deps.history.shareRestoreScript(mode)
-                            platform.showMessage(restoreExportMessage(exported))
-                        }
-                    },
                 )
             }
             composable(route = Screen.PlanComment.route) { entry ->

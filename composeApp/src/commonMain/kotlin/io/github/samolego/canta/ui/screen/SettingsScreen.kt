@@ -29,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,7 +44,6 @@ import io.github.samolego.canta.core.DeviceUser
 import io.github.samolego.canta.core.PrivilegeChoice
 import io.github.samolego.canta.core.PrivilegeKind
 import io.github.samolego.canta.core.PrivilegeStatus
-import io.github.samolego.canta.data.history.RestoreMode
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.advanced_settings
 import io.github.samolego.canta.generated.resources.allow_unsafe_selections
@@ -77,6 +75,7 @@ import io.github.samolego.canta.generated.resources.settings_privilege_dhizuku_a
 import io.github.samolego.canta.generated.resources.settings_privilege_none
 import io.github.samolego.canta.generated.resources.settings_privilege_root
 import io.github.samolego.canta.generated.resources.settings_privilege_shizuku
+import io.github.samolego.canta.generated.resources.theme_mode_auto
 import io.github.samolego.canta.generated.resources.theme_mode_dark
 import io.github.samolego.canta.generated.resources.theme_mode_light
 import io.github.samolego.canta.generated.resources.theme_mode_system
@@ -95,7 +94,6 @@ import io.github.samolego.canta.ui.component.SettingsGroup
 import io.github.samolego.canta.ui.component.SettingsTextItem
 import io.github.samolego.canta.ui.component.SwitchSettingsItem
 import io.github.samolego.canta.ui.dialog.LaunchGateDialog
-import io.github.samolego.canta.ui.dialog.RestoreExportDialog
 import io.github.samolego.canta.ui.fl.FlAccent
 import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -107,7 +105,6 @@ import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.lock.launchGateOf
 import io.github.samolego.canta.ui.locale.AppLanguageOptions
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** 卡片之间的距离，与关于页保持一致。 */
@@ -158,12 +155,6 @@ fun SettingsScreen(
     onUserSelected: (Int) -> Unit = {},
     fakeScores: Boolean = false,
     onFakeScoresChange: (Boolean) -> Unit = {},
-    /**
-     * 生成恢复脚本并交给分享面板，好发到电脑上双击运行：[RestoreMode.REMOVED] 按记录恢复，
-     * [RestoreMode.ALL] 一键恢复所有已卸载的包。文件由
-     * [io.github.samolego.canta.data.history.OperationLogStore.shareRestoreScript] 生成。
-     */
-    onExportRestoreScript: (RestoreMode) -> Unit = {},
 ) {
     val autoUpdateBloatList by settingsViewModel.autoUpdateBloatList.collectAsStateWithLifecycle()
     val confirmBeforeUninstall by settingsViewModel.confirmBeforeUninstall.collectAsStateWithLifecycle()
@@ -184,8 +175,6 @@ fun SettingsScreen(
     /** 手动挑的界面语言（BCP-47 标签）；空串 = 跟随系统。 */
     val appLanguage by settingsViewModel.appLanguage.collectAsStateWithLifecycle()
     val showDevicePhoto by settingsViewModel.showDevicePhoto.collectAsStateWithLifecycle()
-    // 存的是「静音」，所以下面那个开关读的是它的反；见 AppSettingsProto.muteChatNotices。
-    val muteChatNotices by settingsViewModel.muteChatNotices.collectAsStateWithLifecycle()
 
     // 启动锁，按库里的值摊开。认不出的题加一个真日期的组合也按「未设置」显示，
     // 免得关锁的那一页自己先被一个没人答得出的问题挡住。
@@ -195,7 +184,6 @@ fun SettingsScreen(
         lockAnswer?.let { answer -> launchGateOf(question, answer) }
     }
     var gateDialogShown by remember { mutableStateOf(false) }
-    var restoreDialogShown by remember { mutableStateOf(false) }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
     /** 语言选择框开着没有。 */
     var languageDialogShown by rememberSaveable { mutableStateOf(false) }
@@ -206,6 +194,7 @@ fun SettingsScreen(
         FlThemeMode.System -> stringResource(Res.string.theme_mode_system)
         FlThemeMode.Light -> stringResource(Res.string.theme_mode_light)
         FlThemeMode.Dark -> stringResource(Res.string.theme_mode_dark)
+        FlThemeMode.Auto -> stringResource(Res.string.theme_mode_auto)
     }
     // 现在用的是哪门语言：清单里的原生写法（「简体中文」「English」）；空串或清单里没有的标签
     // 都算「跟随系统」——存的东西可能是手改过的设置文件，界面上不该出现一格看不懂的字符串。
@@ -215,7 +204,6 @@ fun SettingsScreen(
         ?.name
         ?.ifBlank { languageSystemLabel }
         ?: languageSystemLabel
-    val scope = rememberCoroutineScope()
 
     Scaffold(
         topBar = {
@@ -380,34 +368,16 @@ fun SettingsScreen(
             Spacer(Modifier.height(CardGap))
 
             // 启动问题：一道生日挡在一切前面，给那些递到别人手里会被乱点的手
-            // 机用。没设置之前是关着的，只在这里设。第二格是消息通知——两者都只写一行标题，
-            // 并排摆比一上一行省一半高度。
-            AppCardPair {
-                AppLinkTile(
-                    glyph = FlGlyphs.lock,
-                    title = "启动密码",
-                    onClick = { gateDialogShown = true },
-                )
-                AppToggleTile(
-                    glyph = FlGlyphs.send,
-                    title = "消息通知",
-                    checked = !muteChatNotices,
-                    onCheckedChange = { wantOn ->
-                        when {
-                            !wantOn -> settingsViewModel.saveMuteChatNotices(true)
-                            // 早就有了权限（Android 12 及以下，或者之前点过允许）：直接开，不打扰。
-                            platform.canNotify() -> settingsViewModel.saveMuteChatNotices(false)
-                            else -> scope.launch {
-                                if (platform.requestNotifyPermission()) {
-                                    settingsViewModel.saveMuteChatNotices(false)
-                                } else {
-                                    platform.showMessage("没有通知权限，系统不会显示消息提醒")
-                                }
-                            }
-                        }
-                    },
-                )
-            }
+            // 机用。没设置之前是关着的，只在这里设。
+            //
+            // 「消息通知」这个开关原来并排放在这里，已经撤掉：消息页自己有一处管提醒，
+            // 同一个东西两处开关，改哪一处都像"没生效"。
+            AppLinkCard(
+                glyph = FlGlyphs.lock,
+                title = "启动密码",
+                subtitle = "用一道生日挡在开屏前",
+                onClick = { gateDialogShown = true },
+            )
             // 生日那道锁设了什么，单独一行说清楚：并排的格子太窄，写不下「已开启 / 未设置」。
             if (activeGate != null) {
                 Spacer(Modifier.height(2.dp))
@@ -420,24 +390,16 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(CardGap))
 
-            // 撤回卸载的最后一条线：删掉的包其实还在系统分区里，install-existing 能把标记取消，
-            // 但那条命令只能在电脑上通过 adb 打。这里生成一个批处理发出去，双击就跑：
-            // 可以先按记录恢复，也可以不看记录、一键恢复全部已卸载的包。
+            // 卸载记录：删过的包名按「方案」攒着，可以备份出去、也可以从备份恢复。
             //
-            // 旁边那格是卸载记录：删过的包名按「方案」攒着，可以备份出去、也可以从备份恢复。
-            // 两件事一起做，所以并排放，各占一半。
-            AppCardPair {
-                AppLinkTile(
-                    glyph = FlGlyphs.send,
-                    title = "恢复脚本",
-                    onClick = { restoreDialogShown = true },
-                )
-                AppLinkTile(
-                    glyph = FlGlyphs.importFile,
-                    title = "卸载记录",
-                    onClick = onOpenDeletionList,
-                )
-            }
+            // 「恢复脚本」那格原来并排放在这里，已经挪进卸载记录页：它做的就是"把这一页里记下的东西"
+            // 装回来，放在记录页里点开就能生成，不必在设置里另开一个入口。
+            AppLinkCard(
+                glyph = FlGlyphs.importFile,
+                title = "卸载记录",
+                subtitle = "备份、恢复脚本、导入都在这页",
+                onClick = onOpenDeletionList,
+            )
             Spacer(Modifier.height(CardGap))
 
             // 高级设置：地址和危险开关收在折叠里，平时看不见，免得一页里全是需要读的句子。
@@ -499,17 +461,6 @@ fun SettingsScreen(
                 onSave = { questionId, answer -> settingsViewModel.saveLaunchGate(questionId, answer) },
                 onClear = { settingsViewModel.clearLaunchGate() },
                 onDismiss = { gateDialogShown = false },
-            )
-        }
-
-        // 导出哪一份：只导记录里的，还是不看记录、把全部已卸载的都装回来。
-        if (restoreDialogShown) {
-            RestoreExportDialog(
-                onDismiss = { restoreDialogShown = false },
-                onPick = { mode ->
-                    restoreDialogShown = false
-                    onExportRestoreScript(mode)
-                },
             )
         }
 

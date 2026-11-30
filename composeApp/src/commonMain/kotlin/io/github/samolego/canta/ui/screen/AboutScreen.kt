@@ -88,6 +88,7 @@ import io.github.samolego.canta.generated.resources.about_sponsors_howto_money
 import io.github.samolego.canta.generated.resources.about_sponsors_howto_note
 import io.github.samolego.canta.generated.resources.about_sponsors_howto_token
 import io.github.samolego.canta.generated.resources.about_sponsors_loading
+import io.github.samolego.canta.generated.resources.about_sponsors_thanks
 import io.github.samolego.canta.generated.resources.about_sponsors_total
 import io.github.samolego.canta.generated.resources.sponsor_miniapp_code
 import io.github.samolego.canta.generated.resources.about_tagline
@@ -902,6 +903,13 @@ private fun SponsorWallCard(
                 color = scheme.primary,
             )
         }
+        // 这一句是给榜上的人说的，不是说明这张卡片怎么用：一句话，两种状态都留着。
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = stringResource(Res.string.about_sponsors_thanks),
+            style = FlText.caption2,
+            color = scheme.onSurfaceVariant,
+        )
 
         if (expanded) {
             // 首拉才画「正在读取」：收起来再展开时旧榜还在，转圈那行只会闪一下。

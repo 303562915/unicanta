@@ -97,7 +97,7 @@
     <string name="close">关闭</string>
     <string name="canta_description">UniCanta 是一个开源的卸载工具，可借助 Shizuku 删除系统和用户应用程序。通过 UniCanta，您无需电脑辅助即可随心精简设备。\n\n特别感谢 %1$s。\n没有他们的协助，UniCanta 将无法做到如今的程度。</string>
     <string name="search_apps">搜索应用</string>
-    <string name="auto_update_bloat_list">更新应用名单</string>
+    <string name="auto_update_bloat_list">自动拉取云端</string>
     <string name="auto_update_bloat_list_description">每周检查一次名单和分级修正；平时用本地那份，不等网络。</string>
     <string name="settings">设置</string>
     <string name="confirm_uninstall">确认卸载</string>
@@ -291,6 +291,7 @@
     <string name="about_sponsors_loading">读取中…</string>
     <string name="about_sponsors_empty">还没有赞助</string>
     <string name="about_sponsors_total">¥%1$d · %2$d 位</string>
+    <string name="about_sponsors_thanks">这些人给予了软件不断迭代的动力，值得被记住</string>
     <string name="about_sponsors_add">我也赞助</string>
     <string name="about_sponsors_close">关闭</string>
     <string name="about_sponsors_copy_group">复制群号</string>
@@ -685,6 +686,7 @@
     <string name="theme_mode_system">跟随系统</string>
     <string name="theme_mode_light">浅色</string>
     <string name="theme_mode_dark">深色</string>
+    <string name="theme_mode_auto">跟随时间</string>
     <string name="theme_mode">深色模式</string>
     <string name="theme_preview">预览</string>
     <string name="about_install_handoff">已把 %1$s 交给系统安装器，请在弹出的对话框里确认安装。</string>

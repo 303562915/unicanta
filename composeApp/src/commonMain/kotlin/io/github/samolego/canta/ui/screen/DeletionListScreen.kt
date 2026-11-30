@@ -46,10 +46,12 @@ import io.github.samolego.canta.data.app.DeletionListStore
 import io.github.samolego.canta.data.app.DeletionSnapshot
 import io.github.samolego.canta.data.app.ImportedBackup
 import io.github.samolego.canta.data.history.OperationKind
+import io.github.samolego.canta.data.history.RestoreMode
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.ui.component.AppCardCorner
 import io.github.samolego.canta.ui.component.AppCardInset
+import io.github.samolego.canta.ui.component.AppLinkCard
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlBarButton
@@ -58,6 +60,7 @@ import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.colorOf
+import io.github.samolego.canta.ui.dialog.RestoreExportDialog
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -85,6 +88,12 @@ fun DeletionListScreen(
         suspend { DeletionSnapshot() },
     /** 这台手机型号 / ROM 一句话，备份时记进文件。 */
     deviceLabel: suspend () -> String = { "" },
+    /**
+     * 生成恢复脚本：删掉的包还在系统分区里，`install-existing` 能把标记取消，但那条命令只能在
+     * 电脑上通过 adb 打，所以这里生成一个批处理发出去，双击就跑。
+     * [RestoreMode.REMOVED] 按记录恢复，[RestoreMode.ALL] 不看记录、一键恢复全部已卸载的包。
+     */
+    onExportRestoreScript: (RestoreMode) -> Unit = {},
 ) {
     val backups by deletionList.backups.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -102,6 +111,8 @@ fun DeletionListScreen(
     var lastExport by remember { mutableStateOf<DeletionBackupExport?>(null) }
     var snapshotSize by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
+    /** 「恢复脚本」那张小窗开着没有：它问的是导哪一份（按记录 / 全部）。 */
+    var restoreDialogShown by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         deletionList.ensureReady()
@@ -165,6 +176,16 @@ fun DeletionListScreen(
                         busy = false
                     }
                 },
+            )
+
+            Spacer(Modifier.height(10.dp))
+            // 恢复脚本：这一页记下的东西，除了在手机上装回来，还能生成一份在电脑上双击就跑的批处理。
+            // 入口原来在设置页（和「卸载记录」并排各占一半），挪进来是因为它恢复的就是这一页的名单。
+            AppLinkCard(
+                glyph = FlGlyphs.send,
+                title = "恢复脚本",
+                subtitle = "按记录或全部已卸载的包，生成电脑上双击就还原的批处理",
+                onClick = { restoreDialogShown = true },
             )
 
             Spacer(Modifier.height(14.dp))
@@ -320,6 +341,17 @@ fun DeletionListScreen(
                         platform.showMessage("已导入「${backup.name}」：${backup.uninstall.size} 个包$rejectedNote")
                     }
                 }
+            },
+        )
+    }
+
+    // 导出哪一份：只按记录里的，还是不看记录、把全部已卸载的都装回来。
+    if (restoreDialogShown) {
+        RestoreExportDialog(
+            onDismiss = { restoreDialogShown = false },
+            onPick = { mode ->
+                restoreDialogShown = false
+                onExportRestoreScript(mode)
             },
         )
     }

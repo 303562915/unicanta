@@ -46,7 +46,13 @@ enum class FlAccent(val argb: Int) {
 enum class FlThemeMode(val stored: Int) {
     System(0),
     Light(1),
-    Dark(2);
+    Dark(2),
+
+    /**
+     * 跟着一天的时段走：白天浅色、晚上深色（见 `isNightNow`）。给"不想手动切、也不想让系统
+     * 定时任务管"的人用——很多 ROM 的「日落切换」要么没给、要么按日出日落算得偏，这里按钟点算。
+     */
+    Auto(3);
 
     companion object {
         fun ofStored(value: Int): FlThemeMode = entries.firstOrNull { it.stored == value } ?: System
