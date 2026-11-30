@@ -141,6 +141,14 @@ class PostStore(private val rpc: CommunityRpc) {
     val reason: String?
         get() = lastError ?: rpc.lastError
 
+    /**
+     * 这台后端上到底有没有 `post_boosts_for`：`null` = 还没问过。
+     *
+     * 记它是因为详情每打开一次就多打一个 RPC。老后端上没有那个函数时，不记就等于每次进详情
+     * 都白打一个必失败的请求；`false` 之后整段跳过，`true` 之后照常拉（新后端不受影响）。
+     */
+    private var boostsSupported: Boolean? = null
+
     // ---------------------------------------------------------------- 读
 
     /**
@@ -183,12 +191,24 @@ class PostStore(private val rpc: CommunityRpc) {
             // Boost 单独拉一次：它挂在另一张表上，塞进 `post_get` 就得改那个已经在线上跑的
             // 函数（返回结构一变，老客户端全得跟着动）。这里多一次很小的请求，换的是
             // "详情页只有一个函数可能坏"。
-            val boosts = runCatching {
-                rpc.post(
-                    "post_boosts_for",
-                    buildJsonObject { put("p_post_id", id) }.toString(),
-                )?.let { body -> json.parseToJsonElement(body).jsonArray.map(::parseBoost) }
-            }.getOrNull().orEmpty()
+            //
+            // **失败一次之后就不再试**（[boostsSupported]）：老后端上没有 `post_boosts_for`
+            // 时，这段会让每次进详情都白打一个必失败的请求 —— AGENTS 15.3 的方向是降请求量。
+            // 只有"确实拿到了 JSON 数组"才算支持；网络断（`rpc.post` 返回 null）不改判定，
+            // 下次照旧试。
+            val boosts = if (boostsSupported == false) {
+                emptyList()
+            } else {
+                val attempt = runCatching {
+                    rpc.post(
+                        "post_boosts_for",
+                        buildJsonObject { put("p_post_id", id) }.toString(),
+                    )?.let { body -> json.parseToJsonElement(body).jsonArray.map(::parseBoost) }
+                }
+                attempt.getOrNull()?.let { boostsSupported = true }
+                if (attempt.isFailure) boostsSupported = false
+                attempt.getOrNull().orEmpty()
+            }
             PostThread(post = post, comments = comments, boosts = boosts)
         }.getOrNull()
     }

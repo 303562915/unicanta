@@ -102,7 +102,6 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.FormatBold
 import androidx.compose.material.icons.rounded.FormatItalic
-import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.FormatStrikethrough
@@ -248,7 +247,6 @@ import io.github.samolego.canta.ui.component.AnonymousDot
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.MiniMarkdown
 import io.github.samolego.canta.ui.component.PostAvatar
-import io.github.samolego.canta.ui.component.PostImageThumb
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.fallbackBrandColor
@@ -666,7 +664,7 @@ private val EDITOR_TOOLS = listOf(
     EditorTool("删除线", Icons.Rounded.FormatStrikethrough, ToolGroup.Format, "~~删除线~~"),
     EditorTool("标题", Icons.Rounded.Title, ToolGroup.Format, "## 小标题"),
     EditorTool("有序列表", Icons.Rounded.FormatListNumbered, ToolGroup.Format, "1. 一项"),
-    EditorTool("列表", Icons.Rounded.FormatListBulleted, ToolGroup.Format, "- 一项"),
+    EditorTool("列表", Icons.AutoMirrored.Rounded.FormatListBulleted, ToolGroup.Format, "- 一项"),
     EditorTool("链接", Icons.Rounded.Link, ToolGroup.Insert, "[文字](https://)"),
     EditorTool("引用", Icons.Rounded.FormatQuote, ToolGroup.Insert, "> 引用"),
     EditorTool("代码", Icons.Rounded.Code, ToolGroup.Insert, "`代码`"),
@@ -1877,6 +1875,25 @@ internal fun PostsScreen(
         }
     }
 
+    /**
+     * 撤掉自己发的一条 boost：长按气泡触发（入口在 [BoostRow]）。
+     *
+     * 与 [sendBoost] 同一个落点：成功后 `reloadKey++` 让详情重拉，失败把后端那句理由弹出来
+     * （"只能撤掉自己发的 boost" 就是从这里来的）。
+     */
+    val deleteBoost: (PostBoost) -> Unit = del@{ boost ->
+        val current = store ?: return@del
+        scope.launch {
+            val ok = current.deleteBoost(boost.id)
+            if (ok) {
+                reloadKey++
+                platform.showMessage("已撤掉这条 boost")
+            } else {
+                platform.showMessage(current.reason ?: "撤不掉这条 boost：检查一下网络")
+            }
+        }
+    }
+
     val sendReply: () -> Unit = send@{        val current = store ?: return@send
         val text = reply.trim()
         if (text.isEmpty() || busyKey != null || openId <= 0L) return@send
@@ -2394,6 +2411,7 @@ internal fun PostsScreen(
                 boosts = thread?.boosts.orEmpty(),
                 boostBusy = boostBusy,
                 onBoost = sendBoost,
+                onDeleteBoost = deleteBoost,
                 // 续读条只在「打开之前确实有新的回帖」时才出现（见 [resumeUnread]）；
                 // `null`（还没问过）与 `false` 都是"不出现"——没有未读时那一格一个组合项都不建。
                 resumeUnread = resumeUnread == true,
@@ -2936,6 +2954,9 @@ private fun PostListPane(
  * 80..144、多图 104，见 `topic_expandable_excerpt.dart:239-240`）：那边缩略**独占一行**、
  * 高度可以给到三位数，本仓是侧栏一格，所以取的是那个范围的下沿再收一档。
  */
+// 列表卡片早已不画缩略图，但这条尺寸与下面两个纯函数留着备用（`PostCard` 的 KDoc 写着这件事）。
+// `@Suppress("unused")` 是为了让编译日志里不出现三条"没人用"的警告 —— 有人想恢复首图时直接接上。
+@Suppress("unused")
 private val PostCardThumbSize = 72.dp
 
 /**
@@ -2967,6 +2988,7 @@ private val PostCardImagePattern = Regex("""^!\[[^\]]*\]\((https?://[^\s)]+)\)$"
  * 纯函数、没有 Compose 依赖：调用点用 `remember(...)` 包住（见 [PostCard]），
  * 列表滚动时不会每帧重跑正则。
  */
+@Suppress("unused")
 private fun firstImageUrl(body: String): String? {
     if (body.isEmpty()) return null
     var fence = false
@@ -3092,6 +3114,7 @@ private val PostExcerptSpaces = Regex("""\s+""")
  * 纯函数、没有 Compose 依赖；调用点用 `remember(post.excerpt)` 包住（见 [PostCard]），
  * 200 条列表每条只剥一遍，不是每帧。
  */
+@Suppress("unused")
 private fun plainExcerpt(text: String): String {
     if (text.isEmpty()) return ""
     val joined = StringBuilder(text.length)
@@ -3708,6 +3731,8 @@ private fun PostThreadPane(
     boostBusy: Boolean = false,
     /** 发一条 boost；正文已在 [PostsScreen] 里 trim 过一遍。 */
     onBoost: (String) -> Unit = {},
+    /** 撤掉自己发的一条 boost（长按气泡）；由 [PostsScreen] 落地。 */
+    onDeleteBoost: (PostBoost) -> Unit = {},
     onQuote: (PostComment) -> Unit,
     onCopy: () -> Unit,
     /**
@@ -4470,6 +4495,8 @@ private fun PostThreadPane(
                                             boosts = boosts,
                                             canAdd = authorId.isNotBlank() && !shown.locked,
                                             busy = boostBusy,
+                                            myAuthorId = authorId,
+                                            onDelete = onDeleteBoost,
                                             onAdd = { boostDialogOpen = true },
                                         )
                                     }
@@ -8172,6 +8199,10 @@ private fun BoostRow(
     boosts: List<PostBoost>,
     canAdd: Boolean,
     busy: Boolean,
+    /** 我自己的身份码：用来判断哪一条能撤（只有本人能撤）。 */
+    myAuthorId: String = "",
+    /** 撤掉某一条（长按触发）。 */
+    onDelete: (PostBoost) -> Unit = {},
     onAdd: () -> Unit,
 ) {
     val groups = remember(boosts) { groupBoosts(boosts) }
@@ -8191,14 +8222,19 @@ private fun BoostRow(
             maxLines = if (expanded || !overflow) Int.MAX_VALUE else 2,
         ) {
             groups.forEach { group ->
+                // 单条：点开看是谁（分组才有更多内容）；长按**自己的**那一条 = 撤掉。
+                // 分组里不给长按删除：一组可能是好几个人发的同一句话，长按删掉谁并不明确。
+                val mine = group.boosts.singleOrNull()?.takeIf {
+                    myAuthorId.isNotBlank() && it.authorId == myAuthorId
+                }
                 BoostChip(
                     group = group,
-                    // 单条没有"更多内容"可看，就不挂点击（不做点了没反应的东西）。
                     onClick = if (group.boosts.size > 1) {
                         { openGroup = group }
                     } else {
                         null
                     },
+                    onLongPress = mine?.let { target -> { onDelete(target) } },
                 )
             }
             if (overflow) {
@@ -8215,7 +8251,12 @@ private fun BoostRow(
 
 /** 一颗 boost 气泡：单条是「头像 + 文字」，分组是「叠头像 + 文字 + 数字 + 箭头」。 */
 @Composable
-private fun BoostChip(group: BoostGroup, onClick: (() -> Unit)?) {
+private fun BoostChip(
+    group: BoostGroup,
+    onClick: (() -> Unit)?,
+    /** 长按：撤掉自己发的这一条（null = 不挂长按）。 */
+    onLongPress: (() -> Unit)? = null,
+) {
     val scheme = MaterialTheme.colorScheme
     val grouped = group.boosts.size > 1
     Row(
@@ -8223,7 +8264,16 @@ private fun BoostChip(group: BoostGroup, onClick: (() -> Unit)?) {
             .clip(RoundedCornerShape(12.dp))
             .background(scheme.surfaceContainerHighest.copy(alpha = 0.4f))
             .then(
-                if (onClick != null) {
+                if (onLongPress != null) {
+                    // 有长按就必须用 `combinedClickable`：`clickable` 不认长按。
+                    Modifier.combinedClickable(
+                        role = Role.Button,
+                        onClickLabel = if (onClick != null) "查看这条 boost" else null,
+                        onLongClickLabel = "撤掉这条 boost",
+                        onLongClick = onLongPress,
+                        onClick = onClick ?: {},
+                    )
+                } else if (onClick != null) {
                     Modifier.clickable(role = Role.Button, onClickLabel = "查看这条 boost", onClick = onClick)
                 } else {
                     Modifier
