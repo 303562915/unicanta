@@ -186,7 +186,8 @@ fun MineScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(mineScroll)
-                .padding(top = 8.dp, bottom = FloatingBarRoom),
+                // 6dp 与设置页、关于页同一个顶部留白；身份卡自己那 4dp 由 AppCardRowInset 给。
+                .padding(top = 6.dp, bottom = FloatingBarRoom),
             // 一页里所有卡片之间的行距都交给这一个数字，卡片自己不再插 Spacer：
             // 原来上半截有 10dp 的 Spacer、下半截（设置 / 关于）一张也没有，
             // 于是同一页里上面松、下面挤。见 AppCards.kt 的 AppCardRowGap。

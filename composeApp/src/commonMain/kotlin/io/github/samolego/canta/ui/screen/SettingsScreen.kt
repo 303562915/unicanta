@@ -81,6 +81,7 @@ import io.github.samolego.canta.generated.resources.theme_mode_light
 import io.github.samolego.canta.generated.resources.theme_mode_system
 import io.github.samolego.canta.ui.component.AppBarSlotsCard
 import io.github.samolego.canta.ui.component.AppCardCorner
+import io.github.samolego.canta.ui.component.AppCardRowGap
 import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.component.AppCardPair
 import io.github.samolego.canta.ui.component.AppLinkTile
@@ -106,9 +107,6 @@ import io.github.samolego.canta.ui.lock.launchGateOf
 import io.github.samolego.canta.ui.locale.AppLanguageOptions
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import org.jetbrains.compose.resources.stringResource
-
-/** 卡片之间的距离，与关于页保持一致。 */
-private val CardGap = 10.dp
 
 /**
  * 「设置」页：从「我的」页进来，摆的是那些不常改、但总要能改到的开关。
@@ -257,7 +255,7 @@ fun SettingsScreen(
                 // 点它就是换路由：链路自己会挑一条，这里是唯一能手选的地方。
                 onClick = onOpenPrivilegeChooser,
             )
-            Spacer(Modifier.height(CardGap))
+            Spacer(Modifier.height(AppCardRowGap))
 
             // 多用户/工作资料：只有一个用户时没有可选的，整张卡不出现。
             if (deviceUsers.size > 1) {
@@ -266,7 +264,7 @@ fun SettingsScreen(
                     selectedId = selectedUserId,
                     onSelected = onUserSelected,
                 )
-                Spacer(Modifier.height(CardGap))
+                Spacer(Modifier.height(AppCardRowGap))
             }
 
             // 前两个开关并排：标题都短，一上一行纯浪费高度。
@@ -285,7 +283,7 @@ fun SettingsScreen(
                     onCheckedChange = settingsViewModel::saveConfirmBeforeUninstall,
                 )
             }
-            Spacer(Modifier.height(CardGap))
+            Spacer(Modifier.height(AppCardRowGap))
             // 主题与语言并排，一行两格：配色与深浅色在主题页里选，语言在这一格点开挑。
             //
             // 语言为什么要有自己的开关：Compose Resources 取的是手机报的语言，而不少 ROM 的语言列表
@@ -305,7 +303,7 @@ fun SettingsScreen(
                     onClick = { languageDialogShown = true },
                 )
             }
-            Spacer(Modifier.height(CardGap))
+            Spacer(Modifier.height(AppCardRowGap))
 
             // 底栏本身：第一行四个常亮，第二行四个可选项（工具/推荐/帖子/机场），点了才上底栏。
             // 商城不在这张卡里：它的入口在「我的」页。
@@ -319,7 +317,7 @@ fun SettingsScreen(
                 onTogglePosts = settingsViewModel::saveShowPostsTab,
                 onToggleAirports = onToggleAirports,
             )
-            Spacer(Modifier.height(CardGap))
+            Spacer(Modifier.height(AppCardRowGap))
 
             // 商城不在这张卡里，也不在这一页：它的入口在「我的」页（和「我的方案」挨着），
             // 见 `MineScreen` 的 onOpenStore。
@@ -342,7 +340,7 @@ fun SettingsScreen(
                     },
                 )
             }
-            Spacer(Modifier.height(CardGap))
+            Spacer(Modifier.height(AppCardRowGap))
 
             // 两个"别被人乱动"的入口并排：
             //  - 长辈误操作锁（原名「启动密码」）：一道生日挡在开屏前，没设置之前是关着的；
@@ -390,7 +388,7 @@ fun SettingsScreen(
                     onCheckedChange = settingsViewModel::saveHideSuccessDialog,
                 )
             }
-            Spacer(Modifier.height(CardGap))
+            Spacer(Modifier.height(AppCardRowGap))
 
             // 高级设置：地址和危险开关收在折叠里，平时看不见，免得一页里全是需要读的句子。
             ExpandTriggerCard(
@@ -404,7 +402,7 @@ fun SettingsScreen(
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut(),
             ) {
-                Column(modifier = Modifier.padding(top = CardGap)) {
+                Column(modifier = Modifier.padding(top = AppCardRowGap)) {
                     SettingsGroup {
                         SwitchSettingsItem(
                             title = stringResource(Res.string.allow_unsafe_selections),
@@ -433,7 +431,7 @@ fun SettingsScreen(
 
             // 调试包的开关：只在开发版里出现，正式包里这一整块不存在。
             if (BuildFlags.IS_DEBUG) {
-                Spacer(Modifier.height(CardGap))
+                Spacer(Modifier.height(AppCardRowGap))
                 AppToggleCard(
                     glyph = FlGlyphs.warning,
                     title = stringResource(Res.string.fake_community_scores),

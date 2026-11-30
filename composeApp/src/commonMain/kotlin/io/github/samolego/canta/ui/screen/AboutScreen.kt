@@ -480,7 +480,9 @@ private fun AppHero(onOpenTelemetryGuide: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = AppCardInset + 3.dp, vertical = 10.dp),
+            // 上下留白和别的卡片一样是 [AppCardRowInset]：这一张是页头，但它在同一个卡片列里，
+            // 比别处多出来的那 6dp 会让「软件卡 → 更新卡」比下面任何一段都松。
+            .padding(horizontal = AppCardInset + 3.dp, vertical = AppCardRowInset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
