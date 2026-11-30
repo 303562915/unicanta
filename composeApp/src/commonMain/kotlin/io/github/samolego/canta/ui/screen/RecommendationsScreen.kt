@@ -2,6 +2,7 @@ package io.github.samolego.canta.ui.screen
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,6 +61,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -74,8 +76,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -130,6 +134,7 @@ import io.github.samolego.canta.ui.fl.FlTopBarHeight
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
 
 /** Room kept under the last row for the floating bar, which draws over the content. */
@@ -1039,6 +1044,7 @@ private fun AppGridCell(
             size = CellTileSize,
             corner = 16.dp,
             badge = badge,
+            icon = app.icon.ifEmpty { null },
         )
         Text(
             text = app.name,
@@ -1167,7 +1173,14 @@ private fun RecommendationCard(
                 .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppTile(mark = app.tileMark, accent = accent, size = CardTileSize, corner = 13.dp, badge = badge)
+            AppTile(
+                mark = app.tileMark,
+                accent = accent,
+                size = CardTileSize,
+                corner = 13.dp,
+                badge = badge,
+                icon = app.icon.ifEmpty { null },
+            )
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1413,9 +1426,39 @@ private fun SuggestComposerDialog(
  * top, so a list with no images still reads as a list of apps rather than a list of links. [ring]
  * draws an outline around it.
  *
+ * [icon] 是这个条目自带的图片（`files/recommend_icons/…png`）；有图就画图，没有才退回 [mark]
+ * 那个色块。两类条目因此能出现在同一屏里而不显得像两套设计。
+ *
  * [badge] 是"图标右上角那一块"（"闭源"），不是浮在图标上的小胶囊：右上角画一块四分之一圆，
  * 字贴在那个角里，整块被图标的圆角裁掉，和图标是一体的。null 时什么都不画。
  */
+/**
+ * 打包在 `files/recommend_icons/` 里的图标：读一次就留在进程里。
+ *
+ * 同一个图标在网格、列表、详情页里各出现一次，每次都 `Res.readBytes` + 解码是白花；几十 KB 的
+ * 位图留一份完全负担得起。读失败（文件缺了 / 解不开）返回 null，格子退回 [mark] 画的色块。
+ */
+private object BundledIcons {
+    private val cache = mutableMapOf<String, ImageBitmap?>()
+
+    suspend fun load(path: String): ImageBitmap? {
+        if (cache.containsKey(path)) return cache[path]
+        val bitmap = runCatching { Res.readBytes(path).decodeToImageBitmap() }.getOrNull()
+        cache[path] = bitmap
+        return bitmap
+    }
+}
+
+/** 一张打包图标的解码结果；[path] 为空（条目没有图）时是 null。 */
+@Composable
+private fun rememberBundledIcon(path: String?): ImageBitmap? {
+    if (path.isNullOrBlank()) return null
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, path) {
+        value = BundledIcons.load(path)
+    }
+    return bitmap
+}
+
 @Composable
 internal fun AppTile(
     mark: String,
@@ -1424,29 +1467,43 @@ internal fun AppTile(
     corner: Dp,
     ring: Color? = null,
     badge: String? = null,
+    icon: String? = null,
 ) {
     val shape = RoundedCornerShape(corner)
+    val bitmap = rememberBundledIcon(icon)
     Box(modifier = Modifier.size(size).clip(shape)) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(Brush.linearGradient(listOf(lerp(accent, Color.White, 0.18f), lerp(accent, Color.Black, 0.18f))))
-                .then(if (ring != null) Modifier.border(1.5.dp, ring, shape) else Modifier),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = mark,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                // Two characters need to be smaller to stay inside the tile.
-                fontSize = when {
-                    mark.length > 1 -> if (size < RowTileSize) 10.sp else 15.sp
-                    size > TileSize -> 23.sp
-                    size < RowTileSize -> 14.sp
-                    else -> 19.sp
-                },
-                maxLines = 1,
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop,
             )
+            if (ring != null) {
+                Box(Modifier.matchParentSize().border(1.5.dp, ring, shape))
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Brush.linearGradient(listOf(lerp(accent, Color.White, 0.18f), lerp(accent, Color.Black, 0.18f))))
+                    .then(if (ring != null) Modifier.border(1.5.dp, ring, shape) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = mark,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    // Two characters need to be smaller to stay inside the tile.
+                    fontSize = when {
+                        mark.length > 1 -> if (size < RowTileSize) 10.sp else 15.sp
+                        size > TileSize -> 23.sp
+                        size < RowTileSize -> 14.sp
+                        else -> 19.sp
+                    },
+                    maxLines = 1,
+                )
+            }
         }
         if (badge != null) {
             Canvas(modifier = Modifier.matchParentSize()) {

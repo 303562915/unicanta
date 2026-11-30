@@ -189,6 +189,8 @@ private data class DetailEntry(
     val summary: String,
     val license: String,
     val tileMark: String,
+    /** 打包图标的资源路径（`files/recommend_icons/…png`）；空串 = 没有图，退回 [tileMark] 那个色块。 */
+    val icon: String = "",
     /** 目录条目自带的图标底色；社区条目没有这一项，空串时按 [key] 现挑一个（见 [accentOf]）。 */
     val accent: String,
     /** 这条替换掉的系统包；社区条目没有这一栏，就是空表。 */
@@ -227,6 +229,7 @@ private fun detailOf(app: RecommendedApp): DetailEntry = DetailEntry(
     summary = app.summary,
     license = app.license,
     tileMark = app.tileMark,
+    icon = app.icon,
     accent = app.accent,
     replaces = app.replacesPackages,
     // 目录条目自己写着包名：进页面就能查"本机装没装"，不必先从这里装过一次。
@@ -799,6 +802,7 @@ private fun RecommendHero(
                 size = HeroTileSize,
                 corner = 16.dp,
                 badge = if (!entry.openSource) stringResource(Res.string.recommend_closed_source) else null,
+                icon = entry.icon.ifEmpty { null },
             )
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {

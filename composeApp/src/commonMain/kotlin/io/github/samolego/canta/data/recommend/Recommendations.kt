@@ -23,6 +23,13 @@ data class RecommendedApp(
     val category: String,
     val url: String,
     val summary: String = "",
+    /**
+     * 打包在应用里的图标：`files/recommend_icons/<x>.png`，空串 = 没有图。
+     *
+     * 没有图时界面退回 [mark] 画的占位格子——目录里绝大多数条目本来就只有这一种，所以这个字段
+     * 是纯增益，缺了也不会塌。
+     */
+    val icon: String = "",
     val license: String = "",
     val mark: String = "",
     val accent: String = "",
