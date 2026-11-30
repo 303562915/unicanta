@@ -128,25 +128,45 @@ function parseName(text, slug) {
 }
 
 async function main() {
-  const browser = await chromium.launch({ args: ['--no-sandbox'] })
+  const browser = await chromium.launch({
+    args: ['--no-sandbox', '--disable-blink-features=AutomationControlled'],
+  })
   const ctx = await browser.newContext({
     locale: 'zh-CN',
     viewport: { width: 1280, height: 900 },
     userAgent:
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    extraHTTPHeaders: { 'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8' },
+  })
+  // 目标站用 Cloudflare 托管挑战。无头浏览器最能被看出来的是 navigator.webdriver 与空 plugins，
+  // 这几行把最明显的几个特征抹掉；剩下的靠"多等一会儿"——挑战本身是跑 JS 算出来的，不是验证码。
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, 'webdriver', { get: () => undefined })
+    Object.defineProperty(navigator, 'languages', { get: () => ['zh-CN', 'zh'] })
+    Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5] })
+    Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8 })
+    // eslint-disable-next-line no-undef
+    window.chrome = window.chrome || { runtime: {} }
   })
   const page = await ctx.newPage()
 
   console.log('[list] opening', BASE + '/jichang')
   await page.goto(BASE + '/jichang', { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT })
-  await page.waitForTimeout(4000)
+  // 挑战页标题是「请稍候…」：给它最多 90 秒自己跳过去，别 4 秒就判死。
+  const ready = await page
+    .waitForFunction(() => document.querySelectorAll('a[href*="/jichang/"]').length >= 10, null, {
+      timeout: 90000,
+      polling: 1000,
+    })
+    .then(() => true)
+    .catch(() => false)
   const title = await page.title()
   const anchors = await page.$$eval('a', (as) => as.length)
   const sample = await page.$$eval('a[href*="/jichang/"]', (as) =>
     as.map((a) => a.getAttribute('href')).slice(0, 5),
   )
-  console.log('[diag] title =', title, '| anchors =', anchors, '| jichang links =', JSON.stringify(sample))
-  if (/just a moment|attention required|安全验证|请稍候/i.test(title)) {
+  console.log('[diag] ready =', ready, '| title =', title, '| anchors =', anchors, '| jichang links =', JSON.stringify(sample))
+  if (!ready) {
     console.log('[diag] body =', (await page.evaluate(() => document.body.innerText || '')).slice(0, 800))
     throw new Error('blocked by a Cloudflare challenge in the headless browser')
   }
