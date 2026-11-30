@@ -152,15 +152,6 @@ internal class UpdateCenter(
     /** 正在下（或刚下完）的那个版本，取消下载之后要退回到它，而不是退回一张空白卡片。 */
     private var lastRelease: UpdateRelease? = null
 
-    /**
-     * 最近一次**检查**看到的发布（不一定是正在下的那一版）。
-     *
-     * 关于页「最新版本下载」要用它取图床直链（`mirrorUrl`，见 `latest.json` 的 `file_bed`）：
-     * 图床上的文件名带版本号（`stable-4.3.16.apk` / `latest-865.apk`），只靠常量拼不出来。
-     */
-    var lastKnownRelease by mutableStateOf<UpdateRelease?>(null)
-        private set
-
     /** 切换更新通道之后：手上这份状态说的是另一个通道的版本，不能再画。 */
     fun onChannelChanged() {
         downloadJob?.cancel()
@@ -273,8 +264,6 @@ internal class UpdateCenter(
                 return@launch
             }
             val label = updateLabel(found)
-            // 关于页那张「最新版本下载」靠它拿图床直链（含版本号的文件名只有发布页知道）。
-            lastKnownRelease = found
             LogUtils.i(
                 LogUtils.UPDATE_TAG,
                 "检查结果：$label（是否比当前新：${found.isNewerThanInstalled()}，" +
@@ -327,7 +316,7 @@ internal class UpdateCenter(
      * 后台轮询：只读发布页（不吃 GitHub 的匿名 API 配额），失败不说话 —— 下一次轮询就是重试。
      */
     suspend fun poll(): UpdateRelease? = try {
-        latestReleaseFromPage(client, channel())?.also { lastKnownRelease = it }
+        latestReleaseFromPage(client, channel())
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
