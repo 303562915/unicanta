@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -67,6 +68,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -1387,9 +1389,8 @@ private fun SuggestComposerDialog(
  * top, so a list with no images still reads as a list of apps rather than a list of links. [ring]
  * draws an outline around it.
  *
- * [badge] is the small tag pinned to the tile's top-right corner ("开源"); null draws nothing. It is
- * laid over the tile instead of inside the layout, so a tile with a badge is exactly as big as one
- * without — otherwise every icon in a row would shift by its width.
+ * [badge] 是"图标右上角那一块"（"闭源"），不是浮在图标上的小胶囊：右上角画一块四分之一圆，
+ * 字贴在那个角里，整块被图标的圆角裁掉，和图标是一体的。null 时什么都不画。
  */
 @Composable
 internal fun AppTile(
@@ -1401,11 +1402,10 @@ internal fun AppTile(
     badge: String? = null,
 ) {
     val shape = RoundedCornerShape(corner)
-    Box {
+    Box(modifier = Modifier.size(size).clip(shape)) {
         Box(
             modifier = Modifier
-                .size(size)
-                .clip(shape)
+                .matchParentSize()
                 .background(Brush.linearGradient(listOf(lerp(accent, Color.White, 0.18f), lerp(accent, Color.Black, 0.18f))))
                 .then(if (ring != null) Modifier.border(1.5.dp, ring, shape) else Modifier),
             contentAlignment = Alignment.Center,
@@ -1425,20 +1425,25 @@ internal fun AppTile(
             )
         }
         if (badge != null) {
-            // 角标画在图标**里面**：不外凸、也不另起一个圆形标签，跟着图标的圆角走，字尽量小。
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val radius = this.size.minDimension * 0.66f
+                drawArc(
+                    color = Color.Black.copy(alpha = 0.45f),
+                    startAngle = 90f,
+                    sweepAngle = 90f,
+                    useCenter = true,
+                    topLeft = Offset(this.size.width - radius, 0f),
+                    size = Size(radius, radius),
+                )
+            }
             Text(
                 text = badge,
-                color = Color.White.copy(alpha = 0.94f),
-                fontSize = 7.sp,
+                color = Color.White,
+                fontSize = if (size < RowTileSize) 6.sp else 7.sp,
                 lineHeight = 8.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(3.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Color.Black.copy(alpha = 0.38f))
-                    .padding(horizontal = 2.dp, vertical = 1.dp),
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 3.dp),
             )
         }
     }

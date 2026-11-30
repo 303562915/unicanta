@@ -1257,6 +1257,19 @@ private fun CantaNavigation(
                             agree = agree,
                         )
                     },
+                    // 没登记包名的条目（Via、社区投稿）靠名字在本机应用列表里对一次：列表已经在
+                    // 内存里（上面那句 `installedPackages` 就是它），不必再扫一遍全机。
+                    resolvePackageByName = { name ->
+                        val wanted = name.trim()
+                        appListViewModel.apps.firstOrNull { info ->
+                            val label = info.name.trim()
+                            label.equals(wanted, ignoreCase = true) ||
+                                label.replace(" ", "").equals(wanted.replace(" ", ""), ignoreCase = true) ||
+                                // 目录里写的是全名、系统 label 可能只留前半截（"Via 浏览器" / "Via"）：
+                                // 只允许"长的一方以前面这段开头"，且要求至少 3 个字符，避免单字乱撞。
+                                (label.length >= 3 && wanted.startsWith(label, ignoreCase = true))
+                        }?.packageName
+                    },
                     setupGate = setupGate,
                 )
             }

@@ -299,6 +299,14 @@ fun RecommendDetailScreen(
     onVoteSuggestion: (suspend (id: Long, agree: Boolean) -> SuggestedAppVote?)? = null,
     /** 名字与头像设过了没有：没设过这条线程收不了评论（见 [IdentitySetup]）。 */
     setupGate: IdentitySetup = IdentitySetup.UNSET,
+    /**
+     * 按应用名在本机找一个包名（轻量兜底）。
+     *
+     * 目录里大多数条目登记了 `applicationId`，直接 `getPackageInfo` 就能回答"装没装"；少数条目
+     * （Via 那种闭源的、以及社区提交的）没有这一栏，这时用本机应用列表按名字对一次，才能把
+     * 「本机已装 X / 本机未安装」说出来。null 表示调用方没接——那时这几条只能靠"从这里装过"的记录。
+     */
+    resolvePackageByName: (suspend (String) -> String?)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -611,7 +619,7 @@ fun RecommendDetailScreen(
                     // `loaded` 当键是刻意的——投票会 `copy` 出一个新 entry，那时 URL 和包名都没变，
                     // 拿对象当键会让这一趟重新跑、白花一次 GitHub 额度。
                     LaunchedEffect(loaded.url, loaded.name, loaded.packageName) {
-                        apk.refresh(platform, repository, loaded)
+                        apk.refresh(platform, repository, loaded, resolvePackageByName)
                     }
                     val threads = remember(comments, order) { comments.threads().inOrder(order) }
                     LazyColumn(
@@ -1154,12 +1162,29 @@ private class ApkSlot(scope: CoroutineScope) {
      *
      * `suspend` 不只是为了写法统一：查最新版本那一步真的要发一次请求（仅当本机装着这个包时）。
      */
-    suspend fun refresh(platform: CantaPlatform, repository: PlanRepository?, entry: DetailEntry) {
+    suspend fun refresh(
+        platform: CantaPlatform,
+        repository: PlanRepository?,
+        entry: DetailEntry,
+        /**
+         * 目录条目没登记包名时按名字在本机找一个（见 `RecommendDetailScreen` 的
+         * `resolvePackageByName`）。只在这一条没有包名、也没有"从这里装过"的记录时才问一次。
+         */
+        resolvePackage: (suspend (String) -> String?)? = null,
+    ) {
         val url = entry.url
         val last = platform.rememberedApkInstall(url)
         remembered = last
         // 包名是空串就是"不知道是哪个包"，那时不敢问"还在不在"——问了也只会拿一个无关的答案。
-        val packageName = entry.packageName.ifBlank { last?.packageName.orEmpty() }
+        // 三条路依次退：条目自己登记的 → 上次从这里装过记下的 → 按名字在本机找一个。
+        val rememberedName = last?.packageName.orEmpty()
+        val packageName = entry.packageName.ifBlank {
+            if (rememberedName.isNotBlank()) {
+                rememberedName
+            } else {
+                resolvePackage?.invoke(entry.name).orEmpty()
+            }
+        }
         installed = packageName.takeIf { it.isNotEmpty() }?.let { platform.installedApp(it) }
         // 换条目 / 重新进页面：上一轮那句"再点一次是重装"、上一轮的判定和那个架构都说的是别的事了。
         sameVersionNotice = null
@@ -1833,7 +1858,7 @@ private fun RecommendApkBox(
  * 版本列表**收起时**最多摆这么多版：这块本身是 `LazyColumn` 的第 0 项，十几版一次铺开会把按钮
  * 顶到屏幕外。多的收起来，由「显示全部 N 个版本」按需摊开。
  */
-private const val APK_RELEASE_PICKER_MAX = 5
+private const val APK_RELEASE_PICKER_MAX = 3
 
 /**
  * 版本：上面两格通道（稳定版 / 开发版），下面列这一格的版本。
@@ -1856,21 +1881,14 @@ private fun ReleasePicker(
     onToggleShowAll: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val title = stringResource(Res.string.recommend_apk_versions_title)
     val list = picked.channelReleases
     val stableCount = picked.releases.count { !it.prerelease }
     val devCount = picked.releases.count { it.prerelease }
     val shown = if (picked.showAllReleases) list else list.take(APK_RELEASE_PICKER_MAX)
 
     Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        // 两格靠左、挨着排在一起：它们就是这一块的小标题，不再单独写一行「版本」。
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = title,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.primary,
-            )
-            Spacer(modifier = Modifier.weight(1f))
             ChannelChip(
                 label = stringResource(Res.string.recommend_apk_channel_stable),
                 count = stableCount,

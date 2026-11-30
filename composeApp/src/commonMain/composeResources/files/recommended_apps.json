@@ -1,5 +1,5 @@
 {
- "version": 5,
+ "version": 6,
  "updated": "2026-11-27",
  "apps": [
   {
@@ -222,6 +222,7 @@
   },
   {
    "id": "syncthing-fork",
+   "packageName": "com.github.catfriend1.syncthingandroid",
    "name": "Syncthing-Fork",
    "author": "researchxxl",
    "category": "files",
@@ -281,6 +282,7 @@
   },
   {
    "id": "mihon",
+   "packageName": "eu.kanade.tachiyomi",
    "name": "Mihon",
    "author": "mihonapp",
    "category": "media",
@@ -340,6 +342,7 @@
   },
   {
    "id": "librera",
+   "packageName": "com.foobnix.pro.pdf.reader",
    "name": "Librera FD",
    "author": "foobnix",
    "category": "media",
@@ -399,6 +402,7 @@
   },
   {
    "id": "joplin",
+   "packageName": "net.cozic.joplin",
    "name": "Joplin",
    "author": "laurent22",
    "category": "tools",
@@ -410,6 +414,7 @@
   },
   {
    "id": "ankidroid",
+   "packageName": "com.ichi2.anki",
    "name": "AnkiDroid",
    "author": "ankidroid",
    "category": "tools",
@@ -421,6 +426,7 @@
   },
   {
    "id": "thunderbird",
+   "packageName": "net.thunderbird.android",
    "name": "Thunderbird",
    "author": "thunderbird",
    "category": "tools",
@@ -432,6 +438,7 @@
   },
   {
    "id": "organic-maps",
+   "packageName": "app.organicmaps",
    "name": "Organic Maps",
    "author": "organicmaps",
    "category": "tools",
@@ -443,6 +450,7 @@
   },
   {
    "id": "scrcpy",
+   "packageName": "com.genymobile.scrcpy",
    "name": "scrcpy",
    "author": "Genymobile",
    "category": "tools",
