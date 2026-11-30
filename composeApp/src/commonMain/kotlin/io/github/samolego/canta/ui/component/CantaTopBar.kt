@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.APP_NAME
+import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.clear_search
 import io.github.samolego.canta.generated.resources.more_options
@@ -59,6 +60,8 @@ fun CantaTopBar(
     openBadgesInfoDialog: () -> Unit,
     navigateToPage: (route: String) -> Unit,
     appListViewModel: AppListViewModel,
+    /** 选完分类的出口：列表页用它把「已停用」那一类翻到已停用页去。 */
+    onPickFilter: (Filter) -> Unit = {},
 ) {
     var showMoreOptionsMenu by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
@@ -92,8 +95,8 @@ fun CantaTopBar(
                     }
                 },
             )
-            // 一个图标、三个状态循环：系统应用 → 全部应用 → 分类面板 → 回到系统应用。
-            FilterToggleButton(appListViewModel = appListViewModel)
+            // 一个图标、四个状态循环：系统应用 → 全部应用 → 分类面板 → 选中分类 → 系统应用。
+            FilterToggleButton(appListViewModel = appListViewModel, onPickFilter = onPickFilter)
             FlBarButton(
                 glyph = FlGlyphs.more,
                 contentDescription = stringResource(Res.string.more_options),

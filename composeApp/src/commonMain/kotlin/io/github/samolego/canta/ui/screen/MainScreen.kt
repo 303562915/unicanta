@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.history.OperationKind
 import io.github.samolego.canta.data.history.OperationLogStore
@@ -139,6 +140,15 @@ fun MainScreen(
                 openBadgesInfoDialog = mainViewModel::showBadgesExplanation,
                 navigateToPage = navigateToPage,
                 appListViewModel = appListViewModel,
+                // 分类和页是两件事：「已停用」这一类只在已停用那一页有行，别的分类在那一页
+                // 一行都没有。选了就跟着翻过去，别让人对着空列表以为筛选坏了。
+                onPickFilter = { picked ->
+                    val target = if (picked == Filter.disabled) AppsTab.DISABLED else AppsTab.INSTALLED
+                    val page = AppsTab.entries.indexOf(target)
+                    if (pagerState.currentPage != page) {
+                        reverseScope.launch { pagerState.animateScrollToPage(page) }
+                    }
+                },
             )
         },
         floatingActionButton = {
