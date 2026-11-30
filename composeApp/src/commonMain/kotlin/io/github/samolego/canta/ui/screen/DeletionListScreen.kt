@@ -51,7 +51,6 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.ui.component.AppCardCorner
 import io.github.samolego.canta.ui.component.AppCardInset
-import io.github.samolego.canta.ui.component.AppLinkCard
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlBarButton
@@ -125,6 +124,14 @@ fun DeletionListScreen(
                 title = "卸载记录",
                 onNavigateBack = onNavigateBack,
                 actions = {
+                    // 恢复脚本：这一页记下的东西，除了在手机上装回来，还能生成一份在电脑上双击就跑的
+                    // 批处理（删掉的包还在系统分区，`install-existing` 只能在电脑上打）。放在顶栏，
+                    // 和「导入」并排——两个都是"把名单搬进搬出"，不该在列表里各占一行。
+                    FlBarButton(
+                        glyph = FlGlyphs.send,
+                        contentDescription = "恢复脚本",
+                        onClick = { restoreDialogShown = true },
+                    )
                     // 导入：把别处那一份带进来，和本机做的备份并列排着。
                     FlBarButton(
                         glyph = FlGlyphs.importFile,
@@ -176,16 +183,6 @@ fun DeletionListScreen(
                         busy = false
                     }
                 },
-            )
-
-            Spacer(Modifier.height(10.dp))
-            // 恢复脚本：这一页记下的东西，除了在手机上装回来，还能生成一份在电脑上双击就跑的批处理。
-            // 入口原来在设置页（和「卸载记录」并排各占一半），挪进来是因为它恢复的就是这一页的名单。
-            AppLinkCard(
-                glyph = FlGlyphs.send,
-                title = "恢复脚本",
-                subtitle = "按记录或全部已卸载的包，生成电脑上双击就还原的批处理",
-                onClick = { restoreDialogShown = true },
             )
 
             Spacer(Modifier.height(14.dp))

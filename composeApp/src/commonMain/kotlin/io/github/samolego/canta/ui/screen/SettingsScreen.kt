@@ -315,21 +315,6 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(CardGap))
 
-            // 生物识别那条：真正的开关由系统校验的回调决定，被取消就什么也不改。
-            // 它带一句说明，独占一行——半宽写不下这句，挤成省略号反而更糟。
-            AppToggleCard(
-                glyph = FlGlyphs.lock,
-                title = stringResource(Res.string.require_auth_setting),
-                checked = authEnabled,
-                onCheckedChange = { enabled ->
-                    platform.requireBiometric(title = authRequiredTitle, subtitle = authRequiredSubtitle) {
-                        settingsViewModel.saveAuthEnabled(enabled)
-                    }
-                },
-                subtitle = stringResource(Res.string.require_auth_setting_desc),
-            )
-            Spacer(Modifier.height(CardGap))
-
             // 底栏本身：第一行四个常亮，第二行四个可选项（工具/推荐/帖子/机场），点了才上底栏。
             // 商城不在这张卡里：它的入口在「我的」页。
             AppBarSlotsCard(
@@ -352,13 +337,13 @@ fun SettingsScreen(
             AppCardPair {
                 AppToggleTile(
                     glyph = FlGlyphs.iconTile,
-                    title = "显示机型与照片",
+                    title = "机型图片",
                     checked = showDevicePhoto,
                     onCheckedChange = settingsViewModel::saveShowDevicePhoto,
                 )
                 AppToggleTile(
                     glyph = FlGlyphs.appsList,
-                    title = "点应用开详情页",
+                    title = "点开详情",
                     checked = !appTapOpensDialog,
                     onCheckedChange = { openPage ->
                         settingsViewModel.saveAppTapOpensDialog(!openPage)
@@ -367,17 +352,22 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(CardGap))
 
-            // 启动问题：一道生日挡在一切前面，给那些递到别人手里会被乱点的手
-            // 机用。没设置之前是关着的，只在这里设。
-            //
-            // 「消息通知」这个开关原来并排放在这里，已经撤掉：消息页自己有一处管提醒，
-            // 同一个东西两处开关，改哪一处都像"没生效"。
-            AppLinkCard(
-                glyph = FlGlyphs.lock,
-                title = "启动密码",
-                subtitle = "用一道生日挡在开屏前",
-                onClick = { gateDialogShown = true },
-            )
+            // 两个"别被人乱动"的入口并排：
+            //  - 长辈误操作锁（原名「启动密码」）：一道生日挡在开屏前，没设置之前是关着的；
+            //  - 卸载记录：删过的包名按「方案」攒着，备份、导入、还原都在那一页。
+            // 都只写一行标题，所以一格一半。锁"已开启"那句话写不进去，单独摆在下面一行。
+            AppCardPair {
+                AppLinkTile(
+                    glyph = FlGlyphs.lock,
+                    title = "长辈误操作锁",
+                    onClick = { gateDialogShown = true },
+                )
+                AppLinkTile(
+                    glyph = FlGlyphs.importFile,
+                    title = "卸载记录",
+                    onClick = onOpenDeletionList,
+                )
+            }
             // 生日那道锁设了什么，单独一行说清楚：并排的格子太窄，写不下「已开启 / 未设置」。
             if (activeGate != null) {
                 Spacer(Modifier.height(2.dp))
@@ -388,17 +378,18 @@ fun SettingsScreen(
                     modifier = Modifier.padding(horizontal = AppCardInset + 2.dp),
                 )
             }
-            Spacer(Modifier.height(CardGap))
-
-            // 卸载记录：删过的包名按「方案」攒着，可以备份出去、也可以从备份恢复。
-            //
-            // 「恢复脚本」那格原来并排放在这里，已经挪进卸载记录页：它做的就是"把这一页里记下的东西"
-            // 装回来，放在记录页里点开就能生成，不必在设置里另开一个入口。
-            AppLinkCard(
-                glyph = FlGlyphs.importFile,
-                title = "卸载记录",
-                subtitle = "备份、恢复脚本、导入都在这页",
-                onClick = onOpenDeletionList,
+            Spacer(Modifier.height(2.dp))
+            // 需要身份认证：和上面那两件放在一起——都是"这台手机别被别人乱动"。
+            AppToggleCard(
+                glyph = FlGlyphs.lock,
+                title = stringResource(Res.string.require_auth_setting),
+                checked = authEnabled,
+                onCheckedChange = { enabled ->
+                    platform.requireBiometric(title = authRequiredTitle, subtitle = authRequiredSubtitle) {
+                        settingsViewModel.saveAuthEnabled(enabled)
+                    }
+                },
+                subtitle = stringResource(Res.string.require_auth_setting_desc),
             )
             Spacer(Modifier.height(CardGap))
 

@@ -92,7 +92,7 @@ fun LaunchGateDialog(
         GateStep.Choose -> if (existing == null) "设置启动问题" else "更换启动问题"
         GateStep.Answer -> label
         GateStep.Confirm -> "再输一次"
-        GateStep.Verify -> "关闭启动密码"
+        GateStep.Verify -> "关闭误操作锁"
     }
 
     CantaDialog(
