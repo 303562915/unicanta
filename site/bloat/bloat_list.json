@@ -1,84 +1,4 @@
 {
-  "com.xiaomi.registration": {
-    "list": "Carrier",
-    "description": "AutoRegistration: China Telecom self-registration on Xiaomi firmware; registers the device with the carrier in the background. Verified removable. (Source: Eynnzerr/TelemetryCleaner)",
-    "dependencies": [],
-    "neededBy": [],
-    "labels": [],
-    "removal": "Recommended"
-  },
-  "com.miui.dmregservice": {
-    "list": "Carrier",
-    "description": "RegService: China Mobile DM self-registration on Xiaomi firmware; reports terminal and SIM data to the carrier. Verified removable and listed in the project's auto-cleanup set. (Source: Eynnzerr/TelemetryCleaner)",
-    "dependencies": [],
-    "neededBy": [],
-    "labels": [],
-    "removal": "Recommended"
-  },
-  "com.huawei.android.UEInfoCheck": {
-    "list": "Carrier",
-    "description": "Huawei UEInfoCheck: collects device / UE identity data for China Telecom self-registration. Verified removable. (Source: Eynnzerr/TelemetryCleaner)",
-    "dependencies": [],
-    "neededBy": [],
-    "labels": [],
-    "removal": "Recommended"
-  },
-  "com.huawei.android.AutoRegSms": {
-    "list": "Carrier",
-    "description": "Huawei AutoRegSms: handles China Telecom provisioning SMS in the background. Verified removable. (Source: Eynnzerr/TelemetryCleaner)",
-    "dependencies": [],
-    "neededBy": [],
-    "labels": [],
-    "removal": "Recommended"
-  },
-  "com.hihonor.android.UEInfoCheck": {
-    "list": "Carrier",
-    "description": "Honor UEInfoCheck: same role as the Huawei component, collecting UE identity data for China Telecom registration. Verified removable. (Source: Eynnzerr/TelemetryCleaner)",
-    "dependencies": [],
-    "neededBy": [],
-    "labels": [],
-    "removal": "Recommended"
-  },
-  "com.hihonor.android.AutoRegSms": {
-    "list": "Carrier",
-    "description": "Honor AutoRegSms: handles China Telecom provisioning SMS in the background. Verified removable. (Source: Eynnzerr/TelemetryCleaner)",
-    "dependencies": [],
-    "neededBy": [],
-    "labels": [],
-    "removal": "Recommended"
-  },
-  "com.hihonor.regservice": {
-    "list": "Carrier",
-    "description": "Honor China Mobile RegService: terminal registration and data reporting. Verified removable. (Source: Eynnzerr/TelemetryCleaner)",
-    "dependencies": [],
-    "neededBy": [],
-    "labels": [],
-    "removal": "Recommended"
-  },
-  "com.meizu.regservice": {
-    "list": "Carrier",
-    "description": "Meizu / Flyme China Mobile RegService: terminal registration and data reporting. Verified removable. (Source: Eynnzerr/TelemetryCleaner)",
-    "dependencies": [],
-    "neededBy": [],
-    "labels": [],
-    "removal": "Recommended"
-  },
-  "cn.nubia.register": {
-    "list": "Carrier",
-    "description": "RegisterApplication: Nubia / Red Magic China Telecom registration component. Reported removable, verified on few devices. (Source: Eynnzerr/TelemetryCleaner)",
-    "dependencies": [],
-    "neededBy": [],
-    "labels": [],
-    "removal": "Advanced"
-  },
-  "cn.richinfo.dm": {
-    "list": "Carrier",
-    "description": "China Mobile DM client (Richinfo), same family as Huawei HwCmccDm: carrier device management that can load hot-patch code at runtime and report device data. (Source: Eynnzerr/TelemetryCleaner)",
-    "dependencies": [],
-    "neededBy": [],
-    "labels": [],
-    "removal": "Advanced"
-  },
   "org.lineageos.jelly": {
     "list": "Oem",
     "description": "LineageOS Browser App, based on chromium.\nSafe to remove if you don't need it or have replaced it with another app.\nOtherwise there will be no browser app on your device.",
@@ -87,7 +7,7 @@
     "labels": [],
     "removal": "Recommended"
   },
-    "com.cyanogenmod.filemanager": {
+  "com.cyanogenmod.filemanager": {
     "list": "Oem",
     "description": "Cyanogenmod file manager, safe to remove if you use another one.",
     "dependencies": [],
@@ -95,7 +15,7 @@
     "labels": [],
     "removal": "Advanced"
   },
-    "android.ext.shared": {
+  "android.ext.shared": {
     "list": "Aosp",
     "description": "Android Shared Library, removing may cause a bootloop.",
     "dependencies": [],
@@ -505,7 +425,7 @@
   },
   "com.miui.misightservice": {
     "list": "Oem",
-    "description": "MiSightService: Xiaomi's telemetry and diagnostics collector, reporting analytics to Xiaomi servers and staying resident in the background. Listed as removable. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "Telemetry and diagnostics collector app that sends analytics to Xiaomi servers and has almost no use for user.\nSomething on the level of com.miui.msa or com.miui.daemon. Worth deleting.\nConstantly connects somewhere and sends/receives up to 100KB of data per day to/from an unknown source. This also means it often runs in background.\nIt's labeled as Blur and has orange-white MI icon, but it just hides under it. No blur/ui/any other issues seen after around a month of use of HyperOS 2.0 with this removed.",
     "dependencies": [],
     "neededBy": [],
     "labels": [],
@@ -2123,7 +2043,7 @@
   },
   "com.xiaomi.security.onetrack": {
     "list": "Oem",
-    "description": "SecurityOnetrackService: MIUI's system-level OneTrack telemetry, recording feature usage and page paths. Listed as removable vendor telemetry. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "SecurityOnetrackService\nOnly uses MIUI analytics.",
     "dependencies": [],
     "neededBy": [],
     "labels": [],
@@ -2147,7 +2067,7 @@
   },
   "com.mobiletools.systemhelper": {
     "list": "Oem",
-    "description": "Unicom SystemHelper: carrier terminal-management component that collects device and installed-app data in the background, with no launcher entry. Verified removable on real devices. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "SystemHelper\nNot available for users, has something about dual sim, App Info.",
     "dependencies": [],
     "neededBy": [],
     "labels": [],
@@ -10808,7 +10728,7 @@
   },
   "com.qualcomm.qti.devicestatisticsservice": {
     "list": "Misc",
-    "description": "Qualcomm device-statistics service: counts data/Wi-Fi/battery usage and per-app usage and reports it; holds READ_PRIVILEGED_PHONE_STATE. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "Device statistics service Statistics of the phone's usage:data, Wifi, battery, the use of various software, number of SMS and emails sent, etc.\nis not very useful, can be removed.",
     "dependencies": [],
     "neededBy": [],
     "labels": [],
@@ -14384,7 +14304,7 @@
   },
   "com.qti.qcc": {
     "list": "Misc",
-    "description": "Qualcomm QCC / QDMA (Device Management and Analytics): chip-level telemetry that records device and firmware traits and reports to qcc.qualcomm.cn. Present only on some Qualcomm-platform devices. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "QCC\nHave a lot of stuff about logs, testing framework for Android with Robolectric, LTE Broadcast.\nIntroduced in android 13.\nHave png file qdma = Qualcomm Device Management and Analytics.\nSo it's only spyware.",
     "dependencies": [],
     "neededBy": [],
     "labels": [],
@@ -16648,7 +16568,7 @@
   },
   "com.miui.analytics": {
     "list": "Oem",
-    "description": "Analytics: Xiaomi usage and crash reporting. Vendor telemetry, listed as removable. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "Xiaomi Analytics\nThis app is shady. According to a guy who tried to reverse engineer the app, Xiaomi Analytics can replace any (signed?) package\nthey want silently on your device within 24 hours. Maybe that no longer the case now but... you don't want analytics anyway.\nSource : http://blog.thijsbroenink.com/2016/09/xiaomis-analytics-app-reverse-engineered/\n",
     "dependencies": [],
     "neededBy": [],
     "labels": [],
@@ -17432,7 +17352,7 @@
   },
   "com.android.globalFileexplorer": {
     "list": "Oem",
-    "description": "Xiaomi File Explorer\/Manager.",
+    "description": "Xiaomi File Explorer/Manager.",
     "dependencies": [],
     "neededBy": [],
     "labels": [],
@@ -22770,7 +22690,7 @@
     "labels": []
   },
   "com.oppo.ctautoregist": {
-    "description": "CTAutoRegist: China Telecom self-registration on ColorOS firmware; registers the device with the carrier and reports device data. Verified removable. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "Has something related to IMS SMS",
     "removal": "Advanced",
     "list": "Oem",
     "dependencies": [],
@@ -23180,7 +23100,7 @@
     "labels": []
   },
   "com.coloros.regservice": {
-    "description": "ColorOS China Mobile RegService: terminal registration and data reporting. Verified removable. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "Mobile DM authentication related (recommended to be uninstalled)",
     "removal": "Recommended",
     "list": "Oem",
     "dependencies": [],
@@ -25621,7 +25541,7 @@
     "labels": []
   },
   "com.vivo.devicereg": {
-    "description": "Device Management: carries China Mobile DM and China Telecom self-registration, including satellite SMS self-registration; it can pull cloud configuration and self-update. Shell removal is blocked by vivo's PMS protection list (DELETE_FAILED_USER_RESTRICTED; disabling fails with 'Cannot disable ... no root permission'). Root removal and 'pm install-existing' restore are verified; the Dhizuku route has no confirmed report yet. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "Hidden debugging app ims.",
     "removal": "Recommended",
     "list": "Oem",
     "dependencies": [],
@@ -25653,7 +25573,7 @@
     "labels": []
   },
   "com.vivo.epm": {
-    "description": "EPM (Exception Policy Manager): vivo's exception and performance monitoring uploader. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "EPM\nUseless crash app notify.",
     "removal": "Recommended",
     "list": "Oem",
     "dependencies": [],
@@ -25813,7 +25733,7 @@
     "labels": []
   },
   "com.vivo.networkimprove": {
-    "description": "NetworkImprove: samples cell/signal parameters together with the foreground app at that moment and reports to moni-*stsdk.vivo.com.cn; its local database grows to tens of MB. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "NetworkImprove\nMay be only for China because of non-English words. Also has logs.",
     "removal": "Recommended",
     "list": "Oem",
     "dependencies": [],
@@ -26337,7 +26257,7 @@
     "labels": []
   },
   "com.vivo.magazine": {
-    "description": "Magazine: vivo's lock-screen poster service, including exposure tracking. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "Lockscreen Poster Service\nUseless things to lockscreen also it has trackers",
     "removal": "Recommended",
     "list": "Oem",
     "dependencies": [],
@@ -27763,7 +27683,7 @@
     "labels": []
   },
   "com.oplus.olc": {
-    "description": "OLC, ColorOS's log service in /system_ext. Its APK ships ForbidUninstall=true, so ColorOS rejects shell (UID 2000) removal from pm / Shizuku / app_process; Dhizuku (Device Owner) uninstalls it through PackageInstaller without root and it can be restored the same way. Disabling or hiding is refused even through Dhizuku; the work profile needs root. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "Olc\nLogger, a new appearance in F.05, the domestic special, and all say that they are log core.",
     "removal": "Recommended",
     "list": "Oem",
     "dependencies": [],
@@ -32583,7 +32503,7 @@
   },
   "com.aura.oobe.kddi": {
     "list": "Carrier",
-    "description": "Aura from Unity\nPersistent notification until you click on it and agree to install games. Sort of game cloud pre-installed in some au carrier phones\nSafe to remove.",
+    "description": "AppCloud\nSeems to exist to try to get you to download games and another testimonial.",
     "dependencies": [],
     "neededBy": [],
     "labels": [],
@@ -32638,16 +32558,16 @@
     "removal": "Recommended"
   },
   "com.aura.oobe.motorola": {
-    "list": "Oem",
-    "description": "Aura from Unity\nPersistent notification until you click on it and agree to install games. Sort of game cloud pre-installed in some Motorola\nSafe to remove.",
+    "list": "Carrier",
+    "description": "MotoApps\nIt's something to install apps, but it's an advertising company.",
     "dependencies": [],
     "neededBy": [],
     "labels": [],
     "removal": "Recommended"
   },
   "com.dti.motorola": {
-    "list": "Oem",
-    "description": "Digital Turbine\nPersistent notification until you click on it and agree to install games. Sort of game cloud pre-installed in some Motorola\nSafe to remove.",
+    "list": "Carrier",
+    "description": "Mobile Services Manager\nit's something for install apps but it's useless and a lot permissions.",
     "dependencies": [],
     "neededBy": [],
     "labels": [],
@@ -32663,7 +32583,7 @@
   },
   "com.bbk.iqoo.logsystem": {
     "list": "Oem",
-    "description": "BBKLOG: vivo / iQOO's log system, recording per-app usage time and reporting to f-up.vivo.com.cn; declares PACKAGE_USAGE_STATS and READ_PRIVILEGED_PHONE_STATE. Persistent app: restart once after disabling so it leaves memory. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "User experience service\nTelemetry app.\nNote:Disabling this will break trial version system upgrade feature.",
     "dependencies": [],
     "neededBy": [],
     "labels": [],
@@ -33721,14 +33641,19 @@
     "list": "Oem",
     "description": "Mobile FeliCa Client (https://play.google.com/store/apps/details?id=com.felicanetworks.mfm.main)\nEssential app for using FeliCa.\nUninstalling this may occur errors to install this in apps which uses FeliCa. You can uninstall this if you don't use FeliCa-related services.\nNOTE: Uninstalling this does not remove the data saved in FeliCa.",
     "dependencies": [],
-    "neededBy": ["com.felicanetworks.mfw.a.boot", "com.felicanetworks.mfm.main"],
+    "neededBy": [
+      "com.felicanetworks.mfw.a.boot",
+      "com.felicanetworks.mfm.main"
+    ],
     "labels": [],
     "removal": "Advanced"
   },
   "com.felicanetworks.mfm.main": {
     "list": "Oem",
     "description": "Osaifu-Keitai App (https://play.google.com/store/apps/details?id=com.felicanetworks.mfm.main)\nA digital wallet app for Osaifu-Keitai brand.\nIt does not appear to be related to the FeliCa core functionality, but is required for services under the Osaifu-Keitai brand, such as iD and Mobile Suica.\nFor details, please check the app description (https://play.google.com/store/apps/details?id=com.felicanetworks.mfm.main) on Play Store.",
-    "dependencies": ["com.felicanetworks.mfc"],
+    "dependencies": [
+      "com.felicanetworks.mfc"
+    ],
     "neededBy": [],
     "labels": [],
     "removal": "Advanced"
@@ -33744,7 +33669,9 @@
   "com.felicanetworks.mfw.a.boot": {
     "list": "Oem",
     "description": "Osaifu-Keitai Web Plugin (https://play.google.com/store/apps/details?id=com.felicanetworks.mfw.a.boot)\nUsed by websites on your browser to get payment information and process payments with FeliCa.\nSafe to remove if you don't use Osaifu-Keitai online.",
-    "dependencies": ["com.felicanetworks.mfc"],
+    "dependencies": [
+      "com.felicanetworks.mfc"
+    ],
     "neededBy": [],
     "labels": [],
     "removal": "Advanced"
@@ -33796,7 +33723,9 @@
     "list": "Carrier",
     "description": "Backup feature for application of docomo's service, mainly provides schedule/memo's cloud sync function.",
     "dependencies": [],
-    "neededBy": ["com.nttdocomo.android.schedulememo"],
+    "neededBy": [
+      "com.nttdocomo.android.schedulememo"
+    ],
     "labels": [],
     "removal": "Recommended"
   },
@@ -33820,14 +33749,18 @@
     "list": "Carrier",
     "description": "docomo service/cloud Settings\nAdds a \"docomo service/cloud\" entry to the system Settings app. Simple navigation screen providing entry points to docomo-specific app settings, such as d-account and docomo application manager.\nEssential for launching d-account settings.\nSafe to remove if you don't use any docomo service.",
     "dependencies": [],
-    "neededBy": ["com.nttdocomo.android.idmanager"],
+    "neededBy": [
+      "com.nttdocomo.android.idmanager"
+    ],
     "labels": [],
     "removal": "Advanced"
   },
   "com.nttdocomo.android.homezozo": {
     "list": "Carrier",
     "description": "docomo LIVE UX\ndocomo's default home screen (launcher).\nSafe to remove ONLY IF another launcher is installed. Certain devices such as dtab may not have any other home screen apps preinstalled.\ndocomo application manager (com.nttdocomo.android.applicationmanager) must be installed to use this.",
-    "dependencies": ["com.nttdocomo.android.applicationmanager"],
+    "dependencies": [
+      "com.nttdocomo.android.applicationmanager"
+    ],
     "neededBy": [],
     "labels": [],
     "removal": "Advanced"
@@ -33835,7 +33768,9 @@
   "com.nttdocomo.android.dhome": {
     "list": "Carrier",
     "description": "Legacy docomo LIVE UX\ndocomo's default home screen (launcher).\nSafe to remove ONLY IF another launcher is installed. Certain devices such as dtab may not have any other home screen apps preinstalled.\ndocomo application manager (com.nttdocomo.android.applicationmanager) must be installed to use this.",
-    "dependencies": ["com.nttdocomo.android.applicationmanager"],
+    "dependencies": [
+      "com.nttdocomo.android.applicationmanager"
+    ],
     "neededBy": [],
     "labels": [],
     "removal": "Advanced"
@@ -33843,7 +33778,9 @@
   "com.nttdocomo.android.idmanager": {
     "list": "Carrier",
     "description": "d ACCOUNT Settings\nAccount Settings for d-account, includes an authentication component for other docomo apps.\nSafe to remove if you don't use any docomo services, but ensure you check your login method as you may need this app for two-step authentication when logging in from other devices.",
-    "dependencies": ["com.nttdocomo.android.docomoset"],
+    "dependencies": [
+      "com.nttdocomo.android.docomoset"
+    ],
     "neededBy": [],
     "labels": [],
     "removal": "Advanced"
@@ -33899,7 +33836,9 @@
   "com.nttdocomo.android.remotelock": {
     "list": "Carrier",
     "description": "Omakase-lock (https://www.docomo.ne.jp/service/lock/)\nRemote device lock service. Allows docomo customer support to lock your device upon request.\nSafe to remove. Google's \"Find Hub\" are better-integrated alternatives including NFC (=FeliCa) remote lock.\nNOTE: To uninstall this, open settings > App permission > Special app access > Device admin apps and disable this app (May vary depending on your device).\nFor FeliCa remote lock, a separate package (com.nttdocomo.android.felicaremotelock) is used.",
-    "dependencies": ["com.nttdocomo.android.felicaremotelock"],
+    "dependencies": [
+      "com.nttdocomo.android.felicaremotelock"
+    ],
     "neededBy": [],
     "labels": [],
     "removal": "Recommended"
@@ -33947,7 +33886,9 @@
   "jp.co.nttdocomo.lcsapp": {
     "list": "Carrier",
     "description": "docomo location information\nProvides \"Keitai-Osagashi Service\" (Mobile Phone Finder Service) and \"imadoco search\" (parental tracking) by docomo.\ncom.nttdocomo.android.docomoset is needed to launch settings screen.\nSafe to remove, but you may want to check https://mydocomo.docomo.ne.jp for subscriptions and \"imadoco search\" Opt-Out at https://spf.spmode.ne.jp/location/posinfo_sp (spf.spmode.ne.jp is only accessible via mobile network).\nGoogle's \"Find Hub\" and \"Family Link\" are free and better alternatives integrated with Android.",
-    "dependencies": ["com.nttdocomo.android.docomoset"],
+    "dependencies": [
+      "com.nttdocomo.android.docomoset"
+    ],
     "neededBy": [],
     "labels": [],
     "removal": "Recommended"
@@ -33991,22 +33932,6 @@
     "neededBy": [],
     "labels": [],
     "removal": "Expert"
-  },
-  "com.aura.oobe.motorola": {
-    "list": "Carrier",
-    "description": "MotoApps\nIt's something to install apps, but it's an advertising company.",
-    "dependencies": [],
-    "neededBy": [],
-    "labels": [],
-    "removal": "Recommended"
-  },
-  "com.dti.motorola": {
-    "list": "Carrier",
-    "description": "Mobile Services Manager\nit's something for install apps but it's useless and a lot permissions.",
-    "dependencies": [],
-    "neededBy": [],
-    "labels": [],
-    "removal": "Recommended"
   },
   "com.claroColombia.contenedor": {
     "list": "Carrier",
@@ -35112,7 +35037,7 @@
     "labels": [],
     "removal": "Expert"
   },
-    "com.sec.android.app.tfunlock": {
+  "com.sec.android.app.tfunlock": {
     "list": "Carrier",
     "description": "The unlocking interface and process when unlocking a Tracfone-based phone. Probably needed for unlocking your carrier status. probably needed if you want to unlock your phone from a Tracfone service.",
     "dependencies": [],
@@ -36232,7 +36157,7 @@
     "labels": [],
     "removal": "Advanced"
   },
-    "com.oplus.aicall": {
+  "com.oplus.aicall": {
     "list": "Oem",
     "description": "Provides AI summaries in the ODialer app",
     "dependencies": [],
@@ -36248,7 +36173,7 @@
     "labels": [],
     "removal": "Advanced"
   },
-    "com.oplus.aiwriter": {
+  "com.oplus.aiwriter": {
     "list": "Oem",
     "description": "AI Writer\nPop-up for AI text generation, often appears in places that are not text input fields.",
     "dependencies": [],
@@ -36256,7 +36181,7 @@
     "labels": [],
     "removal": "Recommended"
   },
-    "com.oplus.aipaint": {
+  "com.oplus.aipaint": {
     "list": "Oem",
     "description": "AI Paint\nUnsure what it's used for but probably has to do with editing images.",
     "dependencies": [],
@@ -37414,7 +37339,7 @@
   },
   "com.huawei.regservice": {
     "list": "Oem",
-    "description": "Huawei China Mobile RegService: terminal registration and data reporting. Verified removable. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "RegService\nRegister for celluar network services, not needed.",
     "dependencies": [],
     "neededBy": [],
     "labels": [],
@@ -38022,7 +37947,7 @@
   },
   "com.vivo.nps": {
     "list": "Oem",
-    "description": "NPS: vivo's experience-survey telemetry, polling survey configuration in the background with no launcher entry. (Source: Eynnzerr/TelemetryCleaner)",
+    "description": "iQOO, vivo experience assessment.\nThis app has nothing necessary in the code.",
     "dependencies": [],
     "neededBy": [],
     "labels": [],
@@ -38905,7 +38830,7 @@
     "description": "SamsungOdaService\nDisabling causes SIM Manager to instantly crash on dual sim setup.Requires google play services.\nAnother spying app collects sim info and other things.",
     "dependencies": [],
     "neededBy": [
-        "com.samsung.android.app.telephonyui"
+      "com.samsung.android.app.telephonyui"
     ],
     "labels": [],
     "removal": "Advanced"
@@ -40638,8 +40563,7 @@
     "labels": [],
     "removal": "Advanced"
   },
-  "Info.Plateau.Einkbro":
-  {
+  "Info.Plateau.Einkbro": {
     "list": "Misc",
     "description": "Open source web browser designed to fit E-ink devices, https://github.com/plateaukao/einkbro",
     "dependencies": [],
@@ -40647,8 +40571,7 @@
     "labels": [],
     "removal": "Advanced"
   },
-  "com.inkbook.awesomereader":
-  {
+  "com.inkbook.awesomereader": {
     "list": "Oem",
     "description": "Stock reader app on Inkbook e-readers. Uninstall only if planning to use a different reader.",
     "dependencies": [],
@@ -40656,8 +40579,7 @@
     "labels": [],
     "removal": "Advanced"
   },
-  "com.inkbook.exoereader":
-  {
+  "com.inkbook.exoereader": {
     "list": "Oem",
     "description": "Stock reader app on Inkbook e-readers. Uninstall only if planning to use a different reader.",
     "dependencies": [],
@@ -40665,8 +40587,7 @@
     "labels": [],
     "removal": "Advanced"
   },
-  "com.inkbook.os.plus":
-  {
+  "com.inkbook.os.plus": {
     "list": "Oem",
     "description": "App repository for Inkbook e-readers: Kindle, Kobo etc. Safe to uninstall if not using them. Also installs and updates EinkBro and a stats tracking app.",
     "dependencies": [],
@@ -40674,8 +40595,7 @@
     "labels": [],
     "removal": "Advanced"
   },
-  "com.inkbook.os.library":
-  {
+  "com.inkbook.os.library": {
     "list": "Oem",
     "description": "Default library app on Inkbook e-readers. Will break the UI if uninstalled so only do so if you plan to replace the default UI app with e.g. SimpleLauncher or somehting of the sort.",
     "dependencies": [],
@@ -40683,8 +40603,7 @@
     "labels": [],
     "removal": "Expert"
   },
-  "com.inkbook.os.settings":
-  {
+  "com.inkbook.os.settings": {
     "list": "Oem",
     "description": "Wrapper for Android settings which hides most irrelevant settings for e-ink devices e.g enabling animations.",
     "dependencies": [],
@@ -40855,7 +40774,7 @@
   "com.sohu.inputmethod.sogou.oem": {
     "list": "Oem",
     "description": "Keyboard app used in some Chinese phones. There is a report that this keyboard might have contained security vulnerabilities in the past: https://citizenlab.ca/2024/04/vulnerabilities-across-keyboard-apps-reveal-keystrokes-to-network-eavesdroppers/",
-  "dependencies": [],
+    "dependencies": [],
     "neededBy": [],
     "labels": [],
     "removal": "Recommended"
@@ -40863,7 +40782,7 @@
   "com.xsyt.faceregister": {
     "list": "Oem",
     "description": "Bigme HiBreak Pro app to unlock the phone with your face.\nThis app frequently connected to lp.xl-ads.com in the past, which caused security concerns on Reddit in relation to the BadBox 2.0 botnet and Bigme to issue a firmware upgrade that changes the usage of that domain.\nIf disabled, face unlock won't work and the option to activate it in the settings will crash Bigme's settings app.",
-  "dependencies": [],
+    "dependencies": [],
     "neededBy": [],
     "labels": [],
     "removal": "Expert"
@@ -41532,14 +41451,6 @@
     "labels": [],
     "removal": "Recommended"
   },
-  "com.aura.oobe.kddi": {
-    "list": "Carrier",
-    "description": "AppCloud\nSeems to exist to try to get you to download games and another testimonial.",
-    "dependencies": [],
-    "neededBy": [],
-    "labels": [],
-    "removal": "Recommended"
-  },
   "com.android.provision.carrieroverlay.kddi": {
     "list": "Carrier",
     "description": "Useless Japanese overlay app.",
@@ -41547,8 +41458,8 @@
     "neededBy": [],
     "labels": [],
     "removal": "Advanced"
- },
- "com.samsung.android.A12.d01.wallpapermulti": {
+  },
+  "com.samsung.android.A12.d01.wallpapermulti": {
     "list": "Oem",
     "description": "Default Multiple Wallpaper Resource\nA 0 bytes overlay app for Samsung Galaxy A12, you can tell by its package name. Uninstalling it doesn't break the wallpaper slide show on the lock screen. Can be disabled via Settings.\nhttps://www.virustotal.com/gui/file/c5c5e173ccd3b515ec8684cc1c0d3d625ff57fe97a381b691596747225f2403d/details",
     "dependencies": [],
@@ -43358,7 +43269,7 @@
     "labels": [],
     "removal": "Recommended"
   },
-    "com.android.permissioncontroller": {
+  "com.android.permissioncontroller": {
     "list": "Aosp",
     "description": "Allows the user to choose what permissions an app can have. After removing it, it cant't be able to open app settings, and causes a bootloop when restarting. Don't remove it please.",
     "dependencies": [],
@@ -43374,7 +43285,7 @@
     "labels": [],
     "removal": "Recommended"
   },
-    "org.lineageos.backgrounds": {
+  "org.lineageos.backgrounds": {
     "list": "Oem",
     "description": "LineageOS backgrounds. Safe to remove as long as you have another wallpaper set or have a non-LineageOS default one.",
     "dependencies": [],
@@ -43493,5 +43404,85 @@
     "neededBy": [],
     "labels": [],
     "removal": "Recommended"
+  },
+  "com.xiaomi.registration": {
+    "list": "Carrier",
+    "description": "China Telecom (CT) self-registration component on Xiaomi / Redmi / POCO firmware. Registers the device with the carrier in the background and reports device data; no launcher entry. Safe to remove on phones that do not rely on carrier auto-provisioning. (Source: Eynnzerr/TelemetryCleaner)",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "removal": "Recommended"
+  },
+  "com.miui.dmregservice": {
+    "list": "Carrier",
+    "description": "China Mobile (CMCC) DM / auto-registration service on Xiaomi / Redmi / POCO. Reports terminal and SIM data to the carrier device-management platform. (Source: Eynnzerr/TelemetryCleaner)",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "removal": "Recommended"
+  },
+  "com.huawei.android.UEInfoCheck": {
+    "list": "Carrier",
+    "description": "Huawei China Telecom UE information check: collects device / UE identity data for carrier registration. No launcher entry. (Source: Eynnzerr/TelemetryCleaner)",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "removal": "Recommended"
+  },
+  "com.huawei.android.AutoRegSms": {
+    "list": "Carrier",
+    "description": "Huawei China Telecom automatic registration SMS handler: sends and parses provisioning SMS in the background. (Source: Eynnzerr/TelemetryCleaner)",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "removal": "Recommended"
+  },
+  "com.hihonor.android.UEInfoCheck": {
+    "list": "Carrier",
+    "description": "Honor China Telecom UE information check, same role as the Huawei component of the same name. (Source: Eynnzerr/TelemetryCleaner)",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "removal": "Recommended"
+  },
+  "com.hihonor.android.AutoRegSms": {
+    "list": "Carrier",
+    "description": "Honor China Telecom automatic registration SMS handler. (Source: Eynnzerr/TelemetryCleaner)",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "removal": "Recommended"
+  },
+  "com.hihonor.regservice": {
+    "list": "Carrier",
+    "description": "Honor China Mobile (CMCC) RegService: silent terminal registration and telemetry. (Source: Eynnzerr/TelemetryCleaner)",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "removal": "Recommended"
+  },
+  "com.meizu.regservice": {
+    "list": "Carrier",
+    "description": "Meizu / Flyme China Mobile RegService: silent terminal registration and telemetry. (Source: Eynnzerr/TelemetryCleaner)",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "removal": "Recommended"
+  },
+  "cn.nubia.register": {
+    "list": "Carrier",
+    "description": "Nubia / Red Magic China Telecom registration component. Reported as removable by the TelemetryCleaner project, but verified on few devices. (Source: Eynnzerr/TelemetryCleaner)",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "removal": "Advanced"
+  },
+  "cn.richinfo.dm": {
+    "list": "Carrier",
+    "description": "China Mobile DM client (Richinfo) bundled for carrier device management: loads hot-patch code at runtime and reports device data. Same family as Huawei HwCmccDm. (Source: Eynnzerr/TelemetryCleaner)",
+    "dependencies": [],
+    "neededBy": [],
+    "labels": [],
+    "removal": "Advanced"
   }
 }
