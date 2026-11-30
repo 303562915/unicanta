@@ -13,7 +13,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +42,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -4027,7 +4028,7 @@ private fun ChatImageBody(
 @Composable
 private fun ChatImageViewer(
     repository: SocialRepository,
-    /** 可以左右滑的整串图片（旧 → 新）。只有一张时就退化成原来的单图查看。 */
+    /** 可以左右翻的整串图片（旧 → 新）。只有一张时就退化成单图查看。 */
     paths: List<String>,
     /** 点开的是哪一张；不在 [paths] 里（比如刚撤回）就退回第一张。 */
     initialPath: String,
@@ -4037,44 +4038,50 @@ private fun ChatImageViewer(
     val initialIndex = remember(initialPath, paths) {
         paths.indexOf(initialPath).takeIf { it >= 0 } ?: 0
     }
-    var index by remember(initialPath, paths) { mutableStateOf(initialIndex) }
-    val objectPath = paths.getOrNull(index) ?: initialPath
-    var bitmap by remember(objectPath) { mutableStateOf<ImageBitmap?>(null) }
-    var failed by remember(objectPath) { mutableStateOf(false) }
-    var scale by remember(objectPath) { mutableStateOf(1f) }
-    var offset by remember(objectPath) { mutableStateOf(Offset.Zero) }
+    val pageCount = paths.size.coerceAtLeast(1)
+    val pagerState = rememberPagerState(initialPage = initialIndex) { pageCount }
 
-    suspend fun load(path: String): ImageBitmap? {
-        (cache[path] ?: ChatImagePreviewCache.get(path))?.let { return it }
-        val bytes = repository.downloadChatImage(path)
-        val decoded = bytes?.let { raw -> runCatching { raw.decodeToImageBitmap() }.getOrNull() } ?: return null
-        cache[path] = decoded
-        ChatImagePreviewCache.put(path, decoded)
-        return decoded
-    }
+    // 缩放跟的是「当前这一页」：翻页就归零。pager 自己管跟手、惯性和回弹，
+    // 手一松就吸附到整页——以前那版是自己数位移再硬切，所以又生硬又常常切不动。
+    var zoom by remember { mutableStateOf(1f) }
+    var pan by remember { mutableStateOf(Offset.Zero) }
+    var failed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(objectPath) {
-        val cached = cache[objectPath] ?: ChatImagePreviewCache.get(objectPath)
-        if (cached != null) {
-            bitmap = cached
+    suspend fun load(path: String) {
+        if (cache[path] != null || ChatImagePreviewCache.get(path) != null) {
             failed = false
-            return@LaunchedEffect
+            return
         }
-        val decoded = load(objectPath)
-        if (decoded == null) failed = true else bitmap = decoded
+        val bytes = repository.downloadChatImage(path)
+        val decoded = bytes?.let { raw -> runCatching { raw.decodeToImageBitmap() }.getOrNull() }
+        if (decoded == null) {
+            failed = true
+        } else {
+            cache[path] = decoded
+            ChatImagePreviewCache.put(path, decoded)
+            failed = false
+        }
     }
 
-    // 相邻两张先取回来：滑过去才是立刻的，不用等一次网络。
-    LaunchedEffect(objectPath, paths.size) {
-        for (near in listOf(index - 1, index + 1)) {
-            paths.getOrNull(near)?.let { path -> if (cache[path] == null) load(path) }
+    LaunchedEffect(pagerState.currentPage) {
+        zoom = 1f
+        pan = Offset.Zero
+        failed = false
+        paths.getOrNull(pagerState.currentPage)?.let { load(it) }
+        // 预取前后各一张：往旁边滑的时候才是立刻就有的。
+        listOf(pagerState.currentPage - 1, pagerState.currentPage + 1).forEach { near ->
+            paths.getOrNull(near)?.let { path ->
+                if (cache[path] == null && ChatImagePreviewCache.get(path) == null) {
+                    val bytes = repository.downloadChatImage(path)
+                    bytes?.let { raw ->
+                        runCatching { raw.decodeToImageBitmap() }.getOrNull()?.let { decoded ->
+                            cache[path] = decoded
+                            ChatImagePreviewCache.put(path, decoded)
+                        }
+                    }
+                }
+            }
         }
-    }
-
-    // 换了一张就把缩放和位移归零：上一张放大过，下一张跟着歪着进来最别扭。
-    LaunchedEffect(objectPath) {
-        scale = 1f
-        offset = Offset.Zero
     }
 
     Dialog(
@@ -4094,69 +4101,65 @@ private fun ChatImageViewer(
                     detectTapGestures(
                         onTap = { onDismiss() },
                         onDoubleTap = {
-                            if (scale > 1f) {
-                                scale = 1f
-                                offset = Offset.Zero
+                            if (zoom > 1f) {
+                                zoom = 1f
+                                pan = Offset.Zero
                             } else {
-                                scale = ChatImageDoubleTapZoom
+                                zoom = ChatImageDoubleTapZoom
                             }
                         },
                     )
                 }
-                .pointerInput(objectPath) {
-                    detectTransformGestures { _, pan, zoom, _ ->
-                        val next = (scale * zoom).coerceIn(1f, ChatImageMaxZoom)
-                        scale = next
-                        offset = if (next <= 1f) Offset.Zero else offset + pan
+                .pointerInput(pagerState.currentPage) {
+                    detectTransformGestures { _, delta, gestureZoom, _ ->
+                        val next = (zoom * gestureZoom).coerceIn(1f, ChatImageMaxZoom)
+                        zoom = next
+                        pan = if (next <= 1f) Offset.Zero else pan + delta
                     }
-                }
-                // 只有没放大时才接管横向拖动：放大后那一层是拖图看细节，不能被翻页抢走。
-                .pointerInput(objectPath, scale, paths.size) {
-                    if (scale > 1f || paths.size <= 1) return@pointerInput
-                    var dragged = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { dragged = 0f },
-                        onDragEnd = {
-                            val threshold = 56.dp.toPx()
-                            if (dragged < -threshold) {
-                                index = (index + 1).coerceAtMost(paths.lastIndex)
-                            } else if (dragged > threshold) {
-                                index = (index - 1).coerceAtLeast(0)
-                            }
-                            dragged = 0f
-                        },
-                        onDragCancel = { dragged = 0f },
-                        onHorizontalDrag = { _, delta -> dragged += delta },
-                    )
                 },
         ) {
-            val loaded = bitmap
-            if (loaded != null) {
-                Image(
-                    bitmap = loaded,
-                    contentDescription = "图片",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                            translationX = offset.x
-                            translationY = offset.y
+            HorizontalPager(
+                state = pagerState,
+                // 放大以后这一层是拖图看细节，横向拖动交给缩放手势，不用于翻页。
+                userScrollEnabled = zoom <= 1f,
+                modifier = Modifier.fillMaxSize(),
+                pageSpacing = 0.dp,
+            ) { page ->
+                val path = paths.getOrNull(page)
+                val bitmap = path?.let { cache[it] ?: ChatImagePreviewCache.get(it) }
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = "图片",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                if (page == pagerState.currentPage) {
+                                    scaleX = zoom
+                                    scaleY = zoom
+                                    translationX = pan.x
+                                    translationY = pan.y
+                                }
+                            },
+                    )
+                } else {
+                    Text(
+                        text = when {
+                            path == null -> "图片加载失败"
+                            failed -> "图片加载失败"
+                            else -> "加载中…"
                         },
-                )
-            } else {
-                Text(
-                    text = if (failed) "图片加载失败" else "加载中…",
-                    fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.7f),
-                    modifier = Modifier.align(Alignment.Center),
-                )
+                        fontSize = 13.sp,
+                        color = Color.White.copy(alpha = 0.7f),
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
             }
             // 页码：几张图里现在是第几张，左右还能不能滑一眼就看出来。
             if (paths.size > 1) {
                 Text(
-                    text = "${index + 1} / ${paths.size}",
+                    text = "${pagerState.currentPage + 1} / ${paths.size}",
                     fontSize = 12.sp,
                     color = Color.White.copy(alpha = 0.8f),
                     modifier = Modifier
