@@ -259,6 +259,7 @@ import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.ShareCode
 import io.github.samolego.canta.util.currentTimeMillis
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -4820,6 +4821,7 @@ private fun PostThreadPane(
                     scope.launch { listState.scrollToItem(itemIndex) }
                 },
                 onOpenQuickActions = { quickActionsOpen = true },
+                onOpenToc = onOpenToc,
                 // 胶囊上那句「回复 #N · 名字」：楼层号 = 它在 `comments` 里的位置 + 2（主楼是 #1）。
                 // 按 **id** 找而不是记住 index：列表会被刷新换血，index 在两次刷新之间可能已经变了，
                 // 存 id 就永远对得上正确的那一层。找不到（比如这一楼刚被别人删掉）就退回只写名字，
@@ -7903,6 +7905,8 @@ private fun ReplyBar(
     onScrubToFloor: (Int) -> Unit,
     /** 长按楼层提示 → 快捷动作面板（面板由上层画，这里只报"按了"）。 */
     onOpenQuickActions: () -> Unit = {},
+    /** 轻点楼层提示 → 打开目录（这一格原来的语义，手势改造不能弄丢）。 */
+    onOpenToc: () -> Unit = {},
     reply: String,
     busy: Boolean,
     locked: Boolean,
@@ -8016,6 +8020,8 @@ private fun ReplyBar(
                 onScrubToFloor = onScrubToFloor,
                 // 长按这一格 → 快捷动作面板（横拖已经占了水平方向，长按是第二个手势）。
                 onLongPress = { onOpenQuickActions() },
+                // 轻点这一格 → 目录：这是它原来就有的入口。
+                onTap = onOpenToc,
             )
             if (onToggleSave != null) {
                 androidx.compose.material3.IconButton(onClick = { onToggleSave() }, modifier = Modifier.size(40.dp)) {
@@ -8448,7 +8454,9 @@ private fun QuickActionsDialog(
                         // 上半圆均分：第一项在最左（180°），最后一项在最右（0°）。
                         // 不用 0..180 的端点值，改成每一项占「半格」偏移，两头都不会贴到边。
                         val t = (index + 0.5f) / actions.size
-                        val angle = Math.PI * (1.0 - t)
+                        // `PI` 走 `kotlin.math`：commonMain 里没有 `java.lang.Math`
+                        //（写 `Math.PI` 在 Android 上能过、在 desktop/wasm 上编译不过）。
+                        val angle = PI * (1.0 - t)
                         val dx = (cos(angle) * radius.value).toFloat().dp
                         // 子项按底边对齐，所以要额外把自身高度的一半补回去，
                         // 让"格子中心"落在圆周上而不是底边落在圆周上。
@@ -8541,6 +8549,8 @@ private fun FloorScrubber(
     onScrubToFloor: (Int) -> Unit,
     /** 长按这一格：打开快捷动作面板。null 时不挂长按。 */
     onLongPress: (() -> Unit)? = null,
+    /** 轻点这一格：打开目录。null 时不响应（只做读数）。 */
+    onTap: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val floor by currentFloor
@@ -8576,7 +8586,12 @@ private fun FloorScrubber(
                         waitForUpOrCancellation()
                         return@awaitEachGesture
                     }
-                    if (!dragging) return@awaitEachGesture
+                    if (!dragging) {
+                        // 按下后 420ms 内就松手了：那是**轻点**。这一格原来的语义就是
+                        // "点一下打开目录"（位置读数同时是入口），手势改造不能把这个弄丢。
+                        onTap?.invoke()
+                        return@awaitEachGesture
+                    }
                     val barWidth = size.width.toFloat().coerceAtLeast(1f)
                     var accum = 0f
                     var lastX = down.position.x
