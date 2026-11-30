@@ -233,7 +233,7 @@ gh run download <run-id> -n app-debug -D artifacts
 | `开源项目` / `关于页面的那个开源项目` | 关于页（`AboutScreen`）里那一行「开源项目」入口（原本 `about_source_repo` + `REPO_URL`）；用户要求把它改成「最新版本下载」，链接用 `https://303562915.github.io/unicanta/` | 2026-11-24 | 用户原话：「不是让你把关于页面的那个 开源项目 改为最新版本下载 https://303562915.github.io/unicanta/ 这个链接吗」。我先前误以为指的是「更新检查的数据来源」（改成了读站点 json），被这句纠正；现在那一行是 `about_latest_download` + `DOWNLOAD_PAGE_URL` |
 | `print` / `打印` | 用户**看得见**的提示（toast）；不是 logcat / 控制台日志 | 2026-11-25 | 用户原话：「所有的那个print都给它改成toast」。理解为：该让用户知道的结果要弹 toast，而不是只写日志。技术日志（`LogUtils` / `PlatformLog`）不算 `print`，不用改 |
 
-> 说明：`ga` 默认指 GitHub Actions，但**不是绝对**——若上下文明显在谈别的东西（如统计分析、灰度发布），以当轮上下文为准；判断依据写进备注。默认顺序：先 Actions，再看上下文。
+> `ga` 默认指 GitHub Actions；上下文明显在谈别的（统计分析、灰度发布）时以当轮为准，判断依据写进备注。
 
 ---
 
@@ -416,180 +416,105 @@ simple query protocol 下把它们当**一个隐式事务**执行——中途任
 
 ---
 
-## 12. 应用更新：检查 → 下载 → 安装（百分比、进度条、诊断上报）
+## 12. 应用更新：检查 → 下载 → 安装
 
-用户说的「观影页面 / 关于页面那个检查更新」指的就是这一套：入口是**「关于」页**（`AboutScreen`）的
-「检查更新」卡片，加上 `CantaApp.kt` 里的启动自动更新。代码与数据链路如下，改之前先读这一节。
+入口是**「关于」页**（`AboutScreen`）的「检查更新」卡片 + `CantaApp.kt` 里的启动自动更新。改之前先读这一节。
 
 ### 12.1 文件与职责
 
-| 位置 | 干什么 |
-|---|---|
-| `ui/screen/AboutScreen.kt` | 关于页的更新卡片、下载/安装的调用方、进度条与阶段文字 |
-| `ui/screen/UpdateChecker.kt` | 查发布（API 失败退到 release 页）、`UpdateState` 状态机、`downloadRelease*` |
-| `core/CantaPlatform.kt` | `downloadUpdate` / `installUpdate(path, onStage)` / `requestInstall`，`InstallStage` 枚举 |
-| `androidMain/.../AndroidCantaPlatform.kt` | 真正的下载（断点续传、三次重试）与 `pm install` 四条通道 |
-| `util/UpdateReport.kt` + `util/PackageTelemetry.recordUpdate` | 上报载荷与发送入口 |
-| `server/supabase/migrations/20261124140000_update_reports.sql` | 表 `update_reports` + RPC `update_report` + 视图 `update_failure_summary`（本地文件，手工推） |
+- `ui/screen/AboutScreen.kt`：关于页更新卡片、下载/安装调用方、进度条与阶段文字。
+- `ui/screen/UpdateChecker.kt`：查发布（API 失败退 release 页）、`UpdateState` 状态机、`downloadRelease*`。
+- `core/CantaPlatform.kt`：`downloadUpdate` / `installUpdate(path, onStage)` / `requestInstall`、`InstallStage`。
+- `androidMain/.../AndroidCantaPlatform.kt`：真下载（断点续传、重试）与 `pm install` 四条通道。
+- `util/UpdateReport.kt` + `util/PackageTelemetry.recordUpdate`：上报载荷与发送入口。
+- `server/supabase/migrations/20261124140000_update_reports.sql`：`update_reports` 表 + RPC + 视图（本地文件，手工推）。
 
-### 12.2 百分号只有一个：`%%` 在 Compose 里不会转义（2026-11-24 修）
+### 12.2 文案与进度：百分号在代码里拼，安装只有阶段
 
-Compose Multiplatform 的字符串格式化**只认 `%N$s` / `%N$d`**，用的是 `replaceWithArgs` 的正则
-`%(\d+)\$[ds]`，**不认识 `%%` 转义**——资源里写 `%1$d%%`，屏幕上就是 `42%%`。
+Compose Multiplatform 的格式化**只认 `%N$s` / `%N$d`**（`replaceWithArgs` 正则 `%(\d+)\$[ds]`），
+**不认 `%%`**——资源里写 `%1$d%%` 屏幕就是 `42%%`；`%1$02d` 这种补零也不认。所以 `about_downloading`
+只写到 `%1$d`，**百分号在代码里拼**；任何新文案照此办理。
 
-所以：
+- **下载**：`UpdateState.Downloading(progress)`，0–100；`DOWNLOAD_PROGRESS_UNKNOWN(-1)` = 服务器没给
+  `Content-Length`，画不确定进度条、不写数字。
+- **安装**：`UpdateState.Installing(version, path, stage, percent)`。`pm install` 不报进度，只有
+  `InstallStage.PUSHING`（base64 推到 `/data/local/tmp`）有真实百分比，其余是 `INSTALL_PROGRESS_UNKNOWN`
+  + 阶段文字（`about_install_stage_*`）。加阶段：`InstallStage` 加枚举 → `installUpdateLocked` 里
+  `onStage(...)` → `AboutScreen.installStageLabel` 加映射（`values/` 与 `values-zh-rCN/` 都要）。
+- **顶栏常驻进度**：`ui/update/UpdateProgress.kt` 只存一份 `active: Item?`，`UpdateCenter.state` 的 setter
+  每次赋值都 `UpdateProgress.sync(value)`（改状态只那一处，卡片与顶栏不会一个动一个不动）；`FlTopBar`
+  读它画一行小字 + `FlProgressBar`，所有用 `FlTopBar` 的页面自动有（`ChatScreen` 自绘顶栏没有）。
+- 该让用户知道的失败都要 toast（第 8 节 `print`）：`installUpdateLocked` 每条通道被拒时
+  `LogUtils.w` + `toast("$channel 装不上：…")`（`toast()` 自带 `withContext(Dispatchers.Main)`）。
 
-- `about_downloading` 只写到 `%1$d`，**百分号在代码里拼**（`AboutScreen` 的 `"...${stringResource(...)}%"`）。
-- 任何新增的带百分比文案都照这个来；不要在 `composeResources/values*/strings.xml` 里写 `%%`，
-  也不要依赖 Android 的 `String.format` 转义规则。
-- 同理别写 `%1$02d` 这种带宽度/补零的格式，格式化器不认，会原样显示。
+### 12.4 诊断上报：每一步结束写一行到 `update_reports`
 
-### 12.3 进度条：下载有百分比，安装只有阶段
-
-- **下载**：`UpdateState.Downloading(progress)`，`progress` 是 0–100，`DOWNLOAD_PROGRESS_UNKNOWN(-1)`
-  表示服务器没给 `Content-Length`（这时画不确定进度条，不画数字）。
-- **安装**：`UpdateState.Installing(version, path, stage, percent)`。`pm install` 本身不报进度，
-  所以只有 `InstallStage.PUSHING`（base64 分块推到 `/data/local/tmp`，大包最慢的一段）有真实百分比，
-  其余阶段 `INSTALL_PROGRESS_UNKNOWN`，用不确定进度条 + 阶段文字（`about_install_stage_*`）。
-- 要加阶段：`InstallStage` 加枚举值 → `AndroidCantaPlatform.installUpdateLocked` 里 `onStage(...)` →
-  `AboutScreen.installStageLabel` 加一行字符串映射（`values/` 与 `values-zh-rCN/` 都要加）。
-
-### 12.3.1 顶栏那条常驻进度（2026-11-25 加）
-
-进度以前只画在「关于」页那张卡片里，人在应用列表/消息/帖子页时什么都看不见，看起来像「点了没反应」。
-现在：
-
-- `ui/update/UpdateProgress.kt` 是一个 `internal object`，只存一份 `active: Item?`（阶段 + 版本 +
-  `fraction`）。`UpdateCenter.state` 的 setter 每次赋值都调 `UpdateProgress.sync(value)` ——
-  **改状态只有那一处**，卡片和顶栏读的是同一份，不会一个在动一个不动。
-- `ui/fl/FlTopBar.kt` 读 `UpdateProgress.active`，在顶栏下面画一行小字（`update_progress_downloading`
-  / `update_progress_installing`）加一根 `FlProgressBar(progress = fraction)`。所有用 `FlTopBar`
-  的页面（主界面 `CantaTopBar`、二级页 `ScreenTopBar`）都自动有；`ChatScreen` 那几个自绘顶栏没有。
-- 百分比来自 `UpdateState.Installing.shownPercent()`，与关于页同一份判断；量不出长度时
-  `fraction = null`，只画不确定进度条，不编数字。百分号在代码里拼（见 12.2）。
-- 「该让用户知道的结果都要 toast」= 第 8 节词表里的 `print`。所以 `installUpdateLocked` 里每条通道
-  被拒时，除了 `LogUtils.w` 还 `toast("$channel 装不上：…")`（`toast()` 会 `withContext(Dispatchers.Main)`
-  —— Toast 只能在有 Looper 的线程上 show）。
-
-### 12.4 诊断上报：每一步结束都写一行到 `update_reports`
-
-**为什么有它**：「更新装不上」以前只能靠问当事人屏幕上写了什么。现在每次检查/下载/安装结束都上报一行，
-按机型 + 阶段 + code 就能直接看出是哪一步、为什么、在哪些机器上。
-
-- 客户端：`PackageTelemetry.recordUpdate(stage, outcome, channel, version, code, reason, detail,
-  progress, bytes, elapsedMs)` → `Telemetry.sendUpdateReport` → `POST /rest/v1/rpc/update_report {payload}`。
-- 上报点：`AboutScreen`（检查失败/成功、下载成功/失败/取消、安装成功/失败、交给系统安装器）、
-  `CantaApp`（启动自动下载成功/失败、自动安装成功/失败）。
-- **不受「分享匿名卸载数据」开关控制**：那个开关是分享"卸了哪些系统包"，这条只含应用自己的版本、
-  失败 code、阶段、机型与 ROM，没有 token、没有账号、没有包列表。所以它照发；别再给它加 `analyticsEnabled` 判断。
-- 载荷版本 `v=1`，后端 `update_report` 会校验 stage/outcome 并把每条文本截断（reason 400 / detail 2000）。
-- 表只经 RPC 写入（RLS 开、无 policy、`revoke all from anon/authenticated`），读取只有运维。
-
-查问题（连库方式见 10.1，`Q '...'`）：
+每次检查/下载/安装结束都上报：`PackageTelemetry.recordUpdate(stage, outcome, channel, version, code,
+reason, detail, progress, bytes, elapsedMs)` → `POST /rest/v1/rpc/update_report`；上报点在 `AboutScreen`
+与 `CantaApp`。**不受「分享匿名卸载数据」开关控制**（只含应用版本、失败 code、阶段、机型、ROM，没有
+token/账号/包列表），所以照发、别加 `analyticsEnabled` 判断。载荷 `v=1`，后端校验 stage/outcome 并截断
+文本（reason 400 / detail 2000）；表只经 RPC 写（RLS 开、无 policy、`revoke all from anon/authenticated`）。
 
 ```sql
--- 最近失败的都长什么样
+-- 连库见 10.1
 select received_at, stage, outcome, code, model, rom, rom_version, sdk, canta_version, reason
-  from update_reports where outcome = 'failed' order by received_at desc limit 50;
-
--- 哪台机器、哪一步最容易挂（现成视图）
-select * from update_failure_summary where outcome = 'failed' order by reports desc limit 50;
-
+  from update_reports where outcome='failed' order by received_at desc limit 50;
+select * from update_failure_summary where outcome='failed' order by reports desc limit 50;
 ```
 
-code 取值：检查 `UpdateFailure`（`RATE_LIMITED`/`TIMEOUT`/`NETWORK`/`SERVER`/`NO_RELEASE`/`MALFORMED`）、
-下载 `UpdateDownloadFailure`（`NETWORK`/`TIMEOUT`/`STORAGE`/`UNSUPPORTED`/`UNKNOWN`）、
-安装 `REFUSED_ALL_ROUTES`（四条通道全拒，`detail` 是每通道自己的一句）、
-`NOT_READY`（运行时那一刻没就绪：没在运行 / 没授权 / 没响应；**不**算这一版装不上，等 20 秒自己再试，
-最多 2 次），`handoff` 表示交给了系统安装器。
+code：检查 `UpdateFailure`（RATE_LIMITED/TIMEOUT/NETWORK/SERVER/NO_RELEASE/MALFORMED）、下载
+`UpdateDownloadFailure`（NETWORK/TIMEOUT/STORAGE/UNSUPPORTED/UNKNOWN）、安装 `REFUSED_ALL_ROUTES`
+（`detail` 是四条通道各自的原文）、`NOT_READY`（运行时没就绪：没运行/没授权/没响应，等 20 s 重试、最多
+2 次，**不算**这一版装不上）、`handoff`（交给系统安装器）。
 
-### 12.4.1 「下载了却不自动装」的两个真因（2026-11-25 修）
+**两个发作过的真因（2026-11-25 修，`InstallAttempt.retryable` 就是为它们分的）**：
 
-`InstallAttempt.retryable` 就是为这两件事分出来的，改这块前先看：
+1. 把「环境没就绪」当「这个包装不上」：旧逻辑任何失败都写 `skippedAutoInstallVersion` 并甩给系统安装器，
+   启动时 Shizuku 还没起来就钉死一版。现在只有 `pm` 真拒绝（`INSTALL_FAILED_*`、包名不符）才兜底。
+2. `binder.transact` 无超时：用户服务半死不活时永不返回，界面停在「正在安装…90%」。`ShizukuShell.run`
+   现有 `timeoutMs`（默认 30 s，`pm install` 180 s）。
+3. root 门槛用 `rootMayBeAvailable()`（Magisk/KernelSU 的 `su` 在文件系统上看不见），且 root 装不动时
+   先 `cp` 到 `/data/local/tmp` 再 `pm install`（`pm` 读不了 FUSE 上的 `Android/data`）。
 
-1. **把「环境没就绪」当成「这个包装不上」**。旧逻辑任何一次失败都写 `skippedAutoInstallVersion`
-   并把包甩给系统安装器 —— 启动那一刻 Shizuku 还没起来就够钉死一版，用户看到的正是
-   「下载了、不自动装，关于页写着上次没成功」。现在只有 `pm` 真拒绝（`INSTALL_FAILED_*`、包名不符）
-   才进这个兜底。
-2. **`binder.transact` 没有超时**。Shizuku 用户服务半死不活时它永不返回，界面就停在
-   「正在安装 … 90%」（90 是 `InstallStage.INSTALLING` 的固定档，见 `shownPercentage`）。
-   现在 `ShizukuShell.run` 有 `timeoutMs`（默认 30 s，`pm install` 180 s），超时就丢 binder、报
-   「没有响应」。
+`NOT_READY` 里三条通道同时写「Shizuku 没有响应」= **用户服务绑不上**（`pingBinder()` 真、`getUid()!=-1`，
+但 `bindUserService` 连不上），三个来源：同进程两个 `ShizukuShell`（已改成 `.shared(context)`）、
+省电策略杀用户服务、管理器 < 13.1（没有 `bindUserService`）。原文写在 `TweakRun.output` →
+`update_reports.detail`，所以看报告就能判是版本、权限还是进程起不来。
 
-另外 root 那条路以前用 `suBinaryPath() != null` 当门槛，而 Magisk/KernelSU 的 `su` 在文件系统上
-看不见 —— 于是一台「别的功能都走 root」的手机，自更新却报「这台手机没有 su」。门槛统一成
-`rootMayBeAvailable()`（`su` 文件或 root 管理器 App），并且 root 装不动时先 `cp` 到
-`/data/local/tmp` 再 `pm install`（`pm` 读不了 FUSE 上的 `Android/data`）。
+### 12.5 排查顺序 + 日志页「更新」筛选
 
-### 12.4.2 「Shizuku 没有响应」= 用户服务绑不上，先看是不是两个连接（2026-11-25）
+1. 查 `update_reports` 同机型的 `stage`+`code`+`detail`：`check` + RATE_LIMITED/NETWORK/TIMEOUT → 代理/
+   出口 IP，不是应用 bug；`download` + NETWORK/TIMEOUT 且进度很低 → 节点断流，`STORAGE` → 磁盘满；
+   `install` + REFUSED_ALL_ROUTES → 读每通道原文（`INSTALL_FAILED_UPDATE_INCOMPATIBLE` = 签名不同，
+   F-Droid 装的那个；`Shizuku 没在运行` = 运行时掉了）。
+2. 版本没变却说没更新 → 看 `check/ok` 的 `version` 与 `skippedAutoInstallVersion`。
+3. 手机上看整轮：日志统一 `LogUtils.UPDATE_TAG`，日志页 chip 选「更新」就是时间线（检查 → 下载 → 试通道 →
+   哪条装上）；安装会换进程，故 `UpdateLogFile.android.kt` 追加到 `filesDir/update-log.txt`（> 256 KB 截到
+   400 行），带 `·上次` 的条目来自它，展开复制即 `update_reports.detail`。
 
-`NOT_READY` 的报告里三条通道同时写「Shizuku 没有响应」，这一点**不是**「Shizuku 没启动」：那句话
-只在 `pingBinder()` 为真、`getUid() != -1`（也就是已授权）时才会出现，含义是
-`Shizuku.bindUserService` 两轮都没把 `ShellUserService` 连上。三个已知来源，按排查顺序：
+### 12.6 安装通道顺序：Q+ 上 `pm` 读不了 FUSE（2026-11-28）
 
-1. **同一进程里两个 `ShizukuShell`**（已修）：`AndroidCantaHandler` 与 `AndroidCantaPlatform` 以前各
-   `lazy { ShizukuShell(context) }` 一个，等于同一份用户服务上挂两条 `ServiceConnection`——应用列表/
-   卸载那条能跑，自更新那条偏偏绑不上。现在只有 `ShizukuShell.shared(context)` 一个实例。
-2. **Shizuku 的用户服务进程被系统拦/杀**（HyperOS 省电策略最常见）。
-3. **管理器太老 / 是只支持 `newProcess` 的分支**：13.1 起才有 `bindUserService`。
+`pm install` 由 **system_server** 执行，Android 10 起 SELinux 禁它读 FUSE（`avc: denied … tclass=file`），
+所以 `应用目录` / `下载目录` 两条在 Q+ 上**注定失败**。现在按能不能成排：① Q+ 先 `stageInDownloads`
+取公共路径 + `installViaTmpCopy`（**一次 `cp`** 到 `/data/local/tmp` 再 `pm install`）；② 不行退
+`installViaTmp`（base64 分块推送，慢但通）；③ 再不行 `tryChannel(quiet = true)` 试 FUSE 两条（只写日志
+不弹 toast）；④ 全不成 → root → 系统安装器。Q 之前无 scoped storage，保持原顺序；一次成功时 `attempts`
+为空，全程零红字。
 
-为了不必再靠人描述屏幕，`ShizukuShell` 现在把绑不上的原文（`bindUserService 失败：…` /
-`用户服务 N 秒内没连上（第 k 轮）` + `Shizuku uid=… ping=… preV11=… manager=<版本>`）放进
-`TweakRun.output`，由 `refusalText` 拼成「Shizuku 没有响应（…）」，所以它**会出现在
-`update_reports.detail` 里**；同一句话也进了安装失败的 toast（`about_install_failed`，只取第一行）。
-看报告就能判是版本、权限还是进程起不来。
+### 12.7 图床（国内线路）：源顺序、上传、速度（2026-11-28）
 
-### 12.5 排查顺序（别一上来就翻客户端日志）
-
-1. 先查 `update_reports` 最近同机型的行，看 `stage` + `code` + `detail`。
-2. `stage=check` 且 `RATE_LIMITED`/`NETWORK`/`TIMEOUT` → 代理/出口 IP 问题，不是应用 bug。
-3. `stage=download` 且 `NETWORK`/`TIMEOUT` + 平均进度很低 → 节点断流；`STORAGE` → 磁盘满。
-4. `stage=install` 且 `REFUSED_ALL_ROUTES` → 读 `detail` 里每个通道的原文；`INSTALL_FAILED_UPDATE_INCOMPATIBLE`
-   多半是签名不同（F-Droid 装的那个），`Shizuku 没在运行` 是运行时掉了。
-5. 版本号没变但用户说「没更新」→ 看 `stage=check/outcome=ok` 的 `version`，再看 `skippedAutoInstallVersion`
-   （自动安装失败过的版本会被记下来，停在关于页手动安装）。
-
-### 12.6 日志页的「更新」筛选：在手机上看这一整轮更新（2026-11-27 加）
-
-以前「某条通道报了错，但最后还是装上了」只能靠后台 `update_reports` 反推：屏幕上是一串
-「××装不上」，然后对话框没了。现在这一整轮更新在**日志页**里能自己看：
-
-- 更新链路所有日志统一用 `LogUtils.UPDATE_TAG`（`"Update"`），两边一起写：`UpdateCenter`
-  （检查 → 决定 → 下载 → 安装的开始/阶段/结果）与 `AndroidCantaPlatform`（下载重试、清旧包、
-  每条通道的尝试与拒绝原文、`pm 说失败但包已被替换`）。
-- 日志页顶部有两个 chip：「全部」「更新」。选「更新」只剩这条链路，时间线式的：检查 → 下载 →
-  试通道 → 哪条装上了 / 交系统安装器。
-- **落盘**：`UpdateLogFile.android.kt` 把 `Update` 开头的行同步追加到 `filesDir/update-log.txt`
-  （超过 256 KB 才截断到 400 行）。理由是安装成功那一刻 `pm install` 会把进程换掉，内存日志
-  （`LogUtils.logs`）跟着消失，只看内存永远看不到最后那几行。日志页「更新」筛选里那些带
-  `·上次` 后缀的条目就是从这份文件读回来的（上次运行）。桌面/网页没有这条需求，`nonAndroid`
-  里是空实现。
-- 想在手机上定位一句报错的出处：日志页 → 更新 → 展开那一行（点击）+ 长按复制，整段原文就是
-  `update_reports.detail` 里的同一份。
-
-### 12.7 通道顺序按「能不能成」排：Q+ 上 `pm` 读不了 FUSE（2026-11-28 改）
-
-`pm install` 的执行者是 **system_server**，Android 10 起 SELinux 不允许它读 FUSE：
-
-```
-avc: denied { read } for scontext=u:r:system_server:s0 tcontext=u:object_r:fuse:s0 tclass=file permissive=0
-Error: Can't open file: /storage/emulated/0/Download/Canta/canta-dev-726.apk
-Consider using a file under /data/local/tmp/
-```
-
-所以 `/storage/emulated/…` 上的两条通道（`应用目录` / `下载目录`）在 Q+ 上**注定失败**——以前它们排在
-前面，每次更新就是「两条红字 toast + 最后靠临时目录装上」。现在按能不能成排：
-
-1. Q+ 先 `stageInDownloads` 拿到公共路径，`installViaTmpCopy`：**一次 `cp`** 到 `/data/local/tmp`
-   再 `pm install`（30 MB 几秒；以前是 base64 分块推送，几百次 binder 往返）；
-2. `cp` 不行（MediaStore 不可写 / shell 读不到公共目录）→ `installViaTmp`（base64 分块推送，慢但通）；
-3. 都不成，才用 `tryChannel(quiet = true)` 试 FUSE 那两条（放开 fuse 的定制 ROM），
-   **日志里留原文、屏幕上不弹 toast**；
-4. 全不成 → root（有 su 且失败像权限问题）→ 系统安装器。
-
-Q 之前没有 scoped storage，保持原顺序（直接装最快）。`tryChannel(channel, quiet = true, …)` 是这轮
-新加的开关：「预期内会被拒」的通道只写日志。一次成功时 `attempts` 为空，所以 `announceSuccess` 一个字
-都不说——正常更新全程零红字。
+- **客户端**：`UpdateRelease.mirrorUrl` 来自清单 `file_bed`；`downloadRoutes()` = 图床 → 清单 `file` →
+  按 tag 拼的 GitHub（去重）。逐条试，404/连不上就换下一条，`onSource` 让界面标「国内镜像 / GitHub」；
+  一个源一个 `.part` 名（`…-s1.apk`），**跨源不续传**。`UpdateState.Downloading` 带 `source` +
+  `bytesPerSecond`（400 ms 采样，`formatDownloadSpeed`），显示 `国内镜像 · 正在下载… 45% · 2.4 MB/s`。
+- **工作流**（地址 / Token / 根目录从 `ImageBed.kt` 常量 `sed`，不另抄）：`development-release.yml` 传
+  `apk/latest-<构建号>.apk`（push master 且 `is_head`，只差快照 JSON 也算）；`release.yml` 传
+  `apk/stable-<tag 去 v>.apk`（`keep_draft != true`）；`pages.yml` 不传 APK，只探测 + 镜像下载页与两份 json。
+  两边都回读比对 sha256，不匹配只 warning（客户端回退 GitHub）。图上**留当前 + 上一代**、更老的删：
+  旧清单指向的对象一删就 404 → 掉回 GitHub，国内那条极慢，正是「怎么比浏览器慢多了」的一半来源。
+- **坑**：消费 `file_bed` 的代码 **4.3.15 才有**；4.3.14 及更早、以及「升到 4.3.15 的那一次」都仍走 GitHub。
+  图床单流慢过浏览器是常态（浏览器走 HTTP/3 + 边缘缓存）；要上多连接分段，先拿到
+  「app 0.x MB/s vs 浏览器 y MB/s」的对比再动。
 
 ---
 
