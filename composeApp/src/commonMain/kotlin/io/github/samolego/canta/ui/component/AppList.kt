@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.app.capabilityOf
 import io.github.samolego.canta.data.community.LevelFixResult
 import io.github.samolego.canta.data.community.PackageAdditionsRepository
 import io.github.samolego.canta.data.community.PlanRepository
@@ -141,9 +142,16 @@ fun AppList(
     var reporting by remember { mutableStateOf(false) }
     var reportError by remember { mutableStateOf<String?>(null) }
     var deviceLabel by remember { mutableStateOf("") }
+    // 这台机器的 ROM：每一行「可卸 / 可停」的判断都要它（见 [capabilityOf]）。跟设备名一起读一次，
+    // 换机器、换用户时 effect 重跑。
+    var deviceRom by remember { mutableStateOf("") }
     LaunchedEffect(handler) {
-        deviceLabel = runCatching { handler.deviceProfile()?.shortLabel() }.getOrNull().orEmpty()
+        val profile = runCatching { handler.deviceProfile() }.getOrNull()
+        deviceLabel = profile?.shortLabel().orEmpty()
+        deviceRom = profile?.rom.orEmpty()
     }
+    // 现在这条链实际在走的通道：同一台机器换通道，结论会不一样（小米的 shell 停不了系统包，root 另说）。
+    val privilege = handler.privilegeKind
     val selectedAppList by remember { derivedStateOf { appListModel.selectedAppsSorted.filter(appType::matches) } }
     /** The list is showing removals, so "Canta never touched this" is only a question here. */
     fun neverInstalled(app: AppInfo): Boolean =
@@ -357,7 +365,14 @@ fun AppList(
                                     appListModel.selectedApps.remove(appInfo.packageName)
                                 }
                             },
-                            onOpen = { openApp(appInfo) }
+                            onOpen = { openApp(appInfo) },
+                            // 只在「已安装」这一格说这件事：另外两格做的是恢复 / 启用，拿卸载与
+                            // 停用的判断贴在那两行上只会说错话。
+                            capability = if (appType == AppsType.INSTALLED) {
+                                capabilityOf(appInfo, deviceRom, privilege)
+                            } else {
+                                null
+                            },
                         )
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {

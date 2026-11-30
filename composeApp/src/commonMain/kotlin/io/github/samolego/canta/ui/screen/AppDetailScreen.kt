@@ -73,8 +73,12 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.samolego.canta.core.PrivilegeKind
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.app.CapabilityVerdict
+import io.github.samolego.canta.data.app.PackageCapability
+import io.github.samolego.canta.data.app.capabilityOf
 import io.github.samolego.canta.data.bloat.BloatData
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.cache.stableMerge
@@ -410,6 +414,11 @@ fun AppDetailScreen(
      * 与这台机器装没装无关，所以拿它兜底：没有包，也还有“它是什么、能不能删”。
      */
     fallback: BloatData? = null,
+    /**
+     * 现在这条链实际在走的权限通道。这一页用它和 [profile] 的 ROM 一起判断「这个包能不能卸、
+     * 能不能停用」（见 [capabilityOf]）——同一台机器换通道，结论不一样。
+     */
+    privilege: PrivilegeKind = PrivilegeKind.NONE,
 ) {
     val scope = rememberCoroutineScope()
     // 这个包上一次画出来的那一份（进程级，见 [ScreenCache]）：有它就先画它，网络回来的那一版再
@@ -1010,6 +1019,8 @@ fun AppDetailScreen(
                     stamp = stamp,
                     // 本机没有这个包（方案里带着别的机型的包）时，说明与级别从总库那条取。
                     fallback = fallback,
+                    // 「这台机器能不能卸 / 能不能停用」要通道：同一台机器换通道，结论不一样。
+                    privilege = privilege,
                 )
             }
             // 本机有、库里没有：名单缺一条，让看见这个包的人把它补进来（见 PackageLibraryCard）。
@@ -1225,6 +1236,8 @@ private fun AppHero(
     stamp: StampSummary? = null,
     /** 本机没有这个包时，总库里那一条（说明与级别都从它取）。 */
     fallback: BloatData? = null,
+    /** 这条链在走的通道：与 [profile] 的 ROM 一起决定「能不能卸 / 能不能停用」。 */
+    privilege: PrivilegeKind = PrivilegeKind.NONE,
 ) {
     val scheme = MaterialTheme.colorScheme
     val recommended = remember(recommendations, packageName) {
@@ -1288,6 +1301,11 @@ private fun AppHero(
                         style = FlText.caption1,
                         color = scheme.onSurfaceVariant,
                     )
+                }
+                // 这台机器拿这个包有没有办法：能卸、能停用，还是注定被拒。写在版本号那一行下面
+                // 而不是塞进那一行——两条信息说的不是一件事，而且这里要能带上原因。
+                app?.let { info ->
+                    CapabilityLine(capabilityOf(info, profile?.rom.orEmpty(), privilege))
                 }
             }
             if (app != null) {
@@ -1716,6 +1734,40 @@ private fun VoteBlock(
             modifier = Modifier.padding(top = 6.dp),
         )
     }
+}
+
+/**
+ * 头部那行「这台机器：可卸载 · 停用会被拒」。
+ *
+ * 用的是列表里同一份判断（[capabilityOf]），两处不会给出两个答案。原因那句只在不是全通时出现：
+ * 全绿的时候一行就够读，多一句话反而把结论埋掉。
+ */
+@Composable
+private fun CapabilityLine(capability: PackageCapability) {
+    val scheme = MaterialTheme.colorScheme
+    val blocked = capability.uninstall == CapabilityVerdict.BLOCKED ||
+        capability.disable == CapabilityVerdict.BLOCKED
+    Column {
+        Text(
+            text = "这台机器：${capability.uninstall.word("卸载")} · ${capability.disable.word("停用")}",
+            style = FlText.caption2,
+            color = if (blocked) CANNOT_REMOVE else scheme.onSurfaceVariant,
+        )
+        if (capability.note.isNotEmpty()) {
+            Text(
+                text = capability.note,
+                style = FlText.caption2,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** 三档各自的说法，动词由调用方给（卸载 / 停用）。 */
+private fun CapabilityVerdict.word(action: String): String = when (this) {
+    CapabilityVerdict.ALLOWED -> "可$action"
+    CapabilityVerdict.UNSURE -> "$action 不确定"
+    CapabilityVerdict.BLOCKED -> "$action 会被拒"
 }
 
 /**

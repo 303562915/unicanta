@@ -2908,6 +2908,8 @@ private fun AppDetailRoute(
         // 名字/头像没设过：这一页收不了评论，发送键灰掉并说一句为什么。
         setupGate = setupGate,
         fallback = appFallback,
+        // 「这台机器能不能卸 / 能不能停用」那条判断要通道：同一台机器换通道结论不一样。
+        privilege = handler.privilegeKind,
     )
     // 上面那两个动作的弹窗由主屏用的那份实现来画：同一个 dialog 状态，同样的措辞。
     MainDialogs(

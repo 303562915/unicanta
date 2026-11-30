@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DisabledByDefault
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -28,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.CANTA_PACKAGE_NAME
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.app.CapabilityVerdict
+import io.github.samolego.canta.data.app.PackageCapability
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.copy_package_name_to_clipboard
 import io.github.samolego.canta.util.CommunityScore
@@ -84,6 +89,14 @@ fun AppTile(
     checkedBackgroundColor: Color = MaterialTheme.colorScheme.primaryContainer.copy(
         alpha = 0.2f
     ),
+    /**
+     * 这个包在这台手机上能不能卸、能不能停用（见 [capabilityOf]）。
+     *
+     * null = 这一格不该说这件事（未安装 / 停用那两格做的是另一个动作），那就一枚标记也不画。
+     * 传了就不管能不能做都画出来：只有出问题才出现的提示，读起来像警告；一直摆着才是「这台机器
+     * 的脾气」，用户挑包的时候就能避开注定做不成的那些。
+     */
+    capability: PackageCapability? = null,
 ) {
     Card(
         modifier = modifier,
@@ -173,6 +186,21 @@ fun AppTile(
                     if (appInfo.isSystemApp) {
                         SystemBadge()
                     }
+                    // 能力标记紧跟「系统应用」：那枚说的是"它是什么"，这两枚说的是"这台机器拿它
+                    // 有没有办法"。同一个包在换一台手机、换一条权限之后结论会变，所以它跟着行画，
+                    // 而不是写进包里。
+                    if (capability != null) {
+                        CapabilityChip(
+                            label = capability.uninstall.label("卸"),
+                            verdict = capability.uninstall,
+                            icon = Icons.Default.Delete,
+                        )
+                        CapabilityChip(
+                            label = capability.disable.label("停"),
+                            verdict = capability.disable,
+                            icon = Icons.Default.DisabledByDefault,
+                        )
+                    }
                     if (appInfo.isDisabled) {
                         DisabledBadge()
                     }
@@ -199,6 +227,30 @@ fun AppTile(
             )
         }
     }
+}
+
+/**
+ * 「可卸 / 卸不了 / 卸?」——三档各自一种颜色，读起来不用先理解规则。
+ *
+ * 和行里其它徽标同尺寸：一枚多占的宽度都是应用名要让出来的宽度。三档里最要紧的是 [CapabilityVerdict.BLOCKED]，
+ * 它用的是 error 色——那一枚出现时，点下去必然失败，那就是这句提示的全部意义。
+ */
+@Composable
+private fun CapabilityChip(label: String, verdict: CapabilityVerdict, icon: ImageVector) {
+    val scheme = MaterialTheme.colorScheme
+    val color = when (verdict) {
+        CapabilityVerdict.ALLOWED -> scheme.secondary
+        CapabilityVerdict.UNSURE -> scheme.tertiary
+        CapabilityVerdict.BLOCKED -> scheme.error
+    }
+    AppBadgeContent(label = label, description = label, icon = icon, color = color)
+}
+
+/** 「可卸」「卸不了」「卸?」：三档的文字只差一个动词，动词由调用方给。 */
+private fun CapabilityVerdict.label(verb: String): String = when (this) {
+    CapabilityVerdict.ALLOWED -> "可$verb"
+    CapabilityVerdict.UNSURE -> "$verb?"
+    CapabilityVerdict.BLOCKED -> "${verb}不了"
 }
 
 @Composable
