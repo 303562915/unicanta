@@ -7,16 +7,20 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -63,7 +67,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -123,6 +126,7 @@ import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
+import io.github.samolego.canta.ui.fl.FlTopBarHeight
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
@@ -485,68 +489,94 @@ fun RecommendationsScreen(
 
     Scaffold(
         topBar = {
-            Column {
-                // A page the bottom bar leads to: no chevron. The layout button belongs to the list
-                // half: the queue is a list of rows, and there is nothing to rearrange there.
-                ScreenTopBar(
-                    title = stringResource(Res.string.recommend_title),
-                    actions = {
-                        if (tab == TAB_LIST) {
-                            // 搜索那一格：位置与下面那颗胶囊的终点重合（见 [CatalogSearchPill] 的右边界），
-                            // 所以胶囊收上去的时候看起来就是"落进这一格"。没收起时它只占位，
-                            // 版式按钮不会因为图标出现/消失而左右跳。
-                            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                                if (searchProgress >= 0.9f) {
-                                    IconButton(onClick = {
-                                        searchOffset = 0f
-                                        requestSearchFocus = true
-                                    }) {
-                                        Icon(
-                                            imageVector = Icons.Default.Search,
-                                            contentDescription = "搜索应用",
-                                        )
+            // 与帖子页同一套排法（见 PostsSection 的 headerSleep）：顶栏 + 一行"展开时留给搜索胶囊"
+            // 的高度，胶囊本身是一个**绝对定位的浮层**——展开时挂在顶栏正下方，上滑时一路滑进顶栏
+            // 右上角那一格（宽 40、右边界 20+48+8），所以它和那颗搜索图标是同一个东西的两个状态，
+            // 不是两个各自独立的控件。分段控件在浮层**下面**，不会被盖住。
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val morph = FastOutSlowInEasing.transform(searchProgress)
+                // ScreenTopBar 用默认高度 FlTopBarHeight（状态栏由它自己加），这里按同一份数算坐标。
+                val barTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                val barBottom = barTop + FlTopBarHeight
+                Column {
+                    // A page the bottom bar leads to: no chevron. The layout button belongs to the
+                    // list half: the queue is a list of rows, nothing to rearrange there.
+                    ScreenTopBar(
+                        title = stringResource(Res.string.recommend_title),
+                        actions = {
+                            if (tab == TAB_LIST) {
+                                // 搜索那一格：位置与胶囊的终点重合，收上去时看起来就是"落进这一格"。
+                                // 没收起时它只占位，版式按钮不会因为图标出现 / 消失而左右跳。
+                                Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                                    if (searchProgress >= 0.98f) {
+                                        IconButton(onClick = {
+                                            searchOffset = 0f
+                                            requestSearchFocus = true
+                                        }) {
+                                            Icon(
+                                                imageVector = Icons.Default.Search,
+                                                contentDescription = "搜索应用",
+                                            )
+                                        }
                                     }
                                 }
+                                IconButton(onClick = onToggleLayout) {
+                                    Icon(
+                                        imageVector = if (asGrid) Icons.Default.ViewList else Icons.Default.GridView,
+                                        contentDescription = stringResource(
+                                            if (asGrid) Res.string.recommend_switch_list else Res.string.recommend_switch_grid,
+                                        ),
+                                    )
+                                }
                             }
-                            IconButton(onClick = onToggleLayout) {
-                                Icon(
-                                    imageVector = if (asGrid) Icons.Default.ViewList else Icons.Default.GridView,
-                                    contentDescription = stringResource(
-                                        if (asGrid) Res.string.recommend_switch_list else Res.string.recommend_switch_grid,
-                                    ),
-                                )
-                            }
-                        }
-                    },
-                )
-                // 搜索胶囊挂在顶栏下面、两块控件上面：上滑随内容收起来（与帖子页同一个手感），
-                // 收到底就只剩上面那颗图标，不再占一行高度。
-                if (tab == TAB_LIST) {
-                    CatalogSearchPill(
-                        query = query,
-                        onQueryChange = { query = it },
-                        progress = searchProgress,
-                        focusRequester = searchFocus,
-                        requestFocus = requestSearchFocus,
-                        onFocusRequested = { requestSearchFocus = false },
-                        onFocusChange = { searchFocused = it },
+                        },
+                    )
+                    // 展开时这一行是胶囊的位置，收起时归零——分段控件跟着贴上顶栏。
+                    if (tab == TAB_LIST) {
+                        Spacer(modifier = Modifier.height(40.dp * (1f - morph)))
+                    }
+                    // 两块当一个控制：应用目录、社区投票。机场那一整块（推荐 / 投票 / 众筹）在
+                    // 设置页进去的独立页里（[AirportHubScreen]），不再挤在这条控件上。
+                    FlSegmentedControl(
+                        segments = listOf(
+                            FlSegment("list", listTabLabel),
+                            FlSegment("vote", voteTabLabel),
+                        ),
+                        selectedIndex = tab,
+                        onSelect = { tab = it },
+                        // 新上榜的点画在「投票」这一格上：那条消息是投票区的，不是整页的。
+                        // 组件自己把它画在标签右上角，不占布局、不参与读屏文本。
+                        dots = if (newApplied > 0) setOf(TAB_VOTE) else emptySet(),
+                        // 紧贴顶栏：默认 8dp 会在标题和这条控件之间留出一条没人用的缝。
+                        verticalPadding = 4.dp,
                     )
                 }
-                // 两块当一个控制：应用目录、社区投票。机场那一整块（推荐 / 投票 / 众筹）在
-                // 设置页进去的独立页里（[AirportHubScreen]），不再挤在这条控件上。
-                FlSegmentedControl(
-                    segments = listOf(
-                        FlSegment("list", listTabLabel),
-                        FlSegment("vote", voteTabLabel),
-                    ),
-                    selectedIndex = tab,
-                    onSelect = { tab = it },
-                    // 新上榜的点画在「投票」这一格上：那条消息是投票区的，不是整页的。
-                    // 组件自己把它画在标签右上角，不占布局、不参与读屏文本。
-                    dots = if (newApplied > 0) setOf(TAB_VOTE) else emptySet(),
-                    // 紧贴顶栏：默认 8dp 会在标题和这条控件之间留出一条没人用的缝。
-                    verticalPadding = 4.dp,
-                )
+                // 浮层：胶囊本体。展开时挂在顶栏正下方（左右 16dp），收起时一路滑进顶栏右上角
+                // 那一格（宽 40、右边界 = 20dp inset + 48dp 版式按钮 + 8dp 间距 = 76dp）。
+                // y 从"顶栏内容底边"插值到"顶栏内容区垂直居中"，所以看起来是"钻上去落进那一格"。
+                if (tab == TAB_LIST) {
+                    val capsuleWidth = (maxWidth - 92.dp) * (1f - morph) + 40.dp * morph
+                    val capsuleX = 16.dp + (maxWidth - 132.dp) * morph
+                    val capsuleY = barBottom - 56.dp * morph
+                    Box(
+                        modifier = Modifier
+                            .offset(x = capsuleX, y = capsuleY)
+                            .width(capsuleWidth)
+                            .height(40.dp),
+                    ) {
+                        if (morph < 0.98f) {
+                            CatalogSearchField(
+                                query = query,
+                                onQueryChange = { query = it },
+                                focusRequester = searchFocus,
+                                requestFocus = requestSearchFocus,
+                                onFocusRequested = { requestSearchFocus = false },
+                                onFocusChange = { searchFocused = it },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                }
             }
         },
     ) { padding ->
@@ -1499,112 +1529,87 @@ internal fun categoryLabel(key: String): String = when (key) {
 
 /**
  * The catalog's search box: the same capsule the posts page uses (same colour, same 40dp height,
- * same 14sp text), sitting under the top bar.
- *
- * 收起的过程与帖子页一致：整行高度归零、胶囊一边变窄一边往上滑、被这一行裁掉，右端最终落在
- * 顶栏那颗搜索图标的位置上（右边界 = 20dp inset + 48dp 版式按钮 + 8dp 间距），所以看起来是
- * 「胶囊钻进顶栏变成图标」，不是两个各自独立的控件。[progress] 0 展开、1 收起。
+ * same 14sp text). 位置与收缩**不在这个函数里**：它是一个浮层，由 `RecommendationsScreen` 的
+ * `topBar` 按 [progress] 算出坐标与宽度（与帖子页那一颗同一个做法），这里只画胶囊本身。
  *
  * 它搜的除了文字还有被替换的系统包名：从精简名单里粘一个包名过来问"这个能换成什么"是常态，
  * 那时答案是应用名，而不是他手里的那个包名。
+ *
+ * [requestFocus] 是"从顶栏那颗图标展开并聚焦"那一下，用完回调 [onFocusRequested] 清掉。
  */
 @Composable
-private fun CatalogSearchPill(
+private fun CatalogSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
-    progress: Float,
     focusRequester: FocusRequester,
     requestFocus: Boolean,
     onFocusRequested: () -> Unit,
     onFocusChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    if (progress >= 0.98f) return
     val scheme = MaterialTheme.colorScheme
-    val morph = FastOutSlowInEasing.transform(progress)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            // 行高就是胶囊高度，再整体上移 4dp：把顶栏底下那条固定留白也吃掉，胶囊上沿直接贴着
-            // 顶栏内容的底边。负 offset 只影响绘制，不移动下面的分段控件。
-            .offset(y = (-4).dp)
-            .height(40.dp * (1f - morph))
-            .clipToBounds(),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 76.dp),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = TextStyle(color = scheme.onSurface, fontSize = 14.sp),
-                cursorBrush = SolidColor(scheme.primary),
-                modifier = Modifier
-                    .fillMaxWidth(1f - morph * 0.82f)
-                    // 往上滑：行高同时在收，这一下让它看起来是钻进顶栏而不是被压扁。
-                    .offset(y = (-26).dp * morph)
-                    .focusRequester(focusRequester)
-                    .onFocusChanged { onFocusChange(it.isFocused) }
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    // 与帖子页同一档颜色：比页面亮一点、半透明，不是整块实心的灰。
-                    .background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
-                decorationBox = { inner ->
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalAlignment = Alignment.CenterVertically,
+    BasicTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        singleLine = true,
+        textStyle = TextStyle(color = scheme.onSurface, fontSize = 14.sp),
+        cursorBrush = SolidColor(scheme.primary),
+        modifier = modifier
+            .focusRequester(focusRequester)
+            .onFocusChanged { onFocusChange(it.isFocused) }
+            .clip(RoundedCornerShape(20.dp))
+            // 与帖子页同一档颜色：比页面亮一点、半透明，不是整块实心的灰。
+            .background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+        decorationBox = { inner ->
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(modifier = Modifier.width(14.dp))
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = scheme.primary,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = "搜应用、作者，或系统包名",
+                            fontSize = 14.sp,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    inner()
+                }
+                if (query.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = "清空搜索",
+                                onClick = { onQueryChange("") },
+                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Spacer(modifier = Modifier.width(14.dp))
                         Icon(
-                            imageVector = Icons.Default.Search,
+                            imageVector = Icons.Default.Close,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
-                            tint = scheme.primary,
+                            tint = scheme.onSurfaceVariant,
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty()) {
-                                Text(
-                                    text = "搜应用、作者，或系统包名",
-                                    fontSize = 14.sp,
-                                    color = scheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            inner()
-                        }
-                        if (query.isNotEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .clickable(
-                                        role = Role.Button,
-                                        onClickLabel = "清空搜索",
-                                        onClick = { onQueryChange("") },
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = scheme.onSurfaceVariant,
-                                )
-                            }
-                        } else {
-                            Spacer(modifier = Modifier.width(12.dp))
-                        }
                     }
-                },
-            )
-        }
-    }
+                } else {
+                    Spacer(modifier = Modifier.width(12.dp))
+                }
+            }
+        },
+    )
     LaunchedEffect(requestFocus) {
         if (requestFocus) {
             focusRequester.requestFocus()
