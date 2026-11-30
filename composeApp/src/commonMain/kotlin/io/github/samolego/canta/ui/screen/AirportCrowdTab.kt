@@ -139,15 +139,20 @@ internal fun AirportCrowdTab(
                 entries = entries.map { if (it.id == entry.id) updated else it }
                 if (sheetEntry?.id == entry.id) sheetEntry = updated
                 platform.showMessage(
-                    if (fresh.funded) "「${entry.name}」人数够了，群里见" else "已认筹「${entry.name}」，已拉进群",
+                    if (fresh.funded) {
+                        "「${entry.name}」人数够了，群已开"
+                    } else {
+                        val left = (fresh.target - fresh.joined).coerceAtLeast(1)
+                        "已认筹「${entry.name}」，还差 $left 人开群"
+                    },
                 )
                 reloadKey++
             }
         }
     }
 
-    // 顶部那个「进群」：进正在开的合买群（列表里第一条带群的）。
-    val groupOfOpen = entries.firstOrNull { it.groupId != null }?.groupId
+    // 顶部那个「进群」：只有**筹够了**的团才给群，没凑够的群进去也只有半车人。
+    val fundedGroup = entries.firstOrNull { it.isFunded && it.groupId != null }?.groupId
 
     when {
         loading -> Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -155,30 +160,21 @@ internal fun AirportCrowdTab(
         }
 
         else -> Column(modifier = modifier.fillMaxSize()) {
-            // 顶部只有这一行：左边一句状态，右边「进群」。没有区块标题、没有页脚说明。
+            // 顶部只有这一行：左边一句状态，右边「进群」（筹够了才有）。没有区块标题、没有页脚说明。
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (groupOfOpen != null) "合买群已开" else "还没有合买群",
+                    text = if (fundedGroup != null) "合买群已开" else "筹够人数才开群",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(
-                    onClick = {
-                        val group = groupOfOpen
-                        if (group != null) {
-                            onOpenGroup(group)
-                        } else {
-                            platform.showMessage("还没有合买群，发起一条众筹就会自动建")
-                        }
-                    },
-                ) {
-                    Text("进群")
+                if (fundedGroup != null) {
+                    TextButton(onClick = { onOpenGroup(fundedGroup) }) { Text("进群") }
                 }
             }
 
@@ -461,11 +457,12 @@ private fun CrowdDetailSheet(
 
         Spacer(modifier = Modifier.height(2.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (group != null) {
+            // 筹够才给群：没满员就只说还差多少，不给进群入口（群里此刻也只有发起人）。
+            if (group != null && entry.isFunded) {
                 TextButton(onClick = { onOpenGroup(group) }) { Text("进群") }
             } else {
                 Text(
-                    text = "还没建群",
+                    text = if (group == null) "还没建群" else "筹够 ${entry.target.coerceAtLeast(1)} 人后开群",
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.CenterVertically),

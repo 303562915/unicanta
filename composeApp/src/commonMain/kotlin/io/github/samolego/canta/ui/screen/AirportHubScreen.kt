@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.recommend.CommunityAirport
@@ -88,6 +89,8 @@ fun AirportHubScreen(
                     ),
                     selectedIndex = tab,
                     onSelect = { tab = it },
+                    // 贴近顶栏：这一条默认上下各留 8dp，和上面的标题之间空出多余的一条缝。
+                    verticalPadding = 2.dp,
                 )
             }
         },

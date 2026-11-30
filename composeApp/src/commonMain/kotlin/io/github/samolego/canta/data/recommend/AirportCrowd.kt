@@ -86,6 +86,15 @@ data class CrowdAirport(
     /** 还能认筹：没关闭、没凑够、也不是自己发起的。 */
     val joinable: Boolean get() = status.lowercase() == "open" && !mine
 
+    /**
+     * 这一团筹够了没有：够人数才开群，也才让认筹的人进群（后端在满员那一刻把人拉进去）。
+     *
+     * 两个来源取其一：后端标了 `funded`，或者现场人数已经到目标（列表是上一次拉的，慢一拍）。
+     */
+    val isFunded: Boolean
+        get() = status.equals("funded", ignoreCase = true) ||
+            (target > 0 && joined >= target)
+
     /** 进度那一行：凑够了说成团，还差几个就说差几个。 */
     val progressLabel: String
         get() = when {
