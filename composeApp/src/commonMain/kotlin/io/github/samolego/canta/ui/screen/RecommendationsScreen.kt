@@ -108,7 +108,6 @@ import io.github.samolego.canta.generated.resources.recommend_cat_system
 import io.github.samolego.canta.generated.resources.recommend_cat_tools
 import io.github.samolego.canta.generated.resources.recommend_details
 import io.github.samolego.canta.generated.resources.recommend_empty
-import io.github.samolego.canta.generated.resources.recommend_featured
 import io.github.samolego.canta.generated.resources.recommend_footer
 import io.github.samolego.canta.generated.resources.recommend_closed_source
 import io.github.samolego.canta.generated.resources.recommend_switch_grid
@@ -404,21 +403,21 @@ fun RecommendationsScreen(
     LaunchedEffect(tab, suggested, cacheOwner) {
         if (tab == TAB_VOTE) onVoteQueueSeen(appliedQueueFingerprint(suggested, cacheOwner))
     }
-    val allGroups = remember(loaded) { loaded?.grouped().orEmpty() }
+    // 目录条目 + 上榜的社区条目一起按分类归组：**没有单独的「本站推荐」组**，推荐的条目留在
+    // 自己的分类里，只在介绍文字的颜色上不同（见 [AppGridCell] / [RecommendationCard]）。
+    val byCategory = remember(loaded, suggested) {
+        val shipped = loaded?.apps.orEmpty()
+        val pinned = suggested.filter { it.applied }.map { it.asPinned() }
+        (shipped + pinned)
+            .distinctBy { it.url.trim().trimEnd('/').lowercase() }
+            .groupBy { it.category }
+    }
+    val allGroups = remember(byCategory) {
+        Recommendations.CATEGORIES.mapNotNull { key -> byCategory[key]?.let { key to it } }
+    }
     // 选中某个分类就只留那一组；分类横条（[CategoryRail]）改的就是这一个键。
     val groups = remember(allGroups, categoryPick) {
         if (categoryPick.isEmpty()) allGroups else allGroups.filter { it.first == categoryPick }
-    }
-    // The pinned group is the shipped featured entries plus every proposal that cleared the bar:
-    // the queue already badges those as 上榜, so they have to be findable under the same heading.
-    val featured = remember(loaded, suggested) {
-        (loaded?.featured.orEmpty() + suggested.filter { it.applied }.map { it.asPinned() })
-            .distinctBy { it.url.trim().trimEnd('/').lowercase() }
-    }
-    // 选着某个分类时，精选组只留这一类的条目：默认落在第一个分类上，精选不该整组消失，
-    // 但也不该把别的分类混进来。
-    val featuredShown = remember(featured, categoryPick) {
-        if (categoryPick.isEmpty()) featured else featured.filter { it.category == categoryPick }
     }
     // While a search is running the category headings go away: a result is a result wherever it is
     // filed, and a heading with one row under it is noise. 搜索**不按分类过滤**：默认停在第一个
@@ -684,18 +683,6 @@ fun RecommendationsScreen(
                             FooterNote(found.size)
                         }
                     } else {
-                        if (featuredShown.isNotEmpty()) {
-                            item(key = "featured-head", span = { GridItemSpan(maxLineSpan) }) {
-                                SectionHeader(
-                                    label = stringResource(Res.string.recommend_featured),
-                                    count = featuredShown.size,
-                                )
-                            }
-                            gridItems(featuredShown, key = { "featured-${it.id}" }) { app ->
-                                AppGridCell(app = app, onClick = { openDetails(app) })
-                            }
-                        }
-
                         groups.forEach { (category, apps) ->
                             item(key = "head-$category", span = { GridItemSpan(maxLineSpan) }) {
                                 SectionHeader(label = categoryLabel(category), count = apps.size)
@@ -737,19 +724,6 @@ fun RecommendationsScreen(
                         }
                         item(key = "footer") { FooterNote(found.size, inset = 16.dp) }
                     } else {
-                        if (featuredShown.isNotEmpty()) {
-                            item(key = "featured-head") {
-                                SectionHeader(
-                                    label = stringResource(Res.string.recommend_featured),
-                                    count = featuredShown.size,
-                                    inset = 16.dp,
-                                )
-                            }
-                            items(featuredShown, key = { "featured-${it.id}" }) { app ->
-                                RecommendationCard(app = app, onClick = { openDetails(app) })
-                            }
-                        }
-
                         groups.forEach { (category, apps) ->
                             item(key = "head-$category") {
                                 SectionHeader(label = categoryLabel(category), count = apps.size, inset = 16.dp)
@@ -1062,6 +1036,13 @@ private fun AppGridCell(
             text = app.name,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium,
+            // 推荐（featured）的条目就用这一种颜色认出来：它们和别的条目同在一个分类里，
+            // 不再单独占一个「本站推荐」组。
+            color = if (app.featured) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1205,8 +1186,13 @@ private fun RecommendationCard(
                     Text(
                         text = app.summary,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        // 推荐（featured）的那几条：介绍文字用主题色分开，和同分类里的其它条目一眼可辨。
+                        color = if (app.featured) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

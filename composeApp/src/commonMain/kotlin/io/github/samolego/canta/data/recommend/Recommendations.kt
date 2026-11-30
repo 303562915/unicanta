@@ -92,12 +92,18 @@ class Recommendations(private val set: RecommendedAppSet) {
     /** Every app of the catalog, in the order the file lists them. */
     val apps: List<RecommendedApp> get() = set.apps
 
-    /** The pinned apps, in file order; they are not repeated inside their category. */
+    /** The pinned apps, in file order; they stay inside their own category on the page. */
     val featured: List<RecommendedApp> get() = set.apps.filter { it.featured }
 
-    /** The catalog's apps grouped by category, in [CATEGORIES] order; empty groups are left out. */
+    /**
+     * The catalog's apps grouped by category, in [CATEGORIES] order; empty groups are left out.
+     *
+     * 推荐（`featured`）的条目**不单独成组**：它们照旧留在自己的分类里，页面只把介绍文字换成
+     * 另一种颜色认出来（见 `RecommendationsScreen` 的卡片）。这样一屏只有一种层级——分类，
+     * 不用先读"本站推荐"再读"系统与性能"两块标题。
+     */
     fun grouped(): List<Pair<String, List<RecommendedApp>>> {
-        val byCategory = set.apps.filterNot { it.featured }.groupBy { it.category }
+        val byCategory = set.apps.groupBy { it.category }
         return CATEGORIES.mapNotNull { category ->
             byCategory[category]?.let { category to it }
         }
