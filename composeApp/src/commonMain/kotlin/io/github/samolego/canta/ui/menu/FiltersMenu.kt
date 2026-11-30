@@ -9,16 +9,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,36 +44,31 @@ import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.filter_pick_category
 import io.github.samolego.canta.generated.resources.filter_show_system
+import io.github.samolego.canta.generated.resources.only_system
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * 应用列表顶栏那一个筛选按钮：**一个点击，四个状态**。
+ * 应用列表顶栏那一个筛选按钮：**一个点击，四个状态，循环**。
  *
  * ```
- * 机器人 ──点──▶ 九宫格 ──点──▶ 分类面板 ──选一类──▶ 漏斗
- *   ▲  只看系统     显示全部        │                     │
- *   │                              │                     │
- *   └──── 面板第一项「系统应用」◀───┴──── 点漏斗再开面板 ◀──┘
+ * 机器人 ──点──▶ 九宫格 ──点──▶ 筛选菜单 ──选一类──▶ 漏斗
+ *  只看系统       显示全部      勾选框 + 分类         按分类筛
+ *   ▲                         （这是一次动作，          │
+ *   └──────────────────── 点一下清掉 ─────────────────┘
  * ```
  *
- * 1. 机器人（亮）= [Filter.system]，只看系统应用。装上应用就是这个状态（与原版 Canta 一致）。
- * 2. 九宫格 = [Filter.any]，系统 + 用户应用都在。
- * 3. 在「全部」上再点一下 → 弹分类面板：全部 / 系统应用 / 用户应用 / 未分类 / 已停用 /
- *    推荐卸载 / 进阶 / 专家 / 不安全。**面板点外面关掉就停在「全部」**——用户刚点的就是
- *    「全部」，把它退回只看系统是在跟人对着干；想再选就再点一下。
- * 4. 选中一类 → 漏斗（带色）。
+ * 菜单本身就是原版 Canta 那一份：**上面一行勾选框「仅显示系统应用」，下面一行「分类 ▾」
+ * 展开分类列表**（全部 / 用户应用 / 未分类 / 已停用 / 推荐卸载 / 进阶 / 专家 / 不安全）。
  *
- * **分类选着的时候再点，也是开面板，不是清掉分类。** 之前那一下是"清掉分类、退回机器人"，
- * 于是选完一类之后这颗按钮就只剩"撤销"一个用处：想换一类得先撤销、再点一次回全部、再点一次
- * 才见到面板，三步之外还容易把刚才那类点没了。清空分类这件事改由面板第一项「全部」（或
- * 「系统应用」）承担：那个动作是"我选这一类"，说得清；按钮上的那一下则是"我要换一个看法"。
+ * 两个维度（[AppListViewModel.onlySystem] 与 [AppListViewModel.selectedFilter]）都能生效，
+ * 但**不允许叠成空列表**：
  *
- * 「看哪些应用」和「按哪一类筛」是同一件事，只有 [AppListViewModel.selectedFilter] 一个状态，
- * 没有并行的 `onlySystem` 布尔：两个开关同时生效时会出现「只看系统 + 用户应用 = 空列表」，
- * 用户看到的就是"选了没反应"。
+ * - 选分类 → 自动取消勾选。分类自己就决定看哪些应用；不取消的话「用户应用」在勾着系统时
+ *   一条都出不来，用户看到的就是"选了没反应"（这条反馈就是这么来的）。
+ * - 勾上「只看系统」→ 把分类清回「全部」，理由同上，反过来也一样。
  *
  * 三个 tab（已安装 / 未安装 / 已停用）共用同一份筛选状态，所以切 tab 时选中的分类留着，
  * 只是每页按自己能匹配上的条目筛（「已停用」那一类由列表页负责翻到对应 tab）。
@@ -84,18 +84,19 @@ fun FilterToggleButton(
      */
     onPickFilter: (Filter) -> Unit = {},
 ) {
+    val onlySystem = appListViewModel.onlySystem
     val filter = appListViewModel.selectedFilter
-    // 漏斗 = 选中的是「分类」，不是「看哪些应用」的那两个视图。
-    val filtering = filter != Filter.any && filter != Filter.system
+    // 漏斗 = 正在按分类筛（「只看系统」是另一个维度，不算分类）。
+    val filtering = filter != Filter.any
     val scheme = MaterialTheme.colorScheme
     var showMenu by remember { mutableStateOf(false) }
 
     val description = when {
         filtering -> "分类：${stringResource(filter.label)}"
-        filter == Filter.system -> stringResource(Res.string.filter_show_system)
+        onlySystem -> stringResource(Res.string.filter_show_system)
         else -> stringResource(Res.string.filter_pick_category)
     }
-    val tint = if (filter == Filter.system) scheme.primary else scheme.onSurface
+    val tint = if (filtering || onlySystem) scheme.primary else scheme.onSurface
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -117,13 +118,15 @@ fun FilterToggleButton(
                     role = Role.Button,
                     onClickLabel = description,
                     onClick = {
-                        // 只有「只看系统」这一格是直接前进到「全部」的；其余两种（全部、已选
-                        // 某一类）都打开面板。**已选分类时不再清空**——那一下以前是回到机器人，
-                        // 于是选完一类这颗按钮就等于"撤销"，想换一类得撤销两次才见到面板。
-                        if (filter == Filter.system) {
-                            appListViewModel.selectedFilter = Filter.any
-                        } else {
-                            showMenu = true
+                        when {
+                            // 分类筛完再点：清掉分类、回到只看系统，漏斗 → 机器人，闭环。
+                            filtering -> {
+                                appListViewModel.selectedFilter = Filter.any
+                                appListViewModel.onlySystem = true
+                            }
+                            onlySystem -> appListViewModel.onlySystem = false
+                            // 全部 → 筛选菜单。
+                            else -> showMenu = true
                         }
                     },
                 ),
@@ -133,11 +136,11 @@ fun FilterToggleButton(
                 filtering -> Icon(
                     imageVector = Icons.Default.FilterList,
                     contentDescription = description,
-                    tint = scheme.primary,
+                    tint = tint,
                     modifier = Modifier.size(24.dp),
                 )
 
-                filter == Filter.system -> Icon(
+                onlySystem -> Icon(
                     imageVector = Icons.Default.Android,
                     contentDescription = description,
                     tint = tint,
@@ -152,62 +155,124 @@ fun FilterToggleButton(
                 )
             }
         }
-        CategoryFilterMenu(
+        FilterMenu(
             expanded = showMenu,
+            onlySystem = onlySystem,
             selected = filter,
-            // 关掉面板只收起面板：视图留在「全部」，那是用户点进来的地方。
-            onDismiss = { showMenu = false },
+            onToggleSystem = { checked ->
+                appListViewModel.onlySystem = checked
+                // 勾上「只看系统」就把分类清回「全部」：两个维度叠在一起只会得到空列表。
+                if (checked) appListViewModel.selectedFilter = Filter.any
+            },
             onPick = { picked ->
                 appListViewModel.selectedFilter = picked
+                // 分类自己决定看哪些应用，所以选分类时取消「只看系统」。
+                appListViewModel.onlySystem = false
                 showMenu = false
                 onPickFilter(picked)
             },
+            onDismiss = { showMenu = false },
         )
     }
 }
 
 /**
- * 分类面板：一行一个分类，当前那个打勾。
+ * 筛选菜单：**第一行是勾选框（仅显示系统应用），第二行是分类，点开才出分类列表**。
  *
+ * 这是原版 Canta 的形态，保留它的顺序：先决定"看哪些应用"，再决定"看哪一类"。
  * 用 DropdownMenu 而不是对话框：它是"在列表上换一个看法"，选完立刻看到结果，不该盖住整页。
  */
 @Composable
-private fun CategoryFilterMenu(
+private fun FilterMenu(
     expanded: Boolean,
+    onlySystem: Boolean,
     selected: Filter,
-    onDismiss: () -> Unit,
+    onToggleSystem: (Boolean) -> Unit,
     onPick: (Filter) -> Unit,
+    onDismiss: () -> Unit,
 ) {
+    // 每次重新打开菜单都从"分类收起"开始，别把上一轮展开的样子留在那儿。
+    var categoriesOpen by remember(expanded) { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        modifier = Modifier.width(200.dp),
+        modifier = Modifier.width(220.dp),
     ) {
-        Filter.availableFilters.forEach { option ->
-            val isSelected = option == selected
-            DropdownMenuItem(
-                text = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(option.label),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
+        // 1) 勾选框：只看系统应用。
+        DropdownMenuItem(
+            text = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.only_system),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    // 整行都能点，勾选框只当指示器，所以 onCheckedChange 传 null。
+                    Checkbox(checked = onlySystem, onCheckedChange = null)
+                }
+            },
+            onClick = { onToggleSystem(!onlySystem) },
+        )
+
+        HorizontalDivider()
+
+        // 2) 分类：点一下展开/收起。
+        DropdownMenuItem(
+            text = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = stringResource(selected.label),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Icon(
+                        imageVector = if (categoriesOpen) Icons.Default.ArrowDropUp else Icons.Default.ArrowDropDown,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            },
+            onClick = { categoriesOpen = !categoriesOpen },
+        )
+
+        if (categoriesOpen) {
+            Filter.availableFilters.forEach { option ->
+                // 勾着「只看系统」时，分类里的「全部」不算选中——此刻看的不是全部。
+                val isSelected = option == selected && !(option == Filter.any && onlySystem)
+                DropdownMenuItem(
+                    text = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
+                        ) {
+                            Text(
+                                text = stringResource(option.label),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isSelected) scheme.primary else scheme.onSurface,
                             )
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = scheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
-                    }
-                },
-                onClick = { onPick(option) },
-            )
+                    },
+                    onClick = { onPick(option) },
+                )
+            }
         }
     }
 }

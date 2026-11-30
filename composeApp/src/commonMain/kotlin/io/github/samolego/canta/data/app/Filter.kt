@@ -1,7 +1,6 @@
 package io.github.samolego.canta.data.app
 
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.badge_system_name
 import io.github.samolego.canta.generated.resources.filter_any
 import io.github.samolego.canta.generated.resources.filter_disabled
 import io.github.samolego.canta.generated.resources.filter_unclassified
@@ -27,9 +26,6 @@ class Filter(
         /** 只有用户自己装的应用（非系统）。 */
         val user = Filter(label = Res.string.filter_user, shouldShow = { app -> !app.isSystemApp })
 
-        /** 只有系统应用。原版 Canta 的筛选菜单第一项就是它，去掉了只能靠顶栏那个机器人按钮。 */
-        val system = Filter(label = Res.string.badge_system_name, shouldShow = { app -> app.isSystemApp })
-
         /** 名单还没给过级别、也没算出徽标的那些。 */
         val unclassified =
             Filter(label = Res.string.filter_unclassified, shouldShow = { app -> app.badgeInfo == null })
@@ -38,15 +34,13 @@ class Filter(
         val disabled = Filter(label = Res.string.filter_disabled, shouldShow = { app -> app.isDisabled })
 
         /**
-         * 所有可选的分类，按列表里出现的顺序：全部、系统应用、用户应用、未分类、已停用，
-         * 然后是四个危险级别。
+         * 所有可选的分类，按列表里出现的顺序：全部、用户应用、未分类、已停用，然后是四个危险级别。
          *
-         * SYSTEM 徽标不进后面那四个级别的循环：它已经由 [system] 这一个分类代表了，
-         * 两个入口管同一件事只会让人拿不准该点哪个。
+         * SYSTEM 不在里面：「系统应用」是筛选菜单最上面那个勾选框（`AppListViewModel.onlySystem`），
+         * 和原版 Canta 一样。两个入口管同一件事只会让人拿不准该点哪个。
          */
         val availableFilters: List<Filter> = buildList {
             add(any)
-            add(system)
             add(user)
             add(unclassified)
             add(disabled)

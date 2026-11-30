@@ -156,6 +156,8 @@ class AppListViewModel(
     val selectedApps = mutableStateSetOf<String>()
 
     var searchQuery by mutableStateOf("")
+    /** 只看系统应用。筛选菜单最上面那个勾选框，装上默认就勾着（与原版 Canta 一致）。 */
+    var onlySystem by mutableStateOf(true)
     var isLoading by mutableStateOf(false)
         private set
 
@@ -199,14 +201,14 @@ class AppListViewModel(
         private set
 
     /**
-     * 列表现在按哪一类看。默认 [Filter.system]：装上就是「只看系统应用」，与原版 Canta 一致。
+     * 按分类筛（用户应用 / 未分类 / 已停用 / 四个危险级别）。默认 [Filter.any]（不按分类筛）。
      *
-     * 「看哪些应用」和「按哪一类筛」是**同一件事**，不存在第二个开关：[Filter.any] 就是全部，
-     * [Filter.system] 就是只看系统，其余是分类。以前这里还有个 `onlySystem` 布尔与它并行，
-     * 于是会出现「漏斗 + 只看系统」这种自己跟自己打架的组合，选「未分类」时一条都不显示
-     * （用户反馈的那个 bug）。
+     * 和 [onlySystem] 是两个维度：前者按类别挑，后者按"是不是系统应用"挑。
+     * 两个都能生效，但**不允许叠加成空**：勾上「只看系统」时清掉分类（见筛选菜单），
+     * 选分类时取消勾选。上一版这两件事各管各的，于是「只看系统 + 未分类」= 一条不显示，
+     * 用户看到的就是"选了没反应"。
      */
-    var selectedFilter by mutableStateOf(Filter.system)
+    var selectedFilter by mutableStateOf(Filter.any)
 
     /**
      * 勾选的那些应用，按名字排。
@@ -225,9 +227,7 @@ class AppListViewModel(
     }
 
     /**
-     * The apps matching the search query and the selected category.
-     *
-     * 顶栏那个按钮就是在切 [selectedFilter]：系统应用 → 全部应用 → 分类面板 → 选中分类。
+     * The apps matching the search query, the category filter and the system switch.
      */
     val appList by derivedStateOf {
         sortedList
@@ -235,6 +235,7 @@ class AppListViewModel(
                 it.name.contains(searchQuery, true) ||
                     it.packageName.contains(searchQuery, true)
             }
+            .filter { it.isSystemApp || !onlySystem }
     }
 
     private var loadJob: Job? = null
