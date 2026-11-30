@@ -18,9 +18,15 @@
  *   DEBUG=1 node tools/sync-airport-catalog.mjs   # 把解析失败的页面正文前 1200 字打到日志
  */
 
-import { chromium } from 'playwright'
+import { chromium } from 'playwright-extra'
+import stealth from 'puppeteer-extra-plugin-stealth'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+
+// Cloudflare 的托管挑战会点名无头浏览器：stealth 插件把 `navigator.webdriver`、CDP 痕迹、
+// 空 plugins、WebGL vendor 这些特征一并抹掉。配合 workflow 里的 xvfb（真正的有头窗口），
+// 才和普通浏览器足够像。
+chromium.use(stealth())
 
 const BASE = 'https://huarun.win'
 const OUT = 'site/airports/catalog.json'
@@ -129,6 +135,8 @@ function parseName(text, slug) {
 
 async function main() {
   const browser = await chromium.launch({
+    // 有头（在 xvfb 里跑）：headless 指纹是 Cloudflare 第一个看的东西。
+    headless: process.env.HEADFUL !== '0',
     args: ['--no-sandbox', '--disable-blink-features=AutomationControlled'],
   })
   const ctx = await browser.newContext({

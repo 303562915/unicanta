@@ -60,8 +60,10 @@ jobs:
         working-directory: tools
         run: |
           npm init -y >/dev/null 2>&1 || true
-          npm i playwright@1.49.0 --no-audit --no-fund
+          npm i playwright@1.49.0 playwright-extra puppeteer-extra-plugin-stealth --no-audit --no-fund
           npx playwright install --with-deps chromium
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb
 
       - name: Scrape catalog
         env:
@@ -69,7 +71,8 @@ jobs:
         run: |
           ARGS=""
           if [ -n "${{ github.event.inputs.limit }}" ]; then ARGS="--limit ${{ github.event.inputs.limit }}"; fi
-          node tools/sync-airport-catalog.mjs $ARGS
+          # xvfb：给「有头」浏览器一块虚拟屏幕。headless 指纹是 Cloudflare 第一个看的东西。
+          xvfb-run -a --server-args='-screen 0 1280x900x24' node tools/sync-airport-catalog.mjs $ARGS
 
       - name: Commit when content changed
         run: |
