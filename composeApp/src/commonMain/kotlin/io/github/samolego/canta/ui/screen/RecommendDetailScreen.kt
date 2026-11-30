@@ -139,7 +139,7 @@ import io.github.samolego.canta.generated.resources.recommend_detail_loading
 import io.github.samolego.canta.generated.resources.recommend_detail_missing
 import io.github.samolego.canta.generated.resources.recommend_detail_title
 import io.github.samolego.canta.generated.resources.recommend_open_browser
-import io.github.samolego.canta.generated.resources.recommend_open_source
+import io.github.samolego.canta.generated.resources.recommend_closed_source
 import io.github.samolego.canta.generated.resources.recommend_uninstall_hint
 import io.github.samolego.canta.generated.resources.recommend_uninstall_short
 import io.github.samolego.canta.ui.component.CantaDialog
@@ -783,7 +783,7 @@ private fun RecommendHero(
                 accent = accent,
                 size = HeroTileSize,
                 corner = 16.dp,
-                badge = if (entry.openSource) stringResource(Res.string.recommend_open_source) else null,
+                badge = if (!entry.openSource) stringResource(Res.string.recommend_closed_source) else null,
             )
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {

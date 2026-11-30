@@ -568,7 +568,7 @@
     <string name="tweaks_restore_done">已装回 %1$d 个，失败 %2$d 个。</string>
     <string name="recommend_title">应用推荐</string>
     <string name="recommend_featured">本站推荐</string>
-    <string name="recommend_open_source">开源</string>
+    <string name="recommend_closed_source">闭源</string>
     <string name="recommend_by">作者 %1$s</string>
     <string name="recommend_open">在浏览器里打开 %1$s</string>
     <string name="recommend_empty">推荐列表暂时是空的。</string>
