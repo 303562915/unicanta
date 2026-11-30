@@ -1754,6 +1754,8 @@ fun ChatScreen(
                 savedMessages = savedMessages,
                 // 「聊天」那一下：入口行收起 + 回到最新一条（reverseLayout 里 0 就是尾巴）。
                 onJumpToLatest = scrollToBottom,
+                // 公告里的链接：点开去浏览器。不传的话公告里那条链接点了没反应。
+                onOpenUrl = onOpenUrl,
                 // 公告卡片不挂「编辑」：写公告统一在群设置页（点头像或点「设置」进去）。
             )
         },
@@ -2432,6 +2434,8 @@ private fun ChatTopBar(
     savedMessages: List<ChatMessage> = emptyList(),
     /** 点「聊天」：把入口行收起来并回到最新一条。null 时只收起入口行。 */
     onJumpToLatest: (() -> Unit)? = null,
+    /** 公告里的链接：点开去浏览器（与聊天正文里的链接同一个出口）。 */
+    onOpenUrl: (String) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     // 入口行开没开：那颗三角按钮是它的唯一开关。
