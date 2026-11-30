@@ -286,14 +286,6 @@ fun SettingsScreen(
                 )
             }
             Spacer(Modifier.height(CardGap))
-            // 「删完别弹成功框」自己一行：它和下面那两格不是一回事——那两格说的是"界面长什么样"。
-            AppToggleCard(
-                glyph = FlGlyphs.check,
-                title = stringResource(Res.string.hide_success_dialog),
-                checked = hideSuccessDialog,
-                onCheckedChange = settingsViewModel::saveHideSuccessDialog,
-            )
-            Spacer(Modifier.height(CardGap))
             // 主题与语言并排，一行两格：配色与深浅色在主题页里选，语言在这一格点开挑。
             //
             // 语言为什么要有自己的开关：Compose Resources 取的是手机报的语言，而不少 ROM 的语言列表
@@ -380,17 +372,24 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(2.dp))
             // 需要身份认证：和上面那两件放在一起——都是"这台手机别被别人乱动"。
-            AppToggleCard(
-                glyph = FlGlyphs.lock,
-                title = stringResource(Res.string.require_auth_setting),
-                checked = authEnabled,
-                onCheckedChange = { enabled ->
-                    platform.requireBiometric(title = authRequiredTitle, subtitle = authRequiredSubtitle) {
-                        settingsViewModel.saveAuthEnabled(enabled)
-                    }
-                },
-                subtitle = stringResource(Res.string.require_auth_setting_desc),
-            )
+            // 它和「隐藏完成提示」并排：两个都只有一句标题，一上一行纯浪费高度。
+            // 身份认证的解释在弹窗里（系统的指纹框自己会说），格子只留开关。
+            AppCardPair {
+                AppToggleTile(
+                    title = stringResource(Res.string.require_auth_setting),
+                    checked = authEnabled,
+                    onCheckedChange = { enabled ->
+                        platform.requireBiometric(title = authRequiredTitle, subtitle = authRequiredSubtitle) {
+                            settingsViewModel.saveAuthEnabled(enabled)
+                        }
+                    },
+                )
+                AppToggleTile(
+                    title = stringResource(Res.string.hide_success_dialog),
+                    checked = hideSuccessDialog,
+                    onCheckedChange = settingsViewModel::saveHideSuccessDialog,
+                )
+            }
             Spacer(Modifier.height(CardGap))
 
             // 高级设置：地址和危险开关收在折叠里，平时看不见，免得一页里全是需要读的句子。

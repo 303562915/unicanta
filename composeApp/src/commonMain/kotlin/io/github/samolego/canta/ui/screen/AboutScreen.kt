@@ -72,6 +72,8 @@ import io.github.samolego.canta.generated.resources.about_contributors
 import io.github.samolego.canta.generated.resources.about_coolapk
 import io.github.samolego.canta.generated.resources.about_coolapk_hint
 import io.github.samolego.canta.generated.resources.about_latest_download
+import io.github.samolego.canta.generated.resources.about_download_mirror
+import io.github.samolego.canta.generated.resources.about_download_upstream
 import io.github.samolego.canta.generated.resources.about_telemetry_guide_short
 import io.github.samolego.canta.generated.resources.about_qq_group
 import io.github.samolego.canta.generated.resources.about_qq_group_copied
@@ -115,6 +117,7 @@ import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.component.AppLinkCard
 import io.github.samolego.canta.ui.component.AppToggleTile
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.ExpandIcon
 import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingsChevron
@@ -437,14 +440,9 @@ internal fun AboutScreen(
                 onToggle = { settingsViewModel.saveSponsorsExpanded(!sponsorsExpanded) },
                 onOpenProfile = onOpenProfile,
             )
-            AppLinkCard(
-                glyph = FlGlyphs.cloudDownload,
-                // 这一栏原来指向 GitHub 仓库。人点它是为了「装最新版」，而仓库首页到安装包还要再跳两次，
-                // 下载页才是那条捷径：版本号、APK、校验和都在同一屏。
-                title = stringResource(Res.string.about_latest_download),
-                subtitle = DOWNLOAD_PAGE_URL,
-                onClick = { platform.openUrl(DOWNLOAD_PAGE_URL) },
-            )
+            // 「最新版本下载」：点一下就地展开两条路——国内镜像（下载页，直连快）与 GitHub 原地址。
+            // 以前点它直接开浏览器进下载页，站内镜像和原地址都只有维护者自己知道。
+            LatestDownloadCard(onOpenUrl = { platform.openUrl(it) })
             // 遥测组件指南不在这张列表里：它的入口挪到最上面那张软件卡片的右侧（见 [AppHero]），
             // 底部这条占一整行、还压着「最近更新」，翻到这里的人才看得到。
             // 「最近更新」放最下面，而且默认折叠：它答的是「最近几版改了什么」，是翻到底才要找的东西，
@@ -537,6 +535,98 @@ private fun TelemetryGuideChip(onClick: () -> Unit) {
             style = FlText.caption1,
             color = scheme.primary,
             maxLines = 1,
+        )
+    }
+}
+
+/**
+ * 「最新版本下载」：一行标题，点一下就地展开两条路，再点收起。
+ *
+ * 为什么不再是一点就开浏览器：下载有两条路——站内下载页（国内直连，版本号、APK、校验和都在那一屏）
+ * 和 GitHub releases 原地址（对得上 tag、能给第三方核对）。以前只有第一条约捷径，原地址得自己拼。
+ */
+@Composable
+private fun LatestDownloadCard(onOpenUrl: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    var expanded by remember { mutableStateOf(false) }
+    val upstream = "$UPDATE_REPO_URL/releases/latest"
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = AppCardInset, vertical = 4.dp)
+            .clip(RoundedCornerShape(AppCardCorner))
+            .background(FlSurfaceLevel.Card.colorOf(scheme))
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FlGlyphIcon(glyph = FlGlyphs.cloudDownload, size = 19.dp, tint = scheme.primary, fill = 0.2f)
+            Spacer(Modifier.width(11.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(Res.string.about_latest_download),
+                    style = FlText.subheadline,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = DOWNLOAD_PAGE_URL,
+                    style = FlText.caption2,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            ExpandIcon(expanded = expanded)
+        }
+        if (expanded) {
+            Spacer(Modifier.height(6.dp))
+            DownloadRouteRow(
+                label = stringResource(Res.string.about_download_mirror),
+                url = DOWNLOAD_PAGE_URL,
+                onClick = { onOpenUrl(DOWNLOAD_PAGE_URL) },
+            )
+            Spacer(Modifier.height(2.dp))
+            DownloadRouteRow(
+                label = stringResource(Res.string.about_download_upstream),
+                url = upstream,
+                onClick = { onOpenUrl(upstream) },
+            )
+        }
+    }
+}
+
+/** 展开后的那条路：左边写"这是哪条"，右边写地址；整行可点，打开浏览器。 */
+@Composable
+private fun DownloadRouteRow(label: String, url: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = FlText.footnote,
+            color = scheme.onSurface,
+            maxLines = 1,
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = url,
+            style = FlText.caption2,
+            color = scheme.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
     }
 }
@@ -903,13 +993,6 @@ private fun SponsorWallCard(
                 color = scheme.primary,
             )
         }
-        // 这一句是给榜上的人说的，不是说明这张卡片怎么用：一句话，两种状态都留着。
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = stringResource(Res.string.about_sponsors_thanks),
-            style = FlText.caption2,
-            color = scheme.onSurfaceVariant,
-        )
 
         if (expanded) {
             // 首拉才画「正在读取」：收起来再展开时旧榜还在，转圈那行只会闪一下。
@@ -965,11 +1048,21 @@ private fun SponsorWallCard(
             }
             Spacer(Modifier.height(10.dp))
             // 这一行是"怎么赞助"的入口，不是记账入口：点开是一张收款码 + 一句 token 赞助怎么来。
-            TextButton(
-                onClick = { showHowTo = true },
-                contentPadding = PaddingValues(horizontal = 0.dp),
-            ) {
-                Text(stringResource(Res.string.about_sponsors_add))
+            // 谢词摆在它右边，说的是榜上的人，不占上面一行：卡片顶上要留给"有多少人"。
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = { showHowTo = true },
+                    contentPadding = PaddingValues(horizontal = 0.dp),
+                ) {
+                    Text(stringResource(Res.string.about_sponsors_add))
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(Res.string.about_sponsors_thanks),
+                    style = FlText.caption2,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }

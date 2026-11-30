@@ -268,8 +268,8 @@ fun RowScope.AppToggleTile(
                 text = title,
                 style = FlText.subheadline,
                 color = scheme.onSurface,
-                // 有副标题时允许折两行：标题长一点的格子（比如「自动下载更新」）折行比省略号好读。
-                maxLines = if (subtitle.isEmpty()) 1 else 2,
+                // 半宽只有 90dp 上下：六字标题（「需要身份认证」）一行放不下，折两行比省略号好读。
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle.isNotEmpty()) {

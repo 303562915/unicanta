@@ -301,6 +301,8 @@
     <string name="about_sponsors_howto_note">赞助用于服务器和 token</string>
     <string name="about_source_repo">开源项目</string>
     <string name="about_latest_download">最新版本下载</string>
+    <string name="about_download_mirror">国内镜像</string>
+    <string name="about_download_upstream">原地址</string>
     <string name="about_telemetry_guide">遥测组件卸载指南</string>
     <string name="about_telemetry_guide_hint">各厂商装了什么、能看见哪些权限、哪条通道能卸掉</string>
     <string name="about_telemetry_guide_short">遥测组件</string>
