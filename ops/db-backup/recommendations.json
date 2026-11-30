@@ -126,7 +126,7 @@
   "url": "https://github.com/ReVanced/revanced-manager"
  },
  {
-  "agree": 27,
+  "agree": 28,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -434,8 +434,8 @@
   "url": "https://github.com/syncthing/syncthing-android"
  },
  {
-  "agree": 45,
-  "applied": false,
+  "agree": 46,
+  "applied": true,
   "author": "开发者",
   "author_id": "10003",
   "category": "media",
