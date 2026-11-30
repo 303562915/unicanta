@@ -126,6 +126,8 @@ import androidx.compose.material.icons.rounded.Info
 // 漏了就只是 `Unresolved reference: KeyboardArrowDown`（本仓在这类事上红过三次）。
 // 只用 Rounded 集：本文件的图标口径见文件头那段注释。
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Menu
@@ -136,6 +138,7 @@ import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Rocket
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
@@ -7993,15 +7996,42 @@ private fun ReplyBar(
     }
 }
 
+/** 同文本的 boost 合并成一组（对应 fluxdo `groupBoostsByContent` 的结果）。 */
+private data class BoostGroup(val text: String, val boosts: List<PostBoost>)
+
+/** 空白压成一颗空格：`" 好 耶 "` 与 `"好 耶"` 是同一句，应该并进同一组。 */
+private val BoostSpaces = Regex("""\s+""")
+
 /**
- * 帖子下面的 Boost 气泡行：一排「头像 + 一句话」，末尾一颗「＋ boost」。
+ * 把 boost 按**文本**分组：同一句话被很多人发，就并成一颗带数字的气泡。
  *
- * 形状照 fluxdo `boost_bubble.dart:69-108`：`surfaceContainerHighest α0.4` 底、圆角 12、
- * 左 3 / 右 6 的内边距、头像 **20dp** + 4dp、文字 `bodySmall` 单行省略、气泡最大宽 220。
- *
- * 只画**一行、横滚**：boost 是"路过看一眼"的东西，多到要换行就会把正文顶下去；
- * 看全部走详情页的展开（后续），这里不做。
+ * 照 fluxdo `boost_content.dart:33-56` 的 `groupBoostsByContent`：顺序按**第一次出现**，
+ * 不按数量重排 —— 一颗气泡的位置突然换到前面，人会对不上刚才看的是哪一句。
+ * 那边拿 HTML 解析后的可见文本做键，本仓的 `body` 就是纯文本，所以只压空白。
  */
+private fun groupBoosts(boosts: List<PostBoost>): List<BoostGroup> {
+    val order = LinkedHashMap<String, MutableList<PostBoost>>()
+    boosts.forEach { boost ->
+        val key = boost.body.trim().replace(BoostSpaces, " ")
+        if (key.isEmpty()) return@forEach
+        order.getOrPut(key) { mutableListOf() }.add(boost)
+    }
+    return order.map { (text, items) -> BoostGroup(text = text, boosts = items) }
+}
+
+/**
+ * 帖子下面的 Boost 气泡行，逐项照 fluxdo `boost_list.dart:448-535` + `boost_bubble.dart`：
+ *
+ * - **同文本合并**：一条只有一个作者时是「头像 + 一句话」；被多人发过就变成
+ *   「叠头像（最多 3）+ 一句话 + 数字」——数字是主色小药丸，后面跟一颗箭头（点开看这一组是谁）
+ * - **两行折叠**：超过两行给一颗 `›` 小方块，点一下全部展开
+ * - **末尾一颗 28dp 的圆形火箭钮**发新 boost（不是文字按钮：那一排里全是气泡，
+ *   一颗文字按钮会读成"另一个气泡"）
+ *
+ * 尺寸照源码：气泡左 3 / 右 6 / 上下 3 的内边距、圆角 12、`surfaceContainerHighest α0.4` 底、
+ * 头像 20dp（叠的时候步进 12dp）、单条文字最大 220、分组文字最大 180、数字药丸字号 10。
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BoostRow(
     boosts: List<PostBoost>,
@@ -8009,62 +8039,249 @@ private fun BoostRow(
     busy: Boolean,
     onAdd: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        boosts.forEach { boost ->
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(scheme.surfaceContainerHighest.copy(alpha = 0.4f))
-                    .padding(start = 3.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PostAvatar(
-                    name = boost.author.ifBlank { "匿" },
-                    seed = boost.authorId.ifEmpty { boost.author },
-                    size = 20.dp,
-                )
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = boost.body,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 160.dp),
+    val groups = remember(boosts) { groupBoosts(boosts) }
+    if (groups.isEmpty() && !canAdd) return
+    // 展开状态按 boost 列表重建：换帖 / 刷新后回到"收着"，不把上一帖的展开状态带过来。
+    var expanded by remember(boosts) { mutableStateOf(false) }
+    var openGroup by remember(boosts) { mutableStateOf<BoostGroup?>(null) }
+    // 两行大概放得下 4 颗；再多才给折叠钮。不做逐颗测量（那是 fluxdo 的性能补丁，
+    // 本仓一帖的 boost 量远小于那边），少一颗按钮比多算一遍宽度划算。
+    val overflow = groups.size > 4
+
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            maxLines = if (expanded || !overflow) Int.MAX_VALUE else 2,
+        ) {
+            groups.forEach { group ->
+                BoostChip(
+                    group = group,
+                    // 单条没有"更多内容"可看，就不挂点击（不做点了没反应的东西）。
+                    onClick = if (group.boosts.size > 1) {
+                        { openGroup = group }
+                    } else {
+                        null
+                    },
                 )
             }
+            if (overflow) {
+                BoostToggleChip(expanded = expanded, onClick = { expanded = !expanded })
+            }
+            if (canAdd) BoostAddButton(busy = busy, onAdd = onAdd)
         }
-        if (canAdd) {
-            Row(
+    }
+
+    openGroup?.let { group ->
+        BoostGroupDialog(group = group, onDismiss = { openGroup = null })
+    }
+}
+
+/** 一颗 boost 气泡：单条是「头像 + 文字」，分组是「叠头像 + 文字 + 数字 + 箭头」。 */
+@Composable
+private fun BoostChip(group: BoostGroup, onClick: (() -> Unit)?) {
+    val scheme = MaterialTheme.colorScheme
+    val grouped = group.boosts.size > 1
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(scheme.surfaceContainerHighest.copy(alpha = 0.4f))
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button, onClickLabel = "查看这条 boost", onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
+            .padding(start = 3.dp, top = 3.dp, bottom = 3.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (grouped) {
+            BoostAvatarStack(group.boosts)
+        } else {
+            val one = group.boosts.first()
+            PostAvatar(
+                name = one.author.ifBlank { "匿" },
+                seed = one.authorId.ifEmpty { one.author },
+                size = 20.dp,
+            )
+        }
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = group.text,
+            // `bodySmall` + 行高 1.2：源码 `boost_bubble.dart:96-99`。
+            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 14.sp),
+            color = scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = if (grouped) 180.dp else 220.dp),
+        )
+        if (grouped) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .clickable(
-                        enabled = !busy,
-                        role = Role.Button,
-                        onClickLabel = "发一条 boost",
-                        onClick = onAdd,
-                    )
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(scheme.primary)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = scheme.primary,
-                )
-                Spacer(modifier = Modifier.width(3.dp))
                 Text(
-                    text = "boost",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = "${group.boosts.size}",
+                    fontSize = 10.sp,
+                    lineHeight = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = scheme.primary,
+                    color = scheme.onPrimary,
+                    maxLines = 1,
                 )
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.Rounded.ExpandMore,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = scheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * 分组气泡左边那摞头像：最多 3 颗、每颗 20dp、按 12dp 步进叠压，最右那颗压在最上面。
+ *
+ * 与源码 `_AvatarStack`（`boost_bubble.dart:215-265`）同一个摆法：描边靠 `PostAvatar` 自己
+ * 的底色，不额外画一圈 `surface` 描边 —— 那边画描边是因为头像是网图，压上去会糊；
+ * 本仓是纯色字母头像，再加一圈反而显脏。
+ */
+@Composable
+private fun BoostAvatarStack(boosts: List<PostBoost>) {
+    val users = remember(boosts) {
+        boosts.map { it.authorId.ifEmpty { it.author } }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(3)
+            .map { seed ->
+                seed to (boosts.firstOrNull { it.authorId.ifEmpty { it.author } == seed }?.author.orEmpty())
+            }
+    }
+    if (users.isEmpty()) return
+    val step = 12.dp
+    Box(
+        modifier = Modifier
+            .width(20.dp + step * (users.size - 1))
+            .height(20.dp),
+    ) {
+        users.forEachIndexed { index, (seed, name) ->
+            Box(modifier = Modifier.offset(x = step * index)) {
+                PostAvatar(name = name.ifBlank { seed.take(1) }, seed = seed, size = 20.dp)
+            }
+        }
+    }
+}
+
+/** 折叠 / 展开那颗 28dp 的小方块（源码 `_InlineControlChip`）。 */
+@Composable
+private fun BoostToggleChip(expanded: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .width(28.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(scheme.surfaceContainerHighest.copy(alpha = 0.4f))
+            .clickable(
+                role = Role.Button,
+                onClickLabel = if (expanded) "收起 boost" else "展开全部 boost",
+                onClick = onClick,
+            )
+            .padding(vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = if (expanded) Icons.Rounded.KeyboardArrowLeft else Icons.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = scheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** 末尾那颗发 boost 的圆钮：28dp，里面一颗火箭（源码 `_buildAddButton` 的 `rocket_launch`）。 */
+@Composable
+private fun BoostAddButton(busy: Boolean, onAdd: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(scheme.surfaceContainerHighest.copy(alpha = 0.3f))
+            .clickable(
+                enabled = !busy,
+                role = Role.Button,
+                onClickLabel = "发一条 boost",
+                onClick = onAdd,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Rocket,
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = scheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * 点开一组 boost 之后的面板：这一组里每一条「谁 + 说了什么」。
+ *
+ * 源码用的是 `showPopover`（贴着气泡弹出的小浮层，最多 30% 屏高）；本仓没有 popover 组件，
+ * 用一格 `BasicAlertDialog` 代替 —— 内容一样、位置不同，但不会多引一个第三方库。
+ */
+@Composable
+private fun BoostGroupDialog(group: BoostGroup, onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    BasicAlertDialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = FlSurfaceLevel.Block.colorOf(scheme),
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "「${group.text}」· ${group.boosts.size} 人",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    group.boosts.forEach { boost ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            PostAvatar(
+                                name = boost.author.ifBlank { "匿" },
+                                seed = boost.authorId.ifEmpty { boost.author },
+                                size = 20.dp,
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = boost.author.ifBlank { "匿名" },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("知道了") }
+                }
             }
         }
     }
