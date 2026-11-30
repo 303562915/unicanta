@@ -1,15 +1,16 @@
 name: ✈️ Airport catalog sync
 
-# 每天抓一次机场目录（机场的套餐 + 当前活动），写进 site/airports/catalog.json 并提交。
-# 客户端从 Pages 上读这份文件（与 site/db/plans.json 同一套路），所以不用发版就能更新。
+# 每天抓一次机场目录（套餐 + 当前活动），写进 site/airports/catalog.json 并提交；
+# 客户端从 Pages 上读这份文件（与 site/db/plans.json 同一套路），不用发版就能更新。
 #
-# 为什么用 Playwright：那站挡直连，而且列表页 398 张卡片是前端渲染的（纯 HTML 只有前 45 张）。
+# 目标站挂了 Cloudflare：直连 403、Playwright（headless / xvfb / stealth）90 秒都过不去。
+# 实测唯一稳的通道是 r.jina.ai（它自己的出口不受限），所以这里只发 HTTP 请求，不装浏览器。
 #
-# 只在内容真的变了才提交：`updatedAt` 每次都变，不比对就每天一条空提交。
+# 只在内容真的变了才提交：updatedAt 每次都变，不比对就每天一条空提交。
 
 on:
   schedule:
-    # UTC 03:23 → 北京 11:23。避开整点，减少被目标站节流的机会。
+    # UTC 03:23 → 北京 11:23。避开整点，减少被节流的机会。
     - cron: '23 3 * * *'
   workflow_dispatch:
     inputs:
@@ -18,7 +19,7 @@ on:
         required: false
         default: ''
       debug:
-        description: '打印解析失败的页面正文'
+        description: '打印解析不出套餐的页面正文'
         type: boolean
         required: false
         default: false
@@ -33,7 +34,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,26 +54,16 @@ jobs:
             cp site/airports/catalog.json /tmp/catalog.old.json
             echo "previous catalog kept"
           else
-            echo "no previous catalog"
+            echo "no previous catalog (first run)"
           fi
 
-      - name: Install Playwright
-        working-directory: tools
-        run: |
-          npm init -y >/dev/null 2>&1 || true
-          npm i playwright@1.49.0 playwright-extra puppeteer-extra-plugin-stealth --no-audit --no-fund
-          npx playwright install --with-deps chromium
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb
-
-      - name: Scrape catalog
+      - name: Sync catalog
         env:
           DEBUG: ${{ github.event.inputs.debug == 'true' && '1' || '' }}
         run: |
           ARGS=""
           if [ -n "${{ github.event.inputs.limit }}" ]; then ARGS="--limit ${{ github.event.inputs.limit }}"; fi
-          # xvfb：给「有头」浏览器一块虚拟屏幕。headless 指纹是 Cloudflare 第一个看的东西。
-          xvfb-run -a --server-args='-screen 0 1280x900x24' node tools/sync-airport-catalog.mjs $ARGS
+          node tools/sync-airport-catalog.mjs $ARGS
 
       - name: Commit when content changed
         run: |
