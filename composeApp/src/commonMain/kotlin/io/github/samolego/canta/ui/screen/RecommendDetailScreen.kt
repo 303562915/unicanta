@@ -1421,7 +1421,21 @@ private fun RecommendApkBox(
             apk.installed = last.packageName.takeIf { it.isNotEmpty() }?.let { platform.installedApp(it) }
             platform.showMessage("已安装 ${entry.name}")
         } else {
-            apk.flow = ApkFlow.Failed(installFailureText(attempt.failure.orEmpty()))
+            val reason = attempt.failure.orEmpty()
+            val hint = installHintOf(reason)
+            // 页面里的状态文字跟着这一块走，人一滚到评论区就看不见了：能照着做的下一步也弹一次。
+            hint?.let { platform.showMessage(it) }
+            // 策略类的失败（`USER_RESTRICTED`）在我们这几条 shell 通道上都过不去，但系统安装器是
+            // 用户自己在装：把包交给它，至少留下一条能走完的路，而不是让人对着红字反复重试。
+            val policyBlocked = "USER_RESTRICTED" in reason.uppercase()
+            val handedOver = policyBlocked && platform.requestInstall(path)
+            apk.flow = ApkFlow.Failed(
+                installFailureText(reason) + if (handedOver) {
+                    "\n已经把包交给系统安装器，照着屏幕上的提示允许安装即可。"
+                } else {
+                    ""
+                },
+            )
         }
     }
 
@@ -2447,18 +2461,40 @@ private fun ApkFlowStatus(flow: ApkFlow, onOpen: (String) -> Unit = {}) {
 
 /**
  * 安装失败那句话：`InstallAttempt.failure` 里已经是原文（`pm` 说的、运行时说的），照原样用，
- * 只在这一句明显是"签名冲突"时补一句下一步。
+ * 只在两种"原文等于没说"的情况下补一句下一步。
  *
- * 签名冲突是**唯一**该补这一句的情况：装过 F-Droid 那份、或别的签名重打包的那份，`pm` 除了
- * `INSTALL_FAILED_UPDATE_INCOMPATIBLE` 不会说别的，而人看到的只是一串大写常量。
+ * 1. 签名冲突：装过 F-Droid 那份、或别的签名重打包的那份，`pm` 除了
+ *    `INSTALL_FAILED_UPDATE_INCOMPATIBLE` 不会说别的，而人看到的只是一串大写常量。
+ * 2. ROM 的安装策略：MIUI / HyperOS 上 `pm install` 被系统拦时会回
+ *    `INSTALL_FAILED_USER_RESTRICTED: Invalid apk`（这个后缀最误导——包是好的，是策略拦的），
+ *    手机上没有这一句就永远装不上，而人只会以为"这个包坏了"。
  */
 private fun installFailureText(failure: String): String {
     val reason = failure.trim().ifEmpty { "安装没成功，但没拿到原因。" }
     val upper = reason.uppercase()
-    return if ("UPDATE_INCOMPATIBLE" in upper || "SIGNATURE" in upper) {
-        "$reason\n已装过别的版本，先卸载再装。"
-    } else {
-        reason
+    val next = when {
+        "UPDATE_INCOMPATIBLE" in upper || "SIGNATURE" in upper -> "已装过别的版本，先卸载再装。"
+        "USER_RESTRICTED" in upper ->
+            "这是系统策略拦的，不是包坏了：去「开发者选项」打开「USB 安装」（部分 ROM 叫「通过 USB 安装应用」），" +
+                "或在安全中心关掉安装校验，再试一次。"
+        else -> null
+    }
+    return if (next == null) reason else "$reason\n$next"
+}
+
+/**
+ * 该走哪一步才能装上：只在原文指向一个**用户能改的设置**时给一句话，别的失败原样照说。
+ *
+ * 单独抽出来是因为它同时要出现在两处：页面里那块状态文字，和装失败时那一声 toast ——
+ * toast 是唯一在人切换到别的页面之后还看得见的说法。
+ */
+private fun installHintOf(failure: String): String? {
+    val upper = failure.uppercase()
+    return when {
+        "USER_RESTRICTED" in upper ->
+            "系统拦下了安装：开发者选项里打开「USB 安装」，再试一次。"
+        "NO_MATCHING_ABIS" in upper -> "这个安装包不是给本机架构的，换一条包再装。"
+        else -> null
     }
 }
 
