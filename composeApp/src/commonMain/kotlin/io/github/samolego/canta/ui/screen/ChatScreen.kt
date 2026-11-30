@@ -2853,18 +2853,22 @@ private fun ChatAnnouncementCard(text: String) {
             modifier = Modifier.padding(top = 4.dp),
         )
         // 短公告不给「展开全文」：点了没变化比没这个入口更让人困惑。
+        // 放在右侧：公告是正文，开关是附属动作，右下角比左下角更好按，也不会和图/文混成一行。
         if (text.length > 60) {
-            Text(
-                text = if (expanded) "收起" else "展开全文",
-                fontSize = 12.sp,
-                color = scheme.primary,
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .clickable(
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                Text(
+                    text = if (expanded) "收起" else "展开全文",
+                    fontSize = 12.sp,
+                    color = scheme.primary,
+                    modifier = Modifier.clickable(
                         onClickLabel = if (expanded) "收起公告" else "展开公告全文",
                         onClick = { expanded = !expanded },
                     ),
-            )
+                )
+            }
         }
     }
 }
@@ -3875,13 +3879,21 @@ private fun ChatImageBody(
 
     val loaded = bitmap
     if (loaded != null) {
+        // 按原图比例缩进 220×280 的框里，**不裁边**：以前用 Crop + 只给最大约束，
+        // 竖图会被切掉左右、横图被切掉上下，群里看到的就是"显示不全"。
+        val ratio = loaded.width.toFloat() / loaded.height.toFloat().coerceAtLeast(1f)
+        var boxWidth = ChatImageMaxWidth
+        var boxHeight = boxWidth / ratio
+        if (boxHeight > ChatImageMaxHeight) {
+            boxHeight = ChatImageMaxHeight
+            boxWidth = boxHeight * ratio
+        }
         Image(
             bitmap = loaded,
             contentDescription = "图片",
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
             modifier = Modifier
-                .widthIn(max = ChatImageMaxWidth)
-                .heightIn(max = ChatImageMaxHeight)
+                .size(width = boxWidth, height = boxHeight)
                 .clip(ChatImageShape),
         )
     } else {
