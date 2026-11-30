@@ -94,6 +94,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.core.PrivilegeChoice
+import io.github.samolego.canta.core.PrivilegeKind
+import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.data.cache.ScreenCache
 import kotlinx.serialization.Serializable
 import io.github.samolego.canta.data.community.PlanRepository
@@ -120,6 +123,10 @@ import io.github.samolego.canta.generated.resources.recommend_switch_list
 import io.github.samolego.canta.generated.resources.recommend_tab_list
 import io.github.samolego.canta.generated.resources.recommend_tab_vote
 import io.github.samolego.canta.generated.resources.recommend_title
+import io.github.samolego.canta.generated.resources.privilege_chooser_dhizuku_note
+import io.github.samolego.canta.generated.resources.settings_privilege_dhizuku
+import io.github.samolego.canta.generated.resources.settings_privilege_root
+import io.github.samolego.canta.generated.resources.settings_privilege_shizuku
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.rememberRememberedGridState
@@ -128,6 +135,7 @@ import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.data.cache.stableMerge
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import io.github.samolego.canta.ui.dialog.privilegeStatusText
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -277,6 +285,18 @@ fun RecommendationsScreen(
     onVoteQueueSeen: (String) -> Unit = {},
     /** 名字与头像设过了没有：没设过提交键灰掉（见 [IdentitySetup]）。 */
     setupGate: IdentitySetup = IdentitySetup.UNSET,
+    /**
+     * 这台手机现在能走哪几条权限，来自 `CantaHandler.privilegeChoices()`。空列表 = 不画那张卡。
+     *
+     * 放在这一页是因为这一页本来就在推 Shizuku / Dhizuku：装完那一步之后"还差授权"没人告诉
+     * 用户，得自己想起来去设置里翻。卡上只读状态，动作是打开管理器本身——授权只能在那里给，
+     * 这一页不代替它弹任何东西。
+     */
+    privilegeChoices: List<PrivilegeChoice> = emptyList(),
+    /** 某条通道被点：`installed` 为假表示那台手机上还没有它，调用方该把用户送去下载页。 */
+    onPrivilegeRoute: (PrivilegeKind, Boolean) -> Unit = { _, _ -> },
+    /** 卡上那句「设置里切换」：权限的整张选择表在设置里，这一页只摆状态。 */
+    onOpenPrivilegeSettings: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     // 上一次进来画出来的那一份：先画它，网络回来再顶掉（见 [RecommendationsSnapshot]）。
@@ -665,6 +685,15 @@ fun RecommendationsScreen(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    // 权限来源摆在分类之前：这一页推的就是那几个运行时，装完了"还差授权"这件事
+                    // 得在同一个地方说，否则用户只会在下一次冻结失败时才发现。
+                    item(key = "privilege", span = { GridItemSpan(maxLineSpan) }) {
+                        PrivilegeCard(
+                            choices = privilegeChoices,
+                            onRoute = onPrivilegeRoute,
+                            onOpenSettings = onOpenPrivilegeSettings,
+                        )
+                    }
                     item(key = "categories", span = { GridItemSpan(maxLineSpan) }) {
                         CategoryRail(
                             selected = categoryPick,
@@ -714,6 +743,14 @@ fun RecommendationsScreen(
                     state = listColumnState,
                     contentPadding = PaddingValues(bottom = BarRoom),
                 ) {
+                    // 同上一处（网格那一半）：两条分支共用一张卡，位置也一致。
+                    item(key = "privilege") {
+                        PrivilegeCard(
+                            choices = privilegeChoices,
+                            onRoute = onPrivilegeRoute,
+                            onOpenSettings = onOpenPrivilegeSettings,
+                        )
+                    }
                     item(key = "categories") {
                         CategoryRail(
                             selected = categoryPick,
@@ -831,6 +868,144 @@ private fun CommunityHint(text: String, inset: Dp = 6.dp) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth().padding(start = inset, end = inset, top = 6.dp, bottom = 2.dp),
     )
+}
+
+/**
+ * 这一页顶上的「权限来源」卡：三条通道各自走到哪一步，以及差的那一步在哪个应用里给。
+ *
+ * 只读状态、只开管理器，不在这里弹授权——root 的授权在 root 管理器自己的弹窗里，Shizuku 的在
+ * 它自己的服务页，Dhizuku 的在它的批准页，代它弹一次等于多一条要跟它保持同步的路。整张表的
+ * 选择（切换通道、重新检测）仍在设置里，卡上那句话就是把用户送过去。
+ *
+ * 措辞不自己另写一套：状态词与 Dhizuku 的能力边界都取自 [privilegeStatusText] 与
+ * `privilege_chooser_dhizuku_note`，同一件事在两页只有一种说法。
+ */
+@Composable
+private fun PrivilegeCard(
+    choices: List<PrivilegeChoice>,
+    onRoute: (PrivilegeKind, Boolean) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    // NONE 不是一条通道，只是"什么都没有"的占位；它出现时这张卡整体不画。
+    val routes = remember(choices) { choices.filter { it.kind != PrivilegeKind.NONE } }
+    if (routes.isEmpty()) return
+
+    val scheme = MaterialTheme.colorScheme
+    val current = routes.firstOrNull { it.current }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(scheme.surfaceContainerLow)
+            .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "权限来源",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                onClick = onOpenSettings,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+            ) {
+                Text(text = "设置里切换", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        Text(
+            text = when {
+                // 顺序也是这样：先判 null（`current` 才智能转换），再判 Dhizuku——它共享的是
+                // 设备所有者，不是 shell，能做的事少一半，得单独说。
+                current == null -> "现在还没有可用的权限：挑一条装上或授权，冻结和卸载才动得了。"
+                current.kind == PrivilegeKind.DHIZUKU ->
+                    "现在走的是 ${privilegeName(current.kind)}：只能冻结和卸载，装回来要 Shizuku 或 root。"
+                else -> "现在走的是 ${privilegeName(current.kind)}。"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        routes.forEach { choice ->
+            val granted = choice.status == PrivilegeStatus.ACTIVE
+            // 一条通道能不能点：已经授权且在用的没什么可做，本机没有 su 时 root 也没得下。
+            val action = when {
+                !choice.installed && choice.kind == PrivilegeKind.ROOT -> null
+                granted && choice.current -> null
+                !choice.installed -> "去下载"
+                else -> "打开"
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                granted -> scheme.primary
+                                choice.installed -> scheme.tertiary
+                                else -> scheme.outline
+                            },
+                        ),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = privilegeName(choice.kind),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = if (choice.current && granted) {
+                        "在用 · ${privilegeStatusText(choice)}"
+                    } else {
+                        privilegeStatusText(choice)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (granted) scheme.primary else scheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                if (action != null) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = action,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = scheme.primary,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button) { onRoute(choice.kind, choice.installed) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+        if (routes.any { it.kind == PrivilegeKind.DHIZUKU }) {
+            Text(
+                text = stringResource(Res.string.privilege_chooser_dhizuku_note),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+}
+
+/** 通道的名字，与设置页那一行同名（[io.github.samolego.canta.ui.dialog.PrivilegeChooserDialog] 用的同一份）。 */
+@Composable
+private fun privilegeName(kind: PrivilegeKind): String = when (kind) {
+    PrivilegeKind.ROOT -> stringResource(Res.string.settings_privilege_root)
+    PrivilegeKind.SHIZUKU -> stringResource(Res.string.settings_privilege_shizuku)
+    PrivilegeKind.DHIZUKU -> stringResource(Res.string.settings_privilege_dhizuku)
+    PrivilegeKind.NONE -> ""
 }
 
 /** What the queue is and what it takes to leave it: the rule, said once, at the end of the list. */
