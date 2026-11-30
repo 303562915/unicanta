@@ -6924,6 +6924,30 @@
   "target": "com.xiaomi.metoknlp"
  },
  {
+  "author": "秩序",
+  "author_id": "13963",
+  "body": "相册文字无法识别",
+  "created_at": "2026-11-30T08:26:49.593857+00:00",
+  "device_model": "Xiaomi 15 Ultra",
+  "id": 925,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.xiaomi.aiservice"
+ },
+ {
+  "author": "秩序",
+  "author_id": "13963",
+  "body": "相册文字识别不了",
+  "created_at": "2026-11-30T08:29:35.076228+00:00",
+  "device_model": "Xiaomi 15 Ultra",
+  "id": 926,
+  "kind": "app",
+  "parent_id": 103,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.xiaomi.aicr"
+ },
+ {
   "author": "zako～zako～",
   "author_id": "10829",
   "body": "删掉也可以",
