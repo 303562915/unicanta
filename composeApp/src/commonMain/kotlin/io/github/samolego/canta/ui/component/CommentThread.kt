@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.util.BeijingTime
+import io.github.samolego.canta.util.rememberLikeSound
 import kotlinx.serialization.Serializable
 import io.github.samolego.canta.data.community.CommentOrder
 import io.github.samolego.canta.data.community.CommentThread
@@ -131,6 +132,12 @@ private val AUTHOR_TAG = Color(0xFFFE2C55)
  * and the same one the "作者" badge wears. A heart is a feeling, not a theme colour.
  */
 private val LIKE_RED = Color(0xFFFE2C55)
+
+/**
+ * 评论那颗心点赞时的礼花画幅。方案卡上是 170～190dp，这里只有 120dp：
+ * 评论区一行才三十来像素高，画幅再大就不是「这一条被赞了」，而是把上下两条一起盖住了。
+ */
+private val COMMENT_LIKE_BURST = 120.dp
 
 /** Height of a name badge. Fixed, so "我" and "作者" cannot grow taller than the name beside them. */
 private val TAG_HEIGHT = 16.dp
@@ -881,28 +888,44 @@ fun CommentRow(
             modifier = Modifier.padding(start = 8.dp, top = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onLike)
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = if (comment.liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    contentDescription = "赞这条评论",
-                    modifier = Modifier.size(16.dp),
-                    tint = if (comment.liked) LIKE_RED else colors.outline,
-                )
-                if (comment.likes > 0) {
-                    Spacer(Modifier.width(3.dp))
-                    Text(
-                        text = "${comment.likes}",
-                        fontSize = 10.sp,
-                        lineHeight = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (comment.liked) LIKE_RED else colors.outline,
+            // 点这颗心放一发小礼花：和方案点赞同一套（见 [LikeBurstOverlay]），只是画幅小一号——
+            // 评论区一行才三十来像素高，用方案卡那个尺寸会把上下两条评论一起盖住。
+            // 只在「从没赞过变成赞过」那一下放：刷新回来的旧点赞、取消点赞都不该放。
+            val likeBurst = rememberLikeBurstState()
+            val likeSound = rememberLikeSound()
+            var wasLiked by remember { mutableStateOf(comment.liked) }
+            LaunchedEffect(comment.liked) {
+                if (comment.liked && !wasLiked) {
+                    likeSound.play()
+                    likeBurst.play()
+                }
+                wasLiked = comment.liked
+            }
+            Box(contentAlignment = Alignment.Center) {
+                LikeBurstOverlay(likeBurst, COMMENT_LIKE_BURST)
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onLike)
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = if (comment.liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = "赞这条评论",
+                        modifier = Modifier.size(16.dp),
+                        tint = if (comment.liked) LIKE_RED else colors.outline,
                     )
+                    if (comment.likes > 0) {
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = "${comment.likes}",
+                            fontSize = 10.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (comment.liked) LIKE_RED else colors.outline,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.width(4.dp))

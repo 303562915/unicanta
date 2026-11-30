@@ -245,6 +245,7 @@ import io.github.samolego.canta.data.rank.WeeklyRankRepository
 import io.github.samolego.canta.ui.component.AuthorLabel
 import io.github.samolego.canta.ui.component.AnonymousDot
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.LikeBurstOverlay
 import io.github.samolego.canta.ui.component.MiniMarkdown
 import io.github.samolego.canta.ui.component.PostAvatar
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
@@ -255,6 +256,7 @@ import io.github.samolego.canta.ui.component.metaTint
 import io.github.samolego.canta.ui.component.parseHexColor
 import io.github.samolego.canta.ui.component.readableBrandColor
 import io.github.samolego.canta.ui.component.relativeStamp
+import io.github.samolego.canta.ui.component.rememberLikeBurstState
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
@@ -262,6 +264,7 @@ import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.ShareCode
 import io.github.samolego.canta.util.currentTimeMillis
+import io.github.samolego.canta.util.rememberLikeSound
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -343,6 +346,12 @@ private const val LONG_PRESS_MS = 420L
  * 半个底栏高，拇指一划就到，又不至于被"想点一下"擦出来。
  */
 private val SWIPE_UP_TRIGGER = 56.dp
+
+/**
+ * 帖子点赞的礼花画幅。比方案卡那两处小一号：这里是一行操作胶囊里的一颗心，
+ * 画幅再大就会盖住上面的正文和下面的回复条；150dp 是「看得见散开、又不挡字」的位置。
+ */
+private val POST_LIKE_BURST = 150.dp
 
 /**
  * 上滑胶囊离底栏**下沿**的距离 = 栏高 56 + 间距 8。
@@ -4446,28 +4455,43 @@ private fun PostThreadPane(
                                         onClick = { composerOpen = true },
                                     )
                                     Spacer(Modifier.weight(1f))
-                                    FloorPill(
-                                        label = if (busyKey == "like:${shown.id}") "…" else shown.likes.takeIf { it > 0 }?.toString().orEmpty(),
-                                        icon = {
-                                            Icon(
-                                                imageVector = if (shown.mineLike) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
-                                                contentDescription = null,
-                                                // 心形 **20dp**（`post_action_bar.dart:538-541` 的
-                                                // `Icon(Symbols.favorite_rounded, size: 20)`）：
-                                                // 参考里回复胶囊的聊天图标是 15、赞这颗是 20 —— 心形本来
-                                                // 就比气泡饱满，同一个尺寸会显得小一圈。上一版两颗都写 15。
-                                                modifier = Modifier.size(20.dp),
-                                                tint = if (shown.mineLike) {
-                                                    scheme.primary
-                                                } else {
-                                                    scheme.onSurfaceVariant
-                                                },
-                                            )
-                                        },
-                                        active = shown.mineLike,
-                                        enabled = busyKey == null,
-                                        onClick = onToggleLike,
-                                    )
+                                    // 赞帖子也放礼花：和方案、评论那两处同一套（[LikeBurstOverlay]），
+                                    // 只在「本来没赞、这一下赞上」时放；刷新回来的旧点赞与取消都不放。
+                                    val likeBurst = rememberLikeBurstState()
+                                    val likeSound = rememberLikeSound()
+                                    var wasLiked by remember { mutableStateOf(shown.mineLike) }
+                                    LaunchedEffect(shown.mineLike) {
+                                        if (shown.mineLike && !wasLiked) {
+                                            likeSound.play()
+                                            likeBurst.play()
+                                        }
+                                        wasLiked = shown.mineLike
+                                    }
+                                    Box(contentAlignment = Alignment.Center) {
+                                        LikeBurstOverlay(likeBurst, POST_LIKE_BURST)
+                                        FloorPill(
+                                            label = if (busyKey == "like:${shown.id}") "…" else shown.likes.takeIf { it > 0 }?.toString().orEmpty(),
+                                            icon = {
+                                                Icon(
+                                                    imageVector = if (shown.mineLike) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                                                    contentDescription = null,
+                                                    // 心形 **20dp**（`post_action_bar.dart:538-541` 的
+                                                    // `Icon(Symbols.favorite_rounded, size: 20)`）：
+                                                    // 参考里回复胶囊的聊天图标是 15、赞这颗是 20 —— 心形本来
+                                                    // 就比气泡饱满，同一个尺寸会显得小一圈。上一版两颗都写 15。
+                                                    modifier = Modifier.size(20.dp),
+                                                    tint = if (shown.mineLike) {
+                                                        scheme.primary
+                                                    } else {
+                                                        scheme.onSurfaceVariant
+                                                    },
+                                                )
+                                            },
+                                            active = shown.mineLike,
+                                            enabled = busyKey == null,
+                                            onClick = onToggleLike,
+                                        )
+                                    }
                                     if (!shown.locked && authorId.isNotBlank()) {
                                         Spacer(Modifier.width(8.dp))
                                         FloorCircleButton("回复", scheme.onSurfaceVariant, onClick = { composerOpen = true }) {
