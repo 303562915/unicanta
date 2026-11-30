@@ -102,6 +102,20 @@
   "applied": true,
   "author": "开发者",
   "author_id": "10003",
+  "category": "privacy",
+  "created_at": "2026-11-28T16:47:31.934949+00:00",
+  "disagrees": 0,
+  "id": 39,
+  "license": "GPL-3.0",
+  "name": "TrackerControl",
+  "summary": "一款遥测与追踪拦截应用，在本机按App拦截追踪域名，不靠全局VPN。",
+  "url": "https://github.com/TrackerControl/tracker-control-android"
+ },
+ {
+  "agrees": 46,
+  "applied": true,
+  "author": "开发者",
+  "author_id": "10003",
   "category": "system",
   "created_at": "2026-11-28T16:47:31.934949+00:00",
   "disagrees": 0,
@@ -264,20 +278,6 @@
   "name": "Syncthing",
   "summary": "点对点同步，手机与电脑传文件不过云，换机搬资料很省事。",
   "url": "https://github.com/syncthing/syncthing-android"
- },
- {
-  "agrees": 45,
-  "applied": false,
-  "author": "开发者",
-  "author_id": "10003",
-  "category": "privacy",
-  "created_at": "2026-11-28T16:47:31.934949+00:00",
-  "disagrees": 0,
-  "id": 39,
-  "license": "GPL-3.0",
-  "name": "TrackerControl",
-  "summary": "一款遥测与追踪拦截应用，在本机按App拦截追踪域名，不靠全局VPN。",
-  "url": "https://github.com/TrackerControl/tracker-control-android"
  },
  {
   "agrees": 45,
