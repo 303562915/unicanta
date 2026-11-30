@@ -2,6 +2,7 @@ package io.github.samolego.canta.data.proto
 
 import io.github.samolego.canta.data.AppBlobStorage
 import io.github.samolego.canta.util.LogUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -61,6 +62,11 @@ internal class ProtoBlobStore<T>(
             storage.write(bytes)
             _state.value = next
             true
+        } catch (e: CancellationException) {
+            // 取消不是"写失败"：以前这一条会和下面的 `catch (Exception)` 一起被吞掉，于是"打开
+            // 方案时顺手记一笔"的写入在页面切换那一下被静默丢掉，下次启动又打开一遍。取消必须
+            // 继续往上抛，让调用方知道这次没写成，而不是以为已经记住了。
+            throw e
         } catch (e: Exception) {
             LogUtils.e(tag, "Failed to persist data", e)
             false

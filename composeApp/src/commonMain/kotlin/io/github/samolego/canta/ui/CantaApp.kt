@@ -184,6 +184,7 @@ import io.github.samolego.canta.BuildInfo
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -1030,45 +1031,39 @@ private fun CantaNavigation(
     // "Once" is the whole point, and it has to outlive the process. The clipboard keeps the code
     // until something replaces it, so a read on every cold start opened the same plan again and
     // again — that is what "它识别无数次" was. The text that was acted on is remembered in the
-    // settings now (see `AppSettingsProto.consumedShareCode`), together with the clipboard
-    // timestamp, so a restart, a return from the background and a recomposition all open nothing.
-    // 判据见 [ShareCode.alreadyConsumed]：有戳比戳（同一段文字重新复制仍会打开），
-    // 拿不到戳就比文本（宁可少开一次，也不重复打开）。
+    // settings now (see `AppSettingsProto.consumedShareCode`), so a restart, a return from the
+    // background and a recomposition all open nothing.
+    // 判据见 [ShareCode.alreadyConsumed]：只比正文——同一段文字只打开一次。
     var sharedPlan by remember { mutableStateOf<Long?>(null) }
     /** 本次运行里已经打开过的剪贴板文本：进程内的第二道防线。 */
     val openedShareCodes = remember { mutableSetOf<String>() }
-    /** 这次读到的那份内容的时间戳与正文：真正打开方案之后才记成"已处理"。 */
-    var sharedPlanStamp by remember { mutableStateOf(0L) }
-    var sharedPlanText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         val text = platform.readClipboard() ?: return@LaunchedEffect
         val found = ShareCode.parse(text) ?: return@LaunchedEffect
         val stamp = platform.clipboardStamp()
         val stored = deps.settings.consumedShareCodeFlow.first()
-        // 已经处理过就不再打开（见 [ShareCode.alreadyConsumed]：有戳比戳，没戳比文本）。
-        if (ShareCode.alreadyConsumed(stored, stamp, text)) {
-            LogUtils.i(SHARE_TAG, "剪贴板里的分享码 #$found 已经打开过（stamp=$stamp），不再重复")
+        // 已经处理过就不再打开。
+        if (ShareCode.alreadyConsumed(stored, text)) {
+            LogUtils.i(SHARE_TAG, "剪贴板里的分享码 #$found 已经打开过，不再重复")
             return@LaunchedEffect
         }
         if (!openedShareCodes.add(text)) {
             LogUtils.i(SHARE_TAG, "本次运行已经打开过分享码 #$found，不再重复")
             return@LaunchedEffect
         }
-        LogUtils.i(SHARE_TAG, "识别到分享码 #$found（stamp=$stamp），准备打开")
-        sharedPlanStamp = stamp
-        sharedPlanText = text
+        // **先落盘，再打开**：写入不能等导航。导航会改 `currentRoute`，下面那个 effect 随之重启，
+        // 挂在它里面的挂起写入会在那一刻被取消 —— 那正是"打开三次、识别三次"的现场（4.3.18）。
+        // `NonCancellable` 再兜一层：这一笔即使界面随即被拆掉也要写完。
+        val written = withContext(NonCancellable) {
+            deps.settings.setConsumedShareCode(ShareCode.consumedRecord(stamp, text))
+        }
+        LogUtils.i(SHARE_TAG, "识别到分享码 #$found（stamp=$stamp），已记下=$written，准备打开")
         sharedPlan = found
     }
     LaunchedEffect(sharedPlan, currentRoute) {
         val planId = sharedPlan ?: return@LaunchedEffect
         if (currentRoute != Screen.Main.route) return@LaunchedEffect
         sharedPlan = null
-        // 落盘放在打开这一步：识别到了却没走到主界面（还在 onboarding、进程正好被杀）时，
-        // 这一份留到下次启动重试，不会白丢一次复制。
-        sharedPlanText?.let { text ->
-            deps.settings.setConsumedShareCode(ShareCode.consumedRecord(sharedPlanStamp, text))
-        }
-        sharedPlanText = null
         platform.showMessage("识别到分享码，正在打开方案 #$planId")
         navController.navigate(Screen.PlanDetail.routeFor(planId))
     }

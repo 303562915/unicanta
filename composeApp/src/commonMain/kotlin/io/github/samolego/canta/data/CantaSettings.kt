@@ -486,9 +486,12 @@ class CantaSettings(storage: AppBlobStorage) {
      *
      * 这里不截断：长度已经由 `ShareCode` 那一侧管住，再截一次会把尾部的正文切掉，判据就永远
      * 对不上，于是又变成"每次启动都打开一遍"。
+     *
+     * 返回是否真的写进了文件。调用方要把它写进日志：**"打开了却没记住"是重复打开的唯一来源**，
+     * 这件事必须能从日志页直接看出来，而不是靠猜。
      */
-    suspend fun setConsumedShareCode(record: String) =
-        update { it.copy(consumedShareCode = record) }
+    suspend fun setConsumedShareCode(record: String): Boolean =
+        store.update { it.copy(consumedShareCode = record) }
 
     /**
      * 记下（或清掉）一个会话的草稿。[text] 空串等于删除这一条。

@@ -85,22 +85,20 @@ object ShareCode {
         "$stamp$RECORD_SEPARATOR${text.take(MAX_RECORDED_CHARS)}"
 
     /**
-     * [text]（时间戳 [stamp]）是不是已经在 [record] 里处理过。
+     * [text] 是不是已经在 [record] 里处理过。
      *
-     * 两边都有有效时间戳时只看戳：戳一样就是同一份内容（不重复打开），戳不同就是又复制了一次
-     * （哪怕是同一段文字，也照常打开）。拿不到戳的平台退回逐字比较——那条路仍然保证「复制一次
-     * 只识别一次」，代价是同一段文字再复制不会重开。
+     * **只比正文**：逐字相同就是同一段内容，已经打开过，不再打开。这样判据不依赖剪贴板时间戳，
+     * 也就不会被"戳读不出来"或"戳每次读都不一样"的机型拖成反复打开。换一段文字（哪怕指向同一个
+     * 方案）算新的复制，仍然打开。
      *
-     * 老格式记录（只存了正文、没有分隔符）同样按正文比：那份记录里没有戳，但"这段文字已经
-     * 打开过了"仍然是事实，不能因为升级就再打开一遍。
+     * 记录格式里那个时间戳照旧写着（以后要区分"同文再复制"时有据可查），但这一版按"一次"处理。
+     * 老格式记录（只存了正文、没有分隔符）同样适用。
      */
-    fun alreadyConsumed(record: String, stamp: Long, text: String): Boolean {
+    fun alreadyConsumed(record: String, text: String): Boolean {
         if (record.isEmpty()) return false
         val at = record.indexOf(RECORD_SEPARATOR)
-        if (at <= 0) return record == text.take(MAX_RECORDED_CHARS)
-        val storedStamp = record.take(at).toLongOrNull() ?: return false
-        if (storedStamp > 0L && stamp > 0L) return storedStamp == stamp
-        return record.substring(at + 1) == text.take(MAX_RECORDED_CHARS)
+        val storedText = if (at > 0) record.substring(at + 1) else record
+        return storedText == text.take(MAX_RECORDED_CHARS)
     }
 
     /**
