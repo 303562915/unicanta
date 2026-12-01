@@ -20,7 +20,8 @@ import kotlinx.serialization.json.put
  * `unicanta/头像/<owner>.jpg`（见 `ImageBed.avatarId`），所以这一行点了就能进那个人的主页
  * （`Screen.Uploader.routeFor(owner)`）。
  *
- * [name] 是榜上显示的名字；匿名的人后端下发空串，页面画「匿名」。[anonymous] 用来决定画哪个。
+ * [name] 是榜上显示的名字；匿名的人默认后端下发空串、页面画「匿名」，但维护者给匿名的人起了署名
+ * （如「微信匿名λ」）时照下发、页面照显示（头像仍是「匿」）。[anonymous] 用来决定画哪个头像。
  */
 @Serializable
 data class SponsorEntry(

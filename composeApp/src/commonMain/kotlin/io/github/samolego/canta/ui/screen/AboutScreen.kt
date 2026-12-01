@@ -1155,7 +1155,10 @@ private fun SponsorWallCell(
     onOpenProfile: (String) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // 匿名的人默认画「匿名」，但维护者给匿名的人起了署名（如「微信匿名λ」）时照显示名字；
+    // 头像仍走下面 entry.anonymous 那条「匿」的分支，不会露出脸。
     val shownName = when {
+        entry.anonymous && entry.name.isNotBlank() -> entry.name
         entry.anonymous -> "匿名"
         entry.name.isNotBlank() -> entry.name
         else -> "#${entry.owner}"
