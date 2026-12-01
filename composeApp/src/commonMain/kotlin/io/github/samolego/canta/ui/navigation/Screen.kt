@@ -56,12 +56,18 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     data object Tweaks : Screen("tweaks")
 
     /**
-     * 音频白名单：HyperOS / MIUI 按应用切低频、压音量的那一套，一页看完名单、一键开合。
+     * 音频白名单：HyperOS / MIUI 按应用切低频、压音量的那一套。
      *
-     * 从 [Tweaks] 的小米分组进。单独一页而不是卡片弹窗，是因为名单本身就有几十行：弹窗只能读，
-     * 页面能筛、能滚、能把本机装了的排到前面。
+     * 拆成两个入口（见 [Tweaks] 小米分组里的两个按钮）：
+     * - `scene`（K100 Pro Max，非 root）：写 `persist.sys.scene.partition.level = -1`，引擎整张名单跳过；
+     * - `lowpower`（K90 Pro Max，root）：改 `/odm` 的低功耗清单（volume 与 power_save 都归 1.0），生成模块覆盖。
+     *
+     * `{mode}` 是路径参数：`audio/scene` 或 `audio/lowpower`；老入口不带参数时走 `auto`（自动分流）。
      */
-    data object Audio : Screen("audio")
+    data object Audio : Screen("audio/{mode}") {
+        /** 带参数的路由：`audio/scene`、`audio/lowpower`。 */
+        fun routeFor(mode: String) = "audio/$mode"
+    }
 
     /**
      * Everything this install wrote and everything other people wrote back: the comments it left

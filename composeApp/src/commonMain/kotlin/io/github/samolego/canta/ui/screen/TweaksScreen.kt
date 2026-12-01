@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.TweakFailure
 import io.github.samolego.canta.core.TweakRun
-import io.github.samolego.canta.data.audio.AudioWhitelist
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.got_it
@@ -139,7 +138,8 @@ private sealed interface RunStep {
 @Composable
 fun TweaksScreen(
     handler: CantaHandler,
-    onOpenAudio: () -> Unit,
+    onOpenAudioScene: () -> Unit,
+    onOpenAudioLowPower: () -> Unit,
 ) {
     var profile by remember { mutableStateOf<DeviceProfile?>(null) }
     var tweaks by remember { mutableStateOf<RomTweaks?>(null) }
@@ -149,8 +149,6 @@ fun TweaksScreen(
     var copied by remember { mutableStateOf<String?>(null) }
     /** The card waiting for a package name; null when nothing is being asked. */
     var asking by remember { mutableStateOf<RomTweak?>(null) }
-    /** 这台机器有没有音频白名单配置；null 表示还在问。 */
-    var audioDetected by remember { mutableStateOf<Boolean?>(null) }
     /** 展开了哪几个厂商的分组；默认全部折叠。 */
     var expanded by remember { mutableStateOf(emptySet<String>()) }
     val clipboard = LocalClipboardManager.current
@@ -162,12 +160,6 @@ fun TweaksScreen(
     LaunchedEffect(Unit) {
         profile = handler.deviceProfile()
         tweaks = RomTweaks.bundled()
-        // 音频白名单那一行要先知道本机有没有那套配置：没有就写在标题上，别让人点进去看一个空转的开关。
-        if (handler.supportsTweakCommands) {
-            audioDetected = runCatching {
-                handler.runTweakCommand(AudioWhitelist.probeScript()).output.contains(AudioWhitelist.PROBE_YES)
-            }.getOrNull()
-        }
     }
 
     val allGroups = remember(tweaks, profile) { tweaks?.groupedFor(profile).orEmpty() }
@@ -248,7 +240,7 @@ fun TweaksScreen(
                 item(key = "head-$key") {
                     GroupHeader(
                         title = groupTitle(key),
-                        count = list.size + (if (hasAudio) 1 else 0) + (if (hasRestore) 1 else 0),
+                        count = list.size + (if (hasAudio) 2 else 0) + (if (hasRestore) 1 else 0),
                         mine = key == mine,
                         expanded = open,
                         onToggle = {
@@ -278,18 +270,19 @@ fun TweaksScreen(
                                     },
                                 )
                             }
-                            // 音频白名单是页面不是弹窗：它后面是几十行名单，弹窗里只能读。
+                            // 音频这块拆成两个入口，分别对应两条方案（见 AudioWhitelistScreen 的 mode）：
+                            //   K90 Pro Max 走 root 改低功耗清单；K100 Pro Max 走非 root 写场景开关。
+                            // 它们是两个页面不是弹窗：后面是几十行名单/诊断，弹窗里只能读。
                             if (hasAudio) {
                                 ToolChip(
                                     icon = Icons.Default.ViewList,
-                                    // 角标三态：检查中 / 有这套配置（不挂角标）/ 本机没有。
-                                    title = "音频白名单",
-                                    badge = when (audioDetected) {
-                                        null -> "检查中"
-                                        false -> "不支持"
-                                        true -> null
-                                    },
-                                    onClick = onOpenAudio,
+                                    title = "K90 Pro Max",
+                                    onClick = onOpenAudioLowPower,
+                                )
+                                ToolChip(
+                                    icon = Icons.Default.Bolt,
+                                    title = "K100 Pro Max",
+                                    onClick = onOpenAudioScene,
                                 )
                             }
                             // 恢复所有已卸载的应用：本来在页底独占一整行，现在做成同样的小块放进本机那一组，

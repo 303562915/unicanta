@@ -60,6 +60,13 @@ fun AudioWhitelistScreen(
     telemetry: PackageTelemetry,
     cantaVersion: String,
     onNavigateBack: () -> Unit,
+    /**
+     * 打开的是哪一条方案，由工具页那两个按钮决定（路由参数 `mode`）：
+     * - `scene`：K100 Pro Max，非 root 写场景开关；
+     * - `lowpower`：K90 Pro Max，root 改低功耗清单；
+     * - 其它（默认 `auto`）：按本机检测自动分流，保留老入口的行为。
+     */
+    mode: String = "auto",
 ) {
     var state by remember { mutableStateOf<AudioWhitelist.State?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
@@ -189,12 +196,27 @@ fun AudioWhitelistScreen(
     }
     val installedCount = entries.count { it.installed }
     val diagnostics = current?.diagnostics.orEmpty()
+    // 两条方案：`scene` = K100 非 root 写场景开关；`lowpower` = K90 root 改低功耗清单。
+    // 默认 `auto`（老入口）两条都显示，按本机检测自动分流。
+    val sceneOnly = mode == "scene"
+    val lowPowerOnly = mode == "lowpower"
 
     Scaffold(
-        topBar = { ScreenTopBar(onNavigateBack = onNavigateBack, title = "音频白名单") },
+        topBar = {
+            ScreenTopBar(
+                onNavigateBack = onNavigateBack,
+                title = when (mode) {
+                    "scene" -> "K100 Pro Max"
+                    "lowpower" -> "K90 Pro Max"
+                    else -> "音频白名单"
+                },
+            )
+        },
     ) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
-            item(key = "status") {
+            // 场景开关（K100 非 root 那条路）：auto 或 scene 显示。
+            if (!lowPowerOnly) {
+                item(key = "status") {
                 StatusCard(
                     state = current,
                     loading = loading,
@@ -217,30 +239,58 @@ fun AudioWhitelistScreen(
                         )
                     },
                 )
-            }
-
-            item(key = "explain") { ExplainCard() }
-
-            // K90 Pro Max 这一类：没有 trackefx 名单，但有一份低功耗外放清单，B 站/抖音的声音就是被它压的。
-            // 这份能改——把 template 的 volume 改成 1.0（root，改前自动备份；直写失败就生成模块），
-            // 不必再去点上面那个对它无效的开关。
-            current?.takeIf { it.hasLowPower }?.let { snapshot ->
-                item(key = "lowpower") {
-                    LowPowerCard(
-                        state = snapshot,
-                        busy = busy,
-                        // 没有 root 就点不动：/odm 只读，Shizuku 的 shell 身份写不进去。
-                        // 让按钮亮着、点完再报错，就是刚才那位 K90pm 用户的「解除不了」。
-                        // `maybe`（装了 root 管理器但没授权）仍然放行——点了会弹授权框，那才是他要的下一步。
-                        canDisable = lowPowerDisable != null && snapshot.canElevate,
-                        canRestore = lowPowerRestore != null && snapshot.canElevate,
-                        onDisable = { run("解除音量衰减", lowPowerDisable) },
-                        onRestore = { run("恢复原厂", lowPowerRestore) },
-                    )
+                }
+                item(key = "explain") { ExplainCard() }
+                // scene 模式点错了：这台其实是 K90（有低功耗清单、没有场景开关）。
+                if (sceneOnly && current?.hasLowPower == true) {
+                    item(key = "scene-wrong-machine") {
+                        Text(
+                            text = "这台是 K90 Pro Max：它没有场景开关，压外放的是低功耗清单。" +
+                                "返回工具页点「K90 Pro Max」走 root 改清单那条路。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
+                        )
+                    }
                 }
             }
 
-            if (entries.isNotEmpty()) {
+            // K90 Pro Max 这一类：没有 trackefx 名单，但有一份低功耗外放清单，B 站/抖音的声音就是被它压的。
+            // 这份能改——把 template 的 volume 和 power_save 都改成 1.0（root，改前自动备份；直写失败就生成模块），
+            // 不必再去点上面那个对它无效的开关。scene 模式（K100）不显示这张卡。
+            if (!sceneOnly) {
+                current?.takeIf { it.hasLowPower }?.let { snapshot ->
+                    item(key = "lowpower") {
+                        LowPowerCard(
+                            state = snapshot,
+                            busy = busy,
+                            // 没有 root 就点不动：/odm 只读，Shizuku 的 shell 身份写不进去。
+                            // 让按钮亮着、点完再报错，就是刚才那位 K90pm 用户的「解除不了」。
+                            // `maybe`（装了 root 管理器但没授权）仍然放行——点了会弹授权框，那才是他要的下一步。
+                            canDisable = lowPowerDisable != null && snapshot.canElevate,
+                            canRestore = lowPowerRestore != null && snapshot.canElevate,
+                            onDisable = { run("解除音量衰减", lowPowerDisable) },
+                            onRestore = { run("恢复原厂", lowPowerRestore) },
+                        )
+                    }
+                }
+                // lowpower 模式（K90）却没有清单：点错了按钮，或这台机器确实没有那份 /odm 清单。
+                if (lowPowerOnly && current != null && !current.hasLowPower) {
+                    item(key = "lowpower-missing") {
+                        Text(
+                            text = "这台机器没有低功耗外放清单（audio_lowpower_app_list.xml）。" +
+                                "这份清单只有 K90 Pro Max 这一代才有；如果你用的是 K100 Pro Max，请返回点「K100 Pro Max」。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+            }
+
+            // trackefx 名单列表（K100 那条路）：auto 或 scene 显示。
+            if (!lowPowerOnly) {
+                if (entries.isNotEmpty()) {
                 item(key = "list-head") {
                     Column(modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp)) {
                         Text(
@@ -290,6 +340,7 @@ fun AudioWhitelistScreen(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
                     )
                 }
+            }
             }
 
             if (log.isNotEmpty()) {

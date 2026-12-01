@@ -1162,15 +1162,18 @@ private fun CantaNavigation(
             composable(route = Screen.Tweaks.route) {
                 TweaksScreen(
                     handler = handler,
-                    onOpenAudio = { navController.navigate(Screen.Audio.route) },
+                    onOpenAudioScene = { navController.navigate(Screen.Audio.routeFor("scene")) },
+                    onOpenAudioLowPower = { navController.navigate(Screen.Audio.routeFor("lowpower")) },
                 )
             }
-            composable(route = Screen.Audio.route) {
+            composable(route = Screen.Audio.route) { backStackEntry ->
+                val mode = backStackEntry.arguments?.getString("mode") ?: "auto"
                 AudioWhitelistScreen(
                     handler = handler,
                     telemetry = deps.packageTelemetry,
                     cantaVersion = BuildInfo.VERSION_NAME,
                     onNavigateBack = { navController.navigateUp() },
+                    mode = mode,
                 )
             }
             composable(route = Screen.Recommendations.route) {
