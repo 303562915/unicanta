@@ -310,6 +310,9 @@ private const val POSTS_CACHE_KEY = "screen:posts"
 private const val POST_TITLE_LIMIT = 120
 private const val POST_BODY_LIMIT = 8000
 
+/** 发帖正文下限：文字要 > 100 字符，挡住一句式水帖（与后端 `post_add` 的闸同一个数）。 */
+private const val POST_BODY_MIN = 100
+
 /**
  * 详情页那一列 LazyColumn 里，**第一条回复的绝对 item 索引**。
  *
@@ -1748,6 +1751,11 @@ internal fun PostsScreen(
         // 一片分不出类别的帖子（历史上的老帖就是这么来的）。
         if (category.isBlank()) {
             editorError = "先选一个话题再发"
+            return@pub
+        }
+        // 反水帖：正文（文字部分）要 > 100 字符，短了直接挡在本地（后端 post_add 也有同一道闸）。
+        if (body.text.trim().length <= POST_BODY_MIN) {
+            editorError = "正文太短，至少写满 100 字再发"
             return@pub
         }
         val draftId = editorId
@@ -4881,7 +4889,7 @@ private fun PostThreadPane(
 
                     item(key = "thread-foot") {
                         PostNote(
-                            text = "回帖按时间正序，最多显示 200 层；正文支持 Markdown（标题、列表、引用、代码块）。",
+                            text = "正文支持 Markdown（标题、列表、引用、代码块）。",
                         )
                     }
                 }
