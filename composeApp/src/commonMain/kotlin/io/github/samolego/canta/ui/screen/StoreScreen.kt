@@ -49,10 +49,13 @@ import io.github.samolego.canta.data.recommend.PointOffer
 import io.github.samolego.canta.data.recommend.PointOrder
 import io.github.samolego.canta.data.recommend.PointRedeemResult
 import io.github.samolego.canta.data.recommend.PointsAccount
+import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.FloatingPillBar
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -91,13 +94,14 @@ private fun storeCacheKey(who: String): String = "screen:store:$who"
  * 拆成自己的一页，跟 cdk.linux.do 那个站一个思路：上面是余额，下面是能换的东西，兑换完的码
  * 留在自己手里。**机场页只剩投票榜单**。
  *
- * 一页分两个 tab：同一个货架的两边，卖家看自己挂的，买家逛别人挂的。以前它是一条长列表，
- * 「我挂的」和「能兑的」混在一起，两边都得从头翻到尾。
+ * 一页分三个 tab，底部一条胶囊栏（和主底栏同款）：买家逛货架、买家看自己换到的东西、卖家看自己挂的。
+ * 以前它是顶部两个 tab，而且「我兑换的」埋在「商城商品」长列表最下面，要看自己换过什么得往下翻。
  *
- *  1. **商城商品**（左）——钱包、积分商城（只列别人挂的）、我兑换的、兑换 CDK，末尾一句积分怎么流转。
- *  2. **我发布的**（右）——钱包、发布入口、我挂的商品（卖出去几份、进账多少）、自己发布的 CDK。
+ *  1. **商城商品**——钱包、积分商城（只列别人挂的）、兑换 CDK（可兑换的码）。
+ *  2. **我的兑换**——钱包、我兑换的（订单 + 交付内容）、CDK 我的码。
+ *  3. **我发布的**——钱包、发布入口、我挂的商品（卖出去几份、进账多少）、自己发布的 CDK。
  *
- * **钱包两个 tab 都在最上面，状态只有一份**：切 tab 不该把余额和签到重来一遍。
+ * **钱包三个 tab 都在最上面，状态只有一份**：切 tab 不该把余额和签到重来一遍。
  *
  * 钱本身的来路没变：每天进来领 10 分（后端按天幂等，刷新不会刷分）；谁都能挂一件（订阅、邀请码、
  * 账号），兑换的人扣分、挂的人全额得分；CDK 码池一次贴一批码，兑换时取一个没用过的，取到的码在
@@ -152,8 +156,7 @@ internal fun StoreScreen(
     var offerError by remember { mutableStateOf<String?>(null) }
     var redeemed by remember { mutableStateOf<PointRedeemResult?>(null) }
     var checkedIn by remember { mutableStateOf(false) }
-    // 左边一格是逛货架（买家视角），右边一格是自己的（卖家视角）。默认停在左边：进商城第一件事
-    // 是看能换什么；自己挂的那一栏点一下就到。
+    // 0 商城商品、1 我的兑换、2 我发布的。默认停在商城商品：进商城第一件事是看能换什么。
     var tab by remember { mutableIntStateOf(0) }
     // 两个 tab 共用一条列表状态，所以切过去要回顶部，否则落点还是上一份货架的滚动位置。
     // **首次组合不算切换**：`rememberLazyListState` 是 saveable 的，从别的页退回来时本来就该落在
@@ -258,31 +261,20 @@ internal fun StoreScreen(
 
     Scaffold(
         topBar = {
-            // 底栏一级页面：不给返回箭头（与其它一级页一致）。
+            // 二级页：顶栏给返回箭头（从「我的」进来）。
             ScreenTopBar(title = "商城", onNavigateBack = onNavigateBack)
         },
     ) { padding ->
         // 不再整页画转圈：点进商城那一刻就该看见这一页（顶栏、钱包、货架标题都在），
         // 数据各块自己在位子上填。以前这里 `if (loading) { Box { CircularProgressIndicator() }; return }`
         // 会让"点进来"先空白转一圈、数据回来才出现，读起来像页面加载了两遍。
-        Column(modifier = modifier.fillMaxSize().padding(padding)) {
-            FlSegmentedControl(
-                segments = listOf(
-                    FlSegment("shop", "商城商品"),
-                    FlSegment("mine", "我发布的"),
-                ),
-                selectedIndex = tab,
-                onSelect = { tab = it },
-                insetHorizontal = 16.dp,
-                // 这一条是页面最上面的控件，跟顶栏之间不留 8dp 的空：4dp 就够分开，再多像少画了一块。
-                verticalPadding = 4.dp,
-            )
+        Box(modifier = modifier.fillMaxSize().padding(padding)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = listState,
                 contentPadding = PaddingValues(bottom = 96.dp),
             ) {
-                // 钱包在两个 tab 里都是第一块，写一份就够：它读的是同一份状态（余额、今天领没领）。
+                // 钱包在三个 tab 里都是第一块，写一份就够：它读的是同一份状态（余额、今天领没领）。
                 item(key = "wallet") {
                     WalletCard(
                         account = account,
@@ -294,103 +286,74 @@ internal fun StoreScreen(
                     )
                 }
 
-                // 0 = 商城商品（左）、1 = 我发布的（右）。两份内容互斥，各写一组 item。
-                if (tab == 1) {
-                    item(key = "store-new") {
-                        EntryRow(
-                            title = "发布一件商品赚积分",
-                            hint = "订阅、邀请码、账号都行；别人用积分换，分数直接到你账上。",
-                            inset = 16.dp,
-                            onClick = {
-                                offerError = null
-                                offerComposer = true
-                            },
-                        )
-                    }
+                // 0 = 商城商品、1 = 我的兑换、2 = 我发布的。三份内容互斥，各写一组 item。
+                when (tab) {
+                    0 -> {
+                        item(key = "store-head") {
+                            StoreSectionHeader(label = "积分商城", count = shopOffers.size)
+                        }
 
-                    item(key = "mine-head") {
-                        StoreSectionHeader(label = "我挂的商品", count = mineOffers.size)
-                    }
+                        if (shopOffers.isEmpty()) {
+                            item(key = "store-empty") {
+                                Note(
+                                    text = when {
+                                        loading -> "正在读取货架…"
+                                        else -> error ?: "还没有人挂东西。你手上多出来的码，可以放上来换积分。"
+                                    },
+                                    inset = 16.dp,
+                                )
+                            }
+                        }
 
-                    if (mineOffers.isEmpty()) {
-                        item(key = "mine-empty") {
-                            Note(
-                                // 与「商城商品」那一格同一个形状：第一次进来货架还在路上时不能直接说
-                                // 「还没挂过东西」，那是把加载中写成了事实。`error` 是委托属性、拿不到
-                                // 智能转换，所以照旧用 `?:` 给默认句（见下面 `store-empty` 的注释）。
-                                text = when {
-                                    loading -> "正在读取你挂的商品…"
-                                    else -> error ?: "还没挂过东西。手上多出来的订阅、邀请码或账号，放上来换积分。"
-                                },
+                        items(shopOffers, key = { "offer-${it.id}" }) { offer ->
+                            OfferCard(
+                                offer = offer,
+                                balance = balance,
+                                busy = busyKey == "offer:${offer.id}",
                                 inset = 16.dp,
+                                onRedeem = { redeem(offer) },
                             )
                         }
-                    }
 
-                    items(mineOffers, key = { "mine-${it.id}" }) { offer ->
-                        SellerOfferCard(offer = offer, inset = 16.dp)
-                    }
+                        item(key = "cdk") {
+                            // 货架侧：池子里有什么可以换（可兑换的码）。
+                            CdkCenterSection(
+                                store = cdk,
+                                platform = platform,
+                                author = author,
+                                authorId = who,
+                                setupGate = setupGate,
+                                pane = CdkPane.SHOP,
+                            )
+                        }
 
-                    item(key = "cdk") {
-                        // 发布侧：贴一批码进池子，看自己发的那几批换走了多少。
-                        CdkCenterSection(
-                            store = cdk,
-                            platform = platform,
-                            author = author,
-                            authorId = who,
-                            setupGate = setupGate,
-                            pane = CdkPane.MINE,
-                        )
-                    }
-
-                    // 一件没挂的时候不画这句：上面的空状态和下面 CDK 的空状态已经把「贴上来换积分」
-                    // 说过两遍了，第三遍只会让人以为漏看了什么。
-                    if (mineOffers.isNotEmpty()) {
                         item(key = "foot") {
                             Note(
-                                text = "发布不花积分。别人兑换时，买家扣分、全额进你账上；交付内容只有买家看得到。" +
-                                    "你兑换到的东西在「商城商品」那一格。",
-                                inset = 16.dp,
-                            )
-                        }
-                    }
-                } else {
-                    item(key = "store-head") {
-                        StoreSectionHeader(label = "积分商城", count = shopOffers.size)
-                    }
-
-                    if (shopOffers.isEmpty()) {
-                        item(key = "store-empty") {
-                            Note(
-                                // 第一次进来（没有缓存）货架还在路上：写一句话，而不是让整页空着或转圈。
-                                //
-                                // `error` 是 `remember { mutableStateOf<String?>(null) }` 的委托属性，
-                                // 编译器不对它做智能转换 —— 写成 `error != null -> error` 那一支仍然是
-                                // `String?`，`Note(text: String)` 收不了（`ba438bd` 就是这么红的）。
-                                // 所以这里用 `?:` 给默认句，而不是靠 when 的空值分支去收窄。
-                                text = when {
-                                    loading -> "正在读取货架…"
-                                    else -> error ?: "还没有人挂东西。你手上多出来的码，可以放上来换积分。"
-                                },
+                                text = "积分只在我们之间转：每天登录 +10，兑换扣买家的分、全额进卖家的账，平台不抽成。" +
+                                    "订阅链接由分享者自负，用之前确认来源。",
                                 inset = 16.dp,
                             )
                         }
                     }
 
-                    items(shopOffers, key = { "offer-${it.id}" }) { offer ->
-                        OfferCard(
-                            offer = offer,
-                            balance = balance,
-                            busy = busyKey == "offer:${offer.id}",
-                            inset = 16.dp,
-                            onRedeem = { redeem(offer) },
-                        )
-                    }
-
-                    if (orders.isNotEmpty()) {
+                    1 -> {
                         item(key = "orders-head") {
                             StoreSectionHeader(label = "我兑换的", count = orders.size)
                         }
+
+                        if (orders.isEmpty()) {
+                            item(key = "orders-empty") {
+                                Note(
+                                    text = if (loading) {
+                                        "正在读取兑换记录…"
+                                    } else {
+                                        "还没兑换过东西。商城里的商品或 CDK 码，换到之后都会留在这里。"
+                                    },
+                                    inset = 16.dp,
+                                )
+                            }
+                        }
+
                         items(orders, key = { "order-${it.id}" }) { order ->
                             OrderCard(
                                 order = order,
@@ -401,29 +364,91 @@ internal fun StoreScreen(
                                 },
                             )
                         }
+
+                        item(key = "cdk") {
+                            // 兑换侧：换到手的码在「我的码」里，随时能复制。
+                            CdkCenterSection(
+                                store = cdk,
+                                platform = platform,
+                                author = author,
+                                authorId = who,
+                                setupGate = setupGate,
+                                pane = CdkPane.REDEEMED,
+                            )
+                        }
                     }
 
-                    item(key = "cdk") {
-                        // 兑换侧：池子里有什么可以换、换到的码在「我的码」里。
-                        CdkCenterSection(
-                            store = cdk,
-                            platform = platform,
-                            author = author,
-                            authorId = who,
-                            setupGate = setupGate,
-                            pane = CdkPane.SHOP,
-                        )
-                    }
+                    else -> {
+                        item(key = "store-new") {
+                            EntryRow(
+                                title = "发布一件商品赚积分",
+                                hint = "订阅、邀请码、账号都行；别人用积分换，分数直接到你账上。",
+                                inset = 16.dp,
+                                onClick = {
+                                    offerError = null
+                                    offerComposer = true
+                                },
+                            )
+                        }
 
-                    item(key = "foot") {
-                        Note(
-                            text = "积分只在我们之间转：每天登录 +10，兑换扣买家的分、全额进卖家的账，平台不抽成。" +
-                                "订阅链接由分享者自负，用之前确认来源。",
-                            inset = 16.dp,
-                        )
+                        item(key = "mine-head") {
+                            StoreSectionHeader(label = "我挂的商品", count = mineOffers.size)
+                        }
+
+                        if (mineOffers.isEmpty()) {
+                            item(key = "mine-empty") {
+                                Note(
+                                    text = when {
+                                        loading -> "正在读取你挂的商品…"
+                                        else -> error ?: "还没挂过东西。手上多出来的订阅、邀请码或账号，放上来换积分。"
+                                    },
+                                    inset = 16.dp,
+                                )
+                            }
+                        }
+
+                        items(mineOffers, key = { "mine-${it.id}" }) { offer ->
+                            SellerOfferCard(offer = offer, inset = 16.dp)
+                        }
+
+                        item(key = "cdk") {
+                            // 发布侧：贴一批码进池子，看自己发的那几批换走了多少。
+                            CdkCenterSection(
+                                store = cdk,
+                                platform = platform,
+                                author = author,
+                                authorId = who,
+                                setupGate = setupGate,
+                                pane = CdkPane.MINE,
+                            )
+                        }
+
+                        // 一件没挂的时候不画这句：上面的空状态和下面 CDK 的空状态已经把「贴上来换积分」
+                        // 说过两遍了，第三遍只会让人以为漏看了什么。
+                        if (mineOffers.isNotEmpty()) {
+                            item(key = "foot") {
+                                Note(
+                                    text = "发布不花积分。别人兑换时，买家扣分、全额进你账上；交付内容只有买家看得到。" +
+                                        "你兑换到的东西在「我的兑换」那一格。",
+                                    inset = 16.dp,
+                                )
+                            }
+                        }
                     }
                 }
             }
+
+            FloatingPillBar(
+                items = listOf(
+                    BottomBarItem("shop", FlGlyphs.dashboard, "商城商品", tab == 0),
+                    BottomBarItem("redeemed", FlGlyphs.key, "我的兑换", tab == 1),
+                    BottomBarItem("mine", FlGlyphs.upload, "我发布的", tab == 2),
+                ),
+                onSelect = { key -> tab = when (key) { "redeemed" -> 1; "mine" -> 2; else -> 0 } },
+                // 双击当前这一格 → 回顶部（与主底栏同一套手势）。
+                onReselect = { scope.launch { listState.scrollToItem(0) } },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
 

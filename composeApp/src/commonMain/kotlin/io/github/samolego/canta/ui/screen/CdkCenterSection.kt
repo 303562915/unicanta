@@ -65,14 +65,16 @@ private val CdkKinds = listOf(
 /** 粘贴框最多收多少字符：200 条 × 600 字符的正文，多出来的直接截掉，免得一个手滑粘进一整本书。 */
 private const val CDK_PASTE_LIMIT = 40_000
 
-/** 这一块在商城页被拆到两个 tab 里：发布侧归「我发布的」，兑换侧归「商城商品」。 */
+/** 这一块在商城页被拆到三个 tab 里：货架归「商城商品」、我的码归「我的兑换」、发布归「我发布的」。 */
 internal enum class CdkPane {
     /** 两侧都画（默认）：老布局，一块里从余额到「我的码」全有。 */
     ALL,
     /** 只画发布侧：贴一批码上架的入口、我挂的码。 */
     MINE,
-    /** 只画兑换侧：可兑换的码、我的码。 */
+    /** 只画货架侧：可兑换的码（不含我的码）。 */
     SHOP,
+    /** 只画我的码：换到手的码，买家侧的东西。 */
+    REDEEMED,
 }
 
 /**
@@ -82,21 +84,21 @@ internal enum class CdkPane {
  * 的交付内容是一串**互不相同**的码，卖一份就从池子里取走一个，取走的码只属于买家。所以这一块
  * 自己有一份"我的码"，商城那边只有订单。
  *
- * 现在它不再只有「四段排下来」这一种形态：商城页把它拆成两个 tab（「我发布的」/「商城商品」），
- * 这一块按 [pane] 画其中一侧，或者两侧都画（老布局）。为什么拆——两边关心的事不一样：卖家关心
- * "我挂的码卖出去几个"，买家关心"现在有什么能换"。原来一整坨塞在列表里，买家要滑过自己的上架
- * 记录才看得到货架，卖家又要滑过整排别人的码才看得到自己的入口，两边都在为对方的内容付费。
+ * 现在它不再只有「四段排下来」这一种形态：商城页把它拆成三个 tab（「商城商品」/「我的兑换」/
+ * 「我发布的」），这一块按 [pane] 画其中一侧，或者两侧都画（老布局）。为什么拆——三边关心的事
+ * 不一样：卖家关心"我挂的码卖出去几个"，买家关心"现在有什么能换"和"我换到手了什么"。原来一整坨
+ * 塞在列表里，买家要滑过自己的上架记录才看得到货架，又要滑过整排别人的码才看得到自己的码。
  *
  * 各段与 [pane] 的对应（每一段都是本文件里的一个私有 composable，不复制粘贴）：
  *
  *  1. **余额** [CdkBalanceBar]——**只在 [CdkPane.ALL]**。签到 +10；兑换扣买家的分、全额进卖家账
- *     （平台不抽成）。商城页两个 tab 顶部已经有 `WalletCard` 画同一个余额（`pointsAccount` /
+ *     （平台不抽成）。商城页三个 tab 顶部已经有 `WalletCard` 画同一个余额（`pointsAccount` /
  *     `pointShelf`），这里再画一条就是同一页两个余额。
  *  2. **发布码** [CdkEntryRow] + `publishNote`——`ALL` 与 [CdkPane.MINE]。
  *  3. **可兑换的码**——`ALL` 与 [CdkPane.SHOP]；`SHOP` 里只列别人挂的（`offers.filter { !it.mine }`），
  *     自己挂的归「我发布的」那一栏，不在两处重复出现。
  *  4. **我挂的码**（卖家视角，`CdkOfferCard` 会显示「你的」和「剩 N 个 · 已兑 M」）——只看 [CdkPane.MINE]。
- *  5. **我的码**——`ALL` 与 `SHOP`（换到手的码是买家侧的东西）；[CdkPane.MINE] 不画。
+ *  5. **我的码**——`ALL` 与 [CdkPane.REDEEMED]（换到手的码是买家侧的东西）；[CdkPane.MINE] 不画。
  *
  * 数据拉取**不分侧**：三个接口（余额 / 货架 / 我的码）照旧一次都拉。商城页两个 tab 里的这一块用
  * 的是同一个 item key（`cdk`），切 tab 时组合被复用、`remember` 与这段 `LaunchedEffect` 都不会重跑；
@@ -195,7 +197,7 @@ internal fun CdkCenterSection(
         modifier = modifier.fillMaxWidth().padding(horizontal = CdkInset),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // 余额只在老布局画：商城页两个 tab 顶部已经有 WalletCard 画同一个余额。
+        // 余额只在老布局画：商城页三个 tab 顶部已经有 WalletCard 画同一个余额。
         if (pane == CdkPane.ALL) {
             CdkBalanceBar(balance = balance ?: 0L, loading = loading && balance == null)
         }
@@ -244,8 +246,10 @@ internal fun CdkCenterSection(
                     )
                 }
             }
+        }
 
-            // 换到手的码是买家侧的东西，跟着兑换侧一起走。
+        // 换到手的码是买家侧的东西：老布局归兑换侧，商城页单独给「我的兑换」那一栏。
+        if (pane == CdkPane.ALL || pane == CdkPane.REDEEMED) {
             CdkSectionHeader(label = "我的码", count = codes.size)
 
             if (codes.isEmpty()) {
