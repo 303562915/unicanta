@@ -120,7 +120,9 @@ private const val JellyAspect = 1.4f
 private const val Overdrag = 0.35f
 
 // FlClash's springs, converted from their durations and bounces.
-private val TravelSpring = spring<Float>(dampingRatio = 0.85f, stiffness = 247f)
+// FlClash's travel spring: 400 ms with a 0.15 bounce, so the lens overshoots
+// its destination and wobbles back instead of easing to a dead stop.
+private val TravelSpring = spring<Float>(dampingRatio = 0.52f, stiffness = 320f)
 private val LiftSpring = spring<Float>(dampingRatio = 1f, stiffness = 632f)
 private val PressSpring = spring<Float>(dampingRatio = 0.593f, stiffness = 311f)
 
@@ -328,6 +330,7 @@ fun FloatingPillBar(
                                 )
                                 pressedIndex = index
                                 scope.launch { swell.animateTo(1f, PressSpring) }
+                                scope.launch { lift.animateTo(1f, LiftSpring) }
                                 scope.launch { lens.animateTo(index.toFloat(), TravelSpring) }
 
                                 var dragging = false
@@ -375,6 +378,10 @@ fun FloatingPillBar(
                                 scope.launch {
                                     if (released != null) {
                                         lens.animateTo(released.toFloat(), TravelSpring)
+                                    }
+                                    // FLClash 的 _liftSnap：快速点击也得先抬到顶点再落下，不能半途缩回。
+                                    if (lift.value < 0.975f) {
+                                        lift.animateTo(1f, LiftSpring)
                                     }
                                     lift.animateTo(0f, LiftSpring)
                                 }
