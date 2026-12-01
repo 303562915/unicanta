@@ -58,7 +58,7 @@ import org.jetbrains.compose.resources.stringResource
  * 漏斗 = 按分类筛。点它永远是打开菜单，选完再点一下又能换——两步就能换一个筛法。
  *
  * 菜单本身是原版 Canta 那一份的扩展：**上面两行勾选框（仅显示系统应用 / 仅显示用户应用，
- * 二选一，都不勾 = 全部），下面是「分类」列表**（全部 / 用户应用 / 未分类 /
+ * 二选一，都不勾 = 全部），下面是「分类」列表**（全部 / 未分类 /
  * 推荐卸载 / 进阶 / 专家 / 不安全），**默认展开**，不用再点一下才看得到。
  *
  * 两个维度（[AppListViewModel.onlySystem] / [AppListViewModel.onlyUser] 与
