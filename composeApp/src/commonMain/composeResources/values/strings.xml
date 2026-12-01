@@ -506,8 +506,8 @@
     <string name="telemetry_guide_title">Telemetry components</string>
     <!-- 描述不是直接引用 UAD 名单：随包发的是本仓库自维护的那一份（`files/bloat_descriptions.json`），
          再叠上社区修正。所以这两行只说"自维护"，不再说"来自 UAD 名单"。 -->
-    <string name="description_source">Description maintained by Canta for this list</string>
-    <string name="description_translated_source">Description maintained and translated by Canta</string>
+    <string name="description_source">Description maintained by Canta</string>
+    <string name="description_translated_source">Description maintained by Canta</string>
     <string name="bloat_description_language">en</string>
     <string name="settings_version_row">Version</string>
     <string name="settings_website_row">Website</string>
