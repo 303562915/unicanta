@@ -47,6 +47,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -775,7 +776,17 @@ class PlanRepository(
         return answered.getOrNull() ?: Call.Unreachable
     }
 
-    private suspend fun rpc(name: String, body: String): String? = when (val result = call(name, body)) {
+    private suspend fun rpc(name: String, body: String): String? {
+        // 手机到 supa 那一跳最容易断（换基站、切 WiFi、后台被限速）：一次 Unreachable 不该
+        // 让整页变成"机场列表没拉到"，隔 700ms 再试一次，第二次仍不通才算真的没通。
+        val first = call(name, body)
+        val result = if (first is Call.Unreachable) {
+            delay(700)
+            call(name, body)
+        } else {
+            first
+        }
+        return when (result) {
         is Call.Ok -> {
             lastFailureWasNetwork = false
             lastError = null
@@ -793,6 +804,7 @@ class PlanRepository(
             lastError = null
             BackendHealth.reportUnreachable()
             null
+        }
         }
     }
 

@@ -497,7 +497,7 @@ private fun RankRow(
         if (community != null) {
             // 点赞：认同一票就是赞，不认同单独一列。票数不代表"上不上架"，只代表多少人认为它值得看。
             CompactVote(
-                label = "认同",
+                label = "赞",
                 count = community.agrees,
                 selected = community.mine == true,
                 color = AirportAgree,
@@ -506,7 +506,7 @@ private fun RankRow(
             )
             Spacer(modifier = Modifier.width(4.dp))
             CompactVote(
-                label = "不认同",
+                label = "踩",
                 count = community.disagrees,
                 selected = community.mine == false,
                 color = AirportDisagree,

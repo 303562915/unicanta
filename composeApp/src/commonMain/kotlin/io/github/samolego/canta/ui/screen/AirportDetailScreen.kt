@@ -696,7 +696,7 @@ fun AirportDetailScreen(
                                     // 点赞，不是"投票决定上不上架"：认同一票就是赞，没有过线就结束这回事，
                                     // 所以两个按钮一直在，票数只说明多少人觉得这家值得看。
                                     AirportVotePill(
-                                        label = "认同",
+                                        label = "赞",
                                         count = loaded.agrees,
                                         selected = loaded.mine == true,
                                         color = AirportAgree,
@@ -705,7 +705,7 @@ fun AirportDetailScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     AirportVotePill(
-                                        label = "不认同",
+                                        label = "踩",
                                         count = loaded.disagrees,
                                         selected = loaded.mine == false,
                                         color = AirportDisagree,
@@ -722,7 +722,7 @@ fun AirportDetailScreen(
                                     }
                                 }
                                 Text(
-                                    text = "${loaded.agrees} 人认同 · ${loaded.disagrees} 人不认同",
+                                    text = "${loaded.agrees} 赞 · ${loaded.disagrees} 踩",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = scheme.onSurfaceVariant,
                                 )

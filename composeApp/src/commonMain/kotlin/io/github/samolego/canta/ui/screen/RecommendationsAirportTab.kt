@@ -167,8 +167,8 @@ private fun airportPagesKey(stateKey: String): String = "airport:pages:$stateKey
 
 /** 机场类型：值 → 页面上的名字，顺序就是选择器的顺序。 */
 private val AirportKinds = listOf(
+    // 只有「机场」一类了：VPN 那一档删掉（用户要求：只保留机场），自建留着。
     "airport" to "机场",
-    "vpn" to "VPN",
     "self" to "自建",
 )
 
