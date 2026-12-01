@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -12,12 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -64,8 +61,8 @@ import org.jetbrains.compose.resources.stringResource
  * 漏斗 = 按分类筛。点它永远是打开菜单，选完再点一下又能换——两步就能换一个筛法。
  *
  * 菜单本身是原版 Canta 那一份的扩展：**上面两行勾选框（仅显示系统应用 / 仅显示用户应用，
- * 二选一，都不勾 = 全部），下面是「分类」列表**（全部 / 未分类 /
- * 推荐卸载 / 进阶 / 专家 / 不安全），**默认展开**，不用再点一下才看得到。
+ * 二选一，都不勾 = 全部），下面直接铺分类 chips**（全部 / 未分类 / 推荐卸载 / 进阶 / 专家 /
+ * 不安全），全部可见，不用再展开。
  *
  * 两个维度（[AppListViewModel.onlySystem] / [AppListViewModel.onlyUser] 与
  * [AppListViewModel.selectedFilter]）都能生效，但**不允许叠成空列表**：
@@ -192,11 +189,10 @@ fun FilterToggleButton(
 }
 
 /**
- * 筛选菜单：**上面两个勾选框（仅显示系统应用 / 仅显示用户应用），下面是分类 chips**。
+ * 筛选菜单：**上面两个勾选框（仅显示系统应用 / 仅显示用户应用），下面直接铺分类 chips**。
  *
- * 分类不再是一列竖向的列表，改成横向一排 chips（优先一行、可滑动），最前面一个「展开」，
- * 点一下铺成多行把「全部 / 未分类 / 推荐卸载 / 进阶 / 专家 / 不安全」全摆出来——样式与推荐页
- * 的分类栏一致。选分类仍会自动取消两个勾选框，反之亦然（见 [FilterToggleButton] 的说明）。
+ * 分类是一组 chips，直接铺成多行、全部可见，不搞「展开/收起」；样式与推荐页的分类栏一致。
+ * 选分类仍会自动取消两个勾选框，反之亦然（见 [FilterToggleButton] 的说明）。
  */
 @Composable
 private fun FilterMenu(
@@ -253,7 +249,7 @@ private fun FilterMenu(
 
         HorizontalDivider()
 
-        // 3) 分类：横向一排 chips（优先一行，可滑动），最前面是「展开」，铺开后像推荐页那样多行全显。
+        // 3) 分类：chips 直接铺成多行，全部可见，不搞「展开/收起」。
         FilterCategoryRail(
             selected = selected,
             // 「全部」只在没勾「只看系统 / 只看用户」时才算选中。
@@ -264,8 +260,8 @@ private fun FilterMenu(
 }
 
 /**
- * 分类 chips：横向一排（优先一行、可滑动）+ 最前面「展开」，展开后铺成多行。
- * 样式照搬推荐页的 [CategoryRail]（同一套 chip 圆角、配色与「展开/收起」控件）。
+ * 分类 chips：直接铺成多行，全部可见，不搞「展开/收起」——筛选就是要一眼看到所有分类。
+ * 样式照搬推荐页的 [CategoryRail]（同一套 chip 圆角、配色）。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -275,72 +271,20 @@ private fun FilterCategoryRail(
     anyActive: Boolean,
     onPick: (Filter) -> Unit,
 ) {
-    val filters = Filter.availableFilters
-    var expanded by remember { mutableStateOf(false) }
-
-    if (expanded) {
-        FlowRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            FilterCategoryToggle(expanded = true, onClick = { expanded = false })
-            for (option in filters) {
-                FilterCategoryChip(
-                    label = stringResource(option.label),
-                    selected = option == selected && !(option == Filter.any && !anyActive),
-                    onClick = { onPick(option) },
-                )
-            }
-        }
-    } else {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FilterCategoryToggle(expanded = false, onClick = { expanded = true })
-            for (option in filters) {
-                FilterCategoryChip(
-                    label = stringResource(option.label),
-                    selected = option == selected && !(option == Filter.any && !anyActive),
-                    onClick = { onPick(option) },
-                )
-            }
-        }
-    }
-}
-
-/** 分类栏最前面的「展开 / 收起」控件，样式与推荐页一致（secondaryContainer 底 + 小箭头）。 */
-@Composable
-private fun FilterCategoryToggle(expanded: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
+    FlowRow(
         modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .background(scheme.secondaryContainer)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            text = if (expanded) "收起" else "展开",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = scheme.onSecondaryContainer,
-            maxLines = 1,
-        )
-        Spacer(modifier = Modifier.width(2.dp))
-        Text(
-            text = if (expanded) "▴" else "▾",
-            fontSize = 9.sp,
-            color = scheme.onSecondaryContainer,
-        )
+        for (option in Filter.availableFilters) {
+            FilterCategoryChip(
+                label = stringResource(option.label),
+                selected = option == selected && !(option == Filter.any && !anyActive),
+                onClick = { onPick(option) },
+            )
+        }
     }
 }
 
