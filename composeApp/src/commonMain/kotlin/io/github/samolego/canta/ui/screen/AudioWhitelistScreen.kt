@@ -569,7 +569,7 @@ private fun LowPowerCard(
                             "Canta 会自动生成一个 KernelSU / Magisk 模块（bind mount 覆盖 /odm，不改原文件），重启后生效。" +
                             "这台机器没有 root，所以按钮点不动。"
                     } else {
-                        "点「解除音量衰减」：脚本会把清单里所有 template 的 volume 改成 1.0（保留包名、分组和 power_save），" +
+                        "点「解除音量衰减」：脚本会把清单里所有 template 的 volume 和 power_save 都改成 1.0（保留包名、分组），" +
                             "先试直写 /odm（当场生效）；被 AVB 挡住就自动生成 KernelSU / Magisk 模块（bind mount），重启后生效。" +
                             "恢复 = 点「恢复原厂」移除模块。"
                     },

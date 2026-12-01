@@ -1,7 +1,7 @@
 # 解除低功耗外放音量衰减（K90 Pro Max / myron 这一类）。
 #
 # /odm 受 AVB/dm-verity 保护，remount+直写几乎必被拒。可靠做法是生成一个 KernelSU / Magisk 模块：
-# 开机时 bind mount 一份「volume 全改 1.0」的清单覆盖 /odm 原文件——不改 ODM、重启生效、删模块即恢复。
+# 开机时 bind mount 一份「volume 与 power_save 全改 1.0」的清单覆盖 /odm 原文件——不改 ODM、重启生效、删模块即恢复。
 # 先试一次 remount 直写（少数可写 /odm 的机器能当场生效、免重启），不成再落模块。
 LP=
 for f in /odm/etc/audio/audio_lowpower_app_list.xml /vendor/etc/audio/audio_lowpower_app_list.xml; do
@@ -42,19 +42,21 @@ fi
 echo "su 可用（uid=$U）"
 fi
 
-# 3. 生成「volume 全 1.0」的解锁清单：只改衰减系数，保留包名、分组、power_save
+# 3. 生成解锁清单：每个 template 有两个衰减系数，都要改成 1.0。
+#    volume 是音量、power_save 是省电功率——只改 volume 不改 power_save，引擎仍按 power_save
+#    压功率，外放还是小（K90 Pro Max 之前「点了没效果」就是漏了这一个）。保留包名、分组。
 GEN=/data/local/tmp/canta_lowpower_unlock.xml
-sed -E 's#volume="[0-9.]+"#volume="1.0"#g' "$LP" > "$GEN" 2>/dev/null
+sed -E 's#volume="[0-9.]+"#volume="1.0"#g; s#power_save="[0-9.]+"#power_save="1.0"#g' "$LP" > "$GEN" 2>/dev/null
 if ! grep -q 'volume="1.0"' "$GEN" 2>/dev/null; then
-# 结构不认（二进制 / 属性带空格 / 换行奇怪）：退回「清空 <app> 节点」兜底
-sed -E 's#(<app>)[^<]*(</app>)#\1\2#g' "$LP" > "$GEN" 2>/dev/null
-echo "警告：没认出 volume 属性，改用清空 <app> 节点的老办法"
+# 结构不认（二进制 / 属性带空格 / 换行奇怪）：退回「清空 <package> 节点」兜底
+sed -E 's#(<package[^>]*>)[^<]*(</package>)#\1\2#g' "$LP" > "$GEN" 2>/dev/null
+echo "警告：没认出 volume 属性，改用清空 <package> 节点的老办法"
 fi
 
 # 4. 先试 remount 直写（少数可写 /odm 的机器当场生效，免重启）
 if [ -n "$R" ]; then su -c "mount -o rw,remount /odm" </dev/null >/dev/null 2>&1; fi
 if [ -n "$R" ]; then su -c "cp '$GEN' '$LP'" </dev/null >/dev/null 2>&1; else cp "$GEN" "$LP" 2>/dev/null; fi
-if grep -q 'volume="1.0"' "$LP" 2>/dev/null; then
+if grep -q 'volume="1.0"' "$LP" 2>/dev/null && grep -q 'power_save="1.0"' "$LP" 2>/dev/null; then
 echo "已直接写入 /odm，当场生效（免重启）。"
 if [ -n "$R" ]; then su -c "pkill -f audioserver" </dev/null >/dev/null 2>&1; else pkill -f audioserver >/dev/null 2>&1; fi
 echo "已让 audioserver 重启。还原点「恢复原厂」。系统升级会覆盖这次修改。"
@@ -78,7 +80,7 @@ name=Canta 音频解锁
 version=1.0
 versionCode=1
 author=Canta
-description=解除 K90 Pro Max 低功耗外放音量衰减（volume 全改 1.0，bind mount 覆盖 /odm，重启生效）
+description=解除 K90 Pro Max 低功耗外放音量衰减（volume 与 power_save 全改 1.0，bind mount 覆盖 /odm，重启生效）
 EOF
 cat > "$TMP/post-fs-data.sh" <<'EOF'
 #!/system/bin/sh
