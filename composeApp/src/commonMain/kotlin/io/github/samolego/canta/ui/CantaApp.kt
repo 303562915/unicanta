@@ -1167,7 +1167,13 @@ private fun CantaNavigation(
                 )
             }
             composable(route = Screen.Audio.route) { backStackEntry ->
-                val mode = backStackEntry.arguments?.getString("mode") ?: "auto"
+                val mode = backStackEntry.arguments
+                    ?.let { args ->
+                        runCatching {
+                            args.read { if (contains("mode")) getString("mode") else null }
+                        }.getOrNull()
+                    }
+                    ?: "auto"
                 AudioWhitelistScreen(
                     handler = handler,
                     telemetry = deps.packageTelemetry,
