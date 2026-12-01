@@ -2326,6 +2326,19 @@ fun ChatScreen(
                         else imageHint = "这个群关闭了发图片，等群主打开"
                     },
                     onUnavailable = { imageHint = "该功能暂未开放" },
+                    onShareDeletion = {
+                        scope.launch {
+                            val sent = repository.sendShare(
+                                owner = owner,
+                                conversation = conversationId,
+                                kind = "deletion",
+                                target = owner,
+                                title = "我的卸载记录",
+                                note = "点开看我的卸载名单",
+                            )
+                            if (sent == null) imageHint = "发送失败，检查网络后再试" else showMore = false
+                        }
+                    },
                 )
             }
             // 图片这一路的提示与文字那条同款：传的时候一直亮，失败了才说话，成功了不说话。
@@ -3785,11 +3798,13 @@ private fun ChatShareCard(share: ShareCard, mine: Boolean) {
         "app" -> "应用"
         "plan" -> "方案"
         "recommend" -> "推荐"
+        "deletion" -> "卸载记录"
         else -> "分享"
     }
     val glyph = when (share.kind) {
         "app" -> FlGlyphs.iconTile
         "plan" -> FlGlyphs.appsList
+        "deletion" -> FlGlyphs.appsList
         else -> FlGlyphs.profiles
     }
     Column(
@@ -4450,7 +4465,11 @@ private fun ChatRecentPhotos(load: suspend () -> List<RecentChatPhoto>, onPick: 
 }
 
 @Composable
-private fun ChatMorePanel(onPickImage: () -> Unit, onUnavailable: () -> Unit) {
+private fun ChatMorePanel(
+    onPickImage: () -> Unit,
+    onUnavailable: () -> Unit,
+    onShareDeletion: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     Column(
         Modifier.fillMaxWidth().background(composerBarColor(colors))
@@ -4460,7 +4479,7 @@ private fun ChatMorePanel(onPickImage: () -> Unit, onUnavailable: () -> Unit) {
         Row(Modifier.fillMaxWidth()) {
             ChatMoreCell(FlGlyphs.iconTile, "相册", onPickImage, Modifier.weight(1f))
             ChatMoreCell(FlGlyphs.eye, "拍摄", onUnavailable, Modifier.weight(1f))
-            ChatMoreCell(FlGlyphs.iconTile, "红包", onUnavailable, Modifier.weight(1f))
+            ChatMoreCell(FlGlyphs.appsList, "卸载记录", onShareDeletion, Modifier.weight(1f))
             ChatMoreCell(FlGlyphs.pin, "位置", onUnavailable, Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth()) {

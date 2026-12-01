@@ -2268,6 +2268,10 @@ private fun CantaNavigation(
                             "recommend" -> card.recommendPair?.let { (source, key) ->
                                 navController.navigate(Screen.RecommendDetail.routeFor(source, key))
                             }
+                            // 卸载记录卡片：目标就是身份号，点进那个人的卸载记录详情页。
+                            "deletion" -> card.deletionOwner?.let { o ->
+                                navController.navigate(Screen.DeletionRecord.routeFor(o))
+                            }
                         }
                     },
                     // 点头像看那个人的主页：私聊的对端，或群里发言的那个人。

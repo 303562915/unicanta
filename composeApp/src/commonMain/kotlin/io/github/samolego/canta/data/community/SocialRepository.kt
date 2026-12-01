@@ -218,6 +218,10 @@ data class ShareCard(
             if (source != "app" && source != "suggestion") return null
             return source to target.substring(at + 1)
         }
+
+    /** 卸载记录卡片的目标就是身份号：点了进那个人的卸载记录页。 */
+    val deletionOwner: String?
+        get() = if (kind == "deletion") target.takeIf { it.isNotBlank() } else null
 }
 
 /**
@@ -1008,7 +1012,7 @@ class SocialRepository(
         note: String = "",
     ): ChatMessage? {
         if (owner.isEmpty() || conversation <= 0L || target.isBlank()) return null
-        if (kind != "app" && kind != "plan" && kind != "recommend") return null
+        if (kind != "app" && kind != "plan" && kind != "recommend" && kind != "deletion") return null
         val proof = callerToken()
         val payload = buildJsonObject {
             put("p_owner", owner)
@@ -2081,7 +2085,7 @@ class SocialRepository(
         val obj = runCatching { parse(row.textOf("body"))?.jsonObject }.getOrNull() ?: return null
         val kind = obj.textOf("k")
         val target = obj.textOf("t")
-        if (kind != "app" && kind != "plan" && kind != "recommend") return null
+        if (kind != "app" && kind != "plan" && kind != "recommend" && kind != "deletion") return null
         if (target.isBlank()) return null
         return ShareCard(
             kind = kind,

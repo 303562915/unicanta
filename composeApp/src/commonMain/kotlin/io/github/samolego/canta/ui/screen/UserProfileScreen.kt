@@ -393,10 +393,10 @@ fun UserProfileScreen(
                     }
                 }
 
-                // 同步到云端的卸载记录：本人能看自己的（公开或私密），别人只看公开的。点进独立页面。
-                if (deletion != null) {
+                // 同步到云端的卸载记录：自己总能看到入口（没同步就显示"未同步"），别人只看公开的。
+                if (deletion != null || (viewer.isNotEmpty() && viewer == owner)) {
                     item(key = "deletion-record", span = { GridItemSpan(maxLineSpan) }) {
-                        val record = deletion!!
+                        val record = deletion
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -415,14 +415,14 @@ fun UserProfileScreen(
                                     color = scheme.onSurface,
                                 )
                                 Text(
-                                    text = record.counts + " · 同步到云端",
+                                    text = record?.let { it.counts + " · 同步到云端" } ?: "未同步（仅自己可见）",
                                     fontSize = 11.sp,
                                     color = scheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 2.dp),
                                 )
                             }
                             Text(
-                                text = "查看",
+                                text = if (record != null) "查看" else "去同步",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = scheme.primary,
