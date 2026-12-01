@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -121,8 +123,12 @@ private const val MinLabelScale = 0.9f
 private const val LensGrowth = 8f
 private const val JellyStretch = 0.2f
 private const val JellySpeed = 3f
+private const val JellySquash = 0.15f
+private const val JellyBrake = 25f
 private const val JellyAspect = 1.4f
 private const val Overdrag = 0.35f
+// 快速滑动松手时，lens 惯性投影时长（秒），FlClash 用 100 ms。
+private const val FlingProjection = 0.1f
 
 // FlClash's springs, converted from their durations and bounces.
 // FlClash's travel spring: 400 ms with a 0.15 bounce, so the lens overshoots
@@ -130,6 +136,8 @@ private const val Overdrag = 0.35f
 private val TravelSpring = spring<Float>(dampingRatio = 0.52f, stiffness = 320f)
 private val LiftSpring = spring<Float>(dampingRatio = 1f, stiffness = 632f)
 private val PressSpring = spring<Float>(dampingRatio = 0.593f, stiffness = 311f)
+// FlClash 的果冻弹簧：很软、明显回弹，lens 停下后抖两下才定住。
+private val JellySpring = spring<Float>(dampingRatio = 0.4f, stiffness = 100f)
 
 /** A pill: the bar and its lens both round to half their shortest side. */
 private val Stadium: Shape = RoundedCornerShape(percent = 50)
@@ -175,12 +183,14 @@ private fun rubberBand(overshoot: Float, limit: Float): Float {
 
 private fun saturate(value: Float): Float = 1f - 2f / (exp(2f * value) + 1f)
 
-/** How far the lens stretches at its current speed, in fractions of its width. */
-private fun lensStretch(lens: Animatable<Float, AnimationVector1D>, pitch: Float): Float {
-    if (pitch <= 0f) {
-        return 0f
-    }
-    return JellyStretch * saturate(abs(lens.velocity) / pitch / JellySpeed)
+/**
+ * 果冻目标值：移动越快拉伸越大，减速越快压扁越狠（FlClash 的 _wobble）。
+ * [velocity] 是 lens 值（index）每秒，[acceleration] 是它每秒的增量。
+ */
+private fun jellyTarget(velocity: Float, acceleration: Float): Float {
+    val braking = maxOf(0f, -acceleration * sign(velocity))
+    return JellyStretch * saturate(abs(velocity) / JellySpeed) -
+        JellySquash * saturate(braking / JellyBrake)
 }
 
 /**
@@ -241,6 +251,7 @@ fun FloatingPillBar(
     val lens = remember { Animatable(selectedIndex.toFloat()) }
     val lift = remember { Animatable(0f) }
     val swell = remember { Animatable(0f) }
+    val jelly = remember { Animatable(0f) }
     var pressedIndex by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -255,6 +266,29 @@ fun FloatingPillBar(
     LaunchedEffect(selectedIndex) {
         if (pressedIndex == null) {
             lens.animateTo(selectedIndex.toFloat(), TravelSpring)
+        }
+    }
+
+    // 果冻：lens 移动时按速度拉伸、减速压扁（即时 snap），停稳后用软弹簧回弹抖两下。
+    LaunchedEffect(lens) {
+        var prevVelocity = 0f
+        var prevNanos = 0L
+        var wasMoving = false
+        while (true) {
+            val nanos = withFrameNanos { it }
+            val velocity = lens.velocity
+            val dt = if (prevNanos == 0L) 0f else (nanos - prevNanos) / 1e9f
+            val acceleration = if (dt > 0f) (velocity - prevVelocity) / dt else 0f
+            prevVelocity = velocity
+            prevNanos = nanos
+            val target = jellyTarget(velocity, acceleration)
+            if (abs(target) > 0.0005f) {
+                jelly.snapTo(target)
+                wasMoving = true
+            } else if (wasMoving) {
+                wasMoving = false
+                jelly.animateTo(0f, JellySpring)
+            }
         }
     }
 
@@ -329,6 +363,8 @@ fun FloatingPillBar(
                             val inner = BarPadding.value * density.density
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
+                                val velocityTracker = VelocityTracker()
+                                velocityTracker.addPosition(down.uptimeMillis, down.position)
                                 var index = dockIndexAt(
                                     dockPositionAt(down.position.x - inner, layout, lastIndex),
                                     lastIndex,
@@ -363,6 +399,7 @@ fun FloatingPillBar(
                                     if (dragging) {
                                         // The lens rides the finger, so the slot it
                                         // covers is the one a release would pick.
+                                        velocityTracker.addPosition(change.uptimeMillis, change.position)
                                         val position =
                                             dockPositionAt(change.position.x - inner, layout, lastIndex)
                                         scope.launch { lens.snapTo(position) }
@@ -377,8 +414,18 @@ fun FloatingPillBar(
                                 }
 
                                 // UIKit keeps the lens lifted until it has arrived.
-                                val released = pressedIndex
+                                val pressed = pressedIndex
                                 pressedIndex = null
+                                // 快速滑动松手：lens 带着惯性落到相邻项（最多一个），
+                                // 而不是停在手指最后压住的那一格。
+                                val released: Int? = if (dragging && pressed != null) {
+                                    val lead = velocityTracker.calculateVelocity().x / layout.pitch * FlingProjection
+                                    (pressed + lead).roundToInt()
+                                        .coerceIn(pressed - 1, pressed + 1)
+                                        .coerceIn(0, lastIndex)
+                                } else {
+                                    pressed
+                                }
                                 scope.launch { swell.animateTo(0f, PressSpring) }
                                 scope.launch {
                                     if (released != null) {
@@ -420,6 +467,7 @@ fun FloatingPillBar(
                         layout = layout,
                         lens = lens,
                         lift = lift,
+                        jelly = jelly,
                         lensColor = lensColor,
                         onSelect = { index ->
                             // 无障碍那一下没有「双击」可言：落在当前格上就直接回顶部。
@@ -446,6 +494,7 @@ private fun DockContents(
     layout: DockLayout,
     lens: Animatable<Float, AnimationVector1D>,
     lift: Animatable<Float, AnimationVector1D>,
+    jelly: Animatable<Float, AnimationVector1D>,
     lensColor: Color,
     onSelect: (Int) -> Unit,
 ) {
@@ -486,7 +535,7 @@ private fun DockContents(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    val stretch = lensStretch(lens, layout.pitch)
+                    val stretch = jelly.value
                     val grow = growth * lift.value
                     val width = (layout.lens + grow) * (1f + stretch)
                     val height = (size.height + grow) * (1f - stretch * JellyAspect)
