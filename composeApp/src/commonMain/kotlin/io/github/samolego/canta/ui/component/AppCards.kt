@@ -326,13 +326,10 @@ private data class BarSlot(
 )
 
 /**
- * 底栏本身，按可不可选分成两行。
+ * 底栏槽位：上面一行是**预览**（底栏最终长什么样，按真实顺序排），下面一行是四个可选开关。
  *
- * 第一行是四个常亮页：应用、规则、消息、我的——它们一直在，点不点都一样，所以只画不打勾。
- * 第二行是三个可选项：工具、推荐、帖子——点亮哪一格，底栏才多那一个入口。
- *
- * 为什么分行而不是排成一行七格：一行七格的标签在手机上会被压成「应… 规… 工…」，而"固定的"
- * 与"自己选的"本来就是两件事，分行之后不用读说明也看得出来。
+ * 预览按真实底栏顺序：应用、规则、[工具]、[推荐]、[机场]、[帖子]、消息、我的——可选的
+ * 四格只有在点亮后才"跑到"预览行里，一眼看出点亮后底栏多哪几格、在什么位置。
  */
 @Composable
 fun AppBarSlotsCard(
@@ -346,12 +343,16 @@ fun AppBarSlotsCard(
     onToggleAirports: (Boolean) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
-    val fixed = listOf(
-        BarSlot(FlGlyphs.dashboard, stringResource(Res.string.tab_apps), lit = true, onToggle = null),
-        BarSlot(FlGlyphs.rules, stringResource(Res.string.tab_rules), lit = true, onToggle = null),
-        BarSlot(FlGlyphs.requests, "消息", lit = true, onToggle = null),
-        BarSlot(FlGlyphs.settings, "我的", lit = true, onToggle = null),
-    )
+    val preview = buildList {
+        add(BarSlot(FlGlyphs.dashboard, stringResource(Res.string.tab_apps), lit = true, onToggle = null))
+        add(BarSlot(FlGlyphs.rules, stringResource(Res.string.tab_rules), lit = true, onToggle = null))
+        if (showTweaks) add(BarSlot(FlGlyphs.tools, stringResource(Res.string.tab_tweaks), lit = true, onToggle = null))
+        if (showRecommend) add(BarSlot(FlGlyphs.appsList, stringResource(Res.string.tab_recommend), lit = true, onToggle = null))
+        if (showAirports) add(BarSlot(FlGlyphs.connections, "机场", lit = true, onToggle = null))
+        if (showPosts) add(BarSlot(FlGlyphs.resources, "帖子", lit = true, onToggle = null))
+        add(BarSlot(FlGlyphs.requests, "消息", lit = true, onToggle = null))
+        add(BarSlot(FlGlyphs.settings, "我的", lit = true, onToggle = null))
+    }
     val optional = listOf(
         BarSlot(
             FlGlyphs.tools,
@@ -388,12 +389,12 @@ fun AppBarSlotsCard(
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .padding(horizontal = 10.dp, vertical = 11.dp),
     ) {
-        // 第一行：常亮，不可点。
+        // 预览行：这就是底栏最终的样子，可选的四格点亮后跑到这里。
         Row(modifier = Modifier.fillMaxWidth()) {
-            fixed.forEach { slot -> BarSlotChip(slot, Modifier.weight(1f)) }
+            preview.forEach { slot -> BarSlotChip(slot, Modifier.weight(1f)) }
         }
-        Spacer(Modifier.height(6.dp))
-        // 第二行：可选，点了就亮/灭。四格正好占满一行（工具 / 推荐 / 帖子 / 机场）。
+        Spacer(Modifier.height(8.dp))
+        // 可选开关：点亮哪一格，上面的预览就多一格。
         Row(modifier = Modifier.fillMaxWidth()) {
             optional.forEach { slot -> BarSlotChip(slot, Modifier.weight(1f)) }
         }
