@@ -903,6 +903,26 @@ fun ChatScreen(
     }
 
     /**
+     * 真消息已经回来时，清掉还在转圈的乐观气泡。
+     *
+     * 乐观气泡是**负 id**、真消息是**正 id**，`distinctBy { id }` 永远去不掉它们两个。
+     * 所以国内这条链路慢的时候，轮询 / Realtime 可能先把自己刚发的那条真消息拉回来，而本地
+     * 那条负 id 还在 [pendingSends] 里——同一句话就在列表里画两遍（一条带圈、一条落定）。
+     * 这里按「自己发的 + 正文相同」把它们对掉；真消息已经落库，负 id 那条没有继续存在的理由。
+     */
+    val reconcilePendingSends: (List<ChatMessage>) -> Unit = { fresh ->
+        if (pendingSends.isEmpty() || owner.isEmpty()) return@let
+        val confirmed = fresh.asSequence()
+            .filter { it.sender == owner }
+            .map { it.body }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        if (confirmed.isNotEmpty()) {
+            pendingSends = pendingSends.filterNot { local -> local.body in confirmed }
+        }
+    }
+
+    /**
      * 整页拉一次最新 30 条并并进来：现在它只剩一个职责——**发现对方撤回 / 编辑了老消息**。
      *
      * 这类变化是原地改一条旧行的，id 比手上最新那条小，增量永远问不到；只有把这一页重新读回来
@@ -919,6 +939,9 @@ fun ChatScreen(
             messages = merged
             markReadNow()
         }
+        // 真消息已经回来了：还在转圈的乐观气泡（同 sender + 同正文）该让位，否则同一条话
+        // 在列表里画两遍（一条带圈、一条落定）。见 [reconcilePendingSends]。
+        reconcilePendingSends(fresh)
     }
 
     /**
@@ -940,6 +963,7 @@ fun ChatScreen(
             messages = merged
             markReadNow()
         }
+        reconcilePendingSends(fresh)
     }
 
     /**
