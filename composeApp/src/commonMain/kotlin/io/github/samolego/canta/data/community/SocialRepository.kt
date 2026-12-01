@@ -1701,6 +1701,20 @@ class SocialRepository(
     }
 
     /**
+     * 头像上传成功后调它：让后端把 `canta_users.has_avatar` 置 true，发言门槛才真正打开。
+     *
+     * 与 [uploadAvatar] 分开是因为头像图床地址是固定覆盖式、后端不存头像列，「传上去」和
+     * 「设过了」是两件事——传上去之后这一步没走到，后端仍当这个人没设过头像。
+     */
+    suspend fun markAvatar(): Boolean {
+        val proof = callerToken()
+        if (proof.isEmpty()) return false
+        val body = buildJsonObject { put("p_token", proof) }.toString()
+        return rpc("profile_mark_avatar", body)
+            ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
+    }
+
+    /**
      * 换一个群的群头像：上传到 `unicanta/群头像/<会话号>-<时间戳>-<随机数>.jpg`，返回图床直链；
      * 失败返回 null，原因照旧进 [lastError]。
      *

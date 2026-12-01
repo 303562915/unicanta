@@ -13,13 +13,18 @@ package io.github.samolego.canta.util
  * @param name 设置里存的名字（`CantaSettings.userNameFlow`）。
  * @param avatarUrl 设置里存的头像直链（`CantaSettings.avatarUrlFlow`）；空串就是没设过。
  */
-data class IdentitySetup(val name: String, val avatarUrl: String) {
+data class IdentitySetup(
+    val name: String,
+    val avatarUrl: String,
+    /** 后端带回来的「真的设过头像」（`canta_users.has_avatar`）；本机直链清数据会丢，这一格不会。 */
+    val hasAvatarMark: Boolean = false,
+) {
 
     /** 名字：只算真的填过东西，一串空格等于没填。 */
     val hasName: Boolean = name.trim().isNotEmpty()
 
-    /** 头像：直链非空就算设过——`#10000` 那种首字母圆点不算。 */
-    val hasAvatar: Boolean = avatarUrl.trim().isNotEmpty()
+    /** 头像：本机存了直链，或后端确认设过，都算设过——`#10000` 那种首字母圆点不算。 */
+    val hasAvatar: Boolean = avatarUrl.trim().isNotEmpty() || hasAvatarMark
 
     /** 两样都齐了才能发言。 */
     val ready: Boolean get() = hasName && hasAvatar
@@ -47,6 +52,6 @@ data class IdentitySetup(val name: String, val avatarUrl: String) {
 
     companion object {
         /** 设置里还没读出来的那一版（两样都空）：读之前一律按"没设定"，不给人先发一条的空子。 */
-        val UNSET: IdentitySetup = IdentitySetup("", "")
+        val UNSET: IdentitySetup = IdentitySetup("", "", false)
     }
 }

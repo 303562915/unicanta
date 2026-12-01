@@ -272,6 +272,13 @@ data class AppSettingsProto(
      */
     @ProtoNumber(44) val avatarUrl: String = "",
     /**
+     * 是否真的上传过头像（后端 `canta_users.has_avatar` 带回来的本地缓存）。
+     *
+     * 与 [avatarUrl] 分开：头像直链清应用数据会丢，但「设没过」是后端的事实，丢了也能读回来。
+     * 判断「能不能发言」用的是这一个，不再是「本机有没有存直链」——从没设过头像的人不该被放行。
+     */
+    @ProtoNumber(66) val hasAvatar: Boolean = false,
+    /**
      * 上一次和 GitHub 核对 bloat 列表的本地日期，写成 `YYYY-MM-DD`；空串 = 从没核对过。
      *
      * 存日期而不是时间戳：要的是"每天最多问一次"，不是"隔 24 小时问一次"——上午开过、晚上再开

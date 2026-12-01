@@ -90,43 +90,22 @@ class SettingsViewModel(
     val avatarUrl = settingsStore.avatarUrlFlow.state("")
 
     /**
-     * 这台机器的身份号（`#10003` 里的那个数字），读到之后才非空。
-     *
-     * 只为 [identitySetup] 服务：本机没存头像直链时，靠它把地址推回来（见那道门的注释）。
-     *
-     * **必须跟着存储的 flow 走，不能只读一次**。以前这里是 `init` 里 `DeviceIdentity.current()`
-     * 读一遍：那一次读排在 `syncName()` 前面（同一个 `viewModelScope`，先注册先跑），而
-     * **刚清完应用数据**时本机还没有身份号——`identify()` 是网络回来的，晚一步才由
-     * `setIdentityUserId` 写进来。于是这一次读拿到 0，`avatarOwner` 永远空着，这道门就一直
-     * 关着：头像在图床上明明还在（别的页面按身份号推得出来、也画出来了），这里却一直说
-     * 「换头像」，还不让人发言。改成订阅 `identityUserIdFlow`，身份号一到就当场变绿，不用重启。
-     */
-    private val avatarOwner: StateFlow<String> =
-        settingsStore.identityUserIdFlow
-            .map { DeviceIdentity.ownerOf(it) }
-            .state("")
-
-    /**
      * 名字与头像都设过了没有——**没设过就不许往社区里写任何东西**（见 [IdentitySetup]）。
      *
-     * 由 [userName] 与 [avatarUrl] 合出来，所以改名或换头像当场就变绿，不用重启；两样都没读出来
-     * 的那一版是 `UNSET`，也就是"按没设过处理"，没人能在设置还没读到的那几帧里先发一条。
+     * 名字、头像直链、以及后端带回的「是否设过头像」三样合出来：改名或换头像当场变绿；
+     * 「设过头像」以后端为准，清应用数据丢了直链也不会被误锁。三样都没读出来那版是 UNSET。
      */
     private val storedIdentitySetup: Flow<IdentitySetup> =
-        combine(settingsStore.userNameFlow, settingsStore.avatarUrlFlow) { name, avatar ->
-            IdentitySetup(name = name, avatarUrl = avatar)
+        combine(
+            settingsStore.userNameFlow,
+            settingsStore.avatarUrlFlow,
+            settingsStore.hasAvatarFlow,
+        ) { name, avatar, hasMark ->
+            IdentitySetup(name = name, avatarUrl = avatar, hasAvatarMark = hasMark)
         }
 
     val identitySetup: StateFlow<IdentitySetup> =
-        combine(storedIdentitySetup, avatarOwner) { setup, owner ->
-            // 本机没存直链 ≠ 没设过头像。头像上传是覆盖式的、后端没有头像列，图床对象名固定是
-            // `unicanta/头像/<身份号>.jpg`（见 `ImageBed.avatarId`），所以清一次应用数据之后
-            // 这扇门不该关着——地址能从身份号推回来（见 `personAvatarUrl`）。
-            //
-            // 这里只解决"有没有"：`ready` 只回答"能不能发言"，不回答"图片下载到了没有"。
-            // 图床此刻被拦着、图下不下来，是网络的事，不该把人锁在"没换头像"里。
-            if (setup.hasAvatar || owner.isEmpty()) setup else setup.copy(avatarUrl = owner)
-        }.state(IdentitySetup.UNSET)
+        storedIdentitySetup.state(IdentitySetup.UNSET)
 
     /** The optional bar entries: off by default, turned on in the settings. */
     val showTweaksTab = settingsStore.showTweaksTabFlow.state(false)
@@ -336,6 +315,8 @@ class SettingsViewModel(
         val token = remote.token.ifEmpty { localToken }
         if (token != localToken) settingsStore.setIdentityToken(token)
         if (remote.userId > 0) settingsStore.setIdentityUserId(remote.userId)
+        // 后端带回来的「设过头像」：清应用数据丢直链后，这道门靠它重新打开。
+        if (remote.hasAvatar) settingsStore.setHasAvatar(true)
         val local = settingsStore.userNameFlow.first().trim()
         when {
             local.isEmpty() && remote.name.isNotEmpty() -> settingsStore.setUserName(remote.name)
@@ -451,7 +432,11 @@ class SettingsViewModel(
      * 只落本机设置：图在上传那一步已经进了图床，这里存的是它的地址。后端没有头像字段，所以这份
      * 地址只在这台手机上用——「我的」那张身份卡和个人页照着它去图床取图。
      */
-    fun saveAvatarUrl(url: String) = save { setAvatarUrl(url) }
+    fun saveAvatarUrl(url: String) = save {
+        setAvatarUrl(url)
+        // 上传成功即「设过头像」：本地这道闸当场打开，后端那一格由 markAvatar 同步置上。
+        setHasAvatar(true)
+    }
 
     /** 顶部机型胶囊点过了：呼吸提示停掉，以后只当普通按钮。 */
     fun saveScopeHintSeen(seen: Boolean) = save { setScopeHintSeen(seen) }

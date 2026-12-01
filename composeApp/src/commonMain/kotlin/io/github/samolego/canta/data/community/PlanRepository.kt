@@ -433,7 +433,13 @@ data class PackageVotes(
  * display name the user picked. [name] is empty until they rename themselves, in which case the
  * install code is shown instead.
  */
-data class UserProfile(val token: String, val userId: Long, val name: String = "")
+data class UserProfile(
+    val token: String,
+    val userId: Long,
+    val name: String = "",
+    /** 后端带回来的「是否设过头像」；没这个字段的老后端当没设过。 */
+    val hasAvatar: Boolean = false,
+)
 
 /**
  * Reads and writes the community plans for the caller's own device. Matching is exact on model,
@@ -1507,6 +1513,7 @@ class PlanRepository(
             token = o["token"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             userId = id,
             name = o["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            hasAvatar = o["has_avatar"]?.jsonPrimitive?.booleanOrNull ?: false,
         )
     }.getOrNull()
 

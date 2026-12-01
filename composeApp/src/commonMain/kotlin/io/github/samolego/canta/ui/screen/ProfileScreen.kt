@@ -249,6 +249,8 @@ fun ProfileScreen(
                         shownAvatar = url
                         avatarVersion += 1
                         onAvatarSaved(url)
+                        // 后端也记一笔「设过头像」：清应用数据丢直链后还能读回来，这道闸才真正靠它。
+                        repo?.markAvatar()
                     }
                 }
             } finally {

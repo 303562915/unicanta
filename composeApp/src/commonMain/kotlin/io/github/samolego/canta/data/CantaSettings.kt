@@ -374,6 +374,9 @@ class CantaSettings(storage: AppBlobStorage) {
      */
     val avatarUrlFlow: Flow<String> = field { it.avatarUrl }
 
+    /** 后端带回的「是否设过头像」，本地缓存；见 [AppSettingsProto.hasAvatar]。 */
+    val hasAvatarFlow: Flow<Boolean> = field { it.hasAvatar }
+
     suspend fun setAutoUpdateBloatList(autoUpdate: Boolean) = update { it.copy(autoUpdateBloatList = autoUpdate) }
     suspend fun setConfirmBeforeUninstall(needsConfirm: Boolean) = update { it.copy(confirmBeforeUninstall = needsConfirm) }
     suspend fun setLatestCommitHash(hash: String) = update { it.copy(latestBloatCommitHash = hash) }
@@ -619,6 +622,9 @@ class CantaSettings(storage: AppBlobStorage) {
 
     /** 记下自己的头像直链；传空串就是清掉（界面回到首字母圆）。见 [AppSettingsProto.avatarUrl]。 */
     suspend fun setAvatarUrl(url: String) = update { it.copy(avatarUrl = url.trim()) }
+
+    /** 记下「设过头像」这一事实（后端带回来的）；见 [AppSettingsProto.hasAvatar]。 */
+    suspend fun setHasAvatar(has: Boolean) = update { it.copy(hasAvatar = has) }
 
     /**
      * 整份改写拉黑名单。
