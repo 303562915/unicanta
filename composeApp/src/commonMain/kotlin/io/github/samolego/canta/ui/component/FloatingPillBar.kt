@@ -439,9 +439,11 @@ private fun DockContents(
 ) {
     val density = LocalDensity.current
     val dark = MaterialTheme.colorScheme.isDark
-    val lensGlass = lensColor.copy(alpha = if (dark) 0.72f else 0.80f)
-    val lensHighlight = Color.White.copy(alpha = if (dark) 0.08f else 0.55f)
-    val lensEdge = Color.White.copy(alpha = if (dark) 0.18f else 0.75f)
+    val lensGlass = lensColor.copy(alpha = if (dark) 0.78f else 0.92f)
+    val lensHighlight = Color.White.copy(alpha = if (dark) 0.16f else 0.95f)
+    val lensEdge = if (dark) Color.White.copy(alpha = 0.28f)
+        else Color(0xFF9AA0AE).copy(alpha = 0.85f)
+    val lensShadow = Color.Black.copy(alpha = if (dark) 0.30f else 0.14f)
     val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(
         fontWeight = FontWeight.Medium,
@@ -479,19 +481,29 @@ private fun DockContents(
                     val left = layout.inset + (lens.value + 0.5f) * layout.pitch - width / 2f
                     val top = (size.height - height) / 2f
                     val corner = CornerRadius(minOf(width, height) / 2f)
-                    // Frosted lens: translucent fill, a top sheen, a hairline rim.
+                    // 投影让选中胶囊从底栏上浮起来，玻璃才有立体感。
+                    val shadowOffset = 2.dp.toPx()
+                    drawRoundRect(
+                        color = lensShadow,
+                        topLeft = Offset(left, top + shadowOffset),
+                        size = Size(width, height),
+                        cornerRadius = corner,
+                    )
+                    // 玻璃本体：近实底色，比半透明的底栏更亮更实。
                     drawRoundRect(
                         color = lensGlass,
                         topLeft = Offset(left, top),
                         size = Size(width, height),
                         cornerRadius = corner,
                     )
+                    // 顶部高光更锐利，压在最上 40% 内，浅色下几乎纯白。
                     drawRoundRect(
                         brush = Brush.verticalGradient(0f to lensHighlight, 1f to Color.Transparent),
                         topLeft = Offset(left, top),
-                        size = Size(width, height * 0.5f),
+                        size = Size(width, height * 0.40f),
                         cornerRadius = corner,
                     )
+                    // 描边用对比色，白底上也能看清轮廓。
                     drawRoundRect(
                         color = lensEdge,
                         topLeft = Offset(left, top),
