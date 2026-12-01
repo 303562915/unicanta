@@ -6536,10 +6536,13 @@ private fun ScrollToLatestButton(
 }
 
 /**
- * 楼层之间的**日期分隔**：一条横线贯穿整行，日期文字居中压在线上（「——— 今天 ———」）。
+ * 楼层之间的**日期分隔**：只写一行「今天 / 昨天 / M月d日」，**不画线**。
  *
- * 标签底色用页面色（[postsPageColor]）：它压在横线中间，底色不透明才会把线从文字后面断开，
- * 读成「线 — 日期 — 线」，而不是「字下面还透着一根线」。
+ * 上一版这里自己带一条 0.5dp 横线，而每层楼底部本来就有一条分隔线 —— 跨天的那一格于是出现
+ * 「线的上面还有一条线」两条横线，读起来像两块内容被人为切开两次。楼层自己那条线已经是分隔，
+ * 日期只需要作为一条批注居中摆在那道缝里。
+ *
+ * 标签底色用页面色（[postsPageColor]）：它压在两道楼层之间，底色不透明才不会跟楼层的底色混掉。
  */
 @OptIn(kotlin.time.ExperimentalTime::class)
 @Composable
@@ -6553,16 +6556,9 @@ private fun FloorDateSeparator(iso: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // 横线贯穿整行，日期文字居中压在线上。
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.5.dp)
-                .background(scheme.outlineVariant.copy(alpha = 0.5f)),
-        )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
@@ -7940,16 +7936,6 @@ private fun NestedRepliesList(
                                 text = "#$floor",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = scheme.onSurfaceVariant,
-                                maxLines = 1,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
-                        // 时间：嵌套楼层以前不显示，补上才能看出先后（用户要求）。
-                        if (reply.createdAt.isNotBlank()) {
-                            Text(
-                                text = relativeStamp(reply.createdAt),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = metaTint(scheme.onSurfaceVariant, 0.6f),
                                 maxLines = 1,
                                 modifier = Modifier.padding(start = 8.dp),
                             )
