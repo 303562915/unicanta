@@ -7762,5 +7762,29 @@
   "parent_id": null,
   "system_name": "ColorOS 16.1.0",
   "target": "94"
+ },
+ {
+  "author": "小白鞋",
+  "author_id": "17719",
+  "body": "狂点了下载周围就下来特",
+  "created_at": "2026-12-01T06:49:12.59195+00:00",
+  "device_model": "一加 Ace 2V",
+  "id": 991,
+  "kind": "recommend",
+  "parent_id": 988,
+  "system_name": "ColorOS 15.0.0",
+  "target": "https://github.com/qianyumeng0228/scene-shizukux/releases"
+ },
+ {
+  "author": "不是本人",
+  "author_id": "17934",
+  "body": "所以这是可以删除，但不建议是这个意思吧",
+  "created_at": "2026-12-01T06:59:53.051653+00:00",
+  "device_model": "Redmi Note 11T Pro",
+  "id": 992,
+  "kind": "app",
+  "parent_id": 494,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.android.adservices.api"
  }
 ]
