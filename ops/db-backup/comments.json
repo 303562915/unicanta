@@ -324,6 +324,18 @@
   "target": "com.xiaomi.mis"
  },
  {
+  "author": "一蓑烟雨",
+  "author_id": "13507",
+  "body": "我的机型版本，卸载了ABD助手无法同意，无线调试立马断开，在就连接不上，就无法调试。还是别卸载了吧！",
+  "created_at": "2026-12-01T20:02:13.182656+00:00",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1028,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.306",
+  "target": "com.miui.contentcatcher"
+ },
+ {
   "author": "Akiri15",
   "author_id": "11111",
   "body": "卸载后相册照片不能识图提取文字[城墙落泪]",
