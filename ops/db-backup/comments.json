@@ -180,6 +180,30 @@
   "target": "com.google.android.marvin.talkback"
  },
  {
+  "author": "抛开事实不谈",
+  "author_id": "10214",
+  "body": "我卸载之后从 scene 上看异常发热耗电，功耗比平时高",
+  "created_at": "2026-12-01T14:22:12.122672+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 1016,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.android.adservices.api"
+ },
+ {
+  "author": "该不会",
+  "author_id": "18243",
+  "body": "@这么多确定没问题吗",
+  "created_at": "2026-12-01T14:26:15.351662+00:00",
+  "device_model": "REDMI Turbo 5 Max",
+  "id": 1017,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "530"
+ },
+ {
   "author": "Akiri15",
   "author_id": "11111",
   "body": "玩家视界可以白嫖会员，穷哥们留着吧[城墙落泪]",
