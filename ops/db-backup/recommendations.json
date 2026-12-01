@@ -644,6 +644,20 @@
   "url": "https://github.com/Cyletix/CyIME"
  },
  {
+  "agree": 1,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "tools",
+  "created_at": "2026-12-01T07:55:53.820903+00:00",
+  "disagree": 0,
+  "id": 51,
+  "license": "",
+  "name": "breezy-weather",
+  "summary": "Breezy Weather 是一款功能丰富的免费开源 Material 3 Expressive 天气应用，拥有经过深思熟虑的可视化，支持来自 50 多个天气来源的预报、观测、现播、空气质量、花粉、警报。",
+  "url": "https://github.com/breezy-weather/breezy-weather"
+ },
+ {
   "agree": 43,
   "applied": true,
   "author": "开发者",
