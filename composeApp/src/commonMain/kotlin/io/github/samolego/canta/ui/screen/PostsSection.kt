@@ -1953,6 +1953,23 @@ internal fun PostsScreen(
         }
     }
 
+    /** 删一条回帖：只删作者本人的那一条，成功后 `reloadKey++` 刷新楼层。 */
+    val removeComment: (PostComment) -> Unit = del@{ comment ->
+        val current = store ?: return@del
+        if (busyKey != null) return@del
+        busyKey = "delcomment:${comment.id}"
+        scope.launch {
+            val done = current.deleteComment(comment.id)
+            busyKey = null
+            if (done) {
+                reloadKey++
+                platform.showMessage("已删除回帖")
+            } else {
+                platform.showMessage("没删掉：${current.reason ?: "只有作者本人能删"}")
+            }
+        }
+    }
+
     /**
      * 顶栏返回：编辑器里还有字就先存成草稿再走。
      *
@@ -2467,6 +2484,7 @@ internal fun PostsScreen(
                 // 那条 val 的注释）。面板本身画在 `PostThreadPane` 里张罗，只有"点提交"那一下
                 // 回到这一层 —— 与复制、收藏、点赞同一个方向。
                 onReportFloor = onReportFloor,
+                onDeleteComment = removeComment,
                 onOpenRelated = { post -> startThread(post) },
                 // 目录面板：开关在 `PostsScreen`（顶栏入口也在这儿），面板本体画在
                 // `PostThreadPane` 里（它才拿着 `listState`，算得出"现在在第几层"）。
@@ -3775,6 +3793,8 @@ private fun PostThreadPane(
      * [FloorReportSheet]）。
      */
     onReportFloor: (CommunityPost, PostComment, Int, String) -> Unit,
+    /** 删一条回帖：只有作者本人的回帖才给入口（动作在 `PostsScreen` 落地）。 */
+    onDeleteComment: (PostComment) -> Unit,
     onOpenRelated: (CommunityPost) -> Unit,
     /** 目录面板开着没有（[PostTocSheet]）：入口在顶栏「更多」里，开关状态由 `PostsScreen` 持有。 */
     tocOpen: Boolean = false,
@@ -4854,6 +4874,10 @@ private fun PostThreadPane(
                                         // 举报面板的开关在这一层（卡片 item 会被回收），
                                         // 楼层号用同一个 `index + 2`。
                                         onReport = { reportTarget = FloorReportTarget(comment, index + 2) },
+                                        // 删除：只有这一层是作者本人发的才给入口。
+                                        onDelete = if (authorId.isNotBlank() && comment.authorId == authorId) {
+                                            { onDeleteComment(comment) }
+                                        } else null,
                                     )
                                 }
                             },
@@ -4885,12 +4909,6 @@ private fun PostThreadPane(
                         items(related, key = { "rel-${it.id}" }) { rel ->
                             RelatedPostRow(post = rel, onClick = { onOpenRelated(rel) })
                         }
-                    }
-
-                    item(key = "thread-foot") {
-                        PostNote(
-                            text = "正文支持 Markdown（标题、列表、引用、代码块）。",
-                        )
                     }
                 }
 
@@ -5948,6 +5966,11 @@ private fun FloorMoreMenu(
      * 当场糊掉；而且下拉菜单的遮罩还在吃点击。
      */
     onReport: () -> Unit,
+    /**
+     * 「删除」：只有作者本人的回帖才传（null 时这一项不画）。删除是破坏性动作，照
+     * [DetailMoreMenu] 的惯例放在菜单末尾、红色、单独一条分隔线。
+     */
+    onDelete: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     var menuOpen by remember { mutableStateOf(false) }
@@ -6032,6 +6055,20 @@ private fun FloorMoreMenu(
                     onClick = {
                         menuOpen = false
                         onOnlyThisAuthor()
+                    },
+                )
+            }
+            // 删除：只有作者本人的回帖才有（onDelete 非 null）。放在举报上面，同为红色、单独分隔。
+            if (onDelete != null) {
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+                MenuRow(
+                    icon = Icons.Rounded.Delete,
+                    label = "删除",
+                    tint = scheme.error,
+                    enabled = true,
+                    onClick = {
+                        menuOpen = false
+                        onDelete()
                     },
                 )
             }

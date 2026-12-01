@@ -382,6 +382,23 @@ class PostStore(private val rpc: CommunityRpc) {
     }
 
     /**
+     * 删一条回帖：只有作者本人能删（后端按身份码判断）。成功 true，其余 false，理由在 [lastError]。
+     */
+    suspend fun deleteComment(id: Long): Boolean {
+        lastError = null
+        if (id <= 0L) return false
+        val proof = rpc.token()
+        val payload = buildJsonObject {
+            put("p_id", id)
+            if (proof.isNotEmpty()) put("p_token", proof)
+        }.toString()
+        val text = rpc.post("post_comment_delete", payload) ?: return false
+        val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
+        answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
+        return answer["ok"]?.jsonPrimitive?.booleanOrNull == true
+    }
+
+    /**
      * 改一帖：只有作者本人能改，成功 true，其余 false，理由在 [lastError]。
      *
      * 与 [add] 的差别：署名可以改（[author] 会写回 `author` 列），但**身份码不动** ——
