@@ -12,11 +12,11 @@ import io.github.samolego.canta.data.bloat.DEFAULT_LEVEL_FIXES_COMMITS_URL
 import io.github.samolego.canta.data.bloat.DEFAULT_LEVEL_FIXES_URL
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.AppNoteStore
-import io.github.samolego.canta.data.community.AvatarStore
 import io.github.samolego.canta.data.community.ChatMessageCache
 import io.github.samolego.canta.data.community.ChatMessageStore
 import io.github.samolego.canta.data.community.ConversationCache
 import io.github.samolego.canta.data.community.ConversationStore
+import io.github.samolego.canta.data.community.ImageStore
 import io.github.samolego.canta.data.community.PlanCache
 import io.github.samolego.canta.data.community.PlanSavedStore
 import io.github.samolego.canta.data.community.PostDraftStore
@@ -27,7 +27,9 @@ import io.github.samolego.canta.data.preset.CantaPresetStore
 import io.github.samolego.canta.data.rank.WeeklyRankRepository
 import io.github.samolego.canta.util.PackageTelemetry
 import io.github.samolego.canta.util.Telemetry
+import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.bindAvatarStore
+import io.github.samolego.canta.ui.screen.ChatImagePreviewCache
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -103,8 +105,14 @@ object StoredData {
     /** 最近几个会话的最后几条消息：点进会话时先画它（见 [ChatMessageStore]）。 */
     const val CHAT_MESSAGES = "chat_messages.json"
 
-    /** 头像落盘的那一份：冷启动先画照片、不等网络（见 [AvatarStore]）。 */
+    /** 头像落盘的那一份：冷启动先画照片、不等网络（见 [ImageStore]）。 */
     const val AVATARS = "avatars.json"
+
+    /** 聊天图片落盘的那一份：冷启动先画图片气泡、不等网络（见 [ImageStore]）。 */
+    const val CHAT_IMAGES = "chat_images.json"
+
+    /** 帖子/推荐图片落盘的那一份：冷启动先画正文图、不等网络（见 [ImageStore]）。 */
+    const val POST_IMAGES = "post_images.json"
 
     /** 帖子草稿：写在本机，发出去成功才删（见 [PostDraftStore]）。 */
     const val POST_DRAFTS = "post_drafts.json"
@@ -149,7 +157,16 @@ fun cantaAppDependencies(
     // 聊天页同理：最近几个会话的最后几条也落盘，点进去先有东西看。
     ChatMessageCache.bind(ChatMessageStore(storage(StoredData.CHAT_MESSAGES)))
     // 头像也落一份：个人头像/群头像都走同一套 URL→字节，冷启动先画照片再谈网络。
-    bindAvatarStore(AvatarStore(storage(StoredData.AVATARS)))
+    bindAvatarStore(ImageStore(storage(StoredData.AVATARS)))
+    // 聊天图片、帖子/推荐图片同理：同一次运行里翻页靠各自内存缓存，冷启动就靠这几份盘上的字节。
+    ChatImagePreviewCache.bind(ImageStore(storage(StoredData.CHAT_IMAGES), maxBase64Bytes = 8 * 1024 * 1024))
+    PostImageCache.bind(
+        ImageStore(
+            storage(StoredData.POST_IMAGES),
+            maxBase64Bytes = 12 * 1024 * 1024,
+            maxEntryBase64Bytes = 3 * 1024 * 1024,
+        ),
+    )
     // 各页面快照也落一份：不接这一步，冷启动时它们还是空的，进来又要等网络。
     ScreenCache.bind(storage(StoredData.SCREEN_CACHE))
     val telemetry = Telemetry(

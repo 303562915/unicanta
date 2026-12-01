@@ -168,6 +168,7 @@ private suspend fun warmImages(repository: SocialRepository, messages: List<Chat
             runCatching { bytes.decodeToImageBitmap() }.getOrNull()
         } ?: continue
         ChatImagePreviewCache.put(path, bitmap)
+        ChatImagePreviewCache.persist(path, bytes)
     }
 }
 

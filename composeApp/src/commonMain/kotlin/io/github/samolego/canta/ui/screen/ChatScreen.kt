@@ -111,6 +111,7 @@ import io.github.samolego.canta.data.community.Conversation
 import io.github.samolego.canta.data.community.ConversationCache
 import io.github.samolego.canta.data.community.ConversationDetail
 import io.github.samolego.canta.data.community.ConversationMember
+import io.github.samolego.canta.data.community.ImageStore
 import io.github.samolego.canta.data.community.LivePresence
 import io.github.samolego.canta.data.community.OfficialGroups
 import io.github.samolego.canta.data.community.PersonCard
@@ -250,9 +251,30 @@ internal object ChatImagePreviewCache {
     private const val Limit = 32
     private val images = linkedMapOf<String, ImageBitmap>()
 
-    fun get(path: String): ImageBitmap? = images[path]
+    /** 盘上那一份（见 [ImageStore]）；没接上就是 null，退回纯内存。 */
+    private var store: ImageStore? = null
 
-    fun put(path: String, image: ImageBitmap) {
+    /** 接上磁盘缓存。App 启动时调一次。 */
+    fun bind(store: ImageStore) {
+        this.store = store
+    }
+
+    /** 内存 → 盘：冷启动时内存是空的，从盘上把上次那份字节读出来解。 */
+    fun get(path: String): ImageBitmap? {
+        images[path]?.let { return it }
+        val bytes = store?.read(path) ?: return null
+        return runCatching { bytes.decodeToImageBitmap() }.getOrNull()?.also { putMemory(path, it) }
+    }
+
+    fun put(path: String, image: ImageBitmap) = putMemory(path, image)
+
+    /** 只落盘：下载回来的字节先存下，冷启动再解。 */
+    fun persist(path: String, bytes: ByteArray) {
+        if (path.isBlank() || bytes.isEmpty()) return
+        store?.write(path, bytes)
+    }
+
+    private fun putMemory(path: String, image: ImageBitmap) {
         images.remove(path)
         images[path] = image
         while (images.size > Limit) images.remove(images.keys.first())
@@ -3989,6 +4011,7 @@ private fun ChatImageBody(
             bitmap = decoded
             cache[objectPath] = decoded
             ChatImagePreviewCache.put(objectPath, decoded)
+            bytes?.let { ChatImagePreviewCache.persist(objectPath, it) }
         }
     }
 
@@ -4081,6 +4104,7 @@ private fun ChatImageViewer(
         } else {
             cache[path] = decoded
             ChatImagePreviewCache.put(path, decoded)
+            bytes?.let { ChatImagePreviewCache.persist(path, it) }
             failed = false
         }
     }
@@ -4099,6 +4123,7 @@ private fun ChatImageViewer(
                         runCatching { raw.decodeToImageBitmap() }.getOrNull()?.let { decoded ->
                             cache[path] = decoded
                             ChatImagePreviewCache.put(path, decoded)
+                            ChatImagePreviewCache.persist(path, raw)
                         }
                     }
                 }

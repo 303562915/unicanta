@@ -26,7 +26,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import io.github.samolego.canta.data.community.AiSender
-import io.github.samolego.canta.data.community.AvatarStore
+import io.github.samolego.canta.data.community.ImageStore
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
@@ -101,18 +101,18 @@ private object AvatarCache {
         watchers[url]?.toList()?.forEach { notify -> notify() }
     }
 
-    /** 盘上那一份（见 [AvatarStore]）；没接上就是 null，退回纯内存（等同旧行为）。 */
-    private var store: AvatarStore? = null
+    /** 盘上那一份（见 [ImageStore]）；没接上就是 null，退回纯内存（等同旧行为）。 */
+    private var store: ImageStore? = null
 
     /** 接上磁盘缓存。App 启动时调一次；之后再进来的页面冷启动也能先画照片。 */
-    fun bind(store: AvatarStore) {
+    fun bind(store: ImageStore) {
         this.store = store
     }
 
     /**
      * 内存 → 盘：冷启动时内存是空的，从盘上把上次那份字节读出来解。
      *
-     * 盘读是同步的（见 [AvatarStore.read]），为的是首帧就能画照片、不闪首字；那一层自己会懒读并
+     * 盘读是同步的（见 [ImageStore.read]），为的是首帧就能画照片、不闪首字；那一层自己会懒读并
      * 缓存整份 blob，所以这里的开销只在冷启动第一次访问时付一次。
      */
     fun read(url: String): ImageBitmap? {
@@ -198,13 +198,13 @@ internal fun cacheAvatar(url: String, bitmap: ImageBitmap) = AvatarCache.write(u
  * 头像字节已经到手（换头像/换群头像那次上传）：内存与盘一起更新。
  *
  * 覆盖式上传时直链不变，光更新内存的话冷启动仍会从盘上读到旧图；带上原图字节一起写，盘上这份
- * 也跟着换掉（见 [AvatarStore.write]）。
+ * 也跟着换掉（见 [ImageStore.write]）。
  */
 internal fun cacheAvatarBytes(url: String, bitmap: ImageBitmap, bytes: ByteArray) =
     AvatarCache.write(url, bitmap, bytes)
 
-/** 接上头像的磁盘缓存（见 [AvatarStore]）。App 启动时调一次。 */
-internal fun bindAvatarStore(store: AvatarStore) = AvatarCache.bind(store)
+/** 接上头像的磁盘缓存（见 [ImageStore]）。App 启动时调一次。 */
+internal fun bindAvatarStore(store: ImageStore) = AvatarCache.bind(store)
 
 /**
  * 下载并解码头像的那一半：一个 client、一次 GET、一次 decode。

@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.github.samolego.canta.data.community.ImageStore
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpTimeout
@@ -1012,6 +1013,14 @@ internal object PostImageCache {
 
     private val map = mutableMapOf<String, ImageBitmap>()
 
+    /** 盘上那一份（见 [ImageStore]）；没接上就是 null，退回纯内存。 */
+    private var store: ImageStore? = null
+
+    /** 接上磁盘缓存。App 启动时调一次。 */
+    fun bind(store: ImageStore) {
+        this.store = store
+    }
+
     private val client = HttpClient {
         install(HttpTimeout) { requestTimeoutMillis = 20_000 }
         // 正文图常被放在短链后面（`imgur.com/xxx` → 真实文件、CDN 跳转），这里必须跟随；
@@ -1026,20 +1035,34 @@ internal object PostImageCache {
     /**
      * 取字节并解码；任何一步失败都回答 null（调用点据此画「加载失败」）。
      *
-     * 解码放到 [Dispatchers.Default]：一张 1080×2000 的 PNG 解码在主线程上要几十毫秒，
-     * 一屏两张就能看出掉帧。
+     * 顺序：内存 → 盘（冷启动时内存空，盘上可能有上次那几张）→ 网络。解码放到 [Dispatchers.Default]：
+     * 一张 1080×2000 的 PNG 解码在主线程上要几十毫秒，一屏两张就能看出掉帧。盘读不进 [get]，因为
+     * [get] 是同步的、会被在组合里调用，大图在主线程解会卡帧。
      */
     suspend fun load(url: String): ImageBitmap? {
         map[url]?.let { return it }
         if (!url.startsWith("http://") && !url.startsWith("https://")) return null
+        store?.read(url)?.let { bytes ->
+            decode(bytes)?.let { return cache(url, it) }
+        }
         val bytes = runCatching {
             val response = client.get(url) { header(HttpHeaders.UserAgent, USER_AGENT) }
             if (!response.status.isSuccess()) null else response.body<ByteArray>()
         }.getOrNull() ?: return null
         if (bytes.isEmpty() || bytes.size > MAX_BYTES) return null
-        val bitmap = withContext(Dispatchers.Default) {
-            runCatching { bytes.decodeToImageBitmap() }.getOrNull()
-        } ?: return null
+        val bitmap = decode(bytes) ?: return null
+        cache(url, bitmap)
+        store?.write(url, bytes)
+        return bitmap
+    }
+
+    /** 字节 → 位图，解码在后台线程；失败回 null。 */
+    private suspend fun decode(bytes: ByteArray): ImageBitmap? = withContext(Dispatchers.Default) {
+        runCatching { bytes.decodeToImageBitmap() }.getOrNull()
+    }
+
+    /** 写进内存表（满了整表丢弃），返回同一张，方便 `return cache(...)`。 */
+    private fun cache(url: String, bitmap: ImageBitmap): ImageBitmap {
         if (map.size >= CACHE_ENTRIES) map.clear()
         map[url] = bitmap
         return bitmap
