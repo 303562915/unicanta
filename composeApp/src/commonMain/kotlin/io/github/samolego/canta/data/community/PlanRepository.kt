@@ -831,8 +831,13 @@ class PlanRepository(
     private val functionMissing: Boolean
         get() = lastError?.let { it.contains("PGRST202") || it.contains("Could not find the function") } == true
 
-    /** Verified plans for [profile], most liked first; empty on any failure. */
-    suspend fun plansFor(profile: DeviceProfile?): List<CommunityPlan> {
+    /** Verified plans for [profile], most liked first; empty on any failure.
+     *
+     *  [fresh] = true 跳过 GitHub 快照，直接问后端：上传 / 编辑 / 删除之后的那一次重读要
+     *  立刻反映自己刚做的改动，而快照是 `db-backup.yml` 15–60 分钟才更新一份，等它等于
+     *  用户刚传的方案半天不出现、刚删的半天还挂着。
+     */
+    suspend fun plansFor(profile: DeviceProfile?, fresh: Boolean = false): List<CommunityPlan> {
         profile ?: return emptyList()
 
         // **先在 GitHub 快照里本地筛**，筛不出来才问后端。方向与 [plansAll] 同一个理由：
@@ -843,7 +848,7 @@ class PlanRepository(
         // 尺子与后端那句 `where model = ... and rom = ... and rom_version = ...` 对齐：
         // 型号、ROM、主版本三项相同即算。**不能**加上 romBuild 做硬过滤 ——
         // 那会让刚打了一个点更新的人看到空页面（后端也只是把它排前面，不排除）。
-        val snapshot = offlinePlans()
+        val snapshot = if (fresh) emptyList() else offlinePlans()
         if (snapshot.isNotEmpty()) {
             val mine = snapshot.filter { plan ->
                 // 型号必须相符：这是唯一真实的「这台机器」标识。

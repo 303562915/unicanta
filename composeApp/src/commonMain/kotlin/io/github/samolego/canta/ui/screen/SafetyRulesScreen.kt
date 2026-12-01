@@ -1105,7 +1105,7 @@ fun SafetyRulesScreen(
                         // 否则下面那句 plansFor(target) 会把屏幕上的名单换成自己的，标题却还写着
                         // 别人的机型。切范围本身会触发一次本机列表的重新读取。
                         if (resolvedScope == PlanScope.ThisPhone) {
-                            val refreshed = repo.plansFor(target).withoutDuplicates()
+                            val refreshed = repo.plansFor(target, fresh = true).withoutDuplicates()
                             plans = refreshed
                             if (refreshed.isNotEmpty()) persistPlans(refreshed)
                         } else {
@@ -1138,7 +1138,7 @@ fun SafetyRulesScreen(
                             // model's, and reloading this phone's instead would silently narrow it.
                             val refreshed = when (val current = resolvedScope) {
                                 PlanScope.All -> repo.plansAll()
-                                PlanScope.ThisPhone -> profile?.let { repo.plansFor(it) }
+                                PlanScope.ThisPhone -> profile?.let { repo.plansFor(it, fresh = true) }
                                 is PlanScope.Other -> repo.plansForModel(
                                     brand = current.model.brand,
                                     model = current.model.model,
