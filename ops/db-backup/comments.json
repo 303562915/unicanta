@@ -264,6 +264,18 @@
   "target": "com.xiaomi.macro"
  },
  {
+  "author": "ㅤㅤ    ㅤ",
+  "author_id": "18307",
+  "body": "我也是",
+  "created_at": "2026-12-01T15:20:38.007005+00:00",
+  "device_model": "Redmi K40S",
+  "id": 1022,
+  "kind": "app",
+  "parent_id": 843,
+  "system_name": "HyperOS 1.0.15",
+  "target": "com.android.packageinstaller"
+ },
+ {
   "author": "Akiri15",
   "author_id": "11111",
   "body": "卸载后相册照片不能识图提取文字[城墙落泪]",
