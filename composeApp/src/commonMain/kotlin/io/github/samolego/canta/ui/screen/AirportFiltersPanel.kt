@@ -84,10 +84,6 @@ val AirportPriceBands = listOf(
     AirportPriceBand("≤5", 0.0, 5.0),
     AirportPriceBand("5–10", 5.0, 10.0),
     AirportPriceBand("10–20", 10.0, 20.0),
-    AirportPriceBand("20–50", 20.0, 50.0),
-    AirportPriceBand("50–100", 50.0, 100.0),
-    AirportPriceBand("100–200", 100.0, 200.0),
-    AirportPriceBand("200+", 200.0, null),
 )
 
 /**
