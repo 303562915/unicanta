@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.filter_any
+import io.github.samolego.canta.generated.resources.filter_category
 import io.github.samolego.canta.generated.resources.only_system
 import io.github.samolego.canta.generated.resources.only_user
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -250,7 +251,8 @@ private fun FilterMenu(
 
         HorizontalDivider()
 
-        // 3) 分类：默认展开，点一下展开/收起。
+        // 3) 分类：默认展开，点一下展开/收起。标题固定是「分类」，不重复当前选中的那一项
+        // （「全部」已经作为列表第一项摆出来了，再写一遍就是重复）。
         DropdownMenuItem(
             text = {
                 Row(
@@ -259,7 +261,7 @@ private fun FilterMenu(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = stringResource(selected.label),
+                        text = stringResource(Res.string.filter_category),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Icon(

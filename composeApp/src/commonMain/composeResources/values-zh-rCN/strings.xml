@@ -66,6 +66,7 @@
     <string name="badge_system_name">系统应用</string>
     <string name="badge_system_description">系统应用是随设备预装的应用。</string>
     <string name="filter_any">全部</string>
+    <string name="filter_category">分类</string>
     <string name="filter_user">用户应用</string>
     <string name="filter_unclassified">未分类</string>
     <string name="filter_disabled">已停用</string>

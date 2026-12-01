@@ -70,6 +70,7 @@
     <string name="badge_system_name">System</string>
     <string name="badge_system_description">System apps are apps that come pre-installed with your device.</string>
     <string name="filter_any">Any</string>
+    <string name="filter_category">Category</string>
     <string name="filter_user">User</string>
     <string name="filter_unclassified">Unclassified</string>
     <string name="filter_disabled">Disabled</string>
