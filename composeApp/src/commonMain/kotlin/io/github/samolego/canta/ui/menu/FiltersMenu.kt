@@ -2,23 +2,27 @@ package io.github.samolego.canta.ui.menu
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.ArrowDropUp
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Checkbox
@@ -40,11 +44,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.filter_any
-import io.github.samolego.canta.generated.resources.filter_category
 import io.github.samolego.canta.generated.resources.only_system
 import io.github.samolego.canta.generated.resources.only_user
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -187,10 +192,11 @@ fun FilterToggleButton(
 }
 
 /**
- * 筛选菜单：**上面两个勾选框（仅显示系统应用 / 仅显示用户应用），下面是分类列表，默认展开**。
+ * 筛选菜单：**上面两个勾选框（仅显示系统应用 / 仅显示用户应用），下面是分类 chips**。
  *
- * 保留原版 Canta 的顺序：先决定"看哪些应用"，再决定"看哪一类"。分类列表默认展开，
- * 省掉"先点分类再展开"这一步；仍点那个标题可以把列表收起来。
+ * 分类不再是一列竖向的列表，改成横向一排 chips（优先一行、可滑动），最前面一个「展开」，
+ * 点一下铺成多行把「全部 / 未分类 / 推荐卸载 / 进阶 / 专家 / 不安全」全摆出来——样式与推荐页
+ * 的分类栏一致。选分类仍会自动取消两个勾选框，反之亦然（见 [FilterToggleButton] 的说明）。
  */
 @Composable
 private fun FilterMenu(
@@ -203,14 +209,10 @@ private fun FilterMenu(
     onPick: (Filter) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // 每次重新打开菜单都从"分类展开"开始，把「全部 / 用户应用 / …」直接摆在眼前。
-    var categoriesOpen by remember(expanded) { mutableStateOf(true) }
-    val scheme = MaterialTheme.colorScheme
-
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        modifier = Modifier.width(220.dp),
+        modifier = Modifier.width(280.dp),
     ) {
         // 1) 勾选框：只看系统应用。
         DropdownMenuItem(
@@ -251,59 +253,119 @@ private fun FilterMenu(
 
         HorizontalDivider()
 
-        // 3) 分类：默认展开，点一下展开/收起。标题固定是「分类」，不重复当前选中的那一项
-        // （「全部」已经作为列表第一项摆出来了，再写一遍就是重复）。
-        DropdownMenuItem(
-            text = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.filter_category),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Icon(
-                        imageVector = if (categoriesOpen) Icons.Default.ArrowDropUp else Icons.Default.ArrowDropDown,
-                        contentDescription = null,
-                        tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            },
-            onClick = { categoriesOpen = !categoriesOpen },
+        // 3) 分类：横向一排 chips（优先一行，可滑动），最前面是「展开」，铺开后像推荐页那样多行全显。
+        FilterCategoryRail(
+            selected = selected,
+            // 「全部」只在没勾「只看系统 / 只看用户」时才算选中。
+            anyActive = !(onlySystem || onlyUser),
+            onPick = onPick,
         )
+    }
+}
 
-        if (categoriesOpen) {
-            Filter.availableFilters.forEach { option ->
-                // 勾着「只看系统 / 只看用户」时，分类里的「全部」不算选中——此刻看的不是全部。
-                val isSelected = option == selected && !(option == Filter.any && (onlySystem || onlyUser))
-                DropdownMenuItem(
-                    text = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
-                        ) {
-                            Text(
-                                text = stringResource(option.label),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (isSelected) scheme.primary else scheme.onSurface,
-                            )
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = scheme.primary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                    },
+/**
+ * 分类 chips：横向一排（优先一行、可滑动）+ 最前面「展开」，展开后铺成多行。
+ * 样式照搬推荐页的 [CategoryRail]（同一套 chip 圆角、配色与「展开/收起」控件）。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FilterCategoryRail(
+    selected: Filter,
+    /** 「全部」这一刻算不算选中：没勾「只看系统 / 只看用户」时才为 true。 */
+    anyActive: Boolean,
+    onPick: (Filter) -> Unit,
+) {
+    val filters = Filter.availableFilters
+    var expanded by remember { mutableStateOf(false) }
+
+    if (expanded) {
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            FilterCategoryToggle(expanded = true, onClick = { expanded = false })
+            for (option in filters) {
+                FilterCategoryChip(
+                    label = stringResource(option.label),
+                    selected = option == selected && !(option == Filter.any && !anyActive),
                     onClick = { onPick(option) },
                 )
             }
         }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilterCategoryToggle(expanded = false, onClick = { expanded = true })
+            for (option in filters) {
+                FilterCategoryChip(
+                    label = stringResource(option.label),
+                    selected = option == selected && !(option == Filter.any && !anyActive),
+                    onClick = { onPick(option) },
+                )
+            }
+        }
+    }
+}
+
+/** 分类栏最前面的「展开 / 收起」控件，样式与推荐页一致（secondaryContainer 底 + 小箭头）。 */
+@Composable
+private fun FilterCategoryToggle(expanded: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(percent = 50))
+            .background(scheme.secondaryContainer)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (expanded) "收起" else "展开",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSecondaryContainer,
+            maxLines = 1,
+        )
+        Spacer(modifier = Modifier.width(2.dp))
+        Text(
+            text = if (expanded) "▴" else "▾",
+            fontSize = 9.sp,
+            color = scheme.onSecondaryContainer,
+        )
+    }
+}
+
+/** 一个分类 chip，样式与推荐页一致（选中 primary 底，未选中 raised 底）。 */
+@Composable
+private fun FilterCategoryChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(percent = 50))
+            .background(if (selected) scheme.primary else FlSurfaceLevel.Page.raised.colorOf(scheme))
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) scheme.onPrimary else scheme.onSurface,
+            maxLines = 1,
+        )
     }
 }

@@ -575,7 +575,6 @@
     <string name="recommend_by">作者 %1$s</string>
     <string name="recommend_open">在浏览器里打开 %1$s</string>
     <string name="recommend_empty">推荐列表暂时是空的。</string>
-    <string name="recommend_footer">上面全是开源免费的项目。哪个在你手机里留下了，就去给作者点个 star。</string>
     <string name="recommend_cat_system">系统与性能</string>
     <string name="recommend_cat_store">商店与更新</string>
     <string name="recommend_cat_privacy">隐私与安全</string>

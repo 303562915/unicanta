@@ -638,7 +638,6 @@
     <string name="recommend_by">by %1$s</string>
     <string name="recommend_open">Open %1$s in the browser</string>
     <string name="recommend_empty">The recommendation list is empty right now.</string>
-    <string name="recommend_footer">Everything above is open source and free. If one of them earns its place on your phone, give the author a star.</string>
     <string name="recommend_cat_system">System and performance</string>
     <string name="recommend_cat_store">Stores and updates</string>
     <string name="recommend_cat_privacy">Privacy and security</string>

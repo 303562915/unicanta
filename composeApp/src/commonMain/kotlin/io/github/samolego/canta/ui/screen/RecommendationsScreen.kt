@@ -116,7 +116,6 @@ import io.github.samolego.canta.generated.resources.recommend_cat_video
 import io.github.samolego.canta.generated.resources.recommend_cat_vpn
 import io.github.samolego.canta.generated.resources.recommend_details
 import io.github.samolego.canta.generated.resources.recommend_empty
-import io.github.samolego.canta.generated.resources.recommend_footer
 import io.github.samolego.canta.generated.resources.recommend_switch_grid
 import io.github.samolego.canta.generated.resources.recommend_switch_list
 import io.github.samolego.canta.generated.resources.recommend_tab_list
@@ -666,9 +665,6 @@ fun RecommendationsScreen(
                         gridItems(found, key = { "hit-${it.id}" }) { app ->
                             AppGridCell(app = app, onClick = { openDetails(app) })
                         }
-                        item(key = "footer", span = { GridItemSpan(maxLineSpan) }) {
-                            FooterNote(found.size)
-                        }
                     } else {
                         groups.forEach { (category, apps) ->
                             // 上面那颗分类 chip 已经写着"现在看的是哪一类"，这里只在「全部」时
@@ -681,10 +677,6 @@ fun RecommendationsScreen(
                             gridItems(apps, key = { it.id }) { app ->
                                 AppGridCell(app = app, onClick = { openDetails(app) })
                             }
-                        }
-
-                        item(key = "footer", span = { GridItemSpan(maxLineSpan) }) {
-                            FooterNote(loaded.apps.size)
                         }
                     }
                 }
@@ -713,7 +705,6 @@ fun RecommendationsScreen(
                         items(found, key = { "hit-${it.id}" }) { app ->
                             RecommendationCard(app = app, onClick = { openDetails(app) })
                         }
-                        item(key = "footer") { FooterNote(found.size, inset = 16.dp) }
                     } else {
                         groups.forEach { (category, apps) ->
                             // 同上一处：选着某一类时不再重复画它的标题，「全部」时才分组。
@@ -726,8 +717,6 @@ fun RecommendationsScreen(
                                 RecommendationCard(app = app, onClick = { openDetails(app) })
                             }
                         }
-
-                        item(key = "footer") { FooterNote(loaded.apps.size, inset = 16.dp) }
                     }
                 }
             }
@@ -1618,18 +1607,6 @@ private fun EmptyNote() {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth().padding(24.dp),
-    )
-}
-
-/** Closes the page: where the list comes from, and how many entries it holds. */
-@Composable
-private fun FooterNote(count: Int, inset: Dp = 6.dp) {
-    if (count == 0) return
-    Text(
-        text = stringResource(Res.string.recommend_footer),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(start = inset, end = inset, top = 14.dp, bottom = 8.dp),
     )
 }
 
