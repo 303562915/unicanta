@@ -20,8 +20,9 @@ object AudioWhitelist {
     /**
      * 「这台机器有没有这套配置」的一次性判定：不列包、不读属性，只找文件。
      *
-     * 单独一条轻量脚本，是因为工具页要在**渲染入口那一行之前**知道答案——把整个
-     * [RESOURCE_PATH] 跑一遍只为问一句有没有，代价是几百行 `pm list packages`。
+     * 认两类文件：trackefx 名单（场景开关那条路）或 audio_lowpower_app_list.xml（低功耗外放清单，
+     * K90 Pro Max 这条路）——有任一就算有方案。单独一条轻量脚本，是因为工具页要在**渲染入口
+     * 那一行之前**知道答案——把整个 [RESOURCE_PATH] 跑一遍只为问一句有没有，代价是几百行 `pm list packages`。
      */
     const val PROBE_PATH = "files/audio_whitelist_probe.sh"
 
