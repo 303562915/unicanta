@@ -420,8 +420,8 @@
   "url": "https://github.com/AdAway/AdAway"
  },
  {
-  "agree": 45,
-  "applied": false,
+  "agree": 46,
+  "applied": true,
   "author": "开发者",
   "author_id": "10003",
   "category": "tools",
