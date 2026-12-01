@@ -241,8 +241,8 @@ fun ScopeActionIcons(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onToggleDescriptions != null) {
-            // 常驻而不是藏在搜索框里：它是一条全局规则（应用页顶栏的搜索同样吃它），
-            // 藏进搜索框就变成"只有打开了搜索的人才找得到"。
+            // 常驻而不是藏在搜索框里：它管的是这一页的包搜索，藏进搜索框就变成"只有打开了
+            // 搜索的人才找得到"。应用页顶栏的搜索不用这个开关，那边一直认介绍。
             IconButton(onClick = onToggleDescriptions, modifier = Modifier.size(34.dp)) {
                 // 汉字加一圈描边：关着是空心圆环，点亮变成实心圆——和页面其它胶囊同一套语言。
                 Box(

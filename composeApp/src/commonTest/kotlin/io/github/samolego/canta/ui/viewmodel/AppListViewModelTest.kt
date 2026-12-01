@@ -28,6 +28,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppListViewModelTest {
@@ -105,6 +106,30 @@ class AppListViewModelTest {
             viewModel.apps.associate { it.packageName to it.badgeInfo },
         )
         assertEquals("Ads", viewModel.apps.first { it.packageName == "com.a" }.description)
+    }
+
+    /** 搜索要认介绍里那几个字：用户记得住"干什么用"，记不住包名。 */
+    @Test
+    fun searchingFindsAnAppByItsDescription() = runVmTest {
+        val bloatList = """{"com.a": {"description": "显示广告，可以删掉", "removal": "Recommended"}}"""
+        val viewModel = AppListViewModel(handler, offlineBloatRepository(bloatList))
+        viewModel.loadApps().join()
+
+        viewModel.searchQuery = "广告"
+
+        assertEquals(listOf("com.a"), viewModel.appList.map { it.packageName })
+    }
+
+    /** 搜索是找一个具体的东西，不该被「只看系统应用」静默挡住。 */
+    @Test
+    fun searchingIsNotHiddenByTheSystemOnlySwitch() = runVmTest {
+        val viewModel = viewModel()
+        viewModel.loadApps().join()
+        assertTrue(viewModel.appList.isEmpty(), "默认只看系统应用，而 fake 里的包都是用户应用")
+
+        viewModel.searchQuery = "com.a"
+
+        assertEquals(listOf("com.a"), viewModel.appList.map { it.packageName })
     }
 
     @Test

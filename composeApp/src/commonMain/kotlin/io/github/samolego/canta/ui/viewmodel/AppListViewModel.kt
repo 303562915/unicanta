@@ -228,15 +228,30 @@ class AppListViewModel(
 
     /**
      * The apps matching the search query, the category filter and the system switch.
+     *
+     * 搜索命中三样东西：应用名、包名，以及详情页那段介绍（名单 + 社区修正之后那一份）。
+     * 名字和包名是"我知道我要哪个包"，介绍是"我记得它干过什么"——只认前两样时，用户拿着
+     * 介绍里的字去搜，得到的是一张空列表，读起来就是"搜不到"。
+     *
+     * 有搜索词时**不再受分类和「只看系统应用」限制**：那些是浏览时的筛法，搜索是找一个具体的
+     * 东西。叠加起来的话，搜一个正好被分类挡住的包，界面只会说"没有这个包"，而它其实就在
+     * 列表里（同一个文件里的 `no_apps_found` 分支）。
      */
     val appList by derivedStateOf {
-        sortedList
-            .filter {
-                it.name.contains(searchQuery, true) ||
-                    it.packageName.contains(searchQuery, true)
-            }
-            .filter { it.isSystemApp || !onlySystem }
+        val needle = searchQuery.trim()
+        if (needle.isEmpty()) {
+            sortedList.filter { it.isSystemApp || !onlySystem }
+        } else {
+            _apps.filter { it.matchesSearch(needle) }
+                .sortedWith(compareBy { it.name.lowercase() })
+        }
     }
+
+    /** 搜索命中：应用名、包名，或这段介绍里出现的那几个字。 */
+    private fun AppInfo.matchesSearch(needle: String): Boolean =
+        name.contains(needle, ignoreCase = true) ||
+            packageName.contains(needle, ignoreCase = true) ||
+            description?.contains(needle, ignoreCase = true) == true
 
     private var loadJob: Job? = null
 

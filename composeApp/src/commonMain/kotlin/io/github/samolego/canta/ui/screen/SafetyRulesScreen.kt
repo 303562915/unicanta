@@ -850,8 +850,9 @@ fun SafetyRulesScreen(
                             verticalPadding = 4.dp,
                             modifier = Modifier.weight(1f),
                         )
-                        // 「搜索也认应用介绍」：常驻在这儿，因为它是一条全局规则（应用页顶栏的
-                        // 搜索同样吃它），藏进搜索框就变成"只有打开了搜索的人才找得到"。
+                        // 「搜索也认应用介绍」：常驻在这儿，因为它是一条规则（这一页的包搜索吃它），
+                        // 藏进搜索框就变成"只有打开了搜索的人才找得到"。应用页顶栏的搜索不受它管，
+                        // 那边一直认介绍（见 `AppListViewModel.appList`）。
                         ScopeActionIcons(
                             searching = searchPackages,
                             onSearch = {
