@@ -1553,9 +1553,15 @@ private fun CantaNavigation(
                 )
             }
             composable(route = Screen.DeletionList.route) {
+                // 同步云端要带身份：异步读，读到之前 owner 空，开关点下去后端会拒，再点一下就有。
+                var deletionIdentity by remember { mutableStateOf(Identity("")) }
+                LaunchedEffect(Unit) { deletionIdentity = DeviceIdentity.current(deps.settings) }
                 DeletionListScreen(
                     deletionList = deps.deletionList,
                     platform = platform,
+                    repository = communityRepository,
+                    owner = deletionIdentity.owner,
+                    token = deletionIdentity.token,
                     onNavigateBack = { navController.navigateUp() },
                     // 恢复走「未安装 / 冻结」页那同一条路：一个包装回来是 REINSTALL，冻回去的启用是 ENABLE。
                     onRestore = { packageName, kind ->

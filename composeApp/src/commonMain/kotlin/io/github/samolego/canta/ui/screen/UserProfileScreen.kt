@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.data.cache.ScreenCache
 import kotlinx.serialization.Serializable
 import io.github.samolego.canta.data.community.CommunityPlan
+import io.github.samolego.canta.data.community.DeletionRecord
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.PlanSavedStore
 import io.github.samolego.canta.data.community.SocialRepository
@@ -181,6 +182,8 @@ fun UserProfileScreen(
     var profile by remember(owner, viewer) { mutableStateOf(cached?.profile) }
     var plans by remember(owner, viewer) { mutableStateOf(cached?.plans.orEmpty()) }
     var following by remember(owner, viewer) { mutableStateOf(cached?.following ?: false) }
+    /** 同步到云端的卸载记录；null = 没同步、或这份不可见（本人能看自己的私密，别人只看公开）。 */
+    var deletion by remember(owner, viewer) { mutableStateOf<DeletionRecord?>(null) }
     var busy by remember(owner, viewer) { mutableStateOf(false) }
     // 名片分享：点开时弹会话选择，选完由对话框自己调接口。
     var sharing by remember(owner, viewer) { mutableStateOf(false) }
@@ -248,6 +251,11 @@ fun UserProfileScreen(
             else -> null
         }
         loading = false
+    }
+
+    // 同步到云端的卸载记录：`deletionGet` 内部带本机凭据，本人读得到自己的私密，别人只读到公开。
+    LaunchedEffect(owner) {
+        deletion = repository.deletionGet(owner)
     }
 
     val shown = profile
@@ -380,6 +388,66 @@ fun UserProfileScreen(
                             )
                         }
                         Spacer(Modifier.height(2.dp))
+                    }
+                }
+
+                // 同步到云端的卸载记录：本人能看自己的（公开或私密），别人只看公开的。
+                if (deletion != null) {
+                    item(key = "deletion-record", span = { GridItemSpan(maxLineSpan) }) {
+                        val record = deletion!!
+                        var expanded by remember(owner) { mutableStateOf(false) }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(scheme.surface)
+                                .padding(14.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "卸载记录",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = scheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = record.counts,
+                                    fontSize = 11.sp,
+                                    color = scheme.onSurfaceVariant,
+                                )
+                            }
+                            Text(
+                                text = "同步到云端 · ${record.updatedAt.take(10)}",
+                                fontSize = 10.sp,
+                                color = scheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = if (expanded) "收起名单" else "查看名单",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { expanded = !expanded }
+                                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                            )
+                            if (expanded) {
+                                Spacer(Modifier.height(8.dp))
+                                if (record.uninstall.isNotEmpty()) {
+                                    Text("卸载（${record.uninstall.size}）", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+                                    Text(record.uninstall.joinToString("、"), fontSize = 11.sp, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+                                }
+                                if (record.frozen.isNotEmpty()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text("冻结（${record.frozen.size}）", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+                                    Text(record.frozen.joinToString("、"), fontSize = 11.sp, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+                                }
+                            }
+                        }
                     }
                 }
 

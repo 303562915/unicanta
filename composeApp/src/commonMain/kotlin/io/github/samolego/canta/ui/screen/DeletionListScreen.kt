@@ -47,11 +47,13 @@ import io.github.samolego.canta.data.app.DeletionSnapshot
 import io.github.samolego.canta.data.app.ImportedBackup
 import io.github.samolego.canta.data.history.OperationKind
 import io.github.samolego.canta.data.history.RestoreMode
+import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.ui.component.AppCardCorner
 import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.CheckboxRow
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlBarButton
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -93,6 +95,12 @@ fun DeletionListScreen(
      * [RestoreMode.REMOVED] 按记录恢复，[RestoreMode.ALL] 不看记录、一键恢复全部已卸载的包。
      */
     onExportRestoreScript: (RestoreMode) -> Unit = {},
+    /** 同步云端用：读写云端那份卸载记录、带身份凭据。null = 没接（测试/网页版），开关不显示。 */
+    repository: PlanRepository? = null,
+    /** 这台手机的身份证号；[repository.deletionSync] 用它证明"是我本人在同步"。 */
+    owner: String = "",
+    /** 身份证号对应的凭据；空串时后端拒绝写，开关点下去会提示失败。 */
+    token: String = "",
 ) {
     val backups by deletionList.backups.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -110,12 +118,41 @@ fun DeletionListScreen(
     var lastExport by remember { mutableStateOf<DeletionBackupExport?>(null) }
     var snapshotSize by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
+    /** 云端那份现在是公开还是私密（开关的初始值）。 */
+    var synced by remember { mutableStateOf(false) }
+    /** 正在同步云端（开关点了之后等后端回话那一下）。 */
+    var syncing by remember { mutableStateOf(false) }
     /** 「恢复脚本」那张小窗开着没有：它问的是导哪一份（按记录 / 全部）。 */
     var restoreDialogShown by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         deletionList.ensureReady()
         runCatching { currentSnapshot() }.getOrNull()?.let { snapshotSize = it.total }
+    }
+    // 进页读一次云端状态：本人能读到自己那份私密的，所以这里不区分公开/私密，只为对齐开关。
+    LaunchedEffect(owner) {
+        repository?.deletionGet(owner)?.let { synced = it.isPublic }
+    }
+
+    val toggleSync: (Boolean) -> Unit = { enabled ->
+        scope.launch {
+            syncing = true
+            val snapshot = runCatching { currentSnapshot() }.getOrNull() ?: DeletionSnapshot()
+            val ok = repository?.deletionSync(
+                owner = owner,
+                token = token,
+                uninstall = snapshot.uninstall.map { it.packageName },
+                frozen = snapshot.frozen.map { it.packageName },
+                isPublic = enabled,
+            ) == true
+            if (ok) {
+                synced = enabled
+                platform.showMessage(if (enabled) "已同步到云端，别人能在你的主页看到" else "已设为私密")
+            } else {
+                platform.showMessage("没同步上：${repository?.lastError ?: "检查网络或身份后再试"}")
+            }
+            syncing = false
+        }
     }
 
     Scaffold(
@@ -184,6 +221,18 @@ fun DeletionListScreen(
                     }
                 },
             )
+
+            // 同步云端：把「此刻的卸载名单 + 冻结名单」同步成云端一份，默认关（私密）。开了之后
+            // 别人在主页能看到这份名单；标记（级别/后果/系统应用/可卸可停）由看的人那边现算。
+            if (repository != null) {
+                CheckboxRow(
+                    checked = synced,
+                    onCheckedChange = { if (!syncing) toggleSync(it) },
+                    label = if (synced) "已同步到云端（主页可见）" else "同步到云端（别人能看到我的卸载记录）",
+                    enabled = !syncing,
+                )
+                Spacer(Modifier.height(6.dp))
+            }
 
             Spacer(Modifier.height(14.dp))
             Text(

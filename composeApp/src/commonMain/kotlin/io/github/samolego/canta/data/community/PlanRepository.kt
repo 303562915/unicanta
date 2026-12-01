@@ -288,6 +288,21 @@ data class CommunityPlan(
     }
 }
 
+/**
+ * 一个人同步到云端的「卸载记录」：他当前卸掉的包 + 冻结的包。默认私密（[isPublic] false），
+ * 只有本人能看；开了公开之后别人才能在主页看到这份名单。
+ */
+data class DeletionRecord(
+    val owner: String = "",
+    val uninstall: List<String> = emptyList(),
+    val frozen: List<String> = emptyList(),
+    val isPublic: Boolean = false,
+    val updatedAt: String = "",
+) {
+    val total: Int get() = uninstall.size + frozen.size
+    val counts: String get() = "卸载 ${uninstall.size} · 冻结 ${frozen.size}"
+}
+
 /** Id of the local "test upload" row: never a server id, so it can be told apart. */
 const val TEST_PLAN_ID: Long = -1L
 
@@ -1355,6 +1370,53 @@ class PlanRepository(
         }.toString()
         return rpc("plan_set_note", body)
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
+    }
+
+    /**
+     * 同步这台手机**当前**的卸载名单 + 冻结名单到云端（upsert）。[isPublic] 决定别人能不能在主页
+     * 看到；关掉就是私密。返回后端是否接受（owner 与 token 对不上就 false）。
+     */
+    suspend fun deletionSync(
+        owner: String,
+        token: String,
+        uninstall: List<String>,
+        frozen: List<String>,
+        isPublic: Boolean,
+    ): Boolean {
+        if (owner.isEmpty() || token.isEmpty()) return false
+        val body = buildJsonObject {
+            put("p_owner", owner)
+            put("p_token", token)
+            putJsonArray("p_uninstall") { uninstall.forEach { add(it) } }
+            putJsonArray("p_frozen") { frozen.forEach { add(it) } }
+            put("p_is_public", isPublic)
+        }.toString()
+        return rpc("deletion_sync", body)
+            ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
+    }
+
+    /**
+     * 读某个人同步到云端的卸载记录。本人（带 token）能读到自己那份私密的；别人只能读到公开的。
+     * 没人同步过、或不可见时返回 null。
+     */
+    suspend fun deletionGet(owner: String): DeletionRecord? {
+        if (owner.isEmpty()) return null
+        val proof = callerToken()
+        val body = buildJsonObject {
+            put("p_owner", owner)
+            if (proof.isNotEmpty()) put("p_token", proof)
+        }.toString()
+        val text = rpc("deletion_get", body) ?: return null
+        return runCatching {
+            val o = json.parseToJsonElement(text).jsonArray.firstOrNull()?.jsonObject ?: return null
+            DeletionRecord(
+                owner = o["owner"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                uninstall = (o["uninstall"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
+                frozen = (o["frozen"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
+                isPublic = o["is_public"]?.jsonPrimitive?.booleanOrNull ?: false,
+                updatedAt = o["updated_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            )
+        }.getOrNull()
     }
 
     /**
