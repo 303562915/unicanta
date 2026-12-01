@@ -2,7 +2,6 @@ package io.github.samolego.canta.data.app
 
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.filter_any
-import io.github.samolego.canta.generated.resources.filter_disabled
 import io.github.samolego.canta.generated.resources.filter_unclassified
 import io.github.samolego.canta.generated.resources.filter_user
 import org.jetbrains.compose.resources.StringResource
@@ -30,20 +29,18 @@ class Filter(
         val unclassified =
             Filter(label = Res.string.filter_unclassified, shouldShow = { app -> app.badgeInfo == null })
 
-        /** 已经被停用（冻结）的应用。 */
-        val disabled = Filter(label = Res.string.filter_disabled, shouldShow = { app -> app.isDisabled })
-
         /**
-         * 所有可选的分类，按列表里出现的顺序：全部、用户应用、未分类、已停用，然后是四个危险级别。
+         * 所有可选的分类，按列表里出现的顺序：全部、用户应用、未分类，然后是四个危险级别。
          *
          * SYSTEM 不在里面：「系统应用」是筛选菜单最上面那个勾选框（`AppListViewModel.onlySystem`），
          * 和原版 Canta 一样。两个入口管同一件事只会让人拿不准该点哪个。
+         *
+         * 已停用也不在里面：它有自己的 tab（「已停用」那一页），菜单里再放一个等于重复入口。
          */
         val availableFilters: List<Filter> = buildList {
             add(any)
             add(user)
             add(unclassified)
-            add(disabled)
             AppBadgeInfo.entries
                 .filter { it != AppBadgeInfo.SYSTEM }
                 .forEach { entry ->

@@ -98,7 +98,7 @@ fun CantaTopBar(
                     }
                 },
             )
-            // 一个图标、四个状态循环：系统应用 → 全部应用 → 分类面板 → 选中分类 → 系统应用。
+            // 筛选按钮：图标反映当前筛法，点一下打开筛选菜单（勾选框 + 分类，默认展开）。
             FilterToggleButton(appListViewModel = appListViewModel, onPickFilter = onPickFilter)
             FlBarButton(
                 glyph = FlGlyphs.more,

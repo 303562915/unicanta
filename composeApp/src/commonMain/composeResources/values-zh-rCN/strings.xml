@@ -43,6 +43,7 @@
     <string name="uninstall">卸载</string>
     <string name="reinstall">重新安装</string>
     <string name="only_system">仅显示系统应用</string>
+    <string name="only_user">仅显示用户应用</string>
     <string name="filter_show_system">当前只显示系统应用，点一下显示全部</string>
     <string name="filter_show_all">当前显示全部，点一下只看系统应用</string>
     <string name="filter_pick_category">当前显示全部，点一下挑分类</string>

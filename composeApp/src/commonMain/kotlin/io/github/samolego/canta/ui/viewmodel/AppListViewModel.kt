@@ -158,6 +158,8 @@ class AppListViewModel(
     var searchQuery by mutableStateOf("")
     /** 只看系统应用。筛选菜单最上面那个勾选框，装上默认就勾着（与原版 Canta 一致）。 */
     var onlySystem by mutableStateOf(true)
+    /** 只看用户应用。筛选菜单第二个勾选框，与 [onlySystem] 互斥；两个都不勾 = 显示全部。 */
+    var onlyUser by mutableStateOf(false)
     var isLoading by mutableStateOf(false)
         private set
 
@@ -201,10 +203,10 @@ class AppListViewModel(
         private set
 
     /**
-     * 按分类筛（用户应用 / 未分类 / 已停用 / 四个危险级别）。默认 [Filter.any]（不按分类筛）。
+     * 按分类筛（用户应用 / 未分类 / 四个危险级别）。默认 [Filter.any]（不按分类筛）。
      *
-     * 和 [onlySystem] 是两个维度：前者按类别挑，后者按"是不是系统应用"挑。
-     * 两个都能生效，但**不允许叠加成空**：勾上「只看系统」时清掉分类（见筛选菜单），
+     * 和 [onlySystem] / [onlyUser] 是两个维度：前者按类别挑，后者按"是不是系统/用户应用"挑。
+     * 两个都能生效，但**不允许叠加成空**：勾上「只看系统/只看用户」时清掉分类（见筛选菜单），
      * 选分类时取消勾选。上一版这两件事各管各的，于是「只看系统 + 未分类」= 一条不显示，
      * 用户看到的就是"选了没反应"。
      */
@@ -240,7 +242,13 @@ class AppListViewModel(
     val appList by derivedStateOf {
         val needle = searchQuery.trim()
         if (needle.isEmpty()) {
-            sortedList.filter { it.isSystemApp || !onlySystem }
+            sortedList.filter {
+                when {
+                    onlySystem -> it.isSystemApp
+                    onlyUser -> !it.isSystemApp
+                    else -> true
+                }
+            }
         } else {
             _apps.filter { it.matchesSearch(needle) }
                 .sortedWith(compareBy { it.name.lowercase() })

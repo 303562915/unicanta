@@ -25,6 +25,7 @@
     <string name="uninstall">解除安裝</string>
     <string name="reinstall">重新安裝</string>
     <string name="only_system">僅系統</string>
+    <string name="only_user">僅用戶</string>
     <string name="filter_show_system">目前只顯示系統應用，點一下顯示全部</string>
     <string name="filter_show_all">目前顯示全部，點一下只看系統應用</string>
     <string name="filter_pick_category">目前顯示全部，點一下挑分類</string>
