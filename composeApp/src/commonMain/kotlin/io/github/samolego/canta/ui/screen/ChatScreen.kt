@@ -2012,6 +2012,8 @@ fun ChatScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 } else {
+                                    val canModerate = grouped && detail?.isOwner(owner) == true &&
+                                        message.sender != owner && message.sender.isNotEmpty()
                                     ChatBubble(
                                         // 图片要自己按 storage 路径去取字节，所以把仓库也递进去。
                                         repository = repository,
@@ -2030,8 +2032,7 @@ fun ChatScreen(
                                         // 群聊里别人的气泡要说清是谁：一对一的对方不用说，页面标题就是名字。
                                         showSender = grouped && message.sender != owner,
                                         // 群主视角：这一条是别人发的，管理员菜单才出现。
-                                        canModerate = grouped && detail?.isOwner(owner) == true &&
-                                            message.sender != owner && message.sender.isNotEmpty(),
+                                        canModerate = canModerate,
                                         senderDeviceLabel = detail?.members
                                             ?.firstOrNull { it.owner == message.sender }
                                             ?.deviceLabel
