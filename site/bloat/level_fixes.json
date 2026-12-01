@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 6,
-  "updated": "2026-11-30",
+  "version": 7,
+  "updated": "2026-12-01",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -28,6 +28,15 @@
       "notes": {
         "zh": "Accessibility Enhance：是 vivo 预装的系统级核心服务，没有界面、没有启动图标。它的作用是替其他 vivo 功能读取屏幕内容，并代替用户操作，本质上是一个「用无障碍能力读出整屏内容 + 计算坐标 + 合成点击的手势处理中台」。（iQOO 13 · Funtouch OS 16.0 · Android 16；社区上报 by #10802）",
         "en": "Accessibility Enhance：是 vivo 预装的系统级核心服务，没有界面、没有启动图标。它的作用是替其他 vivo 功能读取屏幕内容，并代替用户操作，本质上是一个「用无障碍能力读出整屏内容 + 计算坐标 + 合成点击的手势处理中台」。（iQOO 13 · Funtouch OS 16.0 · Android 16；社区上报 by #10802）"
+      }
+    },
+    "com.android.appsearch.aiseal.config": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.appsearch.aiseal.config：不知道有什么用，但是可以卸载，而且不卡米！（REDMI K80 Pro · HyperOS 4.0.3 · Android 17；社区上报 by #17253）",
+        "en": "com.android.appsearch.aiseal.config：不知道有什么用，但是可以卸载，而且不卡米！（REDMI K80 Pro · HyperOS 4.0.3 · Android 17；社区上报 by #17253）"
       }
     }
   }
