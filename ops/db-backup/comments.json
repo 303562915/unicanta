@@ -180,6 +180,18 @@
   "target": "com.google.android.marvin.talkback"
  },
  {
+  "author": "抛开事实不谈",
+  "author_id": "10214",
+  "body": "卸载之后小米 15 的平均功耗从 2.7～3.6 涨到了 4w 以上",
+  "created_at": "2026-12-01T14:13:16.07489+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 1015,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.android.adservices.api"
+ },
+ {
   "author": "Akiri15",
   "author_id": "11111",
   "body": "玩家视界可以白嫖会员，穷哥们留着吧[城墙落泪]",
