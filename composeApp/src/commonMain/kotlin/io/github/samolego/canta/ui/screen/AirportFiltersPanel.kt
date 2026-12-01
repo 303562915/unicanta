@@ -192,7 +192,7 @@ private fun FilterGroup(label: String, content: @Composable () -> Unit) {
 
 /** 一个可点的筛选胶囊。 */
 @Composable
-private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
+internal fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Text(
         text = text,

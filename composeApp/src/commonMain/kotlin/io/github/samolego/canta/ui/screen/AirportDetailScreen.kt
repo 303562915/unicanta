@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -403,6 +407,19 @@ fun AirportDetailScreen(
             ScreenTopBar(
                 title = entry?.name.orEmpty().ifBlank { stringResource(Res.string.airport_detail_title) },
                 onNavigateBack = onNavigateBack,
+                actions = {
+                    // 网址就在右上角：想看官网不用先翻到页面底部去找一颗按钮。
+                    val siteUrl = entry?.url.orEmpty()
+                    if (siteUrl.isNotBlank()) {
+                        IconButton(onClick = { platform.openUrl(siteUrl) }) {
+                            Icon(
+                                imageVector = Icons.Filled.OpenInNew,
+                                contentDescription = "打开网址",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                },
             )
         },
         bottomBar = {
@@ -805,18 +822,6 @@ fun AirportDetailScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = scheme.onSurfaceVariant,
                                 )
-                                if (loaded.url.isNotBlank()) {
-                                    Text(
-                                        text = stringResource(Res.string.airport_detail_open_site),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = scheme.onSurfaceVariant,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(percent = 50))
-                                            .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
-                                            .clickable(role = Role.Button) { platform.openUrl(loaded.url) }
-                                            .padding(horizontal = 9.dp, vertical = 3.dp),
-                                    )
-                                }
                             }
                         }
 

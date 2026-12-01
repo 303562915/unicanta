@@ -78,7 +78,6 @@ fun AirportHubScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     /** 榜单的筛选条件：右上角那颗按钮打开底部面板改它，切 tab 也还在。 */
     var filters by remember { mutableStateOf(AirportFilters()) }
-    var filterOpen by remember { mutableStateOf(false) }
     /** 右下角那颗按钮：「分享一个机场」/「发起众筹」。用递增计数把动作分别传给两个 tab。 */
     var rankComposerTick by remember { mutableIntStateOf(0) }
     var crowdComposerTick by remember { mutableIntStateOf(0) }
@@ -98,20 +97,6 @@ fun AirportHubScreen(
                 ScreenTopBar(
                     onNavigateBack = onNavigateBack,
                     title = "机场",
-                    actions = {
-                        // 右上角只留筛选（刷新改成下拉了）：点开从底下弹出条件面板。
-                        IconButton(onClick = { filterOpen = true }) {
-                            Icon(
-                                imageVector = Icons.Default.FilterList,
-                                contentDescription = "筛选",
-                                tint = if (filters.active) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
-                    },
                 )
                 FlSegmentedControl(
                     segments = listOf(
@@ -123,8 +108,8 @@ fun AirportHubScreen(
                     // 贴近顶栏：这一条默认上下各留 8dp，和上面的标题之间空出多余的一条缝。
                     verticalPadding = 0.dp,
                 )
-                // 分类标签：一颗标签就是一整套条件（超便宜 / 大流量 / 年付 / 按量）。
-                // 细调还在右上角那颗按钮里 —— 那里「排序」是第一组。
+                // 第一行：分类（一颗标签就是一整套条件）。
+                // 第二行：细调（排序 / 月价 / 周期），两行都能横向滑，不再有右上角那颗按钮、也没有弹层。
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -148,6 +133,37 @@ fun AirportHubScreen(
                                 .clickable(role = Role.Button) { filters = category.filters }
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                         )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(start = 12.dp, end = 12.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf("price" to "月价低", "votes" to "点赞多", "traffic" to "流量多")
+                        .forEach { (value, text) ->
+                            FilterChip(text = text, selected = filters.sort == value) {
+                                filters = filters.copy(sort = value)
+                            }
+                        }
+                    AirportPriceBands.forEachIndexed { index, band ->
+                        FilterChip(text = band.label, selected = filters.bandIndex == index) {
+                            filters = filters.copy(bandIndex = index)
+                        }
+                    }
+                    listOf(
+                        "all" to "不限期",
+                        "month" to "月付",
+                        "quarter" to "季付",
+                        "half" to "半年付",
+                        "year" to "年付",
+                        "once" to "按量",
+                    ).forEach { (value, text) ->
+                        FilterChip(text = text, selected = filters.period == value) {
+                            filters = filters.copy(period = value)
+                        }
                     }
                 }
             }
@@ -199,12 +215,5 @@ fun AirportHubScreen(
         }
     }
 
-    // 筛选面板：底部弹出，条件与榜单共用同一份状态。
-    if (filterOpen) {
-        AirportFiltersSheet(
-            filters = filters,
-            onChange = { filters = it },
-            onDismiss = { filterOpen = false },
-        )
-    }
+
 }

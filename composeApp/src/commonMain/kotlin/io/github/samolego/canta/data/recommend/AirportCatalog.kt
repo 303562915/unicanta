@@ -81,7 +81,7 @@ data class CatalogAirport(
 
     /** 一行小字里价格那一格：能折月价就写月价，不能就写原文 + 周期。 */
     val priceLabel: String
-        get() = cnyPerMonth?.let { "≈ ¥${money(it)} / 月" } ?: "¥${money(price)} · $periodLabel"
+        get() = cnyPerMonth?.let { "¥${money(it)} / 月" } ?: "¥${money(price)} · $periodLabel"
 
     /** 流量那一格；没标流量就不写。 */
     val trafficLabel: String

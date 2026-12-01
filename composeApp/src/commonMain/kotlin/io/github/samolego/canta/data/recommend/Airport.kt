@@ -95,9 +95,8 @@ data class CommunityAirport(
     /** 一行小字：类型 · 评分 · 票数，缺哪项就少哪项。 */
     val metaLine: String
         get() = listOfNotNull(
-            kindLabel,
+            // 类型（机场/自建）与票数都不进这一行了：右上角拇指就是票数，类型现在只有一种。
             starsText.ifEmpty { null }?.let { "$it · $ratingCount 人评分" },
-            if (votes > 0) "$agrees 认同 / $disagrees 不认同" else null,
         ).joinToString(" · ")
 
     /**

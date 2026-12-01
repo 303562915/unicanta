@@ -179,7 +179,8 @@ internal fun AirportRankTab(
             val key = normalizeName(airport.name)
             val price = priced[key]?.firstOrNull()
             if (price != null) seen += key
-            rows += RankEntry(community = airport, catalog = price)
+            // 没有价目 = 既没价格也没套餐：榜上只剩一行名字，解决不了就不占位置。
+            if (price != null) rows += RankEntry(community = airport, catalog = price)
         }
         catalog?.entries.orEmpty().forEach { price ->
             if (normalizeName(price.name) !in seen) {
