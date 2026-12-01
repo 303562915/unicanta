@@ -313,8 +313,12 @@ val ROM_BUILD_PROP_KEYS: List<String> = listOf(
     "ro.miui.ui.version.name",
     "ro.build.version.oneui",
     "ro.build.version.realmeui",
-    "ro.build.version.opporom",
+    // ColorOS 实机报的是 oplusrom 那个键（opporom 在 ColorOS 6 以后多半是空的，但个别机型
+    // 两个键都在、且值不同：一加 13 上 oplusrom="V16.0.10" 才是真实系统版本，opporom 报的是
+    // "V16.1.0"。这里必须和 deviceContextOf 的优先级一致（那里先 oplusrom 后 opporom），否则
+    // 家族判成 coloros、build 却读成 opporom 那个错的版本，方案里存的 build 就和手机对不上。
     "ro.build.version.oplusrom",
+    "ro.build.version.opporom",
     "ro.vivo.os.version",
     "ro.build.version.magic",
     "ro.build.version.emui",

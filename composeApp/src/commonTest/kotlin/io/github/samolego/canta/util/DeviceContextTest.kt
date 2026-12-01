@@ -106,6 +106,16 @@ class DeviceContextTest {
         // and 16.0.501, both major version 16, and the row has to keep the part that tells them apart.
         assertEquals("V16.0.3", romBuildOf(mapOf("ro.build.version.opporom" to "V16.0.3")))
         assertEquals("V16.0.501", romBuildOf(mapOf("ro.build.version.opporom" to "V16.0.501")))
+        // ColorOS 一加 13：两个键都在且值不同时，oplusrom 才是真实系统版本（opporom 报营销版本）。
+        assertEquals(
+            "V16.0.10",
+            romBuildOf(
+                mapOf(
+                    "ro.build.version.oplusrom" to "V16.0.10",
+                    "ro.build.version.opporom" to "V16.1.0",
+                ),
+            ),
+        )
         assertEquals("OS2.0.7.0.VNCCNXM", romBuildOf(mapOf("ro.mi.os.version.name" to "OS2.0.7.0.VNCCNXM")))
         assertEquals("", romBuildOf(mapOf("ro.rom.version" to "something else")))
         // HyperOS wins over the MIUI props it still carries, exactly like the family does.
