@@ -599,12 +599,28 @@ fun AirportDetailScreen(
                                         .padding(horizontal = 11.dp, vertical = 9.dp),
                                     verticalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
-                                    Text(
-                                        text = "参考价目",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = scheme.primary,
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "参考价目",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = scheme.primary,
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        // 标签：和列表顶上那排分类同一套口径，扫一眼就知道它属于哪一类。
+                                        airportTagsOf(pricedRow).forEach { tag ->
+                                            Text(
+                                                text = tag,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = scheme.onPrimaryContainer,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(percent = 50))
+                                                    .background(scheme.primaryContainer)
+                                                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                        }
+                                    }
                                     CatalogRow("参考金额", "¥${money(pricedRow.price)}")
                                     CatalogRow("付费周期", pricedRow.periodLabel)
                                     pricedRow.cnyPerMonth?.let { CatalogRow("折合月价", "≈ ¥${money(it)} / 月") }
@@ -920,5 +936,20 @@ private fun CatalogRow(label: String, value: String) {
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+/**
+ * 从价目算出来的分类标签：与列表顶上那排分类（超便宜 / 大流量 / 年付 / 按量）同一套口径，
+ * 详情页据此说明"这条为什么会被归到那一类"。没有价目就是空表。
+ */
+internal fun airportTagsOf(entry: CatalogAirport): List<String> = buildList {
+    val perMonth = entry.cnyPerMonth
+    if (perMonth != null && perMonth <= 5.0) add("超便宜")
+    if ((entry.trafficGb ?: 0) >= 1000) add("大流量")
+    when (entry.period) {
+        "year" -> add("年付")
+        "once" -> add("按量")
+        "quarter", "half" -> add("长周期")
     }
 }
