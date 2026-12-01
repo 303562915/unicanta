@@ -171,6 +171,8 @@ fun UserProfileScreen(
      * 「编辑资料」，落到改名换头像那一页。
      */
     onEditProfile: () -> Unit = {},
+    /** 点「卸载记录」入口：打开 TA 同步到云端的那份名单（独立页面）。 */
+    onOpenDeletion: (owner: String) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -391,62 +393,40 @@ fun UserProfileScreen(
                     }
                 }
 
-                // 同步到云端的卸载记录：本人能看自己的（公开或私密），别人只看公开的。
+                // 同步到云端的卸载记录：本人能看自己的（公开或私密），别人只看公开的。点进独立页面。
                 if (deletion != null) {
                     item(key = "deletion-record", span = { GridItemSpan(maxLineSpan) }) {
                         val record = deletion!!
-                        var expanded by remember(owner) { mutableStateOf(false) }
-                        Column(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(scheme.surface)
-                                .padding(14.dp),
+                                .clickable { onOpenDeletion(owner) }
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "卸载记录",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = scheme.onSurface,
-                                    modifier = Modifier.weight(1f),
                                 )
                                 Text(
-                                    text = record.counts,
+                                    text = record.counts + " · 同步到云端",
                                     fontSize = 11.sp,
                                     color = scheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 2.dp),
                                 )
                             }
                             Text(
-                                text = "同步到云端 · ${record.updatedAt.take(10)}",
-                                fontSize = 10.sp,
-                                color = scheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = if (expanded) "收起名单" else "查看名单",
+                                text = "查看",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = scheme.primary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { expanded = !expanded }
-                                    .padding(horizontal = 9.dp, vertical = 4.dp),
                             )
-                            if (expanded) {
-                                Spacer(Modifier.height(8.dp))
-                                if (record.uninstall.isNotEmpty()) {
-                                    Text("卸载（${record.uninstall.size}）", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
-                                    Text(record.uninstall.joinToString("、"), fontSize = 11.sp, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
-                                }
-                                if (record.frozen.isNotEmpty()) {
-                                    Spacer(Modifier.height(6.dp))
-                                    Text("冻结（${record.frozen.size}）", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
-                                    Text(record.frozen.joinToString("、"), fontSize = 11.sp, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
-                                }
-                            }
                         }
                     }
                 }

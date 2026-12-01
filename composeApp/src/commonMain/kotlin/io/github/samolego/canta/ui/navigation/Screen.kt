@@ -309,6 +309,13 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     }
 
     /**
+     * 某人同步到云端的卸载记录：主页上那个「卸载记录」入口点进来的独立页，样式照应用列表。
+     */
+    data object DeletionRecord : Screen("user/{owner}/deletion") {
+        fun routeFor(owner: String) = "user/$owner/deletion"
+    }
+
+    /**
      * The corrected descriptions of one app: what people proposed, how the votes stand, and the two
      * numbers a rewrite has to reach before the page shows it instead of the published line.
      *

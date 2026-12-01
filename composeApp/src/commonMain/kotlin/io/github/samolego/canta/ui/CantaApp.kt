@@ -124,6 +124,7 @@ import io.github.samolego.canta.ui.screen.AudioWhitelistScreen
 import io.github.samolego.canta.ui.screen.DescriptionFixScreen
 import io.github.samolego.canta.ui.screen.LevelFixScreen
 import io.github.samolego.canta.ui.screen.DeletionListScreen
+import io.github.samolego.canta.ui.screen.DeletionRecordScreen
 import io.github.samolego.canta.ui.screen.LaunchLockScreen
 import io.github.samolego.canta.ui.screen.LogsScreen
 import io.github.samolego.canta.ui.screen.MainDialogs
@@ -1942,6 +1943,21 @@ private fun CantaNavigation(
                     onMessage = { line -> coroutineScope.launch { platform.showMessage(line) } },
                     // 主页作品与收藏都用方案卡，星写在本机（见 PlanSavedStore）。
                     savedPlans = deps.savedPlans,
+                    onOpenDeletion = { o -> navController.navigate(Screen.DeletionRecord.routeFor(o)) },
+                )
+            }
+            composable(route = Screen.DeletionRecord.route) { entry ->
+                // 身份号与其它页一样是不声明的路径参数。
+                val owner = entry.arguments
+                    ?.let { args ->
+                        runCatching {
+                            args.read { if (contains("owner")) getString("owner") else null }
+                        }.getOrNull()
+                    }.orEmpty()
+                DeletionRecordScreen(
+                    repository = communityRepository,
+                    owner = owner,
+                    onNavigateBack = { navController.navigateUp() },
                 )
             }
             composable(route = Screen.DescriptionFix.route) { entry ->
