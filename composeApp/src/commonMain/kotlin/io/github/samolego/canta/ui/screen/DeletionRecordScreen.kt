@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,27 +32,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.community.DeletionRecord
 import io.github.samolego.canta.data.community.PlanRepository
+import io.github.samolego.canta.ui.component.AppIconImage
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.util.SafetyRules
 import io.github.samolego.canta.util.SafetyStatus
 import io.github.samolego.canta.util.SafetyVerdict
 
 /**
- * 「卸载记录」详情：某人同步到云端的那份名单。样式照应用列表——每个包一行，右边带安全标记
- * （可卸 / 有代价 / 禁区 / 未知）。标记用随包的安全规则现算（`profile = null`，只认全机型规则）。
+ * 「卸载记录」详情：某人同步到云端的那份名单。样式照应用列表——每行图标 + 名称 + 包名 + 安全标记，
+ * 点进去进那个包的应用详情页。标记用随包的安全规则现算（`profile = null`，只认全机型规则）。
  */
 @Composable
 fun DeletionRecordScreen(
     repository: PlanRepository,
     owner: String,
     onNavigateBack: () -> Unit,
+    /** 本机应用列表：按包名查图标和名称；本机没有的包就退成包名。 */
+    apps: List<AppInfo> = emptyList(),
+    /** 点一个包进它的应用详情页。 */
+    onOpenApp: (String) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     var record by remember(owner) { mutableStateOf<DeletionRecord?>(null) }
     var rules by remember { mutableStateOf<SafetyRules?>(null) }
     var loading by remember(owner) { mutableStateOf(true) }
+    val byPackage = remember(apps) { apps.associateBy { it.packageName } }
 
     LaunchedEffect(owner) {
         rules = SafetyRules.bundled()
@@ -98,7 +106,12 @@ fun DeletionRecordScreen(
                                 SectionHeader("已卸载（${r.uninstall.size}）")
                             }
                             items(r.uninstall, key = { "u-$it" }) { pkg ->
-                                DeletionPackageRow(pkg, verdicts[pkg])
+                                DeletionPackageRow(
+                                    app = byPackage[pkg],
+                                    pkg = pkg,
+                                    verdict = verdicts[pkg],
+                                    onClick = { onOpenApp(pkg) },
+                                )
                             }
                         }
                         if (r.frozen.isNotEmpty()) {
@@ -106,7 +119,12 @@ fun DeletionRecordScreen(
                                 SectionHeader("已冻结（${r.frozen.size}）")
                             }
                             items(r.frozen, key = { "f-$it" }) { pkg ->
-                                DeletionPackageRow(pkg, verdicts[pkg])
+                                DeletionPackageRow(
+                                    app = byPackage[pkg],
+                                    pkg = pkg,
+                                    verdict = verdicts[pkg],
+                                    onClick = { onOpenApp(pkg) },
+                                )
                             }
                         }
                     }
@@ -128,20 +146,38 @@ private fun SectionHeader(text: String) {
 }
 
 @Composable
-private fun DeletionPackageRow(pkg: String, verdict: SafetyVerdict?) {
+private fun DeletionPackageRow(
+    app: AppInfo?,
+    pkg: String,
+    verdict: SafetyVerdict?,
+    onClick: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (app != null) AppIconImage(app, size = 36.dp) else Spacer(Modifier.width(36.dp))
+        Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = pkg,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
+                text = app?.name ?: pkg,
+                fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = colors.onSurface,
+            )
+            Text(
+                text = pkg,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = colors.onSurfaceVariant,
             )
             verdict?.why?.takeIf { it.isNotBlank() }?.let { why ->
                 Text(

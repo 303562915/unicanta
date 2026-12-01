@@ -1961,6 +1961,9 @@ private fun CantaNavigation(
                     repository = communityRepository,
                     owner = owner,
                     onNavigateBack = { navController.navigateUp() },
+                    // 图标与名称按本机应用列表查；本机没有的包退成包名。点进那个包的应用详情页。
+                    apps = appListViewModel.apps,
+                    onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
                 )
             }
             composable(route = Screen.DescriptionFix.route) { entry ->
