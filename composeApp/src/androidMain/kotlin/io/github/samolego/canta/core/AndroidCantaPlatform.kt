@@ -24,7 +24,6 @@ import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Base64
 import android.util.Size
-import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -838,16 +837,19 @@ class AndroidCantaPlatform(
     override fun clearChatNotices() = chatNotifier.clearAll()
 
     /**
-     * The toast is queued by the system, and a queued one is not replaced by the next call: "正在安装"
-     * followed by "已安装" within its 3.5 s would leave the second one waiting until the first has
-     * gone, which is after the install path has already closed the app. Cancelling first makes the
-     * newest sentence the one on screen, which is what every caller means by "show this now".
+     * 短提示统一走应用内的「美化 toast」（`ThemeToastHost` 那条主题色 snackbar），不再用系统的
+     * `android.widget.Toast`：系统那条是灰底白字的"打印"样式，观感跟应用主题脱节，Android 12+
+     * 还会被系统按前台通知规则截断。消息经 [messages] 交给 `CantaApp` 里的 `SnackbarHostState`
+     * 排队显示，和桌面 / 网页端同一套观感。
      */
-    private var currentToast: Toast? = null
+    private val snackbarMessages = MutableSharedFlow<String>(extraBufferCapacity = 64)
+
+    override val messages: Flow<String> = snackbarMessages
 
     override fun showMessage(message: String) {
-        currentToast?.cancel()
-        currentToast = Toast.makeText(context, message, Toast.LENGTH_LONG).also { it.show() }
+        // 一次性事件：没有订阅者（应用还没组合）时进缓冲，缓冲满才丢；有订阅者时立刻上屏。
+        // `tryEmit` 不挂起、线程安全，IO 线程也能直接调——旧系统 Toast 还必须在主线程 show。
+        snackbarMessages.tryEmit(message)
     }
 
     override fun supportsVpnDetection(): Boolean = true
@@ -1909,9 +1911,9 @@ class AndroidCantaPlatform(
         // "Shizuku 读不到这个目录 / root 没授权" is — and the caller prints all of them.
         val attempts = linkedMapOf<String, String>()
 
-        /** 从 IO 线程弹一句 toast：Toast 必须在有 Looper 的线程上 show，所以回主线程。 */
-        suspend fun toast(message: String) {
-            withContext(Dispatchers.Main) { showMessage(message) }
+        /** 从 IO 线程弹一句 toast：`showMessage` 经 `tryEmit` 进 snackbar 队列，线程安全，直接调即可。 */
+        fun toast(message: String) {
+            showMessage(message)
         }
 
         /**
