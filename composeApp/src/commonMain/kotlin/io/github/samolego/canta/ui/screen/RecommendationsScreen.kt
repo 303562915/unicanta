@@ -297,6 +297,12 @@ fun RecommendationsScreen(
     val searchFocus = remember { FocusRequester() }
     var requestSearchFocus by remember { mutableStateOf(false) }
     var searchExpanded by remember { mutableStateOf(false) }
+    // 「曾经聚焦过」标记：展开那一帧 onFocusChanged 会先报一次 false，不能当成用户点走了。
+    // 收起时清掉，避免下次展开被残留状态误收起。
+    var searchFocusHeld by remember { mutableStateOf(false) }
+    LaunchedEffect(searchExpanded) {
+        if (!searchExpanded) searchFocusHeld = false
+    }
     val headerScroll = remember(tab) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -537,8 +543,12 @@ fun RecommendationsScreen(
                             requestFocus = requestSearchFocus,
                             onFocusRequested = { requestSearchFocus = false },
                             onFocusChange = { focused ->
-                                // 失焦且没输入内容：收回输入框。
-                                if (!focused && query.isBlank()) searchExpanded = false
+                                // 只在「曾经聚焦、现在失焦、且没输入」时收起；初次展开报的 false 不算。
+                                if (focused) {
+                                    searchFocusHeld = true
+                                } else if (searchFocusHeld && query.isBlank()) {
+                                    searchExpanded = false
+                                }
                             },
                             onDismiss = { searchExpanded = false },
                             modifier = Modifier.fillMaxWidth().height(40.dp),
