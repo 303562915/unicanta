@@ -602,6 +602,20 @@
   "url": "https://github.com/concord-net/FlClash"
  },
  {
+  "agrees": 3,
+  "applied": false,
+  "author": "陈琛琛",
+  "author_id": "17704",
+  "category": "tools",
+  "created_at": "2026-12-01T03:01:47.977059+00:00",
+  "disagrees": 0,
+  "id": 49,
+  "license": "GPL-3.0",
+  "name": "SukiSU Nova",
+  "summary": "相较于原版KernelSU，这个分支内置了Zygisk，更清晰的root授权列表，SukiSU Nova 额外增加了 KPM 内核模块、内置 susfs 隐藏工具及更丰富的主题定制",
+  "url": "https://github.com/SukiSU-Nova/SukiSU-Nova"
+ },
+ {
   "agrees": 2,
   "applied": false,
   "author": "Algernon",
@@ -628,20 +642,6 @@
   "name": "RustDesk",
   "summary": "一款开源远程桌面应用程序，专为自托管设计，作为 TeamViewer 的替代方案。",
   "url": "https://github.com/rustdesk/rustdesk"
- },
- {
-  "agrees": 2,
-  "applied": false,
-  "author": "陈琛琛",
-  "author_id": "17704",
-  "category": "tools",
-  "created_at": "2026-12-01T03:01:47.977059+00:00",
-  "disagrees": 0,
-  "id": 49,
-  "license": "GPL-3.0",
-  "name": "SukiSU Nova",
-  "summary": "相较于原版KernelSU，这个分支内置了Zygisk，更清晰的root授权列表，SukiSU Nova 额外增加了 KPM 内核模块、内置 susfs 隐藏工具及更丰富的主题定制",
-  "url": "https://github.com/SukiSU-Nova/SukiSU-Nova"
  },
  {
   "agrees": 1,
