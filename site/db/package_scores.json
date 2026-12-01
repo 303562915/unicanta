@@ -200,6 +200,13 @@
     "verdict": "BREAKS"
    },
    {
+    "pkg": "com.android.fmradio",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T09:48:36.836157+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.android.health.connect.backuprestore",
     "small_batch": true,
     "uninstalls": 5,
@@ -634,6 +641,13 @@
     "verdict": "BREAKS"
    },
    {
+    "pkg": "com.coloros.backuprestore",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T09:46:42.383285+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.coloros.baseocrscanner",
     "small_batch": true,
     "uninstalls": 9,
@@ -804,8 +818,8 @@
    {
     "pkg": "com.coloros.scenemode",
     "small_batch": true,
-    "uninstalls": 21,
-    "updated_at": "2026-11-30T17:42:24.034465+00:00",
+    "uninstalls": 22,
+    "updated_at": "2026-12-01T09:53:12.488796+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1217,8 +1231,8 @@
    {
     "pkg": "com.heytap.browser",
     "small_batch": true,
-    "uninstalls": 26,
-    "updated_at": "2026-12-01T09:27:40.021031+00:00",
+    "uninstalls": 28,
+    "updated_at": "2026-12-01T09:53:12.488796+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2655,6 +2669,20 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.android.fmradio",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T09:48:36.836157+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.coloros.backuprestore",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T09:46:42.383285+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.coloros.childrenspace",
     "small_batch": true,
     "uninstalls": 3,
@@ -2799,6 +2827,13 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-12-01T09:38:29.869038+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.heytap.browser",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T09:46:23.199623+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -8006,8 +8041,8 @@
    {
     "pkg": "com.coloros.scenemode",
     "small_batch": true,
-    "uninstalls": 13,
-    "updated_at": "2026-11-30T16:03:37.630104+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-01T09:53:12.488796+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8223,8 +8258,8 @@
    {
     "pkg": "com.heytap.browser",
     "small_batch": true,
-    "uninstalls": 13,
-    "updated_at": "2026-12-01T09:27:40.021031+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-01T09:53:12.488796+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -23730,8 +23765,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 418,
-    "updated_at": "2026-12-01T09:11:34.935214+00:00",
+    "uninstalls": 419,
+    "updated_at": "2026-12-01T09:55:17.695313+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25432,7 +25467,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 808,
-    "updated_at": "2026-12-01T09:18:26.140763+00:00",
+    "updated_at": "2026-12-01T09:58:09.334396+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25838,7 +25873,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 841,
-    "updated_at": "2026-12-01T09:23:31.861629+00:00",
+    "updated_at": "2026-12-01T09:58:09.334396+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32336,8 +32371,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 276,
-    "updated_at": "2026-12-01T09:11:34.935214+00:00",
+    "uninstalls": 277,
+    "updated_at": "2026-12-01T09:55:17.695313+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33548,7 +33583,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 537,
-    "updated_at": "2026-12-01T09:18:26.140763+00:00",
+    "updated_at": "2026-12-01T09:58:09.334396+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33821,7 +33856,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 589,
-    "updated_at": "2026-12-01T09:20:33.101324+00:00",
+    "updated_at": "2026-12-01T09:58:09.334396+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35220,7 +35255,7 @@
     "pkg": "com.hihonor.baidu.browser",
     "small_batch": true,
     "uninstalls": 18,
-    "updated_at": "2026-11-30T09:07:54.259963+00:00",
+    "updated_at": "2026-12-01T09:49:54.653156+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -38631,7 +38666,7 @@
     "pkg": "com.hihonor.baidu.browser",
     "small_batch": true,
     "uninstalls": 15,
-    "updated_at": "2026-11-30T09:07:54.259963+00:00",
+    "updated_at": "2026-12-01T09:49:54.653156+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -50186,7 +50221,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 21,
-    "updated_at": "2026-12-01T08:53:40.556969+00:00",
+    "updated_at": "2026-12-01T09:58:17.331749+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -52167,7 +52202,7 @@
     "pkg": "com.sec.android.yellowpage",
     "small_batch": true,
     "uninstalls": 10,
-    "updated_at": "2026-12-01T08:53:40.556969+00:00",
+    "updated_at": "2026-12-01T09:58:17.331749+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -56824,7 +56859,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-01T08:53:40.556969+00:00",
+    "updated_at": "2026-12-01T09:58:17.331749+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58098,7 +58133,7 @@
     "pkg": "com.sec.android.yellowpage",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-01T08:53:40.556969+00:00",
+    "updated_at": "2026-12-01T09:58:17.331749+00:00",
     "verdict": "BREAKS"
    },
    {

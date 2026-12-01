@@ -144,6 +144,18 @@
   "target": "com.miui.personalassistant"
  },
  {
+  "author": "一蓑烟雨",
+  "author_id": "13507",
+  "body": "删除，手机就不显示 诈骗骚扰广告之类的电话了，也无法拦截，如果不需要可以卸载。",
+  "created_at": "2026-12-01T09:58:19.997499+00:00",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1011,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.306",
+  "target": "com.miui.yellowpage"
+ },
+ {
   "author": "Akiri15",
   "author_id": "11111",
   "body": "玩家视界可以白嫖会员，穷哥们留着吧[城墙落泪]",
