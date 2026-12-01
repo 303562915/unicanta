@@ -53,6 +53,18 @@ echo "##LOWPOWERHEAD##$(head -c 600 "$LP" 2>/dev/null | tr -d '\000' | tr '\n' '
 grep -aoE '"[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+"' "$LP" 2>/dev/null | tr -d '"' | sort -u | sed 's|^|##LOWPOWER##'"$LP"'	|'
 grep -aoE '>[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+<' "$LP" 2>/dev/null | tr -d '><' | sort -u | sed 's|^|##LOWPOWER##'"$LP"'	|'
 fi
+# 音效配置：K90 标准版（没有 lowpower 清单）压外放的是这份 audio_effects_config.json 的 app_profiles，
+# 按应用把抖音/B站塞进降音效的 profile。lowpower 清单只覆盖 K90 Pro Max，这份 effects 覆盖更广，
+# 所以单独读、单独输出。
+EP=
+for f in /odm/etc/audio/audio_effects_config.json /vendor/etc/audio/audio_effects_config.json; do
+[ -f "$f" ] && { EP="$f"; break; }
+done
+echo "##EFFECTS##$EP"
+if [ -n "$EP" ]; then
+echo "##EFFECTSHEAD##$(head -c 1200 "$EP" 2>/dev/null | tr -d '\000' | tr '\n' ' ')"
+grep -aoE '"[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+"' "$EP" 2>/dev/null | tr -d '"' | sort -u | sed 's|^|##EFFECTS##'"$EP"'	|'
+fi
 if [ -n "$CFG" ]; then
 { grep -aoE '"[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+"' "$CFG"; grep -aoE '>[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+<' "$CFG"; } 2>/dev/null | tr -d '"><\000' | grep -v '\.xml$' | sort -u | sed 's|^|##PKG##|'
 echo "##XMLHEAD##$(head -c 400 "$CFG" 2>/dev/null | tr -d '\000' | tr '\n' ' ')"

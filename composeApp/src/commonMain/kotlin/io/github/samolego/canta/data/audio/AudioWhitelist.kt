@@ -45,6 +45,14 @@ object AudioWhitelist {
     const val LOWPOWER_DISABLE_PATH = "files/audio_lowpower_disable.sh"
     const val LOWPOWER_RESTORE_PATH = "files/audio_lowpower_restore.sh"
 
+    /**
+     * 音效配置（`audio_effects_config.json`）的两个脚本：K90 标准版压外放的是这一份。
+     *
+     * unlock 清空 `app_profiles`（统一默认音效），restore 移除模块/还原备份；同样走直写→模块两条路。
+     */
+    const val EFFECTS_UNLOCK_PATH = "files/audio_effects_unlock.sh"
+    const val EFFECTS_RESTORE_PATH = "files/audio_effects_restore.sh"
+
     /** The one property the whole feature hangs on. */
     const val PROP = "persist.sys.scene.partition.level"
 
@@ -85,6 +93,15 @@ object AudioWhitelist {
     /** 清单文件的开头：里面可能有 enable 之类的开关字段。 */
     internal const val TAG_LOWPOWER_HEAD = "##LOWPOWERHEAD##"
 
+    /**
+     * 音效配置（`audio_effects_config.json`）：K90 标准版没有 lowpower 清单，压外放的是这份 JSON 的
+     * `app_profiles`（按应用分组降音效）。单独读、单独输出。
+     */
+    internal const val TAG_EFFECTS = "##EFFECTS##"
+
+    /** 音效配置开头：能看到 app_profiles 里有哪些分组、各是什么 dolby_profile。 */
+    internal const val TAG_EFFECTS_HEAD = "##EFFECTSHEAD##"
+
     /** 能不能提权：脚本给的三态（`yes` / `maybe` / `no`），见 `audio_whitelist_state.sh` 里那段判断。 */
     internal const val TAG_ROOT = "##ROOT##"
 
@@ -103,6 +120,11 @@ object AudioWhitelist {
     suspend fun lowPowerDisableScript(): String = Res.readBytes(LOWPOWER_DISABLE_PATH).decodeToString()
 
     suspend fun lowPowerRestoreScript(): String = Res.readBytes(LOWPOWER_RESTORE_PATH).decodeToString()
+
+    /** 音效配置的两个脚本：同样从资源里读。 */
+    suspend fun effectsUnlockScript(): String = Res.readBytes(EFFECTS_UNLOCK_PATH).decodeToString()
+
+    suspend fun effectsRestoreScript(): String = Res.readBytes(EFFECTS_RESTORE_PATH).decodeToString()
 
     /**
      * 这台机型（K90 Pro Max / myron 这一类）清单里的四个分组，以及每组的两个衰减系数。
@@ -156,6 +178,13 @@ object AudioWhitelist {
         val lowPowerPath: String = "",
         val lowPowerPackages: List<Entry> = emptyList(),
         /**
+         * 音效配置（`audio_effects_config.json`）的路径，以及它 `app_profiles` 里点名的应用。
+         *
+         * K90 标准版（没有 lowpower 清单）压外放的是这一份；为空表示这台机器没有这条机制。
+         */
+        val effectsPath: String = "",
+        val effectsPackages: List<Entry> = emptyList(),
+        /**
          * 能不能提权改 /odm：`yes`（已经是 root 或 su 可用）、`maybe`（装了 root 管理器但没授权过）、
          * `no`（确实没有 root）。
          *
@@ -174,6 +203,9 @@ object AudioWhitelist {
 
         /** 这台机器有低功耗外放清单：真正把 B 站/抖音外放压小的那条机制。 */
         val hasLowPower: Boolean get() = lowPowerPath.isNotEmpty() || lowPowerPackages.isNotEmpty()
+
+        /** 这台机器有音效配置（audio_effects_config.json）：K90 标准版压外放的那份。 */
+        val hasEffects: Boolean get() = effectsPath.isNotEmpty()
 
         /** 清单里本机装着的应用数（多数行是别的机型才有的包）。 */
         val lowPowerInstalled: Int get() = lowPowerPackages.count { it.installed }
@@ -195,10 +227,13 @@ object AudioWhitelist {
         var config = ""
         var lowPowerPath = ""
         var lowPowerHead = ""
+        var effectsPath = ""
+        var effectsHead = ""
         var rootAccess = "no"
         var rootReported = false
         val packages = LinkedHashSet<String>()
         val lowPowerPackages = LinkedHashSet<String>()
+        val effectsPackages = LinkedHashSet<String>()
         val installed = HashSet<String>()
         val diagnostics = ArrayList<String>()
 
@@ -220,6 +255,18 @@ object AudioWhitelist {
                     }
                 }
                 line.startsWith(TAG_LOWPOWER_HEAD) -> lowPowerHead = line.removePrefix(TAG_LOWPOWER_HEAD).trim()
+                // 音效配置的行：`<路径>\t<包名>`，路径为空表示这台机器没有这份 JSON。
+                line.startsWith(TAG_EFFECTS) -> {
+                    val rest = line.removePrefix(TAG_EFFECTS).trim()
+                    val tab = rest.indexOf('\t')
+                    if (tab >= 0) {
+                        effectsPath = rest.substring(0, tab).trim()
+                        rest.substring(tab + 1).trim().takeIf { it.isNotEmpty() }?.let { effectsPackages += it }
+                    } else if (rest.contains('/')) {
+                        effectsPath = rest
+                    }
+                }
+                line.startsWith(TAG_EFFECTS_HEAD) -> effectsHead = line.removePrefix(TAG_EFFECTS_HEAD).trim()
                 line.startsWith(TAG_ROOT) -> {
                     rootReported = true
                     rootAccess = line.removePrefix(TAG_ROOT).trim().lowercase().ifEmpty { "no" }
@@ -249,6 +296,10 @@ object AudioWhitelist {
             .map { Entry(packageName = it, label = labelOf(it), installed = it in installed) }
             .sortedWith(compareBy({ !it.installed }, { it.label.lowercase() }, { it.packageName }))
 
+        val effectsEntries = effectsPackages
+            .map { Entry(packageName = it, label = labelOf(it), installed = it in installed) }
+            .sortedWith(compareBy({ !it.installed }, { it.label.lowercase() }, { it.packageName }))
+
         // 清单也要进诊断行，否则页面看到了、数据库永远是空的——「本机有没有低功耗清单、拦了哪些应用」
         // 这类问题只能靠这些行回答，问一次用户拿一次结果，下次才不用再问。
         // 包名最多带 30 个：诊断行在服务端会被截到 8000 字符，前面还有属性与目录列表。
@@ -261,6 +312,16 @@ object AudioWhitelist {
         // 清单头决定「有没有开关字段可以走」，是下一步能不能免 root 的唯一依据，所以也进诊断。
         if (lowPowerHead.isNotEmpty()) {
             diagnostics += "lowpower head: " + lowPowerHead.take(400)
+        }
+        // 音效配置同样进诊断：K90 标准版压外放的是这一份，不读出来数据库永远不知道它拦了谁。
+        if (effectsPath.isNotEmpty()) {
+            diagnostics += "effects: $effectsPath（${effectsEntries.size} 个应用，本机装了 ${effectsEntries.count { it.installed }} 个）"
+        }
+        if (effectsEntries.isNotEmpty()) {
+            diagnostics += "effects pkg: " + effectsEntries.take(30).joinToString(",") { it.packageName }
+        }
+        if (effectsHead.isNotEmpty()) {
+            diagnostics += "effects head: " + effectsHead.take(400)
         }
         // 默认拒绝提权是安全策略，不等于脚本实际报告了「没有 root」。
         if (rootReported) {
@@ -278,6 +339,8 @@ object AudioWhitelist {
             diagnostics = diagnostics,
             lowPowerPath = lowPowerPath,
             lowPowerPackages = lowPowerEntries,
+            effectsPath = effectsPath,
+            effectsPackages = effectsEntries,
             rootAccess = rootAccess,
         )
     }

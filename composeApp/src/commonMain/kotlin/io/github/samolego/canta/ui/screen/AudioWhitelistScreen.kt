@@ -80,6 +80,9 @@ fun AudioWhitelistScreen(
     /** 低功耗清单的两个脚本（K90 Pro Max 这一类真正压外放的那份）。 */
     var lowPowerDisable by remember { mutableStateOf<String?>(null) }
     var lowPowerRestore by remember { mutableStateOf<String?>(null) }
+    /** 音效配置的两个脚本（K90 标准版没有清单，压外放的是 audio_effects_config.json）。 */
+    var effectsUnlock by remember { mutableStateOf<String?>(null) }
+    var effectsRestore by remember { mutableStateOf<String?>(null) }
     /** 「本机没有名单文件」这一页已经报过一次了；同一次进入不重复写。 */
     var reportedUnsupported by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -162,6 +165,8 @@ fun AudioWhitelistScreen(
         restore = runCatching { AudioWhitelist.restoreScript() }.getOrNull()
         lowPowerDisable = runCatching { AudioWhitelist.lowPowerDisableScript() }.getOrNull()
         lowPowerRestore = runCatching { AudioWhitelist.lowPowerRestoreScript() }.getOrNull()
+        effectsUnlock = runCatching { AudioWhitelist.effectsUnlockScript() }.getOrNull()
+        effectsRestore = runCatching { AudioWhitelist.effectsRestoreScript() }.getOrNull()
         refresh()
     }
 
@@ -274,12 +279,26 @@ fun AudioWhitelistScreen(
                         )
                     }
                 }
-                // lowpower 模式（K90）却没有清单：点错了按钮，或这台机器确实没有那份 /odm 清单。
-                if (lowPowerOnly && current != null && !current.hasLowPower) {
+                // 音效配置（K90 标准版）：没有 lowpower 清单，但有 audio_effects_config.json，
+                // 它的 app_profiles 按应用把抖音/B站塞进降音效 profile —— 这台压外放的是这一份。
+                current?.takeIf { it.hasEffects }?.let { snapshot ->
+                    item(key = "effects") {
+                        EffectsCard(
+                            state = snapshot,
+                            busy = busy,
+                            canUnlock = effectsUnlock != null && snapshot.canElevate,
+                            canRestore = effectsRestore != null && snapshot.canElevate,
+                            onUnlock = { run("解除音效压制", effectsUnlock) },
+                            onRestore = { run("恢复原厂", effectsRestore) },
+                        )
+                    }
+                }
+                // lowpower 模式（K90）却既没清单也没音效配置：点错了按钮，或这台机器确实没有这套东西。
+                if (lowPowerOnly && current != null && !current.hasLowPower && !current.hasEffects) {
                     item(key = "lowpower-missing") {
                         Text(
-                            text = "这台机器没有低功耗外放清单（audio_lowpower_app_list.xml）。" +
-                                "这份清单只有 K90 Pro Max 这一代才有；如果你用的是 K100 Pro Max，请返回点「K100 Pro Max」。",
+                            text = "这台机器没有低功耗外放清单（audio_lowpower_app_list.xml），也没有音效配置（audio_effects_config.json）。" +
+                                "如果你用的是 K100 Pro Max，请返回点「K100 Pro Max」。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
@@ -636,6 +655,92 @@ private fun LowPowerCard(
                     TextButton(onClick = onDisable, enabled = canDisable && busy == null) { Text("解除音量衰减") }
                     TextButton(onClick = onRestore, enabled = canRestore && busy == null) { Text("恢复原厂") }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * 音效配置（K90 标准版）：没有 lowpower 清单，压外放的是 audio_effects_config.json 的 app_profiles，
+ * 按应用把抖音/B站塞进降音效 profile。清空 app_profiles = 统一回默认音效。
+ */
+@Composable
+private fun EffectsCard(
+    state: AudioWhitelist.State,
+    busy: String?,
+    canUnlock: Boolean,
+    canRestore: Boolean,
+    onUnlock: () -> Unit,
+    onRestore: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = "这台机器压外放的是「音效配置」，不是低功耗清单",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = "配置文件：" + state.effectsPath.ifEmpty { "（没找到具体路径）" },
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            Text(
+                text = "这份 audio_effects_config.json 里有个 app_profiles，按应用把抖音/B站/导航塞进降音效的 profile。" +
+                    "它和低功耗清单、场景开关是三条不同的机制——这台机器只有这一份，所以上面那些开关对它是空转。",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            if (state.effectsPackages.isNotEmpty()) {
+                Text(
+                    text = "被点名降音效的应用（${state.effectsPackages.size} 个，本机装了 ${state.effectsPackages.count { it.installed }} 个）",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.onSurface,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+                state.effectsPackages.take(20).forEach { entry ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = entry.label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (entry.installed) scheme.onSurface else scheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (entry.installed) {
+                            Text(text = "已装", style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                        }
+                    }
+                }
+            }
+            Text(
+                text = if (state.rootAccess == "no") {
+                    "要解除需要 root：点下面的按钮，Canta 会清空 app_profiles（统一默认音效），生成 KernelSU / Magisk 模块 bind mount 覆盖 /odm，重启后生效。这台机器没有 root，所以按钮点不动。"
+                } else {
+                    "点「解除音效压制」：脚本会清空 app_profiles（保留其余音效字段），先试直写 /odm（当场生效）；被 AVB 挡住就自动生成模块（bind mount），重启后生效。恢复 = 点「恢复原厂」移除模块。"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 2.dp),
+            ) {
+                TextButton(onClick = onUnlock, enabled = canUnlock && busy == null) { Text("解除音效压制") }
+                TextButton(onClick = onRestore, enabled = canRestore && busy == null) { Text("恢复原厂") }
             }
         }
     }
