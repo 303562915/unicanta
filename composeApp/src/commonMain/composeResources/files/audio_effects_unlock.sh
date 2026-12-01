@@ -43,14 +43,17 @@ if [ -n "$R" ]; then su -c "cp '$EP' '$BAK'" </dev/null >/dev/null 2>&1; else cp
 [ -f "$BAK" ] && echo "已备份原始配置到 $BAK" || { echo "备份失败 BACKUP_FAIL"; exit 1; }
 fi
 
-# 生成「app_profiles 清空」的配置：优先 python3（JSON 精确处理），否则 sed 尽力清空单层结构。
+# 生成「app_profiles 清空」的配置：优先 python3（JSON 精确处理），否则 awk 按缩进清空（app_profiles 是最后一个 key）。
 GEN=/data/local/tmp/canta_effects_unlock.json
 if command -v python3 >/dev/null 2>&1; then
 python3 -c "import json;d=json.load(open('$EP'));d['app_profiles']={};json.dump(d,open('$GEN','w'),indent=2)" 2>/dev/null
 else
-sed -E 's/"app_profiles"[[:space:]]*:[[:space:]]*\{[^{}]*\}/"app_profiles": {}/' "$EP" > "$GEN" 2>/dev/null
+awk '/^[[:space:]]*"app_profiles"/{print "    \"app_profiles\": {}";in_app=1;next} in_app&&/^}/{print "}";in_app=0;next} in_app{next} {print}' "$EP" > "$GEN" 2>/dev/null
 fi
-if ! grep -q '"app_profiles"' "$GEN" 2>/dev/null; then
+# 验证：app_profiles 必须是空对象、且三个分组都被清掉，否则只做读取和备份，不写损坏的 JSON。
+if grep -q '"app_profiles"[[:space:]]*:[[:space:]]*{}' "$GEN" 2>/dev/null && ! grep -q '"long_video"\|"short_video"\|"navigation"' "$GEN" 2>/dev/null; then
+: # 清空成功
+else
 echo "JSON 结构没认出来（可能嵌套多层、或格式特殊）：这一版只做了读取和备份，清空留给下一版。"
 echo "完整内容已经输出在上面，发给开发者就能精调。"
 exit 0
