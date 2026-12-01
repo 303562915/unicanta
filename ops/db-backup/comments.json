@@ -7536,6 +7536,66 @@
   "target": "com.miui.bugreport"
  },
  {
+  "author": "陈琛琛",
+  "author_id": "17704",
+  "body": "via浏览器这种轻量APP会用到",
+  "created_at": "2026-12-01T02:21:55.675259+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 972,
+  "kind": "app",
+  "parent_id": 573,
+  "system_name": "HyperOS 4.0.8",
+  "target": "com.google.android.webview"
+ },
+ {
+  "author": "圐圙",
+  "author_id": "13565",
+  "body": "小米14pro可以删除，蹲个养老包，钉死还能坚持[含笑][过年鼠][过年鼠][过年鼠]",
+  "created_at": "2026-12-01T02:23:18.819635+00:00",
+  "device_model": "Xiaomi 14 Pro",
+  "id": 973,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 1.0.48",
+  "target": "com.android.updater"
+ },
+ {
+  "author": "圐圙",
+  "author_id": "13565",
+  "body": "删了分享功能就没了",
+  "created_at": "2026-12-01T02:25:42.212112+00:00",
+  "device_model": "Xiaomi 14 Pro",
+  "id": 974,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 1.0.48",
+  "target": "com.miui.mishare.connectivity"
+ },
+ {
+  "author": "圐圙",
+  "author_id": "13565",
+  "body": "可以删，用不到录音的可以删除",
+  "created_at": "2026-12-01T02:26:15.714306+00:00",
+  "device_model": "Xiaomi 14 Pro",
+  "id": 975,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 1.0.48",
+  "target": "com.miui.audiomonitor"
+ },
+ {
+  "author": "圐圙",
+  "author_id": "13565",
+  "body": "删除前要有第三方文件管理器",
+  "created_at": "2026-12-01T02:26:52.454317+00:00",
+  "device_model": "Xiaomi 14 Pro",
+  "id": 976,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 1.0.48",
+  "target": "com.android.fileexplorer"
+ },
+ {
   "author": "秋海棠之泪",
   "author_id": "10177",
   "body": "版本是OriginOs6 内包含支付宝指纹认证有需保留自行剔除仅供参考",
