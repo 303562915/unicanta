@@ -1308,8 +1308,8 @@
    {
     "pkg": "com.heytap.pictorial",
     "small_batch": true,
-    "uninstalls": 24,
-    "updated_at": "2026-12-01T14:14:19.645468+00:00",
+    "uninstalls": 25,
+    "updated_at": "2026-12-01T22:51:26.431823+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -1959,8 +1959,8 @@
    {
     "pkg": "com.oplus.omoji",
     "small_batch": true,
-    "uninstalls": 28,
-    "updated_at": "2026-12-01T16:24:25.891262+00:00",
+    "uninstalls": 29,
+    "updated_at": "2026-12-01T22:49:28.230493+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -8391,8 +8391,8 @@
    {
     "pkg": "com.heytap.pictorial",
     "small_batch": true,
-    "uninstalls": 11,
-    "updated_at": "2026-12-01T14:14:19.645468+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-01T22:51:26.431823+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8887,9 +8887,9 @@
    },
    {
     "pkg": "com.oplus.omoji",
-    "small_batch": false,
-    "uninstalls": 17,
-    "updated_at": "2026-12-01T00:57:07.133992+00:00",
+    "small_batch": true,
+    "uninstalls": 18,
+    "updated_at": "2026-12-01T22:49:28.230493+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -12253,8 +12253,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 33,
-    "updated_at": "2026-12-01T22:43:27.969143+00:00",
+    "uninstalls": 34,
+    "updated_at": "2026-12-01T22:46:04.216354+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -13898,8 +13898,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.vivo",
     "small_batch": true,
-    "uninstalls": 15,
-    "updated_at": "2026-12-01T14:57:12.464526+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-01T22:46:04.216354+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -17875,8 +17875,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 12,
-    "updated_at": "2026-12-01T22:43:27.969143+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-01T22:46:04.216354+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18808,6 +18808,13 @@
     "small_batch": false,
     "uninstalls": 1,
     "updated_at": "2026-11-24T10:37:15.966392+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.sohu.inputmethod.sogou.vivo",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T22:46:04.216354+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -23983,7 +23990,7 @@
     "pkg": "com.android.backupconfirm",
     "small_batch": false,
     "uninstalls": 33,
-    "updated_at": "2026-12-01T20:06:18.506316+00:00",
+    "updated_at": "2026-12-01T22:51:39.266729+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -24809,7 +24816,7 @@
     "pkg": "com.android.vending",
     "small_batch": false,
     "uninstalls": 44,
-    "updated_at": "2026-12-01T19:59:36.543533+00:00",
+    "updated_at": "2026-12-01T22:51:39.266729+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -24830,7 +24837,7 @@
     "pkg": "com.android.wallpaper.livepicker",
     "small_batch": false,
     "uninstalls": 49,
-    "updated_at": "2026-12-01T20:03:06.607153+00:00",
+    "updated_at": "2026-12-01T22:51:39.266729+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -25110,7 +25117,7 @@
     "pkg": "com.google.android.gms",
     "small_batch": false,
     "uninstalls": 42,
-    "updated_at": "2026-12-01T19:59:36.543533+00:00",
+    "updated_at": "2026-12-01T22:51:39.266729+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -25138,7 +25145,7 @@
     "pkg": "com.google.android.gsf",
     "small_batch": false,
     "uninstalls": 42,
-    "updated_at": "2026-12-01T19:59:36.543533+00:00",
+    "updated_at": "2026-12-01T22:51:39.266729+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -26111,7 +26118,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 875,
-    "updated_at": "2026-12-01T22:39:06.573516+00:00",
+    "updated_at": "2026-12-01T22:53:02.989141+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26776,7 +26783,7 @@
     "pkg": "com.xiaomi.market",
     "small_batch": true,
     "uninstalls": 140,
-    "updated_at": "2026-12-01T19:59:36.543533+00:00",
+    "updated_at": "2026-12-01T22:51:39.266729+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -32631,7 +32638,7 @@
     "pkg": "com.android.backupconfirm",
     "small_batch": false,
     "uninstalls": 29,
-    "updated_at": "2026-12-01T20:06:18.506316+00:00",
+    "updated_at": "2026-12-01T22:51:39.266729+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33275,7 +33282,7 @@
     "pkg": "com.android.vending",
     "small_batch": false,
     "uninstalls": 40,
-    "updated_at": "2026-12-01T19:59:36.543533+00:00",
+    "updated_at": "2026-12-01T22:51:39.266729+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33289,7 +33296,7 @@
     "pkg": "com.android.wallpaper.livepicker",
     "small_batch": false,
     "uninstalls": 39,
-    "updated_at": "2026-12-01T20:03:06.607153+00:00",
+    "updated_at": "2026-12-01T22:51:39.266729+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33478,7 +33485,7 @@
     "pkg": "com.google.android.gms",
     "small_batch": false,
     "uninstalls": 37,
-    "updated_at": "2026-12-01T19:59:36.543533+00:00",
+    "updated_at": "2026-12-01T22:51:39.266729+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33506,7 +33513,7 @@
     "pkg": "com.google.android.gsf",
     "small_batch": false,
     "uninstalls": 39,
-    "updated_at": "2026-12-01T19:59:36.543533+00:00",
+    "updated_at": "2026-12-01T22:51:39.266729+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -34136,7 +34143,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 616,
-    "updated_at": "2026-12-01T22:39:06.573516+00:00",
+    "updated_at": "2026-12-01T22:53:02.989141+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34647,7 +34654,7 @@
     "pkg": "com.xiaomi.market",
     "small_batch": true,
     "uninstalls": 76,
-    "updated_at": "2026-12-01T19:59:36.543533+00:00",
+    "updated_at": "2026-12-01T22:51:39.266729+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -49787,8 +49794,8 @@
     "pkg": "com.android.internal.display.cutout.emulation.corner",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-01T22:41:38.473775+00:00",
-    "verdict": "SAFE"
+    "updated_at": "2026-12-01T22:45:32.244026+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.internal.display.cutout.emulation.double",
@@ -55012,7 +55019,7 @@
     "pkg": "com.android.internal.display.cutout.emulation.corner",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T22:41:38.473775+00:00",
+    "updated_at": "2026-12-01T22:45:32.244026+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
