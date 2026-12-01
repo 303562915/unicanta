@@ -17,6 +17,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -496,8 +501,7 @@ private fun RankRow(
         Spacer(modifier = Modifier.width(6.dp))
         if (community != null) {
             // 点赞：认同一票就是赞，不认同单独一列。票数不代表"上不上架"，只代表多少人认为它值得看。
-            CompactVote(
-                label = "赞",
+            AirportVote(
                 up = true,
                 count = community.agrees,
                 selected = community.mine == true,
@@ -506,8 +510,7 @@ private fun RankRow(
                 onClick = { onVote(true) },
             )
             Spacer(modifier = Modifier.width(4.dp))
-            CompactVote(
-                label = "踩",
+            AirportVote(
                 up = false,
                 count = community.disagrees,
                 selected = community.mine == false,
@@ -525,3 +528,45 @@ private fun RankRow(
     }
 }
 
+/**
+ * 机场那一列的赞 / 踩：**实心拇指图标 + 数字**（点赞、倒点赞）。
+ *
+ * 不复用推荐页的 `CompactVote`：那边是"✓ + 文字"的旧样子，而且它所在的文件此刻正被别的会话
+ * 改动，共用会把两边的编译问题捆在一起。这里只画机场需要的那一种。
+ */
+@Composable
+private fun AirportVote(
+    up: Boolean,
+    count: Int,
+    selected: Boolean,
+    color: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(percent = 50))
+            .background(if (selected) color else FlSurfaceLevel.Page.raised.colorOf(scheme))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = if (up) Icons.Filled.ThumbUp else Icons.Filled.ThumbDown,
+            contentDescription = if (up) "赞" else "踩",
+            tint = if (selected) Color.White else scheme.onSurface,
+            modifier = Modifier.size(13.dp),
+        )
+        if (count > 0) {
+            Spacer(modifier = Modifier.width(3.dp))
+            Text(
+                text = count.toString(),
+                fontSize = 11.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) Color.White else scheme.onSurface,
+                maxLines = 1,
+            )
+        }
+    }
+}
