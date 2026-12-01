@@ -700,7 +700,7 @@
     <string name="theme_mode_dark">深色</string>
     <string name="theme_mode_auto">跟随时间</string>
     <string name="theme_mode">深色模式</string>
-
+    <string name="theme_preview">预览</string>
     <string name="theme_like_sound">点赞提示音</string>
     <string name="theme_like_sound_desc">给方案、帖子、评论点赞时响一声轻提示。默认关闭。</string>
     <string name="about_install_handoff">已把 %1$s 交给系统安装器，请在弹出的对话框里确认安装。</string>

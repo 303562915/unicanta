@@ -761,7 +761,7 @@
     <string name="theme_mode_dark">Dark</string>
     <string name="theme_mode_auto">By time</string>
     <string name="theme_mode">Dark mode</string>
-
+    <string name="theme_preview">Preview</string>
     <string name="theme_like_sound">Like sound</string>
     <string name="theme_like_sound_desc">A short chime when you like a plan, post, or comment. Off by default.</string>
     <string name="package_name_copied">Package name copied</string>
