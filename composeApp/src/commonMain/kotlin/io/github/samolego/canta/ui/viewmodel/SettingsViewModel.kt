@@ -6,10 +6,13 @@ import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.data.SavedChat
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.proto.AppSettingsProto
+import io.github.samolego.canta.ui.component.AvatarLoader
+import io.github.samolego.canta.ui.component.personAvatarUrl
 import io.github.samolego.canta.util.DeviceIdentity
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.PackageTelemetry
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Bump to show the onboarding again to everyone (existing users have 0). */
 const val CURRENT_ONBOARDING_VERSION = 3
@@ -316,7 +320,21 @@ class SettingsViewModel(
         if (token != localToken) settingsStore.setIdentityToken(token)
         if (remote.userId > 0) settingsStore.setIdentityUserId(remote.userId)
         // 后端带回来的「设过头像」：清应用数据丢直链后，这道门靠它重新打开。
-        if (remote.hasAvatar) settingsStore.setHasAvatar(true)
+        if (remote.hasAvatar) {
+            settingsStore.setHasAvatar(true)
+        } else if (remote.userId > 0) {
+            // 后端没这个标记，但头像可能还在图床上（老版本换头像没走过 markAvatar、或清数据丢了
+            // 直链）：按身份号推地址探测一次，有图就把直链和标记都补上，别把人误锁成「没换头像」。
+            // `wasMissing` 挡住「已经确认没头像」的人，避免每次启动都白问一遍。
+            val probeUrl = personAvatarUrl(remote.userId.toString())
+            if (probeUrl.isNotEmpty() && !AvatarLoader.wasMissing(probeUrl)) {
+                val has = withContext(Dispatchers.Default) { AvatarLoader.load(probeUrl) != null }
+                if (has) {
+                    settingsStore.setAvatarUrl(probeUrl)
+                    settingsStore.setHasAvatar(true)
+                }
+            }
+        }
         val local = settingsStore.userNameFlow.first().trim()
         when {
             local.isEmpty() && remote.name.isNotEmpty() -> settingsStore.setUserName(remote.name)
