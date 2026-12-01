@@ -21,7 +21,6 @@ import io.github.samolego.canta.packages.PackageOperations
 import io.github.samolego.canta.packages.canResetToFactory
 import io.github.samolego.canta.packages.getAllPackages
 import io.github.samolego.canta.packages.getInfoForPackage
-import io.github.samolego.canta.packages.inDisplayOrder
 import io.github.samolego.canta.packages.loadIconBitmap
 import io.github.samolego.canta.packages.readSafely
 import io.github.samolego.canta.packages.toPackageDetails
@@ -41,7 +40,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
@@ -163,6 +165,17 @@ class AndroidCantaHandler(
      */
     private val packageDispatcher = Dispatchers.IO.limitedParallelism(Runtime.getRuntime().availableProcessors())
 
+    /**
+     * Icons are Binder-IPC + resource-decode bound, not CPU bound, so they get a
+     * wider pool than [packageDispatcher]: reading labels is CPU-ish, but loading
+     * a few hundred icons is mostly waiting on `system_server`, and more in-flight
+     * requests fill the list noticeably faster. Still bounded so a huge device
+     * (or a batch of them) cannot stampede the package service.
+     */
+    private val iconDispatcher = Dispatchers.IO.limitedParallelism(
+        (Runtime.getRuntime().availableProcessors() * 4).coerceAtLeast(16)
+    )
+
     private val iconSizePx: Int
         get() = (APP_ICON_SIZE.value * context.resources.displayMetrics.density).roundToInt()
 
@@ -209,21 +222,23 @@ class AndroidCantaHandler(
     }
 
     /**
-     * Renders icons in parallel but emits them in display order, so the list
-     * fills in top-down while the rest are still rendering.
+     * Renders icons in parallel and emits each one as soon as it is ready, on the
+     * wider [iconDispatcher]. Emission is unordered: the view model keys every icon
+     * by package name and batches its own list updates, so display order does not
+     * depend on it — and a slow first icon can no longer hold up the ones after it.
      */
-    override fun loadIcons(): Flow<Pair<String, ImageBitmap>> = flow {
+    override fun loadIcons(): Flow<Pair<String, ImageBitmap>> = channelFlow {
         val appInfos = packages.associate { (details, appInfo) -> details.packageName to appInfo }
         val sizePx = iconSizePx
         coroutineScope {
-            val icons = packages.map { it.first }.inDisplayOrder().map { details ->
-                async(packageDispatcher) {
+            packages.map { (details, _) ->
+                launch(iconDispatcher) {
                     appInfos[details.packageName]
                         ?.let { packageManager.loadIconBitmap(it, sizePx) }
                         ?.let { details.packageName to it.asImageBitmap() }
+                        ?.let { send(it) }
                 }
-            }
-            icons.forEach { icon -> icon.await()?.let { emit(it) } }
+            }.joinAll()
         }
     }
 
