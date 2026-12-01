@@ -1072,17 +1072,17 @@ private fun PostsFab(
         // 「刷新」那一项已经删掉：列表本身支持下拉刷新，FAB 里再放一颗只是把
         // "写"这个主动作挤远一格。剩下的两项都是写作入口。
         if (canWrite) {
-            // 顺序照 `M3eFabMenu`：离 FAB 最近的是"写新帖"（主动作），草稿在它上面一格。
+            // 顺序照 `M3eFabMenu`：离 FAB 最近的是"创建话题"（主动作），"我的草稿"在它上面一格。
             FabAction(
                 visible = open,
                 icon = Icons.Rounded.Edit,
-                label = "写新帖",
+                label = "创建话题",
                 onClick = onNewPost,
             )
             FabAction(
                 visible = open,
                 icon = Icons.Rounded.Drafts,
-                label = if (draftCount > 0) "草稿 ($draftCount)" else "草稿",
+                label = if (draftCount > 0) "我的草稿 ($draftCount)" else "我的草稿",
                 onClick = onDrafts,
             )
         }
