@@ -233,6 +233,12 @@ data class CommunityPlan(
      * never stands in for something the row does not have.
      */
     val sdk: Int = 0,
+    /**
+     * Whether the plan is listed in the community. A private plan (false) still opens for its own
+     * uploader, but everyone else gets "not found". Absent on rows from a deployment that predates
+     * the column, which is why it defaults to true.
+     */
+    val isPublic: Boolean = true,
 ) {
     /**
      * What the card shows next to the avatar: the uploader's name, or the identity number
@@ -1198,8 +1204,14 @@ class PlanRepository(
      */
     suspend fun plansByOwner(owner: String): List<CommunityPlan> {
         if (owner.isEmpty()) return emptyList()
-        val text = rpc("plans_by_owner", buildJsonObject { put("p_owner", owner) }.toString())
-            ?: return emptyList()
+        // The caller's token rides along so the owner still sees their own private plans here;
+        // a deployment without the argument ignores it and answers public plans only.
+        val proof = callerToken()
+        val body = buildJsonObject {
+            put("p_owner", owner)
+            if (proof.isNotEmpty()) put("p_token", proof)
+        }.toString()
+        val text = rpc("plans_by_owner", body) ?: return emptyList()
         return runCatching {
             json.parseToJsonElement(text).jsonArray.mapNotNull { parsePlan(it.jsonObject) }
         }.getOrDefault(emptyList())
@@ -1215,7 +1227,14 @@ class PlanRepository(
      */
     suspend fun planById(id: Long): CommunityPlan? {
         if (id <= 0L) return null
-        val text = rpc("plan_get", buildJsonObject { put("p_id", id) }.toString()) ?: return null
+        // A private plan still opens for its uploader, so the caller's token rides along; a
+        // deployment without the argument answers the public plan only.
+        val proof = callerToken()
+        val body = buildJsonObject {
+            put("p_id", id)
+            if (proof.isNotEmpty()) put("p_token", proof)
+        }.toString()
+        val text = rpc("plan_get", body) ?: return null
         return runCatching {
             json.parseToJsonElement(text).jsonArray.firstNotNullOfOrNull { parsePlan(it.jsonObject) }
         }.getOrNull()
@@ -1248,6 +1267,8 @@ class PlanRepository(
             romBuild = o["rom_build"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             // The API level the uploader ran; absent on a deployment that predates the column.
             sdk = o["sdk"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            // Absent on a deployment that predates the visibility column: a row without it is public.
+            isPublic = o["is_public"]?.jsonPrimitive?.booleanOrNull ?: true,
         )
     }
 
@@ -1354,6 +1375,25 @@ class PlanRepository(
             put("p_note", note)
         }.toString()
         return rpc("plan_set_note", body)
+            ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
+    }
+
+    /**
+     * Flips whether [planId] is listed in the community. Exactly like [setNote]: both [owner] and
+     * [token] are needed, so only the uploader can hide or show their own plan — a plan's number is
+     * public, so on its own it proves nothing.
+     *
+     * Returns false when the backend refused: somebody else's plan, a stale token, or no plan.
+     */
+    suspend fun setVisibility(planId: Long, owner: String, token: String, isPublic: Boolean): Boolean {
+        if (owner.isEmpty() || token.isEmpty() || planId <= 0) return false
+        val body = buildJsonObject {
+            put("p_id", planId)
+            put("p_owner", owner)
+            put("p_token", token)
+            put("p_is_public", isPublic)
+        }.toString()
+        return rpc("plan_set_visibility", body)
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
     }
 

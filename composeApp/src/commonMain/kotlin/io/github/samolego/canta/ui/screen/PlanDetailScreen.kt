@@ -520,6 +520,29 @@ fun PlanDetailScreen(
         }
     }
 
+    /**
+     * The uploader flipping a plan between "listed in the community" and "only I can see it".
+     * Same ownership proof as [saveNote]: the plan's owner and this install's token.
+     */
+    val saveVisibility: (Boolean) -> Unit = { wanted ->
+        val current = plan
+        scope.launch {
+            if (current == null) return@launch
+            val ok = repository.setVisibility(
+                planId = planId,
+                owner = current.owner.ifEmpty { owner },
+                token = token,
+                isPublic = wanted,
+            )
+            if (ok) {
+                plan = current.copy(isPublic = wanted)
+            } else {
+                submitFailed = true
+                sendError = "可见性没改上：${repository.lastError ?: "检查一下网络再试"}"
+            }
+        }
+    }
+
     val likeComment: (PlanComment) -> Unit = { comment ->
         if (comment.id > 0L) {
             val wanted = !comment.liked
@@ -748,7 +771,9 @@ fun PlanDetailScreen(
                     onMessage = onMessage,
                     comments = comments,
                     loadError = loadError,
-                    me = commentAuthor,
+                    // 身份号，不是显示名：`mine`（「我的方案」徽标、「改说明」、可见性开关）和
+                    // 评论里「作者」徽标都是拿它和 `plan.owner` 比对，显示名对不上号。
+                    me = owner,
                     liked = liked,
                     expandedThreads = expandedThreads,
                     shownReplies = shownReplies,
@@ -784,6 +809,7 @@ fun PlanDetailScreen(
                         noteDraft = currentNote
                         editingNote = true
                     },
+                    onToggleVisibility = saveVisibility,
                     planId = planId,
                     loading = loading,
                     danmakuOn = danmakuOn,
@@ -1089,6 +1115,8 @@ private fun PlanDetailContent(
     anchorCommentId: Long = 0L,
     /** The uploader's tap on "补一句说明 / 改说明"; null on a plan this install did not upload. */
     onEditNote: ((String) -> Unit)? = null,
+    /** The uploader flipping "公开 / 仅自己可见"; null on a plan this install did not upload. */
+    onToggleVisibility: ((Boolean) -> Unit)? = null,
     /** 这一页是谁的方案号：评论线程的缓存按它分格，缺了就把缓存那一格画错。 */
     planId: Long = 0L,
     /** 首帧网络那批还没到：评论线程这时先画缓存里那一份，而不是画一个空。 */
@@ -1221,6 +1249,7 @@ private fun PlanDetailContent(
                 coverage = coverage,
                 onOpenUploader = onOpenUploader,
                 onEditNote = onEditNote,
+                onToggleVisibility = onToggleVisibility,
                 onMessage = onMessage,
                 // 弹幕飘的是评论正文，一级和它下面的回复都在里面（见 [danmakuRows]）；作者名不飘
                 // ——弹幕是「这里有人在说话」的动静，不是一份带署名的目录。回复前面挂一个「↳」，
@@ -1451,6 +1480,8 @@ private fun PlanHero(
     /** Only offered to the uploader: rewriting somebody else's note is what [saveNote] refuses.
      *  Handed the note as it stands, so the editor opens with the current text in it. */
     onEditNote: ((String) -> Unit)? = null,
+    /** Only offered to the uploader: whether the plan is listed in the community or just for them. */
+    onToggleVisibility: ((Boolean) -> Unit)? = null,
     /** 角上那条披带点下去要说的话；toast 由页面那一层负责，这里只说内容。 */
     onMessage: (String) -> Unit = {},
     /** 下面那些评论的正文，一句一条：卡片上飘的就是它们。 */
@@ -1631,6 +1662,22 @@ private fun PlanHero(
                             .background(colors.onPrimaryContainer.copy(alpha = 0.10f))
                             .clickable { edit(plan.note) }
                             .padding(horizontal = 9.dp, vertical = 4.dp),
+                    )
+                }
+                // The uploader's own switch: listed in the community, or kept to themselves. The
+                // checkbox mirrors the row's state, so it also tells them a plan is currently hidden.
+                if (mine && onToggleVisibility != null) {
+                    val toggle = onToggleVisibility
+                    Spacer(Modifier.height(2.dp))
+                    CheckboxRow(
+                        checked = plan.isPublic,
+                        onCheckedChange = { toggle(it) },
+                        label = if (plan.isPublic) "公开（在社区展示）" else "仅自己可见",
+                        textStyle = TextStyle(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onPrimaryContainer,
+                        ),
                     )
                 }
 
