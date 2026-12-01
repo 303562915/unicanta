@@ -25,6 +25,7 @@
    "accent": "#6C5CE7",
    "featured": true,
    "url": "https://github.com/qianyumeng0228/scene-shizukux/releases",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/scene-shizukux.png",
    "summary": "Scene 系性能调度工具的开源镜像版：CPU/GPU 调频、帧率监控、温控策略都在一个面板里，这一版还加了 ADB 模式直连 ShizukuX 的补丁，免 root 也能用。"
   },
   {
@@ -37,6 +38,7 @@
    "mark": "S",
    "accent": "#2563EB",
    "url": "https://github.com/RikkaApps/Shizuku",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/shizuku.png",
    "summary": "把 adb / root 的权限借给普通应用。装上并授权之后，Canta、Hail、App Manager 这类工具才有活干。"
   },
   {
@@ -49,6 +51,7 @@
    "mark": "D",
    "accent": "#8B5CF6",
    "url": "https://github.com/iamr0s/Dhizuku",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/dhizuku.png",
    "summary": "把「设备所有者」（Device Owner）的权限分给普通应用，作用接近 Shizuku，但不需要 root，也不用每次开机重连 ADB：设成设备所有者后就一直有效。"
   },
   {
@@ -61,6 +64,7 @@
    "mark": "C",
    "accent": "#16A34A",
    "url": "https://github.com/samolego/Canta",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/canta.png",
    "summary": "靠 Shizuku 免 root 卸载系统预装应用，能按多个用户分别操作，也可以从浏览器里远程管理。"
   },
   {
@@ -73,6 +77,7 @@
    "mark": "H",
    "accent": "#F97316",
    "url": "https://github.com/aistra0528/Hail",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/hail.png",
    "summary": "冻结 / 挂起 / 隐藏应用，比直接卸载温和得多：后台不再常驻，随时解冻，数据都还在。"
   },
   {
@@ -85,6 +90,7 @@
    "mark": "AM",
    "accent": "#0F766E",
    "url": "https://github.com/MuntashirAkon/AppManager",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/app-manager.png",
    "summary": "全功能包管理器：权限、组件、跟踪器、联网行为一览无余，还能备份 APK、杀进程、翻日志。"
   },
   {
@@ -98,6 +104,7 @@
    "accent": "#14B8A6",
    "featured": true,
    "url": "https://github.com/ImranR98/Obtainium",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/obtainium.png",
    "summary": "直接从 GitHub、GitLab、F-Droid 这些源头跟踪更新，装完一个版本就不用再回来手动升级。"
   },
   {
@@ -110,6 +117,7 @@
    "mark": "D",
    "accent": "#4F46E5",
    "url": "https://github.com/Droid-ify/client",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/droid-ify.png",
    "summary": "F-Droid 的第三方客户端，Material You 界面，索引和下载都比官方客户端利索。"
   },
   {
@@ -122,6 +130,7 @@
    "mark": "A",
    "accent": "#DB2777",
    "url": "https://github.com/AuroraOSS/AuroraStore",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/aurora-store.png",
    "summary": "不登录也能从 Google Play 下载和更新应用，可以只装某一个应用，而不动整个账号。"
   },
   {
@@ -134,6 +143,7 @@
    "accent": "#6366F1",
    "featured": true,
    "url": "https://github.com/HSSkyBoy/AppMarket",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/stellar.png",
    "summary": "多源的应用商店：F-Droid、IzzyOnDroid 这些源放在同一个界面里，搜索、安装、看更新都不用再装一堆客户端。"
   },
   {
@@ -146,6 +156,7 @@
    "mark": "A",
    "accent": "#D97706",
    "url": "https://github.com/beemdevelopment/Aegis",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/aegis.png",
    "summary": "两步验证码存在本地，支持加密导出与备份，换手机不用挨个重新绑定。"
   },
   {
@@ -158,6 +169,7 @@
    "mark": "B",
    "accent": "#1D4ED8",
    "url": "https://github.com/bitwarden/android",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/bitwarden.png",
    "summary": "开源密码管理器，端到端加密，手机、桌面和浏览器扩展共用一套密码库。"
   },
   {
@@ -170,6 +182,7 @@
    "mark": "S",
    "accent": "#3B76F6",
    "url": "https://github.com/signalapp/Signal-Android",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/signal.png",
    "summary": "端到端加密的聊天和通话，服务端尽量少留元数据，中文界面是完整的。"
   },
   {
@@ -182,6 +195,7 @@
    "mark": "A",
    "accent": "#DC2626",
    "url": "https://github.com/AdAway/AdAway",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/adaway.png",
    "summary": "用 hosts 规则在系统层拦广告与跟踪域名：root 模式最彻底，没有 root 也可以走本地 VPN。"
   },
   {
@@ -194,6 +208,7 @@
    "accent": "#059669",
    "featured": true,
    "url": "https://github.com/Eynnzerr/TelemetryCleaner",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/telemetry-cleaner.png",
    "summary": "国产系统自带遥测模块的克星：按机型列出 SystemHelper、RegService、小米统计这类采集组件，用 Shizuku 或 root 直接卸掉，卸不动还能退一步冻结，数据也不用整套清空。"
   },
   {
@@ -206,6 +221,7 @@
    "mark": "M",
    "accent": "#0D9488",
    "url": "https://github.com/zhanghai/MaterialFiles",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/material-files.png",
    "summary": "Material 风格的文件管理器，能读 root 分区，也支持 SFTP、SMB 和压缩包。"
   },
   {
@@ -218,6 +234,7 @@
    "mark": "L",
    "accent": "#E11D48",
    "url": "https://github.com/localsend/localsend",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/localsend.png",
    "summary": "同一个 Wi-Fi 下的设备互传文件，不经过服务器，手机和电脑都能装。"
   },
   {
@@ -230,6 +247,7 @@
    "mark": "S",
    "accent": "#0891B2",
    "url": "https://github.com/researchxxl/syncthing-android",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/syncthing-fork.png",
    "summary": "设备之间点对点同步文件夹，没有云端：这边改完那边自动对齐，断网也能续传。"
   },
   {
@@ -242,6 +260,7 @@
    "mark": "S",
    "accent": "#7C3AED",
    "url": "https://github.com/JunkFood02/Seal",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/seal.png",
    "summary": "基于 yt-dlp 的音视频下载器，贴个链接就能存到本地，支持只下音频和批量任务。"
   },
   {
@@ -254,6 +273,7 @@
    "mark": "I",
    "accent": "#EA580C",
    "url": "https://github.com/T8RIN/ImageToolbox",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/image-toolbox.png",
    "summary": "批量改图的工具箱：裁切、压缩、滤镜、去背景、OCR、加水印，一个应用全包。"
   },
   {
@@ -266,6 +286,7 @@
    "mark": "N",
    "accent": "#B91C1C",
    "url": "https://github.com/TeamNewPipe/NewPipe",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/newpipe.png",
    "summary": "轻量的 YouTube / PeerTube 前端：后台播放、只下音频，不要账号也不推广告。"
   },
   {
@@ -278,6 +299,7 @@
    "mark": "L",
    "accent": "#EF4444",
    "url": "https://github.com/libre-tube/LibreTube",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/libretube.png",
    "summary": "走 Piped 后端的 YouTube 客户端，界面接近原版，可以只看订阅、不登账号。"
   },
   {
@@ -290,6 +312,7 @@
    "mark": "M",
    "accent": "#0E7490",
    "url": "https://github.com/mihonapp/mihon",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/mihon.png",
    "summary": "Tachiyomi 的续作，漫画阅读器：源可以扩展，本地和在线都能看，书架能备份。"
   },
   {
@@ -302,6 +325,7 @@
    "mark": "R",
    "accent": "#F97316",
    "url": "https://github.com/ReadYouApp/ReadYou",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/readyou.png",
    "summary": "Material You 风格的 RSS 阅读器，能连 FreshRSS 这类服务端，订阅离线也能读。"
   },
   {
@@ -314,6 +338,7 @@
    "mark": "A",
    "accent": "#4338CA",
    "url": "https://github.com/OxygenCobalt/Auxio",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/auxio.png",
    "summary": "只管本地音乐：没有推荐流和广告，扫完库就能按专辑、歌手、文件夹听。"
   },
   {
@@ -326,6 +351,7 @@
    "mark": "A",
    "accent": "#1E40AF",
    "url": "https://github.com/AntennaPod/AntennaPod",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/antennapod.png",
    "summary": "播客管理器：订阅、倍速、离线下载都有，不需要账号，也没有推荐算法。"
   },
   {
@@ -338,6 +364,7 @@
    "mark": "V",
    "accent": "#F97316",
    "url": "https://github.com/videolan/vlc-android",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/vlc.png",
    "summary": "什么格式都能放的播放器：本地文件和网络串流都吃，字幕、音轨、倍速、投屏一样不少。"
   },
   {
@@ -350,6 +377,7 @@
    "mark": "L",
    "accent": "#B45309",
    "url": "https://f-droid.org/packages/com.foobnix.pro.pdf.reader/",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/librera.png",
    "summary": "F-Droid 版的 Librera 阅读器：PDF、EPUB、MOBI、漫画都能翻，去掉谷歌服务，书库按文件夹整理。"
   },
   {
@@ -362,6 +390,7 @@
    "mark": "T",
    "accent": "#334155",
    "url": "https://github.com/termux/termux-app",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/termux.png",
    "summary": "把 Linux 环境搬进手机：apt 装包、跑脚本、ssh 到别的机器，配 Canta 的命令行很顺手。"
   },
   {
@@ -374,6 +403,7 @@
    "mark": "F",
    "accent": "#7E22CE",
    "url": "https://github.com/fcitx5-android/fcitx5-android",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/fcitx5-android.png",
    "summary": "Fcitx5 的安卓移植：拼音、双拼、五笔这些引擎都能配，词库可以自己导入。"
   },
   {
@@ -386,6 +416,7 @@
    "mark": "H",
    "accent": "#0EA5E9",
    "url": "https://github.com/HeliBorg/HeliBoard",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/heliboard.png",
    "summary": "开源键盘，默认不联网、不收集输入：滑行输入、多语言、主题都能自己配。"
   },
   {
@@ -398,6 +429,7 @@
    "mark": "K",
    "accent": "#3B82F6",
    "url": "https://github.com/KDE/kdeconnect-android",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/kde-connect.png",
    "summary": "手机和电脑配对：互传文件、同步剪贴板、拿手机当触控板或媒体遥控器。"
   },
   {
@@ -410,6 +442,7 @@
    "mark": "J",
    "accent": "#1E3A8A",
    "url": "https://github.com/laurent22/joplin",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/joplin.png",
    "summary": "端到端加密的笔记与待办，Markdown 编辑，可以同步到自建服务或自己的网盘。"
   },
   {
@@ -422,6 +455,7 @@
    "mark": "A",
    "accent": "#0B72E7",
    "url": "https://github.com/ankidroid/Anki-Android",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/ankidroid.png",
    "summary": "间隔重复的记忆卡，和桌面 Anki 共用牌组，背单词、背考点都靠它。"
   },
   {
@@ -434,6 +468,7 @@
    "mark": "T",
    "accent": "#0A84FF",
    "url": "https://github.com/thunderbird/thunderbird-android",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/thunderbird.png",
    "summary": "K-9 Mail 的新名字：多账号邮件客户端，支持 OpenPGP 加密。"
   },
   {
@@ -446,6 +481,7 @@
    "mark": "O",
    "accent": "#65A30D",
    "url": "https://github.com/organicmaps/organicmaps",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/organic-maps.png",
    "summary": "离线地图与导航，数据来自 OpenStreetMap：没网也能导航，不收集位置。"
   },
   {
@@ -470,6 +506,7 @@
    "mark": "C",
    "accent": "#10B981",
    "url": "https://github.com/connectbot/connectbot",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/connectbot.png",
    "summary": "安卓上最早的 SSH 客户端：存多台主机、用密钥登录、开端口转发，配 Termux 当跳板很顺。"
   },
   {
@@ -482,6 +519,7 @@
    "mark": "WA",
    "accent": "#0284C7",
    "url": "https://github.com/VREMSoftwareDevelopment/WiFiAnalyzer",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/wifianalyzer.png",
    "summary": "把周围每个 Wi-Fi 的信号强度和信道占用画成曲线：一眼看出哪个信道最挤，路由器该挪到哪一段。"
   },
   {
@@ -493,6 +531,7 @@
    "mark": "Cy",
    "accent": "#0F766E",
    "url": "https://github.com/Cyletix/CyIME",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/cyime.png",
    "replacesPackages": [
     "com.sohu.inputmethod.sogou",
     "com.sohu.inputmethod.sogouoem",
