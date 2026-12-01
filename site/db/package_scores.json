@@ -34,8 +34,8 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": true,
-    "uninstalls": 46,
-    "updated_at": "2026-12-01T02:30:51.414538+00:00",
+    "uninstalls": 47,
+    "updated_at": "2026-12-01T04:30:19.674297+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1602,9 +1602,9 @@
    {
     "pkg": "com.oplus.customize.coreapp",
     "small_batch": false,
-    "uninstalls": 41,
-    "updated_at": "2026-12-01T02:41:37.692648+00:00",
-    "verdict": "UNCLEAR"
+    "uninstalls": 42,
+    "updated_at": "2026-12-01T04:20:11.185599+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.deepthinker",
@@ -5739,8 +5739,8 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": true,
-    "uninstalls": 11,
-    "updated_at": "2026-12-01T00:29:22.897869+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-01T04:30:19.674297+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8433,9 +8433,9 @@
    {
     "pkg": "com.oplus.customize.coreapp",
     "small_batch": false,
-    "uninstalls": 27,
-    "updated_at": "2026-12-01T02:41:37.692648+00:00",
-    "verdict": "UNCLEAR"
+    "uninstalls": 28,
+    "updated_at": "2026-12-01T04:20:11.185599+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.deepthinker",
@@ -11330,6 +11330,13 @@
   "rom_version": -1,
   "scores": [
    {
+    "pkg": "com.android.adservices.api",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T04:25:40.428088+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.android.browser",
     "small_batch": true,
     "uninstalls": 1,
@@ -11347,21 +11354,21 @@
     "pkg": "com.android.federatedcompute.services",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T04:12:38.859092+00:00",
+    "updated_at": "2026-12-01T04:23:51.47804+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T04:12:38.859092+00:00",
+    "updated_at": "2026-12-01T04:23:51.47804+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.protips",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-01T03:24:45.978391+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-01T04:25:57.791495+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11379,38 +11386,59 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.flyme.agentruntime",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.flyme.aicymanager",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-01T04:12:38.859092+00:00",
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.flyme.netadmin",
     "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-01T04:26:20.546681+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.meizu.account.pay",
+    "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-11-30T20:28:44.312025+00:00",
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.meizu.alphame",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T04:12:38.859092+00:00",
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.meizu.assistant",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-01T04:12:38.859092+00:00",
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.meizu.cloud",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.meizu.ems",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T04:14:28.567645+00:00",
+    "updated_at": "2026-12-01T04:23:51.47804+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11428,17 +11456,24 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.meizu.net.search",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.meizu.picker",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-01T04:12:38.859092+00:00",
+    "updated_at": "2026-12-01T04:23:51.47804+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.meizu.pps",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T04:14:28.567645+00:00",
+    "updated_at": "2026-12-01T04:26:20.546681+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11452,7 +11487,7 @@
     "pkg": "com.meizu.suggestion",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-01T04:12:38.859092+00:00",
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11466,21 +11501,21 @@
     "pkg": "com.qti.service.colorservice",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T04:14:28.567645+00:00",
+    "updated_at": "2026-12-01T04:23:51.47804+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.qti.snapdragon.qdcm_ff",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-01T04:14:28.567645+00:00",
+    "updated_at": "2026-12-01T04:25:16.014756+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.qti.xdivert",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T03:24:45.978391+00:00",
+    "updated_at": "2026-12-01T04:24:40.581222+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11501,7 +11536,7 @@
     "pkg": "com.qualcomm.qti.qcolor",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-01T04:14:28.567645+00:00",
+    "updated_at": "2026-12-01T04:25:16.014756+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11515,7 +11550,7 @@
     "pkg": "com.qualcomm.qti.server.qtiwifi",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-01T04:14:28.567645+00:00",
+    "updated_at": "2026-12-01T04:25:16.014756+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11528,8 +11563,8 @@
    {
     "pkg": "com.qualcomm.qti.xrvd.service",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-01T03:24:45.978391+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-01T04:24:40.581222+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11547,6 +11582,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.redteamobile.virtual.softsim",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.tencent.soter.soterserver",
     "small_batch": true,
     "uninstalls": 1,
@@ -11556,15 +11598,15 @@
    {
     "pkg": "com.wapi.wapicertmanage",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-01T03:24:45.978391+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-01T04:25:16.014756+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "org.ifaa.aidl.manager",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T04:14:28.567645+00:00",
+    "updated_at": "2026-12-01T04:23:51.47804+00:00",
     "verdict": "INSUFFICIENT"
    }
   ]
@@ -11587,6 +11629,13 @@
   "rom_version": 12,
   "scores": [
    {
+    "pkg": "com.android.adservices.api",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T04:25:40.428088+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.android.egg",
     "small_batch": true,
     "uninstalls": 1,
@@ -11597,21 +11646,21 @@
     "pkg": "com.android.federatedcompute.services",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T04:12:38.859092+00:00",
+    "updated_at": "2026-12-01T04:23:51.47804+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T04:12:38.859092+00:00",
+    "updated_at": "2026-12-01T04:23:51.47804+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.protips",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-01T03:24:45.978391+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-01T04:25:57.791495+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11629,38 +11678,59 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.flyme.agentruntime",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.flyme.aicymanager",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-01T04:12:38.859092+00:00",
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.flyme.netadmin",
     "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-01T04:26:20.546681+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.meizu.account.pay",
+    "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-11-30T20:28:44.312025+00:00",
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.meizu.alphame",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T04:12:38.859092+00:00",
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.meizu.assistant",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-01T04:12:38.859092+00:00",
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.meizu.cloud",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.meizu.ems",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T04:14:28.567645+00:00",
+    "updated_at": "2026-12-01T04:23:51.47804+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11678,17 +11748,24 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.meizu.net.search",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.meizu.picker",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-01T04:12:38.859092+00:00",
+    "updated_at": "2026-12-01T04:23:51.47804+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.meizu.pps",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T04:14:28.567645+00:00",
+    "updated_at": "2026-12-01T04:26:20.546681+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11702,7 +11779,7 @@
     "pkg": "com.meizu.suggestion",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-01T04:12:38.859092+00:00",
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11716,21 +11793,21 @@
     "pkg": "com.qti.service.colorservice",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T04:14:28.567645+00:00",
+    "updated_at": "2026-12-01T04:23:51.47804+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.qti.snapdragon.qdcm_ff",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-01T04:14:28.567645+00:00",
+    "updated_at": "2026-12-01T04:25:16.014756+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.qti.xdivert",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T03:24:45.978391+00:00",
+    "updated_at": "2026-12-01T04:24:40.581222+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11751,7 +11828,7 @@
     "pkg": "com.qualcomm.qti.qcolor",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-01T04:14:28.567645+00:00",
+    "updated_at": "2026-12-01T04:25:16.014756+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11765,7 +11842,7 @@
     "pkg": "com.qualcomm.qti.server.qtiwifi",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-01T04:14:28.567645+00:00",
+    "updated_at": "2026-12-01T04:25:16.014756+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11778,8 +11855,8 @@
    {
     "pkg": "com.qualcomm.qti.xrvd.service",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-01T03:24:45.978391+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-01T04:24:40.581222+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11797,6 +11874,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.redteamobile.virtual.softsim",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-01T04:30:16.82272+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.tencent.soter.soterserver",
     "small_batch": true,
     "uninstalls": 1,
@@ -11806,15 +11890,15 @@
    {
     "pkg": "com.wapi.wapicertmanage",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-01T03:24:45.978391+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-01T04:25:16.014756+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "org.ifaa.aidl.manager",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T04:14:28.567645+00:00",
+    "updated_at": "2026-12-01T04:23:51.47804+00:00",
     "verdict": "INSUFFICIENT"
    }
   ]
@@ -23653,8 +23737,8 @@
    {
     "pkg": "com.miui.backup",
     "small_batch": false,
-    "uninstalls": 178,
-    "updated_at": "2026-12-01T04:08:39.749979+00:00",
+    "uninstalls": 179,
+    "updated_at": "2026-12-01T04:23:33.422437+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24620,7 +24704,7 @@
     "pkg": "com.tencent.soter.soterserver",
     "small_batch": false,
     "uninstalls": 133,
-    "updated_at": "2026-12-01T02:57:21.129828+00:00",
+    "updated_at": "2026-12-01T04:25:35.07417+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24899,8 +24983,8 @@
    {
     "pkg": "com.xiaomi.migameservice",
     "small_batch": true,
-    "uninstalls": 441,
-    "updated_at": "2026-12-01T03:26:49.902561+00:00",
+    "uninstalls": 442,
+    "updated_at": "2026-12-01T04:22:43.686946+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29439,8 +29523,8 @@
    {
     "pkg": "com.miui.backup",
     "small_batch": false,
-    "uninstalls": 40,
-    "updated_at": "2026-12-01T04:08:39.749979+00:00",
+    "uninstalls": 41,
+    "updated_at": "2026-12-01T04:23:33.422437+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32484,7 +32568,7 @@
     "pkg": "com.tencent.soter.soterserver",
     "small_batch": false,
     "uninstalls": 92,
-    "updated_at": "2026-12-01T02:57:21.129828+00:00",
+    "updated_at": "2026-12-01T04:25:35.07417+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32713,9 +32797,9 @@
    },
    {
     "pkg": "com.xiaomi.migameservice",
-    "small_batch": false,
-    "uninstalls": 331,
-    "updated_at": "2026-12-01T03:26:49.902561+00:00",
+    "small_batch": true,
+    "uninstalls": 332,
+    "updated_at": "2026-12-01T04:22:43.686946+00:00",
     "verdict": "BREAKS"
    },
    {
