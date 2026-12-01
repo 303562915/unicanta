@@ -910,8 +910,8 @@ fun ChatScreen(
      * 那条负 id 还在 [pendingSends] 里——同一句话就在列表里画两遍（一条带圈、一条落定）。
      * 这里按「自己发的 + 正文相同」把它们对掉；真消息已经落库，负 id 那条没有继续存在的理由。
      */
-    val reconcilePendingSends: (List<ChatMessage>) -> Unit = { fresh ->
-        if (pendingSends.isEmpty() || owner.isEmpty()) return@let
+    val reconcilePendingSends: (List<ChatMessage>) -> Unit = reconcile@{ fresh ->
+        if (pendingSends.isEmpty() || owner.isEmpty()) return@reconcile
         val confirmed = fresh.asSequence()
             .filter { it.sender == owner }
             .map { it.body }
