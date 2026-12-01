@@ -2261,6 +2261,7 @@ private fun CantaNavigation(
                     onOpenPackage = { pkg ->
                         navController.navigate(Screen.AppDetail.routeForApp(pkg))
                     },
+                    // 群主点头像 →「拉黑」：只写本机名单，私聊里对方的消息会被折叠。`n                    onBlockMember = { peer -> settingsViewModel.saveBlockedPeer(peer, true) },
                     // 发图片：相册由平台层拉起来，桌面/网页没有相册就回答 null，页面静默放弃。
                     pickImage = {
                         platform.pickImage()?.let { bytes ->

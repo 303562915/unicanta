@@ -462,6 +462,8 @@ fun ChatScreen(
     onOpenProfile: (owner: String) -> Unit = {},
     /** 打开正文里的包名：由上层跳到那个应用详情页。 */
     onOpenPackage: (String) -> Unit = {},
+    /** 拉黑一个身份（本机名单）。空实现表示这一页不支持拉黑。 */
+    onBlockMember: (String) -> Unit = {},
     /** 打开正文里的链接（公告、置顶内容）；默认什么都不做，由上层接到平台浏览器。 */
     onOpenUrl: (String) -> Unit = {},
     /** 让平台挑一张图片：桌面/网页没有相册，返回 null。 */
@@ -710,6 +712,8 @@ fun ChatScreen(
     var pendingMentions by remember { mutableStateOf<List<String>>(emptyList()) }
     /** 撤回失败亮一句：样式与位置照 [sendFailed] 那行。 */
     var recallFailed by remember { mutableStateOf(false) }
+    /** 群主点了谁的：非空时弹三个动作（看主页 / 移出群聊 / 拉黑）。 */
+    var moderatorTarget by remember { mutableStateOf<String?>(null) }
     /**
      * 正在回复哪一条，null 表示没在回复。
      *
@@ -2025,6 +2029,9 @@ fun ChatScreen(
                                         myAvatarLetterColor = Color.White,
                                         // 群聊里别人的气泡要说清是谁：一对一的对方不用说，页面标题就是名字。
                                         showSender = grouped && message.sender != owner,
+                                        // 群主视角：这一条是别人发的，管理员菜单才出现。
+                                        canModerate = grouped && detail?.isOwner(owner) == true &&
+                                            message.sender != owner && message.sender.isNotEmpty(),
                                         senderDeviceLabel = detail?.members
                                             ?.firstOrNull { it.owner == message.sender }
                                             ?.deviceLabel
@@ -2042,7 +2049,13 @@ fun ChatScreen(
                                             message.sender.isNotEmpty() &&
                                             message.sender != AiSender
                                         ) {
-                                            { onOpenProfile(message.sender) }
+                                            // 群主点别人头像：先给三个动作（看主页 / 移出群 / 拉黑），
+                                            // 其余人还是直接进主页。
+                                            if (canModerate) {
+                                                { moderatorTarget = message.sender }
+                                            } else {
+                                                { onOpenProfile(message.sender) }
+                                            }
                                         } else {
                                             null
                                         },
@@ -2057,9 +2070,10 @@ fun ChatScreen(
                                         onLongPress = { copyMessage(message) },
                                         // 撤回：自己的、而且还在两分钟内才给这一项。超了就不出现——
                                         // 按下去只会拿到服务端的 false，再亮一句「没撤回成」纯属添乱。
+                                        // 撤回：自己 5 分钟内；群主对别人的消息随时可以。
                                         onDelete = if (
-                                            message.sender == owner &&
-                                            withinRecallWindow(message.createdAt)
+                                            (message.sender == owner && withinRecallWindow(message.createdAt)) ||
+                                            canModerate
                                         ) {
                                             { recallMessage(message) }
                                         } else {
@@ -2393,6 +2407,95 @@ fun ChatScreen(
         )
     }
 
+    // 群主点了别人头像：三个管理动作。放成一扇小窗而不是长按菜单，是因为"点头像"这个手势
+    // 本来就该有回应；动作只有三条，列出来比藏进菜单更快。
+    moderatorTarget?.let { target ->
+        val label = detail?.members
+            ?.firstOrNull { it.owner == target }
+            ?.name
+            .orEmpty()
+            .ifBlank { "#$target" }
+        Dialog(onDismissRequest = { moderatorTarget = null }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(18.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = FlText.headline,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "群主操作",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "查看主页",
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            moderatorTarget = null
+                            onOpenProfile(target)
+                        }
+                        .padding(vertical = 10.dp),
+                )
+                Text(
+                    text = "移出群聊",
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            moderatorTarget = null
+                            scope.launch {
+                                actionHint = if (repository.kickMember(owner, conversationId, target)) {
+                                    "已把 $label 移出群聊"
+                                } else {
+                                    "没移出去：可能不是群主，或对方已经不在群里"
+                                }
+                            }
+                        }
+                        .padding(vertical = 10.dp),
+                )
+                Text(
+                    text = "拉黑（只对自己生效）",
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            moderatorTarget = null
+                            onBlockMember(target)
+                            actionHint = "已拉黑 $label，他的私聊不会再出现"
+                        }
+                        .padding(vertical = 10.dp),
+                )
+                Text(
+                    text = "取消",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .clickable { moderatorTarget = null }
+                        .padding(top = 8.dp),
+                )
+            }
+        }
+    }
     // 公告全文：横幅只放两三行，点开看完整那份。和群设置里编辑的是同一段文字。
     if (showAnnouncement) {
         Dialog(onDismissRequest = { showAnnouncement = false }) {
@@ -3203,6 +3306,8 @@ private fun ChatBubble(
     myAvatarBackground: Color? = null,
     myAvatarLetterColor: Color = Color.White,
     showSender: Boolean,
+    /** 群主视角：这一条是别人发的，且我在这个群里是群主。 */
+    canModerate: Boolean = false,
     senderDeviceLabel: String = "",
     /** 点正文里的 `@某某`：参数是名字（不带 @）。null 表示这一条不响应。 */
     onMentionClick: ((String) -> Unit)? = null,
@@ -4954,7 +5059,7 @@ private data class PendingChatImage(
 /**
  * 服务端允许撤回多久。这条线在 `message_delete` 里，客户端改不动也不该去改。
  */
-private const val RECALL_WINDOW_SECONDS = 120L
+private const val RECALL_WINDOW_SECONDS = 300L
 
 /**
  * 客户端这一侧给的宽限，略大于 [RECALL_WINDOW_SECONDS]。
