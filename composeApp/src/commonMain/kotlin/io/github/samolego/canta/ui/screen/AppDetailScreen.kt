@@ -1373,10 +1373,25 @@ private fun AppHero(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Box(modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { badgeSheet = shown }) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            // 两个说明互斥：点徽标就把后果那枚收起来，别让屏幕上同时挂着两张弹窗
+                            // （谁后声明谁在上面，看到的就不再是刚点的那一个）。
+                            impactSheet = null
+                            badgeSheet = shown
+                        },
+                ) {
                     AppBadge(shown)
                 }
-                BadgeImpactTags(shown, onImpactClick = { impactSheet = it })
+                BadgeImpactTags(
+                    shown,
+                    onImpactClick = { impact ->
+                        badgeSheet = null
+                        impactSheet = impact
+                    },
+                )
             }
         }
 
@@ -1514,7 +1529,8 @@ private fun AppHero(
         }
     }
 
-    // 徽标那一档的完整说明：名单自己的定义，加上「删了之后这台机器会怎样」。
+    // 徽标那一档的说明：只说这一档自己。原来这里还会把「破坏功能 / 卡开机」那两枚标记再贴一遍，
+    // 点「进阶」的人看到的第一行是「破坏功能」，会以为点错了那一枚——那两枚各有自己的弹窗。
     badgeSheet?.let { level ->
         CantaDialog(
             onDismissRequest = { badgeSheet = null },
@@ -1523,18 +1539,16 @@ private fun AppHero(
                 TextButton(onClick = { badgeSheet = null }) { Text("知道了") }
             },
         ) {
-            BadgeImpactTags(level)
+            Text(
+                text = stringResource(level.description),
+                style = FlText.caption1,
+                color = scheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = badgeRiskSummary(level),
                 style = FlText.footnote.copy(fontWeight = FlText.emphasized),
                 color = scheme.onSurface,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(level.description),
-                style = FlText.caption1,
-                color = scheme.onSurfaceVariant,
             )
         }
     }
