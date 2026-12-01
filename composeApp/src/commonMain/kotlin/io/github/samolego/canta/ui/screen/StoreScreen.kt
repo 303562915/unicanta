@@ -697,13 +697,19 @@ private fun OfferCard(
             if (offer.mine) {
                 Text(text = "你的", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
             } else {
-                Button(onClick = onRedeem, enabled = offer.buyable && !busy) {
+                Button(
+                    onClick = onRedeem,
+                    enabled = offer.buyable && !busy,
+                    modifier = Modifier.height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                ) {
                     Text(
                         when {
                             busy -> "…"
                             offer.soldOut -> "卖完"
                             else -> "兑换"
                         },
+                        style = MaterialTheme.typography.labelSmall,
                     )
                 }
             }
