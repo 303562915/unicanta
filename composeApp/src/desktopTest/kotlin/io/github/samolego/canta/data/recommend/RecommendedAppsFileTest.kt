@@ -61,11 +61,11 @@ class RecommendedAppsFileTest {
     }
 
     @Test
-    fun featuredEntriesShowUpInNoCategory() {
-        assertTrue(catalog.featured.isNotEmpty(), "nothing is pinned above the categories")
+    fun featuredEntriesStayInTheirCategory() {
+        assertTrue(catalog.featured.isNotEmpty(), "no featured entries to highlight")
         val grouped = catalog.grouped().flatMap { it.second }.map { it.id }.toSet()
         catalog.featured.forEach { app ->
-            assertTrue(app.id !in grouped, "${app.id} is both pinned and filed under a category")
+            assertTrue(app.id in grouped, "${app.id} is featured but not filed under its category")
         }
     }
 }
