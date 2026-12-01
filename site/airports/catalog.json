@@ -1,10 +1,10 @@
 {
  "source": "catalog",
- "updatedAt": "2026-11-30T12:09:23.090Z",
- "count": 49,
+ "updatedAt": "2026-12-01T21:31:42.012Z",
+ "count": 61,
  "entries": [
   {
-   "name": "69云",
+   "name": "69yun",
    "slug": "69yun",
    "plans": [
     {
@@ -75,7 +75,7 @@
    "promo": null
   },
   {
-   "name": "9527yun",
+   "name": "9527vpn",
    "slug": "9527vpn",
    "plans": [
     {
@@ -130,7 +130,7 @@
    "promo": null
   },
   {
-   "name": "AmyTelecom",
+   "name": "amytelecom",
    "slug": "amytelecom",
    "plans": [
     {
@@ -169,7 +169,7 @@
    "promo": null
   },
   {
-   "name": "社区",
+   "name": "ash",
    "slug": "ash",
    "plans": [
     {
@@ -224,13 +224,13 @@
    "promo": null
   },
   {
-   "name": "社区",
+   "name": "baibianxiaoying",
    "slug": "baibianxiaoying",
    "plans": [],
    "promo": null
   },
   {
-   "name": "白月光机场",
+   "name": "baiyueguang",
    "slug": "baiyueguang",
    "plans": [],
    "promo": {
@@ -240,7 +240,7 @@
    }
   },
   {
-   "name": "八戒机场",
+   "name": "bajiejichang",
    "slug": "bajiejichang",
    "plans": [
     {
@@ -363,7 +363,7 @@
    }
   },
   {
-   "name": "BestVPN!",
+   "name": "bestvpn",
    "slug": "bestvpn",
    "plans": [
     {
@@ -418,7 +418,7 @@
    "promo": null
   },
   {
-   "name": "大机场 Big Airport",
+   "name": "bigairport",
    "slug": "bigairport",
    "plans": [
     {
@@ -449,7 +449,7 @@
    "promo": null
   },
   {
-   "name": "Bitz Net",
+   "name": "bitznet",
    "slug": "bitznet",
    "plans": [
     {
@@ -480,13 +480,13 @@
    "promo": null
   },
   {
-   "name": "社区",
+   "name": "bywave",
    "slug": "bywave",
    "plans": [],
    "promo": null
   },
   {
-   "name": "社区",
+   "name": "chaoshihuijichang",
    "slug": "chaoshihuijichang",
    "plans": [
     {
@@ -552,76 +552,12 @@
      "devices": "",
      "price": 90,
      "period": "once"
-    },
-    {
-     "name": "月付A",
-     "trafficGb": 400,
-     "speed": "无限速",
-     "devices": "",
-     "price": 15,
-     "period": "month"
-    },
-    {
-     "name": "月付B",
-     "trafficGb": 600,
-     "speed": "无限速",
-     "devices": "",
-     "price": 21,
-     "period": "month"
-    },
-    {
-     "name": "月付C",
-     "trafficGb": 900,
-     "speed": "无限速",
-     "devices": "",
-     "price": 27,
-     "period": "month"
-    },
-    {
-     "name": "季付",
-     "trafficGb": 250,
-     "speed": "无限速",
-     "devices": "",
-     "price": 38,
-     "period": "quarter"
-    },
-    {
-     "name": "年付A",
-     "trafficGb": 160,
-     "speed": "无限速",
-     "devices": "",
-     "price": 63,
-     "period": "year"
-    },
-    {
-     "name": "年付B",
-     "trafficGb": 600,
-     "speed": "无限速",
-     "devices": "",
-     "price": 207,
-     "period": "year"
-    },
-    {
-     "name": "不限时A",
-     "trafficGb": 666,
-     "speed": "无限速",
-     "devices": "",
-     "price": 51,
-     "period": "once"
-    },
-    {
-     "name": "不限时B",
-     "trafficGb": 1200,
-     "speed": "无限速",
-     "devices": "",
-     "price": 90,
-     "period": "once"
     }
    ],
    "promo": null
   },
   {
-   "name": "吹雪云",
+   "name": "chuixueyun",
    "slug": "chuixueyun",
    "plans": [],
    "promo": {
@@ -631,7 +567,7 @@
    }
   },
   {
-   "name": "渔云机场",
+   "name": "cloudfisher",
    "slug": "cloudfisher",
    "plans": [
     {
@@ -681,66 +617,18 @@
      "devices": "",
      "price": 9,
      "period": "month"
-    },
-    {
-     "name": "Global Acceleration Plus+[火爆]",
-     "trafficGb": 1000,
-     "speed": "",
-     "devices": "",
-     "price": 80,
-     "period": "once"
-    },
-    {
-     "name": "Global Acceleration Plus",
-     "trafficGb": 300,
-     "speed": "",
-     "devices": "",
-     "price": 40,
-     "period": "once"
-    },
-    {
-     "name": "Global Acceleration Air[火爆]",
-     "trafficGb": 148,
-     "speed": "",
-     "devices": "",
-     "price": 60,
-     "period": "year"
-    },
-    {
-     "name": "Global Acceleration Max[火爆]",
-     "trafficGb": 500,
-     "speed": "",
-     "devices": "",
-     "price": 25,
-     "period": "month"
-    },
-    {
-     "name": "Global Acceleration Plus",
-     "trafficGb": 300,
-     "speed": "",
-     "devices": "",
-     "price": 15,
-     "period": "month"
-    },
-    {
-     "name": "Global Acceleration Lite",
-     "trafficGb": 120,
-     "speed": "",
-     "devices": "",
-     "price": 9,
-     "period": "month"
     }
    ],
    "promo": null
   },
   {
-   "name": "顶级机场",
+   "name": "dingjijichang",
    "slug": "dingjijichang",
    "plans": [],
    "promo": null
   },
   {
-   "name": "哆啦A梦VPN",
+   "name": "duolaameng",
    "slug": "duolaameng",
    "plans": [
     {
@@ -823,52 +711,52 @@
    }
   },
   {
-   "name": "毒蜘蛛 VPN",
+   "name": "duzhizhu",
    "slug": "duzhizhu",
    "plans": [
     {
      "name": "口袋版-Micro",
-     "trafficGb": 60,
+     "trafficGb": 100,
      "speed": "未说明",
      "devices": "3 台",
-     "price": 9.9,
+     "price": 15,
      "period": "month"
     },
     {
      "name": "口袋版-季付",
-     "trafficGb": 60,
+     "trafficGb": 100,
      "speed": "未说明",
      "devices": "3 台",
-     "price": 30,
+     "price": 45,
      "period": "quarter"
     },
     {
      "name": "灵动版-mini",
-     "trafficGb": 180,
+     "trafficGb": 200,
      "speed": "未说明",
-     "devices": "3 台",
-     "price": 20,
+     "devices": "4 台",
+     "price": 25,
      "period": "month"
     },
     {
      "name": "舒适版-Pro",
-     "trafficGb": 280,
+     "trafficGb": 400,
      "speed": "未说明",
-     "devices": "4 台",
-     "price": 30,
+     "devices": "5 台",
+     "price": 45,
      "period": "month"
     },
     {
      "name": "畅享版-Ultra",
-     "trafficGb": 600,
+     "trafficGb": 700,
      "speed": "未说明",
-     "devices": "5 台",
-     "price": 55,
+     "devices": "6 台",
+     "price": 70,
      "period": "month"
     },
     {
      "name": "不限时套餐",
-     "trafficGb": 400,
+     "trafficGb": 300,
      "speed": "未说明",
      "devices": "5 台",
      "price": 100,
@@ -878,65 +766,9 @@
    "promo": null
   },
   {
-   "name": "FlyingBird 飞鸟机场",
+   "name": "feiniao",
    "slug": "feiniao",
    "plans": [
-    {
-     "name": "青铜套餐",
-     "trafficGb": 100,
-     "speed": "",
-     "devices": "",
-     "price": 15,
-     "period": "month"
-    },
-    {
-     "name": "白银套餐",
-     "trafficGb": 200,
-     "speed": "",
-     "devices": "",
-     "price": 30,
-     "period": "month"
-    },
-    {
-     "name": "黄金套餐",
-     "trafficGb": 500,
-     "speed": "",
-     "devices": "",
-     "price": 75,
-     "period": "month"
-    },
-    {
-     "name": "钻石套餐",
-     "trafficGb": 1000,
-     "speed": "",
-     "devices": "",
-     "price": 150,
-     "period": "month"
-    },
-    {
-     "name": "补流量_50G流量包",
-     "trafficGb": 50,
-     "speed": "",
-     "devices": "",
-     "price": 8,
-     "period": "month"
-    },
-    {
-     "name": "补流量_100G流量包",
-     "trafficGb": 100,
-     "speed": "",
-     "devices": "",
-     "price": 15,
-     "period": "month"
-    },
-    {
-     "name": "补流量_1000G流量包",
-     "trafficGb": 1000,
-     "speed": "",
-     "devices": "",
-     "price": 150,
-     "period": "month"
-    },
     {
      "name": "青铜套餐",
      "trafficGb": 100,
@@ -1001,7 +833,7 @@
    }
   },
   {
-   "name": "FlowerCloud 花云",
+   "name": "flowercloud",
    "slug": "flowercloud",
    "plans": [
     {
@@ -1040,7 +872,7 @@
    "promo": null
   },
   {
-   "name": "FSCloud",
+   "name": "fscloud",
    "slug": "fscloud",
    "plans": [
     {
@@ -1079,7 +911,7 @@
    "promo": null
   },
   {
-   "name": "红杏云机场",
+   "name": "hongxingyun",
    "slug": "hongxingyun",
    "plans": [
     {
@@ -1150,7 +982,7 @@
    "promo": null
   },
   {
-   "name": "iKuuu VPN",
+   "name": "ikuuuvpn",
    "slug": "ikuuuvpn",
    "plans": [
     {
@@ -1173,7 +1005,7 @@
    "promo": null
   },
   {
-   "name": "Imm Telecom",
+   "name": "immtelecom",
    "slug": "immtelecom",
    "plans": [
     {
@@ -1196,7 +1028,109 @@
    "promo": null
   },
   {
-   "name": "社区",
+   "name": "jisujichang",
+   "slug": "jisujichang",
+   "plans": [
+    {
+     "name": "年付每月200G",
+     "trafficGb": 200,
+     "speed": "20000 Mbps",
+     "devices": "10 台",
+     "price": 12,
+     "period": "year"
+    },
+    {
+     "name": "月付1000G",
+     "trafficGb": 1000,
+     "speed": "20000 Mbps",
+     "devices": "20 台",
+     "price": 5,
+     "period": "month"
+    },
+    {
+     "name": "月付3000G-高级套餐",
+     "trafficGb": 3000,
+     "speed": "20000 Mbps",
+     "devices": "30 台",
+     "price": 10,
+     "period": "month"
+    },
+    {
+     "name": "不限时200G套餐",
+     "trafficGb": 200,
+     "speed": "20000 Mbps",
+     "devices": "10 台",
+     "price": 8,
+     "period": "once"
+    },
+    {
+     "name": "不限时2000G套餐",
+     "trafficGb": 2000,
+     "speed": "20000 Mbps",
+     "devices": "20 台",
+     "price": 30,
+     "period": "once"
+    },
+    {
+     "name": "不限时6000G套餐",
+     "trafficGb": 6000,
+     "speed": "20000 Mbps",
+     "devices": "30 台",
+     "price": 60,
+     "period": "once"
+    }
+   ],
+   "promo": null
+  },
+  {
+   "name": "jmycos",
+   "slug": "jmycos",
+   "plans": [
+    {
+     "name": "入门/每月200G",
+     "trafficGb": 200,
+     "speed": "",
+     "devices": "",
+     "price": 25,
+     "period": "month"
+    },
+    {
+     "name": "高端/每月500G",
+     "trafficGb": 500,
+     "speed": "",
+     "devices": "",
+     "price": 50,
+     "period": "month"
+    },
+    {
+     "name": "豪华/每月1000G",
+     "trafficGb": 1000,
+     "speed": "",
+     "devices": "",
+     "price": 77,
+     "period": "month"
+    },
+    {
+     "name": "至尊/一年1000G",
+     "trafficGb": 1000,
+     "speed": "",
+     "devices": "",
+     "price": 520,
+     "period": "year"
+    },
+    {
+     "name": "长效500G套餐",
+     "trafficGb": 500,
+     "speed": "",
+     "devices": "",
+     "price": 350,
+     "period": "once"
+    }
+   ],
+   "promo": null
+  },
+  {
+   "name": "ktmcloud",
    "slug": "ktmcloud",
    "plans": [
     {
@@ -1255,7 +1189,7 @@
    }
   },
   {
-   "name": "Kuromis 库洛米机场",
+   "name": "kuromis",
    "slug": "kuromis",
    "plans": [
     {
@@ -1350,7 +1284,118 @@
    "promo": null
   },
   {
-   "name": "linkcube 绿叶",
+   "name": "liangxinyun",
+   "slug": "liangxinyun",
+   "plans": [
+    {
+     "name": "1000G流量(王牌套餐)",
+     "trafficGb": 1000,
+     "speed": "3Gbps",
+     "devices": "20 台",
+     "price": 6,
+     "period": "month"
+    },
+    {
+     "name": "1000G流量(王牌套餐)",
+     "trafficGb": 1000,
+     "speed": "3Gbps",
+     "devices": "20 台",
+     "price": 18,
+     "period": "quarter"
+    },
+    {
+     "name": "5000G流量",
+     "trafficGb": 5000,
+     "speed": "4Gbps",
+     "devices": "30 台",
+     "price": 20,
+     "period": "month"
+    },
+    {
+     "name": "10000G流量(团队套餐)",
+     "trafficGb": 10000,
+     "speed": "5Gbps",
+     "devices": "50 台",
+     "price": 30,
+     "period": "month"
+    },
+    {
+     "name": "100000G(尊享套餐)",
+     "trafficGb": 100000,
+     "speed": "10Gbps",
+     "devices": "100 台",
+     "price": 260,
+     "period": "month"
+    },
+    {
+     "name": "500G流量",
+     "trafficGb": 500,
+     "speed": "2Gbps",
+     "devices": "10 台",
+     "price": 4,
+     "period": "month"
+    },
+    {
+     "name": "100G流量",
+     "trafficGb": 100,
+     "speed": "1Gbps",
+     "devices": "8 台",
+     "price": 2,
+     "period": "month"
+    },
+    {
+     "name": "一次性10000G流量",
+     "trafficGb": 10000,
+     "speed": "3Gbps",
+     "devices": "20 台",
+     "price": 149,
+     "period": "once"
+    },
+    {
+     "name": "一次性20000G流量",
+     "trafficGb": 20000,
+     "speed": "4Gbps",
+     "devices": "30 台",
+     "price": 249,
+     "period": "once"
+    },
+    {
+     "name": "一次性50000G流量(团队套餐)",
+     "trafficGb": 50000,
+     "speed": "5Gbps",
+     "devices": "50 台",
+     "price": 499,
+     "period": "once"
+    },
+    {
+     "name": "一次性100000G流量(尊享套餐)",
+     "trafficGb": 100000,
+     "speed": "10Gbps",
+     "devices": "100 台",
+     "price": 888,
+     "period": "once"
+    },
+    {
+     "name": "一次性5000G流量",
+     "trafficGb": 5000,
+     "speed": "2Gbps",
+     "devices": "10 台",
+     "price": 89,
+     "period": "once"
+    },
+    {
+     "name": "一次性1000G流量",
+     "trafficGb": 1000,
+     "speed": "1Gbps",
+     "devices": "8 台",
+     "price": 21,
+     "period": "once"
+    }
+   ],
+   "promo": null
+  },
+  {
+   "name": "linkcube",
    "slug": "linkcube",
    "plans": [
     {
@@ -1381,7 +1426,7 @@
    "promo": null
   },
   {
-   "name": "猫熊网络加速器",
+   "name": "maoxiongwangluojiasuqi",
    "slug": "maoxiongwangluojiasuqi",
    "plans": [
     {
@@ -1404,7 +1449,7 @@
    "promo": null
   },
   {
-   "name": "魅影极速",
+   "name": "meiyingjisu",
    "slug": "meiyingjisu",
    "plans": [
     {
@@ -1443,7 +1488,94 @@
    "promo": null
   },
   {
-   "name": "社区",
+   "name": "mesl",
+   "slug": "mesl",
+   "plans": [
+    {
+     "name": "Premium 50G",
+     "trafficGb": 50,
+     "speed": "10Gbps",
+     "devices": "5 台",
+     "price": 155,
+     "period": "year"
+    },
+    {
+     "name": "Premium 100G",
+     "trafficGb": 100,
+     "speed": "10Gbps",
+     "devices": "5 台",
+     "price": 72,
+     "period": "quarter"
+    },
+    {
+     "name": "Premium 200G",
+     "trafficGb": 200,
+     "speed": "10Gbps",
+     "devices": "5 台",
+     "price": 50,
+     "period": "month"
+    },
+    {
+     "name": "Premium 300G",
+     "trafficGb": 300,
+     "speed": "10Gbps",
+     "devices": "5 台",
+     "price": 70,
+     "period": "month"
+    },
+    {
+     "name": "Premium 500G",
+     "trafficGb": 500,
+     "speed": "10Gbps",
+     "devices": "5 台",
+     "price": 110,
+     "period": "month"
+    },
+    {
+     "name": "Premium 1024G",
+     "trafficGb": 1024,
+     "speed": "10Gbps",
+     "devices": "5 台",
+     "price": 210,
+     "period": "month"
+    },
+    {
+     "name": "Premium Team",
+     "trafficGb": 3072,
+     "speed": "10Gbps",
+     "devices": "20 台",
+     "price": 599,
+     "period": "month"
+    },
+    {
+     "name": "Premium Enterprise Service",
+     "trafficGb": 1000,
+     "speed": "10Gbps",
+     "devices": "",
+     "price": 1000,
+     "period": "month"
+    },
+    {
+     "name": "新疆優化 100G",
+     "trafficGb": 100,
+     "speed": "未显示数值",
+     "devices": "5 台",
+     "price": 35,
+     "period": "month"
+    },
+    {
+     "name": "新疆優化 200G",
+     "trafficGb": 200,
+     "speed": "未显示数值",
+     "devices": "5 台",
+     "price": 60,
+     "period": "month"
+    }
+   ],
+   "promo": null
+  },
+  {
+   "name": "miaolianyun",
    "slug": "miaolianyun",
    "plans": [
     {
@@ -1517,54 +1649,6 @@
      "devices": "",
      "price": 198,
      "period": "once"
-    },
-    {
-     "name": "150G/月 年付活动",
-     "trafficGb": 150,
-     "speed": "",
-     "devices": "",
-     "price": 118,
-     "period": "year"
-    },
-    {
-     "name": "220G/月 年付活动",
-     "trafficGb": 220,
-     "speed": "",
-     "devices": "",
-     "price": 168,
-     "period": "year"
-    },
-    {
-     "name": "Air 120G",
-     "trafficGb": 120,
-     "speed": "",
-     "devices": "",
-     "price": 8,
-     "period": "month"
-    },
-    {
-     "name": "Base 220G",
-     "trafficGb": 220,
-     "speed": "",
-     "devices": "",
-     "price": 15,
-     "period": "month"
-    },
-    {
-     "name": "Pro 320G",
-     "trafficGb": 320,
-     "speed": "",
-     "devices": "",
-     "price": 22,
-     "period": "month"
-    },
-    {
-     "name": "Max 520G",
-     "trafficGb": 520,
-     "speed": "",
-     "devices": "",
-     "price": 28,
-     "period": "month"
     }
    ],
    "promo": {
@@ -1574,13 +1658,163 @@
    }
   },
   {
-   "name": "Mitce",
+   "name": "mitce",
    "slug": "mitce",
    "plans": [],
    "promo": null
   },
   {
-   "name": "CreamData 奶油",
+   "name": "mojie",
+   "slug": "mojie",
+   "plans": [
+    {
+     "name": "130G流量-不限时间",
+     "trafficGb": 130,
+     "speed": "不限速",
+     "devices": "不限制",
+     "price": 19.9,
+     "period": "once"
+    },
+    {
+     "name": "210G流量-不限时间",
+     "trafficGb": 210,
+     "speed": "不限速",
+     "devices": "不限制",
+     "price": 29.9,
+     "period": "once"
+    },
+    {
+     "name": "420G流量-不限时间",
+     "trafficGb": 420,
+     "speed": "不限速",
+     "devices": "不限制",
+     "price": 52,
+     "period": "once"
+    },
+    {
+     "name": "1G流量-不限时间",
+     "trafficGb": 1,
+     "speed": "不限速",
+     "devices": "不限制",
+     "price": 1,
+     "period": "once"
+    },
+    {
+     "name": "750G流量-不限时间",
+     "trafficGb": 750,
+     "speed": "不限速",
+     "devices": "不限制",
+     "price": 85,
+     "period": "once"
+    },
+    {
+     "name": "1660G流量-不限时间",
+     "trafficGb": 1660,
+     "speed": "不限速",
+     "devices": "不限制",
+     "price": 179,
+     "period": "once"
+    },
+    {
+     "name": "3600G流量-不限时间",
+     "trafficGb": 3600,
+     "speed": "不限速",
+     "devices": "不限制",
+     "price": 330,
+     "period": "once"
+    },
+    {
+     "name": "5500GB-不限时间",
+     "trafficGb": 5500,
+     "speed": "不限速",
+     "devices": "不限制",
+     "price": 500,
+     "period": "once"
+    },
+    {
+     "name": "10T流量-不限时间",
+     "trafficGb": 10240,
+     "speed": "不限速",
+     "devices": "不限制",
+     "price": 888,
+     "period": "once"
+    }
+   ],
+   "promo": null
+  },
+  {
+   "name": "naixi",
+   "slug": "naixi",
+   "plans": [
+    {
+     "name": "Smart Access 31天",
+     "trafficGb": 500,
+     "speed": "2000Mbps",
+     "devices": "2 台",
+     "price": 123.33,
+     "period": "month"
+    },
+    {
+     "name": "Smart Access 186天",
+     "trafficGb": 500,
+     "speed": "2000Mbps",
+     "devices": "2 台",
+     "price": 623.7,
+     "period": "half"
+    },
+    {
+     "name": "Smart Access 372天",
+     "trafficGb": 500,
+     "speed": "2000Mbps",
+     "devices": "2 台",
+     "price": 1157.52,
+     "period": "year"
+    },
+    {
+     "name": "Smart Access Air 31天",
+     "trafficGb": 200,
+     "speed": "2000Mbps",
+     "devices": "2 台",
+     "price": 74.55,
+     "period": "month"
+    },
+    {
+     "name": "Smart Access Air 186天",
+     "trafficGb": 200,
+     "speed": "2000Mbps",
+     "devices": "2 台",
+     "price": 378,
+     "period": "half"
+    },
+    {
+     "name": "Smart Access Air 372天",
+     "trafficGb": 200,
+     "speed": "2000Mbps",
+     "devices": "2 台",
+     "price": 655.2,
+     "period": "year"
+    },
+    {
+     "name": "Premium Access X 12",
+     "trafficGb": 500,
+     "speed": "2000Mbps",
+     "devices": "2 台",
+     "price": 170.1,
+     "period": "month"
+    },
+    {
+     "name": "Group Access",
+     "trafficGb": 0,
+     "speed": "2000Mbps",
+     "devices": "5 台",
+     "price": 47.41,
+     "period": "month"
+    }
+   ],
+   "promo": null
+  },
+  {
+   "name": "naiyou",
    "slug": "naiyou",
    "plans": [
     {
@@ -1667,13 +1901,13 @@
    "promo": null
   },
   {
-   "name": "NanoPort",
+   "name": "nanoport",
    "slug": "nanoport",
    "plans": [],
    "promo": null
   },
   {
-   "name": "NIVA Network",
+   "name": "niva",
    "slug": "niva",
    "plans": [
     {
@@ -1752,17 +1986,74 @@
    "promo": null
   },
   {
-   "name": "泡泡狗",
-   "slug": "paopaogou",
+   "name": "ouonetwork",
+   "slug": "ouonetwork",
    "plans": [
     {
-     "name": "秋季限定套餐",
-     "trafficGb": 888,
-     "speed": "",
-     "devices": "",
-     "price": 116.6,
-     "period": "year"
+     "name": "小杯",
+     "trafficGb": 100,
+     "speed": "200Mbps",
+     "devices": "无限制设备",
+     "price": 13,
+     "period": "month"
     },
+    {
+     "name": "中杯",
+     "trafficGb": 200,
+     "speed": "200Mbps",
+     "devices": "无限制设备",
+     "price": 22.5,
+     "period": "month"
+    },
+    {
+     "name": "奇怪的杯型",
+     "trafficGb": 300,
+     "speed": "200Mbps",
+     "devices": "无限制设备",
+     "price": 32.5,
+     "period": "month"
+    },
+    {
+     "name": "大杯",
+     "trafficGb": 500,
+     "speed": "200Mbps",
+     "devices": "无限制设备",
+     "price": 56.25,
+     "period": "month"
+    },
+    {
+     "name": "超大杯",
+     "trafficGb": 1000,
+     "speed": "200Mbps",
+     "devices": "无限制设备",
+     "price": 97.75,
+     "period": "month"
+    },
+    {
+     "name": "定制订阅",
+     "trafficGb": 99999,
+     "speed": "不限速",
+     "devices": "无限制设备",
+     "price": 99999,
+     "period": "month"
+    }
+   ],
+   "promo": {
+    "discount": 5,
+    "until": null,
+    "note": "OuO Network 预祝您 11.11 快乐！ 85折 活动时间： UTC+0800 11/05/2026 00:00 - 11/11/2026 23:59 ⚠️ 仅限月/季/半年付"
+   }
+  },
+  {
+   "name": "page",
+   "slug": "page",
+   "plans": [],
+   "promo": null
+  },
+  {
+   "name": "paopaogou",
+   "slug": "paopaogou",
+   "plans": [
     {
      "name": "秋季限定套餐",
      "trafficGb": 888,
@@ -1775,7 +2066,7 @@
    "promo": null
   },
   {
-   "name": "赔钱机场",
+   "name": "peiqianjichang",
    "slug": "peiqianjichang",
    "plans": [
     {
@@ -1834,7 +2125,7 @@
    }
   },
   {
-   "name": "社区",
+   "name": "renzheyun",
    "slug": "renzheyun",
    "plans": [
     {
@@ -1865,7 +2156,62 @@
    "promo": null
   },
   {
-   "name": "三分机场",
+   "name": "runway",
+   "slug": "runway",
+   "plans": [
+    {
+     "name": "天天尝鲜拼",
+     "trafficGb": 100,
+     "speed": "",
+     "devices": "",
+     "price": 9.9,
+     "period": "month"
+    },
+    {
+     "name": "万人好评拼",
+     "trafficGb": 200,
+     "speed": "",
+     "devices": "",
+     "price": 19.9,
+     "period": "month"
+    },
+    {
+     "name": "至尊金牌拼",
+     "trafficGb": 600,
+     "speed": "",
+     "devices": "",
+     "price": 50,
+     "period": "month"
+    },
+    {
+     "name": "跨境全球拼",
+     "trafficGb": 1024,
+     "speed": "",
+     "devices": "",
+     "price": 79,
+     "period": "month"
+    },
+    {
+     "name": "随心充能包",
+     "trafficGb": 150,
+     "speed": "",
+     "devices": "",
+     "price": 45,
+     "period": "once"
+    },
+    {
+     "name": "VIP 包场拼",
+     "trafficGb": 0,
+     "speed": "",
+     "devices": "",
+     "price": 888,
+     "period": "once"
+    }
+   ],
+   "promo": null
+  },
+  {
+   "name": "sanfenjichang",
    "slug": "sanfenjichang",
    "plans": [
     {
@@ -1912,49 +2258,9 @@
    "promo": null
   },
   {
-   "name": "守候网络",
+   "name": "shouhouwangluo",
    "slug": "shouhouwangluo",
    "plans": [
-    {
-     "name": "Lite Connect",
-     "trafficGb": 100,
-     "speed": "300Mbps",
-     "devices": "2 台",
-     "price": 18,
-     "period": "month"
-    },
-    {
-     "name": "Core Essentials",
-     "trafficGb": 200,
-     "speed": "500Mbps",
-     "devices": "3 台",
-     "price": 28,
-     "period": "month"
-    },
-    {
-     "name": "Plus Advantage",
-     "trafficGb": 350,
-     "speed": "1000Mbps",
-     "devices": "4 台",
-     "price": 38,
-     "period": "month"
-    },
-    {
-     "name": "Max Infinity",
-     "trafficGb": 500,
-     "speed": "1500Mbps",
-     "devices": "4 台",
-     "price": 48,
-     "period": "month"
-    },
-    {
-     "name": "Premium",
-     "trafficGb": 1000,
-     "speed": "2000Mbps",
-     "devices": "8 台",
-     "price": 968,
-     "period": "year"
-    },
     {
      "name": "Lite Connect",
      "trafficGb": 100,
@@ -2003,7 +2309,30 @@
    }
   },
   {
-   "name": "Superbiu",
+   "name": "singlink",
+   "slug": "singlink",
+   "plans": [
+    {
+     "name": "星连Max（100G永久流量包）",
+     "trafficGb": 100,
+     "speed": "",
+     "devices": "",
+     "price": 99,
+     "period": "once"
+    },
+    {
+     "name": "星连Rich（500G永久流量包）",
+     "trafficGb": 500,
+     "speed": "",
+     "devices": "",
+     "price": 388,
+     "period": "once"
+    }
+   ],
+   "promo": null
+  },
+  {
+   "name": "superbiu",
    "slug": "superbiu",
    "plans": [
     {
@@ -2085,116 +2414,59 @@
      "devices": "",
      "price": 99,
      "period": "month"
-    },
+    }
+   ],
+   "promo": null
+  },
+  {
+   "name": "tag",
+   "slug": "tag",
+   "plans": [
     {
-     "name": "Quarter Biu 30G",
-     "trafficGb": 30,
-     "speed": "",
-     "devices": "",
-     "price": 45,
+     "name": "Bronze计划",
+     "trafficGb": 250,
+     "speed": "500 Mbps",
+     "devices": "10 台",
+     "price": 185,
      "period": "quarter"
     },
     {
-     "name": "Small Biu 50G",
-     "trafficGb": 50,
-     "speed": "",
-     "devices": "",
-     "price": 26,
-     "period": "month"
-    },
-    {
-     "name": "Mini Biu 100G",
-     "trafficGb": 100,
-     "speed": "",
-     "devices": "",
-     "price": 35,
-     "period": "month"
-    },
-    {
-     "name": "Mini Biu 200G",
-     "trafficGb": 200,
-     "speed": "",
-     "devices": "",
-     "price": 64,
-     "period": "month"
-    },
-    {
-     "name": "Medium Biu 300G",
-     "trafficGb": 300,
-     "speed": "",
-     "devices": "",
-     "price": 94,
-     "period": "month"
-    },
-    {
-     "name": "Medium Biu 500G",
+     "name": "Silver计划",
      "trafficGb": 500,
-     "speed": "",
-     "devices": "",
-     "price": 154,
+     "speed": "500 Mbps",
+     "devices": "10 台",
+     "price": 114,
      "period": "month"
     },
     {
-     "name": "Medium Biu 1T",
-     "trafficGb": 1024,
-     "speed": "",
-     "devices": "",
-     "price": 300,
+     "name": "Gold计划",
+     "trafficGb": 999,
+     "speed": "500 Mbps",
+     "devices": "10 台",
+     "price": 219,
      "period": "month"
     },
     {
-     "name": "super Pack 2T",
-     "trafficGb": 2048,
-     "speed": "",
-     "devices": "",
-     "price": 586,
-     "period": "month"
-    },
-    {
-     "name": "super Pack 4T",
-     "trafficGb": 4096,
-     "speed": "",
-     "devices": "",
-     "price": 1120,
-     "period": "month"
-    },
-    {
-     "name": "Biu One-Year Data 880G",
-     "trafficGb": 880,
-     "speed": "",
-     "devices": "",
-     "price": 576,
-     "period": "year"
-    },
-    {
-     "name": "Biu One-Year Data 1380G",
-     "trafficGb": 1380,
-     "speed": "",
-     "devices": "",
-     "price": 856,
-     "period": "year"
-    },
-    {
-     "name": "Biu One-Year Data 1880G",
-     "trafficGb": 1880,
-     "speed": "",
-     "devices": "",
-     "price": 1136,
-     "period": "year"
-    },
-    {
-     "name": "独享节点定制",
+     "name": "Special计划",
      "trafficGb": 200,
-     "speed": "",
-     "devices": "",
-     "price": 99,
+     "speed": "300 Mbps",
+     "devices": "5 台",
+     "price": 162,
+     "period": "year"
+    },
+    {
+     "name": "Team计划",
+     "trafficGb": 3000,
+     "speed": "500 Mbps",
+     "devices": "30 台",
+     "price": 658,
      "period": "month"
     }
    ],
    "promo": null
   },
   {
-   "name": "社区",
+   "name": "taishannet",
    "slug": "taishannet",
    "plans": [
     {
@@ -2249,7 +2521,7 @@
    "promo": null
   },
   {
-   "name": "社区",
+   "name": "wandayun",
    "slug": "wandayun",
    "plans": [
     {
@@ -2320,7 +2592,7 @@
    "promo": null
   },
   {
-   "name": "社区",
+   "name": "weiyunyun",
    "slug": "weiyunyun",
    "plans": [
     {
@@ -2423,19 +2695,19 @@
    "promo": null
   },
   {
-   "name": "WestData 西部数据",
+   "name": "westdata",
    "slug": "westdata",
    "plans": [],
    "promo": null
   },
   {
-   "name": "社区",
+   "name": "xinglianjichang",
    "slug": "xinglianjichang",
    "plans": [],
    "promo": null
   },
   {
-   "name": "XSUS",
+   "name": "xsus",
    "slug": "xsus",
    "plans": [
     {
@@ -2522,7 +2794,7 @@
    "promo": null
   },
   {
-   "name": "社区",
+   "name": "xueshanjichang",
    "slug": "xueshanjichang",
    "plans": [
     {
@@ -2633,7 +2905,7 @@
    "promo": null
   },
   {
-   "name": "夜煞云",
+   "name": "yeshayun",
    "slug": "yeshayun",
    "plans": [
     {
@@ -2680,7 +2952,7 @@
    "promo": null
   },
   {
-   "name": "一分机场",
+   "name": "yifenjichang",
    "slug": "yifenjichang",
    "plans": [
     {
@@ -2743,7 +3015,38 @@
    "promo": null
   },
   {
-   "name": "最萌的云",
+   "name": "yiyuanjichang",
+   "slug": "yiyuanjichang",
+   "plans": [
+    {
+     "name": "传家宝-500G",
+     "trafficGb": 500,
+     "speed": "",
+     "devices": "",
+     "price": 12,
+     "period": "year"
+    },
+    {
+     "name": "传世珍宝-2000G",
+     "trafficGb": 2000,
+     "speed": "",
+     "devices": "",
+     "price": 5,
+     "period": "month"
+    },
+    {
+     "name": "艺术典藏-4000G",
+     "trafficGb": 4000,
+     "speed": "",
+     "devices": "",
+     "price": 7,
+     "period": "month"
+    }
+   ],
+   "promo": null
+  },
+  {
+   "name": "zuimengdeyun",
    "slug": "zuimengdeyun",
    "plans": [
     {
