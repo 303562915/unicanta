@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -275,12 +274,11 @@ fun TweaksScreen(
                             // 它们是两个页面不是弹窗：后面是几十行名单/诊断，弹窗里只能读。
                             if (hasAudio) {
                                 ToolChip(
-                                    icon = Icons.Default.ViewList,
+                                    lead = "root",
                                     title = "K90 Pro Max 音量白名单",
                                     onClick = onOpenAudioLowPower,
                                 )
                                 ToolChip(
-                                    icon = Icons.Default.Bolt,
                                     title = "K100 Pro Max 音量白名单",
                                     onClick = onOpenAudioScene,
                                 )
@@ -492,8 +490,9 @@ private fun GroupHeader(
  */
 @Composable
 private fun ToolChip(
-    icon: ImageVector,
+    icon: ImageVector? = null,
     title: String,
+    lead: String? = null,
     badge: String? = null,
     running: Boolean = false,
     onClick: () -> Unit,
@@ -515,12 +514,28 @@ private fun ToolChip(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp),
-                )
+                // 前置标志（如 root）优先于图标：需要 root 的入口用「root」小标代替图标，一眼看出要 root。
+                if (lead != null) {
+                    Text(
+                        text = lead,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .background(
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                shape = RoundedCornerShape(4.dp),
+                            )
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                    )
+                } else if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyMedium,
