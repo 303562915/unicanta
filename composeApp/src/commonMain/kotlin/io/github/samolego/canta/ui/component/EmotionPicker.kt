@@ -191,14 +191,42 @@ internal data class EmotionDocument(
 private val MentionPattern = Regex("@[^\\s@]+")
 
 /** 把 [body] 里的 `@某某` 上成 [color]，其余原样。 */
-private fun mentionStyled(body: String, color: Color): AnnotatedString = buildAnnotatedString {
-    append(body)
+private fun mentionStyled(
+    body: String,
+    color: Color,
+    onMentionClick: ((String) -> Unit)? = null,
+): AnnotatedString = buildAnnotatedString {
+    var cursor = 0
     MentionPattern.findAll(body).forEach { hit ->
-        addStyle(
-            SpanStyle(color = color, fontWeight = FontWeight.SemiBold),
-            hit.range.first,
-            hit.range.last + 1,
-        )
+        append(body.substring(cursor, hit.range.first))
+        appendOneMention(hit.value, color, onMentionClick)
+        cursor = hit.range.last + 1
+    }
+    append(body.substring(cursor))
+}
+
+/**
+ * 写一截 `@某某`：给了 [onMentionClick] 就带可点击的 LinkAnnotation，
+ * 点了把名字（去掉 `@`）交回去；没给就只是加粗标色。
+ */
+private fun AnnotatedString.Builder.appendOneMention(
+    token: String,
+    color: Color?,
+    onMentionClick: ((String) -> Unit)?,
+) {
+    val style = SpanStyle(color = color ?: Color.Unspecified, fontWeight = FontWeight.SemiBold)
+    if (onMentionClick == null) {
+        withStyle(style) { append(token) }
+        return
+    }
+    val handle = token.removePrefix("@")
+    withLink(
+        LinkAnnotation.Clickable(
+            tag = "mention:" + handle,
+            linkInteractionListener = { onMentionClick(handle) },
+        ),
+    ) {
+        withStyle(style) { append(token) }
     }
 }
 
@@ -210,17 +238,18 @@ private fun mentionStyled(body: String, color: Color): AnnotatedString = buildAn
 private val ChatUrlPattern = Regex("""(https?://[^\s<>"')\]]+)""")
 
 /** 普通段：先原样写进去，再把这一段里的 `@某某` 标色（偏移量按段内位置补齐）。 */
-private fun AnnotatedString.Builder.appendMentioned(text: String, color: Color?) {
-    val start = length
-    append(text)
-    if (color == null) return
+private fun AnnotatedString.Builder.appendMentioned(
+    text: String,
+    color: Color?,
+    onMentionClick: ((String) -> Unit)? = null,
+) {
+    var cursor = 0
     MentionPattern.findAll(text).forEach { hit ->
-        addStyle(
-            SpanStyle(color = color, fontWeight = FontWeight.SemiBold),
-            start + hit.range.first,
-            start + hit.range.last + 1,
-        )
+        append(text.substring(cursor, hit.range.first))
+        appendOneMention(hit.value, color, onMentionClick)
+        cursor = hit.range.last + 1
     }
+    append(text.substring(cursor))
 }
 
 /**
@@ -232,14 +261,15 @@ private fun chatBodyStyled(
     body: String,
     mentionColor: Color?,
     onOpenUrl: ((String) -> Unit)? = null,
+    onMentionClick: ((String) -> Unit)? = null,
 ): AnnotatedString =
     if (!body.contains("http://") && !body.contains("https://")) {
-        if (mentionColor == null) AnnotatedString(body) else mentionStyled(body, mentionColor)
+        if (mentionColor == null) AnnotatedString(body) else mentionStyled(body, mentionColor, onMentionClick)
     } else {
         buildAnnotatedString {
             var cursor = 0
             ChatUrlPattern.findAll(body).forEach { hit ->
-                appendMentioned(body.substring(cursor, hit.range.first), mentionColor)
+                appendMentioned(body.substring(cursor, hit.range.first), mentionColor, onMentionClick)
                 val url = hit.value
                 val listener = onOpenUrl?.let { open -> LinkInteractionListener { open(url) } }
                 withLink(LinkAnnotation.Url(url = url, linkInteractionListener = listener)) {
@@ -249,7 +279,7 @@ private fun chatBodyStyled(
                 }
                 cursor = hit.range.last + 1
             }
-            appendMentioned(body.substring(cursor), mentionColor)
+            appendMentioned(body.substring(cursor), mentionColor, onMentionClick)
         }
     }
 
@@ -285,11 +315,13 @@ fun EmotionText(
     urlColor: Color? = null,
     /** 点正文里的链接时交给谁打开；null 就交给平台默认的 UriHandler。 */
     onOpenUrl: ((String) -> Unit)? = null,
+    /** 点正文里的 `@某某` 时交给谁；参数是去掉 `@` 的名字。null 表示只标色不可点。 */
+    onMentionClick: ((String) -> Unit)? = null,
 ) {
     val spans = remember(body) { parseEmotionBody(body) }
     if (spans.none { it is EmotionSpan.Sticker }) {
         val annotated = buildAnnotatedString {
-            append(chatBodyStyled(body, mentionColor, onOpenUrl))
+            append(chatBodyStyled(body, mentionColor, onOpenUrl, onMentionClick))
             if (urlColor != null && (body.contains("http://") || body.contains("https://"))) {
                 ChatUrlPattern.findAll(body).forEach { hit ->
                     addStyle(SpanStyle(color = urlColor), hit.range.first, hit.range.last + 1)

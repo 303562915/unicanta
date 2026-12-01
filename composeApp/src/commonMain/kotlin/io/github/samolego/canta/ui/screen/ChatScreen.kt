@@ -1655,6 +1655,15 @@ fun ChatScreen(
     // 成员表里查不到某个发言人时（不是发言人、或者排在 200 条之外），按身份号问一次主页，
     // 拿他的机型补上。问到的结果只活在这一页，不进缓存：机型会换，下次进来重问一次最省心。
     val senderDevices = remember(conversationId) { mutableStateMapOf<String, String>() }
+    // @ 的名字是发消息那一刻打的字：按群里现在的名字对回身份号，点了进那个人主页。
+    val mentionTargets = remember(detail) {
+        detail?.members.orEmpty().associate { member ->
+            member.name.ifBlank { "#${member.owner}" } to member.owner
+        }
+    }
+    val onMentionClick: (String) -> Unit = { handle ->
+        mentionTargets[handle]?.takeIf { it.isNotBlank() }?.let { target -> onOpenProfile(target) }
+    }
     LaunchedEffect(detail, messages) {
         val known = detail?.members.orEmpty().mapNotNull { member ->
             member.owner.takeIf { member.deviceLabel.isNotBlank() }
@@ -1997,6 +2006,8 @@ fun ChatScreen(
                                             ?.deviceLabel
                                             .orEmpty()
                                             .ifBlank { senderDevices[message.sender].orEmpty() },
+                                        onMentionClick = onMentionClick,
+
                                         // 点头像看那个人的主页：自己那条不画头像，这个回调也就不给。
                                         // 群里谁发言谁有自己的一张头像，身份就是 message.sender。
                                         // AI 那条除外：它的 sender 是个占位值，主页上根本没有这个人，
@@ -3168,6 +3179,8 @@ private fun ChatBubble(
     myAvatarLetterColor: Color = Color.White,
     showSender: Boolean,
     senderDeviceLabel: String = "",
+    /** 点正文里的 `@某某`：参数是名字（不带 @）。null 表示这一条不响应。 */
+    onMentionClick: ((String) -> Unit)? = null,
     onAvatarClick: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
     /** 撤回这条的回调；只有自己的消息、且还在时限内才给，菜单里才出现「撤回」。 */
@@ -3493,6 +3506,8 @@ private fun ChatBubble(
                             mentionColor = if (mine) colors.onPrimary else colors.primary,
                             stickerScale = if (stickers == 1) 2f else 1f,
                             urlColor = if (mine) Color.White else null,
+                            // @ 别人那一截点了就进那个人主页：名字是发消息时打的字，按群里当前名字对。
+                            onMentionClick = onMentionClick,
                         )
                     }
                     if (menuable) {
