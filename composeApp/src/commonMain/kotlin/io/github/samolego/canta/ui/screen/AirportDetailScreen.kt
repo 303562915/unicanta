@@ -713,6 +713,7 @@ fun AirportDetailScreen(
                                     // 所以两个按钮一直在，票数只说明多少人觉得这家值得看。
                                     AirportVotePill(
                                         label = "赞",
+                                        up = true,
                                         count = loaded.agrees,
                                         selected = loaded.mine == true,
                                         color = AirportAgree,
@@ -722,6 +723,7 @@ fun AirportDetailScreen(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     AirportVotePill(
                                         label = "踩",
+                                        up = false,
                                         count = loaded.disagrees,
                                         selected = loaded.mine == false,
                                         color = AirportDisagree,

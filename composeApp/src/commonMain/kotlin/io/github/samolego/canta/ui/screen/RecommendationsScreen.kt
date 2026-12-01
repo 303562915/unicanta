@@ -1,43 +1,45 @@
 package io.github.samolego.canta.ui.screen
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,20 +52,18 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -71,33 +71,32 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.cache.ScreenCache
-import kotlinx.serialization.Serializable
+import io.github.samolego.canta.data.cache.stableMerge
 import io.github.samolego.canta.data.community.PlanRepository
-import io.github.samolego.canta.data.recommend.RecommendedApp
-import io.github.samolego.canta.data.recommend.Recommendations
-import io.github.samolego.canta.data.recommend.SuggestedApp
+import io.github.samolego.canta.data.recommend.appliedQueueFingerprint
 import io.github.samolego.canta.data.recommend.githubOwnerOf
 import io.github.samolego.canta.data.recommend.githubProjectUrl
-import io.github.samolego.canta.data.recommend.appliedQueueFingerprint
-import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.data.recommend.Recommendations
+import io.github.samolego.canta.data.recommend.RecommendedApp
+import io.github.samolego.canta.data.recommend.SuggestedApp
 import io.github.samolego.canta.generated.resources.recommend_cat_files
 import io.github.samolego.canta.generated.resources.recommend_cat_media
 import io.github.samolego.canta.generated.resources.recommend_cat_privacy
@@ -113,22 +112,25 @@ import io.github.samolego.canta.generated.resources.recommend_switch_list
 import io.github.samolego.canta.generated.resources.recommend_tab_list
 import io.github.samolego.canta.generated.resources.recommend_tab_vote
 import io.github.samolego.canta.generated.resources.recommend_title
+import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.rememberRememberedGridState
 import io.github.samolego.canta.ui.component.rememberRememberedListState
-import io.github.samolego.canta.ui.component.ScrollToTopEffect
-import io.github.samolego.canta.data.cache.stableMerge
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
-import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
+
+
 
 /** Room kept under the last row for the floating bar, which draws over the content. */
 private val BarRoom = 96.dp
@@ -946,6 +948,8 @@ internal fun CompactVote(
     color: Color,
     enabled: Boolean,
     onClick: () -> Unit,
+    /** 非 null 时用实心拇指图标代替文字：true = 点赞，false = 倒点赞（机场那一列用）。 */
+    up: Boolean? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -956,17 +960,36 @@ internal fun CompactVote(
             .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (selected) {
-            Text(text = "✓", fontSize = 9.sp, color = Color.White)
-            Spacer(modifier = Modifier.width(3.dp))
+        if (up != null) {
+            Icon(
+                imageVector = if (up) Icons.Filled.ThumbUp else Icons.Filled.ThumbDown,
+                contentDescription = if (up) "赞" else "踩",
+                tint = if (selected) Color.White else scheme.onSurface,
+                modifier = Modifier.size(13.dp),
+            )
+            if (count > 0) {
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(
+                    text = count.toString(),
+                    fontSize = 11.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (selected) Color.White else scheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        } else {
+            if (selected) {
+                Text(text = "✓", fontSize = 9.sp, color = Color.White)
+                Spacer(modifier = Modifier.width(3.dp))
+            }
+            Text(
+                text = if (count > 0) "$label $count" else label,
+                fontSize = 11.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) Color.White else scheme.onSurface,
+                maxLines = 1,
+            )
         }
-        Text(
-            text = if (count > 0) "$label $count" else label,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) Color.White else scheme.onSurface,
-            maxLines = 1,
-        )
     }
 }
 

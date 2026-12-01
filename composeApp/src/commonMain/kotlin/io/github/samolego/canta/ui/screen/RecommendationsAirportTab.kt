@@ -5,68 +5,73 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import io.github.samolego.canta.ui.component.rememberRememberedListState
-import io.github.samolego.canta.ui.component.scrollCacheKey
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.recommend.AirportBallot
 import io.github.samolego.canta.data.recommend.CommunityAirport
-import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.recommend_airport_passed_empty
 import io.github.samolego.canta.generated.resources.recommend_airport_vote_empty
 import io.github.samolego.canta.generated.resources.recommend_airport_vote_foot
 import io.github.samolego.canta.generated.resources.recommend_tab_airport
 import io.github.samolego.canta.generated.resources.recommend_tab_airport_vote
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.ui.component.rememberRememberedListState
+import io.github.samolego.canta.ui.component.scrollCacheKey
+import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
-import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+
+
 
 /**
  * 跨「切走再切回来」要留住的那一份。
@@ -873,6 +878,8 @@ internal fun AirportVotePill(
     color: Color,
     enabled: Boolean,
     onClick: () -> Unit,
+    /** 非 null 时用实心拇指图标代替文字：true = 点赞，false = 倒点赞。 */
+    up: Boolean? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -883,17 +890,36 @@ internal fun AirportVotePill(
             .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (selected) {
-            Text(text = "✓", fontSize = 9.sp, color = Color.White)
-            Spacer(modifier = Modifier.width(3.dp))
+        if (up != null) {
+            Icon(
+                imageVector = if (up) Icons.Filled.ThumbUp else Icons.Filled.ThumbDown,
+                contentDescription = if (up) "赞" else "踩",
+                tint = if (selected) Color.White else scheme.onSurface,
+                modifier = Modifier.size(13.dp),
+            )
+            if (count > 0) {
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(
+                    text = count.toString(),
+                    fontSize = 11.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (selected) Color.White else scheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        } else {
+            if (selected) {
+                Text(text = "✓", fontSize = 9.sp, color = Color.White)
+                Spacer(modifier = Modifier.width(3.dp))
+            }
+            Text(
+                text = if (count > 0) "$label $count" else label,
+                fontSize = 11.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) Color.White else scheme.onSurface,
+                maxLines = 1,
+            )
         }
-        Text(
-            text = if (count > 0) "$label $count" else label,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) Color.White else scheme.onSurface,
-            maxLines = 1,
-        )
     }
 }
 
