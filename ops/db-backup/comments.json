@@ -12,6 +12,30 @@
   "target": "com.miui.analytics"
  },
  {
+  "author": "不是本人",
+  "author_id": "17934",
+  "body": "这个不能删，会卡密",
+  "created_at": "2026-12-01T07:42:43.378524+00:00",
+  "device_model": "Redmi Note 11T Pro",
+  "id": 1000,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.android.htmlviewer"
+ },
+ {
+  "author": "不是本人",
+  "author_id": "17934",
+  "body": "这个是安卓底层服务，不能删除具体做什么问问豆包吧",
+  "created_at": "2026-12-01T07:45:24.813101+00:00",
+  "device_model": "Redmi Note 11T Pro",
+  "id": 1001,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "android.ext.services"
+ },
+ {
   "author": "Akiri15",
   "author_id": "11111",
   "body": "卸载会影响桌面小组件[城墙落泪]",
@@ -7858,5 +7882,17 @@
   "parent_id": null,
   "system_name": "ColorOS 17.0.0",
   "target": "696"
+ },
+ {
+  "author": "不是本人",
+  "author_id": "17934",
+  "body": "删了，没啥用，反正我这手机打游戏用的",
+  "created_at": "2026-12-01T07:41:22.759867+00:00",
+  "device_model": "Redmi Note 11T Pro",
+  "id": 999,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.android.calendar"
  }
 ]
