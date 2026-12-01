@@ -1,6 +1,8 @@
 package io.github.samolego.canta.ui.component
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
@@ -84,11 +86,15 @@ fun BadgeImpactTag(impact: BadgeImpact) {
  * 把这个档位的后果画成一排小标记，和档位徽标同一排、同一套形状。
  *
  * 没有后果的档位（推荐卸载 / 系统应用）什么都不画——空着一块比贴一枚"不会出事"更有信息量。
+ *
+ * [onImpactClick] 给了就每枚各自可点：点哪一枚就看哪一枚的说明，不必先点整排再看一段
+ * 把两件事合在一起的话。
  */
 @Composable
 fun BadgeImpactTags(
     level: AppBadgeInfo,
     modifier: Modifier = Modifier,
+    onImpactClick: ((BadgeImpact) -> Unit)? = null,
 ) {
     val impacts = badgeImpacts(level)
     if (impacts.isEmpty()) return
@@ -97,7 +103,13 @@ fun BadgeImpactTags(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         impacts.forEach { impact ->
-            BadgeImpactTag(impact)
+            if (onImpactClick == null) {
+                BadgeImpactTag(impact)
+            } else {
+                Box(modifier = Modifier.clickable { onImpactClick(impact) }) {
+                    BadgeImpactTag(impact)
+                }
+            }
         }
     }
 }

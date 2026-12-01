@@ -40,9 +40,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -69,8 +70,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -110,6 +113,8 @@ import io.github.samolego.canta.data.community.updatedComment
 import io.github.samolego.canta.data.recommend.RecommendedApp
 import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.ui.component.AppBadge
+import io.github.samolego.canta.ui.component.BadgeImpact
+import io.github.samolego.canta.ui.component.BadgeImpactTag
 import io.github.samolego.canta.ui.component.BadgeImpactTags
 import io.github.samolego.canta.ui.component.badgeRiskSummary
 import io.github.samolego.canta.ui.component.AppIconImage
@@ -1296,6 +1301,8 @@ private fun AppHero(
     val badge = app?.badgeInfo ?: fallback?.badgeInfo
     /** 徽标那一段的完整说明正开着没有；null 表示没开，值是开的那一档。 */
     var badgeSheet by remember { mutableStateOf<AppBadgeInfo?>(null) }
+    /** 徽标后面那两枚后果标记，点开的哪一枚；null 表示没开。 */
+    var impactSheet by remember { mutableStateOf<BadgeImpact?>(null) }
     /** 轮播里被点开看全文的那一页。 */
     var expandedPage by remember { mutableStateOf<DescriptionPage?>(null) }
     Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp)) {
@@ -1374,27 +1381,22 @@ private fun AppHero(
 
         // 一档只留一枚彩色标签：这一档的定义和「删了会怎样」都不摆了，点开才看。头部原来被
         // 两段解释文字占掉，投票和评论被挤到下面去。
+        //
+        // 点哪一枚就看哪一枚：档位徽标 → 这一档的定义与「删了会怎样」，两枚后果标记 → 各自那句。
+        // 原来整排是一颗"点开看说明 ›"的按钮，说的是同一件事、还得先找那句话再点。
         badge?.let { shown ->
             Spacer(Modifier.height(8.dp))
             // 档位徽标和两枚后果标记（会破坏功能 / 可能卡在开机）同一排、同一种形状：
             // 它们说的是同一件事，分开摆会像两类信息。FlowRow 负责小屏折行。
             FlowRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { badgeSheet = shown },
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                AppBadge(shown)
-                BadgeImpactTags(shown)
-                Text(
-                    text = "点开看说明 ›",
-                    style = FlText.caption2,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    modifier = Modifier.padding(start = 2.dp),
-                )
+                Box(modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { badgeSheet = shown }) {
+                    AppBadge(shown)
+                }
+                BadgeImpactTags(shown, onImpactClick = { impactSheet = it })
             }
         }
 
@@ -1476,19 +1478,19 @@ private fun AppHero(
 
         if (app != null) {
             Spacer(Modifier.height(10.dp))
-            // 两个入口并排两张卡，标题就四个字：描述修正 / 级别修正。原来那一行长句说清了
-            // 「怎么改、按什么投票」，但两行叠在一起读，读者只记住了一堆问号。
+            // 两个入口并排两张卡，标题就四个字：描述修正 / 级别修正。副行那句「几条在投票 /
+            // 按档位投票」都去掉了：一眼要看的是"这两件事可以改"，不是先读一遍进度。
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FixCard(
                     title = "描述修正",
-                    hint = if (fixes.isNotEmpty()) "${fixes.size} 条在投票" else "写一条",
+                    icon = Icons.Rounded.EditNote,
                     onClick = onOpenDescriptionFixes,
                     modifier = Modifier.weight(1f),
                 )
                 if (badge != null) {
                     FixCard(
                         title = "级别修正",
-                        hint = "按档位投票",
+                        icon = Icons.Rounded.Tune,
                         onClick = onOpenLevelFixes,
                         modifier = Modifier.weight(1f),
                     )
@@ -1511,6 +1513,25 @@ private fun AppHero(
             voteError = voteError,
             onVote = onVote,
         )
+    }
+
+    // 徽标后面那两枚：点哪一枚就说哪一枚，不把两件事并成一段。
+    impactSheet?.let { impact ->
+        CantaDialog(
+            onDismissRequest = { impactSheet = null },
+            title = impact.label,
+            buttons = {
+                TextButton(onClick = { impactSheet = null }) { Text("知道了") }
+            },
+        ) {
+            BadgeImpactTag(impact)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = impactExplanation(impact),
+                style = FlText.footnote.copy(fontWeight = FlText.emphasized),
+                color = scheme.onSurface,
+            )
+        }
     }
 
     // 徽标那一档的完整说明：名单自己的定义，加上「删了之后这台机器会怎样」。
@@ -1979,13 +2000,16 @@ private data class DescriptionPage(
 )
 
 /** 轮播卡片的高度：几页一样高，往左滑的时候版面不会一顿一顿地跳。 */
-private val DESCRIPTION_PAGE_HEIGHT = 132.dp
+private val DESCRIPTION_PAGE_HEIGHT = 116.dp
 
 /**
  * 应用说明的轮播：第一页是现在生效的那段说明，后面每页是一条社区提的改写。
  *
  * 默认停在第一页，**不自动翻页**：这一段是要读的，自动翻等于替人决定他看到哪一版。想知道
  * 别人怎么改的，往左滑一下就是。卡片只放得下四行，点一下看全文（[onExpand]）。
+ *
+ * 卡片和下面那两张「修正」入口一样宽：页距交给 `pageSpacing`，不靠页自己的内边距去凑——
+ * 用内边距的时候可见页左右各让出 3dp，整张卡就比下面的卡窄一圈，一眼看得出来没对齐。
  */
 @Composable
 private fun DescriptionCarousel(pages: List<DescriptionPage>, onExpand: (DescriptionPage) -> Unit) {
@@ -1994,6 +2018,7 @@ private fun DescriptionCarousel(pages: List<DescriptionPage>, onExpand: (Descrip
     Column(modifier = Modifier.fillMaxWidth()) {
         HorizontalPager(
             state = pager,
+            pageSpacing = 6.dp,
             // 高度写死在这一层：页内的高度不参与测量，滑到短一点的修正时版面不会缩一下。
             modifier = Modifier
                 .fillMaxWidth()
@@ -2003,26 +2028,29 @@ private fun DescriptionCarousel(pages: List<DescriptionPage>, onExpand: (Descrip
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    // 页距用页自己的内边距做：相邻两页之间空出 6dp，滑过去能看出是两张卡片。
-                    .padding(horizontal = 3.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
                     .clickable { onExpand(page) }
                     .padding(horizontal = 12.dp, vertical = 9.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // 标题在左，来源 / 署名在右：这一行原本右边是「点开看全文」那句提示，而整张卡
+                // 本来就点得开——提示删掉，位置让给真正有用的那一句。
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = page.title,
                         style = FlText.caption2.copy(fontWeight = FlText.emphasized),
                         color = scheme.primary,
                         maxLines = 1,
                     )
-                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "点开看全文",
+                        text = page.footnote,
                         style = FlText.caption2,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f),
                     )
                 }
                 Spacer(Modifier.height(3.dp))
@@ -2031,14 +2059,6 @@ private fun DescriptionCarousel(pages: List<DescriptionPage>, onExpand: (Descrip
                     style = FlText.footnote,
                     color = scheme.onSurface,
                     maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = page.footnote,
-                    style = FlText.caption2,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -2074,48 +2094,62 @@ private fun DescriptionCarousel(pages: List<DescriptionPage>, onExpand: (Descrip
 }
 
 /**
- * 描述修正 / 级别修正的入口卡：标题四个字，副行一句「有几条 / 怎么改」。
+ * 一枚后果标记点开后要说的话。
+ *
+ * 只说**这一枚**：`badgeRiskSummary` 是"这一档会怎样"的合订本，两枚都在里面；点单枚的人要的是
+ * "我会破坏什么"或"我会不会开不了机"，把另一件也念一遍只会让他以为两张弹窗是一张。
+ */
+private fun impactExplanation(impact: BadgeImpact): String = when (impact) {
+    BadgeImpact.BREAKS_FEATURES ->
+        "删掉之后，依赖它的功能会失效：通知、定位、某个系统服务，或者某个默认应用（桌面、输入法、相册）。"
+    BadgeImpact.BOOTLOOP ->
+        "删错会卡在开机（无限重启），得靠恢复脚本或重刷系统才能救回来。"
+}
+
+/**
+ * 描述修正 / 级别修正的入口卡：一枚图标 + 标题。
  *
  * 两张并排，是因为它们是同一个问题「这条信息不对」的两个方向：说明写错了，或者档位标错了。
- * 原来那两行长句把这个区别藏在句子中间，读者要读完整句才知道该点哪个。
+ * 原来每张下面还有一行副标题（几条在投票 / 按档位投票），读起来像进度条，挡住了这两个入口
+ * 本身要表达的"点这里就能改"。
  */
 @Composable
 private fun FixCard(
     title: String,
-    hint: String,
+    icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(
+    Row(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
             .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 9.dp),
+            .padding(horizontal = 11.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // 图标装在一枚淡主色的圆角方块里：两颗入口并排时，光杆小图标会读成句首的标点。
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(scheme.primary.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
-                imageVector = Icons.Default.Edit,
+                imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(13.dp),
+                modifier = Modifier.size(15.dp),
                 tint = scheme.primary,
             )
-            Spacer(Modifier.width(5.dp))
-            Text(
-                text = title,
-                style = FlText.caption1.copy(fontWeight = FlText.emphasized),
-                color = scheme.primary,
-                maxLines = 1,
-            )
         }
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
-            text = hint,
-            style = FlText.caption2,
-            color = scheme.onSurfaceVariant,
+            text = title,
+            style = FlText.caption1.copy(fontWeight = FlText.emphasized),
+            color = scheme.onSurface,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
