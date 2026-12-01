@@ -53,7 +53,6 @@ import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.ui.component.AppCardCorner
 import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.component.CantaDialog
-import io.github.samolego.canta.ui.component.CheckboxRow
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlBarButton
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -186,6 +185,16 @@ fun DeletionListScreen(
                             }
                         },
                     )
+                    // 同步云端：把此刻的卸载名单 + 冻结名单同步成云端一份，默认关（私密）。
+                    // 点一下激活/关闭，激活时图标高亮；弹 toast 说结果。
+                    if (repository != null) {
+                        FlBarButton(
+                            glyph = FlGlyphs.cloudDownload,
+                            contentDescription = if (synced) "已同步云端" else "同步到云端",
+                            selected = synced,
+                            onClick = { if (!syncing) toggleSync(!synced) },
+                        )
+                    }
                 },
             )
         },
@@ -221,18 +230,6 @@ fun DeletionListScreen(
                     }
                 },
             )
-
-            // 同步云端：把「此刻的卸载名单 + 冻结名单」同步成云端一份，默认关（私密）。开了之后
-            // 别人在主页能看到这份名单；标记（级别/后果/系统应用/可卸可停）由看的人那边现算。
-            if (repository != null) {
-                CheckboxRow(
-                    checked = synced,
-                    onCheckedChange = { if (!syncing) toggleSync(it) },
-                    label = if (synced) "已同步到云端（主页可见）" else "同步到云端（别人能看到我的卸载记录）",
-                    enabled = !syncing,
-                )
-                Spacer(Modifier.height(6.dp))
-            }
 
             Spacer(Modifier.height(14.dp))
             Text(
