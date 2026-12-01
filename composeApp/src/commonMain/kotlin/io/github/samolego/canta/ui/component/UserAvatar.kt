@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import io.github.samolego.canta.data.community.AiSender
+import io.github.samolego.canta.data.community.AvatarStore
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
@@ -99,6 +100,45 @@ private object AvatarCache {
         revisions[url] = revisionOf(url) + 1
         watchers[url]?.toList()?.forEach { notify -> notify() }
     }
+
+    /** 盘上那一份（见 [AvatarStore]）；没接上就是 null，退回纯内存（等同旧行为）。 */
+    private var store: AvatarStore? = null
+
+    /** 接上磁盘缓存。App 启动时调一次；之后再进来的页面冷启动也能先画照片。 */
+    fun bind(store: AvatarStore) {
+        this.store = store
+    }
+
+    /**
+     * 内存 → 盘：冷启动时内存是空的，从盘上把上次那份字节读出来解。
+     *
+     * 盘读是同步的（见 [AvatarStore.read]），为的是首帧就能画照片、不闪首字；那一层自己会懒读并
+     * 缓存整份 blob，所以这里的开销只在冷启动第一次访问时付一次。
+     */
+    fun read(url: String): ImageBitmap? {
+        val key = url.trim()
+        map[key]?.let { return it }
+        val bytes = store?.read(key) ?: return null
+        return runCatching { bytes.decodeToImageBitmap() }.getOrNull()?.also { map[key] = it }
+    }
+
+    /** 内存 + 盘：内存那份给同一趟用，盘上那份给下一次冷启动用。 */
+    fun write(url: String, bitmap: ImageBitmap, bytes: ByteArray?) {
+        val key = url.trim()
+        if (key.isEmpty()) return
+        misses.remove(key)
+        if (map.size >= AVATAR_CACHE_ENTRIES) map.clear()
+        map[key] = bitmap
+        if (bytes != null) store?.write(key, bytes)
+        noteWritten(key)
+    }
+
+    /** 只落盘：下载回来的字节先存下，解码这一步由调用方/下次冷启动各自再做。 */
+    fun persist(url: String, bytes: ByteArray) {
+        val key = url.trim()
+        if (key.isEmpty() || bytes.isEmpty()) return
+        store?.write(key, bytes)
+    }
 }
 
 /** 失败过的地址记多久：够挡住一屏的重复请求，又不至于让"刚换的头像"等太久。 */
@@ -149,22 +189,22 @@ fun personAvatarUrl(owner: String): String {
  * 换头像的页面手里正好有新的字节，解码后用 [cacheAvatar] 直接盖掉这一格，不然会当场把旧头像
  * 当成缓存命中画出来，以为没换成功。
  */
-internal fun cachedAvatar(url: String): ImageBitmap? = AvatarCache.map[url.trim()]
+internal fun cachedAvatar(url: String): ImageBitmap? = AvatarCache.read(url)
 
-/** 把 [bitmap] 记到 [url] 名下；[url] 为空或位图为空时什么也不做。 */
-internal fun cacheAvatar(url: String, bitmap: ImageBitmap) {
-    val key = url.trim()
-    if (key.isEmpty()) return
-    // 换头像之后同一个地址背后的字节换了：上次那次 404 的记号必须一起清掉，否则这一趟里
-    // 别的页面还会被它挡十分钟。
-    AvatarCache.misses.remove(key)
-    // 一份 256×256 的位图约 256KB，人数一多这张表就只增不减；满了就整张丢掉重来——
-    // 头像重下一次比把内存吃掉好。
-    if (AvatarCache.map.size >= AVATAR_CACHE_ENTRIES) AvatarCache.map.clear()
-    AvatarCache.map[key] = bitmap
-    // 通知看着这个地址的头像：缓存变了，重读一次（覆盖式上传时地址不变，见 [AvatarCache.revisionOf]）。
-    AvatarCache.noteWritten(key)
-}
+/** 把 [bitmap] 记到 [url] 名下；[url] 为空或位图为空时什么也不做。只更新内存，不落盘。 */
+internal fun cacheAvatar(url: String, bitmap: ImageBitmap) = AvatarCache.write(url, bitmap, null)
+
+/**
+ * 头像字节已经到手（换头像/换群头像那次上传）：内存与盘一起更新。
+ *
+ * 覆盖式上传时直链不变，光更新内存的话冷启动仍会从盘上读到旧图；带上原图字节一起写，盘上这份
+ * 也跟着换掉（见 [AvatarStore.write]）。
+ */
+internal fun cacheAvatarBytes(url: String, bitmap: ImageBitmap, bytes: ByteArray) =
+    AvatarCache.write(url, bitmap, bytes)
+
+/** 接上头像的磁盘缓存（见 [AvatarStore]）。App 启动时调一次。 */
+internal fun bindAvatarStore(store: AvatarStore) = AvatarCache.bind(store)
 
 /**
  * 下载并解码头像的那一半：一个 client、一次 GET、一次 decode。
@@ -242,7 +282,11 @@ internal object AvatarLoader {
         val key = url.trim()
         val bytes = bytesOf(key) ?: return null
         return runCatching { bytes.decodeToImageBitmap() }
-            .onSuccess { missing.remove(key) }
+            .onSuccess {
+                missing.remove(key)
+                // 下载成功就落盘：冷启动先画照片，不再闪首字（见 [AvatarCache.bind]）。
+                AvatarCache.persist(key, bytes)
+            }
             .onFailure { LogUtils.w(AVATAR_TAG, "头像不是图（${bytes.size} 字节）：$key") }
             .getOrNull()
     }

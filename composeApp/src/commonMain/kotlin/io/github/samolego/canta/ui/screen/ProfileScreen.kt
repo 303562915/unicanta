@@ -65,7 +65,7 @@ import io.github.samolego.canta.ui.component.SettingsChevron
 import io.github.samolego.canta.ui.component.SettingsGroup
 import io.github.samolego.canta.ui.component.SettingsItem
 import io.github.samolego.canta.ui.component.UserAvatar
-import io.github.samolego.canta.ui.component.cacheAvatar
+import io.github.samolego.canta.ui.component.cacheAvatarBytes
 import io.github.samolego.canta.ui.component.personAvatarUrl
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.Dispatchers
@@ -245,7 +245,7 @@ fun ProfileScreen(
                         // 头像是覆盖式上传，直链不会变：把刚上传的字节解出来盖掉缓存里那一格，
                         // 否则页面会立刻画出缓存中的旧头像，看起来像没换成功。
                         runCatching { ready.decodeToImageBitmap() }.getOrNull()
-                            ?.let { bitmap -> cacheAvatar(url, bitmap) }
+                            ?.let { bitmap -> cacheAvatarBytes(url, bitmap, ready) }
                         shownAvatar = url
                         avatarVersion += 1
                         onAvatarSaved(url)

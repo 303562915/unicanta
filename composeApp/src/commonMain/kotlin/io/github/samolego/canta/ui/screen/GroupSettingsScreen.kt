@@ -67,7 +67,7 @@ import io.github.samolego.canta.ui.component.AvatarCropSource
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.GroupAvatarView
 import io.github.samolego.canta.ui.component.PersonAvatar
-import io.github.samolego.canta.ui.component.cacheAvatar
+import io.github.samolego.canta.ui.component.cacheAvatarBytes
 import io.github.samolego.canta.ui.component.PickConversationDialog
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingsChevron
@@ -302,7 +302,7 @@ fun GroupSettingsScreen(
                     } else {
                         // 每次换都是新对象名：把新字节按新地址盖进缓存，再把组件重建一次。
                         runCatching { ready.decodeToImageBitmap() }.getOrNull()
-                            ?.let { bitmap -> cacheAvatar(url, bitmap) }
+                            ?.let { bitmap -> cacheAvatarBytes(url, bitmap, ready) }
                         // 详情可能是 null（首次进来那次详情还没回来就点了）：那就现拼一份，
                         // 否则这一页的 GroupAvatarView 读不到新地址，屏幕上一直是首字。
                         val next = (detail ?: ConversationDetail(

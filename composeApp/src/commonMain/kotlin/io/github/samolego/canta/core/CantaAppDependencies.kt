@@ -12,6 +12,7 @@ import io.github.samolego.canta.data.bloat.DEFAULT_LEVEL_FIXES_COMMITS_URL
 import io.github.samolego.canta.data.bloat.DEFAULT_LEVEL_FIXES_URL
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.AppNoteStore
+import io.github.samolego.canta.data.community.AvatarStore
 import io.github.samolego.canta.data.community.ChatMessageCache
 import io.github.samolego.canta.data.community.ChatMessageStore
 import io.github.samolego.canta.data.community.ConversationCache
@@ -26,6 +27,7 @@ import io.github.samolego.canta.data.preset.CantaPresetStore
 import io.github.samolego.canta.data.rank.WeeklyRankRepository
 import io.github.samolego.canta.util.PackageTelemetry
 import io.github.samolego.canta.util.Telemetry
+import io.github.samolego.canta.ui.component.bindAvatarStore
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +103,9 @@ object StoredData {
     /** 最近几个会话的最后几条消息：点进会话时先画它（见 [ChatMessageStore]）。 */
     const val CHAT_MESSAGES = "chat_messages.json"
 
+    /** 头像落盘的那一份：冷启动先画照片、不等网络（见 [AvatarStore]）。 */
+    const val AVATARS = "avatars.json"
+
     /** 帖子草稿：写在本机，发出去成功才删（见 [PostDraftStore]）。 */
     const val POST_DRAFTS = "post_drafts.json"
 
@@ -143,6 +148,8 @@ fun cantaAppDependencies(
     ConversationCache.bind(ConversationStore(storage(StoredData.CONVERSATIONS)))
     // 聊天页同理：最近几个会话的最后几条也落盘，点进去先有东西看。
     ChatMessageCache.bind(ChatMessageStore(storage(StoredData.CHAT_MESSAGES)))
+    // 头像也落一份：个人头像/群头像都走同一套 URL→字节，冷启动先画照片再谈网络。
+    bindAvatarStore(AvatarStore(storage(StoredData.AVATARS)))
     // 各页面快照也落一份：不接这一步，冷启动时它们还是空的，进来又要等网络。
     ScreenCache.bind(storage(StoredData.SCREEN_CACHE))
     val telemetry = Telemetry(
