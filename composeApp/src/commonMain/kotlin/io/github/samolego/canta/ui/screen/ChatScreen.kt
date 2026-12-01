@@ -501,6 +501,11 @@ fun ChatScreen(
      * 拼路由的事该由认识路由的那一层做。
      */
     onOpenShare: ((ShareCard) -> Unit)? = null,
+    /**
+     * 「+」面板里点「卸载记录」：由上层检查是否已同步云端、没同步就提示、同步了才发卡片。
+     * 返回是否真的发出去了；false 时页面不再弹第二句（上层已经说清楚为什么）。
+     */
+    requestShareDeletion: suspend () -> Boolean = { false },
     /** 点个人名片：进那个人的主页。 */
     onOpenCard: ((PersonCard) -> Unit)? = null,
     /**
@@ -2328,15 +2333,7 @@ fun ChatScreen(
                     onUnavailable = { imageHint = "该功能暂未开放" },
                     onShareDeletion = {
                         scope.launch {
-                            val sent = repository.sendShare(
-                                owner = owner,
-                                conversation = conversationId,
-                                kind = "deletion",
-                                target = owner,
-                                title = "我的卸载记录",
-                                note = "点开看我的卸载名单",
-                            )
-                            if (sent == null) imageHint = "发送失败，检查网络后再试" else showMore = false
+                            if (requestShareDeletion()) showMore = false
                         }
                     },
                 )

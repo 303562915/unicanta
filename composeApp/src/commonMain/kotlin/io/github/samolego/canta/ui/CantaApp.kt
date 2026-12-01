@@ -2286,6 +2286,31 @@ private fun CantaNavigation(
                             }
                         }
                     },
+                    // 「+」面板点「卸载记录」：先查有没有同步云端，没同步/设私密就提示怎么去同步，同步了才发卡片。
+                    requestShareDeletion = {
+                        val me = chatIdentity.owner
+                        if (me.isEmpty()) {
+                            platform.showMessage("身份号还没拿到，连上网络再试")
+                            false
+                        } else {
+                            val record = communityRepository.deletionGet(me)
+                            if (record == null || !record.isPublic) {
+                                platform.showMessage("还没同步卸载记录：先去「卸载记录」页点顶栏的云图标同步，再来分享")
+                                false
+                            } else {
+                                val ok = socialRepository.sendShare(
+                                    owner = me,
+                                    conversation = conversationId,
+                                    kind = "deletion",
+                                    target = me,
+                                    title = "我的卸载记录",
+                                    note = record.counts,
+                                ) != null
+                                if (!ok) platform.showMessage("发送失败，检查网络后再试")
+                                ok
+                            }
+                        }
+                    },
                     // 点头像看那个人的主页：私聊的对端，或群里发言的那个人。
                     onOpenProfile = { person ->
                         navController.navigate(Screen.Uploader.routeFor(person))
