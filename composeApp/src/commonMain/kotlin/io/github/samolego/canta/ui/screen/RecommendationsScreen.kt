@@ -8,6 +8,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -99,12 +101,18 @@ import io.github.samolego.canta.data.recommend.githubProjectUrl
 import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.data.recommend.RecommendedApp
 import io.github.samolego.canta.data.recommend.SuggestedApp
+import io.github.samolego.canta.generated.resources.recommend_cat_audio
+import io.github.samolego.canta.generated.resources.recommend_cat_browser
+import io.github.samolego.canta.generated.resources.recommend_cat_connect
+import io.github.samolego.canta.generated.resources.recommend_cat_dev
 import io.github.samolego.canta.generated.resources.recommend_cat_files
-import io.github.samolego.canta.generated.resources.recommend_cat_media
+import io.github.samolego.canta.generated.resources.recommend_cat_input
+import io.github.samolego.canta.generated.resources.recommend_cat_office
 import io.github.samolego.canta.generated.resources.recommend_cat_privacy
+import io.github.samolego.canta.generated.resources.recommend_cat_reading
 import io.github.samolego.canta.generated.resources.recommend_cat_store
 import io.github.samolego.canta.generated.resources.recommend_cat_system
-import io.github.samolego.canta.generated.resources.recommend_cat_tools
+import io.github.samolego.canta.generated.resources.recommend_cat_video
 import io.github.samolego.canta.generated.resources.recommend_cat_vpn
 import io.github.samolego.canta.generated.resources.recommend_details
 import io.github.samolego.canta.generated.resources.recommend_empty
@@ -1057,12 +1065,14 @@ private fun AppGridCell(
 }
 
 /**
- * The catalogue's category rail: one horizontally scrolling row of chips above the list.
+ * The catalogue's category rail: one horizontally scrolling row of chips above the list, with an
+ * "展开" control in front that flips it into a wrapping grid so every category is visible at once.
  *
- * 一行横着的分类（"全部" + 六个分类），点一下只看那一类；再点「全部」回到分组视图。
- * 横着放而不是横着分组标题：分类是**筛选项**，不是内容本身的层级，竖着摆会让人以为列表被切成
- * 好几个页面。
+ * 分类现在是筛选项（点一下只看那一类），横着放比竖着排的标题更像"筛子"。但 13 个分类一行
+ * 装不下，得划来划去才看得到后面的「科学上网」；所以最前面放一个「展开」控件——它不是分类
+ * chip，长得也不一样——点一下把整条铺成多行，所有分类一眼看全，再点收起回到一行。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CategoryRail(
     selected: String,
@@ -1070,24 +1080,28 @@ private fun CategoryRail(
     onSelect: (String) -> Unit,
 ) {
     val total = remember(counts) { counts.values.sum() }
-    LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        items(Recommendations.CATEGORIES, key = { "cat-$it" }) { key ->
-            val count = counts[key] ?: 0
-            if (count > 0) {
-                CategoryChip(
-                    label = categoryLabel(key),
-                    count = count,
-                    selected = selected == key,
-                    onClick = { onSelect(key) },
-                )
+    var expanded by rememberSaveable { mutableStateOf(false) }
+
+    if (expanded) {
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            CategoryToggle(expanded = true, onClick = { expanded = false })
+            for (key in Recommendations.CATEGORIES) {
+                val count = counts[key] ?: 0
+                if (count > 0) {
+                    CategoryChip(
+                        label = categoryLabel(key),
+                        count = count,
+                        selected = selected == key,
+                        onClick = { onSelect(key) },
+                    )
+                }
             }
-        }
-        // 「全部」排在最后：页面默认落在第一个分类上，想一次扫完整个目录才点它。
-        item(key = "cat-all") {
             CategoryChip(
                 label = "全部",
                 count = total,
@@ -1095,6 +1109,67 @@ private fun CategoryRail(
                 onClick = { onSelect("") },
             )
         }
+    } else {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            item(key = "expand") {
+                CategoryToggle(expanded = false, onClick = { expanded = true })
+            }
+            items(Recommendations.CATEGORIES, key = { "cat-$it" }) { key ->
+                val count = counts[key] ?: 0
+                if (count > 0) {
+                    CategoryChip(
+                        label = categoryLabel(key),
+                        count = count,
+                        selected = selected == key,
+                        onClick = { onSelect(key) },
+                    )
+                }
+            }
+            // 「全部」排在最后：页面默认落在第一个分类上，想一次扫完整个目录才点它。
+            item(key = "cat-all") {
+                CategoryChip(
+                    label = "全部",
+                    count = total,
+                    selected = selected.isEmpty(),
+                    onClick = { onSelect("") },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 分类栏最前面的「展开 / 收起」控件：和后面的分类 chip 不是一回事，所以用另一种配色和一个小
+ * 箭头，一眼能看出它是"开关"而不是"又一个分类"。
+ */
+@Composable
+private fun CategoryToggle(expanded: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(percent = 50))
+            .background(scheme.secondaryContainer)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (expanded) "收起" else "展开",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSecondaryContainer,
+            maxLines = 1,
+        )
+        Spacer(modifier = Modifier.width(2.dp))
+        Text(
+            text = if (expanded) "▴" else "▾",
+            fontSize = 9.sp,
+            color = scheme.onSecondaryContainer,
+        )
     }
 }
 
@@ -1258,8 +1333,13 @@ private fun SuggestEntryRow(onClick: () -> Unit, inset: Dp = 6.dp) {
     }
 }
 
-/** The six category keys, in the order the page lists them. */
-private val ComposerCategories = listOf("system", "store", "privacy", "files", "media", "tools", "vpn")
+/** The category keys, in the order the form lists them; mirrors [Recommendations.CATEGORIES]. */
+private val ComposerCategories = listOf(
+    "system", "store", "privacy", "files",
+    "browser", "input", "office", "dev", "connect",
+    "video", "audio", "reading",
+    "vpn",
+)
 
 /**
  * The submission form: the GitHub project page, what the app is called, where it belongs, one
@@ -1573,8 +1653,14 @@ internal fun categoryLabel(key: String): String = when (key) {
     "store" -> stringResource(Res.string.recommend_cat_store)
     "privacy" -> stringResource(Res.string.recommend_cat_privacy)
     "files" -> stringResource(Res.string.recommend_cat_files)
-    "media" -> stringResource(Res.string.recommend_cat_media)
-    "tools" -> stringResource(Res.string.recommend_cat_tools)
+    "browser" -> stringResource(Res.string.recommend_cat_browser)
+    "input" -> stringResource(Res.string.recommend_cat_input)
+    "office" -> stringResource(Res.string.recommend_cat_office)
+    "dev" -> stringResource(Res.string.recommend_cat_dev)
+    "connect" -> stringResource(Res.string.recommend_cat_connect)
+    "video" -> stringResource(Res.string.recommend_cat_video)
+    "audio" -> stringResource(Res.string.recommend_cat_audio)
+    "reading" -> stringResource(Res.string.recommend_cat_reading)
     "vpn" -> stringResource(Res.string.recommend_cat_vpn)
     else -> key
 }
