@@ -368,12 +368,19 @@ data class AppSettingsProto(
      */
     @ProtoNumber(57) val recordTapOpensDetail: Boolean = false,
     /**
-     * 旧版「安全页搜索要不要连应用介绍一起认」的开关。**现在不再读取**：那一颗出厂关着的按钮
-     * 正是"照着介绍里的字搜却搜不到"的来源，已经去掉，介绍一直算命中。
-     *
+     * 旧版「安全页搜索要不要连应用介绍一起认」的开关。**现在不再读取**：出厂关着的那颗按钮
+     * 正是"照着介绍里的字搜却搜不到"的来源。现在换成 [searchWithDescriptions]（默认开），
      * 字段留着只为兼容旧存档 —— 删掉字段号会让 protobuf 把后面的编号错位。
      */
     @ProtoNumber(58) val searchDescriptions: Boolean = false,
+    /**
+     * 安全页的包搜索要不要也认介绍（名单里那段说明 + 规则里的 why）。
+     *
+     * 默认 **开**：搜索本该找得到东西，"先点开一个开关才搜得到介绍"是上一个版本的病。
+     * 换成新的字段号而不复用 [searchDescriptions]，是因为老存档里那个值几乎都是 `false`
+     * （以前出厂就是关的，而且任何一次设置写入都会把它落盘），改默认值救不了它们。
+     */
+    @ProtoNumber(64) val searchWithDescriptions: Boolean = true,
     /**
      * 已经打开过的那一段剪贴板文本：分享码识别只用它去重。
      *

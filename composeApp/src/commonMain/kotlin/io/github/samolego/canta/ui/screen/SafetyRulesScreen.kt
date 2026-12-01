@@ -370,6 +370,9 @@ fun SafetyRulesScreen(
     // list, not like a search that is still on.
     var searchPackages by remember { mutableStateOf(false) }
     var packageQuery by remember { mutableStateOf("") }
+    // 搜索要不要连介绍一起认：存的是习惯（见 AppSettingsProto.searchWithDescriptions），出厂**开**。
+    // 上一个版本的字段出厂关着，于是"照着介绍里的字搜"只会得到空列表——所以换了新字段号。
+    val searchDescriptions by settings.searchWithDescriptionsFlow.collectAsStateWithLifecycle(initialValue = true)
 
     // The photo at the top is decoration: the About page can turn it off, and the page then keeps
     // the band with the phone's name and the switch but not the picture under it. A plain `Flow`,
@@ -847,14 +850,17 @@ fun SafetyRulesScreen(
                             verticalPadding = 4.dp,
                             modifier = Modifier.weight(1f),
                         )
-                        // 只剩一颗「搜索」。原来它左边还有一颗「全」（要不要连应用介绍一起搜），
-                        // 出厂是关的，于是"记得那句介绍、照着搜"的人得到一张空列表——那个开关
-                        // 现在没了：介绍一直算命中（见 `RankingTab`），省掉一次"先去把开关点开"。
+                        // 「全」：搜索要不要连介绍一起认。出厂亮着（以前是关的，那一版搜不到介绍
+                        // 里的字），点一下可以退回"只搜包名和应用名"。
                         ScopeActionIcons(
                             searching = searchPackages,
                             onSearch = {
                                 searchPackages = !searchPackages
                                 if (!searchPackages) packageQuery = ""
+                            },
+                            descriptions = searchDescriptions,
+                            onToggleDescriptions = {
+                                scope.launch { settings.setSearchWithDescriptions(!searchDescriptions) }
                             },
                         )
                     }
@@ -963,6 +969,7 @@ fun SafetyRulesScreen(
                         otherDevice = opened != null,
                         offline = offline,
                         query = packageQuery,
+                        descriptions = searchDescriptions,
                         // 位置记忆按「哪个范围」分开存：本机、全部机型、某一台他机，三者的列表不是同一份，
                         // 共用一个键会让从应用详情返回时落到另一份列表的第 N 行。
                         page = "ranking:" + resolvedScope.memoryKey(),
@@ -1238,6 +1245,11 @@ private fun RankingTab(
     offline: Boolean,
     /** Package filter from the switch bar: matched against the package name, the app's label and its description. */
     query: String = "",
+    /**
+     * 过滤时要不要也认介绍（名单那段说明 + 规则里的 `why`）。开关是页面顶上那颗「全」，
+     * **出厂开**：关着的时候"照着介绍搜"只会得到空列表，那正是这一页以前的样子。
+     */
+    descriptions: Boolean = true,
     /** 位置记忆的键：这一份列表是哪个范围的（见 [rememberRememberedListState]）。 */
     page: String = "ranking",
     onOpenApp: (String) -> Unit,
@@ -1257,14 +1269,14 @@ private fun RankingTab(
         // list, it does not re-rank it.
         //
         // 命中四样：包名、应用名、名单里那段介绍（详情页显示的就是它）、规则里那段 why。
-        // 原来介绍要另开一颗「全」才认，而那颗出厂是关的——按"介绍里说它能删广告"去搜的人
-        // 只会得到空列表，读起来就是"搜不到"。现在一直认，开关也去掉了。
+        // 后两样受顶上那颗「全」管（出厂开着）：按"介绍里说它能删广告"去搜是这一页最常用的
+        // 用法，不该先点开一个开关；想只要名字的时候再把它关掉。
         ranking.filter { row ->
             val app = byPackage[row.pkg]
             row.pkg.contains(needle, ignoreCase = true) ||
                 app?.name.orEmpty().contains(needle, ignoreCase = true) ||
-                app?.description.orEmpty().contains(needle, ignoreCase = true) ||
-                rules?.ruleFor(row.pkg, profile)?.why.orEmpty().contains(needle, ignoreCase = true)
+                (descriptions && app?.description.orEmpty().contains(needle, ignoreCase = true)) ||
+                (descriptions && rules?.ruleFor(row.pkg, profile)?.why.orEmpty().contains(needle, ignoreCase = true))
         }
     }
 

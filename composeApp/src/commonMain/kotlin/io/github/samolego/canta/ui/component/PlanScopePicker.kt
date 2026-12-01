@@ -217,12 +217,9 @@ fun PlanScope.buildLabel(): String? = when (this) {
 }
 
 /**
- * 顶部那颗「搜索」。
+ * 顶部那两颗动作图标：「搜索也认介绍」与「搜索」。
  *
- * 原来它左边还有一颗「全」（要不要连应用介绍一起搜）。那一颗出厂关着，于是"记得介绍里的字、
- * 照着搜"的人得到一张空列表——搜索本该找得到东西，不该先点开一个开关。现在介绍一直算命中
- * （见 `SafetyRulesScreen` 的 `RankingTab`），这颗也就不需要了。
- *
+ * 两颗紧挨着「应用 / 方案」切换，一行只放一行字，上下留白也就跟着小下来了。
  * 抽成一个函数是因为两个按钮的形状/配色是一套语言，分散写迟早会走样。
  */
 @Composable
@@ -230,12 +227,40 @@ fun ScopeActionIcons(
     searching: Boolean,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 「全」亮没亮：搜索要不要连介绍一起认。**出厂亮着**，见 `AppSettingsProto.searchWithDescriptions`。 */
+    descriptions: Boolean = true,
+    /** null 不画：没有这条规则的页面不该多一颗按钮。 */
+    onToggleDescriptions: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onToggleDescriptions != null) {
+            IconButton(onClick = onToggleDescriptions, modifier = Modifier.size(34.dp)) {
+                // 汉字加一圈描边：关着是空心圆环，点亮变成实心圆——和页面其它胶囊同一套语言。
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(if (descriptions) colors.primary else colors.surface)
+                        .border(
+                            width = 1.dp,
+                            color = if (descriptions) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.55f),
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "全",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (descriptions) colors.onPrimary else colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
         IconButton(onClick = onSearch, modifier = Modifier.size(34.dp)) {
             Icon(
                 imageVector = if (searching) Icons.Default.Close else Icons.Default.Search,

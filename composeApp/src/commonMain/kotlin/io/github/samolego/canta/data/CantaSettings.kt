@@ -264,10 +264,12 @@ class CantaSettings(storage: AppBlobStorage) {
     /** 安全页顶部机型胶囊是不是点过了；点过就不再呼吸，见 [AppSettingsProto.scopeHintSeen]。 */
     val scopeHintSeenFlow: Flow<Boolean> = field { it.scopeHintSeen }
     /**
-     * 旧版「搜索也认介绍」开关。**现在没人读**：安全页的搜索一直认介绍，那颗按钮已经去掉，
-     * 见 [AppSettingsProto.searchDescriptions]。留着只为兼容旧存档与调用点。
+     * 安全页的包搜索要不要也认介绍（名单说明 + 规则 why）；**出厂开**，见
+     * [AppSettingsProto.searchWithDescriptions]。
+     *
+     * 跨次打开保留：搜索框本身不持久，但"我平时怎么搜"是习惯，不该每次进页面都重新点一遍。
      */
-    val searchDescriptionsFlow: Flow<Boolean> = field { it.searchDescriptions }
+    val searchWithDescriptionsFlow: Flow<Boolean> = field { it.searchWithDescriptions }
     /**
      * 上次「选择机型」里挑的那台机器，空串 = 全部机型。
      *
@@ -483,8 +485,9 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setQqGroupSeen(seen: Boolean) = update { it.copy(qqGroupSeen = seen) }
     /** 记下顶部机型胶囊点过了，呼吸提示停掉。 */
     suspend fun setScopeHintSeen(seen: Boolean) = update { it.copy(scopeHintSeen = seen) }
-    /** 记下安全页搜索要不要连应用介绍一起搜。 */
-    suspend fun setSearchDescriptions(enabled: Boolean) = update { it.copy(searchDescriptions = enabled) }
+    /** 记下安全页搜索要不要连应用介绍一起搜（出厂开）。 */
+    suspend fun setSearchWithDescriptions(enabled: Boolean) =
+        update { it.copy(searchWithDescriptions = enabled) }
     /** 记下「选择机型」挑的是哪一台；空串 = 全部机型。 */
     suspend fun setPlanScope(scope: String) = update { it.copy(planScope = scope.trim()) }
     /**
