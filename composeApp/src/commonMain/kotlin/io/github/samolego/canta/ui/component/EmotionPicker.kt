@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.LinkInteractionListener
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -223,6 +224,9 @@ private fun AnnotatedString.Builder.appendOneMention(
     withLink(
         LinkAnnotation.Clickable(
             tag = "mention:" + handle,
+            // 链接的默认样式带下划线：这里显式给一份没有 textDecoration 的样式，
+            // @ 只保留颜色和字重，看起来是"名字"而不是一条超链接。
+            styles = TextLinkStyles(style = style.copy(textDecoration = null)),
             linkInteractionListener = { onMentionClick(handle) },
         ),
     ) {
