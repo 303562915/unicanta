@@ -396,6 +396,18 @@
   "pkg": "com.android.networkstack.tethering"
  },
  {
+  "agrees": 1,
+  "applied": false,
+  "author": "宝宝",
+  "author_id": "18189",
+  "body": "删了之后没法使用自己搭配的壁纸",
+  "created_at": "2026-12-01T17:47:10.087498+00:00",
+  "disagrees": 0,
+  "id": 41,
+  "note": "",
+  "pkg": "com.vivo.livewallpaper.box"
+ },
+ {
   "agrees": 0,
   "applied": false,
   "author": "听风说你",
