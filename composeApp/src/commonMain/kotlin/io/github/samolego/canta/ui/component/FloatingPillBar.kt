@@ -3,7 +3,9 @@ package io.github.samolego.canta.ui.component
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -41,8 +43,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -211,6 +215,12 @@ fun FloatingPillBar(
     // longer carries a `shadow` member).
     val shadowColor = if (dark) Color.Black else Color(0x33000000)
 
+    // Liquid-glass treatment: the dock drops to a translucent film and picks up a
+    // white sheen and a hairline rim, the frosted look FlClash gives its dock.
+    val barGlassColor = barColor.copy(alpha = if (dark) 0.60f else 0.55f)
+    val barHighlight = Color.White.copy(alpha = if (dark) 0.06f else 0.40f)
+    val barEdgeColor = Color.White.copy(alpha = if (dark) 0.14f else 0.65f)
+
     val density = LocalDensity.current
     val bottomMargin = maxOf(
         EdgeMargin,
@@ -282,7 +292,19 @@ fun FloatingPillBar(
                     spotColor = shadowColor.copy(alpha = if (dark) 0.40f else 0.16f),
                 )
                 .clip(Stadium)
-                .background(barColor),
+                .background(barGlassColor)
+                // A soft sheen across the top third reads as glass catching light.
+                .drawBehind {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0f to barHighlight,
+                            1f to Color.Transparent,
+                        ),
+                        topLeft = Offset.Zero,
+                        size = Size(size.width, size.height * 0.5f),
+                    )
+                }
+                .border(BorderStroke(1.dp, barEdgeColor), Stadium),
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val pad = BarPadding.value * density.density
@@ -416,6 +438,10 @@ private fun DockContents(
     onSelect: (Int) -> Unit,
 ) {
     val density = LocalDensity.current
+    val dark = MaterialTheme.colorScheme.isDark
+    val lensGlass = lensColor.copy(alpha = if (dark) 0.72f else 0.80f)
+    val lensHighlight = Color.White.copy(alpha = if (dark) 0.08f else 0.55f)
+    val lensEdge = Color.White.copy(alpha = if (dark) 0.18f else 0.75f)
     val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(
         fontWeight = FontWeight.Medium,
@@ -451,11 +477,27 @@ private fun DockContents(
                     val width = (layout.lens + grow) * (1f + stretch)
                     val height = (size.height + grow) * (1f - stretch * JellyAspect)
                     val left = layout.inset + (lens.value + 0.5f) * layout.pitch - width / 2f
+                    val top = (size.height - height) / 2f
+                    val corner = CornerRadius(minOf(width, height) / 2f)
+                    // Frosted lens: translucent fill, a top sheen, a hairline rim.
                     drawRoundRect(
-                        color = lensColor,
-                        topLeft = Offset(left, (size.height - height) / 2f),
+                        color = lensGlass,
+                        topLeft = Offset(left, top),
                         size = Size(width, height),
-                        cornerRadius = CornerRadius(minOf(width, height) / 2f),
+                        cornerRadius = corner,
+                    )
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(0f to lensHighlight, 1f to Color.Transparent),
+                        topLeft = Offset(left, top),
+                        size = Size(width, height * 0.5f),
+                        cornerRadius = corner,
+                    )
+                    drawRoundRect(
+                        color = lensEdge,
+                        topLeft = Offset(left, top),
+                        size = Size(width, height),
+                        cornerRadius = corner,
+                        style = Stroke(width = 1.dp.toPx()),
                     )
                 },
         )
