@@ -23,8 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -154,8 +153,6 @@ import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CommentComposer
 import io.github.samolego.canta.ui.component.CommentOrderRow
 import io.github.samolego.canta.ui.component.PickConversationDialog
-import io.github.samolego.canta.ui.component.ShareSheet
-import io.github.samolego.canta.ui.component.ShareSheetChannel
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.commentThreads
@@ -363,8 +360,6 @@ fun RecommendDetailScreen(
     var pickerOpen by remember { mutableStateOf(false) }
     /** 分享面板（选会话 / 复制链接）开着没有。 */
     var sharing by remember(source, key) { mutableStateOf(false) }
-    /** 底部分享面板点完「发送到会话」之后，选会话那一层开没开。 */
-    var pickingConversation by remember(source, key) { mutableStateOf(false) }
 
     LaunchedEffect(source, key, me) {
         loading = true
@@ -771,38 +766,8 @@ fun RecommendDetailScreen(
         }
     }
 
-    // 底部分享面板：复制链接 / 发送到会话，两个渠道平铺在一排。
-    if (sharing) {
-        val shared = entry
-        ShareSheet(
-            onDismiss = { sharing = false },
-            channels = listOf(
-                ShareSheetChannel(
-                    key = "copy",
-                    label = "复制链接",
-                    icon = Icons.Default.Link,
-                    onClick = {
-                        shared?.let {
-                            platform.copyToClipboard(it.url)
-                            platform.showMessage("链接已复制")
-                        }
-                        sharing = false
-                    },
-                ),
-            ) + if (social != null) listOf(
-                ShareSheetChannel(
-                    key = "chat",
-                    label = "发送到会话",
-                    icon = Icons.Outlined.ChatBubbleOutline,
-                    onClick = {
-                        sharing = false
-                        pickingConversation = true
-                    },
-                ),
-            ) else emptyList(),
-        )
-    }
-    if (pickingConversation && social != null) {
+    // 底部会话选择：标题右侧是「复制链接」，下面直接列会话，点一个就发卡片。
+    if (sharing && social != null) {
         val shared = entry
         if (shared != null) {
             val note = shared.summary.trim()
@@ -812,6 +777,17 @@ fun RecommendDetailScreen(
                 title = "分享",
                 preview = shared.name,
                 doneHint = "已分享",
+                extraAction = {
+                    TextButton(onClick = {
+                        platform.copyToClipboard(shared.url)
+                        platform.showMessage("链接已复制")
+                        sharing = false
+                    }) {
+                        Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("复制链接")
+                    }
+                },
                 // 分享发的是**卡片**，不是一段链接：对方在聊天里看到的是名字 + 一句介绍，
                 // 点开直接进这一页（目标就是本页路由的两段参数），下载 / 版本 / 评论都在那边。
                 onPick = { target ->
@@ -824,7 +800,7 @@ fun RecommendDetailScreen(
                         note = note,
                     ) != null
                 },
-                onDismiss = { pickingConversation = false },
+                onDismiss = { sharing = false },
             )
         }
     }

@@ -2,7 +2,7 @@ package io.github.samolego.canta.ui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,11 +13,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,6 +72,7 @@ private fun forwardTargetsCacheKey(owner: String): String? =
  *
  * [onPick] 返回 true 才算发出去——它是个 suspend，网络请求就在里面。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PickConversationDialog(
     repository: SocialRepository,
@@ -136,113 +139,124 @@ fun PickConversationDialog(
         }
     }
 
-    CantaDialog(
+    ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = title,
-        buttons = {
-            extraAction?.invoke()
-            TextButton(onClick = onDismiss) { Text("取消") }
-        },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Text(
-            text = preview,
-            fontSize = 11.sp,
-            color = scheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        // 拉挂了只在顶部说一行原因，不把下面画着的那份名单换成错误页：人还站在这扇窗前，
-        // 换一个会话再试是显然的下一步，先把手上这份名单拿走。
-        loadError?.let { reason ->
-            Spacer(Modifier.height(4.dp))
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            // 标题 + 复制这类次要动作：标题占左，动作靠右。选会话是主流程，就在下面列表里。
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                extraAction?.invoke()
+            }
+            Spacer(Modifier.height(2.dp))
             Text(
-                text = if (stale) "$reason，下面是上次列出来的会话" else "$reason，没拉到会话列表",
-                fontSize = 10.sp,
-                color = scheme.error,
-            )
-        }
-        if (hint != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = hint.orEmpty(),
-                fontSize = 10.sp,
-                color = if (hint == doneHint) scheme.primary else scheme.error,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        val loaded = targets
-        when {
-            loaded == null -> Text(
-                text = "正在读取会话…",
+                text = preview,
                 fontSize = 11.sp,
                 color = scheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
+            // 拉挂了只在顶部说一行原因，不把下面画着的那份名单换成错误页：人还站在这扇窗前，
+            // 换一个会话再试是显然的下一步，先把手上这份名单拿走。
+            loadError?.let { reason ->
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (stale) "$reason，下面是上次列出来的会话" else "$reason，没拉到会话列表",
+                    fontSize = 10.sp,
+                    color = scheme.error,
+                )
+            }
+            if (hint != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = hint.orEmpty(),
+                    fontSize = 10.sp,
+                    color = if (hint == doneHint) scheme.primary else scheme.error,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            val loaded = targets
+            when {
+                loaded == null -> Text(
+                    text = "正在读取会话…",
+                    fontSize = 11.sp,
+                    color = scheme.onSurfaceVariant,
+                )
 
-            // 拉挂了的时候上面那行已经说明了原因，这里不再说一遍"还没有会话"——那是另一件事。
-            loaded.isEmpty() -> if (loadError == null) Text(
-                text = "还没有可以发送的会话",
-                fontSize = 11.sp,
-                color = scheme.onSurfaceVariant,
-            )
+                // 拉挂了的时候上面那行已经说明了原因，这里不再说一遍"还没有会话"——那是另一件事。
+                loaded.isEmpty() -> if (loadError == null) Text(
+                    text = "还没有可以发送的会话",
+                    fontSize = 11.sp,
+                    color = scheme.onSurfaceVariant,
+                )
 
-            else -> LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
-                items(loaded, key = { it.id }) { target ->
-                    val label = if (target.isGroup) {
-                        target.title.ifBlank { "群聊" }
-                    } else {
-                        target.title.ifBlank { target.peerName }.ifBlank { "会话" }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(enabled = !busy) {
-                                if (busy) return@clickable
-                                scope.launch {
-                                    busy = true
-                                    hint = null
-                                    val ok = runCatching { onPick(target) }.getOrDefault(false)
-                                    busy = false
-                                    if (ok) {
-                                        hint = doneHint
-                                        onDismiss()
-                                    } else {
-                                        // 失败留在这扇窗里：换一个会话再点是下一步，不是重来一次。
-                                        hint = "没发出去，检查代理后再试"
+                else -> LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
+                    items(loaded, key = { it.id }) { target ->
+                        val label = if (target.isGroup) {
+                            target.title.ifBlank { "群聊" }
+                        } else {
+                            target.title.ifBlank { target.peerName }.ifBlank { "会话" }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(enabled = !busy) {
+                                    if (busy) return@clickable
+                                    scope.launch {
+                                        busy = true
+                                        hint = null
+                                        val ok = runCatching { onPick(target) }.getOrDefault(false)
+                                        busy = false
+                                        if (ok) {
+                                            hint = doneHint
+                                            onDismiss()
+                                        } else {
+                                            // 失败留在这扇窗里：换一个会话再点是下一步，不是重来一次。
+                                            hint = "没发出去，检查代理后再试"
+                                        }
                                     }
                                 }
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (target.isGroup) {
+                                // 群聊画真正的群头像；没有群头像才落回群名首字。
+                                GroupAvatarView(
+                                    name = label,
+                                    avatarUrl = target.avatar,
+                                    size = 32.dp,
+                                )
+                            } else {
+                                PersonAvatar(
+                                    name = label,
+                                    // 私聊用对面那个人的身份号取照片。
+                                    owner = target.peer,
+                                    size = 32.dp,
+                                    background = scheme.primary.copy(alpha = 0.12f),
+                                    letterColor = scheme.primary,
+                                )
                             }
-                            .padding(horizontal = 6.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (target.isGroup) {
-                            // 群聊画真正的群头像；没有群头像才落回群名首字。
-                            GroupAvatarView(
-                                name = label,
-                                avatarUrl = target.avatar,
-                                size = 32.dp,
-                            )
-                        } else {
-                            PersonAvatar(
-                                name = label,
-                                // 私聊用对面那个人的身份号取照片。
-                                owner = target.peer,
-                                size = 32.dp,
-                                background = scheme.primary.copy(alpha = 0.12f),
-                                letterColor = scheme.primary,
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = label,
+                                fontSize = 13.sp,
+                                color = scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = label,
-                            fontSize = 13.sp,
-                            color = scheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
                 }
             }
+            Spacer(Modifier.height(12.dp))
         }
     }
 }

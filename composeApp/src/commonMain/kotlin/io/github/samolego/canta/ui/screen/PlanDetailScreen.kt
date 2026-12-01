@@ -128,8 +128,6 @@ import io.github.samolego.canta.ui.component.PackageSearchField
 import io.github.samolego.canta.ui.component.rememberLikeBurstState
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.PickConversationDialog
-import io.github.samolego.canta.ui.component.ShareSheet
-import io.github.samolego.canta.ui.component.ShareSheetChannel
 import io.github.samolego.canta.ui.component.commentThreads
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CheckboxRow
@@ -285,8 +283,6 @@ fun PlanDetailScreen(
     /** The comment the delete confirmation is about. */
     var pendingDelete by remember { mutableStateOf<PlanComment?>(null) }
     var sharing by remember { mutableStateOf(false) }
-    /** 底部分享面板点完「发送到会话」之后，选会话那一层开没开。 */
-    var pickingConversation by remember { mutableStateOf(false) }
     /** Threads the reader opened with "展开 N 条回复", by their own key; see [threadKey]. */
     var expandedThreads by remember { mutableStateOf(setOf<Long>()) }
     /** How many answers each open thread shows; absent means the first batch. */
@@ -613,35 +609,8 @@ fun PlanDetailScreen(
         }
     }
 
-    // 底部分享面板：复制分享码 / 发送到会话，两个渠道平铺在一排。
-    if (sharing) {
-        val sharedPlan = plan
-        ShareSheet(
-            onDismiss = { sharing = false },
-            channels = listOf(
-                ShareSheetChannel(
-                    key = "copy",
-                    label = "复制分享码",
-                    icon = Icons.Default.ContentCopy,
-                    onClick = {
-                        sharedPlan?.let { onCopyShareLink(it) }
-                        sharing = false
-                    },
-                ),
-            ) + if (social != null) listOf(
-                ShareSheetChannel(
-                    key = "chat",
-                    label = "发送到会话",
-                    icon = Icons.Outlined.ChatBubbleOutline,
-                    onClick = {
-                        sharing = false
-                        pickingConversation = true
-                    },
-                ),
-            ) else emptyList(),
-        )
-    }
-    if (pickingConversation && social != null) {
+    // 底部会话选择：标题右侧是「复制分享码」，下面直接列会话，点一个就发卡片。
+    if (sharing && social != null) {
         val sharedPlan = plan
         if (sharedPlan != null) {
             PickConversationDialog(
@@ -650,8 +619,18 @@ fun PlanDetailScreen(
                 title = "分享方案卡片",
                 preview = sharedPlan.title,
                 doneHint = "已分享",
+                extraAction = {
+                    TextButton(onClick = {
+                        onCopyShareLink(sharedPlan)
+                        sharing = false
+                    }) {
+                        Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("复制分享码")
+                    }
+                },
                 onPick = { target -> onSendShare(sharedPlan, target) },
-                onDismiss = { pickingConversation = false },
+                onDismiss = { sharing = false },
             )
         }
     }
@@ -875,7 +854,13 @@ fun PlanDetailScreen(
                         }
                         // The share glyph, not the clipboard one: what the button does is hand the
                         // plan to somebody else, and only the mechanism is a copy.
-                        IconButton(onClick = { sharing = true }, modifier = Modifier.size(32.dp)) {
+                        IconButton(
+                            onClick = {
+                                // 有聊天后端才弹会话选择；没有就退回复制分享码（接收方在本应用里粘贴能打开）。
+                                if (social != null) sharing = true else onCopyShareLink(current)
+                            },
+                            modifier = Modifier.size(32.dp),
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Share,
                                 contentDescription = "分享方案",

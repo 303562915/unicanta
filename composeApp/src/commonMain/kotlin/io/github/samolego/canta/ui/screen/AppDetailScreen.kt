@@ -44,7 +44,6 @@ import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -124,8 +123,6 @@ import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.PackageLibraryCard
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.PickConversationDialog
-import io.github.samolego.canta.ui.component.ShareSheet
-import io.github.samolego.canta.ui.component.ShareSheetChannel
 import io.github.samolego.canta.ui.component.StampMark
 import io.github.samolego.canta.ui.component.commentThreads
 import io.github.samolego.canta.ui.component.CantaDialog
@@ -483,8 +480,6 @@ fun AppDetailScreen(
     var sendError by remember { mutableStateOf<String?>(null) }
     /** 分享到聊天的会话选择开着没有。 */
     var sharing by remember { mutableStateOf(false) }
-    /** 底部分享面板点完「发送到会话」之后，选会话那一层开没开。 */
-    var pickingConversation by remember { mutableStateOf(false) }
     /** Threads the reader opened with "展开 N 条回复"; the rest keep their answers folded. */
     var expandedThreads by remember { mutableStateOf(setOf<Long>()) }
     /** How many answers each open thread shows; absent means the first batch. */
@@ -1200,35 +1195,8 @@ fun AppDetailScreen(
             }
         }
     }
-    // 底部分享面板：复制包名 / 发送到会话，两个渠道平铺在一排。
-    if (sharing) {
-        val title = app?.name ?: packageName
-        ShareSheet(
-            onDismiss = { sharing = false },
-            channels = listOf(
-                ShareSheetChannel(
-                    key = "copy",
-                    label = "复制包名",
-                    icon = Icons.Default.ContentCopy,
-                    onClick = {
-                        onCopyShareLink(packageName)
-                        sharing = false
-                    },
-                ),
-            ) + if (social != null) listOf(
-                ShareSheetChannel(
-                    key = "chat",
-                    label = "发送到会话",
-                    icon = Icons.Outlined.ChatBubbleOutline,
-                    onClick = {
-                        sharing = false
-                        pickingConversation = true
-                    },
-                ),
-            ) else emptyList(),
-        )
-    }
-    if (pickingConversation && social != null) {
+    // 底部会话选择：标题右侧是「复制包名」，下面直接列会话，点一个就发卡片。
+    if (sharing && social != null) {
         val title = app?.name ?: packageName
         PickConversationDialog(
             repository = social,
@@ -1236,6 +1204,18 @@ fun AppDetailScreen(
             title = "分享应用卡片",
             preview = title,
             doneHint = "已分享",
+            extraAction = {
+                // 复制的不是网页链接：这个包没有能公开的网页地址，而「包名」对本应用的用户
+                // 最有用——粘进搜索框就找得到它。
+                TextButton(onClick = {
+                    onCopyShareLink(packageName)
+                    sharing = false
+                }) {
+                    Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("复制包名")
+                }
+            },
             onPick = { target ->
                 onSendShare(
                     ShareCard(
@@ -1250,7 +1230,7 @@ fun AppDetailScreen(
                     target,
                 )
             },
-            onDismiss = { pickingConversation = false },
+            onDismiss = { sharing = false },
         )
     }
 }
