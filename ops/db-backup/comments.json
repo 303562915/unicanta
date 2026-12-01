@@ -168,6 +168,18 @@
   "target": "com.miui.analytics"
  },
  {
+  "author": "ABYSS",
+  "author_id": "16785",
+  "body": "ColorOS15上停用或卸载会导致分应用音量调节的入口丢失，音量条下方的应用音量调节按钮丢失。",
+  "created_at": "2026-12-01T11:10:48.194994+00:00",
+  "device_model": "一加 13T",
+  "id": 1014,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 15.0.2",
+  "target": "com.google.android.marvin.talkback"
+ },
+ {
   "author": "Akiri15",
   "author_id": "11111",
   "body": "玩家视界可以白嫖会员，穷哥们留着吧[城墙落泪]",
