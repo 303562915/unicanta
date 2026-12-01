@@ -1299,6 +1299,7 @@ class PlanRepository(
         reporter: String,
         owner: String = "",
         test: Boolean = false,
+        planId: Long = 0L,
     ): Long? {
         if (packages.isEmpty()) return null
         val body = buildJsonObject {
@@ -1332,6 +1333,8 @@ class PlanRepository(
                 put("p_plan", Json.parseToJsonElement(body))
                 if (proof.isNotEmpty()) put("p_token", proof)
                 if (challenge != null) put("p_nonce", challenge)
+                // 带 id = 更新这条已有的方案（票数与评论保留），不带 = 新建。
+                if (planId > 0L) put("p_id", planId)
             }.toString(),
         )
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.longOrNull }.getOrNull() }

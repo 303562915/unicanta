@@ -283,9 +283,12 @@ fun UploadPlanDialog(
     checking: Boolean = false,
     onRecheck: () -> Unit = {},
     rules: SafetyRules? = null,
+    // 编辑已有方案时的预填：名字和备注直接带进来，包列表由调用方放进 preselected。
+    initialTitle: String = "",
+    initialNote: String = "",
 ) {
-    var title by rememberSaveable { mutableStateOf("") }
-    var note by rememberSaveable { mutableStateOf("") }
+    var title by rememberSaveable(initialTitle) { mutableStateOf(initialTitle) }
+    var note by rememberSaveable(initialNote) { mutableStateOf(initialNote) }
     // Order is kept as given: the plan's package list is what the uploader ticked, in list order.
     var selected by remember { mutableStateOf(preselected.toList()) }
     // 点分类胶囊时自动写进名字里的内容（名字 + 本机型号），用户手动改过名字就以手动的为准。

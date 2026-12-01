@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.rounded.Star
@@ -190,6 +191,10 @@ private fun pickerModels(catalog: List<CatalogModel>, opened: CatalogModel?): Li
 private data class UploadRequest(
     val candidates: List<AppInfo>,
     val preselected: Set<String>,
+    /** 编辑已有方案时带上：>0 表示更新这条（票数与评论保留），0 = 新建。 */
+    val planId: Long = 0L,
+    val prefillTitle: String = "",
+    val prefillNote: String = "",
 )
 
 /**
@@ -685,23 +690,28 @@ fun SafetyRulesScreen(
     }
     // One way in, and the sheet is where the order of the work is stated: remove, restart, pass the
     // check, then (and only then) name the plan. The button does not pre-empt that with a question.
-    val openUpload: () -> Unit = {
+    // `editing` 非空 = 编辑这条已有的方案：名字/备注预填、包列表按原方案勾，提交时带 planId 更新。
+    fun openUpload(editing: CommunityPlan? = null) {
         notice = null
         if (profile == null) {
             notice = Notice(noProfileHint, error = true)
-        } else {
-            upload = UploadRequest(
-                candidates = candidates,
-                // Nothing is ticked by default except what passed the boot check: an unverified
-                // package is listed to be explained, never to be part of the plan.
-                preselected = verifiedPackages,
-            )
-            // The sheet opens straight away — a probe must not make the button feel dead — and the
-            // reachability check runs beside it, so a phone with no route to the backend is told
-            // before it fills in a name instead of after an upload that silently does nothing.
-            reach = null
-            checkReach()
+            return
         }
+        upload = UploadRequest(
+            candidates = candidates,
+            // Nothing is ticked by default except what passed the boot check: an unverified
+            // package is listed to be explained, never to be part of the plan. Editing pre-fills
+            // the original package list instead, so the user only adjusts it.
+            preselected = if (editing != null) editing.packages.toSet() else verifiedPackages,
+            planId = editing?.id ?: 0L,
+            prefillTitle = editing?.title.orEmpty(),
+            prefillNote = editing?.note.orEmpty(),
+        )
+        // The sheet opens straight away — a probe must not make the button feel dead — and the
+        // reachability check runs beside it, so a phone with no route to the backend is told
+        // before it fills in a name instead of after an upload that silently does nothing.
+        reach = null
+        checkReach()
     }
     // 点一下投出去，再点一下撤回——与方案详情页那一颗心同一套行为（`plan_vote` / `plan_unvote`）。
     // 两边失败都把 `liked` 退回原样：界面上的「已赞」必须和后端那一行对得上，
@@ -803,7 +813,7 @@ fun SafetyRulesScreen(
                     FlBarButton(
                         glyph = FlGlyphs.upload,
                         contentDescription = stringResource(Res.string.plans_upload_cta),
-                        onClick = openUpload,
+                        onClick = { openUpload() },
                         size = 40.dp,
                         iconSize = 24.dp,
                         selected = true,
@@ -885,7 +895,7 @@ fun SafetyRulesScreen(
             if (tab == 1) {
                 Column(horizontalAlignment = Alignment.End) {
                     ExtendedFloatingActionButton(
-                        onClick = openUpload,
+                        onClick = { openUpload() },
                         // The page's own floating dock sits at the bottom centre: the button has to
                         // stand above it or it lands under a bar it cannot be tapped through.
                         modifier = Modifier
@@ -991,6 +1001,7 @@ fun SafetyRulesScreen(
                         onOpenPlan = onOpenPlan,
                         onVote = vote,
                         onDelete = { pendingDelete = it },
+                        onEdit = { openUpload(it) },
                         savedIds = savedPlanIds,
                         onToggleSave = togglePlanSave,
                         onRetry = { reloads++ },
@@ -1023,8 +1034,10 @@ fun SafetyRulesScreen(
         UploadPlanDialog(
             candidates = request.candidates,
             preselected = request.preselected,
-            verified = verifiedPackages,
             profile = profile,
+            verified = verifiedPackages,
+            initialTitle = request.prefillTitle,
+            initialNote = request.prefillNote,
             publishing = uploading,
             reachable = reach,
             checking = reaching,
@@ -1050,8 +1063,12 @@ fun SafetyRulesScreen(
                             return@launch
                         }
                         // Uploading the same set again is a retry, not a second plan: the earlier
-                        // copy is removed first, so the list keeps one row per package set.
-                        repo.deleteOwnDuplicates(target, owner, identity.token, packages)
+                        // copy is removed first, so the list keeps one row per package set. Editing
+                        // (planId > 0) skips this — it updates the row in place, and deleting it
+                        // first would throw away its votes and comments.
+                        if (request.planId <= 0L) {
+                            repo.deleteOwnDuplicates(target, owner, identity.token, packages)
+                        }
                         val id = repo.submit(
                             profile = target,
                             title = title,
@@ -1060,6 +1077,7 @@ fun SafetyRulesScreen(
                             rebootedAt = Clock.System.now().toString(),
                             reporter = owner,
                             owner = owner,
+                            planId = request.planId,
                         )
                         uploading = false
                         upload = null
@@ -1472,6 +1490,8 @@ private fun PlansTab(
     onOpenPlan: (Long) -> Unit,
     onVote: (CommunityPlan) -> Unit,
     onDelete: (CommunityPlan) -> Unit,
+    /** 编辑自己上传的方案（只有 mine 的卡片会画这颗笔）。 */
+    onEdit: (CommunityPlan) -> Unit = {},
     /** 收藏了的方案编号：卡片右上那颗星靠它决定实心还是空心。 */
     savedIds: Set<Long> = emptySet(),
     /** 点星：收藏 / 取消收藏。默认什么都不做（这一页不接线时不画星）。 */
@@ -1555,6 +1575,7 @@ private fun PlansTab(
                         onOpen = { onOpenPlan(plan.id) },
                         onVote = { onVote(plan) },
                         onDelete = { onDelete(plan) },
+                        onEdit = { onEdit(plan) },
                         onToggleSave = { onToggleSave(plan) },
                     )
                 }
@@ -1586,6 +1607,8 @@ internal fun PlanCard(
     onVote: (() -> Unit)? = null,
     /** 删除这一条（只有自己上传的方案才有）；null 表示不给这个入口。 */
     onDelete: (() -> Unit)? = null,
+    /** 编辑这一条（只有自己上传的方案才有）；null 表示不给这个入口。 */
+    onEdit: (() -> Unit)? = null,
     /** 收藏 / 取消收藏；null 表示这一处不画星。 */
     onToggleSave: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -1643,6 +1666,16 @@ internal fun PlanCard(
                                 contentDescription = if (saved) "取消收藏" else "收藏这个方案",
                                 modifier = Modifier.size(16.dp),
                                 tint = if (saved) colors.primary else colors.outline,
+                            )
+                        }
+                    }
+                    if (mine && onEdit != null) {
+                        IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = "编辑这个方案",
+                                modifier = Modifier.size(14.dp),
+                                tint = colors.outline,
                             )
                         }
                     }
