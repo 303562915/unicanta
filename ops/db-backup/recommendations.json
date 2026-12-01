@@ -504,8 +504,8 @@
   "url": "https://github.com/beemdevelopment/Aegis"
  },
  {
-  "agree": 45,
-  "applied": false,
+  "agree": 46,
+  "applied": true,
   "author": "开发者",
   "author_id": "10003",
   "category": "files",

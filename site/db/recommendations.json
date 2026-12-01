@@ -116,6 +116,20 @@
   "applied": true,
   "author": "开发者",
   "author_id": "10003",
+  "category": "files",
+  "created_at": "2026-11-28T16:47:31.934949+00:00",
+  "disagrees": 0,
+  "id": 42,
+  "license": "GPL-3.0",
+  "name": "Fossify Gallery",
+  "summary": "轻量相册，替换掉带广告和云推送的系统相册。",
+  "url": "https://github.com/FossifyOrg/Gallery"
+ },
+ {
+  "agrees": 46,
+  "applied": true,
+  "author": "开发者",
+  "author_id": "10003",
   "category": "system",
   "created_at": "2026-11-28T16:47:31.934949+00:00",
   "disagrees": 0,
@@ -306,20 +320,6 @@
   "name": "Aegis",
   "summary": "本地存储的两步验证器，可导出加密备份，换机不怕丢码。",
   "url": "https://github.com/beemdevelopment/Aegis"
- },
- {
-  "agrees": 45,
-  "applied": false,
-  "author": "开发者",
-  "author_id": "10003",
-  "category": "files",
-  "created_at": "2026-11-28T16:47:31.934949+00:00",
-  "disagrees": 0,
-  "id": 42,
-  "license": "GPL-3.0",
-  "name": "Fossify Gallery",
-  "summary": "轻量相册，替换掉带广告和云推送的系统相册。",
-  "url": "https://github.com/FossifyOrg/Gallery"
  },
  {
   "agrees": 36,
