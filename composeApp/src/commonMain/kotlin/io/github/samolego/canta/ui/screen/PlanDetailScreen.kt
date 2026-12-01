@@ -620,7 +620,6 @@ fun PlanDetailScreen(
             onCopy = { sharedPlan?.let { onCopyShareLink(it) } },
             repository = social,
             owner = shareOwner,
-            preview = sharedPlan?.title.orEmpty(),
             doneHint = "已分享",
             onSend = { target ->
                 val p = sharedPlan

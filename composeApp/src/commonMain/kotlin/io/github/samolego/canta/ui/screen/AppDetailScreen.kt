@@ -1206,7 +1206,6 @@ fun AppDetailScreen(
             onCopy = { onCopyShareLink(packageName) },
             repository = social,
             owner = owner,
-            preview = title,
             doneHint = "已分享",
             onSend = { target ->
                 onSendShare(

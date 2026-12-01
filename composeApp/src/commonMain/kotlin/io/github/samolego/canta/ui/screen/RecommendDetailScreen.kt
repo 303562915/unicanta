@@ -784,7 +784,6 @@ fun RecommendDetailScreen(
             },
             repository = social,
             owner = me,
-            preview = shared?.name.orEmpty(),
             doneHint = "已分享",
             // 分享发的是**卡片**，不是一段链接：对方在聊天里看到的是名字 + 一句介绍，
             // 点开直接进这一页（目标就是本页路由的两段参数），下载 / 版本 / 评论都在那边。
