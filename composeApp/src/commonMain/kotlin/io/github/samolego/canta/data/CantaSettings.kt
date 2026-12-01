@@ -328,6 +328,8 @@ class CantaSettings(storage: AppBlobStorage) {
     val recordsBootIdFlow = field { it.recordsBootId }
     /** 应用列表每一行要不要标「可卸 / 可停」；出厂关，见 [AppSettingsProto.showCapabilityBadges]。 */
     val showCapabilityBadgesFlow = field { it.showCapabilityBadges }
+    /** 「已停用」页的说明弹窗看过没有；点过一次就不再弹，见 [AppSettingsProto.disabledTabNoticeSeen]。 */
+    val disabledTabNoticeSeenFlow: Flow<Boolean> = field { it.disabledTabNoticeSeen }
     /** The vote queue as this install last saw it; see [AppSettingsProto.votesSeen]. */
     val votesSeenFlow: Flow<String> = field { it.votesSeen }
     val onboardingVersionFlow = field { it.onboardingVersion }
@@ -564,6 +566,8 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setRecordsBootId(bootId: String) = update { it.copy(recordsBootId = bootId) }
     /** 应用列表要不要标出「可卸 / 可停」；见 [AppSettingsProto.showCapabilityBadges]。 */
     suspend fun setShowCapabilityBadges(show: Boolean) = update { it.copy(showCapabilityBadges = show) }
+    /** 「已停用」页的说明弹窗点过了：以后不再弹；见 [AppSettingsProto.disabledTabNoticeSeen]。 */
+    suspend fun setDisabledTabNoticeSeen(seen: Boolean) = update { it.copy(disabledTabNoticeSeen = seen) }
 
     suspend fun setVotesSeen(fingerprint: String) = update { it.copy(votesSeen = fingerprint) }
     suspend fun setOnboardingVersion(version: Int) = update { it.copy(onboardingVersion = version) }

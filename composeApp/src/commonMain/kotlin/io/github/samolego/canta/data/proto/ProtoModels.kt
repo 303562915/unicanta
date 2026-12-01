@@ -415,6 +415,12 @@ data class AppSettingsProto(
      * 打开一次就够，那个选择留在这台手机上。
      */
     @ProtoNumber(63) val showCapabilityBadges: Boolean = false,
+    /**
+     * 「已停用」那一页的说明弹窗看过没有。出厂没看过（`false`）：第一次切到那一格弹一次，
+     * 点掉之后永久不弹——那一格里的应用多半是厂家出厂预设停用的，不是用户自己的决定，
+     * 见 `DisabledTabNoticeDialog`。
+     */
+    @ProtoNumber(65) val disabledTabNoticeSeen: Boolean = false,
 )
 
 /**

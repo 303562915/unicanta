@@ -60,6 +60,7 @@ import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.navigation.Screen
 import io.github.samolego.canta.ui.dialog.AppListPermissionDialog
 import io.github.samolego.canta.ui.dialog.DeviceChooserDialog
+import io.github.samolego.canta.ui.dialog.DisabledTabNoticeDialog
 import io.github.samolego.canta.ui.dialog.ExplainBadgesDialog
 import io.github.samolego.canta.ui.dialog.RestoreSuspectsDialog
 import io.github.samolego.canta.ui.dialog.ShizukuRequirementDialog
@@ -113,6 +114,9 @@ fun MainScreen(
     val recordTapOpensDetail by settingsViewModel.recordTapOpensDetail.collectAsStateWithLifecycle()
     // 列表行上「可卸 / 可停」那两枚标记：出厂关，开关在右上角菜单里（见 CantaTopBar）。
     val showCapabilityBadges by settingsViewModel.showCapabilityBadges.collectAsStateWithLifecycle()
+    // 「已停用」那一页第一次切进去的说明弹窗：看过一次就不再弹。
+    val disabledTabNoticeSeen by settingsViewModel.disabledTabNoticeSeen.collectAsStateWithLifecycle()
+    var showDisabledTabNotice by rememberSaveable { mutableStateOf(false) }
 
     // Pager state is hoisted to CantaNavigation so a page opened elsewhere knows the tab.
     val currentTab = AppsTab.entries[pagerState.currentPage]
@@ -133,6 +137,16 @@ fun MainScreen(
         // to this page is not cleared.
         snapshotFlow { pagerState.currentPage }.drop(1).collect {
             appListViewModel.selectedApps.clear()
+        }
+    }
+
+    // 第一次切到「已停用」那一格弹一次说明，等 [DisabledTabNoticeDialog] 的倒计时才能关。
+    // 用 snapshotFlow 而不是看 currentTab：只对「切换」这个动作反应，冷启动停在别处不弹。
+    LaunchedEffect(pagerState, disabledTabNoticeSeen) {
+        snapshotFlow { pagerState.currentPage }.drop(1).collect { page ->
+            if (AppsTab.entries[page] == AppsTab.DISABLED && !disabledTabNoticeSeen) {
+                showDisabledTabNotice = true
+            }
         }
     }
 
@@ -312,6 +326,15 @@ fun MainScreen(
     }
 
     MainDialogs(handler, platform, mainViewModel, history)
+
+    if (showDisabledTabNotice) {
+        DisabledTabNoticeDialog(
+            onDismiss = {
+                showDisabledTabNotice = false
+                settingsViewModel.saveDisabledTabNoticeSeen(true)
+            },
+        )
+    }
 }
 
 @Composable
