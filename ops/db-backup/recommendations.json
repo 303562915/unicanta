@@ -42,8 +42,8 @@
   "url": "https://github.com/MuntashirAkon/AppManager"
  },
  {
-  "agree": 45,
-  "applied": false,
+  "agree": 46,
+  "applied": true,
   "author": "开发者",
   "author_id": "official",
   "category": "system",
@@ -476,8 +476,8 @@
   "url": "https://github.com/Kunzisoft/KeePassDX"
  },
  {
-  "agree": 45,
-  "applied": false,
+  "agree": 46,
+  "applied": true,
   "author": "开发者",
   "author_id": "10003",
   "category": "privacy",
@@ -490,8 +490,8 @@
   "url": "https://github.com/bitwarden/android"
  },
  {
-  "agree": 45,
-  "applied": false,
+  "agree": 46,
+  "applied": true,
   "author": "开发者",
   "author_id": "10003",
   "category": "privacy",
