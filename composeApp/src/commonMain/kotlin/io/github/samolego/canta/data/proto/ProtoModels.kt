@@ -368,11 +368,10 @@ data class AppSettingsProto(
      */
     @ProtoNumber(57) val recordTapOpensDetail: Boolean = false,
     /**
-     * 安全页的包搜索要不要也认应用介绍里的字（`true`），还是只搜包名（`false`，出厂）。
+     * 旧版「安全页搜索要不要连应用介绍一起认」的开关。**现在不再读取**：那一颗出厂关着的按钮
+     * 正是"照着介绍里的字搜却搜不到"的来源，已经去掉，介绍一直算命中。
      *
-     * 出厂 `false` 是搜索栏原本的行为：按包名/标签过滤。开了之后介绍正文里的词也算命中——
-     * "找那些介绍里提到广告的包"是这一页最常见的用法，但把整段介绍塞进每一次搜索是纯浪费，
-     * 所以做成开关，默认不搜。
+     * 字段留着只为兼容旧存档 —— 删掉字段号会让 protobuf 把后面的编号错位。
      */
     @ProtoNumber(58) val searchDescriptions: Boolean = false,
     /**

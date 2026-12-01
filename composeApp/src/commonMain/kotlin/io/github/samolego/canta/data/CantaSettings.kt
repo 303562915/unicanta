@@ -264,10 +264,8 @@ class CantaSettings(storage: AppBlobStorage) {
     /** 安全页顶部机型胶囊是不是点过了；点过就不再呼吸，见 [AppSettingsProto.scopeHintSeen]。 */
     val scopeHintSeenFlow: Flow<Boolean> = field { it.scopeHintSeen }
     /**
-     * 安全页的包搜索要不要也认应用介绍里的字；出厂不认，见 [AppSettingsProto.searchDescriptions]。
-     *
-     * 这是一个跨次打开的记忆：搜索栏那颗「介绍」按钮本身不持久（它跟着搜索框走），
-     * 但"我平时要不要连介绍一起搜"是习惯，不该每次进页面都重新点一遍。
+     * 旧版「搜索也认介绍」开关。**现在没人读**：安全页的搜索一直认介绍，那颗按钮已经去掉，
+     * 见 [AppSettingsProto.searchDescriptions]。留着只为兼容旧存档与调用点。
      */
     val searchDescriptionsFlow: Flow<Boolean> = field { it.searchDescriptions }
     /**
