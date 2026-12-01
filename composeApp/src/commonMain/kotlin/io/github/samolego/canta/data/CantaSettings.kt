@@ -306,8 +306,12 @@ class CantaSettings(storage: AppBlobStorage) {
      * 聊天页拿它决定要不要在消息上面挂那条公告横幅（见 `ChatScreen` 的 `noticeSeen`）。
      */
     val noticeSeenFlow: Flow<Map<Long, String>> = field { decodeNoticeSeen(it.noticeSeen) }
-    /** Fresh installs follow the rolling dev build; an explicit stable choice is still stored and honoured. */
-    val updateChannelFlow = field { it.updateChannel.ifBlank { "dev" } }
+    /**
+     * 新装机默认走稳定版：自动下载安装只对开发版生效（`CantaApp` 的启动轮询守门是
+     * `updateChannel == "dev"`），默认稳定版就不会每次发开发版都全员自动更新。
+     * 用户在关于页显式选了开发版仍会存下来并被尊重。
+     */
+    val updateChannelFlow = field { it.updateChannel.ifBlank { "stable" } }
     /** 关于页最下面那张「最近更新」是否展开；出厂折叠，见 [AppSettingsProto.updateHistoryExpanded]。 */
     val updateHistoryExpandedFlow: Flow<Boolean> = field { it.updateHistoryExpanded }
     /** 关于页「赞助者（贡献值）」是否展开；出厂折叠，与「最近更新」同一个做法。 */
