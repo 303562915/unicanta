@@ -37,8 +37,9 @@ object AudioWhitelist {
     /**
      * 低功耗外放清单的开关（K90 Pro Max 这一类）。
      *
-     * 和上面那条属性是两回事：这条清单在 `/odm` 只读分区里，写它必须 root，而且系统升级会覆盖，
-     * 所以两个脚本都只做「改一份、留备份」，失败时明说原因，不假装成功。
+     * 和上面那条属性是两回事：这条清单在 `/odm` 只读分区、受 AVB 保护，直写几乎必被拒。
+     * 所以 disable 脚本走「volume 全改 1.0 + 生成 KernelSU/Magisk 模块（bind mount 覆盖）」，
+     * restore 脚本移除模块/还原备份；失败时明说原因，不假装成功。
      */
     const val LOWPOWER_DISABLE_PATH = "files/audio_lowpower_disable.sh"
     const val LOWPOWER_RESTORE_PATH = "files/audio_lowpower_restore.sh"

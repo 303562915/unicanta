@@ -1,7 +1,8 @@
-# 把低功耗外放清单里的应用全部放行（K90 Pro Max 这一类）。
+# 解除低功耗外放音量衰减（K90 Pro Max / myron 这一类）。
 #
-# 做法：把 audio_lowpower_app_list.xml 里的 <app> 节点清空，留一份原始备份。
-# 只改这一份清单，不动别的音频配置；失败时说清是「没有 root」「/odm 只读」还是「写不进去」。
+# /odm 受 AVB/dm-verity 保护，remount+直写几乎必被拒。可靠做法是生成一个 KernelSU / Magisk 模块：
+# 开机时 bind mount 一份「volume 全改 1.0」的清单覆盖 /odm 原文件——不改 ODM、重启生效、删模块即恢复。
+# 先试一次 remount 直写（少数可写 /odm 的机器能当场生效、免重启），不成再落模块。
 LP=
 for f in /odm/etc/audio/audio_lowpower_app_list.xml /vendor/etc/audio/audio_lowpower_app_list.xml; do
 [ -f "$f" ] && { LP="$f"; break; }
@@ -11,6 +12,8 @@ echo "没找到低功耗清单（audio_lowpower_app_list.xml），这台机器�
 exit 1
 fi
 echo "清单文件：$LP"
+
+# 1. 备份原始清单（保留第一次的，不覆盖）
 BAK=/data/local/tmp/canta_lowpower_app_list.bak
 if [ -f "$BAK" ]; then
 echo "原始备份已存在：$BAK（保留第一次的备份，不覆盖）"
@@ -18,49 +21,95 @@ else
 if cp "$LP" "$BAK" 2>/dev/null; then echo "已备份原始清单到 $BAK"
 else echo "备份失败 BACKUP_FAIL：$BAK 写不进去，为了还能恢复，这次不动清单"; exit 1; fi
 fi
-SIZE=$(wc -c < "$LP" 2>/dev/null)
-echo "原始大小：${SIZE:-?} 字节"
-# 有 root 才能写 /odm。**不能只看 command -v su**：Magisk/KernelSU 的 su 在文件系统上常常看不见
-# （AGENTS 12.4.1 记过这个坑），只看它会把这台机器误报成「没有 root」。
+
+# 2. root 判断（沿用 state.sh 三段判断：Magisk/KernelSU 的 su 在文件系统上经常看不见）
 R=
 if [ "$(id -u)" = "0" ]; then R=""
 elif command -v su >/dev/null 2>&1 || [ -x /system/bin/su ] || [ -x /debug_ramdisk/su ] || [ -x /data/adb/magisk/su ]; then R="su -c"
 elif pm list packages 2>/dev/null | grep -qiE 'magisk|kernelsu|apatch|supersu'; then R="su -c"
 else
-echo "这台机器没有 root：/odm 是只读分区，没有 root 改不了这份清单。"
-echo "免 root 做不到——如果你想改，只能 root 后用模块 overlay 或在 Termux 里跑这段脚本。"
+echo "这台机器没有 root：生成模块要写 /data/adb/modules，没有 root 做不到。"
+echo "免 root 无法解除——只能 root 后走模块 overlay。"
 exit 1
 fi
-# R 非空时先真跑一次，授权没过就别往下走（Magisk 会在这时弹授权框）。
 if [ -n "$R" ]; then
 U=$(timeout 20 su -c 'id -u' </dev/null 2>/dev/null | tr -d '\r')
 if [ "$U" != "0" ]; then
-echo "su 拿不到 root（没授权 / 授权被拒 / 管理器拦了）：这台机器改不了 /odm。"
+echo "su 拿不到 root（没授权 / 授权被拒 / 管理器拦了）：这台机器改不了。"
 echo "先在 Magisk / KernelSU 里给 Canta 授权 root，再点一次。"
 exit 1
 fi
 echo "su 可用（uid=$U）"
 fi
-# 先试 remount：HyperOS 上常被 AVB/dm-verity 挡住，挡不住才有下一步。
-if [ -n "$R" ]; then su -c "mount -o rw,remount /odm" </dev/null >/dev/null 2>&1; fi
-# 只删 <app>…</app> 之间的包名内容，保留 XML 骨架：直接清空文件可能让音频服务起不来。
-if [ -n "$R" ]; then
-su -c "sed -i -E 's#(<app>)[^<]*(</app>)#\\1\\2#g' '$LP'" </dev/null >/dev/null 2>&1
-else
-sed -i -E 's#(<app>)[^<]*(</app>)#\1\2#g' "$LP" 2>/dev/null
+
+# 3. 生成「volume 全 1.0」的解锁清单：只改衰减系数，保留包名、分组、power_save
+GEN=/data/local/tmp/canta_lowpower_unlock.xml
+sed -E 's#volume="[0-9.]+"#volume="1.0"#g' "$LP" > "$GEN" 2>/dev/null
+if ! grep -q 'volume="1.0"' "$GEN" 2>/dev/null; then
+# 结构不认（二进制 / 属性带空格 / 换行奇怪）：退回「清空 <app> 节点」兜底
+sed -E 's#(<app>)[^<]*(</app>)#\1\2#g' "$LP" > "$GEN" 2>/dev/null
+echo "警告：没认出 volume 属性，改用清空 <app> 节点的老办法"
 fi
-LEFT=$(grep -aoE '"[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+"' "$LP" 2>/dev/null | wc -l)
-if [ "${LEFT:-1}" = "0" ]; then
-echo "清单已清空（还剩 0 个应用）：这批应用下次播放不会再被压低功率"
-# audioserver 会自己重启；重启后新音轨才读新清单。
+
+# 4. 先试 remount 直写（少数可写 /odm 的机器当场生效，免重启）
+if [ -n "$R" ]; then su -c "mount -o rw,remount /odm" </dev/null >/dev/null 2>&1; fi
+if [ -n "$R" ]; then su -c "cp '$GEN' '$LP'" </dev/null >/dev/null 2>&1; else cp "$GEN" "$LP" 2>/dev/null; fi
+if grep -q 'volume="1.0"' "$LP" 2>/dev/null; then
+echo "已直接写入 /odm，当场生效（免重启）。"
 if [ -n "$R" ]; then su -c "pkill -f audioserver" </dev/null >/dev/null 2>&1; else pkill -f audioserver >/dev/null 2>&1; fi
-echo "已让 audioserver 重启，新音轨会读新清单。把播放器从最近任务里划掉再打开听一遍。"
-echo "要还原：点「恢复清单」（原始备份在 $BAK）。系统升级会覆盖这次修改。"
+echo "已让 audioserver 重启。还原点「恢复原厂」。系统升级会覆盖这次修改。"
 exit 0
 fi
-echo "没改成 ODM_WRITE_BLOCKED：清单里还剩 $LEFT 个应用，/odm 写不进去。"
-echo "HyperOS 的 /odm 受 AVB 保护，remount 一般会被拒。这种情况只能："
-echo "  1) 用 Magisk / KernelSU 模块做 overlay（把改过的清单覆盖到 /odm/etc/audio/）；"
-echo "  2) 或把 $BAK 拿给模块作者，让他照着出一份。"
-echo "原始清单没被破坏，$LP 内容与备份一致。"
+
+# 5. 直写被 AVB 挡 → 生成 KernelSU / Magisk 模块（bind mount 覆盖，不碰 ODM）
+if [ ! -d /data/adb/modules ]; then
+echo "ODM_WRITE_BLOCKED：/odm 写不进去，又没找到 /data/adb/modules（没装 Magisk / KernelSU / APatch）。"
+echo "只能装一个 root 管理器后重试。"
+exit 1
+fi
+TMP=/data/local/tmp/canta_audio_unlock
+MOD=/data/adb/modules/canta_audio_unlock
+rm -rf "$TMP" 2>/dev/null
+mkdir -p "$TMP/runtime" 2>/dev/null || { echo "建临时目录失败 MODULE_WRITE_FAIL：$TMP"; exit 1; }
+cp "$GEN" "$TMP/runtime/audio_lowpower_app_list.xml" 2>/dev/null
+cat > "$TMP/module.prop" <<'EOF'
+id=canta_audio_unlock
+name=Canta 音频解锁
+version=1.0
+versionCode=1
+author=Canta
+description=解除 K90 Pro Max 低功耗外放音量衰减（volume 全改 1.0，bind mount 覆盖 /odm，重启生效）
+EOF
+cat > "$TMP/post-fs-data.sh" <<'EOF'
+#!/system/bin/sh
+MODDIR=${0%/*}
+SRC=/odm/etc/audio/audio_lowpower_app_list.xml
+XML="$MODDIR/runtime/audio_lowpower_app_list.xml"
+[ -f "$XML" ] || exit 1
+chown 0:0 "$XML" 2>/dev/null
+chmod 0644 "$XML" 2>/dev/null
+# 沿用原文件 SELinux 上下文，保证 audioserver 读得动；读不到就退回 vendor_configs_file
+CTX=$(ls -Z "$SRC" 2>/dev/null | awk '{print $1}')
+[ -z "$CTX" ] && CTX=u:object_r:vendor_configs_file:s0
+chcon "$CTX" "$XML" 2>/dev/null
+mount --bind "$XML" "$SRC" || exit 1
+EOF
+cat > "$TMP/uninstall.sh" <<'EOF'
+#!/system/bin/sh
+umount /odm/etc/audio/audio_lowpower_app_list.xml 2>/dev/null
+EOF
+# 复制进模块目录并给权限
+if [ -n "$R" ]; then
+su -c "rm -rf '$MOD' && cp -r '$TMP' '$MOD' && chmod 0755 '$MOD/post-fs-data.sh' '$MOD/uninstall.sh' && chmod 0644 '$MOD/module.prop' '$MOD/runtime/audio_lowpower_app_list.xml'" </dev/null >/dev/null 2>&1
+else
+rm -rf "$MOD" 2>/dev/null; cp -r "$TMP" "$MOD" 2>/dev/null
+fi
+if [ -f "$MOD/runtime/audio_lowpower_app_list.xml" ] && [ -f "$MOD/post-fs-data.sh" ]; then
+echo "模块已生成：$MOD"
+echo "重启后生效：开机时 bind mount 覆盖 /odm 的清单，B站/抖音外放不再被压低。"
+echo "恢复：点「恢复原厂」移除模块，或到 KernelSU/Magisk 里禁用/删除本模块后重启。"
+echo "说明：这是 overlay，不改 /odm 原文件；系统升级后可能需要重新生成一次。"
+exit 0
+fi
+echo "MODULE_WRITE_FAIL：模块没写进去（$MOD 不完整）"
 exit 1

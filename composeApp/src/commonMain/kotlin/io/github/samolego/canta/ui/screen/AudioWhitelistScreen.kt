@@ -222,7 +222,8 @@ fun AudioWhitelistScreen(
             item(key = "explain") { ExplainCard() }
 
             // K90 Pro Max 这一类：没有 trackefx 名单，但有一份低功耗外放清单，B 站/抖音的声音就是被它压的。
-            // 这份能改——清空清单里的包名（root，改前自动备份），不必再去点上面那个对它无效的开关。
+            // 这份能改——把 template 的 volume 改成 1.0（root，改前自动备份；直写失败就生成模块），
+            // 不必再去点上面那个对它无效的开关。
             current?.takeIf { it.hasLowPower }?.let { snapshot ->
                 item(key = "lowpower") {
                     LowPowerCard(
@@ -233,8 +234,8 @@ fun AudioWhitelistScreen(
                         // `maybe`（装了 root 管理器但没授权）仍然放行——点了会弹授权框，那才是他要的下一步。
                         canDisable = lowPowerDisable != null && snapshot.canElevate,
                         canRestore = lowPowerRestore != null && snapshot.canElevate,
-                        onDisable = { run("解除清单", lowPowerDisable) },
-                        onRestore = { run("恢复清单", lowPowerRestore) },
+                        onDisable = { run("解除音量衰减", lowPowerDisable) },
+                        onRestore = { run("恢复原厂", lowPowerRestore) },
                     )
                 }
             }
@@ -462,8 +463,9 @@ private fun ExplainCard() {
 /**
  * 低功耗外放清单：K90 Pro Max 这一代真正把 B 站/抖音声音压小的东西。
  *
- * 它有按钮，因为这是这台机器上**唯一**能让外放变响的动作：把清单里点名的应用清空（root，
- * 改前自动备份，改完重启 audioserver）。上面那个场景开关对这类机器是空转，不在这里点它。
+ * 它有按钮，因为这是这台机器上**唯一**能让外放变响的动作：把清单里所有 template 的 volume 改成 1.0，
+ * 先试直写 /odm（少数可写机器当场生效），写不进去就生成 KernelSU / Magisk 模块（bind mount，重启生效）。
+ * 上面那个场景开关对这类机器是空转，不在这里点它。
  */
 @Composable
 private fun LowPowerCard(
@@ -563,12 +565,13 @@ private fun LowPowerCard(
                 }
                 Text(
                     text = if (state.rootAccess == "no") {
-                        "所以外放小不是「坏了」，是系统把这几组的音量乘了上面那个系数。要改这份清单：" +
-                            "它在 /odm 只读分区，只能用 KernelSU / Magisk 模块做 bind mount 覆盖，而且必须在开机阶段" +
-                            "（audioserver 起来之前）挂上去——运行中改文件它也不读。这台机器没有 root，所以按钮点不动。"
+                        "所以外放小不是「坏了」，是系统把这几组的音量乘了上面那个系数。要解除需要 root：点下面的按钮，" +
+                            "Canta 会自动生成一个 KernelSU / Magisk 模块（bind mount 覆盖 /odm，不改原文件），重启后生效。" +
+                            "这台机器没有 root，所以按钮点不动。"
                     } else {
-                        "要改这份清单：它在 /odm 只读分区。脚本会先备份，再尝试清掉里面点名的应用并重启 audioserver；" +
-                            "/odm 被 AVB 保护写不进去时会明确报 ODM_WRITE_BLOCKED——那种情况只能靠模块在开机阶段 bind mount。"
+                        "点「解除音量衰减」：脚本会把清单里所有 template 的 volume 改成 1.0（保留包名、分组和 power_save），" +
+                            "先试直写 /odm（当场生效）；被 AVB 挡住就自动生成 KernelSU / Magisk 模块（bind mount），重启后生效。" +
+                            "恢复 = 点「恢复原厂」移除模块。"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
@@ -579,8 +582,8 @@ private fun LowPowerCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 2.dp),
                 ) {
-                    TextButton(onClick = onDisable, enabled = canDisable && busy == null) { Text("解除清单") }
-                    TextButton(onClick = onRestore, enabled = canRestore && busy == null) { Text("恢复清单") }
+                    TextButton(onClick = onDisable, enabled = canDisable && busy == null) { Text("解除音量衰减") }
+                    TextButton(onClick = onRestore, enabled = canRestore && busy == null) { Text("恢复原厂") }
                 }
             }
         }
@@ -699,8 +702,8 @@ private fun codeOf(result: TweakRun?, failure: String?): String {
     val known = listOf(
         "STATE_FAIL", "SET_FAIL", "TIMEOUT",
         "RESTORE_FAIL", "RESTORE_SET_FAIL", "RESTORE_NO_KEY", "RESTORE_DELETE_FAIL",
-        // 低功耗清单那两个脚本自己的判定：没有 root、备份失败、/odm 写不进去、还原失败。
-        "BACKUP_FAIL", "ODM_WRITE_BLOCKED", "ODM_RESTORE_BLOCKED",
+        // 低功耗清单那两个脚本自己的判定：没有 root、备份失败、/odm 写不进去、模块写不进、还原失败。
+        "BACKUP_FAIL", "ODM_WRITE_BLOCKED", "MODULE_WRITE_FAIL", "ODM_RESTORE_BLOCKED",
     )
     result.output.lineSequence().forEach { line ->
         known.firstOrNull { it in line }?.let { return it }
