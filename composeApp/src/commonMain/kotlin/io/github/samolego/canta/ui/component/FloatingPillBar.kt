@@ -107,7 +107,12 @@ private val LabelLine = 14.5.sp
 private val LabelGap = 2.dp
 private val LabelInset = 2.dp
 private const val MaxItemExtent = 86f
-private const val MinLensWidth = 84f
+// The lens never shrinks below what still holds a glyph and a little air:
+// 28 dp icon + 2×2 dp label inset + 8 dp breathing room. FlClash caps its
+// dock at five destinations, so its 84 dp floor would overlap neighbours on
+// our bar, which can hold up to eight; a 40 dp floor lets the lens follow
+// the slot count instead.
+private const val MinLensWidth = 40f
 private const val FullWidthCount = 5
 private const val MinLabelScale = 0.9f
 
