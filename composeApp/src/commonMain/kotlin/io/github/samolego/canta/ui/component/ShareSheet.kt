@@ -60,10 +60,10 @@ data class ShareSheetChannel(
 
 /** 最近会话的进程级快照：窗一开就满，网络回来再顶掉。 */
 @Serializable
-private data class ForwardTargetsSnapshot(val targets: List<Conversation>)
+private data class ShareTargetsSnapshot(val targets: List<Conversation>)
 
-private fun forwardTargetsCacheKey(owner: String): String? =
-    if (owner.isEmpty()) null else "screen:forwardtargets:$owner"
+private fun shareTargetsCacheKey(owner: String): String? =
+    if (owner.isEmpty()) null else "screen:sharetargets:$owner"
 
 /**
  * 从底部弹出的分享面板（抖音式）：
@@ -147,8 +147,8 @@ private fun RecentConversationsRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
-    val cacheKey = forwardTargetsCacheKey(owner)
-    val cached = remember(owner) { cacheKey?.let { key -> ScreenCache.get<ForwardTargetsSnapshot>(key) } }
+    val cacheKey = shareTargetsCacheKey(owner)
+    val cached = remember(owner) { cacheKey?.let { key -> ScreenCache.get<ShareTargetsSnapshot>(key) } }
     var targets by remember(owner) { mutableStateOf(cached?.targets) }
     var busy by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
@@ -165,7 +165,7 @@ private fun RecentConversationsRow(
         } else {
             val fetched = result.getOrDefault(emptyList())
             targets = fetched
-            cacheKey?.let { key -> ScreenCache.put(key, ForwardTargetsSnapshot(fetched)) }
+            cacheKey?.let { key -> ScreenCache.put(key, ShareTargetsSnapshot(fetched)) }
         }
     }
 
