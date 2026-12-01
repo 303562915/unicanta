@@ -176,38 +176,46 @@ object DeletionBackupCodec {
         val device = (root as? JsonObject)?.get("device")?.asText().orEmpty()
 
         val uninstall = mutableListOf<BackupApp>()
+        val frozen = mutableListOf<BackupApp>()
         var rejected = 0
         when (root) {
             is JsonArray -> readApps(root, uninstall) { rejected++ }
             is JsonObject -> {
-                val sections = listOfNotNull(
-                    root[KEY_UNINSTALL]?.let { asArray(it) },
-                    root[KEY_FROZEN]?.let { asArray(it) },
-                )
+                // 卸载名单与冻结名单分开读：冻结的包还在手机上，恢复方向是「启用」而非「装回」，
+                // 混在一起会让停用记录变成卸载记录。
+                root[KEY_UNINSTALL]?.let { readApps(asArray(it), uninstall) { rejected++ } }
+                root[KEY_FROZEN]?.let { readApps(asArray(it), frozen) { rejected++ } }
                 // 上一次那版「方案」只有一个 `packages`，更早的预设导出是 `apps`：都当成"卸载名单"。
                 val plain = root[KEY_PACKAGES]?.let { asArray(it) }
                     ?: root[KEY_LEGACY]?.let { asArray(it) }
                 if (plain != null) readApps(plain, uninstall) { rejected++ }
-                sections.forEach { section -> readApps(section, uninstall) { rejected++ } }
-                if (plain == null && sections.isEmpty()) return null
+                if (plain == null && uninstall.isEmpty() && frozen.isEmpty()) return null
             }
 
             else -> return null
         }
-        val before = uninstall.size
-        val kept = uninstall.filter { it.packageName.isValidBackupPackage() }
-            .distinctBy { it.packageName.lowercase() }
-            .sortedWith(compareBy(BACKUP_ORDER) { it.packageName })
-        rejected += before - kept.size
-        if (kept.isEmpty()) return null
+        val keptUninstall = keepBackupApps(uninstall) { rejected++ }
+        val keptFrozen = keepBackupApps(frozen) { rejected++ }
+        if (keptUninstall.isEmpty() && keptFrozen.isEmpty()) return null
         return ImportedBackup(
             name = name ?: DeletionBackup.defaultName(createdAt),
             createdAt = createdAt,
             device = device,
-            uninstall = kept,
+            uninstall = keptUninstall,
+            frozen = keptFrozen,
             rejected = rejected,
             raw = text,
         )
+    }
+
+    /** 去重、按包名排、只留合法包名；丢掉几条由 [onRejected] 计数。 */
+    private fun keepBackupApps(apps: List<BackupApp>, onRejected: () -> Unit): List<BackupApp> {
+        val before = apps.size
+        val kept = apps.filter { it.packageName.isValidBackupPackage() }
+            .distinctBy { it.packageName.lowercase() }
+            .sortedWith(compareBy(BACKUP_ORDER) { it.packageName })
+        repeat(before - kept.size) { onRejected() }
+        return kept
     }
 
     /** 一个节要么是数组，要么是单个对象（手写的那份文件），后者当成只有一项的数组。 */
@@ -270,6 +278,8 @@ data class ImportedBackup(
     val createdAt: Long,
     val device: String,
     val uninstall: List<BackupApp>,
+    /** 冻结名单（停用记录），与 [uninstall] 分开：恢复/应用时它走「启用/停用」而非「装回/卸载」。 */
+    val frozen: List<BackupApp> = emptyList(),
     /** 包名不合法、或者那一行根本不是一个字符串/对象的条数。 */
     val rejected: Int,
     /** 用户挑回来的那份原文：页面确认之后再交回仓库，不必重读文件。 */

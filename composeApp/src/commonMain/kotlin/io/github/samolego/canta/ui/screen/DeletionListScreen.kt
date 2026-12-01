@@ -277,6 +277,25 @@ fun DeletionListScreen(
                             }
                         }
                     },
+                    onApply = {
+                        if (working == null) {
+                            working = Restoring(id = backup.id, done = 0, total = backup.total)
+                            scope.launch {
+                                val result = deletionList.apply(
+                                    backup = backup,
+                                    apply = { pkg, kind -> onRestore(pkg, kind) },
+                                    onProgress = { d, t -> working = Restoring(backup.id, d, t) },
+                                )
+                                working = null
+                                val failedNote = if (result.failed.isEmpty()) {
+                                    ""
+                                } else {
+                                    "，${result.failed.size} 个没应用（${result.failed.take(3).joinToString("、")}）"
+                                }
+                                platform.showMessage("应用完成：成功 ${result.succeeded} / ${result.total}$failedNote")
+                            }
+                        }
+                    },
                     onRename = { renameTarget = backup },
                     onShare = { exportTarget = backup },
                     onDelete = { deleteTarget = backup },
@@ -457,6 +476,8 @@ private fun BackupRow(
     onToggle: () -> Unit,
     onToggleAllPackages: () -> Unit,
     onRestore: () -> Unit,
+    /** 把这份备份应用到本机：冻结名单停用、卸载名单卸载（换手机后重现状态）。 */
+    onApply: () -> Unit,
     onRename: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
@@ -539,7 +560,7 @@ private fun BackupRow(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DetailAction(
                         label = when {
-                            restoring != null -> "恢复中 ${restoring.done}/${restoring.total}"
+                            restoring != null -> "处理中 ${restoring.done}/${restoring.total}"
                             else -> "恢复这一份"
                         },
                         enabled = restoring == null && backup.total > 0,
@@ -547,15 +568,21 @@ private fun BackupRow(
                         modifier = Modifier.weight(1f),
                     )
                     DetailAction(
+                        label = "应用到本机",
+                        enabled = restoring == null && backup.total > 0,
+                        onClick = onApply,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DetailAction(
                         label = "分享/导出",
                         enabled = true,
                         onClick = onShare,
                         modifier = Modifier.weight(1f),
                         secondary = true,
                     )
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DetailAction(
                         label = "重命名",
                         enabled = true,
@@ -563,6 +590,9 @@ private fun BackupRow(
                         modifier = Modifier.weight(1f),
                         secondary = true,
                     )
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DetailAction(
                         label = "删除",
                         enabled = true,

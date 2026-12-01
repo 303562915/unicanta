@@ -205,7 +205,7 @@ class DeletionListStore(
             name = uniqueName(parsed.name),
             createdAt = at,
             uninstall = parsed.uninstall.sortedWith(compareBy(BACKUP_ORDER) { it.packageName }),
-            frozen = emptyList(),
+            frozen = parsed.frozen.sortedWith(compareBy(BACKUP_ORDER) { it.packageName }),
             device = parsed.device,
             imported = true,
         )
@@ -238,6 +238,30 @@ class DeletionListStore(
         var succeeded = 0
         ordered.forEachIndexed { index, (pkg, kind) ->
             val done = runCatching { restore(pkg, kind) }.getOrDefault(0)
+            if (done > 0) succeeded++ else failed += pkg
+            onProgress(index + 1, ordered.size)
+        }
+        return DeletionRestoreResult(succeeded = succeeded, failed = failed)
+    }
+
+    /**
+     * 把一份备份**应用**到这台手机：冻结名单里的停用，卸载名单里的卸载——换手机后重现
+     * 原来的状态。[restore] 是反方向（启用、装回），这个是正向。
+     *
+     * [apply] 是真正动手的那一段（走应用列表那条路）。一个包归哪边就是哪边，不会两边都跑一遍。
+     */
+    suspend fun apply(
+        backup: DeletionBackup,
+        apply: suspend (packageName: String, kind: OperationKind) -> Int,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): DeletionRestoreResult {
+        val failed = mutableListOf<String>()
+        // 先停用后卸载：停用的包还在，卸载对它无意义；顺序反了会把成功算成失败。
+        val ordered = backup.frozen.map { it.packageName to OperationKind.DISABLE } +
+            backup.uninstall.map { it.packageName to OperationKind.UNINSTALL }
+        var succeeded = 0
+        ordered.forEachIndexed { index, (pkg, kind) ->
+            val done = runCatching { apply(pkg, kind) }.getOrDefault(0)
             if (done > 0) succeeded++ else failed += pkg
             onProgress(index + 1, ordered.size)
         }
