@@ -723,7 +723,7 @@
     <string name="recommend_apk_hide_all_versions">Show less</string>
     <string name="recommend_apk_no_versions">This project has not published any releases.</string>
     <string name="recommend_apk_local_none">Not installed on this phone</string>
-    <string name="recommend_apk_local_latest">This phone: %1$s · up to date</string>
+    <string name="recommend_apk_local_latest">This phone: %1$s · current</string>
     <string name="recommend_apk_local_outdated">This phone: %1$s · update to %2$s</string>
     <string name="recommend_apk_notes_images">Release notes have %1$d images — tap one to view</string>
     <string name="comment_section_title">Comments</string>

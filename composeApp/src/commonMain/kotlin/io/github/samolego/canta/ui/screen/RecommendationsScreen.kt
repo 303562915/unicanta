@@ -108,7 +108,6 @@ import io.github.samolego.canta.generated.resources.recommend_cat_vpn
 import io.github.samolego.canta.generated.resources.recommend_details
 import io.github.samolego.canta.generated.resources.recommend_empty
 import io.github.samolego.canta.generated.resources.recommend_footer
-import io.github.samolego.canta.generated.resources.recommend_closed_source
 import io.github.samolego.canta.generated.resources.recommend_switch_grid
 import io.github.samolego.canta.generated.resources.recommend_switch_list
 import io.github.samolego.canta.generated.resources.recommend_tab_list
@@ -289,8 +288,8 @@ fun RecommendationsScreen(
     /** Which half is showing. The list is what the bar leads here for, so it opens first. */
     var tab by rememberSaveable { mutableIntStateOf(TAB_LIST) }
 
-    // 搜索框放在分段控件（TAB）下面，**默认收起成一条提示栏**；点一下提示栏展开输入框并聚焦，
-    // 再点一下（输入框空着时那颗 X）收起。往上滑（内容往下滚）且没在输入时也自动收起。
+    // 搜索框放在分段控件（TAB）下面，**默认收起**；点顶栏那颗搜索图标才展开并聚焦，再点一下
+    // （输入框空着时那颗 X）收起。往上滑（内容往下滚）且没在输入时也自动收起。
     val searchFocus = remember { FocusRequester() }
     var requestSearchFocus by remember { mutableStateOf(false) }
     var searchExpanded by remember { mutableStateOf(false) }
@@ -478,6 +477,22 @@ fun RecommendationsScreen(
                     title = stringResource(Res.string.recommend_title),
                     actions = {
                         if (tab == TAB_LIST) {
+                            IconButton(
+                                onClick = {
+                                    // 再点一下就是收起：这颗搜索图标是"显示 / 收起"同一个开关。
+                                    if (searchExpanded) {
+                                        searchExpanded = false
+                                    } else {
+                                        searchExpanded = true
+                                        requestSearchFocus = true
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = "搜索应用",
+                                )
+                            }
                             IconButton(onClick = onToggleLayout) {
                                 Icon(
                                     imageVector = if (asGrid) Icons.Default.ViewList else Icons.Default.GridView,
@@ -504,37 +519,26 @@ fun RecommendationsScreen(
                     // 紧贴顶栏：默认 8dp 会在标题和这条控件之间留出一条没人用的缝。
                     verticalPadding = 4.dp,
                 )
-                // 搜索框：就放在分段控件（TAB）下面。收起时是一条提示栏，点一下展开输入框，
-                // 再点一下（空着时那颗 X）收起；往上滑也自动收起。
-                if (tab == TAB_LIST) {
+                // 搜索框：点顶栏那颗搜索图标才展开，就放在分段控件（TAB）下面；再点 X 或上滑收起。
+                if (tab == TAB_LIST && searchExpanded) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
                     ) {
-                        if (searchExpanded) {
-                            CatalogSearchField(
-                                query = query,
-                                onQueryChange = { query = it },
-                                focusRequester = searchFocus,
-                                requestFocus = requestSearchFocus,
-                                onFocusRequested = { requestSearchFocus = false },
-                                onFocusChange = { focused ->
-                                    // 失焦且没输入内容：收回输入框，回到提示栏。
-                                    if (!focused && query.isBlank()) searchExpanded = false
-                                },
-                                onDismiss = { searchExpanded = false },
-                                modifier = Modifier.fillMaxWidth().height(40.dp),
-                            )
-                        } else {
-                            SearchHintBar(
-                                query = query,
-                                onClick = {
-                                    searchExpanded = true
-                                    requestSearchFocus = true
-                                },
-                            )
-                        }
+                        CatalogSearchField(
+                            query = query,
+                            onQueryChange = { query = it },
+                            focusRequester = searchFocus,
+                            requestFocus = requestSearchFocus,
+                            onFocusRequested = { requestSearchFocus = false },
+                            onFocusChange = { focused ->
+                                // 失焦且没输入内容：收回输入框。
+                                if (!focused && query.isBlank()) searchExpanded = false
+                            },
+                            onDismiss = { searchExpanded = false },
+                            modifier = Modifier.fillMaxWidth().height(40.dp),
+                        )
                     }
                 }
             }
@@ -980,7 +984,6 @@ private fun AppGridCell(
     onClick: () -> Unit,
 ) {
     val accent = remember(app.accent, app.id) { accentOf(app.accent, app.id) }
-    val badge = if (!app.openSource) stringResource(Res.string.recommend_closed_source) else null
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
@@ -998,7 +1001,6 @@ private fun AppGridCell(
             accent = accent,
             size = CellTileSize,
             corner = 16.dp,
-            badge = badge,
             icon = app.icon.ifEmpty { null },
         )
         Text(
@@ -1111,7 +1113,6 @@ private fun RecommendationCard(
 ) {
     val accent = remember(app.accent, app.id) { accentOf(app.accent, app.id) }
     val license = app.license.trim()
-    val badge = if (!app.openSource) stringResource(Res.string.recommend_closed_source) else null
 
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
@@ -1133,7 +1134,6 @@ private fun RecommendationCard(
                 accent = accent,
                 size = CardTileSize,
                 corner = 13.dp,
-                badge = badge,
                 icon = app.icon.ifEmpty { null },
             )
             Spacer(modifier = Modifier.width(10.dp))
@@ -1545,51 +1545,14 @@ internal fun categoryLabel(key: String): String = when (key) {
 }
 
 /**
- * 收起状态的搜索框：一条和输入框同高、同圆的提示栏，摆着搜索图标和一句提示（或当前关键字）。
- * 点它展开输入框并聚焦——收起与展开是同一个控件的前后两个状态，不是两个独立控件。
- */
-@Composable
-private fun SearchHintBar(
-    query: String,
-    onClick: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(scheme.surfaceContainerHighest.copy(alpha = 0.5f))
-            .clickable(role = Role.Button, onClickLabel = "搜索应用", onClick = onClick)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = Icons.Default.Search,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint = scheme.primary,
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = query.ifBlank { "搜应用、作者，或系统包名" },
-            fontSize = 14.sp,
-            color = if (query.isBlank()) scheme.onSurfaceVariant else scheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/**
  * The catalog's search box: the same capsule the posts page uses (same colour, same 40dp height,
  * same 14sp text). 位置与收缩**不在这个函数里**：它是一条放在分段控件（TAB）下面的输入框，
- * 由 `RecommendationsScreen` 的 `topBar` 决定何时展开 / 收起（见 [SearchHintBar] 与 `searchExpanded`）。
+ * 由 `RecommendationsScreen` 的 `topBar` 决定何时展开 / 收起（见 `searchExpanded`）。
  *
  * 它搜的除了文字还有被替换的系统包名：从精简名单里粘一个包名过来问"这个能换成什么"是常态，
  * 那时答案是应用名，而不是他手里的那个包名。
  *
- * [requestFocus] 是"从提示栏展开并聚焦"那一下，用完回调 [onFocusRequested] 清掉。
+ * [requestFocus] 是"点搜索图标展开并聚焦"那一下，用完回调 [onFocusRequested] 清掉。
  *
  * [onDismiss] 是右侧那颗收起按钮（只在输入框空着时出现）：展开后得有一个"关掉它"的出口，
  * 否则只能靠失焦——而点空白处不会让输入框失焦，键盘会一直挂着。

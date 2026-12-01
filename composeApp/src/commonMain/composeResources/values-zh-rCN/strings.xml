@@ -660,8 +660,8 @@
     <string name="recommend_apk_hide_all_versions">收起</string>
     <string name="recommend_apk_no_versions">这个项目没有发布任何版本</string>
     <string name="recommend_apk_local_none">本机未安装</string>
-    <string name="recommend_apk_local_latest">本机 %1$s · 已是最新</string>
-    <string name="recommend_apk_local_outdated">本机 %1$s · 可更新到 %2$s</string>
+    <string name="recommend_apk_local_latest">本机 %1$s · 当前</string>
+    <string name="recommend_apk_local_outdated">本机 %1$s · 更新到 %2$s</string>
     <string name="recommend_apk_notes_images">Release notes 里有 %1$d 张图，点开看</string>
     <string name="comment_section_title">评论</string>
     <string name="airport_detail_title">机场详情</string>

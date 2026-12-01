@@ -1246,15 +1246,12 @@ private fun CantaNavigation(
                     repository = communityRepository,
                     // 分享（私聊 / 群 / 复制链接）走社交后端：消息那条路在 SocialRepository 上。
                     social = socialRepository,
-                    // 与推荐页同一份"这台手机装着什么"：详情页里"能替换哪些包"要据此过滤。
-                    installedPackages = appListViewModel.apps.map { it.packageName }.toSet(),
                     author = detailAuthor,
                     authorId = detailIdentity.owner.ifEmpty { detailIdentity.token },
                     token = detailIdentity.token,
                     // 评论里带上机型 / 系统：这一格问的是「这条在自己手机上好不好用」，没有机型就答不了。
                     profile = detailProfile,
                     onNavigateBack = { navController.navigateUp() },
-                    onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
                     // 认同 / 不认同：与推荐页那半用的是同一个后端调用，身份也取同一份
                     // （认出来的号码，认不出来时是 token）。
                     onVoteSuggestion = { id, agree ->
@@ -1265,7 +1262,7 @@ private fun CantaNavigation(
                         )
                     },
                     // 没登记包名的条目（Via、社区投稿）靠名字在本机应用列表里对一次：列表已经在
-                    // 内存里（上面那句 `installedPackages` 就是它），不必再扫一遍全机。
+                    // 内存里，不必再扫一遍全机。
                     resolvePackageByName = { name ->
                         val wanted = name.trim()
                         appListViewModel.apps.firstOrNull { info ->

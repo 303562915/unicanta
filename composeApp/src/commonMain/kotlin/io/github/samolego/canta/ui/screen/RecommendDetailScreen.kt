@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -147,9 +148,6 @@ import io.github.samolego.canta.generated.resources.recommend_detail_loading
 import io.github.samolego.canta.generated.resources.recommend_detail_missing
 import io.github.samolego.canta.generated.resources.recommend_detail_title
 import io.github.samolego.canta.generated.resources.recommend_open_browser
-import io.github.samolego.canta.generated.resources.recommend_closed_source
-import io.github.samolego.canta.generated.resources.recommend_uninstall_hint
-import io.github.samolego.canta.generated.resources.recommend_uninstall_short
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CommentComposer
 import io.github.samolego.canta.ui.component.CommentOrderRow
@@ -261,8 +259,8 @@ private fun detailOf(app: SuggestedApp): DetailEntry = DetailEntry(
 )
 
 /**
- * 一个推荐条目的整页：图标、名字、作者、许可证、分类、介绍，这台手机还装着的那些被替换的包，
- * 一个「在浏览器打开」，以及下面那条能回话的评论线程。
+ * 一个推荐条目的整页：图标、名字、作者、许可证、分类、介绍、版本与下载，以及下面那条能回话的
+ * 评论线程。
  *
  * 为什么从弹窗改成整页（用户的原话是「我不是让你改成单独页面吗，就跟那个应用详情和方案详情的
  * 那种页面一样，可以交流的」）：评论是要读、要回、要滚的东西，弹窗高度有限、外面还压着一层遮罩，
@@ -277,7 +275,6 @@ private fun detailOf(app: SuggestedApp): DetailEntry = DetailEntry(
  *
  * @param source [RECOMMEND_SOURCE_APP] 或 [RECOMMEND_SOURCE_SUGGESTION]。
  * @param key 目录条目的字符串 id，或社区条目的数字 id（路由里是字符串）。
- * @param installedPackages 这台手机装着的包，用来挑出「能替换哪些」里还剩下的那几个。
  * @param author 署名；[authorId] 为空时也当身份用。
  * @param authorId 身份号：评论挂在这上面，删除和点赞也按它算。
  * @param token 证明这个身份号的秘密；删除自己写的评论要它。
@@ -295,15 +292,12 @@ fun RecommendDetailScreen(
     key: String,
     platform: CantaPlatform,
     repository: PlanRepository? = null,
-    installedPackages: Set<String> = emptySet(),
     author: String = "",
     authorId: String = "",
     token: String = "",
     /** 本机机型与系统：发评论时带上，评论行才有那一列机型 / 系统（见上面的 `@param`）。 */
     profile: DeviceProfile? = null,
     onNavigateBack: () -> Unit = {},
-    /** 打开一个包的详情页：那些「还能替换掉」的包从这里去卸载。 */
-    onOpenApp: (String) -> Unit = {},
     /** 社区条目的认同 / 不认同；见上面的 `@param`。 */
     onVoteSuggestion: (suspend (id: Long, agree: Boolean) -> SuggestedAppVote?)? = null,
     /** 名字与头像设过了没有：没设过这条线程收不了评论（见 [IdentitySetup]）。 */
@@ -635,9 +629,6 @@ fun RecommendDetailScreen(
                 }
 
                 else -> {
-                    val installed = remember(loaded, installedPackages) {
-                        loaded.replaces.filter { it in installedPackages }
-                    }
                     // 本机装没装、装的是哪个版本、有没有新版：进页面读一次（有装过记录才会去问一次
                     // GitHub）。挂在这一层而不是那块 UI 里：那块是 `LazyColumn` 的第 0 项，往下滚到
                     // 评论就离开组合了，`LaunchedEffect` 会跟着取消、滚回来又重新跑一遍。
@@ -657,13 +648,11 @@ fun RecommendDetailScreen(
                         item(key = "hero") {
                             RecommendHero(
                                 entry = loaded,
-                                installed = installed,
                                 accent = remember(loaded.accent, key) { accentOf(loaded.accent, key) },
                                 // 「从 GitHub 直接装」那一段要的同一份平台与后端：取 release、下载、安装都在这两个上。
                                 platform = platform,
                                 repository = repository,
                                 apk = apk,
-                                onOpenApp = onOpenApp,
                                 // 投票只对社区条目、且只有接上了后端调用时才是可点的；
                                 // 目录条目本来就不投票，那一块整个不画（见 [RecommendHero]）。
                                 canVote = me.isNotEmpty() && onVoteSuggestion != null,
@@ -820,11 +809,8 @@ private fun CenteredNote(text: String) {
 }
 
 /**
- * 条目本身的那一段：图标、名字、作者/许可证、分类、介绍、票数状态、能替换的包，和一个「从 GitHub
+ * 条目本身的那一段：图标、名字、作者/许可证、分类、介绍、票数状态，和一个「从 GitHub
  * 下载并安装」。
- *
- * 「能替换掉这些」只在其中还有包装在本机时才画（[installed]）：那些包都没了的时候，
- * 这一栏已经不是下一步，只是一段历史。
  *
  * 「在浏览器打开」不在这一段里：它搬到了顶栏右上角（见 [RecommendDetailScreen] 的 `actions`）。
  * 闭源条目（[DetailEntry.openSource] 为 false）没有下载 / 更新那一块，只留顶栏那条链接。
@@ -832,7 +818,6 @@ private fun CenteredNote(text: String) {
 @Composable
 private fun RecommendHero(
     entry: DetailEntry,
-    installed: List<String>,
     accent: Color,
     /** 下载 / 安装用的平台能力（下载目录、`pm install`）。 */
     platform: CantaPlatform,
@@ -840,7 +825,6 @@ private fun RecommendHero(
     repository: PlanRepository?,
     /** 「下载并安装」那条流程在页面这一层的东西（见 [ApkSlot]）。 */
     apk: ApkSlot,
-    onOpenApp: (String) -> Unit,
     /** 能不能投票：社区条目 + 有身份 + 调用方接了后端调用。 */
     canVote: Boolean = false,
     /** 这一票正在路上：两个按钮一起灰掉，免得同一帧点两下。 */
@@ -863,7 +847,6 @@ private fun RecommendHero(
                 accent = accent,
                 size = HeroTileSize,
                 corner = 16.dp,
-                badge = if (!entry.openSource) stringResource(Res.string.recommend_closed_source) else null,
                 icon = entry.icon.ifEmpty { null },
             )
             Spacer(modifier = Modifier.width(14.dp))
@@ -982,40 +965,17 @@ private fun RecommendHero(
             modifier = Modifier.padding(top = 12.dp),
         )
 
-        if (installed.isNotEmpty()) {
-            // "装这个，就能卸掉那些" 只有那些包还在时才是下一步；它们都不在了，这一段整个不画。
-            Column(
-                modifier = Modifier.padding(top = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.recommend_uninstall_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                )
-                installed.forEach { pkg ->
-                    TextButton(
-                        onClick = { onOpenApp(pkg) },
-                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
-                    ) {
-                        Text(text = pkg, style = MaterialTheme.typography.labelMedium)
-                        Text(
-                            text = stringResource(Res.string.recommend_uninstall_short),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = scheme.primary,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                }
-            }
-        }
-
         // 「从 GitHub 下载并安装」：
         //
         // 只在**开源**条目、且 `owner/repo` 这种项目页上画：闭源的（Via 那种）在应用里不提供下载，
         // 只留顶栏那条去浏览器的链接；目录里那两个不是 GitHub 的条目（F-Droid 的包页）对它们说
         // "这个仓库没有可直装的 APK"也是把话说到别处去了——那一块干脆不出现。
         if (entry.openSource && githubProjectUrl(entry.url) != null) {
+            // 横线：把上面的"介绍"和下面的"版本 / 下载"隔开。
+            HorizontalDivider(
+                color = scheme.outlineVariant.copy(alpha = 0.5f),
+                modifier = Modifier.padding(top = 14.dp),
+            )
             RecommendApkBox(entry = entry, platform = platform, repository = repository, apk = apk)
         }
     }
