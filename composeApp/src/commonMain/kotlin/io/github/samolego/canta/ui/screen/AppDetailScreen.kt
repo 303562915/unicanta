@@ -116,6 +116,7 @@ import io.github.samolego.canta.ui.component.AppBadge
 import io.github.samolego.canta.ui.component.BadgeImpact
 import io.github.samolego.canta.ui.component.BadgeImpactTag
 import io.github.samolego.canta.ui.component.BadgeImpactTags
+import io.github.samolego.canta.ui.component.badgeImpacts
 import io.github.samolego.canta.ui.component.badgeRiskSummary
 import io.github.samolego.canta.ui.component.AppIconImage
 import io.github.samolego.canta.ui.component.CommentComposer
@@ -1274,10 +1275,8 @@ private fun AppHero(
     val uninstalled = app?.isUninstalled == true
     // 本机扫不到这个包，但总库认识它：级别与说明照样画出来，别让人点进来只看到一行包名。
     val badge = app?.badgeInfo ?: fallback?.badgeInfo
-    /** 徽标那一段的完整说明正开着没有；null 表示没开，值是开的那一档。 */
+    /** 徽标那一段的完整说明正开着没有；null 表示没开，值是开的那一档。点哪枚标签都开这一张。 */
     var badgeSheet by remember { mutableStateOf<AppBadgeInfo?>(null) }
-    /** 徽标后面那两枚后果标记，点开的哪一枚；null 表示没开。 */
-    var impactSheet by remember { mutableStateOf<BadgeImpact?>(null) }
     /** 轮播里被点开看全文的那一页。 */
     var expandedPage by remember { mutableStateOf<DescriptionPage?>(null) }
     Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp)) {
@@ -1371,22 +1370,11 @@ private fun AppHero(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable {
-                            // 两个说明互斥：点徽标就把后果那枚收起来，别让屏幕上同时挂着两张弹窗
-                            // （谁后声明谁在上面，看到的就不再是刚点的那一个）。
-                            impactSheet = null
-                            badgeSheet = shown
-                        },
+                        .clickable { badgeSheet = shown },
                 ) {
                     AppBadge(shown)
                 }
-                BadgeImpactTags(
-                    shown,
-                    onImpactClick = { impact ->
-                        badgeSheet = null
-                        impactSheet = impact
-                    },
-                )
+                BadgeImpactTags(shown, onImpactClick = { badgeSheet = shown })
             }
         }
 
@@ -1505,31 +1493,14 @@ private fun AppHero(
         )
     }
 
-    // 徽标后面那两枚：点哪一枚就说哪一枚，不把两件事并成一段。
-    impactSheet?.let { impact ->
-        CantaDialog(
-            onDismissRequest = { impactSheet = null },
-            title = impact.label,
-            buttons = {
-                TextButton(onClick = { impactSheet = null }) { Text("知道了") }
-            },
-        ) {
-            BadgeImpactTag(impact)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = impactExplanation(impact),
-                style = FlText.footnote.copy(fontWeight = FlText.emphasized),
-                color = scheme.onSurface,
-            )
-        }
-    }
-
-    // 徽标那一档的说明：只说这一档自己。原来这里还会把「破坏功能 / 卡开机」那两枚标记再贴一遍，
-    // 点「进阶」的人看到的第一行是「破坏功能」，会以为点错了那一枚——那两枚各有自己的弹窗。
+    // 这一档的完整说明，点哪枚标签都是这一张：名单原话（这一档的定义）、删了会怎样，以及
+    // 每一枚后果各自那句。原来按"点哪枚只看哪句"拆成两张，点「进阶」先看到「破坏功能」那枚
+    // 标记，看着像点错了；合成一张之后一次就能读全。
     badgeSheet?.let { level ->
         CantaDialog(
             onDismissRequest = { badgeSheet = null },
             title = stringResource(level.nameRes),
+            scrollable = true,
             buttons = {
                 TextButton(onClick = { badgeSheet = null }) { Text("知道了") }
             },
@@ -1545,6 +1516,17 @@ private fun AppHero(
                 style = FlText.footnote.copy(fontWeight = FlText.emphasized),
                 color = scheme.onSurface,
             )
+            // 这一档带来的每一件后果：标记 + 它自己那句。推荐卸载 / 系统应用没有后果，这段不画。
+            badgeImpacts(level).forEach { impact ->
+                Spacer(Modifier.height(8.dp))
+                BadgeImpactTag(impact)
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = impactExplanation(impact),
+                    style = FlText.caption1,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
         }
     }
 
