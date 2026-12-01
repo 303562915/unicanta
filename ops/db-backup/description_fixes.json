@@ -360,6 +360,18 @@
   "pkg": "com.vivo.musicwidgetmix"
  },
  {
+  "agrees": 1,
+  "applied": false,
+  "author": "秋海棠之泪",
+  "author_id": "10177",
+  "body": "一直在疯狂读取各种手机信息",
+  "created_at": "2026-12-01T02:49:01.547248+00:00",
+  "disagrees": 0,
+  "id": 39,
+  "note": "",
+  "pkg": "com.vivo.aiengine"
+ },
+ {
   "agrees": 12,
   "applied": false,
   "author": "#10239",
