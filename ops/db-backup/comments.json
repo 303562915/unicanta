@@ -312,6 +312,18 @@
   "target": "com.miui.vipservice"
  },
  {
+  "author": "c",
+  "author_id": "18409",
+  "body": "只对小米的车有用吗",
+  "created_at": "2026-12-01T18:47:01.222797+00:00",
+  "device_model": "Xiaomi 14 Pro",
+  "id": 1027,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.mis"
+ },
+ {
   "author": "Akiri15",
   "author_id": "11111",
   "body": "卸载后相册照片不能识图提取文字[城墙落泪]",
