@@ -87,8 +87,9 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 **默认：更新最快的是开发版。** 用户说"推个更新""让用户装上最新的"这类默认诉求，一律走开发版
 （`development-release.yml` → prerelease `dev`）：push 到 `master` 就自动出，不升版本号、不打 tag、不发稳定版。
 
-> **客户端默认更新通道 = 稳定版**（2026-12-01 起，`CantaSettings.updateChannelFlow` 的 `ifBlank` 默认值）。
-> 自动下载安装只对开发版（`updateChannel == "dev"`）生效，所以客户端默认稳定版 = 不自动全员更新；
+> **客户端默认更新通道 = 稳定版**（2026-12-01 起，`CantaSettings.updateChannelFlow` 的 `ifBlank` 默认值），
+> **「自动下载更新包」默认也关**（`AppSettingsProto.autoInstallUpdates = false`）。自动下载安装只对开发版
+> （`updateChannel == "dev"`）生效，所以客户端默认稳定版 = 不自动全员更新、进关于页也只查不下、查到只亮红点；
 > 用户在关于页仍可手动切回开发版。上面"发版节奏"讲的是**你往哪个通道发**，这里是**客户端默认跟哪个通道**，两者别混。
 
 **稳定版：每个自然日（Asia/Shanghai）最多一个。** 要做发版动作前，先查当天有没有已发布的稳定版：

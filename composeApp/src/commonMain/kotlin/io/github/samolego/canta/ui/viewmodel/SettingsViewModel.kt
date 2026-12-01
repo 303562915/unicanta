@@ -170,7 +170,7 @@ class SettingsViewModel(
     val appTapOpensDialog = settingsStore.appTapOpensDialogFlow.state(false)
 
     /** Downloads a found release on its own; [confirmBeforeInstall] decides whether it waits for a tap. */
-    val autoInstallUpdates = settingsStore.autoInstallUpdatesFlow.state(true)
+    val autoInstallUpdates = settingsStore.autoInstallUpdatesFlow.state(false)
     /** Whether installing a downloaded release asks first; off means it installs right away. */
     val confirmBeforeInstall = settingsStore.confirmBeforeInstallFlow.state(false)
     /**

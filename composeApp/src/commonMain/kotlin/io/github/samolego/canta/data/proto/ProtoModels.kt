@@ -99,17 +99,17 @@ data class AppSettingsProto(
      * installs it through Shizuku right after the download. The extra confirmation is the
      * [confirmBeforeInstall] switch, off by default.
      *
-     * On by default: a check that finds something new and then waits for a second tap is a check
-     * most people never finish.
+     * Off by default: nobody should be pushed a build without asking. The about page then shows a
+     * "newer build" dot and waits for the user to tap the check / download.
      */
-    @ProtoNumber(21) val autoInstallUpdates: Boolean = true,
+    @ProtoNumber(21) val autoInstallUpdates: Boolean = false,
     /**
      * Whether the safety page names this phone and opens on its photograph. Off by default: the
      * model a phone reports is not something every user wants on screen, and the page reads the
      * same without it — the band, the counters and the page switch stay exactly where they were.
      */
     @ProtoNumber(22) val showDevicePhoto: Boolean = false,
-    /** Update channel: empty defaults to the dev stream; "stable" keeps an explicit stable choice. */
+    /** Update channel: empty defaults to the stable stream; "dev" keeps an explicit dev choice. */
     @ProtoNumber(23) val updateChannel: String = "",
     /**
      * The uninstall batch that was running when the app last stopped, if it was interrupted: the
