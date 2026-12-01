@@ -112,6 +112,8 @@ import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.component.AppCardRowGap
 import io.github.samolego.canta.ui.component.AppCardRowInset
 import io.github.samolego.canta.ui.component.AppLinkCard
+import io.github.samolego.canta.ui.component.AppLinkGroup
+import io.github.samolego.canta.ui.component.AppLinkGroupRow
 import io.github.samolego.canta.ui.component.AppToggleTile
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.ExpandIcon
@@ -406,29 +408,33 @@ internal fun AboutScreen(
             }
             // The author first: the two entries people look for when they want to ask something,
             // each opened in its own app when it is installed and on the web page otherwise.
-            AppLinkCard(
-                glyph = FlGlyphs.profiles,
-                title = stringResource(Res.string.about_coolapk),
-                onClick = { platform.openLink(COOLAPK_URL, *COOLAPK_SCHEMES.toTypedArray()) },
-            )
-            AppLinkCard(
-                glyph = FlGlyphs.link,
-                title = stringResource(Res.string.about_qq_group),
-                // 这个小点只有"点过群"才熄灭：它是这一页唯一在说"来这里问"的地方。
-                showDot = !qqGroupSeen,
-                onClick = {
-                    settingsViewModel.saveQqGroupSeen(true)
-                    // No web page can join a group without an invite key, so there is nothing to
-                    // fall back to: no QQ means the number is copied instead.
-                    val opened = platform.openLink("", *QQ_GROUP_SCHEMES.toTypedArray())
-                    // No QQ on this phone: the number is what a person needs, so hand it over
-                    // instead of opening a page that cannot join anything.
-                    if (!opened) {
-                        platform.copyToClipboard(QQ_GROUP)
-                        platform.showMessage(qqGroupCopied)
-                    }
-                },
-            )
+            // 两行都是"去哪里找作者"，并进一张卡、中间一条线，比两张各占一行的卡片少一段空。
+            AppLinkGroup {
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.profiles,
+                    title = stringResource(Res.string.about_coolapk),
+                    onClick = { platform.openLink(COOLAPK_URL, *COOLAPK_SCHEMES.toTypedArray()) },
+                )
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.link,
+                    title = stringResource(Res.string.about_qq_group),
+                    // 这个小点只有"点过群"才熄灭：它是这一页唯一在说"来这里问"的地方。
+                    showDot = !qqGroupSeen,
+                    onClick = {
+                        settingsViewModel.saveQqGroupSeen(true)
+                        // No web page can join a group without an invite key, so there is nothing to
+                        // fall back to: no QQ means the number is copied instead.
+                        val opened = platform.openLink("", *QQ_GROUP_SCHEMES.toTypedArray())
+                        // No QQ on this phone: the number is what a person needs, so hand it over
+                        // instead of opening a page that cannot join anything.
+                        if (!opened) {
+                            platform.copyToClipboard(QQ_GROUP)
+                            platform.showMessage(qqGroupCopied)
+                        }
+                    },
+                    divider = false,
+                )
+            }
             // 「贡献者」那一行原来是 GitHub contributors 的外链。现在它是赞助榜：点一下就地展开，
             // 和下面「最近更新」同一个做法——人点它是想看看"都有谁在支持"，而不是跳到另一个网站。
             SponsorWallCard(

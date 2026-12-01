@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -176,6 +178,91 @@ fun AppLinkCard(
             )
         }
         SettingsChevron()
+    }
+}
+
+/**
+ * 一张卡片里的多行入口：把本页那些"跳去别处"的行并进同一张卡，行与行之间用发丝线隔开——
+ * 少了每张卡各一圈的圆角与 10dp 行距，同样几行能少滚小半屏。
+ *
+ * 几何与 [AppLinkCard] 一致（左右 [AppCardInset]、圆角 [AppCardCorner]、上下 [AppCardRowInset]），
+ * 所以它和单行卡片在同一页里并排时不会像换了一套控件。
+ */
+@Composable
+fun AppLinkGroup(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
+            .clip(RoundedCornerShape(AppCardCorner))
+            .background(FlSurfaceLevel.Card.colorOf(MaterialTheme.colorScheme)),
+        content = content,
+    )
+}
+
+/**
+ * [AppLinkGroup] 里的一行：图标 + 标题（可带红点）+ 可选尾文字 + 箭头，下沿一条发丝线。
+ *
+ * 行内留白与 [AppLinkCard] 同高（`14.dp` 横向、`12.dp` 纵向），所以单行卡片并成一组后，
+ * 每一行的触感没变，只是中间的空隙从"卡片间距"换成了"一条线"。
+ */
+@Composable
+fun AppLinkGroupRow(
+    glyph: FlGlyph,
+    title: String,
+    onClick: () -> Unit,
+    showDot: Boolean = false,
+    trailing: String = "",
+    divider: Boolean = true,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FlGlyphIcon(glyph = glyph, size = 19.dp, tint = scheme.primary, fill = 0.2f)
+            Spacer(Modifier.width(11.dp))
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    style = FlText.subheadline,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (showDot) {
+                    Spacer(Modifier.width(6.dp))
+                    UnreadDot()
+                }
+            }
+            if (trailing.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = trailing,
+                    style = FlText.caption1,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            SettingsChevron()
+        }
+        if (divider) {
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 14.dp),
+                thickness = 0.6.dp,
+                color = scheme.outlineVariant.copy(alpha = 0.45f),
+            )
+        }
     }
 }
 

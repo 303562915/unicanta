@@ -49,7 +49,8 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.profile_default_name
 import io.github.samolego.canta.ui.component.AppCardRowGap
 import io.github.samolego.canta.ui.component.AppCardRowInset
-import io.github.samolego.canta.ui.component.AppLinkCard
+import io.github.samolego.canta.ui.component.AppLinkGroup
+import io.github.samolego.canta.ui.component.AppLinkGroupRow
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingsGroup
@@ -209,52 +210,40 @@ fun MineScreen(
                 )
             }
 
-            // 我上传过的方案：点进去是「我的方案」，一行一个，能删。
-            //
-            // 「我的评论」搬去了「消息 → 互动消息」——它和互动是同一个问题的两面，摆在一起才对；
-            // 这一页剩下的只有「我上传过什么」，名字也就跟着改了。
-            //
-            // 这一行**不再挂红点**：新消息的去处是消息页，红点挂在「消息」那一栏上；挂在这里却
-            // 点进「我的方案」，等于写了「N 条新消息」却把人带到没有消息的页。
-            //
-            // 右边的数字是「我传过几个」：这一页唯一一处要回答「我到底有多少东西」的地方，
-            // 而它原来要点进去才知道。数量拿不到时传空串（[planCount] 为 null），不是 0。
-            AppLinkCard(
-                glyph = FlGlyphs.requests,
-                title = "我的方案",
-                onClick = onOpenMyComments,
-                trailing = planCount?.let { "$it 个" } ?: "",
-            )
-
-            // 收藏：方案与帖子两栏。摆在「我的方案」下面，因为两者都是"我留着的那些东西"，
-            // 只是一个是自己传的、一个是别人写的。
-            AppLinkCard(
-                glyph = FlGlyphs.star,
-                title = "收藏",
-                onClick = onOpenFavorites,
-            )
-
-            // 商城：积分、积分商城、兑换中心。底栏那一格撤掉之后，入口在这里——
-            // 和「我的方案」挨着，因为两者都是"我在这台手机上攒下的东西"。
-            AppLinkCard(
-                glyph = FlGlyphs.profiles,
-                title = "商城",
-                onClick = onOpenStore,
-            )
-
-            // 开关都在那一页：外观、通用、权限、底栏、启动密码。
-            AppLinkCard(
-                glyph = FlGlyphs.settings,
-                title = "设置",
-                onClick = onOpenSettings,
-            )
-            AppLinkCard(
-                glyph = FlGlyphs.info,
-                title = "关于",
-                onClick = onOpenAbout,
-                // 两个理由任一成立就点一个：有新版本；或者还没点过作者的群（那一行里面带点）。
-                showDot = updateAvailable || !qqGroupSeen,
-            )
+            // 我的方案、收藏、商城、设置、关于：五个入口原本各占一张卡、中间隔 10dp，加在一起
+            // 比身份卡还高。它们都是"点一下跳去另一页"的同一种行，并进一张卡、用发丝线隔开，
+            // 五行之间的空隙从"五张卡的间距"缩成"四条线"。
+            AppLinkGroup {
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.requests,
+                    title = "我的方案",
+                    onClick = onOpenMyComments,
+                    trailing = planCount?.let { "$it 个" } ?: "",
+                )
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.star,
+                    title = "收藏",
+                    onClick = onOpenFavorites,
+                )
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.profiles,
+                    title = "商城",
+                    onClick = onOpenStore,
+                )
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.settings,
+                    title = "设置",
+                    onClick = onOpenSettings,
+                )
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.info,
+                    title = "关于",
+                    onClick = onOpenAbout,
+                    // 两个理由任一成立就点一个：有新版本；或者还没点过作者的群（那一行里面带点）。
+                    showDot = updateAvailable || !qqGroupSeen,
+                    divider = false,
+                )
+            }
         }
     }
 }
