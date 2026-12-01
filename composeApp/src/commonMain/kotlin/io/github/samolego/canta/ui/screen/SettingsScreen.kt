@@ -47,18 +47,13 @@ import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.advanced_settings
 import io.github.samolego.canta.generated.resources.allow_unsafe_selections
-import io.github.samolego.canta.generated.resources.allow_unsafe_uninstalls_description
 import io.github.samolego.canta.generated.resources.auto_update_bloat_list
 import io.github.samolego.canta.generated.resources.bloat_list_url
-import io.github.samolego.canta.generated.resources.bloat_list_url_description
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.commits_url
-import io.github.samolego.canta.generated.resources.commits_url_description
 import io.github.samolego.canta.generated.resources.confirm_uninstall
 import io.github.samolego.canta.generated.resources.device_user
-import io.github.samolego.canta.generated.resources.device_user_description
 import io.github.samolego.canta.generated.resources.fake_community_scores
-import io.github.samolego.canta.generated.resources.fake_community_scores_description
 import io.github.samolego.canta.generated.resources.hide_success_dialog
 import io.github.samolego.canta.generated.resources.language_system
 import io.github.samolego.canta.generated.resources.privilege_state_active
@@ -294,6 +289,7 @@ fun SettingsScreen(
                     glyph = FlGlyphs.settings,
                     title = stringResource(Res.string.settings_group_theme),
                     subtitle = "${FlAccent.ofArgb(themeAccent).label} · $themeModeLabel",
+                    swatch = FlAccent.ofArgb(themeAccent).color,
                     onClick = onOpenTheme,
                 )
                 AppLinkTile(
@@ -406,20 +402,17 @@ fun SettingsScreen(
                     SettingsGroup {
                         SwitchSettingsItem(
                             title = stringResource(Res.string.allow_unsafe_selections),
-                            description = stringResource(Res.string.allow_unsafe_uninstalls_description),
                             checked = allowUnsafe,
                             onCheckedChange = settingsViewModel::saveAllowUnsafeUninstalls,
                         )
                         SettingsTextItem(
                             title = stringResource(Res.string.bloat_list_url),
-                            description = stringResource(Res.string.bloat_list_url_description),
                             keyboardType = KeyboardType.Uri,
                             storedValue = bloatListUrl,
                             onCommit = settingsViewModel::saveBloatListUrl,
                         )
                         SettingsTextItem(
                             title = stringResource(Res.string.commits_url),
-                            description = stringResource(Res.string.commits_url_description),
                             keyboardType = KeyboardType.Uri,
                             storedValue = commitsUrl,
                             onCommit = settingsViewModel::saveCommitsUrl,
@@ -437,7 +430,6 @@ fun SettingsScreen(
                     title = stringResource(Res.string.fake_community_scores),
                     checked = fakeScores,
                     onCheckedChange = onFakeScoresChange,
-                    subtitle = stringResource(Res.string.fake_community_scores_description),
                 )
             }
         }
@@ -545,13 +537,6 @@ private fun DeviceUserCard(
                 style = FlText.subheadline,
                 color = scheme.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = stringResource(Res.string.device_user_description),
-                style = FlText.caption2,
-                color = scheme.onSurfaceVariant,
-                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

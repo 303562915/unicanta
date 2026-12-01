@@ -55,11 +55,8 @@ import io.github.samolego.canta.generated.resources.about_check_update
 import io.github.samolego.canta.generated.resources.about_check_update_action
 import io.github.samolego.canta.generated.resources.about_check_update_hint
 import io.github.samolego.canta.generated.resources.about_auto_install
-import io.github.samolego.canta.generated.resources.about_auto_install_hint
 import io.github.samolego.canta.generated.resources.about_auto_install_retry
-import io.github.samolego.canta.generated.resources.about_auto_install_retry_hint
 import io.github.samolego.canta.generated.resources.about_confirm_install
-import io.github.samolego.canta.generated.resources.about_confirm_install_hint
 import io.github.samolego.canta.generated.resources.about_download_cancel
 import io.github.samolego.canta.generated.resources.about_download_page
 import io.github.samolego.canta.generated.resources.about_downloading
@@ -70,14 +67,12 @@ import io.github.samolego.canta.generated.resources.about_installing_version
 import io.github.samolego.canta.generated.resources.about_checking
 import io.github.samolego.canta.generated.resources.about_contributors
 import io.github.samolego.canta.generated.resources.about_coolapk
-import io.github.samolego.canta.generated.resources.about_coolapk_hint
 import io.github.samolego.canta.generated.resources.about_latest_download
 import io.github.samolego.canta.generated.resources.about_download_mirror
 import io.github.samolego.canta.generated.resources.about_download_upstream
 import io.github.samolego.canta.generated.resources.about_telemetry_guide_short
 import io.github.samolego.canta.generated.resources.about_qq_group
 import io.github.samolego.canta.generated.resources.about_qq_group_copied
-import io.github.samolego.canta.generated.resources.about_qq_group_hint
 import io.github.samolego.canta.generated.resources.about_sponsors_add
 import io.github.samolego.canta.generated.resources.about_sponsors_close
 import io.github.samolego.canta.generated.resources.about_sponsors_collapse
@@ -365,7 +360,6 @@ internal fun AboutScreen(
                 AppLinkCard(
                     glyph = FlGlyphs.cloudDownload,
                     title = stringResource(Res.string.about_auto_install_retry),
-                    subtitle = stringResource(Res.string.about_auto_install_retry_hint, skippedAutoInstall),
                     onClick = {
                         // 手点「重新尝试」= 用户的明确意图，两个闸门都要放开：skip 标记，以及
                         // 那个跨进程累计的失败次数（只清前一个的话，check() 还会因为次数用尽而
@@ -392,7 +386,6 @@ internal fun AboutScreen(
             ) {
                 AppToggleTile(
                     title = stringResource(Res.string.about_auto_install),
-                    subtitle = stringResource(Res.string.about_auto_install_hint),
                     checked = autoInstallUpdates,
                     onCheckedChange = { enabled ->
                         settingsViewModel.saveAutoInstallUpdates(enabled)
@@ -406,7 +399,6 @@ internal fun AboutScreen(
                 )
                 AppToggleTile(
                     title = stringResource(Res.string.about_confirm_install),
-                    subtitle = stringResource(Res.string.about_confirm_install_hint),
                     checked = confirmBeforeInstall,
                     onCheckedChange = settingsViewModel::saveConfirmBeforeInstall,
                     modifier = Modifier.fillMaxHeight(),
@@ -417,13 +409,11 @@ internal fun AboutScreen(
             AppLinkCard(
                 glyph = FlGlyphs.profiles,
                 title = stringResource(Res.string.about_coolapk),
-                subtitle = stringResource(Res.string.about_coolapk_hint),
                 onClick = { platform.openLink(COOLAPK_URL, *COOLAPK_SCHEMES.toTypedArray()) },
             )
             AppLinkCard(
                 glyph = FlGlyphs.link,
                 title = stringResource(Res.string.about_qq_group),
-                subtitle = stringResource(Res.string.about_qq_group_hint),
                 // 这个小点只有"点过群"才熄灭：它是这一页唯一在说"来这里问"的地方。
                 showDot = !qqGroupSeen,
                 onClick = {

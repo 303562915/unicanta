@@ -222,7 +222,6 @@ fun MineScreen(
             AppLinkCard(
                 glyph = FlGlyphs.requests,
                 title = "我的方案",
-                subtitle = "我上传过的方案，点进去管理和删除",
                 onClick = onOpenMyComments,
                 trailing = planCount?.let { "$it 个" } ?: "",
             )
@@ -232,7 +231,6 @@ fun MineScreen(
             AppLinkCard(
                 glyph = FlGlyphs.star,
                 title = "收藏",
-                subtitle = "收起来的方案与帖子，分两栏看",
                 onClick = onOpenFavorites,
             )
 
@@ -241,7 +239,6 @@ fun MineScreen(
             AppLinkCard(
                 glyph = FlGlyphs.profiles,
                 title = "商城",
-                subtitle = "积分、积分商城与兑换中心",
                 onClick = onOpenStore,
             )
 
@@ -249,13 +246,11 @@ fun MineScreen(
             AppLinkCard(
                 glyph = FlGlyphs.settings,
                 title = "设置",
-                subtitle = "外观、通用、权限与底栏",
                 onClick = onOpenSettings,
             )
             AppLinkCard(
                 glyph = FlGlyphs.info,
                 title = "关于",
-                subtitle = "版本、检查更新与联系作者",
                 onClick = onOpenAbout,
                 // 两个理由任一成立就点一个：有新版本；或者还没点过作者的群（那一行里面带点）。
                 showDot = updateAvailable || !qqGroupSeen,
@@ -381,21 +376,6 @@ private fun UserCard(
                     )
                 }
             }
-            Text(
-                text = when {
-                    unnamed -> {
-                        // The number is quoted back, so the request is about something the reader can
-                        // see on screen rather than an abstract "rename yourself".
-                        // 出口是头像/笔（卡片正文现在是"看主页"），所以这句得把手指指到笔上。
-                        "点右边的笔起个名字，别拿 $shown 当名字"
-                    }
-                    incomplete -> setup.prompt.replaceFirst("先去「我的 → 个人主页」", "点右边的笔")
-                    // 什么都不差时：说清这张卡现在是两个落点，免得点一下发现"进了主页、没在改"。
-                    else -> "点这里看你的主页 · 点头像或右边的笔去改"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (unnamed || incomplete) glowText else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
         // 右边那支笔：和头像一样是"改资料"的出口，套一个 36dp 的透明点击区（图标本身只有 18dp）。
         Box(

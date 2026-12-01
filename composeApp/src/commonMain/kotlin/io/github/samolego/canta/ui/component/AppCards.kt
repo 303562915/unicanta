@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,11 +21,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.settings_bar_slots_hint
 import io.github.samolego.canta.generated.resources.tab_apps
 import io.github.samolego.canta.generated.resources.tab_recommend
 import io.github.samolego.canta.generated.resources.tab_rules
@@ -214,6 +215,8 @@ fun RowScope.AppLinkTile(
     modifier: Modifier = Modifier,
     /** 一行小字（当前取值之类）；写不下会省略，所以只放短的。 */
     subtitle: String = "",
+    /** 标题旁的一枚小色点：设置页「主题」那一格用来把当前强调色画出来。 */
+    swatch: Color? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -244,6 +247,15 @@ fun RowScope.AppLinkTile(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        if (swatch != null) {
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(swatch),
+            )
         }
         SettingsChevron()
     }
@@ -376,25 +388,11 @@ fun AppBarSlotsCard(
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .padding(horizontal = 10.dp, vertical = 11.dp),
     ) {
-        Text(
-            text = stringResource(Res.string.settings_bar_slots_hint),
-            style = FlText.caption2,
-            color = scheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        Spacer(Modifier.height(9.dp))
         // 第一行：常亮，不可点。
         Row(modifier = Modifier.fillMaxWidth()) {
             fixed.forEach { slot -> BarSlotChip(slot, Modifier.weight(1f)) }
         }
         Spacer(Modifier.height(6.dp))
-        Text(
-            text = "点亮下面这一行，底栏才多一个入口",
-            style = FlText.caption2,
-            color = scheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        Spacer(Modifier.height(4.dp))
         // 第二行：可选，点了就亮/灭。四格正好占满一行（工具 / 推荐 / 帖子 / 机场）。
         Row(modifier = Modifier.fillMaxWidth()) {
             optional.forEach { slot -> BarSlotChip(slot, Modifier.weight(1f)) }
