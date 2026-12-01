@@ -66,7 +66,7 @@ data class ShareSheetChannel(
 
 /** 会话列表的进程级快照：上一次列出来那一份，窗一开就满，网络回来再顶掉。 */
 @Serializable
-private data class ForwardTargetsSnapshot(val targets: List<Conversation>)
+private data class ShareSheetTargetsSnapshot(val targets: List<Conversation>)
 
 private fun forwardTargetsCacheKey(owner: String): String? =
     if (owner.isEmpty()) null else "screen:forwardtargets:$owner"
@@ -219,7 +219,7 @@ private fun ConversationPickerContent(
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val cacheKey = forwardTargetsCacheKey(owner)
-    val cached = remember(owner) { cacheKey?.let { key -> ScreenCache.get<ForwardTargetsSnapshot>(key) } }
+    val cached = remember(owner) { cacheKey?.let { key -> ScreenCache.get<ShareSheetTargetsSnapshot>(key) } }
     var targets by remember(owner) { mutableStateOf(cached?.targets) }
     var busy by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
@@ -240,7 +240,7 @@ private fun ConversationPickerContent(
             val fetched = result.getOrDefault(emptyList())
             targets = fetched
             loadError = null
-            cacheKey?.let { key -> ScreenCache.put(key, ForwardTargetsSnapshot(fetched)) }
+            cacheKey?.let { key -> ScreenCache.put(key, ShareSheetTargetsSnapshot(fetched)) }
         }
     }
 
