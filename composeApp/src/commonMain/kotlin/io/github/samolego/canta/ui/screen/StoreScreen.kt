@@ -51,10 +51,13 @@ import io.github.samolego.canta.data.recommend.PointRedeemResult
 import io.github.samolego.canta.data.recommend.PointsAccount
 import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.CollapsingBottomBar
 import io.github.samolego.canta.ui.component.FloatingPillBar
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import io.github.samolego.canta.ui.component.dockScroll
+import io.github.samolego.canta.ui.component.rememberDockVisibility
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
@@ -134,6 +137,8 @@ internal fun StoreScreen(
     val listState = rememberLazyListState()
     // 双击底栏「商城」那一格：这一页回顶部。
     ScrollToTopEffect(listState)
+    // 底部胶囊栏随滚动收起/展开：往下滑藏起来，往上滑出来（与主底栏同一套）。
+    val (dock, dockScroll) = rememberDockVisibility()
 
     var account by remember { mutableStateOf<PointsAccount?>(null) }
     // 上一屏画出来的那一份（见 [ScreenCache]）：**在 state 初始化时就摆上**，和方案详情、消息页一样。
@@ -158,7 +163,7 @@ internal fun StoreScreen(
     var checkedIn by remember { mutableStateOf(false) }
     // 0 商城商品、1 我的兑换、2 我发布的。默认停在商城商品：进商城第一件事是看能换什么。
     var tab by remember { mutableIntStateOf(0) }
-    // 两个 tab 共用一条列表状态，所以切过去要回顶部，否则落点还是上一份货架的滚动位置。
+    // 三个 tab 共用一条列表状态，所以切过去要回顶部，否则落点还是上一份货架的滚动位置。
     // **首次组合不算切换**：`rememberLazyListState` 是 saveable 的，从别的页退回来时本来就该落在
     // 上次那一格（见 `ScrollToTop`），无条件回顶部等于把恢复出来的位置又抹掉一次。
     var shownTab by remember { mutableIntStateOf(tab) }
@@ -166,6 +171,8 @@ internal fun StoreScreen(
         if (tab == shownTab) return@LaunchedEffect
         shownTab = tab
         listState.scrollToItem(0)
+        // 切过去回顶部后，底栏该露出来，别停在上一 tab 藏起来的状态。
+        dock.show()
     }
     // 货架要按「谁挂的」分成两份列表，各画一块：在 LazyColumn 里现 filter 会每次重组都新建一份。
     val mineOffers = remember(offers) { offers.filter { it.mine } }
@@ -268,7 +275,7 @@ internal fun StoreScreen(
         // 不再整页画转圈：点进商城那一刻就该看见这一页（顶栏、钱包、货架标题都在），
         // 数据各块自己在位子上填。以前这里 `if (loading) { Box { CircularProgressIndicator() }; return }`
         // 会让"点进来"先空白转一圈、数据回来才出现，读起来像页面加载了两遍。
-        Box(modifier = modifier.fillMaxSize().padding(padding)) {
+        Box(modifier = modifier.fillMaxSize().padding(padding).dockScroll(dockScroll)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = listState,
@@ -438,17 +445,21 @@ internal fun StoreScreen(
                 }
             }
 
-            FloatingPillBar(
-                items = listOf(
-                    BottomBarItem("shop", FlGlyphs.dashboard, "商城商品", tab == 0),
-                    BottomBarItem("redeemed", FlGlyphs.key, "我的兑换", tab == 1),
-                    BottomBarItem("mine", FlGlyphs.upload, "我发布的", tab == 2),
-                ),
-                onSelect = { key -> tab = when (key) { "redeemed" -> 1; "mine" -> 2; else -> 0 } },
-                // 双击当前这一格 → 回顶部（与主底栏同一套手势）。
-                onReselect = { scope.launch { listState.scrollToItem(0) } },
+            CollapsingBottomBar(
+                visible = dock.visible,
                 modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            ) {
+                FloatingPillBar(
+                    items = listOf(
+                        BottomBarItem("shop", FlGlyphs.dashboard, "商城商品", tab == 0),
+                        BottomBarItem("redeemed", FlGlyphs.key, "我的兑换", tab == 1),
+                        BottomBarItem("mine", FlGlyphs.upload, "我发布的", tab == 2),
+                    ),
+                    onSelect = { key -> tab = when (key) { "redeemed" -> 1; "mine" -> 2; else -> 0 } },
+                    // 双击当前这一格 → 回顶部（与主底栏同一套手势）。
+                    onReselect = { scope.launch { listState.scrollToItem(0) } },
+                )
+            }
         }
     }
 
