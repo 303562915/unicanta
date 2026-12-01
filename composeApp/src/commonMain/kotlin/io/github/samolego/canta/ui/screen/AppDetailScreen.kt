@@ -39,7 +39,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.rounded.EditNote
@@ -122,7 +123,8 @@ import io.github.samolego.canta.ui.component.dismissInputOnTap
 import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.PackageLibraryCard
 import io.github.samolego.canta.ui.component.ScreenTopBar
-import io.github.samolego.canta.ui.component.PickConversationDialog
+import io.github.samolego.canta.ui.component.ShareSheet
+import io.github.samolego.canta.ui.component.ShareSheetChannel
 import io.github.samolego.canta.ui.component.StampMark
 import io.github.samolego.canta.ui.component.commentThreads
 import io.github.samolego.canta.ui.component.CantaDialog
@@ -1195,28 +1197,18 @@ fun AppDetailScreen(
             }
         }
     }
-    // 底部会话选择：标题右侧是「复制包名」，下面直接列会话，点一个就发卡片。
-    if (sharing && social != null) {
+    // 抖音式底部分享面板：第一排复制 + 发送到会话，第二排占位渠道。
+    if (sharing) {
         val title = app?.name ?: packageName
-        PickConversationDialog(
+        ShareSheet(
+            onDismiss = { sharing = false },
+            copyLabel = "复制包名",
+            onCopy = { onCopyShareLink(packageName) },
             repository = social,
             owner = owner,
-            title = "分享应用卡片",
             preview = title,
             doneHint = "已分享",
-            extraAction = {
-                // 复制的不是网页链接：这个包没有能公开的网页地址，而「包名」对本应用的用户
-                // 最有用——粘进搜索框就找得到它。
-                TextButton(onClick = {
-                    onCopyShareLink(packageName)
-                    sharing = false
-                }) {
-                    Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("复制包名")
-                }
-            },
-            onPick = { target ->
+            onSend = { target ->
                 onSendShare(
                     ShareCard(
                         kind = "app",
@@ -1230,7 +1222,11 @@ fun AppDetailScreen(
                     target,
                 )
             },
-            onDismiss = { sharing = false },
+            // 底部那排占位渠道：先摆出来，功能后面接。
+            extraChannels = listOf(
+                ShareSheetChannel("link", "分享链接", Icons.Default.Link),
+                ShareSheetChannel("more", "更多", Icons.Default.MoreHoriz),
+            ),
         )
     }
 }

@@ -36,7 +36,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Warning
@@ -127,7 +128,8 @@ import io.github.samolego.canta.ui.component.LikeBurstOverlay
 import io.github.samolego.canta.ui.component.PackageSearchField
 import io.github.samolego.canta.ui.component.rememberLikeBurstState
 import io.github.samolego.canta.ui.component.ScreenTopBar
-import io.github.samolego.canta.ui.component.PickConversationDialog
+import io.github.samolego.canta.ui.component.ShareSheet
+import io.github.samolego.canta.ui.component.ShareSheetChannel
 import io.github.samolego.canta.ui.component.commentThreads
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CheckboxRow
@@ -609,30 +611,27 @@ fun PlanDetailScreen(
         }
     }
 
-    // 底部会话选择：标题右侧是「复制分享码」，下面直接列会话，点一个就发卡片。
-    if (sharing && social != null) {
+    // 抖音式底部分享面板：第一排复制 + 发送到会话，第二排占位渠道。
+    if (sharing) {
         val sharedPlan = plan
-        if (sharedPlan != null) {
-            PickConversationDialog(
-                repository = social,
-                owner = shareOwner,
-                title = "分享方案卡片",
-                preview = sharedPlan.title,
-                doneHint = "已分享",
-                extraAction = {
-                    TextButton(onClick = {
-                        onCopyShareLink(sharedPlan)
-                        sharing = false
-                    }) {
-                        Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("复制分享码")
-                    }
-                },
-                onPick = { target -> onSendShare(sharedPlan, target) },
-                onDismiss = { sharing = false },
-            )
-        }
+        ShareSheet(
+            onDismiss = { sharing = false },
+            copyLabel = "复制分享码",
+            onCopy = { sharedPlan?.let { onCopyShareLink(it) } },
+            repository = social,
+            owner = shareOwner,
+            preview = sharedPlan?.title.orEmpty(),
+            doneHint = "已分享",
+            onSend = { target ->
+                val p = sharedPlan
+                if (p == null) false else onSendShare(p, target)
+            },
+            // 底部那排占位渠道：先摆出来，功能后面接。
+            extraChannels = listOf(
+                ShareSheetChannel("link", "分享链接", Icons.Default.Link),
+                ShareSheetChannel("more", "更多", Icons.Default.MoreHoriz),
+            ),
+        )
     }
 
     pendingDelete?.let { comment ->
