@@ -283,9 +283,10 @@ async function loadBans(){
     box.innerHTML = '';
     bans.forEach(b => {
       const row = document.createElement('div'); row.className='row';
+      const who = (b.name || b.user_id) ? `${esc(b.name||'')} <span class="mono">#${b.user_id||''}</span>` : '<span class="muted">(身份未记录)</span>';
       row.innerHTML = `
         <div class="grow">
-          <div><b>#${b.id}</b> <span class="muted">· ${fmtTime(b.created_at)}</span> ${b.reason?`<span class="badge removed">${esc(b.reason)}</span>`:''}</div>
+          <div><b>${who}</b> <span class="badge removed">封禁 #${b.id}</span> <span class="muted">· ${fmtTime(b.created_at)}</span> ${b.reason?`<span class="badge removed">${esc(b.reason)}</span>`:''}</div>
           ${b.token?`<div class="kv"><b>token</b> <span class="mono">${esc(b.token)}</span></div>`:''}
           ${b.device_key?`<div class="kv"><b>设备</b> <span class="mono">${esc(b.device_key)}</span></div>`:''}
         </div>
