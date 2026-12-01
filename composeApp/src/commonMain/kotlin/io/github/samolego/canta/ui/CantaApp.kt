@@ -2257,6 +2257,10 @@ private fun CantaNavigation(
                     },
                     // 群公告里的链接：直接交给系统浏览器，不在应用内再套一层 WebView。
                     onOpenUrl = { url -> platform.openUrl(url) },
+                    // 正文里贴的包名（com.example.app）：点一下进那个应用的详情页。
+                    onOpenPackage = { pkg ->
+                        navController.navigate(Screen.AppDetail.routeForApp(pkg))
+                    },
                     // 发图片：相册由平台层拉起来，桌面/网页没有相册就回答 null，页面静默放弃。
                     pickImage = {
                         platform.pickImage()?.let { bytes ->

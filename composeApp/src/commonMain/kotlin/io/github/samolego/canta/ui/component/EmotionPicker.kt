@@ -261,32 +261,53 @@ private fun AnnotatedString.Builder.appendMentioned(
  *
  * 链接那一截不再参与 `@` 处理——一个地址里的 `@` 是邮箱的一部分，标成提及只会看着像错的。
  */
+private val ChatTokenPattern = Regex(
+    """(https?://[^\s<>"')\]]+)|(@[^\s@]+)|([a-z][a-z0-9_]*?(?:\.[a-z][a-z0-9_]*){2,})""",
+)
+
 private fun chatBodyStyled(
     body: String,
     mentionColor: Color?,
     onOpenUrl: ((String) -> Unit)? = null,
     onMentionClick: ((String) -> Unit)? = null,
-): AnnotatedString =
-    if (!body.contains("http://") && !body.contains("https://")) {
-        if (mentionColor == null) AnnotatedString(body) else mentionStyled(body, mentionColor, onMentionClick)
-    } else {
-        buildAnnotatedString {
-            var cursor = 0
-            ChatUrlPattern.findAll(body).forEach { hit ->
-                appendMentioned(body.substring(cursor, hit.range.first), mentionColor, onMentionClick)
-                val url = hit.value
-                val listener = onOpenUrl?.let { open -> LinkInteractionListener { open(url) } }
-                withLink(LinkAnnotation.Url(url = url, linkInteractionListener = listener)) {
-                    withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
-                        append(url)
-                    }
+    onOpenPackage: ((String) -> Unit)? = null,
+): AnnotatedString = buildAnnotatedString {
+    var cursor = 0
+    ChatTokenPattern.findAll(body).forEach { hit ->
+        append(body.substring(cursor, hit.range.first))
+        val token = hit.value
+        when {
+            token.startsWith("http://") || token.startsWith("https://") -> {
+                val listener = onOpenUrl?.let { open -> LinkInteractionListener { open(token) } }
+                withLink(LinkAnnotation.Url(url = token, linkInteractionListener = listener)) {
+                    withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(token) }
                 }
-                cursor = hit.range.last + 1
             }
-            appendMentioned(body.substring(cursor), mentionColor, onMentionClick)
+            token.startsWith("@") -> appendOneMention(token, mentionColor, onMentionClick)
+            else -> {
+                // 包名（com.example.app 这种三段以上）：点一下开应用详情，和链接一个手感。
+                if (onOpenPackage == null) {
+                    append(token)
+                } else {
+                    withLink(
+                        LinkAnnotation.Clickable(
+                            tag = "pkg:" + token,
+                            styles = TextLinkStyles(
+                                style = SpanStyle(
+                                    color = mentionColor ?: Color.Unspecified,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                            ),
+                            linkInteractionListener = { onOpenPackage(token) },
+                        ),
+                    ) { append(token) }
+                }
+            }
         }
+        cursor = hit.range.last + 1
     }
-
+    append(body.substring(cursor))
+}
 /**
  * A comment body with its stickers drawn as pictures.
  *
@@ -321,11 +342,13 @@ fun EmotionText(
     onOpenUrl: ((String) -> Unit)? = null,
     /** 点正文里的 `@某某` 时交给谁；参数是去掉 `@` 的名字。null 表示只标色不可点。 */
     onMentionClick: ((String) -> Unit)? = null,
+    /** 点正文里的包名（com.example.app）时交给谁；null 表示只当普通文字。 */
+    onOpenPackage: ((String) -> Unit)? = null,
 ) {
     val spans = remember(body) { parseEmotionBody(body) }
     if (spans.none { it is EmotionSpan.Sticker }) {
         val annotated = buildAnnotatedString {
-            append(chatBodyStyled(body, mentionColor, onOpenUrl, onMentionClick))
+            append(chatBodyStyled(body, mentionColor, onOpenUrl, onMentionClick, onOpenPackage))
             if (urlColor != null && (body.contains("http://") || body.contains("https://"))) {
                 ChatUrlPattern.findAll(body).forEach { hit ->
                     addStyle(SpanStyle(color = urlColor), hit.range.first, hit.range.last + 1)

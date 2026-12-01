@@ -438,6 +438,8 @@ fun ChatScreen(
 
     /** 点头像/顶栏抬头，打开那个人的主页。 */
     onOpenProfile: (owner: String) -> Unit = {},
+    /** 打开正文里的包名：由上层跳到那个应用详情页。 */
+    onOpenPackage: (String) -> Unit = {},
     /** 打开正文里的链接（公告、置顶内容）；默认什么都不做，由上层接到平台浏览器。 */
     onOpenUrl: (String) -> Unit = {},
     /** 让平台挑一张图片：桌面/网页没有相册，返回 null。 */
@@ -2007,6 +2009,7 @@ fun ChatScreen(
                                             .orEmpty()
                                             .ifBlank { senderDevices[message.sender].orEmpty() },
                                         onMentionClick = onMentionClick,
+                                        onOpenPackage = onOpenPackage,
 
                                         // 点头像看那个人的主页：自己那条不画头像，这个回调也就不给。
                                         // 群里谁发言谁有自己的一张头像，身份就是 message.sender。
@@ -3181,6 +3184,8 @@ private fun ChatBubble(
     senderDeviceLabel: String = "",
     /** 点正文里的 `@某某`：参数是名字（不带 @）。null 表示这一条不响应。 */
     onMentionClick: ((String) -> Unit)? = null,
+    /** 点正文里的包名：参数是包名，交给上层打开应用详情。 */
+    onOpenPackage: ((String) -> Unit)? = null,
     onAvatarClick: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
     /** 撤回这条的回调；只有自己的消息、且还在时限内才给，菜单里才出现「撤回」。 */
@@ -3508,6 +3513,8 @@ private fun ChatBubble(
                             urlColor = if (mine) Color.White else null,
                             // @ 别人那一截点了就进那个人主页：名字是发消息时打的字，按群里当前名字对。
                             onMentionClick = onMentionClick,
+                            // 正文里的包名点了直接开应用详情（和链接同一个手感）。
+                            onOpenPackage = onOpenPackage,
                         )
                     }
                     if (menuable) {
