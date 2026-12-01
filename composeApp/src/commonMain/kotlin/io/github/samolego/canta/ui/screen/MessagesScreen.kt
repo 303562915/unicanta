@@ -1257,6 +1257,7 @@ fun MessagesScreen(
                             // 官方群也是「钉在最上面」的一行，就该跟手动置顶那行长得一样：
                             // 以前一个灰底一个白底，同一页里两种置顶，看着像两套规则。
                             forcePinnedLook = conversation.title in OfficialGroups.titles,
+                            myName = userName,
                             onOpen = { onOpenChat(conversation.id, conversation.isGroup) },
                             onTogglePin = { togglePin(conversation) },
                             onToggleMute = { toggleMute(conversation) },
@@ -2270,6 +2271,8 @@ private fun ConversationRow(
      * 用了两套规则；这里只改样子，不动菜单文案（菜单仍按真实 `pinned` 说话）。
      */
     forcePinnedLook: Boolean = false,
+    /** 我自己在群里显示的名字：@ 提醒既看后端名单，也看摘要里有没有 `@我`（老版本发的没带名单）。 */
+    myName: String = "",
     onOpen: () -> Unit,
     onTogglePin: () -> Unit,
     onToggleMute: () -> Unit,
@@ -2349,11 +2352,15 @@ private fun ConversationRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // 有人 @ 我时，摘要前面挂一个小标：这是这一行里唯一"要立刻看"的信息，
                     // 只靠红点说不清是闲聊还是点名。和未读数同一个已读判据，不会自相矛盾。
-                    if (conversation.unreadMentions > 0) {
+                    val mentionsMe = conversation.unreadMentions > 0 ||
+                        (conversation.unread > 0 && myName.isNotBlank() &&
+                            conversation.lastBody.contains("@$myName"))
+                    if (mentionsMe) {
                         Text(
                             text = "[有人@我]",
                             style = FlText.caption2,
-                            color = scheme.primary,
+                            fontWeight = FlText.emphasized,
+                            color = scheme.error,
                             maxLines = 1,
                         )
                         Spacer(Modifier.width(4.dp))
