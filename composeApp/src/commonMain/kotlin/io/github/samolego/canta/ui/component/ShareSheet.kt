@@ -135,7 +135,7 @@ fun ShareSheet(
  * 第一行：最近聊天的人 / 群横着排，头像在上、名字在下，点一下直接发卡片。
  *
  * 「最近」就是 [SocialRepository.conversationsFor] 的顺序（置顶优先，再按最后一条消息），
- * 取前 8 个，太多就横向滚。
+ * 全量横排，横向滑动加载更多。
  */
 @Composable
 private fun RecentConversationsRow(
@@ -169,7 +169,8 @@ private fun RecentConversationsRow(
         }
     }
 
-    val recent = (targets ?: emptyList()).take(8)
+    // 全量横排，`LazyRow` 本身懒加载：滑动时才组合后面的头像，所以天然就是「滑动加载更多」。
+    val recent = targets ?: emptyList()
     Column {
         if (recent.isEmpty()) {
             Text(
