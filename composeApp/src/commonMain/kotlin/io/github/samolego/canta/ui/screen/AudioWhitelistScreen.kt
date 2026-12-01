@@ -206,8 +206,8 @@ fun AudioWhitelistScreen(
             ScreenTopBar(
                 onNavigateBack = onNavigateBack,
                 title = when (mode) {
-                    "scene" -> "K100 Pro Max"
-                    "lowpower" -> "K90 Pro Max"
+                    "scene" -> "K100 Pro Max 音量白名单"
+                    "lowpower" -> "K90 Pro Max 音量白名单"
                     else -> "音频白名单"
                 },
             )

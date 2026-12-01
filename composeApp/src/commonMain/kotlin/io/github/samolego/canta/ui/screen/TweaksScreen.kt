@@ -276,12 +276,12 @@ fun TweaksScreen(
                             if (hasAudio) {
                                 ToolChip(
                                     icon = Icons.Default.ViewList,
-                                    title = "K90 Pro Max",
+                                    title = "K90 Pro Max 音量白名单",
                                     onClick = onOpenAudioLowPower,
                                 )
                                 ToolChip(
                                     icon = Icons.Default.Bolt,
-                                    title = "K100 Pro Max",
+                                    title = "K100 Pro Max 音量白名单",
                                     onClick = onOpenAudioScene,
                                 )
                             }
