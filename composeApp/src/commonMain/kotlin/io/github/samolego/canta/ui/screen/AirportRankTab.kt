@@ -355,7 +355,8 @@ private data class RankEntry(val community: CommunityAirport?, val catalog: Cata
     val tileMark: String get() = name.trim().take(1).ifBlank { "?" }
 
     /** 类型胶囊：社区那边说机场 / VPN / 自建；只有价目时写「价目」。 */
-    val kindLabel: String get() = community?.kindLabel ?: "价目"
+    /** 「机场」不再单独标（目录里只有这一类）；自建这种少数派才画一枚小标。 */
+    val kindLabel: String? get() = community?.kindLabel?.takeIf { it != "机场" }
 
     val votes: Int get() = community?.votes ?: 0
 
@@ -461,15 +462,19 @@ private fun RankRow(
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = row.kindLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSecondaryContainer,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(percent = 50))
-                        .background(scheme.secondaryContainer)
-                        .padding(horizontal = 5.dp, vertical = 1.dp),
-                )
+                // 「机场」这一枚不标了：目录里现在只有机场，人人都挂一枚等于没信息。
+                // 自建那种少数派才值得占一格。
+                row.kindLabel?.let { label ->
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSecondaryContainer,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(scheme.secondaryContainer)
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
+                }
             }
             if (row.communityLine.isNotEmpty()) {
                 Text(

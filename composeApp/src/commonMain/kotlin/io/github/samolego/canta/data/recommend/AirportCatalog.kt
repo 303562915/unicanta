@@ -38,6 +38,12 @@ data class CatalogAirport(
     /** `month` / `quarter` / `half` / `year` / `week` / `day` / `once` / `unknown`。 */
     val period: String = "unknown",
     /**
+     * 这一家现在有没有活动：每日抓取时从公告里摘出来的折扣与截止日。
+     *
+     * 没抓到就是 null —— 详情页那一块整块不画（不留"暂无活动"占位）。
+     */
+    val promo: CatalogPromo? = null,
+    /**
      * 这一家的套餐明细：一档一行（名字、流量、速度、设备数、价格、周期）。
      *
      * 列表页只给"最低那一档"，详情页要回答"有几种、各多少钱"，所以把详情页那几档也带进来。
@@ -94,8 +100,25 @@ data class CatalogAirport(
     val tileMark: String get() = name.trim().take(1).ifBlank { "?" }
 }
 
-/** 一档套餐：详情页里"有几种、各多少钱"那几行。 */
+/** 一家的当前活动：几折、截止到哪天、一句摘要。没有优惠码、没有任何外部网址。 */
 @Serializable
+data class CatalogPromo(
+    /** 7 = 七折；null = 只写了"限时优惠"这种，没有具体折扣。 */
+    val discount: Double? = null,
+    /** 截止日，`2026-11-15` 这种原样文本；空串 = 没写。 */
+    val until: String = "",
+    /** 一句摘要，已经去掉链接与优惠码。 */
+    val note: String = "",
+) {
+    /** 「7 折 · 截止 2026-11-15」。 */
+    val label: String
+        get() = listOfNotNull(
+            discount?.let { "${money(it)} 折" },
+            until.ifBlank { null }?.let { "截止 $it" },
+        ).joinToString(" · ")
+}
+
+/** 一档套餐：详情页里"有几种、各多少钱"那几行。 */@Serializable
 data class CatalogPlan(
     val name: String = "",
     /** 月流量，GB；0 = 不限或没标（名字里一般写了"不限流量"）。 */

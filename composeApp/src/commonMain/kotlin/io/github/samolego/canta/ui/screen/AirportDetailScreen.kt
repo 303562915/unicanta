@@ -463,124 +463,51 @@ fun AirportDetailScreen(
                 else -> {
                     val canAct = who.isNotEmpty()
                     val threads = remember(comments, order) { comments.threads().inOrder(order) }
-                    // 价格到协议：一行一条，缺哪条少哪条，不写"未填"。社区那份填了的优先，
-                    // 空着的用价目补上（两份都是"参考"）。在组合里拼好再交给懒列表：
-                    // 列表的内容 lambda 不是 @Composable，`stringResource` 只能在 item 里面或这里读。
-                    val priced = priceEntry
-                    fun filled(communityValue: String, fromCatalog: String?): String =
-                        communityValue.ifBlank { fromCatalog.orEmpty() }
-                    val rows = listOf(
-                        stringResource(Res.string.airport_field_price) to
-                            filled(loaded.detail.price, priced?.priceLabel),
-                        stringResource(Res.string.airport_field_traffic) to
-                            filled(loaded.detail.traffic, priced?.trafficLabel),
-                        stringResource(Res.string.airport_field_speed) to
-                            filled(loaded.detail.speed, priced?.speed),
-                        stringResource(Res.string.airport_field_devices) to
-                            filled(loaded.detail.devices, priced?.devices),
-                        stringResource(Res.string.airport_field_protocols) to loaded.detail.protocols,
-                        stringResource(Res.string.airport_field_site) to loaded.url,
-                    ).filter { it.second.isNotBlank() }
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        item(key = "hero") {
-                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(AirportTileSize)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(scheme.primary.copy(alpha = 0.14f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = loaded.tileMark,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = scheme.primary,
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        text = loaded.metaLine.ifEmpty { "还没人评" },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = scheme.onSurfaceVariant,
-                                    )
-                                    if (loaded.author.isNotBlank()) {
-                                        // 分享者那一行：有身份号、调用方也接了「去主页」，它就是一个入口——
-                                        // 「他还分享过哪几条、信不信得过」是看完一条之后的下一个问题，
-                                        // 与方案详情页点上传者是同一个动作。缺一样就只是文字。
-                                        val toProfile = onOpenUploader
-                                        val sharerId = loaded.authorId
-                                        val openable = toProfile != null && sharerId.isNotEmpty()
-                                        Text(
-                                            text = stringResource(
-                                                Res.string.airport_detail_shared_by,
-                                                loaded.author,
-                                            ),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (openable) scheme.primary else scheme.onSurfaceVariant,
-                                            modifier = if (openable) {
-                                                Modifier
-                                                    .clip(RoundedCornerShape(percent = 50))
-                                                    // toProfile 是可空的函数值：这里用 ?.invoke，
-                                                    // 而不是指望上面的 openable 替它做智能转换。
-                                                    .clickable(role = Role.Button) { toProfile?.invoke(sharerId) }
-                                                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                                            } else {
-                                                Modifier
-                                            },
-                                        )
-                                    }
-                                }
+                        // 上面只留"简单介绍 + 设备限制"：价格 / 流量 / 套餐在同屏下面的两块里，
+                        // 不再在上面重复一遍。
+                        val deviceLimit = filled(loaded.detail.devices, priced?.devices)
+                        if (deviceLimit.isNotBlank()) {
+                            item(key = "device-limit") {
                                 Text(
-                                    text = loaded.kindLabel,
+                                    text = "设备限制 · $deviceLimit",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = scheme.onSecondaryContainer,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(percent = 50))
-                                        .background(scheme.secondaryContainer)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    color = scheme.onSurfaceVariant,
                                 )
                             }
                         }
 
-                        // 价格到协议：一行一条，缺哪条少哪条，不写"未填"。
-                        if (rows.isNotEmpty()) {
-                            item(key = "detail-rows") {
+                        // 活动：每日抓取抓到才画；没抓到整块不出现，也不写"暂无活动"。
+                        val promo = priced?.promo
+                        if (promo != null) {
+                            item(key = "promo") {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
+                                        .background(scheme.tertiaryContainer.copy(alpha = 0.45f))
                                         .padding(horizontal = 11.dp, vertical = 9.dp),
-                                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
-                                    rows.forEach { (label, value) ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.Top,
-                                        ) {
-                                            Text(
-                                                text = label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = scheme.onSurfaceVariant,
-                                                modifier = Modifier.width(FieldLabelWidth),
-                                            )
-                                            Text(
-                                                text = value,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = scheme.onSurface,
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                        }
+                                    Text(
+                                        text = "当前活动",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = scheme.onTertiaryContainer,
+                                    )
+                                    if (promo.label.isNotBlank()) {
+                                        Text(
+                                            text = promo.label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = scheme.onTertiaryContainer,
+                                        )
+                                    }
+                                    if (promo.note.isNotBlank()) {
+                                        Text(
+                                            text = promo.note,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = scheme.onTertiaryContainer,
+                                        )
                                     }
                                 }
                             }
@@ -919,7 +846,6 @@ fun AirportDetailScreen(
             }
         }
     }
-}
 
 /** 「参考价目」那一块里的一行：左边名字，右边值（与上面参数格同一副样子）。 */
 @Composable
