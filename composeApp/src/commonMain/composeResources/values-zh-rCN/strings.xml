@@ -310,8 +310,6 @@
     <string name="about_telemetry_guide_hint">各厂商装了什么、能看见哪些权限、哪条通道能卸掉</string>
     <string name="about_telemetry_guide_short">遥测组件</string>
     <string name="telemetry_guide_title">遥测组件指南</string>
-    <string name="description_source">描述来自 UAD 标注库，原文为英文</string>
-    <string name="description_translated_source">描述由本应用译自 UAD 标注库</string>
     <string name="bloat_description_language">zh</string>
     <string name="settings_version_row">版本</string>
     <string name="settings_website_row">官网</string>
