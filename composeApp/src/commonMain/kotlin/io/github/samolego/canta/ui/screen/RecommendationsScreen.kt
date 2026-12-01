@@ -1,6 +1,5 @@
 package io.github.samolego.canta.ui.screen
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -8,20 +7,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -83,7 +77,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -132,7 +125,6 @@ import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
-import io.github.samolego.canta.ui.fl.FlTopBarHeight
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
@@ -297,29 +289,21 @@ fun RecommendationsScreen(
     /** Which half is showing. The list is what the bar leads here for, so it opens first. */
     var tab by rememberSaveable { mutableIntStateOf(TAB_LIST) }
 
-    // 顶栏那颗搜索胶囊：**默认收起**，只留顶栏右上角一颗搜索图标；点它才展开输入框并聚焦。
-    // 以前是反过来（默认展开、上滑才收进顶栏），一进页面就先占掉一整行 40dp，而这一页第一眼
-    // 要看的是分类横条和条目本身。收起状态下 `searchOffset == searchRange`，展开时归零；
-    // 展开后失焦且没输入内容会自动收回那一格，不必再点一次。
+    // 搜索框放在分段控件（TAB）下面，**默认收起成一条提示栏**；点一下提示栏展开输入框并聚焦，
+    // 再点一下（输入框空着时那颗 X）收起。往上滑（内容往下滚）且没在输入时也自动收起。
     val searchFocus = remember { FocusRequester() }
-    var searchFocused by remember { mutableStateOf(false) }
     var requestSearchFocus by remember { mutableStateOf(false) }
-    val searchRange = with(LocalDensity.current) { 44.dp.toPx() }
-    var searchOffset by remember { mutableStateOf(searchRange) }
-    val searchProgress = (searchOffset / searchRange).coerceIn(0f, 1f)
-    val headerScroll = remember(searchRange, searchFocused, query, tab) {
+    var searchExpanded by remember { mutableStateOf(false) }
+    val headerScroll = remember(tab) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (tab != TAB_LIST) return Offset.Zero
-                if (searchFocused || query.isNotBlank()) return Offset.Zero
-                val previous = searchOffset
-                searchOffset = (searchOffset - available.y).coerceIn(0f, searchRange)
-                return Offset(0f, previous - searchOffset)
+                if (!searchExpanded || query.isNotBlank()) return Offset.Zero
+                // 手指上滑（available.y < 0）：收起搜索框，把那一行让回给内容。
+                if (available.y < 0f) searchExpanded = false
+                return Offset.Zero
             }
         }
-    }
-    LaunchedEffect(searchFocused, query) {
-        if (searchFocused || query.isNotBlank()) searchOffset = 0f
     }
 
     // 四格也能左右滑：点标签换一格，手指左右滑也换。`tabs` 只管手势，`tab` 仍然是"现在看的是哪一格"——
@@ -487,82 +471,48 @@ fun RecommendationsScreen(
 
     Scaffold(
         topBar = {
-            // 与帖子页同一套排法（见 PostsSection 的 headerSleep）：顶栏 + 一行"展开时留给搜索胶囊"
-            // 的高度，胶囊本身是一个**绝对定位的浮层**——展开时挂在顶栏正下方，上滑时一路滑进顶栏
-            // 右上角那一格（宽 40、右边界 20+48+8），所以它和那颗搜索图标是同一个东西的两个状态，
-            // 不是两个各自独立的控件。分段控件在浮层**下面**，不会被盖住。
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val morph = FastOutSlowInEasing.transform(searchProgress)
-                // ScreenTopBar 用默认高度 FlTopBarHeight（状态栏由它自己加），这里按同一份数算坐标。
-                val barTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                val barBottom = barTop + FlTopBarHeight
-                Column {
-                    // A page the bottom bar leads to: no chevron. The layout button belongs to the
-                    // list half: the queue is a list of rows, nothing to rearrange there.
-                    ScreenTopBar(
-                        title = stringResource(Res.string.recommend_title),
-                        actions = {
-                            if (tab == TAB_LIST) {
-                                // 搜索那一格：位置与胶囊的终点重合，收上去时看起来就是"落进这一格"。
-                                // 没收起时它只占位，版式按钮不会因为图标出现 / 消失而左右跳。
-                                Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                                    if (searchProgress >= 0.98f) {
-                                        IconButton(onClick = {
-                                            searchOffset = 0f
-                                            requestSearchFocus = true
-                                        }) {
-                                            Icon(
-                                                imageVector = Icons.Default.Search,
-                                                contentDescription = "搜索应用",
-                                            )
-                                        }
-                                    }
-                                }
-                                IconButton(onClick = onToggleLayout) {
-                                    Icon(
-                                        imageVector = if (asGrid) Icons.Default.ViewList else Icons.Default.GridView,
-                                        contentDescription = stringResource(
-                                            if (asGrid) Res.string.recommend_switch_list else Res.string.recommend_switch_grid,
-                                        ),
-                                    )
-                                }
+            Column {
+                // A page the bottom bar leads to: no chevron. The layout button belongs to the
+                // list half: the queue is a list of rows, nothing to rearrange there.
+                ScreenTopBar(
+                    title = stringResource(Res.string.recommend_title),
+                    actions = {
+                        if (tab == TAB_LIST) {
+                            IconButton(onClick = onToggleLayout) {
+                                Icon(
+                                    imageVector = if (asGrid) Icons.Default.ViewList else Icons.Default.GridView,
+                                    contentDescription = stringResource(
+                                        if (asGrid) Res.string.recommend_switch_list else Res.string.recommend_switch_grid,
+                                    ),
+                                )
                             }
-                        },
-                    )
-                    // 展开时这一行是胶囊的位置，收起时归零——分段控件跟着贴上顶栏。
-                    if (tab == TAB_LIST) {
-                        Spacer(modifier = Modifier.height(40.dp * (1f - morph)))
-                    }
-                    // 两块当一个控制：应用目录、社区投票。机场那一整块（推荐 / 投票 / 众筹）在
-                    // 设置页进去的独立页里（[AirportHubScreen]），不再挤在这条控件上。
-                    FlSegmentedControl(
-                        segments = listOf(
-                            FlSegment("list", listTabLabel),
-                            FlSegment("vote", voteTabLabel),
-                        ),
-                        selectedIndex = tab,
-                        onSelect = { tab = it },
-                        // 新上榜的点画在「投票」这一格上：那条消息是投票区的，不是整页的。
-                        // 组件自己把它画在标签右上角，不占布局、不参与读屏文本。
-                        dots = if (newApplied > 0) setOf(TAB_VOTE) else emptySet(),
-                        // 紧贴顶栏：默认 8dp 会在标题和这条控件之间留出一条没人用的缝。
-                        verticalPadding = 4.dp,
-                    )
-                }
-                // 浮层：胶囊本体。展开时挂在顶栏正下方（左右 16dp），收起时一路滑进顶栏右上角
-                // 那一格（宽 40、右边界 = 20dp inset + 48dp 版式按钮 + 8dp 间距 = 76dp）。
-                // y 从"顶栏内容底边"插值到"顶栏内容区垂直居中"，所以看起来是"钻上去落进那一格"。
+                        }
+                    },
+                )
+                // 两块当一个控制：应用目录、社区投票。机场那一整块（推荐 / 投票 / 众筹）在
+                // 设置页进去的独立页里（[AirportHubScreen]），不再挤在这条控件上。
+                FlSegmentedControl(
+                    segments = listOf(
+                        FlSegment("list", listTabLabel),
+                        FlSegment("vote", voteTabLabel),
+                    ),
+                    selectedIndex = tab,
+                    onSelect = { tab = it },
+                    // 新上榜的点画在「投票」这一格上：那条消息是投票区的，不是整页的。
+                    // 组件自己把它画在标签右上角，不占布局、不参与读屏文本。
+                    dots = if (newApplied > 0) setOf(TAB_VOTE) else emptySet(),
+                    // 紧贴顶栏：默认 8dp 会在标题和这条控件之间留出一条没人用的缝。
+                    verticalPadding = 4.dp,
+                )
+                // 搜索框：就放在分段控件（TAB）下面。收起时是一条提示栏，点一下展开输入框，
+                // 再点一下（空着时那颗 X）收起；往上滑也自动收起。
                 if (tab == TAB_LIST) {
-                    val capsuleWidth = (maxWidth - 92.dp) * (1f - morph) + 40.dp * morph
-                    val capsuleX = 16.dp + (maxWidth - 132.dp) * morph
-                    val capsuleY = barBottom - 56.dp * morph
                     Box(
                         modifier = Modifier
-                            .offset(x = capsuleX, y = capsuleY)
-                            .width(capsuleWidth)
-                            .height(40.dp),
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
                     ) {
-                        if (morph < 0.98f) {
+                        if (searchExpanded) {
                             CatalogSearchField(
                                 query = query,
                                 onQueryChange = { query = it },
@@ -570,12 +520,19 @@ fun RecommendationsScreen(
                                 requestFocus = requestSearchFocus,
                                 onFocusRequested = { requestSearchFocus = false },
                                 onFocusChange = { focused ->
-                                    searchFocused = focused
-                                    // 失焦且没输入内容：收回顶栏那一格，页面回到"只有分类和条目"的样子。
-                                    if (!focused && query.isBlank()) searchOffset = searchRange
+                                    // 失焦且没输入内容：收回输入框，回到提示栏。
+                                    if (!focused && query.isBlank()) searchExpanded = false
                                 },
-                                onDismiss = { searchOffset = searchRange },
-                                modifier = Modifier.fillMaxSize(),
+                                onDismiss = { searchExpanded = false },
+                                modifier = Modifier.fillMaxWidth().height(40.dp),
+                            )
+                        } else {
+                            SearchHintBar(
+                                query = query,
+                                onClick = {
+                                    searchExpanded = true
+                                    requestSearchFocus = true
+                                },
                             )
                         }
                     }
@@ -1588,17 +1545,54 @@ internal fun categoryLabel(key: String): String = when (key) {
 }
 
 /**
+ * 收起状态的搜索框：一条和输入框同高、同圆的提示栏，摆着搜索图标和一句提示（或当前关键字）。
+ * 点它展开输入框并聚焦——收起与展开是同一个控件的前后两个状态，不是两个独立控件。
+ */
+@Composable
+private fun SearchHintBar(
+    query: String,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(scheme.surfaceContainerHighest.copy(alpha = 0.5f))
+            .clickable(role = Role.Button, onClickLabel = "搜索应用", onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Default.Search,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = scheme.primary,
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = query.ifBlank { "搜应用、作者，或系统包名" },
+            fontSize = 14.sp,
+            color = if (query.isBlank()) scheme.onSurfaceVariant else scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
  * The catalog's search box: the same capsule the posts page uses (same colour, same 40dp height,
- * same 14sp text). 位置与收缩**不在这个函数里**：它是一个浮层，由 `RecommendationsScreen` 的
- * `topBar` 按 [progress] 算出坐标与宽度（与帖子页那一颗同一个做法），这里只画胶囊本身。
+ * same 14sp text). 位置与收缩**不在这个函数里**：它是一条放在分段控件（TAB）下面的输入框，
+ * 由 `RecommendationsScreen` 的 `topBar` 决定何时展开 / 收起（见 [SearchHintBar] 与 `searchExpanded`）。
  *
  * 它搜的除了文字还有被替换的系统包名：从精简名单里粘一个包名过来问"这个能换成什么"是常态，
  * 那时答案是应用名，而不是他手里的那个包名。
  *
- * [requestFocus] 是"从顶栏那颗图标展开并聚焦"那一下，用完回调 [onFocusRequested] 清掉。
+ * [requestFocus] 是"从提示栏展开并聚焦"那一下，用完回调 [onFocusRequested] 清掉。
  *
- * [onDismiss] 是右侧那颗收起按钮（只在输入框空着时出现）：这一页默认不收着输入框，展开了就得
- * 有一个"关掉它"的出口，否则只能靠失焦——而点空白处不会让输入框失焦，键盘会一直挂着。
+ * [onDismiss] 是右侧那颗收起按钮（只在输入框空着时出现）：展开后得有一个"关掉它"的出口，
+ * 否则只能靠失焦——而点空白处不会让输入框失焦，键盘会一直挂着。
  */
 @Composable
 private fun CatalogSearchField(
