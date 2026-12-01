@@ -75,8 +75,10 @@ internal fun AirportRankTab(
     author: String,
     authorId: String,
     state: AirportTabState,
-    /** 筛选条件：由机场页持有（右上角那颗按钮打开的底部面板改它），榜单只负责按它过滤。 */
+    /** 筛选条件：由机场页持有（分类标签 + 右上角那颗按钮），榜单只负责按它过滤。 */
     filters: AirportFilters = AirportFilters(),
+    /** 右下角那颗按钮：每加一次就把「分享一个机场」的弹层打开（0 = 不动）。 */
+    openComposerTick: Int = 0,
     modifier: Modifier = Modifier,
     setupGate: IdentitySetup = IdentitySetup.UNSET,
     onOpenAirport: (CommunityAirport) -> Unit = {},
@@ -97,6 +99,14 @@ internal fun AirportRankTab(
     var composerError by remember { mutableStateOf<String?>(null) }
     /** 下拉刷新的转圈：只由手势置位，拉完（无论成败）复位。 */
     var refreshing by remember { mutableStateOf(false) }
+
+    // 右下角那颗按钮按下来：把弹层打开（计数递增，不是开关）。
+    LaunchedEffect(openComposerTick) {
+        if (openComposerTick > 0) {
+            composerError = null
+            composerOpen = true
+        }
+    }
 
     LaunchedEffect(Unit) { catalog = AirportCatalog.bundled() }
 
@@ -239,15 +249,6 @@ internal fun AirportRankTab(
                     state = listState,
                     contentPadding = PaddingValues(bottom = 96.dp),
                 ) {
-                    item(key = "rank-share") {
-                        ShareRow(
-                            onClick = {
-                                composerError = null
-                                composerOpen = true
-                            },
-                        )
-                    }
-
                     if (filtered.isEmpty()) {
                         item(key = "rank-empty") {
                             Text(
@@ -283,7 +284,7 @@ internal fun AirportRankTab(
                     composerError = null
                 }
             },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
         ) {
             AirportComposerSheet(
                 submitting = busy,

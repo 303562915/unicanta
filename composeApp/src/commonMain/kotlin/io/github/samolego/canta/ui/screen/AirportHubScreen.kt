@@ -1,6 +1,20 @@
 package io.github.samolego.canta.ui.screen
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeightimport androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -63,6 +77,10 @@ fun AirportHubScreen(
     /** 榜单的筛选条件：右上角那颗按钮打开底部面板改它，切 tab 也还在。 */
     var filters by remember { mutableStateOf(AirportFilters()) }
     var filterOpen by remember { mutableStateOf(false) }
+    /** 右下角那颗按钮：「分享一个机场」/「发起众筹」。用递增计数把动作分别传给两个 tab。 */
+    var rankComposerTick by remember { mutableIntStateOf(0) }
+    var crowdComposerTick by remember { mutableIntStateOf(0) }
+    val scheme = MaterialTheme.colorScheme
 
     // 每次从底栏/别处进这一页都重新拉一次：上一次可能是在后端抽风时拉的，那时列表留在空、
     // `loadedKey` 又已经被写上（旧逻辑），进来就是一片空。`refresh()` 把这两件事一起归位。
@@ -103,6 +121,50 @@ fun AirportHubScreen(
                     // 贴近顶栏：这一条默认上下各留 8dp，和上面的标题之间空出多余的一条缝。
                     verticalPadding = 0.dp,
                 )
+                // 分类标签：一颗标签就是一整套条件（超便宜 / 大流量 / 年付 / 按量）。
+                // 细调还在右上角那颗按钮里 —— 那里「排序」是第一组。
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    val current = categoryOf(filters)
+                    AirportCategories.forEach { category ->
+                        val selected = current == category.key
+                        Text(
+                            text = category.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(
+                                    if (selected) scheme.primary else scheme.surfaceContainerHigh,
+                                )
+                                .clickable(role = Role.Button) { filters = category.filters }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+        },
+        // 状态栏那一层屏幕已经让过位了：Scaffold 再让一次就会把 topBar 顶下去一大截。
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        // 底部那颗按钮跟帖子页同一套：垫 96dp，绕开底栏。
+        floatingActionButton = {
+            Box(modifier = Modifier.padding(bottom = 96.dp)) {
+                FloatingActionButton(
+                    onClick = { if (tab == 0) rankComposerTick++ else crowdComposerTick++ },
+                    containerColor = scheme.primaryContainer,
+                    contentColor = scheme.onPrimaryContainer,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = if (tab == 0) "分享一个机场" else "发起众筹",
+                    )
+                }
             }
         },
     ) { padding ->
@@ -115,6 +177,7 @@ fun AirportHubScreen(
                 authorId = authorId,
                 state = state,
                 filters = filters,
+                openComposerTick = rankComposerTick,
                 modifier = Modifier.fillMaxSize().padding(padding),
                 setupGate = setupGate,
                 onOpenAirport = onOpenAirport,
@@ -126,6 +189,7 @@ fun AirportHubScreen(
                 platform = platform,
                 author = author,
                 authorId = authorId,
+                openComposerTick = crowdComposerTick,
                 modifier = Modifier.fillMaxSize().padding(padding),
                 setupGate = setupGate,
                 onOpenGroup = onOpenGroup,

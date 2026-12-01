@@ -77,6 +77,8 @@ internal fun AirportCrowdTab(
     platform: CantaPlatform,
     author: String,
     authorId: String,
+    /** 右下角那颗按钮：每加一次就把「发起众筹」的弹层打开（0 = 不动）。 */
+    openComposerTick: Int = 0,
     modifier: Modifier = Modifier,
     setupGate: IdentitySetup = IdentitySetup.UNSET,
     onOpenGroup: (Long) -> Unit = {},
@@ -97,6 +99,14 @@ internal fun AirportCrowdTab(
     /** 底部弹窗里正在看的那一条；null = 没开。 */
     var sheetEntry by remember { mutableStateOf<CrowdAirport?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+
+    // 右下角那颗按钮按下来：把「发起众筹」的弹层打开（计数递增，不是开关）。
+    LaunchedEffect(openComposerTick) {
+        if (openComposerTick > 0) {
+            composerError = null
+            composerOpen = true
+        }
+    }
 
     LaunchedEffect(repository, who, reloadKey) {
         val repo = repository
@@ -165,15 +175,6 @@ internal fun AirportCrowdTab(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(bottom = 96.dp),
             ) {
-                item(key = "crowd-new") {
-                    CrowdEntryRow(
-                        onClick = {
-                            composerError = null
-                            composerOpen = true
-                        },
-                    )
-                }
-
                 if (entries.isEmpty()) {
                     item(key = "crowd-empty") {
                         Text(
@@ -234,7 +235,7 @@ internal fun AirportCrowdTab(
                     composerError = null
                 }
             },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
         ) {
             CrowdComposerSheet(
                 submitting = submitting,

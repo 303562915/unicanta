@@ -51,6 +51,34 @@ data class AirportFilters(
 /** 价格档：下标 0 是「不限」，其余是左闭右开区间。 */
 data class AirportPriceBand(val label: String, val min: Double, val max: Double?)
 
+/**
+ * 一排标签：每颗标签就是一整套筛选条件（点一下顶替掉当前条件）。
+ *
+ * 用户要的是「按分类看」，不是自己一格一格调：所以标签只给常见的几种看法，
+ * 细调仍然走右上角那颗按钮里的面板。**排序在面板里排第一组**。
+ */
+data class AirportCategory(
+    val key: String,
+    val label: String,
+    val filters: AirportFilters,
+)
+
+val AirportCategories = listOf(
+    AirportCategory("all", "全部", AirportFilters()),
+    // 月价 ≤5 元：先按便宜的排。
+    AirportCategory("cheap", "超便宜", AirportFilters(bandIndex = 1, sort = "price")),
+    // 月流量 ≥1000G：先按流量多的排。
+    AirportCategory("big", "大流量", AirportFilters(minTraffic = 1000, sort = "traffic")),
+    // 年付：一次性付一年，折算下来通常最便宜。
+    AirportCategory("yearly", "年付", AirportFilters(period = "year", sort = "price")),
+    // 按量：买一包流量慢慢用。
+    AirportCategory("once", "按量", AirportFilters(period = "once", sort = "price")),
+)
+
+/** 当前条件属于哪颗标签：不是整颗标签原样命中就落在「全部」上。 */
+fun categoryOf(filters: AirportFilters): String =
+    AirportCategories.firstOrNull { it.filters == filters }?.key ?: "all"
+
 val AirportPriceBands = listOf(
     AirportPriceBand("不限", 0.0, null),
     AirportPriceBand("≤5", 0.0, 5.0),
@@ -94,6 +122,20 @@ internal fun AirportFiltersSheet(
                 TextButton(onClick = onDismiss) { Text("完成") }
             }
 
+            // 排序放第一组：用户挑机场时先决定"按什么排"，再决定"切掉哪些"。
+            FilterGroup(label = "排序") {
+                listOf(
+                    "votes" to "点赞多",
+                    "price" to "月价低",
+                    "traffic" to "流量多",
+                    "name" to "名字",
+                ).forEach { (value, text) ->
+                    FilterChip(text = text, selected = filters.sort == value) {
+                        onChange(filters.copy(sort = value))
+                    }
+                }
+            }
+
             FilterGroup(label = "周期") {
                 listOf(
                     "all" to "全部",
@@ -126,18 +168,6 @@ internal fun AirportFiltersSheet(
                     }
             }
 
-            FilterGroup(label = "排序") {
-                listOf(
-                    "votes" to "点赞多",
-                    "price" to "月价低",
-                    "traffic" to "流量多",
-                    "name" to "名字",
-                ).forEach { (value, text) ->
-                    FilterChip(text = text, selected = filters.sort == value) {
-                        onChange(filters.copy(sort = value))
-                    }
-                }
-            }
             Spacer(Modifier.height(14.dp))
         }
     }
