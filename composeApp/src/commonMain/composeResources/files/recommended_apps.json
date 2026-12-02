@@ -12,6 +12,7 @@
    "featured": true,
    "openSource": false,
    "url": "https://viayoo.com/",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/via.png",
    "replacesPackages": ["com.android.browser", "com.mi.globalbrowser"],
    "summary": "轻量、简洁的 Android 浏览器，可替代部分系统自带浏览器。"
   },
@@ -494,6 +495,7 @@
    "mark": "S",
    "accent": "#475569",
    "url": "https://github.com/Genymobile/scrcpy",
+   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/scrcpy.png",
    "summary": "在电脑上投屏并操作手机，走 adb 连接，延迟低，鼠标键盘直接可用。"
   },
   {
