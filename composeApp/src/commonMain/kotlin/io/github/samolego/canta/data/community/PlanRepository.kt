@@ -50,6 +50,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -196,6 +198,15 @@ private const val SNAPSHOT_TIMEOUT_MS = 15_000L
 
 /** 图床那一源单独用一个更短的超时：下一条源是 GitHub，没必要为一个国内直连地址等满 15 秒。 */
 private const val SNAPSHOT_BED_TIMEOUT_MS = 6_000L
+
+/**
+ * 把几个源各自的失败原因拼成一句短话，给「路线」日志用。
+ *
+ * 例：`图床=超时或连不上 / Pages=HTTP 404 / GitHub raw=内容为空`。一个都没记下来
+ * （三个源 URL 全是空串）时给一句人话，别把空串写进日志。
+ */
+private fun routeFailures(failures: List<String>): String =
+    if (failures.isEmpty()) "三个源都没配" else failures.joinToString(" / ")
 
 /**
  * 快照读失败之后，多久之内不再重试。
@@ -625,6 +636,27 @@ class PlanRepository(
     private var snapshotFailedAt: Long = 0L
 
     /**
+     * 推荐快照上一次「三个源都不通」的时间；与 [snapshotFailedAt] 同一条退避规矩。
+     *
+     * 推荐页是轮询热路径，而这个方法以前**没有**退避：三个源各超时一次（6+15+15 秒），
+     * 断网时每轮刷新都要等满，还会每次刷一条「都不通」的 WARNING。现在失败后 60 秒内直接读随包。
+     */
+    private var suggestionFailedAt: Long = 0L
+
+    /**
+     * 离线链同一时刻只让一个协程去拉。
+     *
+     * 2026-12-02 的真事：启动瞬间两个页面同时要推荐快照，两次请求并发跑——一次很快失败
+     * （连不上），另一次 700 ms 后成功。日志页于是先出现一条「三个源都不通 → 随包内置」的
+     * WARNING，紧接着一条「图床（52 条）」的 INFO，看起来自相矛盾，其实是两个调用各写各的结局，
+     * 顺带把三份文件各请求了两遍。加锁之后第二个调用直接复用第一个的结果。
+     *
+     * 两个锁分开：方案与推荐互不阻塞（推荐页刷不出来不该拖住方案列表）。
+     */
+    private val plansSnapshotLock = Mutex()
+    private val suggestionsSnapshotLock = Mutex()
+
+    /**
      * 读离线快照：先图床，再 Pages，再 raw；三个都不通才落到磁盘 / 随包那份。
      *
      * 失败不出声（不写 [lastError] / [lastFailureWasNetwork]）：这一趟是**内容来源**，
@@ -636,64 +668,87 @@ class PlanRepository(
         snapshotCache?.let {
             if (currentTimeMillis() - snapshotCachedAt < SNAPSHOT_CACHE_TTL_MS) return it
         }
-        // 刚失败过就别再去网上试：这条现在是热路径（每次列表），不能让它反复等满超时。
-        // 但**不能就此返回空** —— 那把这个"保底"自己变成了坏消息。退避期间读本地：
-        // 先磁盘（上次联网那份），再 APK 内置（打包那份）。
-        if (snapshotFailedAt != 0L && currentTimeMillis() - snapshotFailedAt < SNAPSHOT_RETRY_BACKOFF_MS) {
+        return plansSnapshotLock.withLock {
+            // 等锁的这段时间里别的调用可能已经拉到了一份，先看缓存。
+            snapshotCache?.let {
+                if (currentTimeMillis() - snapshotCachedAt < SNAPSHOT_CACHE_TTL_MS) return@withLock it
+            }
+            // 刚失败过就别再去网上试：这条现在是热路径（每次列表），不能让它反复等满超时。
+            // 但**不能就此返回空** —— 那把这个"保底"自己变成了坏消息。退避期间读本地：
+            // 先磁盘（上次联网那份），再 APK 内置（打包那份）。
+            if (snapshotFailedAt != 0L && currentTimeMillis() - snapshotFailedAt < SNAPSHOT_RETRY_BACKOFF_MS) {
+                val persisted = runCatching { loadPersisted?.invoke() }.getOrNull().orEmpty()
+                if (persisted.isNotEmpty()) {
+                    // 磁盘那份也不标成「刚读到」：它可能比网上那份旧，下一轮该继续尝试联网。
+                    return@withLock persisted
+                }
+                return@withLock bundledSnapshot()
+            }
+            // 图床给更短的超时：它就在国内，6 秒没回基本就是连不上；GitHub 那两个源保持 15 秒。
+            // 三个源全断时这一趟最多 6+15+15 秒，只比原来两轮多 6 秒，失败退避照样挡住后续。
+            //
+            // 第三个分量是「路线」的名字：日志页的「路线」筛选按它读（见 LogUtils.ROUTE_TAG），
+            // 所以这里的字面量就是界面上会看到的字，别随手改。
+            val sources = listOf(
+                Triple(snapshotBedUrl, SNAPSHOT_BED_TIMEOUT_MS, "图床"),
+                Triple(snapshotMirrorUrl, SNAPSHOT_TIMEOUT_MS, "Pages"),
+                Triple(snapshotUrl, SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
+            )
+            // 每个源为什么没成：会拼进最后那条 WARNING，日志页才看得出这次是超时、404 还是空文件。
+            val failures = mutableListOf<String>()
+            for ((url, timeoutMs, route) in sources) {
+                if (url.isBlank()) continue
+                val text = runCatching {
+                    withTimeoutOrNull(timeoutMs) {
+                        val response = client.get(url)
+                        if (response.status.isSuccess()) {
+                            response.bodyAsText()
+                        } else {
+                            failures += "$route=HTTP ${response.status.value}"
+                            null
+                        }
+                    }
+                }.getOrNull()
+                if (text == null) {
+                    if (failures.none { it.startsWith("$route=") }) failures += "$route=超时或连不上"
+                    continue
+                }
+                val rows = parsePlans(text)
+                // 解析出一个空表多半是文件被写坏了：那也算没读到，接着试下一个源。
+                if (rows.isEmpty()) {
+                    failures += "$route=内容为空"
+                    continue
+                }
+                LogUtils.i(LogUtils.ROUTE_TAG, "方案快照 · $route（${rows.size} 条）")
+                snapshotCache = rows
+                snapshotCachedAt = currentTimeMillis()
+                snapshotFailedAt = 0L
+                // 同时落盘：下次断网时读的就是这一份（比 APK 内置那份新）。
+                // 失败吞掉 —— 存不进去不该让这次成功的读取变成失败。
+                runCatching { persistSnapshot?.invoke(rows) }
+                return@withLock rows
+            }
+            // 三个网络源都不通 → 先用**上次联网时落盘的那一份**。
+            //
+            // 2026-11-26 加：前两个源都在网络上，一个断网的人（或者一个只开了内网的人）会得到
+            // 空列表，而方案列表现在是 [plansAll] / [plansFor] 的**首选**来源 —— 空列表直接等于
+            // 「社区是空的」，那是在说假话。
+            //
+            // 顺序是「磁盘 → APK 内置」而不是反过来：磁盘那份是这个手机上**最近一次**看到的社区，
+            // 内置那份是**打包那天**的。只有在从来没联网成功过（磁盘是空的）时才退回内置。
+            snapshotFailedAt = currentTimeMillis()
             val persisted = runCatching { loadPersisted?.invoke() }.getOrNull().orEmpty()
             if (persisted.isNotEmpty()) {
-                // 磁盘那份也不标成「刚读到」：它可能比网上那份旧，下一轮该继续尝试联网。
-                return persisted
+                LogUtils.w(
+                    LogUtils.ROUTE_TAG,
+                    "方案快照 · ${routeFailures(failures)} → 磁盘那份（${persisted.size} 条）",
+                )
+                snapshotCache = persisted
+                return@withLock persisted
             }
-            return bundledSnapshot()
+            LogUtils.w(LogUtils.ROUTE_TAG, "方案快照 · ${routeFailures(failures)} → 随包内置")
+            bundledSnapshot()
         }
-        // 图床给更短的超时：它就在国内，6 秒没回基本就是连不上；GitHub 那两个源保持 15 秒。
-        // 三个源全断时这一趟最多 6+15+15 秒，只比原来两轮多 6 秒，失败退避照样挡住后续。
-        //
-        // 第三个分量是「路线」的名字：日志页的「路线」筛选按它读（见 LogUtils.ROUTE_TAG），
-        // 所以这里的字面量就是界面上会看到的字，别随手改。
-        val sources = listOf(
-            Triple(snapshotBedUrl, SNAPSHOT_BED_TIMEOUT_MS, "图床"),
-            Triple(snapshotMirrorUrl, SNAPSHOT_TIMEOUT_MS, "Pages"),
-            Triple(snapshotUrl, SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
-        )
-        for ((url, timeoutMs, route) in sources) {
-            if (url.isBlank()) continue
-            val text = runCatching {
-                withTimeoutOrNull(timeoutMs) {
-                    val response = client.get(url)
-                    if (response.status.isSuccess()) response.bodyAsText() else null
-                }
-            }.getOrNull() ?: continue
-            val rows = parsePlans(text)
-            // 解析出一个空表多半是文件被写坏了：那也算没读到，接着试下一个源。
-            if (rows.isEmpty()) continue
-            LogUtils.i(LogUtils.ROUTE_TAG, "方案快照 · $route（${rows.size} 条）")
-            snapshotCache = rows
-            snapshotCachedAt = currentTimeMillis()
-            snapshotFailedAt = 0L
-            // 同时落盘：下次断网时读的就是这一份（比 APK 内置那份新）。
-            // 失败吞掉 —— 存不进去不该让这次成功的读取变成失败。
-            runCatching { persistSnapshot?.invoke(rows) }
-            return rows
-        }
-        // 两张网都断了（没网、Pages 被墙、raw 超时）→ 先用**上次联网时落盘的那一份**。
-        //
-        // 2026-11-26 加：前两个源都在网络上，一个断网的人（或者一个只开了内网的人）会得到
-        // 空列表，而方案列表现在是 [plansAll] / [plansFor] 的**首选**来源 —— 空列表直接等于
-        // 「社区是空的」，那是在说假话。
-        //
-        // 顺序是「磁盘 → APK 内置」而不是反过来：磁盘那份是这个手机上**最近一次**看到的社区，
-        // 内置那份是**打包那天**的。只有在从来没联网成功过（磁盘是空的）时才退回内置。
-        snapshotFailedAt = currentTimeMillis()
-        val persisted = runCatching { loadPersisted?.invoke() }.getOrNull().orEmpty()
-        if (persisted.isNotEmpty()) {
-            LogUtils.w(LogUtils.ROUTE_TAG, "方案快照 · 图床/Pages/raw 都不通 → 磁盘那份（${persisted.size} 条）")
-            snapshotCache = persisted
-            return persisted
-        }
-        LogUtils.w(LogUtils.ROUTE_TAG, "方案快照 · 网络三条都不通、磁盘也没有 → 随包内置")
-        return bundledSnapshot()
     }
 
     /**
@@ -2338,30 +2393,62 @@ class PlanRepository(
         suggestionCache?.let {
             if (currentTimeMillis() - suggestionCachedAt < SNAPSHOT_CACHE_TTL_MS) return it
         }
-        val sources = listOf(
-            Triple(suggestionBedUrl, SNAPSHOT_BED_TIMEOUT_MS, "图床"),
-            Triple(suggestionMirrorUrl, SNAPSHOT_TIMEOUT_MS, "Pages"),
-            Triple(suggestionUrl, SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
-        )
-        for ((url, timeoutMs, route) in sources) {
-            if (url.isBlank()) continue
-            val text = runCatching {
-                withTimeoutOrNull(timeoutMs) {
-                    val response = client.get(url)
-                    if (response.status.isSuccess()) response.bodyAsText() else null
+        return suggestionsSnapshotLock.withLock {
+            suggestionCache?.let {
+                if (currentTimeMillis() - suggestionCachedAt < SNAPSHOT_CACHE_TTL_MS) return@withLock it
+            }
+            // 刚失败过：60 秒内不再三源全试（推荐页是轮询热路径，断网时每轮都要等满 36 秒）。
+            if (suggestionFailedAt != 0L &&
+                currentTimeMillis() - suggestionFailedAt < SNAPSHOT_RETRY_BACKOFF_MS
+            ) {
+                return@withLock bundledSuggestions()
+            }
+            val sources = listOf(
+                Triple(suggestionBedUrl, SNAPSHOT_BED_TIMEOUT_MS, "图床"),
+                Triple(suggestionMirrorUrl, SNAPSHOT_TIMEOUT_MS, "Pages"),
+                Triple(suggestionUrl, SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
+            )
+            // 失败原因会拼进最后那条 WARNING（见 LogUtils.ROUTE_TAG）。
+            val failures = mutableListOf<String>()
+            for ((url, timeoutMs, route) in sources) {
+                if (url.isBlank()) continue
+                val text = runCatching {
+                    withTimeoutOrNull(timeoutMs) {
+                        val response = client.get(url)
+                        if (response.status.isSuccess()) {
+                            response.bodyAsText()
+                        } else {
+                            failures += "$route=HTTP ${response.status.value}"
+                            null
+                        }
+                    }
+                }.getOrNull()
+                if (text == null) {
+                    if (failures.none { it.startsWith("$route=") }) failures += "$route=超时或连不上"
+                    continue
                 }
-            }.getOrNull() ?: continue
-            val rows = runCatching {
-                json.parseToJsonElement(text).jsonArray.map(::parseSuggestedApp)
-            }.getOrDefault(emptyList())
-            if (rows.isEmpty()) continue
-            LogUtils.i(LogUtils.ROUTE_TAG, "推荐快照 · $route（${rows.size} 条）")
-            suggestionCache = rows
-            suggestionCachedAt = currentTimeMillis()
-            return rows
+                val rows = runCatching {
+                    json.parseToJsonElement(text).jsonArray.map(::parseSuggestedApp)
+                }.getOrDefault(emptyList())
+                if (rows.isEmpty()) {
+                    failures += "$route=内容为空"
+                    continue
+                }
+                LogUtils.i(LogUtils.ROUTE_TAG, "推荐快照 · $route（${rows.size} 条）")
+                suggestionCache = rows
+                suggestionCachedAt = currentTimeMillis()
+                suggestionFailedAt = 0L
+                return@withLock rows
+            }
+            // 网络不通 → 随包那份（装机那天的社区）。
+            suggestionFailedAt = currentTimeMillis()
+            LogUtils.w(LogUtils.ROUTE_TAG, "推荐快照 · ${routeFailures(failures)} → 随包内置")
+            bundledSuggestions()
         }
-        // 网络不通 → 随包那份（装机那天的社区）。
-        LogUtils.w(LogUtils.ROUTE_TAG, "推荐快照 · 图床/Pages/raw 都不通 → 随包内置")
+    }
+
+    /** 随包那份推荐条目；读不出来就是 null（调用方拿不到内容，接着走 rpc）。 */
+    private suspend fun bundledSuggestions(): List<SuggestedApp>? {
         val bundled = runCatching {
             json.parseToJsonElement(
                 Res.readBytes(BUNDLED_SUGGESTIONS_PATH).decodeToString(),
