@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 7,
-  "updated": "2026-12-01",
+  "version": 8,
+  "updated": "2026-12-02",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -37,6 +37,24 @@
       "notes": {
         "zh": "com.android.appsearch.aiseal.config：不知道有什么用，但是可以卸载，而且不卡米！（REDMI K80 Pro · HyperOS 4.0.3 · Android 17；社区上报 by #17253）",
         "en": "com.android.appsearch.aiseal.config：不知道有什么用，但是可以卸载，而且不卡米！（REDMI K80 Pro · HyperOS 4.0.3 · Android 17；社区上报 by #17253）"
+      }
+    },
+    "com.xiaomi.minigame": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "小游戏服务：没有背屏的直接卸载就行（Xiaomi 17 · HyperOS 4.0.6 · Android 17；社区上报 by 鼓捣热肠）",
+        "en": "小游戏服务：没有背屏的直接卸载就行（Xiaomi 17 · HyperOS 4.0.6 · Android 17；社区上报 by 鼓捣热肠）"
+      }
+    },
+    "com.hihonor.cipservice": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "通信 AI 助手：不知道是干嘛的（荣耀Magic8 Pro · MagicOS 11.0.0 · Android 17；社区上报 by #18472）",
+        "en": "通信 AI 助手：不知道是干嘛的（荣耀Magic8 Pro · MagicOS 11.0.0 · Android 17；社区上报 by #18472）"
       }
     }
   }
