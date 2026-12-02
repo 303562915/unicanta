@@ -2579,6 +2579,8 @@ fun ChatScreen(
         ForwardDialog(
             preview = when {
                 message.kind == "image" -> "图片"
+                message.kind == "share" -> "[分享卡片]"
+                message.kind == "card" -> "[名片]"
                 message.removed -> "该消息已撤回"
                 else -> message.body
             },
@@ -3170,6 +3172,8 @@ private fun ChatMessageListCard(
                     text = when {
                         message.removed -> "该消息已撤回"
                         message.kind == "image" -> "[图片]"
+                        message.kind == "share" -> "[分享卡片]"
+                        message.kind == "card" -> "[名片]"
                         message.body.isBlank() -> "[消息]"
                         else -> message.body
                     },

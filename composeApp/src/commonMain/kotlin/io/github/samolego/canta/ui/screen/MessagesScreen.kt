@@ -192,6 +192,7 @@ private fun previewOfCard(body: String, kind: String): String? {
             return when {
                 text("k") == "plan" -> "[方案]" + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
                 text("k") == "app" -> "[应用]" + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+                text("k") == "recommend" -> "[推荐]" + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
                 text("k") == "deletion" -> "[卸载记录]" + text("d").takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
                 text("o").isNotBlank() -> "[名片]" + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
                 else -> null
