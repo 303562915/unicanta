@@ -25138,7 +25138,7 @@
     "pkg": "com.android.privatespace",
     "small_batch": false,
     "uninstalls": 324,
-    "updated_at": "2026-12-02T16:48:54.767339+00:00",
+    "updated_at": "2026-12-02T16:56:12.288527+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26293,7 +26293,7 @@
     "pkg": "com.miui.greenguard",
     "small_batch": false,
     "uninstalls": 577,
-    "updated_at": "2026-12-02T16:13:46.193793+00:00",
+    "updated_at": "2026-12-02T16:56:12.288527+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26356,7 +26356,7 @@
     "pkg": "com.miui.misightservice",
     "small_batch": false,
     "uninstalls": 670,
-    "updated_at": "2026-12-02T16:13:46.193793+00:00",
+    "updated_at": "2026-12-02T16:56:12.288527+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27455,7 +27455,7 @@
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
     "uninstalls": 594,
-    "updated_at": "2026-12-02T16:48:54.767339+00:00",
+    "updated_at": "2026-12-02T16:56:12.288527+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27483,7 +27483,7 @@
     "pkg": "com.xiaomi.payment",
     "small_batch": false,
     "uninstalls": 583,
-    "updated_at": "2026-12-02T16:13:46.193793+00:00",
+    "updated_at": "2026-12-02T16:56:12.288527+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27546,7 +27546,7 @@
     "pkg": "com.xiaomi.type",
     "small_batch": true,
     "uninstalls": 288,
-    "updated_at": "2026-12-02T16:48:54.767339+00:00",
+    "updated_at": "2026-12-02T16:56:12.288527+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33695,7 +33695,7 @@
     "pkg": "com.android.privatespace",
     "small_batch": false,
     "uninstalls": 324,
-    "updated_at": "2026-12-02T16:48:54.767339+00:00",
+    "updated_at": "2026-12-02T16:56:12.288527+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34479,7 +34479,7 @@
     "pkg": "com.miui.greenguard",
     "small_batch": false,
     "uninstalls": 387,
-    "updated_at": "2026-12-02T16:13:46.193793+00:00",
+    "updated_at": "2026-12-02T16:56:12.288527+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34521,7 +34521,7 @@
     "pkg": "com.miui.misightservice",
     "small_batch": false,
     "uninstalls": 488,
-    "updated_at": "2026-12-02T16:13:46.193793+00:00",
+    "updated_at": "2026-12-02T16:56:12.288527+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35347,7 +35347,7 @@
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
     "uninstalls": 450,
-    "updated_at": "2026-12-02T16:48:54.767339+00:00",
+    "updated_at": "2026-12-02T16:56:12.288527+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35375,7 +35375,7 @@
     "pkg": "com.xiaomi.payment",
     "small_batch": false,
     "uninstalls": 390,
-    "updated_at": "2026-12-02T16:13:46.193793+00:00",
+    "updated_at": "2026-12-02T16:56:12.288527+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35424,7 +35424,7 @@
     "pkg": "com.xiaomi.type",
     "small_batch": true,
     "uninstalls": 288,
-    "updated_at": "2026-12-02T16:48:54.767339+00:00",
+    "updated_at": "2026-12-02T16:56:12.288527+00:00",
     "verdict": "BREAKS"
    },
    {
