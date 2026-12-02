@@ -2307,7 +2307,7 @@ private fun CantaNavigation(
                                     title = "我的卸载记录",
                                     note = record.counts,
                                 ) != null
-                                if (!ok) platform.showMessage("发送失败，检查网络后再试")
+                                platform.showMessage(if (ok) "已发送卸载记录" else "发送失败，检查网络后再试")
                                 ok
                             }
                         }
