@@ -1056,6 +1056,18 @@
   "target": "com.xiaomi.payment"
  },
  {
+  "author": "自由飞翔",
+  "author_id": "18976",
+  "body": "影响高德什么 具体破坏什么",
+  "created_at": "2026-12-02T16:34:04.751124+00:00",
+  "device_model": "OPPO A2 5G",
+  "id": 1084,
+  "kind": "app",
+  "parent_id": 756,
+  "system_name": "ColorOS 14.0.0",
+  "target": "com.oplus.metis"
+ },
+ {
   "author": "#10865",
   "author_id": "10865",
   "body": "不过我是澎湃 4 的红米 K70",
