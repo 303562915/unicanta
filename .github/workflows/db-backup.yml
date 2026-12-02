@@ -640,7 +640,7 @@ jobs:
       # 失败只记 warning：图床是镜像，仓库那份才是权威，不能因为镜像没传上就把备份变红。
       # 地址 / Token / 根目录从 ImageBed.kt 读，不在这里另抄一份。
       - name: 🪞 Mirror to the image bed
-        if: ${{ !inputs.dry_run && steps.content.outputs.changed == 'true' }}
+        if: ${{ !inputs.dry_run }}
         run: |
           set -uo pipefail
           SRC=composeApp/src/commonMain/kotlin/io/github/samolego/canta/data/imagebed/ImageBed.kt
@@ -654,6 +654,22 @@ jobs:
           LIVE_FOLDER="$ROOT_DIR/db"
           ARCHIVE_FOLDER="$ROOT_DIR/db/archive"
           FAILED=0
+
+          # 什么时候才真传：
+          #   * 内容变了 → 传（这一轮就是新的）；
+          #   * 内容没变，但**图床上那份不在**（404）→ 也传。第一份、以及图床那份被删/传坏的
+          #     情况靠这条补上；这一步不挂在 `changed` 上，否则那种状态永远等不到上一版。
+          #   * 内容没变、图床上也有 → 只花一次探测，退出。
+          # 探测本身很便宜（一次 GET 空响应），而上传一份快照 ~1.5 MB；外部 cron 现在很频繁，
+          # 不能每轮都全量重传。
+          PROBE_CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
+            "$BASE_URL/file/$LIVE_FOLDER/plans.json" || echo 000)
+          if [ "$PROBE_CODE" != "200" ] && [ "${{ steps.content.outputs.changed }}" != "true" ]; then
+            echo "图床上还没有这一份（HTTP $PROBE_CODE），补传这次。"
+          elif [ "${{ steps.content.outputs.changed }}" != "true" ]; then
+            echo "内容未变且图床上已有这份，跳过镜像。"
+            exit 0
+          fi
 
           # upload <本地文件> <文件名> <MIME> <目录>：传完回读比对 sha256，对不上按失败算。
           upload() {
