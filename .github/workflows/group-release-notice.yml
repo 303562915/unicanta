@@ -62,7 +62,7 @@ jobs:
     steps:
       # 公告里要有「这次更新了什么」：提交历史是这句话唯一的来源。
       - name: ⬇️ Checkout (for the change list)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 

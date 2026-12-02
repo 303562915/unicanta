@@ -57,7 +57,7 @@ jobs:
       # 发版通知要带「这次更新了什么」，那句话只能从提交历史里来；日报没有这一步。
       - name: ⬇️ Checkout (only for a release notice)
         if: inputs.release_kind == 'development' || inputs.release_kind == 'stable'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
