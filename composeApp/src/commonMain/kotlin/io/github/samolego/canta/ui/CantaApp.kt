@@ -1574,6 +1574,8 @@ private fun CantaNavigation(
                     repository = communityRepository,
                     owner = deletionIdentity.owner,
                     token = deletionIdentity.token,
+                    // 同步时把机型一起传：别人点进这份记录，标记才是按这台机的规则算的。
+                    deviceProfile = { deps.handler.deviceProfile() },
                     onNavigateBack = { navController.navigateUp() },
                     // 恢复走「未安装 / 冻结」页那同一条路：一个包装回来是 REINSTALL，冻回去的启用是 ENABLE。
                     onRestore = { packageName, kind ->

@@ -298,9 +298,52 @@ data class DeletionRecord(
     val frozen: List<String> = emptyList(),
     val isPublic: Boolean = false,
     val updatedAt: String = "",
+    /**
+     * 这份名单是哪台手机同步上来的：`brand` / `rom` / `romVersion` / `model`（零售编号）/
+     * `codename`（机型代号）。全空表示旧客户端同步的、后端还没有这几列——那时没法算机型专属规则。
+     */
+    val brand: String = "",
+    val rom: String = "",
+    val romVersion: Int? = null,
+    val model: String = "",
+    val codename: String = "",
 ) {
     val total: Int get() = uninstall.size + frozen.size
     val counts: String get() = "卸载 ${uninstall.size} · 冻结 ${frozen.size}"
+
+    /**
+     * 「23127PN0CC · HyperOS 16」这样一行，给详情页说明"这份名单来自哪台手机"。型号优先用
+     * [model]（零售编号），没有就退机型代号；ROM 名由 [romLabelOf] 拼。设备信息全空时是空串。
+     */
+    val deviceLabel: String
+        get() {
+            val phone = model.ifBlank { codename }
+            // rom 为空时 romLabelOf 会回一句「Android」，那是猜测不是记录，所以只在真有 ROM 时才拼。
+            val system = if (rom.isBlank()) "" else romLabelOf(rom, romVersion ?: 0, "")
+            return listOf(phone, system).filter { it.isNotBlank() }.joinToString(" · ")
+        }
+
+    /**
+     * 拿这份名单的来源设备当 [DeviceProfile]，给安全规则算标记用。
+     *
+     * 只填规则真正看的三样（[DeviceProfile.brand] / [DeviceProfile.rom] /
+     * [DeviceProfile.romVersion] / [DeviceProfile.device]），其余留空：那些是「本机」才有的东西
+     * （指纹、构建号），别人的名单里没有，也不该编一个出来。设备信息全空时返回 null——
+     * 老记录照旧只命中全机型规则，不能假装它是某台机。
+     */
+    fun deviceProfile(): DeviceProfile? {
+        if (brand.isBlank() && rom.isBlank() && codename.isBlank()) return null
+        return DeviceProfile(
+            brand = brand,
+            model = model,
+            device = codename,
+            sdk = 0,
+            release = "",
+            rom = rom,
+            romVersion = romVersion ?: 0,
+            fingerprint = "",
+        )
+    }
 }
 
 /** Id of the local "test upload" row: never a server id, so it can be told apart. */
@@ -1396,6 +1439,8 @@ class PlanRepository(
         uninstall: List<String>,
         frozen: List<String>,
         isPublic: Boolean,
+        /** 这台手机是谁：别人点进这份记录时要按机型算安全标记，所以跟着名单一起传上去。 */
+        profile: DeviceProfile? = null,
     ): Boolean {
         if (owner.isEmpty() || token.isEmpty()) return false
         val body = buildJsonObject {
@@ -1404,6 +1449,14 @@ class PlanRepository(
             putJsonArray("p_uninstall") { uninstall.forEach { add(it) } }
             putJsonArray("p_frozen") { frozen.forEach { add(it) } }
             put("p_is_public", isPublic)
+            // 老后端不认识这几个参数会直接 400，所以只在拿得到设备信息时才塞进去。
+            if (profile != null) {
+                put("p_brand", profile.brand)
+                put("p_rom", profile.rom)
+                put("p_rom_version", profile.romVersion)
+                put("p_model", profile.model)
+                put("p_codename", profile.device)
+            }
         }.toString()
         return rpc("deletion_sync", body)
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
@@ -1429,6 +1482,12 @@ class PlanRepository(
                 frozen = (o["frozen"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
                 isPublic = o["is_public"]?.jsonPrimitive?.booleanOrNull ?: false,
                 updatedAt = o["updated_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                brand = o["brand"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                rom = o["rom"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                // 旧记录这一列是 null，`intOrNull` 也就给 null，正好表示「不知道是哪台机」。
+                romVersion = o["rom_version"]?.jsonPrimitive?.intOrNull,
+                model = o["model"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                codename = o["codename"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             )
         }.getOrNull()
     }

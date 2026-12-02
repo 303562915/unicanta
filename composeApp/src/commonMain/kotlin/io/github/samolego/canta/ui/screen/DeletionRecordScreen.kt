@@ -80,7 +80,11 @@ fun DeletionRecordScreen(
                 }
                 else -> {
                     val r = record!!
-                    val verdicts = rules?.verdicts(r.uninstall + r.frozen, null).orEmpty()
+                    // 按**这份名单的来源设备**算标记，不是按本机：别人的 ColorOS 记录里全是
+                    // `com.oplus.*`，用它自己的 ROM 才命中得了 ROM 级规则；拿本机（可能是小米）
+                    // 去套只会全落「未知」。老记录没有设备列，这里退成 null = 只认全机型规则。
+                    val sourceProfile = r.deviceProfile()
+                    val verdicts = rules?.verdicts(r.uninstall + r.frozen, sourceProfile).orEmpty()
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
@@ -99,6 +103,28 @@ fun DeletionRecordScreen(
                                     color = scheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 2.dp),
                                 )
+                                // 哪台手机同步上来的：标记是按这台机的规则算的，写出来才说得通。
+                                r.deviceLabel.takeIf { it.isNotBlank() }?.let { label ->
+                                    Text(
+                                        text = "来自 $label",
+                                        fontSize = 11.sp,
+                                        color = scheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                    )
+                                }
+                                // 规则只覆盖几十个常见包，别人的名单里大多数包根本没有规则。那种情况下
+                                // 每行都挂一个「未知」等于一屏灰字、什么也没说，所以整份都没有命中时，
+                                // 改成这里说一句，行内不再画标记。
+                                if (verdicts.isEmpty()) {
+                                    Text(
+                                        text = "这份名单里的包还没有安全规则数据，所以不标「可卸 / 有代价」；" +
+                                            "灰字不是「危险」，只是「没查过」。",
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp,
+                                        color = scheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 4.dp),
+                                    )
+                                }
                             }
                         }
                         if (r.uninstall.isNotEmpty()) {
@@ -192,18 +218,18 @@ private fun DeletionPackageRow(
             }
         }
         Spacer(Modifier.width(8.dp))
-        DeletionChip(verdict)
+        // 没有规则就不画标记：一整列「未知」既占地方又会被读成「危险」。
+        verdict?.let { DeletionChip(it) }
     }
 }
 
 @Composable
-private fun DeletionChip(verdict: SafetyVerdict?) {
+private fun DeletionChip(verdict: SafetyVerdict) {
     val colors = MaterialTheme.colorScheme
-    val (label, color) = when (verdict?.status) {
+    val (label, color) = when (verdict.status) {
         SafetyStatus.CRITICAL -> "禁区" to colors.error
         SafetyStatus.RISKY -> "有代价" to colors.tertiary
         SafetyStatus.SAFE -> "可卸" to colors.primary
-        null -> "未知" to colors.outline
     }
     Text(
         text = label,

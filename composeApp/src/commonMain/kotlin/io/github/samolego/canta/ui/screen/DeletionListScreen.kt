@@ -61,6 +61,7 @@ import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.dialog.RestoreExportDialog
+import io.github.samolego.canta.util.DeviceProfile
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -100,6 +101,11 @@ fun DeletionListScreen(
     owner: String = "",
     /** 身份证号对应的凭据；空串时后端拒绝写，开关点下去会提示失败。 */
     token: String = "",
+    /**
+     * 这台手机是谁（机型 / ROM / 版本）。同步时一起传上去，别人点进这份记录才按**这台机**的
+     * 规则算安全标记；拿不到就照旧只算全机型规则。
+     */
+    deviceProfile: suspend () -> DeviceProfile? = { null },
 ) {
     val backups by deletionList.backups.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -143,6 +149,8 @@ fun DeletionListScreen(
                 uninstall = snapshot.uninstall.map { it.packageName },
                 frozen = snapshot.frozen.map { it.packageName },
                 isPublic = enabled,
+                // 设备信息失败不影响同步本身：拿不到就只传名单（老行为）。
+                profile = runCatching { deviceProfile() }.getOrNull(),
             ) == true
             if (ok) {
                 synced = enabled
