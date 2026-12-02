@@ -112,7 +112,7 @@
     "pkg": "com.android.carrierdefaultapp",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-11-29T19:28:12.305645+00:00",
+    "updated_at": "2026-12-02T08:49:18.733693+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -272,9 +272,9 @@
    {
     "pkg": "com.android.managedprovisioning",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-01T10:30:17.680943+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T08:49:47.276447+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.android.microdroid.empty_payload",
@@ -1701,7 +1701,7 @@
     "pkg": "com.oplus.engineermode",
     "small_batch": false,
     "uninstalls": 31,
-    "updated_at": "2026-12-02T08:43:43.598063+00:00",
+    "updated_at": "2026-12-02T08:48:43.961926+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -1750,7 +1750,7 @@
     "pkg": "com.oplus.gleanerservice",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T08:46:23.688804+00:00",
+    "updated_at": "2026-12-02T08:49:47.276447+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -1988,7 +1988,7 @@
     "pkg": "com.oplus.ovoicemanager",
     "small_batch": false,
     "uninstalls": 19,
-    "updated_at": "2026-12-02T08:44:27.079891+00:00",
+    "updated_at": "2026-12-02T08:48:43.961926+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6006,7 +6006,7 @@
     "pkg": "com.android.carrierdefaultapp",
     "small_batch": false,
     "uninstalls": 1,
-    "updated_at": "2026-11-29T19:28:12.305645+00:00",
+    "updated_at": "2026-12-02T08:49:18.733693+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -6134,6 +6134,13 @@
     "uninstalls": 5,
     "updated_at": "2026-12-02T08:26:00.74594+00:00",
     "verdict": "UNCLEAR"
+   },
+   {
+    "pkg": "com.android.managedprovisioning",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-02T08:49:47.276447+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.microdroid.empty_payload",
@@ -7063,8 +7070,8 @@
     "pkg": "com.oplus.engineermode",
     "small_batch": true,
     "uninstalls": 11,
-    "updated_at": "2026-12-02T08:43:43.598063+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-02T08:48:43.961926+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.engineernetwork",
@@ -7105,7 +7112,7 @@
     "pkg": "com.oplus.gleanerservice",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-02T08:46:23.688804+00:00",
+    "updated_at": "2026-12-02T08:49:47.276447+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7280,8 +7287,8 @@
     "pkg": "com.oplus.ovoicemanager",
     "small_batch": true,
     "uninstalls": 8,
-    "updated_at": "2026-12-02T08:44:27.079891+00:00",
-    "verdict": "SAFE"
+    "updated_at": "2026-12-02T08:48:43.961926+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.ovoicemanager.wakeup",
@@ -26516,8 +26523,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 892,
-    "updated_at": "2026-12-02T08:25:08.231754+00:00",
+    "uninstalls": 893,
+    "updated_at": "2026-12-02T08:48:42.960497+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34541,8 +34548,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 629,
-    "updated_at": "2026-12-02T07:52:23.955425+00:00",
+    "uninstalls": 630,
+    "updated_at": "2026-12-02T08:48:42.960497+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -50534,9 +50541,9 @@
    },
    {
     "pkg": "com.android.externalstorage",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-26T23:41:24.22629+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-02T08:50:28.46888+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -55798,6 +55805,13 @@
     "uninstalls": 7,
     "updated_at": "2026-12-01T22:41:38.473775+00:00",
     "verdict": "BOOTLOOP"
+   },
+   {
+    "pkg": "com.android.externalstorage",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-02T08:50:28.46888+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.hotwordenrollment.okgoogle",
