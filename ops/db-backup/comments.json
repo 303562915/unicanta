@@ -1092,6 +1092,18 @@
   "target": "com.google.android.packageinstaller"
  },
  {
+  "author": "8964",
+  "author_id": "18860",
+  "body": "刚买的手机，用这个测试硬件各种功能是否正常，还是保留吧",
+  "created_at": "2026-12-02T16:50:29.474078+00:00",
+  "device_model": "Redmi Note 9",
+  "id": 1087,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MIUI 125",
+  "target": "com.miui.cit"
+ },
+ {
   "author": "#10865",
   "author_id": "10865",
   "body": "不过我是澎湃 4 的红米 K70",
