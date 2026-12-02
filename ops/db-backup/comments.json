@@ -936,6 +936,30 @@
   "target": "com.android.musicfx"
  },
  {
+  "author": "June",
+  "author_id": "16821",
+  "body": "会影响其他功能吗",
+  "created_at": "2026-12-02T10:47:50.504161+00:00",
+  "device_model": "Xiaomi 17",
+  "id": 1075,
+  "kind": "app",
+  "parent_id": 935,
+  "system_name": "HyperOS 3.0.319",
+  "target": "com.miui.securityadd"
+ },
+ {
+  "author": "June",
+  "author_id": "16821",
+  "body": "有其他影响什么功能吗",
+  "created_at": "2026-12-02T10:48:14.496933+00:00",
+  "device_model": "Xiaomi 17",
+  "id": 1076,
+  "kind": "app",
+  "parent_id": 373,
+  "system_name": "HyperOS 3.0.319",
+  "target": "com.miui.securityadd"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "我这正常，尽量查看本机的",
