@@ -588,6 +588,65 @@ class AndroidCantaPlatform(
         mediaOrNull { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }
     }
 
+    /**
+     * 把一张聊天图存进相册。
+     *
+     * Q 起写 `Pictures/UniCanta`，走 MediaStore 的 `RELATIVE_PATH` + `IS_PENDING`，**不需要任何
+     * 权限**；P 及更早没有 scoped storage，只能直接写公共 Pictures 目录（需要
+     * WRITE_EXTERNAL_STORAGE，见 manifest 里那条 `maxSdkVersion="28"`），没授权就回答 false。
+     *
+     * 失败一律回答 false、不抛异常：存不下来只该在按钮旁边出一句提示，不该把看图界面打断。
+     */
+    @Suppress("DEPRECATION") // WRITE_EXTERNAL_STORAGE / getExternalStoragePublicDirectory 只在 P 及更早的分支里用
+    override suspend fun saveChatImage(fileName: String, bytes: ByteArray): Boolean {
+        if (bytes.isEmpty()) return false
+        val name = fileName.trim().ifBlank { "chat-image.jpg" }
+        val mime = ImageBed.contentTypeOf(bytes)
+        return withContext(Dispatchers.IO) {
+            mediaOrNull {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                        put(MediaStore.Images.Media.MIME_TYPE, mime)
+                        put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/UniCanta")
+                        put(MediaStore.Images.Media.IS_PENDING, 1)
+                    }
+                    val uri = context.contentResolver
+                        .insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                        ?: return@mediaOrNull false
+                    val written = context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(bytes)
+                        true
+                    } ?: false
+                    if (!written) {
+                        // 半截的条目留在相册里是一张打不开的破图，删掉再报失败。
+                        runCatching { context.contentResolver.delete(uri, null, null) }
+                        return@mediaOrNull false
+                    }
+                    values.clear()
+                    values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                    context.contentResolver.update(uri, values, null, null)
+                    true
+                } else {
+                    if (ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        return@mediaOrNull false
+                    }
+                    val dir = File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                        "UniCanta",
+                    )
+                    if (!dir.isDirectory && !dir.mkdirs()) return@mediaOrNull false
+                    File(dir, name).writeBytes(bytes)
+                    true
+                }
+            } ?: false
+        }
+    }
+
     private inline fun <T> mediaOrNull(block: () -> T): T? = try {
         block()
     } catch (e: CancellationException) {

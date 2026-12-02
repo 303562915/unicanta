@@ -31,6 +31,9 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <!-- 全屏看图里的「下载」要写相册。Android 10 起走 MediaStore 的 scoped storage，不需要权限；
+         只有 Android 9 及更早要写公共目录，所以这条只在 maxSdk=28 上要（见 saveChatImage）。 -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- Android 13 起通知是运行时权限。不给的话新消息只在 app 里计数，通知栏什么也不弹；
          申请入口在设置的「消息通知」开关上（见 AndroidCantaPlatform.requestNotifyPermission）。 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

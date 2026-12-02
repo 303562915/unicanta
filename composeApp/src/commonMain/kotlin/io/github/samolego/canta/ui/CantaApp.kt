@@ -2344,6 +2344,7 @@ private fun CantaNavigation(
                     compressImage = { bytes -> platform.compressImage(bytes, ImageBed.MAX_BYTES) },
                     recentChatPhotos = { platform.recentChatPhotos() },
                     readChatPhoto = { id -> platform.readChatPhoto(id) },
+                    saveChatImage = { name, bytes -> platform.saveChatImage(name, bytes) },
                     // 草稿：进来时把这一条上次没发完的话填回去，改动由页面防抖后写回。
                     initialDraft = chatDrafts.firstOrNull { it.first == conversationId }?.second.orEmpty(),
                     onDraftPersist = { text -> settingsViewModel.saveChatDraft(conversationId, text) },

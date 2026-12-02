@@ -62,6 +62,36 @@ class DesktopCantaPlatform : AdbCantaPlatform(TAG) {
     }
 
     /**
+     * 桌面版的"保存到相册"：写进用户的 Downloads 文件夹，重名就加 `(1)`、`(2)`。
+     *
+     * 没有 Files 对话框是有意的——看图界面上点一下就该落地，再弹一次"选保存到哪"是多余的一步；
+     * 用户要换位置，从 Downloads 里再拖走就行。
+     */
+    override suspend fun saveChatImage(fileName: String, bytes: ByteArray): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                if (bytes.isEmpty()) return@withContext false
+                val home = File(System.getProperty("user.home"))
+                val downloads = File(home, "Downloads").let { if (it.isDirectory) it else home }
+                val wanted = fileName.trim().ifBlank { "chat-image.jpg" }
+                val stem = wanted.substringBeforeLast('.', wanted)
+                val ext = wanted.substringAfterLast('.', "").let { if (it.isBlank()) "jpg" else it }
+                var target = File(downloads, "$stem.$ext")
+                var index = 1
+                while (target.exists()) {
+                    target = File(downloads, "$stem($index).$ext")
+                    index++
+                    if (index > 999) return@withContext false
+                }
+                target.writeBytes(bytes)
+                true
+            } catch (e: Exception) {
+                LogUtils.e(TAG, "Could not save '$fileName' to the Downloads folder", e)
+                false
+            }
+        }
+
+    /**
      * 用 AWT 的文件对话框挑一个文本文件，读成字符串。
      *
      * 对话框必须在事件分发线程上开；关窗口（取消）就回答 null。

@@ -367,6 +367,16 @@ interface CantaPlatform {
     suspend fun readChatPhoto(id: String): ByteArray? = null
 
     /**
+     * 把一张聊天图存到用户能找到的地方：Android 是相册里的 `Pictures/UniCanta`，桌面是 Downloads
+     * 文件夹。返回 true 表示已经落地。
+     *
+     * [fileName] 只用于展示（相册里那一格叫什么），重名由系统自己加 `(1)` 之类，这里不负责去重。
+     * 没有相册、没有写权限的地方（网页版、Android 9 及更早）回答 false，调用方据此提示失败；
+     * 不抛异常——保存失败是"这一下没成"，不该把看图的界面打断。
+     */
+    suspend fun saveChatImage(fileName: String, bytes: ByteArray): Boolean = false
+
+    /**
      * 把一张图压到 [maxBytes] 以内；压不动就回答 null。平台没有解码能力时也回答 null。
      *
      * 聊天里发图**只有超过上限才走这里**：图床不限制大小，6MB 是我们自己的产品规则（见

@@ -268,6 +268,9 @@ internal object ChatImagePreviewCache {
 
     fun put(path: String, image: ImageBitmap) = putMemory(path, image)
 
+    /** 盘上那份原始字节：全屏看图的「下载」要把它交给系统相册，而不只是内存里那张位图。 */
+    fun bytesOf(path: String): ByteArray? = store?.read(path)
+
     /** 只落盘：下载回来的字节先存下，冷启动再解。 */
     fun persist(path: String, bytes: ByteArray) {
         if (path.isBlank() || bytes.isEmpty()) return
@@ -480,6 +483,13 @@ fun ChatScreen(
     pickImage: suspend () -> ByteArray? = { null },
     recentChatPhotos: suspend () -> List<RecentChatPhoto> = { emptyList() },
     readChatPhoto: suspend (String) -> ByteArray? = { null },
+    /**
+     * 全屏看图时点「下载」：把这张图的原始字节交给平台（Android 存相册、桌面存 Downloads），
+     * 返回 true 表示存下来了。
+     *
+     * 默认值是"存不了"，所以桌面/网页这些没接上的地方，按钮点了会老实说一句失败，而不是假装存了。
+     */
+    saveChatImage: suspend (String, ByteArray) -> Boolean = { _, _ -> false },
     /**
      * 把一张图压到 6MB（[ImageBed.MAX_BYTES]）以内：由上层接平台能力
      * （`{ platform.compressImage(it, ImageBed.MAX_BYTES) }`），压不动就回答 null。
@@ -2465,6 +2475,7 @@ fun ChatScreen(
             initialPath = path,
             cache = decodedImages,
             onDismiss = { viewingImage = null },
+            onSaveImage = saveChatImage,
         )
     }
 
@@ -4240,6 +4251,9 @@ private fun ChatImageBody(
  *
  * 缩回 1f（或更小被夹回 1f）时把位移清零：图小于画面时还留着位移，会歪在一边像没居中。
  *
+ * 右上角一排是「下载 + ×」：下载把当前这一页的原始字节交给平台（λ [onSaveImage]），存在哪儿
+ * 由平台决定（Android 相册、桌面 Downloads），存的过程中按钮自己转圈，结果用底部一句话回。
+ *
  * [cache] 和气泡共用：气泡刚解好的那张直接拿来画，点开是立刻的，不再下一次网络。
  */
 @Composable
@@ -4251,6 +4265,8 @@ private fun ChatImageViewer(
     initialPath: String,
     cache: MutableMap<String, ImageBitmap>,
     onDismiss: () -> Unit,
+    /** 「下载」：把当前这张图的原始字节交给平台存下来（Android 相册 / 桌面 Downloads），返回是否成功。 */
+    onSaveImage: suspend (fileName: String, bytes: ByteArray) -> Boolean = { _, _ -> false },
 ) {
     val initialIndex = remember(initialPath, paths) {
         paths.indexOf(initialPath).takeIf { it >= 0 } ?: 0
@@ -4263,6 +4279,17 @@ private fun ChatImageViewer(
     var zoom by remember { mutableStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     var failed by remember { mutableStateOf(false) }
+
+    val scope = rememberCoroutineScope()
+    // 「下载」那一格的状态：转圈（正在存）和一句结果（存完 2.5 秒自己消失）。
+    var saving by remember { mutableStateOf(false) }
+    var saveHint by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(saveHint) {
+        if (saveHint != null) {
+            delay(2_500)
+            saveHint = null
+        }
+    }
 
     suspend fun load(path: String) {
         if (cache[path] != null || ChatImagePreviewCache.get(path) != null) {
@@ -4389,19 +4416,73 @@ private fun ChatImageViewer(
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
-            // 右上角的 ×：点图本身也能关，但放一个明确的出口，免得有人不敢点。
-            Box(
+            // 右上角一排：下载 + ×。点图本身也能关，但放一个明确的出口，免得有人不敢点；
+            // 下载放在它左边，是"看到想留的图，手不用离开右上角"的位置。
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(12.dp)
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable(onClick = onDismiss),
-                contentAlignment = Alignment.Center,
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                FlGlyphIcon(glyph = FlGlyphs.close, size = 18.dp, tint = Color.White)
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable(enabled = !saving) {
+                            val path = paths.getOrNull(pagerState.currentPage) ?: return@clickable
+                            scope.launch {
+                                saving = true
+                                saveHint = null
+                                // 优先用盘上那份原始字节（本机之前下载/发出去的那一张），没有就现拉一次。
+                                // bytesOf 会读盘，别放在主线程上。
+                                val bytes = withContext(Dispatchers.IO) {
+                                    ChatImagePreviewCache.bytesOf(path) ?: repository.downloadChatImage(path)
+                                }
+                                val ok = bytes != null &&
+                                    onSaveImage(path.substringAfterLast('/'), bytes)
+                                saveHint = if (ok) "已保存" else "保存失败"
+                                saving = false
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (saving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        FlGlyphIcon(glyph = FlGlyphs.cloudDownload, size = 18.dp, tint = Color.White)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FlGlyphIcon(glyph = FlGlyphs.close, size = 18.dp, tint = Color.White)
+                }
+            }
+            // 存完的那一句：只在右上角按钮旁边说，不要把整屏盖住。
+            saveHint?.let { hint ->
+                Text(
+                    text = hint,
+                    fontSize = 12.sp,
+                    color = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(bottom = 56.dp)
+                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
             }
         }
     }
