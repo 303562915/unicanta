@@ -137,6 +137,7 @@ import io.github.samolego.canta.generated.resources.recommend_apk_channel_stable
 import io.github.samolego.canta.generated.resources.recommend_apk_version_assets
 import io.github.samolego.canta.generated.resources.recommend_apk_version_prerelease
 import io.github.samolego.canta.generated.resources.recommend_apk_version_stable
+import io.github.samolego.canta.generated.resources.recommend_apk_versions_history
 import io.github.samolego.canta.generated.resources.recommend_apk_versions_title
 import io.github.samolego.canta.generated.resources.recommend_by
 import io.github.samolego.canta.generated.resources.recommend_close
@@ -1533,11 +1534,63 @@ private fun RecommendApkBox(
         }
     }
 
-    // 「开源的就直接在下面列出开发版 / 稳定版」：进页面就替人查一次版本列表，不必先点一下
-    // 「下载并安装」。只在有后端、还没查过（[ApkSlot.flow] 是 Idle）时做一次——状态存在页面那一层，
-    // 滚到评论区再滚回来不会重查；网断了就是那一句失败，点按钮可以重来。
-    LaunchedEffect(entry.url, repository) {
-        if (repository != null && githubProjectUrl(entry.url) != null && apk.flow is ApkFlow.Idle) start()
+    /**
+     * 「下载」按钮那一下：不弹版本列表，直接拿最新稳定版、自动挑本机适配的包，下完就装。
+     *
+     * 这是"点一下就装"的主路径——小白不知道什么是版本、什么是架构，也不该知道，他们只想要
+     * 这个应用的最新版。想挑旧版 / 换架构的人才去点下面的「历史版本」（走 [start] 那份列表流程）。
+     *
+     * 数据走 [PlanRepository.githubApk]（`/releases/latest`，只回最新正式版），不是 [githubReleases]
+     * 那份 20 条的列表：一次只挑一个包，额度也省一半。
+     */
+    val quickDownload: () -> Unit = quick@{
+        if (busy) return@quick
+        val repo = repository
+        if (repo == null) {
+            apk.flow = ApkFlow.Failed("社区后端没连上，这个仓库的 APK 查不了。")
+            return@quick
+        }
+        // 上一轮留下的说法 / 判定 / 缓存说的都是别的版本：这一轮从干净的开始。
+        apk.sameVersionNotice = null
+        apk.foundAbi = ""
+        apk.plan = null
+        apk.cachedPath = null
+        apk.showAllAssets = false
+        apk.flow = ApkFlow.Looking
+        apk.scope.launch {
+            val found = repo.githubApk(entry.url, ApkChannel.STABLE, platform.supportedAbis())
+            if (found == null) {
+                apk.flow = ApkFlow.Failed(repo.lastError ?: noneLabel)
+                return@launch
+            }
+            // 挑中的那个就是本机优先的第一条（见 [GithubApk.assets]）：架构 / 大小 / 地址都齐了。
+            apk.foundAbi = found.abi
+            apk.latest = found.tag
+            // 上次下过同名包就直接装，不重下 30 MB。
+            val cached = platform.cachedApkPath(apkFileName(found.tag, found.assetName, found.downloadUrl))
+            apk.cachedPath = cached
+            apk.flow = if (cached != null) {
+                ApkFlow.Installing(
+                    stageLabel = stageLabels[InstallStage.PREPARING] ?: InstallStage.PREPARING.name,
+                    percent = null,
+                    overall = overallProgress(InstallStage.PREPARING, null),
+                )
+            } else {
+                ApkFlow.Downloading(
+                    percent = null,
+                    received = 0L,
+                    total = found.size,
+                    speedBytesPerSecond = 0.0,
+                )
+            }
+            downloadAndInstall(
+                tag = found.tag,
+                assetName = found.assetName,
+                downloadUrl = found.downloadUrl,
+                abi = found.abi,
+                cachedPath = cached,
+            )
+        }
     }
 
     /**
@@ -1827,8 +1880,8 @@ private fun RecommendApkBox(
 
         Button(
             // 一个按钮两件事：版本列表摊开时（[ApkFlow.VersionPick]）按它是"下载 / 装我选中的那一版
-            // 那一条"，其余时候按它是"去查版本列表 / 再查一次"。
-            onClick = { if (apk.flow is ApkFlow.VersionPick) confirm() else start() },
+            // 那一条"，其余时候按它是"直接下最新稳定版"（[quickDownload]，不弹列表）。
+            onClick = { if (apk.flow is ApkFlow.VersionPick) confirm() else quickDownload() },
             enabled = !busy,
             modifier = Modifier.padding(top = 8.dp),
         ) {
@@ -1857,6 +1910,22 @@ private fun RecommendApkBox(
                 },
                 modifier = Modifier.padding(start = 8.dp),
             )
+        }
+
+        // 「历史版本」：想挑旧版 / 换架构的人才点它。主路径（[quickDownload]）不经过这里，小白
+        // 不点它，页面上就只有"下载 → 进度 → 打开"。
+        if (apk.flow !is ApkFlow.VersionPick) {
+            TextButton(
+                onClick = start,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                modifier = Modifier.padding(top = 2.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.recommend_apk_versions_history),
+                    fontSize = 12.sp,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
         }
 
         // 命中缓存时按钮下面补一句：为什么这次不用等下 30 MB。只在选择态说——一按下去就进

@@ -655,6 +655,7 @@
     <string name="recommend_apk_asset_selected">将下载 %1$s 包</string>
     <string name="recommend_apk_show_all_assets">显示全部 %1$d 个资源</string>
     <string name="recommend_apk_hide_all_assets">收起</string>
+    <string name="recommend_apk_versions_history">历史版本</string>
     <string name="recommend_apk_versions_title">版本</string>
     <string name="recommend_apk_channel_stable">稳定版</string>
     <string name="recommend_apk_channel_dev">开发版</string>

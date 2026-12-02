@@ -718,6 +718,7 @@
     <string name="recommend_apk_asset_selected">will download the %1$s build</string>
     <string name="recommend_apk_show_all_assets">Show all %1$d assets</string>
     <string name="recommend_apk_hide_all_assets">Show less</string>
+    <string name="recommend_apk_versions_history">Version history</string>
     <string name="recommend_apk_versions_title">Versions</string>
     <string name="recommend_apk_channel_stable">Stable</string>
     <string name="recommend_apk_channel_dev">Dev</string>
