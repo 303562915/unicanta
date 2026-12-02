@@ -134,6 +134,16 @@ private val AUTHOR_TAG = Color(0xFFFE2C55)
 private val LIKE_RED = Color(0xFFFE2C55)
 
 /**
+ * 评论者自己在这个包上的那一票：红「删」、绿「未删」。
+ *
+ * 红绿在这里不是主题色而是判断本身：评论里说「可以删」不要成本，票是他亲手按下的那一下。
+ * 两个色都按深色/浅色主题各自保持同一个色相，理由与「作者」那枚红章一致——它们标的是结论，
+ * 不是页面的表面色。
+ */
+private val VOTE_REMOVED = Color(0xFFE5484D)
+private val VOTE_KEPT = Color(0xFF2FA45B)
+
+/**
  * 评论那颗心点赞时的礼花画幅。方案卡上是 170～190dp，这里只有 120dp：
  * 评论区一行才三十来像素高，画幅再大就不是「这一条被赞了」，而是把上下两条一起盖住了。
  */
@@ -636,6 +646,30 @@ fun NameTag(label: String, container: Color, content: Color, modifier: Modifier 
 }
 
 /**
+ * 评论者自己对这个包的那一票，摆在名字后面：红「删」、绿「未删」、灰「不知道」。
+ *
+ * 为什么摆在这儿：它说的是"这个人对这个包怎么投的"，与「作者」「我」是同一类贴在名字旁边的
+ * 一句话，而不是这条评论的正文；正文里那句"可以删"和这一票是不是一回事，读的人一眼就该看出来。
+ * 没投过（[PlanComment.voterVote] 为空串）就什么都不画——一个空标签比不画更吵。
+ */
+@Composable
+private fun VerdictTag(vote: String) {
+    val colors = MaterialTheme.colorScheme
+    val (label, container) = when (vote) {
+        "yes" -> "删" to VOTE_REMOVED
+        "no" -> "未删" to VOTE_KEPT
+        "unknown" -> "不知道" to colors.surfaceVariant
+        else -> return
+    }
+    Spacer(Modifier.width(4.dp))
+    NameTag(
+        label = label,
+        container = container,
+        content = if (vote == "unknown") colors.onSurfaceVariant else Color.White,
+    )
+}
+
+/**
  * One comment, laid out the way a short-video comment list lays one out: a round avatar on the left,
  * the name in small grey type with the phone it was written on, the comment underneath, then one
  * quiet line with how long ago it landed and "回复".
@@ -763,6 +797,9 @@ fun CommentRow(
                     Spacer(Modifier.width(4.dp))
                     NameTag(label = "我", container = colors.primary, content = colors.onPrimary)
                 }
+                // 这个人自己在这个包上投的哪一票（只在应用页有）：评论说「可以删」是一句话，
+                // 名字后面这枚章才是他真按下去的那一下。
+                VerdictTag(comment.voterVote)
                 // The phone it was written on, right after the name: a comment about removing an app
                 // is only as useful as the model and system it is about.
                 if (comment.deviceLabel.isNotEmpty()) {

@@ -441,6 +441,14 @@ data class PlanComment(
     val deviceModel: String = "",
     /** Its system, the way the ROM line reads ("HyperOS 2"); the API level is not shown at all. */
     val systemName: String = "",
+    /**
+     * 写这条评论的人**自己**对这个包投的哪一票（只在应用页有）：`yes` / `no` / `unknown`；
+     * 他没投过、或者这不是应用页的评论，就是空串。
+     *
+     * 有它的原因：评论里写「可以删」太容易，而票是他自己按下的那一下。页面把这一票摆在名字旁边，
+     * 读的人就不必再猜「他真试过，还是随口一说」。
+     */
+    val voterVote: String = "",
 ) {
     /** "Redmi K70 · HyperOS 2", or "" when the writer's device is unknown. */
     val deviceLabel: String
@@ -1920,6 +1928,8 @@ class PlanRepository(
                 liked = o["liked"]?.jsonPrimitive?.booleanOrNull == true,
                 deviceModel = o["device_model"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 systemName = o["system_name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                // 后端比客户端旧的部署没有这一列：空串 = 没有这一格，行照常画。
+                voterVote = o["voter_vote"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             )
         }
     }.getOrElse { emptyList() }

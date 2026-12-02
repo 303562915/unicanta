@@ -1050,7 +1050,22 @@ fun AppDetailScreen(
                     )
                 }
             }
-            item { SectionHeading("评论 · ${visibleComments.size}") }
+            // 段头和提示合成同一个 item：下面「点评论进来滚到那一行」是按下标算的
+            // （`COMMENT_SECTION_INDEX + 1`），提示另起一行会把那条公式推后一格。
+            item {
+                Column {
+                    SectionHeading("评论 · ${visibleComments.size}")
+                    // 评论里最坑人的是「可以删」这三个字：他自己没删过也能写。名字后面那枚
+                    // 红「删」/ 绿「未删」才是他真投的那一票，所以先把这句话摆在最前面。
+                    Text(
+                        text = "底下评论仅供参考，实际以投票为准，自己的选择自己掌握。" +
+                            "名字后面的红「删」/ 绿「未删」是他自己投的那一票，没投就不显示。",
+                        style = FlText.caption2,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
+                    )
+                }
+            }
             // The count above is the scoped one; say what it left out, so a short thread does not
             // read as "nobody else wrote anything" when the rest is one tap away.
             if (visibleComments.size < comments.size) {
