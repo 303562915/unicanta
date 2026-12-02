@@ -36,6 +36,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -135,6 +137,9 @@ fun MyPlansScreen(
     var pendingDelete by remember { mutableStateOf<CommunityPlan?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    // 下拉刷新：`PullToRefreshBox` 用它显示转圈指示器；加载结束（LaunchedEffect 末尾）复位。
+    var isRefreshing by remember { mutableStateOf(false) }
+    val pullState = rememberPullToRefreshState()
     /**
      * 这份列表是什么时候从后端拿到的（本机毫秒）。
      *
@@ -182,6 +187,8 @@ fun MyPlansScreen(
         } else if (myPlans.isEmpty()) {
             myPlans = fetched
         }
+        // 这一趟加载收尾：下拉的转圈停下（右上角刷新是后台替换，本就不亮它，设 false 无害）。
+        isRefreshing = false
     }
 
     // Deleting a plan is deleting the whole thing: its packages, its votes and every comment under
@@ -272,33 +279,43 @@ fun MyPlansScreen(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
                 )
             }
-            when {
-                loading -> Text("…", fontSize = 12.sp, modifier = Modifier.padding(14.dp))
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = {
+                    isRefreshing = true
+                    reloads++
+                },
+                state = pullState,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                when {
+                    loading -> Text("…", fontSize = 12.sp, modifier = Modifier.padding(14.dp))
 
-                myPlans.isEmpty() -> Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
-                ) {
-                    Text("你还没有上传过方案。", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        text = "在安全页的悬浮按钮里上传一份，这里就能管理和删除。",
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    items(myPlans, key = { plan -> "plan-${plan.id}" }) { plan ->
-                        MyPlanRow(
-                            plan = plan,
-                            onOpen = { onOpenPlan(plan.id) },
-                            onDelete = { pendingDelete = plan },
+                    myPlans.isEmpty() -> Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
+                    ) {
+                        Text("你还没有上传过方案。", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "在安全页的悬浮按钮里上传一份，这里就能管理和删除。",
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
                         )
+                    }
+
+                    else -> LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        items(myPlans, key = { plan -> "plan-${plan.id}" }) { plan ->
+                            MyPlanRow(
+                                plan = plan,
+                                onOpen = { onOpenPlan(plan.id) },
+                                onDelete = { pendingDelete = plan },
+                            )
+                        }
                     }
                 }
             }
