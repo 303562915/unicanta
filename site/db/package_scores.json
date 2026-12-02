@@ -26104,7 +26104,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 637,
-    "updated_at": "2026-12-02T13:58:49.536898+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26160,7 +26160,7 @@
     "pkg": "com.miui.carlink",
     "small_batch": false,
     "uninstalls": 556,
-    "updated_at": "2026-12-02T14:05:39.894701+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27203,7 +27203,7 @@
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
     "uninstalls": 619,
-    "updated_at": "2026-12-02T14:05:39.894701+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27287,7 +27287,7 @@
     "pkg": "com.xiaomi.digitalkey",
     "small_batch": false,
     "uninstalls": 474,
-    "updated_at": "2026-12-02T14:05:39.894701+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27357,7 +27357,7 @@
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
     "uninstalls": 724,
-    "updated_at": "2026-12-02T14:03:40.619509+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27427,14 +27427,14 @@
     "pkg": "com.xiaomi.mirror",
     "small_batch": false,
     "uninstalls": 422,
-    "updated_at": "2026-12-02T14:06:14.918646+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
     "uninstalls": 590,
-    "updated_at": "2026-12-02T14:05:39.894701+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27462,7 +27462,7 @@
     "pkg": "com.xiaomi.payment",
     "small_batch": false,
     "uninstalls": 577,
-    "updated_at": "2026-12-02T14:03:40.619509+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34332,7 +34332,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 434,
-    "updated_at": "2026-12-02T13:58:49.536898+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34374,7 +34374,7 @@
     "pkg": "com.miui.carlink",
     "small_batch": false,
     "uninstalls": 402,
-    "updated_at": "2026-12-02T14:05:39.894701+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35116,7 +35116,7 @@
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
     "uninstalls": 483,
-    "updated_at": "2026-12-02T14:05:39.894701+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35186,7 +35186,7 @@
     "pkg": "com.xiaomi.digitalkey",
     "small_batch": false,
     "uninstalls": 344,
-    "updated_at": "2026-12-02T14:05:39.894701+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35249,7 +35249,7 @@
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
     "uninstalls": 504,
-    "updated_at": "2026-12-02T14:03:40.619509+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35312,14 +35312,14 @@
     "pkg": "com.xiaomi.mirror",
     "small_batch": false,
     "uninstalls": 281,
-    "updated_at": "2026-12-02T14:06:14.918646+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
     "uninstalls": 446,
-    "updated_at": "2026-12-02T14:05:39.894701+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35347,7 +35347,7 @@
     "pkg": "com.xiaomi.payment",
     "small_batch": false,
     "uninstalls": 384,
-    "updated_at": "2026-12-02T14:03:40.619509+00:00",
+    "updated_at": "2026-12-02T14:12:40.136935+00:00",
     "verdict": "BREAKS"
    },
    {
