@@ -126,7 +126,7 @@ fun LogsScreen(
                             onlyRoute = true
                             selectedChannel = null
                         },
-                        label = { Text(stringResource(Res.string.logs_filter_route)) },
+                        label = { Text(stringResource(Res.string.logs_route_filter)) },
                     )
                 }
                 // 只在「更新」下按渠道筛：安装失败是每条渠道各写一条（`X 装不上：…` / `root：…`），
@@ -174,7 +174,7 @@ fun LogsScreen(
                 item {
                     Text(
                         text = stringResource(
-                            if (onlyRoute) Res.string.logs_filter_route_empty
+                            if (onlyRoute) Res.string.logs_route_filter_empty
                             else Res.string.logs_filter_update_empty
                         ),
                         style = MaterialTheme.typography.bodySmall,

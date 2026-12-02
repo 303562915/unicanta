@@ -82,8 +82,8 @@
     <string name="logs_filter_all">All</string>
     <string name="logs_filter_all_channels">All channels</string>
     <string name="logs_filter_update">Update</string>
-    <string name="logs_filter_route">Routes</string>
-    <string name="logs_filter_route_empty">No route lines yet. Open the plans, recommendations, app scores or airports once, and the line showing which source answered (image bed → Pages → raw → bundled) shows up here.</string>
+    <string name="logs_route_filter">Routes</string>
+    <string name="logs_route_filter_empty">No route lines yet. Open the plans, recommendations, app scores or airports once, and the line showing which source answered (image bed → Pages → raw → bundled) shows up here.</string>
     <string name="logs_filter_update_empty">No update lines yet. Check for an update on the About page, and the check → download → install steps show up here.</string>
     <plurals name="clear_selected_apps">
         <item quantity="one">Clear %1$d selected</item>
