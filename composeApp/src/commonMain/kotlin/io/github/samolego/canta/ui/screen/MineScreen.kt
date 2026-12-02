@@ -218,9 +218,7 @@ fun MineScreen(
                 )
             }
 
-            // 我的方案、收藏、商城、设置、关于：五个入口原本各占一张卡、中间隔 10dp，加在一起
-            // 比身份卡还高。它们都是"点一下跳去另一页"的同一种行，并进一张卡、用发丝线隔开，
-            // 五行之间的空隙从"五张卡的间距"缩成"四条线"。
+            // 上半截：我的方案、收藏、商城 —— 都是"我有什么"这类内容入口，并进一张卡、用发丝线隔开。
             AppLinkGroup {
                 AppLinkGroupRow(
                     glyph = FlGlyphs.requests,
@@ -237,7 +235,13 @@ fun MineScreen(
                     glyph = FlGlyphs.profiles,
                     title = "商城",
                     onClick = onOpenStore,
+                    divider = false,
                 )
+            }
+
+            // 下半截单独一张卡：设置与关于是"改应用本身"的两件事，和上面那几项不是一类。
+            // 分开摆之后，它们落在整页最下面，手指找它们时不用在一张五行的卡里挑。
+            AppLinkGroup {
                 AppLinkGroupRow(
                     glyph = FlGlyphs.settings,
                     title = "设置",
