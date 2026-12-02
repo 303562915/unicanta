@@ -721,10 +721,10 @@ class Telemetry(
             snapshotGroups?.get(rom)?.let { return@withLock SnapshotScores(it) }
             val inBackoff = inSnapshotBackoff()
             var fetched: Map<String, Map<Int, Map<String, PackageScore>>>? = null
-            for ((url, timeoutMs) in listOf(
-                scoresSnapshotBedUrl to SCORES_SNAPSHOT_BED_TIMEOUT_MS,
-                scoresSnapshotMirrorUrl to SCORES_SNAPSHOT_TIMEOUT_MS,
-                scoresSnapshotUrl to SCORES_SNAPSHOT_TIMEOUT_MS,
+            for ((url, timeoutMs, route) in listOf(
+                Triple(scoresSnapshotBedUrl, SCORES_SNAPSHOT_BED_TIMEOUT_MS, "图床"),
+                Triple(scoresSnapshotMirrorUrl, SCORES_SNAPSHOT_TIMEOUT_MS, "Pages"),
+                Triple(scoresSnapshotUrl, SCORES_SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
             )) {
                 if (url.isBlank() || inBackoff) continue
                 val text = runCatching {
@@ -736,6 +736,7 @@ class Telemetry(
                 val groups = runCatching { parseScoresSnapshot(text) }.getOrDefault(emptyMap())
                 // 解析出一个空表多半是文件被写坏了：那也算没读到，接着试下一个源。
                 if (groups.isEmpty()) continue
+                LogUtils.i(LogUtils.ROUTE_TAG, "包分数快照 · $route（${groups.size} 个 ROM）")
                 fetched = groups
                 break
             }
@@ -750,6 +751,7 @@ class Telemetry(
             // 调用方说不要内置那份（测试）：网络源已经全试过了，这里到此为止。
             if (!readBundledSnapshot) return@withLock SnapshotScores.Empty
             snapshotFailedAt = currentTimeMillis()
+            LogUtils.w(LogUtils.ROUTE_TAG, "包分数快照 · 图床/Pages/raw 都不通 → 随包内置")
             val bundled = runCatching {
                 parseScoresRows(Res.readBytes(BUNDLED_SCORES_PATH).decodeToString())
             }.getOrDefault(emptyList())

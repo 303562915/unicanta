@@ -653,6 +653,12 @@ internal suspend fun downloadRelease(
         }
         onSource(route.source)
         LogUtils.i(LogUtils.UPDATE_TAG, "下载源 ${index + 1}/${candidates.size}（${route.source}）：$url")
+        // 日志页的「路线」筛选看这一行：`更新包 · 国内图床` / `更新包 · GitHub`。
+        // 换源时这里会连着出现两行，正好说明「图床没成功、掉回 GitHub」。
+        LogUtils.i(
+            LogUtils.ROUTE_TAG,
+            "更新包 · " + if (route.source == DownloadSource.MIRROR) "国内图床" else "GitHub",
+        )
         // 速度按源单独算：换了源，前一条线路的速率没有参考价值。
         var lastBytes = 0L
         var lastMark = TimeSource.Monotonic.markNow()

@@ -2,6 +2,7 @@ package io.github.samolego.canta.data.community
 
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.data.recommend.AirportDetail
 import io.github.samolego.canta.data.recommend.AirportRatingResult
@@ -648,11 +649,15 @@ class PlanRepository(
         }
         // 图床给更短的超时：它就在国内，6 秒没回基本就是连不上；GitHub 那两个源保持 15 秒。
         // 三个源全断时这一趟最多 6+15+15 秒，只比原来两轮多 6 秒，失败退避照样挡住后续。
-        for ((url, timeoutMs) in listOf(
-            snapshotBedUrl to SNAPSHOT_BED_TIMEOUT_MS,
-            snapshotMirrorUrl to SNAPSHOT_TIMEOUT_MS,
-            snapshotUrl to SNAPSHOT_TIMEOUT_MS,
-        )) {
+        //
+        // 第三个分量是「路线」的名字：日志页的「路线」筛选按它读（见 LogUtils.ROUTE_TAG），
+        // 所以这里的字面量就是界面上会看到的字，别随手改。
+        val sources = listOf(
+            Triple(snapshotBedUrl, SNAPSHOT_BED_TIMEOUT_MS, "图床"),
+            Triple(snapshotMirrorUrl, SNAPSHOT_TIMEOUT_MS, "Pages"),
+            Triple(snapshotUrl, SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
+        )
+        for ((url, timeoutMs, route) in sources) {
             if (url.isBlank()) continue
             val text = runCatching {
                 withTimeoutOrNull(timeoutMs) {
@@ -663,6 +668,7 @@ class PlanRepository(
             val rows = parsePlans(text)
             // 解析出一个空表多半是文件被写坏了：那也算没读到，接着试下一个源。
             if (rows.isEmpty()) continue
+            LogUtils.i(LogUtils.ROUTE_TAG, "方案快照 · $route（${rows.size} 条）")
             snapshotCache = rows
             snapshotCachedAt = currentTimeMillis()
             snapshotFailedAt = 0L
@@ -682,9 +688,11 @@ class PlanRepository(
         snapshotFailedAt = currentTimeMillis()
         val persisted = runCatching { loadPersisted?.invoke() }.getOrNull().orEmpty()
         if (persisted.isNotEmpty()) {
+            LogUtils.w(LogUtils.ROUTE_TAG, "方案快照 · 图床/Pages/raw 都不通 → 磁盘那份（${persisted.size} 条）")
             snapshotCache = persisted
             return persisted
         }
+        LogUtils.w(LogUtils.ROUTE_TAG, "方案快照 · 网络三条都不通、磁盘也没有 → 随包内置")
         return bundledSnapshot()
     }
 
@@ -2330,11 +2338,12 @@ class PlanRepository(
         suggestionCache?.let {
             if (currentTimeMillis() - suggestionCachedAt < SNAPSHOT_CACHE_TTL_MS) return it
         }
-        for ((url, timeoutMs) in listOf(
-            suggestionBedUrl to SNAPSHOT_BED_TIMEOUT_MS,
-            suggestionMirrorUrl to SNAPSHOT_TIMEOUT_MS,
-            suggestionUrl to SNAPSHOT_TIMEOUT_MS,
-        )) {
+        val sources = listOf(
+            Triple(suggestionBedUrl, SNAPSHOT_BED_TIMEOUT_MS, "图床"),
+            Triple(suggestionMirrorUrl, SNAPSHOT_TIMEOUT_MS, "Pages"),
+            Triple(suggestionUrl, SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
+        )
+        for ((url, timeoutMs, route) in sources) {
             if (url.isBlank()) continue
             val text = runCatching {
                 withTimeoutOrNull(timeoutMs) {
@@ -2346,11 +2355,13 @@ class PlanRepository(
                 json.parseToJsonElement(text).jsonArray.map(::parseSuggestedApp)
             }.getOrDefault(emptyList())
             if (rows.isEmpty()) continue
+            LogUtils.i(LogUtils.ROUTE_TAG, "推荐快照 · $route（${rows.size} 条）")
             suggestionCache = rows
             suggestionCachedAt = currentTimeMillis()
             return rows
         }
         // 网络不通 → 随包那份（装机那天的社区）。
+        LogUtils.w(LogUtils.ROUTE_TAG, "推荐快照 · 图床/Pages/raw 都不通 → 随包内置")
         val bundled = runCatching {
             json.parseToJsonElement(
                 Res.readBytes(BUNDLED_SUGGESTIONS_PATH).decodeToString(),

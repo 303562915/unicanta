@@ -78,6 +78,8 @@
     <string name="logs_filter_all">全部</string>
     <string name="logs_filter_all_channels">全部渠道</string>
     <string name="logs_filter_update">更新</string>
+    <string name="logs_filter_route">路线</string>
+    <string name="logs_filter_route_empty">还没有路线相关的日志。进一次方案 / 推荐 / 应用详情 / 机场页，这里就会显示这一趟走的是哪条源：图床 → Pages → raw → 随包。</string>
     <string name="logs_filter_update_empty">还没有更新相关的日志。在「关于」页点一次「检查更新」，检查 → 下载 → 安装的每一步都会出现在这里。</string>
     <plurals name="clear_selected_apps">
         <item quantity="other">清除对 %1$d 个应用的选中</item>

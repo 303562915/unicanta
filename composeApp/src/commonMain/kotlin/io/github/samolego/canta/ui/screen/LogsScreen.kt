@@ -70,16 +70,21 @@ fun LogsScreen(
     // 「更新」只看这一条链路（检查 → 下载 → 安装）：它横跨 UpdateCenter 与 AndroidCantaPlatform，
     // 平时混在设备/包列表那几千行里，事后找不到「哪条通道报了错、最后又是怎么装上的」。
     var onlyUpdate by remember { mutableStateOf(false) }
+    /**
+     * 「路线」只看选源那几行：方案 / 推荐 / 包分数 / 机场目录 / 更新包各自最后走了哪条
+     * （图床 → Pages → raw → 磁盘 / 随包）。见 `LogUtils.ROUTE_TAG`。
+     */
+    var onlyRoute by remember { mutableStateOf(false) }
     /** 「更新」下再按渠道筛；null = 全部渠道。切「全部」或重选「更新」时清掉。 */
     var selectedChannel by remember { mutableStateOf<String?>(null) }
     // 上一次运行落盘的那一份（tag 带 `·上次`）：装成功时进程会被换掉，本次的内存日志到不了这里。
     var persisted by remember { mutableStateOf<List<LogUtils.LogEntry>>(emptyList()) }
     LaunchedEffect(Unit) { persisted = LogUtils.persistedUpdateEntries() }
-    val shown = remember(logs, onlyUpdate, persisted, selectedChannel) {
-        val base = if (onlyUpdate) {
-            persisted + logs.filter { it.tag.startsWith(LogUtils.UPDATE_TAG) }
-        } else {
-            logs
+    val shown = remember(logs, onlyUpdate, onlyRoute, persisted, selectedChannel) {
+        val base = when {
+            onlyUpdate -> persisted + logs.filter { it.tag.startsWith(LogUtils.UPDATE_TAG) }
+            onlyRoute -> logs.filter { it.tag.startsWith(LogUtils.ROUTE_TAG) }
+            else -> logs
         }
         val channel = selectedChannel
         if (onlyUpdate && channel != null) base.filter { isInChannel(it.message, channel) } else base
@@ -90,13 +95,17 @@ fun LogsScreen(
             Column {
                 ScreenTopBar(onNavigateBack = onNavigateBack, title = stringResource(Res.string.logs))
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     FilterChip(
-                        selected = !onlyUpdate,
+                        selected = !onlyUpdate && !onlyRoute,
                         onClick = {
                             onlyUpdate = false
+                            onlyRoute = false
                             selectedChannel = null
                         },
                         label = { Text(stringResource(Res.string.logs_filter_all)) },
@@ -105,9 +114,19 @@ fun LogsScreen(
                         selected = onlyUpdate,
                         onClick = {
                             onlyUpdate = true
+                            onlyRoute = false
                             selectedChannel = null
                         },
                         label = { Text(stringResource(Res.string.logs_filter_update)) },
+                    )
+                    FilterChip(
+                        selected = onlyRoute,
+                        onClick = {
+                            onlyUpdate = false
+                            onlyRoute = true
+                            selectedChannel = null
+                        },
+                        label = { Text(stringResource(Res.string.logs_filter_route)) },
                     )
                 }
                 // 只在「更新」下按渠道筛：安装失败是每条渠道各写一条（`X 装不上：…` / `root：…`），
@@ -151,10 +170,13 @@ fun LogsScreen(
         }
     ) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (shown.isEmpty() && onlyUpdate) {
+            if (shown.isEmpty() && (onlyUpdate || onlyRoute)) {
                 item {
                     Text(
-                        text = stringResource(Res.string.logs_filter_update_empty),
+                        text = stringResource(
+                            if (onlyRoute) Res.string.logs_filter_route_empty
+                            else Res.string.logs_filter_update_empty
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(16.dp),
                     )

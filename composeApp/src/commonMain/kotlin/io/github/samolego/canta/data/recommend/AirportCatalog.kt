@@ -3,6 +3,7 @@ package io.github.samolego.canta.data.recommend
 import io.github.samolego.canta.data.community.BED_AIRPORTS_URL
 import io.github.samolego.canta.data.community.PAGES_AIRPORTS_URL
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.util.LogUtils
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
@@ -211,7 +212,7 @@ data class CatalogPlan(
          * 解析出空表（文件被写坏、或者抓到 0 家）也算没读到，接着试下一个源。
          */
         suspend fun load(): AirportCatalog {
-            for (url in listOf(BED_AIRPORTS_URL, PAGES_AIRPORTS_URL)) {
+            for ((url, route) in listOf(BED_AIRPORTS_URL to "图床", PAGES_AIRPORTS_URL to "Pages")) {
                 if (url.isBlank()) continue
                 val text = runCatching {
                     withTimeoutOrNull(ONLINE_TIMEOUT_MS) {
@@ -223,8 +224,10 @@ data class CatalogPlan(
                     json.decodeFromString<AirportCatalogDto>(text)
                 }.getOrNull() ?: continue
                 if (dto.entries.isEmpty()) continue
+                LogUtils.i(LogUtils.ROUTE_TAG, "机场目录 · $route（${dto.entries.size} 家）")
                 return AirportCatalog(entries = dto.entries, fetchedAt = dto.fetchedAt)
             }
+            LogUtils.w(LogUtils.ROUTE_TAG, "机场目录 · 图床/Pages 都不通 → 随包内置")
             return bundled()
         }
 
