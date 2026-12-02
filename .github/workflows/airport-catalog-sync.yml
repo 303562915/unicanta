@@ -111,8 +111,11 @@ jobs:
       # `BED_AIRPORTS_URL` 指向它，名字一变那份地址就 404，客户端只能退回 Pages。
       #
       # 传完回读比对 sha256；失败只记 warning：图床是镜像，Pages 与仓库里那份不受影响。
+      #
+      # **不挂在「内容变了」上**：一是第一份总得有人传（内容没变时那份图床上还不存在，客户端会
+      # 一直回退到 Pages），二是图床那份被人删了/传坏了，每天这一趟顺手补回来。多传一次 65 KB
+      # 而已，比「少一份渠道」划算。
       - name: 🪞 Mirror the catalog to the image bed
-        if: steps.commit.outputs.changed == '1'
         run: |
           set -uo pipefail
           # 地址 / Token / 根目录从客户端的 ImageBed.kt 读，不在这里另抄一份。
