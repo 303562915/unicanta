@@ -332,7 +332,9 @@ fun FloatingPillBar(
     ) {
         // Below five destinations the dock stops growing and centres itself, as
         // FlClash's does; four slots leave it narrower than the screen.
-        val cap: Dp = if (items.size >= FullWidthCount) {
+        // 停靠形态永远是整条：以前这条上限按槽位算宽度，四格时它只有屏幕的一半、
+        // 还居中——那正是"选了停靠却没变"的来源。
+        val cap: Dp = if (!floating || items.size >= FullWidthCount) {
             Dp.Unspecified
         } else {
             (MaxItemExtent * items.size + BarPadding.value * 4f).dp
@@ -362,7 +364,8 @@ fun FloatingPillBar(
                 // elevation: the bar is meant to float over the content.
                 .shadow(
                     // 停靠的一条不浮起来：投影在它这里只会像一圈脏边。
-                    elevation = if (floating) 10.dp else 0.dp,
+                    // 玻璃关掉就彻底平：没有投影，也不会在深色底上透出一圈"像玻璃"的边。
+                    elevation = if (floating && glass != FlGlass.None) 10.dp else 0.dp,
                     shape = barShape,
                     clip = false,
                     ambientColor = shadowColor.copy(alpha = if (dark) 0.30f else 0.10f),
@@ -598,14 +601,16 @@ private fun DockContents(
                     // 停靠时底纹是圆角方块而不是胶囊：贴满的一条底栏上再放一颗胶囊，看着像两个控件。
                     val radius = if (floating) minOf(width, height) / 2f else minOf(width, height) / 3f
                     val corner = CornerRadius(radius)
-                    // 投影让选中胶囊从底栏上浮起来，玻璃才有立体感。
-                    val shadowOffset = 2.dp.toPx()
-                    drawRoundRect(
-                        color = lensShadow,
-                        topLeft = Offset(left, top + shadowOffset),
-                        size = Size(width, height),
-                        cornerRadius = corner,
-                    )
+                    // 投影让选中胶囊从底栏上浮起来，玻璃才有立体感；玻璃关掉时不画。
+                    if (glass != FlGlass.None) {
+                        val shadowOffset = 2.dp.toPx()
+                        drawRoundRect(
+                            color = lensShadow,
+                            topLeft = Offset(left, top + shadowOffset),
+                            size = Size(width, height),
+                            cornerRadius = corner,
+                        )
+                    }
                     // 玻璃本体：近实底色，比半透明的底栏更亮更实。
                     drawRoundRect(
                         color = lensGlass,

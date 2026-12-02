@@ -668,8 +668,8 @@ private fun ChoiceRow(
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = label,
-                // 17sp（`FlText.body`）：这一页一行就是一次选择，字小到和分组标题抢视线反而更难挑。
-                style = MaterialTheme.typography.bodyLarge,
+                // 15sp（`FlText.subheadline`）：和设置页其它列表行同档，把"更大"让给分组标题。
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 color = scheme.onSurface,
                 modifier = Modifier.weight(1f),

@@ -120,14 +120,15 @@ fun SettingsGroup(
                 if (glyph != null) {
                     FlGlyphIcon(
                         glyph = glyph,
-                        size = 14.dp,
+                        size = 16.dp,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                 }
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodySmall,
+                    // 分组标题是这一页的"小分类标题"：比它下面那些行还大一号，才像个段落名。
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
