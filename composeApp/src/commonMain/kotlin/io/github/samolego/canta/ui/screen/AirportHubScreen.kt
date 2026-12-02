@@ -118,20 +118,14 @@ fun AirportHubScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     val current = categoryOf(filters)
+                    // 与「应用推荐」页那颗分类 chip 同一个组件、同一副样子：机场没有条数可数，
+                    // 计数位传 0（组件在 0 时不画数字）。
                     AirportCategories.forEach { category ->
-                        val selected = current == category.key
-                        Text(
-                            text = category.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(percent = 50))
-                                .background(
-                                    if (selected) scheme.primary else scheme.surfaceContainerHigh,
-                                )
-                                .clickable(role = Role.Button) { filters = category.filters }
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        CategoryChip(
+                            label = category.label,
+                            count = 0,
+                            selected = current == category.key,
+                            onClick = { filters = category.filters },
                         )
                     }
                 }
@@ -144,14 +138,20 @@ fun AirportHubScreen(
                 ) {
                     listOf("price" to "月价低", "votes" to "点赞多", "traffic" to "流量多")
                         .forEach { (value, text) ->
-                            FilterChip(text = text, selected = filters.sort == value) {
-                                filters = filters.copy(sort = value)
-                            }
+                            CategoryChip(
+                                label = text,
+                                count = 0,
+                                selected = filters.sort == value,
+                                onClick = { filters = filters.copy(sort = value) },
+                            )
                         }
                     AirportPriceBands.forEachIndexed { index, band ->
-                        FilterChip(text = band.label, selected = filters.bandIndex == index) {
-                            filters = filters.copy(bandIndex = index)
-                        }
+                        CategoryChip(
+                            label = band.label,
+                            count = 0,
+                            selected = filters.bandIndex == index,
+                            onClick = { filters = filters.copy(bandIndex = index) },
+                        )
                     }
                     listOf(
                         "all" to "不限期",
@@ -161,9 +161,12 @@ fun AirportHubScreen(
                         "year" to "年付",
                         "once" to "按量",
                     ).forEach { (value, text) ->
-                        FilterChip(text = text, selected = filters.period == value) {
-                            filters = filters.copy(period = value)
-                        }
+                        CategoryChip(
+                            label = text,
+                            count = 0,
+                            selected = filters.period == value,
+                            onClick = { filters = filters.copy(period = value) },
+                        )
                     }
                 }
             }

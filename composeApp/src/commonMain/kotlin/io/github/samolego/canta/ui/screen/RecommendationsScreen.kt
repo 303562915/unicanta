@@ -1164,7 +1164,7 @@ private fun CategoryToggle(expanded: Boolean, onClick: () -> Unit) {
 
 /** One chip of [CategoryRail]: label, count, and a filled state for the one in use. */
 @Composable
-private fun CategoryChip(
+internal fun CategoryChip(
     label: String,
     count: Int,
     selected: Boolean,
