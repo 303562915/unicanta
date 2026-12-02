@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import io.github.samolego.canta.ui.fl.FlAccent
@@ -23,8 +24,8 @@ val LocalTextScale = staticCompositionLocalOf { 1f }
 /**
  * Canta's theme. The palette, type scale and shapes are FlClash's, seeded with its
  * default accent `#007AFF`: the app looks the same on every phone rather than tinting
- * itself after the wallpaper. [accent] is the color picked in the settings, which only
- * re-derives the accent roles and leaves the surfaces where FlClash put them.
+ * itself after the wallpaper. [accentColor] is the color picked in the settings — preset, custom or
+ * read from the system — which only re-derives the accent roles and leaves the surfaces where\n * FlClash put them.
  *
  * [appLocale] 是设置里手动挑的界面语言（`zh-CN`、`en`…），`null` 表示跟随系统；见
  * [io.github.samolego.canta.ui.locale.AppLocale]。它顺手挂在这里，而不是在 `CantaApp` 里再包一层：
@@ -37,7 +38,8 @@ val LocalTextScale = staticCompositionLocalOf { 1f }
 @Composable
 fun CantaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    accent: FlAccent = FlAccent.Default,
+    /** 当前生效的种子色：预设、自定义或系统取色解出来的那一支（见 `resolveAccent`）。 */
+    accentColor: Color = FlAccent.Default.color,
     appLocale: String? = null,
     pureBlack: Boolean = false,
     colorStyle: FlColorStyle = FlColorStyle.Vivid,
@@ -47,8 +49,8 @@ fun CantaTheme(
 ) {
     AppLocaleOverride(appLocale) {
         // 纯黑只对深色那一边有意义：浅色页面上把纸换成黑，读出来的不是"纯黑模式"而是坏界面。
-        val scheme = remember(accent, darkTheme, pureBlack, colorStyle) {
-            val base = accent.scheme(darkTheme, colorStyle)
+        val scheme = remember(accentColor, darkTheme, pureBlack, colorStyle) {
+            val base = accentColor.scheme(darkTheme, colorStyle)
             if (darkTheme && pureBlack) base.pureBlack() else base
         }
         val typography = remember(fontFamily) {
@@ -64,7 +66,6 @@ fun CantaTheme(
             ) {
                 FlTheme(
                     darkTheme = darkTheme,
-                    accent = accent,
                     scheme = scheme,
                     typography = typography,
                     content = content,

@@ -469,6 +469,18 @@ data class AppSettingsProto(
      * 与 [themeAccent] 正交：那一格选色相，这一格决定同一支色相有多艳、主色落在哪个亮度带。
      */
     @ProtoNumber(74) val colorStyle: Int = 0,
+    /**
+     * 自己调的那一支主题色（ARGB），0 = 没调过。
+     *
+     * 与 [themeAccent] 分开存：色板选的是十二支预设之一（存进 [themeAccent]），这一格存的是
+     * 取色器确认下来的那支。切回预设时这一格保留，下次点色板最后一格「自定义」还能回到它。
+     */
+    @ProtoNumber(75) val customAccent: Int = 0,
+    /**
+     * 主题色跟随系统（Android 12+ 的动态取色）。开着时 [themeAccent] / [customAccent] 都不参与，
+     * 读不到系统色就退回 FlClash 的默认蓝。
+     */
+    @ProtoNumber(76) val followSystemAccent: Boolean = false,
 )
 
 /**

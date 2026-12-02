@@ -823,4 +823,14 @@
     <string name="theme_style_tonal">Tonal</string>
     <string name="theme_style_content">Content</string>
     <string name="theme_style_monochrome">Monochrome</string>
+    <string name="theme_accent_system">Follow system</string>
+    <string name="theme_accent_custom">Custom</string>
+    <string name="theme_custom_color">Custom color</string>
+    <string name="theme_custom_hue">Hue</string>
+    <string name="theme_custom_saturation">Saturation</string>
+    <string name="theme_custom_lightness">Lightness</string>
+    <string name="theme_custom_hex">Hex</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_confirm">Confirm</string>
+    <string name="common_reset">Reset</string>
 </resources>

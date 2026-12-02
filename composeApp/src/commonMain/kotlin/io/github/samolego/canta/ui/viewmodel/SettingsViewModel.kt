@@ -182,6 +182,10 @@ class SettingsViewModel(
     val customTextScale = settingsStore.customTextScaleFlow.state(false)
     /** 色彩风格：0 鲜艳，1 柔和，2 内容，3 单色。 */
     val colorStyle = settingsStore.colorStyleFlow.state(0)
+    /** 自己调的那支主题色（ARGB），0 = 没调过。 */
+    val customAccent = settingsStore.customAccentFlow.state(0)
+    /** 主题色是否跟随系统动态取色。 */
+    val followSystemAccent = settingsStore.followSystemAccentFlow.state(false)
     /** 点赞提示音开着没有；出厂关，开关在主题页。 */
     val likeSound = settingsStore.likeSoundFlow.state(false)
 
@@ -416,6 +420,8 @@ class SettingsViewModel(
     fun saveTextScalePercent(percent: Int) = save { setTextScalePercent(percent) }
     fun saveCustomTextScale(on: Boolean) = save { setCustomTextScale(on) }
     fun saveColorStyle(value: Int) = save { setColorStyle(value) }
+    fun saveCustomAccent(argb: Int) = save { setCustomAccent(argb) }
+    fun saveFollowSystemAccent(on: Boolean) = save { setFollowSystemAccent(on) }
     fun saveLikeSound(on: Boolean) = save { setLikeSound(on) }
 
     /** 选一门界面语言（BCP-47 标签）；空串 = 跟随系统。 */

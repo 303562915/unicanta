@@ -115,6 +115,7 @@ import io.github.samolego.canta.ui.fl.FlAccent
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.FlColorStyle
+import io.github.samolego.canta.ui.fl.resolveAccent
 import io.github.samolego.canta.ui.fl.FlFontFamily
 import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlNavBarStyle
@@ -421,6 +422,13 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     // 主题页的另外四件（纯黑、字体、字号）在 `CantaTheme` 那一层整棵树生效，理由同界面语言。
     val pureBlackMode by settingsViewModel.pureBlackMode.collectAsStateWithLifecycle()
     val colorStyle by settingsViewModel.colorStyle.collectAsStateWithLifecycle()
+    val customAccent by settingsViewModel.customAccent.collectAsStateWithLifecycle()
+    val followSystemAccent by settingsViewModel.followSystemAccent.collectAsStateWithLifecycle()
+    // 系统动态取色只在 Android 12+ 有；读不到时 `resolveAccent` 会退回默认蓝，不会给一片黑。
+    val systemAccent = remember { deps.platform.systemAccentArgb() }
+    val accentChoice = remember(themeAccent, customAccent, followSystemAccent, systemAccent) {
+        resolveAccent(themeAccent, customAccent, followSystemAccent, systemAccent)
+    }
     val fontFamilyName by settingsViewModel.fontFamily.collectAsStateWithLifecycle()
     val textScalePercent by settingsViewModel.textScalePercent.collectAsStateWithLifecycle()
     val customTextScale by settingsViewModel.customTextScale.collectAsStateWithLifecycle()
@@ -460,7 +468,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     }
     CantaTheme(
         darkTheme = darkTheme,
-        accent = FlAccent.ofArgb(themeAccent),
+        accentColor = accentChoice.color,
         appLocale = appLanguage.ifBlank { null },
         pureBlack = pureBlackMode,
         colorStyle = FlColorStyle.ofStored(colorStyle),
@@ -1633,6 +1641,8 @@ private fun CantaNavigation(
                 ThemeScreen(
                     settingsViewModel = settingsViewModel,
                     onNavigateBack = { navController.navigateUp() },
+                    // 色板第一格「跟随系统」要读 Android 12+ 的动态色；桌面 / 网页那边是 0。
+                    systemAccentArgb = platform.systemAccentArgb(),
                 )
             }
             composable(route = Screen.DeletionList.route) {

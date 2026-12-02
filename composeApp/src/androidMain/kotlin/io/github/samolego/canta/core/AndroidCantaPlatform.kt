@@ -422,6 +422,21 @@ class AndroidCantaPlatform(
      * 系统栏底下），但在不让应用铺到系统栏下面的 ROM 上，那两条的缝隙露的就是窗口底色——同色
      * 之后「黑框」不再是一条看得见的边。
      */
+    /**
+     * 系统强调色：Android 12（API 31）起框架里有 `android.R.color.system_accent1_500`，
+     * Monet 取的就是这一格。低版本没有这组资源，`getColor` 会抛 `Resources.NotFoundException`，
+     * 这里吞掉返回 0 —— 调用方据此退回 FlClash 的默认蓝。
+     *
+     * 为什么不用 Material You 的 `DynamicColors`：那是给 Material 自己的 theme 用的，我们整套
+     * 色板是自己派的（见 `FlAccent`），只要一个种子色，不需要它重做一遍颜色角色。
+     */
+    override fun systemAccentArgb(): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 0
+        return runCatching {
+            context.getColor(android.R.color.system_accent1_500)
+        }.getOrDefault(0)
+    }
+
     @Suppress("DEPRECATION")
     override fun followSystemBarColor(backgroundArgb: Long, lightBars: Boolean) {
         // `biometricActivity` 就是 attachActivity 记下的那个 Activity，这里只是借它，不再多一个字段。

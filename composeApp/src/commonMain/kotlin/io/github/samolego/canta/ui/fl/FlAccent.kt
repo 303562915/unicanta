@@ -68,10 +68,21 @@ enum class FlThemeMode(val stored: Int) {
 fun FlAccent.scheme(
     dark: Boolean,
     style: FlColorStyle = FlColorStyle.Vivid,
+): ColorScheme = color.scheme(dark, style)
+
+/**
+ * 任意一支种子色的色板：预设色板之外，主题页的「自定义」和「跟随系统」也从这里进来。
+ *
+ * [FlAccent.Default]（FlClash 的 `#007AFF`）配 [FlColorStyle.Vivid] 时原样返回
+ * [FlPalette] 自己的那两张表，一个字节都不差——没换过主题的安装看起来必须和以前完全一样。
+ */
+fun Color.scheme(
+    dark: Boolean,
+    style: FlColorStyle = FlColorStyle.Vivid,
 ): ColorScheme {
     val base = if (dark) FlPalette.dark else FlPalette.light
-    if (this == FlAccent.Default && style == FlColorStyle.Vivid) return base
-    return base.accented(color, dark, style)
+    if (this == FlAccent.Default.color && style == FlColorStyle.Vivid) return base
+    return base.accented(this, dark, style)
 }
 
 /**
@@ -112,31 +123,31 @@ private fun ColorScheme.accented(
         FlColorStyle.Monochrome -> 0.62f..0.80f
     }
     return if (!dark) {
-        val primary = hsl(hue, sat, hsl.lightness.coerceIn(lightBand.start, lightBand.endInclusive))
+        val primary = hslToColor(hue, sat, hsl.lightness.coerceIn(lightBand.start, lightBand.endInclusive))
         copy(
             primary = primary,
             onPrimary = inkOn(primary),
-            primaryContainer = hsl(hue, sat * 0.55f, 0.88f),
-            onPrimaryContainer = hsl(hue, sat, 0.22f),
-            inversePrimary = hsl(hue, sat, 0.72f),
-            secondary = hsl(hue, sat * 0.42f, 0.36f),
+            primaryContainer = hslToColor(hue, sat * 0.55f, 0.88f),
+            onPrimaryContainer = hslToColor(hue, sat, 0.22f),
+            inversePrimary = hslToColor(hue, sat, 0.72f),
+            secondary = hslToColor(hue, sat * 0.42f, 0.36f),
             onSecondary = Color(0xFFFFFFFF),
-            secondaryContainer = hsl(hue, sat * 0.55f, 0.82f),
-            onSecondaryContainer = hsl(hue, sat * 0.80f, 0.20f),
+            secondaryContainer = hslToColor(hue, sat * 0.55f, 0.82f),
+            onSecondaryContainer = hslToColor(hue, sat * 0.80f, 0.20f),
             surfaceTint = primary,
         )
     } else {
-        val primary = hsl(hue, sat, hsl.lightness.coerceIn(darkBand.start, darkBand.endInclusive))
+        val primary = hslToColor(hue, sat, hsl.lightness.coerceIn(darkBand.start, darkBand.endInclusive))
         copy(
             primary = primary,
             onPrimary = inkOn(primary),
-            primaryContainer = hsl(hue, sat * 0.75f, 0.30f),
-            onPrimaryContainer = hsl(hue, sat * 0.60f, 0.90f),
-            inversePrimary = hsl(hue, sat, 0.44f),
-            secondary = hsl(hue, sat * 0.48f, 0.74f),
-            onSecondary = hsl(hue, sat, 0.16f),
-            secondaryContainer = hsl(hue, sat * 0.55f, 0.28f),
-            onSecondaryContainer = hsl(hue, sat * 0.50f, 0.84f),
+            primaryContainer = hslToColor(hue, sat * 0.75f, 0.30f),
+            onPrimaryContainer = hslToColor(hue, sat * 0.60f, 0.90f),
+            inversePrimary = hslToColor(hue, sat, 0.44f),
+            secondary = hslToColor(hue, sat * 0.48f, 0.74f),
+            onSecondary = hslToColor(hue, sat, 0.16f),
+            secondaryContainer = hslToColor(hue, sat * 0.55f, 0.28f),
+            onSecondaryContainer = hslToColor(hue, sat * 0.50f, 0.84f),
             surfaceTint = primary,
         )
     }
@@ -155,9 +166,9 @@ private fun inkOn(fill: Color): Color =
 fun Color.relativeLuminance(): Float = 0.299f * red + 0.587f * green + 0.114f * blue
 
 /** A color as hue (0–360°), saturation and lightness (both 0–1). */
-private data class Hsl(val hue: Float, val saturation: Float, val lightness: Float)
+data class Hsl(val hue: Float, val saturation: Float, val lightness: Float)
 
-private fun Color.toHsl(): Hsl {
+fun Color.toHsl(): Hsl {
     val max = maxOf(red, green, blue)
     val min = minOf(red, green, blue)
     val lightness = (max + min) / 2f
@@ -172,7 +183,8 @@ private fun Color.toHsl(): Hsl {
     return Hsl(hue, saturation, lightness)
 }
 
-private fun hsl(hue: Float, saturation: Float, lightness: Float): Color {
+/** HSL（色相 0–360、饱和/明度 0–1）拼回一支色；取色器三根滑块用它。 */
+fun hslToColor(hue: Float, saturation: Float, lightness: Float): Color {
     val h = ((hue % 360f) + 360f) % 360f
     val s = saturation.coerceIn(0f, 1f)
     val l = lightness.coerceIn(0f, 1f)

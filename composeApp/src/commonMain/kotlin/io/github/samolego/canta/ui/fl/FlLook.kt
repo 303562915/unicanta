@@ -37,6 +37,69 @@ enum class FlColorStyle(val stored: Int) {
     }
 }
 
+/**
+ * 主题色从哪来：预设色板、自己调的那支、还是系统动态取色。
+ *
+ * 主题页色板的三类格子正好对应这三个值，`ofArgb` 反过来也要靠它判断"存下的 ARGB 是哪一类"。
+ */
+enum class FlAccentSource { Preset, Custom, System }
+
+/** 当前生效的主题色，以及它是哪一类（界面据此决定勾画在哪一格上）。 */
+data class FlAccentChoice(
+    val color: Color,
+    val source: FlAccentSource,
+    /** 预设时是那一支；自定义 / 跟随系统时为 null。 */
+    val preset: FlAccent?,
+) {
+    /** 取色器打开时的起点：自定义就用存下的那支，其余用当前色。 */
+    fun seedArgb(storedCustom: Int): Int = when {
+        source == FlAccentSource.Custom -> storedCustom
+        else -> color.value.toLong().let { ((it shr 32) and 0xFFFFFFFFL).toInt() }
+    }
+}
+
+/**
+ * 把三处设置解成当前这一支色。
+ *
+ * [systemArgb] 读不到（桌面 / 网页 / Android 12 以下）时不是"变成黑"，而是退回 FlClash 的默认蓝：
+ * 用户点的是"跟随系统"，系统没有可跟的色，给他一支能用的色比给他一片黑更接近他的意思。
+ */
+fun resolveAccent(
+    storedArgb: Int,
+    customArgb: Int,
+    followSystem: Boolean,
+    systemArgb: Int,
+): FlAccentChoice {
+    if (followSystem) {
+        return if (systemArgb != 0) {
+            FlAccentChoice(Color(systemArgb), FlAccentSource.System, null)
+        } else {
+            FlAccentChoice(FlAccent.Default.color, FlAccentSource.Preset, FlAccent.Default)
+        }
+    }
+    FlAccent.entries.firstOrNull { it.argb == storedArgb }?.let {
+        return FlAccentChoice(it.color, FlAccentSource.Preset, it)
+    }
+    if (storedArgb != 0) return FlAccentChoice(Color(storedArgb), FlAccentSource.Custom, null)
+    if (customArgb != 0) return FlAccentChoice(Color(customArgb), FlAccentSource.Custom, null)
+    return FlAccentChoice(FlAccent.Default.color, FlAccentSource.Preset, FlAccent.Default)
+}
+
+/** 一支色的 #RRGGBB，取色器和自定义那一格都用它做标签。 */
+fun hexOf(color: Color): String {
+    val argb = color.value.toLong().let { ((it shr 32) and 0xFFFFFFFFL).toInt() }
+    return "#" + (argb and 0xFFFFFF).toString(16).padStart(6, '0').uppercase()
+}
+
+/**
+ * 解析 `#RRGGBB` / `RRGGBB` / `#AARRGGBB`；不合法返回 null（界面上把这一格标红，不写设置）。
+ */
+fun parseHex(text: String): Int? {
+    val raw = text.trim().removePrefix("#")
+    if (raw.length != 6 && raw.length != 8) return null
+    val value = raw.toLongOrNull(16) ?: return null
+    return if (raw.length == 6) (0xFF000000L or value).toInt() else value.toInt()
+}
 /** 底栏形态，照 FlClash 主题页的「导航栏样式」：悬浮胶囊 / 停靠整条。 */
 enum class FlNavBarStyle(val stored: Int) {
     Floating(0),

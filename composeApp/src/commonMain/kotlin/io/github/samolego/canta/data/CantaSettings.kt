@@ -246,6 +246,10 @@ class CantaSettings(storage: AppBlobStorage) {
     val customTextScaleFlow: Flow<Boolean> = field { it.customTextScale }
     /** 色彩风格：0 鲜艳，1 柔和，2 内容，3 单色；见 [AppSettingsProto.colorStyle]。 */
     val colorStyleFlow: Flow<Int> = field { it.colorStyle }
+    /** 自己调的那支主题色（ARGB），0 = 没调过；见 [AppSettingsProto.customAccent]。 */
+    val customAccentFlow: Flow<Int> = field { it.customAccent }
+    /** 主题色跟随系统（Android 12+ 动态取色）；见 [AppSettingsProto.followSystemAccent]。 */
+    val followSystemAccentFlow: Flow<Boolean> = field { it.followSystemAccent }
     /**
      * 点赞提示音开着没有（出厂关）。开关在主题页；见 [AppSettingsProto.likeSound]。
      */
@@ -503,6 +507,12 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setCustomTextScale(on: Boolean) = update { it.copy(customTextScale = on) }
     /** 色彩风格：0 鲜艳，1 柔和，2 内容，3 单色；见 [AppSettingsProto.colorStyle]。 */
     suspend fun setColorStyle(value: Int) = update { it.copy(colorStyle = value.coerceIn(0, 3)) }
+    /** 记下取色器确认的那支色（ARGB），同时把它设为当前主题色并关掉"跟随系统"。 */
+    suspend fun setCustomAccent(argb: Int) = update {
+        it.copy(customAccent = argb, themeAccent = argb, followSystemAccent = false)
+    }
+    /** 主题色跟随系统；关掉时回到上一支存着的色（预设或自定义）。 */
+    suspend fun setFollowSystemAccent(on: Boolean) = update { it.copy(followSystemAccent = on) }
     /** 点赞提示音的开关；见 [AppSettingsProto.likeSound]。 */
     suspend fun setLikeSound(on: Boolean) = update { it.copy(likeSound = on) }
     /**

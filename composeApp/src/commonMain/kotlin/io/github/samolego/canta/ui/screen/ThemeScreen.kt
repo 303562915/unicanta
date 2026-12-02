@@ -1,5 +1,13 @@
 package io.github.samolego.canta.ui.screen
 
+import io.github.samolego.canta.ui.fl.toHsl
+import io.github.samolego.canta.ui.fl.hslToColor
+import io.github.samolego.canta.ui.fl.Hsl
+import io.github.samolego.canta.ui.component.CantaDialog
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -55,6 +63,15 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.settings_group_theme
+import io.github.samolego.canta.generated.resources.theme_accent_system
+import io.github.samolego.canta.generated.resources.theme_accent_custom
+import io.github.samolego.canta.generated.resources.theme_custom_color
+import io.github.samolego.canta.generated.resources.theme_custom_hue
+import io.github.samolego.canta.generated.resources.theme_custom_saturation
+import io.github.samolego.canta.generated.resources.theme_custom_lightness
+import io.github.samolego.canta.generated.resources.theme_custom_hex
+import io.github.samolego.canta.generated.resources.common_cancel
+import io.github.samolego.canta.generated.resources.common_confirm
 import io.github.samolego.canta.generated.resources.theme_accent
 import io.github.samolego.canta.generated.resources.theme_font
 import io.github.samolego.canta.generated.resources.theme_font_cursive
@@ -94,6 +111,7 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingsGroup
 import io.github.samolego.canta.ui.component.SwitchSettingsItem
 import io.github.samolego.canta.ui.fl.FlAccent
+import io.github.samolego.canta.ui.fl.FlAccentSource
 import io.github.samolego.canta.ui.fl.FlColorStyle
 import io.github.samolego.canta.ui.fl.FlFontFamily
 import io.github.samolego.canta.ui.fl.FlGlass
@@ -105,6 +123,9 @@ import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlTabAnimation
 import io.github.samolego.canta.ui.fl.FlThemeMode
 import io.github.samolego.canta.ui.fl.MaxTextScale
+import io.github.samolego.canta.ui.fl.hexOf
+import io.github.samolego.canta.ui.fl.parseHex
+import io.github.samolego.canta.ui.fl.resolveAccent
 import io.github.samolego.canta.ui.fl.MinTextScale
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.pureBlack
@@ -152,6 +173,8 @@ private val ThumbCorner = 7.dp
 fun ThemeScreen(
     settingsViewModel: SettingsViewModel,
     onNavigateBack: () -> Unit,
+    /** 系统强调色（ARGB，0 = 这台机器没有）；桌面 / 网页恒为 0，见 `CantaPlatform.systemAccentArgb`。 */
+    systemAccentArgb: Int = 0,
 ) {
     val themeAccent by settingsViewModel.themeAccent.collectAsStateWithLifecycle()
     val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
@@ -163,7 +186,15 @@ fun ThemeScreen(
     val textScalePercent by settingsViewModel.textScalePercent.collectAsStateWithLifecycle()
     val customTextScale by settingsViewModel.customTextScale.collectAsStateWithLifecycle()
     val colorStyle by settingsViewModel.colorStyle.collectAsStateWithLifecycle()
+    val customAccent by settingsViewModel.customAccent.collectAsStateWithLifecycle()
+    val followSystemAccent by settingsViewModel.followSystemAccent.collectAsStateWithLifecycle()
     val likeSoundOn by settingsViewModel.likeSound.collectAsStateWithLifecycle()
+    // 主题色现在有三种来源（预设 / 自定义 / 跟随系统），这里按当前设置解出"是哪一类、哪一支"；
+    // 系统色读不到时 `resolveAccent` 已经退回默认蓝，这里不必再判一次。
+    val systemAccent = systemAccentArgb
+    val accentChoice = remember(themeAccent, customAccent, followSystemAccent, systemAccent) {
+        resolveAccent(themeAccent, customAccent, followSystemAccent, systemAccent)
+    }
     val accent = FlAccent.ofArgb(themeAccent)
     val style = FlColorStyle.ofStored(colorStyle)
 
@@ -221,10 +252,25 @@ fun ThemeScreen(
 
             Spacer(modifier = Modifier.height(ThemeGroupGap))
             SettingsGroup(title = stringResource(Res.string.theme_accent)) {
+                var pickerOpen by remember { mutableStateOf(false) }
                 ThemeAccentPicker(
-                    selected = accent,
-                    onSelect = { settingsViewModel.saveThemeAccent(it.argb) },
+                    selection = accentChoice,
+                    presetFallback = accent,
+                    customArgb = customAccent,
+                    onSelectPreset = { settingsViewModel.saveThemeAccent(it.argb) },
+                    onSelectSystem = { settingsViewModel.saveFollowSystemAccent(true) },
+                    onCustom = { pickerOpen = true },
                 )
+                if (pickerOpen) {
+                    CustomColorDialog(
+                        initial = accentChoice.color,
+                        onDismiss = { pickerOpen = false },
+                        onConfirm = { argb ->
+                            pickerOpen = false
+                            settingsViewModel.saveCustomAccent(argb)
+                        },
+                    )
+                }
             }
 
             // 色彩风格：同一支色相，四种"有多艳"。flclash 把它放在主题色那张卡的下方，
@@ -888,14 +934,23 @@ private fun TextScaleChoices(
 }
 
 /**
- * The accent swatches, in a card of their own. Each one is a bare dot — no caption, the way
- * FlClash draws them — and the selected one is ringed with its own color and checked rather
- * than filled with a badge over the dot. The dots flow and wrap so the last row is never
- * stretched on a narrow screen.
+ * 色板：第一格「跟随系统」，中间十二支预设，最后一格「自定义」。
+ *
+ * 和 flclash 一致的地方：预设是裸圆点、选中那格用**自己的颜色**做外圈、勾压在小圆上；
+ * 第一格带一支取色管角标，表示"这支不是我给的，是系统的"。
+ * 最后一格是我们多出来的出口：flclash 是长按色板弹"编辑/删除"，这里换成永不消失的「+」，
+ * 免得用户把十二支都删空之后没有入口再调。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ThemeAccentPicker(selected: FlAccent, onSelect: (FlAccent) -> Unit) {
+private fun ThemeAccentPicker(
+    selection: FlAccentChoice,
+    presetFallback: FlAccent,
+    customArgb: Int,
+    onSelectPreset: (FlAccent) -> Unit,
+    onSelectSystem: () -> Unit,
+    onCustom: () -> Unit,
+) {
     FlowRow(
         modifier = Modifier
             .fillMaxWidth()
@@ -903,34 +958,55 @@ private fun ThemeAccentPicker(selected: FlAccent, onSelect: (FlAccent) -> Unit) 
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        FlAccent.entries.forEach { accent ->
+        // 跟随系统：没有系统色时画成当前这一支，并在无障碍描述里说明"这台机器没有系统色"。
+        AccentSwatch(
+            color = if (selection.source == FlAccentSource.System) {
+                selection.color
+            } else {
+                MaterialTheme.colorScheme.primary
+            },
+            label = stringResource(Res.string.theme_accent_system),
+            selected = selection.source == FlAccentSource.System,
+            eyedropper = true,
+            onClick = onSelectSystem,
+        )
+        FlAccent.entries.forEach { preset ->
             AccentSwatch(
-                accent = accent,
-                selected = accent == selected,
-                onSelect = onSelect,
+                color = preset.color,
+                label = stringResource(Res.string.theme_accent) + " " + preset.label,
+                selected = selection.source == FlAccentSource.Preset && selection.preset == preset,
+                onClick = { onSelectPreset(preset) },
             )
         }
+        val customColor = if (customArgb != 0) Color(customArgb) else presetFallback.color
+        AccentSwatch(
+            color = customColor,
+            label = stringResource(Res.string.theme_accent_custom),
+            selected = selection.source == FlAccentSource.Custom,
+            plus = true,
+            onClick = onCustom,
+        )
     }
 }
 
 @Composable
 private fun AccentSwatch(
-    accent: FlAccent,
+    color: Color,
+    label: String,
     selected: Boolean,
-    onSelect: (FlAccent) -> Unit,
+    onClick: () -> Unit,
+    eyedropper: Boolean = false,
+    plus: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val color = accent.color
     // The check has to read on amber and lime as well as on indigo.
     val check = if (color.relativeLuminance() > 0.45f) Color(0xFF16181D) else Color.White
-    // FlClash pops the check in with a back-out; a spring reads close enough without the
-    // overshoot overshooting the dot.
     val checkScale by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
         label = "swatch-check",
     )
-    val label = stringResource(Res.string.theme_accent) + " " + accent.label
+    val scheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier
             .size(AccentSwatchSize)
@@ -938,10 +1014,9 @@ private fun AccentSwatch(
                 this.selected = selected
                 contentDescription = label
             }
-            .clickable(role = Role.RadioButton) { onSelect(accent) },
+            .clickable(role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        // A ring in the dot's own color, standing off it the way FlClash's does.
         if (selected) {
             Box(
                 modifier = Modifier
@@ -954,15 +1029,158 @@ private fun AccentSwatch(
                 .size(AccentDotSize)
                 .clip(CircleShape)
                 .background(color),
-        )
-        if (selected) {
-            FlGlyphIcon(
-                glyph = FlGlyphs.check,
-                size = 18.dp,
-                tint = check,
-                fill = 1f,
-                modifier = Modifier.scale(checkScale),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                selected -> FlGlyphIcon(
+                    glyph = FlGlyphs.check,
+                    size = 18.dp,
+                    tint = check,
+                    fill = 1f,
+                    modifier = Modifier.scale(checkScale),
+                )
+                plus -> FlGlyphIcon(
+                    glyph = FlGlyphs.add,
+                    size = 18.dp,
+                    tint = check,
+                    fill = 1f,
+                )
+            }
+        }
+        if (eyedropper) {
+            // 取色管角标：这一格的颜色不是我们给的，是从系统里取来的。
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(scheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                FlGlyphIcon(
+                    glyph = FlGlyphs.eye,
+                    size = 11.dp,
+                    tint = scheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 取色器：色相 / 饱和度 / 明度三根滑块 + 十六进制输入 + 一支实时预览。
+ *
+ * 不用第三方调色盘：这里要的是"能挑出一支能当主题色的色"，三根滑块加一个手输的十六进制
+ * 就够，而且不引入一个新依赖。十六进制那一格是手输的主入口——从截图里取色的人拿到的是
+ * `#RRGGBB`，不是滑块上的位置。
+ */
+@Composable
+private fun CustomColorDialog(
+    initial: Color,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val start = remember(initial) { initial.toHsl() }
+    var hue by remember { mutableStateOf(start.hue) }
+    var saturation by remember { mutableStateOf(start.saturation) }
+    var lightness by remember { mutableStateOf(start.lightness) }
+    var hexField by remember { mutableStateOf(hexOf(initial)) }
+    val color = hslToColor(hue, saturation, lightness)
+    // 手输优先：正当的十六进制就以它为准，滑块回填，两边不打架。
+    LaunchedEffect(hexField) {
+        parseHex(hexField)?.let { argb ->
+            val parsed = Color(argb).toHsl()
+            if (parsed != Hsl(hue, saturation, lightness)) {
+                hue = parsed.hue
+                saturation = parsed.saturation
+                lightness = parsed.lightness
+            }
+        }
+    }
+    val hexValid = parseHex(hexField) != null
+
+    CantaDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.theme_custom_color),
+        buttons = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(Res.string.common_cancel))
+            }
+            TextButton(
+                onClick = { onConfirm((parseHex(hexField) ?: color.toArgb())) },
+                enabled = hexValid,
+            ) {
+                Text(stringResource(Res.string.common_confirm))
+            }
+        },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(color),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = hexOf(color),
+                style = MaterialTheme.typography.titleSmall,
+                color = scheme.onSurfaceVariant,
             )
         }
+        Spacer(modifier = Modifier.height(12.dp))
+        // 滑块一动就把十六进制那一格跟着改：两边是同一支色的两种写法，谁改都该看到另一边。
+        ColorSlider(stringResource(Res.string.theme_custom_hue), hue, 0f, 360f) {
+            hue = it
+            hexField = hexOf(hslToColor(hue, saturation, lightness))
+        }
+        ColorSlider(stringResource(Res.string.theme_custom_saturation), saturation, 0f, 1f) {
+            saturation = it
+            hexField = hexOf(hslToColor(hue, saturation, lightness))
+        }
+        ColorSlider(stringResource(Res.string.theme_custom_lightness), lightness, 0f, 1f) {
+            lightness = it
+            hexField = hexOf(hslToColor(hue, saturation, lightness))
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = hexField,
+            onValueChange = { hexField = it.take(9) },
+            label = { Text(stringResource(Res.string.theme_custom_hex)) },
+            isError = !hexValid,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun ColorSlider(
+    label: String,
+    value: Float,
+    from: Float,
+    to: Float,
+    onChange: (Float) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(64.dp),
+        )
+        Slider(
+            value = value.coerceIn(from, to),
+            onValueChange = onChange,
+            valueRange = from..to,
+            modifier = Modifier.weight(1f),
+        )
     }
 }

@@ -353,6 +353,14 @@ interface CantaPlatform {
     fun followSystemBarColor(backgroundArgb: Long, lightBars: Boolean) = Unit
 
     /**
+     * 系统强调色（Android 12+ 的动态取色），ARGB；读不到返回 0。
+     *
+     * 主题页色板的第一格「跟随系统」用它。桌面 / 网页没有这个概念，保持默认的 0 ——
+     * 那边这一格会退成"用 FlClash 的默认蓝"，不会变成一块黑。
+     */
+    fun systemAccentArgb(): Int = 0
+
+    /**
      * 让用户挑一张图片，返回它的字节。
      *
      * 聊天里发图片走这条路：只有真的有相册的平台才需要实现它。桌面、网页、测试这些没有相册的

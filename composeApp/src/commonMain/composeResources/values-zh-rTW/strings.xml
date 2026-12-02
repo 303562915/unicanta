@@ -175,4 +175,11 @@
     <string name="theme_style_tonal">柔和</string>
     <string name="theme_style_content">內容</string>
     <string name="theme_style_monochrome">單色</string>
+    <string name="theme_accent_system">跟隨系統</string>
+    <string name="theme_accent_custom">自訂</string>
+    <string name="theme_custom_color">自訂顏色</string>
+    <string name="theme_custom_hue">色相</string>
+    <string name="theme_custom_saturation">飽和度</string>
+    <string name="theme_custom_lightness">明度</string>
+    <string name="theme_custom_hex">十六進位</string>
 </resources>
