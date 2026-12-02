@@ -408,6 +408,30 @@
   "target": "vendor.qti.bluetooth.xpan"
  },
  {
+  "author": "蔡徐坤",
+  "author_id": "11578",
+  "body": "miui不能删[不看]",
+  "created_at": "2026-12-02T04:48:55.451364+00:00",
+  "device_model": "REDMI K80 Pro",
+  "id": 1034,
+  "kind": "app",
+  "parent_id": 353,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.android.updater"
+ },
+ {
+  "author": "9527",
+  "author_id": "17806",
+  "body": "这个输入法挺好用的，正在使用中",
+  "created_at": "2026-12-02T04:50:21.933547+00:00",
+  "device_model": "XT2611-1",
+  "id": 1035,
+  "kind": "recommend",
+  "parent_id": null,
+  "system_name": "Android",
+  "target": "https://github.com/Cyletix/CyIME"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "卸载错误用不了直接恢复，或者adb shell pm install-existing --user 0 com.tencent.soter.soterserver",
