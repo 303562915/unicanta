@@ -420,8 +420,8 @@
     "pkg": "com.android.simappdialog",
     "small_batch": true,
     "uninstalls": 9,
-    "updated_at": "2026-12-02T08:43:43.598063+00:00",
-    "verdict": "BREAKS"
+    "updated_at": "2026-12-02T08:50:59.42836+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.android.stk",
@@ -6258,8 +6258,8 @@
     "pkg": "com.android.simappdialog",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-02T08:43:43.598063+00:00",
-    "verdict": "BREAKS"
+    "updated_at": "2026-12-02T08:50:59.42836+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.android.stk",
