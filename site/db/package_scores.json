@@ -25788,8 +25788,8 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 576,
-    "updated_at": "2026-12-02T04:45:36.383292+00:00",
+    "uninstalls": 577,
+    "updated_at": "2026-12-02T04:53:15.422549+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25837,8 +25837,8 @@
    {
     "pkg": "com.miui.bugreport",
     "small_batch": false,
-    "uninstalls": 411,
-    "updated_at": "2026-12-02T04:45:36.383292+00:00",
+    "uninstalls": 412,
+    "updated_at": "2026-12-02T04:54:21.408438+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26222,8 +26222,8 @@
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": false,
-    "uninstalls": 441,
-    "updated_at": "2026-12-02T04:51:17.809882+00:00",
+    "uninstalls": 442,
+    "updated_at": "2026-12-02T04:54:21.408438+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -26796,8 +26796,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 483,
-    "updated_at": "2026-12-02T04:45:36.383292+00:00",
+    "uninstalls": 484,
+    "updated_at": "2026-12-02T04:54:21.408438+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26993,7 +26993,7 @@
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
     "uninstalls": 752,
-    "updated_at": "2026-12-02T04:45:36.383292+00:00",
+    "updated_at": "2026-12-02T04:54:17.099051+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27216,8 +27216,8 @@
    {
     "pkg": "com.xiaomi.type",
     "small_batch": true,
-    "uninstalls": 275,
-    "updated_at": "2026-12-02T03:41:16.006404+00:00",
+    "uninstalls": 276,
+    "updated_at": "2026-12-02T04:54:21.408438+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27237,8 +27237,8 @@
    {
     "pkg": "com.xiaomi.xaee",
     "small_batch": true,
-    "uninstalls": 18,
-    "updated_at": "2026-12-01T21:18:23.481384+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-02T04:53:15.422549+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -34002,8 +34002,8 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 382,
-    "updated_at": "2026-12-02T03:12:03.57481+00:00",
+    "uninstalls": 383,
+    "updated_at": "2026-12-02T04:53:15.422549+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34044,8 +34044,8 @@
    {
     "pkg": "com.miui.bugreport",
     "small_batch": false,
-    "uninstalls": 299,
-    "updated_at": "2026-12-02T03:41:16.006404+00:00",
+    "uninstalls": 300,
+    "updated_at": "2026-12-02T04:54:21.408438+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34303,8 +34303,8 @@
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": false,
-    "uninstalls": 337,
-    "updated_at": "2026-12-02T04:51:17.809882+00:00",
+    "uninstalls": 338,
+    "updated_at": "2026-12-02T04:54:21.408438+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -34709,8 +34709,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 368,
-    "updated_at": "2026-12-02T03:41:16.006404+00:00",
+    "uninstalls": 369,
+    "updated_at": "2026-12-02T04:54:21.408438+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34871,7 +34871,7 @@
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
     "uninstalls": 520,
-    "updated_at": "2026-12-02T03:47:46.045538+00:00",
+    "updated_at": "2026-12-02T04:54:17.099051+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35066,8 +35066,8 @@
    {
     "pkg": "com.xiaomi.type",
     "small_batch": true,
-    "uninstalls": 275,
-    "updated_at": "2026-12-02T03:41:16.006404+00:00",
+    "uninstalls": 276,
+    "updated_at": "2026-12-02T04:54:21.408438+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35086,9 +35086,9 @@
    },
    {
     "pkg": "com.xiaomi.xaee",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-21T10:45:50.238112+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-02T04:53:15.422549+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
