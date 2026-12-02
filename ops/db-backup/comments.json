@@ -336,6 +336,18 @@
   "target": "com.miui.contentcatcher"
  },
  {
+  "author": "#13926",
+  "author_id": "13926",
+  "body": "负一屏把广告关掉就行 干嘛删除 挺好用的",
+  "created_at": "2026-12-02T00:09:22.896819+00:00",
+  "device_model": "荣耀WIN",
+  "id": 1029,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "MagicOS 10.0.0",
+  "target": "583"
+ },
+ {
   "author": "Akiri15",
   "author_id": "11111",
   "body": "卸载后相册照片不能识图提取文字[城墙落泪]",
