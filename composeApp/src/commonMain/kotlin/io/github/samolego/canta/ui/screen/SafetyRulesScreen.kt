@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.core.CantaHandler
+import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.community.CatalogModel
@@ -294,6 +295,8 @@ fun SafetyRulesScreen(
      * 收藏只在本机、不进后端，所以这一页不为此发任何请求；null 时卡片不画那颗星。
      */
     savedPlans: PlanSavedStore? = null,
+    /** 上传/删除等结果走 toast（[CantaPlatform.showMessage]）与点赞音，而不是顶部一行小字。 */
+    platform: CantaPlatform,
     onNavigateBack: () -> Unit,
 ) {
     var tab by remember { mutableIntStateOf(0) }
@@ -410,6 +413,8 @@ fun SafetyRulesScreen(
     // phone's plans.
     var offline by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<Notice?>(null) }
+    // 上传/删除成功那一下也响一声，和点赞同一颗音（开关同「点赞提示音」）。
+    val sound = rememberLikeSound()
     var upload by remember { mutableStateOf<UploadRequest?>(null) }
     var uploading by remember { mutableStateOf(false) }
     // Whether the community backend answered the preflight: null while it is being asked, and it is
@@ -848,8 +853,8 @@ fun SafetyRulesScreen(
                     ) {
                         FlSegmentedControl(
                             segments = listOf(
-                                FlSegment("apps", stringResource(Res.string.safety_tab_apps)),
-                                FlSegment("plans", stringResource(Res.string.safety_tab_plans)),
+                                FlSegment("apps", "${stringResource(Res.string.safety_tab_apps)} ${apps.size}"),
+                                FlSegment("plans", "${stringResource(Res.string.safety_tab_plans)} ${plans.size}"),
                             ),
                             selectedIndex = tab,
                             onSelect = { tab = it },
@@ -867,10 +872,6 @@ fun SafetyRulesScreen(
                             onSearch = {
                                 searchPackages = !searchPackages
                                 if (!searchPackages) packageQuery = ""
-                            },
-                            descriptions = searchDescriptions,
-                            onToggleDescriptions = {
-                                scope.launch { settings.setSearchWithDescriptions(!searchDescriptions) }
                             },
                         )
                     }
@@ -1081,14 +1082,17 @@ fun SafetyRulesScreen(
                         )
                         uploading = false
                         upload = null
-                        notice = if (id != null) {
-                            Notice(getString(Res.string.plan_upload_ok_detail))
+                        if (id != null) {
+                            notice = Notice(getString(Res.string.plan_upload_ok_detail))
+                            // 结果用 toast 讲，再响一声——顶部那行小字太容易漏看。
+                            platform.showMessage(getString(Res.string.plan_upload_ok))
+                            sound.play()
                         } else {
                             // A call that never arrived and a call the server refused are different
                             // problems: only the first one is about the connection, and telling them
                             // apart is what keeps the line from being a generic "上传失败".
                             val reason = repo.lastError
-                            Notice(
+                            notice = Notice(
                                 text = when {
                                     repo.lastFailureWasNetwork ->
                                         getString(Res.string.plan_upload_failed_network)

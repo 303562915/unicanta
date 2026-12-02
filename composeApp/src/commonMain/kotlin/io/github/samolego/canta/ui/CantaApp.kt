@@ -1156,6 +1156,7 @@ private fun CantaNavigation(
                     storedScopeFlow = settingsViewModel.planScope,
                     // 方案卡右上那颗星：收藏只写本机（见 PlanSavedStore）。
                     savedPlans = deps.savedPlans,
+                    platform = platform,
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
