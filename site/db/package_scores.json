@@ -26068,8 +26068,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 864,
-    "updated_at": "2026-12-02T07:52:48.330301+00:00",
+    "uninstalls": 865,
+    "updated_at": "2026-12-02T08:10:36.338678+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34226,8 +34226,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 576,
-    "updated_at": "2026-12-02T07:52:23.955425+00:00",
+    "uninstalls": 577,
+    "updated_at": "2026-12-02T08:10:36.338678+00:00",
     "verdict": "BREAKS"
    },
    {
