@@ -1126,8 +1126,8 @@
    {
     "pkg": "com.google.android.marvin.talkback",
     "small_batch": true,
-    "uninstalls": 11,
-    "updated_at": "2026-12-01T12:53:35.873769+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-02T08:09:48.30983+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1160,9 +1160,9 @@
    },
    {
     "pkg": "com.google.android.overlay.gmsconfig.nosafetycenter",
-    "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-11-30T12:10:31.235458+00:00",
+    "small_batch": true,
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T08:09:48.30983+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -1434,8 +1434,8 @@
    {
     "pkg": "com.newcall",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-11-30T00:52:00.033242+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-02T08:09:48.30983+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -2085,8 +2085,8 @@
    {
     "pkg": "com.oplus.sauhelper",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-11-30T00:52:00.033242+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-02T08:09:48.30983+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -2127,8 +2127,8 @@
    {
     "pkg": "com.oplus.stdsp",
     "small_batch": false,
-    "uninstalls": 58,
-    "updated_at": "2026-12-02T05:24:55.64449+00:00",
+    "uninstalls": 59,
+    "updated_at": "2026-12-02T08:09:48.30983+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6628,9 +6628,9 @@
    {
     "pkg": "com.google.android.marvin.talkback",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-11-29T18:30:30.391357+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T08:09:48.30983+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.google.android.onetimeinitializer",
@@ -6649,8 +6649,8 @@
    {
     "pkg": "com.google.android.overlay.gmsconfig.nosafetycenter",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-11-29T04:28:03.859758+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-02T08:09:48.30983+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -6824,8 +6824,8 @@
    {
     "pkg": "com.newcall",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-29T19:28:12.305645+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T08:09:48.30983+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7321,8 +7321,8 @@
    {
     "pkg": "com.oplus.sauhelper",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-11-29T19:28:12.305645+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T08:09:48.30983+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7363,8 +7363,8 @@
    {
     "pkg": "com.oplus.stdsp",
     "small_batch": true,
-    "uninstalls": 18,
-    "updated_at": "2026-12-02T03:08:19.197845+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-02T08:09:48.30983+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40883,8 +40883,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": false,
-    "uninstalls": 27,
-    "updated_at": "2026-12-02T05:24:21.94868+00:00",
+    "uninstalls": 28,
+    "updated_at": "2026-12-02T08:09:44.183774+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -48128,8 +48128,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": false,
-    "uninstalls": 14,
-    "updated_at": "2026-12-01T22:35:39.929087+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-02T08:09:44.183774+00:00",
     "verdict": "BREAKS"
    },
    {
