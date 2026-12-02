@@ -37,8 +37,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.data.app.capabilityOf
 import io.github.samolego.canta.data.community.LevelFixResult
 import io.github.samolego.canta.data.community.PackageAdditionsRepository
@@ -51,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.app_list_incomplete
 import io.github.samolego.canta.generated.resources.clear_selected_apps
+import io.github.samolego.canta.generated.resources.filter_empty_combined_hint
 import io.github.samolego.canta.generated.resources.loading_apps
 import io.github.samolego.canta.generated.resources.loading_badges
 import io.github.samolego.canta.generated.resources.no_apps_found
@@ -410,7 +413,23 @@ fun AppList(
                             onOpen = { onOpenAppPage(appListModel.searchQuery.trim()) },
                         )
                     } else {
-                        Text(stringResource(Res.string.no_apps_found))
+                        // 勾选框与分类是叠加的（见 FiltersMenu）：这个组合筛出空列表时，
+                        // 光一句「未找到应用」会让人以为筛选坏了，所以补一句怎么拆开。
+                        val stacked = appListModel.selectedFilter != Filter.any &&
+                            (appListModel.onlySystem || appListModel.onlyUser)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(Res.string.no_apps_found))
+                            if (stacked) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = stringResource(Res.string.filter_empty_combined_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 32.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }

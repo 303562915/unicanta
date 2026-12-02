@@ -65,11 +65,10 @@ import org.jetbrains.compose.resources.stringResource
  * 不安全），全部可见，不用再展开。
  *
  * 两个维度（[AppListViewModel.onlySystem] / [AppListViewModel.onlyUser] 与
- * [AppListViewModel.selectedFilter]）都能生效，但**不允许叠成空列表**：
- *
- * - 选分类 → 自动取消两个勾选框。分类自己就决定看哪些应用；不取消的话「用户应用」在勾着
- *   系统时一条都出不来，用户看到的就是"选了没反应"（这条反馈就是这么来的）。
- * - 勾上「只看系统 / 只看用户」→ 把分类清回「全部」，理由同上，反过来也一样。
+ * [AppListViewModel.selectedFilter]）**正交叠加、互不清除**：勾着「仅显示用户应用」再点
+ * 「推荐卸载」，看到的就是"用户应用里推荐卸载的"；勾选框只决定系统/用户范围，chips 只决定
+ * 分类，谁都不去动对方。上一版选一边就清另一边，两个维度永远叠不起来——用户说的
+ * 「又勾选又选择那个做不到」指的就是这个。
  *
  * 三个 tab（已安装 / 未安装 / 已停用）共用同一份筛选状态，所以切 tab 时选中的分类留着，
  * 只是每页按自己能匹配上的条目筛。
@@ -93,12 +92,14 @@ fun FilterToggleButton(
     val scheme = MaterialTheme.colorScheme
     var showMenu by remember { mutableStateOf(false) }
 
-    val description = when {
-        filtering -> "分类：${stringResource(filter.label)}"
-        onlySystem -> stringResource(Res.string.only_system)
-        onlyUser -> stringResource(Res.string.only_user)
-        else -> stringResource(Res.string.filter_any)
-    }
+    val description = listOfNotNull(
+        if (filtering) "分类：${stringResource(filter.label)}" else null,
+        when {
+            onlySystem -> stringResource(Res.string.only_system)
+            onlyUser -> stringResource(Res.string.only_user)
+            else -> null
+        },
+    ).joinToString(" · ").ifEmpty { stringResource(Res.string.filter_any) }
     val tint = if (filtering || onlySystem || onlyUser) scheme.primary else scheme.onSurface
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -161,25 +162,17 @@ fun FilterToggleButton(
             selected = filter,
             onToggleSystem = { checked ->
                 appListViewModel.onlySystem = checked
-                // 勾上「只看系统」就取消「只看用户」并把分类清回「全部」：叠在一起只会得到空列表。
-                if (checked) {
-                    appListViewModel.onlyUser = false
-                    appListViewModel.selectedFilter = Filter.any
-                }
+                // 两个勾选框互斥（系统/用户本来就不能同选），但**不动分类**：分类是另一维度，
+                // 勾「只看系统」再点「推荐卸载」，看的就是系统应用里推荐卸载的那些。
+                if (checked) appListViewModel.onlyUser = false
             },
             onToggleUser = { checked ->
                 appListViewModel.onlyUser = checked
-                // 勾上「只看用户」就取消「只看系统」并把分类清回「全部」，理由同上。
-                if (checked) {
-                    appListViewModel.onlySystem = false
-                    appListViewModel.selectedFilter = Filter.any
-                }
+                if (checked) appListViewModel.onlySystem = false
             },
             onPick = { picked ->
+                // 也不动勾选框：两个维度各管一段，叠加才筛得出「用户应用 + 某分类」。
                 appListViewModel.selectedFilter = picked
-                // 分类自己决定看哪些应用，所以选分类时取消两个勾选框。
-                appListViewModel.onlySystem = false
-                appListViewModel.onlyUser = false
                 showMenu = false
                 onPickFilter(picked)
             },
@@ -192,7 +185,7 @@ fun FilterToggleButton(
  * 筛选菜单：**上面两个勾选框（仅显示系统应用 / 仅显示用户应用），下面直接铺分类 chips**。
  *
  * 分类是一组 chips，直接铺成多行、全部可见，不搞「展开/收起」；样式与推荐页的分类栏一致。
- * 选分类仍会自动取消两个勾选框，反之亦然（见 [FilterToggleButton] 的说明）。
+ * 勾选框与 chips **各管一个维度、互不清除**，叠加生效（见 [FilterToggleButton] 的说明）。
  */
 @Composable
 private fun FilterMenu(
@@ -249,11 +242,10 @@ private fun FilterMenu(
 
         HorizontalDivider()
 
-        // 3) 分类：chips 直接铺成多行，全部可见，不搞「展开/收起」。
+        // 3) 分类：chips 直接铺成多行，全部可见，不搞「展开/收起」。选中态只看分类这一维，
+        //    勾选框高不高兴勾都不影响它——两个维度各自都能看出来。
         FilterCategoryRail(
             selected = selected,
-            // 「全部」只在没勾「只看系统 / 只看用户」时才算选中。
-            anyActive = !(onlySystem || onlyUser),
             onPick = onPick,
         )
     }
@@ -267,8 +259,6 @@ private fun FilterMenu(
 @Composable
 private fun FilterCategoryRail(
     selected: Filter,
-    /** 「全部」这一刻算不算选中：没勾「只看系统 / 只看用户」时才为 true。 */
-    anyActive: Boolean,
     onPick: (Filter) -> Unit,
 ) {
     FlowRow(
@@ -281,7 +271,7 @@ private fun FilterCategoryRail(
         for (option in Filter.availableFilters) {
             FilterCategoryChip(
                 label = stringResource(option.label),
-                selected = option == selected && !(option == Filter.any && !anyActive),
+                selected = option == selected,
                 onClick = { onPick(option) },
             )
         }

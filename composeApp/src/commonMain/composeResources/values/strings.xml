@@ -52,6 +52,7 @@
     <string name="filter_show_all">Showing all apps. Tap to show system apps only.</string>
     <string name="filter_pick_category">Showing all apps. Tap to pick a category.</string>
     <string name="no_apps_found">No apps found</string>
+    <string name="filter_empty_combined_hint">The system/user tick and the category stack up, and this combination has nothing. Untick the filter above, or pick “All”.</string>
     <string name="loading_apps">Loading apps</string>
     <string name="badge_info">Badge info</string>
     <string name="badge_recommended_code">rec</string>
