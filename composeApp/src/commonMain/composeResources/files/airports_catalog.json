@@ -76,7 +76,8 @@
      "price": 47.41,
      "period": "month"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/naixi.png"
   },
   {
    "name": "赔钱机场",
@@ -140,7 +141,8 @@
     "discount": null,
     "until": "2026年11月15日",
     "note": "【优惠活动】无人在意的角落，1111光棍节不知何时变成了购物节，甚至还把1212也挑出来再开一遍购物节，连个名头都没有，就叫双十二。不过也无可奈何，大势所趋是这样，大家可能也喜闻乐"
-   }
+   },
+   "icon": "files/airport_icons/peiqianjichang.png"
   },
   {
    "name": "一分机场",
@@ -207,7 +209,8 @@
      "price": 59.88,
      "period": "once"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/yifenjichang.png"
   },
   {
    "name": "XSUS",
@@ -298,7 +301,8 @@
      "price": 260,
      "period": "once"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/xsus.png"
   },
   {
    "name": "三分机场",
@@ -349,7 +353,8 @@
      "price": 119,
      "period": "year"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/sanfenjichang.png"
   },
   {
    "name": "红杏云机场",
@@ -424,7 +429,8 @@
      "price": 938,
      "period": "once"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/hongxingyun.png"
   },
   {
    "name": "FlowerCloud 花云",
@@ -467,7 +473,8 @@
      "price": 113,
      "period": "month"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/flowercloud.png"
   },
   {
    "name": "八戒机场",
@@ -595,7 +602,8 @@
     "discount": 9,
     "until": "2026/11/18",
     "note": "双十一活动开启 不限时套餐 9折 月付套餐 8 折 结束时间 2026/11/18 23:59 请注意最新续费规则"
-   }
+   },
+   "icon": "files/airport_icons/bajiejichang.png"
   },
   {
    "name": "毒蜘蛛",
@@ -654,7 +662,8 @@
      "price": 100,
      "period": "once"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/duzhizhu.png"
   },
   {
    "name": "Imm Telecom",
@@ -681,7 +690,8 @@
      "price": 129.99,
      "period": "quarter"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/immtelecom.png"
   },
   {
    "name": "SingLink 星连",
@@ -732,7 +742,8 @@
      "price": 388,
      "period": "once"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/singlink.png"
   },
   {
    "name": "魔戒机场",
@@ -815,7 +826,8 @@
      "price": 888,
      "period": "once"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/mojie.png"
   },
   {
    "name": "Mitce",
@@ -850,7 +862,8 @@
      "price": 13.34,
      "period": "month"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/mitce.png"
   },
   {
    "name": "最萌的云",
@@ -925,7 +938,8 @@
      "price": 200,
      "period": "once"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/zuimengdeyun.png"
   },
   {
    "name": "NanoPort",
@@ -960,7 +974,8 @@
      "price": 10,
      "period": "year"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/nanoport.png"
   },
   {
    "name": "大机场 Big Airport",
@@ -995,7 +1010,8 @@
      "price": 9.99,
      "period": "month"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/bigairport.png"
   },
   {
    "name": "哆啦A梦",
@@ -1083,7 +1099,8 @@
     "discount": 6,
     "until": "2026.11.01",
     "note": "🎉 哆啦 A 梦｜2026 双 11 抽奖活动 双 11 狂欢，好运加倍！🎁 💰 累计充值每满 ¥100，即得 1 次抽奖机会 + 积分 🎯 100% 中奖，多充多抽，次数"
-   }
+   },
+   "icon": "files/airport_icons/duolaameng.png"
   },
   {
    "name": "tag",
@@ -1134,7 +1151,8 @@
      "price": 658,
      "period": "month"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/tag.png"
   },
   {
    "name": "猫熊网络加速器",
@@ -1233,7 +1251,8 @@
      "price": 10000,
      "period": "month"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/maoxiongwangluojiasuqi.png"
   },
   {
    "name": "白月光机场",
@@ -1313,7 +1332,8 @@
     "discount": 8,
     "until": "",
     "note": "🌙 白月光周年庆 × 国庆特惠 又一年相伴，感谢一路支持！连续五天节日优惠： 🎂 10.1 8 折 🇨🇳 10.2 8.5 折 🏖 10.3–10.5 9 折"
-   }
+   },
+   "icon": "files/airport_icons/baiyueguang.png"
   },
   {
    "name": "WestData 西部数据",
@@ -1340,7 +1360,8 @@
      "price": 135,
      "period": "quarter"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/westdata.png"
   },
   {
    "name": "NIVA Network",
@@ -1423,7 +1444,8 @@
      "price": 105,
      "period": "month"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/niva.png"
   },
   {
    "name": "MESL Cloud",
@@ -1514,7 +1536,8 @@
      "price": 60,
      "period": "month"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/mesl.png"
   },
   {
    "name": "CreamData 奶油",
@@ -1605,7 +1628,8 @@
      "price": 598,
      "period": "year"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/naiyou.png"
   },
   {
    "name": "守候网络",
@@ -1661,7 +1685,8 @@
     "discount": 8,
     "until": "",
     "note": "守候网络 | ‘’钜惠双十一‘’ 一年一度双 11 火热来袭！为此，我们特别为广大用户准备了以下优惠活动！ 一：“充值赠金火热回归” 余额充值可获得 10% 赠金！ 时间：2026"
-   }
+   },
+   "icon": "files/airport_icons/shouhouwangluo.png"
   },
   {
    "name": "Bitz Net",
@@ -1696,7 +1721,8 @@
      "price": 199.99,
      "period": "quarter"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/bitznet.png"
   },
   {
    "name": "吹雪云",
@@ -1792,7 +1818,8 @@
     "discount": 5,
     "until": "2026.11.8",
     "note": "📢 双十一活动Go📢 🎟️ 优惠券：双十一 💥活动内容：全场 75 折 ⏰ 活动时间：2026.11.8 00:00 — 2026.11.14 23:59 ━━━━━━━━"
-   }
+   },
+   "icon": "files/airport_icons/chuixueyun.png"
   },
   {
    "name": "FSCloud",
@@ -1835,7 +1862,8 @@
      "price": 99,
      "period": "once"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/fscloud.png"
   },
   {
    "name": "渔云机场",
@@ -1894,7 +1922,8 @@
      "price": 9,
      "period": "month"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/cloudfisher.png"
   },
   {
    "name": "69云",
@@ -1969,7 +1998,8 @@
      "price": 3273,
      "period": "month"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/69yun.png"
   },
   {
    "name": "9527yun",
@@ -2028,7 +2058,8 @@
      "price": 55,
      "period": "once"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/9527vpn.png"
   },
   {
    "name": "极速机场",
@@ -2087,7 +2118,8 @@
      "price": 60,
      "period": "once"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/jisujichang.png"
   },
   {
    "name": "linkcube 绿叶",
@@ -2122,7 +2154,8 @@
      "price": 460,
      "period": "half"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/linkcube.png"
   },
   {
    "name": "iKuuu",
@@ -2149,7 +2182,8 @@
      "price": 12,
      "period": "month"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/ikuuuvpn.png"
   },
   {
    "name": "夜煞云",
@@ -2200,7 +2234,8 @@
      "price": 106,
      "period": "once"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/yeshayun.png"
   },
   {
    "name": "AmyTelecom",
@@ -2243,7 +2278,8 @@
      "price": 435,
      "period": "half"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/amytelecom.png"
   },
   {
    "name": "FlyingBird 飞鸟机场",
@@ -2315,7 +2351,8 @@
     "discount": 5,
     "until": "2026年9月30日",
     "note": "我们开活动啦！飞鸟庆中秋活动开启！！！提前祝大家中秋快乐！阖家团圆！ 1: 月/季/半年付 85折 , 可重复使用5次 2: 年付8折（站内折上折，高达64折 ） 可重复使用5次 "
-   }
+   },
+   "icon": "files/airport_icons/feiniao.png"
   },
   {
    "name": "Superbiu",
@@ -2430,7 +2467,8 @@
      "price": 99,
      "period": "month"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/superbiu.png"
   },
   {
    "name": "Kuromis 库洛米机场",
@@ -2529,7 +2567,8 @@
      "price": 199.17,
      "period": "month"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/kuromis.png"
   },
   {
    "name": "魅影极速",
@@ -2572,7 +2611,8 @@
      "price": 800,
      "period": "year"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/meiyingjisu.png"
   },
   {
    "name": "泡泡狗",
@@ -2687,7 +2727,8 @@
      "price": 116.6,
      "period": "year"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/paopaogou.png"
   },
   {
    "name": "一元机场",
@@ -2722,7 +2763,8 @@
      "price": 7,
      "period": "month"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/yiyuanjichang.png"
   },
   {
    "name": "Best",
@@ -2781,7 +2823,8 @@
      "price": 428,
      "period": "once"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/bestvpn.png"
   },
   {
    "name": "顶级机场",
@@ -2840,7 +2883,8 @@
      "price": 90,
      "period": "once"
     }
-   ]
+   ],
+   "icon": "files/airport_icons/dingjijichang.png"
   }
  ]
 }

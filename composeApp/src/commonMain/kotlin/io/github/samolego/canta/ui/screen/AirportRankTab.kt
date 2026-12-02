@@ -367,6 +367,9 @@ private data class RankEntry(val community: CommunityAirport?, val catalog: Cata
     /** 价目那一行小字（价格、流量、速度、设备）；没有价目条目就是空串。 */
     val priceLine: String get() = catalog?.metaLine.orEmpty()
 
+    /** 图标：价目那边带的 `files/airport_icons/<slug>.png`；没有就是 null，格子退回首字色块。 */
+    val iconPath: String? get() = catalog?.icon?.ifBlank { null }
+
     val monthCny: Double? get() = catalog?.cnyPerMonth
     val trafficGb: Int? get() = catalog?.trafficGb?.takeIf { it > 0 }
 }
@@ -438,17 +441,14 @@ private fun RankRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier
-                .size(AirportTileSize)
-                .clip(RoundedCornerShape(10.dp))
-                .background(scheme.primary.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(AirportTileSize),
         ) {
-            Text(
-                text = row.tileMark,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = scheme.primary,
+            AppTile(
+                mark = row.tileMark,
+                accent = scheme.primary,
+                size = AirportTileSize,
+                corner = 10.dp,
+                icon = row.iconPath,
             )
         }
         Spacer(modifier = Modifier.width(9.dp))

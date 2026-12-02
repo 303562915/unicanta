@@ -38,6 +38,11 @@ data class CatalogAirport(
     /** `month` / `quarter` / `half` / `year` / `week` / `day` / `once` / `unknown`。 */
     val period: String = "unknown",
     /**
+     * 这一家的图标：`files/airport_icons/<slug>.png`（随包资源，`tools/make-airport-icons.py` 生成），
+     * 或者图床直链（`http…`）。空串 = 没有图，界面退回名字首字的色块。
+     */
+    val icon: String = "",
+    /**
      * 这一家现在有没有活动：每日抓取时从公告里摘出来的折扣与截止日。
      *
      * 没抓到就是 null —— 详情页那一块整块不画（不留"暂无活动"占位）。

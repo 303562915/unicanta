@@ -493,18 +493,13 @@ fun AirportDetailScreen(
                     ) {
                         item(key = "hero") {
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(AirportTileSize)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(scheme.primary.copy(alpha = 0.14f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = loaded.tileMark,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = scheme.primary,
+                                Box(modifier = Modifier.size(AirportTileSize)) {
+                                    AppTile(
+                                        mark = loaded.tileMark,
+                                        accent = scheme.primary,
+                                        size = AirportTileSize,
+                                        corner = 10.dp,
+                                        icon = priceEntry?.icon?.ifBlank { null },
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
