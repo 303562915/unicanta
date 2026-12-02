@@ -177,6 +177,9 @@ internal fun AirportRankTab(
         val rows = ArrayList<RankEntry>(airports.size + 8)
         airports.forEach { airport ->
             val key = normalizeName(airport.name)
+            // 同名的社区条目只留第一条：库里同一个人可能把同一家分享两次（"魔戒" / "魔戒机场"），
+            // 归一后是同一个 key，两条都会匹配到同一份价目，榜上就并排出现两行。
+            if (key in seen) return@forEach
             val price = priced[key]?.firstOrNull()
             if (price != null) seen += key
             // 没有价目 = 既没价格也没套餐：榜上只剩一行名字，解决不了就不占位置。

@@ -248,8 +248,6 @@ internal fun AirportFilterRail(
             "month" to "月付",
             "quarter" to "季付",
             "half" to "半年付",
-            "year" to "年付",
-            "once" to "按量",
         ).forEach { (value, text) ->
             add(RailItem(text, filters.period == value) { onChange(filters.copy(period = value)) })
         }
