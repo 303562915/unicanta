@@ -96,6 +96,21 @@ internal fun myPlansCacheKey(owner: String): String? =
     if (owner.isEmpty()) null else "screen:myplans:$owner"
 
 /**
+ * 删掉一个方案后，把这份方案名单相关的几处快照一起作废。
+ *
+ * 同一份「这个人的方案」名单被缓存在好几处：这一页（[myPlansCacheKey]）、自己主页的「作品」
+ * （[profileCacheKey]）、上传者主页（[uploaderCacheKey]），以及「我的」页那行数量。只更新其中
+ * 一处，别的入口下次打开仍会先把已经删掉的那条画出来——自己主页尤其明显：别人看你的主页是
+ * 现拉的所以正常，你自己看先画的是本机这份旧快照。
+ */
+internal fun invalidateOwnerPlanCaches(owner: String) {
+    myPlansCacheKey(owner)?.let { ScreenCache.remove(it) }
+    profileCacheKey(owner)?.let { ScreenCache.remove(it) }
+    uploaderCacheKey(owner)?.let { ScreenCache.remove(it) }
+    invalidatePlanCount()
+}
+
+/**
  * 「我的方案」：这台设备上传过的方案，一行一个。
  *
  * 点一行进方案详情；右边的垃圾桶删掉它——删方案是把整件事都删掉（包列表、票、底下每一条评论），
@@ -207,8 +222,10 @@ fun MyPlansScreen(
                         if (ok) {
                             val remaining = myPlans.filterNot { it.id == plan.id }
                             myPlans = remaining
-                            // 快照跟着删：否则退出再进来，先画出来的会是这条已经删掉的方案。
-                            cacheKey?.let { key -> ScreenCache.put(key, MyPlansSnapshot(remaining)) }
+                            // 这一份名单在好几处都有缓存（这一页、自己主页的作品、上传者主页、
+                            // 「我的」页的数量），只更新这一页的快照不够——别的入口下次打开仍会
+                            // 先画出已经删掉的方案。整组作废，让它们重新问一次后端。
+                            invalidateOwnerPlanCaches(owner)
                         }
                     }
                 }) {

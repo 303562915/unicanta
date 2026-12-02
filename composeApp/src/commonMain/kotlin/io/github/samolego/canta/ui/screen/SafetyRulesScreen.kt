@@ -1105,6 +1105,9 @@ fun SafetyRulesScreen(
                         pendingDelete = null
                         scope.launch {
                             val ok = repo.delete(plan.id, owner, identity.token)
+                            // 主页「作品」与「我的方案」都缓存过这份名单，删完一起作废：否则自己
+                            // 主页下次打开仍先画出这条已删方案（别人看是现拉的，所以正常）。
+                            if (ok) invalidateOwnerPlanCaches(owner)
                             notice = if (ok) {
                                 null
                             } else {

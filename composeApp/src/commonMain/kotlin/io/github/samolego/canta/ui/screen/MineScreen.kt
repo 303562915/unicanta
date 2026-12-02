@@ -80,6 +80,18 @@ private var planCountValue: Int? = null
 private var planCountAt: Long = 0L
 
 /**
+ * 删掉一个方案后把「我的方案」那行右侧的数量缓存作废。
+ *
+ * 上面三个文件级变量带 60 秒 TTL（见 [MY_PLAN_COUNT_TTL_MS]），删完方案后它们仍会记着旧数目；
+ * 清掉之后，下一次进「我的」页会重新问一次库（配合 [invalidateOwnerPlanCaches] 使用）。
+ */
+internal fun invalidatePlanCount() {
+    planCountOwner = ""
+    planCountValue = null
+    planCountAt = 0L
+}
+
+/**
  * "我的"页：这个安装自己的身份，以及只有本安装才知道的东西（我写过的评论）。
  *
  * 原来这一页叫"设置"，把开关和身份挤在一起；现在开关搬到 [SettingsScreen]，

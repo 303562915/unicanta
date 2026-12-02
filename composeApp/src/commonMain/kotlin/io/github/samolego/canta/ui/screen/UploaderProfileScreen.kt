@@ -59,7 +59,7 @@ import io.github.samolego.canta.ui.fl.FlText
 private data class UploaderProfileSnapshot(val plans: List<CommunityPlan>)
 
 /** 键带上身份：不同上传者不能共用一格，否则点开 B 会先闪一下 A 的名单。身份为空时不读不写。 */
-private fun uploaderCacheKey(owner: String): String? =
+internal fun uploaderCacheKey(owner: String): String? =
     if (owner.isEmpty()) null else "screen:uploader:$owner"
 
 /**

@@ -127,7 +127,7 @@ private data class UserProfileSnapshot(
  * 身份为空时返回 null（这个页面不读也不写缓存）：第一帧的身份可能是异步拿到之前的空串，
  * 空身份那一格会被所有人串用。
  */
-private fun profileCacheKey(owner: String): String? =
+internal fun profileCacheKey(owner: String): String? =
     if (owner.isEmpty()) null else "screen:profile:$owner"
 
 /**
