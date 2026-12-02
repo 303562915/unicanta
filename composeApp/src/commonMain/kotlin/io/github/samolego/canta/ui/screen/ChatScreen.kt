@@ -900,6 +900,26 @@ fun ChatScreen(
                 if (page.size < ChatCatchupPage) break
                 from = page.last().id
             }
+            // 补差只问「本地尾巴之后」。本地尾巴一旦比后端真正的尾巴还靠后（换过身份、盘上那份
+            // 是另一套数据、或者把后端已经不给的消息留在了缓存里），`messages_after` 会永远回空——
+            // 界面上就是「消息页明明有最新一条，点进来没有」。多花一次 1 条请求把真尾巴问出来，
+            // 两边不一致就以服务端为准重铺一页，别让一个永远拉不到的 id 卡住之后所有增量。
+            val localTail = messages.maxOfOrNull { it.id } ?: 0L
+            val serverTail = repository.messagesFor(owner, conversationId, offset = 0, limit = 1)
+                .maxOfOrNull { it.id } ?: 0L
+            if (serverTail > 0L && serverTail != localTail) {
+                val fresh = repository.messagesFor(owner, conversationId, offset = 0, limit = ChatPageSize)
+                // 这一页没拉回来（网络刚好抖了一下）就什么都别动：拿空列表替换会把整页抹掉。
+                if (fresh.isNotEmpty()) {
+                    messages = if (serverTail > localTail) {
+                        // 本地落后：这一页并进去，已经翻出来的历史留着。
+                        mergeMessages(fresh, messages)
+                    } else {
+                        // 本地超前：那几条后端已经不给了（自己删掉的）。以服务端这一页为准。
+                        fresh.distinctBy { message -> message.id }.sortedBy { message -> message.id }
+                    }
+                }
+            }
         } else {
             // 整页拉取是唯一没过 [mergeMessages] 的赋值点：它是"缓存里没有这一屏"的冷路径，
             // 以前只信后端 `messages_for` 按 id 升序回。后端换了排序（或哪天加了新的页顺序），
@@ -967,7 +987,16 @@ fun ChatScreen(
     suspend fun refreshTailFull() {
         val fresh = repository.messagesFor(owner, conversationId, offset = 0, limit = ChatPageSize)
         if (fresh.isEmpty()) return
-        val merged = mergeMessages(fresh, messages)
+        val localTail = messages.maxOfOrNull { it.id } ?: 0L
+        val freshTail = fresh.maxOf { it.id }
+        val merged = if (localTail > freshTail) {
+            // 手上有后端已经不给了的消息（自己删掉的、或者本地尾巴比可见范围更靠后）：
+            // 以这一页为准。留着它，[refreshTailDelta] 会一直从那个 id 往后问、永远拿空，
+            // 界面上就是「消息页有新消息，点进来一直没有」。
+            fresh.distinctBy { message -> message.id }.sortedBy { message -> message.id }
+        } else {
+            mergeMessages(fresh, messages)
+        }
         if (merged != messages) {
             messages = merged
             markReadNow()
