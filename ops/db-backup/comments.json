@@ -972,6 +972,30 @@
   "target": "com.oplus.subsys"
  },
  {
+  "author": "真的手了",
+  "author_id": "18389",
+  "body": "可以",
+  "created_at": "2026-12-02T14:02:44.248944+00:00",
+  "device_model": "真我GT7",
+  "id": 1078,
+  "kind": "app",
+  "parent_id": 1053,
+  "system_name": "realme UI 6.0",
+  "target": "com.google.android.configupdater"
+ },
+ {
+  "author": "真的手了",
+  "author_id": "18389",
+  "body": "可以",
+  "created_at": "2026-12-02T14:02:45.320259+00:00",
+  "device_model": "真我GT7",
+  "id": 1079,
+  "kind": "app",
+  "parent_id": 1053,
+  "system_name": "realme UI 6.0",
+  "target": "com.google.android.configupdater"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "我这正常，尽量查看本机的",
