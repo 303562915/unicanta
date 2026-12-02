@@ -396,6 +396,18 @@
   "target": "com.os.callservice"
  },
  {
+  "author": "M1111",
+  "author_id": "16498",
+  "body": "大致功能就是让蓝牙超出信号范围的时候，尝试切换到WiFi网络通信。在开发者选项蓝牙设置区域有XPAN开关，默认开启的。卸载前尽量先关闭这个开关。这个服务开机自启动，进程杀不死。不用蓝牙耳机的，可以卸载。本机已卸载验证不会卡第二屏，目前也没有发现功能异常。",
+  "created_at": "2026-12-02T04:06:16.062538+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 1033,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "vendor.qti.bluetooth.xpan"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "卸载错误用不了直接恢复，或者adb shell pm install-existing --user 0 com.tencent.soter.soterserver",
