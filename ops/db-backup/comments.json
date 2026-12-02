@@ -1020,6 +1020,18 @@
   "target": "com.google.android.webview"
  },
  {
+  "author": "某人",
+  "author_id": "12149",
+  "body": "最好不要删除，国内很多东西都是广告，厂商都禁用而不删除，你删除干嘛，而且几乎所有软件都有谷歌广告通道，删除可能异常拉取造成功耗异常。",
+  "created_at": "2026-12-02T15:39:51.820903+00:00",
+  "device_model": "Mi 10S",
+  "id": 1081,
+  "kind": "app",
+  "parent_id": 494,
+  "system_name": "HyperOS 1.0.4",
+  "target": "com.android.adservices.api"
+ },
+ {
   "author": "#10865",
   "author_id": "10865",
   "body": "不过我是澎湃 4 的红米 K70",
