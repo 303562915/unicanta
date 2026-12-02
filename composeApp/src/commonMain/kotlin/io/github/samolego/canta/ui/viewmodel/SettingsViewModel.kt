@@ -8,10 +8,12 @@ import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.proto.AppSettingsProto
 import io.github.samolego.canta.ui.component.AvatarLoader
 import io.github.samolego.canta.ui.component.personAvatarUrl
+import io.github.samolego.canta.util.BanRecord
 import io.github.samolego.canta.util.DeviceIdentity
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.PackageTelemetry
+import io.github.samolego.canta.util.encodeBan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,6 +74,14 @@ class SettingsViewModel(
     val authEnabled = settingsStore.authEnabledFlow.state(false)
 
     val analyticsEnabled = settingsStore.analyticsEnabledFlow.state(false)
+
+    /**
+     * 本机记下的封号档案（原始 JSON，空串 = 没被封过）。
+     *
+     * 初值取**已经落盘**的那一份（见 `CantaSettings.banRecordNow`），所以启动第一帧就能拦人；
+     * 之后网络上问到的结果会覆盖它。
+     */
+    val banRecord: StateFlow<String> = settingsStore.banRecordFlow.state(settingsStore.banRecordNow)
 
     /** The display name reviews and comments are signed with; the avatar is its first character. */
     val userName = settingsStore.userNameFlow.state("")
@@ -333,7 +343,16 @@ class SettingsViewModel(
         // Best effort: a read that fails (no helper, no root) leaves the model empty here and the
         // backend keeps whatever an earlier call knew.
         val phone = runCatching { deviceProfile() }.getOrNull()
-        val remote = repo.identify(localToken, deviceKey, phone, privilege()) ?: return
+        val remote = repo.identify(localToken, deviceKey, phone, privilege())
+        if (remote == null) {
+            // 登录被拒最常见的原因就是封号：认出来就记进本机档案（见 `util/BanRecord.kt`），
+            // 之后断网启动也会停在封禁页。别的原因（断网、老后端）一律不写——
+            // 把"没问到"当成"被封"，等于让断网的人被自己的手机锁在外面。
+            rememberBanIfRefused(localToken)
+            return
+        }
+        // 登录成功 = 没被封：把可能留下的旧档案清掉，解封之后下一次启动就正常进页面。
+        if (settingsStore.banRecordFlow.first().isNotEmpty()) settingsStore.setBanRecord("")
         // Adopt the token the phone already owned, if this is a reinstall.
         val token = remote.token.ifEmpty { localToken }
         if (token != localToken) settingsStore.setIdentityToken(token)
@@ -359,6 +378,34 @@ class SettingsViewModel(
             local.isEmpty() && remote.name.isNotEmpty() -> settingsStore.setUserName(remote.name)
             local.isNotEmpty() && local != remote.name -> repo.setName(token, local)
         }
+    }
+
+    /**
+     * 登录被后端拒绝时，看一眼是不是封号；是就把它记进本机档案。
+     *
+     * 后端把封禁抛成 `account banned`（见 `20261201170000_canta_bans.sql` 的 `identity_of` /
+     * `identity_bind`），PostgREST 会把它包进一段错误 JSON 里，所以这里按子串认，不要求格式。
+     *
+     * 认出来之后再问一次 [PlanRepository.banStatus]：理由、身份号、时间都在那张黑名单里，
+     * 能问到就一起存下来（断网时就只有"这台机器被禁了"这一句）。
+     */
+    private suspend fun rememberBanIfRefused(token: String) {
+        val repo = repository ?: return
+        val refused = repo.lastError.orEmpty()
+        if (!refused.contains("account banned", ignoreCase = true)) return
+        val status = runCatching { repo.banStatus(token, deviceKey) }.getOrNull()
+        settingsStore.setBanRecord(
+            encodeBan(
+                BanRecord(
+                    token = status?.token.orEmpty().ifEmpty { token },
+                    deviceKey = status?.deviceKey.orEmpty().ifEmpty { deviceKey },
+                    userId = status?.userId.orEmpty(),
+                    name = status?.name.orEmpty(),
+                    reason = status?.reason.orEmpty(),
+                    at = status?.at.orEmpty(),
+                ),
+            ),
+        )
     }
 
     /** Records the onboarding choice; [contribute] is the analytics opt-in. */

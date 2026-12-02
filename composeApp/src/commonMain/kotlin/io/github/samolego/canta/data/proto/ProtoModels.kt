@@ -481,6 +481,14 @@ data class AppSettingsProto(
      * 读不到系统色就退回 FlClash 的默认蓝。
      */
     @ProtoNumber(76) val followSystemAccent: Boolean = false,
+    /**
+     * 本机记下的封号档案（JSON，见 `util/BanRecord.kt`），空串 = 没被封过。
+     *
+     * 落盘的理由：封号是**离线也要生效**的——被禁的那台机器断网重装、换个网络进来，服务端那一层
+     * 拦得住新写入，但"打不开"这件事只能靠本机记着：启动时拿本机的 token / 设备指纹跟这份档案
+     * 对一下，命中就直接停在封禁页，一个请求都不必发。
+     */
+    @ProtoNumber(77) val banRecord: String = "",
 )
 
 /**

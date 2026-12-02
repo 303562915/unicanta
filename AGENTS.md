@@ -867,3 +867,58 @@ gh run view <id> --log-failed                         # 失败就看这条
   机场目录以前只读随包，现在也走这条路（`AirportCatalog.load()`），所以新机场/调价不用发版。
 - 图床上传**立刻生效**；客户端优先读图床要**装了这一版之后**才生效，旧版仍读 GitHub。
 - 存档（`unicanta/db/archive/`）是恢复用的完整备份，恢复仍是手工（见 16.3 第 4 条），别在 CI 里写自动恢复。
+
+---
+
+## 17. 封号：服务端拦 + 客户端离线拦（2026-12-03 落地）
+
+**目标**：封了的那台机器，**断网也打不开**，打开就是「你已经被封号 / 解封联系 QQ 群 913795959」。
+
+### 17.1 两层，各管一半
+
+| 层 | 管什么 | 在哪 |
+|---|---|---|
+| 服务端 | 所有**写操作**（`identity_of` 见被封 token 直接抛 `account banned`）+ 登录/注册（`identity_bind` 拒绝） | `private.canta_bans`、`private.token_banned`、`private.device_key_banned` |
+| 客户端 | **打不开**：启动时用本机档案比对 token / 设备指纹，命中就整页停在封禁页，**一个请求都不发** | `AppSettingsProto.banRecord`、`util/BanRecord.kt`、`ui/screen/BannedScreen.kt`、`ui/CantaApp.kt` 的闸门 |
+
+客户端那份档案**不是**整张黑名单，只存**命中本机**的那一条（token、设备指纹、身份号、理由、时间）。
+整张名单既没必要（别人的封号与本机无关）也不该下发。
+
+### 17.2 档案怎么进来（只有两条路，都只写「命中本机」）
+
+1. `public.ban_status(p_token, p_device_key)`：新的公开 RPC（`20261203004000_ban_status.sql`），
+   不登录、不依赖身份，按 token / 设备指纹 / token 绑定的设备指纹任一命中就回那一行的理由与时间。
+   `CantaApp` 每次启动（身份已知时）问一次：`banned` → 写档案；`false` → 清档案（＝解封）。
+2. `identity_bind` 被拒、错误文本里有 `account banned`（`SettingsViewModel.rememberBanIfRefused`）：
+   记下档案，再调 `ban_status` 补理由。
+
+**铁律：`ban_status` 返回 null（断网 / 老后端没这个函数）时什么都不做**——本机已有档案继续生效，
+绝不能把「没问到」当成「没封」。
+
+### 17.3 封 / 解封怎么做（运维）
+
+```sql
+-- 封：至少给 token 或 device_key 之一；两个都给最稳（换号重装也拦得住）
+insert into private.canta_bans (token, device_key, user_id, name, reason)
+values ('<token>', '<device_key>', 17523, '<名字>', 'spam 劝退刷屏');
+
+-- 解封：删掉那一行；客户端下一次联网启动会把本机档案清空
+delete from private.canta_bans where id = <id>;
+
+-- 自查（等价于客户端拿到的那一条）
+select public.ban_status('<token>', '<device_key>');
+```
+
+`notify pgrst, 'reload schema'` 已在迁移里发过；只改数据不用重发。
+
+### 17.4 不要做的事
+
+- **不要**把整张 `private.canta_bans` 下发给客户端，也不要让 `ban_status` 接受空参数空答案之外的查询
+  （它只回答「本机这一条」）。
+- **不要**在 `ban_status` 里调用 `private.identity_of`：那条路径对封号者是抛错，而 `ban_status`
+  必须是唯一一个「被封也答得出来」的函数。
+- **不要**在客户端把档案失败当成「解封」：`decodeBan` 读不懂的 JSON 当「没被封」，但路由层（
+  `ban_status` 的 null）必须保留档案——两者是不同的失败，别合并。
+- 封禁页**代替**导航（不是盖在上面）：不许进去的应用，不该在底下继续轮询、上报、刷数据。
+- 换机 / 恢复出厂会换 token 与设备指纹，这是设备指纹方案固有的边界（见 17.1 那一节的
+  `20261201170000_canta_bans.sql` 注释）；要进一步封死得加 IP / 行为信号，不在当前范围。

@@ -399,6 +399,22 @@ class CantaSettings(storage: AppBlobStorage) {
     /** 后端带回的「是否设过头像」，本地缓存；见 [AppSettingsProto.hasAvatar]。 */
     val hasAvatarFlow: Flow<Boolean> = field { it.hasAvatar }
 
+    /**
+     * 本机记下的封号档案（原始 JSON，空串 = 没被封过）。
+     *
+     * 解在界面那一层（见 `util/BanRecord.kt` 的 `decodeBan`）：这一格只是一段文本，封号的形状
+     * 由 `BanRecord` 说了算，设置层不跟着背。**必须落盘**——它要离线也能拦人。
+     */
+    val banRecordFlow: Flow<String> = field { it.banRecord }
+
+    /**
+     * 封号档案的存储值，**同步**读（空串 = 没被封过）。
+     *
+     * 理由与 [planScopeNow] 一样：启动闸门要在第一帧就知道"这台机器是不是被禁的那台"，
+     * 不能先画一遍主界面、等 Flow 回来再盖上去——那一帧里列表是能点的，等于漏了一次。
+     */
+    val banRecordNow: String get() = store.state.value.banRecord
+
     suspend fun setAutoUpdateBloatList(autoUpdate: Boolean) = update { it.copy(autoUpdateBloatList = autoUpdate) }
     suspend fun setConfirmBeforeUninstall(needsConfirm: Boolean) = update { it.copy(confirmBeforeUninstall = needsConfirm) }
     suspend fun setLatestCommitHash(hash: String) = update { it.copy(latestBloatCommitHash = hash) }
@@ -670,6 +686,13 @@ class CantaSettings(storage: AppBlobStorage) {
 
     /** 记下「设过头像」这一事实（后端带回来的）；见 [AppSettingsProto.hasAvatar]。 */
     suspend fun setHasAvatar(has: Boolean) = update { it.copy(hasAvatar = has) }
+
+    /**
+     * 记下（或清掉）本机的封号档案；[raw] 是 `util/BanRecord.kt` 编出来的那段 JSON。
+     *
+     * 清空只该发生在「问了后端、它说没封」的时候——解封之后下一次启动就正常进页面。
+     */
+    suspend fun setBanRecord(raw: String) = update { it.copy(banRecord = raw.trim()) }
 
     /**
      * 整份改写拉黑名单。

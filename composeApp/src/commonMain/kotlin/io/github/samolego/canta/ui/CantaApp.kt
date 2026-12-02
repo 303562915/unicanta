@@ -134,6 +134,7 @@ import io.github.samolego.canta.ui.screen.AudioWhitelistScreen
 import io.github.samolego.canta.ui.screen.DescriptionFixScreen
 import io.github.samolego.canta.ui.screen.LevelFixScreen
 import io.github.samolego.canta.ui.screen.DeletionListScreen
+import io.github.samolego.canta.ui.screen.BannedScreen
 import io.github.samolego.canta.ui.screen.DeletionRecordScreen
 import io.github.samolego.canta.ui.screen.LaunchLockScreen
 import io.github.samolego.canta.ui.screen.LogsScreen
@@ -181,7 +182,11 @@ import io.github.samolego.canta.ui.viewmodel.MainViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import io.github.samolego.canta.util.Identity
 import io.github.samolego.canta.util.CrashReportStore
+import io.github.samolego.canta.util.BAN_APPEAL_CONTACT
+import io.github.samolego.canta.util.BanRecord
 import io.github.samolego.canta.util.DeviceIdentity
+import io.github.samolego.canta.util.decodeBan
+import io.github.samolego.canta.util.encodeBan
 import io.github.samolego.canta.util.LikeSoundGate
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.IdentitySetup
@@ -448,6 +453,39 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     val unlocked by settingsViewModel.sessionUnlocked.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { settingsViewModel.markSessionLocked() }
 
+    // ---------------------------------------------------------------- 封号闸门（离线生效）
+    //
+    // 后端那一层（`private.canta_bans`）拦的是写入；"打不开"这件事只能靠本机记着。所以每次启动：
+    //   1. 拿本机这份档案（`AppSettingsProto.banRecord`）跟这台机器的 token / 设备指纹对一下，命中就
+    //      整页停在 [BannedScreen]，**一个请求都不发**——断网、换 SIM、清缓存都绕不过去；
+    //   2. 联网且身份已知时问一次 `ban_status`：问到了就把理由/身份号/时间补进档案，或者（解封了）
+    //      把档案清掉；问不到就什么都不做，已经生效的档案继续生效。
+    val banRaw by settingsViewModel.banRecord.collectAsStateWithLifecycle()
+    val ban = remember(banRaw) { decodeBan(banRaw) }
+    val deviceKeyNow = remember { deps.platform.deviceKey() }
+    val banHit = ban?.takeIf { it.matches(writtenIdentity.token, deviceKeyNow) }
+    LaunchedEffect(writtenIdentity.token, banRaw) {
+        val token = writtenIdentity.token
+        if (token.isEmpty()) return@LaunchedEffect
+        val status = communityRepository.banStatus(token, deviceKeyNow) ?: return@LaunchedEffect
+        if (status.banned) {
+            val fresh = encodeBan(
+                BanRecord(
+                    token = status.token.ifEmpty { token },
+                    deviceKey = status.deviceKey.ifEmpty { deviceKeyNow },
+                    userId = status.userId,
+                    name = status.name,
+                    reason = status.reason,
+                    at = status.at,
+                ),
+            )
+            if (fresh != banRaw) deps.settings.setBanRecord(fresh)
+        } else if (banRaw.isNotEmpty()) {
+            // 后端说没封：解封了。清掉档案，下一次启动就正常进页面。
+            deps.settings.setBanRecord("")
+        }
+    }
+
     val systemDark = isSystemInDarkTheme()
     val themeModeNow = FlThemeMode.ofStored(themeMode)
     // 「跟随时间」：进这一页时按钟点定一次，之后一分钟看一次表——19:00 那一刻正开着应用的人
@@ -493,7 +531,20 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
             val question = lockQuestion
             val answer = lockAnswer
             Box(modifier = Modifier.fillMaxSize()) {
-                if (question != null && answer != null) {
+                val bannedNow = banHit
+                if (bannedNow != null) {
+                    // 封号页 **代替** 导航，而不是盖在它上面：一个不许进去的应用，不该在底下还把
+                    // 页面、轮询、上报都跑起来（那正是"封了号却还在给别人刷数据"）。
+                    BannedScreen(
+                        record = bannedNow,
+                        contact = BAN_APPEAL_CONTACT,
+                        onCopyContact = {
+                            deps.platform.copyToClipboard(BAN_APPEAL_CONTACT)
+                            deps.platform.showMessage("群号已复制")
+                        },
+                        onExit = closeApp,
+                    )
+                } else if (question != null && answer != null) {
                     // A pair that is not a question this build knows plus a real date — a file
                     // edited by hand, a retired format — is ignored instead of becoming a question
                     // nobody could answer: the one mistake this lock must never make is locking
@@ -2038,6 +2089,13 @@ private fun CantaNavigation(
                     // 主页作品与收藏都用方案卡，星写在本机（见 PlanSavedStore）。
                     savedPlans = deps.savedPlans,
                     onOpenDeletion = { o -> navController.navigate(Screen.DeletionRecord.routeFor(o)) },
+                    // 「最近评论」点一条：落到那条评论所在的方案页 / 应用页，并停在这一条上。
+                    onOpenPlanComment = { id, commentId ->
+                        navController.navigate(Screen.PlanComment.routeFor(id, commentId))
+                    },
+                    onOpenAppComment = { pkg, commentId ->
+                        navController.navigate(Screen.AppComment.routeFor(pkg, commentId))
+                    },
                 )
             }
             composable(route = Screen.DeletionRecord.route) { entry ->

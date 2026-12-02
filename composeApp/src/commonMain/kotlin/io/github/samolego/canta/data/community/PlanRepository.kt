@@ -537,6 +537,28 @@ data class PackageVotes(
 }
 
 /**
+ * 后端 `ban_status` 的答案：这台机器被封了没有，以及封的是谁、为什么、什么时候。
+ *
+ * 它不是"一整张黑名单"，只回答**命中本机**的那一条——所以可以放心落到本机存储里（见
+ * `util/BanRecord.kt`），断网后照样拦人。
+ */
+data class BanStatus(
+    val banned: Boolean = false,
+    /** 命中的那条封禁记的 token（可能为空：只封了设备指纹）。 */
+    val token: String = "",
+    /** 命中的那条封禁记的设备指纹（可能为空：只封了 token）。 */
+    val deviceKey: String = "",
+    /** 被封的身份号；空串 = 后端没记。 */
+    val userId: String = "",
+    /** 封号时那个号用的名字；空串 = 不知道。 */
+    val name: String = "",
+    /** 运营填的理由；空串 = 没填。 */
+    val reason: String = "",
+    /** 封禁时间（后端的时间戳文本）；空串 = 不知道。 */
+    val at: String = "",
+)
+
+/**
  * An identity as the backend knows it: the token it resolves to, the number it owns, and the
  * display name the user picked. [name] is empty until they rename themselves, in which case the
  * install code is shown instead.
@@ -1678,6 +1700,36 @@ class PlanRepository(
             rpc("identity_bind", legacy)?.let { return parseProfile(it) }
         }
         return null
+    }
+
+    /**
+     * 问后端「这台机器 / 这个 token 被封了吗」（`ban_status`）。
+     *
+     * 答案要落到本机（见 `util/BanRecord.kt`）：封号是**离线也要生效**的，客户端下次启动先拿本机
+     * 档案比对，命中就停在封禁页，不必等网络。
+     *
+     * null 表示这次没问到（断网、或者后端还没有这个函数）：调用方**必须保留**本地已有的档案，
+     * 不能把"没问到"当成"没被封"——那正好等于给断网的人留了一条后门。
+     */
+    suspend fun banStatus(token: String, deviceKey: String = ""): BanStatus? {
+        if (token.isEmpty() && deviceKey.isEmpty()) return null
+        val body = buildJsonObject {
+            put("p_token", token)
+            put("p_device_key", deviceKey)
+        }.toString()
+        val text = rpc("ban_status", body) ?: return null
+        return runCatching {
+            val o = json.parseToJsonElement(text).jsonObject
+            BanStatus(
+                banned = o["banned"]?.jsonPrimitive?.booleanOrNull == true,
+                token = o["token"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                deviceKey = o["device_key"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                userId = o["user_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                name = o["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                reason = o["reason"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                at = o["at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            )
+        }.getOrNull()
     }
 
     /**
