@@ -597,6 +597,80 @@ object FlGlyphs {
         ),
     )
 
+    // ---- 主题页的分组图标 ----
+    //
+    // FlClash 的每一组标题左边都有一颗 glyph（`InfoHeader(info: Info(label:, glyph:))`），
+    // 这一页原来只有文字，看着就是一串没有锚点的段。下面五颗按同一套语言补：
+    // 24×24 网格、1.8 描边、内框落在 3–21 之间。
+
+    /** 太阳：深色模式那一组。八道光芒 + 一个圆。 */
+    val sun = FlGlyph(
+        matchTextDirection = false,
+        shapes = listOf(
+            GlyphCircle(12f, 12f, 4.6f, role = GlyphRole.Line),
+            GlyphPolyline(listOf(GlyphVertex(12f, 2.6f, 0f), GlyphVertex(12f, 5.2f, 0f)), role = GlyphRole.Line),
+            GlyphPolyline(listOf(GlyphVertex(12f, 18.8f, 0f), GlyphVertex(12f, 21.4f, 0f)), role = GlyphRole.Line),
+            GlyphPolyline(listOf(GlyphVertex(2.6f, 12f, 0f), GlyphVertex(5.2f, 12f, 0f)), role = GlyphRole.Line),
+            GlyphPolyline(listOf(GlyphVertex(18.8f, 12f, 0f), GlyphVertex(21.4f, 12f, 0f)), role = GlyphRole.Line),
+            GlyphPolyline(listOf(GlyphVertex(5.4f, 5.4f, 0f), GlyphVertex(7.2f, 7.2f, 0f)), role = GlyphRole.Line),
+            GlyphPolyline(listOf(GlyphVertex(16.8f, 16.8f, 0f), GlyphVertex(18.6f, 18.6f, 0f)), role = GlyphRole.Line),
+            GlyphPolyline(listOf(GlyphVertex(18.6f, 5.4f, 0f), GlyphVertex(16.8f, 7.2f, 0f)), role = GlyphRole.Line),
+            GlyphPolyline(listOf(GlyphVertex(7.2f, 16.8f, 0f), GlyphVertex(5.4f, 18.6f, 0f)), role = GlyphRole.Line),
+        ),
+    )
+
+    /** 半黑圆：纯黑模式那一组。右半边实心、左半边只描边。 */
+    val circleHalf = FlGlyph(
+        matchTextDirection = false,
+        shapes = listOf(
+            GlyphCircle(12f, 12f, 8.8f, role = GlyphRole.Line),
+            GlyphPathData("M12 3.2a8.8 8.8 0 0 1 0 17.6Z", role = GlyphRole.Body),
+        ),
+    )
+
+    /** 调色板：主题色那一组。一块带拇指孔的圆盘 + 三颗颜色点。 */
+    val palette = FlGlyph(
+        matchTextDirection = false,
+        shapes = listOf(
+            GlyphPathData(
+                "M12 3.2a8.8 8.8 0 0 0 0 17.6c1.5 0 2.2-1 2.2-2.1 0-1.2-.9-2-.9-2.8 0-.8.6-1.3 1.4-1.3h1.6c2.5 0 4.5-2 4.5-4.5C20.8 6.1 16.9 3.2 12 3.2Z",
+                role = GlyphRole.Line,
+            ),
+            GlyphCircle(8.2f, 8.4f, 1.15f, role = GlyphRole.Detail, solid = true),
+            GlyphCircle(12.4f, 6.8f, 1.15f, role = GlyphRole.Detail, solid = true),
+            GlyphCircle(16.2f, 8.8f, 1.15f, role = GlyphRole.Detail, solid = true),
+        ),
+    )
+
+    /** 底栏：一颗横条，里面三颗点。底栏样式那一组。 */
+    val navbar = FlGlyph(
+        matchTextDirection = false,
+        shapes = listOf(
+            GlyphBox(2.8f, 13.2f, 21.2f, 20.6f, 3.7f, role = GlyphRole.Line),
+            GlyphCircle(7.6f, 16.9f, 1.15f, role = GlyphRole.Detail, solid = true),
+            GlyphCircle(12f, 16.9f, 1.15f, role = GlyphRole.Detail, solid = true),
+            GlyphCircle(16.4f, 16.9f, 1.15f, role = GlyphRole.Detail, solid = true),
+            GlyphPolyline(
+                listOf(GlyphVertex(5.2f, 8.4f, 0f), GlyphVertex(18.8f, 8.4f, 0f)),
+                role = GlyphRole.Line,
+            ),
+        ),
+    )
+
+    /** 水滴：液态玻璃那一组。 */
+    val droplet = FlGlyph(
+        matchTextDirection = false,
+        shapes = listOf(
+            GlyphPathData(
+                "M12 2.8C12 2.8 5.2 10 5.2 14.6a6.8 6.8 0 0 0 13.6 0C18.8 10 12 2.8 12 2.8Z",
+                role = GlyphRole.Line,
+            ),
+            GlyphPolyline(
+                listOf(GlyphVertex(9.2f, 15.2f, 0.8f), GlyphVertex(10.6f, 17.6f, 0f)),
+                role = GlyphRole.Detail,
+            ),
+        ),
+    )
     val toggle = FlGlyph(
         matchTextDirection = false,
         shapes = listOf(

@@ -46,6 +46,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.ui.fl.FlGlyph
+import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.generated.resources.collapse
 import io.github.samolego.canta.generated.resources.expand
 import org.jetbrains.compose.resources.stringResource
@@ -96,21 +98,40 @@ private const val DISABLED_ALPHA = 0.4f
 fun SettingsGroup(
     modifier: Modifier = Modifier,
     title: String? = null,
+    /**
+     * 标题左边那颗小图标（FlClash 的 `InfoHeader` 都有）。
+     *
+     * 走 `FlGlyph` 而不是 `ImageVector`：这一页的图标和 FlClash 一样是描边 glyph，
+     * 混进 Material 的实心图标会在同一列里显得更重。
+     */
+    glyph: FlGlyph? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         if (title != null) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(
                     start = GroupInset + RowPaddingH,
                     end = GroupInset + RowPaddingH,
                     bottom = 5.dp,
                 ),
-            )
+            ) {
+                if (glyph != null) {
+                    FlGlyphIcon(
+                        glyph = glyph,
+                        size = 14.dp,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Card(
             modifier = Modifier.fillMaxWidth().padding(horizontal = GroupInset),

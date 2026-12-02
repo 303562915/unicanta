@@ -214,10 +214,10 @@ fun ThemeScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(top = 8.dp, bottom = 24.dp)
         ) {
-            SettingsGroup { ThemePhonePreview(pureBlackMode) }
+            ThemePhonePreview(pureBlackMode)
 
             Spacer(modifier = Modifier.height(ThemeGroupGap))
-            SettingsGroup(title = stringResource(Res.string.theme_mode)) {
+            SettingsGroup(title = stringResource(Res.string.theme_mode), glyph = FlGlyphs.sun) {
                 ThemeModeChoices(
                     accent = accent,
                     style = style,
@@ -230,7 +230,7 @@ fun ThemeScreen(
             // 纯黑：只在深色那一边有意义，浅色模式下两格缩略图画出来几乎一样 —— 那是对的，
             // 因为浅色绝不会被换成黑底（见 `CantaTheme`）。
             Spacer(modifier = Modifier.height(ThemeGroupGap))
-            SettingsGroup(title = stringResource(Res.string.theme_pure_black)) {
+            SettingsGroup(title = stringResource(Res.string.theme_pure_black), glyph = FlGlyphs.circleHalf) {
                 LookChoices(
                     choices = listOf(
                         LookChoice(
@@ -252,7 +252,7 @@ fun ThemeScreen(
             }
 
             Spacer(modifier = Modifier.height(ThemeGroupGap))
-            SettingsGroup(title = stringResource(Res.string.theme_accent)) {
+            SettingsGroup(title = stringResource(Res.string.theme_accent), glyph = FlGlyphs.palette) {
                 var pickerOpen by remember { mutableStateOf(false) }
                 ThemeAccentPicker(
                     selection = accentChoice,
@@ -277,7 +277,7 @@ fun ThemeScreen(
             // 色彩风格：同一支色相，四种"有多艳"。flclash 把它放在主题色那张卡的下方，
             // 由 `seededColorScheme` 吃；这里由 `FlAccent.scheme` 自己派生（见 `accented`）。
             Spacer(modifier = Modifier.height(ThemeGroupGap))
-            SettingsGroup(title = stringResource(Res.string.theme_color_style)) {
+            SettingsGroup(title = stringResource(Res.string.theme_color_style), glyph = FlGlyphs.sliders) {
                 LookChoices(
                     choices = listOf(
                         FlColorStyle.Vivid to stringResource(Res.string.theme_style_vivid),
@@ -297,7 +297,7 @@ fun ThemeScreen(
             }
 
             Spacer(modifier = Modifier.height(ThemeGroupGap))
-            SettingsGroup(title = stringResource(Res.string.theme_nav_bar_style)) {
+            SettingsGroup(title = stringResource(Res.string.theme_nav_bar_style), glyph = FlGlyphs.navbar) {
                 LookChoices(
                     choices = listOf(
                         LookChoice(
@@ -319,7 +319,7 @@ fun ThemeScreen(
             }
 
             Spacer(modifier = Modifier.height(ThemeGroupGap))
-            SettingsGroup(title = stringResource(Res.string.theme_tab_animation)) {
+            SettingsGroup(title = stringResource(Res.string.theme_tab_animation), glyph = FlGlyphs.refresh) {
                 LookChoices(
                     choices = listOf(
                         LookChoice(
@@ -341,7 +341,7 @@ fun ThemeScreen(
             }
 
             Spacer(modifier = Modifier.height(ThemeGroupGap))
-            SettingsGroup(title = stringResource(Res.string.theme_liquid_glass)) {
+            SettingsGroup(title = stringResource(Res.string.theme_liquid_glass), glyph = FlGlyphs.droplet) {
                 LookChoices(
                     choices = listOf(
                         LookChoice(
@@ -370,7 +370,7 @@ fun ThemeScreen(
             }
 
             Spacer(modifier = Modifier.height(ThemeGroupGap))
-            SettingsGroup(title = stringResource(Res.string.theme_font)) {
+            SettingsGroup(title = stringResource(Res.string.theme_font), glyph = FlGlyphs.heading) {
                 val families = listOf(
                     FlFontFamily.System to stringResource(Res.string.theme_font_system),
                     FlFontFamily.Serif to stringResource(Res.string.theme_font_serif),
@@ -391,7 +391,7 @@ fun ThemeScreen(
             }
 
             Spacer(modifier = Modifier.height(ThemeGroupGap))
-            SettingsGroup(title = stringResource(Res.string.theme_text_scale)) {
+            SettingsGroup(title = stringResource(Res.string.theme_text_scale), glyph = FlGlyphs.bold) {
                 TextScaleChoices(
                     percent = textScalePercent,
                     custom = customTextScale,
@@ -433,74 +433,179 @@ private fun ThemePhonePreview(pureBlackMode: Boolean) {
     val scheme = MaterialTheme.colorScheme
     // 预览里的"纸"照纯黑开关走：这样在浅色模式下也能看出那一步是把深色那套的纸换成黑。
     val paper = if (pureBlackMode) Color.Black else scheme.background
+    val card = FlSurfaceLevel.Card.colorOf(scheme)
+    val tile = FlSurfaceLevel.Inset.colorOf(scheme)
+    // 一块卡片装一台手机，就这一层：以前是"分组卡片里再套一块预览卡片"，看着像两个框。
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = ThemeRowInset, vertical = 16.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(FlSurfaceLevel.Block.colorOf(scheme)),
+            .padding(horizontal = 13.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(FlSurfaceLevel.Card.colorOf(scheme))
+            .padding(vertical = 18.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
-                .padding(vertical = 22.dp)
-                .width(PhoneWidth)
-                .height(PhoneHeight)
-                .clip(RoundedCornerShape(22.dp))
+                .width(158.dp)
+                .height(258.dp)
+                .clip(RoundedCornerShape(24.dp))
                 .background(paper)
-                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
                 .padding(10.dp),
         ) {
-            // A title pill and an accent dot stand in for the app bar.
+            // 顶栏：标题条 + 两颗圆按钮。
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .width(44.dp)
-                        .height(9.dp)
+                        .width(42.dp)
+                        .height(8.dp)
                         .clip(CircleShape)
-                        .background(scheme.onSurface.copy(alpha = 0.4f)),
+                        .background(scheme.onSurface.copy(alpha = 0.55f)),
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                repeat(2) {
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 5.dp)
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(tile),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(9.dp))
+            // 主卡：整块填主题色，一眼就看出"换了色"。左圈 + 两条字 + 右边一颗开关。
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(scheme.primary)
+                    .padding(horizontal = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(scheme.onPrimary.copy(alpha = 0.24f)),
+                )
+                Spacer(modifier = Modifier.width(7.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier = Modifier
+                            .width(38.dp)
+                            .height(7.dp)
+                            .clip(CircleShape)
+                            .background(scheme.onPrimary),
+                    )
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(26.dp)
+                            .height(5.dp)
+                            .clip(CircleShape)
+                            .background(scheme.onPrimary.copy(alpha = 0.62f)),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .width(30.dp)
+                        .height(17.dp)
+                        .clip(CircleShape)
+                        .background(scheme.onPrimary.copy(alpha = 0.35f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(2.dp)
+                            .size(13.dp)
+                            .clip(CircleShape)
+                            .background(scheme.primary),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(7.dp))
+            // 两张并排的小格：速度和流量那种。
+            Row(modifier = Modifier.fillMaxWidth()) {
+                repeat(2) { index ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                            .then(if (index == 0) Modifier else Modifier.padding(start = 7.dp))
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(card)
+                            .padding(7.dp),
+                    ) {
+                        Column {
+                            Box(
+                                modifier = Modifier
+                                    .width(20.dp)
+                                    .height(5.dp)
+                                    .clip(CircleShape)
+                                    .background(scheme.onSurfaceVariant.copy(alpha = 0.45f)),
+                            )
+                            Spacer(modifier = Modifier.height(5.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(30.dp)
+                                    .height(9.dp)
+                                    .clip(CircleShape)
+                                    .background(scheme.primary.copy(alpha = if (index == 0) 0.55f else 1f)),
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(7.dp))
+            // 一条带头像的行 + 一颗主色按钮。
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(card)
+                    .padding(horizontal = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .clip(CircleShape)
+                        .background(scheme.primary.copy(alpha = 0.85f)),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .width(34.dp)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(scheme.onSurfaceVariant.copy(alpha = 0.5f)),
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 Box(
                     modifier = Modifier
-                        .size(12.dp)
+                        .width(30.dp)
+                        .height(15.dp)
                         .clip(CircleShape)
                         .background(scheme.primary),
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
-            // The accent card, the one thing that changes when a swatch is picked.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(scheme.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clip(CircleShape)
-                        .background(scheme.onPrimary),
-                )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            // Three list rows standing in for the rest of the page.
+            Spacer(modifier = Modifier.height(7.dp))
+            // 底下几行列表，越往下越淡，读作"还有内容"。
             repeat(3) { index ->
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(24.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(FlSurfaceLevel.Card.colorOf(scheme)),
+                        .height(16.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(card.copy(alpha = 1f - index * 0.18f)),
                 )
-                if (index < 2) Spacer(modifier = Modifier.height(6.dp))
+                if (index < 2) Spacer(modifier = Modifier.height(5.dp))
             }
         }
     }
 }
-
 /**
  * One row of a choice group: a thumbnail, a label, and a check on the chosen one.
  *
@@ -563,9 +668,8 @@ private fun ChoiceRow(
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = label,
-                // 15sp（`FlText.subheadline`）：和设置页其它列表行同一档。用 17sp 的 `bodyLarge`
-                // 会让主题页每一行都比隔壁"设置"页大一号，看着像放大过。
-                style = MaterialTheme.typography.titleSmall,
+                // 17sp（`FlText.body`）：这一页一行就是一次选择，字小到和分组标题抢视线反而更难挑。
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 color = scheme.onSurface,
                 modifier = Modifier.weight(1f),
