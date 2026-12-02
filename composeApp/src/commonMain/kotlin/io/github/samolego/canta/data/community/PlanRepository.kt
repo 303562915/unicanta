@@ -986,7 +986,7 @@ class PlanRepository(
      * community) would otherwise read an empty page although the server has plans. Null when the
      * backend could not be reached; an empty list is an answer ("nobody uploaded anything yet").
      */
-    suspend fun plansAll(limit: Int = 200): List<CommunityPlan>? {
+    suspend fun plansAll(limit: Int = 500): List<CommunityPlan>? {
         if (limit <= 0) return emptyList()
         // **先读 GitHub 上的快照**，不通才问后端。这是 2026-11-26 调换的方向，
         // 原来反着来（先问后端，网络失败才读快照），代价是每台手机每次都打一次
