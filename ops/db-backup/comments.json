@@ -540,6 +540,18 @@
   "target": "com.samsung.android.sm.devicesecurity.tcm"
  },
  {
+  "author": "taako",
+  "author_id": "18673",
+  "body": "我看商店都卸载了，那还怎么更新软件呢？",
+  "created_at": "2026-12-02T10:02:39.690966+00:00",
+  "device_model": "REDMI K80 Ultra",
+  "id": 1045,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.3",
+  "target": "118"
+ },
+ {
   "author": "#10712",
   "author_id": "10712",
   "body": "可以删除，没有任何问题",
