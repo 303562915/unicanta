@@ -1140,6 +1140,18 @@
   "target": "7"
  },
  {
+  "author": "赫赫",
+  "author_id": "19006",
+  "body": "之前在wb还是tieba来着点到了广告就是跳转的这个，感觉和快应用差不多性质，我卸载了",
+  "created_at": "2026-12-02T17:22:06.899659+00:00",
+  "device_model": "Xiaomi 17 Ultra by Leica",
+  "id": 1090,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.7",
+  "target": "com.xiaomi.minigame"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "是这个意思，上面安排 提示了",
