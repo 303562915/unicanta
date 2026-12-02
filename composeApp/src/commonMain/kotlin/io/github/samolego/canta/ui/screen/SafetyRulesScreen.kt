@@ -40,7 +40,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -679,10 +678,6 @@ fun SafetyRulesScreen(
     // now. The sheet decides which of them may actually go up — only the reboot-checked ones.
     val candidates = (uninstalledApps + tickedApps).distinctBy { it.packageName }
     val noProfileHint = "还没有读到机型信息，稍等一下再试。"
-    // The way in is closed while nothing passed the check: the button then says the order of the
-    // work instead of opening a sheet that could only say "nothing to upload yet".
-    val canUpload = confirmed > 0
-    val blockedHint = stringResource(Res.string.plans_upload_gate_none)
     // The preflight: one call, short timeout, and the answer is kept so the sheet can refuse to
     // start an upload it knows cannot leave the phone. Retried from the sheet when it failed.
     val checkReach: () -> Unit = {
@@ -904,51 +899,6 @@ fun SafetyRulesScreen(
                     )
                 },
             )
-        },
-        floatingActionButton = {
-            // 方案页就能发布，跟范围无关：以前只有切到「本机」才出现这个按钮，结果是大部分人
-            // 根本找不到分享入口。范围只决定列表里是谁的机型，上传的永远是本机这一份。
-            if (tab == 1) {
-                Column(horizontalAlignment = Alignment.End) {
-                    ExtendedFloatingActionButton(
-                        onClick = { openUpload() },
-                        // The page's own floating dock sits at the bottom centre: the button has to
-                        // stand above it or it lands under a bar it cannot be tapped through.
-                        modifier = Modifier
-                            .navigationBarsPadding()
-                            .padding(bottom = DOCK_CLEARANCE),
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        icon = {
-                            Icon(
-                                Icons.Default.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = stringResource(Res.string.plans_upload_cta),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        },
-                    )
-                    // Nothing passed the check: the line under the button is the whole explanation,
-                    // so the tap is not wasted on a sheet that has nothing to offer yet.
-                    if (!canUpload) {
-                        Text(
-                            text = blockedHint,
-                            fontSize = 10.sp,
-                            lineHeight = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .navigationBarsPadding()
-                                .padding(top = 2.dp, end = 4.dp),
-                        )
-                    }
-                }
-            }
         },
     ) { padding ->
         Column(
