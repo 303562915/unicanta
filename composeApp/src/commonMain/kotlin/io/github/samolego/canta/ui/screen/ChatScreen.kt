@@ -889,7 +889,12 @@ fun ChatScreen(
                 from = page.last().id
             }
         } else {
+            // 整页拉取是唯一没过 [mergeMessages] 的赋值点：它是"缓存里没有这一屏"的冷路径，
+            // 以前只信后端 `messages_for` 按 id 升序回。后端换了排序（或哪天加了新的页顺序），
+            // 这里会整段颠倒而且本地没有任何纠错，所以补一次去重 + 排序，和其他入口对齐。
             messages = repository.messagesFor(owner, conversationId, offset = 0, limit = ChatPageSize)
+                .distinctBy { message -> message.id }
+                .sortedBy { message -> message.id }
         }
         loadError = chatErrorOf(repository.lastError, repository.lastFailureWasNetwork)
         // 把尾巴记到盘上（只前进不后退）：下一次冷启动从这里往后补，不再整页拉。单独记一遍是因为
