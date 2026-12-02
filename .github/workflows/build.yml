@@ -46,6 +46,19 @@ jobs:
       - name: 🧪 Run the test suite
         run: ./gradlew :composeApp:desktopTest :packages:desktopTest --stacktrace --no-daemon
 
+      - name: 🔎 Debug compose resources
+        if: always() && github.event_name == 'workflow_dispatch'
+        run: |
+          set -uo pipefail
+          echo "=== source keys ==="
+          grep -n 'logs_route_filter' composeApp/src/commonMain/composeResources/values/strings.xml || echo "not in source"
+          echo "=== generated kt files ==="
+          find composeApp/build -path '*resourceGenerator*' -name '*.kt' 2>/dev/null | head -20 || true
+          echo "=== does generated code know the key ==="
+          grep -rn 'logs_route_filter\|logs_filter_update' composeApp/build 2>/dev/null | head -20 || true
+          echo "=== prepared resources ==="
+          find composeApp/build -name '*.cvr' 2>/dev/null | head -10 || true
+
       - name: 📤 Upload test reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
