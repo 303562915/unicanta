@@ -734,4 +734,26 @@
     <string name="package_library_agree">认同</string>
     <string name="package_library_disagree">不认同</string>
     <string name="package_library_votes">%1$d 人认同 · %2$d 人不认同</string>
+    <string name="theme_pure_black">纯黑模式</string>
+    <string name="theme_pure_black_standard">标准</string>
+    <string name="theme_pure_black_on">纯黑</string>
+    <string name="theme_nav_bar_style">底栏样式</string>
+    <string name="theme_nav_bar_floating">悬浮</string>
+    <string name="theme_nav_bar_docked">停靠</string>
+    <string name="theme_tab_animation">选项卡动画</string>
+    <string name="theme_tab_animation_slide">滑动</string>
+    <string name="theme_tab_animation_fade">淡入</string>
+    <string name="theme_liquid_glass">液态玻璃</string>
+    <string name="theme_glass_none">关闭</string>
+    <string name="theme_glass_standard">标准</string>
+    <string name="theme_glass_ultra">极致</string>
+    <string name="theme_font">字体</string>
+    <string name="theme_font_system">系统</string>
+    <string name="theme_font_serif">衬线</string>
+    <string name="theme_font_monospace">等宽</string>
+    <string name="theme_font_cursive">手写</string>
+    <string name="theme_text_scale">字体大小</string>
+    <string name="theme_text_scale_system">跟随系统</string>
+    <string name="theme_text_scale_custom">自定义</string>
+    <string name="theme_text_scale_preview">字号预览：这一行会跟着上面的滑块变大变小</string>
 </resources>

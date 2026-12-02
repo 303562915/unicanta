@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -69,8 +70,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
+import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.isDark
@@ -215,6 +218,18 @@ fun FloatingPillBar(
      * 落在窗口里才算双击。切到别的格会把这个时间清掉，不然「A → B → A」会被读成双击。
      */
     onReselect: (String) -> Unit = {},
+    /**
+     * 底栏形态（主题页「导航栏样式」）：悬浮胶囊（出厂）还是停靠整条。
+     *
+     * 停靠时它退回 FlClash 停靠导航栏的样子：贴满宽度、方角、没有投影，选中胶囊也收成一块
+     * 圆角底纹——悬浮那一套的浮起感在停靠形态下没有意义。
+     */
+    style: FlNavBarStyle = FlNavBarStyle.Floating,
+    /**
+     * 液态玻璃强度（主题页「液态玻璃」）。[FlGlass.None] 退回不透明实底，
+     * [FlGlass.Ultra] 更透、光边更亮。
+     */
+    glass: FlGlass = FlGlass.Standard,
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) {
@@ -232,11 +247,30 @@ fun FloatingPillBar(
     // longer carries a `shadow` member).
     val shadowColor = if (dark) Color.Black else Color(0x33000000)
 
+    // 停靠（FlClash 的「停靠」那一档）只改外形：贴满、方角、不投影。
+    val floating = style == FlNavBarStyle.Floating
+    val barShape: Shape = if (floating) Stadium else RectangleShape
+
     // Liquid-glass treatment: the dock drops to a translucent film and picks up a
     // white sheen and a hairline rim, the frosted look FlClash gives its dock.
-    val barGlassColor = barColor.copy(alpha = if (dark) 0.60f else 0.55f)
-    val barHighlight = Color.White.copy(alpha = if (dark) 0.06f else 0.40f)
-    val barEdgeColor = Color.White.copy(alpha = if (dark) 0.14f else 0.65f)
+    // 三档：关 = 实底；标准 = 本仓原来那套；超强 = 更透、光边更亮。
+    val barGlassColor = barColor.copy(
+        alpha = when (glass) {
+            FlGlass.None -> 1f
+            FlGlass.Standard -> if (dark) 0.60f else 0.55f
+            FlGlass.Ultra -> if (dark) 0.42f else 0.38f
+        },
+    )
+    val barHighlight = when (glass) {
+        FlGlass.None -> Color.Transparent
+        FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.06f else 0.40f)
+        FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.14f else 0.55f)
+    }
+    val barEdgeColor = when (glass) {
+        FlGlass.None -> Color.Transparent
+        FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.14f else 0.65f)
+        FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.26f else 0.85f)
+    }
 
     val density = LocalDensity.current
     val bottomMargin = maxOf(
@@ -306,9 +340,10 @@ fun FloatingPillBar(
         Box(
             modifier = Modifier
                 .padding(
-                    start = EdgeMargin,
-                    end = EdgeMargin,
-                    top = ShadowRoom,
+                    // 停靠形态贴满两侧、贴着投影那点空当也不要：它本来就是"落在屏幕底下的一整条"。
+                    start = if (floating) EdgeMargin else 0.dp,
+                    end = if (floating) EdgeMargin else 0.dp,
+                    top = if (floating) ShadowRoom else 0.dp,
                     bottom = bottomMargin,
                 )
                 .height(barHeight)
@@ -326,26 +361,29 @@ fun FloatingPillBar(
                 // A soft, wide drop in the manner of iOS rather than a Material
                 // elevation: the bar is meant to float over the content.
                 .shadow(
-                    elevation = 10.dp,
-                    shape = Stadium,
+                    // 停靠的一条不浮起来：投影在它这里只会像一圈脏边。
+                    elevation = if (floating) 10.dp else 0.dp,
+                    shape = barShape,
                     clip = false,
                     ambientColor = shadowColor.copy(alpha = if (dark) 0.30f else 0.10f),
                     spotColor = shadowColor.copy(alpha = if (dark) 0.40f else 0.16f),
                 )
-                .clip(Stadium)
+                .clip(barShape)
                 .background(barGlassColor)
                 // A soft sheen across the top third reads as glass catching light.
                 .drawBehind {
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            0f to barHighlight,
-                            1f to Color.Transparent,
-                        ),
-                        topLeft = Offset.Zero,
-                        size = Size(size.width, size.height * 0.5f),
-                    )
+                    if (barHighlight != Color.Transparent) {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0f to barHighlight,
+                                1f to Color.Transparent,
+                            ),
+                            topLeft = Offset.Zero,
+                            size = Size(size.width, size.height * 0.5f),
+                        )
+                    }
                 }
-                .border(BorderStroke(1.dp, barEdgeColor), Stadium),
+                .border(BorderStroke(1.dp, barEdgeColor), barShape),
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val pad = BarPadding.value * density.density
@@ -469,6 +507,8 @@ fun FloatingPillBar(
                         lift = lift,
                         jelly = jelly,
                         lensColor = lensColor,
+                        glass = glass,
+                        floating = floating,
                         onSelect = { index ->
                             // 无障碍那一下没有「双击」可言：落在当前格上就直接回顶部。
                             currentItems.getOrNull(index)?.let { item ->
@@ -496,14 +536,28 @@ private fun DockContents(
     lift: Animatable<Float, AnimationVector1D>,
     jelly: Animatable<Float, AnimationVector1D>,
     lensColor: Color,
+    glass: FlGlass,
+    floating: Boolean,
     onSelect: (Int) -> Unit,
 ) {
     val density = LocalDensity.current
     val dark = MaterialTheme.colorScheme.isDark
-    val lensGlass = lensColor.copy(alpha = if (dark) 0.78f else 0.92f)
-    val lensHighlight = Color.White.copy(alpha = if (dark) 0.16f else 0.95f)
-    val lensEdge = if (dark) Color.White.copy(alpha = 0.28f)
-        else Color(0xFF9AA0AE).copy(alpha = 0.85f)
+    // 胶囊跟着底栏那三档走：关 = 实底无光，标准 = 本仓原来那套，超强 = 更透更亮。
+    val lensGlass = when (glass) {
+        FlGlass.None -> lensColor
+        FlGlass.Standard -> lensColor.copy(alpha = if (dark) 0.78f else 0.92f)
+        FlGlass.Ultra -> lensColor.copy(alpha = if (dark) 0.58f else 0.74f)
+    }
+    val lensHighlight = when (glass) {
+        FlGlass.None -> Color.Transparent
+        FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.16f else 0.95f)
+        FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.26f else 1f)
+    }
+    val lensEdge = when {
+        glass == FlGlass.None -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        dark -> Color.White.copy(alpha = 0.28f)
+        else -> Color(0xFF9AA0AE).copy(alpha = 0.85f)
+    }
     val lensShadow = Color.Black.copy(alpha = if (dark) 0.30f else 0.14f)
     val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(
@@ -541,7 +595,9 @@ private fun DockContents(
                     val height = (size.height + grow) * (1f - stretch * JellyAspect)
                     val left = layout.inset + (lens.value + 0.5f) * layout.pitch - width / 2f
                     val top = (size.height - height) / 2f
-                    val corner = CornerRadius(minOf(width, height) / 2f)
+                    // 停靠时底纹是圆角方块而不是胶囊：贴满的一条底栏上再放一颗胶囊，看着像两个控件。
+                    val radius = if (floating) minOf(width, height) / 2f else minOf(width, height) / 3f
+                    val corner = CornerRadius(radius)
                     // 投影让选中胶囊从底栏上浮起来，玻璃才有立体感。
                     val shadowOffset = 2.dp.toPx()
                     drawRoundRect(
@@ -557,13 +613,15 @@ private fun DockContents(
                         size = Size(width, height),
                         cornerRadius = corner,
                     )
-                    // 顶部高光更锐利，压在最上 40% 内，浅色下几乎纯白。
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(0f to lensHighlight, 1f to Color.Transparent),
-                        topLeft = Offset(left, top),
-                        size = Size(width, height * 0.40f),
-                        cornerRadius = corner,
-                    )
+                    // 顶部高光更锐利，压在最上 40% 内，浅色下几乎纯白。玻璃关掉时不画。
+                    if (lensHighlight != Color.Transparent) {
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(0f to lensHighlight, 1f to Color.Transparent),
+                            topLeft = Offset(left, top),
+                            size = Size(width, height * 0.40f),
+                            cornerRadius = corner,
+                        )
+                    }
                     // 描边用对比色，白底上也能看清轮廓。
                     drawRoundRect(
                         color = lensEdge,

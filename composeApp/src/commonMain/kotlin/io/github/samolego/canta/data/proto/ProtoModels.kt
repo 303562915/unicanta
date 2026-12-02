@@ -428,6 +428,41 @@ data class AppSettingsProto(
      * 见 `DisabledTabNoticeDialog`。
      */
     @ProtoNumber(65) val disabledTabNoticeSeen: Boolean = false,
+    /**
+     * 深色模式是不是用纯黑底（`#000000`），照 FlClash 主题页的「纯黑模式」。出厂关：
+     * 关着时深色是 FlClash 自己那套带一点蓝的深灰，OLED 屏上用纯黑更省电，但卡片和页面之间
+     * 那点层次会一起消失，所以要自己选。
+     */
+    @ProtoNumber(67) val pureBlackMode: Boolean = false,
+    /**
+     * 底栏是不是「停靠」形态。存的是"停靠"，所以 `false`（出厂）就是现在这种悬浮胶囊。
+     */
+    @ProtoNumber(68) val dockedNavigationBar: Boolean = false,
+    /**
+     * 切换底栏各页时的动画：0 淡入淡出（出厂，本仓原来就是这样），1 横向滑动。
+     * 只作用于底栏那几页之间的切换，二级页（详情、设置里点进去的页）永远是淡入。
+     */
+    @ProtoNumber(69) val tabAnimation: Int = 0,
+    /**
+     * 底栏的液态玻璃强度：0 标准（出厂），1 关（不透明实底），2 超强（更透、光边更亮）。
+     * 只影响底栏和它那个选中胶囊，别的卡片不跟着变。
+     */
+    @ProtoNumber(70) val liquidGlass: Int = 0,
+    /**
+     * 界面字体：空串跟系统，其余是 Compose 自带的通用族（`serif` / `monospace` / `cursive`）。
+     * 存族名而不是序号：以后加字体，序号一挪，已经选过的人会被换到别的字体上。
+     */
+    @ProtoNumber(71) val fontFamily: String = "",
+    /**
+     * 界面字号百分比（85–130）。100 是系统那一档。只在「自定义」打开时生效，
+     * 否则跟随系统的无障碍字号设置（那一份由 `LocalDensity.fontScale` 给）。
+     */
+    @ProtoNumber(72) val textScalePercent: Int = 100,
+    /**
+     * 字号是不是用 [textScalePercent] 这一档，而不是跟随系统的无障碍字号。出厂关（跟随系统），
+     * 这样本来就调大过系统字号的人不会被这一页重新压回 100%。
+     */
+    @ProtoNumber(73) val customTextScale: Boolean = false,
 )
 
 /**

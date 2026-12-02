@@ -26,10 +26,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,28 +50,60 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.settings_group_theme
 import io.github.samolego.canta.generated.resources.theme_accent
+import io.github.samolego.canta.generated.resources.theme_font
+import io.github.samolego.canta.generated.resources.theme_font_cursive
+import io.github.samolego.canta.generated.resources.theme_font_monospace
+import io.github.samolego.canta.generated.resources.theme_font_serif
+import io.github.samolego.canta.generated.resources.theme_font_system
+import io.github.samolego.canta.generated.resources.theme_glass_none
+import io.github.samolego.canta.generated.resources.theme_glass_standard
+import io.github.samolego.canta.generated.resources.theme_glass_ultra
+import io.github.samolego.canta.generated.resources.theme_like_sound
+import io.github.samolego.canta.generated.resources.theme_like_sound_desc
+import io.github.samolego.canta.generated.resources.theme_liquid_glass
 import io.github.samolego.canta.generated.resources.theme_mode
 import io.github.samolego.canta.generated.resources.theme_mode_auto
 import io.github.samolego.canta.generated.resources.theme_mode_dark
 import io.github.samolego.canta.generated.resources.theme_mode_light
 import io.github.samolego.canta.generated.resources.theme_mode_system
-import io.github.samolego.canta.generated.resources.theme_like_sound
-import io.github.samolego.canta.generated.resources.theme_like_sound_desc
+import io.github.samolego.canta.generated.resources.theme_nav_bar_docked
+import io.github.samolego.canta.generated.resources.theme_nav_bar_floating
+import io.github.samolego.canta.generated.resources.theme_nav_bar_style
+import io.github.samolego.canta.generated.resources.theme_pure_black
+import io.github.samolego.canta.generated.resources.theme_pure_black_on
+import io.github.samolego.canta.generated.resources.theme_pure_black_standard
+import io.github.samolego.canta.generated.resources.theme_tab_animation
+import io.github.samolego.canta.generated.resources.theme_tab_animation_fade
+import io.github.samolego.canta.generated.resources.theme_tab_animation_slide
+import io.github.samolego.canta.generated.resources.theme_text_scale
+import io.github.samolego.canta.generated.resources.theme_text_scale_custom
+import io.github.samolego.canta.generated.resources.theme_text_scale_preview
+import io.github.samolego.canta.generated.resources.theme_text_scale_system
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingsGroup
 import io.github.samolego.canta.ui.component.SwitchSettingsItem
 import io.github.samolego.canta.ui.fl.FlAccent
+import io.github.samolego.canta.ui.fl.FlFontFamily
+import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
+import io.github.samolego.canta.ui.fl.FlSegment
+import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
+import io.github.samolego.canta.ui.fl.FlTabAnimation
 import io.github.samolego.canta.ui.fl.FlThemeMode
+import io.github.samolego.canta.ui.fl.MaxTextScale
+import io.github.samolego.canta.ui.fl.MinTextScale
 import io.github.samolego.canta.ui.fl.colorOf
+import io.github.samolego.canta.ui.fl.pureBlack
 import io.github.samolego.canta.ui.fl.relativeLuminance
 import io.github.samolego.canta.ui.fl.scheme
+import io.github.samolego.canta.ui.fl.textScaleOf
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import io.github.samolego.canta.util.LikeSoundGate
 import io.github.samolego.canta.util.rememberLikeSound
@@ -87,17 +123,18 @@ private val ThemeGroupGap = 12.dp
 private val PhoneWidth = 148.dp
 private val PhoneHeight = 262.dp
 
-/** The mode thumbnails, drawn at the size of a list row's leading slot. */
-private val ModeThumbWidth = 42.dp
-private val ModeThumbHeight = 54.dp
-private val ModeThumbCorner = 10.dp
+/** The choice thumbnails, drawn at the size of a list row's leading slot. */
+private val ThumbWidth = 42.dp
+private val ThumbHeight = 54.dp
+private val ThumbCorner = 10.dp
 
 /**
- * The theme page, laid out the way FlClash's theme page is: a live phone preview up top,
- * then the dark-mode choice as a list of thumbnail rows, then the accent swatches, then the
- * like sound. The one difference Compose allows: nothing here has to be recreated for the
- * change to take — the theme is applied above the navigation, so picking a color repaints
- * every page, this one included, the moment the value is stored.
+ * The theme page, laid out and worded the way FlClash's theme page is: a live phone preview,
+ * then the dark-mode rows, the pure-black switch, the accent swatches, the bar's shape, the
+ * tab animation, the bar's glass, the typeface and the text size — then the like sound.
+ *
+ * 每一组都是同一形状：左边一个缩略图标出"这一档长什么样"，右边一个勾标出当前那一档；
+ * 点一下即存、即生效（主题挂在导航之上，存下那一刻整棵树重画）。
  */
 @Composable
 fun ThemeScreen(
@@ -106,6 +143,13 @@ fun ThemeScreen(
 ) {
     val themeAccent by settingsViewModel.themeAccent.collectAsStateWithLifecycle()
     val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
+    val pureBlackMode by settingsViewModel.pureBlackMode.collectAsStateWithLifecycle()
+    val dockedNavBar by settingsViewModel.dockedNavBar.collectAsStateWithLifecycle()
+    val tabAnimation by settingsViewModel.tabAnimation.collectAsStateWithLifecycle()
+    val liquidGlass by settingsViewModel.liquidGlass.collectAsStateWithLifecycle()
+    val fontFamily by settingsViewModel.fontFamily.collectAsStateWithLifecycle()
+    val textScalePercent by settingsViewModel.textScalePercent.collectAsStateWithLifecycle()
+    val customTextScale by settingsViewModel.customTextScale.collectAsStateWithLifecycle()
     val likeSoundOn by settingsViewModel.likeSound.collectAsStateWithLifecycle()
     val accent = FlAccent.ofArgb(themeAccent)
 
@@ -124,14 +168,39 @@ fun ThemeScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(top = 8.dp, bottom = 24.dp)
         ) {
-            SettingsGroup { ThemePhonePreview() }
+            SettingsGroup { ThemePhonePreview(pureBlackMode) }
 
             Spacer(modifier = Modifier.height(ThemeGroupGap))
             SettingsGroup(title = stringResource(Res.string.theme_mode)) {
                 ThemeModeChoices(
                     accent = accent,
+                    pureBlackMode = pureBlackMode,
                     selected = FlThemeMode.ofStored(themeMode),
                     onSelect = { settingsViewModel.saveThemeMode(it.stored) },
+                )
+            }
+
+            // 纯黑：只在深色那一边有意义，浅色模式下两格缩略图画出来几乎一样 —— 那是对的，
+            // 因为浅色绝不会被换成黑底（见 `CantaTheme`）。
+            Spacer(modifier = Modifier.height(ThemeGroupGap))
+            SettingsGroup(title = stringResource(Res.string.theme_pure_black)) {
+                LookChoices(
+                    choices = listOf(
+                        LookChoice(
+                            key = "standard",
+                            label = stringResource(Res.string.theme_pure_black_standard),
+                            selected = !pureBlackMode,
+                            onClick = { settingsViewModel.savePureBlackMode(false) },
+                            thumb = { BlackThumb(accent, pureBlack = false) },
+                        ),
+                        LookChoice(
+                            key = "black",
+                            label = stringResource(Res.string.theme_pure_black_on),
+                            selected = pureBlackMode,
+                            onClick = { settingsViewModel.savePureBlackMode(true) },
+                            thumb = { BlackThumb(accent, pureBlack = true) },
+                        ),
+                    ),
                 )
             }
 
@@ -140,6 +209,110 @@ fun ThemeScreen(
                 ThemeAccentPicker(
                     selected = accent,
                     onSelect = { settingsViewModel.saveThemeAccent(it.argb) },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(ThemeGroupGap))
+            SettingsGroup(title = stringResource(Res.string.theme_nav_bar_style)) {
+                LookChoices(
+                    choices = listOf(
+                        LookChoice(
+                            key = "floating",
+                            label = stringResource(Res.string.theme_nav_bar_floating),
+                            selected = !dockedNavBar,
+                            onClick = { settingsViewModel.saveDockedNavBar(false) },
+                            thumb = { BarThumb(accent, docked = false) },
+                        ),
+                        LookChoice(
+                            key = "docked",
+                            label = stringResource(Res.string.theme_nav_bar_docked),
+                            selected = dockedNavBar,
+                            onClick = { settingsViewModel.saveDockedNavBar(true) },
+                            thumb = { BarThumb(accent, docked = true) },
+                        ),
+                    ),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(ThemeGroupGap))
+            SettingsGroup(title = stringResource(Res.string.theme_tab_animation)) {
+                LookChoices(
+                    choices = listOf(
+                        LookChoice(
+                            key = "slide",
+                            label = stringResource(Res.string.theme_tab_animation_slide),
+                            selected = FlTabAnimation.ofStored(tabAnimation) == FlTabAnimation.Slide,
+                            onClick = { settingsViewModel.saveTabAnimation(FlTabAnimation.Slide.stored) },
+                            thumb = { TabThumb(accent, slide = true) },
+                        ),
+                        LookChoice(
+                            key = "fade",
+                            label = stringResource(Res.string.theme_tab_animation_fade),
+                            selected = FlTabAnimation.ofStored(tabAnimation) == FlTabAnimation.Fade,
+                            onClick = { settingsViewModel.saveTabAnimation(FlTabAnimation.Fade.stored) },
+                            thumb = { TabThumb(accent, slide = false) },
+                        ),
+                    ),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(ThemeGroupGap))
+            SettingsGroup(title = stringResource(Res.string.theme_liquid_glass)) {
+                LookChoices(
+                    choices = listOf(
+                        LookChoice(
+                            key = "none",
+                            label = stringResource(Res.string.theme_glass_none),
+                            selected = FlGlass.ofStored(liquidGlass) == FlGlass.None,
+                            onClick = { settingsViewModel.saveLiquidGlass(FlGlass.None.stored) },
+                            thumb = { GlassThumb(FlGlass.None) },
+                        ),
+                        LookChoice(
+                            key = "standard",
+                            label = stringResource(Res.string.theme_glass_standard),
+                            selected = FlGlass.ofStored(liquidGlass) == FlGlass.Standard,
+                            onClick = { settingsViewModel.saveLiquidGlass(FlGlass.Standard.stored) },
+                            thumb = { GlassThumb(FlGlass.Standard) },
+                        ),
+                        LookChoice(
+                            key = "ultra",
+                            label = stringResource(Res.string.theme_glass_ultra),
+                            selected = FlGlass.ofStored(liquidGlass) == FlGlass.Ultra,
+                            onClick = { settingsViewModel.saveLiquidGlass(FlGlass.Ultra.stored) },
+                            thumb = { GlassThumb(FlGlass.Ultra) },
+                        ),
+                    ),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(ThemeGroupGap))
+            SettingsGroup(title = stringResource(Res.string.theme_font)) {
+                val families = listOf(
+                    FlFontFamily.System to stringResource(Res.string.theme_font_system),
+                    FlFontFamily.Serif to stringResource(Res.string.theme_font_serif),
+                    FlFontFamily.Monospace to stringResource(Res.string.theme_font_monospace),
+                    FlFontFamily.Cursive to stringResource(Res.string.theme_font_cursive),
+                )
+                LookChoices(
+                    choices = families.map { (family, label) ->
+                        LookChoice(
+                            key = family.id,
+                            label = label,
+                            selected = FlFontFamily.ofStored(fontFamily) == family,
+                            onClick = { settingsViewModel.saveFontFamily(family.stored) },
+                            thumb = { FontThumb(family) },
+                        )
+                    },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(ThemeGroupGap))
+            SettingsGroup(title = stringResource(Res.string.theme_text_scale)) {
+                TextScaleChoices(
+                    percent = textScalePercent,
+                    custom = customTextScale,
+                    onCustom = { settingsViewModel.saveCustomTextScale(it) },
+                    onPercent = { settingsViewModel.saveTextScalePercent(it) },
                 )
             }
 
@@ -167,13 +340,15 @@ fun ThemeScreen(
 
 /**
  * A phone-shaped sketch of the home page, filled with the current scheme: the primary card
- * shows the accent, the paper around it shows the dark mode, both already applied to this
- * very page. It is FlClash's `ThemeLivePreview`, drawn with Compose boxes instead of a
- * custom painter.
+ * shows the accent, the paper around it shows the dark mode (and the pure-black choice), both
+ * already applied to this very page. It is FlClash's `ThemeLivePreview`, drawn with Compose
+ * boxes instead of a custom painter.
  */
 @Composable
-private fun ThemePhonePreview() {
+private fun ThemePhonePreview(pureBlackMode: Boolean) {
     val scheme = MaterialTheme.colorScheme
+    // 预览里的"纸"照纯黑开关走：这样在浅色模式下也能看出那一步是把深色那套的纸换成黑。
+    val paper = if (pureBlackMode) Color.Black else scheme.background
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -188,7 +363,7 @@ private fun ThemePhonePreview() {
                 .width(PhoneWidth)
                 .height(PhoneHeight)
                 .clip(RoundedCornerShape(22.dp))
-                .background(scheme.background)
+                .background(paper)
                 .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
                 .padding(10.dp),
         ) {
@@ -243,42 +418,44 @@ private fun ThemePhonePreview() {
 }
 
 /**
- * The dark-mode choice as FlClash draws it: one row per option, a little screen thumbnail on
- * the left and a check on the right. The thumbnails are derived from the real light and dark
- * schemes of the current accent, so they show exactly what each mode would look like.
+ * One row of a choice group: a thumbnail, a label, and a check on the chosen one.
+ *
+ * 缩略图是 `@Composable () -> Unit` 而不是一个枚举：每一组画的东西都不一样（页面、底栏、
+ * 两张错开的页、四道竖纹），而这个类只负责"一行"这件事。
+ */
+private class LookChoice(
+    val key: String,
+    val label: String,
+    val selected: Boolean,
+    val onClick: () -> Unit,
+    val thumb: @Composable () -> Unit,
+)
+
+/**
+ * FlClash's `PreviewChoiceGroup`: one row per option, the option drawn as a thumbnail on the
+ * left and a check on the right. Every "pick one of these" group on this page uses it.
  */
 @Composable
-private fun ThemeModeChoices(
-    accent: FlAccent,
-    selected: FlThemeMode,
-    onSelect: (FlThemeMode) -> Unit,
-) {
-    val modes = listOf(
-        FlThemeMode.System to stringResource(Res.string.theme_mode_system),
-        FlThemeMode.Light to stringResource(Res.string.theme_mode_light),
-        FlThemeMode.Dark to stringResource(Res.string.theme_mode_dark),
-        FlThemeMode.Auto to stringResource(Res.string.theme_mode_auto),
-    )
+private fun LookChoices(choices: List<LookChoice>) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp),
     ) {
-        modes.forEachIndexed { index, (mode, label) ->
-            ModeChoiceRow(
-                thumb = { ModeThumb(accent, mode) },
-                label = label,
-                selected = mode == selected,
-                onClick = { onSelect(mode) },
-                divider = index < modes.lastIndex,
+        choices.forEachIndexed { index, choice ->
+            ChoiceRow(
+                thumb = choice.thumb,
+                label = choice.label,
+                selected = choice.selected,
+                onClick = choice.onClick,
+                divider = index < choices.lastIndex,
             )
         }
     }
 }
 
-/** One row of [ThemeModeChoices]: a thumbnail, a label, and a check on the chosen one. */
 @Composable
-private fun ModeChoiceRow(
+private fun ChoiceRow(
     thumb: @Composable () -> Unit,
     label: String,
     selected: Boolean,
@@ -324,17 +501,49 @@ private fun ModeChoiceRow(
 }
 
 /**
+ * The dark-mode choice as FlClash draws it: one row per option, a little screen thumbnail on
+ * the left and a check on the right. The thumbnails are derived from the real light and dark
+ * schemes of the current accent, so they show exactly what each mode would look like.
+ */
+@Composable
+private fun ThemeModeChoices(
+    accent: FlAccent,
+    pureBlackMode: Boolean,
+    selected: FlThemeMode,
+    onSelect: (FlThemeMode) -> Unit,
+) {
+    val modes = listOf(
+        FlThemeMode.System to stringResource(Res.string.theme_mode_system),
+        FlThemeMode.Light to stringResource(Res.string.theme_mode_light),
+        FlThemeMode.Dark to stringResource(Res.string.theme_mode_dark),
+        FlThemeMode.Auto to stringResource(Res.string.theme_mode_auto),
+    )
+    LookChoices(
+        choices = modes.map { (mode, label) ->
+            LookChoice(
+                key = "mode-${mode.stored}",
+                label = label,
+                selected = mode == selected,
+                onClick = { onSelect(mode) },
+                thumb = { ModeThumb(accent, mode, pureBlackMode) },
+            )
+        },
+    )
+}
+
+/**
  * A thumbnail of one dark-mode choice: a page in its light scheme, its dark scheme, or a
  * split of the two — diagonal for "system", horizontal for "by time" — with the accent as a
  * floating pill. Drawn on a canvas because the split needs a clip path.
  */
 @Composable
-private fun ModeThumb(accent: FlAccent, mode: FlThemeMode) {
-    val (light, dark) = remember(accent) { accent.scheme(dark = false) to accent.scheme(dark = true) }
-    Canvas(
-        modifier = Modifier.size(ModeThumbWidth, ModeThumbHeight),
-    ) {
-        val corner = CornerRadius(ModeThumbCorner.toPx())
+private fun ModeThumb(accent: FlAccent, mode: FlThemeMode, pureBlackMode: Boolean) {
+    val (light, dark) = remember(accent, pureBlackMode) {
+        val darkScheme = accent.scheme(dark = true).let { if (pureBlackMode) it.pureBlack() else it }
+        accent.scheme(dark = false) to darkScheme
+    }
+    Canvas(modifier = Modifier.size(ThumbWidth, ThumbHeight)) {
+        val corner = CornerRadius(ThumbCorner.toPx())
         drawRoundRect(color = light.background, cornerRadius = corner)
         if (mode == FlThemeMode.System || mode == FlThemeMode.Auto) {
             val clip = Path().apply {
@@ -362,6 +571,253 @@ private fun ModeThumb(accent: FlAccent, mode: FlThemeMode) {
             size = Size(size.width * 0.4f, size.height * 0.2f),
             cornerRadius = CornerRadius(size.height * 0.1f),
         )
+    }
+}
+
+/** 纯黑那一组的缩略图：一张深色页面，纯黑那格连卡片和页面的分界都收进黑里。 */
+@Composable
+private fun BlackThumb(accent: FlAccent, pureBlack: Boolean) {
+    val scheme = remember(accent, pureBlack) {
+        val dark = accent.scheme(dark = true)
+        if (pureBlack) dark.pureBlack() else dark
+    }
+    Canvas(modifier = Modifier.size(ThumbWidth, ThumbHeight)) {
+        val corner = CornerRadius(ThumbCorner.toPx())
+        drawRoundRect(color = scheme.background, cornerRadius = corner)
+        // 两张卡：纯黑下它们比纸只亮一点点，标准下亮得多——这就是这一格要人看出来的差别。
+        repeat(2) { index ->
+            drawRoundRect(
+                color = if (pureBlack) {
+                    scheme.surfaceContainer
+                } else {
+                    scheme.surfaceContainerHigh
+                },
+                topLeft = Offset(size.width * 0.14f, size.height * (0.16f + index * 0.3f)),
+                size = Size(size.width * 0.72f, size.height * 0.22f),
+                cornerRadius = CornerRadius(size.height * 0.06f),
+            )
+        }
+        drawRoundRect(
+            color = accent.color,
+            topLeft = Offset(size.width * 0.14f, size.height * 0.76f),
+            size = Size(size.width * 0.34f, size.height * 0.12f),
+            cornerRadius = CornerRadius(size.height * 0.06f),
+        )
+    }
+}
+
+/**
+ * 底栏那一组的缩略图：悬浮是两边留空的一颗胶囊，停靠是贴着底边的一整条；
+ * 里面那块亮的是选中的格子。
+ */
+@Composable
+private fun BarThumb(accent: FlAccent, docked: Boolean) {
+    val scheme = remember(accent) { accent.scheme(dark = false) }
+    Canvas(modifier = Modifier.size(ThumbWidth, ThumbHeight)) {
+        drawRoundRect(
+            color = scheme.surfaceContainerLow,
+            cornerRadius = CornerRadius(ThumbCorner.toPx()),
+        )
+        val barHeight = size.height * 0.24f
+        val barTop = size.height - barHeight - if (docked) 0f else size.height * 0.06f
+        val left = if (docked) 0f else size.width * 0.08f
+        val right = if (docked) size.width else size.width * 0.92f
+        val barCorner = if (docked) 0f else barHeight / 2f
+        drawRoundRect(
+            color = scheme.surfaceContainerHighest,
+            topLeft = Offset(left, barTop),
+            size = Size(right - left, barHeight),
+            cornerRadius = CornerRadius(barCorner),
+        )
+        // 选中那一格：悬浮时是胶囊，停靠时是圆角块。
+        val slot = (right - left) / 3f
+        val lensWidth = slot * 0.8f
+        val lensHeight = barHeight * 0.62f
+        drawRoundRect(
+            color = accent.color,
+            topLeft = Offset(
+                left + slot * 0.5f + (slot - lensWidth) / 2f,
+                barTop + (barHeight - lensHeight) / 2f,
+            ),
+            size = Size(lensWidth, lensHeight),
+            cornerRadius = CornerRadius(if (docked) lensHeight / 3f else lensHeight / 2f),
+        )
+    }
+}
+
+/** 选项卡动画那一组：滑动是两张错开的页，淡入是两张叠着、后者半透明。 */
+@Composable
+private fun TabThumb(accent: FlAccent, slide: Boolean) {
+    val scheme = remember(accent) { accent.scheme(dark = false) }
+    Canvas(modifier = Modifier.size(ThumbWidth, ThumbHeight)) {
+        drawRoundRect(
+            color = scheme.surfaceContainerLow,
+            cornerRadius = CornerRadius(ThumbCorner.toPx()),
+        )
+        val pageWidth = size.width * 0.5f
+        val pageHeight = size.height * 0.62f
+        val top = size.height * 0.16f
+        if (slide) {
+            // 旧页停在左边、新页刚推进来：看得到两页的边。
+            drawRoundRect(
+                color = scheme.surfaceContainerHighest,
+                topLeft = Offset(size.width * 0.1f, top),
+                size = Size(pageWidth, pageHeight),
+                cornerRadius = CornerRadius(size.height * 0.07f),
+            )
+            drawRoundRect(
+                color = accent.color.copy(alpha = 0.85f),
+                topLeft = Offset(size.width * 0.46f, top),
+                size = Size(pageWidth, pageHeight),
+                cornerRadius = CornerRadius(size.height * 0.07f),
+            )
+        } else {
+            // 淡入：同一格位置，新旧两层叠在一起，各让一半。
+            drawRoundRect(
+                color = scheme.surfaceContainerHighest,
+                topLeft = Offset(size.width * 0.18f, top),
+                size = Size(size.width * 0.64f, pageHeight),
+                cornerRadius = CornerRadius(size.height * 0.07f),
+            )
+            drawRoundRect(
+                color = accent.color.copy(alpha = 0.45f),
+                topLeft = Offset(size.width * 0.22f, top + pageHeight * 0.12f),
+                size = Size(size.width * 0.56f, pageHeight * 0.76f),
+                cornerRadius = CornerRadius(size.height * 0.06f),
+            )
+        }
+    }
+}
+
+/**
+ * 液态玻璃那一组：同一条底栏画在四道竖纹上，透不透一眼就看出来。
+ *
+ * 缩略图不画真玻璃（那要真的模糊），画的是"底下那四道竖纹还能看见多少"——这就是三档的差别。
+ */
+@Composable
+private fun GlassThumb(glass: FlGlass) {
+    val scheme = MaterialTheme.colorScheme
+    Canvas(modifier = Modifier.size(ThumbWidth, ThumbHeight)) {
+        drawRoundRect(
+            color = scheme.surfaceContainerLow,
+            cornerRadius = CornerRadius(ThumbCorner.toPx()),
+        )
+        // 底下的内容：四道竖纹。
+        repeat(4) { index ->
+            drawRect(
+                color = scheme.primary.copy(alpha = 0.35f),
+                topLeft = Offset(size.width * (0.1f + index * 0.22f), size.height * 0.12f),
+                size = Size(size.width * 0.12f, size.height * 0.5f),
+            )
+        }
+        val barTop = size.height * 0.3f
+        val barHeight = size.height * 0.34f
+        val alpha = when (glass) {
+            FlGlass.None -> 1f
+            FlGlass.Standard -> 0.55f
+            FlGlass.Ultra -> 0.34f
+        }
+        drawRoundRect(
+            color = scheme.surfaceContainerHighest.copy(alpha = alpha),
+            topLeft = Offset(size.width * 0.08f, barTop),
+            size = Size(size.width * 0.84f, barHeight),
+            cornerRadius = CornerRadius(barHeight / 2f),
+        )
+        if (glass != FlGlass.None) {
+            drawRoundRect(
+                color = Color.White.copy(alpha = if (glass == FlGlass.Ultra) 0.8f else 0.5f),
+                topLeft = Offset(size.width * 0.08f, barTop),
+                size = Size(size.width * 0.84f, barHeight),
+                cornerRadius = CornerRadius(barHeight / 2f),
+                style = Stroke(width = 1.4f),
+            )
+        }
+    }
+}
+
+/** 字体那一组：各画一个「Aa」，用那一档的族。 */
+@Composable
+private fun FontThumb(family: FlFontFamily) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(ThumbWidth, ThumbHeight)
+            .clip(RoundedCornerShape(ThumbCorner))
+            .background(scheme.surfaceContainerHighest),
+        contentAlignment = Alignment.Center,
+    ) {
+        val resolved = family.family
+        val base = MaterialTheme.typography.headlineSmall
+        Text(
+            text = "Aa",
+            style = if (resolved != null) base.copy(fontFamily = resolved) else base,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSurface,
+        )
+    }
+}
+
+/**
+ * 字号那一组：跟系统 / 自定义两格，下面一根滑块和一行当场会变的预览。
+ *
+ * 滑块拖动时只改本地值，松手才写设置：每动一格都落盘会在拖动过程中写几十次文件，
+ * 而屏幕上那一行本来就是即时预览，不需要等设置回来。
+ */
+@Composable
+private fun TextScaleChoices(
+    percent: Int,
+    custom: Boolean,
+    onCustom: (Boolean) -> Unit,
+    onPercent: (Int) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var draft by remember { mutableStateOf<Float?>(null) }
+    val current = draft ?: textScaleOf(percent)
+
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        FlSegmentedControl(
+            segments = listOf(
+                FlSegment("system", stringResource(Res.string.theme_text_scale_system)),
+                FlSegment("custom", stringResource(Res.string.theme_text_scale_custom)),
+            ),
+            selectedIndex = if (custom) 1 else 0,
+            onSelect = { onCustom(it == 1) },
+            insetHorizontal = ThemeRowInset,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ThemeRowInset, vertical = 4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(Res.string.theme_text_scale_preview),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = (13 * current).sp),
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "${(current * 100).toInt()}%",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.primary,
+                    modifier = Modifier.padding(start = 10.dp),
+                )
+            }
+            Slider(
+                value = current,
+                onValueChange = { if (custom) draft = it },
+                onValueChangeFinished = {
+                    val value = draft
+                    draft = null
+                    if (value != null) onPercent((value * 100).toInt())
+                },
+                enabled = custom,
+                valueRange = MinTextScale..MaxTextScale,
+                // 0.05 一档：85、90、…、130 一共 9 个区间，所以中间 8 个刻度。
+                steps = 8,
+            )
+        }
     }
 }
 

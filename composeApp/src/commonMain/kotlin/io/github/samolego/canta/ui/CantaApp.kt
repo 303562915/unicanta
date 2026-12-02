@@ -1,6 +1,8 @@
 package io.github.samolego.canta.ui
 
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -48,6 +50,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.savedstate.read
 import androidx.navigation.compose.NavHost
@@ -111,7 +114,12 @@ import io.github.samolego.canta.ui.component.rememberDockVisibility
 import io.github.samolego.canta.ui.fl.FlAccent
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlText
+import io.github.samolego.canta.ui.fl.FlFontFamily
+import io.github.samolego.canta.ui.fl.FlGlass
+import io.github.samolego.canta.ui.fl.FlNavBarStyle
+import io.github.samolego.canta.ui.fl.FlTabAnimation
 import io.github.samolego.canta.ui.fl.FlThemeMode
+import io.github.samolego.canta.ui.fl.textScaleOf
 import io.github.samolego.canta.ui.lock.launchGateOf
 import io.github.samolego.canta.ui.navigation.ARG_POST_ID
 import io.github.samolego.canta.ui.navigation.Screen
@@ -197,6 +205,30 @@ import org.jetbrains.compose.resources.stringResource
 
 /** How long one page takes to fade in while the one under it fades out. */
 private const val PAGE_FADE_MS = 220
+
+/**
+ * 底栏切页用滑动时的时长，比淡入稍长一点。
+ *
+ * 淡入只需要"看出换了一页"，滑动还要让位移读得出来；220 ms 推一整屏会像被拽了一下。
+ */
+private const val TAB_SLIDE_MS = 260
+
+/**
+ * 这一跳是不是「底栏两页之间」的切换：两头都在 [BOTTOM_BAR_ROUTES] 里才算。
+ *
+ * 为什么要判两头：底栏 → 详情页时如果也横推，返回时详情页会从左边滑出去，像退回到了另一个
+ * 选项卡；而那些页本来就没有选项卡关系，淡入才是它们的语言。
+ */
+private fun isTabSwitch(
+    initial: NavBackStackEntry,
+    target: NavBackStackEntry,
+): Boolean = initial.isTabRoute() && target.isTabRoute()
+
+/** 这一页是不是底栏那几个目的地之一；带参数的（`plan/{id}` 这类）按前缀认。 */
+private fun NavBackStackEntry.isTabRoute(): Boolean {
+    val route = destination.route ?: return false
+    return BOTTOM_BAR_ROUTES.any { barRoute -> route == barRoute || route.startsWith("$barRoute/") }
+}
 
 /**
  * How often the running app asks for a release again.
@@ -385,6 +417,11 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     }
     val themeAccent by settingsViewModel.themeAccent.collectAsStateWithLifecycle()
     val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
+    // 主题页的另外四件（纯黑、字体、字号）在 `CantaTheme` 那一层整棵树生效，理由同界面语言。
+    val pureBlackMode by settingsViewModel.pureBlackMode.collectAsStateWithLifecycle()
+    val fontFamilyName by settingsViewModel.fontFamily.collectAsStateWithLifecycle()
+    val textScalePercent by settingsViewModel.textScalePercent.collectAsStateWithLifecycle()
+    val customTextScale by settingsViewModel.customTextScale.collectAsStateWithLifecycle()
     // 点赞提示音：开关在主题页，出厂关。这里把它读成一份进程级的状态（见 [LikeSoundGate]），
     // 四处点赞按钮只管调 play()，不必各自把设置传到最深一层。
     val likeSoundEnabled by settingsViewModel.likeSound.collectAsStateWithLifecycle()
@@ -423,6 +460,10 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
         darkTheme = darkTheme,
         accent = FlAccent.ofArgb(themeAccent),
         appLocale = appLanguage.ifBlank { null },
+        pureBlack = pureBlackMode,
+        fontFamily = FlFontFamily.ofStored(fontFamilyName),
+        // 跟随时给 null：那一档的倍数由系统无障碍字号自己决定，这里不再乘一遍。
+        textScale = if (customTextScale) textScaleOf(textScalePercent) else null,
     ) {
         // 系统栏（状态栏 / 导航栏）的底色跟着页面背景走。`enableEdgeToEdge()` 能让内容画到系统栏
         // 底下时这一步看不出来；但小米 / 澎湃这类 ROM 在「经典导航键」（三键导航）下不让应用铺
@@ -778,6 +819,11 @@ private fun CantaNavigation(
     // 商城那一格不再读：它已经从底栏挪到设置页里（见 [SettingsScreen] 的 onOpenStore），
     // 存着的 `showStoreTab` 因此没有读者，但字段留着——老安装的设置文件里那个值不必迁移。
 
+    // 主题页那三格的当下值：底栏形态、液态玻璃、底栏切页动画。整页重画只发生在这三格变了的时候。
+    val dockedNavBar by settingsViewModel.dockedNavBar.collectAsStateWithLifecycle()
+    val liquidGlass by settingsViewModel.liquidGlass.collectAsStateWithLifecycle()
+    val tabAnimation by settingsViewModel.tabAnimation.collectAsStateWithLifecycle()
+
     // Null until the stored settings have loaded, so the wrong screen never flashes.
     val onboardingVersion by settingsViewModel.onboardingVersion.collectAsStateWithLifecycle()
     val storedOnboardingVersion = onboardingVersion ?: return
@@ -1084,17 +1130,39 @@ private fun CantaNavigation(
             // Independent pages, so the transition is the one a platform uses between pages:
             // the new page fades in while the old one fades out. No page is treated as a drawer
             // sliding in over another, and none of them moves sideways.
+            //
+            // 例外是主题页「选项卡动画」选成滑动时：**底栏那几页之间**的切换改成横向推入，
+            // 也就是 FlClash 的 slide。判断只看两头的路由在不在 [BOTTOM_BAR_ROUTES] 里——
+            // 详情页、设置里点进去的二级页仍然是淡入，那些页本来就没有"选项卡"可言。
             enterTransition = {
-                fadeIn(tween(PAGE_FADE_MS))
+                if (tabAnimation == FlTabAnimation.Slide.stored && isTabSwitch(initialState, targetState)) {
+                    slideInHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeIn(tween(TAB_SLIDE_MS))
+                } else {
+                    fadeIn(tween(PAGE_FADE_MS))
+                }
             },
             exitTransition = {
-                fadeOut(tween(PAGE_FADE_MS))
+                if (tabAnimation == FlTabAnimation.Slide.stored && isTabSwitch(initialState, targetState)) {
+                    slideOutHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } +
+                        fadeOut(tween(TAB_SLIDE_MS))
+                } else {
+                    fadeOut(tween(PAGE_FADE_MS))
+                }
             },
             popEnterTransition = {
-                fadeIn(tween(PAGE_FADE_MS))
+                if (tabAnimation == FlTabAnimation.Slide.stored && isTabSwitch(initialState, targetState)) {
+                    slideInHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } +
+                        fadeIn(tween(TAB_SLIDE_MS))
+                } else {
+                    fadeIn(tween(PAGE_FADE_MS))
+                }
             },
             popExitTransition = {
-                fadeOut(tween(PAGE_FADE_MS))
+                if (tabAnimation == FlTabAnimation.Slide.stored && isTabSwitch(initialState, targetState)) {
+                    slideOutHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeOut(tween(TAB_SLIDE_MS))
+                } else {
+                    fadeOut(tween(PAGE_FADE_MS))
+                }
             },
         ) {
             composable(Screen.Onboarding.route) {
@@ -2562,6 +2630,9 @@ private fun CantaNavigation(
                     onSelect = { key -> onBottomBarSelect(key, navController) },
                     // 双击当前那一格 → 整页回顶部（页面各自用 ScrollToTopEffect 听这个信号）。
                     onReselect = { ScrollToTop.ping() },
+                    // 主题页那两格：底栏形态（悬浮 / 停靠）与液态玻璃强度。
+                    style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
+                    glass = FlGlass.ofStored(liquidGlass),
                 )
             }
         }

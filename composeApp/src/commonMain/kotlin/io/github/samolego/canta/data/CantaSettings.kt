@@ -229,6 +229,22 @@ class CantaSettings(storage: AppBlobStorage) {
     /** Dark mode: 0 follows the system, 1 forces light, 2 forces dark, 3 follows the hour (19:00–07:00 dark); see [AppSettingsProto.themeMode]. */
     val themeModeFlow: Flow<Int> = field { it.themeMode }
     /**
+     * 深色是不是纯黑底；见 [AppSettingsProto.pureBlackMode]。主题页第二组那个开关。
+     */
+    val pureBlackModeFlow: Flow<Boolean> = field { it.pureBlackMode }
+    /** 底栏是停靠（`true`）还是悬浮胶囊（`false`，出厂）；见 [AppSettingsProto.dockedNavigationBar]. */
+    val dockedNavigationBarFlow: Flow<Boolean> = field { it.dockedNavigationBar }
+    /** 底栏各页之间的切换动画：0 淡入淡出，1 滑动；见 [AppSettingsProto.tabAnimation]. */
+    val tabAnimationFlow: Flow<Int> = field { it.tabAnimation }
+    /** 底栏液态玻璃强度：0 标准，1 关，2 超强；见 [AppSettingsProto.liquidGlass]. */
+    val liquidGlassFlow: Flow<Int> = field { it.liquidGlass }
+    /** 界面字体族名，空串跟系统；见 [AppSettingsProto.fontFamily]. */
+    val fontFamilyFlow: Flow<String> = field { it.fontFamily }
+    /** 自定义字号倍数（85–130）；只在 [AppSettingsProto.customTextScale] 打开时生效。 */
+    val textScalePercentFlow: Flow<Int> = field { it.textScalePercent }
+    /** 字号是自定义（`true`）还是跟随系统无障碍字号（`false`，出厂）。 */
+    val customTextScaleFlow: Flow<Boolean> = field { it.customTextScale }
+    /**
      * 点赞提示音开着没有（出厂关）。开关在主题页；见 [AppSettingsProto.likeSound]。
      */
     val likeSoundFlow = field { it.likeSound }
@@ -468,6 +484,21 @@ class CantaSettings(storage: AppBlobStorage) {
     }
     suspend fun setThemeAccent(argb: Int) = update { it.copy(themeAccent = argb) }
     suspend fun setThemeMode(mode: Int) = update { it.copy(themeMode = mode.coerceIn(0, 3)) }
+    /** 深色用纯黑底；见 [AppSettingsProto.pureBlackMode]。 */
+    suspend fun setPureBlackMode(on: Boolean) = update { it.copy(pureBlackMode = on) }
+    /** 底栏停靠（`true`）/ 悬浮（`false`）；见 [AppSettingsProto.dockedNavigationBar]。 */
+    suspend fun setDockedNavigationBar(docked: Boolean) = update { it.copy(dockedNavigationBar = docked) }
+    /** 底栏切页动画：0 淡入，1 滑动；见 [AppSettingsProto.tabAnimation]。 */
+    suspend fun setTabAnimation(value: Int) = update { it.copy(tabAnimation = value.coerceIn(0, 1)) }
+    /** 液态玻璃：0 标准，1 关，2 超强；见 [AppSettingsProto.liquidGlass]。 */
+    suspend fun setLiquidGlass(value: Int) = update { it.copy(liquidGlass = value.coerceIn(0, 2)) }
+    /** 界面字体族名，空串跟系统；这一层不校验，界面那边只给四个选项。 */
+    suspend fun setFontFamily(name: String) = update { it.copy(fontFamily = name.trim().lowercase()) }
+    /** 自定义字号倍数（85–130）；见 [AppSettingsProto.textScalePercent]。 */
+    suspend fun setTextScalePercent(percent: Int) =
+        update { it.copy(textScalePercent = percent.coerceIn(85, 130)) }
+    /** 字号跟随系统（`false`）还是用自定义那一档（`true`）。 */
+    suspend fun setCustomTextScale(on: Boolean) = update { it.copy(customTextScale = on) }
     /** 点赞提示音的开关；见 [AppSettingsProto.likeSound]。 */
     suspend fun setLikeSound(on: Boolean) = update { it.copy(likeSound = on) }
     /**

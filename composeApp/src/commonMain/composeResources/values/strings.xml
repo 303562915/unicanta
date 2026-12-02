@@ -796,4 +796,26 @@
     <string name="package_library_agree">Agree</string>
     <string name="package_library_disagree">Disagree</string>
     <string name="package_library_votes">%1$d agree · %2$d disagree</string>
+    <string name="theme_pure_black">Pure black</string>
+    <string name="theme_pure_black_standard">Standard</string>
+    <string name="theme_pure_black_on">Pure black</string>
+    <string name="theme_nav_bar_style">Navigation bar</string>
+    <string name="theme_nav_bar_floating">Floating</string>
+    <string name="theme_nav_bar_docked">Docked</string>
+    <string name="theme_tab_animation">Tab animation</string>
+    <string name="theme_tab_animation_slide">Slide</string>
+    <string name="theme_tab_animation_fade">Fade</string>
+    <string name="theme_liquid_glass">Liquid glass</string>
+    <string name="theme_glass_none">Off</string>
+    <string name="theme_glass_standard">Standard</string>
+    <string name="theme_glass_ultra">Ultra</string>
+    <string name="theme_font">Font</string>
+    <string name="theme_font_system">System</string>
+    <string name="theme_font_serif">Serif</string>
+    <string name="theme_font_monospace">Monospace</string>
+    <string name="theme_font_cursive">Cursive</string>
+    <string name="theme_text_scale">Text size</string>
+    <string name="theme_text_scale_system">Follow system</string>
+    <string name="theme_text_scale_custom">Custom</string>
+    <string name="theme_text_scale_preview">The quick brown fox jumps over the lazy dog</string>
 </resources>

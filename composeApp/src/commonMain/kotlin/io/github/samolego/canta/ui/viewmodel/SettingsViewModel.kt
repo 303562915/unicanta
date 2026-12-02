@@ -167,6 +167,19 @@ class SettingsViewModel(
     val themeAccent = settingsStore.themeAccentFlow.state(0)
     /** Dark mode: 0 follows the system, 1 forces light, 2 forces dark. */
     val themeMode = settingsStore.themeModeFlow.state(0)
+    /** 深色用纯黑底；出厂关。 */
+    val pureBlackMode = settingsStore.pureBlackModeFlow.state(false)
+    /** 底栏停靠（`true`）/ 悬浮（`false`，出厂）。 */
+    val dockedNavBar = settingsStore.dockedNavigationBarFlow.state(false)
+    /** 底栏切页动画：0 淡入，1 滑动。 */
+    val tabAnimation = settingsStore.tabAnimationFlow.state(0)
+    /** 液态玻璃：0 标准，1 关，2 超强。 */
+    val liquidGlass = settingsStore.liquidGlassFlow.state(0)
+    /** 界面字体族名，空串跟系统。 */
+    val fontFamily = settingsStore.fontFamilyFlow.state("")
+    /** 自定义字号倍数（85–130）与它是否生效。 */
+    val textScalePercent = settingsStore.textScalePercentFlow.state(100)
+    val customTextScale = settingsStore.customTextScaleFlow.state(false)
     /** 点赞提示音开着没有；出厂关，开关在主题页。 */
     val likeSound = settingsStore.likeSoundFlow.state(false)
 
@@ -393,6 +406,13 @@ class SettingsViewModel(
     fun saveUpdateChannel(channel: String) = save { setUpdateChannel(channel) }
     fun saveThemeAccent(argb: Int) = save { setThemeAccent(argb) }
     fun saveThemeMode(mode: Int) = save { setThemeMode(mode) }
+    fun savePureBlackMode(on: Boolean) = save { setPureBlackMode(on) }
+    fun saveDockedNavBar(docked: Boolean) = save { setDockedNavigationBar(docked) }
+    fun saveTabAnimation(value: Int) = save { setTabAnimation(value) }
+    fun saveLiquidGlass(value: Int) = save { setLiquidGlass(value) }
+    fun saveFontFamily(name: String) = save { setFontFamily(name) }
+    fun saveTextScalePercent(percent: Int) = save { setTextScalePercent(percent) }
+    fun saveCustomTextScale(on: Boolean) = save { setCustomTextScale(on) }
     fun saveLikeSound(on: Boolean) = save { setLikeSound(on) }
 
     /** 选一门界面语言（BCP-47 标签）；空串 = 跟随系统。 */

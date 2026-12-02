@@ -2,8 +2,10 @@ package io.github.samolego.canta.ui.fl
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -35,13 +37,22 @@ fun FlTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     /** The accent picked in the settings; [FlAccent.Default] is FlClash's own table. */
     accent: FlAccent = FlAccent.Default,
+    /**
+     * 直接用的色板；`null` 就按 [accent] + [darkTheme] 算。
+     *
+     * 纯黑模式从这里进来：它要在 accent 派生出的深色色板上再把纸换成 `#000000`，
+     * 那是 [FlAccent] 不知道的事（见 [pureBlack]）。
+     */
+    scheme: ColorScheme? = null,
+    /** 直接用的字体档；默认 [FlTypography]。换字体从这里进来（见 [withFamily]）。 */
+    typography: Typography = FlTypography,
     content: @Composable () -> Unit,
 ) {
-    val scheme = accent.scheme(darkTheme)
-    CompositionLocalProvider(LocalFlColorScheme provides scheme) {
+    val resolved = scheme ?: accent.scheme(darkTheme)
+    CompositionLocalProvider(LocalFlColorScheme provides resolved) {
         MaterialTheme(
-            colorScheme = scheme,
-            typography = FlTypography,
+            colorScheme = resolved,
+            typography = typography,
             shapes = FlShapes,
             content = content,
         )
