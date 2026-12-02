@@ -9,11 +9,18 @@ name: 🧹 Clean up finished runs
 # 保留谁：status 是 queued / in_progress / waiting / pending / requested（还没跑完的）
 # 一律不动，只有已经走完终态（success / failure / cancelled / timed_out …）的才删。
 # 正在跑的这一条自身是 in_progress，所以不会自己删自己。
+#
+# ⚠️ 2026-12-02：这个工作流建好当天只被手动 dispatch 过一次，schedule 一次都没触发
+# （GitHub 的 schedule 会静默丢弃，和 backend-watchdog / db-backup 同一个毛病）。
+# 所以真实触发**不在 GitHub**：外部 cron 每 30 分钟 POST 一次
+#   https://api.github.com/repos/303562915/unicanta/actions/workflows/clean-runs.yml/dispatches
+#   body {"ref":"master"}，成功返回 204。
+# cron-job.org 的任务定义见 `ops/cron-job-clean-runs.json`（改频率只改那一份 + 面板）。
 
 on:
   schedule:
     # 每 30 分钟（+7 分避开整点：整点是 GitHub 调度负载最高、最容易被丢的时间，
-    # 与 backend-watchdog.yml 的 '7,27,47' 同一个考虑）。
+    # 与 backend-watchdog.yml 的 '7,27,47' 同一个考虑）。**只作兜底**，别指望它。
     - cron: '7,37 * * * *'
   workflow_dispatch:
 

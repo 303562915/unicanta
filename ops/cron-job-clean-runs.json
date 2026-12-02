@@ -1,0 +1,34 @@
+{
+  "jobs": [
+    {
+      "title": "UniCanta 清理已结束的 Actions run",
+      "enabled": true,
+      "saveResponses": true,
+      "url": "https://api.github.com/repos/303562915/unicanta/actions/workflows/clean-runs.yml/dispatches",
+      "saveCookies": false,
+      "requestMethod": 1,
+      "requestTimeout": 30,
+      "redirectSuccess": false,
+      "schedule": {
+        "timezone": "Asia/Shanghai",
+        "expiresAt": 0,
+        "hours": [-1],
+        "mdays": [-1],
+        "minutes": [0, 30],
+        "months": [-1],
+        "wdays": [-1]
+      },
+      "auth": {
+        "enable": false,
+        "username": "",
+        "password": ""
+      },
+      "headers": [
+        "Authorization: Bearer <GITHUB_PAT：从 ops/cron-job-org-db-backup.json 里那个 token 复制，别提交新 token>",
+        "Accept: application/vnd.github+json",
+        "Content-Type: application/json"
+      ],
+      "body": "{\"ref\":\"master\"}"
+    }
+  ]
+}
