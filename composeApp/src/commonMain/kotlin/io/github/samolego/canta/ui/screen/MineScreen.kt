@@ -16,15 +16,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -256,10 +252,10 @@ fun MineScreen(
  * 用户点它最想看的其实是**自己的主页**长什么样——所以现在拆成两个落点：
  *
  *  * 卡片正文（名字那一大片，也就是点进空白处）= 自己的个人主页（`UserProfileScreen`）；
- *  * 头像、右下角那支笔、以及右边那支笔 = 改资料那一页（`ProfileScreen`）。
+ *  * 头像 = 改资料那一页（`ProfileScreen`）。
  *
  * 改资料要走相册、压缩、图床三步，是个"动手改"的动作，不该由"点我自己一下"触发；
- * 头像与笔本来就在视觉上写着"这里能改"，把它们留作出口既够明白，也不会误触。
+ * 头像本来就在视觉上写着"这里能改"，把它留作出口既够明白，也不会误触。
  */
 @Composable
 private fun UserCard(
@@ -268,7 +264,7 @@ private fun UserCard(
     avatarUrl: String = "",
     /** 名字与头像设过了没有；没设过就发言发不出去，卡片要把这一条说出来。 */
     setup: IdentitySetup = IdentitySetup.UNSET,
-    /** 点头像或点笔：进改资料那一页。 */
+    /** 点头像：进改资料那一页。 */
     onOpenEdit: () -> Unit,
     /** 点卡片正文：看自己的个人主页。 */
     onOpenHome: () -> Unit,
@@ -309,7 +305,7 @@ private fun UserCard(
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 头像 + 右下角那支小笔：**这两个才是"改资料"的出口**（点进 `ProfileScreen`，在那儿裁剪、上传）。
+        // 头像：**这是"改资料"的出口**（点进 `ProfileScreen`，在那儿改名、换头像）。
         // 外面这一层 Box 只是加一圈内边距，把 38dp 的头像扩成 46dp 的手指落点——卡片正文点的是主页，
         // 头像这一下必须稳，否则想换头像的人会先被带去看主页。
         Box(
@@ -317,23 +313,8 @@ private fun UserCard(
                 .clip(CircleShape)
                 .clickable(onClick = onOpenEdit)
                 .padding(4.dp),
-            contentAlignment = Alignment.BottomEnd,
         ) {
             UserAvatar(name = shown, url = avatarUrl, size = 38.dp)
-            Box(
-                modifier = Modifier
-                    .size(15.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = "换头像",
-                    tint = Color.White,
-                    modifier = Modifier.size(9.dp),
-                )
-            }
         }
         Spacer(modifier = Modifier.width(11.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -365,21 +346,6 @@ private fun UserCard(
                     )
                 }
             }
-        }
-        // 右边那支笔：和头像一样是"改资料"的出口，套一个 36dp 的透明点击区（图标本身只有 18dp）。
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onOpenEdit),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Edit,
-                contentDescription = "改名字、换头像",
-                modifier = Modifier.size(18.dp),
-                tint = if (unnamed || incomplete) glowText else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
