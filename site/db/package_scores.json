@@ -2357,9 +2357,9 @@
    },
    {
     "pkg": "com.qualcomm.atfwd",
-    "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-12-01T12:01:13.815046+00:00",
+    "small_batch": true,
+    "uninstalls": 14,
+    "updated_at": "2026-12-02T10:25:53.126839+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -7566,9 +7566,9 @@
    {
     "pkg": "com.qualcomm.atfwd",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-01T12:01:13.815046+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T10:25:53.126839+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.qualcomm.location",
@@ -24381,8 +24381,8 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": false,
-    "uninstalls": 649,
-    "updated_at": "2026-12-02T10:03:56.927938+00:00",
+    "uninstalls": 650,
+    "updated_at": "2026-12-02T10:25:35.30096+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25949,8 +25949,8 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 580,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 581,
+    "updated_at": "2026-12-02T10:25:07.959341+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26124,8 +26124,8 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 568,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 569,
+    "updated_at": "2026-12-02T10:25:07.959341+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26551,8 +26551,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 896,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 897,
+    "updated_at": "2026-12-02T10:25:35.30096+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33043,8 +33043,8 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": false,
-    "uninstalls": 497,
-    "updated_at": "2026-12-02T10:03:56.927938+00:00",
+    "uninstalls": 498,
+    "updated_at": "2026-12-02T10:25:35.30096+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34170,8 +34170,8 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 385,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 386,
+    "updated_at": "2026-12-02T10:25:07.959341+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34296,8 +34296,8 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 381,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 382,
+    "updated_at": "2026-12-02T10:25:07.959341+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34583,8 +34583,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 631,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 632,
+    "updated_at": "2026-12-02T10:25:35.30096+00:00",
     "verdict": "BREAKS"
    },
    {
