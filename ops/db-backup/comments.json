@@ -1164,6 +1164,18 @@
   "target": "com.miui.contentcatcher"
  },
  {
+  "author": "b b b",
+  "author_id": "17493",
+  "body": "卸载以后*#*#284#*#*抓不到日志",
+  "created_at": "2026-12-02T18:13:35.803075+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 1092,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.bsp.catchlog"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "是这个意思，上面安排 提示了",
