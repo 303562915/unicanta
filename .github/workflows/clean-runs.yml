@@ -1,0 +1,71 @@
+name: 🧹 Clean up finished runs
+
+# 定时清空「已经结束」的 GitHub Actions run 记录，每 30 分钟一次。
+#
+# 为什么要清：push 一次 build.yml 多一条 run，开发版、发版、日报、备份这些工作流
+# 长年累月把 Actions 列表堆成几百上千条，翻历史、找失败日志越来越难。已结束的 run
+# 没有「正在跑」的价值，删掉只释放列表和 artifact 占用的存储。
+#
+# 保留谁：status 是 queued / in_progress / waiting / pending / requested（还没跑完的）
+# 一律不动，只有已经走完终态（success / failure / cancelled / timed_out …）的才删。
+# 正在跑的这一条自身是 in_progress，所以不会自己删自己。
+
+on:
+  schedule:
+    # 每 30 分钟（+7 分避开整点：整点是 GitHub 调度负载最高、最容易被丢的时间，
+    # 与 backend-watchdog.yml 的 '7,27,47' 同一个考虑）。
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  # 删除 run 需要 actions 写权限；GITHUB_TOKEN 带这个权限就能调 DELETE .../actions/runs/{id}。
+  actions: write
+
+concurrency:
+  group: clean-runs
+  cancel-in-progress: false
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 🧹 Delete finished runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          REPO="$GITHUB_REPOSITORY"
+
+          # 「还没结束」的状态保留，其余都是终态，删。
+          # 用「不等于活跃态」而不是「枚举终态」，因为 GitHub 的 status 枚举一直在加
+          # （completed / cancelled / failure / skipped / stale …），列活跃态更稳。
+          ids=$(gh api --paginate "repos/$REPO/actions/runs?per_page=100" \
+            --jq '.workflow_runs[]
+                   | select(.status != "in_progress" and .status != "queued"
+                       and .status != "waiting" and .status != "pending"
+                       and .status != "requested")
+                   | .id')
+
+          if [ -z "$ids" ]; then
+            echo "没有已结束的 run 需要清理。"
+            exit 0
+          fi
+
+          total=$(printf '%s\n' "$ids" | wc -l)
+          echo "找到 $total 条已结束的 run，开始删除…"
+
+          deleted=0
+          failed=0
+          for id in $ids; do
+            if gh api -X DELETE "repos/$REPO/actions/runs/$id" --silent; then
+              deleted=$((deleted + 1))
+            else
+              echo "::warning::删除 run $id 失败"
+              failed=$((failed + 1))
+            fi
+          done
+
+          echo "本轮删除 $deleted 条，失败 $failed 条"
+          echo "### 🧹 清理完成：删除 $deleted / $total 条已结束 run，失败 $failed 条" >> "$GITHUB_STEP_SUMMARY"
