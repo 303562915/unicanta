@@ -179,6 +179,13 @@ gh run download <run-id> -n app-debug -D artifacts
 5. **`::set-output`（已移除）**：仓库里已无该写法，`VERSION_NAME` 走 `$GITHUB_ENV`。
 6. **本地不可构建是刻意的**：没有 SDK、没有 `ANDROID_HOME`、`gradlew` 无执行位。别提交"修 gradlew 权限""加 local.properties""装 SDK"这类补丁。（旧笔记里的 `/sdcard` 挂载限制是**安卓设备**上的事，与当前 Windows 检出无关。）
 7. `gradle.properties` 开了 `org.gradle.configuration-cache=true`，新增 Gradle 任务/插件若读取环境变量，需要在任务上声明输入，否则云端会因缓存命中而行为异常。
+8. **新增字符串资源必须同时 import 生成的扩展属性**（2026-12-02 踩过，连红三次 CI）。Compose 资源生成的不是
+   `Res.string.xxx` 的成员，而是 `internal val Res.string.xxx: StringResource` **扩展属性**（在
+   `build/generated/compose/resourceGenerator/.../StringN.commonMain.kt`）。字符串加进
+   `composeResources/values/strings.xml` 之后，用它的 `.kt` 文件顶部还要写
+   `import io.github.samolego.canta.generated.resources.<key>`，否则编译器报 `Unresolved reference '<key>'`——
+   而生成代码里其实已经有了，看起来像"资源没生成"，实际只是没 import。`LogsScreen.kt` 里
+   `logs_filter_update` 那几行 import 就是这个原因，不是冗余。
 
 ---
 

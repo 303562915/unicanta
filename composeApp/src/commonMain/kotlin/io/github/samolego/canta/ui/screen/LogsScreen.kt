@@ -41,6 +41,8 @@ import io.github.samolego.canta.generated.resources.logs_filter_all
 import io.github.samolego.canta.generated.resources.logs_filter_all_channels
 import io.github.samolego.canta.generated.resources.logs_filter_update
 import io.github.samolego.canta.generated.resources.logs_filter_update_empty
+import io.github.samolego.canta.generated.resources.logs_route_filter
+import io.github.samolego.canta.generated.resources.logs_route_filter_empty
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.util.LogUtils
 
