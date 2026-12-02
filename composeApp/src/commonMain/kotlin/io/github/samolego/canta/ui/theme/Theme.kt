@@ -8,6 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import io.github.samolego.canta.ui.fl.FlAccent
+import io.github.samolego.canta.ui.fl.FlColorStyle
 import io.github.samolego.canta.ui.fl.FlFontFamily
 import io.github.samolego.canta.ui.fl.FlTheme
 import io.github.samolego.canta.ui.fl.FlTypography
@@ -39,14 +40,15 @@ fun CantaTheme(
     accent: FlAccent = FlAccent.Default,
     appLocale: String? = null,
     pureBlack: Boolean = false,
+    colorStyle: FlColorStyle = FlColorStyle.Vivid,
     fontFamily: FlFontFamily = FlFontFamily.System,
     textScale: Float? = null,
     content: @Composable () -> Unit
 ) {
     AppLocaleOverride(appLocale) {
         // 纯黑只对深色那一边有意义：浅色页面上把纸换成黑，读出来的不是"纯黑模式"而是坏界面。
-        val scheme = remember(accent, darkTheme, pureBlack) {
-            val base = accent.scheme(darkTheme)
+        val scheme = remember(accent, darkTheme, pureBlack, colorStyle) {
+            val base = accent.scheme(darkTheme, colorStyle)
             if (darkTheme && pureBlack) base.pureBlack() else base
         }
         val typography = remember(fontFamily) {

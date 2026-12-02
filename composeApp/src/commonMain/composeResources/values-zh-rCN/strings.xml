@@ -756,4 +756,9 @@
     <string name="theme_text_scale_system">跟随系统</string>
     <string name="theme_text_scale_custom">自定义</string>
     <string name="theme_text_scale_preview">字号预览：这一行会跟着上面的滑块变大变小</string>
+    <string name="theme_color_style">色彩风格</string>
+    <string name="theme_style_vivid">鲜艳</string>
+    <string name="theme_style_tonal">柔和</string>
+    <string name="theme_style_content">内容</string>
+    <string name="theme_style_monochrome">单色</string>
 </resources>

@@ -463,6 +463,12 @@ data class AppSettingsProto(
      * 这样本来就调大过系统字号的人不会被这一页重新压回 100%。
      */
     @ProtoNumber(73) val customTextScale: Boolean = false,
+    /**
+     * 色彩风格：0 鲜艳（出厂），1 柔和，2 内容，3 单色。见 `FlColorStyle`。
+     *
+     * 与 [themeAccent] 正交：那一格选色相，这一格决定同一支色相有多艳、主色落在哪个亮度带。
+     */
+    @ProtoNumber(74) val colorStyle: Int = 0,
 )
 
 /**

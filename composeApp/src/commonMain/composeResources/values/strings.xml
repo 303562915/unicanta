@@ -818,4 +818,9 @@
     <string name="theme_text_scale_system">Follow system</string>
     <string name="theme_text_scale_custom">Custom</string>
     <string name="theme_text_scale_preview">The quick brown fox jumps over the lazy dog</string>
+    <string name="theme_color_style">Color style</string>
+    <string name="theme_style_vivid">Vivid</string>
+    <string name="theme_style_tonal">Tonal</string>
+    <string name="theme_style_content">Content</string>
+    <string name="theme_style_monochrome">Monochrome</string>
 </resources>

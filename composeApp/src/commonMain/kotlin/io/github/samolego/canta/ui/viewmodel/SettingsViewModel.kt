@@ -180,6 +180,8 @@ class SettingsViewModel(
     /** 自定义字号倍数（85–130）与它是否生效。 */
     val textScalePercent = settingsStore.textScalePercentFlow.state(100)
     val customTextScale = settingsStore.customTextScaleFlow.state(false)
+    /** 色彩风格：0 鲜艳，1 柔和，2 内容，3 单色。 */
+    val colorStyle = settingsStore.colorStyleFlow.state(0)
     /** 点赞提示音开着没有；出厂关，开关在主题页。 */
     val likeSound = settingsStore.likeSoundFlow.state(false)
 
@@ -413,6 +415,7 @@ class SettingsViewModel(
     fun saveFontFamily(name: String) = save { setFontFamily(name) }
     fun saveTextScalePercent(percent: Int) = save { setTextScalePercent(percent) }
     fun saveCustomTextScale(on: Boolean) = save { setCustomTextScale(on) }
+    fun saveColorStyle(value: Int) = save { setColorStyle(value) }
     fun saveLikeSound(on: Boolean) = save { setLikeSound(on) }
 
     /** 选一门界面语言（BCP-47 标签）；空串 = 跟随系统。 */

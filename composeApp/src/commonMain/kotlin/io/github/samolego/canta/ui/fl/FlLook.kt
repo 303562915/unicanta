@@ -15,6 +15,28 @@ import androidx.compose.ui.text.font.FontFamily
  * it had.
  */
 
+/**
+ * 色彩风格（FlClash 主题页「主题色」那张卡下面的「色彩风格」）。
+ *
+ * 它和"主题色"是两件事：色相由色板决定，**这一格决定同一支色相有多艳、主色落在哪个亮度带**。
+ * flclash 把它交给 `seededColorScheme`；这里由 `FlAccent.scheme` 自己派生（见 `accented`）。
+ */
+enum class FlColorStyle(val stored: Int) {
+    /** 出厂：饱和度兜底 0.45，主色在 34–52% 亮度带。 */
+    Vivid(0),
+    /** 柔和：饱和度压到六成，亮带收窄，整体更像低饱和的高级灰调。 */
+    Tonal(1),
+    /** 内容：以种子自己的饱和度为底（只兜 0.30），主色可以更暗或更亮。 */
+    Content(2),
+    /** 单色：几乎抽掉色相，只剩明度差。 */
+    Monochrome(3);
+
+    companion object {
+        fun ofStored(value: Int): FlColorStyle =
+            entries.firstOrNull { it.stored == value } ?: Vivid
+    }
+}
+
 /** 底栏形态，照 FlClash 主题页的「导航栏样式」：悬浮胶囊 / 停靠整条。 */
 enum class FlNavBarStyle(val stored: Int) {
     Floating(0),

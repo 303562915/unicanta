@@ -114,6 +114,7 @@ import io.github.samolego.canta.ui.component.rememberDockVisibility
 import io.github.samolego.canta.ui.fl.FlAccent
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlText
+import io.github.samolego.canta.ui.fl.FlColorStyle
 import io.github.samolego.canta.ui.fl.FlFontFamily
 import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlNavBarStyle
@@ -419,6 +420,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
     // 主题页的另外四件（纯黑、字体、字号）在 `CantaTheme` 那一层整棵树生效，理由同界面语言。
     val pureBlackMode by settingsViewModel.pureBlackMode.collectAsStateWithLifecycle()
+    val colorStyle by settingsViewModel.colorStyle.collectAsStateWithLifecycle()
     val fontFamilyName by settingsViewModel.fontFamily.collectAsStateWithLifecycle()
     val textScalePercent by settingsViewModel.textScalePercent.collectAsStateWithLifecycle()
     val customTextScale by settingsViewModel.customTextScale.collectAsStateWithLifecycle()
@@ -461,6 +463,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
         accent = FlAccent.ofArgb(themeAccent),
         appLocale = appLanguage.ifBlank { null },
         pureBlack = pureBlackMode,
+        colorStyle = FlColorStyle.ofStored(colorStyle),
         fontFamily = FlFontFamily.ofStored(fontFamilyName),
         // 跟随时给 null：那一档的倍数由系统无障碍字号自己决定，这里不再乘一遍。
         textScale = if (customTextScale) textScaleOf(textScalePercent) else null,

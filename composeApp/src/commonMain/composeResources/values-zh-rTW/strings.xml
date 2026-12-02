@@ -170,4 +170,9 @@
     <string name="theme_text_scale_system">跟隨系統</string>
     <string name="theme_text_scale_custom">自訂</string>
     <string name="theme_text_scale_preview">字級預覽：這一行會跟著上面的滑桿變大變小</string>
+    <string name="theme_color_style">色彩風格</string>
+    <string name="theme_style_vivid">鮮豔</string>
+    <string name="theme_style_tonal">柔和</string>
+    <string name="theme_style_content">內容</string>
+    <string name="theme_style_monochrome">單色</string>
 </resources>

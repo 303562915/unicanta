@@ -64,6 +64,11 @@ import io.github.samolego.canta.generated.resources.theme_font_system
 import io.github.samolego.canta.generated.resources.theme_glass_none
 import io.github.samolego.canta.generated.resources.theme_glass_standard
 import io.github.samolego.canta.generated.resources.theme_glass_ultra
+import io.github.samolego.canta.generated.resources.theme_color_style
+import io.github.samolego.canta.generated.resources.theme_style_content
+import io.github.samolego.canta.generated.resources.theme_style_monochrome
+import io.github.samolego.canta.generated.resources.theme_style_tonal
+import io.github.samolego.canta.generated.resources.theme_style_vivid
 import io.github.samolego.canta.generated.resources.theme_like_sound
 import io.github.samolego.canta.generated.resources.theme_like_sound_desc
 import io.github.samolego.canta.generated.resources.theme_liquid_glass
@@ -89,6 +94,7 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingsGroup
 import io.github.samolego.canta.ui.component.SwitchSettingsItem
 import io.github.samolego.canta.ui.fl.FlAccent
+import io.github.samolego.canta.ui.fl.FlColorStyle
 import io.github.samolego.canta.ui.fl.FlFontFamily
 import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -156,8 +162,10 @@ fun ThemeScreen(
     val fontFamily by settingsViewModel.fontFamily.collectAsStateWithLifecycle()
     val textScalePercent by settingsViewModel.textScalePercent.collectAsStateWithLifecycle()
     val customTextScale by settingsViewModel.customTextScale.collectAsStateWithLifecycle()
+    val colorStyle by settingsViewModel.colorStyle.collectAsStateWithLifecycle()
     val likeSoundOn by settingsViewModel.likeSound.collectAsStateWithLifecycle()
     val accent = FlAccent.ofArgb(themeAccent)
+    val style = FlColorStyle.ofStored(colorStyle)
 
     Scaffold(
         topBar = {
@@ -180,6 +188,7 @@ fun ThemeScreen(
             SettingsGroup(title = stringResource(Res.string.theme_mode)) {
                 ThemeModeChoices(
                     accent = accent,
+                    style = style,
                     pureBlackMode = pureBlackMode,
                     selected = FlThemeMode.ofStored(themeMode),
                     onSelect = { settingsViewModel.saveThemeMode(it.stored) },
@@ -197,14 +206,14 @@ fun ThemeScreen(
                             label = stringResource(Res.string.theme_pure_black_standard),
                             selected = !pureBlackMode,
                             onClick = { settingsViewModel.savePureBlackMode(false) },
-                            thumb = { BlackThumb(accent, pureBlack = false) },
+                            thumb = { BlackThumb(accent, style, pureBlack = false) },
                         ),
                         LookChoice(
                             key = "black",
                             label = stringResource(Res.string.theme_pure_black_on),
                             selected = pureBlackMode,
                             onClick = { settingsViewModel.savePureBlackMode(true) },
-                            thumb = { BlackThumb(accent, pureBlack = true) },
+                            thumb = { BlackThumb(accent, style, pureBlack = true) },
                         ),
                     ),
                 )
@@ -218,6 +227,28 @@ fun ThemeScreen(
                 )
             }
 
+            // 色彩风格：同一支色相，四种"有多艳"。flclash 把它放在主题色那张卡的下方，
+            // 由 `seededColorScheme` 吃；这里由 `FlAccent.scheme` 自己派生（见 `accented`）。
+            Spacer(modifier = Modifier.height(ThemeGroupGap))
+            SettingsGroup(title = stringResource(Res.string.theme_color_style)) {
+                LookChoices(
+                    choices = listOf(
+                        FlColorStyle.Vivid to stringResource(Res.string.theme_style_vivid),
+                        FlColorStyle.Tonal to stringResource(Res.string.theme_style_tonal),
+                        FlColorStyle.Content to stringResource(Res.string.theme_style_content),
+                        FlColorStyle.Monochrome to stringResource(Res.string.theme_style_monochrome),
+                    ).map { (each, label) ->
+                        LookChoice(
+                            key = "style-${each.stored}",
+                            label = label,
+                            selected = each == style,
+                            onClick = { settingsViewModel.saveColorStyle(each.stored) },
+                            thumb = { StyleThumb(accent, each) },
+                        )
+                    },
+                )
+            }
+
             Spacer(modifier = Modifier.height(ThemeGroupGap))
             SettingsGroup(title = stringResource(Res.string.theme_nav_bar_style)) {
                 LookChoices(
@@ -227,14 +258,14 @@ fun ThemeScreen(
                             label = stringResource(Res.string.theme_nav_bar_floating),
                             selected = !dockedNavBar,
                             onClick = { settingsViewModel.saveDockedNavBar(false) },
-                            thumb = { BarThumb(accent, docked = false) },
+                            thumb = { BarThumb(accent, style, docked = false) },
                         ),
                         LookChoice(
                             key = "docked",
                             label = stringResource(Res.string.theme_nav_bar_docked),
                             selected = dockedNavBar,
                             onClick = { settingsViewModel.saveDockedNavBar(true) },
-                            thumb = { BarThumb(accent, docked = true) },
+                            thumb = { BarThumb(accent, style, docked = true) },
                         ),
                     ),
                 )
@@ -249,14 +280,14 @@ fun ThemeScreen(
                             label = stringResource(Res.string.theme_tab_animation_slide),
                             selected = FlTabAnimation.ofStored(tabAnimation) == FlTabAnimation.Slide,
                             onClick = { settingsViewModel.saveTabAnimation(FlTabAnimation.Slide.stored) },
-                            thumb = { TabThumb(accent, slide = true) },
+                            thumb = { TabThumb(accent, style, slide = true) },
                         ),
                         LookChoice(
                             key = "fade",
                             label = stringResource(Res.string.theme_tab_animation_fade),
                             selected = FlTabAnimation.ofStored(tabAnimation) == FlTabAnimation.Fade,
                             onClick = { settingsViewModel.saveTabAnimation(FlTabAnimation.Fade.stored) },
-                            thumb = { TabThumb(accent, slide = false) },
+                            thumb = { TabThumb(accent, style, slide = false) },
                         ),
                     ),
                 )
@@ -520,6 +551,7 @@ private fun ChoiceRow(
 @Composable
 private fun ThemeModeChoices(
     accent: FlAccent,
+    style: FlColorStyle,
     pureBlackMode: Boolean,
     selected: FlThemeMode,
     onSelect: (FlThemeMode) -> Unit,
@@ -537,7 +569,7 @@ private fun ThemeModeChoices(
                 label = label,
                 selected = mode == selected,
                 onClick = { onSelect(mode) },
-                thumb = { ModeThumb(accent, mode, pureBlackMode) },
+                thumb = { ModeThumb(accent, style, mode, pureBlackMode) },
             )
         },
     )
@@ -549,10 +581,16 @@ private fun ThemeModeChoices(
  * floating pill. Drawn on a canvas because the split needs a clip path.
  */
 @Composable
-private fun ModeThumb(accent: FlAccent, mode: FlThemeMode, pureBlackMode: Boolean) {
-    val (light, dark) = remember(accent, pureBlackMode) {
-        val darkScheme = accent.scheme(dark = true).let { if (pureBlackMode) it.pureBlack() else it }
-        accent.scheme(dark = false) to darkScheme
+private fun ModeThumb(
+    accent: FlAccent,
+    style: FlColorStyle,
+    mode: FlThemeMode,
+    pureBlackMode: Boolean,
+) {
+    val (light, dark) = remember(accent, style, pureBlackMode) {
+        val darkScheme = accent.scheme(dark = true, style = style)
+            .let { if (pureBlackMode) it.pureBlack() else it }
+        accent.scheme(dark = false, style = style) to darkScheme
     }
     Canvas(modifier = Modifier.size(ThumbWidth, ThumbHeight)) {
         val corner = CornerRadius(ThumbCorner.toPx())
@@ -588,9 +626,9 @@ private fun ModeThumb(accent: FlAccent, mode: FlThemeMode, pureBlackMode: Boolea
 
 /** 纯黑那一组的缩略图：一张深色页面，纯黑那格连卡片和页面的分界都收进黑里。 */
 @Composable
-private fun BlackThumb(accent: FlAccent, pureBlack: Boolean) {
-    val scheme = remember(accent, pureBlack) {
-        val dark = accent.scheme(dark = true)
+private fun BlackThumb(accent: FlAccent, style: FlColorStyle, pureBlack: Boolean) {
+    val scheme = remember(accent, style, pureBlack) {
+        val dark = accent.scheme(dark = true, style = style)
         if (pureBlack) dark.pureBlack() else dark
     }
     Canvas(modifier = Modifier.size(ThumbWidth, ThumbHeight)) {
@@ -623,8 +661,8 @@ private fun BlackThumb(accent: FlAccent, pureBlack: Boolean) {
  * 里面那块亮的是选中的格子。
  */
 @Composable
-private fun BarThumb(accent: FlAccent, docked: Boolean) {
-    val scheme = remember(accent) { accent.scheme(dark = false) }
+private fun BarThumb(accent: FlAccent, style: FlColorStyle, docked: Boolean) {
+    val scheme = remember(accent, style) { accent.scheme(dark = false, style = style) }
     Canvas(modifier = Modifier.size(ThumbWidth, ThumbHeight)) {
         drawRoundRect(
             color = scheme.surfaceContainerLow,
@@ -659,8 +697,8 @@ private fun BarThumb(accent: FlAccent, docked: Boolean) {
 
 /** 选项卡动画那一组：滑动是两张错开的页，淡入是两张叠着、后者半透明。 */
 @Composable
-private fun TabThumb(accent: FlAccent, slide: Boolean) {
-    val scheme = remember(accent) { accent.scheme(dark = false) }
+private fun TabThumb(accent: FlAccent, style: FlColorStyle, slide: Boolean) {
+    val scheme = remember(accent, style) { accent.scheme(dark = false, style = style) }
     Canvas(modifier = Modifier.size(ThumbWidth, ThumbHeight)) {
         drawRoundRect(
             color = scheme.surfaceContainerLow,
@@ -747,6 +785,22 @@ private fun GlassThumb(glass: FlGlass) {
     }
 }
 
+/** 色彩风格那一组的缩略图：同一支色相，按这一档派生出的主色 + 它上面的墨色圆点。 */
+@Composable
+private fun StyleThumb(accent: FlAccent, style: FlColorStyle) {
+    val scheme = remember(accent, style) { accent.scheme(dark = false, style = style) }
+    Canvas(modifier = Modifier.size(ThumbWidth, ThumbHeight)) {
+        drawRoundRect(
+            color = scheme.primary,
+            cornerRadius = CornerRadius(ThumbCorner.toPx()),
+        )
+        drawCircle(
+            color = scheme.onPrimary,
+            radius = size.minDimension * 0.18f,
+            center = Offset(size.width * 0.5f, size.height * 0.5f),
+        )
+    }
+}
 /** 字体那一组：各画一个「Aa」，用那一档的族。 */
 @Composable
 private fun FontThumb(family: FlFontFamily) {

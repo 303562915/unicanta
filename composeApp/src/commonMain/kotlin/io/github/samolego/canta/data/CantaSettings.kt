@@ -244,6 +244,8 @@ class CantaSettings(storage: AppBlobStorage) {
     val textScalePercentFlow: Flow<Int> = field { it.textScalePercent }
     /** 字号是自定义（`true`）还是跟随系统无障碍字号（`false`，出厂）。 */
     val customTextScaleFlow: Flow<Boolean> = field { it.customTextScale }
+    /** 色彩风格：0 鲜艳，1 柔和，2 内容，3 单色；见 [AppSettingsProto.colorStyle]。 */
+    val colorStyleFlow: Flow<Int> = field { it.colorStyle }
     /**
      * 点赞提示音开着没有（出厂关）。开关在主题页；见 [AppSettingsProto.likeSound]。
      */
@@ -499,6 +501,8 @@ class CantaSettings(storage: AppBlobStorage) {
         update { it.copy(textScalePercent = percent.coerceIn(85, 130)) }
     /** 字号跟随系统（`false`）还是用自定义那一档（`true`）。 */
     suspend fun setCustomTextScale(on: Boolean) = update { it.copy(customTextScale = on) }
+    /** 色彩风格：0 鲜艳，1 柔和，2 内容，3 单色；见 [AppSettingsProto.colorStyle]。 */
+    suspend fun setColorStyle(value: Int) = update { it.copy(colorStyle = value.coerceIn(0, 3)) }
     /** 点赞提示音的开关；见 [AppSettingsProto.likeSound]。 */
     suspend fun setLikeSound(on: Boolean) = update { it.copy(likeSound = on) }
     /**

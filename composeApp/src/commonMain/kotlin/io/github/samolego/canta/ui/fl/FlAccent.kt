@@ -65,10 +65,13 @@ enum class FlThemeMode(val stored: Int) {
  * The default accent answers with [FlPalette]'s own tables, byte for byte: the app must look
  * exactly as it did before the setting existed until someone changes it.
  */
-fun FlAccent.scheme(dark: Boolean): ColorScheme {
+fun FlAccent.scheme(
+    dark: Boolean,
+    style: FlColorStyle = FlColorStyle.Vivid,
+): ColorScheme {
     val base = if (dark) FlPalette.dark else FlPalette.light
-    if (this == FlAccent.Default) return base
-    return base.accented(color, dark)
+    if (this == FlAccent.Default && style == FlColorStyle.Vivid) return base
+    return base.accented(color, dark, style)
 }
 
 /**
@@ -80,13 +83,36 @@ fun FlAccent.scheme(dark: Boolean): ColorScheme {
  * accent, dark enough for white ink on it), its container is the same hue washed out to near
  * paper, and the dark side mirrors that with a raised primary and a sunken container.
  */
-private fun ColorScheme.accented(seed: Color, dark: Boolean): ColorScheme {
+private fun ColorScheme.accented(
+    seed: Color,
+    dark: Boolean,
+    style: FlColorStyle,
+): ColorScheme {
     val hsl = seed.toHsl()
-    // A near-grey seed has no hue to spread; floor the saturation so fills stay visible.
     val hue = hsl.hue
-    val sat = hsl.saturation.coerceAtLeast(0.45f)
+    // 色系只改两件事：饱和度怎么算、主色落在哪个亮度带。其余角色照旧从这两个数派生，
+    // 所以四档之间切，看到的差别正好是"这个主题有多艳、多亮"。
+    val sat = when (style) {
+        // 近灰的种子没有色相可放，饱和度兜一个下限，填色才看得见。
+        FlColorStyle.Vivid -> hsl.saturation.coerceAtLeast(0.45f)
+        FlColorStyle.Tonal -> (hsl.saturation * 0.62f).coerceAtLeast(0.16f)
+        FlColorStyle.Content -> hsl.saturation.coerceAtLeast(0.30f)
+        FlColorStyle.Monochrome -> 0.025f
+    }
+    val lightBand = when (style) {
+        FlColorStyle.Vivid -> 0.34f..0.52f
+        FlColorStyle.Tonal -> 0.38f..0.50f
+        FlColorStyle.Content -> 0.30f..0.56f
+        FlColorStyle.Monochrome -> 0.32f..0.46f
+    }
+    val darkBand = when (style) {
+        FlColorStyle.Vivid -> 0.60f..0.78f
+        FlColorStyle.Tonal -> 0.58f..0.72f
+        FlColorStyle.Content -> 0.56f..0.80f
+        FlColorStyle.Monochrome -> 0.62f..0.80f
+    }
     return if (!dark) {
-        val primary = hsl(hue, sat, hsl.lightness.coerceIn(0.34f, 0.52f))
+        val primary = hsl(hue, sat, hsl.lightness.coerceIn(lightBand.start, lightBand.endInclusive))
         copy(
             primary = primary,
             onPrimary = inkOn(primary),
@@ -100,7 +126,7 @@ private fun ColorScheme.accented(seed: Color, dark: Boolean): ColorScheme {
             surfaceTint = primary,
         )
     } else {
-        val primary = hsl(hue, sat, hsl.lightness.coerceIn(0.60f, 0.78f))
+        val primary = hsl(hue, sat, hsl.lightness.coerceIn(darkBand.start, darkBand.endInclusive))
         copy(
             primary = primary,
             onPrimary = inkOn(primary),
