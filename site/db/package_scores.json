@@ -420,7 +420,7 @@
     "pkg": "com.android.simappdialog",
     "small_batch": true,
     "uninstalls": 8,
-    "updated_at": "2026-12-02T08:30:24.944345+00:00",
+    "updated_at": "2026-12-02T08:32:50.892696+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -560,7 +560,7 @@
     "pkg": "com.android.traceur",
     "small_batch": true,
     "uninstalls": 60,
-    "updated_at": "2026-12-02T04:43:25.673853+00:00",
+    "updated_at": "2026-12-02T08:32:25.462322+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2086,7 +2086,7 @@
     "pkg": "com.oplus.sauhelper",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-02T08:09:48.30983+00:00",
+    "updated_at": "2026-12-02T08:32:44.909728+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -2394,7 +2394,7 @@
     "pkg": "com.qualcomm.qti.devicestatisticsservice",
     "small_batch": true,
     "uninstalls": 9,
-    "updated_at": "2026-12-01T12:01:13.815046+00:00",
+    "updated_at": "2026-12-02T08:32:54.845424+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2450,7 +2450,7 @@
     "pkg": "com.qualcomm.qti.qms.service.trustzoneaccess",
     "small_batch": true,
     "uninstalls": 16,
-    "updated_at": "2026-12-02T08:26:00.74594+00:00",
+    "updated_at": "2026-12-02T08:32:54.845424+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6244,7 +6244,7 @@
     "pkg": "com.android.simappdialog",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T08:30:24.944345+00:00",
+    "updated_at": "2026-12-02T08:32:50.892696+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -6349,8 +6349,8 @@
     "pkg": "com.android.traceur",
     "small_batch": true,
     "uninstalls": 15,
-    "updated_at": "2026-12-02T02:33:10.755062+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-02T08:32:25.462322+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.vending",
@@ -7336,7 +7336,7 @@
     "pkg": "com.oplus.sauhelper",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T08:09:48.30983+00:00",
+    "updated_at": "2026-12-02T08:32:44.909728+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7525,7 +7525,7 @@
     "pkg": "com.qualcomm.qti.devicestatisticsservice",
     "small_batch": true,
     "uninstalls": 8,
-    "updated_at": "2026-12-01T12:01:13.815046+00:00",
+    "updated_at": "2026-12-02T08:32:54.845424+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -7539,7 +7539,7 @@
     "pkg": "com.qualcomm.qti.qms.service.trustzoneaccess",
     "small_batch": true,
     "uninstalls": 8,
-    "updated_at": "2026-12-02T08:26:00.74594+00:00",
+    "updated_at": "2026-12-02T08:32:54.845424+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -13647,7 +13647,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 109,
-    "updated_at": "2026-12-02T02:50:31.885394+00:00",
+    "updated_at": "2026-12-02T08:33:27.641916+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -23564,7 +23564,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 25,
-    "updated_at": "2026-12-02T00:30:44.217025+00:00",
+    "updated_at": "2026-12-02T08:33:27.641916+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27111,8 +27111,8 @@
    {
     "pkg": "com.xiaomi.healthkit",
     "small_batch": false,
-    "uninstalls": 179,
-    "updated_at": "2026-12-02T07:38:42.548503+00:00",
+    "uninstalls": 180,
+    "updated_at": "2026-12-02T08:30:47.448253+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34989,8 +34989,8 @@
    {
     "pkg": "com.xiaomi.healthkit",
     "small_batch": false,
-    "uninstalls": 179,
-    "updated_at": "2026-12-02T07:38:42.548503+00:00",
+    "uninstalls": 180,
+    "updated_at": "2026-12-02T08:30:47.448253+00:00",
     "verdict": "BREAKS"
    },
    {
