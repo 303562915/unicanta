@@ -26439,8 +26439,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 886,
-    "updated_at": "2026-12-02T07:17:31.828591+00:00",
+    "uninstalls": 887,
+    "updated_at": "2026-12-02T07:25:36.435084+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34464,8 +34464,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 624,
-    "updated_at": "2026-12-02T07:17:31.828591+00:00",
+    "uninstalls": 625,
+    "updated_at": "2026-12-02T07:25:36.435084+00:00",
     "verdict": "BREAKS"
    },
    {
