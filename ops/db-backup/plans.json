@@ -24784,7 +24784,7 @@
   "is_test": false,
   "market_name": "",
   "model": "SM-S9180",
-  "note": "",
+  "note": "省电",
   "owner": "11668",
   "packages": [
    "com.sec.vsim.ericssonnsds.webapp",
@@ -24876,12 +24876,12 @@
    "com.samsung.android.bixbytouch"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-02T17:43:29.981217+00:00",
+  "rebooted_at": "2026-12-02T17:45:03.02028+00:00",
   "rom": "oneui",
   "rom_build": "80500",
   "rom_version": 8,
   "sdk": 36,
-  "title": "省电 · SM-S9180"
+  "title": "Galaxy S23 Ultra"
  },
  {
   "brand": "HONOR",
