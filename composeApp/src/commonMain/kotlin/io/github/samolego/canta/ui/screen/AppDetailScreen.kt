@@ -1055,11 +1055,11 @@ fun AppDetailScreen(
             item {
                 Column {
                     SectionHeading("评论 · ${visibleComments.size}")
-                    // 评论里最坑人的是「可以删」这三个字：他自己没删过也能写。名字后面那枚
-                    // 红「删」/ 绿「未删」才是他真投的那一票，所以先把这句话摆在最前面。
+                    // 评论里最坑人的是「可以删」这三个字：他自己没卸过也能写。名字后面那枚
+                    // 红「删」/ 绿「未删」查的是他自己的方案和卸载记录，所以先把这句话摆在最前面。
                     Text(
                         text = "底下评论仅供参考，实际以投票为准，自己的选择自己掌握。" +
-                            "名字后面的红「删」/ 绿「未删」是他自己投的那一票，没投就不显示。",
+                            "名字后面的红「删」= 他的方案里真有这个包，绿「未删」= 他留过卸载清单但没有它，没留过就不显示。",
                         style = FlText.caption2,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp),

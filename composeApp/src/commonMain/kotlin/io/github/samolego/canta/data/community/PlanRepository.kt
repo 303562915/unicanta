@@ -442,13 +442,13 @@ data class PlanComment(
     /** Its system, the way the ROM line reads ("HyperOS 2"); the API level is not shown at all. */
     val systemName: String = "",
     /**
-     * 写这条评论的人**自己**对这个包投的哪一票（只在应用页有）：`yes` / `no` / `unknown`；
-     * 他没投过、或者这不是应用页的评论，就是空串。
+     * 写这条评论的人**到底卸没卸**这个包（只在应用页有）：true = 他的方案/卸载记录里有它，
+     * false = 他留过卸载清单但里面没有它，null = 他什么都没留下、或者不知道是谁写的。
      *
-     * 有它的原因：评论里写「可以删」太容易，而票是他自己按下的那一下。页面把这一票摆在名字旁边，
-     * 读的人就不必再猜「他真试过，还是随口一说」。
+     * 为什么不看投票：点一票只要一下，跟正文里那句「可以删」是同一句话。方案里那一串包才是他
+     * 在自己手机上真动过的东西，所以页面拿它摆在名字旁边，红「删」/ 绿「未删」。
      */
-    val voterVote: String = "",
+    val authorRemoved: Boolean? = null,
 ) {
     /** "Redmi K70 · HyperOS 2", or "" when the writer's device is unknown. */
     val deviceLabel: String
@@ -1928,8 +1928,8 @@ class PlanRepository(
                 liked = o["liked"]?.jsonPrimitive?.booleanOrNull == true,
                 deviceModel = o["device_model"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 systemName = o["system_name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                // 后端比客户端旧的部署没有这一列：空串 = 没有这一格，行照常画。
-                voterVote = o["voter_vote"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                // 后端比客户端旧的部署没有这一列：null = 没有这一格，行照常画。
+                authorRemoved = o["author_removed"]?.jsonPrimitive?.booleanOrNull,
             )
         }
     }.getOrElse { emptyList() }

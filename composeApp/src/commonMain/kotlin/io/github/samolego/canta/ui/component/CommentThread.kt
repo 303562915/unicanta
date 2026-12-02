@@ -134,11 +134,11 @@ private val AUTHOR_TAG = Color(0xFFFE2C55)
 private val LIKE_RED = Color(0xFFFE2C55)
 
 /**
- * 评论者自己在这个包上的那一票：红「删」、绿「未删」。
+ * 评论者自己到底卸没卸这个包：红「删」、绿「未删」。
  *
- * 红绿在这里不是主题色而是判断本身：评论里说「可以删」不要成本，票是他亲手按下的那一下。
- * 两个色都按深色/浅色主题各自保持同一个色相，理由与「作者」那枚红章一致——它们标的是结论，
- * 不是页面的表面色。
+ * 红绿在这里不是主题色而是事实本身：正文里那句「可以删」不要成本，他的方案清单 / 卸载记录里
+ * 有没有这个包才是他真动过手。两个色按深浅主题各自保持同一个色相，理由与「作者」那枚红章一致
+ * ——它们标的是结论，不是页面的表面色。
  */
 private val VOTE_REMOVED = Color(0xFFE5484D)
 private val VOTE_KEPT = Color(0xFF2FA45B)
@@ -646,26 +646,20 @@ fun NameTag(label: String, container: Color, content: Color, modifier: Modifier 
 }
 
 /**
- * 评论者自己对这个包的那一票，摆在名字后面：红「删」、绿「未删」、灰「不知道」。
+ * 评论者自己到底卸没卸这个包，摆在名字后面：红「删」、绿「未删」。
  *
- * 为什么摆在这儿：它说的是"这个人对这个包怎么投的"，与「作者」「我」是同一类贴在名字旁边的
- * 一句话，而不是这条评论的正文；正文里那句"可以删"和这一票是不是一回事，读的人一眼就该看出来。
- * 没投过（[PlanComment.voterVote] 为空串）就什么都不画——一个空标签比不画更吵。
+ * 为什么摆在这儿：它说的是"这个人对这个包真做了什么"，与「作者」「我」是同一类贴在名字旁边的
+ * 一句话，而不是这条评论的正文；正文里那句"可以删"和他自己的清单是不是一回事，读的人一眼就该
+ * 看出来。他什么都没留下（[PlanComment.authorRemoved] 为 null）就什么都不画——一个空标签比不画更吵。
  */
 @Composable
-private fun VerdictTag(vote: String) {
-    val colors = MaterialTheme.colorScheme
-    val (label, container) = when (vote) {
-        "yes" -> "删" to VOTE_REMOVED
-        "no" -> "未删" to VOTE_KEPT
-        "unknown" -> "不知道" to colors.surfaceVariant
-        else -> return
-    }
+private fun VerdictTag(removed: Boolean?) {
+    if (removed == null) return
     Spacer(Modifier.width(4.dp))
     NameTag(
-        label = label,
-        container = container,
-        content = if (vote == "unknown") colors.onSurfaceVariant else Color.White,
+        label = if (removed) "删" else "未删",
+        container = if (removed) VOTE_REMOVED else VOTE_KEPT,
+        content = Color.White,
     )
 }
 
@@ -797,9 +791,9 @@ fun CommentRow(
                     Spacer(Modifier.width(4.dp))
                     NameTag(label = "我", container = colors.primary, content = colors.onPrimary)
                 }
-                // 这个人自己在这个包上投的哪一票（只在应用页有）：评论说「可以删」是一句话，
-                // 名字后面这枚章才是他真按下去的那一下。
-                VerdictTag(comment.voterVote)
+                // 这个人自己到底卸没卸这个包（只在应用页有）：正文说「可以删」是一句话，
+                // 名字后面这枚章才是他方案清单里有没有它。
+                VerdictTag(comment.authorRemoved)
                 // The phone it was written on, right after the name: a comment about removing an app
                 // is only as useful as the model and system it is about.
                 if (comment.deviceLabel.isNotEmpty()) {
