@@ -1044,6 +1044,18 @@
   "target": "com.miui.hybrid"
  },
  {
+  "author": "Akiri15",
+  "author_id": "11111",
+  "body": "我试过首次重装回来又有了，卸载完又没了，再次装还是没有，大概率被 ban 了，都卸载了吧",
+  "created_at": "2026-12-02T15:52:04.925596+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 1083,
+  "kind": "app",
+  "parent_id": 129,
+  "system_name": "HyperOS 4",
+  "target": "com.xiaomi.payment"
+ },
+ {
   "author": "#10865",
   "author_id": "10865",
   "body": "不过我是澎湃 4 的红米 K70",
