@@ -111,6 +111,7 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingsGroup
 import io.github.samolego.canta.ui.component.SwitchSettingsItem
 import io.github.samolego.canta.ui.fl.FlAccent
+import io.github.samolego.canta.ui.fl.FlAccentChoice
 import io.github.samolego.canta.ui.fl.FlAccentSource
 import io.github.samolego.canta.ui.fl.FlColorStyle
 import io.github.samolego.canta.ui.fl.FlFontFamily
