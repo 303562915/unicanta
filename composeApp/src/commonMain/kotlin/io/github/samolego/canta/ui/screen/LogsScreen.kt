@@ -2,6 +2,8 @@ package io.github.samolego.canta.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,10 +38,24 @@ import io.github.samolego.canta.generated.resources.copy_logs
 import io.github.samolego.canta.generated.resources.log_copied
 import io.github.samolego.canta.generated.resources.logs
 import io.github.samolego.canta.generated.resources.logs_filter_all
+import io.github.samolego.canta.generated.resources.logs_filter_all_channels
 import io.github.samolego.canta.generated.resources.logs_filter_update
 import io.github.samolego.canta.generated.resources.logs_filter_update_empty
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.util.LogUtils
+
+/** 安装链路里的渠道名；和 AndroidCantaPlatform 里写的日志前缀一致，日志页按它筛。 */
+private val UPDATE_CHANNELS = listOf(
+    "Shizuku·临时目录（推送）",
+    "Shizuku·临时目录",
+    "Shizuku·应用目录",
+    "Shizuku·下载目录",
+    "root",
+)
+
+/** 一条日志算不算落在 [channel] 上：渠道名后面跟空格（`X 装不上`）或冒号（`root：…`）。 */
+private fun isInChannel(message: String, channel: String): Boolean =
+    message.startsWith("$channel ") || message.startsWith("$channel：")
 
 @Composable
 fun LogsScreen(
@@ -54,15 +70,19 @@ fun LogsScreen(
     // 「更新」只看这一条链路（检查 → 下载 → 安装）：它横跨 UpdateCenter 与 AndroidCantaPlatform，
     // 平时混在设备/包列表那几千行里，事后找不到「哪条通道报了错、最后又是怎么装上的」。
     var onlyUpdate by remember { mutableStateOf(false) }
+    /** 「更新」下再按渠道筛；null = 全部渠道。切「全部」或重选「更新」时清掉。 */
+    var selectedChannel by remember { mutableStateOf<String?>(null) }
     // 上一次运行落盘的那一份（tag 带 `·上次`）：装成功时进程会被换掉，本次的内存日志到不了这里。
     var persisted by remember { mutableStateOf<List<LogUtils.LogEntry>>(emptyList()) }
     LaunchedEffect(Unit) { persisted = LogUtils.persistedUpdateEntries() }
-    val shown = remember(logs, onlyUpdate, persisted) {
-        if (onlyUpdate) {
+    val shown = remember(logs, onlyUpdate, persisted, selectedChannel) {
+        val base = if (onlyUpdate) {
             persisted + logs.filter { it.tag.startsWith(LogUtils.UPDATE_TAG) }
         } else {
             logs
         }
+        val channel = selectedChannel
+        if (onlyUpdate && channel != null) base.filter { isInChannel(it.message, channel) } else base
     }
 
     Scaffold(
@@ -75,14 +95,44 @@ fun LogsScreen(
                 ) {
                     FilterChip(
                         selected = !onlyUpdate,
-                        onClick = { onlyUpdate = false },
+                        onClick = {
+                            onlyUpdate = false
+                            selectedChannel = null
+                        },
                         label = { Text(stringResource(Res.string.logs_filter_all)) },
                     )
                     FilterChip(
                         selected = onlyUpdate,
-                        onClick = { onlyUpdate = true },
+                        onClick = {
+                            onlyUpdate = true
+                            selectedChannel = null
+                        },
                         label = { Text(stringResource(Res.string.logs_filter_update)) },
                     )
+                }
+                // 只在「更新」下按渠道筛：安装失败是每条渠道各写一条（`X 装不上：…` / `root：…`），
+                // 点哪个渠道就只留哪条，方便定位是哪条通道翻车。
+                if (onlyUpdate) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = selectedChannel == null,
+                            onClick = { selectedChannel = null },
+                            label = { Text(stringResource(Res.string.logs_filter_all_channels)) },
+                        )
+                        UPDATE_CHANNELS.forEach { channel ->
+                            FilterChip(
+                                selected = selectedChannel == channel,
+                                onClick = { selectedChannel = channel },
+                                label = { Text(channel) },
+                            )
+                        }
+                    }
                 }
             }
         },
