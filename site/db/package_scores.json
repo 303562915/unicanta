@@ -21,7 +21,7 @@
     "pkg": "com.aiunit.aon",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "SAFE"
    },
    {
@@ -119,7 +119,7 @@
     "pkg": "com.android.cellbroadcastreceiver",
     "small_batch": false,
     "uninstalls": 27,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -231,14 +231,14 @@
     "pkg": "com.android.internal.display.cutout.emulation.corner",
     "small_batch": false,
     "uninstalls": 25,
-    "updated_at": "2026-12-02T08:21:52.204468+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.android.internal.display.cutout.emulation.double",
     "small_batch": false,
     "uninstalls": 25,
-    "updated_at": "2026-12-02T08:21:52.204468+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -252,14 +252,14 @@
     "pkg": "com.android.internal.display.cutout.emulation.tall",
     "small_batch": false,
     "uninstalls": 24,
-    "updated_at": "2026-12-02T08:21:52.204468+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "SAFE"
    },
    {
     "pkg": "com.android.internal.display.cutout.emulation.waterfall",
     "small_batch": false,
     "uninstalls": 26,
-    "updated_at": "2026-12-02T08:22:06.307256+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "SAFE"
    },
    {
@@ -1064,14 +1064,14 @@
     "pkg": "com.google.android.cellbroadcastreceiver.overlay",
     "small_batch": false,
     "uninstalls": 23,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.google.android.cellbroadcastservice.overlay",
     "small_batch": false,
     "uninstalls": 23,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1330,7 +1330,7 @@
     "pkg": "com.heytap.tas",
     "small_batch": true,
     "uninstalls": 10,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "SAFE"
    },
    {
@@ -1505,7 +1505,7 @@
     "pkg": "com.oplus.aiwidgets",
     "small_batch": true,
     "uninstalls": 9,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1694,14 +1694,14 @@
     "pkg": "com.oplus.engineercamera",
     "small_batch": false,
     "uninstalls": 43,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.oplus.engineermode",
     "small_batch": false,
     "uninstalls": 30,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -1862,7 +1862,7 @@
     "pkg": "com.oplus.matrix",
     "small_batch": true,
     "uninstalls": 7,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2177,7 +2177,7 @@
     "pkg": "com.oplus.uiengine",
     "small_batch": true,
     "uninstalls": 7,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "SAFE"
    },
    {
@@ -2233,7 +2233,7 @@
     "pkg": "com.oplus.wifibackuprestore",
     "small_batch": false,
     "uninstalls": 9,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -5950,7 +5950,7 @@
     "pkg": "com.aiunit.aon",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -6013,7 +6013,7 @@
     "pkg": "com.android.cellbroadcastreceiver",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6097,14 +6097,14 @@
     "pkg": "com.android.internal.display.cutout.emulation.corner",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T08:21:52.204468+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.internal.display.cutout.emulation.double",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T08:21:52.204468+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -6118,14 +6118,14 @@
     "pkg": "com.android.internal.display.cutout.emulation.tall",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T08:21:52.204468+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.internal.display.cutout.emulation.waterfall",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T08:22:06.307256+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -6608,14 +6608,14 @@
     "pkg": "com.google.android.cellbroadcastreceiver.overlay",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.google.android.cellbroadcastservice.overlay",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -6790,8 +6790,8 @@
     "pkg": "com.heytap.tas",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.heytap.vip",
@@ -6881,7 +6881,7 @@
     "pkg": "com.oplus.aiwidgets",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7035,14 +7035,14 @@
     "pkg": "com.oplus.engineercamera",
     "small_batch": true,
     "uninstalls": 11,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.oplus.engineermode",
     "small_batch": true,
     "uninstalls": 10,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -7161,7 +7161,7 @@
     "pkg": "com.oplus.matrix",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7427,7 +7427,7 @@
     "pkg": "com.oplus.uiengine",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7462,7 +7462,7 @@
     "pkg": "com.oplus.wifibackuprestore",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-02T08:19:20.66994+00:00",
+    "updated_at": "2026-12-02T08:23:21.24198+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
