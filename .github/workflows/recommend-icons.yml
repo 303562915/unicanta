@@ -1,0 +1,45 @@
+# 自动补推荐图标：社区条目「投票上榜」后，去它的 GitHub 仓库找启动图标并写回。
+#
+# 为什么要有它：上榜条目以前只能退回首字色块，图标靠维护者手工找。这个 workflow 定期把
+# `applied = true 且 icon = ''` 的条目捡出来，自动下载 / 裁方 / 上传图床 / 回填 icon（见
+# tools/fetch-recommend-icons.py）。幂等，只碰没图标的条目；找不到图（vector-only 那类）就跳过，
+# 留给维护者手工补。
+#
+# 触发：仓库自带的每小时兜底 + 手动 dispatch。要更快（跟上外部 cron 的 5 分钟节奏），在外部
+# cron 里给这个 workflow 也打一次 dispatch（与 db-backup.yml 同一条路）。
+
+name: 🖼️ Recommend icons
+
+on:
+  schedule:
+    # 每小时兜底；GitHub schedule 会静默丢触发，真正的准点由外部 cron 打 workflow_dispatch。
+    - cron: "47 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recommend-icons
+  cancel-in-progress: false
+
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps
+        run: pip install --quiet requests Pillow
+
+      - name: Auto-fill recommendation icons
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: axuhfogeovtsbxokqccf
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python tools/fetch-recommend-icons.py
