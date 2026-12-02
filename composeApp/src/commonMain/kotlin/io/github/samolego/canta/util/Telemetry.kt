@@ -727,12 +727,19 @@ class Telemetry(
                 Triple(scoresSnapshotUrl, SCORES_SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
             )) {
                 if (url.isBlank() || inBackoff) continue
-                val text = runCatching {
+                // `runCatching` 会把 CancellationException 一起吞掉 —— 页面切走时那一趟被取消，
+                // 会被误记成「这个源没数据」，还会顺带触发 60 秒退避。取消必须原样抛出去。
+                val raw = try {
                     withTimeoutOrNull(timeoutMs) {
                         val response = client.get(url)
                         if (response.status.isSuccess()) response.bodyAsText() else null
                     }
-                }.getOrNull() ?: continue
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    null
+                }
+                val text = raw ?: continue
                 val groups = runCatching { parseScoresSnapshot(text) }.getOrDefault(emptyMap())
                 // 解析出一个空表多半是文件被写坏了：那也算没读到，接着试下一个源。
                 if (groups.isEmpty()) continue

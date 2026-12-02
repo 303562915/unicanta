@@ -4,10 +4,12 @@ import io.github.samolego.canta.data.community.BED_AIRPORTS_URL
 import io.github.samolego.canta.data.community.PAGES_AIRPORTS_URL
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.util.LogUtils
+import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -212,24 +214,41 @@ data class CatalogPlan(
          * 解析出空表（文件被写坏、或者抓到 0 家）也算没读到，接着试下一个源。
          */
         suspend fun load(): AirportCatalog {
+            // 目录一天才变一次：读到就放 5 分钟，别每进一次列表 / 详情页都请求两遍。
+            cached?.let { if (currentTimeMillis() - cachedAt < CACHE_TTL_MS) return it }
             for ((url, route) in listOf(BED_AIRPORTS_URL to "图床", PAGES_AIRPORTS_URL to "Pages")) {
                 if (url.isBlank()) continue
-                val text = runCatching {
+                // `runCatching` 会把 CancellationException 一起吞掉：切页面把这一趟取消，
+                // 会被误记成「源不通」并打一条 WARNING。取消必须原样抛出去。
+                val raw = try {
                     withTimeoutOrNull(ONLINE_TIMEOUT_MS) {
                         val response = onlineClient.get(url)
                         if (response.status.isSuccess()) response.bodyAsText() else null
                     }
-                }.getOrNull() ?: continue
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    null
+                }
+                val text = raw ?: continue
                 val dto = runCatching {
                     json.decodeFromString<AirportCatalogDto>(text)
                 }.getOrNull() ?: continue
                 if (dto.entries.isEmpty()) continue
+                val catalog = AirportCatalog(entries = dto.entries, fetchedAt = dto.fetchedAt)
                 LogUtils.i(LogUtils.ROUTE_TAG, "机场目录 · $route（${dto.entries.size} 家）")
-                return AirportCatalog(entries = dto.entries, fetchedAt = dto.fetchedAt)
+                cached = catalog
+                cachedAt = currentTimeMillis()
+                return catalog
             }
             LogUtils.w(LogUtils.ROUTE_TAG, "机场目录 · 图床/Pages 都不通 → 随包内置")
             return bundled()
         }
+
+        /** [load] 读到的那份，放 [CACHE_TTL_MS]；失败不进缓存，下一次还试。 */
+        private var cached: AirportCatalog? = null
+        private var cachedAt: Long = 0L
+        private const val CACHE_TTL_MS = 5 * 60_000L
 
         /** 目录一天才变一次，读一次就够；不值得为它开长连接，也不该卡住整页。 */
         private const val ONLINE_TIMEOUT_MS = 8_000L

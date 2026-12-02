@@ -49,6 +49,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -698,7 +699,7 @@ class PlanRepository(
             val failures = mutableListOf<String>()
             for ((url, timeoutMs, route) in sources) {
                 if (url.isBlank()) continue
-                val text = runCatching {
+                val text = try {
                     withTimeoutOrNull(timeoutMs) {
                         val response = client.get(url)
                         if (response.status.isSuccess()) {
@@ -708,7 +709,15 @@ class PlanRepository(
                             null
                         }
                     }
-                }.getOrNull()
+                } catch (e: CancellationException) {
+                    // 页面切走 / 刷新重建会把这一趟取消。那**不是**「源不可用」：既不该记成
+                    // 失败，也不该触发 60 秒退避（否则接下来一分钟都只能读本地那份）。
+                    // `runCatching` 会把 CancellationException 一起吞掉，所以这里必须用 try/catch。
+                    throw e
+                } catch (e: Throwable) {
+                    failures += "$route=${e::class.simpleName ?: "异常"}"
+                    null
+                }
                 if (text == null) {
                     if (failures.none { it.startsWith("$route=") }) failures += "$route=超时或连不上"
                     continue
@@ -2412,7 +2421,7 @@ class PlanRepository(
             val failures = mutableListOf<String>()
             for ((url, timeoutMs, route) in sources) {
                 if (url.isBlank()) continue
-                val text = runCatching {
+                val text = try {
                     withTimeoutOrNull(timeoutMs) {
                         val response = client.get(url)
                         if (response.status.isSuccess()) {
@@ -2422,7 +2431,13 @@ class PlanRepository(
                             null
                         }
                     }
-                }.getOrNull()
+                } catch (e: CancellationException) {
+                    // 同 [offlinePlans]：被取消不是「源不可用」，别记失败、别触发退避。
+                    throw e
+                } catch (e: Throwable) {
+                    failures += "$route=${e::class.simpleName ?: "异常"}"
+                    null
+                }
                 if (text == null) {
                     if (failures.none { it.startsWith("$route=") }) failures += "$route=超时或连不上"
                     continue
