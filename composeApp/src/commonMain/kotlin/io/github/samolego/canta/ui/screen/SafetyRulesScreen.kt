@@ -106,6 +106,7 @@ import io.github.samolego.canta.generated.resources.ranking_empty
 import io.github.samolego.canta.generated.resources.ranking_marks
 import io.github.samolego.canta.generated.resources.safety_tab_apps
 import io.github.samolego.canta.generated.resources.safety_tab_plans
+import io.github.samolego.canta.ui.component.AppBadge
 import io.github.samolego.canta.ui.component.AppIconImage
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.dataAgeLabel
@@ -137,8 +138,6 @@ import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.util.PackageTelemetry
 import io.github.samolego.canta.util.Identity
 import io.github.samolego.canta.util.SafetyRules
-import io.github.samolego.canta.util.SafetyStatus
-import io.github.samolego.canta.util.SafetyVerdict
 import io.github.samolego.canta.util.romLabelOf
 import io.github.samolego.canta.util.rememberLikeSound
 import io.github.samolego.canta.util.romName
@@ -859,12 +858,15 @@ fun SafetyRulesScreen(
                             add("$awaitingFirstReboot" to "待首次重启验证")
                         }
                     }
-                    // 一格就够：上面是「多久前刷新」（value），下面是「云端同步时间」（caption）。
-                    // 下拉刷新/重载后这个时间跟着走；加载中写「同步中」，还没拉到过就不画。
-                    if (loading) {
+                    // 两格分开：上面「本地刷新」是方案列表自己最近一次拉到的时间（下拉刷新/重载更新），
+                    // 下面「云端同步时间」是机型目录从后端拉到的时间。加载中写「同步中」，还没拉到过就不画。
+                    if (plansFetchedAt > 0L) {
+                        add(dataAgeLabel(ageNow - plansFetchedAt) to "本地刷新")
+                    }
+                    if (catalogLoading) {
                         add("同步中" to "云端同步时间")
-                    } else if (plansFetchedAt > 0L) {
-                        add(dataAgeLabel(ageNow - plansFetchedAt) to "云端同步时间")
+                    } else if (catalogFetchedAt > 0L) {
+                        add(dataAgeLabel(ageNow - catalogFetchedAt) to "云端同步时间")
                     }
                 },
                 footer = {
@@ -955,7 +957,6 @@ fun SafetyRulesScreen(
                         rules = rules,
                         profile = profile,
                         deviceLabel = listLabel,
-                        otherDevice = opened != null,
                         offline = offline,
                         query = packageQuery,
                         descriptions = searchDescriptions,
@@ -1242,8 +1243,6 @@ private fun RankingTab(
     rules: SafetyRules?,
     profile: DeviceProfile?,
     deviceLabel: String,
-    /** True when the list belongs to another model: the verdicts below are this phone's, not its. */
-    otherDevice: Boolean,
     offline: Boolean,
     /** Package filter from the switch bar: matched against the package name, the app's label and its description. */
     query: String = "",
@@ -1323,10 +1322,6 @@ private fun RankingTab(
                 RankRowView(
                     rank = row,
                     app = byPackage[row.pkg],
-                    // The device rules describe packages on *this* phone: under another model their
-                    // answer would be somebody else's build wearing this one's name.
-                    verdict = if (otherDevice) null else rules?.verdict(row.pkg, profile),
-                    otherDevice = otherDevice,
                     // Whether it is gone is not the same question as the rules' verdict, and it is
                     // true under any scope: the phone in hand is the one that did the removing.
                     removed = row.pkg in removed,
@@ -1342,8 +1337,6 @@ private fun RankingTab(
 private fun RankRowView(
     rank: PackageRank,
     app: AppInfo?,
-    verdict: SafetyVerdict?,
-    otherDevice: Boolean = false,
     /** True when this phone no longer has the package: its package line is painted red. */
     removed: Boolean = false,
     onClick: () -> Unit = {},
@@ -1393,7 +1386,7 @@ private fun RankRowView(
             maxLines = 1,
         )
         Spacer(Modifier.width(6.dp))
-        StatusChip(verdict, otherDevice)
+        app?.badgeInfo?.let { AppBadge(it) }
     }
 }
 
@@ -1428,28 +1421,6 @@ private fun RankBadge(position: Int) {
             color = content,
         )
     }
-}
-
-@Composable
-private fun StatusChip(verdict: SafetyVerdict?, otherDevice: Boolean = false) {
-    val (label, color) = when {
-        // Nothing is known about this package *on that phone*: saying "未知" would read as "the
-        // rules do not cover it", while the truth is that the rules were not asked.
-        otherDevice -> "他机" to MaterialTheme.colorScheme.outline
-        verdict?.status == SafetyStatus.CRITICAL -> "禁区" to MaterialTheme.colorScheme.error
-        verdict?.status == SafetyStatus.RISKY -> "有代价" to MaterialTheme.colorScheme.tertiary
-        verdict?.status == SafetyStatus.SAFE -> "可卸" to MaterialTheme.colorScheme.primary
-        else -> "未知" to MaterialTheme.colorScheme.outline
-    }
-    Text(
-        text = label,
-        fontSize = 9.sp,
-        lineHeight = 11.sp,
-        color = color,
-        modifier = Modifier
-            .background(color.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 5.dp, vertical = 1.dp),
-    )
 }
 
 /**
