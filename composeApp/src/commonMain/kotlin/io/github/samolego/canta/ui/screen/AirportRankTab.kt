@@ -447,7 +447,7 @@ private fun RankRow(
                 mark = row.tileMark,
                 accent = scheme.primary,
                 size = AirportTileSize,
-                corner = 6.dp,
+                corner = 10.dp,
                 icon = row.iconPath,
             )
         }

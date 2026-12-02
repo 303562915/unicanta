@@ -1141,7 +1141,7 @@ internal fun CategoryToggle(expanded: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
+            .clip(RoundedCornerShape(8.dp))
             .background(scheme.secondaryContainer)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 6.dp),
@@ -1174,7 +1174,7 @@ internal fun CategoryChip(
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
+            .clip(RoundedCornerShape(8.dp))
             .background(if (selected) scheme.primary else FlSurfaceLevel.Page.raised.colorOf(scheme))
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 6.dp),

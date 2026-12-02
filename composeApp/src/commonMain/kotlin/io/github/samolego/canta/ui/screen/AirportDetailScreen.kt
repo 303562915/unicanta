@@ -498,7 +498,7 @@ fun AirportDetailScreen(
                                         mark = loaded.tileMark,
                                         accent = scheme.primary,
                                         size = AirportTileSize,
-                                        corner = 6.dp,
+                                        corner = 10.dp,
                                         icon = priceEntry?.icon?.ifBlank { null },
                                     )
                                 }
