@@ -26131,8 +26131,8 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 594,
-    "updated_at": "2026-12-02T17:35:17.547609+00:00",
+    "uninstalls": 595,
+    "updated_at": "2026-12-02T18:33:31.842001+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26194,8 +26194,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": false,
-    "uninstalls": 559,
-    "updated_at": "2026-12-02T17:33:53.238842+00:00",
+    "uninstalls": 560,
+    "updated_at": "2026-12-02T18:33:31.842001+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26719,8 +26719,8 @@
    {
     "pkg": "com.miui.yellowpage",
     "small_batch": false,
-    "uninstalls": 389,
-    "updated_at": "2026-12-02T17:07:21.507854+00:00",
+    "uninstalls": 390,
+    "updated_at": "2026-12-02T18:33:31.842001+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26733,8 +26733,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 917,
-    "updated_at": "2026-12-02T17:35:17.547609+00:00",
+    "uninstalls": 918,
+    "updated_at": "2026-12-02T18:33:31.842001+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27216,8 +27216,8 @@
    {
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
-    "uninstalls": 517,
-    "updated_at": "2026-12-02T17:52:07.956225+00:00",
+    "uninstalls": 518,
+    "updated_at": "2026-12-02T18:33:31.842001+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34387,8 +34387,8 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 395,
-    "updated_at": "2026-12-02T17:35:17.547609+00:00",
+    "uninstalls": 396,
+    "updated_at": "2026-12-02T18:33:31.842001+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34436,8 +34436,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": false,
-    "uninstalls": 404,
-    "updated_at": "2026-12-02T17:33:53.238842+00:00",
+    "uninstalls": 405,
+    "updated_at": "2026-12-02T18:33:31.842001+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34793,8 +34793,8 @@
    {
     "pkg": "com.miui.yellowpage",
     "small_batch": false,
-    "uninstalls": 243,
-    "updated_at": "2026-12-02T17:07:21.507854+00:00",
+    "uninstalls": 244,
+    "updated_at": "2026-12-02T18:33:31.842001+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34807,8 +34807,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 650,
-    "updated_at": "2026-12-02T17:35:17.547609+00:00",
+    "uninstalls": 651,
+    "updated_at": "2026-12-02T18:33:31.842001+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35164,8 +35164,8 @@
    {
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
-    "uninstalls": 340,
-    "updated_at": "2026-12-02T17:52:07.956225+00:00",
+    "uninstalls": 341,
+    "updated_at": "2026-12-02T18:33:31.842001+00:00",
     "verdict": "BREAKS"
    },
    {
