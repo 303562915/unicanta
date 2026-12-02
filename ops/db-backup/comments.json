@@ -384,6 +384,18 @@
   "target": "com.vivo.pushservice"
  },
  {
+  "author": "M1111",
+  "author_id": "16498",
+  "body": "飞书、钉钉、企微等聊天办公App打语音、视频通话模拟电话浮窗通知服务。OS4新增功能，在后台被唤起，占用百来兆内存。用不着这类功能的可以卸载观察几天，米15已验证卸载不会卡第二屏。",
+  "created_at": "2026-12-02T04:01:45.474311+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 1032,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.os.callservice"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "卸载错误用不了直接恢复，或者adb shell pm install-existing --user 0 com.tencent.soter.soterserver",
