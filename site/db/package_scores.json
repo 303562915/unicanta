@@ -25389,8 +25389,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 528,
-    "updated_at": "2026-12-02T16:08:21.834931+00:00",
+    "uninstalls": 529,
+    "updated_at": "2026-12-02T16:50:34.309776+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26131,8 +26131,8 @@
    {
     "pkg": "com.miui.aod",
     "small_batch": false,
-    "uninstalls": 11,
-    "updated_at": "2026-12-02T16:48:59.326966+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-02T16:52:21.065162+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33890,8 +33890,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 394,
-    "updated_at": "2026-12-02T16:08:21.834931+00:00",
+    "uninstalls": 395,
+    "updated_at": "2026-12-02T16:50:34.309776+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34366,8 +34366,8 @@
    {
     "pkg": "com.miui.aod",
     "small_batch": false,
-    "uninstalls": 8,
-    "updated_at": "2026-12-02T16:48:59.326966+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-02T16:52:21.065162+00:00",
     "verdict": "BOOTLOOP"
    },
    {
