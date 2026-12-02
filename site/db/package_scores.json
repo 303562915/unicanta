@@ -1239,7 +1239,7 @@
     "pkg": "com.heytap.browser",
     "small_batch": true,
     "uninstalls": 40,
-    "updated_at": "2026-12-02T17:56:04.162733+00:00",
+    "updated_at": "2026-12-02T18:00:41.106663+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2267,8 +2267,8 @@
    {
     "pkg": "com.oppo.ctautoregist",
     "small_batch": true,
-    "uninstalls": 71,
-    "updated_at": "2026-12-02T17:53:48.362953+00:00",
+    "uninstalls": 73,
+    "updated_at": "2026-12-02T18:00:41.106663+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6762,7 +6762,7 @@
     "pkg": "com.heytap.browser",
     "small_batch": true,
     "uninstalls": 15,
-    "updated_at": "2026-12-02T17:56:04.162733+00:00",
+    "updated_at": "2026-12-02T18:00:41.106663+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -7594,8 +7594,8 @@
    {
     "pkg": "com.oppo.ctautoregist",
     "small_batch": true,
-    "uninstalls": 16,
-    "updated_at": "2026-12-02T17:53:48.362953+00:00",
+    "uninstalls": 18,
+    "updated_at": "2026-12-02T18:00:41.106663+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -26523,8 +26523,8 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": false,
-    "uninstalls": 258,
-    "updated_at": "2026-12-02T16:08:21.834931+00:00",
+    "uninstalls": 259,
+    "updated_at": "2026-12-02T17:59:19.898819+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26551,8 +26551,8 @@
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": false,
-    "uninstalls": 458,
-    "updated_at": "2026-12-02T17:30:16.566292+00:00",
+    "uninstalls": 459,
+    "updated_at": "2026-12-02T17:57:44.829163+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -27398,8 +27398,8 @@
    {
     "pkg": "com.xiaomi.mi_connect_service",
     "small_batch": false,
-    "uninstalls": 252,
-    "updated_at": "2026-12-02T16:48:54.767339+00:00",
+    "uninstalls": 253,
+    "updated_at": "2026-12-02T17:59:19.898819+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32288,8 +32288,8 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": false,
-    "uninstalls": 58,
-    "updated_at": "2026-12-02T15:53:23.554754+00:00",
+    "uninstalls": 59,
+    "updated_at": "2026-12-02T17:59:19.898819+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32939,8 +32939,8 @@
    {
     "pkg": "com.xiaomi.mi_connect_service",
     "small_batch": false,
-    "uninstalls": 59,
-    "updated_at": "2026-12-02T15:48:37.539692+00:00",
+    "uninstalls": 60,
+    "updated_at": "2026-12-02T17:59:19.898819+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34660,8 +34660,8 @@
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": false,
-    "uninstalls": 351,
-    "updated_at": "2026-12-02T16:48:54.767339+00:00",
+    "uninstalls": 352,
+    "updated_at": "2026-12-02T17:57:44.829163+00:00",
     "verdict": "BOOTLOOP"
    },
    {
