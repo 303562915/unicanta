@@ -706,8 +706,8 @@
    {
     "pkg": "com.coloros.floatassistant",
     "small_batch": false,
-    "uninstalls": 52,
-    "updated_at": "2026-12-02T03:55:05.314496+00:00",
+    "uninstalls": 53,
+    "updated_at": "2026-12-02T04:51:00.428064+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -2120,8 +2120,8 @@
    {
     "pkg": "com.oplus.statistics.rom",
     "small_batch": false,
-    "uninstalls": 57,
-    "updated_at": "2026-12-02T02:47:21.614335+00:00",
+    "uninstalls": 58,
+    "updated_at": "2026-12-02T04:51:31.179634+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8062,8 +8062,8 @@
    {
     "pkg": "com.coloros.floatassistant",
     "small_batch": false,
-    "uninstalls": 32,
-    "updated_at": "2026-12-02T03:55:05.314496+00:00",
+    "uninstalls": 33,
+    "updated_at": "2026-12-02T04:51:00.428064+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -9042,8 +9042,8 @@
    {
     "pkg": "com.oplus.statistics.rom",
     "small_batch": false,
-    "uninstalls": 32,
-    "updated_at": "2026-12-02T02:47:21.614335+00:00",
+    "uninstalls": 33,
+    "updated_at": "2026-12-02T04:51:31.179634+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26222,8 +26222,8 @@
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": false,
-    "uninstalls": 440,
-    "updated_at": "2026-12-02T04:45:36.383292+00:00",
+    "uninstalls": 441,
+    "updated_at": "2026-12-02T04:51:17.809882+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -34303,8 +34303,8 @@
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": false,
-    "uninstalls": 336,
-    "updated_at": "2026-12-02T03:41:16.006404+00:00",
+    "uninstalls": 337,
+    "updated_at": "2026-12-02T04:51:17.809882+00:00",
     "verdict": "BOOTLOOP"
    },
    {
