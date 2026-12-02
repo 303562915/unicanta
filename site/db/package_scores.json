@@ -216,8 +216,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": true,
-    "uninstalls": 30,
-    "updated_at": "2026-12-02T12:24:43.739558+00:00",
+    "uninstalls": 31,
+    "updated_at": "2026-12-02T13:05:00.525796+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -665,7 +665,7 @@
     "pkg": "com.coloros.childrenspace",
     "small_batch": true,
     "uninstalls": 74,
-    "updated_at": "2026-12-02T12:24:43.739558+00:00",
+    "updated_at": "2026-12-02T13:00:52.001156+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -1939,7 +1939,7 @@
     "pkg": "com.oplus.ocar",
     "small_batch": true,
     "uninstalls": 38,
-    "updated_at": "2026-12-02T12:24:43.739558+00:00",
+    "updated_at": "2026-12-02T13:00:52.001156+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1967,7 +1967,7 @@
     "pkg": "com.oplus.omoji",
     "small_batch": true,
     "uninstalls": 34,
-    "updated_at": "2026-12-02T12:36:05.195153+00:00",
+    "updated_at": "2026-12-02T13:00:52.001156+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -7908,8 +7908,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": false,
-    "uninstalls": 16,
-    "updated_at": "2026-12-02T06:26:58.261412+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-02T13:05:00.525796+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8189,7 +8189,7 @@
     "pkg": "com.coloros.childrenspace",
     "small_batch": false,
     "uninstalls": 45,
-    "updated_at": "2026-12-02T07:44:23.280457+00:00",
+    "updated_at": "2026-12-02T13:00:52.001156+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -9050,7 +9050,7 @@
     "pkg": "com.oplus.ocar",
     "small_batch": false,
     "uninstalls": 23,
-    "updated_at": "2026-12-02T04:43:25.673853+00:00",
+    "updated_at": "2026-12-02T13:00:52.001156+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9071,7 +9071,7 @@
     "pkg": "com.oplus.omoji",
     "small_batch": true,
     "uninstalls": 19,
-    "updated_at": "2026-12-02T12:36:05.195153+00:00",
+    "updated_at": "2026-12-02T13:00:52.001156+00:00",
     "verdict": "SAFE"
    },
    {
@@ -15494,8 +15494,8 @@
    {
     "pkg": "com.yozo.vivo.office",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-11-30T14:14:40.527153+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T13:00:36.748488+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -20150,8 +20150,8 @@
    {
     "pkg": "com.yozo.vivo.office",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-30T14:14:40.527153+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T13:00:36.748488+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -24472,8 +24472,8 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": false,
-    "uninstalls": 652,
-    "updated_at": "2026-12-02T12:18:08.118647+00:00",
+    "uninstalls": 653,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24514,8 +24514,8 @@
    {
     "pkg": "com.android.bips",
     "small_batch": false,
-    "uninstalls": 242,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 243,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24528,8 +24528,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 454,
-    "updated_at": "2026-12-02T12:26:47.858232+00:00",
+    "uninstalls": 456,
+    "updated_at": "2026-12-02T13:10:19.140249+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24683,7 +24683,7 @@
     "pkg": "com.android.devicediagnostics",
     "small_batch": false,
     "uninstalls": 157,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24696,8 +24696,8 @@
    {
     "pkg": "com.android.dreams.basic",
     "small_batch": false,
-    "uninstalls": 37,
-    "updated_at": "2026-12-01T14:12:44.168934+00:00",
+    "uninstalls": 38,
+    "updated_at": "2026-12-02T12:54:27.815004+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -24710,8 +24710,8 @@
    {
     "pkg": "com.android.egg",
     "small_batch": false,
-    "uninstalls": 589,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 591,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24724,8 +24724,8 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": false,
-    "uninstalls": 271,
-    "updated_at": "2026-12-02T10:39:25.6745+00:00",
+    "uninstalls": 272,
+    "updated_at": "2026-12-02T12:41:49.317393+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24738,15 +24738,15 @@
    {
     "pkg": "com.android.federatedcompute.services",
     "small_batch": false,
-    "uninstalls": 325,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 326,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.fileexplorer",
     "small_batch": false,
-    "uninstalls": 54,
-    "updated_at": "2026-12-02T11:15:31.916901+00:00",
+    "uninstalls": 55,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -24774,14 +24774,14 @@
     "pkg": "com.android.hotwordenrollment.okgoogle",
     "small_batch": false,
     "uninstalls": 29,
-    "updated_at": "2026-12-01T17:04:38.089109+00:00",
+    "updated_at": "2026-12-02T12:47:59.116028+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.hotwordenrollment.xgoogle",
     "small_batch": false,
     "uninstalls": 33,
-    "updated_at": "2026-12-01T17:04:38.089109+00:00",
+    "updated_at": "2026-12-02T12:47:59.116028+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24885,22 +24885,22 @@
    {
     "pkg": "com.android.managedprovisioning",
     "small_batch": false,
-    "uninstalls": 172,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 173,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.managedprovisioning.overlay",
     "small_batch": false,
-    "uninstalls": 348,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 349,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": false,
-    "uninstalls": 377,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 378,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24962,8 +24962,8 @@
    {
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": false,
-    "uninstalls": 343,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 344,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25053,8 +25053,8 @@
    {
     "pkg": "com.android.printspooler",
     "small_batch": false,
-    "uninstalls": 238,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 239,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25117,7 +25117,7 @@
     "pkg": "com.android.providers.partnerbookmarks",
     "small_batch": false,
     "uninstalls": 269,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25144,8 +25144,8 @@
    {
     "pkg": "com.android.quicksearchbox",
     "small_batch": false,
-    "uninstalls": 483,
-    "updated_at": "2026-12-02T12:12:49.443658+00:00",
+    "uninstalls": 486,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25263,8 +25263,8 @@
    {
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
     "small_batch": false,
-    "uninstalls": 265,
-    "updated_at": "2026-12-02T10:06:54.69434+00:00",
+    "uninstalls": 266,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25277,22 +25277,22 @@
    {
     "pkg": "com.android.systemui.overlay.miui",
     "small_batch": false,
-    "uninstalls": 349,
-    "updated_at": "2026-12-02T12:37:33.635386+00:00",
+    "uninstalls": 352,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.theme.font.notoserifsource",
     "small_batch": false,
-    "uninstalls": 203,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 204,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.thememanager",
     "small_batch": true,
-    "uninstalls": 27,
-    "updated_at": "2026-12-02T08:44:28.955499+00:00",
+    "uninstalls": 28,
+    "updated_at": "2026-12-02T12:57:53.13558+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -25312,15 +25312,15 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 522,
-    "updated_at": "2026-12-02T12:13:23.941296+00:00",
+    "uninstalls": 524,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.updater",
     "small_batch": true,
-    "uninstalls": 77,
-    "updated_at": "2026-12-02T12:08:58.878419+00:00",
+    "uninstalls": 78,
+    "updated_at": "2026-12-02T13:04:12.330624+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -25340,8 +25340,8 @@
    {
     "pkg": "com.android.virtualization.terminal",
     "small_batch": true,
-    "uninstalls": 35,
-    "updated_at": "2026-12-02T07:31:11.862332+00:00",
+    "uninstalls": 36,
+    "updated_at": "2026-12-02T12:59:29.53461+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -25487,8 +25487,8 @@
    {
     "pkg": "com.goodix.fingerprint.producttest",
     "small_batch": false,
-    "uninstalls": 129,
-    "updated_at": "2026-12-02T07:33:03.611793+00:00",
+    "uninstalls": 130,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25508,8 +25508,8 @@
    {
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": false,
-    "uninstalls": 268,
-    "updated_at": "2026-12-02T12:27:25.620777+00:00",
+    "uninstalls": 269,
+    "updated_at": "2026-12-02T12:47:59.116028+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25641,8 +25641,8 @@
    {
     "pkg": "com.google.android.gms.location.history",
     "small_batch": false,
-    "uninstalls": 401,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 403,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25669,8 +25669,8 @@
    {
     "pkg": "com.google.android.marvin.talkback",
     "small_batch": false,
-    "uninstalls": 193,
-    "updated_at": "2026-12-02T10:06:54.69434+00:00",
+    "uninstalls": 194,
+    "updated_at": "2026-12-02T12:45:32.267027+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26026,8 +26026,8 @@
    {
     "pkg": "com.milink.service",
     "small_batch": false,
-    "uninstalls": 180,
-    "updated_at": "2026-12-02T10:39:25.6745+00:00",
+    "uninstalls": 182,
+    "updated_at": "2026-12-02T12:56:27.648883+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26040,15 +26040,15 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 586,
-    "updated_at": "2026-12-02T12:27:25.620777+00:00",
+    "uninstalls": 588,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.analytics",
     "small_batch": false,
-    "uninstalls": 635,
-    "updated_at": "2026-12-02T12:28:53.452311+00:00",
+    "uninstalls": 636,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26082,15 +26082,15 @@
    {
     "pkg": "com.miui.backup",
     "small_batch": false,
-    "uninstalls": 197,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 198,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.bugreport",
     "small_batch": false,
-    "uninstalls": 418,
-    "updated_at": "2026-12-02T12:15:40.56957+00:00",
+    "uninstalls": 420,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26103,8 +26103,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": false,
-    "uninstalls": 551,
-    "updated_at": "2026-12-02T12:13:37.573537+00:00",
+    "uninstalls": 552,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26131,15 +26131,15 @@
    {
     "pkg": "com.miui.cloudbackup",
     "small_batch": false,
-    "uninstalls": 182,
-    "updated_at": "2026-12-02T11:31:59.050334+00:00",
+    "uninstalls": 183,
+    "updated_at": "2026-12-02T12:47:59.116028+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.cloudservice",
     "small_batch": false,
-    "uninstalls": 214,
-    "updated_at": "2026-12-02T11:31:59.050334+00:00",
+    "uninstalls": 215,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26159,8 +26159,8 @@
    {
     "pkg": "com.miui.contentextension",
     "small_batch": false,
-    "uninstalls": 276,
-    "updated_at": "2026-12-02T11:47:41.022126+00:00",
+    "uninstalls": 278,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26187,8 +26187,8 @@
    {
     "pkg": "com.miui.dmregservice",
     "small_batch": true,
-    "uninstalls": 267,
-    "updated_at": "2026-12-02T12:26:47.858232+00:00",
+    "uninstalls": 268,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26215,8 +26215,8 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 572,
-    "updated_at": "2026-12-02T12:20:48.546194+00:00",
+    "uninstalls": 574,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26236,8 +26236,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 873,
-    "updated_at": "2026-12-02T12:26:47.858232+00:00",
+    "uninstalls": 876,
+    "updated_at": "2026-12-02T13:10:19.140249+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26257,8 +26257,8 @@
    {
     "pkg": "com.miui.micloudsync",
     "small_batch": false,
-    "uninstalls": 198,
-    "updated_at": "2026-12-02T07:38:42.548503+00:00",
+    "uninstalls": 199,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26271,15 +26271,15 @@
    {
     "pkg": "com.miui.mishare.connectivity",
     "small_batch": false,
-    "uninstalls": 62,
-    "updated_at": "2026-12-02T12:15:40.56957+00:00",
+    "uninstalls": 63,
+    "updated_at": "2026-12-02T12:56:27.648883+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.miui.misightservice",
     "small_batch": false,
-    "uninstalls": 662,
-    "updated_at": "2026-12-02T12:26:47.858232+00:00",
+    "uninstalls": 664,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26320,8 +26320,8 @@
    {
     "pkg": "com.miui.nextpay",
     "small_batch": false,
-    "uninstalls": 226,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 228,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26362,8 +26362,8 @@
    {
     "pkg": "com.miui.personalassistant",
     "small_batch": false,
-    "uninstalls": 324,
-    "updated_at": "2026-12-02T12:12:49.443658+00:00",
+    "uninstalls": 325,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -26425,8 +26425,8 @@
    {
     "pkg": "com.miui.securityadd",
     "small_batch": false,
-    "uninstalls": 59,
-    "updated_at": "2026-12-02T03:41:16.006404+00:00",
+    "uninstalls": 60,
+    "updated_at": "2026-12-02T12:59:29.53461+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26446,36 +26446,36 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": false,
-    "uninstalls": 251,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 252,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.settings.rro.device.hide.statusbar.overlay",
     "small_batch": false,
-    "uninstalls": 231,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 232,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.settings.rro.device.type.overlay",
     "small_batch": false,
-    "uninstalls": 252,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 253,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.system.overlay",
     "small_batch": false,
-    "uninstalls": 317,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 318,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": false,
-    "uninstalls": 451,
-    "updated_at": "2026-12-02T10:57:19.073527+00:00",
+    "uninstalls": 452,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -26502,15 +26502,15 @@
    {
     "pkg": "com.miui.thirdappassistant",
     "small_batch": false,
-    "uninstalls": 353,
-    "updated_at": "2026-12-02T12:15:46.244421+00:00",
+    "uninstalls": 354,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.touchassistant",
     "small_batch": false,
-    "uninstalls": 357,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 358,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26537,8 +26537,8 @@
    {
     "pkg": "com.miui.tsmclient",
     "small_batch": false,
-    "uninstalls": 206,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 207,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26572,22 +26572,22 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 417,
-    "updated_at": "2026-12-02T12:12:49.443658+00:00",
+    "uninstalls": 419,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.voiceassistoverlay",
     "small_batch": false,
-    "uninstalls": 18,
-    "updated_at": "2026-12-02T01:40:09.40118+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-02T12:45:32.267027+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.voicetrigger",
     "small_batch": false,
-    "uninstalls": 273,
-    "updated_at": "2026-12-02T12:00:50.660398+00:00",
+    "uninstalls": 277,
+    "updated_at": "2026-12-02T13:00:47.598647+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26601,7 +26601,7 @@
     "pkg": "com.miui.vsimcore",
     "small_batch": false,
     "uninstalls": 272,
-    "updated_at": "2026-12-02T10:39:25.6745+00:00",
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26621,29 +26621,29 @@
    {
     "pkg": "com.miui.wmsvc",
     "small_batch": false,
-    "uninstalls": 259,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 260,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.yellowpage",
     "small_batch": false,
-    "uninstalls": 386,
-    "updated_at": "2026-12-02T12:15:40.56957+00:00",
+    "uninstalls": 387,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miuix.editor",
     "small_batch": false,
     "uninstalls": 274,
-    "updated_at": "2026-12-02T10:39:25.6745+00:00",
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 902,
-    "updated_at": "2026-12-02T12:26:47.858232+00:00",
+    "uninstalls": 905,
+    "updated_at": "2026-12-02T13:09:53.055477+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26663,8 +26663,8 @@
    {
     "pkg": "com.newcall",
     "small_batch": true,
-    "uninstalls": 33,
-    "updated_at": "2026-12-02T10:06:54.69434+00:00",
+    "uninstalls": 34,
+    "updated_at": "2026-12-02T12:56:27.648883+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -26692,7 +26692,7 @@
     "pkg": "com.qti.dcf",
     "small_batch": false,
     "uninstalls": 222,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26894,8 +26894,8 @@
    {
     "pkg": "com.qualcomm.qti.qms.service.trustzoneaccess",
     "small_batch": false,
-    "uninstalls": 147,
-    "updated_at": "2026-12-02T10:06:54.69434+00:00",
+    "uninstalls": 148,
+    "updated_at": "2026-12-02T12:53:35.447961+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26929,8 +26929,8 @@
    {
     "pkg": "com.qualcomm.qti.services.systemhelper",
     "small_batch": true,
-    "uninstalls": 32,
-    "updated_at": "2026-12-02T10:37:26.725484+00:00",
+    "uninstalls": 33,
+    "updated_at": "2026-12-02T12:45:32.267027+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27048,8 +27048,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 495,
-    "updated_at": "2026-12-02T12:09:57.593293+00:00",
+    "uninstalls": 498,
+    "updated_at": "2026-12-02T13:10:19.140249+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27111,8 +27111,8 @@
    {
     "pkg": "com.xiaomi.ab",
     "small_batch": false,
-    "uninstalls": 520,
-    "updated_at": "2026-12-02T12:27:25.620777+00:00",
+    "uninstalls": 522,
+    "updated_at": "2026-12-02T13:10:19.140249+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27125,15 +27125,15 @@
    {
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
-    "uninstalls": 511,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 512,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.aiasst.vision",
     "small_batch": false,
-    "uninstalls": 276,
-    "updated_at": "2026-12-02T12:17:31.532637+00:00",
+    "uninstalls": 277,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27146,8 +27146,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 615,
-    "updated_at": "2026-12-02T12:27:25.620777+00:00",
+    "uninstalls": 617,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27174,8 +27174,8 @@
    {
     "pkg": "com.xiaomi.barrage",
     "small_batch": false,
-    "uninstalls": 284,
-    "updated_at": "2026-12-02T12:17:31.532637+00:00",
+    "uninstalls": 285,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27195,22 +27195,22 @@
    {
     "pkg": "com.xiaomi.bsgamecenter",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-01T17:11:24.559004+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-02T12:45:32.267027+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.xiaomi.cameramind",
     "small_batch": false,
-    "uninstalls": 40,
-    "updated_at": "2026-12-02T01:40:09.40118+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 41,
+    "updated_at": "2026-12-02T12:56:27.648883+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.cameratools",
     "small_batch": false,
-    "uninstalls": 142,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 143,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27230,22 +27230,22 @@
    {
     "pkg": "com.xiaomi.digitalkey",
     "small_batch": false,
-    "uninstalls": 470,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 471,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.finddevice",
     "small_batch": false,
-    "uninstalls": 42,
-    "updated_at": "2026-12-02T10:39:25.6745+00:00",
+    "uninstalls": 43,
+    "updated_at": "2026-12-02T12:56:27.648883+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
-    "uninstalls": 767,
-    "updated_at": "2026-12-02T12:18:08.118647+00:00",
+    "uninstalls": 769,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27279,8 +27279,8 @@
    {
     "pkg": "com.xiaomi.joyose",
     "small_batch": false,
-    "uninstalls": 108,
-    "updated_at": "2026-12-02T12:22:56.176986+00:00",
+    "uninstalls": 109,
+    "updated_at": "2026-12-02T12:45:32.267027+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -27300,8 +27300,8 @@
    {
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
-    "uninstalls": 719,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 721,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27321,8 +27321,8 @@
    {
     "pkg": "com.xiaomi.mi_connect_service",
     "small_batch": false,
-    "uninstalls": 244,
-    "updated_at": "2026-12-02T12:27:25.620777+00:00",
+    "uninstalls": 246,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27342,15 +27342,15 @@
    {
     "pkg": "com.xiaomi.migameservice",
     "small_batch": true,
-    "uninstalls": 464,
-    "updated_at": "2026-12-02T12:12:49.443658+00:00",
+    "uninstalls": 466,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": false,
-    "uninstalls": 610,
-    "updated_at": "2026-12-02T12:18:08.118647+00:00",
+    "uninstalls": 611,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27370,15 +27370,15 @@
    {
     "pkg": "com.xiaomi.mirror",
     "small_batch": false,
-    "uninstalls": 418,
-    "updated_at": "2026-12-02T12:30:17.070148+00:00",
+    "uninstalls": 420,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
-    "uninstalls": 584,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 586,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27405,8 +27405,8 @@
    {
     "pkg": "com.xiaomi.payment",
     "small_batch": false,
-    "uninstalls": 572,
-    "updated_at": "2026-12-02T12:12:49.443658+00:00",
+    "uninstalls": 574,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27426,8 +27426,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 611,
-    "updated_at": "2026-12-02T12:26:47.858232+00:00",
+    "uninstalls": 613,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27503,8 +27503,8 @@
    {
     "pkg": "com.xiaomi.xmsfkeeper",
     "small_batch": false,
-    "uninstalls": 306,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 307,
+    "updated_at": "2026-12-02T13:00:47.598647+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29384,9 +29384,9 @@
    {
     "pkg": "com.android.systemui.overlay.miui",
     "small_batch": false,
-    "uninstalls": 12,
-    "updated_at": "2026-12-02T12:37:33.635386+00:00",
-    "verdict": "BREAKS"
+    "uninstalls": 14,
+    "updated_at": "2026-12-02T12:38:36.108954+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.android.theme.font.notoserifsource",
@@ -31385,8 +31385,8 @@
    {
     "pkg": "com.android.updater",
     "small_batch": true,
-    "uninstalls": 20,
-    "updated_at": "2026-12-02T05:48:19.24722+00:00",
+    "uninstalls": 21,
+    "updated_at": "2026-12-02T12:44:59.256464+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -32295,8 +32295,8 @@
    {
     "pkg": "com.miui.voicetrigger",
     "small_batch": false,
-    "uninstalls": 56,
-    "updated_at": "2026-12-02T02:07:54.445505+00:00",
+    "uninstalls": 57,
+    "updated_at": "2026-12-02T12:44:30.018218+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32891,7 +32891,7 @@
     "pkg": "com.xiaomi.mis",
     "small_batch": true,
     "uninstalls": 118,
-    "updated_at": "2026-12-02T09:53:40.282339+00:00",
+    "updated_at": "2026-12-02T12:42:37.27779+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -33134,8 +33134,8 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": false,
-    "uninstalls": 500,
-    "updated_at": "2026-12-02T12:18:08.118647+00:00",
+    "uninstalls": 501,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33176,8 +33176,8 @@
    {
     "pkg": "com.android.bips",
     "small_batch": false,
-    "uninstalls": 194,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 195,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33190,8 +33190,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 301,
-    "updated_at": "2026-12-02T12:26:47.858232+00:00",
+    "uninstalls": 303,
+    "updated_at": "2026-12-02T13:10:19.140249+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33296,7 +33296,7 @@
     "pkg": "com.android.devicediagnostics",
     "small_batch": false,
     "uninstalls": 125,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33309,8 +33309,8 @@
    {
     "pkg": "com.android.dreams.basic",
     "small_batch": false,
-    "uninstalls": 35,
-    "updated_at": "2026-12-01T14:12:44.168934+00:00",
+    "uninstalls": 36,
+    "updated_at": "2026-12-02T12:54:27.815004+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33323,15 +33323,15 @@
    {
     "pkg": "com.android.egg",
     "small_batch": false,
-    "uninstalls": 457,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 459,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.emergency",
     "small_batch": false,
-    "uninstalls": 202,
-    "updated_at": "2026-12-02T10:39:25.6745+00:00",
+    "uninstalls": 203,
+    "updated_at": "2026-12-02T12:41:49.317393+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33344,15 +33344,15 @@
    {
     "pkg": "com.android.federatedcompute.services",
     "small_batch": false,
-    "uninstalls": 252,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 253,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.fileexplorer",
     "small_batch": false,
-    "uninstalls": 45,
-    "updated_at": "2026-12-02T11:15:31.916901+00:00",
+    "uninstalls": 46,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33373,14 +33373,14 @@
     "pkg": "com.android.hotwordenrollment.okgoogle",
     "small_batch": false,
     "uninstalls": 18,
-    "updated_at": "2026-12-01T17:04:38.089109+00:00",
+    "updated_at": "2026-12-02T12:47:59.116028+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.hotwordenrollment.xgoogle",
     "small_batch": false,
     "uninstalls": 17,
-    "updated_at": "2026-12-01T17:04:38.089109+00:00",
+    "updated_at": "2026-12-02T12:47:59.116028+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33463,22 +33463,22 @@
    {
     "pkg": "com.android.managedprovisioning",
     "small_batch": false,
-    "uninstalls": 139,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 140,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.managedprovisioning.overlay",
     "small_batch": false,
-    "uninstalls": 264,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 265,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": false,
-    "uninstalls": 293,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 294,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33526,8 +33526,8 @@
    {
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": false,
-    "uninstalls": 253,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 254,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33596,8 +33596,8 @@
    {
     "pkg": "com.android.printspooler",
     "small_batch": false,
-    "uninstalls": 165,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 166,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33646,7 +33646,7 @@
     "pkg": "com.android.providers.partnerbookmarks",
     "small_batch": false,
     "uninstalls": 200,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33666,8 +33666,8 @@
    {
     "pkg": "com.android.quicksearchbox",
     "small_batch": false,
-    "uninstalls": 366,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 369,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33757,8 +33757,8 @@
    {
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
     "small_batch": false,
-    "uninstalls": 201,
-    "updated_at": "2026-12-02T10:06:54.69434+00:00",
+    "uninstalls": 202,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33771,22 +33771,22 @@
    {
     "pkg": "com.android.systemui.overlay.miui",
     "small_batch": false,
-    "uninstalls": 267,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 268,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.theme.font.notoserifsource",
     "small_batch": false,
-    "uninstalls": 141,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 142,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.thememanager",
     "small_batch": true,
-    "uninstalls": 20,
-    "updated_at": "2026-11-30T14:39:13.929562+00:00",
+    "uninstalls": 21,
+    "updated_at": "2026-12-02T12:57:53.13558+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33799,15 +33799,15 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 390,
-    "updated_at": "2026-12-02T12:13:23.941296+00:00",
+    "uninstalls": 392,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.updater",
     "small_batch": true,
     "uninstalls": 50,
-    "updated_at": "2026-12-02T12:08:58.878419+00:00",
+    "updated_at": "2026-12-02T13:04:12.330624+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33820,8 +33820,8 @@
    {
     "pkg": "com.android.virtualization.terminal",
     "small_batch": true,
-    "uninstalls": 32,
-    "updated_at": "2026-12-02T07:31:11.862332+00:00",
+    "uninstalls": 33,
+    "updated_at": "2026-12-02T12:59:29.53461+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33918,8 +33918,8 @@
    {
     "pkg": "com.goodix.fingerprint.producttest",
     "small_batch": false,
-    "uninstalls": 111,
-    "updated_at": "2026-12-02T01:33:42.906131+00:00",
+    "uninstalls": 112,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33939,8 +33939,8 @@
    {
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": false,
-    "uninstalls": 203,
-    "updated_at": "2026-12-02T12:27:25.620777+00:00",
+    "uninstalls": 204,
+    "updated_at": "2026-12-02T12:47:59.116028+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34023,8 +34023,8 @@
    {
     "pkg": "com.google.android.gms.location.history",
     "small_batch": false,
-    "uninstalls": 313,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 315,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34051,8 +34051,8 @@
    {
     "pkg": "com.google.android.marvin.talkback",
     "small_batch": false,
-    "uninstalls": 134,
-    "updated_at": "2026-12-02T10:06:54.69434+00:00",
+    "uninstalls": 135,
+    "updated_at": "2026-12-02T12:45:32.267027+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34254,22 +34254,22 @@
    {
     "pkg": "com.milink.service",
     "small_batch": false,
-    "uninstalls": 108,
-    "updated_at": "2026-12-02T10:39:25.6745+00:00",
+    "uninstalls": 110,
+    "updated_at": "2026-12-02T12:56:27.648883+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 389,
-    "updated_at": "2026-12-02T12:27:25.620777+00:00",
+    "uninstalls": 391,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.analytics",
     "small_batch": false,
-    "uninstalls": 432,
-    "updated_at": "2026-12-02T12:28:53.452311+00:00",
+    "uninstalls": 433,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34296,22 +34296,22 @@
    {
     "pkg": "com.miui.backup",
     "small_batch": false,
-    "uninstalls": 147,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 148,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.miui.bugreport",
     "small_batch": false,
-    "uninstalls": 304,
-    "updated_at": "2026-12-02T12:15:40.56957+00:00",
+    "uninstalls": 306,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.carlink",
     "small_batch": false,
-    "uninstalls": 397,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 398,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34324,15 +34324,15 @@
    {
     "pkg": "com.miui.cloudbackup",
     "small_batch": false,
-    "uninstalls": 126,
-    "updated_at": "2026-12-02T09:34:46.384694+00:00",
+    "uninstalls": 127,
+    "updated_at": "2026-12-02T12:47:59.116028+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.cloudservice",
     "small_batch": false,
-    "uninstalls": 140,
-    "updated_at": "2026-12-02T09:45:33.907321+00:00",
+    "uninstalls": 141,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34345,8 +34345,8 @@
    {
     "pkg": "com.miui.contentextension",
     "small_batch": false,
-    "uninstalls": 182,
-    "updated_at": "2026-12-02T11:47:41.022126+00:00",
+    "uninstalls": 184,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34366,8 +34366,8 @@
    {
     "pkg": "com.miui.dmregservice",
     "small_batch": true,
-    "uninstalls": 165,
-    "updated_at": "2026-12-02T12:26:47.858232+00:00",
+    "uninstalls": 166,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34387,8 +34387,8 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 384,
-    "updated_at": "2026-12-02T12:20:48.546194+00:00",
+    "uninstalls": 386,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34401,8 +34401,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 583,
-    "updated_at": "2026-12-02T12:26:47.858232+00:00",
+    "uninstalls": 586,
+    "updated_at": "2026-12-02T13:10:19.140249+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34415,22 +34415,22 @@
    {
     "pkg": "com.miui.micloudsync",
     "small_batch": false,
-    "uninstalls": 140,
-    "updated_at": "2026-12-02T07:38:42.548503+00:00",
+    "uninstalls": 141,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.miui.mishare.connectivity",
     "small_batch": false,
-    "uninstalls": 45,
-    "updated_at": "2026-12-02T12:15:40.56957+00:00",
+    "uninstalls": 46,
+    "updated_at": "2026-12-02T12:56:27.648883+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.miui.misightservice",
     "small_batch": false,
-    "uninstalls": 481,
-    "updated_at": "2026-12-02T12:26:47.858232+00:00",
+    "uninstalls": 483,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34457,8 +34457,8 @@
    {
     "pkg": "com.miui.nextpay",
     "small_batch": false,
-    "uninstalls": 167,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 169,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34478,8 +34478,8 @@
    {
     "pkg": "com.miui.personalassistant",
     "small_batch": false,
-    "uninstalls": 240,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 241,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -34520,8 +34520,8 @@
    {
     "pkg": "com.miui.securityadd",
     "small_batch": false,
-    "uninstalls": 48,
-    "updated_at": "2026-12-02T03:41:16.006404+00:00",
+    "uninstalls": 49,
+    "updated_at": "2026-12-02T12:59:29.53461+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34534,36 +34534,36 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": false,
-    "uninstalls": 177,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 178,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.settings.rro.device.hide.statusbar.overlay",
     "small_batch": false,
-    "uninstalls": 177,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 178,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.settings.rro.device.type.overlay",
     "small_batch": false,
-    "uninstalls": 187,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 188,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.system.overlay",
     "small_batch": false,
-    "uninstalls": 243,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 244,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": false,
-    "uninstalls": 346,
-    "updated_at": "2026-12-02T10:38:11.329303+00:00",
+    "uninstalls": 347,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -34583,22 +34583,22 @@
    {
     "pkg": "com.miui.thirdappassistant",
     "small_batch": false,
-    "uninstalls": 263,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 264,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.touchassistant",
     "small_batch": false,
-    "uninstalls": 237,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 238,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.tsmclient",
     "small_batch": false,
-    "uninstalls": 153,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 154,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -34618,29 +34618,29 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 253,
-    "updated_at": "2026-12-02T10:45:17.761372+00:00",
+    "uninstalls": 255,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.voiceassistoverlay",
     "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-12-02T01:40:09.40118+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-02T12:45:32.267027+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.voicetrigger",
     "small_batch": false,
-    "uninstalls": 200,
-    "updated_at": "2026-12-02T11:13:08.639716+00:00",
+    "uninstalls": 203,
+    "updated_at": "2026-12-02T13:00:47.598647+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.vsimcore",
     "small_batch": false,
     "uninstalls": 198,
-    "updated_at": "2026-12-02T10:39:25.6745+00:00",
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34653,29 +34653,29 @@
    {
     "pkg": "com.miui.wmsvc",
     "small_batch": false,
-    "uninstalls": 189,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 190,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.yellowpage",
     "small_batch": false,
-    "uninstalls": 240,
-    "updated_at": "2026-12-02T12:15:40.56957+00:00",
+    "uninstalls": 241,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miuix.editor",
     "small_batch": false,
     "uninstalls": 208,
-    "updated_at": "2026-12-02T10:39:25.6745+00:00",
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 636,
-    "updated_at": "2026-12-02T12:26:47.858232+00:00",
+    "uninstalls": 639,
+    "updated_at": "2026-12-02T13:09:53.055477+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34688,8 +34688,8 @@
    {
     "pkg": "com.newcall",
     "small_batch": false,
-    "uninstalls": 29,
-    "updated_at": "2026-12-02T10:06:54.69434+00:00",
+    "uninstalls": 30,
+    "updated_at": "2026-12-02T12:56:27.648883+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -34717,7 +34717,7 @@
     "pkg": "com.qti.dcf",
     "small_batch": false,
     "uninstalls": 171,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34842,8 +34842,8 @@
    {
     "pkg": "com.qualcomm.qti.qms.service.trustzoneaccess",
     "small_batch": false,
-    "uninstalls": 123,
-    "updated_at": "2026-12-02T10:06:54.69434+00:00",
+    "uninstalls": 124,
+    "updated_at": "2026-12-02T12:53:35.447961+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34877,8 +34877,8 @@
    {
     "pkg": "com.qualcomm.qti.services.systemhelper",
     "small_batch": true,
-    "uninstalls": 26,
-    "updated_at": "2026-12-02T10:37:26.725484+00:00",
+    "uninstalls": 27,
+    "updated_at": "2026-12-02T12:45:32.267027+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34975,8 +34975,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 376,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 379,
+    "updated_at": "2026-12-02T13:10:19.140249+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35024,22 +35024,22 @@
    {
     "pkg": "com.xiaomi.ab",
     "small_batch": false,
-    "uninstalls": 382,
-    "updated_at": "2026-12-02T12:27:25.620777+00:00",
+    "uninstalls": 384,
+    "updated_at": "2026-12-02T13:10:19.140249+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
-    "uninstalls": 335,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 336,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.aiasst.vision",
     "small_batch": false,
-    "uninstalls": 207,
-    "updated_at": "2026-12-02T12:17:31.532637+00:00",
+    "uninstalls": 208,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35052,8 +35052,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 479,
-    "updated_at": "2026-12-02T12:27:25.620777+00:00",
+    "uninstalls": 481,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35080,8 +35080,8 @@
    {
     "pkg": "com.xiaomi.barrage",
     "small_batch": false,
-    "uninstalls": 212,
-    "updated_at": "2026-12-02T12:17:31.532637+00:00",
+    "uninstalls": 213,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35094,22 +35094,22 @@
    {
     "pkg": "com.xiaomi.bsgamecenter",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-01T17:11:24.559004+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-02T12:45:32.267027+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.xiaomi.cameramind",
     "small_batch": false,
-    "uninstalls": 31,
-    "updated_at": "2026-12-02T01:40:09.40118+00:00",
+    "uninstalls": 32,
+    "updated_at": "2026-12-02T12:56:27.648883+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.xiaomi.cameratools",
     "small_batch": false,
-    "uninstalls": 97,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 98,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35122,22 +35122,22 @@
    {
     "pkg": "com.xiaomi.digitalkey",
     "small_batch": false,
-    "uninstalls": 340,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 341,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.finddevice",
     "small_batch": false,
-    "uninstalls": 30,
-    "updated_at": "2026-12-02T10:39:25.6745+00:00",
+    "uninstalls": 31,
+    "updated_at": "2026-12-02T12:56:27.648883+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
-    "uninstalls": 533,
-    "updated_at": "2026-12-02T12:18:08.118647+00:00",
+    "uninstalls": 535,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35171,8 +35171,8 @@
    {
     "pkg": "com.xiaomi.joyose",
     "small_batch": true,
-    "uninstalls": 51,
-    "updated_at": "2026-12-02T12:22:56.176986+00:00",
+    "uninstalls": 52,
+    "updated_at": "2026-12-02T12:45:32.267027+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -35185,8 +35185,8 @@
    {
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
-    "uninstalls": 499,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 501,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35206,8 +35206,8 @@
    {
     "pkg": "com.xiaomi.mi_connect_service",
     "small_batch": false,
-    "uninstalls": 168,
-    "updated_at": "2026-12-02T12:27:25.620777+00:00",
+    "uninstalls": 170,
+    "updated_at": "2026-12-02T12:46:51.094495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35220,15 +35220,15 @@
    {
     "pkg": "com.xiaomi.migameservice",
     "small_batch": true,
-    "uninstalls": 347,
-    "updated_at": "2026-12-02T10:45:17.761372+00:00",
+    "uninstalls": 349,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": false,
-    "uninstalls": 462,
-    "updated_at": "2026-12-02T12:18:08.118647+00:00",
+    "uninstalls": 463,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35248,15 +35248,15 @@
    {
     "pkg": "com.xiaomi.mirror",
     "small_batch": false,
-    "uninstalls": 277,
-    "updated_at": "2026-12-02T12:30:17.070148+00:00",
+    "uninstalls": 279,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
-    "uninstalls": 440,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 442,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35283,8 +35283,8 @@
    {
     "pkg": "com.xiaomi.payment",
     "small_batch": false,
-    "uninstalls": 379,
-    "updated_at": "2026-12-02T10:45:17.761372+00:00",
+    "uninstalls": 381,
+    "updated_at": "2026-12-02T13:00:42.202209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35297,8 +35297,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 438,
-    "updated_at": "2026-12-02T12:26:47.858232+00:00",
+    "uninstalls": 440,
+    "updated_at": "2026-12-02T12:48:14.148732+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35367,8 +35367,8 @@
    {
     "pkg": "com.xiaomi.xmsfkeeper",
     "small_batch": false,
-    "uninstalls": 227,
-    "updated_at": "2026-12-02T12:10:43.63001+00:00",
+    "uninstalls": 228,
+    "updated_at": "2026-12-02T13:00:47.598647+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35506,15 +35506,15 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": false,
-    "uninstalls": 26,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 27,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.apps.tag",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-11-30T10:17:37.094967+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -35562,16 +35562,16 @@
    {
     "pkg": "com.android.cellbroadcastreceiver.module",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.cellbroadcastservice",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.android.companiondevicemanager",
@@ -35597,9 +35597,9 @@
    {
     "pkg": "com.android.cts.priv.ctsshim",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.android.DeviceAsWebcam",
@@ -35618,22 +35618,22 @@
    {
     "pkg": "com.android.dreams.phototable",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 12,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.dynsystem",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.android.emergency",
     "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-11-30T10:25:52.568741+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -35647,7 +35647,7 @@
     "pkg": "com.android.federatedcompute.services",
     "small_batch": true,
     "uninstalls": 20,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35659,9 +35659,9 @@
    },
    {
     "pkg": "com.android.healthconnect.controller",
-    "small_batch": true,
-    "uninstalls": 17,
-    "updated_at": "2026-12-02T01:30:32.217824+00:00",
+    "small_batch": false,
+    "uninstalls": 19,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35681,8 +35681,8 @@
    {
     "pkg": "com.android.internal.systemui.navbar.threebutton",
     "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35695,36 +35695,43 @@
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": true,
-    "uninstalls": 23,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
+   },
+   {
+    "pkg": "com.android.mms.service",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-02T13:00:36.136464+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": true,
-    "uninstalls": 23,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.printservice.recommendation",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-02T00:07:18.152387+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.printspooler",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-02T01:20:40.810848+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 12,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.providers.calendar",
-    "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-11-21T03:16:29.052121+00:00",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -35744,15 +35751,15 @@
    {
     "pkg": "com.android.providers.downloads.ui",
     "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-11-30T10:17:37.094967+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "SAFE"
    },
    {
     "pkg": "com.android.providers.partnerbookmarks",
     "small_batch": false,
-    "uninstalls": 18,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35772,8 +35779,8 @@
    {
     "pkg": "com.android.settings.intelligence",
     "small_batch": false,
-    "uninstalls": 8,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -35786,8 +35793,8 @@
    {
     "pkg": "com.android.stk",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35800,43 +35807,43 @@
    {
     "pkg": "com.android.virtualization.terminal",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.android.wallpaper.livepicker",
-    "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-30T10:17:37.094967+00:00",
+    "small_batch": false,
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.wallpaperbackup",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-30T10:17:37.094967+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-02T12:59:35.727446+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.wallpapercropper",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-30T10:17:37.094967+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-02T12:59:35.727446+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.baidu.input_hihonor",
     "small_batch": true,
-    "uninstalls": 18,
-    "updated_at": "2026-12-02T09:53:03.463844+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.baidu.swan",
     "small_batch": true,
-    "uninstalls": 21,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -35919,8 +35926,8 @@
    {
     "pkg": "com.google.android.configupdater",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-02T01:21:46.606138+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -35933,16 +35940,16 @@
    {
     "pkg": "com.google.android.gms.location.history",
     "small_batch": true,
-    "uninstalls": 23,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.google.android.gms.policy_sidecar_aps",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-11-30T10:17:37.094967+00:00",
-    "verdict": "SAFE"
+    "uninstalls": 7,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.google.android.healthconnect.controller",
@@ -35968,15 +35975,15 @@
    {
     "pkg": "com.google.android.printservice.recommendation",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-12-02T01:12:05.009982+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.google.android.projection.gearhead",
     "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-12-02T01:12:05.009982+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36003,8 +36010,8 @@
    {
     "pkg": "com.hihonor.aipluginengine",
     "small_batch": false,
-    "uninstalls": 21,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 22,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36017,22 +36024,22 @@
    {
     "pkg": "com.hihonor.android.airsharing",
     "small_batch": false,
-    "uninstalls": 8,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.android.AutoRegSms",
     "small_batch": false,
-    "uninstalls": 22,
-    "updated_at": "2026-12-02T09:46:46.512869+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.android.chr",
     "small_batch": true,
     "uninstalls": 11,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36045,22 +36052,22 @@
    {
     "pkg": "com.hihonor.android.FloatTasks",
     "small_batch": false,
-    "uninstalls": 25,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 27,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.android.instantonline",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "SAFE"
    },
    {
     "pkg": "com.hihonor.android.instantshare",
     "small_batch": false,
     "uninstalls": 11,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36073,8 +36080,8 @@
    {
     "pkg": "com.hihonor.android.projectmenu",
     "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36101,8 +36108,8 @@
    {
     "pkg": "com.hihonor.android.UEInfoCheck",
     "small_batch": false,
-    "uninstalls": 21,
-    "updated_at": "2026-12-02T09:46:46.512869+00:00",
+    "uninstalls": 22,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36115,43 +36122,43 @@
    {
     "pkg": "com.hihonor.android.wfdft",
     "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-12-02T06:55:43.832605+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.hihonor.aod",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.appmarket",
     "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-12-02T09:41:28.349432+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.assetsync",
     "small_batch": false,
     "uninstalls": 17,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.assetsyncservice",
     "small_batch": false,
     "uninstalls": 16,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.assistant",
     "small_batch": true,
     "uninstalls": 18,
-    "updated_at": "2026-12-02T10:44:13.637752+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36164,8 +36171,8 @@
    {
     "pkg": "com.hihonor.audioaccessorymanager",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-11-30T08:53:49.489543+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36186,7 +36193,7 @@
     "pkg": "com.hihonor.awareness",
     "small_batch": false,
     "uninstalls": 23,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36199,15 +36206,15 @@
    {
     "pkg": "com.hihonor.behaviorauth",
     "small_batch": false,
-    "uninstalls": 19,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.bluetooth",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36220,8 +36227,8 @@
    {
     "pkg": "com.hihonor.browserhomepage",
     "small_batch": true,
-    "uninstalls": 26,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 28,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36276,8 +36283,8 @@
    {
     "pkg": "com.hihonor.collectcenter",
     "small_batch": false,
-    "uninstalls": 23,
-    "updated_at": "2026-12-02T10:44:13.637752+00:00",
+    "uninstalls": 25,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36311,9 +36318,9 @@
    {
     "pkg": "com.hihonor.controlcenter",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 11,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.cooperatedconfig",
@@ -36325,8 +36332,8 @@
    {
     "pkg": "com.hihonor.crossdeviceserviceshare",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36346,9 +36353,9 @@
    {
     "pkg": "com.hihonor.detectrepair",
     "small_batch": false,
-    "uninstalls": 26,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 27,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.deviceauth",
@@ -36409,15 +36416,15 @@
    {
     "pkg": "com.hihonor.eyesense",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-02T10:43:29.473158+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.featurelayer.sharedfeature.stylus",
     "small_batch": false,
-    "uninstalls": 12,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36437,16 +36444,16 @@
    {
     "pkg": "com.hihonor.fileservice",
     "small_batch": true,
-    "uninstalls": 10,
-    "updated_at": "2026-12-02T06:49:41.46417+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.fitness.healthservice",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-11-22T04:17:17.856482+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.game.kitserver",
@@ -36459,7 +36466,7 @@
     "pkg": "com.hihonor.gameassistant",
     "small_batch": true,
     "uninstalls": 23,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36479,15 +36486,15 @@
    {
     "pkg": "com.hihonor.geekcenter",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-22T04:17:17.856482+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.hihonor.globalwrite",
     "small_batch": false,
-    "uninstalls": 11,
-    "updated_at": "2026-12-02T10:44:13.637752+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36500,8 +36507,8 @@
    {
     "pkg": "com.hihonor.handoff",
     "small_batch": false,
-    "uninstalls": 8,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36521,8 +36528,8 @@
    {
     "pkg": "com.hihonor.hiview",
     "small_batch": true,
-    "uninstalls": 36,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 37,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36549,8 +36556,8 @@
    {
     "pkg": "com.hihonor.hncloud",
     "small_batch": false,
-    "uninstalls": 12,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36563,8 +36570,8 @@
    {
     "pkg": "com.hihonor.hnmagicportal",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-02T10:44:13.637752+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36584,8 +36591,8 @@
    {
     "pkg": "com.hihonor.hnoffice",
     "small_batch": true,
-    "uninstalls": 11,
-    "updated_at": "2026-12-02T06:49:41.46417+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -36597,9 +36604,9 @@
    },
    {
     "pkg": "com.hihonor.hnpanpayservice",
-    "small_batch": true,
-    "uninstalls": 23,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "small_batch": false,
+    "uninstalls": 25,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36612,8 +36619,8 @@
    {
     "pkg": "com.hihonor.hnstartupguide",
     "small_batch": false,
-    "uninstalls": 17,
-    "updated_at": "2026-12-02T06:24:08.762909+00:00",
+    "uninstalls": 18,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36626,15 +36633,15 @@
    {
     "pkg": "com.hihonor.iconnect",
     "small_batch": false,
-    "uninstalls": 14,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.imedia.sws",
     "small_batch": false,
     "uninstalls": 13,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36668,8 +36675,8 @@
    {
     "pkg": "com.hihonor.lens",
     "small_batch": false,
-    "uninstalls": 20,
-    "updated_at": "2026-12-02T10:44:13.637752+00:00",
+    "uninstalls": 22,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36682,15 +36689,15 @@
    {
     "pkg": "com.hihonor.livewallpaper.paradise",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-11-22T04:17:17.856482+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.hihonor.magazine",
     "small_batch": true,
-    "uninstalls": 41,
-    "updated_at": "2026-12-02T09:57:39.890511+00:00",
+    "uninstalls": 43,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36703,8 +36710,8 @@
    {
     "pkg": "com.hihonor.magicavatar",
     "small_batch": true,
-    "uninstalls": 30,
-    "updated_at": "2026-12-02T09:57:39.890511+00:00",
+    "uninstalls": 32,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36731,8 +36738,8 @@
    {
     "pkg": "com.hihonor.magicvoice",
     "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-11-28T10:41:34.985796+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -36758,9 +36765,9 @@
    },
    {
     "pkg": "com.hihonor.mediamaterial",
-    "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-25T00:21:53.189026+00:00",
+    "small_batch": false,
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -36773,22 +36780,22 @@
    {
     "pkg": "com.hihonor.mmitest",
     "small_batch": false,
-    "uninstalls": 18,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.mocoolengine",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-11-30T09:04:51.552672+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.hihonor.motionservice",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-02T13:09:53.967587+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36809,7 +36816,7 @@
     "pkg": "com.hihonor.numberidentity",
     "small_batch": false,
     "uninstalls": 8,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36821,16 +36828,16 @@
    },
    {
     "pkg": "com.hihonor.parallelspace",
-    "small_batch": true,
-    "uninstalls": 14,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "small_batch": false,
+    "uninstalls": 16,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.pcassistant",
     "small_batch": false,
     "uninstalls": 21,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36864,43 +36871,43 @@
    {
     "pkg": "com.hihonor.printservice",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 12,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.privatespace",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 12,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.quickengine",
     "small_batch": true,
-    "uninstalls": 26,
-    "updated_at": "2026-12-02T10:44:13.637752+00:00",
+    "uninstalls": 28,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.quickgame",
     "small_batch": true,
-    "uninstalls": 43,
-    "updated_at": "2026-12-02T09:57:39.890511+00:00",
+    "uninstalls": 45,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.rcsserviceapplication",
     "small_batch": false,
-    "uninstalls": 8,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.recordassistant",
-    "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-11-29T05:39:46.78869+00:00",
+    "small_batch": false,
+    "uninstalls": 9,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36914,7 +36921,7 @@
     "pkg": "com.hihonor.regservice",
     "small_batch": false,
     "uninstalls": 19,
-    "updated_at": "2026-12-02T12:22:50.933409+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36927,23 +36934,23 @@
    {
     "pkg": "com.hihonor.remotepassword",
     "small_batch": true,
-    "uninstalls": 24,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 25,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.scenariomanager",
-    "small_batch": true,
-    "uninstalls": 16,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "small_batch": false,
+    "uninstalls": 17,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.sceneservice",
     "small_batch": false,
-    "uninstalls": 16,
-    "updated_at": "2026-12-02T06:44:01.766894+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 18,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.screenrecorder",
@@ -36955,16 +36962,16 @@
    {
     "pkg": "com.hihonor.search",
     "small_batch": true,
-    "uninstalls": 30,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 32,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.searchservice",
-    "small_batch": true,
-    "uninstalls": 26,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
-    "verdict": "BOOTLOOP"
+    "small_batch": false,
+    "uninstalls": 28,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.secime",
@@ -36976,8 +36983,8 @@
    {
     "pkg": "com.hihonor.securitypluginbase",
     "small_batch": false,
-    "uninstalls": 19,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36989,9 +36996,9 @@
    },
    {
     "pkg": "com.hihonor.smartiot",
-    "small_batch": true,
-    "uninstalls": 19,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "small_batch": false,
+    "uninstalls": 21,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -37012,7 +37019,7 @@
     "pkg": "com.hihonor.synergy",
     "small_batch": true,
     "uninstalls": 13,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37039,22 +37046,22 @@
    {
     "pkg": "com.hihonor.trustagent",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.trustcircle",
     "small_batch": false,
-    "uninstalls": 12,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.trustspace",
     "small_batch": true,
-    "uninstalls": 10,
-    "updated_at": "2026-12-01T11:36:46.413738+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37073,16 +37080,16 @@
    },
    {
     "pkg": "com.hihonor.virtualinput",
-    "small_batch": true,
-    "uninstalls": 14,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "small_batch": false,
+    "uninstalls": 16,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.visionengine",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -37095,8 +37102,8 @@
    {
     "pkg": "com.hihonor.voiceengine",
     "small_batch": false,
-    "uninstalls": 14,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37129,23 +37136,23 @@
    },
    {
     "pkg": "com.honor.aimm",
-    "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-22T04:17:17.856482+00:00",
+    "small_batch": false,
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.honor.browser",
     "small_batch": true,
-    "uninstalls": 9,
-    "updated_at": "2026-11-30T10:13:21.046065+00:00",
-    "verdict": "BREAKS"
+    "uninstalls": 11,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.honor.datapulse",
-    "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-27T04:55:23.025464+00:00",
+    "small_batch": false,
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -37319,29 +37326,29 @@
    {
     "pkg": "com.microsoft.deviceintegrationservice",
     "small_batch": false,
-    "uninstalls": 18,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.microsoftsdk.crossdeviceservicebroker",
     "small_batch": false,
-    "uninstalls": 25,
-    "updated_at": "2026-12-02T09:52:09.508275+00:00",
+    "uninstalls": 26,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.newcall",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
-    "verdict": "SAFE"
+    "uninstalls": 7,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.qti.qcc",
     "small_batch": true,
-    "uninstalls": 15,
-    "updated_at": "2026-12-01T16:42:52.357772+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37374,9 +37381,9 @@
    },
    {
     "pkg": "com.unionpay.tsmservice",
-    "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-02T09:52:09.508275+00:00",
+    "small_batch": true,
+    "uninstalls": 6,
+    "updated_at": "2026-12-02T12:50:42.384519+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39253,15 +39260,15 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": false,
-    "uninstalls": 22,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.apps.tag",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-11-30T10:17:37.094967+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -39302,16 +39309,16 @@
    {
     "pkg": "com.android.cellbroadcastreceiver.module",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.cellbroadcastservice",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.android.companiondevicemanager",
@@ -39337,9 +39344,9 @@
    {
     "pkg": "com.android.cts.priv.ctsshim",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.android.DeviceAsWebcam",
@@ -39358,22 +39365,22 @@
    {
     "pkg": "com.android.dreams.phototable",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 11,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.dynsystem",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.android.emergency",
     "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-11-30T10:25:52.568741+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -39387,7 +39394,7 @@
     "pkg": "com.android.federatedcompute.services",
     "small_batch": true,
     "uninstalls": 19,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39399,9 +39406,9 @@
    },
    {
     "pkg": "com.android.healthconnect.controller",
-    "small_batch": true,
-    "uninstalls": 16,
-    "updated_at": "2026-12-02T01:30:32.217824+00:00",
+    "small_batch": false,
+    "uninstalls": 18,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39421,8 +39428,8 @@
    {
     "pkg": "com.android.internal.systemui.navbar.threebutton",
     "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39435,36 +39442,43 @@
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": false,
-    "uninstalls": 20,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 21,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
+   },
+   {
+    "pkg": "com.android.mms.service",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-02T13:00:36.136464+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": false,
-    "uninstalls": 21,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 22,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.printservice.recommendation",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-02T00:07:18.152387+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.printspooler",
     "small_batch": false,
-    "uninstalls": 8,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.android.providers.calendar",
-    "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-11-21T03:16:29.052121+00:00",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -39484,15 +39498,15 @@
    {
     "pkg": "com.android.providers.downloads.ui",
     "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-11-30T10:17:37.094967+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "SAFE"
    },
    {
     "pkg": "com.android.providers.partnerbookmarks",
     "small_batch": false,
-    "uninstalls": 15,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39512,8 +39526,8 @@
    {
     "pkg": "com.android.settings.intelligence",
     "small_batch": false,
-    "uninstalls": 8,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39526,8 +39540,8 @@
    {
     "pkg": "com.android.stk",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39540,43 +39554,43 @@
    {
     "pkg": "com.android.virtualization.terminal",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.android.wallpaper.livepicker",
-    "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-30T10:17:37.094967+00:00",
+    "small_batch": false,
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.wallpaperbackup",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-30T10:17:37.094967+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-02T12:59:35.727446+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.wallpapercropper",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-30T10:17:37.094967+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-02T12:59:35.727446+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.baidu.input_hihonor",
     "small_batch": true,
-    "uninstalls": 16,
-    "updated_at": "2026-12-02T09:53:03.463844+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.baidu.swan",
     "small_batch": true,
-    "uninstalls": 18,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39596,9 +39610,9 @@
    {
     "pkg": "com.google.android.configupdater",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.google.android.gms",
@@ -39610,16 +39624,16 @@
    {
     "pkg": "com.google.android.gms.location.history",
     "small_batch": true,
-    "uninstalls": 21,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 22,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.google.android.gms.policy_sidecar_aps",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-11-30T10:17:37.094967+00:00",
-    "verdict": "SAFE"
+    "uninstalls": 7,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.google.android.marvin.talkback",
@@ -39631,15 +39645,15 @@
    {
     "pkg": "com.google.android.printservice.recommendation",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.google.android.projection.gearhead",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "SAFE"
    },
    {
@@ -39652,8 +39666,8 @@
    {
     "pkg": "com.hihonor.aipluginengine",
     "small_batch": false,
-    "uninstalls": 18,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39666,22 +39680,22 @@
    {
     "pkg": "com.hihonor.android.airsharing",
     "small_batch": false,
-    "uninstalls": 8,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.android.AutoRegSms",
     "small_batch": false,
-    "uninstalls": 18,
-    "updated_at": "2026-12-02T09:46:46.512869+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.android.chr",
     "small_batch": true,
     "uninstalls": 11,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39694,22 +39708,22 @@
    {
     "pkg": "com.hihonor.android.FloatTasks",
     "small_batch": false,
-    "uninstalls": 22,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.android.instantonline",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "SAFE"
    },
    {
     "pkg": "com.hihonor.android.instantshare",
     "small_batch": false,
     "uninstalls": 10,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39722,8 +39736,8 @@
    {
     "pkg": "com.hihonor.android.projectmenu",
     "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39750,57 +39764,57 @@
    {
     "pkg": "com.hihonor.android.UEInfoCheck",
     "small_batch": false,
-    "uninstalls": 19,
-    "updated_at": "2026-12-02T09:46:46.512869+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.android.wfdft",
     "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-12-02T06:55:43.832605+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.hihonor.aod",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.appmarket",
     "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-12-02T09:41:28.349432+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.assetsync",
     "small_batch": false,
     "uninstalls": 14,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.assetsyncservice",
     "small_batch": false,
     "uninstalls": 14,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.assistant",
     "small_batch": false,
     "uninstalls": 13,
-    "updated_at": "2026-12-02T10:44:13.637752+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.audioaccessorymanager",
     "small_batch": false,
-    "uninstalls": 8,
-    "updated_at": "2026-11-30T08:53:49.489543+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39821,7 +39835,7 @@
     "pkg": "com.hihonor.awareness",
     "small_batch": false,
     "uninstalls": 19,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39834,15 +39848,15 @@
    {
     "pkg": "com.hihonor.behaviorauth",
     "small_batch": false,
-    "uninstalls": 16,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.bluetooth",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39855,8 +39869,8 @@
    {
     "pkg": "com.hihonor.browserhomepage",
     "small_batch": true,
-    "uninstalls": 22,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39904,8 +39918,8 @@
    {
     "pkg": "com.hihonor.collectcenter",
     "small_batch": false,
-    "uninstalls": 20,
-    "updated_at": "2026-12-02T10:44:13.637752+00:00",
+    "uninstalls": 22,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39939,8 +39953,8 @@
    {
     "pkg": "com.hihonor.controlcenter",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39953,8 +39967,8 @@
    {
     "pkg": "com.hihonor.crossdeviceserviceshare",
     "small_batch": false,
-    "uninstalls": 8,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39974,9 +39988,9 @@
    {
     "pkg": "com.hihonor.detectrepair",
     "small_batch": false,
-    "uninstalls": 23,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 24,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.deviceauth",
@@ -40030,15 +40044,15 @@
    {
     "pkg": "com.hihonor.eyesense",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-02T10:43:29.473158+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.featurelayer.sharedfeature.stylus",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40058,16 +40072,16 @@
    {
     "pkg": "com.hihonor.fileservice",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-02T06:49:41.46417+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.fitness.healthservice",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-11-22T04:17:17.856482+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.game.kitserver",
@@ -40080,7 +40094,7 @@
     "pkg": "com.hihonor.gameassistant",
     "small_batch": true,
     "uninstalls": 19,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40100,16 +40114,16 @@
    {
     "pkg": "com.hihonor.geekcenter",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-22T04:17:17.856482+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.hihonor.globalwrite",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-02T10:44:13.637752+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 11,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.gtxdrivers",
@@ -40121,8 +40135,8 @@
    {
     "pkg": "com.hihonor.handoff",
     "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40142,8 +40156,8 @@
    {
     "pkg": "com.hihonor.hiview",
     "small_batch": true,
-    "uninstalls": 27,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 28,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40170,8 +40184,8 @@
    {
     "pkg": "com.hihonor.hncloud",
     "small_batch": false,
-    "uninstalls": 12,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40184,8 +40198,8 @@
    {
     "pkg": "com.hihonor.hnmagicportal",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-02T10:44:13.637752+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40205,8 +40219,8 @@
    {
     "pkg": "com.hihonor.hnoffice",
     "small_batch": true,
-    "uninstalls": 9,
-    "updated_at": "2026-12-02T06:49:41.46417+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40219,8 +40233,8 @@
    {
     "pkg": "com.hihonor.hnpanpayservice",
     "small_batch": false,
-    "uninstalls": 21,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40233,8 +40247,8 @@
    {
     "pkg": "com.hihonor.hnstartupguide",
     "small_batch": false,
-    "uninstalls": 16,
-    "updated_at": "2026-12-02T06:24:08.762909+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40247,15 +40261,15 @@
    {
     "pkg": "com.hihonor.iconnect",
     "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.imedia.sws",
     "small_batch": false,
     "uninstalls": 12,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40289,22 +40303,22 @@
    {
     "pkg": "com.hihonor.lens",
     "small_batch": false,
-    "uninstalls": 17,
-    "updated_at": "2026-12-02T10:44:13.637752+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.livewallpaper.paradise",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-11-22T04:17:17.856482+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.hihonor.magazine",
     "small_batch": true,
-    "uninstalls": 34,
-    "updated_at": "2026-12-02T09:57:39.890511+00:00",
+    "uninstalls": 36,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40317,8 +40331,8 @@
    {
     "pkg": "com.hihonor.magicavatar",
     "small_batch": true,
-    "uninstalls": 27,
-    "updated_at": "2026-12-02T09:57:39.890511+00:00",
+    "uninstalls": 29,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40345,9 +40359,9 @@
    {
     "pkg": "com.hihonor.magicvoice",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-11-28T10:41:34.985796+00:00",
-    "verdict": "BREAKS"
+    "uninstalls": 11,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.hihonor.maplib",
@@ -40373,8 +40387,8 @@
    {
     "pkg": "com.hihonor.mediamaterial",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-24T15:16:39.522833+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -40387,22 +40401,22 @@
    {
     "pkg": "com.hihonor.mmitest",
     "small_batch": false,
-    "uninstalls": 17,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 18,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.mocoolengine",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-11-30T09:04:51.552672+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.hihonor.motionservice",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-02T13:09:53.967587+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40423,7 +40437,7 @@
     "pkg": "com.hihonor.numberidentity",
     "small_batch": false,
     "uninstalls": 8,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40436,15 +40450,15 @@
    {
     "pkg": "com.hihonor.parallelspace",
     "small_batch": false,
-    "uninstalls": 11,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.pcassistant",
     "small_batch": false,
     "uninstalls": 19,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40471,43 +40485,43 @@
    {
     "pkg": "com.hihonor.printservice",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 12,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.privatespace",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 12,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.quickengine",
-    "small_batch": true,
-    "uninstalls": 18,
-    "updated_at": "2026-12-02T10:44:13.637752+00:00",
+    "small_batch": false,
+    "uninstalls": 20,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.quickgame",
     "small_batch": true,
-    "uninstalls": 33,
-    "updated_at": "2026-12-02T09:57:39.890511+00:00",
+    "uninstalls": 35,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.rcsserviceapplication",
     "small_batch": false,
-    "uninstalls": 8,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.recordassistant",
-    "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-11-29T05:39:46.78869+00:00",
+    "small_batch": false,
+    "uninstalls": 9,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40521,7 +40535,7 @@
     "pkg": "com.hihonor.regservice",
     "small_batch": false,
     "uninstalls": 17,
-    "updated_at": "2026-12-02T12:22:50.933409+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -40534,22 +40548,22 @@
    {
     "pkg": "com.hihonor.remotepassword",
     "small_batch": false,
-    "uninstalls": 21,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 22,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.scenariomanager",
-    "small_batch": true,
-    "uninstalls": 16,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "small_batch": false,
+    "uninstalls": 17,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.sceneservice",
     "small_batch": false,
-    "uninstalls": 14,
-    "updated_at": "2026-12-02T06:44:01.766894+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40561,16 +40575,16 @@
    },
    {
     "pkg": "com.hihonor.search",
-    "small_batch": true,
-    "uninstalls": 24,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "small_batch": false,
+    "uninstalls": 26,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.searchservice",
     "small_batch": false,
-    "uninstalls": 22,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40583,8 +40597,8 @@
    {
     "pkg": "com.hihonor.securitypluginbase",
     "small_batch": false,
-    "uninstalls": 19,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40596,9 +40610,9 @@
    },
    {
     "pkg": "com.hihonor.smartiot",
-    "small_batch": true,
-    "uninstalls": 17,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "small_batch": false,
+    "uninstalls": 19,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40619,7 +40633,7 @@
     "pkg": "com.hihonor.synergy",
     "small_batch": true,
     "uninstalls": 12,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T12:48:41.68759+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40639,22 +40653,22 @@
    {
     "pkg": "com.hihonor.trustagent",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.trustcircle",
     "small_batch": false,
-    "uninstalls": 12,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.trustspace",
     "small_batch": true,
-    "uninstalls": 9,
-    "updated_at": "2026-12-01T11:36:46.413738+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40667,15 +40681,15 @@
    {
     "pkg": "com.hihonor.virtualinput",
     "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.visionengine",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -40688,9 +40702,9 @@
    {
     "pkg": "com.hihonor.voiceengine",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-01T11:08:32.983141+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 12,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.hihonor.wallet",
@@ -40722,23 +40736,23 @@
    },
    {
     "pkg": "com.honor.aimm",
-    "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-22T04:17:17.856482+00:00",
+    "small_batch": false,
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.honor.browser",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-11-30T10:13:21.046065+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.honor.datapulse",
-    "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-27T04:55:23.025464+00:00",
+    "small_batch": false,
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T12:56:58.383+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -40891,29 +40905,29 @@
    {
     "pkg": "com.microsoft.deviceintegrationservice",
     "small_batch": false,
-    "uninstalls": 18,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.microsoftsdk.crossdeviceservicebroker",
     "small_batch": false,
-    "uninstalls": 22,
-    "updated_at": "2026-12-02T09:52:09.508275+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.newcall",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-11-27T04:58:21.875249+00:00",
-    "verdict": "SAFE"
+    "uninstalls": 7,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.qti.qcc",
     "small_batch": false,
-    "uninstalls": 12,
-    "updated_at": "2026-12-01T16:42:52.357772+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-02T12:57:36.478859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40947,9 +40961,9 @@
    {
     "pkg": "com.unionpay.tsmservice",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-02T09:52:09.508275+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T12:50:42.384519+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "org.codeaurora.ims",
@@ -41065,8 +41079,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": false,
-    "uninstalls": 28,
-    "updated_at": "2026-12-02T08:09:44.183774+00:00",
+    "uninstalls": 30,
+    "updated_at": "2026-12-02T12:47:00.10054+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41521,7 +41535,7 @@
     "pkg": "com.android.packageinstaller",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-01T14:27:23.143238+00:00",
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -41625,8 +41639,8 @@
    {
     "pkg": "com.android.quicksearchbox",
     "small_batch": true,
-    "uninstalls": 43,
-    "updated_at": "2026-12-02T03:50:22.012312+00:00",
+    "uninstalls": 45,
+    "updated_at": "2026-12-02T12:47:00.10054+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -41947,8 +41961,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 47,
-    "updated_at": "2026-12-02T12:26:19.649014+00:00",
+    "uninstalls": 48,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -42101,8 +42115,8 @@
    {
     "pkg": "com.bsp.catchlog",
     "small_batch": false,
-    "uninstalls": 36,
-    "updated_at": "2026-12-02T04:02:36.38261+00:00",
+    "uninstalls": 37,
+    "updated_at": "2026-12-02T12:48:19.558046+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -42885,15 +42899,15 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 37,
-    "updated_at": "2026-12-02T05:24:21.94868+00:00",
+    "uninstalls": 38,
+    "updated_at": "2026-12-02T13:01:34.287533+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.miui.analytics",
     "small_batch": false,
-    "uninstalls": 48,
-    "updated_at": "2026-12-02T11:11:31.774929+00:00",
+    "uninstalls": 49,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -42927,8 +42941,8 @@
    {
     "pkg": "com.miui.bugreport",
     "small_batch": false,
-    "uninstalls": 44,
-    "updated_at": "2026-12-02T05:24:21.94868+00:00",
+    "uninstalls": 45,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -42948,8 +42962,8 @@
    {
     "pkg": "com.miui.cit",
     "small_batch": false,
-    "uninstalls": 26,
-    "updated_at": "2026-12-02T04:02:36.38261+00:00",
+    "uninstalls": 27,
+    "updated_at": "2026-12-02T12:48:19.558046+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -42990,8 +43004,8 @@
    {
     "pkg": "com.miui.cloudservice.sysbase",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-23T15:03:36.407595+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T12:48:19.558046+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43046,8 +43060,8 @@
    {
     "pkg": "com.miui.extraphoto",
     "small_batch": false,
-    "uninstalls": 29,
-    "updated_at": "2026-12-02T04:02:36.38261+00:00",
+    "uninstalls": 30,
+    "updated_at": "2026-12-02T12:48:19.558046+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -43109,8 +43123,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 50,
-    "updated_at": "2026-12-02T12:26:41.899297+00:00",
+    "uninstalls": 51,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -43291,8 +43305,8 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": false,
-    "uninstalls": 29,
-    "updated_at": "2026-12-01T22:35:39.929087+00:00",
+    "uninstalls": 30,
+    "updated_at": "2026-12-02T12:54:08.42973+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -43319,8 +43333,8 @@
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": true,
-    "uninstalls": 29,
-    "updated_at": "2026-12-02T05:46:48.06831+00:00",
+    "uninstalls": 31,
+    "updated_at": "2026-12-02T12:49:02.016136+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -43417,8 +43431,8 @@
    {
     "pkg": "com.miui.voicetrigger",
     "small_batch": true,
-    "uninstalls": 34,
-    "updated_at": "2026-12-01T22:35:39.929087+00:00",
+    "uninstalls": 35,
+    "updated_at": "2026-12-02T12:54:08.42973+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -43466,8 +43480,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 57,
-    "updated_at": "2026-12-02T12:14:26.664083+00:00",
+    "uninstalls": 58,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -44047,8 +44061,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 25,
-    "updated_at": "2026-12-02T10:27:04.919934+00:00",
+    "uninstalls": 26,
+    "updated_at": "2026-12-02T12:44:45.032658+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -44117,8 +44131,8 @@
    {
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
-    "uninstalls": 38,
-    "updated_at": "2026-12-01T22:35:39.929087+00:00",
+    "uninstalls": 39,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -44215,8 +44229,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
-    "uninstalls": 60,
-    "updated_at": "2026-12-02T10:41:14.959218+00:00",
+    "uninstalls": 61,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -44243,8 +44257,8 @@
    {
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
-    "uninstalls": 48,
-    "updated_at": "2026-12-01T14:50:33.462932+00:00",
+    "uninstalls": 49,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -44341,8 +44355,8 @@
    {
     "pkg": "com.xiaomi.payment",
     "small_batch": false,
-    "uninstalls": 63,
-    "updated_at": "2026-12-02T12:26:41.899297+00:00",
+    "uninstalls": 64,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -46870,8 +46884,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-02T05:24:21.94868+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T12:47:00.10054+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -46891,8 +46905,8 @@
    {
     "pkg": "com.android.quicksearchbox",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-01T12:04:52.096199+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-02T12:47:00.10054+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -46913,7 +46927,7 @@
     "pkg": "com.android.traceur",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T12:26:19.649014+00:00",
+    "updated_at": "2026-12-02T12:38:28.999012+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -46954,9 +46968,9 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-02T05:24:21.94868+00:00",
-    "verdict": "SAFE"
+    "uninstalls": 7,
+    "updated_at": "2026-12-02T13:01:34.287533+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.miui.analytics",
@@ -46997,7 +47011,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 7,
-    "updated_at": "2026-12-02T12:26:41.899297+00:00",
+    "updated_at": "2026-12-02T12:38:28.999012+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -47045,15 +47059,15 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-11-29T04:14:33.345033+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-02T12:54:08.42973+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-02T05:46:48.06831+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-02T12:49:02.016136+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -47080,8 +47094,8 @@
    {
     "pkg": "com.miui.voicetrigger",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-28T11:48:30.369725+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T12:54:08.42973+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -47095,15 +47109,15 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T12:14:26.664083+00:00",
+    "updated_at": "2026-12-02T12:38:28.999012+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-11-28T11:44:40.019585+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T12:44:45.032658+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.ab",
@@ -47172,8 +47186,8 @@
     "pkg": "com.xiaomi.payment",
     "small_batch": true,
     "uninstalls": 7,
-    "updated_at": "2026-12-02T12:26:41.899297+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-02T12:38:28.999012+00:00",
+    "verdict": "SAFE"
    }
   ]
  },
@@ -48323,9 +48337,9 @@
    },
    {
     "pkg": "com.android.browser",
-    "small_batch": false,
-    "uninstalls": 15,
-    "updated_at": "2026-12-02T08:09:44.183774+00:00",
+    "small_batch": true,
+    "uninstalls": 16,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -48745,7 +48759,7 @@
     "pkg": "com.android.packageinstaller",
     "small_batch": true,
     "uninstalls": 0,
-    "updated_at": "2026-12-01T14:27:23.143238+00:00",
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -48849,8 +48863,8 @@
    {
     "pkg": "com.android.quicksearchbox",
     "small_batch": true,
-    "uninstalls": 26,
-    "updated_at": "2026-12-01T22:35:39.929087+00:00",
+    "uninstalls": 27,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -48996,8 +49010,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 28,
-    "updated_at": "2026-12-01T10:32:26.201408+00:00",
+    "uninstalls": 29,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -49066,8 +49080,8 @@
    {
     "pkg": "com.bsp.catchlog",
     "small_batch": false,
-    "uninstalls": 28,
-    "updated_at": "2026-12-01T10:39:16.781151+00:00",
+    "uninstalls": 29,
+    "updated_at": "2026-12-02T12:48:19.558046+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -49423,8 +49437,8 @@
    {
     "pkg": "com.miui.analytics",
     "small_batch": false,
-    "uninstalls": 33,
-    "updated_at": "2026-12-02T11:11:31.774929+00:00",
+    "uninstalls": 34,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -49458,8 +49472,8 @@
    {
     "pkg": "com.miui.bugreport",
     "small_batch": false,
-    "uninstalls": 26,
-    "updated_at": "2026-12-01T22:35:39.929087+00:00",
+    "uninstalls": 27,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -49479,8 +49493,8 @@
    {
     "pkg": "com.miui.cit",
     "small_batch": false,
-    "uninstalls": 19,
-    "updated_at": "2026-12-01T10:39:16.781151+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-02T12:48:19.558046+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -49507,8 +49521,8 @@
    {
     "pkg": "com.miui.cloudservice.sysbase",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-11-23T15:03:36.407595+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-02T12:48:19.558046+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -49563,8 +49577,8 @@
    {
     "pkg": "com.miui.extraphoto",
     "small_batch": false,
-    "uninstalls": 20,
-    "updated_at": "2026-12-01T22:35:39.929087+00:00",
+    "uninstalls": 21,
+    "updated_at": "2026-12-02T12:48:19.558046+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -49612,8 +49626,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 26,
-    "updated_at": "2026-12-02T10:40:36.307423+00:00",
+    "uninstalls": 27,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -49780,8 +49794,8 @@
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": true,
-    "uninstalls": 12,
-    "updated_at": "2026-12-01T22:35:39.929087+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -49913,8 +49927,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 35,
-    "updated_at": "2026-12-01T07:54:45.242776+00:00",
+    "uninstalls": 36,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -50228,8 +50242,8 @@
    {
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
-    "uninstalls": 23,
-    "updated_at": "2026-12-01T22:35:39.929087+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -50312,8 +50326,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
-    "uninstalls": 37,
-    "updated_at": "2026-12-02T10:41:14.959218+00:00",
+    "uninstalls": 38,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -50340,8 +50354,8 @@
    {
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
-    "uninstalls": 36,
-    "updated_at": "2026-12-01T14:50:33.462932+00:00",
+    "uninstalls": 37,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -50431,8 +50445,8 @@
    {
     "pkg": "com.xiaomi.payment",
     "small_batch": false,
-    "uninstalls": 35,
-    "updated_at": "2026-12-01T22:35:39.929087+00:00",
+    "uninstalls": 36,
+    "updated_at": "2026-12-02T12:43:56.156476+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -50578,7 +50592,7 @@
     "pkg": "com.android.bookmarkprovider",
     "small_batch": false,
     "uninstalls": 8,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -51446,7 +51460,7 @@
     "pkg": "com.google.ar.core",
     "small_batch": false,
     "uninstalls": 16,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -51509,7 +51523,7 @@
     "pkg": "com.microsoft.appmanager",
     "small_batch": false,
     "uninstalls": 11,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -51523,7 +51537,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 29,
-    "updated_at": "2026-12-02T11:09:57.350648+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -51614,7 +51628,7 @@
     "pkg": "com.samsung.accessory.budsunitemgr",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -51663,7 +51677,7 @@
     "pkg": "com.samsung.android.app.camera.sticker.facearavatar.preload",
     "small_batch": false,
     "uninstalls": 18,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -51698,7 +51712,7 @@
     "pkg": "com.samsung.android.app.interpreter",
     "small_batch": false,
     "uninstalls": 8,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -51719,7 +51733,7 @@
     "pkg": "com.samsung.android.app.parentalcare",
     "small_batch": false,
     "uninstalls": 13,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -51754,14 +51768,14 @@
     "pkg": "com.samsung.android.app.sharelive",
     "small_batch": false,
     "uninstalls": 9,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.app.sketchbook",
     "small_batch": false,
     "uninstalls": 9,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -51838,14 +51852,14 @@
     "pkg": "com.samsung.android.aremoji",
     "small_batch": false,
     "uninstalls": 16,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.aremojieditor",
     "small_batch": false,
     "uninstalls": 14,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -51873,7 +51887,7 @@
     "pkg": "com.samsung.android.aware.service",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -51901,7 +51915,7 @@
     "pkg": "com.samsung.android.bixby.agent",
     "small_batch": false,
     "uninstalls": 13,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -51915,14 +51929,14 @@
     "pkg": "com.samsung.android.bixbyhelper",
     "small_batch": false,
     "uninstalls": 12,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.bixbytouch",
     "small_batch": false,
     "uninstalls": 9,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -51978,14 +51992,14 @@
     "pkg": "com.samsung.android.carlink",
     "small_batch": false,
     "uninstalls": 13,
-    "updated_at": "2026-12-02T11:48:46.034994+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.samsung.android.chnfileshare.kit",
     "small_batch": false,
     "uninstalls": 6,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -52118,7 +52132,7 @@
     "pkg": "com.samsung.android.game.gametools",
     "small_batch": false,
     "uninstalls": 9,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -52160,7 +52174,7 @@
     "pkg": "com.samsung.android.highqualityrecordingkit",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -52230,7 +52244,7 @@
     "pkg": "com.samsung.android.kidsinstaller",
     "small_batch": false,
     "uninstalls": 14,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -52377,14 +52391,14 @@
     "pkg": "com.samsung.android.mdx",
     "small_batch": false,
     "uninstalls": 13,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.mdx.kit",
     "small_batch": false,
     "uninstalls": 9,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -52405,7 +52419,7 @@
     "pkg": "com.samsung.android.minormode",
     "small_batch": false,
     "uninstalls": 11,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -52440,7 +52454,7 @@
     "pkg": "com.samsung.android.net.wifi.wifiguider",
     "small_batch": false,
     "uninstalls": 6,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -52475,7 +52489,7 @@
     "pkg": "com.samsung.android.onetouch",
     "small_batch": false,
     "uninstalls": 6,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -52531,7 +52545,7 @@
     "pkg": "com.samsung.android.rubin.app",
     "small_batch": false,
     "uninstalls": 11,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -52643,7 +52657,7 @@
     "pkg": "com.samsung.android.service.stplatform",
     "small_batch": false,
     "uninstalls": 14,
-    "updated_at": "2026-12-02T11:48:46.034994+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -52713,14 +52727,14 @@
     "pkg": "com.samsung.android.smartcopywriting",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.smartmeeting",
     "small_batch": false,
     "uninstalls": 8,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -52755,7 +52769,7 @@
     "pkg": "com.samsung.android.softsim",
     "small_batch": false,
     "uninstalls": 14,
-    "updated_at": "2026-12-02T11:48:46.034994+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -52783,7 +52797,7 @@
     "pkg": "com.samsung.android.stickercenter",
     "small_batch": false,
     "uninstalls": 10,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -52881,7 +52895,7 @@
     "pkg": "com.samsung.android.vtcamerasettings",
     "small_batch": false,
     "uninstalls": 12,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -53021,7 +53035,7 @@
     "pkg": "com.samsung.hongbaoassistant",
     "small_batch": true,
     "uninstalls": 12,
-    "updated_at": "2026-12-02T11:48:46.034994+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -53525,7 +53539,7 @@
     "pkg": "com.sec.android.yellowpage",
     "small_batch": false,
     "uninstalls": 12,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -55956,7 +55970,7 @@
     "pkg": "com.android.bookmarkprovider",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56271,7 +56285,7 @@
     "pkg": "com.google.ar.core",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -56299,7 +56313,7 @@
     "pkg": "com.microsoft.appmanager",
     "small_batch": false,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56313,7 +56327,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 19,
-    "updated_at": "2026-12-02T11:09:57.350648+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -56355,7 +56369,7 @@
     "pkg": "com.samsung.accessory.budsunitemgr",
     "small_batch": false,
     "uninstalls": 2,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56383,7 +56397,7 @@
     "pkg": "com.samsung.android.app.camera.sticker.facearavatar.preload",
     "small_batch": true,
     "uninstalls": 8,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -56404,14 +56418,14 @@
     "pkg": "com.samsung.android.app.interpreter",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.app.parentalcare",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -56425,14 +56439,14 @@
     "pkg": "com.samsung.android.app.sharelive",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.app.sketchbook",
     "small_batch": false,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56467,21 +56481,21 @@
     "pkg": "com.samsung.android.aremoji",
     "small_batch": true,
     "uninstalls": 7,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.aremojieditor",
     "small_batch": true,
     "uninstalls": 7,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.aware.service",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56502,7 +56516,7 @@
     "pkg": "com.samsung.android.bixby.agent",
     "small_batch": false,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56516,14 +56530,14 @@
     "pkg": "com.samsung.android.bixbyhelper",
     "small_batch": false,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.bixbytouch",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56558,14 +56572,14 @@
     "pkg": "com.samsung.android.carlink",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-02T11:48:46.034994+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.chnfileshare.kit",
     "small_batch": false,
     "uninstalls": 2,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56628,7 +56642,7 @@
     "pkg": "com.samsung.android.game.gametools",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56663,7 +56677,7 @@
     "pkg": "com.samsung.android.highqualityrecordingkit",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56705,7 +56719,7 @@
     "pkg": "com.samsung.android.kidsinstaller",
     "small_batch": false,
     "uninstalls": 5,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -56789,14 +56803,14 @@
     "pkg": "com.samsung.android.mdx",
     "small_batch": false,
     "uninstalls": 5,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.mdx.kit",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56810,7 +56824,7 @@
     "pkg": "com.samsung.android.minormode",
     "small_batch": false,
     "uninstalls": 6,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -56845,14 +56859,14 @@
     "pkg": "com.samsung.android.net.wifi.wifiguider",
     "small_batch": false,
     "uninstalls": 2,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.onetouch",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56880,7 +56894,7 @@
     "pkg": "com.samsung.android.rubin.app",
     "small_batch": false,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56964,7 +56978,7 @@
     "pkg": "com.samsung.android.service.stplatform",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-02T11:48:46.034994+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -56999,14 +57013,14 @@
     "pkg": "com.samsung.android.smartcopywriting",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.smartmeeting",
     "small_batch": false,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -57034,7 +57048,7 @@
     "pkg": "com.samsung.android.softsim",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-02T11:48:46.034994+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -57048,7 +57062,7 @@
     "pkg": "com.samsung.android.stickercenter",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -57090,7 +57104,7 @@
     "pkg": "com.samsung.android.vtcamerasettings",
     "small_batch": false,
     "uninstalls": 5,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -57146,7 +57160,7 @@
     "pkg": "com.samsung.hongbaoassistant",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-02T11:48:46.034994+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -57335,7 +57349,7 @@
     "pkg": "com.sec.android.yellowpage",
     "small_batch": false,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T11:04:45.714657+00:00",
+    "updated_at": "2026-12-02T13:04:14.42711+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -63527,9 +63541,9 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-11-29T16:06:26.864815+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T12:49:57.659544+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.android.externalstorage",
@@ -67932,6 +67946,13 @@
     "small_batch": true,
     "uninstalls": 0,
     "updated_at": "2026-11-21T05:20:36.887127+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.xtc.dailyattendance",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-02T12:48:52.683386+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -73705,6 +73726,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.android.emergency",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-02T12:49:57.659544+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.android.onetimeinitializer",
     "small_batch": false,
     "uninstalls": 1,
@@ -73870,6 +73898,13 @@
     "small_batch": false,
     "uninstalls": 1,
     "updated_at": "2026-11-27T05:14:46.147176+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.xtc.dailyattendance",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-02T12:48:52.683386+00:00",
     "verdict": "INSUFFICIENT"
    }
   ]
