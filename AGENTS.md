@@ -69,7 +69,7 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 | `group-release-notice.yml` 📣 Group release notice | 仅 `workflow_call`（**只被 `pages.yml` 调**） | 下载页部署完成后用 `sender='ai'`（群聊AI）在内测灰度群插一条公告：版本、提交、本次更新、下载页、APK 直链、校验和；同时推 `last_message_at` | — |
 | `bug-inbox.yml` 🐞 Bug inbox | `workflow_dispatch`（`conversation_id` / `limit` / `since_id`） | 读 Bug 反馈群的消息（JSON 打日志 + run summary），供 AI 整理问题；见第 13 节 | — |
 | `bootstrap-bug-group.yml` 🐞 | `workflow_dispatch` | 一次性/幂等：建「UniCanta Bug 反馈」群并生成邀请码（已跑过，重复跑只会把群号与邀请码再打一遍） | — |
-| `db-backup.yml` 🗃️ Community DB backup | 每小时 17 分（UTC，兜底）+ `workflow_dispatch`；真实节奏由外部 cron 打 dispatch（当前配置见 `ops/cron-job-org-db-backup.json`：**每天 05:00 Asia/Shanghai**） | 把**用户贡献的社区内容**导出成 JSON 提交进仓库、给客户端发一份快照，**并镜像到图床**；**内容没变不提交、不镜像**；见**第 16 节** | `db-backup`（14 天）+ 仓库里的 `ops/db-backup/`、`site/db/*.json` + 图床 `unicanta/db/` |
+| `db-backup.yml` 🗃️ Community DB backup | 每小时 17 分（UTC，兜底）+ `workflow_dispatch`；真实节奏由外部 cron 打 dispatch（2026-12-02 实测 `gh run list`：**每 2 分钟一次**，`ops/cron-job-org-db-backup.json` 里那份“每天 05:00”已过期） | 把**用户贡献的社区内容**导出成 JSON 提交进仓库、给客户端发一份快照，**并镜像到图床**；**内容没变不提交、不镜像**；见**第 16 节** | `db-backup`（14 天）+ 仓库里的 `ops/db-backup/`、`site/db/*.json` + 图床 `unicanta/db/` |
 | `airport-catalog-sync.yml` ✈️ Airport catalog sync | 每天 UTC 03:23（北京 11:23）+ `workflow_dispatch` | 抓机场价目目录写 `site/airports/catalog.json`，**内容变了才提交**，但**每天都传一次图床**；客户端读序见 16.5 | — |
 | `crowdin_escapes.yml` 🧹 | `push` 到 `l10n_master` | 清 Crowdin 转义后自动提交推送 | — |
 
@@ -756,13 +756,12 @@ body `{"ref":"master"}`，成功返回 204）。它**不解决根因**。
 **调度（多久同步一次，以文件为准）**：
 
 - 仓库自带 `schedule: - cron: "17 * * * *"`（每小时 17 分，UTC）只作**兜底**——GitHub 的 schedule 会静默丢触发。
-- **真实节奏由外部 cron 打 dispatch**，配置记在 `ops/cron-job-org-db-backup.json`：现在是
-  **每天 1 次，05:00 Asia/Shanghai**（`hours:[5]`、`minutes:[0]`、`mdays/wdays = -1`），
-  `POST /repos/303562915/unicanta/actions/workflows/db-backup.yml/dispatches` + body `{"ref":"master"}`
-  （204 = 已接受）。想调频率就改那个文件里的 `hours` / `minutes` 数组，再同步到 cron-job.org 面板。
-- 所以**正常情况一天最多同步一次**（05:00），其余时间靠 GitHub 自己那趟每小时兜底（可能被丢）。
-  第一次提交、或数据在两次之间变了但没排到，都靠这两条里的任意一条补上。
-- 外面笔记里写过的「5 分钟一次」「15 分钟一次」都是历史值，**以 `ops/cron-job-org-db-backup.json` 为准**，别照抄。
+- **真实节奏由外部 cron 打 dispatch**，但**仓库里那份 `ops/cron-job-org-db-backup.json` 已经过期**
+  （它写的是每天 05:00，线上早就不是这个频率了）。**以 Actions 的实跑记录为准**：
+  `gh run list --workflow db-backup.yml --limit 12` —— 2026-12-02 实测是**每 2 分钟一次**
+  （09:02 / 09:04 / 09:06 …，全是 `workflow_dispatch`）。要改频率只能去 cron-job.org 面板改，
+  改完顺手更新那个 json。
+- 所以**数据一变，最多两分钟就同步出去**；没变就什么都不写不传（见 16.0 与 16.5）。
 - 不管多频繁，都必须配合下面的「内容没变不提交」——否则一天会堆一堆只改时间戳的 commit。
 
 ### 16.0 内容没变就不提交（2026-11-26 改）
