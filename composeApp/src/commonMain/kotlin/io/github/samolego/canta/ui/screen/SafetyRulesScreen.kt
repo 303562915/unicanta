@@ -44,6 +44,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -98,7 +100,6 @@ import io.github.samolego.canta.generated.resources.plans_empty_body
 import io.github.samolego.canta.generated.resources.plans_empty_title
 import io.github.samolego.canta.generated.resources.plans_reload
 import io.github.samolego.canta.generated.resources.plans_reload_failed
-import io.github.samolego.canta.generated.resources.plans_verified_short
 import io.github.samolego.canta.generated.resources.plans_upload_cta
 import io.github.samolego.canta.generated.resources.plans_upload_gate_none
 import io.github.samolego.canta.generated.resources.ranking_empty
@@ -344,6 +345,8 @@ fun SafetyRulesScreen(
     var catalogLoading by remember { mutableStateOf(true) }
     // 目录最近一次**真的**从后端拿到的时间（本机毫秒）；0 = 还没成功过。
     var catalogFetchedAt by remember { mutableLongStateOf(0L) }
+    // 方案列表最近一次拉到的时间（本机毫秒）；下拉刷新/重载后更新，0 = 还没拉到过。
+    var plansFetchedAt by remember { mutableLongStateOf(0L) }
     // 「多久前拉的」这句话要自己走：时间过去不会触发重组，所以每分钟推一次本机时钟。
     // 只在这一页活着，离开就停，不做常驻节拍。
     var ageNow by remember { mutableLongStateOf(currentTimeMillis()) }
@@ -572,6 +575,7 @@ fun SafetyRulesScreen(
                 // 拉不到就保持屏幕上那一份：清空等于因为一次断网把整页排行抹掉，而「后端没通」和
                 // 「社区里没有方案」在界面上长得一样，区别只剩下面那个重试提示。
                 if (fetched != null) {
+                    plansFetchedAt = currentTimeMillis()
                     val clean = fetched.withoutDuplicates()
                     // 内容没变就什么都不做：屏幕上已经是这一份，重写一遍只是白写一次磁盘。
                     // 有变化才换掉画面、写回缓存——这就是「没更新用缓存，更新了就加载更新」。
@@ -609,6 +613,7 @@ fun SafetyRulesScreen(
                 offline = fetched == null
                 // Nothing fetched keeps what is on screen — the cache is the list in that case.
                 if (fetched != null) {
+                    plansFetchedAt = currentTimeMillis()
                     val clean = fetched.withoutDuplicates()
                     if (clean != plans) {
                         plans = clean
@@ -645,6 +650,7 @@ fun SafetyRulesScreen(
                     if (attempt < PLAN_ATTEMPTS - 1) delay(PLAN_RETRY_DELAYS[attempt.coerceIn(0, PLAN_RETRY_DELAYS.lastIndex)])
                 }
                 offline = fetched == null
+                if (fetched != null) plansFetchedAt = currentTimeMillis()
                 // 拉不到（断网/后端忙）就留着手上那份，不拿空表把它顶掉：清空之后下面那段 map 也
                 // 一样跑，列表会先空一帧再回来，看着还是闪。
                 if (fetched == null && plans.isNotEmpty()) {
@@ -843,18 +849,22 @@ fun SafetyRulesScreen(
                     // and under "全部机型" it would be read as if the whole community were counted.
                     val pending = deletedPackages.size
                     if (pending > 0 && opened == null && !allModels) {
-                        add("$confirmed/$pending" to stringResource(Res.string.plans_verified_short))
+                        add("$confirmed/$pending" to "已验证")
                         if (awaitingFirstReboot > 0) {
                             add("$awaitingFirstReboot" to "待首次重启验证")
                         }
                     }
                     // 这一格答的是「我刚传的手机怎么还没有」：目录/方案是从后端拉的，隔了多久
                     // 一眼能看见，就不用猜是数据旧了还是上游真的没有。加载中写「同步中」，
-                    // 一次都没成功过就整格不画——「-- 云端目录」只会让人以为坏了。
+                    // 一次都没成功过就整格不画。
                     if (catalogLoading) {
-                        add("同步中" to "云端目录")
+                        add("同步中" to "云端同步时间")
                     } else if (catalogFetchedAt > 0L) {
-                        add(dataAgeLabel(ageNow - catalogFetchedAt) to "云端目录")
+                        add(dataAgeLabel(ageNow - catalogFetchedAt) to "云端同步时间")
+                    }
+                    // 列表自己最近一次拉到的时间（下拉刷新/重载更新）。
+                    if (plansFetchedAt > 0L) {
+                        add(dataAgeLabel(ageNow - plansFetchedAt) to "刷新时间")
                     }
                 },
                 footer = {
@@ -974,6 +984,7 @@ fun SafetyRulesScreen(
                         savedIds = savedPlanIds,
                         onToggleSave = togglePlanSave,
                         onRetry = { reloads++ },
+                        onRefresh = { reloads++ },
                     )
                 }
             }
@@ -1469,6 +1480,8 @@ private fun PlansTab(
     /** 点星：收藏 / 取消收藏。默认什么都不做（这一页不接线时不画星）。 */
     onToggleSave: (CommunityPlan) -> Unit = {},
     onRetry: () -> Unit,
+    /** 下拉刷新：重新拉这一份列表。 */
+    onRefresh: () -> Unit = {},
 ) {
     val needle = query.trim()
     val shown = if (needle.isEmpty()) {
@@ -1489,12 +1502,19 @@ private fun PlansTab(
     LaunchedEffect(needle) {
         if (needle.isNotEmpty()) plansListState.scrollToItem(0)
     }
-    when {
-        loading -> Text(
-            "…",
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(12.dp),
-        )
+    val pullState = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = loading,
+        onRefresh = onRefresh,
+        state = pullState,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        when {
+            loading -> Text(
+                "…",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(12.dp),
+            )
         plans.isEmpty() -> EmptyCard(
             title = stringResource(Res.string.plans_empty_title, deviceLabel.ifBlank { "-" }),
             body = stringResource(Res.string.plans_empty_body),
@@ -1552,6 +1572,7 @@ private fun PlansTab(
                     )
                 }
             }
+        }
         }
     }
 }
