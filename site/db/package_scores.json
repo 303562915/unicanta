@@ -26159,8 +26159,8 @@
    {
     "pkg": "com.miui.personalassistant",
     "small_batch": false,
-    "uninstalls": 320,
-    "updated_at": "2026-12-02T06:55:16.484954+00:00",
+    "uninstalls": 321,
+    "updated_at": "2026-12-02T07:16:03.186245+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -34268,8 +34268,8 @@
    {
     "pkg": "com.miui.personalassistant",
     "small_batch": false,
-    "uninstalls": 237,
-    "updated_at": "2026-12-02T06:55:16.484954+00:00",
+    "uninstalls": 238,
+    "updated_at": "2026-12-02T07:16:03.186245+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -35934,8 +35934,8 @@
     "pkg": "com.hihonor.assistant",
     "small_batch": true,
     "uninstalls": 18,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
-    "verdict": "BREAKS"
+    "updated_at": "2026-12-02T07:15:29.865094+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.associateassistant",
@@ -36452,7 +36452,7 @@
     "pkg": "com.hihonor.lens",
     "small_batch": false,
     "uninstalls": 20,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T07:15:59.485623+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39576,7 +39576,7 @@
     "pkg": "com.hihonor.assistant",
     "small_batch": false,
     "uninstalls": 13,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T07:15:29.865094+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40073,7 +40073,7 @@
     "pkg": "com.hihonor.lens",
     "small_batch": false,
     "uninstalls": 17,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "updated_at": "2026-12-02T07:15:59.485623+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -67855,7 +67855,7 @@
     "pkg": "org.ifaa.aidl.manager",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-11-29T09:09:52.406094+00:00",
+    "updated_at": "2026-12-02T07:14:58.457198+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -72243,7 +72243,7 @@
     "pkg": "org.ifaa.aidl.manager",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-11-28T21:03:19.847021+00:00",
+    "updated_at": "2026-12-02T07:14:58.457198+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
