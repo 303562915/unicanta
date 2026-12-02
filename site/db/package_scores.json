@@ -26146,7 +26146,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 868,
-    "updated_at": "2026-12-02T10:45:17.761372+00:00",
+    "updated_at": "2026-12-02T10:48:51.359383+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34311,7 +34311,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 579,
-    "updated_at": "2026-12-02T10:45:17.761372+00:00",
+    "updated_at": "2026-12-02T10:48:51.359383+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -51410,8 +51410,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 27,
-    "updated_at": "2026-12-02T09:22:31.776786+00:00",
+    "uninstalls": 28,
+    "updated_at": "2026-12-02T10:49:58.281402+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -58166,9 +58166,9 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-01T10:02:42.122543+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T10:49:58.281402+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.monotype.android.font.foundation",
