@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -27,12 +28,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
@@ -51,6 +59,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.painterResource
 
 /**
@@ -344,6 +353,14 @@ fun EmotionText(
     onMentionClick: ((String) -> Unit)? = null,
     /** 点正文里的包名（com.example.app）时交给谁；null 表示只当普通文字。 */
     onOpenPackage: ((String) -> Unit)? = null,
+    /**
+     * 长按正文里的链接：把那一截地址交给这个回调（复制链接）。
+     *
+     * `LinkAnnotation` 只有点击回调，没有长按——长按会一路冒泡到气泡的 `combinedClickable`，
+     * 于是「长按链接」变成「长按整条消息」，只能复制全文。给了这个回调，文字层就在按下的点
+     * 命中链接时自己接管这一次手势：轻点照旧打开，按满复制。没给时整条路径与以前逐帧一致。
+     */
+    onCopyLink: ((String) -> Unit)? = null,
 ) {
     val spans = remember(body) { parseEmotionBody(body) }
     if (spans.none { it is EmotionSpan.Sticker }) {
@@ -355,6 +372,14 @@ fun EmotionText(
                 }
             }
         }
+        // 排完版才知道某一下按在哪个字符上；手势 lambda 里读的就是这份 layout。
+        val textLayout = remember { mutableStateOf<TextLayoutResult?>(null) }
+        val uriHandler = LocalUriHandler.current
+        val linkGestures = if (onCopyLink != null) {
+            Modifier.chatLinkGestures(body, textLayout, onOpenUrl, onCopyLink, uriHandler)
+        } else {
+            Modifier
+        }
         Text(
             text = annotated,
             fontSize = fontSize.sp,
@@ -362,7 +387,8 @@ fun EmotionText(
             color = color,
             fontWeight = fontWeight,
             maxLines = maxLines,
-            modifier = modifier,
+            modifier = modifier.then(linkGestures),
+            onTextLayout = { textLayout.value = it },
         )
         return
     }
@@ -377,6 +403,65 @@ fun EmotionText(
         maxLines = maxLines,
         modifier = modifier,
     )
+}
+
+/**
+ * 正文里的一截链接：地址，以及它在排版字符串里占的字符区间。
+ *
+ * 区间与 [body] 的位置一一对应（纯文字那一路每个字符都原样进 `AnnotatedString`），所以
+ * `TextLayoutResult` 按坐标算出来的 offset 可以直接拿去比。
+ */
+private class ChatLinkHit(val url: String, val range: IntRange)
+
+private fun chatLinkHits(body: String): List<ChatLinkHit> =
+    ChatUrlPattern.findAll(body).map { ChatLinkHit(it.value, it.range) }.toList()
+
+/**
+ * 链接自己的手势：轻点打开，按满复制。
+ *
+ * 只在按下的那一点确实落在链接上时才接管这一次手势——命中后先把 down 标成已消费，外层气泡的
+ * `combinedClickable` 就收不到这一下，长按不会再变成「长按整条消息」弹菜单。按在普通文字上的
+ * 每一下都原样冒泡：菜单、列表滚动一点不受影响；手指在链接上划开超过 touchSlop 也立刻放手，
+ * 那是滚动而不是长按。
+ */
+private fun Modifier.chatLinkGestures(
+    body: String,
+    layout: State<TextLayoutResult?>,
+    onOpenUrl: ((String) -> Unit)?,
+    onCopyLink: (String) -> Unit,
+    uriHandler: UriHandler,
+): Modifier = pointerInput(body) {
+    val links = chatLinkHits(body)
+    if (links.isEmpty()) return@pointerInput
+    val open: (String) -> Unit = onOpenUrl ?: { uriHandler.openUri(it) }
+    awaitPointerEventScope {
+        while (true) {
+            val down = awaitFirstDown(requireUnconsumed = true, pass = PointerEventPass.Initial)
+            val textLayout = layout.value ?: continue
+            val offset = textLayout.getOffsetForPosition(down.position)
+            val link = links.firstOrNull { offset in it.range } ?: continue
+            down.consume()
+            var moved = false
+            // 返回 null = 按满了长按时长还在按；返回 true = 提前抬起或划开。
+            val held = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (true) {
+                    val change = awaitPointerEvent(PointerEventPass.Initial)
+                        .changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) break
+                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                        moved = true
+                        break
+                    }
+                }
+                true
+            }
+            when {
+                moved -> Unit
+                held == null -> onCopyLink(link.url)
+                else -> open(link.url)
+            }
+        }
+    }
 }
 
 /**

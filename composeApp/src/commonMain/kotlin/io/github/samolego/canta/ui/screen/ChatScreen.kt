@@ -800,6 +800,8 @@ fun ChatScreen(
     var showAnnouncement by remember { mutableStateOf(false) }
     /** 刚复制的是哪一条：不是 null 的时候底部亮一句「已复制」，过一会儿自己灭掉。 */
     var copiedId by remember { mutableStateOf<Long?>(null) }
+    /** 刚长按复制的是一个链接：底部亮一句「已复制链接」，和 [copiedId] 各说各的。 */
+    var copiedLink by remember { mutableStateOf(false) }
     // 跨平台剪贴板：与 TweaksScreen 里复制命令用的是同一个（LocalClipboardManager.setText）。
     val clipboard = LocalClipboardManager.current
     /** 上一次滚到底时最后一条的 id：只有尾巴变了才往下滚，往上翻历史不该把视图拽到底。 */
@@ -1554,6 +1556,16 @@ fun ChatScreen(
     }
 
     /**
+     * 复制正文里的一个链接：气泡里长按链接直接走这里（见 `EmotionText` 的 `onCopyLink`）。
+     *
+     * 只把那一截地址写进剪贴板，不复制整条消息——长按普通文字才是「复制这条」。
+     */
+    val copyLink: (String) -> Unit = { url ->
+        clipboard.setText(AnnotatedString(url))
+        copiedLink = true
+    }
+
+    /**
      * 撤回自己的一条：问后端 [SocialRepository.deleteMessage]，成了把本地这条标成已撤回
      * （重画成一行灰字），败了底部亮一句提示，气泡原样不动。
      */
@@ -1627,6 +1639,14 @@ fun ChatScreen(
         if (copiedId != null) {
             delay(1600L)
             copiedId = null
+        }
+    }
+
+    // 长按链接复制的那一句同规矩：说一声就够了，别挂在输入框下面不走。
+    LaunchedEffect(copiedLink) {
+        if (copiedLink) {
+            delay(1600L)
+            copiedLink = false
         }
     }
 
@@ -2000,6 +2020,8 @@ fun ChatScreen(
                                 onQuoteClick = local.replyTo?.let { id -> { jumpToQuote(id) } },
                                 mine = true,
                                 onOpenImage = null,
+                                // 还没发出去的那条里也可能带着链接：长按复制那一截地址。
+                                onCopyLink = { copyLink(it) },
                                 myLabel = userName.ifBlank { "我" },
                                 myAvatarUrl = personAvatarUrl(owner),
                                 myAvatarBackground = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
@@ -2105,6 +2127,8 @@ fun ChatScreen(
                                             .ifBlank { senderDevices[message.sender].orEmpty() },
                                         onMentionClick = onMentionClick,
                                         onOpenPackage = onOpenPackage,
+                                        // 长按正文里的链接：复制那一截地址（轻点仍是打开链接）。
+                                        onCopyLink = { copyLink(it) },
 
                                         // 点头像看那个人的主页：自己那条不画头像，这个回调也就不给。
                                         // 群里谁发言谁有自己的一张头像，身份就是 message.sender。
@@ -2433,6 +2457,15 @@ fun ChatScreen(
             if (copiedId != null) {
                 Text(
                     text = "已复制这条消息",
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                )
+            }
+            if (copiedLink) {
+                Text(
+                    text = "已复制链接",
                     fontSize = 10.sp,
                     lineHeight = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -3389,6 +3422,11 @@ private fun ChatBubble(
     onMentionClick: ((String) -> Unit)? = null,
     /** 点正文里的包名：参数是包名，交给上层打开应用详情。 */
     onOpenPackage: ((String) -> Unit)? = null,
+    /**
+     * 长按正文里的一个链接：参数是那一截地址。null 表示这一条不接（图片、卡片、系统消息），
+     * 长按链接就还是老样子——冒泡成「长按整条消息」。
+     */
+    onCopyLink: ((String) -> Unit)? = null,
     onAvatarClick: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
     /** 撤回这条的回调；只有自己的消息、且还在时限内才给，菜单里才出现「撤回」。 */
@@ -3718,6 +3756,8 @@ private fun ChatBubble(
                             onMentionClick = onMentionClick,
                             // 正文里的包名点了直接开应用详情（和链接同一个手感）。
                             onOpenPackage = onOpenPackage,
+                            // 长按链接复制那一截地址，不再冒泡成「长按整条消息」。
+                            onCopyLink = onCopyLink,
                         )
                     }
                     if (menuable) {
