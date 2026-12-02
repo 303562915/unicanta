@@ -418,9 +418,9 @@
    },
    {
     "pkg": "com.android.simappdialog",
-    "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-11-30T12:10:31.235458+00:00",
+    "small_batch": true,
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T08:30:24.944345+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6243,8 +6243,8 @@
    {
     "pkg": "com.android.simappdialog",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-11-29T19:28:12.305645+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T08:30:24.944345+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
