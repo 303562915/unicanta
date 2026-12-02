@@ -43,3 +43,13 @@ internal actual fun persistLogLine(level: LogUtils.LogLevel, tag: String, messag
 
 internal actual fun readPersistedLogLines(): List<String> =
     runCatching { UpdateLogFile.file?.takeIf { it.isFile }?.readLines().orEmpty() }.getOrDefault(emptyList())
+
+/** 按分类删：把留下的行写回同一份文件；全删就清空文件，不留一堆空行。 */
+internal actual fun rewritePersistedLogLines(keep: (line: String) -> Boolean) {
+    val target = UpdateLogFile.file ?: return
+    if (!target.isFile) return
+    runCatching {
+        val kept = target.readLines().filter(keep)
+        target.writeText(if (kept.isEmpty()) "" else kept.joinToString("\n", postfix = "\n"))
+    }
+}

@@ -670,7 +670,8 @@ private fun ChoiceRow(
                 text = label,
                 // 15sp（`FlText.subheadline`）：和设置页其它列表行同档，把"更大"让给分组标题。
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                // 不靠字重表示选中：勾和整格的高亮已经说清了，选中那一行再变粗会显得整页在抖。
+                fontWeight = FontWeight.Normal,
                 color = scheme.onSurface,
                 modifier = Modifier.weight(1f),
             )

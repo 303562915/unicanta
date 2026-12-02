@@ -29,6 +29,14 @@ internal expect fun readPersistedLogLines(): List<String>
 internal expect fun attachLogSink(path: String)
 
 /**
+ * 重写落盘的「上次」日志：只保留 [keep] 返回 true 的行。
+ *
+ * 日志页的「按分类删除」要在同一个动作里把这份文件也改掉；只清内存的话，切回「更新」
+ * 分类又会把 `·上次` 那几十行读出来，看起来像没删。
+ */
+internal expect fun rewritePersistedLogLines(keep: (line: String) -> Boolean)
+
+/**
  * In-app log shown on the logs page, mirrored to the platform log.
  */
 object LogUtils {
@@ -123,6 +131,18 @@ object LogUtils {
      * subscribes to [logs] instead so it also redraws when something is logged while it is open.
      */
     fun getLogs(): List<LogEntry> = _logs.value
+
+    /**
+     * 按分类删日志（日志页右上角那个删除按钮）：内存里匹配 [predicate] 的行全丢，
+     * 落盘那份按 [keepPersisted] 过滤后写回。
+     *
+     * 两处必须一起改，否则「更新」分类里删完、重新进页面又冒出 `·上次` 那一批。
+     * [keepPersisted] 默认全保留，也就是只有内存被清。
+     */
+    fun clear(predicate: (LogEntry) -> Boolean, keepPersisted: (String) -> Boolean = { true }) {
+        _logs.update { current -> current.filterNot(predicate) }
+        rewritePersistedLogLines(keepPersisted)
+    }
 
     data class LogEntry(
         val level: LogLevel,

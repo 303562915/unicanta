@@ -83,6 +83,9 @@
     <string name="logs_filter_all_channels">All channels</string>
     <string name="logs_filter_update">Update</string>
     <string name="logs_filter_update_empty">No update lines yet. Check for an update on the About page, and the check → download → install steps show up here.</string>
+    <string name="logs_clear">Clear logs</string>
+    <string name="logs_clear_confirm_body">Delete the %1$d lines in this category? This cannot be undone.</string>
+    <string name="logs_cleared">Cleared %1$d log lines</string>
     <plurals name="clear_selected_apps">
         <item quantity="one">Clear %1$d selected</item>
         <item quantity="two">Clear %1$d selected</item>

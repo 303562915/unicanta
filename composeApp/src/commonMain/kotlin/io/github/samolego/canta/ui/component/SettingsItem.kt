@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -127,10 +128,10 @@ fun SettingsGroup(
                 }
                 Text(
                     text = title,
-                    // 分组标题是这一页的"小分类标题"：比它下面那些行还大一号，才像个段落名。
-                    style = MaterialTheme.typography.titleSmall,
+                    // 分组标题是这一页的"小分类标题"：比它下面那些行（15sp）大两号，才像个段落名。
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 18.sp, lineHeight = 24.sp),
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
         }

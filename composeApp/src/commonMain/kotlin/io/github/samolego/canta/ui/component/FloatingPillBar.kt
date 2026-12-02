@@ -273,10 +273,12 @@ fun FloatingPillBar(
     }
 
     val density = LocalDensity.current
-    val bottomMargin = maxOf(
-        EdgeMargin,
-        WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
-    )
+    val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+    // 悬浮时离屏幕底边留 21dp，让胶囊"浮"起来；停靠时不留那条缝——它本来就是贴着底边的一整条，
+    // 只把系统导航栏那一段让进条内（见下面的 insetInBar）。
+    val bottomMargin = maxOf(EdgeMargin, systemBottom)
+    val barBottomMargin = if (floating) bottomMargin else 0.dp
+    val insetInBar = if (floating) 0.dp else systemBottom
     // The bar grows with the label's scaled line so a larger font is not clipped.
     val scaledLabelLine = with(density) { LabelSize.toDp() }
     val barHeight = BarHeight + (scaledLabelLine - 10.dp).coerceAtLeast(0.dp)
@@ -346,9 +348,9 @@ fun FloatingPillBar(
                     start = if (floating) EdgeMargin else 0.dp,
                     end = if (floating) EdgeMargin else 0.dp,
                     top = if (floating) ShadowRoom else 0.dp,
-                    bottom = bottomMargin,
+                    bottom = barBottomMargin,
                 )
-                .height(barHeight)
+                .height(barHeight + insetInBar)
                 .then(if (cap.isSpecified) Modifier.widthIn(max = cap) else Modifier)
                 .fillMaxWidth()
                 // A press swells the bar the way FlClash's ElasticPress does: it
@@ -388,7 +390,10 @@ fun FloatingPillBar(
                 }
                 .border(BorderStroke(1.dp, barEdgeColor), barShape),
         ) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(
+                // 停靠时条内让出系统导航栏的高度，图标与文字不会被那一条压住。
+                modifier = Modifier.fillMaxSize().padding(bottom = insetInBar),
+            ) {
                 val pad = BarPadding.value * density.density
                 val span = constraints.maxWidth.toFloat() - pad * 2
                 val minLens = MinLensWidth * density.density

@@ -13,13 +13,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,9 +38,14 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.copy_logs
+import io.github.samolego.canta.generated.resources.delete
 import io.github.samolego.canta.generated.resources.log_copied
 import io.github.samolego.canta.generated.resources.logs
+import io.github.samolego.canta.generated.resources.logs_clear
+import io.github.samolego.canta.generated.resources.logs_clear_confirm_body
+import io.github.samolego.canta.generated.resources.logs_cleared
 import io.github.samolego.canta.generated.resources.logs_filter_all
 import io.github.samolego.canta.generated.resources.logs_filter_all_channels
 import io.github.samolego.canta.generated.resources.logs_filter_update
@@ -58,6 +67,25 @@ private val UPDATE_CHANNELS = listOf(
 /** 一条日志算不算落在 [channel] 上：渠道名后面跟空格（`X 装不上`）或冒号（`root：…`）。 */
 private fun isInChannel(message: String, channel: String): Boolean =
     message.startsWith("$channel ") || message.startsWith("$channel：")
+
+/**
+ * 落盘的「上次」行是否属于当前要删的分类。行格式 `epoch|LEVEL|tag|message`，
+ * 见 `UpdateLogFile.android.kt`，判定口径与内存里的一致。
+ */
+private fun isDroppedPersistedLine(
+    line: String,
+    onlyUpdate: Boolean,
+    onlyRoute: Boolean,
+    channel: String?,
+): Boolean {
+    if (onlyRoute) return false
+    // 「全部」连落盘的更新历史一起删；「路线」从不落盘，也就没有它的行。
+    if (!onlyUpdate) return true
+    val parts = line.split('|', limit = 4)
+    val tag = parts.getOrNull(2).orEmpty()
+    val message = parts.getOrNull(3).orEmpty()
+    return tag.startsWith(LogUtils.UPDATE_TAG) && (channel == null || isInChannel(message, channel))
+}
 
 @Composable
 fun LogsScreen(
@@ -92,10 +120,36 @@ fun LogsScreen(
         if (onlyUpdate && channel != null) base.filter { isInChannel(it.message, channel) } else base
     }
 
+    // 删除的判定和筛选是同一套：界面上看着哪一屏，删掉的就是哪一屏。
+    // 「更新」分类里的 `·上次` 行 tag 是 `Update·上次`，startsWith 同样命中。
+    val inScope: (LogUtils.LogEntry) -> Boolean = { entry ->
+        val channel = selectedChannel
+        when {
+            onlyUpdate -> entry.tag.startsWith(LogUtils.UPDATE_TAG) &&
+                (channel == null || isInChannel(entry.message, channel))
+            onlyRoute -> entry.tag.startsWith(LogUtils.ROUTE_TAG)
+            else -> true
+        }
+    }
+    var confirmClear by remember { mutableStateOf(false) }
+    // 「全部」连落盘的更新历史一起删，但那批不在 [shown] 里（只有「更新」分类才读出来），计数单独补。
+    val clearCount = shown.count(inScope) + if (!onlyUpdate && !onlyRoute) persisted.size else 0
+
     Scaffold(
         topBar = {
             Column {
-                ScreenTopBar(onNavigateBack = onNavigateBack, title = stringResource(Res.string.logs))
+                ScreenTopBar(
+                    onNavigateBack = onNavigateBack,
+                    title = stringResource(Res.string.logs),
+                    actions = {
+                        IconButton(onClick = { confirmClear = true }) {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = stringResource(Res.string.logs_clear),
+                            )
+                        }
+                    },
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -189,6 +243,40 @@ fun LogsScreen(
                 LogEntryChip(logEntry, platform)
             }
         }
+    }
+
+    // 按分类删：确认框里的数字就是即将被删掉的行数（含「全部」时那份落盘的更新历史）。
+    if (confirmClear) {
+        val confirmBody = stringResource(Res.string.logs_clear_confirm_body, clearCount)
+        val clearedText = stringResource(Res.string.logs_cleared, clearCount)
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(stringResource(Res.string.logs_clear)) },
+            text = { Text(confirmBody) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        LogUtils.clear(
+                            predicate = inScope,
+                            keepPersisted = { line ->
+                                !isDroppedPersistedLine(line, onlyUpdate, onlyRoute, selectedChannel)
+                            },
+                        )
+                        // 落盘那份删完，界面上的「上次」列表也得跟着掉，否则切分类才刷新。
+                        persisted = persisted.filterNot(inScope)
+                        confirmClear = false
+                        platform.showMessage(clearedText)
+                    }
+                ) {
+                    Text(stringResource(Res.string.delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
+        )
     }
 }
 

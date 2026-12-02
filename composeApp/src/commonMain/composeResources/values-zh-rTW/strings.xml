@@ -184,4 +184,7 @@
     <string name="theme_custom_hex">十六進位</string>
     <string name="logs_route_filter">路線</string>
     <string name="logs_route_filter_empty">還沒有路線記錄。打開一次方案、推薦、包分數或機場目錄，走哪個來源應答的那一行（圖床 → Pages → raw → 隨包）就會出現在這裡。</string>
+    <string name="logs_clear">清除日誌</string>
+    <string name="logs_clear_confirm_body">刪除目前分類下的 %1$d 行日誌？刪除後無法復原。</string>
+    <string name="logs_cleared">已清除 %1$d 行日誌</string>
 </resources>

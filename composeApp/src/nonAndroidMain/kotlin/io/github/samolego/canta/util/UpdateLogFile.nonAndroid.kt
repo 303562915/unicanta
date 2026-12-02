@@ -11,3 +11,6 @@ internal actual fun attachLogSink(path: String) = Unit
 internal actual fun persistLogLine(level: LogUtils.LogLevel, tag: String, message: String) = Unit
 
 internal actual fun readPersistedLogLines(): List<String> = emptyList()
+
+/** 这两个平台本来就不落盘（见文件头），没有东西可重写。 */
+internal actual fun rewritePersistedLogLines(keep: (line: String) -> Boolean) = Unit
