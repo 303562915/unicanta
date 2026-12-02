@@ -91,6 +91,7 @@ import io.github.samolego.canta.generated.resources.plan_test_chip
 import io.github.samolego.canta.generated.resources.plan_upload_fail
 import io.github.samolego.canta.generated.resources.plan_upload_failed_network
 import io.github.samolego.canta.generated.resources.plan_upload_offline
+import io.github.samolego.canta.generated.resources.plan_upload_ok
 import io.github.samolego.canta.generated.resources.plan_upload_ok_detail
 import io.github.samolego.canta.generated.resources.plan_vote
 import io.github.samolego.canta.generated.resources.plans_empty_body
@@ -694,7 +695,9 @@ fun SafetyRulesScreen(
     // `editing` 非空 = 编辑这条已有的方案：名字/备注预填、包列表按原方案勾，提交时带 planId 更新。
     fun openUpload(editing: CommunityPlan? = null) {
         notice = null
-        if (profile == null) {
+        // profile 是委托属性，Kotlin 不做 smart cast：抄进局部变量 p，后面才能安全当非空用。
+        val p = profile
+        if (p == null) {
             notice = Notice(noProfileHint, error = true)
             return
         }
@@ -719,8 +722,8 @@ fun SafetyRulesScreen(
             // 新建：先看自己是不是已经传过这个系统版本，有就直接进「更新」（预填原方案、提交覆盖），
             // 不再堆一条同机同版本的重复方案。
             scope.launch {
-                val existing = repo.plansFor(profile, fresh = true)
-                    .filter { it.owner == owner && it.romVersion == profile.romVersion }
+                val existing = repo.plansFor(p, fresh = true)
+                    .filter { it.owner == owner && it.romVersion == p.romVersion }
                     .maxByOrNull { it.id }
                 show(existing)
             }
