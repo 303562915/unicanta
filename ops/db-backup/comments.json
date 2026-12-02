@@ -1200,6 +1200,18 @@
   "target": "com.xiaomi.xmsf"
  },
  {
+  "author": "ggboy",
+  "author_id": "19029",
+  "body": "垃圾玩意全是广告",
+  "created_at": "2026-12-02T19:34:55.140606+00:00",
+  "device_model": "OPPO Find X8",
+  "id": 1095,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 17.0.0",
+  "target": "com.heytap.market"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "是这个意思，上面安排 提示了",
