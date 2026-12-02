@@ -1,6 +1,5 @@
 package io.github.samolego.canta.ui.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,12 +8,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -39,16 +36,11 @@ import io.github.samolego.canta.data.community.DeletionRecord
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.ui.component.AppBadge
 import io.github.samolego.canta.ui.component.AppIconImage
-import io.github.samolego.canta.ui.component.DisabledBadge
 import io.github.samolego.canta.ui.component.ScreenTopBar
-import io.github.samolego.canta.ui.component.SystemBadge
-import io.github.samolego.canta.util.SafetyRules
-import io.github.samolego.canta.util.SafetyStatus
-import io.github.samolego.canta.util.SafetyVerdict
 
 /**
- * 「卸载记录」详情：某人同步到云端的那份名单。样式照应用列表——每行图标 + 名称 + 包名 + 安全标记，
- * 点进去进那个包的应用详情页。标记用随包的安全规则现算（`profile = null`，只认全机型规则）。
+ * 「卸载记录」详情：某人同步到云端的那份名单。样式照应用列表——每行图标 + 名称 + 包名，行尾只有
+ * 一枚精简名单的级别徽标（推荐 / 进阶 / 专家 / 危险），点进去进那个包的应用详情页。
  */
 @Composable
 fun DeletionRecordScreen(
@@ -60,22 +52,20 @@ fun DeletionRecordScreen(
     /** 点一个包进它的应用详情页。 */
     onOpenApp: (String) -> Unit = {},
     /**
-     * 包名 → 那一份精简名单数据（`BloatRepository.local()`）：行上的「推荐 / 进阶 / 专家 / 危险」
-     * 徽标从它来。按**包名**查，所以本机没装的那些包（别人的记录）也有级别，不依赖本机安装。
+     * 包名 → 那一份精简名单数据（`BloatRepository.local()`）：行尾那枚级别徽标从它来。
+     * 按**包名**查，所以本机没装的那些包（别人的记录）也有级别，不依赖本机安装。
      */
     loadBadges: suspend () -> Map<String, BloatData> = { emptyMap() },
 ) {
     val scheme = MaterialTheme.colorScheme
     var record by remember(owner) { mutableStateOf<DeletionRecord?>(null) }
-    var rules by remember { mutableStateOf<SafetyRules?>(null) }
     var badges by remember { mutableStateOf<Map<String, BloatData>>(emptyMap()) }
     var loading by remember(owner) { mutableStateOf(true) }
     val byPackage = remember(apps) { apps.associateBy { it.packageName } }
 
     LaunchedEffect(owner) {
-        rules = SafetyRules.bundled()
         record = repository.deletionGet(owner)
-        // 级别徽标放在名单后面读：名单决定这一页能不能画出来，徽标只是行上的几个字。
+        // 级别徽标放在名单后面读：名单决定这一页能不能画出来，徽标只是行尾那几个字。
         badges = runCatching { loadBadges() }.getOrDefault(emptyMap())
         loading = false
     }
@@ -93,13 +83,8 @@ fun DeletionRecordScreen(
                 }
                 else -> {
                     val r = record!!
-                    // 按**这份名单的来源设备**算标记，不是按本机：别人的 ColorOS 记录里全是
-                    // `com.oplus.*`，用它自己的 ROM 才命中得了 ROM 级规则；拿本机（可能是小米）
-                    // 去套只会全落「未知」。老记录没有设备列，这里退成 null = 只认全机型规则。
-                    val sourceProfile = r.deviceProfile()
-                    val verdicts = rules?.verdicts(r.uninstall + r.frozen, sourceProfile).orEmpty()
-                    // 行上的级别徽标：`BloatRepository.local()` 按包名给的（推荐 / 进阶 / 专家 / 危险），
-                    // 本机没装的包也查得到，所以别人的记录同样能标；本机列表里那份作为兜底。
+                    // 行尾那枚级别徽标：`BloatRepository.local()` 按包名给的（推荐 / 进阶 / 专家 /
+                    // 危险），本机没装的包也查得到，所以别人的记录同样能标；本机列表里那份作为兜底。
                     val badgeOf = { pkg: String ->
                         badges[pkg]?.badgeInfo ?: byPackage[pkg]?.badgeInfo
                     }
@@ -122,7 +107,7 @@ fun DeletionRecordScreen(
                                     color = scheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 2.dp),
                                 )
-                                // 哪台手机同步上来的：标记是按这台机的规则算的，写出来才说得通。
+                                // 哪台手机同步上来的：写出来才知道这份名单是哪台机器的。
                                 r.deviceLabel.takeIf { it.isNotBlank() }?.let { label ->
                                     Text(
                                         text = "来自 $label",
@@ -131,25 +116,11 @@ fun DeletionRecordScreen(
                                         modifier = Modifier.padding(top = 2.dp),
                                     )
                                 }
-                                // 规则只覆盖几十个常见包，别人的名单里大多数包根本没有规则。那种情况下
-                                // 每行都挂一个「未知」等于一屏灰字、什么也没说，所以整份都没有命中时，
-                                // 改成这里说一句，行内不再画标记。
-                                if (verdicts.isEmpty()) {
-                                    Text(
-                                        text = "这份名单里的包还没有安全规则数据，所以不标「可卸 / 有代价」；" +
-                                            "灰字不是「危险」，只是「没查过」。",
-                                        fontSize = 11.sp,
-                                        lineHeight = 15.sp,
-                                        color = scheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(top = 4.dp),
-                                    )
-                                }
                                 // 名单只覆盖常见的那批包：没进名单的包没有级别可标，这里说一句，
                                 // 免得让人以为"没徽标 = 安全"。
                                 if (unlabelled > 0) {
                                     Text(
-                                        text = "其中 $unlabelled 个包不在精简名单里，没有级别徽标；" +
-                                            "那几行只画包名，不画「推荐 / 进阶 / 专家 / 危险」。",
+                                        text = "其中 $unlabelled 个包不在精简名单里，行尾没有级别徽标。",
                                         fontSize = 11.sp,
                                         lineHeight = 15.sp,
                                         color = scheme.onSurfaceVariant,
@@ -166,7 +137,6 @@ fun DeletionRecordScreen(
                                 DeletionPackageRow(
                                     app = byPackage[pkg],
                                     pkg = pkg,
-                                    verdict = verdicts[pkg],
                                     badge = badgeOf(pkg),
                                     onClick = { onOpenApp(pkg) },
                                 )
@@ -180,7 +150,6 @@ fun DeletionRecordScreen(
                                 DeletionPackageRow(
                                     app = byPackage[pkg],
                                     pkg = pkg,
-                                    verdict = verdicts[pkg],
                                     badge = badgeOf(pkg),
                                     onClick = { onOpenApp(pkg) },
                                 )
@@ -208,8 +177,7 @@ private fun SectionHeader(text: String) {
 private fun DeletionPackageRow(
     app: AppInfo?,
     pkg: String,
-    verdict: SafetyVerdict?,
-    /** 名单给这一档的徽标：`推荐 / 进阶 / 专家 / 危险`（见 [AppBadgeInfo]）。 */
+    /** 名单给这一档的徽标：`推荐 / 进阶 / 专家 / 危险`（见 [AppBadgeInfo]）。null = 没进名单。 */
     badge: AppBadgeInfo?,
     onClick: () -> Unit,
 ) {
@@ -231,65 +199,21 @@ private fun DeletionPackageRow(
                 overflow = TextOverflow.Ellipsis,
                 color = colors.onSurface,
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = pkg,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    lineHeight = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                // 级别徽标跟包名同一行，位置与「已安装」列表一致：先看它是什么包，再看名单给它的
-                // 级别；系统应用与停用这两枚照旧跟在后面。按包名查名单，所以别人的记录也有。
-                badge?.let {
-                    Spacer(Modifier.width(4.dp))
-                    AppBadge(it)
-                }
-                if (app?.isSystemApp == true) {
-                    Spacer(Modifier.width(2.dp))
-                    SystemBadge()
-                }
-                if (app?.isDisabled == true) {
-                    Spacer(Modifier.width(2.dp))
-                    DisabledBadge()
-                }
-            }
-            verdict?.why?.takeIf { it.isNotBlank() }?.let { why ->
-                Text(
-                    text = why,
-                    fontSize = 10.sp,
-                    lineHeight = 13.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
+            Text(
+                text = pkg,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = colors.onSurfaceVariant,
+            )
         }
-        Spacer(Modifier.width(8.dp))
-        // 没有规则就不画标记：一整列「未知」既占地方又会被读成「危险」。
-        verdict?.let { DeletionChip(it) }
+        // 行尾只有这一枚：精简名单的级别。系统 / 停用 / 安全规则那些不再画——这一页要的是
+        // 「这个包该不该删」的一个答案，不是一排状态。
+        badge?.let {
+            Spacer(Modifier.width(8.dp))
+            AppBadge(it)
+        }
     }
-}
-
-@Composable
-private fun DeletionChip(verdict: SafetyVerdict) {
-    val colors = MaterialTheme.colorScheme
-    val (label, color) = when (verdict.status) {
-        SafetyStatus.CRITICAL -> "禁区" to colors.error
-        SafetyStatus.RISKY -> "有代价" to colors.tertiary
-        SafetyStatus.SAFE -> "可卸" to colors.primary
-    }
-    Text(
-        text = label,
-        fontSize = 9.sp,
-        lineHeight = 11.sp,
-        color = color,
-        modifier = Modifier
-            .background(color.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 5.dp, vertical = 1.dp),
-    )
 }
