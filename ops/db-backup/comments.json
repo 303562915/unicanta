@@ -792,6 +792,42 @@
   "target": "com.miui.notification"
  },
  {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:30:51.855493+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1064,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.internal.display.cutout.emulation.waterfall"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:31:38.017681+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1065,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.dreams.basic"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:31:43.200764+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1066,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.qualcomm.qti.confdialer"
+ },
+ {
   "author": "#10865",
   "author_id": "10865",
   "body": "还可以的",
