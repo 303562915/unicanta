@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -445,7 +446,7 @@ private fun LookChoices(choices: List<LookChoice>) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = 2.dp),
     ) {
         choices.forEachIndexed { index, choice ->
             ChoiceRow(
@@ -474,7 +475,10 @@ private fun ChoiceRow(
                 .fillMaxWidth()
                 .semantics(mergeDescendants = true) { this.selected = selected }
                 .clickable(role = Role.RadioButton, onClick = onClick)
-                .padding(horizontal = ThemeRowInset, vertical = 8.dp),
+                // 行高压到 FlClash 那档：缩略图 30 高 + 上下各 6，一行 42–48dp；
+                // 再矮一点就比它原版的列表还紧，再高就回到"一屏只放得下五组"。
+                .heightIn(min = 44.dp)
+                .padding(horizontal = ThemeRowInset, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             thumb()
@@ -838,7 +842,7 @@ private fun ThemeAccentPicker(selected: FlAccent, onSelect: (FlAccent) -> Unit) 
     FlowRow(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = ThemeRowInset, vertical = 10.dp),
+            .padding(horizontal = ThemeRowInset, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
