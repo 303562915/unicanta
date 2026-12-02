@@ -311,26 +311,20 @@ fun DeviceHero(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 countersLeading?.invoke()
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    counters.forEach { (value, caption) ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = value,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = onBand,
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = caption,
-                                fontSize = 9.sp,
-                                color = scheme.onSurfaceVariant,
-                                maxLines = 1,
-                            )
-                        }
+                counters.forEach { (value, caption) ->
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = value,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = onBand,
+                        )
+                        Text(
+                            text = caption,
+                            fontSize = 9.sp,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
