@@ -684,6 +684,54 @@
   "target": "com.xiaomi.devauth"
  },
  {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:28:33.715349+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1056,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.qualcomm.qti.simcontacts"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:28:44.541805+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1057,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.apps.tag"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:29:24.809652+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1058,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.captiveportallogin"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:29:29.796228+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1059,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.internal.display.cutout.emulation.hole"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "确实系统不一样，我这卸载了正常",
@@ -694,6 +742,54 @@
   "parent_id": 89,
   "system_name": "HyperOS 3",
   "target": "com.miui.analytics"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:30:04.871647+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1060,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.inputdevices"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:30:12.171472+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1061,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.internal.display.cutout.emulation.tall"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:30:19.672238+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1062,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.companiondevicemanager"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:30:27.720918+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1063,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.miui.notification"
  },
  {
   "author": "#10865",

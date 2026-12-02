@@ -27258,8 +27258,8 @@
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": false,
-    "uninstalls": 605,
-    "updated_at": "2026-12-02T10:14:52.649294+00:00",
+    "uninstalls": 606,
+    "updated_at": "2026-12-02T10:29:31.093932+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32785,8 +32785,8 @@
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": false,
-    "uninstalls": 146,
-    "updated_at": "2026-12-02T08:25:08.231754+00:00",
+    "uninstalls": 147,
+    "updated_at": "2026-12-02T10:29:31.093932+00:00",
     "verdict": "BREAKS"
    },
    {
