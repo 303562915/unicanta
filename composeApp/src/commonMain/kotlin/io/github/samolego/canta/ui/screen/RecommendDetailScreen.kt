@@ -165,6 +165,8 @@ import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.util.formatFileSize
+import io.github.samolego.canta.util.PackageTelemetry
+import io.github.samolego.canta.util.UpdateReport
 import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -319,6 +321,8 @@ fun RecommendDetailScreen(
      * 「本机已装 X / 本机未安装」说出来。null 表示调用方没接——那时这几条只能靠"从这里装过"的记录。
      */
     resolvePackageByName: (suspend (String) -> String?)? = null,
+    /** 安装失败时把原始日志异步上报（复用自更新的 update_report 通道）；没接时为 null。 */
+    telemetry: PackageTelemetry? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -655,6 +659,7 @@ fun RecommendDetailScreen(
                                 platform = platform,
                                 repository = repository,
                                 apk = apk,
+                                telemetry = telemetry,
                                 // 投票只对社区条目、且只有接上了后端调用时才是可点的；
                                 // 目录条目本来就不投票，那一块整个不画（见 [RecommendHero]）。
                                 canVote = me.isNotEmpty() && onVoteSuggestion != null,
@@ -832,6 +837,7 @@ private fun RecommendHero(
     /** 这一票正在路上：两个按钮一起灰掉，免得同一帧点两下。 */
     voting: Boolean = false,
     onVote: (Boolean) -> Unit = {},
+    telemetry: PackageTelemetry? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val suggestion = entry.suggestion
@@ -978,7 +984,7 @@ private fun RecommendHero(
                 color = scheme.outlineVariant.copy(alpha = 0.5f),
                 modifier = Modifier.padding(top = 14.dp),
             )
-            RecommendApkBox(entry = entry, platform = platform, repository = repository, apk = apk)
+            RecommendApkBox(entry = entry, platform = platform, repository = repository, apk = apk, telemetry = telemetry)
         }
     }
 }
@@ -1292,6 +1298,7 @@ private fun RecommendApkBox(
     platform: CantaPlatform,
     repository: PlanRepository?,
     apk: ApkSlot,
+    telemetry: PackageTelemetry? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val flow = apk.flow
@@ -1459,6 +1466,17 @@ private fun RecommendApkBox(
                 } else {
                     ""
                 },
+            )
+            // 异步上报失败日志：原始报错（`Shizuku·临时目录：…`、`avc: denied …` 那些）进 detail，
+            // release tag 进 version，统一 code=FOREIGN_APK 复用自更新的 update_report 通道——
+            // 下次 `where code='FOREIGN_APK'` 就能把这一批安装失败按机型捞出来分析，不用再问用户要截图。
+            telemetry?.recordUpdate(
+                stage = UpdateReport.STAGE_INSTALL,
+                outcome = UpdateReport.OUTCOME_FAILED,
+                version = tag,
+                code = "FOREIGN_APK",
+                reason = installFailureText(reason),
+                detail = reason,
             )
         }
     }

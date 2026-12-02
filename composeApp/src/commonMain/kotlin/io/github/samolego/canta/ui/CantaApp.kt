@@ -1286,6 +1286,7 @@ private fun CantaNavigation(
                         }?.packageName
                     },
                     setupGate = setupGate,
+                    telemetry = deps.packageTelemetry,
                 )
             }
             composable(route = Screen.AirportDetail.route) { entry ->
