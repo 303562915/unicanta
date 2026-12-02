@@ -485,15 +485,18 @@ private fun ChoiceRow(
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyLarge,
+                // 15sp（`FlText.subheadline`）：和设置页其它列表行同一档。用 17sp 的 `bodyLarge`
+                // 会让主题页每一行都比隔壁"设置"页大一号，看着像放大过。
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 color = scheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
             if (selected) {
+                // 勾跟着一行 15sp 的字走，18dp 在 44dp 的缩略图旁边显得比字还重。
                 FlGlyphIcon(
                     glyph = FlGlyphs.check,
-                    size = 18.dp,
+                    size = 16.dp,
                     tint = scheme.primary,
                     fill = 1f,
                 )
