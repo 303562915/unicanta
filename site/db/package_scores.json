@@ -1623,8 +1623,8 @@
    {
     "pkg": "com.oplus.cota",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-02T08:43:43.598063+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T09:00:31.85941+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -1980,8 +1980,8 @@
    {
     "pkg": "com.oplus.ota",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-02T08:47:31.862823+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-02T09:00:31.85941+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -2071,15 +2071,15 @@
    {
     "pkg": "com.oplus.romupdate",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-02T08:47:31.862823+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T09:00:31.85941+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.oplus.sau",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-02T08:47:31.862823+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-02T09:00:31.85941+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -7006,8 +7006,8 @@
    {
     "pkg": "com.oplus.cota",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-02T08:43:43.598063+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T09:00:31.85941+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7279,8 +7279,8 @@
    {
     "pkg": "com.oplus.ota",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-02T08:47:31.862823+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T09:00:31.85941+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7356,16 +7356,16 @@
    {
     "pkg": "com.oplus.romupdate",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-02T08:47:31.862823+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T09:00:31.85941+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.sau",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-02T08:47:31.862823+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 7,
+    "updated_at": "2026-12-02T09:00:31.85941+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.sauhelper",
