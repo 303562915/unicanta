@@ -1283,6 +1283,20 @@ class AndroidCantaPlatform(
             LogUtils.e(LogUtils.UPDATE_TAG, "建不了更新目录 ${directory.absolutePath}")
             return@withContext UpdateDownload.Failed(UpdateDownloadFailure.STORAGE)
         }
+        // 每次下载都是一次天然的清理点：把公共下载目录里以前留下的旧安装包收掉
+        // （原因见 `sweepStagedApks`）。这里本来就在 IO 线程上，不额外加启动路径的 I/O。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                val resolver = context.contentResolver
+                val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                sweepStagedApks(
+                    resolver = resolver,
+                    collection = collection,
+                    folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/",
+                    keep = fileName,
+                )
+            }
+        }
         // The first caller may already have fetched this release while the second one waited for
         // the lock: the bytes are on disk, so there is nothing to download.
         val existing = File(directory, fileName)
@@ -2075,6 +2089,7 @@ class AndroidCantaPlatform(
                     val copied = stagedPath != null && tryChannel("Shizuku·临时目录") {
                         installViaTmpCopy(
                             source = stagedPath,
+                            stagedUri = staged?.second,
                             expectedBytes = file.length(),
                             onStage = onStage,
                             allowForeign = allowForeign,
@@ -2379,6 +2394,12 @@ class AndroidCantaPlatform(
             val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
 
+            // 先把以前留下的旧包清掉：更新装上之后本进程会被系统杀掉，`finally` 里那条删除
+            // 经常来不及跑，公共目录于是攒下一堆历史安装包（用户手机上「更新到最新版了，
+            // Download/Canta 里还是一片安装包」）。这里只清本应用拥有的 .apk 行，不动用户
+            // 自己放进去的文件（那些 owner 不是本包，系统也不许我们删）。
+            sweepStagedApks(resolver, collection, folder, keep = file.name)
+
             // Reuse this app's own row when it is already there, so a retry replaces the file.
             val existing = resolver.query(
                 collection,
@@ -2410,6 +2431,43 @@ class AndroidCantaPlatform(
     }
 
     /**
+     * 清掉 `Download/Canta/` 里本应用留下的旧安装包（[keep] 那一个除外）。
+     *
+     * 这些文件是 [stageInDownloads] 为 `pm install` 临时拷过去的，正常情况下装完就删。
+     * 但安装成功时 system_server 替换的是**正在运行的**这个包，进程随即被系统杀掉 ——
+     * `finally` 里那条 MediaStore 删除能不能跑完全看运气，用户看到的是一片越攒越多的 APK。
+     * 所以每次 staging 前先扫一遍：只删 `RELATIVE_PATH` 是 `Download/Canta/`、名字是 `.apk`、
+     * 且 `OWNER_PACKAGE_NAME` 是本包的行（文件跟着行一起走）。用户自己放进来的 APK
+     * owner 不是本包，既不会被选中，系统也不许我们删。
+     */
+    private fun sweepStagedApks(
+        resolver: ContentResolver,
+        collection: Uri,
+        folder: String,
+        keep: String,
+    ) {
+        // 只有 Q+ 才有 MediaStore.Downloads / OWNER_PACKAGE_NAME（调用方也只在那条分支进来）。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        runCatching {
+            resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ?" +
+                    " AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?" +
+                    " AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
+                arrayOf(folder, "%.apk", context.packageName),
+                null,
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(1) == keep) continue
+                    val uri = ContentUris.withAppendedId(collection, cursor.getLong(0))
+                    runCatching { resolver.delete(uri, null, null) }
+                }
+            }
+        }
+    }
+
+    /**
      * 把 [source] 用**一次 `cp`** 搬到 `/data/local/tmp` 再 `pm install`。
      *
      * 存在的理由只有一个：`pm install` 由 system_server 执行，Q+ 上 SELinux 不许它读 FUSE，
@@ -2424,6 +2482,7 @@ class AndroidCantaPlatform(
      */
     private suspend fun installViaTmpCopy(
         source: String,
+        stagedUri: Uri?,
         expectedBytes: Long,
         onStage: (InstallStage, Int) -> Unit,
         allowForeign: Boolean,
@@ -2441,6 +2500,13 @@ class AndroidCantaPlatform(
             shell.run("rm -f '$target'")
             return "复制到 /data/local/tmp 失败：${refusalText(copy, "没有输出").take(200)}"
         }
+        // 公共目录那一份从这一刻起没用了：字节已经在 /data/local/tmp 里。
+        //
+        // 必须**在 `pm install` 之前**删：装上之后 system_server 会替换本包并杀掉本进程，
+        // 下面 `runInstall` 返回之后还能不能执行到 `finally` 里的那条 MediaStore 删除，
+        // 没有任何保证。删晚了就是 `Download/Canta/` 每次更新攒一个 30 MB 的死包
+        // （用户手机上「更新到最新版了还一堆安装包」就是这么来的）。
+        runCatching { stagedUri?.let { context.contentResolver.delete(it, null, null) } }
         val failure = runInstall(target, allowForeign)
         shell.run("rm -f '$target'")
         return failure
