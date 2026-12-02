@@ -624,6 +624,84 @@ jobs:
           git commit -m "chore(db-backup): 社区内容快照 ${COUNTS}${CHANGED:+（变化：$CHANGED）}"
           git push origin HEAD:master
 
+      # ---------------------------------------------------------------- 图床镜像（国内第一渠道）
+      #
+      # 三个渠道，优先级就是下面这个顺序：
+      #   ① 图床 `unicanta/db` —— 国内直连最快，客户端读快照时第一顺位（`PlanRepository.BED_*`）；
+      #      它也是 GitHub 之外**另存的一份**，仓库丢了 / 被墙了，这份还在。
+      #   ② GitHub —— 仓库里的 `ops/db-backup`（存档）与 `site/db`（客户端快照），权威版本。
+      #   ③ 本地 —— 客户端磁盘落盘那份 + APK 内置那份，断网时唯一读得到的。
+      #
+      # 传两份东西，文件名都不改：
+      #   * `ops/db-backup/*.json` + `LATEST.md` → `unicanta/db/archive/`（恢复用的完整存档）
+      #   * `site/db/*.json`                     → `unicanta/db/`（客户端直接读的那几份）
+      #
+      # 每个文件传完都**回读比对 sha256**：图床"收下了"不等于"读出来就是这份"。
+      # 失败只记 warning：图床是镜像，仓库那份才是权威，不能因为镜像没传上就把备份变红。
+      # 地址 / Token / 根目录从 ImageBed.kt 读，不在这里另抄一份。
+      - name: 🪞 Mirror to the image bed
+        if: ${{ !inputs.dry_run && steps.content.outputs.changed == 'true' }}
+        run: |
+          set -uo pipefail
+          SRC=composeApp/src/commonMain/kotlin/io/github/samolego/canta/data/imagebed/ImageBed.kt
+          BASE_URL=$(sed -n 's/.*const val BASE_URL = "\([^"]*\)".*/\1/p' "$SRC")
+          TOKEN=$(sed -n 's/.*const val TOKEN = "\([^"]*\)".*/\1/p' "$SRC")
+          ROOT_DIR=$(sed -n 's/.*const val ROOT = "\([^"]*\)".*/\1/p' "$SRC")
+          if [ -z "$BASE_URL" ] || [ -z "$TOKEN" ] || [ -z "$ROOT_DIR" ]; then
+            echo "::warning::图床镜像跳过：$SRC 里没读到 BASE_URL / TOKEN / ROOT"
+            exit 0
+          fi
+          LIVE_FOLDER="$ROOT_DIR/db"
+          ARCHIVE_FOLDER="$ROOT_DIR/db/archive"
+          FAILED=0
+
+          # upload <本地文件> <文件名> <MIME> <目录>：传完回读比对 sha256，对不上按失败算。
+          upload() {
+            local resp url expect got
+            resp=$(curl -sS --fail-with-body --max-time 300 -X POST "$BASE_URL/api/upload" \
+              -F "file=@$1;type=$3;filename=$2" \
+              -F "uid=$TOKEN" -F "fileName=$2" -F "folder=$4" -F "overwrite=1") || {
+              echo "::warning::上传失败：$4/$2"
+              return 1
+            }
+            url=$(printf '%s' "$resp" | jq -r '.url // empty')
+            if [ -z "$url" ]; then
+              echo "::warning::$4/$2 没回 url：$(printf '%s' "$resp" | head -c 200)"
+              return 1
+            fi
+            expect=$(sha256sum "$1" | cut -d' ' -f1)
+            got=$(curl -sS --fail --max-time 120 "$url" | sha256sum | cut -d' ' -f1)
+            if [ "$expect" != "$got" ]; then
+              echo "::warning::$4/$2 回读对不上（$url）"
+              return 1
+            fi
+            echo "mirrored: $4/$2 -> $url"
+          }
+
+          for f in "$OUT_DIR"/*.json; do
+            upload "$f" "$(basename "$f")" application/json "$ARCHIVE_FOLDER" || FAILED=$((FAILED + 1))
+          done
+          if [ -f "$OUT_DIR/LATEST.md" ]; then
+            upload "$OUT_DIR/LATEST.md" LATEST.md text/markdown "$ARCHIVE_FOLDER" || FAILED=$((FAILED + 1))
+          fi
+          for f in site/db/*.json; do
+            upload "$f" "$(basename "$f")" application/json "$LIVE_FOLDER" || FAILED=$((FAILED + 1))
+          done
+
+          if [ "$FAILED" -ne 0 ]; then
+            echo "::warning::图床镜像有 $FAILED 个文件没传成 / 没对上；仓库那份不受影响，客户端会回退 GitHub"
+          else
+            echo "图床镜像完成：$(ls site/db/*.json | wc -l) 份客户端快照 → $LIVE_FOLDER，存档 → $ARCHIVE_FOLDER"
+          fi
+          {
+            echo ""
+            echo "### 图床镜像（国内第一渠道）"
+            echo ""
+            echo "- 客户端快照：$BASE_URL/file/$LIVE_FOLDER/"
+            echo "- 完整存档：$BASE_URL/file/$ARCHIVE_FOLDER/"
+            echo "- 失败数：$FAILED"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: 🌐 补一次部署
         # 2026-11-27 加：**不能只靠 push 事件去触发 pages.yml。**
         #

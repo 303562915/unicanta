@@ -69,6 +69,7 @@ jobs:
           node tools/sync-airport-catalog.mjs $ARGS
 
       - name: Commit when content changed
+        id: commit
         run: |
           OUT=site/airports/catalog.json
           if [ ! -f "$OUT" ]; then
@@ -80,6 +81,7 @@ jobs:
           CHANGED=$(node -e 'const fs=require("fs");const now=JSON.parse(fs.readFileSync("site/airports/catalog.json","utf8")).entries||[];let old=null;try{old=JSON.parse(fs.readFileSync("/tmp/catalog.old.json","utf8")).entries}catch{}process.stdout.write(!old||JSON.stringify(old)!==JSON.stringify(now)?"1":"0")')
           if [ "$CHANGED" = "0" ]; then
             echo "::notice::机场目录没变化，跳过提交"
+            echo "changed=0" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git config user.name 'github-actions[bot]'
@@ -87,6 +89,7 @@ jobs:
           git add site/airports
           if git diff --cached --quiet; then
             echo "::notice::没有需要提交的改动"
+            echo "changed=0" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git commit -m "chore(airports): 同步机场目录 ${STATS}"
@@ -94,8 +97,52 @@ jobs:
           for i in 1 2 3; do
             if git pull --rebase --autostash origin master && git push origin HEAD:master; then
               echo "pushed on attempt $i"
+              echo "changed=1" >> "$GITHUB_OUTPUT"
               break
             fi
             echo "::warning::push attempt $i failed, retrying"
             sleep 5
           done
+
+      # ---------------------------------------------------------------- 图床镜像（国内第一渠道）
+      #
+      # 客户端读价目表时先读图床、再读 Pages、最后回随包那份（见 `AirportCatalog.load`）。
+      # 所以目录一更新就把同一份传上去；文件名固定 `airports.json` —— 客户端的
+      # `BED_AIRPORTS_URL` 指向它，名字一变那份地址就 404，客户端只能退回 Pages。
+      #
+      # 传完回读比对 sha256；失败只记 warning：图床是镜像，Pages 与仓库里那份不受影响。
+      - name: 🪞 Mirror the catalog to the image bed
+        if: steps.commit.outputs.changed == '1'
+        run: |
+          set -uo pipefail
+          # 地址 / Token / 根目录从客户端的 ImageBed.kt 读，不在这里另抄一份。
+          SRC=composeApp/src/commonMain/kotlin/io/github/samolego/canta/data/imagebed/ImageBed.kt
+          BASE_URL=$(sed -n 's/.*const val BASE_URL = "\([^"]*\)".*/\1/p' "$SRC")
+          TOKEN=$(sed -n 's/.*const val TOKEN = "\([^"]*\)".*/\1/p' "$SRC")
+          ROOT_DIR=$(sed -n 's/.*const val ROOT = "\([^"]*\)".*/\1/p' "$SRC")
+          if [ -z "$BASE_URL" ] || [ -z "$TOKEN" ] || [ -z "$ROOT_DIR" ]; then
+            echo "::warning::图床镜像跳过：$SRC 里没读到 BASE_URL / TOKEN / ROOT"
+            exit 0
+          fi
+          FILE=site/airports/catalog.json
+          NAME=airports.json
+          FOLDER="$ROOT_DIR/db"
+          RESP=$(curl -sS --fail-with-body --max-time 300 -X POST "$BASE_URL/api/upload" \
+            -F "file=@${FILE};type=application/json;filename=${NAME}" \
+            -F "uid=${TOKEN}" -F "fileName=${NAME}" -F "folder=${FOLDER}" -F "overwrite=1" || true)
+          URL=$(printf '%s' "$RESP" | jq -r '.url // empty' 2>/dev/null)
+          if [ -z "$URL" ]; then
+            echo "::warning::机场目录镜像失败：$(printf '%s' "$RESP" | head -c 200)"
+            exit 0
+          fi
+          EXPECT=$(sha256sum "$FILE" | cut -d' ' -f1)
+          if curl -sS -o /tmp/bed-catalog.json --fail --max-time 120 "$URL" \
+             && [ "$(sha256sum /tmp/bed-catalog.json | cut -d' ' -f1)" = "$EXPECT" ]; then
+            echo "mirrored: $URL"
+            {
+              echo ""
+              echo "- 机场目录图床直链：$URL"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::机场目录图床副本读出来对不上（$URL）——客户端会退回 Pages / 随包那份"
+          fi

@@ -1,5 +1,6 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.data.recommend.AirportDetail
@@ -119,9 +120,10 @@ private const val GITHUB_API_COOLDOWN_MILLIS = 180_000L
 private const val GITHUB_WEB_LOOKUPS = 5
 
 /**
- * 离线快照的默认地址（两份）：`db-backup.yml` 每天导出的 `site/db/plans.json`。
+ * 离线快照的默认地址：`db-backup.yml` 每轮导出的 `site/db/plans.json`。
  *
- * Pages 那份走 GitHub 的国内 CDN，raw 那份直连 GitHub——两个都失效才算真读不到。
+ * 三个渠道按 **图床 → Pages → raw** 的顺序试（图床那组在下面）；
+ * Pages 那份走 GitHub 的国内 CDN，raw 那份直连 GitHub——都失效才算真读不到。
  */
 const val PAGES_SNAPSHOT_URL = "https://303562915.github.io/unicanta/db/plans.json"
 const val GITHUB_SNAPSHOT_URL =
@@ -150,14 +152,55 @@ const val PAGES_SCORES_URL = "https://303562915.github.io/unicanta/db/package_sc
 const val GITHUB_SCORES_URL =
     "https://raw.githubusercontent.com/303562915/unicanta/master/site/db/package_scores.json"
 
+/**
+ * 同一批快照在**图床**（国内线路）上的地址，目录 `unicanta/db`。
+ *
+ * 三个渠道的优先级是固定的：**图床 → Pages → GitHub raw**（读的地方见 [offlinePlans] /
+ * [offlineSuggestions]，包分数那边见 `Telemetry.deviceScoresFromSnapshot`）。
+ *
+ *   * 图床是自建的 Cloudflare ImageBed，国内直连最快——APK 更新包早就走这条路（`file_bed`），
+ *     这几份 JSON 是同一套做法；
+ *   * 它在 GitHub 之外**另存一份**：`db-backup.yml` 每一轮把 `site/db/*.json` 与
+ *     `ops/db-backup/` 的存档一起传上去，回读比对 sha256 通过才算数。仓库丢了/被墙了，
+ *     图床上那份还在；
+ *   * Pages 走 GitHub 的国内 CDN，raw 直连 GitHub——两个都失效才算真读不到；
+ *   * 再往下才是磁盘落盘那份、APK 内置那份（`bundledSnapshot()`），那是断网时的保底。
+ *
+ * 域名与根目录不在这里写死：拼自 `ImageBed.kt`，换图床只改那一处。
+ */
+const val BED_DB_BASE_URL = ImageBed.BASE_URL + "/file/" + ImageBed.ROOT + "/db"
+
+/** 方案快照的图床地址（`db-backup.yml` 传的 `site/db/plans.json`）。 */
+const val BED_SNAPSHOT_URL = "$BED_DB_BASE_URL/plans.json"
+
+/** 推荐条目快照的图床地址（`db-backup.yml` 传的 `site/db/recommendations.json`）。 */
+const val BED_SUGGESTIONS_URL = "$BED_DB_BASE_URL/recommendations.json"
+
+/** 包安全分数快照的图床地址（`db-backup.yml` 传的 `site/db/package_scores.json`）。 */
+const val BED_SCORES_URL = "$BED_DB_BASE_URL/package_scores.json"
+
+/**
+ * 机场价目目录的图床地址（`airport-catalog-sync.yml` 传的 `site/airports/catalog.json`）。
+ *
+ * 客户端以前只读随包那一份，于是「新机场 / 调价」要等发版；现在先读图床、再读 Pages，
+ * 都读不到才回随包那份（见 `AirportCatalog.load`）。
+ */
+const val BED_AIRPORTS_URL = "$BED_DB_BASE_URL/airports.json"
+
+/** 机场价目目录的 Pages 地址：图床不通时的第二渠道（与 [BED_AIRPORTS_URL] 同一份文件）。 */
+const val PAGES_AIRPORTS_URL = "https://303562915.github.io/unicanta/airports/catalog.json"
+
 /** 快照最多等这么久；它是兜底，不该比一次正常请求还慢。 */
 private const val SNAPSHOT_TIMEOUT_MS = 15_000L
+
+/** 图床那一源单独用一个更短的超时：下一条源是 GitHub，没必要为一个国内直连地址等满 15 秒。 */
+private const val SNAPSHOT_BED_TIMEOUT_MS = 6_000L
 
 /**
  * 快照读失败之后，多久之内不再重试。
  *
- * 这条现在是「每次列方案都会走」的热路径（见 [offlinePlans]）。两个源各 15 秒超时，
- * 断网时一次刷新就是 30 秒的等待；失败后停 60 秒，期间直接走后端那条路。
+ * 这条现在是「每次列方案都会走」的热路径（见 [offlinePlans]）。三个源各有超时，
+ * 断网时一次刷新就是几十秒的等待；失败后停 60 秒，期间直接走后端那条路。
  */
 private const val SNAPSHOT_RETRY_BACKOFF_MS = 60_000L
 
@@ -513,6 +556,12 @@ class PlanRepository(
      * 只覆盖"读方案"这一条：上传、投票、评论都得写库，离线快照不假装能写。
      */
     private val snapshotUrl: String = GITHUB_SNAPSHOT_URL,
+    /**
+     * 同一份快照的**第一渠道**：图床（国内直连最快，也是 GitHub 之外的另一份）。
+     *
+     * 传空串就是「这一趟先跳过图床」，顺序不变（接着试 Pages、raw）。
+     */
+    private val snapshotBedUrl: String = BED_SNAPSHOT_URL,
     /** 同一份快照的备用源：Pages 走国内 CDN，raw 走 GitHub，总有一个先通。 */
     private val snapshotMirrorUrl: String = PAGES_SNAPSHOT_URL,
     /**
@@ -533,6 +582,8 @@ class PlanRepository(
     /** 推荐条目快照的 URL（Pages / raw），与方案快照同一套生成方式，只是文件名不同。 */
     private val suggestionUrl: String = GITHUB_SUGGESTIONS_URL,
     private val suggestionMirrorUrl: String = PAGES_SUGGESTIONS_URL,
+    /** 推荐条目快照的图床地址：第一渠道，与 [snapshotBedUrl] 同一套规矩。 */
+    private val suggestionBedUrl: String = BED_SUGGESTIONS_URL,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -573,7 +624,7 @@ class PlanRepository(
     private var snapshotFailedAt: Long = 0L
 
     /**
-     * 读离线快照：先 Pages，再 raw；两个都不通就是空。
+     * 读离线快照：先图床，再 Pages，再 raw；三个都不通才落到磁盘 / 随包那份。
      *
      * 失败不出声（不写 [lastError] / [lastFailureWasNetwork]）：这一趟是**内容来源**，
      * 不是一次业务请求，它失败时调用方看到的是「这边没有，去问后端」，不该被改写成另一种错误。
@@ -595,10 +646,16 @@ class PlanRepository(
             }
             return bundledSnapshot()
         }
-        for (url in listOf(snapshotMirrorUrl, snapshotUrl)) {
+        // 图床给更短的超时：它就在国内，6 秒没回基本就是连不上；GitHub 那两个源保持 15 秒。
+        // 三个源全断时这一趟最多 6+15+15 秒，只比原来两轮多 6 秒，失败退避照样挡住后续。
+        for ((url, timeoutMs) in listOf(
+            snapshotBedUrl to SNAPSHOT_BED_TIMEOUT_MS,
+            snapshotMirrorUrl to SNAPSHOT_TIMEOUT_MS,
+            snapshotUrl to SNAPSHOT_TIMEOUT_MS,
+        )) {
             if (url.isBlank()) continue
             val text = runCatching {
-                withTimeoutOrNull(SNAPSHOT_TIMEOUT_MS) {
+                withTimeoutOrNull(timeoutMs) {
                     val response = client.get(url)
                     if (response.status.isSuccess()) response.bodyAsText() else null
                 }
@@ -2273,10 +2330,14 @@ class PlanRepository(
         suggestionCache?.let {
             if (currentTimeMillis() - suggestionCachedAt < SNAPSHOT_CACHE_TTL_MS) return it
         }
-        for (url in listOf(suggestionMirrorUrl, suggestionUrl)) {
+        for ((url, timeoutMs) in listOf(
+            suggestionBedUrl to SNAPSHOT_BED_TIMEOUT_MS,
+            suggestionMirrorUrl to SNAPSHOT_TIMEOUT_MS,
+            suggestionUrl to SNAPSHOT_TIMEOUT_MS,
+        )) {
             if (url.isBlank()) continue
             val text = runCatching {
-                withTimeoutOrNull(SNAPSHOT_TIMEOUT_MS) {
+                withTimeoutOrNull(timeoutMs) {
                     val response = client.get(url)
                     if (response.status.isSuccess()) response.bodyAsText() else null
                 }

@@ -96,7 +96,7 @@ internal fun AirportRankTab(
     var loading by remember(state) { mutableStateOf(state.loading) }
     var error by remember(state) { mutableStateOf(state.error) }
     var reloadKey by remember(state) { mutableIntStateOf(state.reloadKey) }
-    /** 参考价目：随包发的那一份，读一次就够。 */
+    /** 参考价目：先图床 / Pages 上的最新那份，读不到回随包那份（见 `AirportCatalog.load`）。 */
     var catalog by remember { mutableStateOf<AirportCatalog?>(null) }
     var votingId by remember { mutableStateOf(0L) }
     var composerOpen by remember { mutableStateOf(false) }
@@ -113,7 +113,7 @@ internal fun AirportRankTab(
         }
     }
 
-    LaunchedEffect(Unit) { catalog = AirportCatalog.bundled() }
+    LaunchedEffect(Unit) { catalog = AirportCatalog.load() }
 
     // 每次拿到新的一屏就写回外层：切到众筹再切回来，列表不重新转圈。
     LaunchedEffect(airports, loading, error, reloadKey, state.reloadKey) {

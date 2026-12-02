@@ -2,6 +2,7 @@ package io.github.samolego.canta.util
 
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.community.BED_SCORES_URL
 import io.github.samolego.canta.data.community.GITHUB_SCORES_URL
 import io.github.samolego.canta.data.community.PAGES_SCORES_URL
 import io.github.samolego.canta.generated.resources.Res
@@ -134,8 +135,19 @@ const val LARGE_BATCH_THRESHOLD = 11
 private const val SCORES_SNAPSHOT_MIRROR_URL = PAGES_SCORES_URL
 private const val SCORES_SNAPSHOT_URL = GITHUB_SCORES_URL
 
+/**
+ * 第一渠道：图床上的同一份文件（`unicanta/db/package_scores.json`）。
+ *
+ * 顺序固定为 **图床 → Pages → raw**，理由与方案快照那边一致（国内直连最快，且在 GitHub 之外
+ * 另存一份）。放在最后追加，不动前面那几个位置参数。
+ */
+private const val SCORES_SNAPSHOT_BED_URL = BED_SCORES_URL
+
 /** 快照最多等这么久；它是内容来源，不该比一次正常请求还慢。 */
 private const val SCORES_SNAPSHOT_TIMEOUT_MS = 15_000L
+
+/** 图床那一源的超时：国内直连，6 秒没回就换 GitHub（Pages → raw）。 */
+private const val SCORES_SNAPSHOT_BED_TIMEOUT_MS = 6_000L
 
 /**
  * 快照读失败之后多久之内不再重试。
@@ -347,6 +359,13 @@ class Telemetry(
      * 所以默认值不是写死的 `true`，而是由两个源推导；显式传值时以传进来的为准。
      */
     allowBundledSnapshot: Boolean? = null,
+    /**
+     * 第一渠道：图床上的同一份分数快照（[SCORES_SNAPSHOT_BED_URL]）。
+     *
+     * 加在**参数列表末尾**是有意的：前面那几个 URL 是位置参数，`TelemetryTest` 直接按位置传，
+     * 往中间插一个会静默改变测试量到的东西。
+     */
+    private val scoresSnapshotBedUrl: String = SCORES_SNAPSHOT_BED_URL,
 ) {
     /**
      * 这一趟要不要读随包内置的那份分数快照。
@@ -356,7 +375,8 @@ class Telemetry(
      */
     private val readBundledSnapshot: Boolean =
         allowBundledSnapshot
-            ?: (scoresSnapshotUrl.isNotBlank() || scoresSnapshotMirrorUrl.isNotBlank())
+            ?: (scoresSnapshotBedUrl.isNotBlank() ||
+                scoresSnapshotUrl.isNotBlank() || scoresSnapshotMirrorUrl.isNotBlank())
     private companion object {
         const val TAG = "Telemetry"
     }
@@ -676,7 +696,7 @@ class Telemetry(
     }
 
     /**
-     * 这个设备的 ROM 那几组行，依次从 GitHub Pages、GitHub raw、APK 内置取。
+     * 这个设备的 ROM 那几组行，依次从图床、GitHub Pages、GitHub raw、APK 内置取。
      *
      * 失败不出声：这里不是一次业务请求，读不到就是「这边没有，去问后端」。
      */
@@ -685,17 +705,25 @@ class Telemetry(
         // 两个网络源都是空串 ⇒ 调用方明确说了「这一趟不读快照」，那内置那份也算快照，一起跳过。
         // 不这么判的话，传了两个空串仍然会命中随包文件，`fetchScores` 就不再问
         // `package_scores_for`（见构造参数上那段注释）。
-        if (scoresSnapshotUrl.isBlank() && scoresSnapshotMirrorUrl.isBlank()) return SnapshotScores.Empty
+        if (scoresSnapshotBedUrl.isBlank() && scoresSnapshotUrl.isBlank() &&
+            scoresSnapshotMirrorUrl.isBlank()
+        ) {
+            return SnapshotScores.Empty
+        }
         snapshotGroups?.get(rom)?.let { return SnapshotScores(it) }
         return snapshotLock.withLock {
             // 等锁的这段时间里，别的调用可能已经把这台设备的 ROM 拉下来了。
             snapshotGroups?.get(rom)?.let { return@withLock SnapshotScores(it) }
             val inBackoff = inSnapshotBackoff()
             var fetched: Map<String, Map<Int, Map<String, PackageScore>>>? = null
-            for (url in listOf(scoresSnapshotMirrorUrl, scoresSnapshotUrl)) {
+            for ((url, timeoutMs) in listOf(
+                scoresSnapshotBedUrl to SCORES_SNAPSHOT_BED_TIMEOUT_MS,
+                scoresSnapshotMirrorUrl to SCORES_SNAPSHOT_TIMEOUT_MS,
+                scoresSnapshotUrl to SCORES_SNAPSHOT_TIMEOUT_MS,
+            )) {
                 if (url.isBlank() || inBackoff) continue
                 val text = runCatching {
-                    withTimeoutOrNull(SCORES_SNAPSHOT_TIMEOUT_MS) {
+                    withTimeoutOrNull(timeoutMs) {
                         val response = client.get(url)
                         if (response.status.isSuccess()) response.bodyAsText() else null
                     }

@@ -1,6 +1,13 @@
 package io.github.samolego.canta.data.recommend
 
+import io.github.samolego.canta.data.community.BED_AIRPORTS_URL
+import io.github.samolego.canta.data.community.PAGES_AIRPORTS_URL
 import io.github.samolego.canta.generated.resources.Res
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.round
@@ -172,7 +179,7 @@ data class CatalogPlan(
         ).joinToString(" · ")
 }
 
-/** 一整份目录（随包发的那一份）。 */data class AirportCatalog(
+/** 一整份目录（随包发的那一份 / 图床与 Pages 上的最新那份，两者同形）。 */data class AirportCatalog(
     val entries: List<CatalogAirport> = emptyList(),
     /** 抓取时间，原文；页面用它说清"这是哪天的价"。 */
     val fetchedAt: String = "",
@@ -192,6 +199,45 @@ data class CatalogPlan(
             )
             AirportCatalog(entries = dto.entries, fetchedAt = dto.fetchedAt)
         }.getOrDefault(AirportCatalog())
+
+        /**
+         * 读**最新**的那一份：**图床 → GitHub Pages → 随包**。
+         *
+         * 以前只读随包那份，于是「新机场 / 调价」要等下一次发版。现在 `airport-catalog-sync.yml`
+         * 每天抓完把 `site/airports/catalog.json` 传一份进图床（`unicanta/db/airports.json`），
+         * 客户端优先读它——国内直连，比 Pages 快；图床不通再读 Pages；两个都不通才回随包，
+         * 所以断网的人看到的仍是装机那天的价目，不是空白。
+         *
+         * 解析出空表（文件被写坏、或者抓到 0 家）也算没读到，接着试下一个源。
+         */
+        suspend fun load(): AirportCatalog {
+            for (url in listOf(BED_AIRPORTS_URL, PAGES_AIRPORTS_URL)) {
+                if (url.isBlank()) continue
+                val text = runCatching {
+                    withTimeoutOrNull(ONLINE_TIMEOUT_MS) {
+                        val response = onlineClient.get(url)
+                        if (response.status.isSuccess()) response.bodyAsText() else null
+                    }
+                }.getOrNull() ?: continue
+                val dto = runCatching {
+                    json.decodeFromString<AirportCatalogDto>(text)
+                }.getOrNull() ?: continue
+                if (dto.entries.isEmpty()) continue
+                return AirportCatalog(entries = dto.entries, fetchedAt = dto.fetchedAt)
+            }
+            return bundled()
+        }
+
+        /** 目录一天才变一次，读一次就够；不值得为它开长连接，也不该卡住整页。 */
+        private const val ONLINE_TIMEOUT_MS = 8_000L
+
+        /**
+         * 只在 [load] 里用的客户端。
+         *
+         * 不复用社区仓储那个：价目表是纯只读静态文件，没登录、没 RPC，借来的那个 client
+         * 还带着整套鉴权与超时配置。裸 `HttpClient()` 与 `DeviceHero` / `PostImage` 同一套写法。
+         */
+        private val onlineClient: HttpClient by lazy { HttpClient() }
     }
 }
 

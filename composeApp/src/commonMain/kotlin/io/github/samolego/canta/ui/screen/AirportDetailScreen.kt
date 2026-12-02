@@ -201,7 +201,7 @@ fun AirportDetailScreen(
     LaunchedEffect(entry?.name) {
         val name = entry?.name ?: return@LaunchedEffect
         val wanted = normalizeAirportName(name)
-        priceEntry = AirportCatalog.bundled().entries
+        priceEntry = AirportCatalog.load().entries
             .firstOrNull { normalizeAirportName(it.name) == wanted }
     }
 
