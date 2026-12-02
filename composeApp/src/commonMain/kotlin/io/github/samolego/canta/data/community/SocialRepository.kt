@@ -42,10 +42,11 @@ private const val RPC_TIMEOUT_MS = 30_000L
 /**
  * 传一张图能等多久。
  *
- * 比 [RPC_TIMEOUT_MS] 宽一倍：那张图最多 2.5MB，一个普通 4G 上传要十几秒，30 秒在弱网里
- * 会把"其实还在传"判成失败，用户看到的是"图片没上传成"却已经传上去了。
+ * 比 [RPC_TIMEOUT_MS] 宽四倍：线内的图现在原字节直传，上限是 6MB（`ImageBed.MAX_BYTES`），
+ * 一个普通 4G 上行要三十几秒，弱网会翻倍；30 秒那种口径会把"其实还在传"判成失败，
+ * 用户看到的是"图片没上传成"却已经传上去了。
  */
-private const val IMAGE_UPLOAD_TIMEOUT_MS = 60_000L
+private const val IMAGE_UPLOAD_TIMEOUT_MS = 120_000L
 
 /**
  * 翻译走 MyMemory 的公开接口：它不要 key、每天 5 000 字符（带邮箱 50 000），够「按条翻」用。
@@ -1822,7 +1823,8 @@ class SocialRepository(
         for (url in (recentImageUrls.take(3) + today).distinct()) {
             if (ImageBed.isChatImageOf(url, conversationId, digest, peerAccount) && chatImageExists(url)) return url
         }
-        val uploaded = uploadChatImageToImageBed(id, bytes)
+        // 内容类型按字节说实话：直传的可能是 PNG 截图，标成 jpeg 会被带 nosniff 的 CDN 挡掉。
+        val uploaded = uploadChatImageToImageBed(id, bytes, contentType = ImageBed.contentTypeOf(bytes))
         if (uploaded != null) return uploaded
         // 文件名就是内容指纹：上传被拒（图床对同名对象回 409）说明这张图已经在了，
         // 直接用它的公开地址，不必再传一份。

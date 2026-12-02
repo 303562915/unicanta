@@ -389,6 +389,16 @@ private fun chatStickerCount(body: String): Int {
     return if (spans.isNotEmpty() && spans.all { it is EmotionSpan.Sticker }) spans.size else 0
 }
 
+/**
+ * 本地预览图超过这个字节数，就先让平台降采样一份再解。
+ *
+ * 预览只为"看一眼发的是什么"，屏幕宽度也就 1080 像素；而 6MB 上限之内的一张
+ * 4000×3000 JPEG 直接解成 ARGB_8888 要 48MB，长截图更狠，低端机会被系统直接杀掉。
+ * 2MiB 以下是常见的截图和压过的网图，直解没问题；往上的先压一份只给预览，
+ * **上传的仍然是原字节**，不会被这次降采样影响清晰度。
+ */
+private const val ChatPreviewDirectBytes = 2 * 1024 * 1024
+
 /** 全屏看图能放大到几倍；双击在 1f 和它之间切换。 */
 private const val ChatImageMaxZoom = 4f
 
@@ -431,7 +441,7 @@ private val ChatQuickStickers = listOf("zan", "wulian", "meigui", "weixiao", "da
  *    滚到最顶时自动往回翻一页历史（[SocialRepository.messagesBefore]）。
  *  * 底部：一排快捷短语胶囊 + 输入栏（九宫格 / 输入框 / 语音或发送 / 表情 / 加号），
  *    表情拉开输入栏上方的表情面板（[EmotionPicker]），九宫格和加号拉开「更多」面板；
- *    面板里只有「图片」能用（[pickImage] 选图 → 超 2.5MB 先压 → 上图床 → 登记），视频/位置/文件点一下只给一句
+ *    面板里只有「图片」能用（[pickImage] 选图 → 超 6MB 才压 → 上图床 → 登记），视频/位置/文件点一下只给一句
  *    「只支持发图片」；两个面板互斥，拉开一个收起另一个。
  *
  * 后端只提供读一页（[SocialRepository.messagesFor]、[SocialRepository.messagesBefore]）、写一条
@@ -471,12 +481,13 @@ fun ChatScreen(
     recentChatPhotos: suspend () -> List<RecentChatPhoto> = { emptyList() },
     readChatPhoto: suspend (String) -> ByteArray? = { null },
     /**
-     * 把一张图压到 2.5MB（[ImageBed.MAX_BYTES]）以内：由上层接平台能力
+     * 把一张图压到 6MB（[ImageBed.MAX_BYTES]）以内：由上层接平台能力
      * （`{ platform.compressImage(it, ImageBed.MAX_BYTES) }`），压不动就回答 null。
      *
-     * 这一层只负责"超了就调它、压不下来就别发"，怎么压是平台的事（Android 那侧解码 + 重编码
-     * JPEG，桌面/网页沿用默认回答 null）。默认值是"什么也压不了"，所以漏传它的调用方看到的
-     * 行为是"大图发不出去"，而不是悄悄传一张 8MB 的原图上去。
+     * **只有超过 [ImageBed.MAX_BYTES] 才会被调到**：线内的图原字节直传，不重编码——截图
+     * 过一遍 JPEG 就没法看了。这一层只负责"超了就调它、压不下来就别发"，怎么压是平台的事
+     * （Android 那侧解码 + 重编码 JPEG，桌面/网页沿用默认回答 null）。默认值是"什么也压不了"，
+     * 所以漏传它的调用方看到的行为是"超大图发不出去"，而不是悄悄传一张 20MB 的原图上去。
      */
     compressImage: (ByteArray) -> ByteArray? = { null },
     /**
@@ -1351,9 +1362,9 @@ fun ChatScreen(
      * 选图返回 null 就静默退出：用户取消不是错误，桌面/网页本来也没有相册（[pickImage] 的默认实现
      * 就返回 null），这时候弹一句红字只会让人以为自己做错了事。
      *
-     * 2.5MB 是**我们自己的规则**（图床不限大小，见 [ImageBed.MAX_BYTES]）：超了就交给
-     * [compressImage] 压一次；压不动（null）或者压完还超，就说一句实话然后不发——不硬塞一张
-     * 8MB 的原图上去，也不偷偷把图降到看不清。
+     * 6MB 是**我们自己的规则**（图床不限大小，见 [ImageBed.MAX_BYTES]）：线内原字节直传，
+     * 一个字都不动（截图就是这样保住清晰的）；超了才交给 [compressImage] 压一次，压不动
+     * （null）或者压完还超，就说一句实话然后不发——不硬塞一张二十兆的原图上去。
      *
      * 上传走图床（[SocialRepository.uploadChatImageToImageBed]），消息体里存的是**完整地址**
      * （`https://.../file/...`），气泡照着它直接 GET 就能画。上传成功但登记失败时，图已经躺在图床
@@ -1413,16 +1424,26 @@ fun ChatScreen(
                 try {
                     val picked = source()
                     if (picked != null) {
-                        val bytes = if (picked.size > ImageBed.MAX_BYTES) {
+                        // 超上限、或者格式别人解不开（HEIC 这类）才压一次。
+                        val bytes = if (picked.size > ImageBed.MAX_BYTES || !ImageBed.isWebReadable(picked)) {
                             withContext(Dispatchers.Default) { compressImage(picked) }
                         } else {
                             picked
                         }
                         if (bytes == null || bytes.size > ImageBed.MAX_BYTES) {
-                            imageHint = "这张图超过 2.5MB，压不下来，换一张或先在相册里裁一下"
+                            imageHint = "这张图超过 6MB，压不下来，换一张或先在相册里裁一下"
                         } else {
+                            // 预览只需要"看得清发的是哪张"：超过 ChatPreviewDirectBytes 就先
+                            // 降采样一份再解，避免一张高清原图把位图撑到几十兆；上传仍用原字节。
+                            val previewBytes = if (bytes.size > ChatPreviewDirectBytes) {
+                                withContext(Dispatchers.Default) {
+                                    runCatching { compressImage(bytes) }.getOrNull()
+                                } ?: bytes
+                            } else {
+                                bytes
+                            }
                             val preview = withContext(Dispatchers.Default) {
-                                runCatching { bytes.decodeToImageBitmap() }.getOrNull()
+                                runCatching { previewBytes.decodeToImageBitmap() }.getOrNull()
                             }
                             if (preview == null) {
                                 imageHint = "图片预览失败，换一张再试"

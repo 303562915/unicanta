@@ -2327,7 +2327,16 @@ private fun CantaNavigation(
                     // 发图片：相册由平台层拉起来，桌面/网页没有相册就回答 null，页面静默放弃。
                     pickImage = {
                         platform.pickImage()?.let { bytes ->
-                            withContext(Dispatchers.Default) { platform.compressImage(bytes, ImageBed.MAX_BYTES) }
+                            // 线内、且各种客户端都认得（JPEG/PNG/GIF/WebP）就原字节直传：
+                            // 截图（PNG）只要过一次 JPEG 重编码，字边就全是毛刺。
+                            // HEIC 这类 nobody 都解不开的格式必须转一次 JPEG。
+                            if (bytes.size <= ImageBed.MAX_BYTES && ImageBed.isWebReadable(bytes)) {
+                                bytes
+                            } else {
+                                withContext(Dispatchers.Default) {
+                                    platform.compressImage(bytes, ImageBed.MAX_BYTES)
+                                }
+                            }
                         }
                     },
                     compressImage = { bytes -> platform.compressImage(bytes, ImageBed.MAX_BYTES) },

@@ -81,13 +81,15 @@ class AndroidCantaPlatform(
         private const val CHAT_THUMBNAIL_SIZE = 192
 
         /**
-         * 压缩后长边的上限（像素）。2048 够聊天里点开放大看，再大就只是流量：一张 4000×3000 的
-         * 手机照片按这个采样先减到 2000×1500，内存从 48MB 掉到 12MB，后面的质量循环才跑得动。
+         * 压缩后长边的上限（像素）。2560 是照着"手机截图别被降采样"定的：1080×2400 的截图
+         * 长边 2400，落在 2560 以内，压的时候不会被缩小，只是重编码一次；以前写 2048 会把长边
+         * 2400 的截图先砍到 2048，字直接变形。照片这边 4000×3000 按 2 的幂采一次到 2000×1500
+         * （长边 2000 < 2560），内存从 48MB 掉到 12MB，后面的质量循环才跑得动。
          */
-        private const val COMPRESS_LONG_EDGE = 2048
+        private const val COMPRESS_LONG_EDGE = 2560
 
         /**
-         * 尺寸最多退几轮，每轮 ×0.75：2048 → 1536 → 1152 → 864。配合质量 90/80/70/60 四档，
+         * 尺寸最多退几轮，每轮 ×0.75：2560 → 1920 → 1440 → 1080。配合质量 92/85/78/72 四档，
          * 一次调用最坏 4 轮 × 4 档 = 16 次 JPEG 编码；正常照片第一轮第一档就落地。
          */
         private const val COMPRESS_ROUNDS = 4
@@ -575,7 +577,10 @@ class AndroidCantaPlatform(
         if (!hasChatPhotoAccess()) return null
         val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, mediaId)
         val bytes = readImageUri(uri) ?: return null
-        // Re-encode local gallery selections before handing them to the chat uploader.
+        // 线内（≤ ImageBed.MAX_BYTES）且是通用格式（JPEG/PNG/GIF/WebP）就原字节返回，
+        // 不重编码：截图一过 JPEG 就糊，而这条路径（最近照片面板）以前是无条件压的，等于
+        // 所有截图都逃不过一次降采样。HEIC 必须压一次，否则别人点开是张破图。
+        if (bytes.size <= ImageBed.MAX_BYTES && ImageBed.isWebReadable(bytes)) return bytes
         return withContext(Dispatchers.Default) { compressImage(bytes, ImageBed.MAX_BYTES) }
     }
 
@@ -600,10 +605,12 @@ class AndroidCantaPlatform(
      *
      * 三步，上一步不够就进下一步：
      *  1. 只读尺寸（`inJustDecodeBounds`，不解码像素），按 2 的幂设 `inSampleSize`，让长边落地
-     *     不超过 [COMPRESS_LONG_EDGE]（2048）。这一步决定后面会不会 OOM：原图 4000×3000 直接解
+     *     不超过 [COMPRESS_LONG_EDGE]（2560）。这一步决定后面会不会 OOM：原图 4000×3000 直接解
      *     ARGB_8888 要 48MB，采样到 4 之后只剩 12MB。
-     *  2. 质量从 90 往下试到 60（每 10 一档），第一档 ≤ [maxBytes] 就返回。多数照片到这儿就完了。
-     *  3. 还不够就把尺寸乘 0.75 重来，最多 [COMPRESS_ROUNDS] 轮（2048 → 1536 → 1152 → 864）。
+     *  2. 质量从 92 往下试到 72（每档递减），第一档 ≤ [maxBytes] 就返回。多数照片到这儿就完了；
+     *     最低档从 60 提到 72，是因为超限之后进来的多是十几兆的超清照片和长截图，质量给太低
+     *     文字就全是毛边。
+     *  3. 还不够就把尺寸乘 0.75 重来，最多 [COMPRESS_ROUNDS] 轮（2560 → 1920 → 1440 → 1080）。
      *     到最后一轮还超就回答 null——回去让人换一张，比硬塞一张 3MB 的进聊天好。
      *
      * 中间那张缩放过的位图用完就 `recycle()`：一段聊天连着发几张图时，不回收会攒出一堆
@@ -633,7 +640,7 @@ class AndroidCantaPlatform(
         try {
             var round = 0
             while (true) {
-                for (quality in 90 downTo 60 step 10) {
+                for (quality in 92 downTo 72 step 5) {
                     val out = ByteArrayOutputStream()
                     val encoded = runCatching {
                         current.compress(Bitmap.CompressFormat.JPEG, quality, out)
@@ -663,7 +670,7 @@ class AndroidCantaPlatform(
     /**
      * 头像：按 [crop] 裁成方块、缩到 [AVATAR_EDGE]，再压到 [maxBytes] 以内（20–200KB 那一档）。
      *
-     * 和 [compressImage] 的差别是目的：聊天图要能放大看，所以留长边 2048；头像最后只画一个 96dp 的
+     * 和 [compressImage] 的差别是目的：聊天图要能放大看，所以留长边 2560；头像最后只画一个 96dp 的
      * 圆，体积全给质量更划算。四步，前一步不够就进下一步：
      *
      *  1. 只读尺寸，按 2 的幂采样到长边 ≤ [AVATAR_SOURCE_EDGE]（1024）。这一步决定会不会 OOM。

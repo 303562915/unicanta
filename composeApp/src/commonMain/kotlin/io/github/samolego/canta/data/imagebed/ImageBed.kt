@@ -64,13 +64,19 @@ object ImageBed {
     const val GROUP_AVATAR_FOLDER = "$ROOT/群头像"
 
     /**
-     * 单张图的上限：2.5 兆（2.5 MiB = 2_621_440 字节）。
+     * 单张聊天图的上限：6 兆（6 MiB = 6_291_456 字节）。
      *
-     * 图床自己没有这个限制（单请求 100MB），这是**我们自己的产品规则**：手机拍的图动辄 5～10MB，
-     * 聊天里没人需要原图，压到 2.5MB 以内既省流量也省图床的空间。发图前超过它就先压
-     * （`CantaPlatform.compressImage`），压不下来就不发。
+     * 图床自己没有这个限制（单请求 100MB），这是**我们自己的产品规则**，而这条线的作用是
+     * **决定"压不压"**，不是"压到多小"：
+     *
+     * - **没超上限：原字节直传**，一次解码、一次重编码都不做。截图（PNG，1080×2400 常见
+     *   1.5～4MB）以前被无条件降采样 + 转 JPEG，字边全是毛刺——这是 2.5MB 那版最被诟病的地方。
+     * - **超了上限：才交给 `CantaPlatform.compressImage`**，压不下来就不发，不硬塞一张大图。
+     *
+     * 6MB 是按"手机直出照片 + 高分辨率截图"定的：常见的相机原图（3～6MB）和大部分截图都落在
+     * 线内，等于完全不动它们。真正要压的是十几兆的超清照片和长截图。
      */
-    const val MAX_BYTES = 2_621_440
+    const val MAX_BYTES = 6 * 1024 * 1024
 
     /**
      * 头像的体积上限：200 KiB。
@@ -106,6 +112,48 @@ object ImageBed {
             val value = byte.toInt() and 0xFF
             "0123456789abcdef"[value shr 4].toString() + "0123456789abcdef"[value and 0xF]
         }
+
+    /**
+     * 这些字节能不能原样直传——判断只看文件头，不解码。
+     *
+     * 直传的前提是"所有客户端都画得出来"：JPEG / PNG / GIF / WebP 浏览器和安卓都认得，可以
+     * 一个字不动地发出去（截图就是这样保住清晰的，PNG 转一次 JPEG 字就毛了）。
+     *
+     * **HEIC/HEIF 不行**：它是 iPhone 和一些安卓相机的默认格式，网页端和低版本安卓解不开，
+     * 原样发出去就是"别人点开是一张破图"。这类只能走 [MAX_BYTES] 那条压缩路，压成 JPEG 再发。
+     * 认识不出来的格式同样按"不可直传"处理——宁可多压一次，也不要发一张别人打不开的图。
+     */
+    fun isWebReadable(bytes: ByteArray): Boolean {
+        fun at(index: Int): Int = if (index < bytes.size) bytes[index].toInt() and 0xFF else -1
+        fun tag(offset: Int, text: String): Boolean = text.indices.all { at(offset + it) == text[it].code }
+
+        return when {
+            at(0) == 0xFF && at(1) == 0xD8 && at(2) == 0xFF -> true // JPEG
+            at(0) == 0x89 && tag(1, "PNG") -> true // PNG（截图）
+            tag(0, "GIF8") -> true // GIF
+            tag(0, "RIFF") && tag(8, "WEBP") -> true // WebP
+            else -> false
+        }
+    }
+
+    /**
+     * 上传时该报的 MIME，同样只看文件头。
+     *
+     * 以前这条路固定写 `image/jpeg`，因为出去的字节一定是重编码过的 JPEG。现在线内的图原字节
+     * 直传，手机截图就是 PNG——再按 jpeg 标，等于对 CDN 说假话：带 `X-Content-Type-Options:
+     * nosniff` 的响应会让浏览器拒绝渲染，用户看到的就是一张打不开的图。
+     */
+    fun contentTypeOf(bytes: ByteArray): String {
+        fun at(index: Int): Int = if (index < bytes.size) bytes[index].toInt() and 0xFF else -1
+        fun tag(offset: Int, text: String): Boolean = text.indices.all { at(offset + it) == text[it].code }
+
+        return when {
+            at(0) == 0x89 && tag(1, "PNG") -> "image/png"
+            tag(0, "GIF8") -> "image/gif"
+            tag(0, "RIFF") && tag(8, "WEBP") -> "image/webp"
+            else -> "image/jpeg"
+        }
+    }
 
     /**
      * 聊天图片按会话和北京时间日期分目录；私聊再按对方账号分目录，同一天的相同内容使用同一个

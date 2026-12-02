@@ -369,8 +369,9 @@ interface CantaPlatform {
     /**
      * 把一张图压到 [maxBytes] 以内；压不动就回答 null。平台没有解码能力时也回答 null。
      *
-     * 聊天里发图要先过这一关：图床不限制大小，2.5MB 是我们自己的产品规则（见
-     * `data/imagebed/ImageBed.MAX_BYTES`）。压不动的老实现（桌面、网页、测试）沿用默认回答
+     * 聊天里发图**只有超过上限才走这里**：图床不限制大小，6MB 是我们自己的产品规则（见
+     * `data/imagebed/ImageBed.MAX_BYTES`）。线内的图原字节直传，不重编码——截图经一次 JPEG
+     * 重编码，文字就糊了。压不动的老实现（桌面、网页、测试）沿用默认回答
      * null，调用方据此说"这张图太大，换一张"——它们本来也没有相册，[pickImage] 先一步回了 null。
      *
      * **这是同步的、会占住线程几百毫秒**：解码一张两千万像素的照片就是这个代价。调用方必须
@@ -382,7 +383,7 @@ interface CantaPlatform {
     /**
      * 头像专用：按 [crop] 裁成正方形、缩到头像尺寸，再压到 [maxBytes] 以内；压不下去回答 null。
      *
-     * 和 [compressImage] 分开是因为两边的目标不一样：聊天图要能放大看（长边留 2048、2.5MB 上限），
+     * 和 [compressImage] 分开是因为两边的目标不一样：聊天图要能放大看（长边留 2560、6MB 上限），
      * 头像最后只画一个 96dp 的圆，体积该落在 `20–200KB` 这一档（见
      * `data/imagebed/ImageBed.AVATAR_MAX_BYTES`）——太大是浪费，太小就糊了。
      *
