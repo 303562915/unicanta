@@ -551,8 +551,10 @@ private fun DockContents(
     val density = LocalDensity.current
     val dark = MaterialTheme.colorScheme.isDark
     // 胶囊跟着底栏那三档走：关 = 实底无光，标准 = 本仓原来那套，超强 = 更透更亮。
+    // 关掉玻璃时选中块退回 Material 那种"实心指示块"：不再是"比底栏更亮的一层玻璃"，
+    // 而是一块和底色明确不同色的实色——这样"关掉"在屏幕上是看得见的变化，而不是只是少了点光。
     val lensGlass = when (glass) {
-        FlGlass.None -> lensColor
+        FlGlass.None -> MaterialTheme.colorScheme.secondaryContainer
         FlGlass.Standard -> lensColor.copy(alpha = if (dark) 0.78f else 0.92f)
         FlGlass.Ultra -> lensColor.copy(alpha = if (dark) 0.58f else 0.74f)
     }
@@ -561,8 +563,9 @@ private fun DockContents(
         FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.16f else 0.95f)
         FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.26f else 1f)
     }
+    // 玻璃关掉时不描边：一圈亮边本身就会让方块看起来像块玻璃。
     val lensEdge = when {
-        glass == FlGlass.None -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        glass == FlGlass.None -> Color.Transparent
         dark -> Color.White.copy(alpha = 0.28f)
         else -> Color(0xFF9AA0AE).copy(alpha = 0.85f)
     }
@@ -632,14 +635,16 @@ private fun DockContents(
                             cornerRadius = corner,
                         )
                     }
-                    // 描边用对比色，白底上也能看清轮廓。
-                    drawRoundRect(
-                        color = lensEdge,
-                        topLeft = Offset(left, top),
-                        size = Size(width, height),
-                        cornerRadius = corner,
-                        style = Stroke(width = 1.dp.toPx()),
-                    )
+                    // 描边用对比色，白底上也能看清轮廓。玻璃关掉时这一圈不画（见 lensEdge）。
+                    if (lensEdge != Color.Transparent) {
+                        drawRoundRect(
+                            color = lensEdge,
+                            topLeft = Offset(left, top),
+                            size = Size(width, height),
+                            cornerRadius = corner,
+                            style = Stroke(width = 1.dp.toPx()),
+                        )
+                    }
                 },
         )
         Row(

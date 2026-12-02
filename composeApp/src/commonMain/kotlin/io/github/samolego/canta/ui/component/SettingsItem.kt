@@ -58,13 +58,13 @@ import org.jetbrains.compose.resources.stringResource
 // controls, so a page fits in far fewer scrolls than a stock Material list.
 
 /** Side inset of a group card from the screen edge. */
-private val GroupInset = 13.dp
+private val GroupInset = 17.dp
 
 /** Corner radius of a group card. */
 private val GroupCorner = 12.dp
 
 /** Horizontal padding inside a row. */
-private val RowPaddingH = 14.dp
+private val RowPaddingH = 15.dp
 
 /** Vertical padding inside a row. */
 private val RowPaddingV = 9.dp
@@ -113,25 +113,27 @@ fun SettingsGroup(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(
-                    start = GroupInset + RowPaddingH,
+                    // 比卡片里的行更靠左：小分类标题是"这一段的开头"，不该和行正文对齐成一条。
+                    start = GroupInset + 4.dp,
                     end = GroupInset + RowPaddingH,
-                    bottom = 5.dp,
+                    top = 6.dp,
+                    bottom = 6.dp,
                 ),
             ) {
                 if (glyph != null) {
                     FlGlyphIcon(
                         glyph = glyph,
-                        size = 16.dp,
+                        size = 18.dp,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(7.dp))
                 }
                 Text(
                     text = title,
                     // 分组标题是这一页的"小分类标题"：比它下面那些行（15sp）大两号，才像个段落名。
                     style = MaterialTheme.typography.titleSmall.copy(fontSize = 18.sp, lineHeight = 24.sp),
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
