@@ -65,3 +65,14 @@ __pycache__/
 # These carry the real architecture, credentials-adjacent detail and traffic numbers;
 # they stay on the machine that operates the backend and never ship with the client.
 /ops-notes/
+
+# Local scratch: screen-off helpers, poster builder, session ledger, one-off posts/images.
+# They are working files on this machine, not app sources -- never ship them.
+/closescreem/
+/session-tasks/
+/weekly-poster/
+/coolapk_post.txt
+/post_coolapk.py
+/in
+/scaled_*.jpg
+/tmp_*.png
