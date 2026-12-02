@@ -372,6 +372,18 @@
   "target": "com.miui.systemAdSolution"
  },
  {
+  "author": "蓝莓",
+  "author_id": "16203",
+  "body": "不建议删，通知功能还是需要这个的",
+  "created_at": "2026-12-02T02:09:46.330656+00:00",
+  "device_model": "iQOO Neo7 竞速版",
+  "id": 1031,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.vivo.pushservice"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "卸载错误用不了直接恢复，或者adb shell pm install-existing --user 0 com.tencent.soter.soterserver",
