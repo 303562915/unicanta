@@ -1966,8 +1966,8 @@
    {
     "pkg": "com.oplus.omoji",
     "small_batch": true,
-    "uninstalls": 31,
-    "updated_at": "2026-12-02T09:23:20.406052+00:00",
+    "uninstalls": 32,
+    "updated_at": "2026-12-02T09:53:29.189414+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -9014,9 +9014,9 @@
    {
     "pkg": "com.oplus.omoji",
     "small_batch": true,
-    "uninstalls": 18,
-    "updated_at": "2026-12-02T02:47:21.614335+00:00",
-    "verdict": "SAFE"
+    "uninstalls": 19,
+    "updated_at": "2026-12-02T09:53:29.189414+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.oplus.onetrace",
@@ -25229,7 +25229,7 @@
     "pkg": "com.android.updater",
     "small_batch": true,
     "uninstalls": 76,
-    "updated_at": "2026-12-02T05:48:19.24722+00:00",
+    "updated_at": "2026-12-02T09:51:50.532084+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -26012,8 +26012,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": false,
-    "uninstalls": 547,
-    "updated_at": "2026-12-02T09:33:29.850134+00:00",
+    "uninstalls": 548,
+    "updated_at": "2026-12-02T09:52:18.404326+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26124,8 +26124,8 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 567,
-    "updated_at": "2026-12-02T08:40:59.310698+00:00",
+    "uninstalls": 568,
+    "updated_at": "2026-12-02T09:55:05.297809+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26481,8 +26481,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 413,
-    "updated_at": "2026-12-02T09:38:51.553803+00:00",
+    "uninstalls": 414,
+    "updated_at": "2026-12-02T09:52:59.294788+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27286,8 +27286,8 @@
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
-    "uninstalls": 578,
-    "updated_at": "2026-12-02T08:40:59.310698+00:00",
+    "uninstalls": 579,
+    "updated_at": "2026-12-02T09:53:40.282339+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32190,8 +32190,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 123,
-    "updated_at": "2026-12-02T03:57:15.062043+00:00",
+    "uninstalls": 124,
+    "updated_at": "2026-12-02T09:52:59.294788+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32799,8 +32799,8 @@
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": true,
-    "uninstalls": 117,
-    "updated_at": "2026-12-02T04:21:51.655061+00:00",
+    "uninstalls": 118,
+    "updated_at": "2026-12-02T09:53:40.282339+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -33716,7 +33716,7 @@
     "pkg": "com.android.updater",
     "small_batch": true,
     "uninstalls": 49,
-    "updated_at": "2026-12-01T14:40:15.202591+00:00",
+    "updated_at": "2026-12-02T09:51:50.532084+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -34219,8 +34219,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": false,
-    "uninstalls": 395,
-    "updated_at": "2026-12-02T09:33:29.850134+00:00",
+    "uninstalls": 396,
+    "updated_at": "2026-12-02T09:52:18.404326+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34296,8 +34296,8 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 380,
-    "updated_at": "2026-12-02T08:40:59.310698+00:00",
+    "uninstalls": 381,
+    "updated_at": "2026-12-02T09:55:05.297809+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35730,8 +35730,8 @@
    {
     "pkg": "com.baidu.input_hihonor",
     "small_batch": true,
-    "uninstalls": 17,
-    "updated_at": "2026-12-02T09:11:51.455758+00:00",
+    "uninstalls": 18,
+    "updated_at": "2026-12-02T09:53:03.463844+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -36591,8 +36591,8 @@
    {
     "pkg": "com.hihonor.magazine",
     "small_batch": true,
-    "uninstalls": 39,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 40,
+    "updated_at": "2026-12-02T09:52:09.508275+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37214,8 +37214,8 @@
    {
     "pkg": "com.microsoft.appmanager",
     "small_batch": true,
-    "uninstalls": 9,
-    "updated_at": "2026-12-02T01:12:05.009982+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-02T09:52:09.508275+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -37228,8 +37228,8 @@
    {
     "pkg": "com.microsoftsdk.crossdeviceservicebroker",
     "small_batch": false,
-    "uninstalls": 24,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 25,
+    "updated_at": "2026-12-02T09:52:09.508275+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37277,9 +37277,9 @@
    {
     "pkg": "com.unionpay.tsmservice",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-01T12:43:59.163202+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-02T09:52:09.508275+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "org.codeaurora.ims",
@@ -39470,8 +39470,8 @@
    {
     "pkg": "com.baidu.input_hihonor",
     "small_batch": true,
-    "uninstalls": 15,
-    "updated_at": "2026-12-02T09:11:51.455758+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-02T09:53:03.463844+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -40205,8 +40205,8 @@
    {
     "pkg": "com.hihonor.magazine",
     "small_batch": true,
-    "uninstalls": 32,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 33,
+    "updated_at": "2026-12-02T09:52:09.508275+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40786,8 +40786,8 @@
    {
     "pkg": "com.microsoft.appmanager",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-01T18:04:15.337553+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-02T09:52:09.508275+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -40800,8 +40800,8 @@
    {
     "pkg": "com.microsoftsdk.crossdeviceservicebroker",
     "small_batch": false,
-    "uninstalls": 21,
-    "updated_at": "2026-12-02T06:42:43.215765+00:00",
+    "uninstalls": 22,
+    "updated_at": "2026-12-02T09:52:09.508275+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40849,8 +40849,8 @@
    {
     "pkg": "com.unionpay.tsmservice",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-01T12:43:59.163202+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T09:52:09.508275+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
