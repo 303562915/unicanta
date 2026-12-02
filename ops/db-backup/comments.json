@@ -444,6 +444,18 @@
   "target": "428"
  },
  {
+  "author": "流星雨",
+  "author_id": "13140",
+  "body": "如果有应用双开的话，就算卸载了，在应用设置里也会自启动，而且还无法关闭，关闭之后一会它又自启动了。",
+  "created_at": "2026-12-02T07:08:22.032615+00:00",
+  "device_model": "REDMI Turbo 4 Pro",
+  "id": 1038,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.miui.contentcatcher"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "卸载错误用不了直接恢复，或者adb shell pm install-existing --user 0 com.tencent.soter.soterserver",

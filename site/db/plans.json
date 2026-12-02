@@ -25115,5 +25115,34 @@
   "sdk": 36,
   "title": "日常 · 真我GT8 Pro",
   "votes": 0
+ },
+ {
+  "brand": "Xiaomi",
+  "comments": 0,
+  "created_at": "2026-12-02T07:08:31.776058+00:00",
+  "id": 786,
+  "is_test": false,
+  "market_name": "REDMI K80 Ultra",
+  "model": "25060RK16C",
+  "note": "不影响正常使用",
+  "owner": "18673",
+  "owner_name": "",
+  "packages": [
+   "com.miui.dmregservice",
+   "com.mobiletools.systemhelper",
+   "com.xiaomi.registration",
+   "com.android.privatespace",
+   "com.miui.analytics",
+   "com.miui.misightservice",
+   "com.android.browser",
+   "com.miui.hybrid"
+  ],
+  "rebooted_at": "2026-12-02T07:09:17.976716+00:00",
+  "rom": "hyperos",
+  "rom_build": "OS4.0.3.0.XONCNXM",
+  "rom_version": 4,
+  "sdk": 37,
+  "title": "K80 Ultra hyper4.0",
+  "votes": 0
  }
 ]
