@@ -915,8 +915,9 @@ fun ChatScreen(
                         // 本地落后：这一页并进去，已经翻出来的历史留着。
                         mergeMessages(fresh, messages)
                     } else {
-                        // 本地超前：那几条后端已经不给了（自己删掉的）。以服务端这一页为准。
-                        fresh.distinctBy { message -> message.id }.sortedBy { message -> message.id }
+                        // 本地超前：那几条后端已经不给了（自己删掉的）。裁掉这一截，
+                        // 但已经翻出来的更早历史留着——只按这一页重铺会把历史也一起清掉。
+                        mergeMessages(fresh, messages.filter { it.id <= serverTail })
                     }
                 }
             }
@@ -990,10 +991,10 @@ fun ChatScreen(
         val localTail = messages.maxOfOrNull { it.id } ?: 0L
         val freshTail = fresh.maxOf { it.id }
         val merged = if (localTail > freshTail) {
-            // 手上有后端已经不给了的消息（自己删掉的、或者本地尾巴比可见范围更靠后）：
-            // 以这一页为准。留着它，[refreshTailDelta] 会一直从那个 id 往后问、永远拿空，
-            // 界面上就是「消息页有新消息，点进来一直没有」。
-            fresh.distinctBy { message -> message.id }.sortedBy { message -> message.id }
+            // 手上有后端已经不给了的消息（自己删掉的、或者本地尾巴比可见范围更靠后）：裁掉这一截。
+            // 留着它，[refreshTailDelta] 会一直从那个 id 往后问、永远拿空，界面上就是
+            // 「消息页有新消息，点进来一直没有」。更早的历史不动，只把这一页并回去。
+            mergeMessages(fresh, messages.filter { it.id <= freshTail })
         } else {
             mergeMessages(fresh, messages)
         }
