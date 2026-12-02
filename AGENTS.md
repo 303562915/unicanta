@@ -69,7 +69,8 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 | `group-release-notice.yml` 📣 Group release notice | 仅 `workflow_call`（**只被 `pages.yml` 调**） | 下载页部署完成后用 `sender='ai'`（群聊AI）在内测灰度群插一条公告：版本、提交、本次更新、下载页、APK 直链、校验和；同时推 `last_message_at` | — |
 | `bug-inbox.yml` 🐞 Bug inbox | `workflow_dispatch`（`conversation_id` / `limit` / `since_id`） | 读 Bug 反馈群的消息（JSON 打日志 + run summary），供 AI 整理问题；见第 13 节 | — |
 | `bootstrap-bug-group.yml` 🐞 | `workflow_dispatch` | 一次性/幂等：建「UniCanta Bug 反馈」群并生成邀请码（已跑过，重复跑只会把群号与邀请码再打一遍） | — |
-| `db-backup.yml` 🗃️ Community DB backup | 每小时 17 分（UTC，兜底）+ `workflow_dispatch`；实际准点由外部 cron 打 dispatch | 把**用户贡献的社区内容**导出成 JSON 提交进仓库，并给客户端发一份快照；**内容没变不提交**；见**第 16 节** | `db-backup`（14 天）+ 仓库里的 `ops/db-backup/`、`site/db/plans.json` |
+| `db-backup.yml` 🗃️ Community DB backup | 每小时 17 分（UTC，兜底）+ `workflow_dispatch`；真实节奏由外部 cron 打 dispatch（当前配置见 `ops/cron-job-org-db-backup.json`：**每天 05:00 Asia/Shanghai**） | 把**用户贡献的社区内容**导出成 JSON 提交进仓库、给客户端发一份快照，**并镜像到图床**；**内容没变不提交、不镜像**；见**第 16 节** | `db-backup`（14 天）+ 仓库里的 `ops/db-backup/`、`site/db/*.json` + 图床 `unicanta/db/` |
+| `airport-catalog-sync.yml` ✈️ Airport catalog sync | 每天 UTC 03:23（北京 11:23）+ `workflow_dispatch` | 抓机场价目目录写 `site/airports/catalog.json`，**内容变了才提交**，但**每天都传一次图床**；客户端读序见 16.5 | — |
 | `crowdin_escapes.yml` 🧹 | `push` 到 `l10n_master` | 清 Crowdin 转义后自动提交推送 | — |
 
 > 数据库那一侧（`server/supabase/**`、`server/test/**`、`server/README.md`）
@@ -752,12 +753,17 @@ body `{"ref":"master"}`，成功返回 204）。它**不解决根因**。
 用户要求「把我们数据库方案定时上传到 GitHub，减小用户损失」。落地成 **`db-backup.yml`（🗃️ Community DB backup）**，
 现在 GitHub 上已注册、状态 `active`。
 
-**调度（2026-11-26 定稿）**：
+**调度（多久同步一次，以文件为准）**：
 
 - 仓库自带 `schedule: - cron: "17 * * * *"`（每小时 17 分，UTC）只作**兜底**——GitHub 的 schedule 会静默丢触发。
-- **真正的准点由外部 cron 打 dispatch**：15 分钟一次，`POST /repos/303562915/unicanta/actions/workflows/db-backup.yml/dispatches`
-  + body `{"ref":"master"}`（204 = 已接受）。cron-job.org 之类的服务按这个配。
-- **15 分钟一次必须配合下面的「内容没变不提交」**，否则一天会堆 96 个只改时间戳的 commit。
+- **真实节奏由外部 cron 打 dispatch**，配置记在 `ops/cron-job-org-db-backup.json`：现在是
+  **每天 1 次，05:00 Asia/Shanghai**（`hours:[5]`、`minutes:[0]`、`mdays/wdays = -1`），
+  `POST /repos/303562915/unicanta/actions/workflows/db-backup.yml/dispatches` + body `{"ref":"master"}`
+  （204 = 已接受）。想调频率就改那个文件里的 `hours` / `minutes` 数组，再同步到 cron-job.org 面板。
+- 所以**正常情况一天最多同步一次**（05:00），其余时间靠 GitHub 自己那趟每小时兜底（可能被丢）。
+  第一次提交、或数据在两次之间变了但没排到，都靠这两条里的任意一条补上。
+- 外面笔记里写过的「5 分钟一次」「15 分钟一次」都是历史值，**以 `ops/cron-job-org-db-backup.json` 为准**，别照抄。
+- 不管多频繁，都必须配合下面的「内容没变不提交」——否则一天会堆一堆只改时间戳的 commit。
 
 ### 16.0 内容没变就不提交（2026-11-26 改）
 
@@ -794,10 +800,14 @@ body `{"ref":"master"}`，成功返回 204）。它**不解决根因**。
 `site/db/plans.json` —— **只含重启验证通过的方案**，列名与 `plans_for` / `plans_all` 的返回一致、点赞已算好、
 按点赞排序。`pages.yml` 会把它随全站发到 gh-pages，所以两个地址都可用：
 
-- `https://303562915.github.io/unicanta/db/plans.json`（Pages，国内 CDN，首选）
-- `https://raw.githubusercontent.com/303562915/unicanta/master/site/db/plans.json`（raw）
+- `https://github.io/unicanta/db/plans.json`（Pages，国内 CDN，第二渠道）
+- `https://raw.githubusercontent.com/303562915/unicanta/master/site/db/plans.json`（raw，第三渠道）
+- `https://cloudflare-imgbed-erh.pages.dev/file/unicanta/db/plans.json`（**图床，第一渠道**，见 16.5）
 
-客户端接线在 `PlanRepository`：`offlinePlans()` 先 Pages 再 raw、15 秒超时、读到一次就缓存。
+客户端接线在 `PlanRepository`：`offlinePlans()` 按 **图床 → Pages → raw** 的顺序试（图床 6 秒超时、
+GitHub 两个源 15 秒）、读到一次就缓存 30 秒；都读不到才走磁盘落盘 → APK 内置。
+推荐条目（`offlineSuggestions()`）与包分数（`Telemetry.deviceScoresFromSnapshot()`）同一套顺序，
+只是换成 `recommendations.json` / `package_scores.json`。
 调用点两处——`plansAll()`（`lastFailureWasNetwork` 为真时退回快照）与 `plansFor()`（按型号 + ROM + 主版本本地筛）。
 **兜底不改写 `lastError` / `lastFailureWasNetwork`**：后端挂了仍旧如实报"没通"，快照只负责"还有内容可看"。
 写操作（上传/投票/评论）没有兜底，那本来就得连库。
@@ -824,3 +834,30 @@ gh run view <id> --log-failed                         # 失败就看这条
   某张表被改名/加列导致 SQL 报 `column ... does not exist`。
 - 内容没变时它**不提交**（`git diff --cached --quiet` 直接退出），所以「今天没有新 commit」不等于「没跑」。
 - Actions artifact `db-backup` 保留 14 天，仓库文件被改坏时可以从那儿捞回来。
+
+### 16.5 图床是「国内第一渠道」：传什么、多久传一次（2026-12-02 加）
+
+三个渠道，顺序固定：**图床 → GitHub → 本地**。
+
+| 顺位 | 渠道 | 有什么 | 谁写 |
+|---|---|---|---|
+| ① | 图床 `unicanta/db` | 客户端快照 + 完整存档 + 机场目录 | `db-backup.yml` / `airport-catalog-sync.yml` 的 🪞 步骤 |
+| ② | GitHub | `site/db/*.json`、`ops/db-backup/*`、`site/airports/catalog.json` | 同两条工作流的提交步骤 |
+| ③ | 本地 | 磁盘落盘那份 + APK 内置快照（`composeResources/files/*_snapshot.json`） | 客户端自己 |
+
+**多久同步一次（照抄这张表，别再猜）**：
+
+| 对象 | 频率 | 出处 |
+|---|---|---|
+| `unicanta/db/{plans,recommendations,package_scores}.json` + `unicanta/db/archive/*` | **跟着「内容变了」那一轮**（数据不变不传）；正常一天最多 1 次（05:00），另有 GitHub 每小时兜底 | `db-backup.yml` 的 `if: changed == 'true'` |
+| `unicanta/db/airports.json` | **每天 1 次**（UTC 03:23 / 北京 11:23 抓完就传），不挂「内容变了」——第一份和被删掉的那份靠它补 | `airport-catalog-sync.yml` 的 🪞 步骤 |
+
+要点：
+
+- 地址 / Token / 根目录都从 `ImageBed.kt` 的常量 `sed` 出来，**不要在 workflow 里另抄一份**。
+- 每个文件传完**回读比对 sha256**，对不上按失败算；失败只写 `::warning::`，**不让备份/同步那次提交变红**
+  （图床是镜像，仓库那份才是权威）。
+- 客户端读这些快照的顺序见 16.2：图床（6 秒超时）→ Pages（15 秒）→ raw（15 秒）→ 磁盘 → 随包。
+  机场目录以前只读随包，现在也走这条路（`AirportCatalog.load()`），所以新机场/调价不用发版。
+- 图床上传**立刻生效**；客户端优先读图床要**装了这一版之后**才生效，旧版仍读 GitHub。
+- 存档（`unicanta/db/archive/`）是恢复用的完整备份，恢复仍是手工（见 16.3 第 4 条），别在 CI 里写自动恢复。
