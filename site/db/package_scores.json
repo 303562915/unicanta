@@ -24963,7 +24963,7 @@
     "pkg": "com.android.nfc",
     "small_batch": true,
     "uninstalls": 8,
-    "updated_at": "2026-12-02T10:39:25.6745+00:00",
+    "updated_at": "2026-12-02T13:38:57.951329+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33534,7 +33534,7 @@
     "pkg": "com.android.nfc",
     "small_batch": false,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T10:39:25.6745+00:00",
+    "updated_at": "2026-12-02T13:38:57.951329+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
