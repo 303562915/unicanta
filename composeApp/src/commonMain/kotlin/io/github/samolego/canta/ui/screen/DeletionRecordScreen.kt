@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DisabledByDefault
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -32,11 +35,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.samolego.canta.core.PrivilegeKind
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.app.CapabilityVerdict
+import io.github.samolego.canta.data.app.PackageCapability
+import io.github.samolego.canta.data.app.capabilityOf
 import io.github.samolego.canta.data.community.DeletionRecord
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.ui.component.AppIconImage
+import io.github.samolego.canta.ui.component.CapabilityChip
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.label
 import io.github.samolego.canta.util.SafetyRules
 import io.github.samolego.canta.util.SafetyStatus
 import io.github.samolego.canta.util.SafetyVerdict
@@ -54,16 +63,26 @@ fun DeletionRecordScreen(
     apps: List<AppInfo> = emptyList(),
     /** 点一个包进它的应用详情页。 */
     onOpenApp: (String) -> Unit = {},
+    /**
+     * 这台机器的 ROM（`hyperos`、`funtouch`…）：行上「可卸 / 可停」两枚标记跟应用列表用同一份判断
+     * （[capabilityOf]），那条判断要吃 ROM 才知道厂商的保护名单。
+     */
+    loadRom: suspend () -> String = { "" },
+    /** 现在这条链实际在走的通道：同一台机器换通道，结论会不一样。 */
+    privilege: PrivilegeKind = PrivilegeKind.NONE,
 ) {
     val scheme = MaterialTheme.colorScheme
     var record by remember(owner) { mutableStateOf<DeletionRecord?>(null) }
     var rules by remember { mutableStateOf<SafetyRules?>(null) }
+    var rom by remember { mutableStateOf("") }
     var loading by remember(owner) { mutableStateOf(true) }
     val byPackage = remember(apps) { apps.associateBy { it.packageName } }
 
     LaunchedEffect(owner) {
         rules = SafetyRules.bundled()
         record = repository.deletionGet(owner)
+        // ROM 放在名单后面读：名单决定这一页能不能画出来，ROM 只决定行上那两枚标记。
+        rom = runCatching { loadRom() }.getOrDefault("")
         loading = false
     }
 
@@ -85,6 +104,14 @@ fun DeletionRecordScreen(
                     // 去套只会全落「未知」。老记录没有设备列，这里退成 null = 只认全机型规则。
                     val sourceProfile = r.deviceProfile()
                     val verdicts = rules?.verdicts(r.uninstall + r.frozen, sourceProfile).orEmpty()
+                    // 行尾「可卸 / 可停」：本机装着的包按这台机器现算（与应用列表同一份 capabilityOf）；
+                    // 本机没有的包（记录里的「已卸载」本来就卸掉了）给两枚「?」——没有包信息就判不了
+                    // 它是不是系统应用，写「可卸」等于编一个结论。
+                    val capabilityFor = { pkg: String ->
+                        byPackage[pkg]?.let { capabilityOf(it, rom, privilege) }
+                            ?: PackageCapability(CapabilityVerdict.UNSURE, CapabilityVerdict.UNSURE)
+                    }
+                    val missingHere = (r.uninstall + r.frozen).count { byPackage[it] == null }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
@@ -125,6 +152,18 @@ fun DeletionRecordScreen(
                                         modifier = Modifier.padding(top = 4.dp),
                                     )
                                 }
+                                // 行尾两枚「可卸 / 可停」只有本机真装着的包才给得出结论：记录里的包
+                                // 本来就已经卸掉了，剩不下包信息。这里把那几行标「?」的原因写清楚。
+                                if (missingHere > 0) {
+                                    Text(
+                                        text = "其中 $missingHere 个包本机没装（记录里已经卸掉了），那几行标「卸? / 停?」；" +
+                                            "本机装着的那些给的是这台机器上的确定结论。",
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp,
+                                        color = scheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 4.dp),
+                                    )
+                                }
                             }
                         }
                         if (r.uninstall.isNotEmpty()) {
@@ -136,6 +175,7 @@ fun DeletionRecordScreen(
                                     app = byPackage[pkg],
                                     pkg = pkg,
                                     verdict = verdicts[pkg],
+                                    capability = capabilityFor(pkg),
                                     onClick = { onOpenApp(pkg) },
                                 )
                             }
@@ -149,6 +189,7 @@ fun DeletionRecordScreen(
                                     app = byPackage[pkg],
                                     pkg = pkg,
                                     verdict = verdicts[pkg],
+                                    capability = capabilityFor(pkg),
                                     onClick = { onOpenApp(pkg) },
                                 )
                             }
@@ -176,6 +217,8 @@ private fun DeletionPackageRow(
     app: AppInfo?,
     pkg: String,
     verdict: SafetyVerdict?,
+    /** 「可卸 / 可停」：与应用列表同一份判断（见 [capabilityOf]）。 */
+    capability: PackageCapability?,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -196,15 +239,34 @@ private fun DeletionPackageRow(
                 overflow = TextOverflow.Ellipsis,
                 color = colors.onSurface,
             )
-            Text(
-                text = pkg,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 10.sp,
-                lineHeight = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = colors.onSurfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = pkg,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                // 两枚能力标记跟包名同一行，位置与「已安装」列表一致：先看它是什么包，再看这台
+                // 机器拿它有没有办法。
+                capability?.let { cap ->
+                    Spacer(Modifier.width(6.dp))
+                    CapabilityChip(
+                        label = cap.uninstall.label("卸"),
+                        verdict = cap.uninstall,
+                        icon = Icons.Default.Delete,
+                    )
+                    Spacer(Modifier.width(2.dp))
+                    CapabilityChip(
+                        label = cap.disable.label("停"),
+                        verdict = cap.disable,
+                        icon = Icons.Default.DisabledByDefault,
+                    )
+                }
+            }
             verdict?.why?.takeIf { it.isNotBlank() }?.let { why ->
                 Text(
                     text = why,
