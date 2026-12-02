@@ -15151,8 +15151,8 @@
    {
     "pkg": "com.vivo.vivokaraoke",
     "small_batch": true,
-    "uninstalls": 13,
-    "updated_at": "2026-12-02T01:12:10.015157+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-02T05:40:54.806754+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24102,8 +24102,8 @@
    {
     "pkg": "com.vivo.vivokaraoke",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-23T09:58:17.448052+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T05:40:54.806754+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -24255,8 +24255,8 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": false,
-    "uninstalls": 644,
-    "updated_at": "2026-12-02T05:39:07.981555+00:00",
+    "uninstalls": 645,
+    "updated_at": "2026-12-02T05:42:45.958507+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26012,8 +26012,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 857,
-    "updated_at": "2026-12-02T05:39:07.981555+00:00",
+    "uninstalls": 858,
+    "updated_at": "2026-12-02T05:43:25.417948+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26418,8 +26418,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 884,
-    "updated_at": "2026-12-02T05:36:57.494538+00:00",
+    "uninstalls": 885,
+    "updated_at": "2026-12-02T05:42:13.14055+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32903,8 +32903,8 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": false,
-    "uninstalls": 492,
-    "updated_at": "2026-12-02T05:39:07.981555+00:00",
+    "uninstalls": 493,
+    "updated_at": "2026-12-02T05:42:45.958507+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34170,8 +34170,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 571,
-    "updated_at": "2026-12-02T05:39:07.981555+00:00",
+    "uninstalls": 572,
+    "updated_at": "2026-12-02T05:43:25.417948+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34443,8 +34443,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 623,
-    "updated_at": "2026-12-02T05:36:57.494538+00:00",
+    "uninstalls": 624,
+    "updated_at": "2026-12-02T05:42:13.14055+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -43066,9 +43066,9 @@
    },
    {
     "pkg": "com.miui.systemAdSolution",
-    "small_batch": false,
-    "uninstalls": 27,
-    "updated_at": "2026-12-01T22:35:39.929087+00:00",
+    "small_batch": true,
+    "uninstalls": 28,
+    "updated_at": "2026-12-02T05:42:36.357004+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -46771,9 +46771,9 @@
    },
    {
     "pkg": "com.miui.systemAdSolution",
-    "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-11-28T11:44:40.019585+00:00",
+    "small_batch": true,
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T05:42:36.357004+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
