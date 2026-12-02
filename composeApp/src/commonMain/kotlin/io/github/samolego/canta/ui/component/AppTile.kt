@@ -236,7 +236,7 @@ fun AppTile(
  * 它用的是 error 色——那一枚出现时，点下去必然失败，那就是这句提示的全部意义。
  */
 @Composable
-internal fun CapabilityChip(label: String, verdict: CapabilityVerdict, icon: ImageVector) {
+private fun CapabilityChip(label: String, verdict: CapabilityVerdict, icon: ImageVector) {
     val scheme = MaterialTheme.colorScheme
     val color = when (verdict) {
         CapabilityVerdict.ALLOWED -> scheme.secondary
@@ -247,7 +247,7 @@ internal fun CapabilityChip(label: String, verdict: CapabilityVerdict, icon: Ima
 }
 
 /** 「可卸」「卸不了」「卸?」：三档的文字只差一个动词，动词由调用方给。 */
-internal fun CapabilityVerdict.label(verb: String): String = when (this) {
+private fun CapabilityVerdict.label(verb: String): String = when (this) {
     CapabilityVerdict.ALLOWED -> "可$verb"
     CapabilityVerdict.UNSURE -> "$verb?"
     CapabilityVerdict.BLOCKED -> "${verb}不了"

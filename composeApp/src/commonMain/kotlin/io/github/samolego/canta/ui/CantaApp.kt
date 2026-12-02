@@ -2042,9 +2042,8 @@ private fun CantaNavigation(
                     // 图标与名称按本机应用列表查；本机没有的包退成包名。点进那个包的应用详情页。
                     apps = appListViewModel.apps,
                     onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
-                    // 行上「可卸 / 可停」跟应用列表同一份判断：ROM 与本机当前通道。
-                    loadRom = { deps.handler.deviceProfile()?.rom.orEmpty() },
-                    privilege = deps.handler.privilegeKind,
+                    // 行上「推荐 / 进阶 / 专家 / 危险」级别徽标：按包名查精简名单，本机没装的包也有。
+                    loadBadges = { deps.bloatRepository.local() },
                 )
             }
             composable(route = Screen.DescriptionFix.route) { entry ->
