@@ -828,6 +828,42 @@
   "target": "com.qualcomm.qti.confdialer"
  },
  {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:32:40.101248+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1067,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.simappdialog"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:32:44.146344+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1068,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.miui.core"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:33:09.76407+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1069,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.qualcomm.qti.services.systemhelper"
+ },
+ {
   "author": "#10865",
   "author_id": "10865",
   "body": "还可以的",
@@ -838,6 +874,66 @@
   "parent_id": null,
   "system_name": "HyperOS 4",
   "target": "7"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以冻结吗？",
+  "created_at": "2026-12-02T10:33:17.538486+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1070,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.qualcomm.qti.services.systemhelper"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:33:38.524933+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1071,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.xiaomi.winplay"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:33:53.199221+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1072,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.hotspot2.osulogin"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:34:00.196703+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1073,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.networkstack.overlay.miui"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-02T10:34:07.860086+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1074,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.musicfx"
  },
  {
   "author": "开发者",
