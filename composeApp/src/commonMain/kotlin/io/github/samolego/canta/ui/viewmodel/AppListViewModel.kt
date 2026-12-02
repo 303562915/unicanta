@@ -39,6 +39,7 @@ import io.github.samolego.canta.util.fakeScores
 import io.github.samolego.canta.util.FailureDetail
 import io.github.samolego.canta.util.PackageTelemetry
 import io.github.samolego.canta.util.currentTimeMillis
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +47,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 
 /** The app list: loading apps and their bloat info, filtering, selection and (un)installing. */
@@ -124,12 +126,34 @@ class AppListViewModel(
     /** Whether the pending-reboot check has run since the app started. */
     private var survivorsChecked = false
 
+    /**
+     * 本地徽标名单的预热：构造时就在后台把那份 1.6 MB 的名单解出来，与整机扫描并行。
+     *
+     * 没有它时顺序是"扫描完 → 画列表（还没有徽标）→ 后台解析几百毫秒 → 徽标整排出现"，
+     * 用户看到的就是"打开软件先加载一遍特殊标志"。扫描通常要一两秒，比这次解析慢得多，
+     * 所以列表出现时结果一般已经就绪，徽标跟着第一帧一起到。
+     *
+     * **声明在 init 之前**：Kotlin 按源码顺序执行属性初始化器与 init 块，放在 init 后面会被
+     * `= null` 覆盖掉 init 里刚赋的那个 Job。
+     */
+    private var badgesWarmUp: Job? = null
+    private var warmedBadges: Map<String, BloatData>? = null
+
     init {
         // 上次扫出来的那份先摆上：进列表页不该是空白等扫描，而是「先看见上次那张表，稍后就地刷新」。
         // 不能碰 `_apps` 之外的东西——这一段跑在构造里，那时 handler 还没扫过任何东西。
+        // 这份只解几十 KB 的包清单（不是那 1.6 MB 的徽标名单），留在主线程是为了首帧就有表；
+        // 真正会卡的那份在 load() 里，已经挪到 Default 上了。
         snapshot?.read()?.takeIf { it.isNotEmpty() }?.let { cached ->
             _apps.addAll(cached.map { AppInfo(it) })
             LogUtils.i(TAG, "Seeded ${cached.size} apps from the local snapshot")
+        }
+        // 和扫描并行把本地徽标解出来（见 [badgesWarmUp]）：列表画出来的时候手上就有，
+        // 不必让用户先看一圈"正在加载特殊标志"。
+        badgesWarmUp = viewModelScope.launch {
+            warmedBadges = withContext(Dispatchers.Default) {
+                runCatching { bloatRepository.local() }.getOrDefault(emptyMap())
+            }
         }
         telemetry?.let { telemetry ->
             // Fetched when analytics is on at start (or gets turned on), cleared when it is turned off.
@@ -284,7 +308,6 @@ class AppListViewModel(
 
     private suspend fun load() = coroutineScope {
         isLoading = true
-        isLoadingBadges = true
         // Whether the badges on screen came from the local copy; the finally block reads it to decide
         // if the "loading badges" bar still has anything to say.
         var badgesFromLocal = false
@@ -337,10 +360,20 @@ class AppListViewModel(
             // Icons and badges load in parallel.
             if (all.any { it.icon == null && it.packageName !in iconCache }) launch { streamIcons() }
             // 手上那份先贴上去：缓存里有就用缓存，没有就用随包发的那份，都不联网。
+            //
+            // 这份解析是纯 CPU 活：随包名单 1.6 MB、翻译表 890 KB。放在 Default 上做，
+            // 列表已经在屏幕上了还在主线程解 JSON，就是"打开软件卡一下"的那一下。
             val badgesStart = currentTimeMillis()
-            val localBadges = bloatRepository.local()
+            // 预热（[badgesWarmUp]）一般已经解完了：整机扫描比它慢得多。等它一下，拿到就直接贴；
+            // 预热什么都没解出来（随包名单也读不出来）才在后台再解析一次。
+            badgesWarmUp?.join()
+            val localBadges = warmedBadges?.takeIf { it.isNotEmpty() }
+                ?: withContext(Dispatchers.Default) { bloatRepository.local() }
             applyBloatData(localBadges)
             badgesFromLocal = localBadges.isNotEmpty()
+            // 本地真的一条徽标都没有（缓存与随包名单都读不出来）才值得挂"正在加载特殊标志"：
+            // 本地有就别转那根条——它只会让人以为打开软件要等，而屏幕上的徽标早就齐了。
+            if (!badgesFromLocal) isLoadingBadges = true
             LogUtils.i(TAG, "Loaded ${localBadges.size} local badges in ${currentTimeMillis() - badgesStart}ms")
             // 有没有新东西交给后台问（一天最多一次）：有变化才替换列表上的徽标。
             refreshStarted = true
@@ -371,9 +404,19 @@ class AppListViewModel(
             val start = currentTimeMillis()
             // 修正表和名单同一个周期（一周）：先跑修正，带回来新内容就重画；再跑名单核对。
             // 两个都是 GitHub 上的静态文件、每个周期各一个请求，不碰数据库。
-            val correctionsChanged = runCatching { bloatRepository.refreshCorrections() }.getOrDefault(false)
-            if (correctionsChanged) applyBloatData(bloatRepository.local())
-            val fresh = runCatching { bloatRepository.refresh() }.getOrNull()
+            //
+            // 回复里带的是一整张名单（1.6 MB），解析也在 Default 上：`withContext` 回到主线程
+            // 之后才动 `_apps`——快照状态只归主线程，解析这种纯 CPU 的活不归它。
+            val correctionsChanged = withContext(Dispatchers.Default) {
+                runCatching { bloatRepository.refreshCorrections() }.getOrDefault(false)
+            }
+            if (correctionsChanged) {
+                val patched = withContext(Dispatchers.Default) { bloatRepository.local() }
+                applyBloatData(patched)
+            }
+            val fresh = withContext(Dispatchers.Default) {
+                runCatching { bloatRepository.refresh() }.getOrNull()
+            }
             if (fresh != null) {
                 applyBloatData(fresh)
                 LogUtils.i(TAG, "Refreshed ${fresh.size} badges in ${currentTimeMillis() - start}ms")
