@@ -364,8 +364,13 @@ class Telemetry(
      *
      * 加在**参数列表末尾**是有意的：前面那几个 URL 是位置参数，`TelemetryTest` 直接按位置传，
      * 往中间插一个会静默改变测试量到的东西。
+     *
+     * 默认值跟着前两个源推导：**两个 GitHub 源都传空串 = 「这一趟完全不读快照」**，
+     * 那时图床也不能偷偷读（`TelemetryTest` 的 `noSnapshot` 就是这么用的，见 [scoresSnapshotUrl]）。
      */
-    private val scoresSnapshotBedUrl: String = SCORES_SNAPSHOT_BED_URL,
+    private val scoresSnapshotBedUrl: String =
+        if (scoresSnapshotUrl.isBlank() && scoresSnapshotMirrorUrl.isBlank()) ""
+        else SCORES_SNAPSHOT_BED_URL,
 ) {
     /**
      * 这一趟要不要读随包内置的那份分数快照。
