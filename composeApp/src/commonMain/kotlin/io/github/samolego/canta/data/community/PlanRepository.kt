@@ -160,7 +160,7 @@ const val GITHUB_SCORES_URL =
  *
  *   * 图床是自建的 Cloudflare ImageBed，国内直连最快——APK 更新包早就走这条路（`file_bed`），
  *     这几份 JSON 是同一套做法；
- *   * 它在 GitHub 之外**另存一份**：`db-backup.yml` 每一轮把 `site/db/*.json` 与
+ *   * 它在 GitHub 之外**另存一份**：`db-backup.yml` 每一轮把 `site/db/` 下那几份 JSON 与
  *     `ops/db-backup/` 的存档一起传上去，回读比对 sha256 通过才算数。仓库丢了/被墙了，
  *     图床上那份还在；
  *   * Pages 走 GitHub 的国内 CDN，raw 直连 GitHub——两个都失效才算真读不到；
