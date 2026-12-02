@@ -846,7 +846,13 @@ private fun SuggestedRow(
             .padding(start = 9.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppTile(mark = app.tileMark, accent = accent, size = RowTileSize, corner = 10.dp)
+        AppTile(
+            mark = app.tileMark,
+            accent = accent,
+            size = RowTileSize,
+            corner = 10.dp,
+            icon = app.icon.ifEmpty { null },
+        )
         Spacer(modifier = Modifier.width(9.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

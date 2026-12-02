@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Auto-detect and fill icons for community recommendations that got applied (上榜).
+"""Auto-detect and fill icons for community recommendations.
 
-读 `recommend_suggestions` 里 `applied = true` 且 `icon` 为空的条目，逐个去它的 GitHub 仓库找
-启动图标（优先 ic_launcher / logo 的 PNG/webp），下载、裁方、压成 256×256 PNG，传到我们自己的
-图床（`unicanta/推荐图标/<repo>.png`），再把直链写回 `recommend_suggestions.icon`。
+读 `recommend_suggestions` 里 `icon` 为空的条目（上榜的、还在候选池的都算），逐个去它的 GitHub
+仓库找启动图标（优先 ic_launcher / logo 的 PNG/webp），下载、裁方、压成 256×256 PNG，传到我们
+自己的图床（`unicanta/推荐图标/<repo>.png`），再把直链写回 `recommend_suggestions.icon`。
 
 幂等：只处理 `icon = ''` 的条目；图床上已有同名对象就直接复用（不覆盖，避免把内置目录里
 维护者挑过的高清图标压回去），找不到图的条目跳过、下次再试。vector-only（LSPosed / Magisk 那类）
@@ -50,10 +50,10 @@ def mgmt_query(sql: str):
     return r.json()
 
 
-def applied_no_icon():
+def missing_icon():
     rows = mgmt_query(
         "select id, name, url from public.recommend_suggestions "
-        "where applied and coalesce(icon, '') = '' order by id"
+        "where coalesce(icon, '') = '' order by id"
     )
     return rows or []
 
@@ -177,9 +177,9 @@ def update_icon(entry_id: int, url: str):
 def main() -> None:
     if not SUPABASE_TOKEN:
         raise SystemExit("SUPABASE_ACCESS_TOKEN is required")
-    entries = applied_no_icon()
+    entries = missing_icon()
     if not entries:
-        print("no applied entries missing icons")
+        print("no entries missing icons")
         return
     print(f"{len(entries)} entries to fill")
     for e in entries:
