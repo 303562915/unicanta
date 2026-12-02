@@ -23330,6 +23330,38 @@
   "title": "K80 Ultra hyper4.0"
  },
  {
+  "brand": "Realme",
+  "codename": "RE5C4FL1",
+  "created_at": "2026-12-02T07:33:54.776838+00:00",
+  "id": 787,
+  "is_test": false,
+  "market_name": "真我GT6",
+  "model": "RMX3800",
+  "note": "",
+  "owner": "18679",
+  "packages": [
+   "com.oppo.ctautoregist",
+   "com.oplus.securitykeyboard",
+   "com.heytap.pictorial",
+   "com.mobiletools.systemhelper",
+   "com.oplus.olc",
+   "com.oplus.pay",
+   "com.coloros.assistantscreen",
+   "com.coloros.securityguard",
+   "com.oplus.acc.gac",
+   "com.coloros.securepay",
+   "com.heytap.browser",
+   "com.nearme.instant.platform"
+  ],
+  "reboot_verified": true,
+  "rebooted_at": "2026-12-02T07:33:54.289825+00:00",
+  "rom": "realmeui",
+  "rom_build": "V7.0",
+  "rom_version": 7,
+  "sdk": 36,
+  "title": "干净 · 真我GT6"
+ },
+ {
   "brand": "OPPO",
   "codename": "OP5D76L1",
   "created_at": "2026-11-23T00:04:41.79112+00:00",
