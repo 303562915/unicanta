@@ -139,8 +139,8 @@
    {
     "pkg": "com.android.cellbroadcastservice",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-29T06:46:28.539467+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T08:46:23.688804+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -601,8 +601,8 @@
    {
     "pkg": "com.android.wallpaperbackup",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-11-27T09:33:56.739202+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-02T08:44:27.079891+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -1462,8 +1462,8 @@
    {
     "pkg": "com.oplus.account",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-01T01:57:01.198409+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T08:44:27.079891+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -1749,8 +1749,8 @@
    {
     "pkg": "com.oplus.gleanerservice",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-28T09:14:40.82707+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T08:46:23.688804+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -1981,14 +1981,14 @@
     "pkg": "com.oplus.ota",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-02T08:43:43.598063+00:00",
+    "updated_at": "2026-12-02T08:47:31.862823+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.oplus.ovoicemanager",
     "small_batch": false,
-    "uninstalls": 18,
-    "updated_at": "2026-12-02T08:43:43.598063+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-02T08:44:27.079891+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2072,14 +2072,14 @@
     "pkg": "com.oplus.romupdate",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T08:43:43.598063+00:00",
+    "updated_at": "2026-12-02T08:47:31.862823+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.oplus.sau",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-02T08:43:43.598063+00:00",
+    "updated_at": "2026-12-02T08:47:31.862823+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -6031,6 +6031,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.android.cellbroadcastservice",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-02T08:46:23.688804+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.android.credentialmanager",
     "small_batch": false,
     "uninstalls": 1,
@@ -6378,6 +6385,13 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-12-02T01:07:00.075916+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.android.wallpaperbackup",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-02T08:44:27.079891+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -6857,6 +6871,13 @@
     "verdict": "BREAKS"
    },
    {
+    "pkg": "com.oplus.account",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-02T08:44:27.079891+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.oplus.aicall",
     "small_batch": true,
     "uninstalls": 2,
@@ -7081,6 +7102,13 @@
     "verdict": "SAFE"
    },
    {
+    "pkg": "com.oplus.gleanerservice",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-02T08:46:23.688804+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.oplus.healthservice",
     "small_batch": true,
     "uninstalls": 11,
@@ -7245,14 +7273,14 @@
     "pkg": "com.oplus.ota",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T08:43:43.598063+00:00",
+    "updated_at": "2026-12-02T08:47:31.862823+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.oplus.ovoicemanager",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-02T08:43:43.598063+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T08:44:27.079891+00:00",
     "verdict": "SAFE"
    },
    {
@@ -7322,15 +7350,15 @@
     "pkg": "com.oplus.romupdate",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T08:43:43.598063+00:00",
+    "updated_at": "2026-12-02T08:47:31.862823+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.oplus.sau",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-02T08:43:43.598063+00:00",
-    "verdict": "BREAKS"
+    "updated_at": "2026-12-02T08:47:31.862823+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.oplus.sauhelper",
@@ -25145,7 +25173,7 @@
     "pkg": "com.android.thememanager",
     "small_batch": true,
     "uninstalls": 27,
-    "updated_at": "2026-11-30T14:39:13.929562+00:00",
+    "updated_at": "2026-12-02T08:44:28.955499+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -26082,8 +26110,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 865,
-    "updated_at": "2026-12-02T08:25:08.231754+00:00",
+    "uninstalls": 866,
+    "updated_at": "2026-12-02T08:44:48.161992+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26894,8 +26922,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 491,
-    "updated_at": "2026-12-02T08:25:08.231754+00:00",
+    "uninstalls": 492,
+    "updated_at": "2026-12-02T08:46:22.065207+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27090,8 +27118,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
-    "uninstalls": 761,
-    "updated_at": "2026-12-02T08:01:45.207156+00:00",
+    "uninstalls": 762,
+    "updated_at": "2026-12-02T08:44:48.161992+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27195,8 +27223,8 @@
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": false,
-    "uninstalls": 603,
-    "updated_at": "2026-12-02T08:25:08.231754+00:00",
+    "uninstalls": 604,
+    "updated_at": "2026-12-02T08:45:47.542169+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31211,7 +31239,7 @@
     "pkg": "com.android.thememanager",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-11-28T03:19:17.447426+00:00",
+    "updated_at": "2026-12-02T08:44:28.955499+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -34240,8 +34268,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 577,
-    "updated_at": "2026-12-02T08:10:36.338678+00:00",
+    "uninstalls": 578,
+    "updated_at": "2026-12-02T08:44:48.161992+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34807,8 +34835,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 374,
-    "updated_at": "2026-12-02T08:14:21.92425+00:00",
+    "uninstalls": 375,
+    "updated_at": "2026-12-02T08:46:22.065207+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34968,8 +34996,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
-    "uninstalls": 528,
-    "updated_at": "2026-12-02T08:01:45.207156+00:00",
+    "uninstalls": 529,
+    "updated_at": "2026-12-02T08:44:48.161992+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35059,8 +35087,8 @@
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": false,
-    "uninstalls": 457,
-    "updated_at": "2026-12-02T07:52:23.955425+00:00",
+    "uninstalls": 458,
+    "updated_at": "2026-12-02T08:45:47.542169+00:00",
     "verdict": "BREAKS"
    },
    {
