@@ -134,10 +134,11 @@ class Recommendations(private val set: RecommendedAppSet) {
 
         /** The category groups, in display order. */
         val CATEGORIES = listOf(
+            // 科学上网排第一：这是最常被找的一组，放在最前面进页面就能看到。
+            "vpn",
             "system", "store", "privacy", "files",
             "browser", "input", "office", "dev", "connect",
             "video", "audio", "reading",
-            "vpn",
         )
 
         /** The bundled catalog; an unreadable file leaves the page empty rather than crashing. */

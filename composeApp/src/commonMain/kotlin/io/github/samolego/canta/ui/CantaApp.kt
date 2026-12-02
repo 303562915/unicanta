@@ -2704,9 +2704,6 @@ private fun bottomBarItems(
     // the toolbox, the gear — plus one for the recommendations page.
     add(BottomBarItem(BarKey.APPS, FlGlyphs.dashboard, stringResource(Res.string.tab_apps), route == Screen.Main.route))
     add(BottomBarItem(BarKey.RULES, FlGlyphs.rules, stringResource(Res.string.tab_rules), route == Screen.Rules.route))
-    if (showTweaks) {
-        add(BottomBarItem(BarKey.TWEAKS, FlGlyphs.tools, stringResource(Res.string.tab_tweaks), route == Screen.Tweaks.route))
-    }
     if (showRecommend) {
         // 标记只代表「有东西进精选了」，不是「有票在动」：别人给一条没上榜的东西投票，和这一页
         // 的读者没有关系。看过投票那一格后点就熄灭；数字是新增上榜的条数，只在离开这一页时画。
@@ -2733,6 +2730,9 @@ private fun bottomBarItems(
                 route == Screen.Airports.route,
             ),
         )
+    }
+    if (showTweaks) {
+        add(BottomBarItem(BarKey.TWEAKS, FlGlyphs.tools, stringResource(Res.string.tab_tweaks), route == Screen.Tweaks.route))
     }
     if (showPosts) {
         // 帖子：自己的列表和自己的编辑器，和上面三页不是一类，所以默认不上底栏，

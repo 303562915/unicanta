@@ -433,31 +433,19 @@ fun AppBarSlotsCard(
     val preview = buildList {
         add(BarSlot(FlGlyphs.dashboard, stringResource(Res.string.tab_apps), lit = true, onToggle = null))
         add(BarSlot(FlGlyphs.rules, stringResource(Res.string.tab_rules), lit = true, onToggle = null))
-        if (showTweaks) add(BarSlot(FlGlyphs.tools, stringResource(Res.string.tab_tweaks), lit = true, onToggle = null))
         if (showRecommend) add(BarSlot(FlGlyphs.appsList, stringResource(Res.string.tab_recommend), lit = true, onToggle = null))
         if (showAirports) add(BarSlot(FlGlyphs.connections, "机场", lit = true, onToggle = null))
+        if (showTweaks) add(BarSlot(FlGlyphs.tools, stringResource(Res.string.tab_tweaks), lit = true, onToggle = null))
         if (showPosts) add(BarSlot(FlGlyphs.resources, "帖子", lit = true, onToggle = null))
         add(BarSlot(FlGlyphs.requests, "消息", lit = true, onToggle = null))
         add(BarSlot(FlGlyphs.settings, "我的", lit = true, onToggle = null))
     }
     val optional = listOf(
         BarSlot(
-            FlGlyphs.tools,
-            stringResource(Res.string.tab_tweaks),
-            lit = showTweaks,
-            onToggle = { onToggleTweaks(!showTweaks) },
-        ),
-        BarSlot(
             FlGlyphs.appsList,
             stringResource(Res.string.tab_recommend),
             lit = showRecommend,
             onToggle = { onToggleRecommend(!showRecommend) },
-        ),
-        BarSlot(
-            FlGlyphs.resources,
-            "帖子",
-            lit = showPosts,
-            onToggle = { onTogglePosts(!showPosts) },
         ),
         // 机场：推荐 / 投票 / 众筹三格整页。与上面三页同类——底栏留一格、点亮才出现；
         // 设置页不再单独摆一行「机场」入口，入口只有这里。
@@ -466,6 +454,18 @@ fun AppBarSlotsCard(
             "机场",
             lit = showAirports,
             onToggle = { onToggleAirports(!showAirports) },
+        ),
+        BarSlot(
+            FlGlyphs.tools,
+            stringResource(Res.string.tab_tweaks),
+            lit = showTweaks,
+            onToggle = { onToggleTweaks(!showTweaks) },
+        ),
+        BarSlot(
+            FlGlyphs.resources,
+            "帖子",
+            lit = showPosts,
+            onToggle = { onTogglePosts(!showPosts) },
         ),
     )
     Column(
