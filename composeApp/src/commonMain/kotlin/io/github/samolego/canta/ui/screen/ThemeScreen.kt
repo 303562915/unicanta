@@ -123,10 +123,15 @@ private val ThemeGroupGap = 12.dp
 private val PhoneWidth = 148.dp
 private val PhoneHeight = 262.dp
 
-/** The choice thumbnails, drawn at the size of a list row's leading slot. */
-private val ThumbWidth = 42.dp
-private val ThumbHeight = 54.dp
-private val ThumbCorner = 10.dp
+/**
+ * 选择缩略图的尺寸，照 FlClash 的 `MiniScreenThumb`：**只有 30dp 高**。
+ *
+ * 一开始我按 42×54 画（一整块竖屏），四组下来整页比 flclash 高一截——它那张缩略图其实只是
+ * 手机底部的一小条，高 30、宽按 96:66 折算，行高也就 56dp 左右。这里照它的比例来。
+ */
+private val ThumbWidth = 44.dp
+private val ThumbHeight = 30.dp
+private val ThumbCorner = 7.dp
 
 /**
  * The theme page, laid out and worded the way FlClash's theme page is: a live phone preview,
@@ -469,7 +474,7 @@ private fun ChoiceRow(
                 .fillMaxWidth()
                 .semantics(mergeDescendants = true) { this.selected = selected }
                 .clickable(role = Role.RadioButton, onClick = onClick)
-                .padding(horizontal = ThemeRowInset, vertical = 10.dp),
+                .padding(horizontal = ThemeRowInset, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             thumb()
