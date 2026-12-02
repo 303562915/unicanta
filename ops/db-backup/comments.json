@@ -480,6 +480,18 @@
   "target": "com.tencent.soter.soterserver"
  },
  {
+  "author": "流年似水",
+  "author_id": "16981",
+  "body": "这个可以卸载，我的K100和小米17Max就卸载了，如果有应用双开的话就没必要卸载了，要是卸载了  游戏服务，lfaaService和这个应用程序扩展服务这三个，只要有软件双开，这三个都会自启动，无法关闭，关闭之后一会还会自己启动。",
+  "created_at": "2026-12-02T07:37:40.38615+00:00",
+  "device_model": "Mi 10 Lite Zoom",
+  "id": 1040,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MIUI 130",
+  "target": "com.miui.contentcatcher"
+ },
+ {
   "author": "#10712",
   "author_id": "10712",
   "body": "可以删除，没有任何问题",

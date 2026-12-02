@@ -24948,8 +24948,8 @@
    {
     "pkg": "com.android.quicksearchbox",
     "small_batch": false,
-    "uninstalls": 479,
-    "updated_at": "2026-12-02T07:35:20.630339+00:00",
+    "uninstalls": 480,
+    "updated_at": "2026-12-02T07:36:31.56958+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25837,8 +25837,8 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 579,
-    "updated_at": "2026-12-02T07:35:20.630339+00:00",
+    "uninstalls": 580,
+    "updated_at": "2026-12-02T07:37:16.486403+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25879,8 +25879,8 @@
    {
     "pkg": "com.miui.backup",
     "small_batch": false,
-    "uninstalls": 196,
-    "updated_at": "2026-12-02T07:35:20.630339+00:00",
+    "uninstalls": 197,
+    "updated_at": "2026-12-02T07:36:21.365754+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25950,7 +25950,7 @@
     "pkg": "com.miui.contentcatcher",
     "small_batch": false,
     "uninstalls": 197,
-    "updated_at": "2026-12-02T07:35:20.630339+00:00",
+    "updated_at": "2026-12-02T07:37:04.581981+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27174,8 +27174,8 @@
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
-    "uninstalls": 574,
-    "updated_at": "2026-12-02T07:35:20.630339+00:00",
+    "uninstalls": 575,
+    "updated_at": "2026-12-02T07:37:16.486403+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27733,8 +27733,8 @@
    {
     "pkg": "com.android.quicksearchbox",
     "small_batch": true,
-    "uninstalls": 10,
-    "updated_at": "2026-12-01T12:52:49.784599+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-12-02T07:36:31.56958+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27977,9 +27977,9 @@
    },
    {
     "pkg": "com.miui.accessibility",
-    "small_batch": false,
-    "uninstalls": 15,
-    "updated_at": "2026-12-01T12:52:49.784599+00:00",
+    "small_batch": true,
+    "uninstalls": 16,
+    "updated_at": "2026-12-02T07:37:16.486403+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -28797,8 +28797,8 @@
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
-    "uninstalls": 12,
-    "updated_at": "2026-12-01T12:52:49.784599+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-02T07:37:16.486403+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -34086,8 +34086,8 @@
    {
     "pkg": "com.miui.backup",
     "small_batch": false,
-    "uninstalls": 146,
-    "updated_at": "2026-12-02T07:35:20.630339+00:00",
+    "uninstalls": 147,
+    "updated_at": "2026-12-02T07:36:21.365754+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -34129,7 +34129,7 @@
     "pkg": "com.miui.contentcatcher",
     "small_batch": false,
     "uninstalls": 150,
-    "updated_at": "2026-12-02T07:35:20.630339+00:00",
+    "updated_at": "2026-12-02T07:37:04.581981+00:00",
     "verdict": "BOOTLOOP"
    },
    {
