@@ -1,13 +1,22 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,10 +26,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -37,11 +48,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.data.cache.ScreenCache
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.PlanRepository
@@ -302,74 +319,74 @@ fun MyPlansScreen(
 @Composable
 private fun MyPlanRow(plan: CommunityPlan, onOpen: () -> Unit, onDelete: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = RoundedCornerShape(16.dp),
-    ) {
-        Column(modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 6.dp, bottom = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = plan.title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(6.dp))
-                // 右上角那个编号：方案在社区里的真实 id（`plans.id`），跟详情页、群里的数字对得上。
-                // 不做成序号是因为删掉一条之后序号会跳，而 id 永远指同一条。
-                PlanIdBadge(plan.id)
-                IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "删除这个方案",
-                        modifier = Modifier.size(14.dp),
-                        tint = colors.error,
+    SwipeToDeleteRow(onDelete = onDelete, onClick = onOpen) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            Column(modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = plan.title,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    // 右上角那个编号：方案在社区里的真实 id（`plans.id`），跟详情页、群里的数字对得上。
+                    // 不做成序号是因为删掉一条之后序号会跳，而 id 永远指同一条。
+                    PlanIdBadge(plan.id)
+                    // 删除按钮从标题行挪走了：右滑这条卡片才露出来，见 [SwipeToDeleteRow]。
+                }
+                // 备注是上传时自己写的，比下面那行数字更能说明「这份方案是干嘛的」。
+                if (plan.note.isNotEmpty()) {
+                    Text(
+                        text = plan.note,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
-            }
-            // 备注是上传时自己写的，比下面那行数字更能说明「这份方案是干嘛的」。
-            if (plan.note.isNotEmpty()) {
-                Text(
-                    text = plan.note,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-            Row(
-                modifier = Modifier.padding(top = 8.dp, end = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = buildString {
-                        append("${plan.packages.size} 包 · ${plan.votes} 赞")
-                        append(" · ${plan.rebootedAt.take(10)}")
-                    },
-                    fontSize = 9.sp,
-                    lineHeight = 12.sp,
-                    color = colors.outline,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                // 「测试」那条不该被当成社区里别人也能用的方案，所以单独一个标记，跟数字分开。
-                if (plan.isTest) {
+                // 底部那行统计：包数、赞数、评论数都带上图标，比原来「X 包 · Y 赞」的纯文字一眼
+                // 就能分清哪个数字是哪样；日期跟在最后，测试标记还留在最右。
+                Row(
+                    modifier = Modifier.padding(top = 8.dp, end = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PlanStat(Icons.Outlined.Inventory2, plan.packages.size, "包")
+                    StatDot()
+                    PlanStat(Icons.Outlined.ThumbUp, plan.votes, "赞")
+                    StatDot()
+                    PlanStat(Icons.Outlined.ChatBubbleOutline, plan.comments, "评论")
+                    StatDot()
                     Text(
-                        text = "测试",
+                        text = plan.rebootedAt.take(10),
                         fontSize = 9.sp,
+                        lineHeight = 12.sp,
                         color = colors.outline,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(colors.surfaceVariant)
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    Spacer(Modifier.weight(1f))
+                    // 「测试」那条不该被当成社区里别人也能用的方案，所以单独一个标记，跟数字分开。
+                    if (plan.isTest) {
+                        Text(
+                            text = "测试",
+                            fontSize = 9.sp,
+                            color = colors.outline,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(colors.surfaceVariant)
+                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
                 }
             }
         }
@@ -388,6 +405,122 @@ private fun PlanIdBadge(id: Long) {
             .clip(RoundedCornerShape(5.dp))
             .background(colors.surfaceVariant)
             .padding(horizontal = 5.dp, vertical = 2.dp),
+    )
+}
+
+/** 右滑露出的删除按钮宽度：够放下垃圾桶图标和「删除」两个字。 */
+private val DeleteRevealWidth = 84.dp
+/** 松手收尾的甩动阈值：超过这个速度，按甩动方向决定露/收，不看位置。 */
+private const val DeleteFlingThreshold = 260f
+/** 露/收的弹簧：临界阻尼、无回弹，拖到哪停到哪的手感更利落。 */
+private val DeleteSpring = spring<Float>(dampingRatio = 1f, stiffness = 600f)
+
+/**
+ * 右滑删除：整张卡片可以横向拖动，往左拖露出右缘的删除按钮；点删除按钮才真正走 [onDelete]
+ * （由外层弹确认框），点卡片本身是 [onClick]。已经露出的卡片再点一下先收回。
+ *
+ * 手势照 PostsDrawer 那套：`Animatable` 存位移，拖动期间 `snapTo` 跟手，松手 `settle`
+ * 按甩动速度或位置就近。点击和拖动共存（拖过 touch slop 归拖动，快速点按归点击），
+ * 所以「点卡片打开方案」和「横着拖出删除」不打架。
+ */
+@Composable
+private fun SwipeToDeleteRow(
+    onDelete: () -> Unit,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val revealPx = with(density) { DeleteRevealWidth.toPx() }
+    val offsetX = remember { Animatable(0f) }
+
+    fun settle(velocity: Float) {
+        val target = if (abs(velocity) >= DeleteFlingThreshold) {
+            if (velocity < 0f) -revealPx else 0f
+        } else {
+            if (offsetX.value < -revealPx / 2f) -revealPx else 0f
+        }
+        scope.launch {
+            offsetX.animateTo(target, DeleteSpring, initialVelocity = velocity)
+            if (offsetX.value != target) offsetX.snapTo(target)
+        }
+    }
+
+    val dragState = rememberDraggableState { delta ->
+        scope.launch {
+            if (offsetX.isRunning) offsetX.stop()
+            offsetX.snapTo((offsetX.value + delta).coerceIn(-revealPx, 0f))
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))) {
+        // 背景整块红：卡片往左移，右缘露出的就是它；删除按钮本身只占右缘那一条。
+        Box(modifier = Modifier.matchParentSize().background(colors.error)) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(DeleteRevealWidth)
+                    .clickable(onClick = onDelete),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                Spacer(Modifier.width(4.dp))
+                Text("删除", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        // 前景：卡片跟着手指平移；点击时已露出就先收回，否则交给外层打开方案。
+        // `offset` 放在 `clickable`/`draggable` 之前，手势区域跟着卡片一起平移。
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .clickable {
+                    if (offsetX.value < 0f) {
+                        scope.launch {
+                            offsetX.animateTo(0f, DeleteSpring)
+                            offsetX.snapTo(0f)
+                        }
+                    } else {
+                        onClick()
+                    }
+                }
+                .draggable(
+                    state = dragState,
+                    orientation = Orientation.Horizontal,
+                    onDragStopped = { velocity -> settle(velocity) },
+                ),
+        ) {
+            content()
+        }
+    }
+}
+
+/** 底部那行的一个统计格：图标 + 「N 单位」，图标让数字一眼对上号。 */
+@Composable
+private fun RowScope.PlanStat(icon: ImageVector, count: Int, label: String) {
+    val colors = MaterialTheme.colorScheme
+    Icon(icon, contentDescription = null, modifier = Modifier.size(12.dp), tint = colors.outline)
+    Spacer(Modifier.width(3.dp))
+    Text(
+        text = "$count $label",
+        fontSize = 9.sp,
+        lineHeight = 12.sp,
+        color = colors.outline,
+        maxLines = 1,
+    )
+}
+
+/** 统计格之间那个「·」：小、灰，跟原来的分隔符一个字号。 */
+@Composable
+private fun RowScope.StatDot() {
+    Text(
+        text = "·",
+        fontSize = 9.sp,
+        lineHeight = 12.sp,
+        color = MaterialTheme.colorScheme.outline,
+        modifier = Modifier.padding(horizontal = 4.dp),
     )
 }
 
