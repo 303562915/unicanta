@@ -180,6 +180,52 @@ jobs:
           echo "published=true" >> "$GITHUB_OUTPUT"
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
 
+      - name: Prune old development APKs
+        # 2026-12-02 加：`dev` 是**滚动** prerelease，但 `gh release upload` 只会往上加，
+        # 从来没有删过旧的 —— 到 build 1109 时这个 release 上已经挂了 362 个 APK +
+        # 362 个 SHA256SUMS（合计 4.4 GB），release 页面被刷成几百行「安装包」。
+        # 下载页只需要最近几代（`pages.yml` 生成 `development.json` 的 history 取最近 8 个），
+        # 所以这里保留最近 KEEP 个构建，更老的 APK 与对应校验文件删掉。
+        # 放在发布之后、镜像之前：新包先落地，失败也不会把正在用的旧包删光。
+        if: steps.current.outputs.is_head == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: 8
+        run: |
+          set -uo pipefail
+          RID=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/dev" --jq .id)
+          if [ -z "$RID" ]; then
+            echo "::warning::dev release not found, skip pruning"
+            exit 0
+          fi
+          TMP=$(mktemp -d)
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$RID/assets?per_page=100" \
+            --jq '.[] | "\(.name)\t\(.id)"' > "$TMP/assets.tsv"
+          awk -F'\t' '$1 ~ /^androidApp-release-[0-9]+\.apk$/ {
+              n = $1; sub(/^androidApp-release-/, "", n); sub(/\.apk$/, "", n);
+              print n "\t" $2;
+            }' "$TMP/assets.tsv" | sort -rn -k1 > "$TMP/apks.tsv"
+          TOTAL=$(wc -l < "$TMP/apks.tsv" | tr -d ' ')
+          echo "dev release has $TOTAL APK assets, keeping the newest $KEEP"
+          if [ "$TOTAL" -le "$KEEP" ]; then
+            exit 0
+          fi
+          tail -n +$((KEEP + 1)) "$TMP/apks.tsv" | while IFS=$'\t' read -r build asset_id; do
+            [ -z "$asset_id" ] && continue
+            if gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" --silent; then
+              echo "deleted androidApp-release-$build.apk"
+            else
+              echo "::warning::failed to delete androidApp-release-$build.apk"
+              continue
+            fi
+            sum_id=$(awk -F'\t' -v want="SHA256SUMS-$build.txt" '$1 == want { print $2 }' "$TMP/assets.tsv")
+            if [ -n "$sum_id" ]; then
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$sum_id" --silent \
+                && echo "deleted SHA256SUMS-$build.txt" \
+                || echo "::warning::failed to delete SHA256SUMS-$build.txt"
+            fi
+          done
+
       - name: Mirror APK to the image bed
         id: imagebed
         # 只镜像真正发布出去的那一份（条件与上面同一个），而且失败不阻断发布：
