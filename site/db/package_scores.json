@@ -131,9 +131,9 @@
    },
    {
     "pkg": "com.android.cellbroadcastreceiver.overlay.common",
-    "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-11-29T16:20:06.791448+00:00",
+    "small_batch": true,
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T10:28:14.585405+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -1406,8 +1406,8 @@
    {
     "pkg": "com.microsoftsdk.crossdeviceservicebroker",
     "small_batch": false,
-    "uninstalls": 48,
-    "updated_at": "2026-12-02T08:21:47.159815+00:00",
+    "uninstalls": 49,
+    "updated_at": "2026-12-02T10:26:31.63196+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6033,8 +6033,8 @@
    {
     "pkg": "com.android.cellbroadcastreceiver.overlay.common",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-29T16:20:06.791448+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T10:28:14.585405+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -6852,8 +6852,8 @@
    {
     "pkg": "com.microsoftsdk.crossdeviceservicebroker",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-02T08:21:47.159815+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-02T10:26:31.63196+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -43949,8 +43949,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 24,
-    "updated_at": "2026-12-01T22:35:39.929087+00:00",
+    "uninstalls": 25,
+    "updated_at": "2026-12-02T10:27:04.919934+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -47954,8 +47954,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-11-28T02:41:14.865914+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T10:27:04.919934+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
