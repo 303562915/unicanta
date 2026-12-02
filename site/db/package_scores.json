@@ -25396,9 +25396,9 @@
    {
     "pkg": "com.android.virtualization.terminal",
     "small_batch": true,
-    "uninstalls": 36,
-    "updated_at": "2026-12-02T12:59:29.53461+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 37,
+    "updated_at": "2026-12-02T15:03:42.684312+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.virtualmachine.res",
@@ -31462,8 +31462,8 @@
    {
     "pkg": "com.android.virtualization.terminal",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-01T15:46:41.65111+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-02T15:03:42.684312+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -60209,8 +60209,8 @@
    {
     "pkg": "com.coloros.childrenspace",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-11-29T07:14:01.733701+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-02T15:03:21.976785+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -62506,8 +62506,8 @@
    {
     "pkg": "com.coloros.childrenspace",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-25T05:17:49.565541+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-02T15:03:21.976785+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -68098,8 +68098,8 @@
    {
     "pkg": "com.xiaomi.macro",
     "small_batch": true,
-    "uninstalls": 16,
-    "updated_at": "2026-12-02T03:57:20.152832+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-02T15:03:49.431219+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -73514,9 +73514,9 @@
    {
     "pkg": "com.xiaomi.macro",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-02T03:57:20.152832+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 7,
+    "updated_at": "2026-12-02T15:03:49.431219+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.mi_connect_service",
