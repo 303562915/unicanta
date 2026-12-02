@@ -182,4 +182,6 @@
     <string name="theme_custom_saturation">飽和度</string>
     <string name="theme_custom_lightness">明度</string>
     <string name="theme_custom_hex">十六進位</string>
+    <string name="logs_route_filter">路線</string>
+    <string name="logs_route_filter_empty">還沒有路線記錄。打開一次方案、推薦、包分數或機場目錄，走哪個來源應答的那一行（圖床 → Pages → raw → 隨包）就會出現在這裡。</string>
 </resources>
