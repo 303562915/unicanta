@@ -413,6 +413,11 @@ fun SafetyRulesScreen(
     // The device this phone's plans were asked for; retried explicitly when the answer was empty
     // or the request did not arrive.
     var reloads by remember { mutableIntStateOf(0) }
+    // 下拉刷新专用的转圈：下拉一触发就立起来，列表重新拉到之后才放下（不能用 loading——
+    // loading 在重载那一帧才变 true，指示器会先回弹一下，看着像「没反应」）。
+    var refreshing by remember { mutableStateOf(false) }
+    // 列表重新拉到（loading 落回 false）就把下拉转圈放下。
+    LaunchedEffect(loading) { if (!loading) refreshing = false }
     // True when the last request did not arrive: the list may then be the cached one, not this
     // phone's plans.
     var offline by remember { mutableStateOf(false) }
@@ -854,17 +859,12 @@ fun SafetyRulesScreen(
                             add("$awaitingFirstReboot" to "待首次重启验证")
                         }
                     }
-                    // 这一格答的是「我刚传的手机怎么还没有」：目录/方案是从后端拉的，隔了多久
-                    // 一眼能看见，就不用猜是数据旧了还是上游真的没有。加载中写「同步中」，
-                    // 一次都没成功过就整格不画。
-                    if (catalogLoading) {
+                    // 一格就够：上面是「多久前刷新」（value），下面是「云端同步时间」（caption）。
+                    // 下拉刷新/重载后这个时间跟着走；加载中写「同步中」，还没拉到过就不画。
+                    if (loading) {
                         add("同步中" to "云端同步时间")
-                    } else if (catalogFetchedAt > 0L) {
-                        add(dataAgeLabel(ageNow - catalogFetchedAt) to "云端同步时间")
-                    }
-                    // 列表自己最近一次拉到的时间（下拉刷新/重载更新）。
-                    if (plansFetchedAt > 0L) {
-                        add(dataAgeLabel(ageNow - plansFetchedAt) to "刷新时间")
+                    } else if (plansFetchedAt > 0L) {
+                        add(dataAgeLabel(ageNow - plansFetchedAt) to "云端同步时间")
                     }
                 },
                 footer = {
@@ -984,7 +984,8 @@ fun SafetyRulesScreen(
                         savedIds = savedPlanIds,
                         onToggleSave = togglePlanSave,
                         onRetry = { reloads++ },
-                        onRefresh = { reloads++ },
+                        onRefresh = { refreshing = true; reloads++ },
+                        isRefreshing = refreshing,
                     )
                 }
             }
@@ -1482,6 +1483,8 @@ private fun PlansTab(
     onRetry: () -> Unit,
     /** 下拉刷新：重新拉这一份列表。 */
     onRefresh: () -> Unit = {},
+    /** 下拉刷新转圈是否还亮着（下拉触发后立起来，列表重新拉到后放下）。 */
+    isRefreshing: Boolean = false,
 ) {
     val needle = query.trim()
     val shown = if (needle.isEmpty()) {
@@ -1504,7 +1507,7 @@ private fun PlansTab(
     }
     val pullState = rememberPullToRefreshState()
     PullToRefreshBox(
-        isRefreshing = loading,
+        isRefreshing = isRefreshing,
         onRefresh = onRefresh,
         state = pullState,
         modifier = Modifier.fillMaxSize(),
