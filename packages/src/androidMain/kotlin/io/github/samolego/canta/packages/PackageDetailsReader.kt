@@ -40,12 +40,14 @@ fun PackageInfo.toPackageDetails(packageManager: PackageManager): PackageDetails
 }
 
 /**
- * Whether the package's off state is a decision rather than how the build shipped it.
+ * Whether the package's off state is a decision a person made, rather than how the ROM manages it.
  *
- * `_DISABLED_USER` is Canta's own freeze and any `pm disable-user`; plain `_DISABLED` is what root
- * tools and some ROM settings use. `_DISABLED_UNTIL_USED` is the one to leave out: it is the state
- * a system image gives a component it has never started (Device Lock Controller on a financed
- * phone, carrier preloads), so counting it would report a preload as something the user froze.
+ * Only `_DISABLED_USER` counts: it is what Canta's own freeze and `pm disable-user` set. Plain
+ * `_DISABLED` is left out because ROMs use it for their own battery / "app freeze" management —
+ * the phone switches a common app off by itself and it shows up here as if the user had frozen it,
+ * which is exactly the "冻结名单里怎么全是常用 app" report. `_DISABLED_UNTIL_USED` stays out too: it
+ * is what a system image gives a component it has never started (Device Lock Controller, carrier
+ * preloads).
  */
 private fun PackageInfo.disabledBySomeone(packageManager: PackageManager): Boolean {
     val state = try {
@@ -54,8 +56,7 @@ private fun PackageInfo.disabledBySomeone(packageManager: PackageManager): Boole
         // A package the caller may not inspect: "not disabled by a person" is the safe answer.
         return false
     }
-    return state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED ||
-        state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
+    return state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
 }
 
 /**
