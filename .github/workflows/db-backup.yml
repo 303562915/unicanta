@@ -151,6 +151,7 @@ jobs:
                            'license', r.license,
                            'author', r.author,
                            'author_id', r.author_id,
+                           'icon', r.icon,
                            'agree', (select count(*) from recommend_suggestion_votes v
                                       where v.suggestion_id = r.id and v.agree),
                            'disagree', (select count(*) from recommend_suggestion_votes v
@@ -557,6 +558,7 @@ jobs:
                   'license': r.get('license') or '',
                   'author': r.get('author') or '',
                   'author_id': str(r.get('author_id') or ''),
+                  'icon': r.get('icon') or '',
                   'created_at': r.get('created_at'),
                   'applied': bool(r.get('applied')),
                   'agrees': r.get('agree') or 0,

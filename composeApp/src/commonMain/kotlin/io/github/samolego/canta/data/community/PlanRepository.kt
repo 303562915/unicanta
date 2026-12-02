@@ -2313,6 +2313,7 @@ class PlanRepository(
             category = o["category"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             summary = o["summary"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             license = o["license"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            icon = o["icon"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             author = o["author"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             authorId = o["author_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),

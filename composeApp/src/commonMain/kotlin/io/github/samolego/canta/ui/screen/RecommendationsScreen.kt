@@ -750,6 +750,7 @@ private fun SuggestedApp.asPinned(): RecommendedApp = RecommendedApp(
     url = url,
     summary = summary,
     license = license,
+    icon = icon,
     mark = tileMark,
     featured = true,
 )

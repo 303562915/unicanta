@@ -24,6 +24,11 @@ data class SuggestedApp(
     val category: String = "",
     val summary: String = "",
     val license: String = "",
+    /**
+     * 这条上榜后的图标：图床直链（`https://…/file/unicanta/推荐图标/x.png`），空串 = 没有图，
+     * 退回 [tileMark] 那个色块。后端按条维护（见 `recommend_suggestions.icon`），提交者不填。
+     */
+    val icon: String = "",
     /** The display name it was filed under. */
     val author: String = "",
     /** The identity number behind [author]: what "mine" and one pending entry are keyed on. */

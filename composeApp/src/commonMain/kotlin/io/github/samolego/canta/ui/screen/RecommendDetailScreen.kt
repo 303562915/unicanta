@@ -251,6 +251,7 @@ private fun detailOf(app: SuggestedApp): DetailEntry = DetailEntry(
     summary = app.summary,
     license = app.license,
     tileMark = app.tileMark,
+    icon = app.icon,
     accent = "",
     replaces = emptyList(),
     // 社区条目没有包名这一栏：只能靠"上次从这里装过"的本地记录去查（见 [ApkSlot.refresh]）。
