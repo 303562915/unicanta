@@ -2105,6 +2105,12 @@ class AndroidCantaPlatform(
             rootSkipped = "root：没试：上面的失败不是权限或路径问题"
         }
 
+        // root 渠道也单独一条日志：和 Shizuku 各通道（tryChannel 里那几条 `$channel 装不上`）对齐，
+        // 日志页面「更新」筛选下每个渠道各自一条，不用去一大段 report 里翻 root 那一行。
+        if (rootSkipped.isNotBlank()) {
+            LogUtils.w(LogUtils.UPDATE_TAG, rootSkipped)
+        }
+
         // The APK stays on disk on purpose: the caller's last move is the system installer, which
         // reads this file. The report is one line per route, in the order they were tried.
         val report = (attempts.entries.map { (channel, error) -> "$channel：$error" } +

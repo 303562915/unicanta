@@ -1467,17 +1467,23 @@ private fun RecommendApkBox(
                     ""
                 },
             )
-            // 异步上报失败日志：原始报错（`Shizuku·临时目录：…`、`avc: denied …` 那些）进 detail，
-            // release tag 进 version，统一 code=FOREIGN_APK 复用自更新的 update_report 通道——
-            // 下次 `where code='FOREIGN_APK'` 就能把这一批安装失败按机型捞出来分析，不用再问用户要截图。
-            telemetry?.recordUpdate(
-                stage = UpdateReport.STAGE_INSTALL,
-                outcome = UpdateReport.OUTCOME_FAILED,
-                version = tag,
-                code = "FOREIGN_APK",
-                reason = installFailureText(reason),
-                detail = reason,
-            )
+            // 异步上报失败日志：一个渠道一条，原始报错（`Shizuku·临时目录：…`、`avc: denied …` 那些）
+            // 进 detail，release tag 进 version，统一 code=FOREIGN_APK 复用自更新的 update_report 通道。
+            // 下次 `where code='FOREIGN_APK'` 就能按机型 + 渠道把这一批安装失败捞出来分析，不用再问用户要截图。
+            val pageText = installFailureText(reason)
+            reason.lineSequence()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .forEach { line ->
+                    telemetry?.recordUpdate(
+                        stage = UpdateReport.STAGE_INSTALL,
+                        outcome = UpdateReport.OUTCOME_FAILED,
+                        version = tag,
+                        code = "FOREIGN_APK",
+                        reason = pageText,
+                        detail = line,
+                    )
+                }
         }
     }
 
