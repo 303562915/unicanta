@@ -67,6 +67,7 @@ import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlThemeMode
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.relativeLuminance
+import io.github.samolego.canta.ui.fl.scheme
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import io.github.samolego.canta.util.LikeSoundGate
 import io.github.samolego.canta.util.rememberLikeSound
