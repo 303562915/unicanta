@@ -25123,8 +25123,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 517,
-    "updated_at": "2026-12-02T07:52:23.955425+00:00",
+    "uninstalls": 518,
+    "updated_at": "2026-12-02T07:56:12.428854+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27816,9 +27816,9 @@
    },
    {
     "pkg": "com.android.traceur",
-    "small_batch": false,
-    "uninstalls": 15,
-    "updated_at": "2026-12-01T21:18:23.481384+00:00",
+    "small_batch": true,
+    "uninstalls": 16,
+    "updated_at": "2026-12-02T07:56:12.428854+00:00",
     "verdict": "UNCLEAR"
    },
    {
