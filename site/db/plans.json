@@ -1679,7 +1679,7 @@
   ],
   "rebooted_at": "2026-11-23T10:20:45.16142+00:00",
   "rom": "magicos",
-  "rom_build": "",
+  "rom_build": "MagicOS_10.0.0",
   "rom_version": 10,
   "sdk": 36,
   "title": "荣耀magicos10日常",
