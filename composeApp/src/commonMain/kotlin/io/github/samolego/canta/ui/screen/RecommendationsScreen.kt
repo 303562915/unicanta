@@ -1137,7 +1137,7 @@ private fun CategoryRail(
  * 箭头，一眼能看出它是"开关"而不是"又一个分类"。
  */
 @Composable
-private fun CategoryToggle(expanded: Boolean, onClick: () -> Unit) {
+internal fun CategoryToggle(expanded: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier

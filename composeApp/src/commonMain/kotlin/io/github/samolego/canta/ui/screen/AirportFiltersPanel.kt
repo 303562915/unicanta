@@ -19,6 +19,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -205,4 +210,85 @@ private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
+}
+
+/** 一颗条件 chip 的数据：收起时排在那一行里，展开时铺进 FlowRow。 */
+private class RailItem(val label: String, val selected: Boolean, val onClick: () -> Unit)
+
+/**
+ * 机场的条件条：与「应用推荐」页那一条**同一副样子**——平时一行（横滑），最前面一颗「展开」，
+ * 点开铺成多行把全部条件一次看全，再点收起。
+ *
+ * 分类（超便宜 / 大流量 / 年付 / 按量）排在前面，后面接排序、月价、周期；都是同一个
+ * `CategoryChip`，所以看起来就是一套筛子，而不是"两排各说各的"。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AirportFilterRail(
+    filters: AirportFilters,
+    onChange: (AirportFilters) -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val current = categoryOf(filters)
+    val railItems = buildList {
+        AirportCategories.forEach { category ->
+            add(RailItem(category.label, current == category.key) { onChange(category.filters) })
+        }
+        listOf("price" to "月价低", "votes" to "点赞多", "traffic" to "流量多")
+            .forEach { (value, text) ->
+                add(RailItem(text, filters.sort == value) { onChange(filters.copy(sort = value)) })
+            }
+        AirportPriceBands.forEachIndexed { index, band ->
+            add(RailItem(band.label, filters.bandIndex == index) { onChange(filters.copy(bandIndex = index)) })
+        }
+        listOf(
+            "all" to "不限期",
+            "month" to "月付",
+            "quarter" to "季付",
+            "half" to "半年付",
+            "year" to "年付",
+            "once" to "按量",
+        ).forEach { (value, text) ->
+            add(RailItem(text, filters.period == value) { onChange(filters.copy(period = value)) })
+        }
+    }
+
+    if (expanded) {
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            CategoryToggle(expanded = true, onClick = { expanded = false })
+            railItems.forEach { item ->
+                CategoryChip(
+                    label = item.label,
+                    count = 0,
+                    selected = item.selected,
+                    onClick = item.onClick,
+                )
+            }
+        }
+    } else {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            item(key = "toggle") {
+                CategoryToggle(expanded = false, onClick = { expanded = true })
+            }
+            items(railItems.size) { index ->
+                val item = railItems[index]
+                CategoryChip(
+                    label = item.label,
+                    count = 0,
+                    selected = item.selected,
+                    onClick = item.onClick,
+                )
+            }
+        }
+    }
 }

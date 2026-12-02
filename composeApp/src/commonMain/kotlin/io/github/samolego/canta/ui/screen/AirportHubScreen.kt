@@ -108,67 +108,12 @@ fun AirportHubScreen(
                     // 贴近顶栏：这一条默认上下各留 8dp，和上面的标题之间空出多余的一条缝。
                     verticalPadding = 0.dp,
                 )
-                // 第一行：分类（一颗标签就是一整套条件）。
-                // 第二行：细调（排序 / 月价 / 周期），两行都能横向滑，不再有右上角那颗按钮、也没有弹层。
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    val current = categoryOf(filters)
-                    // 与「应用推荐」页那颗分类 chip 同一个组件、同一副样子：机场没有条数可数，
-                    // 计数位传 0（组件在 0 时不画数字）。
-                    AirportCategories.forEach { category ->
-                        CategoryChip(
-                            label = category.label,
-                            count = 0,
-                            selected = current == category.key,
-                            onClick = { filters = category.filters },
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = 12.dp, end = 12.dp, bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    listOf("price" to "月价低", "votes" to "点赞多", "traffic" to "流量多")
-                        .forEach { (value, text) ->
-                            CategoryChip(
-                                label = text,
-                                count = 0,
-                                selected = filters.sort == value,
-                                onClick = { filters = filters.copy(sort = value) },
-                            )
-                        }
-                    AirportPriceBands.forEachIndexed { index, band ->
-                        CategoryChip(
-                            label = band.label,
-                            count = 0,
-                            selected = filters.bandIndex == index,
-                            onClick = { filters = filters.copy(bandIndex = index) },
-                        )
-                    }
-                    listOf(
-                        "all" to "不限期",
-                        "month" to "月付",
-                        "quarter" to "季付",
-                        "half" to "半年付",
-                        "year" to "年付",
-                        "once" to "按量",
-                    ).forEach { (value, text) ->
-                        CategoryChip(
-                            label = text,
-                            count = 0,
-                            selected = filters.period == value,
-                            onClick = { filters = filters.copy(period = value) },
-                        )
-                    }
-                }
+                // 条件条：与「应用推荐」页同一副样子——平时一行（横滑），最前面一颗「展开」，
+                // 点开铺成多行把全部条件看全。分类、排序、月价、周期都在这一条里。
+                AirportFilterRail(
+                    filters = filters,
+                    onChange = { filters = it },
+                )
             }
         },
         // 状态栏那一层屏幕已经让过位了：Scaffold 再让一次就会把 topBar 顶下去一大截。
