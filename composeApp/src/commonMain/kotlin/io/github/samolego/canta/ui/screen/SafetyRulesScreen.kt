@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.rounded.Comment
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Button
@@ -702,21 +703,35 @@ fun SafetyRulesScreen(
             notice = Notice(noProfileHint, error = true)
             return
         }
-        upload = UploadRequest(
-            candidates = candidates,
-            // Nothing is ticked by default except what passed the boot check: an unverified
-            // package is listed to be explained, never to be part of the plan. Editing pre-fills
-            // the original package list instead, so the user only adjusts it.
-            preselected = if (editing != null) editing.packages.toSet() else verifiedPackages,
-            planId = editing?.id ?: 0L,
-            prefillTitle = editing?.title.orEmpty(),
-            prefillNote = editing?.note.orEmpty(),
-        )
-        // The sheet opens straight away — a probe must not make the button feel dead — and the
-        // reachability check runs beside it, so a phone with no route to the backend is told
-        // before it fills in a name instead of after an upload that silently does nothing.
-        reach = null
-        checkReach()
+        fun show(plan: CommunityPlan?) {
+            upload = UploadRequest(
+                candidates = candidates,
+                // Nothing is ticked by default except what passed the boot check: an unverified
+                // package is listed to be explained, never to be part of the plan. Editing pre-fills
+                // the original package list instead, so the user only adjusts it.
+                preselected = if (plan != null) plan.packages.toSet() else verifiedPackages,
+                planId = plan?.id ?: 0L,
+                prefillTitle = plan?.title.orEmpty(),
+                prefillNote = plan?.note.orEmpty(),
+            )
+            // The sheet opens straight away — a probe must not make the button feel dead — and the
+            // reachability check runs beside it, so a phone with no route to the backend is told
+            // before it fills in a name instead of after an upload that silently does nothing.
+            reach = null
+            checkReach()
+        }
+        if (editing == null && owner.isNotEmpty()) {
+            // 新建：先看自己是不是已经传过这个系统版本，有就直接进「更新」（预填原方案、提交覆盖），
+            // 不再堆一条同机同版本的重复方案。
+            scope.launch {
+                val existing = repo.plansFor(profile, fresh = true)
+                    .filter { it.owner == owner && it.romVersion == profile.romVersion }
+                    .maxByOrNull { it.id }
+                show(existing)
+            }
+            return
+        }
+        show(editing)
     }
     // 点一下投出去，再点一下撤回——与方案详情页那一颗心同一套行为（`plan_vote` / `plan_unvote`）。
     // 两边失败都把 `liked` 退回原样：界面上的「已赞」必须和后端那一行对得上，
@@ -1709,20 +1724,34 @@ internal fun PlanCard(
                     modifier = Modifier.padding(top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // 评论用图标 + 数字，不再写「N 评论」三个字；跟在后面的是包数、日期、作者、
+                    // 机型与系统版本。
+                    Icon(
+                        imageVector = Icons.Rounded.Comment,
+                        contentDescription = null,
+                        modifier = Modifier.size(12.dp),
+                        tint = colors.outline,
+                    )
+                    Spacer(Modifier.width(3.dp))
                     Text(
-                        // "12 包 · 3 评论 · 2026-11-18 · @李雷（Redmi K70）": the author closes the line,
-                        // so who wrote it reads after when it was written — and the phone follows the
-                        // name, because "does this plan fit mine?" is the question the row is read for,
-                        // and a name alone does not answer it.
-                        //
-                        // The model is the marketing name ("Redmi K70"), never the code the ROM reports
-                        // in `ro.product.model` ("23113RKC6C"): nobody recognises the code, and it is
-                        // what the uploader's own settings show as blank on the older rows.
+                        text = "${plan.comments}",
+                        fontSize = 9.sp,
+                        color = colors.outline,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
                         text = buildString {
-                            append("${plan.packages.size} 包 · ${plan.comments} 评论 · ${plan.rebootedAt.take(10)}")
+                            append("${plan.packages.size} 包 · ${plan.rebootedAt.take(10)}")
                             if (author.isNotEmpty()) append(" · @$author")
                             val phone = plan.marketName.ifBlank { plan.model }
-                            if (phone.isNotBlank()) append("（$phone）")
+                            val romLabel = romLabelOf(plan.rom, plan.romVersion, plan.romBuild)
+                            if (phone.isNotBlank() && romLabel.isNotBlank()) {
+                                append("（$phone · $romLabel）")
+                            } else if (phone.isNotBlank()) {
+                                append("（$phone）")
+                            } else if (romLabel.isNotBlank()) {
+                                append("（$romLabel）")
+                            }
                         },
                         fontSize = 9.sp,
                         color = colors.outline,
@@ -1777,8 +1806,6 @@ private fun VoteButton(
                 scaleX = scale.value
                 scaleY = scale.value
             }
-            .clip(RoundedCornerShape(50))
-            .background(if (liked) colors.primary.copy(alpha = 0.16f) else colors.surfaceContainerHighest)
             .clickable {
                 scope.launch {
                     scale.snapTo(0.86f)
@@ -1792,7 +1819,7 @@ private fun VoteButton(
                 }
                 onVote()
             }
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 4.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
