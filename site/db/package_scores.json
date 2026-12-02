@@ -1959,8 +1959,8 @@
    {
     "pkg": "com.oplus.olc",
     "small_batch": true,
-    "uninstalls": 20,
-    "updated_at": "2026-12-02T10:41:52.374074+00:00",
+    "uninstalls": 21,
+    "updated_at": "2026-12-02T13:27:12.792228+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -7328,8 +7328,8 @@
    {
     "pkg": "com.oplus.olc",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-02T09:23:20.406052+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-02T13:27:12.792228+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24514,8 +24514,8 @@
    {
     "pkg": "com.android.bips",
     "small_batch": false,
-    "uninstalls": 244,
-    "updated_at": "2026-12-02T13:14:02.334571+00:00",
+    "uninstalls": 245,
+    "updated_at": "2026-12-02T13:29:14.162233+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24622,6 +24622,13 @@
     "uninstalls": 24,
     "updated_at": "2026-12-01T13:15:22.413333+00:00",
     "verdict": "BOOTLOOP"
+   },
+   {
+    "pkg": "com.android.certinstaller",
+    "small_batch": true,
+    "uninstalls": 0,
+    "updated_at": "2026-12-02T13:27:49.309146+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.companiondevicemanager",
@@ -25026,7 +25033,7 @@
     "pkg": "com.android.packageinstaller",
     "small_batch": true,
     "uninstalls": 64,
-    "updated_at": "2026-12-02T12:18:08.118647+00:00",
+    "updated_at": "2026-12-02T13:29:45.859795+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -25131,7 +25138,7 @@
     "pkg": "com.android.providers.userdictionary",
     "small_batch": true,
     "uninstalls": 22,
-    "updated_at": "2026-12-02T13:25:50.010796+00:00",
+    "updated_at": "2026-12-02T13:27:49.309146+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26775,8 +26782,8 @@
    {
     "pkg": "com.qualcomm.location",
     "small_batch": false,
-    "uninstalls": 165,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 166,
+    "updated_at": "2026-12-02T13:26:47.661468+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26915,15 +26922,15 @@
    {
     "pkg": "com.qualcomm.qti.server.qtiwifi",
     "small_batch": false,
-    "uninstalls": 174,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 175,
+    "updated_at": "2026-12-02T13:28:02.520209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.qualcomm.qti.server.wigig.tethering.rro",
     "small_batch": false,
-    "uninstalls": 184,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 185,
+    "updated_at": "2026-12-02T13:29:14.162233+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26964,8 +26971,8 @@
    {
     "pkg": "com.qualcomm.qti.uimGbaApp",
     "small_batch": false,
-    "uninstalls": 147,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 148,
+    "updated_at": "2026-12-02T13:26:47.661468+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27006,15 +27013,15 @@
    {
     "pkg": "com.qualcomm.uimremoteclient",
     "small_batch": false,
-    "uninstalls": 142,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 143,
+    "updated_at": "2026-12-02T13:26:47.661468+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.qualcomm.uimremoteserver",
     "small_batch": false,
-    "uninstalls": 149,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 150,
+    "updated_at": "2026-12-02T13:26:47.661468+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27209,8 +27216,8 @@
    {
     "pkg": "com.xiaomi.cameratools",
     "small_batch": false,
-    "uninstalls": 143,
-    "updated_at": "2026-12-02T12:46:51.094495+00:00",
+    "uninstalls": 144,
+    "updated_at": "2026-12-02T13:28:02.520209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33176,8 +33183,8 @@
    {
     "pkg": "com.android.bips",
     "small_batch": false,
-    "uninstalls": 196,
-    "updated_at": "2026-12-02T13:14:02.334571+00:00",
+    "uninstalls": 197,
+    "updated_at": "2026-12-02T13:29:14.162233+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33249,6 +33256,13 @@
     "uninstalls": 18,
     "updated_at": "2026-12-01T12:18:31.233724+00:00",
     "verdict": "BOOTLOOP"
+   },
+   {
+    "pkg": "com.android.certinstaller",
+    "small_batch": true,
+    "uninstalls": 0,
+    "updated_at": "2026-12-02T13:27:49.309146+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.companiondevicemanager",
@@ -33583,7 +33597,7 @@
     "pkg": "com.android.packageinstaller",
     "small_batch": true,
     "uninstalls": 36,
-    "updated_at": "2026-12-02T12:18:08.118647+00:00",
+    "updated_at": "2026-12-02T13:29:45.859795+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33653,7 +33667,7 @@
     "pkg": "com.android.providers.userdictionary",
     "small_batch": true,
     "uninstalls": 14,
-    "updated_at": "2026-12-02T13:25:50.010796+00:00",
+    "updated_at": "2026-12-02T13:27:49.309146+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34765,8 +34779,8 @@
    {
     "pkg": "com.qualcomm.location",
     "small_batch": false,
-    "uninstalls": 132,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 133,
+    "updated_at": "2026-12-02T13:26:47.661468+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34863,15 +34877,15 @@
    {
     "pkg": "com.qualcomm.qti.server.qtiwifi",
     "small_batch": false,
-    "uninstalls": 129,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 130,
+    "updated_at": "2026-12-02T13:28:02.520209+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.qualcomm.qti.server.wigig.tethering.rro",
     "small_batch": false,
-    "uninstalls": 148,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 149,
+    "updated_at": "2026-12-02T13:29:14.162233+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34905,8 +34919,8 @@
    {
     "pkg": "com.qualcomm.qti.uimGbaApp",
     "small_batch": false,
-    "uninstalls": 112,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 113,
+    "updated_at": "2026-12-02T13:26:47.661468+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34940,15 +34954,15 @@
    {
     "pkg": "com.qualcomm.uimremoteclient",
     "small_batch": false,
-    "uninstalls": 107,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 108,
+    "updated_at": "2026-12-02T13:26:47.661468+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.qualcomm.uimremoteserver",
     "small_batch": false,
-    "uninstalls": 114,
-    "updated_at": "2026-12-02T10:02:38.410615+00:00",
+    "uninstalls": 115,
+    "updated_at": "2026-12-02T13:26:47.661468+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35108,8 +35122,8 @@
    {
     "pkg": "com.xiaomi.cameratools",
     "small_batch": false,
-    "uninstalls": 98,
-    "updated_at": "2026-12-02T12:46:51.094495+00:00",
+    "uninstalls": 99,
+    "updated_at": "2026-12-02T13:28:02.520209+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35611,8 +35625,8 @@
    {
     "pkg": "com.android.devicelockcontroller",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-02T13:14:12.322988+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-02T13:26:21.855333+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -36150,8 +36164,8 @@
    {
     "pkg": "com.hihonor.appmarket",
     "small_batch": false,
-    "uninstalls": 14,
-    "updated_at": "2026-12-02T13:14:12.322988+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-02T13:27:14.054233+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37179,8 +37193,8 @@
    {
     "pkg": "com.honor.browser",
     "small_batch": true,
-    "uninstalls": 11,
-    "updated_at": "2026-12-02T13:14:12.322988+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-02T13:27:04.487029+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39393,8 +39407,8 @@
    {
     "pkg": "com.android.devicelockcontroller",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-02T13:14:12.322988+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-02T13:26:21.855333+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -39834,8 +39848,8 @@
    {
     "pkg": "com.hihonor.appmarket",
     "small_batch": false,
-    "uninstalls": 14,
-    "updated_at": "2026-12-02T13:14:12.322988+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-02T13:27:14.054233+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40814,8 +40828,8 @@
    {
     "pkg": "com.honor.browser",
     "small_batch": true,
-    "uninstalls": 9,
-    "updated_at": "2026-12-02T13:14:12.322988+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-02T13:27:04.487029+00:00",
     "verdict": "BREAKS"
    },
    {
