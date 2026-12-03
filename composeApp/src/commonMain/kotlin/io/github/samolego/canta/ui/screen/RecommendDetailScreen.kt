@@ -64,13 +64,11 @@ import io.github.samolego.canta.core.RememberedApk
 import io.github.samolego.canta.core.UpdateDownload
 import io.github.samolego.canta.core.UpdateDownloadFailure
 import io.github.samolego.canta.data.community.COMMENT_KIND_RECOMMEND
-import io.github.samolego.canta.data.community.CommentOrder
 import io.github.samolego.canta.data.community.FIRST_REPLY_BATCH
 import io.github.samolego.canta.data.community.NEXT_REPLY_BATCH
 import io.github.samolego.canta.data.community.PlanComment
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.SocialRepository
-import io.github.samolego.canta.data.community.inOrder
 import io.github.samolego.canta.data.community.withAnchorFirst
 import io.github.samolego.canta.data.community.recommendCommentTarget
 import io.github.samolego.canta.data.community.threads
@@ -94,7 +92,6 @@ import io.github.samolego.canta.generated.resources.about_download_failed_networ
 import io.github.samolego.canta.generated.resources.about_download_failed_storage
 import io.github.samolego.canta.generated.resources.about_download_failed_timeout
 import io.github.samolego.canta.generated.resources.about_download_failed_unsupported
-import io.github.samolego.canta.generated.resources.comment_section_title
 import io.github.samolego.canta.generated.resources.plan_comment_send
 import io.github.samolego.canta.generated.resources.recommend_apk_almost
 import io.github.samolego.canta.generated.resources.recommend_apk_asset_compatible
@@ -158,7 +155,6 @@ import io.github.samolego.canta.generated.resources.recommend_detail_title
 import io.github.samolego.canta.generated.resources.recommend_open_browser
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CommentComposer
-import io.github.samolego.canta.ui.component.CommentOrderRow
 import io.github.samolego.canta.ui.component.ShareSheet
 import io.github.samolego.canta.ui.component.ShareSheetChannel
 import io.github.samolego.canta.ui.component.PostImageCache
@@ -365,7 +361,28 @@ fun RecommendDetailScreen(
     var commentsLoading by remember(source, key) { mutableStateOf(true) }
     var commentsError by remember(source, key) { mutableStateOf<String?>(null) }
     var reloadKey by remember(source, key) { mutableIntStateOf(0) }
-    var order by remember(source, key) { mutableStateOf(CommentOrder.NEWEST) }
+    /**
+     * 下半部分停在哪个 tab：进页面先看评论（用户的要求是这一页先"能交流"，更新日志和应用信息
+     * 是补充），三格都在同一页里切，不跳路由。
+     */
+    var tab by remember(source, key) { mutableStateOf(DetailTab.COMMENTS) }
+    /** 评论排序：最新发布 / 最新回复 / 最热评论（见 [RecommendCommentSort]）。 */
+    var sort by remember(source, key) { mutableStateOf(RecommendCommentSort.NEWEST) }
+    /** 评论筛选：全部 / 好评 / 差评 / 问题反馈（见 [RecommendCommentFilter]）。 */
+    var filter by remember(source, key) { mutableStateOf(RecommendCommentFilter.ALL) }
+    /**
+     * 这一次要给几星（0 = 没打分）。
+     *
+     * TODO(comment-rating)：`comment_add` 还没有 `p_rating`，所以这个值现在只活在页面上，
+     * 发送时页面会明确说"只发了文字"。接口加参数后，这一行就直接传下去，UI 不用再动。
+     */
+    var rating by remember(source, key) { mutableIntStateOf(0) }
+    /** 「更新日志」那一格的数据：null = 还没读到（见 [ReleaseLogsSection]）。 */
+    var logs by remember(source, key) { mutableStateOf<List<GithubRelease>?>(null) }
+    var logsLoading by remember(source, key) { mutableStateOf(false) }
+    var logsError by remember(source, key) { mutableStateOf<String?>(null) }
+    /** 点踩只在每个 tab 里提醒一次：每下都弹 toast 会把人烦死。 */
+    var dislikeNoticeShown by remember(source, key) { mutableStateOf(false) }
     var expandedThreads by remember(source, key) { mutableStateOf(setOf<Long>()) }
     var shownReplies by remember(source, key) { mutableStateOf(mapOf<Long, Int>()) }
     var replyTo by remember(source, key) { mutableStateOf<PlanComment?>(null) }
@@ -444,6 +461,28 @@ fun RecommendDetailScreen(
         commentsLoading = false
     }
 
+    /**
+     * 「更新日志」那一格：切到它、还没读过时，才去问一次这个项目的 release 列表。
+     *
+     * 为什么不在进页面时就拉：那是白白多花一次 GitHub 额度（详情页本来只在"本机装着这个包"时
+     * 才问一次最新版）。`githubReleases` 自带 64 秒缓存，所以来回切 tab 不会重复打。
+     */
+    LaunchedEffect(tab, entry?.url, entry?.openSource) {
+        val loaded = entry ?: return@LaunchedEffect
+        if (tab != DetailTab.LOGS || !loaded.openSource || logs != null || logsLoading) return@LaunchedEffect
+        val repo = repository
+        if (repo == null) {
+            logsError = "社区后端没连上，发布记录读不到。"
+            return@LaunchedEffect
+        }
+        logsLoading = true
+        logsError = null
+        val fresh = repo.githubReleases(loaded.url, platform.supportedAbis())
+        logs = fresh
+        if (fresh == null) logsError = repo.lastError ?: "发布记录没拉到，检查一下网络或代理。"
+        logsLoading = false
+    }
+
     val send: () -> Unit = send@{
         val body = draft.trim()
         // 名字/头像没设完：发送键已经是灰的，这里再挡一次（键盘回车也会走到这儿）。
@@ -485,6 +524,15 @@ fun RecommendDetailScreen(
             if (id != null) {
                 draft = ""
                 replyTo = null
+                // 发出去就切回评论那一格：在「更新日志」里打字的人，发完得立刻看见自己那句。
+                tab = DetailTab.COMMENTS
+                // 星级现在送不上去（后端 `comment_add` 还没有 `p_rating`）：说清楚，别让人以为
+                // 自己打的星存下来了。TODO(comment-rating)：接口加参数后把 `rating` 传进上面
+                // `repo.comment(...)`，这一句提示一起删掉。
+                if (rating > 0) {
+                    platform.showMessage("这条只发了文字：评分要等后端支持 p_rating 后才会一起提交。")
+                    rating = 0
+                }
                 // 回复挂在起始评论下面：把那一条拉开，让人立刻看见自己刚发的那句。
                 //
                 // 展开的键是 `threadKey(comment, index)`——后端两层结构里回复的 `replyTo` 就是起始
@@ -542,6 +590,20 @@ fun RecommendDetailScreen(
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * 点踩：只提醒一次，不写任何状态。
+     *
+     * TODO(comment-dislike)：后端 `comment_like` 现在只有"点赞 / 取消"一种（`p_liked boolean`）。
+     * 要点踩得加 `p_vote in ('up','down')`、`comments_for` 输出 `dislikes` / `disliked`；届时这里
+     * 换成与 [like] 一样的乐观更新。在那之前，按了只明说"这一下不计数"，不假装已经写进库里。
+     */
+    val dislike: (PlanComment) -> Unit = {
+        if (!dislikeNoticeShown) {
+            dislikeNoticeShown = true
+            platform.showMessage("点踩接口还没接：这一下不会计数（后端 comment_like 需要先支持 p_vote）。")
         }
     }
 
@@ -617,6 +679,14 @@ fun RecommendDetailScreen(
                     pickerOpen = pickerOpen,
                     onPickerOpenChange = { pickerOpen = it },
                     gateHint = setupGate.prompt,
+                    // 星级评分：输入栏上面那一行（见 [RatingInput]）。点同一颗星就是取消打分。
+                    leading = {
+                        RatingInput(
+                            rating = rating,
+                            onRate = { stars -> rating = if (rating == stars) 0 else stars },
+                            modifier = Modifier.padding(start = 2.dp, bottom = 4.dp),
+                        )
+                    },
                 )
             }
         },
@@ -660,11 +730,25 @@ fun RecommendDetailScreen(
                     LaunchedEffect(loaded.url, loaded.name, loaded.packageName) {
                         apk.refresh(platform, repository, loaded, resolvePackageByName)
                     }
-                    val threads = remember(comments, order, focusCommentId) {
-                        comments.threads().inOrder(order).withAnchorFirst(focusCommentId)
+                    // 评论三步：分线程 → 排序 → 筛选。三步都只改"哪些线程、按什么顺序"，
+                    // 线程里的回复永远是时间正序（一段对话从上往下读）。
+                    val allThreads = remember(comments) { comments.threads() }
+                    /** 手上这批里有没有任何一条带星级：没有的话好评 / 差评分不出来（见 [ReviewFilterNote]）。 */
+                    val rated = remember(allThreads) { allThreads.anyRated() }
+                    val threads = remember(allThreads, sort, filter, rated, focusCommentId) {
+                        allThreads.sortedFor(sort).filteredFor(filter, rated).withAnchorFirst(focusCommentId)
                     }
                     // 「从评论列表点进来」的落点：滚到锚点那一行并闪两下。
                     val listState = rememberLazyListState()
+                    /**
+                     * 换过一次 tab 没有：第一次进页面不该被拉到底下那一行（那时人还没看上面那块）。
+                     */
+                    var tabTouched by remember(source, key) { mutableStateOf(false) }
+                    LaunchedEffect(tab) {
+                        // 换 tab 就把列表拉回 tab 那一行：上一格滚到很下面时，换过去不该停在一片
+                        // 空白里。item 0 是 hero、item 1 就是 tab 行。
+                        if (tabTouched) listState.animateScrollToItem(1)
+                    }
                     val anchorFlash = rememberCommentAnchorHighlight(
                         listState = listState,
                         threads = threads,
@@ -695,99 +779,187 @@ fun RecommendDetailScreen(
                             )
                         }
 
-                        // 评论头：条数与排序开关同一行，和方案详情页一样——它们都在回答"我正在看什么"。
-                        item(key = "comment-head") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.comment_section_title),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = scheme.primary,
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = comments.size.toString(),
-                                    fontSize = 11.sp,
-                                    color = scheme.onSurfaceVariant,
-                                )
-                                Spacer(modifier = Modifier.weight(1f))
-                                if (commentsLoading) {
-                                    Text(
-                                        text = "正在读…",
-                                        fontSize = 11.sp,
-                                        color = scheme.onSurfaceVariant,
-                                    )
-                                } else if (comments.isNotEmpty()) {
-                                    CommentOrderRow(
-                                        order = order,
-                                        onOrderChange = { order = it },
-                                        inline = true,
-                                    )
-                                }
-                            }
+                        // 下载区下面那三格：更新日志 / 评论 / 应用信息。同一页内切换，不跳路由，
+                        // 也不重建上面那块下载 / 版本的状态（它们都在页面这一层，见 [ApkSlot]）。
+                        item(key = "tabs") {
+                            DetailTabRow(
+                                selected = tab,
+                                onSelect = {
+                                    tabTouched = true
+                                    tab = it
+                                },
+                            )
                         }
 
-                        if (!commentsLoading && comments.isEmpty()) {
-                            item(key = "comment-empty") {
-                                Column {
-                                    Text(
-                                        text = stringResource(Res.string.recommend_comment_empty),
-                                        fontSize = 11.sp,
-                                        color = scheme.onSurfaceVariant,
-                                    )
-                                    // "还没有评论"和"这一趟没拉到"不是一件事：后者要说出后端那句话。
-                                    commentsError?.let { reason ->
+                        if (tab == DetailTab.COMMENTS) {
+                            // 评论头：全部数量 + 排序 + 筛选，三件事都在回答"我正在看什么"。
+                            item(key = "comment-head") {
+                                Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = "后端没有返回评论：$reason",
-                                            fontSize = 10.sp,
-                                            color = scheme.error,
-                                            modifier = Modifier.padding(top = 3.dp),
+                                            text = "全部评论",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = scheme.primary,
                                         )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        // 条数是**全部已读到的行**（含回复）：回复也是一条评论，
+                                        // 只数起始评论会让人以为"怎么才三条"。
+                                        Text(
+                                            text = comments.size.toString(),
+                                            fontSize = 11.sp,
+                                            color = scheme.onSurfaceVariant,
+                                        )
+                                        Spacer(modifier = Modifier.weight(1f))
+                                        if (commentsLoading) {
+                                            Text(
+                                                text = "正在读…",
+                                                fontSize = 11.sp,
+                                                color = scheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    ReviewSortRow(sort = sort, onSortChange = { sort = it })
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    ReviewFilterRow(filter = filter, onFilterChange = { filter = it })
+                                    ReviewFilterNote(filter = filter, rated = rated)
+                                }
+                            }
+
+                            if (!commentsLoading && threads.isEmpty()) {
+                                item(key = "comment-empty") {
+                                    Column {
+                                        Text(
+                                            // 筛空和"一条都没有"是两句话：前者换个筛选就能看见。
+                                            text = if (comments.isEmpty()) {
+                                                stringResource(Res.string.recommend_comment_empty)
+                                            } else {
+                                                "这一栏里还没有评论，换个筛选看看。"
+                                            },
+                                            fontSize = 11.sp,
+                                            color = scheme.onSurfaceVariant,
+                                        )
+                                        // "还没有评论"和"这一趟没拉到"不是一件事：后者要说出后端那句话。
+                                        commentsError?.let { reason ->
+                                            Text(
+                                                text = "后端没有返回评论：$reason",
+                                                fontSize = 10.sp,
+                                                color = scheme.error,
+                                                modifier = Modifier.padding(top = 3.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
+
+                            commentThreads(
+                                threads = threads,
+                                me = me,
+                                // 提交人自己的那几条回复带红色的徽章：与方案详情页同一套判据
+                                // （先认身份号，老评论没有号时退回名字）。推荐条目上那枚章写「官方」——
+                                // 这一页的"作者"就是项目的开发者，用户要的就是这个身份一眼可辨。
+                                //
+                                // TODO(comment-official)：目录条目（Clash Meta 这种）没有提交人的身份号，
+                                // 这一栏只能是空串，于是"官方"章目前只出现在社区条目下。要让它对所有条目
+                                // 生效，得由后端把条目的开发者身份（`suggested_apps.author_id` 或推荐目录里
+                                // 的一列）一起下发；按 GitHub 用户名对名字不算数，重名就能冒充。
+                                authorId = loaded.suggestion?.authorId.orEmpty(),
+                                authorName = loaded.suggestion?.author.orEmpty(),
+                                authorTagLabel = "官方",
+                                // 每条评论一张圆角卡片 + 右上角一个看得见的「…」：这一页的样式，
+                                // 方案 / 应用 / 机场三页仍是原来那种平铺（默认值没动）。
+                                carded = true,
+                                moreMenu = true,
+                                onDislike = dislike,
+                                onReply = { comment ->
+                                    replyTo = comment
+                                    submitFailed = false
+                                },
+                                onDelete = { comment -> pendingDelete = comment },
+                                expanded = expandedThreads,
+                                shownReplies = shownReplies,
+                                onShowMoreReplies = { threadId ->
+                                    shownReplies = shownReplies + (
+                                        threadId to (
+                                            (shownReplies[threadId] ?: FIRST_REPLY_BATCH) + NEXT_REPLY_BATCH
+                                            )
+                                        )
+                                },
+                                onToggleThread = { threadId ->
+                                    // 收起时把"展开到第几批"一起丢掉：再打开从第一批开始。
+                                    if (threadId in expandedThreads) shownReplies = shownReplies - threadId
+                                    expandedThreads = if (threadId in expandedThreads) {
+                                        expandedThreads - threadId
+                                    } else {
+                                        expandedThreads + threadId
+                                    }
+                                },
+                                onLike = like,
+                                // 这一格按被评论的对象（项目地址）分格：首帧网络还没到，先垫上一次那批。
+                                cacheTarget = target,
+                                loading = commentsLoading,
+                                // 从评论列表点进来的那一条：位置与闪光由 rememberCommentAnchorHighlight 给。
+                                highlightId = focusCommentId,
+                                highlight = anchorFlash,
+                            )
                         }
 
-                        commentThreads(
-                            threads = threads,
-                            me = me,
-                            // 提交人自己的那几条回复带红色的「作者」徽章：与方案详情页同一套判据
-                            // （先认身份号，老评论没有号时退回名字）。目录条目没有提交人，两个都是空串，
-                            // 那时一行徽章也不会画。
-                            authorId = loaded.suggestion?.authorId.orEmpty(),
-                            authorName = loaded.suggestion?.author.orEmpty(),
-                            onReply = { comment ->
-                                replyTo = comment
-                                submitFailed = false
-                            },
-                            onDelete = { comment -> pendingDelete = comment },
-                            expanded = expandedThreads,
-                            shownReplies = shownReplies,
-                            onShowMoreReplies = { threadId ->
-                                shownReplies = shownReplies + (
-                                    threadId to ((shownReplies[threadId] ?: FIRST_REPLY_BATCH) + NEXT_REPLY_BATCH)
-                                    )
-                            },
-                            onToggleThread = { threadId ->
-                                // 收起时把"展开到第几批"一起丢掉：再打开从第一批开始。
-                                if (threadId in expandedThreads) shownReplies = shownReplies - threadId
-                                expandedThreads = if (threadId in expandedThreads) {
-                                    expandedThreads - threadId
-                                } else {
-                                    expandedThreads + threadId
-                                }
-                            },
-                            onLike = like,
-                            // 这一格按被评论的对象（项目地址）分格：首帧网络还没到，先垫上一次那批。
-                            cacheTarget = target,
-                            loading = commentsLoading,
-                            // 从评论列表点进来的那一条：位置与闪光由 rememberCommentAnchorHighlight 给。
-                            highlightId = focusCommentId,
-                            highlight = anchorFlash,
-                        )
+                        if (tab == DetailTab.LOGS) {
+                            item(key = "logs") {
+                                ReleaseLogsSection(
+                                    releases = logs,
+                                    loading = logsLoading,
+                                    error = logsError,
+                                    onOpenRelease = { release ->
+                                        // 点一版去 GitHub 的 Release 页：这里只列摘要，全文和附件在那里。
+                                        val project = githubProjectUrl(loaded.url)
+                                        val tag = release.tag
+                                        if (project != null && tag.isNotBlank()) {
+                                            platform.openUrl("$project/releases/tag/$tag")
+                                        } else {
+                                            platform.openUrl(loaded.url)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+
+                        if (tab == DetailTab.INFO) {
+                            item(key = "info") {
+                                AppInfoSection(
+                                    lines = listOf(
+                                        InfoLine("应用名称", loaded.name),
+                                        InfoLine("作者", loaded.author),
+                                        InfoLine("分类", categoryLabel(loaded.category)),
+                                        InfoLine("许可证", loaded.license.ifBlank { "未标注" }),
+                                        InfoLine(
+                                            label = "包名",
+                                            value = loaded.packageName.ifBlank {
+                                                apk.remembered?.packageName.orEmpty()
+                                            },
+                                        ),
+                                        InfoLine(
+                                            label = "本机状态",
+                                            value = apk.installed?.let {
+                                                "已安装 ${versionText(it.versionName, it.versionCode)}"
+                                            } ?: "未安装",
+                                        ),
+                                        // 最新版号只在"本机装着这个包"时才自动查过一次（见 [ApkSlot.refresh]）；
+                                        // 没查过就如实说没查，不写一个假版本号。
+                                        InfoLine(
+                                            label = "最新版本",
+                                            value = apk.latest ?: "还没查（在下载区点一次「下载并安装」会读到）",
+                                        ),
+                                        InfoLine(
+                                            label = "项目地址",
+                                            value = loaded.url,
+                                            onClick = { platform.openUrl(loaded.url) },
+                                        ),
+                                    ),
+                                )
+                            }
+                        }
                     }
                 }
             }

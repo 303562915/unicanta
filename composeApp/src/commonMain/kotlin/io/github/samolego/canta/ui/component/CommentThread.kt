@@ -44,10 +44,12 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -99,7 +101,10 @@ import io.github.samolego.canta.data.community.CommentThread
 import io.github.samolego.canta.data.community.FIRST_REPLY_BATCH
 import io.github.samolego.canta.data.community.MyComment
 import io.github.samolego.canta.data.community.PlanComment
+import kotlin.math.PI
 import kotlin.math.absoluteValue
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -194,6 +199,81 @@ fun avatarColorOf(name: String): Color {
     if (AVATAR_COLORS.isEmpty()) return Color(0xFF8A8A8A)
     val index = (name.hashCode().toLong().absoluteValue % AVATAR_COLORS.size).toInt()
     return AVATAR_COLORS[index]
+}
+
+/**
+ * 一条评论的 1～5 星评分；也当输入用（[onRate] 非空时每颗星可点）。
+ *
+ * 满星用主题色：评论区的强调色本来就只有这一个（「作者」那枚红章标的是角色，不是评分），
+ * 再引一个金色只会让一屏里多出第四种颜色。空星用 `outlineVariant`，浅色下几乎看不见，
+ * 正是"这几颗是空的"该有的重量。
+ *
+ * 星星是画出来的（[StarGlyph]），不用图标字体：Material 的字形只填满自己那个方框的 7/8，
+ * 和旁边 16dp 的心放在同一行会明显偏小；自己画的五角星能按同一尺寸对齐，也不必为一个
+ * 评论组件再引一套图标。
+ *
+ * [rating] 为 0 且不可点时不画任何一颗——调用方据此判断"后端没给评分"，而不是画五颗空星冒充 0 分。
+ */
+@Composable
+fun CommentStarRow(
+    rating: Int,
+    modifier: Modifier = Modifier,
+    /** 一颗星的边长：评论行里是 12dp，输入栏里是 18dp。 */
+    size: Dp = 12.dp,
+    /** 非空 = 可点：点第 N 颗就是打 N 星（输入栏用）。 */
+    onRate: ((Int) -> Unit)? = null,
+) {
+    if (rating !in 1..5 && onRate == null) return
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(1.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (star in 1..5) {
+            StarGlyph(
+                filled = star <= rating,
+                size = size,
+                modifier = if (onRate == null) {
+                    Modifier
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable { onRate(star) }
+                },
+            )
+        }
+    }
+}
+
+/**
+ * 一颗五角星：实心或描边。
+ *
+ * 描边宽度跟着边长走（半径的 0.32），所以 12dp 和 18dp 两处看起来是同一套笔画，而不是
+ * 小尺寸时糊成一团、大尺寸时细得像线。
+ */
+@Composable
+private fun StarGlyph(filled: Boolean, size: Dp, modifier: Modifier = Modifier) {
+    val color = if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    Canvas(modifier = modifier.size(size)) {
+        val radius = minOf(this.size.width, this.size.height) / 2f
+        val cx = this.size.width / 2f
+        val cy = this.size.height / 2f
+        val path = Path()
+        for (point in 0 until 10) {
+            // 外点 / 内点交替：内半径取外半径的 0.45，接近 Material 那颗星的胖瘦。
+            val reach = if (point % 2 == 0) radius else radius * 0.45f
+            val angle = -PI / 2.0 + point * PI / 5.0
+            val x = cx + (reach * cos(angle)).toFloat()
+            val y = cy + (reach * sin(angle)).toFloat()
+            if (point == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        if (filled) {
+            drawPath(path, color)
+        } else {
+            drawPath(path, color, style = Stroke(width = radius * 0.32f))
+        }
+    }
 }
 
 /**
@@ -316,6 +396,28 @@ private fun commentThreadsCacheKey(target: String): String? =
     if (target.isEmpty()) null else "screen:comments:$target"
 
 /**
+ * 一条评论的卡片外壳：圆角 14dp、一层很浅的阴影。
+ *
+ * [on] 为 false 时**原样调用**内容，连一层 Surface 都不套——方案 / 应用 / 机场三页的评论
+ * 布局因此一个像素都不变，卡片只出现在要求它的那一页（推荐详情页）。
+ */
+@Composable
+private fun CommentCardShell(on: Boolean, content: @Composable () -> Unit) {
+    if (!on) {
+        content()
+    } else {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shadowElevation = 1.dp,
+        ) {
+            content()
+        }
+    }
+}
+
+/**
  * The rows of one comment thread, for a `LazyColumn` that already has its own sections: every
  * comment that starts a conversation, then — once the reader asks for them — the answers it
  * collected, indented under it.
@@ -383,6 +485,18 @@ fun LazyListScope.commentThreads(
      * 是空的）就放下。默认 false，也就是"手上的就是最终的"，一个调用点不改都不会变。
      */
     loading: Boolean = false,
+    /**
+     * 每条评论外面包一张圆角卡片（推荐详情页要求的样子：独立圆角卡片、轻微阴影）。
+     *
+     * 默认 false：方案 / 应用 / 机场三页的评论仍是原来的一行行平铺，一个字都不变。
+     */
+    carded: Boolean = false,
+    /** 「作者」徽章上的字；推荐条目上的开发者回复写「官方」，其余页面保持「作者」。 */
+    authorTagLabel: String = "作者",
+    /** 点踩：null = 不画（见 [CommentRow.onDislike]）。 */
+    onDislike: ((PlanComment) -> Unit)? = null,
+    /** 每条评论右上角是否画那颗「…」（见 [CommentRow.moreMenu]）。 */
+    moreMenu: Boolean = false,
 ) {
     val cacheKey = commentThreadsCacheKey(cacheTarget)
     // 这一批还没到（`loading`）而上一次画过同一个对象的那批还在：先把上次那批判出来占着位置，
@@ -408,37 +522,47 @@ fun LazyListScope.commentThreads(
         val remaining = thread.replies.size - visible.size
         val shown = if (open && !starterHidden) visible.withIndex() else emptyList()
         item(key = "comment-${starter.id}-$index") {
-            CommentRow(
-                comment = starter,
-                me = me,
-                byAuthor = isPlanAuthor(starter, authorId, authorName),
-                onReply = onReply,
-                onDelete = onDelete,
-                onLike = { onLike(starter) },
-                folded = starterHidden,
-                onHide = { onHide(hideKey(starter, key)) },
-                onOpenProfile = { onOpenProfile(starter) },
-                highlight = if (starter.id == highlightId) highlight else 0f,
-            )
+            CommentCardShell(on = carded) {
+                CommentRow(
+                    comment = starter,
+                    me = me,
+                    byAuthor = isPlanAuthor(starter, authorId, authorName),
+                    authorTagLabel = authorTagLabel,
+                    onReply = onReply,
+                    onDelete = onDelete,
+                    onLike = { onLike(starter) },
+                    onDislike = onDislike?.let { tap -> { tap(starter) } },
+                    moreMenu = moreMenu,
+                    folded = starterHidden,
+                    onHide = { onHide(hideKey(starter, key)) },
+                    onOpenProfile = { onOpenProfile(starter) },
+                    highlight = if (starter.id == highlightId) highlight else 0f,
+                )
+            }
         }
         shown.forEach { (replyIndex, answer) ->
             item(key = "reply-${answer.id}-$index-$replyIndex") {
-                CommentRow(
-                    comment = answer,
-                    me = me,
-                    byAuthor = isPlanAuthor(answer, authorId, authorName),
-                    // Only an answer aimed at another answer names anyone: a direct answer to the
-                    // first-level comment needs no marker at all.
-                    replyToName = thread.markerFor(answer),
-                    indented = true,
-                    onReply = onReply,
-                    onDelete = onDelete,
-                    onLike = { onLike(answer) },
-                    folded = replyHideKey(key, answer, replyIndex) in hidden,
-                    onHide = { onHide(replyHideKey(key, answer, replyIndex)) },
-                    onOpenProfile = { onOpenProfile(answer) },
-                    highlight = if (answer.id == highlightId) highlight else 0f,
-                )
+                CommentCardShell(on = carded) {
+                    CommentRow(
+                        comment = answer,
+                        me = me,
+                        byAuthor = isPlanAuthor(answer, authorId, authorName),
+                        authorTagLabel = authorTagLabel,
+                        // Only an answer aimed at another answer names anyone: a direct answer to the
+                        // first-level comment needs no marker at all.
+                        replyToName = thread.markerFor(answer),
+                        indented = true,
+                        onReply = onReply,
+                        onDelete = onDelete,
+                        onLike = { onLike(answer) },
+                        onDislike = onDislike?.let { tap -> { tap(answer) } },
+                        moreMenu = moreMenu,
+                        folded = replyHideKey(key, answer, replyIndex) in hidden,
+                        onHide = { onHide(replyHideKey(key, answer, replyIndex)) },
+                        onOpenProfile = { onOpenProfile(answer) },
+                        highlight = if (answer.id == highlightId) highlight else 0f,
+                    )
+                }
             }
         }
         if (thread.replies.isNotEmpty() && !starterHidden) {
@@ -697,6 +821,20 @@ fun CommentRow(
     indented: Boolean = false,
     /** True for a comment the plan's uploader wrote: the row then carries the red "作者" badge. */
     byAuthor: Boolean = false,
+    /**
+     * 那枚徽章上的字：方案页说「作者」，推荐条目上的开发者回复说「官方」。
+     *
+     * 默认值保持原样，所以方案 / 应用 / 机场三页一个字都不变。
+     */
+    authorTagLabel: String = "作者",
+    /**
+     * 点踩：null = 这一页不画这颗按钮（后端 `comment_like` 还没收 `p_vote`，见推荐详情页那段 TODO）。
+     *
+     * 画出来但不计数的按钮会骗人，所以默认根本不画；哪一页接了真接口，哪一页再传进来。
+     */
+    onDislike: (() -> Unit)? = null,
+    /** 右上角那颗「…」：true 时画出来，点一下和长按一样打开操作面板。 */
+    moreMenu: Boolean = false,
     onReply: (PlanComment) -> Unit = {},
     onDelete: (PlanComment) -> Unit = {},
     /** Taps the heart on this comment. */
@@ -789,7 +927,16 @@ fun CommentRow(
                 )
                 if (byAuthor) {
                     Spacer(Modifier.width(4.dp))
-                    NameTag(label = "作者", container = AUTHOR_TAG, content = Color.White)
+                    NameTag(label = authorTagLabel, container = AUTHOR_TAG, content = Color.White)
+                }
+                // 等级徽章：后端给了才画（`comments_for` 的 `level`），没给的人不硬编一个 Lv1。
+                if (comment.level > 0) {
+                    Spacer(Modifier.width(4.dp))
+                    NameTag(
+                        label = "Lv${comment.level}",
+                        container = colors.surfaceContainerHighest,
+                        content = colors.onSurfaceVariant,
+                    )
                 }
                 if (mine) {
                     Spacer(Modifier.width(4.dp))
@@ -812,6 +959,15 @@ fun CommentRow(
                         modifier = Modifier.weight(1f, fill = false),
                     )
                 }
+            }
+            // 星级：只在后端给了 1..5 星时画。缺这一列（现在就是这样）时整行不出现——
+            // 画五颗空星等于替人打了 0 分，比不画更糟。
+            if (comment.rating in 1..5) {
+                CommentStarRow(
+                    rating = comment.rating,
+                    modifier = Modifier.padding(top = 3.dp),
+                    size = 12.dp,
+                )
             }
             // The fold is animated in place rather than replacing the row: the text slides shut
             // under the name it belongs to, and the heart beside it never moves, so a fold cannot
@@ -964,6 +1120,35 @@ fun CommentRow(
                 }
             }
             Spacer(Modifier.width(4.dp))
+            // 点踩：只有接了真接口的页面才画（见 [onDislike]）。数同点赞一样贴在图标右边。
+            val dislike = onDislike
+            if (dislike != null) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = dislike)
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ThumbDown,
+                        contentDescription = "踩这条评论",
+                        modifier = Modifier.size(16.dp),
+                        tint = if (comment.disliked) colors.primary else colors.outline,
+                    )
+                    if (comment.dislikes > 0) {
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = "${comment.dislikes}",
+                            fontSize = 10.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (comment.disliked) colors.primary else colors.outline,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(2.dp))
+            }
             // A heart with a thin crack down it, not a bolt and not Material's HeartBroken: that
             // glyph splits the heart into two halves with a wide gap, which reads as "broken
             // forever", while this one is the same outline heart as the like button beside it with
@@ -981,6 +1166,20 @@ fun CommentRow(
                     .clickable(onClick = onHide),
                 tint = if (folded) colors.primary else colors.outline,
             )
+            // 「更多」：长按整行也能开同一个面板，但一颗看得见的入口更好找。只在调用方明说要的
+            // 页面画（推荐详情页），别的页面这一格保持原样。
+            if (moreMenu) {
+                Icon(
+                    imageVector = Icons.Default.MoreHoriz,
+                    contentDescription = "更多操作",
+                    tint = colors.outline,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = openSheet)
+                        .padding(4.dp)
+                        .size(16.dp),
+                )
+            }
         }
     }
 
@@ -1118,6 +1317,12 @@ fun CommentComposer(
      * 那句话递进来。
      */
     gateHint: String = "",
+    /**
+     * 输入框上面那一条（推荐详情页放的是 1～5 星评分）。
+     *
+     * null = 不画：方案 / 应用 / 机场三页的高度和排版与原来完全一样。
+     */
+    leading: (@Composable () -> Unit)? = null,
 ) {    val colors = MaterialTheme.colorScheme
     val focusRequester = remember { FocusRequester() }
     val imeController = LocalSoftwareKeyboardController.current
@@ -1172,6 +1377,8 @@ fun CommentComposer(
                 if (replyToName.isNotEmpty()) {
                     ReplyChip(name = replyToName, onCancel = onCancelReply)
                 }
+                // 输入栏自己的那一条（评分）：摆在回复提示下面、输入框上面。
+                leading?.invoke()
                 // 名字/头像还没设过：先说清为什么发不出去，再画那条按不动的输入栏。
                 // 摆在输入栏上面而不是塞进占位文案里：占位文案只在没字的时候看得见，人一开始打字就不见了。
                 if (gateHint.isNotEmpty()) {

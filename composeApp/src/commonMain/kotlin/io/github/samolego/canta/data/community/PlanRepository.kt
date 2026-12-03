@@ -460,6 +460,26 @@ data class PlanComment(
      * 在自己手机上真动过的东西，所以页面拿它摆在名字旁边，红「删」/ 绿「未删」。
      */
     val authorRemoved: Boolean? = null,
+    /**
+     * 这条评论的星级：1..5；**0 = 后端还没给这一列**（不是"打了 0 星"）。
+     *
+     * TODO(comment-rating)：`comments_for` 现在没有 `rating`。客户端先按这个字段名读，缺列时
+     * 整行星星不画，评论本身照常显示——所以后端一加列，界面自动亮，不用再改一次前端。
+     * 后端要做的：`community_comments` 加 `rating smallint`（1..5，可空），`comments_for` 输出
+     * `rating`，`comment_add` 收 `p_rating`（见 `RecommendDetailScreen` 里发送那一段的 TODO）。
+     */
+    val rating: Int = 0,
+    /** 点踩数；TODO(comment-dislike)：等 `comments_for` 输出 `dislikes`。 */
+    val dislikes: Int = 0,
+    /** 本机踩过没有；TODO(comment-dislike)：等 `comments_for` 输出 `disliked`。 */
+    val disliked: Boolean = false,
+    /**
+     * 写这条评论的人的用户等级（1..N）；0 = 后端没给。
+     *
+     * TODO(comment-level)：等级由后端按身份算（经验/活跃度），客户端只负责画徽章。
+     * 要的接口：`comments_for` 输出 `level`（或 `identity_level`）。
+     */
+    val level: Int = 0,
 ) {
     /** "Redmi K70 · HyperOS 2", or "" when the writer's device is unknown. */
     val deviceLabel: String
@@ -1993,6 +2013,12 @@ class PlanRepository(
                 systemName = o["system_name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 // 后端比客户端旧的部署没有这一列：null = 没有这一格，行照常画。
                 authorRemoved = o["author_removed"]?.jsonPrimitive?.booleanOrNull,
+                // 评分 / 点踩 / 等级同样按"有就读、没有就是 0"读：这三列后端还没上（见 [PlanComment]
+                // 上的 TODO），缺列时界面整块不画，接口一落地就自动生效。
+                rating = (o["rating"]?.jsonPrimitive?.longOrNull ?: 0L).toInt().coerceIn(0, 5),
+                dislikes = o["dislikes"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                disliked = o["disliked"]?.jsonPrimitive?.booleanOrNull == true,
+                level = o["level"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
             )
         }
     }.getOrElse { emptyList() }
