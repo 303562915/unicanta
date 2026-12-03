@@ -105,42 +105,50 @@ def sha256_of(path):
     return h.hexdigest()
 
 
-def upload(path, folder, name, base, token, dry_run):
+def upload(path, folder, name, base, token, dry_run, attempts=3):
     """传一个文件到图床；返回 `(url, 图床报的大小)`，失败返回 None。
 
     核对用的是**上传响应里的 `size`**，不是回读 HEAD：图床对 R2 上的对象回 `content-length: 0`
-    （2026-12-03 实测，HEAD 一律 0），拿它比会把每一条都判成 size_mismatch——第一版就是这么把
-    23 条全标成跳过的，其实文件都传上去了。
+    （2026-12-03 实测，HEAD 一律 0），拿它比会把每一条都判成 size_mismatch。
+
+    连续传会撞 `error code: 1102`（Cloudflare 侧限流）：2026-12-03 实测前 10 条成功、之后全 1102。
+    所以这里带退避重试，调用方每条之间也留了间隔。
     """
     if dry_run:
         log(f"  [dry-run] would upload {path} → {folder}/{name}")
         return None
-    resp = subprocess.run(
-        [
-            "curl", "-sS", "--fail-with-body", "--max-time", "1800", "-X", "POST",
-            f"{base}/api/upload",
-            "-F", f"file=@{path};type=application/vnd.android.package-archive;filename={name}",
-            "-F", f"uid={token}",
-            "-F", f"fileName={name}",
-            "-F", f"folder={folder}",
-            "-F", "overwrite=1",
-        ],
-        capture_output=True, text=True,
-    )
-    if resp.returncode != 0:
-        log(f"  upload failed: {resp.stdout.strip()[:200]}")
+    for attempt in range(attempts):
+        resp = subprocess.run(
+            [
+                "curl", "-sS", "--fail-with-body", "--max-time", "1800", "-X", "POST",
+                f"{base}/api/upload",
+                "-F", f"file=@{path};type=application/vnd.android.package-archive;filename={name}",
+                "-F", f"uid={token}",
+                "-F", f"fileName={name}",
+                "-F", f"folder={folder}",
+                "-F", "overwrite=1",
+            ],
+            capture_output=True, text=True,
+        )
+        if resp.returncode == 0:
+            try:
+                payload = json.loads(resp.stdout)
+            except json.JSONDecodeError:
+                payload = None
+            url = (payload or {}).get("url") or ""
+            if url:
+                size = payload.get("size")
+                return url, (int(size) if isinstance(size, (int, str)) and str(size).isdigit() else None)
+        err = (resp.stdout or resp.stderr).strip()[:200] or f"exit {resp.returncode}"
+        # 1102 = Cloudflare 侧限流：等一会儿再来，别把这一条直接判死。
+        if "1102" in err and attempt < attempts - 1:
+            wait = 20 * (attempt + 1)
+            log(f"  图床限流（{err}），{wait}s 后重试第 {attempt + 2}/{attempts} 次")
+            time.sleep(wait)
+            continue
+        log(f"  upload failed: {err}")
         return None
-    try:
-        payload = json.loads(resp.stdout)
-    except json.JSONDecodeError:
-        log(f"  upload failed (not json): {resp.stdout.strip()[:200]}")
-        return None
-    url = payload.get("url") or ""
-    if not url:
-        log(f"  upload failed (no url): {resp.stdout.strip()[:200]}")
-        return None
-    size = payload.get("size")
-    return url, (int(size) if isinstance(size, (int, str)) and str(size).isdigit() else None)
+    return None
 
 
 def main():
@@ -236,7 +244,7 @@ def main():
                 "url": url,
                 "source": asset.get("browser_download_url", ""),
             })
-            time.sleep(1)  # 图床对连续上传比较敏感，隔一秒
+            time.sleep(3)  # 图床对连续上传比较敏感（1102 限流），每条之间留 3 秒
 
     payload = {
         "_about": "已上榜推荐应用的最新版 APK 镜像清单：图床一份（unicanta/apps/<owner>__<repo>/latest.apk）。"
