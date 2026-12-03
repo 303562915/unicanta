@@ -37,7 +37,8 @@ enum class AppsType(val glyph: FlGlyph, val label: StringResource) {
      * ([AppInfo.isSuspended]); a preload the ROM ships disabled is neither frozen nor
      * installed-and-working here, so it stays on the installed list, where its own badge says it is
      * off — the frozen page would otherwise claim a decision the user never made (Device Lock
-     * Controller, carrier preloads).
+     * Controller, carrier preloads). 「已停用」那一页同样默认不收它们：页首那行勾选才把
+     * 系统自动停用的包一并列出来（见 `AppSettingsProto.showDisabledApps`）。
      */
     fun matches(app: AppInfo): Boolean = when (this) {
         INSTALLED -> !app.isUninstalled && !app.isDisabledByUser && !app.isSuspended

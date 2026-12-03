@@ -145,15 +145,22 @@ fun AppList(
     }
 
     /**
-     * 「已安装」那一格要不要也列出自己手动停用的应用（设置页那一行开关，出厂关）。
+     * 「已停用」那一页要不要也列出**系统自动停用**的应用（页首那一行勾选，出厂关）。
      *
-     * 关着时那一格只摆"还能卸的"，停掉的包留在「已停用」那一页；打开后两边都能看见它，
-     * 行上本来就有停用标记（[AppTile]），不会读错。只管**手动**停用的：ROM 出厂关掉的
-     * 预装本来就在这一格，不受这一格影响。
+     * 这一页默认只收"自己动手停的"：`isDisabledByUser` 为真的包，加上被暂停的。厂家出厂就
+     * 关掉的预装（`isDisabled` 为真、但没人在这里动过它）不在里面——那是系统的决定，不是
+     * 用户要做的事，混进来只会让人以为"我停过这么多"。想核对全部停用状态的人，勾上这一行
+     * 就能看到完整的清单。
      */
-    val showDisabledApps by settingsViewModel.showDisabledApps.collectAsStateWithLifecycle()
+    val showSystemDisabled by settingsViewModel.showDisabledApps.collectAsStateWithLifecycle()
 
-    val appList by remember(appType, sort, showDisabledApps) {
+    /** 这一页现在收哪些包：默认"自己停的"，页首那行勾上之后是"所有停着的"。 */
+    fun visibleOn(page: AppsType, app: AppInfo): Boolean = when {
+        page == AppsType.DISABLED && showSystemDisabled -> (app.isDisabled || app.isSuspended) && !app.isUninstalled
+        else -> page.matches(app)
+    }
+
+    val appList by remember(appType, sort, showSystemDisabled) {
         derivedStateOf {
             // 「已停用 / 冻结池」是收容页：去那里是找停掉的东西，不能因为默认勾着
             // 「只看系统应用」就被筛掉（见 AppListViewModel.appListForRecovery）。
@@ -162,11 +169,7 @@ fun AppList(
                 else -> appListModel.appList
             }
             source
-                .filter { app ->
-                    // 开关打开时，「已安装」这一格放宽成"凡是在设备上的"（含停用 / 暂停的）。
-                    if (appType == AppsType.INSTALLED && showDisabledApps) !app.isUninstalled
-                    else appType.matches(app)
-                }
+                .filter { app -> visibleOn(appType, app) }
                 .sortedWith(sort.comparator())
         }
     }
@@ -191,13 +194,11 @@ fun AppList(
     }
     // 现在这条链实际在走的通道：同一台机器换通道，结论会不一样（小米的 shell 停不了系统包，root 另说）。
     val privilege = handler.privilegeKind
-    // 与上面那张表同一套判定：开关打开时，勾上的停用包也算在这一格里（否则勾了却不在操作条上）。
-    val selectedAppList by remember(appType, showDisabledApps) {
+    // 与上面那张表同一套判定：「已停用」页勾上"显示系统停用"后，勾选的系统停用包也算在这一页里，
+    // 否则勾了却在操作条上看不见。
+    val selectedAppList by remember(appType, showSystemDisabled) {
         derivedStateOf {
-            appListModel.selectedAppsSorted.filter { app ->
-                if (appType == AppsType.INSTALLED && showDisabledApps) !app.isUninstalled
-                else appType.matches(app)
-            }
+            appListModel.selectedAppsSorted.filter { app -> visibleOn(appType, app) }
         }
     }
     /** The list is showing removals, so "Canta never touched this" is only a question here. */
@@ -282,6 +283,18 @@ fun AppList(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
+
+        // 「已停用」这一页默认只收**自己动手停的**：厂家出厂就关掉的预装也是停用状态，
+        // 但那是系统的决定，混进来只会让人以为"我停过这么多"。想核对完整清单的人勾这一行，
+        // 它跟着这一页走，不必去设置里翻。
+        if (appType == AppsType.DISABLED) {
+            CheckboxRow(
+                checked = showSystemDisabled,
+                onCheckedChange = settingsViewModel::saveShowDisabledApps,
+                label = "也显示系统自动停用的应用",
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
 

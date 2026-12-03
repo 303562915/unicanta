@@ -356,7 +356,7 @@ class CantaSettings(storage: AppBlobStorage) {
     val recordsBootIdFlow = field { it.recordsBootId }
     /** 应用列表每一行要不要标「可卸 / 可停」；出厂关，见 [AppSettingsProto.showCapabilityBadges]。 */
     val showCapabilityBadgesFlow = field { it.showCapabilityBadges }
-    /** 「已安装」那一格要不要也列出自己手动停用的应用；出厂关，见 [AppSettingsProto.showDisabledApps]。 */
+    /** 「已停用」那一页要不要也列出系统自动停用的包（出厂关），见 [AppSettingsProto.showDisabledApps]。 */
     val showDisabledAppsFlow = field { it.showDisabledApps }
 
     /** 锁屏后自动冻结 Google 服务组；见 [AppSettingsProto.autoFreezeGoogle]。 */
@@ -653,7 +653,7 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setRecordsBootId(bootId: String) = update { it.copy(recordsBootId = bootId) }
     /** 应用列表要不要标出「可卸 / 可停」；见 [AppSettingsProto.showCapabilityBadges]。 */
     suspend fun setShowCapabilityBadges(show: Boolean) = update { it.copy(showCapabilityBadges = show) }
-    /** 「已安装」那一格要不要也列出自己手动停用的应用；见 [AppSettingsProto.showDisabledApps]。 */
+    /** 「已停用」那一页要不要也列出系统自动停用的包；见 [AppSettingsProto.showDisabledApps]。 */
     suspend fun setShowDisabledApps(show: Boolean) = update { it.copy(showDisabledApps = show) }
     /** 锁屏后自动冻结 Google 服务组；见 [AppSettingsProto.autoFreezeGoogle]。 */
     suspend fun setAutoFreezeGoogle(auto: Boolean) = update { it.copy(autoFreezeGoogle = auto) }

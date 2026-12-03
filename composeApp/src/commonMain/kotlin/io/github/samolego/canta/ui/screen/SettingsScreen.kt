@@ -171,8 +171,6 @@ fun SettingsScreen(
     /** 手动挑的界面语言（BCP-47 标签）；空串 = 跟随系统。 */
     val appLanguage by settingsViewModel.appLanguage.collectAsStateWithLifecycle()
     val showDevicePhoto by settingsViewModel.showDevicePhoto.collectAsStateWithLifecycle()
-    /** 「已安装」那一格要不要也列出自己手动停用的应用；出厂关。 */
-    val showDisabledApps by settingsViewModel.showDisabledApps.collectAsStateWithLifecycle()
 
     // 启动锁，按库里的值摊开。认不出的题加一个真日期的组合也按「未设置」显示，
     // 免得关锁的那一页自己先被一个没人答得出的问题挡住。
@@ -341,20 +339,6 @@ fun SettingsScreen(
                     },
                 )
             }
-            Spacer(Modifier.height(AppCardRowGap))
-
-            // 「已安装」那一格默认只摆"还能卸的"：停掉的包已经在「已停用」那一页，两边都出现
-            // 会让人拿不准该去哪找。但想在一张表里看全貌（这个包停没停、旁边那个卸没卸）的人
-            // 也有——所以给一行开关，而不是替所有人定死。
-            //
-            // 只管**自己**停用的：ROM 出厂就关掉的预装本来就在「已安装」里，不受这一格影响。
-            AppToggleCard(
-                glyph = FlGlyphs.block,
-                title = "显示已停用应用",
-                subtitle = "在「已安装」列表里也列出自己停用的应用",
-                checked = showDisabledApps,
-                onCheckedChange = settingsViewModel::saveShowDisabledApps,
-            )
             Spacer(Modifier.height(AppCardRowGap))
 
             // 两个"别被人乱动"的入口并排：
