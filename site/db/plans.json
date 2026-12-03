@@ -23640,7 +23640,6 @@
    "com.oplus.engineercamera",
    "com.oplus.engineernetwork",
    "com.oplus.games",
-   "com.oplus.healthservice",
    "com.oplus.keyguard.style.widgets",
    "com.oplus.lfeh",
    "com.oplus.locationproxy",
@@ -23687,7 +23686,7 @@
    "com.nearme.instant.card",
    "com.oplus.gleanerservice"
   ],
-  "rebooted_at": "2026-12-02T06:26:30.51148+00:00",
+  "rebooted_at": "2026-12-03T06:58:25.669379+00:00",
   "rom": "coloros",
   "rom_build": "V17.0.0",
   "rom_version": 17,
