@@ -95,6 +95,14 @@
                 <data android:scheme="unicanta" android:host="group" />
             </intent-filter>
         </activity>
+        <!-- 下拉磁贴点下去之后真正执行冻结/解冻的透明页；由磁贴的 PendingIntent 拉起。 -->
+        <activity
+            android:name=".GoogleFreezeActionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Canta.Transparent" />
         <receiver
             android:name=".BootReceiver"
             android:exported="true">

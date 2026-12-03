@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Canta" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- 下拉磁贴真正干活的那一页：没有界面，只跑完动作、toast 一句就消失。 -->
+    <style name="Theme.Canta.Transparent" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
 </resources>
