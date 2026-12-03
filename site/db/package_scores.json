@@ -25495,7 +25495,7 @@
     "pkg": "com.android.egg",
     "small_batch": false,
     "uninstalls": 619,
-    "updated_at": "2026-12-03T12:46:57.251527+00:00",
+    "updated_at": "2026-12-03T12:49:00.418449+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25676,8 +25676,8 @@
    {
     "pkg": "com.android.managedprovisioning.overlay",
     "small_batch": false,
-    "uninstalls": 371,
-    "updated_at": "2026-12-03T12:43:21.868063+00:00",
+    "uninstalls": 372,
+    "updated_at": "2026-12-03T12:49:26.001385+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26047,8 +26047,8 @@
    {
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
     "small_batch": false,
-    "uninstalls": 279,
-    "updated_at": "2026-12-03T12:16:25.491684+00:00",
+    "uninstalls": 280,
+    "updated_at": "2026-12-03T12:48:47.976667+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26874,7 +26874,7 @@
     "pkg": "com.miui.accessibility",
     "small_batch": false,
     "uninstalls": 622,
-    "updated_at": "2026-12-03T12:47:56.206725+00:00",
+    "updated_at": "2026-12-03T12:49:00.418449+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27307,8 +27307,8 @@
    {
     "pkg": "com.miui.settings.rro.device.type.overlay",
     "small_batch": false,
-    "uninstalls": 264,
-    "updated_at": "2026-12-03T11:33:31.200269+00:00",
+    "uninstalls": 265,
+    "updated_at": "2026-12-03T12:52:15.45406+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27622,8 +27622,8 @@
    {
     "pkg": "com.qualcomm.location",
     "small_batch": false,
-    "uninstalls": 170,
-    "updated_at": "2026-12-03T09:47:02.121069+00:00",
+    "uninstalls": 171,
+    "updated_at": "2026-12-03T12:51:35.913228+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28001,7 +28001,7 @@
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
     "uninstalls": 650,
-    "updated_at": "2026-12-03T12:33:43.11748+00:00",
+    "updated_at": "2026-12-03T12:49:00.418449+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28099,7 +28099,7 @@
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
     "uninstalls": 804,
-    "updated_at": "2026-12-03T12:46:22.536337+00:00",
+    "updated_at": "2026-12-03T12:49:00.418449+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28204,7 +28204,7 @@
     "pkg": "com.xiaomi.minigame",
     "small_batch": false,
     "uninstalls": 643,
-    "updated_at": "2026-12-03T12:46:22.536337+00:00",
+    "updated_at": "2026-12-03T12:49:00.418449+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28259,8 +28259,8 @@
    {
     "pkg": "com.xiaomi.payment",
     "small_batch": false,
-    "uninstalls": 611,
-    "updated_at": "2026-12-03T12:27:03.68073+00:00",
+    "uninstalls": 612,
+    "updated_at": "2026-12-03T12:51:07.015221+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32022,8 +32022,8 @@
    {
     "pkg": "com.android.managedprovisioning.overlay",
     "small_batch": false,
-    "uninstalls": 67,
-    "updated_at": "2026-12-03T11:33:31.200269+00:00",
+    "uninstalls": 68,
+    "updated_at": "2026-12-03T12:49:26.001385+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -34395,7 +34395,7 @@
     "pkg": "com.android.egg",
     "small_batch": false,
     "uninstalls": 483,
-    "updated_at": "2026-12-03T12:46:57.251527+00:00",
+    "updated_at": "2026-12-03T12:49:00.418449+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34835,8 +34835,8 @@
    {
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
     "small_batch": false,
-    "uninstalls": 212,
-    "updated_at": "2026-12-03T12:16:25.491684+00:00",
+    "uninstalls": 213,
+    "updated_at": "2026-12-03T12:48:47.976667+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35361,7 +35361,7 @@
     "pkg": "com.miui.accessibility",
     "small_batch": false,
     "uninstalls": 414,
-    "updated_at": "2026-12-03T12:47:56.206725+00:00",
+    "updated_at": "2026-12-03T12:49:00.418449+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35654,8 +35654,8 @@
    {
     "pkg": "com.miui.settings.rro.device.type.overlay",
     "small_batch": false,
-    "uninstalls": 197,
-    "updated_at": "2026-12-03T07:37:46.524678+00:00",
+    "uninstalls": 198,
+    "updated_at": "2026-12-03T12:52:15.45406+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35871,8 +35871,8 @@
    {
     "pkg": "com.qualcomm.location",
     "small_batch": false,
-    "uninstalls": 136,
-    "updated_at": "2026-12-03T09:47:02.121069+00:00",
+    "uninstalls": 137,
+    "updated_at": "2026-12-03T12:51:35.913228+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36173,7 +36173,7 @@
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
     "uninstalls": 507,
-    "updated_at": "2026-12-03T12:33:43.11748+00:00",
+    "updated_at": "2026-12-03T12:49:00.418449+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36257,7 +36257,7 @@
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
     "uninstalls": 557,
-    "updated_at": "2026-12-03T12:46:22.536337+00:00",
+    "updated_at": "2026-12-03T12:49:00.418449+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36348,7 +36348,7 @@
     "pkg": "com.xiaomi.minigame",
     "small_batch": false,
     "uninstalls": 489,
-    "updated_at": "2026-12-03T12:46:22.536337+00:00",
+    "updated_at": "2026-12-03T12:49:00.418449+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36403,8 +36403,8 @@
    {
     "pkg": "com.xiaomi.payment",
     "small_batch": false,
-    "uninstalls": 407,
-    "updated_at": "2026-12-03T12:16:25.491684+00:00",
+    "uninstalls": 408,
+    "updated_at": "2026-12-03T12:51:07.015221+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -62538,8 +62538,8 @@
    {
     "pkg": "com.google.ar.core",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-03T12:35:10.163389+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-03T12:50:57.629718+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -64975,8 +64975,8 @@
    {
     "pkg": "com.google.ar.core",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-03T12:35:10.163389+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T12:50:57.629718+00:00",
     "verdict": "BREAKS"
    },
    {
