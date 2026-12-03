@@ -27336,7 +27336,7 @@
     "pkg": "com.miui.personalassistant",
     "small_batch": false,
     "uninstalls": 347,
-    "updated_at": "2026-12-03T16:08:43.618182+00:00",
+    "updated_at": "2026-12-03T16:35:40.867199+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -35725,7 +35725,7 @@
     "pkg": "com.miui.personalassistant",
     "small_batch": false,
     "uninstalls": 259,
-    "updated_at": "2026-12-03T16:08:43.618182+00:00",
+    "updated_at": "2026-12-03T16:35:40.867199+00:00",
     "verdict": "BOOTLOOP"
    },
    {
