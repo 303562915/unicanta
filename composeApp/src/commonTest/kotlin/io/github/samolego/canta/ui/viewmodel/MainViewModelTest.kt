@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.viewmodel
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
 import io.github.samolego.canta.CANTA_PACKAGE_NAME
 import io.github.samolego.canta.core.CantaDevice
 import io.github.samolego.canta.core.DeviceConnectionFailure
@@ -58,6 +60,15 @@ class MainViewModelTest {
     private val platform = FakePlatform()
     private val settings = CantaSettings(MemoryStorage())
 
+    /** 用例里创建的 ViewModel 都挂在这里：收尾时 `clear()` 一次性取消它们的 `viewModelScope`。 */
+    private val viewModels = ViewModelStore()
+    private var keptViewModels = 0
+
+    private fun <T : ViewModel> keep(viewModel: T): T {
+        viewModels.put("vm${keptViewModels++}", viewModel)
+        return viewModel
+    }
+
     /**
      * Compose resources read a string file on an IO thread the first time, so
      * the view model's coroutines would finish at an unpredictable moment.
@@ -75,14 +86,20 @@ class MainViewModelTest {
             Res.string.occupied_device_admin,
             Res.string.occupied_accessibility,
         ).forEach { getString(it) }
-        body()
+        try {
+            body()
+        } finally {
+            // 收尾把 ViewModel 关掉：留着 `viewModelScope` 的协程会让收尾后的测试调度器报
+            // `UnsupportedOperationException at TestCoroutineDispatchers`（见 AppListViewModelTest 同一段注释）。
+            viewModels.clear()
+        }
     }
 
     private suspend fun mainViewModel(
         loadRules: suspend () -> SafetyRules = { SafetyRules(SafetyRuleSet()) },
     ): Pair<MainViewModel, AppListViewModel> {
-        val appList = AppListViewModel(handler, offlineBloatRepository())
-        val main = MainViewModel(handler, platform, settings, appList, loadRules)
+        val appList = keep(AppListViewModel(handler, offlineBloatRepository()))
+        val main = keep(MainViewModel(handler, platform, settings, appList, loadRules))
         return main to appList
     }
 
@@ -232,8 +249,8 @@ class MainViewModelTest {
             devices = listOf(device)
             connectFailure = DeviceConnectionFailure.DeviceUnavailable
         }
-        val appList = AppListViewModel(adbHandler, offlineBloatRepository())
-        val main = MainViewModel(adbHandler, platform, settings, appList)
+        val appList = keep(AppListViewModel(adbHandler, offlineBloatRepository()))
+        val main = keep(MainViewModel(adbHandler, platform, settings, appList))
         assertEquals(MainDialog.DeviceChooser(devices = listOf(device)), main.dialog, "opens with discovered devices")
 
         main.selectDevice(device)
@@ -363,11 +380,13 @@ class MainViewModelTest {
             )
             assertEquals(1, log.records.value.size, "the log starts out with something to clear")
         }
-        suspend fun start(): Boolean = AppListViewModel(
-            handler,
-            offlineBloatRepository(),
-            history = log,
-            settings = settings,
+        suspend fun start(): Boolean = keep(
+            AppListViewModel(
+                handler,
+                offlineBloatRepository(),
+                history = log,
+                settings = settings,
+            )
         ).clearRecordsIfRebooted()
 
         settings.setClearRecordsAfterBoot(true)

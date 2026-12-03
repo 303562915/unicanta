@@ -1,6 +1,8 @@
 package io.github.samolego.canta.ui.viewmodel
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.history.OperationLogStore
 import io.github.samolego.canta.generated.resources.Res
@@ -42,13 +44,34 @@ class AppListViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
+    /**
+     * 用例里创建的 ViewModel 都挂在这里：收尾时 `clear()` 一次性取消它们的 `viewModelScope`。
+     *
+     * 不这么做，`viewModelScope` 里的协程（`withContext(Dispatchers.Default)`、`badgesWarmUp` 之类）
+     * 会在用例结束后才恢复，落到已经关掉的 `TestMainDispatcher` 上，抛
+     * `UnsupportedOperationException at TestCoroutineDispatchers`——2026-12-03 连红多次，
+     * 每次换一个用例（所以看起来像随机）。
+     */
+    private val viewModels = ViewModelStore()
+    private var keptViewModels = 0
+
+    private fun <T : ViewModel> keep(viewModel: T): T {
+        viewModels.put("vm${keptViewModels++}", viewModel)
+        return viewModel
+    }
+
     /** Caches the string loading uses, so [AppListViewModel.loadApps] runs without leaving the test dispatcher. */
     private fun runVmTest(body: suspend TestScope.() -> Unit): TestResult = runTest {
         getString(Res.string.canta_description)
-        body()
+        try {
+            body()
+        } finally {
+            // 即使断言失败也要收：否则一个红用例会把后面几十个用例一起带红。
+            viewModels.clear()
+        }
     }
 
-    private suspend fun viewModel() = AppListViewModel(handler, offlineBloatRepository())
+    private suspend fun viewModel() = keep(AppListViewModel(handler, offlineBloatRepository()))
 
     private fun AppListViewModel.hasIcon() = apps.associate { it.packageName to (it.icon != null) }
 
@@ -71,7 +94,7 @@ class AppListViewModelTest {
     @Test
     fun anUninstallKeepsASnapshotOfWhatWasThere() = runVmTest {
         val store = OperationLogStore(MemoryStorage(), FakePlatform())
-        val viewModel = AppListViewModel(handler, offlineBloatRepository(), history = store)
+        val viewModel = keep(AppListViewModel(handler, offlineBloatRepository(), history = store))
         viewModel.loadApps().join()
         viewModel.selectedApps.add("com.a")
 
@@ -85,7 +108,7 @@ class AppListViewModelTest {
     @Test
     fun aRestoreDoesNotPretendToSnapshotTheUninstall() = runVmTest {
         val store = OperationLogStore(MemoryStorage(), FakePlatform())
-        val viewModel = AppListViewModel(handler, offlineBloatRepository(), history = store)
+        val viewModel = keep(AppListViewModel(handler, offlineBloatRepository(), history = store))
         viewModel.loadApps().join()
 
         viewModel.reinstallPackages(listOf("com.a"))
@@ -97,7 +120,7 @@ class AppListViewModelTest {
     @Test
     fun badgesFromTheBloatListEndUpOnTheirApps() = runVmTest {
         val bloatList = """{"com.a": {"description": "Ads", "removal": "Recommended"}}"""
-        val viewModel = AppListViewModel(handler, offlineBloatRepository(bloatList))
+        val viewModel = keep(AppListViewModel(handler, offlineBloatRepository(bloatList)))
 
         viewModel.loadApps().join()
 
@@ -112,7 +135,7 @@ class AppListViewModelTest {
     @Test
     fun searchingFindsAnAppByItsDescription() = runVmTest {
         val bloatList = """{"com.a": {"description": "显示广告，可以删掉", "removal": "Recommended"}}"""
-        val viewModel = AppListViewModel(handler, offlineBloatRepository(bloatList))
+        val viewModel = keep(AppListViewModel(handler, offlineBloatRepository(bloatList)))
         viewModel.loadApps().join()
 
         viewModel.searchQuery = "广告"
