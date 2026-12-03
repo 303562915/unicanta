@@ -489,7 +489,6 @@ data class AppSettingsProto(
      * 对一下，命中就直接停在封禁页，一个请求都不必发。
      */
     @ProtoNumber(77) val banRecord: String = "",
-)
     /**
      * 底栏自己的不透明度（20–100 的百分比）。**0 = 跟「液态玻璃」那一档走**（出厂）。
      *
@@ -498,6 +497,7 @@ data class AppSettingsProto(
      * 所以在三档之上再给一根连续可调的杆；调过的值只在这台手机上生效。
      */
     @ProtoNumber(78) val navBarOpacity: Int = 0,
+)
 
 /**
  * A system-package uninstall awaiting its "did the phone reboot fine" report.
