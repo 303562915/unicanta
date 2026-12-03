@@ -1364,9 +1364,9 @@
    {
     "pkg": "com.heytap.pictorial",
     "small_batch": true,
-    "uninstalls": 30,
-    "updated_at": "2026-12-03T14:38:48.472482+00:00",
-    "verdict": "BREAKS"
+    "uninstalls": 31,
+    "updated_at": "2026-12-03T15:03:51.483845+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.heytap.quicksearchbox",
@@ -1966,8 +1966,8 @@
    {
     "pkg": "com.oplus.logtrial",
     "small_batch": false,
-    "uninstalls": 17,
-    "updated_at": "2026-12-03T13:45:31.884333+00:00",
+    "uninstalls": 18,
+    "updated_at": "2026-12-03T15:03:51.483845+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2078,8 +2078,8 @@
    {
     "pkg": "com.oplus.ocar",
     "small_batch": true,
-    "uninstalls": 42,
-    "updated_at": "2026-12-03T13:45:31.884333+00:00",
+    "uninstalls": 43,
+    "updated_at": "2026-12-03T15:03:51.483845+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2106,8 +2106,8 @@
    {
     "pkg": "com.oplus.omoji",
     "small_batch": true,
-    "uninstalls": 38,
-    "updated_at": "2026-12-03T14:38:48.472482+00:00",
+    "uninstalls": 39,
+    "updated_at": "2026-12-03T15:03:51.483845+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -2764,8 +2764,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogouoem",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-03T13:45:31.884333+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-03T15:03:51.483845+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9133,8 +9133,8 @@
    {
     "pkg": "com.heytap.pictorial",
     "small_batch": true,
-    "uninstalls": 12,
-    "updated_at": "2026-12-03T14:38:48.472482+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-03T15:03:51.483845+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9560,8 +9560,8 @@
    {
     "pkg": "com.oplus.logtrial",
     "small_batch": false,
-    "uninstalls": 11,
-    "updated_at": "2026-12-03T11:29:12.908585+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-03T15:03:51.483845+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9637,8 +9637,8 @@
    {
     "pkg": "com.oplus.ocar",
     "small_batch": false,
-    "uninstalls": 25,
-    "updated_at": "2026-12-03T07:55:06.858737+00:00",
+    "uninstalls": 26,
+    "updated_at": "2026-12-03T15:03:51.483845+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9658,8 +9658,8 @@
    {
     "pkg": "com.oplus.omoji",
     "small_batch": true,
-    "uninstalls": 22,
-    "updated_at": "2026-12-03T14:38:48.472482+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-03T15:03:51.483845+00:00",
     "verdict": "SAFE"
    },
    {
@@ -10036,8 +10036,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogouoem",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-02T11:01:43.003381+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T15:03:51.483845+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -28378,8 +28378,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 649,
-    "updated_at": "2026-12-03T14:28:43.609617+00:00",
+    "uninstalls": 650,
+    "updated_at": "2026-12-03T15:02:26.847907+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31631,8 +31631,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": true,
-    "uninstalls": 16,
-    "updated_at": "2026-12-03T13:04:59.685142+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-03T15:02:26.847907+00:00",
     "verdict": "BOOTLOOP"
    },
    {
