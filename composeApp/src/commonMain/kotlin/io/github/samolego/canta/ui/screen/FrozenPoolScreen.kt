@@ -173,42 +173,44 @@ fun FrozenPoolScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(frozen, key = { it.packageName }) { app ->
-                        FrozenTile(
-                            app = app,
-                            checked = app.packageName in selected,
-                            onClick = {
-                                if (multiSelect) {
-                                    if (app.packageName in selected) {
-                                        selected.remove(app.packageName)
+                        Box(Modifier.animateItem()) {
+                            FrozenTile(
+                                app = app,
+                                checked = app.packageName in selected,
+                                onClick = {
+                                    if (multiSelect) {
+                                        if (app.packageName in selected) {
+                                            selected.remove(app.packageName)
+                                        } else {
+                                            selected.add(app.packageName)
+                                        }
                                     } else {
-                                        selected.add(app.packageName)
+                                        thaw(listOf(app.packageName))
                                     }
-                                } else {
+                                },
+                                onLongClick = {
+                                    if (multiSelect && app.packageName in selected) {
+                                        thaw(selected.toList())
+                                    } else {
+                                        menuFor = app.packageName
+                                    }
+                                },
+                                menuExpanded = menuFor == app.packageName,
+                                onMenuDismiss = { menuFor = null },
+                                onThaw = {
+                                    menuFor = null
                                     thaw(listOf(app.packageName))
-                                }
-                            },
-                            onLongClick = {
-                                if (multiSelect && app.packageName in selected) {
-                                    thaw(selected.toList())
-                                } else {
-                                    menuFor = app.packageName
-                                }
-                            },
-                            menuExpanded = menuFor == app.packageName,
-                            onMenuDismiss = { menuFor = null },
-                            onThaw = {
-                                menuFor = null
-                                thaw(listOf(app.packageName))
-                            },
-                            onDetails = {
-                                menuFor = null
-                                onOpenApp(app.packageName)
-                            },
-                            onCopy = {
-                                menuFor = null
-                                platform.copyToClipboard(app.packageName)
-                            },
-                        )
+                                },
+                                onDetails = {
+                                    menuFor = null
+                                    onOpenApp(app.packageName)
+                                },
+                                onCopy = {
+                                    menuFor = null
+                                    platform.copyToClipboard(app.packageName)
+                                },
+                            )
+                        }
                     }
                 }
 
@@ -255,16 +257,18 @@ private fun FrozenTile(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (app.icon != null) {
+                // 冻着的图标按 Hail 的画法压暗：一眼能看出这一格现在是停着的。
                 Image(
                     bitmap = app.icon,
                     contentDescription = app.name,
+                    alpha = 0.45f,
                     modifier = Modifier.size(48.dp),
                 )
             } else {
                 Icon(
                     Icons.Default.Android,
                     contentDescription = app.name,
-                    tint = scheme.onSurfaceVariant,
+                    tint = scheme.onSurfaceVariant.copy(alpha = 0.45f),
                     modifier = Modifier.size(48.dp),
                 )
             }
