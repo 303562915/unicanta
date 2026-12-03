@@ -1236,6 +1236,30 @@
   "target": "428"
  },
  {
+  "author": "123456",
+  "author_id": "12152",
+  "body": "没有root情况下用第三方安装器安装就需要，比如说shizuku激活mt安装apks",
+  "created_at": "2026-12-03T00:38:36.954303+00:00",
+  "device_model": "REDMI K80 Ultra",
+  "id": 1098,
+  "kind": "app",
+  "parent_id": 155,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.miui.guardprovider"
+ },
+ {
+  "author": "123456",
+  "author_id": "12152",
+  "body": "没有root情况下用第三方安装器安装就需要，比如说shizuku激活mt安装apks",
+  "created_at": "2026-12-03T00:38:43.88636+00:00",
+  "device_model": "REDMI K80 Ultra",
+  "id": 1099,
+  "kind": "app",
+  "parent_id": 155,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.miui.guardprovider"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "是这个意思，上面安排 提示了",
