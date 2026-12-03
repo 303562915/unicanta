@@ -26957,9 +26957,9 @@
    {
     "pkg": "com.miui.audiomonitor",
     "small_batch": false,
-    "uninstalls": 45,
-    "updated_at": "2026-12-03T06:38:42.818335+00:00",
-    "verdict": "BREAKS"
+    "uninstalls": 46,
+    "updated_at": "2026-12-03T13:54:06.712712+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.miui.autoui.ext",
@@ -28154,8 +28154,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
-    "uninstalls": 806,
-    "updated_at": "2026-12-03T13:49:37.262818+00:00",
+    "uninstalls": 807,
+    "updated_at": "2026-12-03T13:54:06.712712+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28210,8 +28210,8 @@
    {
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
-    "uninstalls": 756,
-    "updated_at": "2026-12-03T13:49:37.262818+00:00",
+    "uninstalls": 757,
+    "updated_at": "2026-12-03T13:54:06.712712+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30756,8 +30756,8 @@
    {
     "pkg": "com.miui.audiomonitor",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-11-23T15:28:54.057292+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T13:54:06.712712+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -31477,8 +31477,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": true,
-    "uninstalls": 22,
-    "updated_at": "2026-12-03T13:49:37.262818+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-03T13:54:06.712712+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31505,8 +31505,8 @@
    {
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
-    "uninstalls": 25,
-    "updated_at": "2026-12-03T13:49:37.262818+00:00",
+    "uninstalls": 26,
+    "updated_at": "2026-12-03T13:54:06.712712+00:00",
     "verdict": "BREAKS"
    },
    {
