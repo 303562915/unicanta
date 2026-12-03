@@ -42,7 +42,7 @@ import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -84,9 +84,6 @@ class AppListViewModel(
          * 用户看到的是徽标慢慢补齐，不是整屏跳一下。
          */
         private const val BADGE_APPLY_BATCH = 60
-
-        /** 两批之间让出一帧（16 ms ≈ 60 Hz 一帧），让上一批先画出来。 */
-        private const val BADGE_APPLY_INTERVAL_MS = 16L
         private const val UAD_CREDIT =
             "Universal Debloater Alliance (https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation)"
     }
@@ -486,7 +483,12 @@ class AppListViewModel(
             _apps[index] = app.copy(bloatData = bloatData)
             if (++pending >= BADGE_APPLY_BATCH) {
                 pending = 0
-                delay(BADGE_APPLY_INTERVAL_MS)
+                // `yield()` 而不是 `delay(16)`：让出的是执行权，不是固定时间。测试里（虚拟时钟）
+                // 立即返回，不会在用例结束后还挂着一个等 16ms 的协程 —— 那种残留会让
+                // `TestCoroutineDispatchers` 在收尾时抛 DispatchException（2026-12-03 连红三次）。
+                // 界面上该看到的"分批画出来"仍然成立：`_apps` 是快照列表，上一批写进去之后
+                // Compose 下一帧就会重组，中间多让几次刚好给它这个机会。
+                yield()
             }
         }
     }
