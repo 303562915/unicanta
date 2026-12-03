@@ -22,6 +22,12 @@
     <string name="tab_records">记录</string>
     <string name="tab_uninstalled">未安装</string>
     <string name="tab_disabled">已停用</string>
+    <string name="tab_frozen">冻结池</string>
+    <string name="frozen_pool_description">冻结只是暂停：图标还在桌面，点开提示已暂停；数据和登录都保留，解冻即恢复。</string>
+    <string name="frozen_pool_empty">现在没有冻结的应用：在应用列表里勾选后点「冻结」，或用右上角菜单的「Google 服务」。</string>
+    <string name="frozen_pool_thaw_selected">解冻选中</string>
+    <string name="frozen_pool_thaw_all">全部解冻</string>
+    <string name="frozen_pool_thawed">已解冻 %1$d 个</string>
     <string name="records_action_uninstall">卸载</string>
     <string name="records_action_reinstall">恢复</string>
     <string name="records_action_disable">停用</string>

@@ -152,6 +152,7 @@ import io.github.samolego.canta.ui.screen.GroupsScreen
 import io.github.samolego.canta.ui.screen.InteractionsScreen
 import io.github.samolego.canta.ui.screen.MessagesScreen
 import io.github.samolego.canta.ui.screen.FavoritesScreen
+import io.github.samolego.canta.ui.screen.FrozenPoolScreen
 import io.github.samolego.canta.ui.screen.MyPlansScreen
 import io.github.samolego.canta.ui.screen.UserProfileScreen
 import io.github.samolego.canta.ui.screen.OnboardingScreen
@@ -1796,6 +1797,17 @@ private fun CantaNavigation(
             composable(route = Screen.TelemetryGuide.route) {
                 TelemetryGuideScreen(onNavigateBack = { navController.navigateUp() })
             }
+            composable(route = Screen.FrozenPool.route) {
+                // 冻结池：只收 suspend 的包，一页里勾选解冻。点一行照旧进那个包的详情页。
+                FrozenPoolScreen(
+                    handler = handler,
+                    platform = platform,
+                    appListViewModel = appListViewModel,
+                    settingsViewModel = settingsViewModel,
+                    onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
+                    onNavigateBack = { navController.navigateUp() },
+                )
+            }
             composable(route = Screen.Theme.route) {
                 ThemeScreen(
                     settingsViewModel = settingsViewModel,
@@ -1804,8 +1816,7 @@ private fun CantaNavigation(
                     systemAccentArgb = platform.systemAccentArgb(),
                 )
             }
-            composable(route = Screen.DeletionList.route) {
-                // 同步云端要带身份：异步读，读到之前 owner 空，开关点下去后端会拒，再点一下就有。
+            composable(route = Screen.DeletionList.route) {                // 同步云端要带身份：异步读，读到之前 owner 空，开关点下去后端会拒，再点一下就有。
                 var deletionIdentity by remember { mutableStateOf(Identity("")) }
                 LaunchedEffect(Unit) { deletionIdentity = DeviceIdentity.current(deps.settings) }
                 DeletionListScreen(

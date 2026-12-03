@@ -15,6 +15,7 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.badge_info
 import io.github.samolego.canta.generated.resources.google_services
 import io.github.samolego.canta.generated.resources.logs
+import io.github.samolego.canta.generated.resources.tab_frozen
 import io.github.samolego.canta.ui.navigation.Screen
 
 /**
@@ -38,6 +39,8 @@ fun MoreOptionsMenu(
         onToggleCapabilityBadges: () -> Unit = {},
         /** 「Google 服务」预设：一页里把那一组包冻掉或停掉。 */
         onOpenGoogleServices: () -> Unit = {},
+        /** 「冻结池」：只列暂停着的包，在那里解冻。 */
+        onOpenFrozenPool: () -> Unit = {},
 ) {
 
     DropdownMenu(
@@ -76,6 +79,15 @@ fun MoreOptionsMenu(
                 onClick = {
                     onDismiss()
                     onOpenGoogleServices()
+                }
+        )
+
+        // 「冻结池」：单独一页，只收暂停（suspend）着的包，勾选或全部解冻。
+        DropdownMenuItem(
+                text = { Text(stringResource(Res.string.tab_frozen)) },
+                onClick = {
+                    onDismiss()
+                    onOpenFrozenPool()
                 }
         )
 

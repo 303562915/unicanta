@@ -26,6 +26,12 @@
     <string name="tab_records">Records</string>
     <string name="tab_uninstalled">Uninstalled apps</string>
     <string name="tab_disabled">Disabled apps</string>
+    <string name="tab_frozen">Frozen pool</string>
+    <string name="frozen_pool_description">Freezing only pauses an app: its icon stays on the home screen, tapping it says it is paused, and its data and login are kept. Thawing brings it back.</string>
+    <string name="frozen_pool_empty">Nothing is frozen. Pick apps in the list and freeze them, or use “Google services” from the top-right menu.</string>
+    <string name="frozen_pool_thaw_selected">Thaw selected</string>
+    <string name="frozen_pool_thaw_all">Thaw all</string>
+    <string name="frozen_pool_thawed">Thawed %1$d app(s)</string>
     <string name="records_action_uninstall">Uninstall</string>
     <string name="records_action_reinstall">Restore</string>
     <string name="records_action_disable">Freeze</string>

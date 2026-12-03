@@ -4,6 +4,7 @@ import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.history.OperationKind
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.tab_disabled
+import io.github.samolego.canta.generated.resources.tab_frozen
 import io.github.samolego.canta.generated.resources.tab_installed
 import io.github.samolego.canta.generated.resources.tab_records
 import io.github.samolego.canta.generated.resources.tab_uninstalled
@@ -18,7 +19,13 @@ import org.jetbrains.compose.resources.StringResource
 enum class AppsType(val glyph: FlGlyph, val label: StringResource) {
     INSTALLED(FlGlyphs.resources, Res.string.tab_installed),
     UNINSTALLED(FlGlyphs.profiles, Res.string.tab_uninstalled),
-    DISABLED(FlGlyphs.block, Res.string.tab_disabled);
+    DISABLED(FlGlyphs.block, Res.string.tab_disabled),
+
+    /**
+     * 冻结池：只收被 suspend 的包。不在 [AppsTab] 的滑动页里——它从右上角菜单点开，
+     * 是一页"专门收拾那些暂停着的应用"的地方，不占主页的格子。
+     */
+    FROZEN(FlGlyphs.lock, Res.string.tab_frozen);
 
     /**
      * Whether [app] belongs on this list. The three lists partition the apps: a frozen app is not
@@ -36,6 +43,8 @@ enum class AppsType(val glyph: FlGlyph, val label: StringResource) {
         INSTALLED -> !app.isUninstalled && !app.isDisabledByUser && !app.isSuspended
         UNINSTALLED -> app.isUninstalled
         DISABLED -> (app.isDisabledByUser || app.isSuspended) && !app.isUninstalled
+        // 冻结池只收暂停：停用的包不在这里出现，它属于「已停用」那一格。
+        FROZEN -> app.isSuspended && !app.isUninstalled
     }
 }
 
@@ -45,6 +54,8 @@ val AppsType.operationKind: OperationKind
         AppsType.INSTALLED -> OperationKind.UNINSTALL
         AppsType.UNINSTALLED -> OperationKind.REINSTALL
         AppsType.DISABLED -> OperationKind.ENABLE
+        // 冻结池的动作就是解冻；ENABLE 在 suspend 模式下映射成 unsuspend。
+        AppsType.FROZEN -> OperationKind.ENABLE
     }
 
 /**

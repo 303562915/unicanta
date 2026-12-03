@@ -13,6 +13,14 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     data object Logs : Screen("logs")
 
     /**
+     * 冻结池：只收被 suspend（暂停）的包，一页里勾选解冻，和「已停用」那一格分工不同。
+     *
+     * 那一格收「停用 + 冻结」，因为对用户来说都是"停着"；这一页只收冻结——图标还在桌面、
+     * 点开提示暂停的那种，恢复动作是 unsuspend。从应用页右上角菜单进。
+     */
+    data object FrozenPool : Screen("frozen-pool")
+
+    /**
      * 新设置页：外观、通用开关、权限、底栏槽位、启动密码与高级项，布局照关于页的卡片流。
      *
      * 从 [Mine] 进；底栏不再直接进这里。

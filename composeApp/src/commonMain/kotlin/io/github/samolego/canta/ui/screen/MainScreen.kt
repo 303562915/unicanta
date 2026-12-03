@@ -173,6 +173,7 @@ fun MainScreen(
                     settingsViewModel.saveShowCapabilityBadges(!showCapabilityBadges)
                 },
                 onOpenGoogleServices = { showGoogleServices = true },
+                onOpenFrozenPool = { navigateToPage(Screen.FrozenPool.route) },
             )
         },
         floatingActionButton = {
@@ -379,11 +380,11 @@ private fun MainFab(
         FloatingActionButton(
             containerColor = when (appsType) {
                 AppsType.INSTALLED -> MaterialTheme.colorScheme.error
-                AppsType.UNINSTALLED, AppsType.DISABLED -> MaterialTheme.colorScheme.primary
+                AppsType.UNINSTALLED, AppsType.DISABLED, AppsType.FROZEN -> MaterialTheme.colorScheme.primary
             },
             contentColor = when (appsType) {
                 AppsType.INSTALLED -> MaterialTheme.colorScheme.onError
-                AppsType.UNINSTALLED, AppsType.DISABLED -> MaterialTheme.colorScheme.onPrimary
+                AppsType.UNINSTALLED, AppsType.DISABLED, AppsType.FROZEN -> MaterialTheme.colorScheme.onPrimary
             },
             shape = RoundedCornerShape(32.dp),
             // Clear of the floating bar: the bar is 62 dp tall, 21 dp off the bottom edge,
@@ -395,7 +396,7 @@ private fun MainFab(
                 AppsType.INSTALLED -> Icon(Icons.Default.Delete, stringResource(Res.string.uninstall))
                 AppsType.UNINSTALLED -> Icon(Icons.Default.InstallMobile, stringResource(Res.string.reinstall))
                 // A frozen app is put back, not removed: the button says which way it goes.
-                AppsType.DISABLED -> Icon(
+                AppsType.DISABLED, AppsType.FROZEN -> Icon(
                     Icons.Default.PlayArrow,
                     stringResource(Res.string.records_action_enable),
                 )
