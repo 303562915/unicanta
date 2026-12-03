@@ -1644,6 +1644,18 @@
   "target": "com.opos.ads"
  },
  {
+  "author": "自由飞翔",
+  "author_id": "18976",
+  "body": "轻量版手机管家~主体停了它还在跑~",
+  "created_at": "2026-12-03T11:18:03.684033+00:00",
+  "device_model": "OPPO A2 5G",
+  "id": 1141,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 14.0.0",
+  "target": "com.oplus.phonenoareainquire"
+ },
+ {
   "author": "塔菲气似了喵",
   "author_id": "10370",
   "body": "除非不用微信的指纹支付，不然的话会功能缺失",

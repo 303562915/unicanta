@@ -12975,14 +12975,14 @@
     "pkg": "com.android.bips",
     "small_batch": true,
     "uninstalls": 9,
-    "updated_at": "2026-12-03T04:29:40.221802+00:00",
+    "updated_at": "2026-12-03T11:16:37.243451+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.android.bluetooth",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-02T00:51:24.10236+00:00",
+    "updated_at": "2026-12-03T11:16:37.243451+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -13073,7 +13073,7 @@
     "pkg": "com.android.contacts",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-01T15:20:32.033516+00:00",
+    "updated_at": "2026-12-03T11:16:37.243451+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -13458,7 +13458,7 @@
     "pkg": "com.android.stk",
     "small_batch": true,
     "uninstalls": 10,
-    "updated_at": "2026-12-01T07:39:26.284084+00:00",
+    "updated_at": "2026-12-03T11:16:37.243451+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -16185,28 +16185,28 @@
     "pkg": "com.android.bips",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-01T15:27:05.21614+00:00",
+    "updated_at": "2026-12-03T11:16:37.243451+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.bluetooth",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-02T00:51:24.10236+00:00",
+    "updated_at": "2026-12-03T11:16:37.243451+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.contacts",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-01T15:20:32.033516+00:00",
+    "updated_at": "2026-12-03T11:16:37.243451+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.stk",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-01T06:59:16.68089+00:00",
+    "updated_at": "2026-12-03T11:16:37.243451+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -27336,7 +27336,7 @@
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
     "uninstalls": 441,
-    "updated_at": "2026-12-03T11:08:41.13831+00:00",
+    "updated_at": "2026-12-03T11:17:24.169134+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27896,7 +27896,7 @@
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
     "uninstalls": 534,
-    "updated_at": "2026-12-03T11:03:50.066501+00:00",
+    "updated_at": "2026-12-03T11:17:24.169134+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28078,7 +28078,7 @@
     "pkg": "com.xiaomi.market",
     "small_batch": true,
     "uninstalls": 148,
-    "updated_at": "2026-12-03T11:16:13.261518+00:00",
+    "updated_at": "2026-12-03T11:17:10.563481+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -35634,7 +35634,7 @@
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
     "uninstalls": 271,
-    "updated_at": "2026-12-03T11:08:41.13831+00:00",
+    "updated_at": "2026-12-03T11:17:24.169134+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36054,7 +36054,7 @@
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
     "uninstalls": 352,
-    "updated_at": "2026-12-03T11:03:50.066501+00:00",
+    "updated_at": "2026-12-03T11:17:24.169134+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36215,7 +36215,7 @@
     "pkg": "com.xiaomi.market",
     "small_batch": true,
     "uninstalls": 83,
-    "updated_at": "2026-12-03T11:16:13.261518+00:00",
+    "updated_at": "2026-12-03T11:17:10.563481+00:00",
     "verdict": "BOOTLOOP"
    },
    {
