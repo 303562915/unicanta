@@ -106,7 +106,12 @@ def sha256_of(path):
 
 
 def upload(path, folder, name, base, token, dry_run):
-    """传一个文件到图床，回读比对大小（APK 几十兆，整份回读太贵，这里只比 Content-Length）。"""
+    """传一个文件到图床；返回 `(url, 图床报的大小)`，失败返回 None。
+
+    核对用的是**上传响应里的 `size`**，不是回读 HEAD：图床对 R2 上的对象回 `content-length: 0`
+    （2026-12-03 实测，HEAD 一律 0），拿它比会把每一条都判成 size_mismatch——第一版就是这么把
+    23 条全标成跳过的，其实文件都传上去了。
+    """
     if dry_run:
         log(f"  [dry-run] would upload {path} → {folder}/{name}")
         return None
@@ -126,22 +131,16 @@ def upload(path, folder, name, base, token, dry_run):
         log(f"  upload failed: {resp.stdout.strip()[:200]}")
         return None
     try:
-        url = json.loads(resp.stdout).get("url") or ""
+        payload = json.loads(resp.stdout)
     except json.JSONDecodeError:
-        url = ""
+        log(f"  upload failed (not json): {resp.stdout.strip()[:200]}")
+        return None
+    url = payload.get("url") or ""
     if not url:
         log(f"  upload failed (no url): {resp.stdout.strip()[:200]}")
         return None
-    return url
-
-
-def head_size(url):
-    """图床上那个对象的大小；取不到就是 None（只用于核对，不阻断流程）。"""
-    h = subprocess.run(["curl", "-sSI", "--max-time", "60", url], capture_output=True, text=True)
-    if h.returncode != 0:
-        return None
-    m = re.search(r"content-length:\s*(\d+)", h.stdout, re.IGNORECASE)
-    return int(m.group(1)) if m else None
+    size = payload.get("size")
+    return url, (int(size) if isinstance(size, (int, str)) and str(size).isdigit() else None)
 
 
 def main():
@@ -217,13 +216,13 @@ def main():
 
             digest = sha256_of(local)
             folder = f"{root}/apps/{owner}__{repo}"
-            url = upload(local, folder, "latest.apk", base, token, args.dry_run)
-            if not url:
+            result = upload(local, folder, "latest.apk", base, token, args.dry_run)
+            if not result:
                 skipped.append({"repo": label, "reason": "upload_failed", "tag": tag})
                 continue
-            got = head_size(url)
-            if got is not None and got != real:
-                log(f"  回读大小对不上（本地 {real} / 图床 {got}），按失败算")
+            url, reported = result
+            if reported is not None and reported != real:
+                log(f"  图床报的大小对不上（本地 {real} / 图床 {reported}），按失败算")
                 skipped.append({"repo": label, "reason": "size_mismatch", "tag": tag})
                 continue
             log(f"  → {url}")
@@ -255,9 +254,9 @@ def main():
     log(f"写好 {OUT}：{len(apps)} 条镜像、{len(skipped)} 条跳过")
 
     if not args.dry_run:
-        url = upload(OUT, f"{root}/{BED_FOLDER}", BED_NAME, base, token, dry_run=False)
-        if url:
-            log(f"清单已镜像：{url}")
+        result = upload(OUT, f"{root}/{BED_FOLDER}", BED_NAME, base, token, dry_run=False)
+        if result:
+            log(f"清单已镜像：{result[0]}")
         else:
             log("::warning::清单镜像失败（客户端会退回 Pages / raw）")
     return 0
