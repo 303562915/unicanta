@@ -4512,6 +4512,18 @@
   "target": "118"
  },
  {
+  "author": "行千里笑雄心",
+  "author_id": "10025",
+  "body": "没用的",
+  "created_at": "2026-11-20T02:09:16.054979+00:00",
+  "device_model": "Redmi K30 Ultra",
+  "id": 38,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MIUI 14",
+  "target": "com.miui.yellowpage"
+ },
+ {
   "author": "塔菲气似了喵",
   "author_id": "10370",
   "body": "我好像明白了，应该是刘海屏、挖孔屏那些管导航栏显示的程序的锅，在使用中卸载不会出现问题，重启后系统没法启动那几个程序，就有可能出现卡米的情况，我是保留了一个挖孔屏的，卸载前也选的挖孔屏，所以重启不会出现卡米",

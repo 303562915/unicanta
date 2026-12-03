@@ -1406,8 +1406,8 @@
    {
     "pkg": "com.microsoft.deviceintegrationservice",
     "small_batch": false,
-    "uninstalls": 32,
-    "updated_at": "2026-12-03T00:14:28.215132+00:00",
+    "uninstalls": 33,
+    "updated_at": "2026-12-03T01:17:36.293151+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1693,8 +1693,8 @@
    {
     "pkg": "com.oplus.eid",
     "small_batch": false,
-    "uninstalls": 46,
-    "updated_at": "2026-12-02T23:59:21.142625+00:00",
+    "uninstalls": 47,
+    "updated_at": "2026-12-03T01:17:36.293151+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1784,8 +1784,8 @@
    {
     "pkg": "com.oplus.interconnectcollectkit",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-11-29T16:59:07.938129+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T01:17:36.293151+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -2281,8 +2281,8 @@
    {
     "pkg": "com.oppo.instant.local.service",
     "small_batch": false,
-    "uninstalls": 51,
-    "updated_at": "2026-12-02T12:36:05.195153+00:00",
+    "uninstalls": 52,
+    "updated_at": "2026-12-03T01:17:36.293151+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2330,8 +2330,8 @@
    {
     "pkg": "com.qti.dcf",
     "small_batch": false,
-    "uninstalls": 16,
-    "updated_at": "2026-12-02T12:36:05.195153+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-03T01:17:36.293151+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -4543,9 +4543,9 @@
    },
    {
     "pkg": "com.microsoft.deviceintegrationservice",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-29T16:57:14.165293+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T01:17:36.293151+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -4599,9 +4599,9 @@
    },
    {
     "pkg": "com.oplus.eid",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-29T16:57:14.165293+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T01:17:36.293151+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -4627,9 +4627,9 @@
    },
    {
     "pkg": "com.oplus.interconnectcollectkit",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-29T16:59:07.938129+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T01:17:36.293151+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -4766,6 +4766,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.oppo.instant.local.service",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T01:17:36.293151+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.oppo.quicksearchbox",
     "small_batch": false,
     "uninstalls": 1,
@@ -4781,9 +4788,9 @@
    },
    {
     "pkg": "com.qti.dcf",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-29T16:57:14.165293+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T01:17:36.293151+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
