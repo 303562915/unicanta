@@ -1656,6 +1656,30 @@
   "target": "com.oplus.phonenoareainquire"
  },
  {
+  "author": "自由飞翔",
+  "author_id": "18976",
+  "body": "不卸载比较好",
+  "created_at": "2026-12-03T11:59:31.505968+00:00",
+  "device_model": "OPPO A2 5G",
+  "id": 1142,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 14.0.0",
+  "target": "com.coloros.video"
+ },
+ {
+  "author": "别拿#12346当名字",
+  "author_id": "18774",
+  "body": "不能删，删了就不能显示链接苹果airpods耳机的电量和耳机开盖也不会跳链接动画了，耳机也不会自动链接了，需要手动点击才能链接，但是耳机功能不影响使用。\n删除了耳机也可以用。就是功能会少。",
+  "created_at": "2026-12-03T12:00:48.462009+00:00",
+  "device_model": "荣耀Magic8 Pro Air",
+  "id": 1143,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MagicOS 11.0.0",
+  "target": "com.hihonor.iconnect"
+ },
+ {
   "author": "塔菲气似了喵",
   "author_id": "10370",
   "body": "除非不用微信的指纹支付，不然的话会功能缺失",
