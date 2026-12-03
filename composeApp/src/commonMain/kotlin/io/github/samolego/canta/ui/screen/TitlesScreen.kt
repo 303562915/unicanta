@@ -1,0 +1,242 @@
+package io.github.samolego.canta.ui.screen
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.samolego.canta.data.community.TitleItem
+import io.github.samolego.canta.data.community.TitleSheet
+import io.github.samolego.canta.data.community.TitleStore
+import io.github.samolego.canta.data.community.UserTitle
+import io.github.samolego.canta.ui.component.AppLinkGroup
+import io.github.samolego.canta.ui.component.TitleChip
+import io.github.samolego.canta.ui.component.titleColorOf
+import io.github.samolego.canta.ui.component.titleMutedColor
+import io.github.samolego.canta.ui.component.ScreenTopBar
+
+/**
+ * 称号页：全部称号、获得条件，以及这个身份的进度。
+ *
+ * 目录与判定都来自后端 `titles_for()`（[TitleStore]），这一页不自己写条件——评价那条
+ * 「50 条且覆盖 15 个页面」如果两端各写一份，迟早会有一边先改、另一边还按旧规则发称号。
+ *
+ * [owner] 为空也照开：没绑号的人也能看这一页的介绍，只是每项都画未获得。
+ */
+@Composable
+fun TitlesScreen(
+    store: TitleStore?,
+    owner: String,
+    onNavigateBack: () -> Unit,
+) {
+    var sheet by remember(owner) { mutableStateOf<TitleSheet?>(null) }
+    var loading by remember(owner) { mutableStateOf(true) }
+    var failed by remember(owner) { mutableStateOf(false) }
+
+    LaunchedEffect(store, owner) {
+        loading = true
+        failed = false
+        val fresh = store?.titlesFor(owner)
+        if (fresh != null) sheet = fresh
+        failed = fresh == null
+        loading = false
+    }
+
+    val allItems = sheet?.items.orEmpty()
+    val auto = allItems.filter { it.key != "staff" }
+    val manual = allItems.filter { it.key == "staff" }
+
+    Scaffold(
+        topBar = { ScreenTopBar(title = "称号", onNavigateBack = onNavigateBack) },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item(key = "intro") {
+                AppLinkGroup {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                        Text(
+                            text = "称号挂在名字后面，点名字旁边那枚小标签就能看到它的来历。",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "除了「维护者」，其余都是按行为自动算的：赞助、上传方案、写评价。" +
+                                "评价一小时最多 10 条；「评价家」还要求评价分散在至少 15 个不同页面，" +
+                                "在同一个包下面刷 50 条是拿不到的。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = titleMutedColor(),
+                        )
+                        if (sheet != null) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "已获得 ${sheet?.earned?.size ?: 0} / ${allItems.size} 枚" +
+                                    if (owner.isNotEmpty()) "" else "（还没有身份，先登录再算）",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (loading && sheet == null) {
+                item(key = "loading") {
+                    Text(
+                        text = "正在取称号…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = titleMutedColor(),
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                    )
+                }
+            } else if (failed && sheet == null) {
+                item(key = "failed") {
+                    Text(
+                        text = if (store?.functionMissing == true) {
+                            "后端还没上称号接口，等下一版服务端。"
+                        } else {
+                            "没拉到称号，检查网络或代理后再进一次。"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                    )
+                }
+            }
+
+            if (auto.isNotEmpty()) {
+                item(key = "auto-head") { SectionHead("行为称号") }
+                items(auto, key = { it.key }) { title ->
+                    TitleRow(title, sheet, owner.isNotEmpty())
+                }
+            }
+            if (manual.isNotEmpty()) {
+                item(key = "manual-head") { SectionHead("手工授予") }
+                items(manual, key = { it.key }) { title ->
+                    TitleRow(title, sheet, owner.isNotEmpty())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHead(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = titleMutedColor(),
+        modifier = Modifier.padding(start = 18.dp, top = 6.dp),
+    )
+}
+
+/**
+ * 一行称号：标签本身 + 名字 + 一句说明 + 进度。
+ *
+ * 进度条只在 [TitleItem.need] 大于 1 时画（评价那三档）；别的称号是"有/没有"，
+ * 画一条永远满或永远空的条子没有信息量。
+ */
+@Composable
+private fun TitleRow(title: TitleItem, sheet: TitleSheet?, hasIdentity: Boolean) {
+    val color = titleColorOf(title.variant)
+    AppLinkGroup {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TitleChip(
+                    title = UserTitle(key = title.key, label = title.label, variant = title.variant),
+                    fontSize = 9.sp,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = title.desc.ifBlank { title.label },
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = if (title.have) "已获得" else if (hasIdentity) "未获得" else "",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (title.have) color else titleMutedColor(),
+                    fontWeight = if (title.have) FontWeight.Medium else FontWeight.Normal,
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = title.how,
+                style = MaterialTheme.typography.bodySmall,
+                color = titleMutedColor(),
+            )
+            if (title.need > 1) {
+                Spacer(Modifier.height(6.dp))
+                ThinProgress(
+                    fraction = (title.value.toFloat() / title.need.toFloat()).coerceIn(0f, 1f),
+                    color = color,
+                )
+                Spacer(Modifier.height(4.dp))
+                val extra = if (title.key.startsWith("reviewer_") && sheet != null) {
+                    " · 已覆盖 ${sheet.targets} 个页面"
+                } else {
+                    ""
+                }
+                Text(
+                    text = "${title.value} / ${title.need} ${title.unit}$extra",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = titleMutedColor(),
+                )
+            }
+        }
+    }
+}
+
+/** 3dp 的细进度条：Material 的进度组件在这一行里偏高，自己画一条更贴。 */
+@Composable
+private fun ThinProgress(fraction: Float, color: androidx.compose.ui.graphics.Color) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(color.copy(alpha = 0.15f)),
+    ) {
+        if (fraction > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction)
+                    .fillMaxHeight()
+                    .background(color),
+            )
+        }
+    }
+}

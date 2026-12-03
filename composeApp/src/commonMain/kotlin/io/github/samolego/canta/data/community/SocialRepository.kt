@@ -268,6 +268,13 @@ data class ChatMessage(
     /** 被引用那条是谁说的，给引用块抬头用。 */
     val replySenderName: String = "",
     /**
+     * 发送者现在挂着的称号（赞助者 / 评价家 / 元老…），后端 `messages_for` 每行现算。
+     *
+     * 只用来画名字后面那枚小标签：它不含金额与时间，点开才去问 `sponsor_by_owner` /
+     * `titles_for`。老后端没有这个键时是空表，消息行照旧只画名字。
+     */
+    val senderTitles: List<UserTitle> = emptyList(),
+    /**
      * `kind == "share"` 时解析出来的卡片；别的类型、或者 body 的 JSON 坏了就是 null。
      *
      * 解析一次放在这儿而不是每帧在界面里解：一个会话翻上去几十条，每条每帧都解一遍 JSON
@@ -470,6 +477,12 @@ data class SocialUserProfile(
     val rom: String = "",
     val romVersion: Int = 0,
     val romBuild: String = "",
+    /**
+     * 主页那一行称号，同一次 `user_profile` 请求一起回来（省一次往返）。
+     *
+     * 老后端没有 `titles` 键时是空表，主页那一行就不画。
+     */
+    val titles: List<UserTitle> = emptyList(),
 ) {
 
     val deviceLabel: String
@@ -655,6 +668,7 @@ class SocialRepository(
             rom = row.textOf("rom"),
             romVersion = row.intOf("rom_version"),
             romBuild = row.textOf("rom_build"),
+            titles = row.titlesOf("titles"),
         )
     }
 
@@ -1962,6 +1976,23 @@ class SocialRepository(
             get(key)?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }?.filter { it.isNotBlank() }
         }.getOrNull().orEmpty()
 
+    /**
+     * 称号数组：`[{"key":"sponsor","label":"赞助者","variant":"gold"}]`。
+     *
+     * 缺字段、元素不是对象、`key` 为空都跳过——画不出来的一枚不占位置，也不该让整条消息解析失败。
+     */
+    private fun JsonObject.titlesOf(key: String): List<UserTitle> =
+        runCatching {
+            get(key)?.jsonArray?.mapNotNull { element ->
+                runCatching {
+                    val row = element.jsonObject
+                    val id = row.textOf("key")
+                    if (id.isEmpty()) null
+                    else UserTitle(id, row.textOf("label"), row.textOf("variant"))
+                }.getOrNull()
+            }.orEmpty()
+        }.getOrDefault(emptyList())
+
     /** `follow_set` 的答案：对象里的 `following`，或者直接就是一个布尔。 */
     private fun followingFrom(text: String): Boolean? =
         firstRowOf(text)?.flagOf("following") ?: scalarOf(text)?.booleanOrNull
@@ -2136,6 +2167,7 @@ class SocialRepository(
             replyTo = row.longOf("reply_to")?.takeIf { it > 0L },
             replyBody = row.textOf("reply_body"),
             replySenderName = row.textOf("reply_sender_name"),
+            senderTitles = row.titlesOf("sender_titles"),
             share = shareOf(row),
             card = cardOf(row),
         )

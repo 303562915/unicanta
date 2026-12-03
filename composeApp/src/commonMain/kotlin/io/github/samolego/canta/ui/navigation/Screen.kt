@@ -91,10 +91,18 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
      */
     data object Favorites : Screen("favorites")
 
-    /** Open-source apps worth installing; the cards only link out to their project pages. */
-    data object Recommendations : Screen("recommend")
-
     /**
+     * 称号页：全部称号、获得条件，以及这个身份的进度。
+     *
+     * 带 `{owner}`：从「我的」进来看自己，从某人主页点称号进来看他。空身份用 `-` 占位
+     * （路由参数不能是空段），页面把它当空串处理，只画介绍。
+     */
+    data object Titles : Screen("titles/{owner}") {
+        fun routeFor(owner: String): String = "titles/${owner.ifBlank { "-" }}"
+    }
+
+    /** Open-source apps worth installing; the cards only link out to their project pages. */
+    data object Recommendations : Screen("recommend")    /**
      * 一个推荐条目的整页：图标、作者、许可证、介绍、这台手机还装着的那些被替换的包，以及下面
      * 那条能回话的评论线程。
      *

@@ -1,5 +1,9 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,6 +64,11 @@ import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.PlanSavedStore
 import io.github.samolego.canta.data.community.SocialRepository
 import io.github.samolego.canta.data.community.SocialUserProfile
+import io.github.samolego.canta.data.community.SponsorDetailEntry
+import io.github.samolego.canta.data.community.SponsorOwnerDetail
+import io.github.samolego.canta.data.community.TitleStore
+import io.github.samolego.canta.data.community.UserTitle
+import io.github.samolego.canta.ui.component.TitleChip
 import io.github.samolego.canta.ui.component.AuthorLabel
 import io.github.samolego.canta.ui.component.AvatarViewerDialog
 import io.github.samolego.canta.ui.component.CantaDialog
@@ -179,6 +188,13 @@ fun UserProfileScreen(
     onEditProfile: () -> Unit = {},
     /** 点「卸载记录」入口：打开 TA 同步到云端的那份名单（独立页面）。 */
     onOpenDeletion: (owner: String) -> Unit = {},
+    /** 点主页上那一行称号：打开称号页看 TA 的全部称号与进度。 */
+    onOpenTitles: (owner: String) -> Unit = {},
+    /**
+     * 称号与赞助明细的数据层。主页那行称号本身来自 `user_profile`（不依赖它）；
+     * 只有点「赞助者」查明细时用它，null 时那一枚点了没有反应。
+     */
+    titleStore: TitleStore? = null,
     /**
      * 点「最近评论」里的一条方案评论：打开那份方案，并停在这条评论上。
      *
@@ -214,6 +230,27 @@ fun UserProfileScreen(
     var bioDraft by remember(owner, viewer) { mutableStateOf("") }
     var savingBio by remember(owner, viewer) { mutableStateOf(false) }
     var problem by remember(owner, viewer) { mutableStateOf<String?>(null) }
+    // 「赞助者」称号点开后的明细：一次请求，失败只留一句话（不弹第二个框）。
+    var sponsorDetail by remember(owner, viewer) { mutableStateOf<SponsorOwnerDetail?>(null) }
+    var sponsorProblem by remember(owner, viewer) { mutableStateOf<String?>(null) }
+    var sponsorLoading by remember(owner, viewer) { mutableStateOf(false) }
+    val openSponsor: (String) -> Unit = { who ->
+        if (titleStore == null) {
+            sponsorProblem = "这个版本还打不开赞助明细"
+        } else {
+            scope.launch {
+                sponsorLoading = true
+                sponsorProblem = null
+                val fresh = titleStore.sponsorByOwner(who)
+                if (fresh == null) {
+                    sponsorProblem = "没拉到赞助记录，检查网络或代理后再试"
+                } else {
+                    sponsorDetail = fresh
+                }
+                sponsorLoading = false
+            }
+        }
+    }
     // 收藏只写本机（[PlanSavedStore]），所以这一页自己留一份编号与一个版本号：点了星当场重画。
     var savedPlanIds by remember(owner) { mutableStateOf(savedPlans?.savedIds().orEmpty()) }
     var savesVersion by remember(owner) { mutableIntStateOf(0) }
@@ -413,6 +450,12 @@ fun UserProfileScreen(
                             onOpenFollowers = { onOpenFollows(true) },
                         )
                         Spacer(Modifier.height(10.dp))
+                        ProfileTitlesRow(
+                            titles = shown?.titles.orEmpty(),
+                            owner = owner,
+                            onOpenTitles = onOpenTitles,
+                            onOpenSponsor = { openSponsor(owner) },
+                        )
                         ProfileBio(
                             bio = shown?.bio.orEmpty(),
                             deviceLabel = shown?.deviceLabel?.takeIf { it.isNotBlank() }
@@ -742,6 +785,71 @@ fun UserProfileScreen(
             )
         }
     }
+
+    // 赞助明细：点「赞助者」那枚称号，看金额 / token、时间与当时写的那句话。
+    // 与简介对话框用同一个 CantaDialog；内容超出 340dp 就在框里滚，不把整页顶高。
+    if (sponsorLoading || sponsorDetail != null || sponsorProblem != null) {
+        CantaDialog(
+            onDismissRequest = {
+                if (!sponsorLoading) {
+                    sponsorDetail = null
+                    sponsorProblem = null
+                }
+            },
+            title = "赞助记录",
+            buttons = {
+                TextButton(
+                    onClick = {
+                        sponsorDetail = null
+                        sponsorProblem = null
+                    },
+                ) { Text("关闭") }
+            },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 340.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                when {
+                    sponsorLoading -> Text(
+                        text = "正在取…",
+                        fontSize = 13.sp,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    sponsorProblem != null -> Text(
+                        text = sponsorProblem.orEmpty(),
+                        fontSize = 13.sp,
+                        color = scheme.error,
+                    )
+                    else -> sponsorDetail?.let { d ->
+                        Text(
+                            text = "共 ${d.count} 笔 · 合计 ¥${moneyText(d.totalExact)}",
+                            fontSize = 13.sp,
+                            color = scheme.onSurface,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        if (d.entries.isEmpty()) {
+                            Text(
+                                text = "没有可显示的记录",
+                                fontSize = 12.sp,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        }
+                        d.entries.forEach { entry ->
+                            Text(
+                                text = sponsorEntryLine(entry),
+                                fontSize = 12.sp,
+                                color = scheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 3.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -937,6 +1045,49 @@ private fun ProfileStat(value: Int, label: String, modifier: Modifier = Modifier
             style = FlText.caption2,
             color = scheme.onSurfaceVariant,
             maxLines = 1,
+        )
+    }
+}
+
+/**
+ * 主页的称号行：这个人现在挂着的称号横着排一排，末尾一颗「查看全部」。
+ *
+ * 整行点一下进称号页——那里有每一枚的条件与这个人的进度；主页这一行只负责"他有什么"，
+ * 不在这里展开条件（那会把封面下面挤成一张说明表）。没有称号、或者还不知道 owner 时整块不占位置。
+ */
+@Composable
+private fun ProfileTitlesRow(
+    titles: List<UserTitle>,
+    owner: String,
+    onOpenTitles: (String) -> Unit,
+    onOpenSponsor: (String) -> Unit,
+) {
+    if (titles.isEmpty() || owner.isEmpty()) return
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .clickable(onClickLabel = "查看称号") { onOpenTitles(owner) }
+            .padding(horizontal = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        titles.forEach { title ->
+            // 「赞助者」单独点：直接看他赞助过什么（金额、时间、留言），别的称号进称号页。
+            TitleChip(
+                title = title,
+                fontSize = 10.sp,
+                modifier = Modifier.clickable(
+                    onClickLabel = if (title.key == "sponsor") "赞助记录" else "查看称号",
+                ) {
+                    if (title.key == "sponsor") onOpenSponsor(owner) else onOpenTitles(owner)
+                },
+            )
+        }
+        Text(
+            text = "查看全部",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
         )
     }
 }
@@ -1252,4 +1403,34 @@ private fun profileCommentsProblem(repository: PlanRepository): String? = when {
     repository.lastFailureWasNetwork -> "没连上后端，检查代理或网络后再试"
     !repository.lastError.isNullOrBlank() -> "后端没有返回评论：${repository.lastError}"
     else -> null
+}
+
+/**
+ * 金额写成页面上的样子：整数不带小数点（`10`），有角有分才补上（`8.8`、`8.85`）。
+ *
+ * commonMain 里没有 `String.format`，KMP 上只能自己拼（与 `SponsorStore` 里那份同一个算法）。
+ */
+private fun moneyText(value: Double): String {
+    val cents = kotlin.math.round(value * 100).toLong()
+    val whole = cents / 100
+    val frac = (cents % 100).toInt()
+    return when {
+        frac == 0 -> whole.toString()
+        frac % 10 == 0 -> "$whole.${frac / 10}"
+        frac < 10 -> "$whole.0$frac"
+        else -> "$whole.$frac"
+    }
+}
+
+/** 赞助明细的一行：金额或 token 数 · 日期 · 留言。 */
+private fun sponsorEntryLine(entry: SponsorDetailEntry): String = buildString {
+    if (entry.amountExact > 0.0) {
+        append("¥${moneyText(entry.amountExact)}")
+    } else if (entry.tokenCount > 0) {
+        append("${entry.tokenCount} token")
+    } else {
+        append(if (entry.kind == "ai") "token 赞助" else "其它支持")
+    }
+    if (entry.createdAt.length >= 10) append(" · ${entry.createdAt.take(10)}")
+    if (entry.note.isNotBlank()) append(" · ${entry.note}")
 }

@@ -131,6 +131,8 @@ fun MineScreen(
     avatarUrl: String = "",
     /** 打开收藏页：方案与帖子两栏，都只在本机（见 `FavoritesScreen`）。 */
     onOpenFavorites: () -> Unit = {},
+    /** 打开称号页：全部称号、获得条件，以及自己的进度（见 `TitlesScreen`）。 */
+    onOpenTitles: () -> Unit = {},
     /** 还没打开过的回复数；大于 0 时「我的方案」那行点一个红点，提醒去消息页看。 */
     unreadReplies: Int = 0,
     /** 有新版本：关于入口带同样的红点，和底栏那个一致。 */
@@ -235,6 +237,11 @@ fun MineScreen(
                     glyph = FlGlyphs.profiles,
                     title = "商城",
                     onClick = onOpenStore,
+                )
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.checkCircle,
+                    title = "称号",
+                    onClick = onOpenTitles,
                     divider = false,
                 )
             }

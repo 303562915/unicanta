@@ -78,6 +78,7 @@ import io.github.samolego.canta.data.community.ConversationCache
 import io.github.samolego.canta.data.community.SocialRepository
 import io.github.samolego.canta.data.community.Conversation
 import io.github.samolego.canta.data.community.SponsorStore
+import io.github.samolego.canta.data.community.TitleStore
 import io.github.samolego.canta.data.community.unreadSince
 import io.github.samolego.canta.data.SavedChat
 import io.github.samolego.canta.data.history.OperationKind
@@ -168,6 +169,7 @@ import io.github.samolego.canta.ui.screen.isNewerThanInstalled
 import io.github.samolego.canta.ui.screen.latestReleaseFromPage
 import io.github.samolego.canta.ui.screen.TweaksScreen
 import io.github.samolego.canta.ui.screen.TelemetryGuideScreen
+import io.github.samolego.canta.ui.screen.TitlesScreen
 import io.github.samolego.canta.ui.screen.MineScreen
 import io.github.samolego.canta.ui.screen.ProfileScreen
 import io.github.samolego.canta.ui.screen.SettingsScreen
@@ -392,6 +394,10 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     val sponsorStore = remember {
         SponsorStore(CommunityRpc(HttpClient(), identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
+    // 称号：目录与判定都在后端 `titles_for`，这里只管取。与上面几个仓储同一种构造。
+    val titleStore = remember {
+        TitleStore(CommunityRpc(HttpClient(), identityToken = { DeviceIdentity.ensure(deps.settings) }))
+    }
     // 实时聊天：服务端在 messages 上挂的 INSERT 触发器往 `chat:<会话号>` 广播一声，这里订阅它。
     // 网页版没有 websocket 引擎，构造得出来但连不上，聊天页会退回轮询（见 ChatScreen.liveSource）。
     val chatLive: ChatLiveSource? = remember {
@@ -565,6 +571,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                         cdkStore = cdkStore,
                         postStore = postStore,
                         sponsorStore = sponsorStore,
+                        titleStore = titleStore,
                         writtenIdentity = writtenIdentity,
                     )
                     // The lock is a cover rather than a replacement. Drawn over the pages, it
@@ -601,6 +608,8 @@ private fun CantaNavigation(
     postStore: PostStore,
     /** 赞助榜（贡献值那一栏）的数据层：构造理由与 [cdkStore] 相同。 */
     sponsorStore: SponsorStore,
+    /** 称号页的数据层：一次只读调用，构造理由同上。 */
+    titleStore: TitleStore,
     /**
      * 预热出来的身份，给「我的头像」兜底用（见那边的 `shownAvatarUrl`）。
      *
@@ -1907,6 +1916,29 @@ private fun CantaNavigation(
                     owner = mineIdentity.owner.ifEmpty { mineIdentity.token },
                     // 收藏页：方案与帖子两栏，都只在本机（见 PlanSavedStore / PostReadStore）。
                     onOpenFavorites = { navController.navigate(Screen.Favorites.route) },
+                    // 称号页：所有称号与条件；带自己的身份号进，页面直接画自己的进度。
+                    onOpenTitles = {
+                        navController.navigate(Screen.Titles.routeFor(mineIdentity.owner)) {
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable(route = Screen.Titles.route) { entry ->
+                // 身份号是路径参数；空身份用 `-` 占位（页面把它当空串，只画介绍）。
+                val raw = entry.arguments
+                    ?.let { args ->
+                        runCatching {
+                            args.read { if (contains("owner")) getString("owner") else null }
+                        }.getOrNull()
+                    }.orEmpty()
+                var titlesViewer by remember { mutableStateOf(Identity("")) }
+                LaunchedEffect(Unit) { titlesViewer = DeviceIdentity.current(deps.settings) }
+                TitlesScreen(
+                    store = titleStore,
+                    // 从「我的」进来时路由里已经是自己的号码；万一为空（还没绑号），就地补一次。
+                    owner = (if (raw == "-") "" else raw).ifEmpty { titlesViewer.owner },
+                    onNavigateBack = { navController.navigateUp() },
                 )
             }
             composable(route = Screen.Profile.route) {
@@ -2219,6 +2251,10 @@ private fun CantaNavigation(
                     // 主页作品与收藏都用方案卡，星写在本机（见 PlanSavedStore）。
                     savedPlans = deps.savedPlans,
                     onOpenDeletion = { o -> navController.navigate(Screen.DeletionRecord.routeFor(o)) },
+                    // 主页那一行称号：进称号页看他的全部称号与进度。
+                    onOpenTitles = { o -> navController.navigate(Screen.Titles.routeFor(o)) },
+                    // 点「赞助者」那枚称号查明细（金额 / 时间 / 留言）。
+                    titleStore = titleStore,
                     // 「最近评论」点一条：落到那条评论所在的方案页 / 应用页，并停在这一条上。
                     onOpenPlanComment = { id, commentId ->
                         navController.navigate(Screen.PlanComment.routeFor(id, commentId))

@@ -128,6 +128,7 @@ import io.github.samolego.canta.ui.component.EmotionSpan
 import io.github.samolego.canta.ui.component.EmotionText
 import io.github.samolego.canta.ui.component.GroupAvatarView
 import io.github.samolego.canta.ui.component.PersonAvatar
+import io.github.samolego.canta.ui.component.TitleChip
 import io.github.samolego.canta.ui.component.UserAvatar
 import io.github.samolego.canta.ui.component.personAvatarUrl
 import io.github.samolego.canta.ui.component.dropLastSticker
@@ -3603,6 +3604,13 @@ private fun ChatBubble(
                         maxLines = 1,
                         modifier = Modifier.padding(start = 6.dp, bottom = 5.dp),
                     )
+                    // 称号挂在名字右边：最多两枚，多了收成「+N」——一排标签会把机型挤没。
+                    message.senderTitles.take(2).forEach { title ->
+                        TitleChip(
+                            title = title,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 5.dp),
+                        )
+                    }
                     if (senderDeviceLabel.isNotBlank()) {
                         Text(
                             text = senderDeviceLabel,
