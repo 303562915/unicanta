@@ -249,6 +249,9 @@ fun FloatingPillBar(
 
     // 停靠（FlClash 的「停靠」那一档）只改外形：贴满、方角、不投影。
     val floating = style == FlNavBarStyle.Floating
+    // 玻璃关掉时不要那套"镜头"：不浮动、不拉伸、按下也不胀大，选中就是选中——
+    // 一块浅浅的底 + 主色图标，和系统/网页里的普通选中一样。
+    val plainSelection = glass == FlGlass.None
     val barShape: Shape = if (floating) Stadium else RectangleShape
 
     // Liquid-glass treatment: the dock drops to a translucent film and picks up a
@@ -298,10 +301,15 @@ fun FloatingPillBar(
     // 上一次「点的是当前这一格」的释放时刻（指针事件的 uptimeMillis）。0 表示没有待配对的点击。
     val lastReselectAt = remember { longArrayOf(0L) }
 
+    // 普通选中直接落位，没有滑行也没有回弹；玻璃那两档仍是弹簧。
+    suspend fun moveLens(target: Float) {
+        if (plainSelection) lens.snapTo(target) else lens.animateTo(target, TravelSpring)
+    }
+
     // A selection made elsewhere (a deep link, a preset) still slides the lens.
     LaunchedEffect(selectedIndex) {
         if (pressedIndex == null) {
-            lens.animateTo(selectedIndex.toFloat(), TravelSpring)
+            moveLens(selectedIndex.toFloat())
         }
     }
 
@@ -416,9 +424,12 @@ fun FloatingPillBar(
                                     lastIndex,
                                 )
                                 pressedIndex = index
-                                scope.launch { swell.animateTo(1f, PressSpring) }
-                                scope.launch { lift.animateTo(1f, LiftSpring) }
-                                scope.launch { lens.animateTo(index.toFloat(), TravelSpring) }
+                                if (!plainSelection) {
+                                    scope.launch { swell.animateTo(1f, PressSpring) }
+                                    scope.launch { lift.animateTo(1f, LiftSpring) }
+                                }
+                                // 镜头的位置照旧跟着手指走：它不画出来，但切回玻璃时起点是对的。
+                                scope.launch { moveLens(index.toFloat()) }
 
                                 var dragging = false
                                 var committed = true
@@ -472,16 +483,19 @@ fun FloatingPillBar(
                                 } else {
                                     pressed
                                 }
-                                scope.launch { swell.animateTo(0f, PressSpring) }
+                                if (!plainSelection) scope.launch { swell.animateTo(0f, PressSpring) }
                                 scope.launch {
                                     if (released != null) {
-                                        lens.animateTo(released.toFloat(), TravelSpring)
+                                        moveLens(released.toFloat())
                                     }
                                     // FLClash 的 _liftSnap：快速点击也得先抬到顶点再落下，不能半途缩回。
-                                    if (lift.value < 0.975f) {
-                                        lift.animateTo(1f, LiftSpring)
+                                    // 普通选中没有"抬起来"这件事，整段跳过。
+                                    if (!plainSelection) {
+                                        if (lift.value < 0.975f) {
+                                            lift.animateTo(1f, LiftSpring)
+                                        }
+                                        lift.animateTo(0f, LiftSpring)
                                     }
-                                    lift.animateTo(0f, LiftSpring)
                                 }
                                 if (committed && released != null &&
                                     released in currentItems.indices
@@ -517,6 +531,7 @@ fun FloatingPillBar(
                         lensColor = lensColor,
                         glass = glass,
                         floating = floating,
+                        plainSelection = plainSelection,
                         onSelect = { index ->
                             // 无障碍那一下没有「双击」可言：落在当前格上就直接回顶部。
                             currentItems.getOrNull(index)?.let { item ->
@@ -546,6 +561,8 @@ private fun DockContents(
     lensColor: Color,
     glass: FlGlass,
     floating: Boolean,
+    /** 玻璃关掉时的"普通选中"：不画镜头，只画一块静态底。 */
+    plainSelection: Boolean,
     onSelect: (Int) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -600,6 +617,19 @@ private fun DockContents(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
+                    if (plainSelection) {
+                        // 普通选中：一块贴住槽位的圆角底，尺寸只跟槽位走（不跟手指、不跟速度）。
+                        val slotLeft = layout.inset + lens.value * layout.pitch
+                        val slotWidth = layout.pitch
+                        val blockHeight = size.height - 2.dp.toPx()
+                        drawRoundRect(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            topLeft = Offset(slotLeft + 2.dp.toPx(), 1.dp.toPx()),
+                            size = Size(slotWidth - 4.dp.toPx(), blockHeight),
+                            cornerRadius = CornerRadius(minOf(blockHeight, slotWidth) / 3f),
+                        )
+                        return@drawBehind
+                    }
                     val stretch = jelly.value
                     val grow = growth * lift.value
                     val width = (layout.lens + grow) * (1f + stretch)
