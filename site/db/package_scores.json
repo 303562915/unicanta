@@ -91,7 +91,7 @@
     "pkg": "com.android.calllogbackup",
     "small_batch": true,
     "uninstalls": 15,
-    "updated_at": "2026-12-03T02:00:21.227604+00:00",
+    "updated_at": "2026-12-03T02:03:27.109417+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -188,8 +188,8 @@
    {
     "pkg": "com.android.dreams.basic",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-02T09:40:25.187251+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-03T02:03:27.109417+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -454,8 +454,8 @@
    {
     "pkg": "com.android.stk",
     "small_batch": true,
-    "uninstalls": 19,
-    "updated_at": "2026-12-02T09:23:20.406052+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-03T02:02:27.263939+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6118,8 +6118,8 @@
     "pkg": "com.android.calllogbackup",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-03T02:00:21.227604+00:00",
-    "verdict": "BREAKS"
+    "updated_at": "2026-12-03T02:03:27.109417+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.android.captiveportallogin",
@@ -6201,9 +6201,9 @@
    {
     "pkg": "com.android.dreams.basic",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-02T09:40:25.187251+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T02:03:27.109417+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.android.dynsystem",
@@ -6418,8 +6418,8 @@
    {
     "pkg": "com.android.stk",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-02T09:23:20.406052+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-03T02:02:27.263939+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26929,8 +26929,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 933,
-    "updated_at": "2026-12-03T01:43:10.819844+00:00",
+    "uninstalls": 934,
+    "updated_at": "2026-12-03T02:03:57.017631+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35143,8 +35143,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 663,
-    "updated_at": "2026-12-03T01:43:10.819844+00:00",
+    "uninstalls": 664,
+    "updated_at": "2026-12-03T02:03:57.017631+00:00",
     "verdict": "BREAKS"
    },
    {
