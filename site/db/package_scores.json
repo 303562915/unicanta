@@ -1322,8 +1322,8 @@
    {
     "pkg": "com.heytap.openid",
     "small_batch": true,
-    "uninstalls": 12,
-    "updated_at": "2026-12-02T09:23:20.406052+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-03T01:58:16.520194+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2162,8 +2162,8 @@
    {
     "pkg": "com.oplus.stdsp",
     "small_batch": false,
-    "uninstalls": 65,
-    "updated_at": "2026-12-03T01:41:09.105178+00:00",
+    "uninstalls": 66,
+    "updated_at": "2026-12-03T01:56:59.661263+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6936,8 +6936,8 @@
    {
     "pkg": "com.heytap.openid",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-02T09:23:20.406052+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T01:58:16.520194+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -9350,8 +9350,8 @@
    {
     "pkg": "com.oplus.stdsp",
     "small_batch": false,
-    "uninstalls": 34,
-    "updated_at": "2026-12-02T05:24:55.64449+00:00",
+    "uninstalls": 35,
+    "updated_at": "2026-12-03T01:56:59.661263+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24970,7 +24970,7 @@
     "pkg": "com.android.eyedropper",
     "small_batch": false,
     "uninstalls": 31,
-    "updated_at": "2026-12-02T16:48:54.767339+00:00",
+    "updated_at": "2026-12-03T01:57:04.464778+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33765,7 +33765,7 @@
     "pkg": "com.android.eyedropper",
     "small_batch": false,
     "uninstalls": 31,
-    "updated_at": "2026-12-02T16:48:54.767339+00:00",
+    "updated_at": "2026-12-03T01:57:04.464778+00:00",
     "verdict": "BOOTLOOP"
    },
    {
