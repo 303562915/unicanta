@@ -27083,8 +27083,8 @@
    {
     "pkg": "com.miui.touchassistant",
     "small_batch": false,
-    "uninstalls": 368,
-    "updated_at": "2026-12-03T03:04:04.749224+00:00",
+    "uninstalls": 369,
+    "updated_at": "2026-12-03T04:03:13.914007+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27944,8 +27944,8 @@
    {
     "pkg": "com.xiaomi.mirror",
     "small_batch": false,
-    "uninstalls": 431,
-    "updated_at": "2026-12-03T03:38:41.791743+00:00",
+    "uninstalls": 432,
+    "updated_at": "2026-12-03T04:03:13.914007+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32967,8 +32967,8 @@
    {
     "pkg": "com.miui.touchassistant",
     "small_batch": false,
-    "uninstalls": 103,
-    "updated_at": "2026-12-03T02:01:45.221917+00:00",
+    "uninstalls": 104,
+    "updated_at": "2026-12-03T04:03:13.914007+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33604,8 +33604,8 @@
    {
     "pkg": "com.xiaomi.mirror",
     "small_batch": false,
-    "uninstalls": 111,
-    "updated_at": "2026-12-03T03:38:41.791743+00:00",
+    "uninstalls": 112,
+    "updated_at": "2026-12-03T04:03:13.914007+00:00",
     "verdict": "BREAKS"
    },
    {
