@@ -1584,6 +1584,18 @@
   "target": "com.miui.securityadd"
  },
  {
+  "author": "蔡徐坤",
+  "author_id": "11578",
+  "body": "K80P没有出现这种情况",
+  "created_at": "2026-12-03T15:04:34.906431+00:00",
+  "device_model": "REDMI K80 Pro",
+  "id": 1147,
+  "kind": "app",
+  "parent_id": 1012,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.miui.analytics"
+ },
+ {
   "author": "塔菲气似了喵",
   "author_id": "10370",
   "body": "除非不用微信的指纹支付，不然的话会功能缺失",
