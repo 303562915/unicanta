@@ -470,6 +470,12 @@ fun RecommendDetailScreen(
     LaunchedEffect(tab, entry?.url, entry?.openSource) {
         val loaded = entry ?: return@LaunchedEffect
         if (tab != DetailTab.LOGS || !loaded.openSource || logs != null || logsLoading) return@LaunchedEffect
+        // 不是 GitHub 项目（目录里那两条 F-Droid 的包页）：本来就没有 release，别去发一趟注定
+        // 失败的请求，也别把"没拉到"写成网络问题。
+        if (githubProjectUrl(loaded.url) == null) {
+            logs = emptyList()
+            return@LaunchedEffect
+        }
         val repo = repository
         if (repo == null) {
             logsError = "社区后端没连上，发布记录读不到。"
