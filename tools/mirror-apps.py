@@ -42,6 +42,41 @@ def log(msg):
     print(msg, flush=True)
 
 
+def find_aapt():
+    """Android SDK 里的 apt2；没有就返回 None（CI 上一般有，本地没有）。"""
+    roots = [
+        os.environ.get("ANDROID_HOME"),
+        os.environ.get("ANDROID_SDK_ROOT"),
+        "/usr/local/lib/android/sdk",
+    ]
+    for root in roots:
+        if not root:
+            continue
+        bt = os.path.join(root, "build-tools")
+        if not os.path.isdir(bt):
+            continue
+        for version in sorted(os.listdir(bt), reverse=True):
+            path = os.path.join(bt, version, "aapt2")
+            if os.path.isfile(path) and os.access(path, os.X_OK):
+                return path
+    return None
+
+
+def package_of(apk, aapt):
+    """APK 的包名。
+
+    客户端"本机是否已安装"原本只能按目录条目自带的包名查，社区推荐条目没有这个字段——
+    装过商店版的人就永远显示"未安装"。这里顺手把包名读出来写进清单，客户端按它查本机即可。
+    """
+    if not aapt:
+        return ""
+    try:
+        r = subprocess.run([aapt, "dump", "badging", apk], capture_output=True, text=True, timeout=180)
+    except Exception:
+        return ""
+    m = re.search(r"package: name='([^']+)'", r.stdout or "")
+    return m.group(1) if m else ""
+
 def repo_of(url):
     """`https://github.com/owner/repo(.git)` → (owner, repo)，认不出就是 (None, None)。"""
     m = re.match(r"https?://github\.com/([^/\s]+)/([^/#?\s]+)", url or "")
@@ -173,6 +208,10 @@ def main():
     apps, skipped = [], []
     log(f"上榜条目 {len(entries)} 条，上限 {args.limit_bytes} 字节")
 
+    aapt = find_aapt()
+    if not aapt:
+        log("::warning::没找到 aapt2，清单里不会带包名（客户端退回旧检测）")
+
     with tempfile.TemporaryDirectory() as tmp:
         for e in entries:
             owner, repo = repo_of(e.get("url"))
@@ -201,8 +240,8 @@ def main():
             if args.dry_run:
                 apps.append({
                     "repo": label, "name": e.get("name") or "", "tag": tag,
-                    "asset": asset["name"], "size": size, "sha256": "",
-                    "url": "", "source": asset.get("browser_download_url", ""),
+                    "asset": asset["name"], "size": size, "package": "",
+                    "sha256": "", "url": "", "source": asset.get("browser_download_url", ""),
                 })
                 continue
 
@@ -240,6 +279,7 @@ def main():
                 "tag": tag,
                 "asset": asset["name"],
                 "size": real,
+                "package": package_of(local, aapt),
                 "sha256": digest,
                 "url": url,
                 "source": asset.get("browser_download_url", ""),

@@ -10,6 +10,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -30,6 +31,15 @@ data class MirrorApp(
     val tag: String = "",
     /** 资产原名（`app-release.apk`），只用于展示与文件名。 */
     val asset: String = "",
+    /**
+     * APK 的包名（CI 上用 `aapt2 dump badging` 读出来的，见 `tools/mirror-apps.py`）。
+     *
+     * 社区推荐条目本身没有包名字段，而"本机是否已安装"必须按包名查——以前只能靠"上次从这个
+     * 页面装过"的记录，从商店/F-Droid 装的人就永远显示未安装。空串 = 那一轮没读到（没有 aapt
+     * 或解析失败），客户端退回旧的三级回退。
+     */
+    @SerialName("package")
+    val packageId: String = "",
     val size: Long = 0,
     val sha256: String = "",
     /** 图床直链：`https://…/file/unicanta/apps/<owner>__<repo>/latest.apk`。 */

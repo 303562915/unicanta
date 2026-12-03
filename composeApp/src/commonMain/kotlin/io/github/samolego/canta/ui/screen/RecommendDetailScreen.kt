@@ -173,6 +173,7 @@ import io.github.samolego.canta.util.formatFileSize
 import io.github.samolego.canta.util.PackageTelemetry
 import io.github.samolego.canta.util.UpdateReport
 import kotlin.time.ExperimentalTime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -1229,14 +1230,30 @@ private class ApkSlot(scope: CoroutineScope) {
         val url = entry.url
         val last = platform.rememberedApkInstall(url)
         remembered = last
-        // 包名是空串就是"不知道是哪个包"，那时不敢问"还在不在"——问了也只会拿一个无关的答案。
-        // 三条路依次退：条目自己登记的 → 上次从这里装过记下的 → 按名字在本机找一个。
+        // 包名在四条路里依次退：条目自己登记的 → 镜像清单（CI 读 APK 拿到的） → 上次从这里装过
+        // 记下的 → 按名字在本机找一个。镜像清单排在记录前面，是因为它描述的是"这个项目现在的包"，
+        // 与谁在哪台机器上装过无关；社区条目本来就没有包名字段，这一条是唯一可靠的来源。
         val rememberedName = last?.packageName.orEmpty()
+        // 清单预取：读不到就算了（退回下面几条），但**取消要抛出去**——runCatching 会把它一起吞掉。
+        try {
+            AppMirror.load()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // 没有清单也不影响这一页：后面还有记录与按名字找两条路。
+        }
+        val mirrorOwner = githubOwnerOf(url)
+        val mirrorRepo = githubRepoOf(url)
+        val mirrorName = if (mirrorOwner.isNotEmpty() && mirrorRepo.isNotEmpty()) {
+            AppMirror.find("$mirrorOwner/$mirrorRepo")?.packageId.orEmpty()
+        } else {
+            ""
+        }
         val packageName = entry.packageName.ifBlank {
-            if (rememberedName.isNotBlank()) {
-                rememberedName
-            } else {
-                resolvePackage?.invoke(entry.name).orEmpty()
+            when {
+                mirrorName.isNotBlank() -> mirrorName
+                rememberedName.isNotBlank() -> rememberedName
+                else -> resolvePackage?.invoke(entry.name).orEmpty()
             }
         }
         installed = packageName.takeIf { it.isNotEmpty() }?.let { platform.installedApp(it) }
