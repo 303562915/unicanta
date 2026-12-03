@@ -28333,8 +28333,8 @@
  {
   "brand": "Xiaomi",
   "comments": 0,
-  "created_at": "2026-12-03T11:38:19.237847+00:00",
-  "id": 891,
+  "created_at": "2026-12-03T11:41:00.241136+00:00",
+  "id": 892,
   "is_test": false,
   "market_name": "Redmi K60 Ultra",
   "model": "23078RKD5C",
@@ -28440,9 +28440,11 @@
    "com.android.proxyhandler",
    "com.android.pacprocessor",
    "com.android.cellbroadcastservice",
-   "com.android.packageinstaller"
+   "com.android.packageinstaller",
+   "com.miui.securityinputmethod",
+   "com.android.virtualization.terminal"
   ],
-  "rebooted_at": "2026-12-03T11:38:17.99386+00:00",
+  "rebooted_at": "2026-12-03T11:40:58.482514+00:00",
   "rom": "hyperos",
   "rom_build": "OS3.0.305.0.WMLCNXM",
   "rom_version": 3,
