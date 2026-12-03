@@ -1488,6 +1488,18 @@
   "target": "774"
  },
  {
+  "author": "#19090",
+  "author_id": "19090",
+  "body": "电量与性能删了就是无限制用不了",
+  "created_at": "2026-12-03T03:58:41.759979+00:00",
+  "device_model": "Redmi Note 12T Pro",
+  "id": 1120,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 3",
+  "target": "588"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "也能卸载吧[安排]",
