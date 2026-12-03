@@ -1,5 +1,6 @@
 package io.github.samolego.canta.data.recommend
 
+import io.github.samolego.canta.data.AppBlobStorage
 import io.github.samolego.canta.data.community.BED_AIRPORTS_URL
 import io.github.samolego.canta.data.community.PAGES_AIRPORTS_URL
 import io.github.samolego.canta.generated.resources.Res
@@ -10,6 +11,10 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -216,6 +221,21 @@ data class CatalogPlan(
         suspend fun load(): AirportCatalog {
             // 目录一天才变一次：读到就放 5 分钟，别每进一次列表 / 详情页都请求两遍。
             cached?.let { if (currentTimeMillis() - cachedAt < CACHE_TTL_MS) return it }
+            // 0) 盘上那份：先给出去，界面立刻有价目可筛；网络那一趟在后台补，不让人对着空列表等。
+            //    「下次先用缓存、再异步更新」就是这个意思——本次调用不等网络。
+            diskCached()?.let { disk ->
+                cached = disk
+                // 磁盘那份**不算新鲜**（cachedAt 不动）：下一次进来还该再刷一次。
+                refreshInBackground()
+                LogUtils.i(LogUtils.ROUTE_TAG, "机场目录 · 磁盘缓存（${disk.entries.size} 家）→ 后台刷新中")
+                return disk
+            }
+            // 1) 没盘上那份才同步等网络。
+            return fetchOnline() ?: bundled()
+        }
+
+        /** 网络那一趟：图床 → Pages；成功就写内存 + 落盘。返回 null = 两个源都没读到。 */
+        private suspend fun fetchOnline(): AirportCatalog? {
             for ((url, route) in listOf(BED_AIRPORTS_URL to "图床", PAGES_AIRPORTS_URL to "Pages")) {
                 if (url.isBlank()) continue
                 // `runCatching` 会把 CancellationException 一起吞掉：切页面把这一趟取消，
@@ -231,24 +251,88 @@ data class CatalogPlan(
                     null
                 }
                 val text = raw ?: continue
-                val dto = runCatching {
-                    json.decodeFromString<AirportCatalogDto>(text)
-                }.getOrNull() ?: continue
-                if (dto.entries.isEmpty()) continue
-                val catalog = AirportCatalog(entries = dto.entries, fetchedAt = dto.fetchedAt)
-                LogUtils.i(LogUtils.ROUTE_TAG, "机场目录 · $route（${dto.entries.size} 家）")
+                val catalog = parse(text) ?: continue
+                if (catalog.entries.isEmpty()) continue
+                LogUtils.i(LogUtils.ROUTE_TAG, "机场目录 · $route（${catalog.entries.size} 家）")
                 cached = catalog
                 cachedAt = currentTimeMillis()
+                persist(catalog)
                 return catalog
             }
             LogUtils.w(LogUtils.ROUTE_TAG, "机场目录 · 图床/Pages 都不通 → 随包内置")
-            return bundled()
+            return null
+        }
+
+        /** `{"fetchedAt":…,"entries":[…]}` → 目录；写坏了就是 null（调用方接着试下一个源）。 */
+        private fun parse(text: String): AirportCatalog? {
+            val dto = runCatching {
+                json.decodeFromString<AirportCatalogDto>(text)
+            }.getOrNull() ?: return null
+            return AirportCatalog(entries = dto.entries, fetchedAt = dto.fetchedAt)
+        }
+
+        /**
+         * 盘上那份。存的是整份 JSON 原文，与网络那一份同形，所以解出来就是同一个对象。
+         *
+         * 读不出来（第一次运行 / 文件被清 / 旧格式）就当没有——这一层是加速，不是来源。
+         */
+        private fun diskCached(): AirportCatalog? {
+            val bytes = runCatching { storage?.read() }.getOrNull() ?: return null
+            if (bytes.isEmpty()) return null
+            val text = runCatching { bytes.decodeToString() }.getOrNull() ?: return null
+            return parse(text)?.takeIf { it.entries.isNotEmpty() }
+        }
+
+        /** 落盘；失败吞掉——缓存写不进去不该影响这一次读取。 */
+        private suspend fun persist(catalog: AirportCatalog) {
+            val sink = storage ?: return
+            val text = runCatching {
+                json.encodeToString(AirportCatalogDto(fetchedAt = catalog.fetchedAt, entries = catalog.entries))
+            }.getOrNull() ?: return
+            runCatching { sink.write(text.encodeToByteArray()) }
+        }
+
+        /**
+         * 后台刷一次：已经有盘上那份在显示时调用。
+         *
+         * 单飞（[refreshing]）是有意的——列表页和详情页可能同时进来，没必要并发拉两遍同一份文件。
+         * 失败只写日志：屏幕上已经有一份可用的价目了，刷不动就是晚点再刷。
+         */
+        private fun refreshInBackground() {
+            if (refreshing) return
+            refreshing = true
+            scope.launch {
+                try {
+                    fetchOnline()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    // 后台刷新失败不出声：下一次进入页面会再试。
+                } finally {
+                    refreshing = false
+                }
+            }
+        }
+
+        /** 接上落盘。App 启动时调一次（见 `CantaAppDependencies`）；没接上时只剩内存与网络两层。 */
+        fun bind(storage: AppBlobStorage) {
+            this.storage = storage
         }
 
         /** [load] 读到的那份，放 [CACHE_TTL_MS]；失败不进缓存，下一次还试。 */
         private var cached: AirportCatalog? = null
         private var cachedAt: Long = 0L
         private const val CACHE_TTL_MS = 5 * 60_000L
+
+        /** 落盘那一处；null = 还没接上（测试、或还没到启动那一行）。 */
+        private var storage: AppBlobStorage? = null
+
+        /** 后台刷新用的作用域：与调用方的生命周期无关，页面切走也让它跑完（结果进缓存）。 */
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        /** 后台刷新是否正在跑（单飞）。 */
+        @Volatile
+        private var refreshing = false
 
         /** 目录一天才变一次，读一次就够；不值得为它开长连接，也不该卡住整页。 */
         private const val ONLINE_TIMEOUT_MS = 8_000L

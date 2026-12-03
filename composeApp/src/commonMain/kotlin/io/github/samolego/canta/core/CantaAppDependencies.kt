@@ -11,6 +11,7 @@ import io.github.samolego.canta.data.bloat.BundledBloatList
 import io.github.samolego.canta.data.bloat.DEFAULT_LEVEL_FIXES_COMMITS_URL
 import io.github.samolego.canta.data.bloat.DEFAULT_LEVEL_FIXES_URL
 import io.github.samolego.canta.data.cache.ScreenCache
+import io.github.samolego.canta.data.recommend.AirportCatalog
 import io.github.samolego.canta.data.community.AppNoteStore
 import io.github.samolego.canta.data.community.ChatMessageCache
 import io.github.samolego.canta.data.community.ChatMessageStore
@@ -129,6 +130,14 @@ object StoredData {
     /** 各页面快照落盘的那一份（见 [ScreenCache]）：冷启动时先画上次那一屏。 */
     const val SCREEN_CACHE = "screen_cache.json"
 
+    /**
+     * 机场价目目录的落盘那份（`site/airports/catalog.json` 的原文）。
+     *
+     * 与项目/推荐快照同一个思路：冷启动先把上一次的目录画出来，网络那一趟在后台补。
+     * 见 `AirportCatalog.load`：先磁盘、再图床/Pages，读到新的就覆盖它。
+     */
+    const val AIRPORT_CATALOG = "airport_catalog.json"
+
     /** 上次扫出来的包列表（见 [AppListSnapshotStore]）：冷启动先画它，不等整机扫描。 */
     const val APP_LIST = "app_list.json"
 
@@ -169,6 +178,8 @@ fun cantaAppDependencies(
     )
     // 各页面快照也落一份：不接这一步，冷启动时它们还是空的，进来又要等网络。
     ScreenCache.bind(storage(StoredData.SCREEN_CACHE))
+    // 机场价目目录同理：先用盘上那份把价目画出来，新的目录在后台换（见 AirportCatalog.load）。
+    AirportCatalog.bind(storage(StoredData.AIRPORT_CATALOG))
     val telemetry = Telemetry(
         client = client,
         platform = platformName,
