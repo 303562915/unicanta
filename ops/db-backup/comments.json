@@ -1320,6 +1320,30 @@
   "target": "com.android.updater"
  },
  {
+  "author": "hi",
+  "author_id": "18933",
+  "body": "ok",
+  "created_at": "2026-12-03T02:00:54.79684+00:00",
+  "device_model": "Redmi Note 12R",
+  "id": 1105,
+  "kind": "app",
+  "parent_id": 1100,
+  "system_name": "HyperOS 2.0.205",
+  "target": "com.xiaomi.gamecenter.sdk.service"
+ },
+ {
+  "author": "hi",
+  "author_id": "18933",
+  "body": "ok",
+  "created_at": "2026-12-03T02:02:20.266922+00:00",
+  "device_model": "Redmi Note 12R",
+  "id": 1106,
+  "kind": "app",
+  "parent_id": 1103,
+  "system_name": "HyperOS 2.0.205",
+  "target": "com.miui.analytics"
+ },
+ {
   "author": "#10161",
   "author_id": "10161",
   "body": "我删了",
