@@ -2061,7 +2061,7 @@ class PlanRepository(
         // 走到这里说明这次被拒了。后端的两种新拒绝是英文原文（限速、原样重复），
         // 直接显示会让人以为坏了；在这里换成人话，页面读 lastError 的那个位置不用改。
         lastError = when {
-            lastError.orEmpty().contains("too many writes for comment_add") ->
+            lastError.orEmpty().contains("comment limit") ->
                 "评价发得太快：一小时最多 10 条，歇一会儿再来"
             lastError.orEmpty().contains("duplicate comment") ->
                 "这句话已经在这个页面发过了，换一句再发"
