@@ -43,6 +43,13 @@ data class AppInfo(
      */
     val isDisabledByUser: Boolean
         get() = details.disabledByUser
+
+    /**
+     * 被 suspend 冻着（Android 7+ 的暂停位）。与 [isDisabled] 是两套状态：暂停的包在系统眼里仍然
+     * 「已启用」，所以 `AppInfo` 必须单独记一笔，列表和恢复方向都靠它。
+     */
+    val isSuspended: Boolean
+        get() = details.suspended
     /** Size of the base and split APKs in bytes, or null when unknown. */
     val apkSize: Long?
         get() = details.apkSize.takeIf { it > 0 }
@@ -83,4 +90,8 @@ data class AppInfo(
     /** A freeze or a thaw done here: both are the user's own doing, which is what the list reads. */
     fun withDisabled(disabled: Boolean): AppInfo =
         copy(details = details.copy(disabled = disabled, disabledByUser = disabled))
+
+    /** A suspend or resume done here: the paused flag only, the enabled state is untouched. */
+    fun withSuspended(suspended: Boolean): AppInfo =
+        copy(details = details.copy(suspended = suspended))
 }

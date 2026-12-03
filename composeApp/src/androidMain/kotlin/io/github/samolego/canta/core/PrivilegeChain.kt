@@ -290,7 +290,12 @@ class PrivilegeChain(
     override fun setDisabledApps(packageNames: List<String>, disabled: Boolean): Flow<OperationResult> =
         active.setDisabledApps(packageNames, disabled)
 
+    override fun setSuspendedApps(packageNames: List<String>, suspended: Boolean): Flow<OperationResult> =
+        active.setSuspendedApps(packageNames, suspended)
+
     override val supportsDisabling: Boolean get() = active.supportsDisabling
+
+    override val supportsSuspending: Boolean get() = active.supportsSuspending
 
     override val supportsTweakCommands: Boolean get() = active.supportsTweakCommands
 

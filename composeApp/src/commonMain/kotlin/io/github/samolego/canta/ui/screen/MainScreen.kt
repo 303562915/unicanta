@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.data.app.googleServiceApps
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.history.OperationKind
 import io.github.samolego.canta.data.history.OperationLogStore
@@ -61,6 +62,7 @@ import io.github.samolego.canta.ui.dialog.AppListPermissionDialog
 import io.github.samolego.canta.ui.dialog.DeviceChooserDialog
 import io.github.samolego.canta.ui.dialog.DisabledTabNoticeDialog
 import io.github.samolego.canta.ui.dialog.ExplainBadgesDialog
+import io.github.samolego.canta.ui.dialog.GoogleServicesDialog
 import io.github.samolego.canta.ui.dialog.RestoreSuspectsDialog
 import io.github.samolego.canta.ui.dialog.ShizukuRequirementDialog
 import io.github.samolego.canta.ui.dialog.UnsafeSelectionDialog
@@ -116,6 +118,8 @@ fun MainScreen(
     // 「已停用」那一页第一次切进去的说明弹窗：看过一次就不再弹。
     val disabledTabNoticeSeen by settingsViewModel.disabledTabNoticeSeen.collectAsStateWithLifecycle()
     var showDisabledTabNotice by rememberSaveable { mutableStateOf(false) }
+    // 「Google 服务」预设：菜单里点开，关掉靠对话框自己。
+    var showGoogleServices by remember { mutableStateOf(false) }
 
     // Pager state is hoisted to CantaNavigation so a page opened elsewhere knows the tab.
     val currentTab = AppsTab.entries[pagerState.currentPage]
@@ -168,6 +172,7 @@ fun MainScreen(
                 onToggleCapabilityBadges = {
                     settingsViewModel.saveShowCapabilityBadges(!showCapabilityBadges)
                 },
+                onOpenGoogleServices = { showGoogleServices = true },
             )
         },
         floatingActionButton = {
@@ -324,6 +329,28 @@ fun MainScreen(
     }
 
     MainDialogs(handler, platform, mainViewModel, history)
+
+    if (showGoogleServices) {
+        // 只列这台设备上真的装着的包：已卸载的包再 suspend 只会白写一条失败记录。
+        val presetPackages = remember { googleServiceApps.mapTo(HashSet()) { it.packageName } }
+        val present = remember(appListViewModel.apps) {
+            appListViewModel.apps.filter { !it.isUninstalled && it.packageName in presetPackages }
+        }
+        GoogleServicesDialog(
+            apps = present,
+            canSuspend = handler.supportsSuspending,
+            onFreeze = { packages ->
+                showGoogleServices = false
+                // 与列表上的「冻结」同一条鉴权与结果路径，不在这里绕开生物识别。
+                mainViewModel.applyGooglePreset(packages, suspendMode = true)
+            },
+            onDisable = { packages ->
+                showGoogleServices = false
+                mainViewModel.applyGooglePreset(packages, suspendMode = false)
+            },
+            onDismiss = { showGoogleServices = false },
+        )
+    }
 
     if (showDisabledTabNotice) {
         DisabledTabNoticeDialog(

@@ -201,7 +201,9 @@ fun AppTile(
                             icon = Icons.Default.DisabledByDefault,
                         )
                     }
-                    if (appInfo.isDisabled) {
+                    // 暂停（suspend）和停用从列表这侧看是同一件事：都停着、都能恢复，所以同一枚
+                    // 徽标；两者的差别（图标在不在桌面）由详情页和「Google 服务」对话框说清。
+                    if (appInfo.isDisabled || appInfo.isSuspended) {
                         DisabledBadge()
                     }
                     // 「本来没装」不再画：它原来只出现在「已卸载」这一格，而那一格现在就叫

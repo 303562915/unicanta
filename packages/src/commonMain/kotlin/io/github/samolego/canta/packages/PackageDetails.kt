@@ -61,6 +61,15 @@ data class PackageDetails(
      * the frozen list.
      */
     @ProtoNumber(12) val disabledByUser: Boolean = false,
+    /**
+     * Whether the platform currently keeps this package paused (Android 7+ `suspended`).
+     *
+     * Suspension is policy state, not component state: an app a person paused reads as enabled to
+     * `PackageManager` and its `ApplicationInfo` carries no flag for it, so the reader has to ask
+     * the package service. Separate from [disabled] on purpose — the two are different levers with
+     * different restore paths, and the frozen list shows both.
+     */
+    @ProtoNumber(13) val suspended: Boolean = false,
 )
 
 /** Same rule as `ApplicationInfo.canResetToFactory`, for packages read through the helper. */

@@ -148,6 +148,45 @@ class PackageOperations(
         }
     }
 
+    /**
+     * Which of [packageNames] the platform currently keeps paused (Android 7+ `suspended`).
+     *
+     * Suspension is policy state: a paused package still reads as enabled to `PackageManager` and
+     * carries no flag on `ApplicationInfo`, so the package service is the only place to ask. The
+     * call is hidden API and its signature moved once (the calling package was added in P), so both
+     * shapes are tried; anything that fails yields an empty set — an unreadable pause state must not
+     * turn into "nothing is paused".
+     */
+    fun suspendedAmong(packageNames: List<String>): Set<String> {
+        if (packageNames.isEmpty()) return emptySet()
+        return try {
+            allowHiddenApis()
+            val names = packageNames.toTypedArray()
+            val answer = IPackageManager::class.java.methods
+                .filter { it.name == "getPackagesSuspendedAsUser" }
+                .firstNotNullOfOrNull { method ->
+                    runCatching {
+                        val args: Array<Any?> = when (method.parameterTypes.size) {
+                            3 -> arrayOf<Any?>(names, context.packageName, services.userId)
+                            2 -> arrayOf<Any?>(names, services.userId)
+                            else -> return@runCatching null
+                        }
+                        // The signature moved once and so did the shape of the answer: older
+                        // builds hand back String[], P+ returns a List<String>.
+                        when (val raw = method.invoke(privilegedPackageManager, *args)) {
+                            is Array<*> -> raw.mapNotNull { it as? String }
+                            is Collection<*> -> raw.mapNotNull { it as? String }
+                            else -> null
+                        }
+                    }.getOrNull()
+                }
+            answer?.toSet().orEmpty()
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not read the paused packages: $e")
+            emptySet()
+        }
+    }
+
     /** Reinstalls [packageName] for the user, from the copy still on the device. */
     fun reinstall(packageName: String): OperationResult = reportingFailure(packageName) {
         Log.i(TAG, "Reinstalling '$packageName'")

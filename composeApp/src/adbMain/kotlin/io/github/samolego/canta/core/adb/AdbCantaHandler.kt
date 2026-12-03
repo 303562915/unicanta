@@ -121,6 +121,12 @@ abstract class AdbCantaHandler(private val transport: AdbTransport) : CantaHandl
 
     override val supportsDisabling: Boolean get() = isConnected
 
+    // Suspension is deliberately not offered on this route yet: the write (`pm suspend`) would
+    // work, but the helper reports no paused flag and there is no shell call that reads one back
+    // cheaply, so a frozen package would look untouched until the next reboot asked the package
+    // service. A route that cannot show what it did does not get the button; the Shizuku and
+    // Dhizuku routes, which can read it back, do.
+
     /** The device shell is already at hand, so the tools page's scripts can run there too. */
     override val supportsTweakCommands: Boolean get() = true
 

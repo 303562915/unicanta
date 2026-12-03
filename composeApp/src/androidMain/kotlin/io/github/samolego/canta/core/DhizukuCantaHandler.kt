@@ -93,7 +93,7 @@ class DhizukuCantaHandler(
         if (paused.isEmpty()) return apps
         LogUtils.i(TAG, "${paused.size} packages are paused through Dhizuku")
         return apps.map { app ->
-            if (!app.isDisabled && app.packageName in paused) app.withDisabled(true) else app
+            if (!app.isSuspended && app.packageName in paused) app.withSuspended(true) else app
         }
     }
 
@@ -138,6 +138,27 @@ class DhizukuCantaHandler(
     }.flowOn(Dispatchers.IO)
 
     override val supportsDisabling: Boolean get() = true
+
+    /**
+     * The owner route's own lever: `setPackagesSuspended`, which is what [setDisabledApps] already
+     * uses because a device owner cannot disable a package. Exposed separately so the suspend path
+     * can be asked for by name rather than inferred.
+     */
+    override fun setSuspendedApps(packageNames: List<String>, suspended: Boolean): Flow<OperationResult> = flow {
+        packageNames.forEach { packageName ->
+            val ok = DhizukuPrivilege.setSuspended(packageName, suspended)
+            emit(
+                OperationResult(
+                    packageName = packageName,
+                    success = ok,
+                    status = if (ok) PackageInstaller.STATUS_SUCCESS else OperationResult.STATUS_NEGATIVE_RESPONSE,
+                    message = if (ok) "" else SUSPEND_REFUSED,
+                )
+            )
+        }
+    }.flowOn(Dispatchers.IO)
+
+    override val supportsSuspending: Boolean get() = true
 
     /** The tools page needs a shell; a device owner is not one. The page hides itself on this flag. */
     override val supportsTweakCommands: Boolean get() = false

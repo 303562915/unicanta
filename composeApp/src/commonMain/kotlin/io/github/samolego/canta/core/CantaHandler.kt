@@ -263,6 +263,23 @@ interface CantaHandler {
     fun setDisabledApps(packageNames: List<String>, disabled: Boolean): Flow<OperationResult> =
         emptyFlow()
 
+    /**
+     * Pauses ([suspended] = true) or resumes ([suspended] = false) apps for the user, one result
+     * per package.
+     *
+     * Suspension is the softer way to stop an app: Android keeps it installed and enabled, the
+     * launcher still shows its icon (greyed out), but it cannot be opened, its notifications are
+     * hidden and its activities are stopped. Everything it had — login, data, permissions — is
+     * untouched, which is what makes it the right answer for a Google app the user simply does not
+     * run. Where the platform has no such lever, [supportsSuspending] is false and callers fall
+     * back to [setDisabledApps].
+     */
+    fun setSuspendedApps(packageNames: List<String>, suspended: Boolean): Flow<OperationResult> =
+        emptyFlow()
+
+    /** Whether this device can suspend and unsuspend packages (Android 7+). */
+    val supportsSuspending: Boolean get() = false
+
     /** Whether this device can freeze and unfreeze packages; false where only removal exists. */
     val supportsDisabling: Boolean get() = false
 

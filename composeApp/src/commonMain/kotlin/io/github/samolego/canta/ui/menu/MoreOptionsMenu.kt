@@ -13,6 +13,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.badge_info
+import io.github.samolego.canta.generated.resources.google_services
 import io.github.samolego.canta.generated.resources.logs
 import io.github.samolego.canta.ui.navigation.Screen
 
@@ -35,6 +36,8 @@ fun MoreOptionsMenu(
         /** 「可卸 / 可停」那两枚标记现在开着没有：开着的菜单项右边打勾。 */
         capabilityBadgesOn: Boolean = false,
         onToggleCapabilityBadges: () -> Unit = {},
+        /** 「Google 服务」预设：一页里把那一组包冻掉或停掉。 */
+        onOpenGoogleServices: () -> Unit = {},
 ) {
 
     DropdownMenu(
@@ -64,6 +67,15 @@ fun MoreOptionsMenu(
                 onClick = {
                     onToggleCapabilityBadges()
                     onDismiss()
+                }
+        )
+
+        // 「Google 服务」预设：和上面那枚标记一样，管的是设备上的包，不是本页的显示。
+        DropdownMenuItem(
+                text = { Text(stringResource(Res.string.google_services)) },
+                onClick = {
+                    onDismiss()
+                    onOpenGoogleServices()
                 }
         )
 

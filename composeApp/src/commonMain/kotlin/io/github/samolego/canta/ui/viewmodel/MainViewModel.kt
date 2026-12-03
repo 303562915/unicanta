@@ -456,6 +456,48 @@ class MainViewModel(
         }
     }
 
+    /**
+     * 「Google 服务」预设的入口：和列表上「冻结 / 停用」走同一条鉴权路径，只是包是一整组。
+     *
+     * @param suspendMode true 走平台暂停位（解冻能单独恢复），false 走停用（图标从桌面消失）。
+     */
+    fun applyGooglePreset(packages: List<String>, suspendMode: Boolean) {
+        if (packages.isEmpty()) return
+        viewModelScope.launch {
+            if (settings.authEnabledFlow.first()) {
+                platform.requireBiometric(
+                    title = getString(Res.string.auth_required),
+                    subtitle = getString(Res.string.auth_required_description),
+                ) { viewModelScope.launch { runGooglePreset(packages, suspendMode) } }
+            } else {
+                runGooglePreset(packages, suspendMode)
+            }
+        }
+    }
+
+    private suspend fun runGooglePreset(packages: List<String>, suspendMode: Boolean) {
+        val count = if (suspendMode) {
+            appList.applySuspended(packages, suspended = true)
+        } else {
+            appList.applyPackages(packages, OperationKind.DISABLE)
+        }
+        // 记录里两类都记成「停用」：从用户这一侧看都是"停掉了"，撤回复用的也是同一条路。
+        val kind = OperationKind.DISABLE
+        if (count > 0) {
+            if (!settings.hideSuccessDialogFlow.first()) {
+                dialog = MainDialog.Success(count = count, kind = kind)
+            }
+            return
+        }
+        val failures = appList.lastFailures.value
+        if (failures.isEmpty()) return
+        dialog = MainDialog.Failure(
+            attempts = failures.size,
+            reasons = failures.map { it.reason.ifEmpty { it.message } to it.advice }.distinct(),
+            kind = kind,
+        )
+    }
+
     private suspend fun authenticateAndApply(
         type: AppsType,
         packages: List<String>,

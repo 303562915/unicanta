@@ -46,7 +46,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
@@ -540,12 +542,18 @@ class AppListViewModel(
     /**
      * Runs one batch of [kind] over [packageNames] without touching the selection: the rescue
      * prompt reinstalls a whole batch this way, and the records tab reverses one operation.
+     *
+     * @param suspendMode for [OperationKind.DISABLE] / [OperationKind.ENABLE] only: use the
+     *   platform's own pause lever instead of disabling the package. The record still says
+     *   disable/enable — from the user's side the two are the same "stopped it" — and undoing a
+     *   pause is an enable, which the handler maps to `unsuspend` in this mode.
      * Returns how many succeeded.
      */
     suspend fun applyPackages(
         packageNames: List<String>,
         kind: OperationKind,
         resetToFactory: Boolean = false,
+        suspendMode: Boolean = false,
     ): Int {
         if (packageNames.isEmpty()) return 0
         _lastFailures.value = emptyList()
@@ -571,8 +579,29 @@ class AppListViewModel(
         val results = when (kind) {
             OperationKind.UNINSTALL -> cantaHandler.uninstallApps(targets, resetToFactory)
             OperationKind.REINSTALL -> cantaHandler.reinstallApps(targets)
-            OperationKind.DISABLE -> cantaHandler.setDisabledApps(targets, disabled = true)
-            OperationKind.ENABLE -> cantaHandler.setDisabledApps(targets, disabled = false)
+            OperationKind.DISABLE -> if (suspendMode) {
+                cantaHandler.setSuspendedApps(targets, suspended = true)
+            } else {
+                cantaHandler.setDisabledApps(targets, disabled = true)
+            }
+            OperationKind.ENABLE -> if (suspendMode) {
+                cantaHandler.setSuspendedApps(targets, suspended = false)
+            } else {
+                flow {
+                    // `pm enable` only flips the enabled bit; it leaves a paused package paused.
+                    // Clear that first, and let a package whose unpause was refused keep its real
+                    // answer instead of reporting a success the user cannot see.
+                    val stuck = mutableSetOf<String>()
+                    cantaHandler.setSuspendedApps(targets, suspended = false).collect { result ->
+                        if (!result.success) {
+                            stuck += result.packageName
+                            emit(result)
+                        }
+                    }
+                    val rest = targets.filterNot { it in stuck }
+                    if (rest.isNotEmpty()) emitAll(cantaHandler.setDisabledApps(rest, disabled = false))
+                }
+            }
         }
         val succeededApps = mutableListOf<AppInfo>()
         val failed = mutableListOf<OperationRecord>()
@@ -605,8 +634,16 @@ class AppListViewModel(
                 when (kind) {
                     OperationKind.UNINSTALL -> setUninstalled(result.packageName, true)
                     OperationKind.REINSTALL -> setUninstalled(result.packageName, false)
-                    OperationKind.DISABLE -> setDisabled(result.packageName, true)
-                    OperationKind.ENABLE -> setDisabled(result.packageName, false)
+                    OperationKind.DISABLE -> if (suspendMode) {
+                        setSuspended(result.packageName, true)
+                    } else {
+                        setDisabled(result.packageName, true)
+                    }
+                    OperationKind.ENABLE -> if (suspendMode) {
+                        setSuspended(result.packageName, false)
+                    } else {
+                        setDisabled(result.packageName, false)
+                    }
                 }
                 selectedApps.remove(result.packageName)
             } else {
@@ -847,11 +884,31 @@ class AppListViewModel(
         if (current.isUninstalled != uninstalled) _apps[index] = current.withUninstalled(uninstalled)
     }
 
+    /**
+     * Pauses or resumes [packageNames] through the platform's own suspend lever; the record is
+     * written as disable/enable so the records tab and the one-tap undo keep working without a
+     * fourth kind. Returns how many succeeded.
+     */
+    suspend fun applySuspended(packageNames: List<String>, suspended: Boolean): Int =
+        applyPackages(
+            packageNames = packageNames,
+            kind = if (suspended) OperationKind.DISABLE else OperationKind.ENABLE,
+            suspendMode = true,
+        )
+
     /** Marks one app as frozen or back, leaving the others alone. */
     private fun setDisabled(packageName: String, disabled: Boolean) {
         val index = _apps.indexOfFirst { it.packageName == packageName }
         if (index < 0) return
         val current = _apps[index]
         if (current.isDisabled != disabled) _apps[index] = current.withDisabled(disabled)
+    }
+
+    /** Marks one app as paused or resumed, leaving the others alone; the enabled state stays. */
+    private fun setSuspended(packageName: String, suspended: Boolean) {
+        val index = _apps.indexOfFirst { it.packageName == packageName }
+        if (index < 0) return
+        val current = _apps[index]
+        if (current.isSuspended != suspended) _apps[index] = current.withSuspended(suspended)
     }
 }

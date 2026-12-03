@@ -132,8 +132,12 @@ fun RecordsScreen(
     // operation on the same package is what decides, and the log does not say which came last.
     val gone = remember(apps) { apps.filter { it.isUninstalled }.map { it.packageName }.toSet() }
     // The same for a freeze: an app thawed by hand after the batch is not part of the undo any
-    // more, so the banner counts what is still frozen instead of what the batch froze.
-    val frozen = remember(apps) { apps.filter { it.isDisabled }.map { it.packageName }.toSet() }
+    // more, so the banner counts what is still frozen instead of what the batch froze. A paused
+    // (suspend) app counts too: undoing it is unsuspending, and the batch record cannot tell the
+    // two levers apart.
+    val frozen = remember(apps) {
+        apps.filter { it.isDisabled || it.isSuspended }.map { it.packageName }.toSet()
+    }
     val rollback = remember(records, gone, frozen) {
         records.rollbackCandidate(currentlyUninstalled = { it in gone }, currentlyDisabled = { it in frozen })
     }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -93,7 +94,7 @@ class AndroidCantaHandler(
      */
     private fun batchResults(
         packageNames: List<String>,
-        operation: (String) -> OperationResult,
+        operation: suspend (String) -> OperationResult,
     ): Flow<OperationResult> = flow {
         packageNames.forEach { name ->
             emit(
@@ -218,7 +219,16 @@ class AndroidCantaHandler(
             .map { info -> async { readSafely(info) { info.toPackageDetails(packageManager) to info.applicationInfo } } }
             .awaitAll()
             .filterNotNull()
-        packages.map { (details, _) -> AppInfo(details) }
+        // Suspend is policy state, not component state: it never shows up on ApplicationInfo, so
+        // the package service is asked once for the whole list — only when the runtime can answer.
+        val paused = if (isAuthorized) {
+            operations.suspendedAmong(packages.map { it.first.packageName })
+        } else {
+            emptySet()
+        }
+        packages.map { (details, _) ->
+            AppInfo(if (details.packageName in paused) details.copy(suspended = true) else details)
+        }
     }
 
     /**
@@ -256,6 +266,28 @@ class AndroidCantaHandler(
         batchResults(packageNames) { operations.setDisabled(it, disabled) }
 
     override val supportsDisabling: Boolean get() = true
+
+    /**
+     * Suspension goes through the shell this runtime already provides: `pm suspend` is the same
+     * lever the settings page would pull, and it needs no reflection into a hidden signature that
+     * moved once.
+     */
+    override fun setSuspendedApps(packageNames: List<String>, suspended: Boolean): Flow<OperationResult> =
+        batchResults(packageNames) { suspendOne(it, suspended) }
+
+    private suspend fun suspendOne(packageName: String, suspended: Boolean): OperationResult {
+        val action = if (suspended) "suspend" else "unsuspend"
+        val run = shell.run("pm $action --user ${ShizukuServices.userId} '$packageName'")
+        return OperationResult(
+            packageName = packageName,
+            success = run.ok,
+            status = if (run.ok) PackageInstaller.STATUS_SUCCESS else OperationResult.STATUS_NEGATIVE_RESPONSE,
+            message = if (run.ok) "" else run.output.ifBlank { "pm $action refused" },
+        )
+    }
+
+    override val supportsSuspending: Boolean
+        get() = isAuthorized && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
 
     /** The tools page's scripts need a shell; Shizuku's user service is the only one Canta has. */
     private val shell by lazy { ShizukuShell.shared(context) }
