@@ -130,7 +130,7 @@ internal fun AirportRankTab(
             loading = false
             return@LaunchedEffect
         }
-        if (state.loadedKey == reloadKey) return@LaunchedEffect
+        if (state.loadedKey == reloadKey && airports.isNotEmpty()) return@LaunchedEffect
         if (airports.isEmpty()) loading = true
         val fresh = repo.airports(who)
         if (fresh != null) {
