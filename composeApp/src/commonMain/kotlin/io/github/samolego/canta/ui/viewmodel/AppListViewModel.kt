@@ -42,6 +42,7 @@ import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -74,6 +75,18 @@ class AppListViewModel(
         private const val ICON_APPLY_BATCH = 20
         /** ...or after this long, whichever comes first. */
         private const val ICON_APPLY_INTERVAL_MS = 100L
+
+        /**
+         * 徽标每批贴多少条。
+         *
+         * 一次把几百个包的徽标全写进 `_apps`，Compose 会在**同一帧**里把整张列表重组一遍：
+         * 那一下就是"打开软件卡一下"。分批发，每帧最多动这么多行，滚动和动画都不被打断，
+         * 用户看到的是徽标慢慢补齐，不是整屏跳一下。
+         */
+        private const val BADGE_APPLY_BATCH = 60
+
+        /** 两批之间让出一帧（16 ms ≈ 60 Hz 一帧），让上一批先画出来。 */
+        private const val BADGE_APPLY_INTERVAL_MS = 16L
         private const val UAD_CREDIT =
             "Universal Debloater Alliance (https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation)"
     }
@@ -369,11 +382,12 @@ class AppListViewModel(
             badgesWarmUp?.join()
             val localBadges = warmedBadges?.takeIf { it.isNotEmpty() }
                 ?: withContext(Dispatchers.Default) { bloatRepository.local() }
-            applyBloatData(localBadges)
             badgesFromLocal = localBadges.isNotEmpty()
             // 本地真的一条徽标都没有（缓存与随包名单都读不出来）才值得挂"正在加载特殊标志"：
-            // 本地有就别转那根条——它只会让人以为打开软件要等，而屏幕上的徽标早就齐了。
+            // 本地有就别转那根条——它只会让人以为打开软件要等，而屏幕上的徽标正在悄悄补齐。
             if (!badgesFromLocal) isLoadingBadges = true
+            // 分批贴上去（见 [applyBloatData]）：一次写几百条会让整屏列表在同一帧重组，那一下就是卡顿。
+            applyBloatData(localBadges)
             LogUtils.i(TAG, "Loaded ${localBadges.size} local badges in ${currentTimeMillis() - badgesStart}ms")
             // 有没有新东西交给后台问（一天最多一次）：有变化才替换列表上的徽标。
             refreshStarted = true
@@ -448,12 +462,32 @@ class AppListViewModel(
         viewModelScope.launch { tracker.resolveSurvivors(loaded) }
     }
 
+    /**
+     * 把徽标贴到列表上：**分批、每批之间让出一帧**，不一次性改写整张表。
+     *
+     * 分批不是为了省内存（那份表本来就在手上），是为了省**帧**：`_apps` 是快照列表，
+     * 一次写几百条会让 Compose 在同一帧重组整屏列表，看起来就是打开软件时卡一下。
+     * 分批发之后每帧最多动 [BADGE_APPLY_BATCH] 行，用户只觉得徽标"自己长出来"，
+     * 不会看到界面顿一下，也不需要任何加载提示。
+     *
+     * 中途 `_apps` 被重新扫描顶掉时（重载 / 下拉刷新）直接收工：那一轮的徽标由后面那次
+     * 调用负责，接着往新表上写只会写到错位的行。
+     */
     private suspend fun applyBloatData(bloat: Map<String, BloatData>) {
         val cantaBloat = BloatData(description = getString(Res.string.canta_description, UAD_CREDIT), badgeInfo = null)
-        for (index in _apps.indices) {
+        // 先定住这一轮要处理的范围：循环里会挂起，期间 `_apps` 可能被整体换掉。
+        val size = _apps.size
+        var pending = 0
+        for (index in 0 until size) {
+            if (index >= _apps.size) break
             val app = _apps[index]
             val bloatData = if (app.packageName == CANTA_PACKAGE_NAME) cantaBloat else bloat[app.packageName]
-            if (bloatData != null && bloatData != app.bloatData) _apps[index] = app.copy(bloatData = bloatData)
+            if (bloatData == null || bloatData == app.bloatData) continue
+            _apps[index] = app.copy(bloatData = bloatData)
+            if (++pending >= BADGE_APPLY_BATCH) {
+                pending = 0
+                delay(BADGE_APPLY_INTERVAL_MS)
+            }
         }
     }
 
