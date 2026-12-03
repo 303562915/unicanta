@@ -68,6 +68,9 @@ class AppListViewModelTest {
         } finally {
             // 即使断言失败也要收：否则一个红用例会把后面几十个用例一起带红。
             viewModels.clear()
+            // 取消是异步的：不把这批任务推完，@AfterTest 的 resetMain() 一执行，
+            // 它们就落到已经关掉的测试调度器上（UnsupportedOperationException）。
+            testScheduler.advanceUntilIdle()
         }
     }
 

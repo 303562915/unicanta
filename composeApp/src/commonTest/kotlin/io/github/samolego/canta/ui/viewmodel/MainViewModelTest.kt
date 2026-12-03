@@ -92,6 +92,9 @@ class MainViewModelTest {
             // 收尾把 ViewModel 关掉：留着 `viewModelScope` 的协程会让收尾后的测试调度器报
             // `UnsupportedOperationException at TestCoroutineDispatchers`（见 AppListViewModelTest 同一段注释）。
             viewModels.clear()
+            // 取消是异步的：不把这批任务推完，@AfterTest 的 resetMain() 一执行，
+            // 它们就落到已经关掉的测试调度器上（UnsupportedOperationException）。
+            testScheduler.advanceUntilIdle()
         }
     }
 
