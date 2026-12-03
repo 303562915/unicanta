@@ -14255,8 +14255,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 115,
-    "updated_at": "2026-12-03T07:39:36.782225+00:00",
+    "uninstalls": 120,
+    "updated_at": "2026-12-03T08:50:38.354375+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -17974,8 +17974,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-03T02:32:10.181784+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-03T08:50:38.354375+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -26929,8 +26929,8 @@
    {
     "pkg": "com.miui.guardprovider",
     "small_batch": false,
-    "uninstalls": 277,
-    "updated_at": "2026-12-03T08:24:12.922513+00:00",
+    "uninstalls": 278,
+    "updated_at": "2026-12-03T08:50:56.517966+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26986,7 +26986,7 @@
     "pkg": "com.miui.misightservice",
     "small_batch": true,
     "uninstalls": 691,
-    "updated_at": "2026-12-03T08:46:07.012475+00:00",
+    "updated_at": "2026-12-03T08:50:16.591043+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27655,6 +27655,13 @@
     "verdict": "UNCLEAR"
    },
    {
+    "pkg": "com.qualcomm.qti.smq",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T08:53:47.563587+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.qualcomm.qti.trustedui",
     "small_batch": true,
     "uninstalls": 6,
@@ -28168,8 +28175,8 @@
    {
     "pkg": "com.xiaomi.touchservice",
     "small_batch": false,
-    "uninstalls": 229,
-    "updated_at": "2026-12-03T07:37:46.524678+00:00",
+    "uninstalls": 230,
+    "updated_at": "2026-12-03T08:50:40.391565+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35318,8 +35325,8 @@
    {
     "pkg": "com.miui.guardprovider",
     "small_batch": false,
-    "uninstalls": 216,
-    "updated_at": "2026-12-03T08:24:12.922513+00:00",
+    "uninstalls": 217,
+    "updated_at": "2026-12-03T08:50:56.517966+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35361,7 +35368,7 @@
     "pkg": "com.miui.misightservice",
     "small_batch": false,
     "uninstalls": 506,
-    "updated_at": "2026-12-03T08:46:07.012475+00:00",
+    "updated_at": "2026-12-03T08:50:16.591043+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35813,6 +35820,13 @@
     "verdict": "BREAKS"
    },
    {
+    "pkg": "com.qualcomm.qti.smq",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T08:53:47.563587+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.qualcomm.qti.trustedui",
     "small_batch": false,
     "uninstalls": 3,
@@ -36249,8 +36263,8 @@
    {
     "pkg": "com.xiaomi.touchservice",
     "small_batch": false,
-    "uninstalls": 165,
-    "updated_at": "2026-12-03T07:37:46.524678+00:00",
+    "uninstalls": 166,
+    "updated_at": "2026-12-03T08:50:40.391565+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -66486,8 +66500,8 @@
    {
     "pkg": "com.android.vending",
     "small_batch": true,
-    "uninstalls": 10,
-    "updated_at": "2026-12-03T08:48:15.601387+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-12-03T08:49:20.81569+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -67374,10 +67388,10 @@
    },
    {
     "pkg": "com.google.android.gms",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-27T01:33:38.260506+00:00",
-    "verdict": "INSUFFICIENT"
+    "small_batch": true,
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T08:49:20.81569+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.google.android.gms.location.history",
@@ -76397,8 +76411,8 @@
    {
     "pkg": "com.android.vending",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-03T08:48:15.601387+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T08:49:20.81569+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -76743,6 +76757,13 @@
     "uninstalls": 2,
     "updated_at": "2026-11-29T09:09:52.406094+00:00",
     "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.google.android.gms",
+    "small_batch": true,
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T08:49:20.81569+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.google.android.gms.location.history",
