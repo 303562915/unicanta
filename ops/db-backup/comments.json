@@ -1800,6 +1800,18 @@
   "target": "118"
  },
  {
+  "author": "8964",
+  "author_id": "18860",
+  "body": "miui12.5.8 我禁用或者删了，apk应用就安装失败，又要恢复回来安装应用才正常[泪奔]。澎湃不清楚，得自测才知道",
+  "created_at": "2026-12-03T19:17:15.46617+00:00",
+  "device_model": "Redmi Note 9",
+  "id": 1164,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MIUI 125",
+  "target": "com.miui.greenguard"
+ },
+ {
   "author": "我是你爹",
   "author_id": "10362",
   "body": "[安排]",
