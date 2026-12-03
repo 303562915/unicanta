@@ -805,4 +805,8 @@
     <string name="theme_nav_opacity">底栏不透明度</string>
     <string name="theme_nav_opacity_auto">跟随液态玻璃</string>
     <string name="theme_nav_opacity_hint">只改底栏本身，覆盖液态玻璃那三档的固定值；选中的那一块仍然是实色。</string>
+    <string name="tab_airport">机场</string>
+    <string name="tab_posts">帖子</string>
+    <string name="tab_messages">消息</string>
+    <string name="tab_mine">我的</string>
 </resources>

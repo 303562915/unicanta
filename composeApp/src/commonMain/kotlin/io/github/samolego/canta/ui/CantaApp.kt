@@ -91,7 +91,11 @@ import io.github.samolego.canta.generated.resources.privilege_root_refused
 import io.github.samolego.canta.generated.resources.privilege_root_opened
 import io.github.samolego.canta.generated.resources.about_auto_install_paused
 import io.github.samolego.canta.generated.resources.settings
+import io.github.samolego.canta.generated.resources.tab_airport
 import io.github.samolego.canta.generated.resources.tab_apps
+import io.github.samolego.canta.generated.resources.tab_messages
+import io.github.samolego.canta.generated.resources.tab_mine
+import io.github.samolego.canta.generated.resources.tab_posts
 import io.github.samolego.canta.generated.resources.tab_recommend
 import io.github.samolego.canta.generated.resources.tab_rules
 import io.github.samolego.canta.generated.resources.tab_tweaks
@@ -3066,7 +3070,7 @@ private fun bottomBarItems(
             BottomBarItem(
                 BarKey.AIRPORT,
                 FlGlyphs.connections,
-                "机场",
+                stringResource(Res.string.tab_airport),
                 route == Screen.Airports.route,
             ),
         )
@@ -3081,7 +3085,7 @@ private fun bottomBarItems(
             BottomBarItem(
                 BarKey.POSTS,
                 FlGlyphs.resources,
-                "帖子",
+                stringResource(Res.string.tab_posts),
                 route == Screen.Posts.route,
             ),
         )
@@ -3090,9 +3094,8 @@ private fun bottomBarItems(
         BottomBarItem(
             BarKey.MESSAGES,
             FlGlyphs.requests,
-            // A literal rather than a resource key: the page's own labels are Chinese too, and
-            // adding a key here would have to be mirrored into every language folder.
-            "消息",
+            // 底栏每一格都走资源：原来这几格写死中文，英文/其它语言下也照样是汉字。
+            stringResource(Res.string.tab_messages),
             route == Screen.Messages.route,
             // The same number the top bar's bell wears: what arrived while this page was not the
             // one being looked at. On the page itself it is read, so it drops to nothing.
@@ -3105,7 +3108,7 @@ private fun bottomBarItems(
             FlGlyphs.settings,
             // 这一格是「我的」：身份、我上传过的方案、以及进设置那一行。设置页本身**不**占底栏，
             // 从「我的」里进——用户要的是"别在右上角菜单里翻设置"，不是"设置顶掉我的"。
-            "我的",
+            stringResource(Res.string.tab_mine),
             route == Screen.Mine.route,
             dot = showUpdateDot,
         ),

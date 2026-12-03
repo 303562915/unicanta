@@ -870,4 +870,8 @@
     <string name="theme_nav_opacity">Bar opacity</string>
     <string name="theme_nav_opacity_auto">Follow liquid glass</string>
     <string name="theme_nav_opacity_hint">Overrides the three glass levels for the bar only; the selected block stays solid.</string>
+    <string name="tab_airport">Airport</string>
+    <string name="tab_posts">Posts</string>
+    <string name="tab_messages">Messages</string>
+    <string name="tab_mine">Mine</string>
 </resources>

@@ -140,4 +140,8 @@
     <string name="device_no_longer_available">El dispositivo seleccionado ya no está disponible. Vuelve a elegirlo.</string>
     <string name="device_busy">El dispositivo ya está siendo usado por otro programa o pestaña del navegador. Cierra cualquier cosa que lo esté utilizando, desconecta el dispositivo y vuelve a conectarlo, y después vuelve a elegirlo.</string>
     <string name="device_busy_linux">El dispositivo está ocupado: otro programa en este ordenador lo ha reclamado. En Linux esto suele ser ModemManager, un servidor adb o un monitor de transferencia de archivos (MTP). Detén esos procesos (por ejemplo, sudo systemctl stop ModemManager), desconecta el teléfono y vuelve a conectarlo, y después vuelve a elegirlo.</string>
+    <string name="tab_airport">Aeropuerto</string>
+    <string name="tab_posts">Publicaciones</string>
+    <string name="tab_messages">Mensajes</string>
+    <string name="tab_mine">Mío</string>
 </resources>

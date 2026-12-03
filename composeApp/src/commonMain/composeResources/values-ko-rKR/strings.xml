@@ -136,4 +136,8 @@
     <string name="device_no_longer_available">선택한 장치를 더 이상 사용할 수 없습니다. 다시 선택해 주십시오.</string>
     <string name="device_busy">해당 장치는 이미 다른 프로그램이나 브라우저 탭에서 사용 중입니다. 장치를 사용 중인 다른 항목을 모두 닫고, 장치를 분리했다가 다시 연결한 다음 다시 선택해 주세요.</string>
     <string name="device_busy_linux">해당 장치가 사용 중입니다. 이 컴퓨터의 다른 프로그램이 이미 장치를 점유하고 있습니다. Linux의 경우, 주로 ModemManager, adb 서버 또는 파일 전송(MTP) 모니터가 원인일 수 있습니다. 해당 프로세스를 중지하고(예: sudo systemctl stop ModemManager), 휴대폰을 분리했다가 다시 연결한 다음 장치를 다시 선택하십시오.</string>
+    <string name="tab_airport">공항</string>
+    <string name="tab_posts">게시물</string>
+    <string name="tab_messages">메시지</string>
+    <string name="tab_mine">내 정보</string>
 </resources>

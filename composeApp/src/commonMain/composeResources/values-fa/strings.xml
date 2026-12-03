@@ -95,4 +95,8 @@
     <item quantity="one">You have successfully reinstalled %1$d app!</item>
     <item quantity="other">You have successfully reinstalled %1$d apps!</item>
 </plurals>
+    <string name="tab_airport">فرودگاه</string>
+    <string name="tab_posts">پست‌ها</string>
+    <string name="tab_messages">پیام‌ها</string>
+    <string name="tab_mine">من</string>
 </resources>

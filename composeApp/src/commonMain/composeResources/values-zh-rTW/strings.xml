@@ -799,4 +799,8 @@
     <string name="common_cancel">取消</string>
     <string name="common_confirm">確定</string>
     <string name="common_reset">重設</string>
+    <string name="tab_airport">機場</string>
+    <string name="tab_posts">貼文</string>
+    <string name="tab_messages">訊息</string>
+    <string name="tab_mine">我的</string>
 </resources>
