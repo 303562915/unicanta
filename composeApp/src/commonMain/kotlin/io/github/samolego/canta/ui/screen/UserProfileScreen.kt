@@ -646,6 +646,10 @@ fun UserProfileScreen(
                                         createdAt = comment.createdAt,
                                         replies = comment.replies,
                                         likes = comment.likes,
+                                        // 一整栏都是同一个人：每行再画一遍头像只是噪音。
+                                        showAvatar = false,
+                                        // 和方案卡同一层外边距，卡片之间留一条缝。
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                         onOpen = { openComment(comment) },
                                         // 别人的评论没有删除权：这一行的红桶不出现。
                                         onDelete = null,

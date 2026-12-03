@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -47,7 +48,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -1544,6 +1544,13 @@ private fun ReplyChip(name: String, onCancel: () -> Unit) {
  *
  * [onDelete] 为 null 时这一行只读：别人的主页上列的是**他的**评论，删不掉也不该有个红色小桶。
  * 那一栏和「我的评论」共用这一张行，靠这一个可空参数区分，不再复制一份。
+ *
+ * 版式是**卡片**：上面一行是「在哪儿的 chip + 时间（+ 删除）」，中间正文，下面一行是赞/回复
+ * 与一个右箭头。以前是通栏的表格行 + 发丝线，读起来像一张表；主页那一栏和方案卡并排，表格行
+ * 夹在卡片中间很扎眼，所以统一成同一层的圆角卡片，外边距由调用方给（[modifier]）。
+ *
+ * [showAvatar] 在主页那一栏关掉：一整栏都是同一个人，每行再画一遍头像只是噪音。我的评论页
+ * 保留，因为那里头像能认出「这是我自己」。
  */
 @Composable
 fun MyCommentRow(
@@ -1561,39 +1568,56 @@ fun MyCommentRow(
      * 空串就落回首字圆（没见过头像的时候）。
      */
     owner: String = "",
+    /** 外边距由调用方给：卡片自己不假设列表两侧留多少。 */
+    modifier: Modifier = Modifier,
+    /** 画不画头像；主页那一栏是同一个人，传 false。 */
+    showAvatar: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
             .background(colors.surface)
             // One gesture detector for both: a separate detectTapGestures(onLongPress) swallows
             // the tap it sits next to, which is why the row never opened its page.
             .combinedClickable(onClick = onOpen, onLongClick = onDelete)
-            // 通栏一行 + 发丝线，不做卡片：这一页和互动消息那张表是同一种行。
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PersonAvatar(
-                name = author,
-                owner = owner,
-                size = 22.dp,
-                background = avatarColorOf(author),
-                letterColor = Color.White,
-            )
-            Spacer(Modifier.width(7.dp))
-            Text(
-                text = targetLabel,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+            if (showAvatar) {
+                PersonAvatar(
+                    name = author,
+                    owner = owner,
+                    size = 20.dp,
+                    background = avatarColorOf(author),
+                    letterColor = Color.White,
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            // 「方案 · 标题」做成浅色 chip：一眼分清这条评论写在哪，又不跟正文抢注意力。
+            Box(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(colors.primary.copy(alpha = 0.10f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = targetLabel,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = shortStamp(createdAt),
                 fontSize = 9.sp,
                 color = colors.outline,
+                maxLines = 1,
             )
             if (onDelete != null) {
                 Spacer(Modifier.width(6.dp))
@@ -1601,37 +1625,40 @@ fun MyCommentRow(
                     imageVector = Icons.Default.Delete,
                     contentDescription = "删除这条评论",
                     modifier = Modifier
-                        .size(16.dp)
+                        .size(18.dp)
                         .clip(RoundedCornerShape(50))
                         .clickable(onClick = onDelete),
                     tint = colors.error,
                 )
             }
         }
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(7.dp))
         // The same renderer the thread uses: a comment full of stickers has to look the same on the
         // page that lists what this install wrote as it does under the plan.
-        EmotionText(body = body, fontSize = 12, lineHeight = 16, maxLines = 3, color = colors.onSurface)
-        // The two numbers a comment of one's own collects, said the way the thread says them: how
-        // many hearts and how many answers. A heart on this row is the same event the inbox
-        // reports, so the tally is drawn here too — otherwise "3 人赞了" would arrive without the
-        // row it is about ever showing the 3.
-        if (replies > 0 || likes > 0) {
-            Spacer(Modifier.height(3.dp))
+        EmotionText(body = body, fontSize = 13, lineHeight = 19, maxLines = 4, color = colors.onSurface)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // The two numbers a comment collects, said the way the thread says them. A heart on
+            // this row is the same event the inbox reports, so the tally is drawn here too —
+            // otherwise "3 人赞了" would arrive without the row it is about ever showing the 3.
             Text(
                 text = buildList {
                     if (likes > 0) add("$likes 赞")
                     if (replies > 0) add("$replies 条回复")
+                    if (isEmpty()) add("查看详情")
                 }.joinToString(" · "),
-                fontSize = 9.sp,
-                color = colors.primary,
+                fontSize = 10.sp,
+                color = if (likes > 0 || replies > 0) colors.primary else colors.outline,
+                maxLines = 1,
+            )
+            Spacer(Modifier.weight(1f))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = colors.outlineVariant,
             )
         }
-        // 发丝线画在行内、贴满这一段内容宽度：列表里那一列靠它分出"一条一条"。
-        HorizontalDivider(
-            thickness = 0.5.dp,
-            color = colors.outlineVariant.copy(alpha = 0.6f),
-        )
     }
 }
 

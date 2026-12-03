@@ -593,6 +593,8 @@ fun InteractionsScreen(
                                     createdAt = comment.createdAt,
                                     replies = comment.replies,
                                     likes = comment.likes,
+                                    // 卡片式的一行：两侧留白交给这一层，列表里才是一条一条的。
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                     onOpen = { openMine(comment) },
                                     onDelete = { pendingDelete = comment },
                                 )
