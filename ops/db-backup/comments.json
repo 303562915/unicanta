@@ -1548,6 +1548,18 @@
   "target": "com.hihonor.iconnect"
  },
  {
+  "author": "蔡徐坤",
+  "author_id": "11578",
+  "body": "警告MIUI14及以下版本不要删除否则卡开机！",
+  "created_at": "2026-12-03T15:01:52.960463+00:00",
+  "device_model": "REDMI K80 Pro",
+  "id": 1144,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.android.updater"
+ },
+ {
   "author": "塔菲气似了喵",
   "author_id": "10370",
   "body": "除非不用微信的指纹支付，不然的话会功能缺失",
