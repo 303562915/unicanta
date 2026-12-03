@@ -140,7 +140,17 @@ fun AppList(
         platform.showMessage(copiedMessage)
     }
 
-    val appList by remember { derivedStateOf { appListModel.appList.filter(appType::matches) } }
+    val appList by remember(appType) {
+        derivedStateOf {
+            // 「已停用 / 冻结池」是收容页：去那里是找停掉的东西，不能因为默认勾着
+            // 「只看系统应用」就被筛掉（见 AppListViewModel.appListForRecovery）。
+            val source = when (appType) {
+                AppsType.DISABLED, AppsType.FROZEN -> appListModel.appListForRecovery
+                else -> appListModel.appList
+            }
+            source.filter(appType::matches)
+        }
+    }
 
     // ---- 搜不到时上报一个「总库里没有的包」
     //

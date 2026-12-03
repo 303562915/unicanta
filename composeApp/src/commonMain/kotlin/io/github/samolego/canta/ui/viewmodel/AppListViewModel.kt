@@ -297,6 +297,23 @@ class AppListViewModel(
         }
     }
 
+    /**
+     * 收容页（「已停用」与「冻结池」）用的列表：**不受「只看系统应用 / 只看用户应用」影响**。
+     *
+     * 那两个勾选是浏览时的筛法（默认还勾着"只看系统应用"）；而去收容页是找"我刚才停掉的包"，
+     * 它可能是系统应用也可能是用户应用。按勾选再筛一遍，用户看到的就是"我明明停用了，列表里
+     * 却没有"——这正是要修的那件事。搜索仍然生效，那是"找一个具体的包"，不是浏览。
+     */
+    val appListForRecovery: List<AppInfo> by derivedStateOf {
+        val needle = searchQuery.trim()
+        if (needle.isEmpty()) {
+            _apps.sortedWith(compareBy { it.name.lowercase() })
+        } else {
+            _apps.filter { it.matchesSearch(needle) }
+                .sortedWith(compareBy { it.name.lowercase() })
+        }
+    }
+
     /** 搜索命中：应用名、包名，或这段介绍里出现的那几个字。 */
     private fun AppInfo.matchesSearch(needle: String): Boolean =
         name.contains(needle, ignoreCase = true) ||
