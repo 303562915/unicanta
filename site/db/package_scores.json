@@ -53688,6 +53688,13 @@
     "verdict": "BOOTLOOP"
    },
    {
+    "pkg": "com.google.android.printservice.recommendation",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.google.android.projection.gearhead",
     "small_batch": true,
     "uninstalls": 2,
@@ -53767,8 +53774,8 @@
    {
     "pkg": "com.knox.vpn.proxyhandler",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-01T16:16:59.055785+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "SAFE"
    },
    {
@@ -53801,9 +53808,9 @@
    },
    {
     "pkg": "com.microsoft.appmanager",
-    "small_batch": true,
-    "uninstalls": 12,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "small_batch": false,
+    "uninstalls": 13,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -53816,8 +53823,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 33,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 34,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -53900,9 +53907,9 @@
    {
     "pkg": "com.samsung.aasaservice",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-01T16:21:23.142467+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.samsung.accessory.budsunitemgr",
@@ -53942,8 +53949,8 @@
    {
     "pkg": "com.samsung.android.allshare.service.mediashare",
     "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -53956,8 +53963,8 @@
    {
     "pkg": "com.samsung.android.app.camera.sticker.facearavatar.preload",
     "small_batch": false,
-    "uninstalls": 18,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -53984,8 +53991,8 @@
    {
     "pkg": "com.samsung.android.app.earphonetypec",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -54012,8 +54019,8 @@
    {
     "pkg": "com.samsung.android.app.parentalcare",
     "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -54067,16 +54074,16 @@
    },
    {
     "pkg": "com.samsung.android.app.spage",
-    "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-02T00:49:29.637665+00:00",
+    "small_batch": false,
+    "uninstalls": 9,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "SAFE"
    },
    {
     "pkg": "com.samsung.android.app.taskedge",
     "small_batch": false,
-    "uninstalls": 2,
-    "updated_at": "2026-11-23T01:34:02.790826+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -54131,8 +54138,8 @@
    {
     "pkg": "com.samsung.android.aremoji",
     "small_batch": false,
-    "uninstalls": 16,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -54173,16 +54180,16 @@
    {
     "pkg": "com.samsung.android.bbc.bbcagent",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.beaconmanager",
-    "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
-    "verdict": "BOOTLOOP"
+    "small_batch": false,
+    "uninstalls": 7,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.biometrics.app.setting",
@@ -54194,36 +54201,36 @@
    {
     "pkg": "com.samsung.android.bixby.agent",
     "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-12-03T13:18:14.807844+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 14,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.bixby.wakeup",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-02T13:17:39.691084+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.bixbyhelper",
     "small_batch": false,
-    "uninstalls": 12,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.bixbytouch",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-03T13:18:14.807844+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.bixbyvision.framework",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-11-28T19:53:22.264072+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "SAFE"
    },
    {
@@ -54264,8 +54271,8 @@
    {
     "pkg": "com.samsung.android.carkey",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-28T19:53:22.264072+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -54320,15 +54327,15 @@
    {
     "pkg": "com.samsung.android.dck.timesync",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-11-30T20:28:25.764704+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.samsung.android.deviceidservice",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-11-30T21:37:03.928323+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -54341,8 +54348,8 @@
    {
     "pkg": "com.samsung.android.dkey",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-11-28T19:53:22.264072+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -54355,9 +54362,9 @@
    {
     "pkg": "com.samsung.android.dsms",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.dynamiclock",
@@ -54376,8 +54383,8 @@
    {
     "pkg": "com.samsung.android.easysetup",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-11-30T21:38:36.425768+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -54411,9 +54418,9 @@
    {
     "pkg": "com.samsung.android.game.gametools",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 11,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.game.gos",
@@ -54446,8 +54453,8 @@
    {
     "pkg": "com.samsung.android.hdmapp",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-01T16:16:59.055785+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -54474,8 +54481,8 @@
    {
     "pkg": "com.samsung.android.hwresourceshare.storage",
     "small_batch": false,
-    "uninstalls": 2,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -54495,8 +54502,8 @@
    {
     "pkg": "com.samsung.android.inputshare",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -54523,16 +54530,16 @@
    {
     "pkg": "com.samsung.android.kidsinstaller",
     "small_batch": false,
-    "uninstalls": 14,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.knox.analytics.uploader",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-01T16:16:59.055785+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.samsung.android.knox.app.networkfilter",
@@ -54544,8 +54551,8 @@
    {
     "pkg": "com.samsung.android.knox.attestation",
     "small_batch": true,
-    "uninstalls": 15,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -54572,8 +54579,8 @@
    {
     "pkg": "com.samsung.android.knox.kpecore",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-12-01T16:16:59.055785+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "SAFE"
    },
    {
@@ -54593,8 +54600,8 @@
    {
     "pkg": "com.samsung.android.knox.zt.framework",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -54656,22 +54663,22 @@
    {
     "pkg": "com.samsung.android.mdecservice",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.mdm",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-01T16:16:59.055785+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.samsung.android.mdx",
-    "small_batch": true,
-    "uninstalls": 14,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "small_batch": false,
+    "uninstalls": 15,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -54698,8 +54705,8 @@
    {
     "pkg": "com.samsung.android.minormode",
     "small_batch": false,
-    "uninstalls": 11,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -54838,15 +54845,15 @@
    {
     "pkg": "com.samsung.android.samsungpass",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-11-23T01:34:02.790826+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.samsungpassautofill",
-    "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-23T01:27:19.216074+00:00",
+    "small_batch": false,
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -54859,15 +54866,15 @@
    {
     "pkg": "com.samsung.android.scloud",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-11-29T02:57:54.262476+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.scpm",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-11-25T05:39:32.347217+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -54929,15 +54936,15 @@
    {
     "pkg": "com.samsung.android.service.peoplestripe",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.service.stplatform",
     "small_batch": false,
-    "uninstalls": 14,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -54950,8 +54957,8 @@
    {
     "pkg": "com.samsung.android.shortcutbackupservice",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-01T16:16:59.055785+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "SAFE"
    },
    {
@@ -54964,8 +54971,8 @@
    {
     "pkg": "com.samsung.android.singletake.service",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-03T15:05:05.805391+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -55027,8 +55034,8 @@
    {
     "pkg": "com.samsung.android.smartprovider",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-03T14:40:05.133519+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -55048,8 +55055,8 @@
    {
     "pkg": "com.samsung.android.softsim",
     "small_batch": false,
-    "uninstalls": 14,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -55069,15 +55076,15 @@
    {
     "pkg": "com.samsung.android.sskds",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-03T13:04:57.954895+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.stickercenter",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-03T13:18:14.807844+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -55090,8 +55097,8 @@
    {
     "pkg": "com.samsung.android.svcagent",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-01T16:24:39.609374+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -55118,8 +55125,8 @@
    {
     "pkg": "com.samsung.android.tncpage",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-27T09:55:47.680786+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -55258,8 +55265,8 @@
    {
     "pkg": "com.samsung.chn.apps.devicemanagement",
     "small_batch": true,
-    "uninstalls": 9,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -55314,8 +55321,8 @@
    {
     "pkg": "com.samsung.hongbaoassistant",
     "small_batch": true,
-    "uninstalls": 13,
-    "updated_at": "2026-12-03T13:18:14.807844+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -55349,15 +55356,22 @@
    {
     "pkg": "com.samsung.ipservice",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-01T16:16:59.055785+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.samsung.knox.securefolder",
     "small_batch": true,
     "uninstalls": 4,
     "updated_at": "2026-11-27T09:55:47.680786+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.samsung.petservice",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -55384,9 +55398,9 @@
    {
     "pkg": "com.samsung.sait.sohservice",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-01T16:24:39.609374+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.sdm",
@@ -55489,8 +55503,8 @@
    {
     "pkg": "com.sec.android.app.billing",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-11-29T22:56:22.335095+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -55538,9 +55552,9 @@
    {
     "pkg": "com.sec.android.app.factorykeystring",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-01T16:21:23.142467+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.sec.android.app.firewall",
@@ -55643,8 +55657,8 @@
    {
     "pkg": "com.sec.android.app.setupwizardlegalprovider",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-01T16:21:23.142467+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "SAFE"
    },
    {
@@ -55657,8 +55671,8 @@
    {
     "pkg": "com.sec.android.app.uwbtest",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -55671,15 +55685,15 @@
    {
     "pkg": "com.sec.android.app.volumemonitorprovider",
     "small_batch": false,
-    "uninstalls": 2,
-    "updated_at": "2026-11-30T20:28:25.764704+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.sec.android.app.wlantest",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-11-30T20:28:25.764704+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -55734,8 +55748,8 @@
    {
     "pkg": "com.sec.android.easyonehand",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-01T16:16:59.055785+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "SAFE"
    },
    {
@@ -55748,8 +55762,8 @@
    {
     "pkg": "com.sec.android.iaft",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-12-01T16:16:59.055785+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "SAFE"
    },
    {
@@ -55818,8 +55832,8 @@
    {
     "pkg": "com.sec.android.yellowpage",
     "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-12-03T13:18:14.807844+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -55832,8 +55846,8 @@
    {
     "pkg": "com.sec.bcservice",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -55846,8 +55860,8 @@
    {
     "pkg": "com.sec.enterprise.knox.cloudmdm.smdms",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -55867,23 +55881,23 @@
    {
     "pkg": "com.sec.epdgtestapp",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.sec.facatfunction",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-01T16:16:59.055785+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "SAFE"
    },
    {
     "pkg": "com.sec.factory.camera",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-11-30T20:28:25.764704+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.sec.factory.cameralyzer",
@@ -55909,9 +55923,9 @@
    {
     "pkg": "com.sec.imslogger",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-11-30T20:28:25.764704+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.sec.imsservice",
@@ -55923,15 +55937,15 @@
    {
     "pkg": "com.sec.location.nfwlocationprivacy",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-12-01T16:21:23.142467+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "SAFE"
    },
    {
     "pkg": "com.sec.location.nsflp2",
     "small_batch": false,
-    "uninstalls": 2,
-    "updated_at": "2026-11-30T20:28:25.764704+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -55944,8 +55958,8 @@
    {
     "pkg": "com.sec.modem.settings",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-11-29T02:57:54.262476+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -55965,8 +55979,8 @@
    {
     "pkg": "com.sec.spp.push",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-01T16:16:59.055785+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "SAFE"
    },
    {
@@ -55979,22 +55993,22 @@
    {
     "pkg": "com.sec.vsim.ericssonnsds.webapp",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-01T16:16:59.055785+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.sem.factoryapp",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.skms.android.agent",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-01T16:24:39.609374+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -58534,6 +58548,13 @@
     "verdict": "BOOTLOOP"
    },
    {
+    "pkg": "com.google.android.printservice.recommendation",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.google.android.projection.gearhead",
     "small_batch": true,
     "uninstalls": 0,
@@ -58585,16 +58606,16 @@
    {
     "pkg": "com.knox.vpn.proxyhandler",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-29T02:57:54.262476+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.microsoft.appmanager",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.microsoft.skydrive",
@@ -58606,8 +58627,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 21,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 22,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -58641,8 +58662,8 @@
    {
     "pkg": "com.samsung.aasaservice",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-29T02:57:54.262476+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58669,15 +58690,15 @@
    {
     "pkg": "com.samsung.android.allshare.service.mediashare",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.samsung.android.app.camera.sticker.facearavatar.preload",
-    "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "small_batch": false,
+    "uninstalls": 9,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -58690,8 +58711,8 @@
    {
     "pkg": "com.samsung.android.app.earphonetypec",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58704,8 +58725,8 @@
    {
     "pkg": "com.samsung.android.app.parentalcare",
     "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -58732,8 +58753,15 @@
    {
     "pkg": "com.samsung.android.app.spage",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-11-28T19:53:22.264072+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.samsung.android.app.taskedge",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58760,8 +58788,8 @@
    {
     "pkg": "com.samsung.android.aremoji",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -58781,50 +58809,50 @@
    {
     "pkg": "com.samsung.android.bbc.bbcagent",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.beaconmanager",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.bixby.agent",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-02T13:04:14.42711+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.bixby.wakeup",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-02T13:17:39.691084+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.bixbyhelper",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.samsung.android.bixbytouch",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-02T13:04:14.42711+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.bixbyvision.framework",
-    "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-28T19:53:22.264072+00:00",
+    "small_batch": false,
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58844,8 +58872,8 @@
    {
     "pkg": "com.samsung.android.carkey",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-28T19:53:22.264072+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58870,24 +58898,31 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.samsung.android.dck.timesync",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.samsung.android.deviceidservice",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-11-30T21:37:03.928323+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.dkey",
     "small_batch": false,
-    "uninstalls": 2,
-    "updated_at": "2026-11-28T19:53:22.264072+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.dsms",
-    "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58906,9 +58941,9 @@
    },
    {
     "pkg": "com.samsung.android.easysetup",
-    "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-30T21:38:36.425768+00:00",
+    "small_batch": false,
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58921,8 +58956,8 @@
    {
     "pkg": "com.samsung.android.game.gametools",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58954,6 +58989,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.samsung.android.hdmapp",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.samsung.android.highqualityrecordingkit",
     "small_batch": false,
     "uninstalls": 3,
@@ -58977,8 +59019,8 @@
    {
     "pkg": "com.samsung.android.hwresourceshare.storage",
     "small_batch": false,
-    "uninstalls": 2,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58991,29 +59033,29 @@
    {
     "pkg": "com.samsung.android.inputshare",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 7,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.kidsinstaller",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.samsung.android.knox.analytics.uploader",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-29T02:57:54.262476+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.knox.attestation",
     "small_batch": true,
-    "uninstalls": 12,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -59026,8 +59068,8 @@
    {
     "pkg": "com.samsung.android.knox.kpecore",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-29T02:57:54.262476+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59040,8 +59082,8 @@
    {
     "pkg": "com.samsung.android.knox.zt.framework",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59068,22 +59110,22 @@
    {
     "pkg": "com.samsung.android.mdecservice",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.mdm",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-29T02:57:54.262476+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.mdx",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -59103,9 +59145,9 @@
    {
     "pkg": "com.samsung.android.minormode",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 7,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.mobileservice",
@@ -59180,15 +59222,15 @@
    {
     "pkg": "com.samsung.android.samsungpass",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-11-20T22:56:28.258273+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.samsungpassautofill",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-11-20T22:56:28.258273+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59200,16 +59242,16 @@
    },
    {
     "pkg": "com.samsung.android.scloud",
-    "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-29T02:57:54.262476+00:00",
+    "small_batch": false,
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.scpm",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-11-25T05:39:32.347217+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59250,15 +59292,15 @@
    {
     "pkg": "com.samsung.android.service.peoplestripe",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.service.stplatform",
     "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -59271,15 +59313,15 @@
    {
     "pkg": "com.samsung.android.shortcutbackupservice",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-29T02:57:54.262476+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.singletake.service",
-    "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "small_batch": false,
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59319,9 +59361,9 @@
    },
    {
     "pkg": "com.samsung.android.smartprovider",
-    "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-03T14:40:05.133519+00:00",
+    "small_batch": false,
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59333,23 +59375,23 @@
    },
    {
     "pkg": "com.samsung.android.softsim",
-    "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
-    "verdict": "BOOTLOOP"
+    "small_batch": false,
+    "uninstalls": 7,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.sskds",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-03T13:04:57.954895+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.stickercenter",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-02T13:04:14.42711+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59360,11 +59402,25 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.samsung.android.svcagent",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.samsung.android.tencentwifisecurity",
     "small_batch": true,
     "uninstalls": 6,
     "updated_at": "2026-12-03T14:43:42.716808+00:00",
     "verdict": "BOOTLOOP"
+   },
+   {
+    "pkg": "com.samsung.android.tncpage",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.vdc",
@@ -59411,8 +59467,8 @@
    {
     "pkg": "com.samsung.chn.apps.devicemanagement",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -59445,16 +59501,30 @@
    },
    {
     "pkg": "com.samsung.hongbaoassistant",
-    "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-03T12:05:27.734829+00:00",
+    "small_batch": false,
+    "uninstalls": 7,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "BREAKS"
+   },
+   {
+    "pkg": "com.samsung.ipservice",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.knox.securefolder",
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-11-21T08:50:21.106805+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.samsung.petservice",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59469,6 +59539,13 @@
     "small_batch": false,
     "uninstalls": 1,
     "updated_at": "2026-11-29T02:57:54.262476+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.samsung.sait.sohservice",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59516,8 +59593,8 @@
    {
     "pkg": "com.sec.android.app.billing",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-28T19:53:22.264072+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59532,6 +59609,13 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-11-25T10:27:27.086582+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.sec.android.app.factorykeystring",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59565,8 +59649,8 @@
    {
     "pkg": "com.sec.android.app.setupwizardlegalprovider",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-29T02:57:54.262476+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59579,8 +59663,8 @@
    {
     "pkg": "com.sec.android.app.uwbtest",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59588,6 +59672,20 @@
     "small_batch": false,
     "uninstalls": 1,
     "updated_at": "2026-11-29T02:57:54.262476+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.sec.android.app.volumemonitorprovider",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.sec.android.app.wlantest",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59605,10 +59703,17 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.sec.android.easyonehand",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.sec.android.iaft",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-11-26T18:10:43.540278+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59635,15 +59740,15 @@
    {
     "pkg": "com.sec.android.yellowpage",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-02T13:04:14.42711+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.sec.bcservice",
-    "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59655,16 +59760,30 @@
    },
    {
     "pkg": "com.sec.enterprise.knox.cloudmdm.smdms",
-    "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.sec.epdgtestapp",
-    "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.sec.facatfunction",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.sec.factory.camera",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59675,17 +59794,31 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.sec.imslogger",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.sec.location.nfwlocationprivacy",
-    "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-30T21:37:03.928323+00:00",
+    "small_batch": false,
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.sec.location.nsflp2",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.sec.modem.settings",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-29T02:57:54.262476+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59698,8 +59831,8 @@
    {
     "pkg": "com.sec.spp.push",
     "small_batch": false,
-    "uninstalls": 2,
-    "updated_at": "2026-11-29T02:57:54.262476+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59710,17 +59843,24 @@
     "verdict": "INSUFFICIENT"
    },
    {
-    "pkg": "com.sem.factoryapp",
+    "pkg": "com.sec.vsim.ericssonnsds.webapp",
     "small_batch": false,
     "uninstalls": 1,
-    "updated_at": "2026-12-03T14:43:42.716808+00:00",
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.sem.factoryapp",
+    "small_batch": false,
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.skms.android.agent",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-11-30T21:37:03.928323+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T16:08:16.445913+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
