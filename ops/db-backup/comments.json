@@ -1548,6 +1548,18 @@
   "target": "com.hihonor.imedia.sws"
  },
  {
+  "author": "nie",
+  "author_id": "18388",
+  "body": "怎么会有你这种玩意",
+  "created_at": "2026-12-03T07:38:35.892041+00:00",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1125,
+  "kind": "app",
+  "parent_id": 154,
+  "system_name": "HyperOS 4.0.8",
+  "target": "com.android.adservices.api"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "也能卸载吧[安排]",
