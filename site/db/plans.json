@@ -23678,7 +23678,6 @@
    "com.android.calllogbackup",
    "com.android.captiveportallogin",
    "com.android.carrierdefaultapp",
-   "com.android.cellbroadcastreceiver.module",
    "com.android.cellbroadcastreceiver.overlay.common",
    "com.android.cts.ctsshim",
    "com.android.egg",
@@ -23788,7 +23787,7 @@
    "com.nearme.instant.card",
    "com.oplus.gleanerservice"
   ],
-  "rebooted_at": "2026-12-03T06:58:25.669379+00:00",
+  "rebooted_at": "2026-12-03T12:55:53.310776+00:00",
   "rom": "coloros",
   "rom_build": "V17.0.0",
   "rom_version": 17,
