@@ -587,6 +587,8 @@ private fun DockContents(
         else -> Color(0xFF9AA0AE).copy(alpha = 0.85f)
     }
     val lensShadow = Color.Black.copy(alpha = if (dark) 0.30f else 0.14f)
+    // 普通选中那块底：在可组合作用域里取一次，`drawBehind` 里不能再调 MaterialTheme。
+    val plainSelectedFill = MaterialTheme.colorScheme.secondaryContainer
     val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(
         fontWeight = FontWeight.Medium,
@@ -623,7 +625,7 @@ private fun DockContents(
                         val slotWidth = layout.pitch
                         val blockHeight = size.height - 2.dp.toPx()
                         drawRoundRect(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            color = plainSelectedFill,
                             topLeft = Offset(slotLeft + 2.dp.toPx(), 1.dp.toPx()),
                             size = Size(slotWidth - 4.dp.toPx(), blockHeight),
                             cornerRadius = CornerRadius(minOf(blockHeight, slotWidth) / 3f),

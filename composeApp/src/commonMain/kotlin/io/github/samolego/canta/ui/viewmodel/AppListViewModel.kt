@@ -381,7 +381,7 @@ class AppListViewModel(
             // 本地有就别转那根条——它只会让人以为打开软件要等，而屏幕上的徽标正在悄悄补齐。
             if (!badgesFromLocal) isLoadingBadges = true
             // 分批贴上去（见 [applyBloatData]）：一次写几百条会让整屏列表在同一帧重组，那一下就是卡顿。
-            applyBloatData(localBadges)
+            applyBloatData(localBadges, getString(Res.string.canta_description, UAD_CREDIT))
             LogUtils.i(TAG, "Loaded ${localBadges.size} local badges in ${currentTimeMillis() - badgesStart}ms")
             // 有没有新东西交给后台问（一天最多一次）：有变化才替换列表上的徽标。
             refreshStarted = true
@@ -420,13 +420,13 @@ class AppListViewModel(
             }
             if (correctionsChanged) {
                 val patched = withContext(Dispatchers.Default) { bloatRepository.local() }
-                applyBloatData(patched)
+                applyBloatData(patched, getString(Res.string.canta_description, UAD_CREDIT))
             }
             val fresh = withContext(Dispatchers.Default) {
                 runCatching { bloatRepository.refresh() }.getOrNull()
             }
             if (fresh != null) {
-                applyBloatData(fresh)
+                applyBloatData(fresh, getString(Res.string.canta_description, UAD_CREDIT))
                 LogUtils.i(TAG, "Refreshed ${fresh.size} badges in ${currentTimeMillis() - start}ms")
             } else {
                 LogUtils.i(TAG, "Bloat list unchanged after ${currentTimeMillis() - start}ms")
@@ -467,8 +467,10 @@ class AppListViewModel(
      * 真要压那一下卡顿，应该在 UI 层按可见区间分批（LazyList 的 item 组合本来就这样），
      * 而不是在 ViewModel 里留一个能被测试收尾撞上的挂起点。
      */
-    private fun applyBloatData(bloat: Map<String, BloatData>) {
-        val cantaBloat = BloatData(description = getString(Res.string.canta_description, UAD_CREDIT), badgeInfo = null)
+    // [cantaDescription] 由调用方在挂起上下文里取好再传进来：这个函数**必须**没有挂起点
+    // （见上面的注释），所以不能在这里调 `getString`，那是个 suspend 函数。
+    private fun applyBloatData(bloat: Map<String, BloatData>, cantaDescription: String) {
+        val cantaBloat = BloatData(description = cantaDescription, badgeInfo = null)
         // 先定住这一轮要处理的范围：`_apps` 可能被整体换掉，越界的下标就不碰。
         val size = _apps.size
         for (index in 0 until size) {
