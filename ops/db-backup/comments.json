@@ -1212,6 +1212,18 @@
   "target": "com.heytap.market"
  },
  {
+  "author": "不羡仙",
+  "author_id": "12068",
+  "body": "可以删，这是安卓的安装程序，系统有小米自带的安装程序",
+  "created_at": "2026-12-03T00:21:53.837974+00:00",
+  "device_model": "REDMI K80 Ultra",
+  "id": 1096,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.android.packageinstaller"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "是这个意思，上面安排 提示了",
