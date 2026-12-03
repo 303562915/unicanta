@@ -628,9 +628,6 @@
     <string name="recommend_detail_missing">这条推荐没找到。可能已经从列表里下掉了。</string>
     <string name="recommend_detail_back">返回列表</string>
     <string name="recommend_apk_download">下载并安装</string>
-    <string name="recommend_apk_bed_ready">国内源：%1$s · %2$s（图床）</string>
-    <string name="recommend_apk_bed_too_large">国内源：暂无（这个包超过 100 MiB，只能走 GitHub）</string>
-    <string name="recommend_apk_bed_pending">国内源：暂无（还没同步到这一版，先走 GitHub）</string>
     <string name="recommend_apk_update_to">更新到 %1$s</string>
     <string name="recommend_apk_looking">查询中…</string>
     <string name="recommend_apk_none">这个仓库没有可直接安装的 APK 附件</string>

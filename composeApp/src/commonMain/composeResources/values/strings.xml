@@ -689,9 +689,6 @@
     <string name="recommend_detail_missing">This entry is not on the list any more.</string>
     <string name="recommend_detail_back">Back to the list</string>
     <string name="recommend_apk_download">Download and install</string>
-    <string name="recommend_apk_bed_ready">Mirror: %1$s · %2$s (image bed)</string>
-    <string name="recommend_apk_bed_too_large">Mirror: none yet — this package is over 100 MiB, GitHub only</string>
-    <string name="recommend_apk_bed_pending">Mirror: none yet for this version, GitHub only</string>
     <string name="recommend_apk_update_to">Update to %1$s</string>
     <string name="recommend_apk_looking">Looking it up…</string>
     <string name="recommend_apk_none">This repository has no APK attached that can be installed directly.</string>

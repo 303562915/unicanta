@@ -98,9 +98,6 @@ import io.github.samolego.canta.generated.resources.recommend_apk_almost
 import io.github.samolego.canta.generated.resources.recommend_apk_asset_compatible
 import io.github.samolego.canta.generated.resources.recommend_apk_asset_selected
 import io.github.samolego.canta.generated.resources.recommend_apk_assets_hint
-import io.github.samolego.canta.generated.resources.recommend_apk_bed_pending
-import io.github.samolego.canta.generated.resources.recommend_apk_bed_ready
-import io.github.samolego.canta.generated.resources.recommend_apk_bed_too_large
 import io.github.samolego.canta.generated.resources.recommend_apk_cached_hint
 import io.github.samolego.canta.generated.resources.recommend_apk_confirm_download
 import io.github.samolego.canta.generated.resources.recommend_apk_device_abi
@@ -1766,85 +1763,35 @@ private fun RecommendApkBox(
     }
 
     /**
-     * 常驻「打开」要打开的包名；null = 不画这个按钮。
-     *
-     * 判据只有两条：本机现在装着这个包（[ApkSlot.installed]，进页面时查、装完再刷），并且当前不在
-     * [ApkFlow.Done]。**不要求**"刚从这一页装过"——目录条目自带包名，从商店装的那一份同样能在这里
-     * 打开。Done 时不画是因为 [ApkFlowStatus] 那个「打开」说的就是本轮装上的包，两个并排只会让人
-     * 以为点了不一样。
-     */
-    val residentOpenPackage: String? =
-        if (flow is ApkFlow.Done) {
-            null
-        } else {
-            localInstalled?.packageName?.takeIf { it.isNotBlank() }
-        }
-
-    /**
      * 这台机器自己是什么架构（`arm64-v8a` 这种）；null = 认不出（桌面 / 网页）。
      *
      * `remember` 是刻意的：`supportedAbis()` 问的是这台设备，组合期间不会变，每次重组都问一遍没有意义。
      */
     val deviceAbi = remember(platform) { platform.supportedAbis().firstOrNull() }
 
+    /**
+     * 本机装着这个包、而且就是最新版：主按钮这时说的是「打开」，不再让人重下一遍 30 MB。
+     * 判据只在这里算一次，按钮文案与点击行为共用同一个结论。
+     */
+    val openInstead: Boolean =
+        flow !is ApkFlow.VersionPick &&
+            localInstalled?.packageName?.isNotBlank() == true &&
+            localInstalled.versionName.let { mine ->
+                latestTag == null || newerThan(latestTag, mine) != true
+            }
+
     Column(modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
         // 本机状态那一行 + 右侧的常驻「打开」：装着就能开。
         // 这一行原来是一句 `Text`，加按钮后要并排，所以整行换成 `Row`（文本占满剩余宽度、按钮贴右）。
         if (localLine != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            // 只写一句"本机现在是什么状态"。动作**不**在这里另起一个按钮：整块下载区只有一个
+            // 主按钮，它的文案随状态在「安装 / 更新到 X / 打开」之间切换（见下面的 `Button`）。
+            Text(
+                text = localLine,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-            ) {
-                Text(
-                    text = localLine,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                if (residentOpenPackage != null) {
-                    TextButton(
-                        onClick = {
-                            // 打不开就说出来：返回 false 的意思是"这个应用没有可启动的入口"，
-                            // 不说的话人只会以为装坏了（与下面 `ApkFlowStatus` 那个「打开」同一个说法）。
-                            if (!platform.launchApp(residentOpenPackage)) {
-                                platform.showMessage(openFailedLabel)
-                            }
-                        },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.recommend_apk_open),
-                            fontSize = 12.sp,
-                        )
-                    }
-                }
-            }
-        }
-
-        // 国内源那一行：有镜像且和当前版本对得上就说「图床可用」，否则说清为什么没有。
-        // 真正决定走哪条的是上面那个 [downloadUrlFor]，这里只是把结果说出来。
-        if (mirrorRepo.isNotEmpty()) {
-            val currentTag = (flow as? ApkFlow.VersionPick)?.release?.tag ?: latestTag
-            val hit = mirror?.takeIf { it.tag == currentTag && it.url.isNotBlank() }
-            val line = when {
-                hit != null -> stringResource(
-                    Res.string.recommend_apk_bed_ready,
-                    hit.tag,
-                    mirrorSizeLabel(hit.size),
-                )
-                AppMirror.skipReason(mirrorRepo) == "too_large" ->
-                    stringResource(Res.string.recommend_apk_bed_too_large)
-                currentTag != null -> stringResource(Res.string.recommend_apk_bed_pending)
-                else -> null
-            }
-            if (line != null) {
-                Text(
-                    text = line,
-                    fontSize = 11.sp,
-                    color = if (hit != null) scheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 6.dp),
-                )
-            }
+            )
         }
 
         // 版本：上面两格（稳定版 / 开发版）切通道，下面列这一格的版本。进页面就查一次（见 `start` 与
@@ -1963,14 +1910,23 @@ private fun RecommendApkBox(
         }
 
         Button(
-            // 一个按钮两件事：版本列表摊开时（[ApkFlow.VersionPick]）按它是"下载 / 装我选中的那一版
-            // 那一条"，其余时候按它是"直接下最新稳定版"（[quickDownload]，不弹列表）。
-            onClick = { if (apk.flow is ApkFlow.VersionPick) confirm() else quickDownload() },
+            // 一个按钮、三种动作，按状态自动切换（页面上不再有第二个"打开"按钮）：
+            //   已装且就是最新版 → 打开；版本列表摊开 → 装选中的那一版；其余 → 直接下最新稳定版。
+            onClick = {
+                val pkg = localInstalled?.packageName
+                when {
+                    openInstead && pkg != null -> {
+                        if (!platform.launchApp(pkg)) platform.showMessage(openFailedLabel)
+                    }
+                    apk.flow is ApkFlow.VersionPick -> confirm()
+                    else -> quickDownload()
+                }
+            },
             enabled = !busy,
             modifier = Modifier.padding(top = 8.dp),
         ) {
             Icon(
-                imageVector = Icons.Default.Download,
+                imageVector = if (openInstead) Icons.Default.OpenInNew else Icons.Default.Download,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )
@@ -1985,10 +1941,10 @@ private fun RecommendApkBox(
                         val outdated = localInstalled?.versionName?.let { mine ->
                             latestTag?.takeIf { newerThan(it, mine) == true }
                         }
-                        if (outdated != null) {
-                            stringResource(Res.string.recommend_apk_update_to, outdated)
-                        } else {
-                            downloadLabel
+                        when {
+                            outdated != null -> stringResource(Res.string.recommend_apk_update_to, outdated)
+                            openInstead -> stringResource(Res.string.recommend_apk_open)
+                            else -> downloadLabel
                         }
                     }
                 },
@@ -2010,6 +1966,19 @@ private fun RecommendApkBox(
                     color = scheme.onSurfaceVariant,
                 )
             }
+        }
+
+        // 走图床时只挂一个小标签（`图床 · 12.3 MiB`），没有镜像就什么都不写——"国内源暂无"那类
+        // 提示对使用者没有动作价值。真正选源的判断在 [downloadUrlFor] 里，日志页「路线」能查。
+        val mirrorTag = (flow as? ApkFlow.VersionPick)?.release?.tag ?: latestTag
+        val mirrorHit = mirror?.takeIf { it.tag == mirrorTag && it.url.isNotBlank() }
+        if (mirrorHit != null) {
+            Text(
+                text = "图床 · ${mirrorSizeLabel(mirrorHit.size)}",
+                fontSize = 10.sp,
+                color = scheme.primary,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
 
         // 命中缓存时按钮下面补一句：为什么这次不用等下 30 MB。只在选择态说——一按下去就进
