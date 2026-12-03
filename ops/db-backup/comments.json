@@ -1644,6 +1644,30 @@
   "target": "com.android.devicelockcontroller"
  },
  {
+  "author": "elias",
+  "author_id": "10003",
+  "body": "这是什么玩意",
+  "created_at": "2026-12-03T15:57:33.486828+00:00",
+  "device_model": "Redmi K70",
+  "id": 1151,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.google.android.accessibility.switchaccess"
+ },
+ {
+  "author": "自由飞翔",
+  "author_id": "18976",
+  "body": "不用车的可以",
+  "created_at": "2026-12-03T15:57:40.125454+00:00",
+  "device_model": "OPPO A2 5G",
+  "id": 1152,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 14.0.0",
+  "target": "com.coloros.mapcom.frame"
+ },
+ {
   "author": "#11319",
   "author_id": "11319",
   "body": "删除后浏览器应用开屏会卡3秒",
