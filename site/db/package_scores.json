@@ -90,8 +90,8 @@
    {
     "pkg": "com.android.calllogbackup",
     "small_batch": true,
-    "uninstalls": 16,
-    "updated_at": "2026-12-03T02:36:45.854715+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-03T03:37:10.56574+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -209,8 +209,8 @@
    {
     "pkg": "com.android.egg",
     "small_batch": true,
-    "uninstalls": 69,
-    "updated_at": "2026-12-03T03:31:05.355168+00:00",
+    "uninstalls": 70,
+    "updated_at": "2026-12-03T03:37:55.516747+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -594,8 +594,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": true,
-    "uninstalls": 68,
-    "updated_at": "2026-12-03T03:31:05.355168+00:00",
+    "uninstalls": 69,
+    "updated_at": "2026-12-03T03:37:55.516747+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2141,8 +2141,8 @@
    {
     "pkg": "com.oplus.pay",
     "small_batch": true,
-    "uninstalls": 17,
-    "updated_at": "2026-12-03T02:06:45.389129+00:00",
+    "uninstalls": 18,
+    "updated_at": "2026-12-03T03:36:45.781027+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8216,8 +8216,8 @@
    {
     "pkg": "com.android.calllogbackup",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-02T15:34:25.478789+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-03T03:37:10.56574+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8307,8 +8307,8 @@
    {
     "pkg": "com.android.egg",
     "small_batch": false,
-    "uninstalls": 44,
-    "updated_at": "2026-12-03T03:31:05.355168+00:00",
+    "uninstalls": 45,
+    "updated_at": "2026-12-03T03:37:55.516747+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8531,8 +8531,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 39,
-    "updated_at": "2026-12-03T03:31:05.355168+00:00",
+    "uninstalls": 40,
+    "updated_at": "2026-12-03T03:37:55.516747+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9546,8 +9546,8 @@
    {
     "pkg": "com.oplus.pay",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-01T18:58:33.131788+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-03T03:36:45.781027+00:00",
     "verdict": "BREAKS"
    },
    {
