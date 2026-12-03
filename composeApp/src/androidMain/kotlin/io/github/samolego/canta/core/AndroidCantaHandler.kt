@@ -219,16 +219,9 @@ class AndroidCantaHandler(
             .map { info -> async { readSafely(info) { info.toPackageDetails(packageManager) to info.applicationInfo } } }
             .awaitAll()
             .filterNotNull()
-        // Suspend is policy state, not component state: it never shows up on ApplicationInfo, so
-        // the package service is asked once for the whole list — only when the runtime can answer.
-        val paused = if (isAuthorized) {
-            operations.suspendedAmong(packages.map { it.first.packageName })
-        } else {
-            emptySet()
-        }
-        packages.map { (details, _) ->
-            AppInfo(if (details.packageName in paused) details.copy(suspended = true) else details)
-        }
+        // Suspend 位已经在 PackageDetailsReader 里读进 details 了（ApplicationInfo.FLAG_SUSPENDED）：
+        // 每个包自己的 PackageInfo 就带着它，不用再为整个列表问一次包服务。
+        packages.map { (details, _) -> AppInfo(details) }
     }
 
     /**
@@ -288,6 +281,38 @@ class AndroidCantaHandler(
 
     override val supportsSuspending: Boolean
         get() = isAuthorized && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+
+    /**
+     * 被暂停的包。先读 `ApplicationInfo.FLAG_SUSPENDED`（和列表同一套判据，不需要额外权限），
+     * 读不到再问包服务，最后才退到 shell 的 `dumpsys package`。只给磁贴/快捷这种十来个包的
+     * 小查询用；应用列表不需要它，每个包的 details 里已经带着这一位。
+     */
+    suspend fun suspendedPackages(packageNames: List<String>): Set<String> {
+        if (packageNames.isEmpty()) return emptySet()
+        val fromFlags = packageNames.filterTo(HashSet()) { pkg ->
+            runCatching {
+                val info = packageManager.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES)
+                (info.flags and (1 shl 30)) != 0
+            }.getOrDefault(false)
+        }
+        if (fromFlags.isNotEmpty()) return fromFlags
+        // null = 问不到（ROM 不给 shell 这个权限，或没有那个隐藏方法）；空集 = 真的没有暂停的包。
+        operations.suspendedAmong(packageNames)?.let { if (it.isNotEmpty()) return it }
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val script = buildString {
+                    packageNames.forEach { pkg ->
+                        append("dumpsys package '").append(pkg)
+                        append("' | grep -q 'suspended=true' && echo '").append(pkg).append("'\n")
+                    }
+                }
+                shell.run(script).output.lineSequence()
+                    .map { it.trim() }
+                    .filter { it in packageNames }
+                    .toSet()
+            }.getOrDefault(emptySet())
+        }
+    }
 
     /** The tools page's scripts need a shell; Shizuku's user service is the only one Canta has. */
     private val shell by lazy { ShizukuShell.shared(context) }

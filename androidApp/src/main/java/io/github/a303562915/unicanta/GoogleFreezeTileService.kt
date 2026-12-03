@@ -7,9 +7,9 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.annotation.RequiresApi
-import io.github.samolego.canta.core.shizuku.ShizukuServices
+import io.github.samolego.canta.core.AndroidCantaHandler
+import io.github.samolego.canta.core.dhizuku.DhizukuPrivilege
 import io.github.samolego.canta.data.app.googleServiceApps
-import io.github.samolego.canta.packages.PackageOperations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,9 +53,7 @@ class GoogleFreezeTileService : TileService() {
     private fun refreshTile() {
         val packages = googleServiceApps.map { it.packageName }
         scope.launch {
-            val suspended = runCatching {
-                PackageOperations(ShizukuServices, applicationContext).suspendedAmong(packages)
-            }.getOrDefault(emptySet())
+            val suspended = readSuspended(packages)
             withContext(Dispatchers.Main) {
                 qsTile?.apply {
                     state = if (suspended.isNotEmpty()) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
@@ -64,6 +62,15 @@ class GoogleFreezeTileService : TileService() {
                     updateTile()
                 }
             }
+        }
+    }
+
+    /** 组里哪些包现在被暂停：Shizuku 走处理器（带 dumpsys 兜底），Dhizuku 走它自己的策略查询。 */
+    private suspend fun readSuspended(packages: List<String>): Set<String> {
+        val runtime = AndroidCantaHandler(applicationContext)
+        return when {
+            runtime.isAuthorized -> runtime.suspendedPackages(packages)
+            else -> runCatching { DhizukuPrivilege.suspendedAmong(packages) }.getOrDefault(emptySet())
         }
     }
 }

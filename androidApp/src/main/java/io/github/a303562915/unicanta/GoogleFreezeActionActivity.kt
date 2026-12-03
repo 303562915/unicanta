@@ -1,14 +1,15 @@
 package io.github.a303562915.unicanta
 
 import android.app.Activity
+import android.content.ComponentName
 import android.os.Bundle
+import android.service.quicksettings.TileService
 import android.widget.Toast
 import io.github.samolego.canta.core.AndroidCantaHandler
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.DhizukuCantaHandler
-import io.github.samolego.canta.core.shizuku.ShizukuServices
+import io.github.samolego.canta.core.dhizuku.DhizukuPrivilege
 import io.github.samolego.canta.data.app.googleServiceApps
-import io.github.samolego.canta.packages.PackageOperations
 import io.github.samolego.canta.util.LogUtils
 import kotlinx.coroutines.runBlocking
 
@@ -36,9 +37,11 @@ class GoogleFreezeActionActivity : Activity() {
         runCatching {
             val handler = suspendHandler()
                 ?: return finishWith("这个快捷需要 Shizuku 或 Dhizuku 通道")
-            val suspended = runCatching {
-                PackageOperations(ShizukuServices, applicationContext).suspendedAmong(packages)
-            }.getOrDefault(emptySet())
+            val suspended = when (handler) {
+                is AndroidCantaHandler -> handler.suspendedPackages(packages)
+                else -> runCatching { DhizukuPrivilege.suspendedAmong(packages) }
+                    .getOrDefault(emptySet())
+            }
             val freeze = suspended.isEmpty()
             val installed = packages.filter { pkg ->
                 runCatching { packageManager.getPackageInfo(pkg, 0) }.isSuccess
@@ -65,6 +68,13 @@ class GoogleFreezeActionActivity : Activity() {
     private fun finishWith(message: String) {
         runOnUiThread {
             Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+            // 动作结束，把磁贴那一格重新读一次状态：否则面板收着的时候它还是旧的灰。
+            runCatching {
+                TileService.requestListeningState(
+                    applicationContext,
+                    ComponentName(applicationContext, GoogleFreezeTileService::class.java),
+                )
+            }
             finish()
         }
     }

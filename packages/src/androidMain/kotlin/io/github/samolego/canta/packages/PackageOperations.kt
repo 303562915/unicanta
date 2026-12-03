@@ -149,15 +149,16 @@ class PackageOperations(
     }
 
     /**
-     * Which of [packageNames] the platform currently keeps paused (Android 7+ `suspended`).
+     * Which of [packageNames] the platform currently keeps paused (Android 7+ `suspended`), or
+     * null when the question cannot be answered at all (no such hidden method, or it was refused).
      *
-     * Suspension is policy state: a paused package still reads as enabled to `PackageManager` and
-     * carries no flag on `ApplicationInfo`, so the package service is the only place to ask. The
-     * call is hidden API and its signature moved once (the calling package was added in P), so both
-     * shapes are tried; anything that fails yields an empty set — an unreadable pause state must not
-     * turn into "nothing is paused".
+     * Null and an empty set are different answers: an empty set means "asked, nothing is paused",
+     * null means "could not ask" — the caller then falls back to `dumpsys package` rather than
+     * pretending nothing is paused. That distinction matters because a ROM that withholds
+     * `SUSPEND_APPS` from the shell refuses this call, and "nothing is paused" there would make
+     * the tile and the frozen pool permanently empty.
      */
-    fun suspendedAmong(packageNames: List<String>): Set<String> {
+    fun suspendedAmong(packageNames: List<String>): Set<String>? {
         if (packageNames.isEmpty()) return emptySet()
         return try {
             allowHiddenApis()
@@ -180,10 +181,10 @@ class PackageOperations(
                         }
                     }.getOrNull()
                 }
-            answer?.toSet().orEmpty()
+            answer?.toSet()
         } catch (e: Exception) {
             Log.w(TAG, "Could not read the paused packages: $e")
-            emptySet()
+            null
         }
     }
 

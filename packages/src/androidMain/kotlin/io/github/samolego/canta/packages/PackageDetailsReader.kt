@@ -12,6 +12,13 @@ import java.io.File
 
 private const val TAG = "PackageDetailsReader"
 
+/**
+ * `ApplicationInfo.FLAG_SUSPENDED`（API 24 起）。隐藏常量，值固定：暂停中的包在
+ * `getApplicationInfo` 的 flags 上带这一位，不需要 `SUSPEND_APPS` 权限就能读——Hail 的
+ * `isAppSuspended` 用的是同一个判据，比反射 `getPackagesSuspendedAsUser` 稳得多。
+ */
+private const val FLAG_SUSPENDED = 1 shl 30
+
 /** Launcher icon size used when a drawable has no intrinsic size (xxxhdpi). */
 private const val FALLBACK_ICON_SIZE_PX = 192
 
@@ -36,6 +43,7 @@ fun PackageInfo.toPackageDetails(packageManager: PackageManager): PackageDetails
         installerPackage = installerPackageName(packageManager),
         firstInstallTime = firstInstallTime,
         disabledByUser = disabled && disabledBySomeone(packageManager),
+        suspended = appInfo != null && (appInfo.flags and FLAG_SUSPENDED) != 0,
     )
 }
 
