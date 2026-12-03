@@ -180,6 +180,10 @@ fun InteractionsScreen(
     onInboxSeen: (newestCommentId: Long, checkedAt: String) -> Unit = { _, _ -> },
     onOpenPlanComment: (planId: Long, commentId: Long) -> Unit = { id, _ -> },
     onOpenAppComment: (packageName: String, commentId: Long) -> Unit = { pkg, _ -> },
+    /** 机场评论的落点：那条机场 + 评论号（见「我的评论」的 [MyComment.ref]）。 */
+    onOpenAirportComment: (airportId: Long, commentId: Long) -> Unit = { id, _ -> },
+    /** 推荐评论的落点：社区条目 id + 评论号。 */
+    onOpenRecommendComment: (suggestionId: Long, commentId: Long) -> Unit = { id, _ -> },
     /** 点行头像看那个人的主页；后端没给身份号时行内不挂这个点击。 */
     onOpenProfile: (owner: String) -> Unit = {},
     onNavigateBack: () -> Unit,
@@ -443,13 +447,20 @@ fun InteractionsScreen(
         }
     }
 
-    /** 打开一行：方案评论落到方案页的那条评论上，应用评论落到应用页的那条评论上。 */
+    /** 打开一行：方案评论落到方案页的那条评论上，应用评论落到应用页的那条评论上，机场 / 推荐同理。 */
     val open: (InboxItem) -> Unit = { item ->
         val commentId = item.commentIdOrZero
-        if (item.targetKind == COMMENT_KIND_APP) {
-            if (item.target.isNotEmpty()) onOpenAppComment(item.target, commentId)
-        } else {
-            item.planIdOrNull()?.let { planId -> onOpenPlanComment(planId, commentId) }
+        val pkg = item.packageOrNull()
+        val planId = item.planIdOrNull()
+        val airportId = item.airportIdOrNull()
+        val recommendId = item.recommendIdOrNull()
+        when {
+            pkg != null -> if (pkg.isNotEmpty()) onOpenAppComment(pkg, commentId)
+            planId != null -> onOpenPlanComment(planId, commentId)
+            airportId != null -> onOpenAirportComment(airportId, commentId)
+            recommendId != null -> onOpenRecommendComment(recommendId, commentId)
+            // 落点丢了（老后端没有 ref 列，或推荐的地址不在目录里）：说一句，不让这一下变成没反应。
+            else -> notice = "这条互动暂时找不到落脚页"
         }
     }
 
@@ -462,10 +473,15 @@ fun InteractionsScreen(
     val openMine: (MyComment) -> Unit = { comment ->
         val plan = comment.planIdOrNull()
         val pkg = comment.packageOrNull()
+        val airport = comment.airportIdOrNull()
+        val recommend = comment.recommendIdOrNull()
         when {
             pkg != null -> onOpenAppComment(pkg, comment.id)
             plan != null -> onOpenPlanComment(plan, comment.id)
-            else -> Unit
+            airport != null -> onOpenAirportComment(airport, comment.id)
+            recommend != null -> onOpenRecommendComment(recommend, comment.id)
+            // 落点丢了（老后端没有 ref 列，或推荐的地址不在目录里）：说一句，不让这一下变成"点了没反应"。
+            else -> notice = "这条评论暂时找不到落脚页"
         }
     }
 

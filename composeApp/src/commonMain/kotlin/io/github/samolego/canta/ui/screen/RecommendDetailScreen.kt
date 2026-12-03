@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -70,6 +71,7 @@ import io.github.samolego.canta.data.community.PlanComment
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.SocialRepository
 import io.github.samolego.canta.data.community.inOrder
+import io.github.samolego.canta.data.community.withAnchorFirst
 import io.github.samolego.canta.data.community.recommendCommentTarget
 import io.github.samolego.canta.data.community.threads
 import io.github.samolego.canta.data.community.updatedComment
@@ -162,6 +164,7 @@ import io.github.samolego.canta.ui.component.ShareSheetChannel
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.commentThreads
+import io.github.samolego.canta.ui.component.rememberCommentAnchorHighlight
 import io.github.samolego.canta.ui.component.dismissInputOnTap
 import io.github.samolego.canta.ui.component.threadKey
 import io.github.samolego.canta.ui.fl.FlProgressBar
@@ -329,6 +332,12 @@ fun RecommendDetailScreen(
     resolvePackageByName: (suspend (String) -> String?)? = null,
     /** 安装失败时把原始日志异步上报（复用自更新的 update_report 通道）；没接时为 null。 */
     telemetry: PackageTelemetry? = null,
+    /**
+     * 从「我的评论 / 最近评论」点进来的那一条：进页后滚到评论区、展开它的回复、连闪两下。
+     *
+     * 0 表示普通打开。评论目标（项目地址）不变——锚点只影响排序与落点。
+     */
+    focusCommentId: Long = 0L,
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -651,9 +660,21 @@ fun RecommendDetailScreen(
                     LaunchedEffect(loaded.url, loaded.name, loaded.packageName) {
                         apk.refresh(platform, repository, loaded, resolvePackageByName)
                     }
-                    val threads = remember(comments, order) { comments.threads().inOrder(order) }
+                    val threads = remember(comments, order, focusCommentId) {
+                        comments.threads().inOrder(order).withAnchorFirst(focusCommentId)
+                    }
+                    // 「从评论列表点进来」的落点：滚到锚点那一行并闪两下。
+                    val listState = rememberLazyListState()
+                    val anchorFlash = rememberCommentAnchorHighlight(
+                        listState = listState,
+                        threads = threads,
+                        anchorId = focusCommentId,
+                        expanded = expandedThreads,
+                        onExpand = { threadId -> expandedThreads = expandedThreads + threadId },
+                    )
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
+                        state = listState,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -763,6 +784,9 @@ fun RecommendDetailScreen(
                             // 这一格按被评论的对象（项目地址）分格：首帧网络还没到，先垫上一次那批。
                             cacheTarget = target,
                             loading = commentsLoading,
+                            // 从评论列表点进来的那一条：位置与闪光由 rememberCommentAnchorHighlight 给。
+                            highlightId = focusCommentId,
+                            highlight = anchorFlash,
                         )
                     }
                 }

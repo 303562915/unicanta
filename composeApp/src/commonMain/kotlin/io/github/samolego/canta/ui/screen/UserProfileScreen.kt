@@ -53,8 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.data.cache.ScreenCache
 import kotlinx.serialization.Serializable
-import io.github.samolego.canta.data.community.COMMENT_KIND_AIRPORT
-import io.github.samolego.canta.data.community.COMMENT_KIND_RECOMMEND
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.DeletionRecord
 import io.github.samolego.canta.data.community.MyComment
@@ -190,6 +188,10 @@ fun UserProfileScreen(
     onOpenPlanComment: (planId: Long, commentId: Long) -> Unit = { _, _ -> },
     /** 点「最近评论」里的一条应用评论：打开那个应用页，并停在这条评论上。 */
     onOpenAppComment: (packageName: String, commentId: Long) -> Unit = { _, _ -> },
+    /** 点「最近评论」里的一条机场评论：打开那条机场，并停在这条评论上。 */
+    onOpenAirportComment: (airportId: Long, commentId: Long) -> Unit = { _, _ -> },
+    /** 点「最近评论」里的一条推荐评论：打开那个推荐条目，并停在这条评论上。 */
+    onOpenRecommendComment: (suggestionId: Long, commentId: Long) -> Unit = { _, _ -> },
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -306,16 +308,24 @@ fun UserProfileScreen(
         }
     }
 
-    /** 点一条评论：落到它所在的那一页、那一条评论上。机场 / 推荐那两种还没有详情页可跳。 */
+    /**
+     * 点一条评论：落到它所在的那一页、那一条评论上。
+     *
+     * 四种落点都要接：以前只接了方案和应用，机场与推荐那两种点了没反应（前台提示"暂时不能跳"），
+     * 而这两类评论恰恰是最容易找不到的。落点由后端给的 `ref` 决定（见 `MyComment.ref`）。
+     */
     val openComment: (MyComment) -> Unit = { comment ->
         val plan = comment.planIdOrNull()
         val pkg = comment.packageOrNull()
+        val airport = comment.airportIdOrNull()
+        val recommend = comment.recommendIdOrNull()
         when {
             pkg != null -> onOpenAppComment(pkg, comment.id)
             plan != null -> onOpenPlanComment(plan, comment.id)
-            comment.kind == COMMENT_KIND_AIRPORT || comment.kind == COMMENT_KIND_RECOMMEND ->
-                onMessage("这一条写在机场/推荐页里，暂时不能从主页跳过去")
-            else -> Unit
+            airport != null -> onOpenAirportComment(airport, comment.id)
+            recommend != null -> onOpenRecommendComment(recommend, comment.id)
+            // 后端还没给出落点（老后端没有 ref 列，或者推荐的地址已经不在目录里）：说清楚，不装死。
+            else -> onMessage("这条评论暂时找不到落脚页")
         }
     }
 

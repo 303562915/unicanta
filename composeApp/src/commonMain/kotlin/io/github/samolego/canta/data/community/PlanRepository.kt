@@ -2209,6 +2209,8 @@ class PlanRepository(
                     createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                     replies = o["replies"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
                     likes = o["likes"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                    // 落点：老后端没有这一列，退 0，页面按 kind + target 自己拼（推荐那一种会拼不出来）。
+                    ref = o["ref"]?.jsonPrimitive?.longOrNull ?: 0L,
                 )
             }
         }.getOrElse { emptyList() }
@@ -2302,6 +2304,8 @@ class PlanRepository(
                     actorId = o["actor"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                     createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                     likes = o["likes"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                    // 落点：老后端没有这一列，退 0，页面按 kind + target 自己拼（推荐那一种会拼不出来）。
+                    ref = o["ref"]?.jsonPrimitive?.longOrNull ?: 0L,
                 )
             }
         }.getOrElse { emptyList() }

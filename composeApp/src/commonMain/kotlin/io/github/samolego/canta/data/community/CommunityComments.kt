@@ -128,12 +128,26 @@ data class InboxItem(
      * "张三 等 3 人赞了你的评论", which is what that number is for. Zero on the other kinds.
      */
     val likes: Int = 0,
+    /**
+     * 这一行落脚的**那一行数据**：方案 id、机场 id、推荐条目 id；0 表示没有（应用页看 [target]
+     * 里的包名，或者后端还不认识这种 kind）。与 [MyComment.ref] 同一套语义。
+     */
+    val ref: Long = 0L,
 ) {
     /** The plan id, when this line opens a plan. */
-    fun planIdOrNull(): Long? = if (targetKind == COMMENT_KIND_PLAN) target.toLongOrNull() else null
+    fun planIdOrNull(): Long? =
+        if (targetKind == COMMENT_KIND_PLAN) ref.takeIf { it > 0L } ?: target.toLongOrNull() else null
 
     /** The package name, when this line opens an app page. */
     fun packageOrNull(): String? = if (targetKind == COMMENT_KIND_APP) target else null
+
+    /** The airport id, when this line opens an airport page. */
+    fun airportIdOrNull(): Long? =
+        if (targetKind == COMMENT_KIND_AIRPORT) ref.takeIf { it > 0L } ?: target.toLongOrNull() else null
+
+    /** The recommendation id, when this line opens a recommendation page. */
+    fun recommendIdOrNull(): Long? =
+        if (targetKind == COMMENT_KIND_RECOMMEND) ref.takeIf { it > 0L } else null
 
     /**
      * The id the "new" marker is compared against: a comment id for the comment shaped rows, and
@@ -227,15 +241,31 @@ data class MyComment(
     val parentId: Long = 0L,
     /** How many hearts this comment carries; only "my comments" is told, the reply list does not. */
     val likes: Int = 0,
+    /**
+     * 这条评论落脚的**那一行数据**：方案 id、机场 id、推荐条目 id；0 表示没有（应用页看 [target]
+     * 里的包名，或者后端还不认识这种 kind）。
+     *
+     * 为什么不让客户端按 kind + target 自己拼：推荐的 target 是项目地址，而详情页路由要的是
+     * `recommend/{source}/{key}`，地址反推不回去；解析规则放在后端一处，加新 kind 时只改数据库。
+     */
+    val ref: Long = 0L,
 ) {
     /** True for a comment that stands on its own, false for an answer to somebody. */
     val isThreadStarter: Boolean get() = parentId == 0L
 
     /** The plan id, when this comment hangs under a plan. */
-    fun planIdOrNull(): Long? = if (kind == COMMENT_KIND_PLAN) target.toLongOrNull() else null
+    fun planIdOrNull(): Long? =
+        if (kind == COMMENT_KIND_PLAN) ref.takeIf { it > 0L } ?: target.toLongOrNull() else null
 
     /** The package name, when this comment hangs under an app page. */
     fun packageOrNull(): String? = if (kind == COMMENT_KIND_APP) target else null
+
+    /** The airport id, when this comment was left on an airport page. */
+    fun airportIdOrNull(): Long? =
+        if (kind == COMMENT_KIND_AIRPORT) ref.takeIf { it > 0L } ?: target.toLongOrNull() else null
+
+    /** The recommendation id, when this comment was left on a recommendation page. */
+    fun recommendIdOrNull(): Long? = if (kind == COMMENT_KIND_RECOMMEND) ref.takeIf { it > 0L } else null
 }
 
 /**

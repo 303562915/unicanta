@@ -1420,6 +1420,75 @@ private fun CantaNavigation(
                     telemetry = deps.packageTelemetry,
                 )
             }
+            composable(route = Screen.RecommendComment.route) { entry ->
+                // 一条推荐评论：社区条目 + 评论号，进页后滚到写它的那一行上。
+                // 参数读法与 [Screen.RecommendDetail] 那一块同源，只是 key 换成 suggestionId、
+                // 多一个 commentId 交给页面去滚与闪。
+                val args = entry.arguments
+                // 评论的落点只可能是社区条目（`recommend_suggestions.id`）：目录条目没有评论线程。
+                val detailSource = "suggestion"
+                val detailKey = args?.let { a ->
+                    runCatching {
+                        a.read { if (contains("suggestionId")) getString("suggestionId") else null }
+                    }.getOrNull()
+                }.orEmpty()
+                val commentId = args?.let { a ->
+                    runCatching {
+                        a.read { if (contains("commentId")) getString("commentId").toLongOrNull() else null }
+                    }.getOrNull()
+                } ?: 0L
+                // 身份与推荐页那一份取法完全相同：署名 + 身份号（评论、点赞、删除都按它算）+
+                // 证明身份号的 token（删除自己写的评论要它）。
+                var detailAuthor by remember { mutableStateOf("") }
+                var detailIdentity by remember { mutableStateOf(Identity("")) }
+                // 机型与系统：评论挂在这一页上，评论行前面那一列（「Redmi K70 · HyperOS 2」）就是
+                // 从这里去的。取法与方案详情、应用详情完全一样，拿不到时留 null、评论就不带这一列。
+                var detailProfile by remember { mutableStateOf<DeviceProfile?>(null) }
+                LaunchedEffect(Unit) {
+                    detailAuthor = DeviceIdentity.displayName(deps.settings)
+                    detailIdentity = DeviceIdentity.current(deps.settings)
+                    detailProfile = handler.deviceProfile()
+                }
+                RecommendDetailScreen(
+                    source = detailSource,
+                    key = detailKey,
+                    platform = platform,
+                    repository = communityRepository,
+                    // 分享（私聊 / 群 / 复制链接）走社交后端：消息那条路在 SocialRepository 上。
+                    social = socialRepository,
+                    author = detailAuthor,
+                    authorId = detailIdentity.owner.ifEmpty { detailIdentity.token },
+                    token = detailIdentity.token,
+                    // 评论里带上机型 / 系统：这一格问的是「这条在自己手机上好不好用」，没有机型就答不了。
+                    profile = detailProfile,
+                    onNavigateBack = { navController.navigateUp() },
+                    // 认同 / 不认同：与推荐页那半用的是同一个后端调用，身份也取同一份
+                    // （认出来的号码，认不出来时是 token）。
+                    onVoteSuggestion = { id, agree ->
+                        communityRepository.voteSuggestedApp(
+                            id = id,
+                            voter = detailIdentity.owner.ifEmpty { detailIdentity.token },
+                            agree = agree,
+                        )
+                    },
+                    // 没登记包名的条目（Via、社区投稿）靠名字在本机应用列表里对一次：列表已经在
+                    // 内存里，不必再扫一遍全机。
+                    resolvePackageByName = { name ->
+                        val wanted = name.trim()
+                        appListViewModel.apps.firstOrNull { info ->
+                            val label = info.name.trim()
+                            label.equals(wanted, ignoreCase = true) ||
+                                label.replace(" ", "").equals(wanted.replace(" ", ""), ignoreCase = true) ||
+                                // 目录里写的是全名、系统 label 可能只留前半截（"Via 浏览器" / "Via"）：
+                                // 只允许"长的一方以前面这段开头"，且要求至少 3 个字符，避免单字乱撞。
+                                (label.length >= 3 && wanted.startsWith(label, ignoreCase = true))
+                        }?.packageName
+                    },
+                    setupGate = setupGate,
+                    telemetry = deps.packageTelemetry,
+                    focusCommentId = commentId,
+                )
+            }
             composable(route = Screen.AirportDetail.route) { entry ->
                 // 一条机场的整页：id 是路径参数。
                 val airportId = entry.arguments?.let { a ->
@@ -1453,6 +1522,44 @@ private fun CantaNavigation(
                         if (owner.isNotEmpty()) navController.navigate(Screen.Uploader.routeFor(owner))
                     },
                     setupGate = setupGate,
+                )
+            }
+            composable(route = Screen.AirportComment.route) { entry ->
+                // 一条机场评论：「我的评论 / 最近评论」点进来，落在写它的那一行上。
+                // 参数与上面那一块同源，只是多一个 commentId 交给页面去滚与闪。
+                val airportId = entry.arguments?.let { a ->
+                    runCatching {
+                        a.read { if (contains("airportId")) getString("airportId").toLongOrNull() else null }
+                    }.getOrNull()
+                } ?: 0L
+                val commentId = entry.arguments?.let { a ->
+                    runCatching {
+                        a.read { if (contains("commentId")) getString("commentId").toLongOrNull() else null }
+                    }.getOrNull()
+                } ?: 0L
+                var targetAuthor by remember { mutableStateOf("") }
+                var targetIdentity by remember { mutableStateOf(Identity("")) }
+                var targetProfile by remember { mutableStateOf<DeviceProfile?>(null) }
+                LaunchedEffect(airportId) {
+                    targetAuthor = DeviceIdentity.displayName(deps.settings)
+                    targetIdentity = DeviceIdentity.current(deps.settings)
+                    targetProfile = handler.deviceProfile()
+                }
+                AirportDetailScreen(
+                    airportId = airportId,
+                    repository = communityRepository,
+                    platform = platform,
+                    state = airportTabState,
+                    author = targetAuthor,
+                    authorId = targetIdentity.owner.ifEmpty { targetIdentity.token },
+                    token = targetIdentity.token,
+                    profile = targetProfile,
+                    onNavigateBack = { navController.navigateUp() },
+                    onOpenUploader = { owner ->
+                        if (owner.isNotEmpty()) navController.navigate(Screen.Uploader.routeFor(owner))
+                    },
+                    setupGate = setupGate,
+                    focusCommentId = commentId,
                 )
             }
             composable(route = Screen.Airports.route) {
@@ -2097,6 +2204,14 @@ private fun CantaNavigation(
                     onOpenAppComment = { pkg, commentId ->
                         navController.navigate(Screen.AppComment.routeFor(pkg, commentId))
                     },
+                    // 机场 / 推荐那两种以前点了没反应（页面里只给了句提示），现在各有一条带评论号的
+                    // 路由：进页后滚到那一行并闪两下（见 rememberCommentAnchorHighlight）。
+                    onOpenAirportComment = { id, commentId ->
+                        navController.navigate(Screen.AirportComment.routeFor(id, commentId))
+                    },
+                    onOpenRecommendComment = { id, commentId ->
+                        navController.navigate(Screen.RecommendComment.routeFor(id, commentId))
+                    },
                 )
             }
             composable(route = Screen.DeletionRecord.route) { entry ->
@@ -2338,6 +2453,13 @@ private fun CantaNavigation(
                     },
                     onOpenAppComment = { pkg, commentId ->
                         navController.navigate(Screen.AppComment.routeFor(pkg, commentId))
+                    },
+                    // 「我的评论」里机场 / 推荐那两种的落点（以前这一栏点它们没有任何反应）。
+                    onOpenAirportComment = { id, commentId ->
+                        navController.navigate(Screen.AirportComment.routeFor(id, commentId))
+                    },
+                    onOpenRecommendComment = { id, commentId ->
+                        navController.navigate(Screen.RecommendComment.routeFor(id, commentId))
                     },
                     // 点互动行上的头像，看那个人：InboxItem 里带着 actor 的身份号。
                     onOpenProfile = { person ->

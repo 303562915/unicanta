@@ -105,6 +105,17 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     }
 
     /**
+     * 一条推荐评论：打开那个条目，并停在写它的那一行上（「我的评论 / 最近评论」点进来）。
+     *
+     * 只收社区条目（`suggestion`）：评论的落点由后端给的 `ref` 决定，那是 `recommend_suggestions.id`，
+     * 内置目录条目（`app` 来源）没有这种 id，也没有可回的评论线程——那种评论不属于这一条路由。
+     */
+    data object RecommendComment : Screen("recommend/suggestion/{suggestionId}/comment/{commentId}") {
+        fun routeFor(suggestionId: Long, commentId: Long) =
+            "recommend/suggestion/$suggestionId/comment/$commentId"
+    }
+
+    /**
      * 一条机场的整页：名字、类型、六格参数、投票、打分、订阅链接，以及下面的评论区。
      *
      * 与 [RecommendDetail] 同一个理由：机场详情原来也是弹窗，评论塞在最下面一截，读长一点的
@@ -113,6 +124,11 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     data object AirportDetail : Screen("airport/{airportId}") {
         /** 具体路由：`airport/7`，配对 `airportId` 那个参数。 */
         fun routeFor(id: Long) = "airport/$id"
+    }
+
+    /** 一条机场评论：打开那条机场，并停在写它的那一行上。 */
+    data object AirportComment : Screen("airport/{airportId}/comment/{commentId}") {
+        fun routeFor(airportId: Long, commentId: Long) = "airport/$airportId/comment/$commentId"
     }
 
     /**
