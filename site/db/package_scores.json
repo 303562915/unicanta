@@ -25439,7 +25439,7 @@
     "pkg": "com.android.browser",
     "small_batch": true,
     "uninstalls": 486,
-    "updated_at": "2026-12-03T15:36:53.373595+00:00",
+    "updated_at": "2026-12-03T16:17:03.361563+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27181,8 +27181,8 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 609,
-    "updated_at": "2026-12-03T16:08:43.618182+00:00",
+    "uninstalls": 610,
+    "updated_at": "2026-12-03T16:16:48.526192+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27623,7 +27623,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 975,
-    "updated_at": "2026-12-03T15:54:15.700385+00:00",
+    "updated_at": "2026-12-03T16:19:44.975833+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28336,8 +28336,8 @@
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
-    "uninstalls": 654,
-    "updated_at": "2026-12-03T16:08:43.618182+00:00",
+    "uninstalls": 655,
+    "updated_at": "2026-12-03T16:16:48.526192+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28414,7 +28414,7 @@
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
     "uninstalls": 655,
-    "updated_at": "2026-12-03T16:11:51.148881+00:00",
+    "updated_at": "2026-12-03T16:19:44.975833+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33212,8 +33212,8 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 166,
-    "updated_at": "2026-12-03T15:36:53.373595+00:00",
+    "uninstalls": 167,
+    "updated_at": "2026-12-03T16:16:48.526192+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33549,7 +33549,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 214,
-    "updated_at": "2026-12-03T15:36:53.373595+00:00",
+    "updated_at": "2026-12-03T16:19:44.975833+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34080,8 +34080,8 @@
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
-    "uninstalls": 155,
-    "updated_at": "2026-12-03T16:02:07.540401+00:00",
+    "uninstalls": 156,
+    "updated_at": "2026-12-03T16:16:48.526192+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34144,7 +34144,7 @@
     "pkg": "com.xiaomi.registration",
     "small_batch": true,
     "uninstalls": 152,
-    "updated_at": "2026-12-03T16:11:51.148881+00:00",
+    "updated_at": "2026-12-03T16:19:44.975833+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34395,7 +34395,7 @@
     "pkg": "com.android.browser",
     "small_batch": true,
     "uninstalls": 324,
-    "updated_at": "2026-12-03T15:04:44.007404+00:00",
+    "updated_at": "2026-12-03T16:17:03.361563+00:00",
     "verdict": "BREAKS"
    },
    {

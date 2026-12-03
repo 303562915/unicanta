@@ -1788,6 +1788,18 @@
   "target": "com.android.photopicker"
  },
  {
+  "author": "塔菲气似了喵",
+  "author_id": "10370",
+  "body": "官方软件有酷安大佬实时提取，三方软件有浏览器和豌豆荚",
+  "created_at": "2026-12-03T16:19:24.009328+00:00",
+  "device_model": "REDMI K80 Ultra",
+  "id": 1162,
+  "kind": "plan",
+  "parent_id": 1045,
+  "system_name": "HyperOS 4.0.3",
+  "target": "118"
+ },
+ {
   "author": "我是你爹",
   "author_id": "10362",
   "body": "[安排]",
