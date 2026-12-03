@@ -1179,7 +1179,10 @@ fun ChatScreen(
                 val bottomNow = atBottom
                 if (bottomNow) {
                     listState.scrollToItem(0)
-                } else if (seenTailId != null && last.id > (seenTailId ?: 0L)) {
+                } else if (seenTailId != null && last.id > (seenTailId ?: 0L) && last.sender != owner) {
+                    // 自己发的**不算**「新消息」：人翻历史时它同样落在最底下，而这条话可能是
+                    // 本机乐观发送被服务端确认后换了真 id（负 id 那条已经被顶掉），也可能是
+                    // 自己在另一台设备 / 网页版上发的。算进来就是「点新消息、跳到自己那句话」。
                     unseenNew = unseenNew + last.id
                 }
                 seenTailId = last.id
