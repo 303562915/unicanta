@@ -27096,9 +27096,9 @@
    },
    {
     "pkg": "com.miui.fmservice",
-    "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-03T00:29:23.394769+00:00",
+    "small_batch": true,
+    "uninstalls": 10,
+    "updated_at": "2026-12-03T13:56:36.771929+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27168,7 +27168,7 @@
     "pkg": "com.miui.misightservice",
     "small_batch": true,
     "uninstalls": 699,
-    "updated_at": "2026-12-03T13:49:37.262818+00:00",
+    "updated_at": "2026-12-03T13:57:48.972994+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27258,8 +27258,8 @@
    {
     "pkg": "com.miui.personalassistant",
     "small_batch": false,
-    "uninstalls": 340,
-    "updated_at": "2026-12-03T13:37:28.145991+00:00",
+    "uninstalls": 341,
+    "updated_at": "2026-12-03T13:56:36.771929+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -27412,8 +27412,8 @@
    {
     "pkg": "com.miui.touchassistant",
     "small_batch": false,
-    "uninstalls": 382,
-    "updated_at": "2026-12-03T13:33:20.303207+00:00",
+    "uninstalls": 383,
+    "updated_at": "2026-12-03T13:57:48.972994+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27454,8 +27454,8 @@
    {
     "pkg": "com.miui.video",
     "small_batch": true,
-    "uninstalls": 18,
-    "updated_at": "2026-12-03T13:33:18.338389+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-03T13:56:36.771929+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27475,8 +27475,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 444,
-    "updated_at": "2026-12-03T13:33:20.303207+00:00",
+    "uninstalls": 445,
+    "updated_at": "2026-12-03T13:56:36.771929+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27531,8 +27531,8 @@
    {
     "pkg": "com.miui.yellowpage",
     "small_batch": false,
-    "uninstalls": 403,
-    "updated_at": "2026-12-03T13:49:37.262818+00:00",
+    "uninstalls": 404,
+    "updated_at": "2026-12-03T13:56:36.771929+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28021,8 +28021,8 @@
    {
     "pkg": "com.xiaomi.ab",
     "small_batch": false,
-    "uninstalls": 556,
-    "updated_at": "2026-12-03T13:39:49.716882+00:00",
+    "uninstalls": 558,
+    "updated_at": "2026-12-03T13:56:39.185694+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28259,8 +28259,8 @@
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": false,
-    "uninstalls": 644,
-    "updated_at": "2026-12-03T13:33:20.303207+00:00",
+    "uninstalls": 645,
+    "updated_at": "2026-12-03T13:57:27.02519+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30847,8 +30847,8 @@
    {
     "pkg": "com.miui.fmservice",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-02T04:45:36.383292+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T13:56:36.771929+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -30938,8 +30938,8 @@
    {
     "pkg": "com.miui.personalassistant",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-03T13:04:59.685142+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-03T13:56:36.771929+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31021,9 +31021,9 @@
    },
    {
     "pkg": "com.miui.touchassistant",
-    "small_batch": false,
-    "uninstalls": 11,
-    "updated_at": "2026-12-02T04:45:36.383292+00:00",
+    "small_batch": true,
+    "uninstalls": 12,
+    "updated_at": "2026-12-03T13:56:36.771929+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -31043,8 +31043,8 @@
    {
     "pkg": "com.miui.video",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-03T05:40:03.469389+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-03T13:56:36.771929+00:00",
     "verdict": "SAFE"
    },
    {
@@ -31064,8 +31064,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": true,
-    "uninstalls": 23,
-    "updated_at": "2026-12-03T13:04:59.685142+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-03T13:56:36.771929+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -31099,8 +31099,8 @@
    {
     "pkg": "com.miui.yellowpage",
     "small_batch": false,
-    "uninstalls": 15,
-    "updated_at": "2026-12-03T13:49:37.262818+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-03T13:56:36.771929+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33800,8 +33800,8 @@
    {
     "pkg": "com.xiaomi.ab",
     "small_batch": false,
-    "uninstalls": 108,
-    "updated_at": "2026-12-03T11:33:31.200269+00:00",
+    "uninstalls": 110,
+    "updated_at": "2026-12-03T13:56:39.185694+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33996,8 +33996,8 @@
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
-    "uninstalls": 154,
-    "updated_at": "2026-12-03T12:45:21.109397+00:00",
+    "uninstalls": 155,
+    "updated_at": "2026-12-03T13:57:27.02519+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35592,7 +35592,7 @@
     "pkg": "com.miui.misightservice",
     "small_batch": true,
     "uninstalls": 512,
-    "updated_at": "2026-12-03T13:33:20.303207+00:00",
+    "updated_at": "2026-12-03T13:57:48.972994+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35753,7 +35753,7 @@
     "pkg": "com.miui.touchassistant",
     "small_batch": false,
     "uninstalls": 256,
-    "updated_at": "2026-12-03T13:33:20.303207+00:00",
+    "updated_at": "2026-12-03T13:57:48.972994+00:00",
     "verdict": "BREAKS"
    },
    {
