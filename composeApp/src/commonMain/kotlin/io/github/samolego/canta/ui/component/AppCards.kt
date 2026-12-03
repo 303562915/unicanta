@@ -28,7 +28,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.tab_airport
 import io.github.samolego.canta.generated.resources.tab_apps
+import io.github.samolego.canta.generated.resources.tab_messages
+import io.github.samolego.canta.generated.resources.tab_mine
+import io.github.samolego.canta.generated.resources.tab_posts
 import io.github.samolego.canta.generated.resources.tab_recommend
 import io.github.samolego.canta.generated.resources.tab_rules
 import io.github.samolego.canta.generated.resources.tab_tweaks
@@ -434,11 +438,11 @@ fun AppBarSlotsCard(
         add(BarSlot(FlGlyphs.dashboard, stringResource(Res.string.tab_apps), lit = true, onToggle = null))
         add(BarSlot(FlGlyphs.rules, stringResource(Res.string.tab_rules), lit = true, onToggle = null))
         if (showRecommend) add(BarSlot(FlGlyphs.appsList, stringResource(Res.string.tab_recommend), lit = true, onToggle = null))
-        if (showAirports) add(BarSlot(FlGlyphs.connections, "机场", lit = true, onToggle = null))
+        if (showAirports) add(BarSlot(FlGlyphs.connections, stringResource(Res.string.tab_airport), lit = true, onToggle = null))
         if (showTweaks) add(BarSlot(FlGlyphs.tools, stringResource(Res.string.tab_tweaks), lit = true, onToggle = null))
-        if (showPosts) add(BarSlot(FlGlyphs.resources, "帖子", lit = true, onToggle = null))
-        add(BarSlot(FlGlyphs.requests, "消息", lit = true, onToggle = null))
-        add(BarSlot(FlGlyphs.settings, "我的", lit = true, onToggle = null))
+        if (showPosts) add(BarSlot(FlGlyphs.resources, stringResource(Res.string.tab_posts), lit = true, onToggle = null))
+        add(BarSlot(FlGlyphs.requests, stringResource(Res.string.tab_messages), lit = true, onToggle = null))
+        add(BarSlot(FlGlyphs.settings, stringResource(Res.string.tab_mine), lit = true, onToggle = null))
     }
     val optional = listOf(
         BarSlot(
@@ -451,7 +455,7 @@ fun AppBarSlotsCard(
         // 设置页不再单独摆一行「机场」入口，入口只有这里。
         BarSlot(
             FlGlyphs.connections,
-            "机场",
+            stringResource(Res.string.tab_airport),
             lit = showAirports,
             onToggle = { onToggleAirports(!showAirports) },
         ),
@@ -463,7 +467,7 @@ fun AppBarSlotsCard(
         ),
         BarSlot(
             FlGlyphs.resources,
-            "帖子",
+            stringResource(Res.string.tab_posts),
             lit = showPosts,
             onToggle = { onTogglePosts(!showPosts) },
         ),
