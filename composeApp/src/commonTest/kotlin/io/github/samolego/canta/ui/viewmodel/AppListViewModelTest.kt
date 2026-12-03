@@ -17,6 +17,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -61,7 +62,13 @@ class AppListViewModelTest {
     }
 
     /** Caches the string loading uses, so [AppListViewModel.loadApps] runs without leaving the test dispatcher. */
+    /** 当前用例的测试调度器：VM 的 IO 也跑在它上面，收尾才不会落在已关闭的调度器上。 */
+    private var testSchedulerRef: TestCoroutineScheduler? = null
+
+    private fun testIo() = UnconfinedTestDispatcher(testSchedulerRef ?: TestCoroutineScheduler())
+
     private fun runVmTest(body: suspend TestScope.() -> Unit): TestResult = runTest {
+        testSchedulerRef = testScheduler
         getString(Res.string.canta_description)
         try {
             body()
@@ -71,10 +78,11 @@ class AppListViewModelTest {
             // 取消是异步的：不把这批任务推完，@AfterTest 的 resetMain() 一执行，
             // 它们就落到已经关掉的测试调度器上（UnsupportedOperationException）。
             testScheduler.advanceUntilIdle()
+            testSchedulerRef = null
         }
     }
 
-    private suspend fun viewModel() = keep(AppListViewModel(handler, offlineBloatRepository()))
+    private suspend fun viewModel() = keep(AppListViewModel(handler, offlineBloatRepository(), ioDispatcher = testIo()))
 
     private fun AppListViewModel.hasIcon() = apps.associate { it.packageName to (it.icon != null) }
 
@@ -97,7 +105,7 @@ class AppListViewModelTest {
     @Test
     fun anUninstallKeepsASnapshotOfWhatWasThere() = runVmTest {
         val store = OperationLogStore(MemoryStorage(), FakePlatform())
-        val viewModel = keep(AppListViewModel(handler, offlineBloatRepository(), history = store))
+        val viewModel = keep(AppListViewModel(handler, offlineBloatRepository(), history = store, ioDispatcher = testIo()))
         viewModel.loadApps().join()
         viewModel.selectedApps.add("com.a")
 
@@ -111,7 +119,7 @@ class AppListViewModelTest {
     @Test
     fun aRestoreDoesNotPretendToSnapshotTheUninstall() = runVmTest {
         val store = OperationLogStore(MemoryStorage(), FakePlatform())
-        val viewModel = keep(AppListViewModel(handler, offlineBloatRepository(), history = store))
+        val viewModel = keep(AppListViewModel(handler, offlineBloatRepository(), history = store, ioDispatcher = testIo()))
         viewModel.loadApps().join()
 
         viewModel.reinstallPackages(listOf("com.a"))
@@ -123,7 +131,7 @@ class AppListViewModelTest {
     @Test
     fun badgesFromTheBloatListEndUpOnTheirApps() = runVmTest {
         val bloatList = """{"com.a": {"description": "Ads", "removal": "Recommended"}}"""
-        val viewModel = keep(AppListViewModel(handler, offlineBloatRepository(bloatList)))
+        val viewModel = keep(AppListViewModel(handler, offlineBloatRepository(bloatList), ioDispatcher = testIo()))
 
         viewModel.loadApps().join()
 
@@ -138,7 +146,7 @@ class AppListViewModelTest {
     @Test
     fun searchingFindsAnAppByItsDescription() = runVmTest {
         val bloatList = """{"com.a": {"description": "显示广告，可以删掉", "removal": "Recommended"}}"""
-        val viewModel = keep(AppListViewModel(handler, offlineBloatRepository(bloatList)))
+        val viewModel = keep(AppListViewModel(handler, offlineBloatRepository(bloatList), ioDispatcher = testIo()))
         viewModel.loadApps().join()
 
         viewModel.searchQuery = "广告"

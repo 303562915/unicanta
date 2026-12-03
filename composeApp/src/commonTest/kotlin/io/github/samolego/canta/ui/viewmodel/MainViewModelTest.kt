@@ -31,6 +31,7 @@ import io.github.samolego.canta.util.SafetyRules
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -75,7 +76,13 @@ class MainViewModelTest {
      * Cached strings resolve synchronously, keeping the view model on the
      * test dispatcher.
      */
+    /** 当前用例的测试调度器：VM 的 IO 也跑在它上面，收尾才不会落在已关闭的调度器上。 */
+    private var testSchedulerRef: TestCoroutineScheduler? = null
+
+    private fun testIo() = UnconfinedTestDispatcher(testSchedulerRef ?: TestCoroutineScheduler())
+
     private fun runVmTest(body: suspend TestScope.() -> Unit): TestResult = runTest {
+        testSchedulerRef = testScheduler
         listOf(
             Res.string.cannot_uninstall_canta,
             Res.string.auth_required,
@@ -95,13 +102,14 @@ class MainViewModelTest {
             // 取消是异步的：不把这批任务推完，@AfterTest 的 resetMain() 一执行，
             // 它们就落到已经关掉的测试调度器上（UnsupportedOperationException）。
             testScheduler.advanceUntilIdle()
+            testSchedulerRef = null
         }
     }
 
     private suspend fun mainViewModel(
         loadRules: suspend () -> SafetyRules = { SafetyRules(SafetyRuleSet()) },
     ): Pair<MainViewModel, AppListViewModel> {
-        val appList = keep(AppListViewModel(handler, offlineBloatRepository()))
+        val appList = keep(AppListViewModel(handler, offlineBloatRepository(), ioDispatcher = testIo()))
         val main = keep(MainViewModel(handler, platform, settings, appList, loadRules))
         return main to appList
     }
@@ -252,7 +260,7 @@ class MainViewModelTest {
             devices = listOf(device)
             connectFailure = DeviceConnectionFailure.DeviceUnavailable
         }
-        val appList = keep(AppListViewModel(adbHandler, offlineBloatRepository()))
+        val appList = keep(AppListViewModel(adbHandler, offlineBloatRepository(), ioDispatcher = testIo()))
         val main = keep(MainViewModel(adbHandler, platform, settings, appList))
         assertEquals(MainDialog.DeviceChooser(devices = listOf(device)), main.dialog, "opens with discovered devices")
 
@@ -389,6 +397,7 @@ class MainViewModelTest {
                 offlineBloatRepository(),
                 history = log,
                 settings = settings,
+                ioDispatcher = testIo(),
             )
         ).clearRecordsIfRebooted()
 

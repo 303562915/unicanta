@@ -39,6 +39,7 @@ import io.github.samolego.canta.util.fakeScores
 import io.github.samolego.canta.util.FailureDetail
 import io.github.samolego.canta.util.PackageTelemetry
 import io.github.samolego.canta.util.currentTimeMillis
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -66,6 +67,15 @@ class AppListViewModel(
      * 有它，进列表页的第一帧就是上次那张表；没有（测试、第一次装）只是照旧等一次扫描。
      */
     private val snapshot: AppListSnapshotStore? = null,
+    /**
+     * 读盘 / 解析这些"不该占主线程"的活跑在哪个调度器上。
+     *
+     * 默认 [Dispatchers.Default]。**测试必须传自己的测试调度器**（`UnconfinedTestDispatcher`），
+     * 否则 `withContext(Default)` 会在真实线程上跑，用例结束（`resetMain()`）之后才回到
+     * `viewModelScope`，落到已经关掉的测试调度器上 —— 就是 2026-12-03 那串随机的
+     * `UnsupportedOperationException at TestCoroutineDispatchers`。
+     */
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     companion object {
@@ -158,7 +168,7 @@ class AppListViewModel(
         // 和扫描并行把本地徽标解出来（见 [badgesWarmUp]）：列表画出来的时候手上就有，
         // 不必让用户先看一圈"正在加载特殊标志"。
         badgesWarmUp = viewModelScope.launch {
-            warmedBadges = withContext(Dispatchers.Default) {
+            warmedBadges = withContext(ioDispatcher) {
                 runCatching { bloatRepository.local() }.getOrDefault(emptyMap())
             }
         }
@@ -375,7 +385,7 @@ class AppListViewModel(
             // 预热什么都没解出来（随包名单也读不出来）才在后台再解析一次。
             badgesWarmUp?.join()
             val localBadges = warmedBadges?.takeIf { it.isNotEmpty() }
-                ?: withContext(Dispatchers.Default) { bloatRepository.local() }
+                ?: withContext(ioDispatcher) { bloatRepository.local() }
             badgesFromLocal = localBadges.isNotEmpty()
             // 本地真的一条徽标都没有（缓存与随包名单都读不出来）才值得挂"正在加载特殊标志"：
             // 本地有就别转那根条——它只会让人以为打开软件要等，而屏幕上的徽标正在悄悄补齐。
@@ -415,14 +425,14 @@ class AppListViewModel(
             //
             // 回复里带的是一整张名单（1.6 MB），解析也在 Default 上：`withContext` 回到主线程
             // 之后才动 `_apps`——快照状态只归主线程，解析这种纯 CPU 的活不归它。
-            val correctionsChanged = withContext(Dispatchers.Default) {
+            val correctionsChanged = withContext(ioDispatcher) {
                 runCatching { bloatRepository.refreshCorrections() }.getOrDefault(false)
             }
             if (correctionsChanged) {
-                val patched = withContext(Dispatchers.Default) { bloatRepository.local() }
+                val patched = withContext(ioDispatcher) { bloatRepository.local() }
                 applyBloatData(patched, getString(Res.string.canta_description, UAD_CREDIT))
             }
-            val fresh = withContext(Dispatchers.Default) {
+            val fresh = withContext(ioDispatcher) {
                 runCatching { bloatRepository.refresh() }.getOrNull()
             }
             if (fresh != null) {
