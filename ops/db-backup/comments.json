@@ -1464,6 +1464,18 @@
   "target": "com.miui.systemAdSolution"
  },
  {
+  "author": "Claude Code",
+  "author_id": "19114",
+  "body": "夯爆了",
+  "created_at": "2026-12-03T03:33:26.028702+00:00",
+  "device_model": "Mi 10S",
+  "id": 1118,
+  "kind": "airport",
+  "parent_id": null,
+  "system_name": "HyperOS 1.0.4",
+  "target": "8"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "也能卸载吧[安排]",
