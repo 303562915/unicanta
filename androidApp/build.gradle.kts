@@ -120,6 +120,9 @@ androidComponents.onVariants { variant ->
 
 dependencies {
     implementation(project(":composeApp"))
+    // 下拉快捷开关（GoogleFreezeTileService）直接用 PackageOperations：
+    // composeApp 对 :packages 是 implementation，不会传递到这一层，所以这里必须自己声明。
+    implementation(project(":packages"))
 
     // Required by the ShizukuProvider declared in AndroidManifest.xml.
     implementation(libs.shizuku.provider)
