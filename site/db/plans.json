@@ -6062,6 +6062,7 @@
    "com.android.htmlviewer",
    "com.hihonor.android.wfdft",
    "com.hihonor.detectrepair",
+   "com.android.federatedcompute.services",
    "com.hihonor.globalwrite",
    "com.hihonor.aipluginengine",
    "com.google.android.configupdater",
@@ -6146,7 +6147,7 @@
    "com.hihonor.audioaccessorymanager",
    "com.hihonor.securitypluginbase"
   ],
-  "rebooted_at": "2026-12-03T07:52:17.406419+00:00",
+  "rebooted_at": "2026-12-03T07:52:54.946957+00:00",
   "rom": "magicos",
   "rom_build": "MagicOS_11.0.0",
   "rom_version": 11,
