@@ -1272,6 +1272,18 @@
   "target": "com.android.browser"
  },
  {
+  "author": "korn777",
+  "author_id": "19127",
+  "body": "删！",
+  "created_at": "2026-12-03T01:34:37.635612+00:00",
+  "device_model": "Redmi Note 12 Turbo",
+  "id": 1100,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 2.0.205",
+  "target": "com.xiaomi.gamecenter.sdk.service"
+ },
+ {
   "author": "#10161",
   "author_id": "10161",
   "body": "我删了",
