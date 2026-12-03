@@ -27489,8 +27489,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 962,
-    "updated_at": "2026-12-03T12:55:36.716409+00:00",
+    "uninstalls": 963,
+    "updated_at": "2026-12-03T12:57:29.456505+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35780,8 +35780,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 685,
-    "updated_at": "2026-12-03T12:36:07.768352+00:00",
+    "uninstalls": 686,
+    "updated_at": "2026-12-03T12:57:29.456505+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -62706,9 +62706,9 @@
    {
     "pkg": "com.nearme.instant.platform",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-02T15:56:43.499786+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T12:56:34.189259+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.nearme.romupdate",
@@ -65101,8 +65101,8 @@
    {
     "pkg": "com.nearme.instant.platform",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-02T15:56:43.499786+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T12:56:34.189259+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
