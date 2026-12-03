@@ -25263,8 +25263,8 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": false,
-    "uninstalls": 280,
-    "updated_at": "2026-12-03T02:50:52.254701+00:00",
+    "uninstalls": 281,
+    "updated_at": "2026-12-03T03:07:15.003741+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28000,8 +28000,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 631,
-    "updated_at": "2026-12-03T02:50:52.254701+00:00",
+    "uninstalls": 632,
+    "updated_at": "2026-12-03T03:07:15.003741+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34058,8 +34058,8 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": false,
-    "uninstalls": 210,
-    "updated_at": "2026-12-03T00:58:13.445179+00:00",
+    "uninstalls": 211,
+    "updated_at": "2026-12-03T03:07:15.003741+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36053,8 +36053,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 455,
-    "updated_at": "2026-12-03T02:25:25.693795+00:00",
+    "uninstalls": 456,
+    "updated_at": "2026-12-03T03:07:15.003741+00:00",
     "verdict": "BREAKS"
    },
    {
