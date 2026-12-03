@@ -33,26 +33,34 @@ class GoogleFreezeActionActivity : Activity() {
     }
 
     private fun runAction() {
-        val packages = googleServiceApps.map { it.packageName }
-        runCatching {
-            val handler = suspendHandler()
-                ?: return finishWith("这个快捷需要 Shizuku 或 Dhizuku 通道")
-            val suspended = when (handler) {
-                is AndroidCantaHandler -> handler.suspendedPackages(packages)
-                else -> runCatching { DhizukuPrivilege.suspendedAmong(packages) }
-                    .getOrDefault(emptySet())
+        runBlocking {
+            val packages = googleServiceApps.map { it.packageName }
+            try {
+                val handler = suspendHandler()
+                if (handler == null) {
+                    finishWith("这个快捷需要 Shizuku 或 Dhizuku 通道")
+                    return@runBlocking
+                }
+                val suspended = when (handler) {
+                    is AndroidCantaHandler -> handler.suspendedPackages(packages)
+                    else -> runCatching { DhizukuPrivilege.suspendedAmong(packages) }
+                        .getOrDefault(emptySet())
+                }
+                val freeze = suspended.isEmpty()
+                val installed = packages.filter { pkg ->
+                    runCatching { packageManager.getPackageInfo(pkg, 0) }.isSuccess
+                }
+                if (installed.isEmpty()) {
+                    finishWith("这台设备上没有找到 Google 服务")
+                    return@runBlocking
+                }
+                LogUtils.i(TAG, "tile: ${if (freeze) "freeze" else "thaw"} ${installed.size} package(s)")
+                handler.setSuspendedApps(installed, freeze).collect { /* 只看最终状态 */ }
+                finishWith(if (freeze) "已冻结 ${installed.size} 个 Google 服务" else "已解冻 ${installed.size} 个")
+            } catch (error: Exception) {
+                LogUtils.e(TAG, "tile action failed", error)
+                finishWith("操作失败：${error.message.orEmpty()}")
             }
-            val freeze = suspended.isEmpty()
-            val installed = packages.filter { pkg ->
-                runCatching { packageManager.getPackageInfo(pkg, 0) }.isSuccess
-            }
-            if (installed.isEmpty()) return finishWith("这台设备上没有找到 Google 服务")
-            LogUtils.i(TAG, "tile: ${if (freeze) "freeze" else "thaw"} ${installed.size} package(s)")
-            runBlocking { handler.setSuspendedApps(installed, freeze).collect { /* 只看最终状态 */ } }
-            finishWith(if (freeze) "已冻结 ${installed.size} 个 Google 服务" else "已解冻 ${installed.size} 个")
-        }.onFailure { error ->
-            LogUtils.e(TAG, "tile action failed", error)
-            finishWith("操作失败：${error.message.orEmpty()}")
         }
     }
 
