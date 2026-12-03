@@ -405,6 +405,21 @@
   "url": "https://github.com/d4rken-org/sdmaid-se"
  },
  {
+  "agrees": 31,
+  "applied": false,
+  "author": "开发者",
+  "author_id": "official",
+  "category": "files",
+  "created_at": "2026-11-23T12:33:40.366141+00:00",
+  "disagrees": 3,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/localsend.png",
+  "id": 22,
+  "license": "MIT",
+  "name": "LocalSend",
+  "summary": "局域网内跨设备传文件，不经过服务器，也不需要账号。",
+  "url": "https://github.com/localsend/localsend"
+ },
+ {
   "agrees": 30,
   "applied": false,
   "author": "开发者",
@@ -418,21 +433,6 @@
   "name": "Material Files",
   "summary": "开源文件管理器，支持 root 与 SMB/FTP，界面干净。",
   "url": "https://github.com/zhanghai/MaterialFiles"
- },
- {
-  "agrees": 30,
-  "applied": false,
-  "author": "开发者",
-  "author_id": "official",
-  "category": "files",
-  "created_at": "2026-11-23T12:33:40.366141+00:00",
-  "disagrees": 3,
-  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/localsend.png",
-  "id": 22,
-  "license": "MIT",
-  "name": "LocalSend",
-  "summary": "局域网内跨设备传文件，不经过服务器，也不需要账号。",
-  "url": "https://github.com/localsend/localsend"
  },
  {
   "agrees": 28,
