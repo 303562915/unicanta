@@ -27202,8 +27202,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 939,
-    "updated_at": "2026-12-03T16:08:43.618182+00:00",
+    "uninstalls": 940,
+    "updated_at": "2026-12-03T16:11:10.97382+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28413,8 +28413,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 654,
-    "updated_at": "2026-12-03T15:29:52.955849+00:00",
+    "uninstalls": 655,
+    "updated_at": "2026-12-03T16:11:51.148881+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33226,8 +33226,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 222,
-    "updated_at": "2026-12-03T15:36:53.373595+00:00",
+    "uninstalls": 223,
+    "updated_at": "2026-12-03T16:11:10.97382+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34142,9 +34142,9 @@
    },
    {
     "pkg": "com.xiaomi.registration",
-    "small_batch": false,
-    "uninstalls": 151,
-    "updated_at": "2026-12-03T14:26:01.197356+00:00",
+    "small_batch": true,
+    "uninstalls": 152,
+    "updated_at": "2026-12-03T16:11:51.148881+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -54348,9 +54348,9 @@
    {
     "pkg": "com.samsung.android.dkey",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-03T16:09:55.362902+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T16:10:32.654774+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.samsung.android.drivingplus",
@@ -58914,8 +58914,8 @@
    {
     "pkg": "com.samsung.android.dkey",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-03T16:09:55.362902+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T16:10:32.654774+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
