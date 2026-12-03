@@ -21,8 +21,15 @@ import kotlinx.coroutines.launch
  * 做成接口而不是直接写死连接，是因为网页版没有 websocket 引擎：那一侧传 null，页面就照旧轮询。
  */
 fun interface ChatLiveSource {
-    /** [conversationId] 这个会话每一次「有新消息」发一个信号；连接断了就结束，由调用方决定要不要退回轮询。 */
-    fun updates(conversationId: Long): Flow<Unit>
+    /**
+     * [conversationId] 这个会话每一次「有变化」发一个信号，带上服务端 payload 里那条消息的 id
+     * （解析不出就是 null）。连接断了就结束，由调用方决定要不要退回轮询。
+     *
+     * 为什么要这个 id：广播里既有**新插入**的消息（`chat_message_broadcast` 触发器挂在 INSERT 上），
+     * 也有**原地改写**的旧行——群聊 AI 的回答就是把「收到，正在分析…」那一行 update 掉，再补一次
+     * 广播，id 仍是原来那个。调用方按 id 分两路：比手上最新那条新才走增量，否则整页核对一次。
+     */
+    fun updates(conversationId: Long): Flow<Long?>
 }
 
 /**
@@ -53,7 +60,7 @@ class ChatRealtimeHub(
         runCatching { HttpClient { install(WebSockets) } }.getOrNull()
     }
 
-    override fun updates(conversationId: Long): Flow<Unit> = channelFlow {
+    override fun updates(conversationId: Long): Flow<Long?> = channelFlow {
         val socket = client ?: return@channelFlow
         var attempt = 0
         while (isActive && attempt <= MaxAttempts) {
@@ -71,8 +78,8 @@ class ChatRealtimeHub(
                     try {
                         for (frame in incoming) {
                             val text = (frame as? Frame.Text)?.readText() ?: continue
-                            // 显式指到外层的 channel：session 自己也有 send，写 send(Unit) 会读着别扭。
-                            if (mentionsNewMessage(text)) this@channelFlow.send(Unit)
+                            // 显式指到外层的 channel：session 自己也有 send，写 send(...) 会读着别扭。
+                            if (mentionsNewMessage(text)) this@channelFlow.send(messageIdOf(text))
                         }
                     } finally {
                         heart.cancel()
@@ -111,6 +118,17 @@ class ChatRealtimeHub(
         /** 只认「这个频道里有人说了 new_message」这一种下行，其它一律当噪音。 */
         fun mentionsNewMessage(text: String): Boolean =
             text.contains("\"event\":\"broadcast\"") && text.contains("new_message")
+
+        /**
+         * payload 里那条消息的 id：`{"conversation_id":12,"id":2310}`。
+         *
+         * 解析不出来（后端换了 payload 形状）就回 null——调用方按 null 当「有变化但不知道是哪条」，
+         * 退回增量那条路，不猜、也不丢这次信号。
+         */
+        fun messageIdOf(text: String): Long? =
+            MESSAGE_ID.find(text)?.groupValues?.getOrNull(1)?.toLongOrNull()
+
+        private val MESSAGE_ID = Regex("\"id\"\\s*:\\s*(\\d+)")
 
         /** `https://<ref>.supabase.co/rest/v1/rpc/` → `wss://<ref>.supabase.co/realtime/v1/websocket?...`。 */
         fun socketUrlOf(restUrl: String): String {

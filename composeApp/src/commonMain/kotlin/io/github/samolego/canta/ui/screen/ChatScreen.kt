@@ -900,34 +900,26 @@ fun ChatScreen(
                 if (page.size < ChatCatchupPage) break
                 from = page.last().id
             }
-            // 补差只问「本地尾巴之后」。本地尾巴一旦比后端真正的尾巴还靠后（换过身份、盘上那份
-            // 是另一套数据、或者把后端已经不给的消息留在了缓存里），`messages_after` 会永远回空——
-            // 界面上就是「消息页明明有最新一条，点进来没有」。多花一次 1 条请求把真尾巴问出来，
-            // 两边不一致就以服务端为准重铺一页，别让一个永远拉不到的 id 卡住之后所有增量。
-            val localTail = messages.maxOfOrNull { it.id } ?: 0L
-            val serverTail = repository.messagesFor(owner, conversationId, offset = 0, limit = 1)
-                .maxOfOrNull { it.id } ?: 0L
-            if (serverTail > 0L && serverTail != localTail) {
-                val fresh = repository.messagesFor(owner, conversationId, offset = 0, limit = ChatPageSize)
-                // 这一页没拉回来（网络刚好抖了一下）就什么都别动：拿空列表替换会把整页抹掉。
-                if (fresh.isNotEmpty()) {
-                    messages = if (serverTail > localTail) {
-                        // 本地落后：这一页并进去，已经翻出来的历史留着。
-                        mergeMessages(fresh, messages)
-                    } else {
-                        // 本地超前：那几条后端已经不给了（自己删掉的）。裁掉这一截，
-                        // 但已经翻出来的更早历史留着——只按这一页重铺会把历史也一起清掉。
-                        mergeMessages(fresh, messages.filter { it.id <= serverTail })
-                    }
-                }
+        }
+        // 进来就整页核对一次，和 [refreshTailFull] 走同一套判据。
+        //
+        // 增量（`messages_after`）只问「比手上最新那条还新的」，问不到**原地改动**的那一条：
+        // 群聊 AI 的回答就是把「收到，正在分析…」那一行改写掉（`update public.messages … where
+        // id = ack_id`，id 不变）。于是从消息页退出来再点进去，消息页的预览（服务端现读的
+        // `last_body`）已经是答复，聊天页却还停在"正在分析…"。这一页拿回来、fresh 在前覆盖旧值，
+        // 原地改动才看得见；顺带把后端已不给的本地尾巴裁掉，不留一个永远拉不到最新一条的 id。
+        //
+        // 它也是"缓存里没有这一屏"那条冷路径：整页只有这一个赋值点，且和别的入口一样过
+        // [mergeMessages]（去重 + 按 id 排序），后端哪天换了排序也不会整段颠倒。
+        val page = repository.messagesFor(owner, conversationId, offset = 0, limit = ChatPageSize)
+        if (page.isNotEmpty()) {
+            val serverTail = page.maxOf { it.id }
+            val kept = if ((messages.maxOfOrNull { it.id } ?: 0L) > serverTail) {
+                messages.filter { message -> message.id <= serverTail }
+            } else {
+                messages
             }
-        } else {
-            // 整页拉取是唯一没过 [mergeMessages] 的赋值点：它是"缓存里没有这一屏"的冷路径，
-            // 以前只信后端 `messages_for` 按 id 升序回。后端换了排序（或哪天加了新的页顺序），
-            // 这里会整段颠倒而且本地没有任何纠错，所以补一次去重 + 排序，和其他入口对齐。
-            messages = repository.messagesFor(owner, conversationId, offset = 0, limit = ChatPageSize)
-                .distinctBy { message -> message.id }
-                .sortedBy { message -> message.id }
+            messages = mergeMessages(page, kept)
         }
         loadError = chatErrorOf(repository.lastError, repository.lastFailureWasNetwork)
         // 把尾巴记到盘上（只前进不后退）：下一次冷启动从这里往后补，不再整页拉。单独记一遍是因为
@@ -1080,7 +1072,9 @@ fun ChatScreen(
                     repository.pollAiReply(owner, conversationId)
                 }.getOrDefault(0)
                 if (arrived > 0) {
-                    refreshTail()
+                    // 必须整页核对：AI 的回答是把「收到，正在分析…」那一行**改写**掉，id 不变，
+                    // 按 id 增量永远问不到它。这里图省事走增量，屏幕上就一直停在"正在分析…"。
+                    refreshTailFull()
                     return
                 }
             }
@@ -1105,12 +1099,26 @@ fun ChatScreen(
 
     // 实时通道：服务端在 `messages` 上有 INSERT 触发器，往 `chat:<id>` 广播一声，
     // 这里收到就立刻拉一次——对方发完到你看见之间不再有「等下一个轮询点」。
+    //
+    // 广播里带那条消息的 id，要分两路走：比手上最新那条**新**才是新插入的，问一次增量就够；
+    // 不比它新（撤回、编辑，以及群聊 AI 把「收到，正在分析…」原地改写成答复）都是**原地改动**，
+    // 按 id 增量永远问不到，必须整页核对。以前一律走增量，所以 AI 的回答在群里一直不出现。
     LaunchedEffect(conversationId, owner, liveSource) {
         val source = liveSource ?: return@LaunchedEffect
         if (conversationId <= 0L) return@LaunchedEffect
         liveUp = true
         // 传上来的是 Flow，异常已经在里面吞过；这里再兜一层，推送坏了也不能让页面停摆。
-        runCatching { source.updates(conversationId).collect { refreshNew() } }
+        runCatching {
+            source.updates(conversationId).collect { changed ->
+                val newest = messages.maxOfOrNull { message -> message.id } ?: 0L
+                if (changed != null && newest > 0L && changed <= newest) {
+                    refreshTailFull()
+                    lastFullAt = currentTimeMillis()
+                } else {
+                    refreshNew()
+                }
+            }
+        }
         liveUp = false
     }
 
