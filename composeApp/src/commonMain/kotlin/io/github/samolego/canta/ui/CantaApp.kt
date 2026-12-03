@@ -884,6 +884,7 @@ private fun CantaNavigation(
     // 主题页那三格的当下值：底栏形态、液态玻璃、底栏切页动画。整页重画只发生在这三格变了的时候。
     val dockedNavBar by settingsViewModel.dockedNavBar.collectAsStateWithLifecycle()
     val liquidGlass by settingsViewModel.liquidGlass.collectAsStateWithLifecycle()
+    val navBarOpacity by settingsViewModel.navBarOpacity.collectAsStateWithLifecycle()
     val tabAnimation by settingsViewModel.tabAnimation.collectAsStateWithLifecycle()
 
     // Null until the stored settings have loaded, so the wrong screen never flashes.
@@ -2706,6 +2707,8 @@ private fun CantaNavigation(
                     // 主题页那两格：底栏形态（悬浮 / 停靠）与液态玻璃强度。
                     style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
                     glass = FlGlass.ofStored(liquidGlass),
+                    // 0 = 没调过，交给玻璃那一档自己定；调过就按这个百分比来。
+                    barAlpha = if (navBarOpacity > 0) navBarOpacity / 100f else null,
                 )
             }
         }

@@ -61,6 +61,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.samolego.canta.generated.resources.theme_nav_opacity_hint
+import io.github.samolego.canta.generated.resources.theme_nav_opacity_auto
+import io.github.samolego.canta.generated.resources.theme_nav_opacity
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.settings_group_theme
 import io.github.samolego.canta.generated.resources.theme_accent_system
@@ -189,6 +192,7 @@ fun ThemeScreen(
     val colorStyle by settingsViewModel.colorStyle.collectAsStateWithLifecycle()
     val customAccent by settingsViewModel.customAccent.collectAsStateWithLifecycle()
     val followSystemAccent by settingsViewModel.followSystemAccent.collectAsStateWithLifecycle()
+    val navBarOpacity by settingsViewModel.navBarOpacity.collectAsStateWithLifecycle()
     val likeSoundOn by settingsViewModel.likeSound.collectAsStateWithLifecycle()
     // 主题色现在有三种来源（预设 / 自定义 / 跟随系统），这里按当前设置解出"是哪一类、哪一支"；
     // 系统色读不到时 `resolveAccent` 已经退回默认蓝，这里不必再判一次。
@@ -369,6 +373,15 @@ fun ThemeScreen(
                 )
             }
 
+            // 底栏不透明度：玻璃三档之外再给一根连续的杆。悬浮与停靠两种形态对"透"的
+            // 感受完全不同（见 `AppSettingsProto.navBarOpacity` 的注释），一个固定值满足不了。
+            Spacer(modifier = Modifier.height(ThemeGroupGap))
+            SettingsGroup(title = stringResource(Res.string.theme_nav_opacity), glyph = FlGlyphs.droplet) {
+                NavBarOpacityChoices(
+                    percent = navBarOpacity,
+                    onChange = { settingsViewModel.saveNavBarOpacity(it) },
+                )
+            }
             Spacer(modifier = Modifier.height(ThemeGroupGap))
             SettingsGroup(title = stringResource(Res.string.theme_font), glyph = FlGlyphs.heading) {
                 val families = listOf(
@@ -1039,6 +1052,49 @@ private fun TextScaleChoices(
     }
 }
 
+/**
+ * 底栏不透明度：一根 0–100 的滑块，0 显示成「跟随液态玻璃」。
+ *
+ * 拖动时只改本地值、松手才写设置（理由同字号那一组：拖一次会写几十次文件）。
+ */
+@Composable
+private fun NavBarOpacityChoices(percent: Int, onChange: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    var draft by remember { mutableStateOf<Float?>(null) }
+    val current = draft ?: percent.toFloat()
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = ThemeRowInset, vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (percent == 0) {
+                    stringResource(Res.string.theme_nav_opacity_auto)
+                } else {
+                    // 百分号在代码里拼：资源里写 %1$d%% 屏幕会是 "40%%"（见 AGENTS 12.2）。
+                    "${percent}%"
+                },
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.primary,
+            )
+        }
+        Text(
+            text = stringResource(Res.string.theme_nav_opacity_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        Slider(
+            value = current,
+            onValueChange = { if (percent != 0 || it >= 20f) draft = it },
+            onValueChangeFinished = {
+                val value = draft
+                draft = null
+                if (value != null) onChange(value.toInt())
+            },
+            valueRange = 0f..100f,
+            steps = 19,
+        )
+    }
+}
 /**
  * 色板：第一格「跟随系统」，中间十二支预设，最后一格「自定义」。
  *

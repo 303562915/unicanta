@@ -230,6 +230,12 @@ fun FloatingPillBar(
      * [FlGlass.Ultra] 更透、光边更亮。
      */
     glass: FlGlass = FlGlass.Standard,
+    /**
+     * 底栏自己的不透明度（0.20–1.0）；`null` 就是跟 [glass] 那一档走。
+     *
+     * 只影响悬浮 / 停靠两种形态的**底**，不影响选中块：那块要压得住图标，不该跟着一起变透。
+     */
+    barAlpha: Float? = null,
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) {
@@ -257,11 +263,16 @@ fun FloatingPillBar(
     // Liquid-glass treatment: the dock drops to a translucent film and picks up a
     // white sheen and a hairline rim, the frosted look FlClash gives its dock.
     // 三档：关 = 实底；标准 = 本仓原来那套；超强 = 更透、光边更亮。
+    // 玻璃关掉就是实底，这时"不透明度"没有意义；开着时用自己调过的值，没调过就按档走。
     val barGlassColor = barColor.copy(
-        alpha = when (glass) {
-            FlGlass.None -> 1f
-            FlGlass.Standard -> if (dark) 0.60f else 0.55f
-            FlGlass.Ultra -> if (dark) 0.42f else 0.38f
+        alpha = if (glass == FlGlass.None) {
+            1f
+        } else {
+            barAlpha ?: when (glass) {
+                FlGlass.None -> 1f
+                FlGlass.Standard -> if (dark) 0.60f else 0.55f
+                FlGlass.Ultra -> if (dark) 0.42f else 0.38f
+            }
         },
     )
     val barHighlight = when (glass) {

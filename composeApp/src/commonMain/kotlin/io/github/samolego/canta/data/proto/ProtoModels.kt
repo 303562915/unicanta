@@ -490,6 +490,14 @@ data class AppSettingsProto(
      */
     @ProtoNumber(77) val banRecord: String = "",
 )
+    /**
+     * 底栏自己的不透明度（20–100 的百分比）。**0 = 跟「液态玻璃」那一档走**（出厂）。
+     *
+     * 为什么要单独一格：玻璃三档只给了三个固定值，而「停靠」与「悬浮」两种形态对透明度的
+     * 感受完全不同——悬浮胶囊飘在内容上，太透看不清图标；停靠贴着底边一条，透一点反而更轻。
+     * 所以在三档之上再给一根连续可调的杆；调过的值只在这台手机上生效。
+     */
+    @ProtoNumber(78) val navBarOpacity: Int = 0,
 
 /**
  * A system-package uninstall awaiting its "did the phone reboot fine" report.

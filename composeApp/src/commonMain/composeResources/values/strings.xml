@@ -842,4 +842,7 @@
     <string name="common_reset">Reset</string>
     <string name="logs_route_filter">Routes</string>
     <string name="logs_route_filter_empty">No route lines yet. Open the plans, recommendations, app scores or airports once, and the line showing which source answered (image bed → Pages → raw → bundled) shows up here.</string>
+    <string name="theme_nav_opacity">Bar opacity</string>
+    <string name="theme_nav_opacity_auto">Follow liquid glass</string>
+    <string name="theme_nav_opacity_hint">Overrides the three glass levels for the bar only; the selected block stays solid.</string>
 </resources>
