@@ -1512,6 +1512,18 @@
   "target": "877"
  },
  {
+  "author": "david",
+  "author_id": "13341",
+  "body": "删了卡米",
+  "created_at": "2026-12-03T04:26:05.862935+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 1122,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.android.devicelockcontroller"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "也能卸载吧[安排]",
