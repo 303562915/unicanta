@@ -28,6 +28,9 @@
     <string name="frozen_pool_thaw_selected">解冻选中</string>
     <string name="frozen_pool_thaw_all">全部解冻</string>
     <string name="frozen_pool_thawed">已解冻 %1$d 个</string>
+    <string name="sort_name">按名称</string>
+    <string name="sort_package">按包名</string>
+    <string name="sort_google_first">Google 优先</string>
     <string name="records_action_uninstall">卸载</string>
     <string name="records_action_reinstall">恢复</string>
     <string name="records_action_disable">停用</string>

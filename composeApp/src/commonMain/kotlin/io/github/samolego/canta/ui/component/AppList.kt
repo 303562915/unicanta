@@ -63,7 +63,9 @@ import io.github.samolego.canta.generated.resources.package_report_already
 import io.github.samolego.canta.generated.resources.package_report_ok
 import io.github.samolego.canta.generated.resources.select_all
 import io.github.samolego.canta.generated.resources.selected_apps
+import io.github.samolego.canta.ui.AppSort
 import io.github.samolego.canta.ui.AppsType
+import io.github.samolego.canta.ui.comparator
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.ui.dialog.AppInfoDialog
@@ -122,6 +124,8 @@ fun AppList(
      * 应用页右上角那个菜单里，跟「日志」挨着（`MoreOptionsMenu`）。
      */
     showCapabilityBadges: Boolean = false,
+    /** 这一页的排列方式；默认按名称（与原版 Canta 一致）。 */
+    sort: AppSort = AppSort.NAME,
 ) {
     var showAppDialog by remember { mutableStateOf<AppInfo?>(null) }
 
@@ -140,7 +144,7 @@ fun AppList(
         platform.showMessage(copiedMessage)
     }
 
-    val appList by remember(appType) {
+    val appList by remember(appType, sort) {
         derivedStateOf {
             // 「已停用 / 冻结池」是收容页：去那里是找停掉的东西，不能因为默认勾着
             // 「只看系统应用」就被筛掉（见 AppListViewModel.appListForRecovery）。
@@ -148,7 +152,7 @@ fun AppList(
                 AppsType.DISABLED, AppsType.FROZEN -> appListModel.appListForRecovery
                 else -> appListModel.appList
             }
-            source.filter(appType::matches)
+            source.filter(appType::matches).sortedWith(sort.comparator())
         }
     }
 

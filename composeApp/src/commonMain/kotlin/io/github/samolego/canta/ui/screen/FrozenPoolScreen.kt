@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -16,8 +18,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -31,6 +35,7 @@ import io.github.samolego.canta.generated.resources.frozen_pool_thaw_all
 import io.github.samolego.canta.generated.resources.frozen_pool_thaw_selected
 import io.github.samolego.canta.generated.resources.frozen_pool_thawed
 import io.github.samolego.canta.generated.resources.tab_frozen
+import io.github.samolego.canta.ui.AppSort
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.component.AppList
 import io.github.samolego.canta.ui.component.ScreenTopBar
@@ -61,6 +66,10 @@ fun FrozenPoolScreen(
 ) {
     val scope = rememberCoroutineScope()
 
+    // 排列方式：默认按名称（和原版一致），另外可以按包名、或者把 Google 服务顶到最上面。
+    var sort by remember { mutableStateOf(AppSort.NAME) }
+    var sortMenu by remember { mutableStateOf(false) }
+
     val frozen by remember {
         derivedStateOf { appListViewModel.apps.filter { it.isSuspended } }
     }
@@ -86,12 +95,34 @@ fun FrozenPoolScreen(
             title = stringResource(Res.string.tab_frozen),
         )
 
-        Text(
-            text = stringResource(Res.string.frozen_pool_description),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.frozen_pool_description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            )
+            // 排序切换：和 Hail 的排序菜单一个意思，只是选项换成这一页用得上的三种。
+            Box {
+                TextButton(onClick = { sortMenu = true }) {
+                    Text(stringResource(sort.label))
+                }
+                DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                    AppSort.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(option.label)) },
+                            onClick = {
+                                sort = option
+                                sortMenu = false
+                            },
+                        )
+                    }
+                }
+            }
+        }
 
         if (frozen.isEmpty()) {
             Text(
@@ -110,6 +141,7 @@ fun FrozenPoolScreen(
                     platform = platform,
                     handler = handler,
                     onOpenAppPage = onOpenApp,
+                    sort = sort,
                 )
                 // 底部条浮在列表上：和主页面那颗 FAB 同一个位置，列表底部已经留了 96dp 的位。
                 Surface(

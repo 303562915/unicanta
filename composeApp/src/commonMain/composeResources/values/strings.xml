@@ -32,6 +32,9 @@
     <string name="frozen_pool_thaw_selected">Thaw selected</string>
     <string name="frozen_pool_thaw_all">Thaw all</string>
     <string name="frozen_pool_thawed">Thawed %1$d app(s)</string>
+    <string name="sort_name">By name</string>
+    <string name="sort_package">By package name</string>
+    <string name="sort_google_first">Google first</string>
     <string name="records_action_uninstall">Uninstall</string>
     <string name="records_action_reinstall">Restore</string>
     <string name="records_action_disable">Freeze</string>
