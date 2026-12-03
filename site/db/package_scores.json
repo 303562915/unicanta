@@ -1670,11 +1670,25 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.oplus.cellularqoe",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:27:28.510838+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.oplus.colorx",
     "small_batch": false,
     "uninstalls": 10,
     "updated_at": "2026-12-02T08:01:02.286987+00:00",
     "verdict": "BOOTLOOP"
+   },
+   {
+    "pkg": "com.oplus.contacts.config.overlay",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:27:28.510838+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.oplus.contentportal",
@@ -7291,10 +7305,24 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.oplus.cellularqoe",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:27:28.510838+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.oplus.colorx",
     "small_batch": true,
     "uninstalls": 3,
     "updated_at": "2026-12-02T08:01:02.286987+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.oplus.contacts.config.overlay",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:27:28.510838+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -10112,8 +10140,8 @@
    {
     "pkg": "com.huawei.fastapp",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-11-29T11:07:47.51188+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-03T02:27:06.573494+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10204,7 +10232,7 @@
     "pkg": "com.huawei.himovie",
     "small_batch": false,
     "uninstalls": 1,
-    "updated_at": "2026-11-29T11:07:47.51188+00:00",
+    "updated_at": "2026-12-03T02:27:06.573494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -10289,6 +10317,13 @@
     "small_batch": false,
     "uninstalls": 2,
     "updated_at": "2026-11-28T11:57:56.56661+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.huawei.hwread.dz",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:27:06.573494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11488,9 +11523,9 @@
    {
     "pkg": "com.huawei.fastapp",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-11-28T11:45:12.801282+00:00",
-    "verdict": "BREAKS"
+    "uninstalls": 6,
+    "updated_at": "2026-12-03T02:27:06.573494+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.huawei.gameassistant",
@@ -11542,6 +11577,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.huawei.himovie",
+    "small_batch": true,
+    "uninstalls": 0,
+    "updated_at": "2026-12-03T02:27:06.573494+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.huawei.himovie.partner1",
     "small_batch": true,
     "uninstalls": 2,
@@ -11588,6 +11630,13 @@
     "small_batch": false,
     "uninstalls": 2,
     "updated_at": "2026-11-28T11:57:56.56661+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.huawei.hwread.dz",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:27:06.573494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -26418,8 +26467,8 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 604,
-    "updated_at": "2026-12-03T02:24:43.460204+00:00",
+    "uninstalls": 605,
+    "updated_at": "2026-12-03T02:27:32.600746+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26655,9 +26704,9 @@
    },
    {
     "pkg": "com.miui.misightservice",
-    "small_batch": false,
-    "uninstalls": 679,
-    "updated_at": "2026-12-03T02:01:45.221917+00:00",
+    "small_batch": true,
+    "uninstalls": 680,
+    "updated_at": "2026-12-03T02:27:32.600746+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34821,8 +34870,8 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 402,
-    "updated_at": "2026-12-03T02:24:43.460204+00:00",
+    "uninstalls": 403,
+    "updated_at": "2026-12-03T02:27:32.600746+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34996,8 +35045,8 @@
    {
     "pkg": "com.miui.misightservice",
     "small_batch": false,
-    "uninstalls": 495,
-    "updated_at": "2026-12-03T01:25:27.559705+00:00",
+    "uninstalls": 496,
+    "updated_at": "2026-12-03T02:27:32.600746+00:00",
     "verdict": "BREAKS"
    },
    {
