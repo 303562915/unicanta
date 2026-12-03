@@ -803,18 +803,12 @@ fun RecommendDetailScreen(
                                 Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = "全部评论",
+                                            // 条数是**全部已读到的行**（含回复）：回复也是一条评论，
+                                            // 只数起始评论会让人以为"怎么才三条"。括号写法与卡片那版一致。
+                                            text = "全部评论 (${comments.size})",
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = scheme.primary,
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        // 条数是**全部已读到的行**（含回复）：回复也是一条评论，
-                                        // 只数起始评论会让人以为"怎么才三条"。
-                                        Text(
-                                            text = comments.size.toString(),
-                                            fontSize = 11.sp,
-                                            color = scheme.onSurfaceVariant,
                                         )
                                         Spacer(modifier = Modifier.weight(1f))
                                         if (commentsLoading) {

@@ -533,6 +533,9 @@ fun LazyListScope.commentThreads(
                     onLike = { onLike(starter) },
                     onDislike = onDislike?.let { tap -> { tap(starter) } },
                     moreMenu = moreMenu,
+                    // 卡片那版：时间挪到名字行右端、回复前加一道竖线（见 [CommentRow.stampOnTop]）。
+                    stampOnTop = carded,
+                    actionDivider = carded,
                     folded = starterHidden,
                     onHide = { onHide(hideKey(starter, key)) },
                     onOpenProfile = { onOpenProfile(starter) },
@@ -557,6 +560,8 @@ fun LazyListScope.commentThreads(
                         onLike = { onLike(answer) },
                         onDislike = onDislike?.let { tap -> { tap(answer) } },
                         moreMenu = moreMenu,
+                        stampOnTop = carded,
+                        actionDivider = carded,
                         folded = replyHideKey(key, answer, replyIndex) in hidden,
                         onHide = { onHide(replyHideKey(key, answer, replyIndex)) },
                         onOpenProfile = { onOpenProfile(answer) },
@@ -835,6 +840,13 @@ fun CommentRow(
     onDislike: (() -> Unit)? = null,
     /** 右上角那颗「…」：true 时画出来，点一下和长按一样打开操作面板。 */
     moreMenu: Boolean = false,
+    /**
+     * 时间摆在名字那一行右端（推荐页的卡片用）；false = 仍然跟在正文下面，方案 / 应用 / 机场
+     * 三页的排法一个字都不变。
+     */
+    stampOnTop: Boolean = false,
+    /** 「回复」左边那道竖线：推荐页卡片的动作行用它把"赞踩"和"回复"分开。 */
+    actionDivider: Boolean = false,
     onReply: (PlanComment) -> Unit = {},
     onDelete: (PlanComment) -> Unit = {},
     /** Taps the heart on this comment. */
@@ -959,6 +971,18 @@ fun CommentRow(
                         modifier = Modifier.weight(1f, fill = false),
                     )
                 }
+                // 卡片那版把时间摆在名字行右端：时间属于"这是什么时候的事"，和名字同一行读得最顺。
+                if (stampOnTop) {
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = relativeStamp(comment.createdAt),
+                        fontSize = META_SIZE,
+                        lineHeight = META_LINE,
+                        color = colors.outline,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
             }
             // 星级：只在后端给了 1..5 星时画。缺这一列（现在就是这样）时整行不出现——
             // 画五颗空星等于替人打了 0 分，比不画更糟。
@@ -1011,12 +1035,15 @@ fun CommentRow(
                         modifier = Modifier.padding(top = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = relativeStamp(comment.createdAt),
-                            fontSize = META_SIZE,
-                            lineHeight = META_LINE,
-                            color = colors.outline,
-                        )
+                        // 卡片那版时间已经在上面的名字行右端，这里就不再重复。
+                        if (!stampOnTop) {
+                            Text(
+                                text = relativeStamp(comment.createdAt),
+                                fontSize = META_SIZE,
+                                lineHeight = META_LINE,
+                                color = colors.outline,
+                            )
+                        }
                         if (copied) {
                             Spacer(Modifier.width(8.dp))
                             Text(
@@ -1028,6 +1055,16 @@ fun CommentRow(
                             )
                         }
                         Spacer(Modifier.width(10.dp))
+                        if (actionDivider) {
+                            // 赞踩和「回复」之间那道竖线：两种动作（表态 / 回话）分开摆，和卡片那版一致。
+                            Box(
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .width(1.dp)
+                                    .height(10.dp)
+                                    .background(colors.outlineVariant),
+                            )
+                        }
                         Text(
                             text = "回复",
                             fontSize = META_SIZE,
