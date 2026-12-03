@@ -42,7 +42,6 @@ import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.yield
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -77,12 +76,10 @@ class AppListViewModel(
         private const val ICON_APPLY_INTERVAL_MS = 100L
 
         /**
-         * 徽标每批贴多少条。
-         *
-         * 一次把几百个包的徽标全写进 `_apps`，Compose 会在**同一帧**里把整张列表重组一遍：
-         * 那一下就是"打开软件卡一下"。分批发，每帧最多动这么多行，滚动和动画都不被打断，
-         * 用户看到的是徽标慢慢补齐，不是整屏跳一下。
+         * 徽标每批贴多少条（**目前没用**：见 [applyBloatData] 的注释，那里不能有挂起点）。
+         * 留着是为了说明这条路试过、为什么不行。
          */
+        @Suppress("unused")
         private const val BADGE_APPLY_BATCH = 60
         private const val UAD_CREDIT =
             "Universal Debloater Alliance (https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation)"
@@ -460,36 +457,25 @@ class AppListViewModel(
     }
 
     /**
-     * 把徽标贴到列表上：**分批、每批之间让出一帧**，不一次性改写整张表。
+     * 把徽标贴到列表上。
      *
-     * 分批不是为了省内存（那份表本来就在手上），是为了省**帧**：`_apps` 是快照列表，
-     * 一次写几百条会让 Compose 在同一帧重组整屏列表，看起来就是打开软件时卡一下。
-     * 分批发之后每帧最多动 [BADGE_APPLY_BATCH] 行，用户只觉得徽标"自己长出来"，
-     * 不会看到界面顿一下，也不需要任何加载提示。
+     * **这里不能有挂起点**（`yield()` / `delay()` 都不行）。2026-12-03 试过"每 60 条让出一帧"，
+     * 单个用例都过，但整套测试会随机在**不同**用例上抛
+     * `UnsupportedOperationException at TestCoroutineDispatchers` —— 这段跑在 `viewModelScope` 里，
+     * 用例结束那一刻它还挂在分批循环里，收尾时用了已经关掉的测试调度器。回退成一次性写完即恢复。
      *
-     * 中途 `_apps` 被重新扫描顶掉时（重载 / 下拉刷新）直接收工：那一轮的徽标由后面那次
-     * 调用负责，接着往新表上写只会写到错位的行。
+     * 真要压那一下卡顿，应该在 UI 层按可见区间分批（LazyList 的 item 组合本来就这样），
+     * 而不是在 ViewModel 里留一个能被测试收尾撞上的挂起点。
      */
-    private suspend fun applyBloatData(bloat: Map<String, BloatData>) {
+    private fun applyBloatData(bloat: Map<String, BloatData>) {
         val cantaBloat = BloatData(description = getString(Res.string.canta_description, UAD_CREDIT), badgeInfo = null)
-        // 先定住这一轮要处理的范围：循环里会挂起，期间 `_apps` 可能被整体换掉。
+        // 先定住这一轮要处理的范围：`_apps` 可能被整体换掉，越界的下标就不碰。
         val size = _apps.size
-        var pending = 0
         for (index in 0 until size) {
             if (index >= _apps.size) break
             val app = _apps[index]
             val bloatData = if (app.packageName == CANTA_PACKAGE_NAME) cantaBloat else bloat[app.packageName]
-            if (bloatData == null || bloatData == app.bloatData) continue
-            _apps[index] = app.copy(bloatData = bloatData)
-            if (++pending >= BADGE_APPLY_BATCH) {
-                pending = 0
-                // `yield()` 而不是 `delay(16)`：让出的是执行权，不是固定时间。测试里（虚拟时钟）
-                // 立即返回，不会在用例结束后还挂着一个等 16ms 的协程 —— 那种残留会让
-                // `TestCoroutineDispatchers` 在收尾时抛 DispatchException（2026-12-03 连红三次）。
-                // 界面上该看到的"分批画出来"仍然成立：`_apps` 是快照列表，上一批写进去之后
-                // Compose 下一帧就会重组，中间多让几次刚好给它这个机会。
-                yield()
-            }
+            if (bloatData != null && bloatData != app.bloatData) _apps[index] = app.copy(bloatData = bloatData)
         }
     }
 
