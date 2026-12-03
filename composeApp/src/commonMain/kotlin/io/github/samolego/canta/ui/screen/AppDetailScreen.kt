@@ -1055,14 +1055,14 @@ fun AppDetailScreen(
             item {
                 Column {
                     SectionHeading("评论 · ${visibleComments.size}")
-                    // 评论里最坑人的是「可以删」这三个字：他自己没卸过也能写。名字后面那枚
-                    // 红「删」/ 绿「未删」查的是他自己的方案和卸载记录，所以先把这句话摆在最前面。
+                    // 一句话就够：评论区最容易坑人的是「可以删」三个字不要成本，票才是别人真按过的。
+                    // 原来那版把红绿标记的含义也写在这里，两行小字把评论区往下推了一截，删掉；
+                    // 标记本身的含义在长按菜单的说明里。
                     Text(
-                        text = "底下评论仅供参考，实际以投票为准，自己的选择自己掌握。" +
-                            "名字后面的红「删」= 他的方案里真有这个包，绿「未删」= 他留过卸载清单但没有它，没留过就不显示。",
+                        text = "评论仅供参考，以投票为准。",
                         style = FlText.caption2,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
                     )
                 }
             }
@@ -1071,7 +1071,7 @@ fun AppDetailScreen(
             if (visibleComments.size < comments.size) {
                 item {
                     Text(
-                        text = "只看本机：另有 ${comments.size - visibleComments.size} 条来自其他机型或系统版本，切到「全部机型」查看。",
+                        text = "另有 ${comments.size - visibleComments.size} 条其他机型的评论",
                         style = FlText.caption2,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
@@ -1776,52 +1776,54 @@ private fun VoteBlock(
                 onClick = { onVote(PackageVerdict.UNKNOWN) },
             )
         }
-        Text(
-            text = when {
-                voting -> "正在投票…"
-                voteError != null -> voteError
-                mine != null -> "本机已投：${mine?.label.orEmpty()}（再投一次就是改票）"
-                else -> "点选你的判断；拿不准就点「不知道」，那不算票"
-            },
-            style = FlText.caption2,
-            color = if (voteError != null) scheme.error else scheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 6.dp),
-        )
+        // 没投过、也没在投的时候一行字都不画：三个按钮本身就写着「可以删 / 不可以删 / 不知道」，
+        // 底下再补一句「点选你的判断」是把同一件事说第二遍。
+        val hint = when {
+            voting -> "正在投票…"
+            voteError != null -> voteError
+            mine != null -> "已投：${mine.label}，再点一次改票"
+            else -> ""
+        }
+        if (hint.isNotEmpty()) {
+            Text(
+                text = hint,
+                style = FlText.caption2,
+                color = if (voteError != null) scheme.error else scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
     }
 }
 
 /**
- * 头部那行「这台机器：可卸载 · 停用会被拒」。
+ * 头部那行「可卸 · 停用被拒」。
  *
- * 用的是列表里同一份判断（[capabilityOf]），两处不会给出两个答案。原因那句只在不是全通时出现：
- * 全绿的时候一行就够读，多一句话反而把结论埋掉。
+ * 用的是列表里同一份判断（[capabilityOf]），两处不会给出两个答案。只留结论，不写原因：
+ * 原因那句平均二十多个字，摆在这里会把版本号、档位标签一起挤下去；想知道为什么的人，
+ * 在列表里那两枚「可卸 / 停用」标记上点一下就能看到同一条说法。
  */
 @Composable
 private fun CapabilityLine(capability: PackageCapability) {
     val scheme = MaterialTheme.colorScheme
     val blocked = capability.uninstall == CapabilityVerdict.BLOCKED ||
         capability.disable == CapabilityVerdict.BLOCKED
-    Column {
-        Text(
-            text = "这台机器：${capability.uninstall.word("卸载")} · ${capability.disable.word("停用")}",
-            style = FlText.caption2,
-            color = if (blocked) CANNOT_REMOVE else scheme.onSurfaceVariant,
-        )
-        if (capability.note.isNotEmpty()) {
-            Text(
-                text = capability.note,
-                style = FlText.caption2,
-                color = scheme.onSurfaceVariant,
-            )
-        }
-    }
+    Text(
+        text = "${capability.uninstall.word("卸")} · ${capability.disable.word("停用")}",
+        style = FlText.caption2,
+        color = if (blocked) CANNOT_REMOVE else scheme.onSurfaceVariant,
+    )
 }
 
-/** 三档各自的说法，动词由调用方给（卸载 / 停用）。 */
+/**
+ * 三档各自的说法，动词由调用方给。
+ *
+ * 刻意压到两三个字：「卸被拒」比「这台机器上要动它只能卸载」短十倍，而后者正是原来那行
+ * 把版本号和档位标签挤出屏幕的原因。
+ */
 private fun CapabilityVerdict.word(action: String): String = when (this) {
     CapabilityVerdict.ALLOWED -> "可$action"
-    CapabilityVerdict.UNSURE -> "$action 不确定"
-    CapabilityVerdict.BLOCKED -> "$action 会被拒"
+    CapabilityVerdict.UNSURE -> "$action?"
+    CapabilityVerdict.BLOCKED -> "${action}被拒"
 }
 
 /**

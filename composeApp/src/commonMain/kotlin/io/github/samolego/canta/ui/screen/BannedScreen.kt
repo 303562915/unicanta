@@ -61,52 +61,30 @@ fun BannedScreen(
             Text(text = "✕", fontSize = 34.sp, color = colors.error)
         }
         Spacer(Modifier.height(20.dp))
-        Text(text = "你已经被封号", style = FlText.title2, color = colors.onSurface)
-        Spacer(Modifier.height(8.dp))
+        Text(text = "已被封号", style = FlText.title2, color = colors.onSurface)
+        Spacer(Modifier.height(6.dp))
         Text(
             text = record.reasonText,
             style = FlText.subheadline,
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        // 封的是哪个号、哪天封的：只写知道的那几项，没有就不占一行。
-        if (record.userId.isNotEmpty() || record.at.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = buildString {
-                    if (record.userId.isNotEmpty()) append("账号 #${record.userId}")
-                    if (record.userId.isNotEmpty() && record.at.isNotEmpty()) append(" · ")
-                    if (record.at.isNotEmpty()) append("封禁时间 ${record.at.take(10)}")
-                },
-                style = FlText.caption1,
-                color = colors.outline,
-                textAlign = TextAlign.Center,
-            )
-        }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(18.dp))
         Text(
-            text = "解封请联系：$contact",
+            text = "解封：$contact",
             style = FlText.headline,
             color = colors.onSurface,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         Button(
             onClick = onCopyContact,
             modifier = Modifier.clip(RoundedCornerShape(50)),
         ) {
             Text(text = "复制群号", style = FlText.headline)
         }
-        Spacer(Modifier.height(6.dp))
         TextButton(onClick = onExit) {
-            Text(text = "退出应用", style = FlText.subheadline, color = colors.onSurfaceVariant)
+            Text(text = "退出", style = FlText.subheadline, color = colors.onSurfaceVariant)
         }
-        Spacer(Modifier.height(18.dp))
-        Text(
-            text = "这条记录存在本机，断网也照样显示；解封之后联网打开一次，它自己就消失。",
-            style = FlText.caption2,
-            color = colors.outline,
-            textAlign = TextAlign.Center,
-        )
     }
 }
