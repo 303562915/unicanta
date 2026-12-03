@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 8,
-  "updated": "2026-12-02",
+  "version": 9,
+  "updated": "2026-12-03",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -55,6 +55,42 @@
       "notes": {
         "zh": "通信 AI 助手：不知道是干嘛的（荣耀Magic8 Pro · MagicOS 11.0.0 · Android 17；社区上报 by #18472）",
         "en": "通信 AI 助手：不知道是干嘛的（荣耀Magic8 Pro · MagicOS 11.0.0 · Android 17；社区上报 by #18472）"
+      }
+    },
+    "com.xiaomi.ecc": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.xiaomi.ecc：不知道这个是干嘛用的（REDMI K100 Pro Max · HyperOS 4.0.8 · Android 17；社区上报 by 珍德世泥鸭）",
+        "en": "com.xiaomi.ecc：不知道这个是干嘛用的（REDMI K100 Pro Max · HyperOS 4.0.8 · Android 17；社区上报 by 珍德世泥鸭）"
+      }
+    },
+    "org.chromium.webapk.a197c6331f1f4c955_v2": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "浮尘社区：chrome（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by #19114）",
+        "en": "浮尘社区：chrome（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by #19114）"
+      }
+    },
+    "nutstore.android": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "堅果雲：A Cloud Drive（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by Claude Code）",
+        "en": "堅果雲：A Cloud Drive（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by Claude Code）"
+      }
+    },
+    "com.fido.client": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "sdk：似乎是橘子6突然多出来的（iQOO Neo7 竞速版 · Funtouch OS 16.0 · Android 16；社区上报 by 蓝莓）",
+        "en": "sdk：似乎是橘子6突然多出来的（iQOO Neo7 竞速版 · Funtouch OS 16.0 · Android 16；社区上报 by 蓝莓）"
       }
     }
   }
