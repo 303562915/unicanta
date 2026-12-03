@@ -3,4 +3,5 @@
     <string name="app_name">UniCanta</string>
     <!-- Quick settings tile: freezes / thaws the Google services group only. -->
     <string name="tile_google_freeze">Google services freeze</string>
+    <string name="tile_needs_shizuku">This tile needs Shizuku or Dhizuku: the current route cannot suspend apps.</string>
 </resources>

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tile_google_freeze">Google 服务冻结</string>
+    <string name="tile_needs_shizuku">这个开关要 Shizuku 或 Dhizuku 通道，当前通道不支持冻结。</string>
 </resources>

@@ -4,6 +4,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.widget.Toast
 import androidx.annotation.RequiresApi
 import io.github.samolego.canta.core.shizuku.ShizukuServices
 import io.github.samolego.canta.data.app.googleServiceApps
@@ -39,6 +40,17 @@ class GoogleFreezeTileService : TileService() {
         val handler = (application as CantaApplication).dependencies.handler
         val packages = googleServiceApps.map { it.packageName }
         scope.launch {
+            // root / ADB 通道只有停用，没有暂停位：点了也不能假装做成，直接说清楚。
+            if (!handler.supportsSuspending) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        applicationContext,
+                        getString(R.string.tile_needs_shizuku),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                return@launch
+            }
             val suspended = suspendedAmong(packages)
             val freeze = suspended.isEmpty()
             val installedSet = installedPackages()
