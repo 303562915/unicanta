@@ -26929,8 +26929,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 916,
-    "updated_at": "2026-12-03T07:01:59.997888+00:00",
+    "uninstalls": 917,
+    "updated_at": "2026-12-03T07:10:54.227463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28000,8 +28000,8 @@
    {
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
-    "uninstalls": 741,
-    "updated_at": "2026-12-03T07:08:46.317413+00:00",
+    "uninstalls": 742,
+    "updated_at": "2026-12-03T07:11:34.198474+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28147,8 +28147,8 @@
    {
     "pkg": "com.xiaomi.simactivate.service",
     "small_batch": false,
-    "uninstalls": 209,
-    "updated_at": "2026-12-03T07:01:59.997888+00:00",
+    "uninstalls": 210,
+    "updated_at": "2026-12-03T07:11:45.557933+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33807,8 +33807,8 @@
    {
     "pkg": "com.xiaomi.simactivate.service",
     "small_batch": false,
-    "uninstalls": 36,
-    "updated_at": "2026-12-03T04:05:01.418399+00:00",
+    "uninstalls": 37,
+    "updated_at": "2026-12-03T07:11:45.557933+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35276,8 +35276,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 622,
-    "updated_at": "2026-12-03T07:01:59.997888+00:00",
+    "uninstalls": 623,
+    "updated_at": "2026-12-03T07:10:54.227463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36067,8 +36067,8 @@
    {
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
-    "uninstalls": 516,
-    "updated_at": "2026-12-03T07:08:46.317413+00:00",
+    "uninstalls": 517,
+    "updated_at": "2026-12-03T07:11:34.198474+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37452,8 +37452,8 @@
    {
     "pkg": "com.hihonor.hiboard",
     "small_batch": true,
-    "uninstalls": 19,
-    "updated_at": "2026-12-03T01:27:07.634627+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-03T07:12:38.634869+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37641,8 +37641,8 @@
    {
     "pkg": "com.hihonor.magazine",
     "small_batch": true,
-    "uninstalls": 49,
-    "updated_at": "2026-12-03T04:10:37.634132+00:00",
+    "uninstalls": 50,
+    "updated_at": "2026-12-03T07:11:58.150965+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37655,8 +37655,8 @@
    {
     "pkg": "com.hihonor.magicavatar",
     "small_batch": true,
-    "uninstalls": 36,
-    "updated_at": "2026-12-03T04:10:37.634132+00:00",
+    "uninstalls": 37,
+    "updated_at": "2026-12-03T07:11:58.150965+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37844,8 +37844,8 @@
    {
     "pkg": "com.hihonor.quickgame",
     "small_batch": true,
-    "uninstalls": 49,
-    "updated_at": "2026-12-03T04:10:37.634132+00:00",
+    "uninstalls": 50,
+    "updated_at": "2026-12-03T07:11:58.150965+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41220,8 +41220,8 @@
    {
     "pkg": "com.hihonor.hiboard",
     "small_batch": true,
-    "uninstalls": 14,
-    "updated_at": "2026-12-03T01:27:07.634627+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-03T07:12:38.634869+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -41395,8 +41395,8 @@
    {
     "pkg": "com.hihonor.magazine",
     "small_batch": true,
-    "uninstalls": 41,
-    "updated_at": "2026-12-03T04:10:37.634132+00:00",
+    "uninstalls": 42,
+    "updated_at": "2026-12-03T07:11:58.150965+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41409,8 +41409,8 @@
    {
     "pkg": "com.hihonor.magicavatar",
     "small_batch": true,
-    "uninstalls": 33,
-    "updated_at": "2026-12-03T04:10:37.634132+00:00",
+    "uninstalls": 34,
+    "updated_at": "2026-12-03T07:11:58.150965+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41591,8 +41591,8 @@
    {
     "pkg": "com.hihonor.quickgame",
     "small_batch": true,
-    "uninstalls": 39,
-    "updated_at": "2026-12-03T04:10:37.634132+00:00",
+    "uninstalls": 40,
+    "updated_at": "2026-12-03T07:11:58.150965+00:00",
     "verdict": "BREAKS"
    },
    {
