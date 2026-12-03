@@ -91,9 +91,13 @@ import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.util.rememberLikeSound
 import kotlinx.serialization.Serializable
+import io.github.samolego.canta.data.community.COMMENT_KIND_APP
+import io.github.samolego.canta.data.community.COMMENT_KIND_AIRPORT
+import io.github.samolego.canta.data.community.COMMENT_KIND_RECOMMEND
 import io.github.samolego.canta.data.community.CommentOrder
 import io.github.samolego.canta.data.community.CommentThread
 import io.github.samolego.canta.data.community.FIRST_REPLY_BATCH
+import io.github.samolego.canta.data.community.MyComment
 import io.github.samolego.canta.data.community.PlanComment
 import kotlin.math.absoluteValue
 import kotlinx.coroutines.delay
@@ -1537,6 +1541,9 @@ private fun ReplyChip(name: String, onCancel: () -> Unit) {
  * The bin on the row deletes it; a long press does the same thing for anyone who tries it. Both
  * are quiet — nothing on the row announces either one, because a list of one's own comments does
  * not need a caption explaining how to remove one of them.
+ *
+ * [onDelete] 为 null 时这一行只读：别人的主页上列的是**他的**评论，删不掉也不该有个红色小桶。
+ * 那一栏和「我的评论」共用这一张行，靠这一个可空参数区分，不再复制一份。
  */
 @Composable
 fun MyCommentRow(
@@ -1546,7 +1553,7 @@ fun MyCommentRow(
     createdAt: String,
     replies: Int,
     onOpen: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: (() -> Unit)? = null,
     /** How many people hearted this comment: the tally the inbox line is about, on the row itself. */
     likes: Int = 0,
     /**
@@ -1588,16 +1595,18 @@ fun MyCommentRow(
                 fontSize = 9.sp,
                 color = colors.outline,
             )
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = Icons.Default.Delete,
-                contentDescription = "删除这条评论",
-                modifier = Modifier
-                    .size(16.dp)
-                    .clip(RoundedCornerShape(50))
-                    .clickable(onClick = onDelete),
-                tint = colors.error,
-            )
+            if (onDelete != null) {
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "删除这条评论",
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClick = onDelete),
+                    tint = colors.error,
+                )
+            }
         }
         Spacer(Modifier.height(3.dp))
         // The same renderer the thread uses: a comment full of stickers has to look the same on the
@@ -1624,6 +1633,23 @@ fun MyCommentRow(
             color = colors.outlineVariant.copy(alpha = 0.6f),
         )
     }
+}
+
+/**
+ * 「方案 · 标题」或「应用 · com.example.app」：这条评论写在哪儿。
+ *
+ * 三种列表（我的评论、别人的主页「最近评论」、互动消息）共用这一行标签：同一条评论在三个地方
+ * 读起来必须是同一句话。机场 / 推荐那两种 kind 是后加的，也照这个格式说。
+ */
+fun commentTargetLabel(comment: MyComment): String {
+    val kind = when (comment.kind) {
+        COMMENT_KIND_APP -> "应用"
+        COMMENT_KIND_AIRPORT -> "机场"
+        COMMENT_KIND_RECOMMEND -> "推荐"
+        else -> "方案"
+    }
+    val name = comment.title.ifEmpty { comment.target }
+    return "$kind · $name"
 }
 
 /**

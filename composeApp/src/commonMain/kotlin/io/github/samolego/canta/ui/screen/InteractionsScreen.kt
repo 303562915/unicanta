@@ -76,6 +76,7 @@ import io.github.samolego.canta.ui.component.MyCommentRow
 import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.component.UnreadRed
+import io.github.samolego.canta.ui.component.commentTargetLabel
 import io.github.samolego.canta.ui.fl.FlBarButton
 import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -588,7 +589,7 @@ fun InteractionsScreen(
                                     // 这一栏全是自己的评论：有了身份号，头像就能显示自己那张照片。
                                     owner = owner,
                                     body = comment.body,
-                                    targetLabel = mineTargetLabel(comment),
+                                    targetLabel = commentTargetLabel(comment),
                                     createdAt = comment.createdAt,
                                     replies = comment.replies,
                                     likes = comment.likes,
@@ -1208,13 +1209,6 @@ private fun InteractionEndlessScroll(state: LazyListState, enabled: Boolean, onE
     LaunchedEffect(nearEnd, enabled) {
         if (enabled && nearEnd) onEnd()
     }
-}
-
-/** 「方案 · 标题」或「应用 · com.example.app」：我这条评论写在哪儿。 */
-private fun mineTargetLabel(comment: MyComment): String {
-    val kind = if (comment.kind == COMMENT_KIND_APP) "应用" else "方案"
-    val name = comment.title.ifEmpty { comment.target }
-    return "$kind · $name"
 }
 
 /** 一行互动的动词：做了什么，落在什么上。 */

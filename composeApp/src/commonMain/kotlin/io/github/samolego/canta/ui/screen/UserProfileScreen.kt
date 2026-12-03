@@ -53,8 +53,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.data.cache.ScreenCache
 import kotlinx.serialization.Serializable
+import io.github.samolego.canta.data.community.COMMENT_KIND_AIRPORT
+import io.github.samolego.canta.data.community.COMMENT_KIND_RECOMMEND
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.DeletionRecord
+import io.github.samolego.canta.data.community.MyComment
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.PlanSavedStore
 import io.github.samolego.canta.data.community.SocialRepository
@@ -62,9 +65,11 @@ import io.github.samolego.canta.data.community.SocialUserProfile
 import io.github.samolego.canta.ui.component.AuthorLabel
 import io.github.samolego.canta.ui.component.AvatarViewerDialog
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.MyCommentRow
 import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.PickConversationDialog
 import io.github.samolego.canta.ui.component.UnreadRed
+import io.github.samolego.canta.ui.component.commentTargetLabel
 import io.github.samolego.canta.ui.fl.FlBarButton
 import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -97,8 +102,11 @@ private val TabUnderlineWidth = 28.dp
 /** 作品与收藏两栏的格子缝：一条一行，卡片之间留两个点的缝。 */
 private val GridGap = 2.dp
 
-/** 主页下面的两栏页签。 */
-private enum class ProfileTab { Plans, Favorites }
+/** 「最近评论」一次拉几条：一屏放得下十来条，够看也够点「加载更多」。 */
+private const val ProfileCommentsPage = 20
+
+/** 主页下面的三栏页签：作品、收藏、最近评论。 */
+private enum class ProfileTab { Plans, Favorites, Comments }
 
 /**
  * 这一页的一屏快照。
@@ -173,6 +181,15 @@ fun UserProfileScreen(
     onEditProfile: () -> Unit = {},
     /** 点「卸载记录」入口：打开 TA 同步到云端的那份名单（独立页面）。 */
     onOpenDeletion: (owner: String) -> Unit = {},
+    /**
+     * 点「最近评论」里的一条方案评论：打开那份方案，并停在这条评论上。
+     *
+     * 带评论号是为了让详情页把这一条排到最前、展开它的回复——从主页点一条，看到的就是他写的那
+     * 一行，而不是方案页的列表头。
+     */
+    onOpenPlanComment: (planId: Long, commentId: Long) -> Unit = { _, _ -> },
+    /** 点「最近评论」里的一条应用评论：打开那个应用页，并停在这条评论上。 */
+    onOpenAppComment: (packageName: String, commentId: Long) -> Unit = { _, _ -> },
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -209,6 +226,15 @@ fun UserProfileScreen(
         }
     }
 
+    // 「最近评论」这一栏：这个身份写过的评论，按时间倒序一页 20 条。
+    // 第一次切到这一栏才问，问过就留着——出去看了个方案再回来，不该重新转一次圈。
+    var comments by remember(owner, viewer) { mutableStateOf<List<MyComment>>(emptyList()) }
+    var commentsLoaded by remember(owner, viewer) { mutableStateOf(false) }
+    var commentsLoading by remember(owner, viewer) { mutableStateOf(false) }
+    var commentsMore by remember(owner, viewer) { mutableStateOf(false) }
+    var commentsBusyMore by remember(owner, viewer) { mutableStateOf(false) }
+    var commentsProblem by remember(owner, viewer) { mutableStateOf<String?>(null) }
+
     LaunchedEffect(savedPlanIds, savesVersion, tab) {
         if (tab != ProfileTab.Favorites) return@LaunchedEffect
         val wanted = savedPlanIds
@@ -220,6 +246,77 @@ fun UserProfileScreen(
         val rows = wanted.take(20).mapNotNull { id -> repository.planById(id) }
         if (rows.isNotEmpty()) savedPlanRows = rows
         savedLoading = false
+    }
+
+    // 「最近评论」的第一页：**只传 owner，不带 token**。token 是本机身份的证明，拿它去读别人的
+    // 评论只会让后端把两个身份塞进同一条 where，读出来的是两个人的评论混在一起。
+    LaunchedEffect(tab, owner, viewer) {
+        // 只在这一栏、还没读过、而且知道主页是谁的时候问。条件里不看 `commentsLoading`：
+        // 那个标志只管画，拿它当门会让一次被取消的读取把这一栏永久锁死。
+        if (tab != ProfileTab.Comments || commentsLoaded || owner.isEmpty()) {
+            return@LaunchedEffect
+        }
+        commentsLoading = true
+        commentsProblem = null
+        try {
+            val page = repository.myCommentsPage(
+                owner = owner,
+                token = "",
+                offset = 0,
+                limit = ProfileCommentsPage,
+            )
+            val problem = profileCommentsProblem(repository)
+            // 失败不把这一栏标成「已经读过了」：否则这一页永远停在加载失败，再切回来也不会重问。
+            if (problem == null) {
+                comments = page.items
+                commentsMore = page.hasMore
+                commentsLoaded = true
+            } else {
+                commentsProblem = problem
+            }
+        } finally {
+            commentsLoading = false
+        }
+    }
+
+    /** 滚到底时点「加载更多」：再要一页，按 id 去重后接在后面。 */
+    val loadMoreComments: () -> Unit = {
+        if (commentsMore && !commentsBusyMore) {
+            scope.launch {
+                commentsBusyMore = true
+                try {
+                    val next = repository.myCommentsPage(
+                        owner = owner,
+                        token = "",
+                        offset = comments.size,
+                        limit = ProfileCommentsPage,
+                    )
+                    val problem = profileCommentsProblem(repository)
+                    if (problem == null) {
+                        comments = (comments + next.items).distinctBy { it.id }
+                        commentsMore = next.hasMore
+                        commentsProblem = null
+                    } else {
+                        commentsProblem = problem
+                    }
+                } finally {
+                    commentsBusyMore = false
+                }
+            }
+        }
+    }
+
+    /** 点一条评论：落到它所在的那一页、那一条评论上。机场 / 推荐那两种还没有详情页可跳。 */
+    val openComment: (MyComment) -> Unit = { comment ->
+        val plan = comment.planIdOrNull()
+        val pkg = comment.packageOrNull()
+        when {
+            pkg != null -> onOpenAppComment(pkg, comment.id)
+            plan != null -> onOpenPlanComment(plan, comment.id)
+            comment.kind == COMMENT_KIND_AIRPORT || comment.kind == COMMENT_KIND_RECOMMEND ->
+                onMessage("这一条写在机场/推荐页里，暂时不能从主页跳过去")
+            else -> Unit
+        }
     }
 
     // 一次把两样都问完再画：先画骨架再补数字，这一页会闪两下，和消息页同一个理由。
@@ -372,6 +469,8 @@ fun UserProfileScreen(
                         ProfileTabs(
                             planCount = planCount,
                             savedCount = savedPlanIds.size,
+                            // 评论数要等那一栏真读过一次才知道：没读过就不写数字，别先摆一个 0。
+                            commentCount = if (commentsLoaded) comments.size else null,
                             selected = tab,
                             onSelect = { tab = it },
                         )
@@ -490,6 +589,76 @@ fun UserProfileScreen(
                                     onOpen = { onOpenPlan(plan.id) },
                                     onToggleSave = { toggleSaved(plan) },
                                 )
+                            }
+                        }
+                    }
+                    // 「最近评论」：这个人写过的评论，一条一行，点一行就落到那条评论上。
+                    //
+                    // 这一栏不给删、也不给赞：别人的评论不归这台机器管，红桶和「已赞」都是别人的事。
+                    // 读的顺序和「我的评论」一样（`comments_by_author`，按时间倒序分页）。
+                    ProfileTab.Comments -> {
+                        val rows = comments
+                        val reason = commentsProblem
+                        when {
+                            // 读挂了：原因摆出来，别让人对着一片空白猜。
+                            rows.isEmpty() && reason != null -> item(
+                                key = "comments-problem",
+                                span = { GridItemSpan(maxLineSpan) },
+                            ) {
+                                ProfileEmptyNote(text = reason)
+                            }
+                            rows.isEmpty() && (commentsLoading || !commentsLoaded) -> item(
+                                key = "comments-loading",
+                                span = { GridItemSpan(maxLineSpan) },
+                            ) {
+                                ProfileEmptyNote(text = "正在读评论…")
+                            }
+                            rows.isEmpty() -> item(
+                                key = "comments-empty",
+                                span = { GridItemSpan(maxLineSpan) },
+                            ) {
+                                ProfileEmptyNote(
+                                    text = if (viewer.isNotEmpty() && viewer == owner) {
+                                        "还没有写过评论"
+                                    } else {
+                                        "TA 还没有写过评论"
+                                    },
+                                )
+                            }
+                            else -> {
+                                // 有内容、但「加载更多」那一下挂了：原因摆在列表顶上，已读的照旧留着。
+                                if (reason != null) {
+                                    item(key = "comments-problem", span = { GridItemSpan(maxLineSpan) }) {
+                                        ProfileEmptyNote(text = reason)
+                                    }
+                                }
+                                items(
+                                    items = rows,
+                                    key = { comment -> "comment-${comment.id}" },
+                                    span = { GridItemSpan(maxLineSpan) },
+                                ) { comment ->
+                                    MyCommentRow(
+                                        // 头像与首字用主页这个人的：这一栏全是他的评论。
+                                        author = displayName,
+                                        owner = owner,
+                                        body = comment.body,
+                                        targetLabel = commentTargetLabel(comment),
+                                        createdAt = comment.createdAt,
+                                        replies = comment.replies,
+                                        likes = comment.likes,
+                                        onOpen = { openComment(comment) },
+                                        // 别人的评论没有删除权：这一行的红桶不出现。
+                                        onDelete = null,
+                                    )
+                                }
+                                if (commentsMore) {
+                                    item(key = "comments-more", span = { GridItemSpan(maxLineSpan) }) {
+                                        ProfileMoreNote(
+                                            text = if (commentsBusyMore) "正在加载…" else "加载更多评论",
+                                            onClick = loadMoreComments,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -952,11 +1121,13 @@ private fun ProfileActionRow(
     }
 }
 
-/** 两栏页签：「作品 N ▾」与「收藏 N」；选中的那一栏加粗，下面压一条红下划线。 */
+/** 三栏页签：「作品 N ▾」「收藏 N」「评论 N」；选中的那一栏加粗，下面压一条红下划线。 */
 @Composable
 private fun ProfileTabs(
     planCount: Int,
     savedCount: Int,
+    /** 评论数：null 表示那一栏还没读过，标题里就不带数字。 */
+    commentCount: Int? = null,
     selected: ProfileTab,
     onSelect: (ProfileTab) -> Unit,
 ) {
@@ -971,6 +1142,12 @@ private fun ProfileTabs(
             label = if (savedCount > 0) "收藏 $savedCount" else "收藏",
             selected = selected == ProfileTab.Favorites,
             onClick = { onSelect(ProfileTab.Favorites) },
+            modifier = Modifier.weight(1f),
+        )
+        ProfileTabCell(
+            label = if (commentCount != null) "评论 $commentCount" else "评论",
+            selected = selected == ProfileTab.Comments,
+            onClick = { onSelect(ProfileTab.Comments) },
             modifier = Modifier.weight(1f),
         )
     }
@@ -1024,4 +1201,41 @@ private fun ProfileEmptyNote(text: String) {
             maxLines = 1,
         )
     }
+}
+
+/**
+ * 列表尾巴上那一行「加载更多评论」：整行可点，不加边框。
+ *
+ * 用点一下而不是滚动到底自动拉：「最近评论」一栏的下一页便宜，但自动拉会在网格里连发好几页，
+ * 而且这个页面本来就只画最近那几十条，让人自己决定要不要往下翻更直白。
+ */
+@Composable
+private fun ProfileMoreNote(text: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = FlText.footnote,
+            color = scheme.primary,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * 这一栏读失败的原因；null 表示这一次问到了。
+ *
+ * 和消息页同一个读法：网络没通和后端拒绝分开说，但都不抛异常——[PlanRepository] 那几个读方法
+ * 失败时就是空列表加上这两位标志。
+ */
+private fun profileCommentsProblem(repository: PlanRepository): String? = when {
+    repository.lastFailureWasNetwork -> "没连上后端，检查代理或网络后再试"
+    !repository.lastError.isNullOrBlank() -> "后端没有返回评论：${repository.lastError}"
+    else -> null
 }
