@@ -1668,6 +1668,18 @@
   "target": "com.coloros.mapcom.frame"
  },
  {
+  "author": "elias",
+  "author_id": "10003",
+  "body": "我用的推荐的输入法，不需要剪切板",
+  "created_at": "2026-12-03T15:58:48.226481+00:00",
+  "device_model": "Redmi K70",
+  "id": 1153,
+  "kind": "app",
+  "parent_id": 845,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.miui.phrase"
+ },
+ {
   "author": "#11319",
   "author_id": "11319",
   "body": "删除后浏览器应用开屏会卡3秒",

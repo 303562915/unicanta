@@ -25676,8 +25676,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": false,
-    "uninstalls": 373,
-    "updated_at": "2026-12-03T15:33:06.541236+00:00",
+    "uninstalls": 374,
+    "updated_at": "2026-12-03T15:59:30.928687+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27342,8 +27342,8 @@
    {
     "pkg": "com.miui.phrase",
     "small_batch": false,
-    "uninstalls": 177,
-    "updated_at": "2026-12-03T15:15:18.406305+00:00",
+    "uninstalls": 178,
+    "updated_at": "2026-12-03T15:58:52.966729+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28252,8 +28252,8 @@
    {
     "pkg": "com.xiaomi.healthkit",
     "small_batch": false,
-    "uninstalls": 195,
-    "updated_at": "2026-12-03T15:21:30.038082+00:00",
+    "uninstalls": 196,
+    "updated_at": "2026-12-03T15:59:30.928687+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28455,8 +28455,8 @@
    {
     "pkg": "com.xiaomi.type",
     "small_batch": true,
-    "uninstalls": 303,
-    "updated_at": "2026-12-03T15:45:11.070515+00:00",
+    "uninstalls": 304,
+    "updated_at": "2026-12-03T16:00:37.837453+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33324,8 +33324,8 @@
    {
     "pkg": "com.miui.phrase",
     "small_batch": false,
-    "uninstalls": 42,
-    "updated_at": "2026-12-03T00:29:23.394769+00:00",
+    "uninstalls": 43,
+    "updated_at": "2026-12-03T15:58:52.966729+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34576,8 +34576,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": false,
-    "uninstalls": 289,
-    "updated_at": "2026-12-03T15:21:30.038082+00:00",
+    "uninstalls": 290,
+    "updated_at": "2026-12-03T15:59:30.928687+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36417,8 +36417,8 @@
    {
     "pkg": "com.xiaomi.healthkit",
     "small_batch": false,
-    "uninstalls": 195,
-    "updated_at": "2026-12-03T15:21:30.038082+00:00",
+    "uninstalls": 196,
+    "updated_at": "2026-12-03T15:59:30.928687+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36592,8 +36592,8 @@
    {
     "pkg": "com.xiaomi.type",
     "small_batch": true,
-    "uninstalls": 303,
-    "updated_at": "2026-12-03T15:45:11.070515+00:00",
+    "uninstalls": 304,
+    "updated_at": "2026-12-03T16:00:37.837453+00:00",
     "verdict": "BREAKS"
    },
    {
