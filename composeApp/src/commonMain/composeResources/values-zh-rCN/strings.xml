@@ -27,6 +27,11 @@
     <string name="frozen_pool_empty">现在没有冻结的应用：在应用列表里勾选后点「冻结」，或用右上角菜单的「Google 服务」。</string>
     <string name="frozen_pool_thaw_selected">解冻选中</string>
     <string name="frozen_pool_thaw_all">全部解冻</string>
+    <string name="frozen_pool_thaw">解冻</string>
+    <string name="frozen_pool_details">应用详情</string>
+    <string name="frozen_pool_copy">复制包名</string>
+    <string name="frozen_pool_select">多选</string>
+    <string name="frozen_pool_select_done">完成</string>
     <string name="frozen_pool_thawed">已解冻 %1$d 个</string>
     <string name="sort_name">按名称</string>
     <string name="sort_package">按包名</string>

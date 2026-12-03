@@ -31,6 +31,11 @@
     <string name="frozen_pool_empty">Nothing is frozen. Pick apps in the list and freeze them, or use “Google services” from the top-right menu.</string>
     <string name="frozen_pool_thaw_selected">Thaw selected</string>
     <string name="frozen_pool_thaw_all">Thaw all</string>
+    <string name="frozen_pool_thaw">Thaw</string>
+    <string name="frozen_pool_details">App details</string>
+    <string name="frozen_pool_copy">Copy package name</string>
+    <string name="frozen_pool_select">Select</string>
+    <string name="frozen_pool_select_done">Done</string>
     <string name="frozen_pool_thawed">Thawed %1$d app(s)</string>
     <string name="sort_name">By name</string>
     <string name="sort_package">By package name</string>
