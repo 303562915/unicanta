@@ -158,6 +158,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.android.contacts",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T01:49:27.931971+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.android.credentialmanager",
     "small_batch": false,
     "uninstalls": 3,
@@ -580,8 +587,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": true,
-    "uninstalls": 66,
-    "updated_at": "2026-12-03T01:25:22.259566+00:00",
+    "uninstalls": 67,
+    "updated_at": "2026-12-03T01:46:45.710532+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1244,9 +1251,9 @@
    },
    {
     "pkg": "com.heytap.accessory",
-    "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-12-02T23:59:21.142625+00:00",
+    "small_batch": true,
+    "uninstalls": 14,
+    "updated_at": "2026-12-03T01:49:27.931971+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6157,6 +6164,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.android.contacts",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T01:49:27.931971+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.android.credentialmanager",
     "small_batch": false,
     "uninstalls": 1,
@@ -6495,8 +6509,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": true,
-    "uninstalls": 20,
-    "updated_at": "2026-12-02T12:24:43.739558+00:00",
+    "uninstalls": 21,
+    "updated_at": "2026-12-03T01:46:45.710532+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6866,9 +6880,9 @@
    {
     "pkg": "com.heytap.accessory",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-02T23:59:21.142625+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 7,
+    "updated_at": "2026-12-03T01:49:27.931971+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.heytap.browser",
@@ -24774,7 +24788,7 @@
     "pkg": "com.android.cameraextensions",
     "small_batch": false,
     "uninstalls": 45,
-    "updated_at": "2026-12-03T01:42:23.055854+00:00",
+    "updated_at": "2026-12-03T01:49:45.419186+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27384,8 +27398,8 @@
    {
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
-    "uninstalls": 525,
-    "updated_at": "2026-12-03T01:25:27.559705+00:00",
+    "uninstalls": 526,
+    "updated_at": "2026-12-03T01:46:50.275829+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27489,8 +27503,8 @@
    {
     "pkg": "com.xiaomi.digitalkey",
     "small_batch": false,
-    "uninstalls": 485,
-    "updated_at": "2026-12-03T01:42:23.055854+00:00",
+    "uninstalls": 486,
+    "updated_at": "2026-12-03T01:47:32.846771+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30686,8 +30700,8 @@
    {
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": true,
-    "uninstalls": 13,
-    "updated_at": "2026-12-03T00:55:59.325528+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-03T01:46:50.275829+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30749,8 +30763,8 @@
    {
     "pkg": "com.xiaomi.digitalkey",
     "small_batch": false,
-    "uninstalls": 16,
-    "updated_at": "2026-12-03T00:55:59.325528+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-03T01:47:32.846771+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33611,7 +33625,7 @@
     "pkg": "com.android.cameraextensions",
     "small_batch": false,
     "uninstalls": 37,
-    "updated_at": "2026-12-03T01:42:23.055854+00:00",
+    "updated_at": "2026-12-03T01:49:45.419186+00:00",
     "verdict": "BREAKS"
    },
    {

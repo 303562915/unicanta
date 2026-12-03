@@ -1296,6 +1296,18 @@
   "target": "com.miui.misightservice"
  },
  {
+  "author": "korn777",
+  "author_id": "19127",
+  "body": "删！",
+  "created_at": "2026-12-03T01:49:08.146202+00:00",
+  "device_model": "Redmi Note 12 Turbo",
+  "id": 1102,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 2.0.205",
+  "target": "com.xiaomi.registration"
+ },
+ {
   "author": "#10161",
   "author_id": "10161",
   "body": "我删了",
