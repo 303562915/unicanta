@@ -638,9 +638,20 @@ private fun CantaNavigation(
 
     // Hoisted so preset-applying (below) knows which tab is showing.
     //
-    // 停在哪个 tab 也落盘：冷启动再进来还是上次那一格（未卸载/记录/冻结/已卸载），
+    // 停在哪个 tab 也落盘：回到应用页还是上次那一格（已安装/记录/未安装/已停用），
     // 不是每次都先落在第一格再自己点回去。
-    val savedAppsTab = remember { ScreenCache.get<AppsTabMemory>(APPS_TAB_MEMORY)?.index ?: 0 }
+    //
+    // **冷启动只恢复「已安装」「记录」两格**：这两格是"看东西"的地方，回来接着看是好事；
+    // 「未安装」「已停用」是收容页——上次滑到那里、下次一打开就落在那里，看起来就像列表坏了、
+    // 应用全被停用了（2026-12-03 用户报的「应用页面打开就是已停用页面」正是这个）。
+    // 落盘那一份照旧每次都写，只在读的时候把收容页折回「已安装」。
+    val savedAppsTab = remember {
+        val stored = ScreenCache.get<AppsTabMemory>(APPS_TAB_MEMORY)?.index ?: 0
+        val landing = AppsTab.entries.getOrNull(stored)
+            ?.takeIf { it == AppsTab.INSTALLED || it == AppsTab.RECORDS }
+            ?: AppsTab.INSTALLED
+        AppsTab.entries.indexOf(landing)
+    }
     val pagerState = rememberPagerState(
         initialPage = savedAppsTab.coerceIn(0, AppsTab.entries.lastIndex),
         pageCount = { AppsTab.entries.size },

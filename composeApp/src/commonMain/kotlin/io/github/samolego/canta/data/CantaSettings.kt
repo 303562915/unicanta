@@ -506,7 +506,15 @@ class CantaSettings(storage: AppBlobStorage) {
             .joinToString("\n")
         proto.copy(installFailureCounts = kept)
     }
-    suspend fun setThemeAccent(argb: Int) = update { it.copy(themeAccent = argb) }
+    /**
+     * 选一支预设色。**同时关掉「跟随系统」**：那一格开着时 [setFollowSystemAccent] 存的那位
+     * 优先于一切色板选择（见 `resolveAccent`），只写 [AppSettingsProto.themeAccent] 等于什么都没发生——
+     * 2026-12-03 用户报的「点了第一个（跟随系统）之后，别的色格怎么点都没反应」就是这一处：
+     * `followSystemAccent` 一直是 true，色板每次写进去都被它盖掉。
+     */
+    suspend fun setThemeAccent(argb: Int) = update {
+        it.copy(themeAccent = argb, followSystemAccent = false)
+    }
     suspend fun setThemeMode(mode: Int) = update { it.copy(themeMode = mode.coerceIn(0, 3)) }
     /** 深色用纯黑底；见 [AppSettingsProto.pureBlackMode]。 */
     suspend fun setPureBlackMode(on: Boolean) = update { it.copy(pureBlackMode = on) }

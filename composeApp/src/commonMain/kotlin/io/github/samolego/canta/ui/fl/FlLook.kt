@@ -71,11 +71,10 @@ fun resolveAccent(
     systemArgb: Int,
 ): FlAccentChoice {
     if (followSystem) {
-        return if (systemArgb != 0) {
-            FlAccentChoice(Color(systemArgb), FlAccentSource.System, null)
-        } else {
-            FlAccentChoice(FlAccent.Default.color, FlAccentSource.Preset, FlAccent.Default)
-        }
+        // 读不到系统色也仍然记成「跟随系统」，只是颜色退回默认蓝：色板上要勾在第一格，
+        // 而不是看起来"点了跟随系统却没选上"、勾回到某一支预设上。
+        val color = if (systemArgb != 0) Color(systemArgb) else FlAccent.Default.color
+        return FlAccentChoice(color, FlAccentSource.System, null)
     }
     FlAccent.entries.firstOrNull { it.argb == storedArgb }?.let {
         return FlAccentChoice(it.color, FlAccentSource.Preset, it)
