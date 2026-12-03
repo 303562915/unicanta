@@ -74,13 +74,18 @@ import io.github.samolego.canta.data.community.recommendCommentTarget
 import io.github.samolego.canta.data.community.threads
 import io.github.samolego.canta.data.community.updatedComment
 import io.github.samolego.canta.data.recommend.ApkChannel
+import io.github.samolego.canta.data.recommend.AppMirror
 import io.github.samolego.canta.data.recommend.GithubAsset
 import io.github.samolego.canta.data.recommend.GithubRelease
+import io.github.samolego.canta.data.recommend.MirrorApp
 import io.github.samolego.canta.data.recommend.RecommendedApp
 import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.data.recommend.SuggestedApp
 import io.github.samolego.canta.data.recommend.SuggestedAppVote
+import io.github.samolego.canta.data.recommend.githubOwnerOf
 import io.github.samolego.canta.data.recommend.githubProjectUrl
+import io.github.samolego.canta.data.recommend.githubRepoOf
+import io.github.samolego.canta.data.recommend.mirrorSizeLabel
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.about_download_failed
 import io.github.samolego.canta.generated.resources.about_download_failed_network
@@ -93,6 +98,9 @@ import io.github.samolego.canta.generated.resources.recommend_apk_almost
 import io.github.samolego.canta.generated.resources.recommend_apk_asset_compatible
 import io.github.samolego.canta.generated.resources.recommend_apk_asset_selected
 import io.github.samolego.canta.generated.resources.recommend_apk_assets_hint
+import io.github.samolego.canta.generated.resources.recommend_apk_bed_pending
+import io.github.samolego.canta.generated.resources.recommend_apk_bed_ready
+import io.github.samolego.canta.generated.resources.recommend_apk_bed_too_large
 import io.github.samolego.canta.generated.resources.recommend_apk_cached_hint
 import io.github.samolego.canta.generated.resources.recommend_apk_confirm_download
 import io.github.samolego.canta.generated.resources.recommend_apk_device_abi
@@ -1302,6 +1310,32 @@ private fun RecommendApkBox(
 ) {
     val scheme = MaterialTheme.colorScheme
     val flow = apk.flow
+    /**
+     * `owner/repo`：国内镜像清单按它索引（见 [AppMirror]）。
+     *
+     * 认不出就是空串——那时整块镜像提示不画，下载仍走 GitHub。
+     */
+    val mirrorRepo = remember(entry.url) {
+        val owner = githubOwnerOf(entry.url)
+        val repo = githubRepoOf(entry.url)
+        if (owner.isEmpty() || repo.isEmpty()) "" else "$owner/$repo"
+    }
+    /** 这一条应用的国内镜像；null = 清单里没有，或者还没读到。 */
+    var mirror by remember(mirrorRepo) { mutableStateOf<MirrorApp?>(null) }
+    LaunchedEffect(mirrorRepo) {
+        if (mirrorRepo.isEmpty()) return@LaunchedEffect
+        // 5 分钟缓存：翻回去再进来不会又拉一遍清单。
+        AppMirror.load()
+        mirror = AppMirror.find(mirrorRepo)
+    }
+    /**
+     * 这一份资产该从哪下：清单里同 repo、**同 tag** 的镜像在就走图床（国内快得多），
+     * 否则用 GitHub 原地址。只看 tag 不看资产名——镜像固定传 `latest.apk`，两边名字本来就不一样。
+     */
+    fun downloadUrlFor(tag: String, githubUrl: String): String {
+        val hit = mirror ?: return githubUrl
+        return if (hit.tag == tag && hit.url.isNotBlank()) hit.url else githubUrl
+    }
     /** 有东西在跑：按钮和版本列表一起禁用。 */
     val busy = flow is ApkFlow.Looking || flow is ApkFlow.Downloading || flow is ApkFlow.Installing
     /**
@@ -1610,7 +1644,7 @@ private fun RecommendApkBox(
             downloadAndInstall(
                 tag = found.tag,
                 assetName = found.assetName,
-                downloadUrl = found.downloadUrl,
+                downloadUrl = downloadUrlFor(found.tag, found.downloadUrl),
                 abi = found.abi,
                 cachedPath = cached,
             )
@@ -1681,7 +1715,7 @@ private fun RecommendApkBox(
             downloadAndInstall(
                 tag = release.tag,
                 assetName = asset.name,
-                downloadUrl = asset.downloadUrl,
+                downloadUrl = downloadUrlFor(release.tag, asset.downloadUrl),
                 abi = asset.abi,
                 cachedPath = cached,
             )
@@ -1784,6 +1818,32 @@ private fun RecommendApkBox(
                         )
                     }
                 }
+            }
+        }
+
+        // 国内源那一行：有镜像且和当前版本对得上就说「图床可用」，否则说清为什么没有。
+        // 真正决定走哪条的是上面那个 [downloadUrlFor]，这里只是把结果说出来。
+        if (mirrorRepo.isNotEmpty()) {
+            val currentTag = (flow as? ApkFlow.VersionPick)?.release?.tag ?: latestTag
+            val hit = mirror?.takeIf { it.tag == currentTag && it.url.isNotBlank() }
+            val line = when {
+                hit != null -> stringResource(
+                    Res.string.recommend_apk_bed_ready,
+                    hit.tag,
+                    mirrorSizeLabel(hit.size),
+                )
+                AppMirror.skipReason(mirrorRepo) == "too_large" ->
+                    stringResource(Res.string.recommend_apk_bed_too_large)
+                currentTag != null -> stringResource(Res.string.recommend_apk_bed_pending)
+                else -> null
+            }
+            if (line != null) {
+                Text(
+                    text = line,
+                    fontSize = 11.sp,
+                    color = if (hit != null) scheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
             }
         }
 

@@ -194,6 +194,17 @@ const val BED_AIRPORTS_URL = "$BED_DB_BASE_URL/airports.json"
 /** 机场价目目录的 Pages 地址：图床不通时的第二渠道（与 [BED_AIRPORTS_URL] 同一份文件）。 */
 const val PAGES_AIRPORTS_URL = "https://303562915.github.io/unicanta/airports/catalog.json"
 
+/**
+ * 已上榜推荐应用的最新版 APK 镜像清单（`tools/mirror-apps.py` 生成、`app-mirror.yml` 每 6 小时跑）。
+ *
+ * 键是 `owner/repo`，每条带 `tag` / `size` / 图床直链。客户端用它回答「这条应用有没有国内源、
+ * 国内源是不是和 GitHub 上这一版同一版」——只有 tag 对得上才用镜像，对不上说明镜像还没同步到这一版。
+ */
+const val BED_APP_MIRROR_URL = "$BED_DB_BASE_URL/app_mirror.json"
+
+/** 同一份清单的 Pages 地址（`site/apps/mirror.json`，随全站发到 gh-pages）。 */
+const val PAGES_APP_MIRROR_URL = "https://303562915.github.io/unicanta/apps/mirror.json"
+
 /** 快照最多等这么久；它是兜底，不该比一次正常请求还慢。 */
 private const val SNAPSHOT_TIMEOUT_MS = 15_000L
 

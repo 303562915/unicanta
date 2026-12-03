@@ -1,0 +1,116 @@
+name: 📦 Mirror recommended apps
+
+# 把「已上榜」的推荐应用（`recommend_suggestions.applied = true`）的最新 APK 镜像到图床，
+# 让国内网络不用再从 GitHub Releases 慢慢拖。
+#
+# 规则（用户定的，改之前先问）：
+#   * **只要最新版**：一条 app 只留一个对象 `unicanta/apps/<owner>__<repo>/latest.apk`，覆盖式写。
+#   * **超过 100 MiB 不上传**：清单里记 `too_large`，客户端显示「国内源暂不可用」，仍走 GitHub。
+#   * 清单 `site/apps/mirror.json` 提交进仓库，并镜像到 `unicanta/db/app_mirror.json`；
+#     客户端读它的顺序与其它快照一样：图床 → Pages → raw。
+#
+# 频率：每 6 小时一轮（`17 */6 * * *`）。理由：GitHub API 限额 5000/h 用不满，但下载 + 上传
+# 几十兆的包比较重；推荐条目一天最多变几条，6 小时足够「当天装上最新版」。
+# 真需要更快就把 cron 改密（配合 `--only` 手工补一条也行）。
+#
+# 只在 GitHub 上跑：本地没有 100MB 下载通道，也不该往图床写。
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "只处理一条（owner/repo），留空 = 全部"
+        required: false
+        default: ""
+      dry_run:
+        description: "只打印计划，不下载不上传"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: master
+          # 提交清单时不至于因为缺历史而算不出差异；也方便 push 前的 rebase。
+          fetch-depth: 0
+
+      # 地址 / Token / 根目录从客户端的 ImageBed.kt 读，不在这里另抄一份。
+      - name: Read image bed constants
+        run: |
+          set -euo pipefail
+          SRC=composeApp/src/commonMain/kotlin/io/github/samolego/canta/data/imagebed/ImageBed.kt
+          BASE_URL=$(sed -n 's/.*const val BASE_URL = "\([^"]*\)".*/\1/p' "$SRC")
+          TOKEN=$(sed -n 's/.*const val TOKEN = "\([^"]*\)".*/\1/p' "$SRC")
+          ROOT_DIR=$(sed -n 's/.*const val ROOT = "\([^"]*\)".*/\1/p' "$SRC")
+          if [ -z "$BASE_URL" ] || [ -z "$TOKEN" ] || [ -z "$ROOT_DIR" ]; then
+            echo "::error::$SRC 里没读到 BASE_URL / TOKEN / ROOT"
+            exit 1
+          fi
+          {
+            echo "BED_BASE=$BASE_URL"
+            echo "BED_TOKEN=$TOKEN"
+            echo "BED_ROOT=$ROOT_DIR"
+          } >> "$GITHUB_ENV"
+
+      - name: Mirror the latest APKs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ONLY: ${{ inputs.only }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "${DRY_RUN:-false}" = "true" ]; then args+=("--dry-run"); fi
+          if [ -n "${ONLY:-}" ]; then args+=("--only" "$ONLY"); fi
+          python3 tools/mirror-apps.py "${args[@]}"
+
+      - name: Commit the manifest
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/apps
+          if git diff --cached --quiet; then
+            echo "清单没变（这一轮没有新版本），不提交。"
+            exit 0
+          fi
+          STATS=$(python3 -c 'import json;d=json.load(open("site/apps/mirror.json",encoding="utf-8"));print(f"{len(d[\"apps\"])} 条镜像 / {len(d[\"skipped\"])} 条跳过")')
+          git commit -m "chore(apps): 推荐应用最新版镜像清单 ${STATS}"
+          # 别的会话也在推 master：直接 push 会被 "fetch first" 打回，先 rebase 再推，最多 3 次。
+          for i in 1 2 3; do
+            if git pull --rebase --autostash origin master && git push origin HEAD:master; then
+              echo "pushed on attempt $i"
+              break
+            fi
+            echo "::warning::push attempt $i failed, retrying"
+            sleep 5
+          done
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ ! -f site/apps/mirror.json ]; then
+            echo "### 没有产出清单" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "### 推荐应用镜像"
+            jq -r '"上限 \(.limit_bytes / 1048576 | floor) MiB · 已镜像 \(.apps | length) 条 · 跳过 \(.skipped | length) 条"' site/apps/mirror.json
+            jq -r '.apps[] | "- `\(.repo)` \(.tag) · \(.size / 1048576 | floor) MiB"' site/apps/mirror.json | head -20
+            jq -r '.skipped[] | "- 跳过 `\(.repo)`：\(.reason)"' site/apps/mirror.json | head -20
+          } >> "$GITHUB_STEP_SUMMARY"
