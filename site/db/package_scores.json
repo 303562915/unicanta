@@ -25978,7 +25978,7 @@
     "pkg": "com.android.traceur",
     "small_batch": false,
     "uninstalls": 544,
-    "updated_at": "2026-12-03T07:21:23.690893+00:00",
+    "updated_at": "2026-12-03T07:27:24.507766+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27272,8 +27272,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 435,
-    "updated_at": "2026-12-03T07:08:46.317413+00:00",
+    "uninstalls": 436,
+    "updated_at": "2026-12-03T07:26:14.663355+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27839,8 +27839,8 @@
    {
     "pkg": "com.xiaomi.aicr",
     "small_batch": false,
-    "uninstalls": 355,
-    "updated_at": "2026-12-03T07:01:59.997888+00:00",
+    "uninstalls": 356,
+    "updated_at": "2026-12-03T07:26:14.663355+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34661,7 +34661,7 @@
     "pkg": "com.android.traceur",
     "small_batch": false,
     "uninstalls": 408,
-    "updated_at": "2026-12-03T07:21:23.690893+00:00",
+    "updated_at": "2026-12-03T07:27:24.507766+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35500,8 +35500,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 267,
-    "updated_at": "2026-12-03T07:08:46.317413+00:00",
+    "uninstalls": 268,
+    "updated_at": "2026-12-03T07:26:14.663355+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35927,8 +35927,8 @@
    {
     "pkg": "com.xiaomi.aicr",
     "small_batch": false,
-    "uninstalls": 229,
-    "updated_at": "2026-12-03T07:01:59.997888+00:00",
+    "uninstalls": 230,
+    "updated_at": "2026-12-03T07:26:14.663355+00:00",
     "verdict": "BOOTLOOP"
    },
    {
