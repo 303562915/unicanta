@@ -89,7 +89,9 @@ jobs:
             echo "清单没变（这一轮没有新版本），不提交。"
             exit 0
           fi
-          STATS=$(python3 -c 'import json;d=json.load(open("site/apps/mirror.json",encoding="utf-8"));print(f"{len(d[\"apps\"])} 条镜像 / {len(d[\"skipped\"])} 条跳过")')
+          # 引号别转义：bash 的单引号里再写 \" 会被 python 原样收到，直接 SyntaxError，
+          # 而 `set -e` 会让这一步整个红（2026-12-03 就是这么红的）。
+          STATS=$(python3 -c 'import json;d=json.load(open("site/apps/mirror.json",encoding="utf-8"));print(str(len(d["apps"]))+" 条镜像 / "+str(len(d["skipped"]))+" 条跳过")')
           git commit -m "chore(apps): 推荐应用最新版镜像清单 ${STATS}"
           # 别的会话也在推 master：直接 push 会被 "fetch first" 打回，先 rebase 再推，最多 3 次。
           for i in 1 2 3; do
