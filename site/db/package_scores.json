@@ -1777,15 +1777,15 @@
    {
     "pkg": "com.oplus.engineercamera",
     "small_batch": false,
-    "uninstalls": 45,
-    "updated_at": "2026-12-02T22:04:13.271021+00:00",
+    "uninstalls": 46,
+    "updated_at": "2026-12-03T02:29:15.016304+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.oplus.engineermode",
     "small_batch": false,
-    "uninstalls": 34,
-    "updated_at": "2026-12-03T01:22:59.193592+00:00",
+    "uninstalls": 35,
+    "updated_at": "2026-12-03T02:29:15.016304+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1798,8 +1798,8 @@
    {
     "pkg": "com.oplus.ether",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-11-29T16:20:06.791448+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-03T02:29:15.016304+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -1815,6 +1815,13 @@
     "uninstalls": 7,
     "updated_at": "2026-12-02T09:23:20.406052+00:00",
     "verdict": "SAFE"
+   },
+   {
+    "pkg": "com.oplus.framework_bluetooth.overlay",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:29:15.016304+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.oplus.framework.network.drs",
@@ -1964,6 +1971,13 @@
     "verdict": "UNCLEAR"
    },
    {
+    "pkg": "com.oplus.motionsense",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:29:15.016304+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.oplus.multiapp",
     "small_batch": true,
     "uninstalls": 4,
@@ -1985,6 +1999,20 @@
     "verdict": "BREAKS"
    },
    {
+    "pkg": "com.oplus.nearcomm",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:30:07.204977+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.oplus.networksense",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:30:07.204977+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.oplus.nfcengineertest",
     "small_batch": false,
     "uninstalls": 3,
@@ -1997,6 +2025,13 @@
     "uninstalls": 36,
     "updated_at": "2026-12-03T02:06:45.389129+00:00",
     "verdict": "BREAKS"
+   },
+   {
+    "pkg": "com.oplus.nwestimate",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:30:07.204977+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.oplus.obrain",
@@ -7398,16 +7433,16 @@
    {
     "pkg": "com.oplus.engineercamera",
     "small_batch": true,
-    "uninstalls": 13,
-    "updated_at": "2026-12-02T11:37:29.124418+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-03T02:29:15.016304+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.engineermode",
     "small_batch": true,
-    "uninstalls": 13,
-    "updated_at": "2026-12-02T15:42:28.098082+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 14,
+    "updated_at": "2026-12-03T02:29:15.016304+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.engineernetwork",
@@ -7419,8 +7454,8 @@
    {
     "pkg": "com.oplus.ether",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-29T16:20:06.791448+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T02:29:15.016304+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7428,6 +7463,13 @@
     "small_batch": true,
     "uninstalls": 4,
     "updated_at": "2026-12-02T09:23:20.406052+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.oplus.framework_bluetooth.overlay",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:29:15.016304+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7557,6 +7599,13 @@
     "verdict": "BREAKS"
    },
    {
+    "pkg": "com.oplus.motionsense",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:29:15.016304+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.oplus.multiapp",
     "small_batch": true,
     "uninstalls": 2,
@@ -7578,11 +7627,32 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.oplus.nearcomm",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:30:07.204977+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.oplus.networksense",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:30:07.204977+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.oplus.nhs",
     "small_batch": false,
     "uninstalls": 9,
     "updated_at": "2026-12-03T02:06:45.389129+00:00",
     "verdict": "BREAKS"
+   },
+   {
+    "pkg": "com.oplus.nwestimate",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:30:07.204977+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.oplus.obrain",
@@ -10230,9 +10300,9 @@
    },
    {
     "pkg": "com.huawei.himovie",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-12-03T02:27:06.573494+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T02:28:50.387761+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11579,8 +11649,8 @@
    {
     "pkg": "com.huawei.himovie",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-03T02:27:06.573494+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-03T02:28:50.387761+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -26663,8 +26733,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 902,
-    "updated_at": "2026-12-03T02:25:25.693795+00:00",
+    "uninstalls": 903,
+    "updated_at": "2026-12-03T02:29:02.436761+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35010,8 +35080,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 609,
-    "updated_at": "2026-12-03T02:25:25.693795+00:00",
+    "uninstalls": 610,
+    "updated_at": "2026-12-03T02:29:02.436761+00:00",
     "verdict": "BREAKS"
    },
    {
