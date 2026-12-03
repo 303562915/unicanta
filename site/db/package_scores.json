@@ -13402,7 +13402,7 @@
     "pkg": "com.android.smspush",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T05:59:21.407542+00:00",
+    "updated_at": "2026-12-03T07:19:07.591401+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -14032,7 +14032,7 @@
     "pkg": "com.google.android.webview",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-02T02:17:19.555823+00:00",
+    "updated_at": "2026-12-03T07:19:07.591401+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -14613,7 +14613,7 @@
     "pkg": "com.rongcard.eidapi",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-02T07:17:34.27515+00:00",
+    "updated_at": "2026-12-03T07:19:07.591401+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -15383,7 +15383,7 @@
     "pkg": "com.vivo.musicwidgetmix",
     "small_batch": true,
     "uninstalls": 7,
-    "updated_at": "2026-12-03T04:42:44.005929+00:00",
+    "updated_at": "2026-12-03T07:19:07.591401+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -15494,8 +15494,8 @@
    {
     "pkg": "com.vivo.pushservice",
     "small_batch": true,
-    "uninstalls": 16,
-    "updated_at": "2026-12-02T05:59:21.407542+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-03T07:20:11.751255+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -22494,7 +22494,7 @@
     "pkg": "com.android.smspush",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-02T05:59:21.407542+00:00",
+    "updated_at": "2026-12-03T07:19:07.591401+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -22760,7 +22760,7 @@
     "pkg": "com.google.android.webview",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-02T02:17:19.555823+00:00",
+    "updated_at": "2026-12-03T07:19:07.591401+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -23026,7 +23026,7 @@
     "pkg": "com.rongcard.eidapi",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-02T07:17:34.27515+00:00",
+    "updated_at": "2026-12-03T07:19:07.591401+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -23558,7 +23558,7 @@
     "pkg": "com.vivo.musicwidgetmix",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-03T03:16:16.392159+00:00",
+    "updated_at": "2026-12-03T07:19:07.591401+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -23641,8 +23641,8 @@
    {
     "pkg": "com.vivo.pushservice",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-02T05:59:21.407542+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-03T07:20:11.751255+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -25376,7 +25376,7 @@
     "pkg": "com.android.egg",
     "small_batch": false,
     "uninstalls": 613,
-    "updated_at": "2026-12-03T07:08:46.317413+00:00",
+    "updated_at": "2026-12-03T07:20:46.873235+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25977,8 +25977,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 543,
-    "updated_at": "2026-12-03T07:01:59.997888+00:00",
+    "uninstalls": 544,
+    "updated_at": "2026-12-03T07:21:23.690893+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26741,7 +26741,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 654,
-    "updated_at": "2026-12-03T06:57:17.136316+00:00",
+    "updated_at": "2026-12-03T07:20:46.873235+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26930,7 +26930,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 917,
-    "updated_at": "2026-12-03T07:10:54.227463+00:00",
+    "updated_at": "2026-12-03T07:18:56.920081+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27343,7 +27343,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 947,
-    "updated_at": "2026-12-03T07:09:47.420085+00:00",
+    "updated_at": "2026-12-03T07:18:56.920081+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27826,7 +27826,7 @@
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
     "uninstalls": 530,
-    "updated_at": "2026-12-03T07:08:46.317413+00:00",
+    "updated_at": "2026-12-03T07:20:46.873235+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28001,7 +28001,7 @@
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
     "uninstalls": 742,
-    "updated_at": "2026-12-03T07:11:34.198474+00:00",
+    "updated_at": "2026-12-03T07:18:56.920081+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34178,7 +34178,7 @@
     "pkg": "com.android.egg",
     "small_batch": false,
     "uninstalls": 478,
-    "updated_at": "2026-12-03T07:08:46.317413+00:00",
+    "updated_at": "2026-12-03T07:20:46.873235+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34660,8 +34660,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 407,
-    "updated_at": "2026-12-03T07:01:59.997888+00:00",
+    "uninstalls": 408,
+    "updated_at": "2026-12-03T07:21:23.690893+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35144,7 +35144,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 444,
-    "updated_at": "2026-12-03T06:57:17.136316+00:00",
+    "updated_at": "2026-12-03T07:20:46.873235+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35277,7 +35277,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 623,
-    "updated_at": "2026-12-03T07:10:54.227463+00:00",
+    "updated_at": "2026-12-03T07:18:56.920081+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35557,7 +35557,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 675,
-    "updated_at": "2026-12-03T07:09:47.420085+00:00",
+    "updated_at": "2026-12-03T07:18:56.920081+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35914,7 +35914,7 @@
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
     "uninstalls": 350,
-    "updated_at": "2026-12-03T07:08:46.317413+00:00",
+    "updated_at": "2026-12-03T07:20:46.873235+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36068,7 +36068,7 @@
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
     "uninstalls": 517,
-    "updated_at": "2026-12-03T07:11:34.198474+00:00",
+    "updated_at": "2026-12-03T07:18:56.920081+00:00",
     "verdict": "BREAKS"
    },
    {
