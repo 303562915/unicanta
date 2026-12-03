@@ -1680,6 +1680,18 @@
   "target": "com.miui.phrase"
  },
  {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-03T16:05:53.01811+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1154,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "vendor.qti.frameworks.utils"
+ },
+ {
   "author": "#11319",
   "author_id": "11319",
   "body": "删除后浏览器应用开屏会卡3秒",
