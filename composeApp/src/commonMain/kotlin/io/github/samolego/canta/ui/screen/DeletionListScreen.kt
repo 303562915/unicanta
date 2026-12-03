@@ -129,6 +129,8 @@ fun DeletionListScreen(
     var syncing by remember { mutableStateOf(false) }
     /** 「恢复脚本」那张小窗开着没有：它问的是导哪一份（按记录 / 全部）。 */
     var restoreDialogShown by remember { mutableStateOf(false) }
+    /** 详情里点了「恢复这一份」/「应用到本机」之后等着确认的那一个动作。 */
+    var pendingAction by remember { mutableStateOf<BackupAction?>(null) }
 
     LaunchedEffect(Unit) {
         deletionList.ensureReady()
@@ -159,6 +161,40 @@ fun DeletionListScreen(
                 platform.showMessage("没同步上：${repository?.lastError ?: "检查网络或身份后再试"}")
             }
             syncing = false
+        }
+    }
+
+    /**
+     * 真正动手的那一步：确认框点了「恢复」/「应用」之后才走到这里。
+     *
+     * 两个动作都会改这台手机上装了什么、停用了什么，按错了要一个个装回来，所以按钮只负责
+     * 把动作挂到 [pendingAction] 上，问过之后才执行。
+     */
+    fun startAction(action: BackupAction) {
+        if (working != null) return
+        val backup = action.backup
+        working = Restoring(id = backup.id, done = 0, total = backup.total)
+        scope.launch {
+            val result = when (action.kind) {
+                BackupKind.RESTORE -> deletionList.restore(
+                    backup = backup,
+                    restore = { pkg, kind -> onRestore(pkg, kind) },
+                    onProgress = { d, t -> working = Restoring(backup.id, d, t) },
+                )
+                BackupKind.APPLY -> deletionList.apply(
+                    backup = backup,
+                    apply = { pkg, kind -> onRestore(pkg, kind) },
+                    onProgress = { d, t -> working = Restoring(backup.id, d, t) },
+                )
+            }
+            working = null
+            val verb = if (action.kind == BackupKind.RESTORE) "恢复" else "应用"
+            val failedNote = if (result.failed.isEmpty()) {
+                ""
+            } else {
+                "，${result.failed.size} 个没$verb（${result.failed.take(3).joinToString("、")}）"
+            }
+            platform.showMessage("${verb}完成：成功 ${result.succeeded} / ${result.total}$failedNote")
         }
     }
 
@@ -267,42 +303,10 @@ fun DeletionListScreen(
                     onToggle = { expanded = if (open) null else backup.id; allPackages = false },
                     onToggleAllPackages = { allPackages = !allPackages },
                     onRestore = {
-                        if (working == null) {
-                            working = Restoring(id = backup.id, done = 0, total = backup.total)
-                            scope.launch {
-                                val result = deletionList.restore(
-                                    backup = backup,
-                                    restore = { pkg, kind -> onRestore(pkg, kind) },
-                                    onProgress = { d, t -> working = Restoring(backup.id, d, t) },
-                                )
-                                working = null
-                                val failedNote = if (result.failed.isEmpty()) {
-                                    ""
-                                } else {
-                                    "，${result.failed.size} 个没恢复（${result.failed.take(3).joinToString("、")}）"
-                                }
-                                platform.showMessage("恢复完成：成功 ${result.succeeded} / ${result.total}$failedNote")
-                            }
-                        }
+                        if (working == null) pendingAction = BackupAction(backup, BackupKind.RESTORE)
                     },
                     onApply = {
-                        if (working == null) {
-                            working = Restoring(id = backup.id, done = 0, total = backup.total)
-                            scope.launch {
-                                val result = deletionList.apply(
-                                    backup = backup,
-                                    apply = { pkg, kind -> onRestore(pkg, kind) },
-                                    onProgress = { d, t -> working = Restoring(backup.id, d, t) },
-                                )
-                                working = null
-                                val failedNote = if (result.failed.isEmpty()) {
-                                    ""
-                                } else {
-                                    "，${result.failed.size} 个没应用（${result.failed.take(3).joinToString("、")}）"
-                                }
-                                platform.showMessage("应用完成：成功 ${result.succeeded} / ${result.total}$failedNote")
-                            }
-                        }
+                        if (working == null) pendingAction = BackupAction(backup, BackupKind.APPLY)
                     },
                     onRename = { renameTarget = backup },
                     onShare = { exportTarget = backup },
@@ -394,6 +398,49 @@ fun DeletionListScreen(
         }
     }
 
+    // 恢复 / 应用都先问一句：两个按钮一次改动一大串包，按错了要一个个装回来。问话里把两条
+    // 名单各几条写清楚，再让人决定。
+    pendingAction?.let { action ->
+        val backup = action.backup
+        val restore = action.kind == BackupKind.RESTORE
+        CantaDialog(
+            onDismissRequest = { pendingAction = null },
+            title = if (restore) "恢复「${backup.name}」？" else "把「${backup.name}」应用到本机？",
+            buttons = {
+                TextButton(onClick = { pendingAction = null }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+                TextButton(onClick = {
+                    pendingAction = null
+                    startAction(action)
+                }) {
+                    Text(
+                        text = if (restore) "恢复" else "应用",
+                        color = if (restore) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                    )
+                }
+            },
+        ) {
+            Text(
+                text = if (restore) {
+                    "会把这份备份里卸载的 ${backup.uninstall.size} 个包装回来、" +
+                        "停用的 ${backup.frozen.size} 个启用回来。装回要 Shizuku 或 root，" +
+                        "没有授权就用右上角「恢复脚本」在电脑上跑；安装包已经被彻底删掉的包装不回来。"
+                } else {
+                    "会照这份备份改这台手机：卸载 ${backup.uninstall.size} 个包、停用 ${backup.frozen.size} 个包。" +
+                        "卸载会把应用从这台手机删掉；之后要装回来得靠这份备份——安装包还留着的能装回，" +
+                        "彻底删掉的只能自己重新安装。"
+                },
+                style = FlText.footnote,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+
     pendingImport?.let { parsed ->
         ImportConfirmDialog(
             parsed = parsed,
@@ -429,6 +476,12 @@ fun DeletionListScreen(
 
 /** 正在跑的那一份恢复：哪一份、到第几个。 */
 private data class Restoring(val id: String, val done: Int, val total: Int)
+
+/** 详情里那两个按钮各自要干的事：照备份装回来，还是照备份把本机改成一样。 */
+private enum class BackupKind { RESTORE, APPLY }
+
+/** 点了按钮、还没在确认框里点头的那一个动作。 */
+private data class BackupAction(val backup: DeletionBackup, val kind: BackupKind)
 
 /** 详情里每份名单先露几个：够认出这是哪一次删的，又不至于把页面撑成一张长表。 */
 private const val PACKS_PREVIEW = 12
