@@ -16422,7 +16422,7 @@
   "is_test": false,
   "market_name": "REDMI K90 Max",
   "model": "2604FRK1EC",
-  "note": "",
+  "note": "重发",
   "owner": "13779",
   "packages": [
    "com.xiaomi.finddevice",
@@ -16552,7 +16552,7 @@
    "com.xiaomi.digitalkey"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-11-30T12:56:35.462463+00:00",
+  "rebooted_at": "2026-12-03T12:38:14.405413+00:00",
   "rom": "hyperos",
   "rom_build": "OS3.0.310.0.WAACNXM",
   "rom_version": 3,
