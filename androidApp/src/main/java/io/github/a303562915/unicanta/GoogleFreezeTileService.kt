@@ -6,13 +6,15 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.Toast
 import androidx.annotation.RequiresApi
+import io.github.samolego.canta.core.AndroidCantaHandler
+import io.github.samolego.canta.core.CantaHandler
+import io.github.samolego.canta.core.DhizukuCantaHandler
 import io.github.samolego.canta.core.shizuku.ShizukuServices
 import io.github.samolego.canta.data.app.googleServiceApps
 import io.github.samolego.canta.packages.PackageOperations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -22,12 +24,17 @@ import kotlinx.coroutines.withContext
  * 只碰 Google 服务（`googleServiceApps`），不碰其他被冻结的包——那正是用户要的"快捷只对谷歌"。
  * 方向由当前状态决定：组里只要有一个还暂停着，点击就是**全部解冻**；一个都没有，就是**全部冻结**。
  *
- * 状态用包服务问一次就够（`getPackagesSuspendedAsUser`），不扫全量应用列表：开关要在下拉栏里
- * 立刻给出答案，等一次 400 个包的扫描不合适。
+ * 通道在这里是**显式挑**的，不走 `PrivilegeChain`：那条链在第一次 `loadApps` 之前 `active` 还是
+ * root（未 prepare），`supportsSuspending` 会假性为 false，磁贴点了就像没反应。这里直接看
+ * Shizuku / Dhizuku 谁授权了，谁在就用谁。
  */
 @RequiresApi(Build.VERSION_CODES.N)
 class GoogleFreezeTileService : TileService() {
 
+    /**
+     * 不跟着 TileService 的销毁走：面板一收，系统可能很快 `onDestroy`，而这次点击的冻结还没跑完。
+     * 一个几秒钟的一次性任务，用 detached scope 比被取消安全。
+     */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onStartListening() {
@@ -37,17 +44,12 @@ class GoogleFreezeTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val handler = (application as CantaApplication).dependencies.handler
         val packages = googleServiceApps.map { it.packageName }
         scope.launch {
-            // root / ADB 通道只有停用，没有暂停位：点了也不能假装做成，直接说清楚。
-            if (!handler.supportsSuspending) {
+            val handler = suspendHandler()
+            if (handler == null) {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(
-                        applicationContext,
-                        getString(R.string.tile_needs_shizuku),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    Toast.makeText(applicationContext, R.string.tile_needs_shizuku, Toast.LENGTH_SHORT).show()
                 }
                 return@launch
             }
@@ -62,11 +64,6 @@ class GoogleFreezeTileService : TileService() {
             handler.setSuspendedApps(installed, freeze).collect { /* 结果只看最终状态 */ }
             withContext(Dispatchers.Main) { refreshTile() }
         }
-    }
-
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
     }
 
     /** 把下拉栏那一格刷新成组里现在的状态；读不到就按"未冻结"画。 */
@@ -85,7 +82,17 @@ class GoogleFreezeTileService : TileService() {
         }
     }
 
-    /** 组里哪些包现在被暂停；Shizuku 没起来或读不到时按"没有暂停"处理。 */
+    /** 有 Shizuku 用 Shizuku，否则 Dhizuku；都没有返回 null。 */
+    private fun suspendHandler(): CantaHandler? {
+        val runtime = AndroidCantaHandler(applicationContext)
+        return when {
+            runtime.isAuthorized -> runtime
+            else -> DhizukuCantaHandler(applicationContext, runtime)
+                .takeIf { it.isAuthorized }
+        }
+    }
+
+    /** 组里哪些包现在被暂停；读不到时按"没有暂停"处理。 */
     private fun suspendedAmong(packages: List<String>): Set<String> = runCatching {
         PackageOperations(ShizukuServices, applicationContext).suspendedAmong(packages)
     }.getOrDefault(emptySet())
