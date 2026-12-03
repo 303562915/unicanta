@@ -390,7 +390,7 @@
   "url": "https://github.com/NeoApplications/Neo-Store"
  },
  {
-  "agrees": 33,
+  "agrees": 34,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -405,7 +405,7 @@
   "url": "https://github.com/d4rken-org/sdmaid-se"
  },
  {
-  "agrees": 29,
+  "agrees": 30,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -420,7 +420,7 @@
   "url": "https://github.com/zhanghai/MaterialFiles"
  },
  {
-  "agrees": 29,
+  "agrees": 30,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -433,6 +433,21 @@
   "name": "LocalSend",
   "summary": "局域网内跨设备传文件，不经过服务器，也不需要账号。",
   "url": "https://github.com/localsend/localsend"
+ },
+ {
+  "agrees": 28,
+  "applied": false,
+  "author": "开发者",
+  "author_id": "official",
+  "category": "dev",
+  "created_at": "2026-11-23T12:33:40.366141+00:00",
+  "disagrees": 3,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/termux-app.png",
+  "id": 16,
+  "license": "Apache-2.0",
+  "name": "Termux",
+  "summary": "手机上的 Linux 终端，脚本、adb、rsync 都能跑。",
+  "url": "https://github.com/termux/termux-app"
  },
  {
   "agrees": 28,
@@ -472,21 +487,6 @@
   "category": "dev",
   "created_at": "2026-11-23T12:33:40.366141+00:00",
   "disagrees": 3,
-  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/termux-app.png",
-  "id": 16,
-  "license": "Apache-2.0",
-  "name": "Termux",
-  "summary": "手机上的 Linux 终端，脚本、adb、rsync 都能跑。",
-  "url": "https://github.com/termux/termux-app"
- },
- {
-  "agrees": 27,
-  "applied": false,
-  "author": "开发者",
-  "author_id": "official",
-  "category": "dev",
-  "created_at": "2026-11-23T12:33:40.366141+00:00",
-  "disagrees": 3,
   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/revanced-manager.png",
   "id": 17,
   "license": "GPL-3.0",
@@ -495,7 +495,7 @@
   "url": "https://github.com/ReVanced/revanced-manager"
  },
  {
-  "agrees": 25,
+  "agrees": 26,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -531,7 +531,7 @@
   "author_id": "official",
   "category": "privacy",
   "created_at": "2026-11-23T12:33:40.366141+00:00",
-  "disagrees": 4,
+  "disagrees": 5,
   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/shelter.png",
   "id": 23,
   "license": "GPL-3.0",
@@ -540,7 +540,7 @@
   "url": "https://github.com/PeterCxy/Shelter"
  },
  {
-  "agrees": 5,
+  "agrees": 6,
   "applied": false,
   "author": "阿方",
   "author_id": "10543",
@@ -555,7 +555,7 @@
   "url": "https://github.com/84593320z/GKD-XA"
  },
  {
-  "agrees": 5,
+  "agrees": 6,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -591,7 +591,7 @@
   "author_id": "17704",
   "category": "vpn",
   "created_at": "2026-12-01T03:01:47.977059+00:00",
-  "disagrees": 1,
+  "disagrees": 2,
   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/sukisu-nova.png",
   "id": 49,
   "license": "GPL-3.0",
@@ -675,6 +675,21 @@
   "url": "https://github.com/concord-net/FlClash"
  },
  {
+  "agrees": 3,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "input",
+  "created_at": "2026-12-01T07:27:10.599108+00:00",
+  "disagrees": 0,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/cyime.png",
+  "id": 50,
+  "license": "",
+  "name": "CyIME",
+  "summary": "这是一个优秀的开源输入法，功能多可拓展且自定义选项也不少，从搜狗输入法过来花了点时间调整一下后就完全适应了。",
+  "url": "https://github.com/Cyletix/CyIME"
+ },
+ {
   "agrees": 2,
   "applied": false,
   "author": "Algernon",
@@ -688,21 +703,6 @@
   "name": "RustDesk",
   "summary": "一款开源远程桌面应用程序，专为自托管设计，作为 TeamViewer 的替代方案。",
   "url": "https://github.com/rustdesk/rustdesk"
- },
- {
-  "agrees": 2,
-  "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
-  "category": "input",
-  "created_at": "2026-12-01T07:27:10.599108+00:00",
-  "disagrees": 0,
-  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/cyime.png",
-  "id": 50,
-  "license": "",
-  "name": "CyIME",
-  "summary": "这是一个优秀的开源输入法，功能多可拓展且自定义选项也不少，从搜狗输入法过来花了点时间调整一下后就完全适应了。",
-  "url": "https://github.com/Cyletix/CyIME"
  },
  {
   "agrees": 2,
@@ -771,7 +771,7 @@
   "author_id": "17228",
   "category": "video",
   "created_at": "2026-11-30T07:01:24.762483+00:00",
-  "disagrees": 0,
+  "disagrees": 1,
   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/hakimi.png",
   "id": 47,
   "license": "",
