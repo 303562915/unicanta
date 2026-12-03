@@ -1716,6 +1716,42 @@
   "target": "com.android.cts.priv.ctsshim"
  },
  {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-03T16:08:45.267115+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1157,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.miui.powerinsight.overlay"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-03T16:09:08.751465+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1158,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.qti.ltebc"
+ },
+ {
+  "author": "꧁༺欧皇💗降临༻꧂",
+  "author_id": "14418",
+  "body": "可以删吗？",
+  "created_at": "2026-12-03T16:09:44.65187+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1159,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "vendor.qti.data.txpwradmin"
+ },
+ {
   "author": "#11319",
   "author_id": "11319",
   "body": "删除后浏览器应用开屏会卡3秒",
