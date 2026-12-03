@@ -15816,9 +15816,9 @@
    {
     "pkg": "com.vivo.share",
     "small_batch": true,
-    "uninstalls": 10,
-    "updated_at": "2026-12-03T04:29:40.221802+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 11,
+    "updated_at": "2026-12-03T16:28:20.18509+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.vivo.sim.contacts",
@@ -18723,8 +18723,8 @@
    {
     "pkg": "com.vivo.share",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-03T04:29:40.221802+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-03T16:28:20.18509+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -27014,7 +27014,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 671,
-    "updated_at": "2026-12-03T15:57:13.041329+00:00",
+    "updated_at": "2026-12-03T16:25:32.834319+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27455,7 +27455,7 @@
     "pkg": "com.miui.systemAdSolution",
     "small_batch": false,
     "uninstalls": 487,
-    "updated_at": "2026-12-03T15:29:33.47015+00:00",
+    "updated_at": "2026-12-03T16:28:30.902511+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33059,7 +33059,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 167,
-    "updated_at": "2026-12-03T15:45:13.364397+00:00",
+    "updated_at": "2026-12-03T16:25:32.834319+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35809,7 +35809,7 @@
     "pkg": "com.miui.systemAdSolution",
     "small_batch": false,
     "uninstalls": 376,
-    "updated_at": "2026-12-03T15:29:33.47015+00:00",
+    "updated_at": "2026-12-03T16:28:30.902511+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -38040,8 +38040,8 @@
    {
     "pkg": "com.hihonor.magazine",
     "small_batch": true,
-    "uninstalls": 54,
-    "updated_at": "2026-12-03T14:34:37.294059+00:00",
+    "uninstalls": 55,
+    "updated_at": "2026-12-03T16:21:53.297804+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41920,8 +41920,8 @@
    {
     "pkg": "com.hihonor.magazine",
     "small_batch": true,
-    "uninstalls": 45,
-    "updated_at": "2026-12-03T14:34:37.294059+00:00",
+    "uninstalls": 46,
+    "updated_at": "2026-12-03T16:21:53.297804+00:00",
     "verdict": "BREAKS"
    },
    {
