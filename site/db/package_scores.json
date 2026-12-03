@@ -69,8 +69,8 @@
    {
     "pkg": "com.android.bips",
     "small_batch": false,
-    "uninstalls": 43,
-    "updated_at": "2026-12-03T01:29:40.238639+00:00",
+    "uninstalls": 44,
+    "updated_at": "2026-12-03T01:52:06.080478+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -342,8 +342,8 @@
    {
     "pkg": "com.android.printspooler",
     "small_batch": true,
-    "uninstalls": 26,
-    "updated_at": "2026-12-03T01:29:40.238639+00:00",
+    "uninstalls": 27,
+    "updated_at": "2026-12-03T01:52:06.080478+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -1315,8 +1315,8 @@
    {
     "pkg": "com.heytap.mydevices",
     "small_batch": true,
-    "uninstalls": 11,
-    "updated_at": "2026-12-02T23:59:21.142625+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-03T01:52:06.080478+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2596,9 +2596,9 @@
    {
     "pkg": "com.sohu.inputmethod.sogouoem",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-02T11:01:43.003381+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-03T01:52:06.080478+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.ted.number",
@@ -6103,8 +6103,8 @@
    {
     "pkg": "com.android.bips",
     "small_batch": true,
-    "uninstalls": 11,
-    "updated_at": "2026-12-02T11:37:29.124418+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-03T01:52:06.080478+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6320,8 +6320,8 @@
    {
     "pkg": "com.android.printspooler",
     "small_batch": true,
-    "uninstalls": 10,
-    "updated_at": "2026-12-02T02:33:10.755062+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-12-03T01:52:06.080478+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6929,8 +6929,8 @@
    {
     "pkg": "com.heytap.mydevices",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-02T23:59:21.142625+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-03T01:52:06.080478+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -7832,8 +7832,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogouoem",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-11-29T07:04:59.67421+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-03T01:52:06.080478+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -27699,8 +27699,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 630,
-    "updated_at": "2026-12-03T01:45:48.737005+00:00",
+    "uninstalls": 631,
+    "updated_at": "2026-12-03T01:51:48.135284+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35745,8 +35745,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 454,
-    "updated_at": "2026-12-03T01:25:27.559705+00:00",
+    "uninstalls": 455,
+    "updated_at": "2026-12-03T01:51:48.135284+00:00",
     "verdict": "BREAKS"
    },
    {
