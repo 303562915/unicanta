@@ -1608,6 +1608,18 @@
   "target": "com.oplus.ovoicemanager.wakeup"
  },
  {
+  "author": "自由飞翔",
+  "author_id": "18976",
+  "body": "干嘛的",
+  "created_at": "2026-12-03T11:07:06.41549+00:00",
+  "device_model": "OPPO A2 5G",
+  "id": 1139,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 14.0.0",
+  "target": "com.android.theme.font.notoserifsource"
+ },
+ {
   "author": "阿方",
   "author_id": "10543",
   "body": "还有什么可以删的，各位大佬也告诉我一下",
