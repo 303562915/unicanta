@@ -25305,8 +25305,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 479,
-    "updated_at": "2026-12-03T11:34:15.435003+00:00",
+    "uninstalls": 480,
+    "updated_at": "2026-12-03T13:14:56.378318+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27111,8 +27111,8 @@
    {
     "pkg": "com.miui.misightservice",
     "small_batch": true,
-    "uninstalls": 697,
-    "updated_at": "2026-12-03T13:04:59.685142+00:00",
+    "uninstalls": 698,
+    "updated_at": "2026-12-03T13:14:43.67753+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27902,8 +27902,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 527,
-    "updated_at": "2026-12-03T13:03:21.322984+00:00",
+    "uninstalls": 528,
+    "updated_at": "2026-12-03T13:15:37.801321+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34254,8 +34254,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 319,
-    "updated_at": "2026-12-03T09:47:02.121069+00:00",
+    "uninstalls": 320,
+    "updated_at": "2026-12-03T13:14:56.378318+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35535,8 +35535,8 @@
    {
     "pkg": "com.miui.misightservice",
     "small_batch": true,
-    "uninstalls": 511,
-    "updated_at": "2026-12-03T12:05:51.101841+00:00",
+    "uninstalls": 512,
+    "updated_at": "2026-12-03T13:14:43.67753+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36088,8 +36088,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 403,
-    "updated_at": "2026-12-03T13:03:21.322984+00:00",
+    "uninstalls": 404,
+    "updated_at": "2026-12-03T13:15:37.801321+00:00",
     "verdict": "BREAKS"
    },
    {
