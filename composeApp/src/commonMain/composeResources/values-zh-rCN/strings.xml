@@ -31,6 +31,7 @@
     <string name="sort_name">按名称</string>
     <string name="sort_package">按包名</string>
     <string name="sort_google_first">Google 优先</string>
+    <string name="auto_freeze_google">锁屏自动冻结 Google 服务</string>
     <string name="records_action_uninstall">卸载</string>
     <string name="records_action_reinstall">恢复</string>
     <string name="records_action_disable">停用</string>

@@ -144,7 +144,16 @@ fun AppList(
         platform.showMessage(copiedMessage)
     }
 
-    val appList by remember(appType, sort) {
+    /**
+     * 「已安装」那一格要不要也列出自己手动停用的应用（设置页那一行开关，出厂关）。
+     *
+     * 关着时那一格只摆"还能卸的"，停掉的包留在「已停用」那一页；打开后两边都能看见它，
+     * 行上本来就有停用标记（[AppTile]），不会读错。只管**手动**停用的：ROM 出厂关掉的
+     * 预装本来就在这一格，不受这一格影响。
+     */
+    val showDisabledApps by settingsViewModel.showDisabledApps.collectAsStateWithLifecycle()
+
+    val appList by remember(appType, sort, showDisabledApps) {
         derivedStateOf {
             // 「已停用 / 冻结池」是收容页：去那里是找停掉的东西，不能因为默认勾着
             // 「只看系统应用」就被筛掉（见 AppListViewModel.appListForRecovery）。
@@ -152,7 +161,13 @@ fun AppList(
                 AppsType.DISABLED, AppsType.FROZEN -> appListModel.appListForRecovery
                 else -> appListModel.appList
             }
-            source.filter(appType::matches).sortedWith(sort.comparator())
+            source
+                .filter { app ->
+                    // 开关打开时，「已安装」这一格放宽成"凡是在设备上的"（含停用 / 暂停的）。
+                    if (appType == AppsType.INSTALLED && showDisabledApps) !app.isUninstalled
+                    else appType.matches(app)
+                }
+                .sortedWith(sort.comparator())
         }
     }
 
@@ -176,7 +191,15 @@ fun AppList(
     }
     // 现在这条链实际在走的通道：同一台机器换通道，结论会不一样（小米的 shell 停不了系统包，root 另说）。
     val privilege = handler.privilegeKind
-    val selectedAppList by remember { derivedStateOf { appListModel.selectedAppsSorted.filter(appType::matches) } }
+    // 与上面那张表同一套判定：开关打开时，勾上的停用包也算在这一格里（否则勾了却不在操作条上）。
+    val selectedAppList by remember(appType, showDisabledApps) {
+        derivedStateOf {
+            appListModel.selectedAppsSorted.filter { app ->
+                if (appType == AppsType.INSTALLED && showDisabledApps) !app.isUninstalled
+                else appType.matches(app)
+            }
+        }
+    }
     /** The list is showing removals, so "Canta never touched this" is only a question here. */
     fun neverInstalled(app: AppInfo): Boolean =
         appType == AppsType.UNINSTALLED && app.packageName !in uninstalledByCanta

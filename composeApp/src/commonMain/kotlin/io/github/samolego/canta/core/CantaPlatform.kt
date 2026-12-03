@@ -200,6 +200,12 @@ interface CantaPlatform {
     fun shareFile(fileName: String, content: String, mimeType: String = "text/plain"): Boolean = false
 
     /**
+     * 锁屏后自动冻结「Google 服务」那一组。Android 起一个前台服务监听 `ACTION_SCREEN_OFF`；
+     * 桌面、网页、测试没有这回事，默认什么都不做。
+     */
+    fun setGoogleAutoFreeze(enabled: Boolean) {}
+
+    /**
      * 让用户从文件管理器里挑一个文本文件，返回它的内容（UTF-8）。取消、超时、打不开都回答 null。
      *
      * 用在「导入名单」这类回到设备上的文件：导出的 JSON 由用户自己保管、自己再挑回来。

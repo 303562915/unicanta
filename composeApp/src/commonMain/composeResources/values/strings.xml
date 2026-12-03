@@ -35,6 +35,7 @@
     <string name="sort_name">By name</string>
     <string name="sort_package">By package name</string>
     <string name="sort_google_first">Google first</string>
+    <string name="auto_freeze_google">Freeze Google services when the screen locks</string>
     <string name="records_action_uninstall">Uninstall</string>
     <string name="records_action_reinstall">Restore</string>
     <string name="records_action_disable">Freeze</string>

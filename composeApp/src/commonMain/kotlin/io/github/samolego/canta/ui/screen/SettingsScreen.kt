@@ -47,6 +47,7 @@ import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.advanced_settings
 import io.github.samolego.canta.generated.resources.allow_unsafe_selections
+import io.github.samolego.canta.generated.resources.auto_freeze_google
 import io.github.samolego.canta.generated.resources.auto_update_bloat_list
 import io.github.samolego.canta.generated.resources.bloat_list_url
 import io.github.samolego.canta.generated.resources.cancel
@@ -153,6 +154,8 @@ fun SettingsScreen(
     val confirmBeforeUninstall by settingsViewModel.confirmBeforeUninstall.collectAsStateWithLifecycle()
     val allowUnsafe by settingsViewModel.allowUnsafeUninstalls.collectAsStateWithLifecycle()
     val hideSuccessDialog by settingsViewModel.hideSuccessDialog.collectAsStateWithLifecycle()
+    // 锁屏自动冻结 Google 服务组：开关同时负责起停那个前台服务。
+    val autoFreezeGoogle by settingsViewModel.autoFreezeGoogle.collectAsStateWithLifecycle()
     // 存的是「点一下弹小窗」，所以下面那个开关读的是它的反；见 AppSettingsProto.appTapOpensDialog。
     val appTapOpensDialog by settingsViewModel.appTapOpensDialog.collectAsStateWithLifecycle()
     val authEnabled by settingsViewModel.authEnabled.collectAsStateWithLifecycle()
@@ -168,6 +171,8 @@ fun SettingsScreen(
     /** 手动挑的界面语言（BCP-47 标签）；空串 = 跟随系统。 */
     val appLanguage by settingsViewModel.appLanguage.collectAsStateWithLifecycle()
     val showDevicePhoto by settingsViewModel.showDevicePhoto.collectAsStateWithLifecycle()
+    /** 「已安装」那一格要不要也列出自己手动停用的应用；出厂关。 */
+    val showDisabledApps by settingsViewModel.showDisabledApps.collectAsStateWithLifecycle()
 
     // 启动锁，按库里的值摊开。认不出的题加一个真日期的组合也按「未设置」显示，
     // 免得关锁的那一页自己先被一个没人答得出的问题挡住。
@@ -338,6 +343,20 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(AppCardRowGap))
 
+            // 「已安装」那一格默认只摆"还能卸的"：停掉的包已经在「已停用」那一页，两边都出现
+            // 会让人拿不准该去哪找。但想在一张表里看全貌（这个包停没停、旁边那个卸没卸）的人
+            // 也有——所以给一行开关，而不是替所有人定死。
+            //
+            // 只管**自己**停用的：ROM 出厂就关掉的预装本来就在「已安装」里，不受这一格影响。
+            AppToggleCard(
+                glyph = FlGlyphs.block,
+                title = "显示已停用应用",
+                subtitle = "在「已安装」列表里也列出自己停用的应用",
+                checked = showDisabledApps,
+                onCheckedChange = settingsViewModel::saveShowDisabledApps,
+            )
+            Spacer(Modifier.height(AppCardRowGap))
+
             // 两个"别被人乱动"的入口并排：
             //  - 长辈误操作锁（原名「启动密码」）：一道生日挡在开屏前，没设置之前是关着的；
             //  - 卸载记录：删过的包名按「方案」攒着，备份、导入、还原都在那一页。
@@ -404,6 +423,15 @@ fun SettingsScreen(
                             title = stringResource(Res.string.allow_unsafe_selections),
                             checked = allowUnsafe,
                             onCheckedChange = settingsViewModel::saveAllowUnsafeUninstalls,
+                        )
+                        SwitchSettingsItem(
+                            title = stringResource(Res.string.auto_freeze_google),
+                            checked = autoFreezeGoogle,
+                            onCheckedChange = { enabled ->
+                                settingsViewModel.saveAutoFreezeGoogle(enabled)
+                                // 设置只是"记下来"，真正挂着的那个前台服务要在这里起停。
+                                platform.setGoogleAutoFreeze(enabled)
+                            },
                         )
                         SettingsTextItem(
                             title = stringResource(Res.string.bloat_list_url),

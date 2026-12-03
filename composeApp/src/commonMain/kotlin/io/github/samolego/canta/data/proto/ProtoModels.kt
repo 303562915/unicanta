@@ -497,6 +497,26 @@ data class AppSettingsProto(
      * 所以在三档之上再给一根连续可调的杆；调过的值只在这台手机上生效。
      */
     @ProtoNumber(78) val navBarOpacity: Int = 0,
+    /**
+     * 锁屏后自动冻结「Google 服务」那一组。出厂关。
+     *
+     * 开着时 `GoogleAutoFreezeService` 以前台服务挂着，收到 `ACTION_SCREEN_OFF` 就把
+     * `googleServiceApps` 整组 suspend；只冻不自动解冻（与 Hail 一致），恢复走快捷开关或冻结池。
+     * 只碰 Google 组：别的被冻结的包不在它的范围里。
+     */
+    @ProtoNumber(79) val autoFreezeGoogle: Boolean = false,
+    /**
+     * 「已安装」那一格要不要把**自己手动停用**的应用也摆出来。**出厂关**。
+     *
+     * 默认不摆的理由：那一格是"还有什么能卸"，停掉的包已经躺在「已停用」那一页里，
+     * 两边都出现会让人拿不准该在哪边找它。但确实有人想在一张表里看全貌（"这个包停没停、
+     * 旁边那个卸没卸"），所以给一个开关，而不是替所有人定死。
+     *
+     * 只管**手动停用**的（`AppInfo.isDisabledByUser`，含暂停）：ROM 出厂就停掉的预装
+     * 本来就在这一格（`AppsType.INSTALLED` 不排除它们），不受这个开关影响——
+     * 那是"系统自己关掉的"，不是用户做的决定。
+     */
+    @ProtoNumber(80) val showDisabledApps: Boolean = false,
 )
 
 /**

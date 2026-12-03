@@ -44,6 +44,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Lets analytics (if enabled) report, after a reboot, whether uninstalled packages stayed gone. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 锁屏自动冻结 Google 服务：前台服务是唯一能在 O+ 上收到 ACTION_SCREEN_OFF 的方式。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-feature android:name="android.software.leanback"
         android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen"
@@ -99,6 +102,15 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- 锁屏自动冻结 Google 服务组：设置里打开才会启动，关掉即停。 -->
+        <service
+            android:name="io.github.samolego.canta.core.GoogleAutoFreezeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="freeze_google_services_after_screen_off" />
+        </service>
         <!-- 下拉快捷开关：只冻结 / 解冻「Google 服务」那一组。Android 7 起才有 QS tile。 -->
         <service
             android:name=".GoogleFreezeTileService"

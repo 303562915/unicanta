@@ -1134,6 +1134,20 @@ class AndroidCantaPlatform(
         return clip.getItemAt(0).text?.toString()
     }
 
+    /** 起停锁屏自动冻结 Google 服务的前台服务；设置页那个开关调它。 */
+    override fun setGoogleAutoFreeze(enabled: Boolean) {
+        val intent = Intent(context, GoogleAutoFreezeService::class.java)
+        if (enabled) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        } else {
+            context.stopService(intent)
+        }
+    }
+
     /**
      * 剪贴板内容的时间戳：每次 `setPrimaryClip` 都会变，分享码识别用它区分「同一段文字又被复制了
      * 一次」（该再打开）与「同一份内容被重复读到」（什么都不做）。

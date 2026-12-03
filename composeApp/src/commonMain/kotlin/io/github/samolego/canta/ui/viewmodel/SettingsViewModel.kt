@@ -71,6 +71,8 @@ class SettingsViewModel(
     val commitsUrl = settingsStore.commitsUrlFlow.state("")
     val allowUnsafeUninstalls = settingsStore.allowUnsafeUninstallsFlow.state(false)
     val hideSuccessDialog = settingsStore.hideSuccessDialogFlow.state(false)
+    /** 锁屏后自动冻结 Google 服务组；见 [CantaSettings.autoFreezeGoogleFlow]。 */
+    val autoFreezeGoogle = settingsStore.autoFreezeGoogleFlow.state(false)
     val authEnabled = settingsStore.authEnabledFlow.state(false)
 
     val analyticsEnabled = settingsStore.analyticsEnabledFlow.state(false)
@@ -145,6 +147,12 @@ class SettingsViewModel(
      * 开关在应用页右上角那个菜单里，跟「日志」挨着。
      */
     val showCapabilityBadges = settingsStore.showCapabilityBadgesFlow.state(false)
+
+    /**
+     * 「已安装」那一格要不要也列出自己手动停用的应用。**出厂关**：默认只摆"还能卸的"，
+     * 停掉的留在「已停用」那一页；想要一张表看全貌的人，在设置页打开这个开关。
+     */
+    val showDisabledApps = settingsStore.showDisabledAppsFlow.state(false)
 
     /** 「已停用」页的说明弹窗看过没有；看过一次就不再弹，出厂没看过。 */
     val disabledTabNoticeSeen = settingsStore.disabledTabNoticeSeenFlow.state(false)
@@ -438,7 +446,10 @@ class SettingsViewModel(
     fun saveClearRecordsAfterBoot(clear: Boolean) = save { setClearRecordsAfterBoot(clear) }
     /** 应用列表要不要标「可卸 / 可停」；出厂关，开关在应用页右上角那个菜单里。 */
     fun saveShowCapabilityBadges(show: Boolean) = save { setShowCapabilityBadges(show) }
-    /** 「已停用」页的说明弹窗点掉了：以后不再弹。 */
+    /** 「已安装」那一格要不要也列出自己手动停用的应用；出厂关，开关在设置页。 */
+    fun saveShowDisabledApps(show: Boolean) = save { setShowDisabledApps(show) }
+    /** 锁屏自动冻结 Google 服务组；服务本身的起停在设置页调 [io.github.samolego.canta.core.CantaPlatform.setGoogleAutoFreeze]。 */
+    fun saveAutoFreezeGoogle(auto: Boolean) = save { setAutoFreezeGoogle(auto) }    /** 「已停用」页的说明弹窗点掉了：以后不再弹。 */
     fun saveDisabledTabNoticeSeen(seen: Boolean) = save { setDisabledTabNoticeSeen(seen) }
     /** 记录页里点一行：进详情页（`true`）或直接恢复 / 卸载（`false`，出厂）。 */
     fun saveRecordTapOpensDetail(detail: Boolean) = save { setRecordTapOpensDetail(detail) }

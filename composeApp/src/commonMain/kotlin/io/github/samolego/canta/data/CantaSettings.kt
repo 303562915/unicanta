@@ -356,6 +356,11 @@ class CantaSettings(storage: AppBlobStorage) {
     val recordsBootIdFlow = field { it.recordsBootId }
     /** 应用列表每一行要不要标「可卸 / 可停」；出厂关，见 [AppSettingsProto.showCapabilityBadges]。 */
     val showCapabilityBadgesFlow = field { it.showCapabilityBadges }
+    /** 「已安装」那一格要不要也列出自己手动停用的应用；出厂关，见 [AppSettingsProto.showDisabledApps]。 */
+    val showDisabledAppsFlow = field { it.showDisabledApps }
+
+    /** 锁屏后自动冻结 Google 服务组；见 [AppSettingsProto.autoFreezeGoogle]。 */
+    val autoFreezeGoogleFlow = field { it.autoFreezeGoogle }
     /** 「已停用」页的说明弹窗看过没有；点过一次就不再弹，见 [AppSettingsProto.disabledTabNoticeSeen]。 */
     val disabledTabNoticeSeenFlow: Flow<Boolean> = field { it.disabledTabNoticeSeen }
     /** The vote queue as this install last saw it; see [AppSettingsProto.votesSeen]. */
@@ -648,6 +653,10 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setRecordsBootId(bootId: String) = update { it.copy(recordsBootId = bootId) }
     /** 应用列表要不要标出「可卸 / 可停」；见 [AppSettingsProto.showCapabilityBadges]。 */
     suspend fun setShowCapabilityBadges(show: Boolean) = update { it.copy(showCapabilityBadges = show) }
+    /** 「已安装」那一格要不要也列出自己手动停用的应用；见 [AppSettingsProto.showDisabledApps]。 */
+    suspend fun setShowDisabledApps(show: Boolean) = update { it.copy(showDisabledApps = show) }
+    /** 锁屏后自动冻结 Google 服务组；见 [AppSettingsProto.autoFreezeGoogle]。 */
+    suspend fun setAutoFreezeGoogle(auto: Boolean) = update { it.copy(autoFreezeGoogle = auto) }
     /** 「已停用」页的说明弹窗点过了：以后不再弹；见 [AppSettingsProto.disabledTabNoticeSeen]。 */
     suspend fun setDisabledTabNoticeSeen(seen: Boolean) = update { it.copy(disabledTabNoticeSeen = seen) }
 
