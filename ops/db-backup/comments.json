@@ -2040,6 +2040,18 @@
   "target": "530"
  },
  {
+  "author": "一蓑烟雨",
+  "author_id": "13507",
+  "body": "卸载了，无任何影响。",
+  "created_at": "2026-12-04T10:53:46.602871+00:00",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1182,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.306",
+  "target": "com.android.settings.intelligence"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "卸载这么多，没异常吗[戳手手][擦汗]",
