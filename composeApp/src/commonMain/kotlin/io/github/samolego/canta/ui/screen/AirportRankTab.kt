@@ -304,15 +304,32 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
                     state = listState,
                     contentPadding = PaddingValues(bottom = 96.dp),
                 ) {
-                    if (filtered.isEmpty()) {
-                        item(key = "rank-empty") {
-                            Text(
-                                text = stringResource(Res.string.ar_no_match),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.fillMaxWidth()
-                                    .padding(start = 16.dp, end = 16.dp, top = 10.dp),
-                            )
+                    // 「没有符合条件的」只在两种情况下才是真的：数据已经在手上但被筛空了，
+                    // 或者这一次没拉到（那种情况上面那行红字已经说清原因，不必再补一句）。
+                    // 数据还在路上时不能这么说——用户第一眼应当看到"还在拉"，而不是一个结论。
+                    if (filtered.isEmpty() && error == null) {
+                        val waiting = airports.isEmpty() && catalog == null
+                        item(key = if (waiting) "rank-waiting" else "rank-empty") {
+                            if (waiting) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = stringResource(Res.string.ar_no_match),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.fillMaxWidth()
+                                        .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                                )
+                            }
                         }
                     }
 

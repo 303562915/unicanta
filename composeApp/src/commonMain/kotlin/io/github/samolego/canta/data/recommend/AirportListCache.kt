@@ -1,6 +1,7 @@
 package io.github.samolego.canta.data.recommend
 
 import io.github.samolego.canta.data.AppBlobStorage
+import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +81,7 @@ object AirportListCache {
         val blob = ensureAirports() ?: return emptyList()
         if (blob.entries.isEmpty()) return emptyList()
         if (!sameOwner(blob.who, who)) return emptyList()
+        LogUtils.i(LogUtils.ROUTE_TAG, "机场榜单 · 盘上那份（${blob.entries.size} 家）先画")
         return blob.entries
     }
 
@@ -88,6 +90,7 @@ object AirportListCache {
         val blob = ensureCrowds() ?: return emptyList()
         if (blob.entries.isEmpty()) return emptyList()
         if (!sameOwner(blob.who, who)) return emptyList()
+        LogUtils.i(LogUtils.ROUTE_TAG, "机场众筹 · 盘上那份（${blob.entries.size} 条）先画")
         return blob.entries
     }
 
@@ -105,10 +108,16 @@ object AirportListCache {
         val sink = airportStorage ?: return
         val text = runCatching {
             json.encodeToString(AirportListBlob.serializer(), blob)
-        }.getOrNull() ?: return
+        }.getOrNull()
+        if (text == null) {
+            LogUtils.w(LogUtils.ROUTE_TAG, "机场榜单 · 落盘失败（序列化不出去）")
+            return
+        }
         scope.launch {
-            // 写不进去不该影响这一次显示：下次进来再写。
+            // 写不进去不该影响这一次显示：下次进来再写；日志里留一笔，排障时有据可查。
             runCatching { sink.write(text.encodeToByteArray()) }
+                .onSuccess { LogUtils.i(LogUtils.ROUTE_TAG, "机场榜单 · 已落盘（${blob.entries.size} 家）") }
+                .onFailure { LogUtils.w(LogUtils.ROUTE_TAG, "机场榜单 · 落盘失败：${it.message}") }
         }
     }
 
@@ -121,8 +130,16 @@ object AirportListCache {
         val sink = crowdStorage ?: return
         val text = runCatching {
             json.encodeToString(CrowdListBlob.serializer(), blob)
-        }.getOrNull() ?: return
-        scope.launch { runCatching { sink.write(text.encodeToByteArray()) } }
+        }.getOrNull()
+        if (text == null) {
+            LogUtils.w(LogUtils.ROUTE_TAG, "机场众筹 · 落盘失败（序列化不出去）")
+            return
+        }
+        scope.launch {
+            runCatching { sink.write(text.encodeToByteArray()) }
+                .onSuccess { LogUtils.i(LogUtils.ROUTE_TAG, "机场众筹 · 已落盘（${blob.entries.size} 条）") }
+                .onFailure { LogUtils.w(LogUtils.ROUTE_TAG, "机场众筹 · 落盘失败：${it.message}") }
+        }
     }
 
     /** 丢掉两份缓存（退出身份这类场景用）；下一次 `read` 就是空表。 */
