@@ -28525,8 +28525,8 @@
    {
     "pkg": "com.miui.contentextension",
     "small_batch": false,
-    "uninstalls": 327,
-    "updated_at": "2026-12-04T16:07:17.885609+00:00",
+    "uninstalls": 328,
+    "updated_at": "2026-12-04T16:31:04.413457+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29778,8 +29778,8 @@
    {
     "pkg": "com.xiaomi.mtb",
     "small_batch": false,
-    "uninstalls": 322,
-    "updated_at": "2026-12-04T15:48:40.506302+00:00",
+    "uninstalls": 323,
+    "updated_at": "2026-12-04T16:31:04.413457+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37019,8 +37019,8 @@
    {
     "pkg": "com.miui.contentextension",
     "small_batch": false,
-    "uninstalls": 218,
-    "updated_at": "2026-12-04T16:07:17.885609+00:00",
+    "uninstalls": 219,
+    "updated_at": "2026-12-04T16:31:04.413457+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37964,8 +37964,8 @@
    {
     "pkg": "com.xiaomi.mtb",
     "small_batch": false,
-    "uninstalls": 235,
-    "updated_at": "2026-12-04T15:48:40.506302+00:00",
+    "uninstalls": 236,
+    "updated_at": "2026-12-04T16:31:04.413457+00:00",
     "verdict": "BREAKS"
    },
    {
