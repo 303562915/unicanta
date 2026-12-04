@@ -748,8 +748,8 @@
    {
     "pkg": "com.coloros.digitalwellbeing",
     "small_batch": false,
-    "uninstalls": 30,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "uninstalls": 31,
+    "updated_at": "2026-12-04T12:06:34.708795+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -874,15 +874,15 @@
    {
     "pkg": "com.coloros.phonemanager",
     "small_batch": true,
-    "uninstalls": 56,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "uninstalls": 57,
+    "updated_at": "2026-12-04T12:06:11.566311+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.remoteguardservice",
     "small_batch": true,
-    "uninstalls": 76,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "uninstalls": 77,
+    "updated_at": "2026-12-04T12:06:34.708795+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -916,8 +916,8 @@
    {
     "pkg": "com.coloros.sharescreen",
     "small_batch": true,
-    "uninstalls": 37,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "uninstalls": 38,
+    "updated_at": "2026-12-04T12:06:34.708795+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1315,8 +1315,8 @@
    {
     "pkg": "com.heytap.cloud",
     "small_batch": true,
-    "uninstalls": 33,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "uninstalls": 34,
+    "updated_at": "2026-12-04T12:06:11.566311+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -1973,8 +1973,8 @@
    {
     "pkg": "com.oplus.locationproxy",
     "small_batch": false,
-    "uninstalls": 69,
-    "updated_at": "2026-12-04T08:09:05.159493+00:00",
+    "uninstalls": 70,
+    "updated_at": "2026-12-04T12:07:55.331073+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2239,8 +2239,8 @@
    {
     "pkg": "com.oplus.romupdate",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-03T13:47:04.426195+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-04T12:06:11.566311+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6999,8 +6999,8 @@
    {
     "pkg": "com.coloros.phonemanager",
     "small_batch": true,
-    "uninstalls": 18,
-    "updated_at": "2026-12-04T08:09:05.159493+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-04T12:06:11.566311+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -7216,8 +7216,8 @@
    {
     "pkg": "com.heytap.cloud",
     "small_batch": true,
-    "uninstalls": 12,
-    "updated_at": "2026-12-03T13:45:31.884333+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-04T12:06:11.566311+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -7979,8 +7979,8 @@
    {
     "pkg": "com.oplus.romupdate",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-03T13:47:04.426195+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-04T12:06:11.566311+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8853,8 +8853,8 @@
    {
     "pkg": "com.coloros.digitalwellbeing",
     "small_batch": false,
-    "uninstalls": 16,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-04T12:06:34.708795+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -8930,8 +8930,8 @@
    {
     "pkg": "com.coloros.remoteguardservice",
     "small_batch": false,
-    "uninstalls": 48,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "uninstalls": 49,
+    "updated_at": "2026-12-04T12:06:34.708795+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -8965,8 +8965,8 @@
    {
     "pkg": "com.coloros.sharescreen",
     "small_batch": false,
-    "uninstalls": 19,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-04T12:06:34.708795+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9651,8 +9651,8 @@
    {
     "pkg": "com.oplus.locationproxy",
     "small_batch": false,
-    "uninstalls": 45,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "uninstalls": 46,
+    "updated_at": "2026-12-04T12:07:55.331073+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27007,7 +27007,7 @@
     "pkg": "com.android.managedprovisioning",
     "small_batch": false,
     "uninstalls": 186,
-    "updated_at": "2026-12-04T11:47:27.135329+00:00",
+    "updated_at": "2026-12-04T12:08:27.976332+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28196,8 +28196,8 @@
    {
     "pkg": "com.milink.service",
     "small_batch": false,
-    "uninstalls": 211,
-    "updated_at": "2026-12-04T11:48:50.316971+00:00",
+    "uninstalls": 212,
+    "updated_at": "2026-12-04T12:09:15.722477+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -28358,7 +28358,7 @@
     "pkg": "com.miui.dmregservice",
     "small_batch": true,
     "uninstalls": 289,
-    "updated_at": "2026-12-04T11:27:39.354751+00:00",
+    "updated_at": "2026-12-04T12:05:39.215041+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29639,7 +29639,7 @@
     "pkg": "com.xiaomi.simactivate.service",
     "small_batch": false,
     "uninstalls": 222,
-    "updated_at": "2026-12-04T11:47:27.135329+00:00",
+    "updated_at": "2026-12-04T12:07:46.554392+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33360,7 +33360,7 @@
     "pkg": "com.android.managedprovisioning",
     "small_batch": false,
     "uninstalls": 32,
-    "updated_at": "2026-12-04T11:47:27.135329+00:00",
+    "updated_at": "2026-12-04T12:08:27.976332+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35369,7 +35369,7 @@
     "pkg": "com.xiaomi.simactivate.service",
     "small_batch": false,
     "uninstalls": 41,
-    "updated_at": "2026-12-04T11:47:27.135329+00:00",
+    "updated_at": "2026-12-04T12:07:46.554392+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36718,8 +36718,8 @@
    {
     "pkg": "com.milink.service",
     "small_batch": false,
-    "uninstalls": 128,
-    "updated_at": "2026-12-04T11:19:24.154289+00:00",
+    "uninstalls": 129,
+    "updated_at": "2026-12-04T12:09:15.722477+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36831,7 +36831,7 @@
     "pkg": "com.miui.dmregservice",
     "small_batch": true,
     "uninstalls": 181,
-    "updated_at": "2026-12-04T11:24:38.217122+00:00",
+    "updated_at": "2026-12-04T12:05:39.215041+00:00",
     "verdict": "BREAKS"
    },
    {
