@@ -2186,10 +2186,10 @@
  {
   "author": "hi",
   "author_id": "18933",
-  "body": "是个监控体系系统特权组件，不用时可删",
-  "created_at": "2026-12-04T17:06:15.642646+00:00",
+  "body": "是个监控体系系统特权组件，空闲可删",
+  "created_at": "2026-12-04T17:06:57.43025+00:00",
   "device_model": "Redmi Note 12R",
-  "id": 1197,
+  "id": 1199,
   "kind": "app",
   "parent_id": null,
   "system_name": "HyperOS 2.0.205",

@@ -14885,8 +14885,8 @@
    {
     "pkg": "com.bbk.scene.databaseprovider",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-12-04T06:50:01.114656+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-04T17:07:06.032255+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -15956,8 +15956,8 @@
    {
     "pkg": "com.vivo.browser",
     "small_batch": true,
-    "uninstalls": 28,
-    "updated_at": "2026-12-04T14:45:37.259359+00:00",
+    "uninstalls": 29,
+    "updated_at": "2026-12-04T17:08:10.166234+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -19092,6 +19092,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.bbk.scene.databaseprovider",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-04T17:07:06.032255+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.bbk.scene.launcher.theme",
     "small_batch": false,
     "uninstalls": 1,
@@ -19563,8 +19570,8 @@
    {
     "pkg": "com.vivo.browser",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-04T08:46:07.74212+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-04T17:08:10.166234+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -27230,8 +27237,8 @@
    {
     "pkg": "com.android.managedprovisioning.overlay",
     "small_batch": false,
-    "uninstalls": 400,
-    "updated_at": "2026-12-04T16:55:27.661173+00:00",
+    "uninstalls": 401,
+    "updated_at": "2026-12-04T17:06:52.160916+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36123,8 +36130,8 @@
    {
     "pkg": "com.android.managedprovisioning.overlay",
     "small_batch": false,
-    "uninstalls": 300,
-    "updated_at": "2026-12-04T16:55:27.661173+00:00",
+    "uninstalls": 301,
+    "updated_at": "2026-12-04T17:06:52.160916+00:00",
     "verdict": "BREAKS"
    },
    {
