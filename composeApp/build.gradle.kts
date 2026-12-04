@@ -297,6 +297,9 @@ kotlin {
                 api(compose.ui)
                 implementation(compose.materialIconsExtended)
                 implementation(compose.components.resources)
+                // 底栏的液态玻璃：半透明底下面垫一层对页面的高斯模糊。api 是因为
+                // FloatingPillBar 的签名里出现 LayerBackdrop，桌面/安卓壳调它时要能解析到。
+                api(libs.backdrop)
 
                 implementation(libs.androidx.lifecycle.viewmodel.compose)
                 implementation(libs.androidx.lifecycle.runtime.compose)

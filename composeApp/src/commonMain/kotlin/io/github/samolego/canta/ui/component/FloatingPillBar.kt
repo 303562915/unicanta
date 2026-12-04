@@ -70,6 +70,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
 import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -145,6 +150,13 @@ private val JellySpring = spring<Float>(dampingRatio = 0.4f, stiffness = 100f)
 /** A pill: the bar and its lens both round to half their shortest side. */
 private val Stadium: Shape = RoundedCornerShape(percent = 50)
 
+// 玻璃背后的那层模糊：标准档取 FlClash pill 的量级（hazeBlur 15.6dp、折射 60dp 的一半），
+// 超强档再厚一档。Android 的 RenderEffect 掉对比度快，铺不够高斯就看不出是玻璃。
+private val GlassBlurStandard = 15.6.dp
+private val GlassLensStandard = 30.dp
+private val GlassBlurUltra = 30.dp
+private val GlassLensUltra = 44.dp
+
 /** Where the destinations sit inside the bar, in pixels. */
 private data class DockLayout(val pitch: Float, val lens: Float, val inset: Float)
 
@@ -218,6 +230,12 @@ fun FloatingPillBar(
      * 落在窗口里才算双击。切到别的格会把这个时间清掉，不然「A → B → A」会被读成双击。
      */
     onReselect: (String) -> Unit = {},
+    /**
+     * 底栏背后那一层的句柄：宿主把整页挂上 `Modifier.layerBackdrop(backdrop)`，这里就能把
+     * 页面**真的模一遍**垫在胶囊下面。传 null 只剩半透明底色——这也是没有 RenderEffect 的
+     * 平台（桌面 / web / 低于 API 31）上的样子。
+     */
+    backdrop: LayerBackdrop? = null,
     /**
      * 底栏形态（主题页「导航栏样式」）：悬浮胶囊（出厂）还是停靠整条。
      *
@@ -393,7 +411,31 @@ fun FloatingPillBar(
                     spotColor = shadowColor.copy(alpha = if (dark) 0.40f else 0.16f),
                 )
                 .clip(barShape)
-                .background(barGlassColor)
+                // 液态玻璃的底：背后那层页面先模一遍（vibrancy 提饱和、blur 打高斯、lens 在
+                // 边缘折射），再压一层半透明底色。没有 handle 或者玻璃关掉时退回纯底色。
+                .then(
+                    if (backdrop != null && glass != FlGlass.None) {
+                        Modifier.drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { barShape },
+                            effects = {
+                                vibrancy()
+                                if (glass == FlGlass.Ultra) {
+                                    blur(GlassBlurUltra.toPx())
+                                    lens(GlassLensUltra.toPx(), GlassLensUltra.toPx())
+                                } else {
+                                    blur(GlassBlurStandard.toPx())
+                                    lens(GlassLensStandard.toPx(), GlassLensStandard.toPx())
+                                }
+                            },
+                            highlight = null,
+                            shadow = null,
+                            onDrawSurface = { drawRect(barGlassColor) },
+                        )
+                    } else {
+                        Modifier.background(barGlassColor)
+                    }
+                )
                 // A soft sheen across the top third reads as glass catching light.
                 .drawBehind {
                     if (barHighlight != Color.Transparent) {

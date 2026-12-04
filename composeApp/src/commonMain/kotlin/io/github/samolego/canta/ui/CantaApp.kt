@@ -116,6 +116,8 @@ import io.github.samolego.canta.ui.component.ThemeToastHost
 import io.github.samolego.canta.ui.component.dockScroll
 import io.github.samolego.canta.ui.component.personAvatarUrl
 import io.github.samolego.canta.ui.component.rememberDockVisibility
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.ui.fl.FlAccent
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlText
@@ -1262,10 +1264,15 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // 详情页里投的票、取到的订阅要写回列表那一份，返回时才不是旧票数（见 AirportTabState）。
     val airportTabState = remember { AirportTabState() }
 
+    // 底栏玻璃要采样的那一层：页面录进来，胶囊再把这层模一遍垫在下面。没有它，玻璃就只剩
+    // 半透明底色——一层"淡淡的灰"，看不出玻璃。
+    val dockBackdrop = rememberLayerBackdrop()
+
     Box(modifier = Modifier.fillMaxSize().dockScroll(dockScroll)) {
         NavHost(
             navController = navController,
             startDestination = startDestination,
+            modifier = Modifier.fillMaxSize().layerBackdrop(dockBackdrop),
             // Independent pages, so the transition is the one a platform uses between pages:
             // the new page fades in while the old one fades out. No page is treated as a drawer
             // sliding in over another, and none of them moves sideways.
@@ -2958,6 +2965,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     glass = FlGlass.ofStored(liquidGlass),
                     // 0 = 没调过，交给玻璃那一档自己定；调过就按这个百分比来。
                     barAlpha = if (navBarOpacity > 0) navBarOpacity / 100f else null,
+                    // 底下的页面层，玻璃就是靠它才真的"透"出模糊的内容。
+                    backdrop = dockBackdrop,
                 )
             }
         }
