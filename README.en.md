@@ -4,7 +4,7 @@
 
 **Uninstall pre-installed apps without root**
 
-[中文](README.md) | English
+[简体中文](README.md) | **English** | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Русский](README.ru.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português (BR)](README.pt-BR.md) | [Tiếng Việt](README.vi.md) | [Türkçe](README.tr.md) | [हिन्दी](README.hi.md) | [العربية](README.ar.md)
 
 Based on the upstream Canta project, powered by
 [Shizuku](https://shizuku.rikka.app/). Application id `io.github.a303562915.unicanta`,
@@ -146,7 +146,9 @@ Same requirements as upstream: Shizuku (Android 16 may need the
 [forked build](https://github.com/thedjchi/Shizuku)).
 
 1. Install and activate [Shizuku](https://shizuku.rikka.app/guide/setup/);
-2. Install an APK built from this repository (this fork is published to no store — build it yourself, see below);
+2. Install an APK built from this repository — grab the signed build from the
+   [download page](https://303562915.github.io/unicanta/) or
+   [Releases](https://github.com/303562915/unicanta/releases), no local build needed;
 3. Pick an app → hit the trash icon.
 
 > [!Warning]
