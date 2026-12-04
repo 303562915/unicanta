@@ -4,7 +4,7 @@ agp = "9.4.1"
 kotlin = "2.4.21"
 composeMultiplatform = "1.12.2"
 jvm = "21"
-android-compileSdk = "38"
+android-compileSdk = "37"
 # compose 1.13 / backdrop 要求 minor SDK 37.1 以上（`requires compileSdk 37.1 or later`）
 android-compileSdkMinor = "1"
 android-targetSdk = "37"

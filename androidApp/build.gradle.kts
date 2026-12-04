@@ -14,6 +14,8 @@ val keystoreProperties = Properties().apply {
 android {
     namespace = "io.github.a303562915.unicanta"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
+    // compose 1.13 / backdrop 的 AAR 元数据要求 37.1+；KMP 的 android target 没有这个属性，只有 app 侧能写。
+    compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
 
     // Reproducible builds (F-Droid): no dependency metadata blobs.
     dependenciesInfo {
