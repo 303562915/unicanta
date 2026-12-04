@@ -199,6 +199,31 @@ import io.github.samolego.canta.generated.resources.chat_voice_release
 import io.github.samolego.canta.generated.resources.common_more
 import io.github.samolego.canta.generated.resources.delete
 import io.github.samolego.canta.generated.resources.msg_unpin
+import io.github.samolego.canta.generated.resources.chat_announcement_close
+import io.github.samolego.canta.generated.resources.chat_announcement_collapse
+import io.github.samolego.canta.generated.resources.chat_announcement_collapse_a11y
+import io.github.samolego.canta.generated.resources.chat_announcement_empty
+import io.github.samolego.canta.generated.resources.chat_announcement_expand
+import io.github.samolego.canta.generated.resources.chat_announcement_expand_a11y
+import io.github.samolego.canta.generated.resources.chat_announcement_full
+import io.github.samolego.canta.generated.resources.chat_announcement_open_full
+import io.github.samolego.canta.generated.resources.chat_blocked_notice
+import io.github.samolego.canta.generated.resources.chat_cancel_reply
+import io.github.samolego.canta.generated.resources.chat_discard_send
+import io.github.samolego.canta.generated.resources.chat_forward_none
+import io.github.samolego.canta.generated.resources.chat_forward_to
+import io.github.samolego.canta.generated.resources.chat_image_load_failed
+import io.github.samolego.canta.generated.resources.chat_image_menu
+import io.github.samolego.canta.generated.resources.chat_new_messages
+import io.github.samolego.canta.generated.resources.chat_open
+import io.github.samolego.canta.generated.resources.chat_reply_to
+import io.github.samolego.canta.generated.resources.chat_retry_image
+import io.github.samolego.canta.generated.resources.chat_saved_fail
+import io.github.samolego.canta.generated.resources.chat_saved_ok
+import io.github.samolego.canta.generated.resources.chat_send_failed_retry
+import io.github.samolego.canta.generated.resources.chat_send_failed_tap
+import io.github.samolego.canta.generated.resources.chat_sending
+import io.github.samolego.canta.generated.resources.chat_view_image
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -206,6 +231,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 /** 单颗表情那条消息画多大：比气泡里内联的表情大得多，又没有大到占半屏。 */
@@ -3211,16 +3237,19 @@ private fun ChatAnnouncementBanner(
             modifier = Modifier.weight(1f),
         )
         Text(
-            text = "全文",
+            text = stringResource(Res.string.chat_announcement_full),
             fontSize = 12.sp,
             color = scheme.primary,
             modifier = Modifier
                 .padding(start = 6.dp)
-                .clickable(onClickLabel = "看群公告全文", onClick = onOpen),
+                .clickable(
+                    onClickLabel = stringResource(Res.string.chat_announcement_open_full),
+                    onClick = onOpen,
+                ),
         )
         FlBarButton(
             glyph = FlGlyphs.close,
-            contentDescription = "关闭公告",
+            contentDescription = stringResource(Res.string.chat_announcement_close),
             onClick = onClose,
             size = 26.dp,
             iconSize = 12.dp,
@@ -3256,7 +3285,7 @@ private fun ChatAnnouncementCard(text: String, onOpenUrl: (String) -> Unit) {
             color = scheme.primary,
         )
         EmotionText(
-            body = text.ifBlank { "这个群还没有公告。" },
+            body = text.ifBlank { stringResource(Res.string.chat_announcement_empty) },
             fontSize = 13,
             lineHeight = 19,
             color = if (text.isBlank()) scheme.onSurfaceVariant else scheme.onSurface,
@@ -3272,11 +3301,16 @@ private fun ChatAnnouncementCard(text: String, onOpenUrl: (String) -> Unit) {
                 horizontalArrangement = Arrangement.End,
             ) {
                 Text(
-                    text = if (expanded) "收起" else "展开全文",
+                    text = stringResource(
+                if (expanded) Res.string.chat_announcement_collapse else Res.string.chat_announcement_expand,
+            ),
                     fontSize = 12.sp,
                     color = scheme.primary,
                     modifier = Modifier.clickable(
-                        onClickLabel = if (expanded) "收起公告" else "展开公告全文",
+                        onClickLabel = stringResource(
+                if (expanded) Res.string.chat_announcement_collapse_a11y
+                else Res.string.chat_announcement_expand_a11y,
+            ),
                         onClick = { expanded = !expanded },
                     ),
                 )
@@ -3701,8 +3735,11 @@ private fun ChatBubble(
                         .then(
                             if (onOpenImage != null || onRetry != null) {
                                 Modifier.combinedClickable(
-                                    onClickLabel = if (status == ChatSendStatus.FAILED) "重试发送图片" else "查看大图",
-                                    onLongClickLabel = "打开图片菜单",
+                                    onClickLabel = stringResource(
+                                        if (status == ChatSendStatus.FAILED) Res.string.chat_retry_image
+                                        else Res.string.chat_view_image,
+                                    ),
+                                    onLongClickLabel = stringResource(Res.string.chat_image_menu),
                                     onClick = { if (status == ChatSendStatus.FAILED) onRetry?.invoke() else onOpenImage?.invoke() },
                                     onLongClick = longPress,
                                 )
@@ -3726,7 +3763,7 @@ private fun ChatBubble(
                     }
                     if (status == ChatSendStatus.FAILED) {
                         Text(
-                            text = "发送失败 · 点此重试",
+                            text = stringResource(Res.string.chat_send_failed_retry),
                             color = Color.White,
                             fontSize = 11.sp,
                             modifier = Modifier.align(Alignment.BottomCenter)
@@ -3937,14 +3974,16 @@ private fun ChatBubble(
                         )
                     }
                     Text(
-                        text = if (failed) "发送失败，点这条重发" else "发送中…",
+                        text = stringResource(
+                            if (failed) Res.string.chat_send_failed_tap else Res.string.chat_sending,
+                        ),
                         fontSize = 10.sp,
                         color = if (failed) colors.error else colors.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp),
                     )
                 }
                 if (failed && onDiscard != null) {
-                    TextButton(onClick = onDiscard) { Text("放弃发送", fontSize = 11.sp) }
+                    TextButton(onClick = onDiscard) { Text(stringResource(Res.string.chat_discard_send), fontSize = 11.sp) }
                 }
             }
         }
@@ -4048,7 +4087,7 @@ private fun ChatShareCard(share: ShareCard, mine: Boolean) {
         HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.35f))
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "打开", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = accent)
+            Text(text = stringResource(Res.string.chat_open), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = accent)
             Spacer(Modifier.width(3.dp))
             Text(text = "›", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = accent)
         }
@@ -4379,7 +4418,7 @@ private fun ChatImageBody(
         ) {
             if (failed) {
                 Text(
-                    text = "图片加载失败",
+                    text = stringResource(Res.string.chat_image_load_failed),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.outline,
                     maxLines = 1,
@@ -4595,7 +4634,11 @@ private fun ChatImageViewer(
                                 }
                                 val ok = bytes != null &&
                                     onSaveImage(path.substringAfterLast('/'), bytes)
-                                saveHint = if (ok) "已保存" else "保存失败"
+                                saveHint = if (ok) {
+                                    getString(Res.string.chat_saved_ok)
+                                } else {
+                                    getString(Res.string.chat_saved_fail)
+                                }
                                 saving = false
                             }
                         },
@@ -4644,7 +4687,7 @@ private fun ChatImageViewer(
 private fun ChatNewMessagesPill(count: Int, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Text(
-        text = "⌃ 新消息(${count})",
+        text = stringResource(Res.string.chat_new_messages, count),
         style = FlText.caption2,
         color = scheme.onPrimary,
         maxLines = 1,
@@ -4829,7 +4872,7 @@ private fun ReplyComposerBar(name: String, body: String, onCancel: () -> Unit) {
         Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "回复 $name",
+                text = stringResource(Res.string.chat_reply_to, name),
                 fontSize = 10.sp,
                 color = scheme.primary,
                 maxLines = 1,
@@ -4844,7 +4887,7 @@ private fun ReplyComposerBar(name: String, body: String, onCancel: () -> Unit) {
         }
         FlBarButton(
             glyph = FlGlyphs.close,
-            contentDescription = "取消回复",
+            contentDescription = stringResource(Res.string.chat_cancel_reply),
             onClick = onCancel,
             size = 30.dp,
             iconSize = 14.dp,
@@ -4871,7 +4914,7 @@ private fun ForwardDialog(
     val scheme = MaterialTheme.colorScheme
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = "转发到",
+        title = stringResource(Res.string.chat_forward_to),
         buttons = {
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
         },
@@ -4894,7 +4937,7 @@ private fun ForwardDialog(
         Spacer(Modifier.height(8.dp))
         if (targets.isEmpty()) {
             Text(
-                text = "没有别的会话可以转",
+                text = stringResource(Res.string.chat_forward_none),
                 fontSize = 11.sp,
                 color = scheme.onSurfaceVariant,
             )
@@ -5307,7 +5350,7 @@ private fun ChatComposerKey(glyph: FlGlyph, label: String, onClick: () -> Unit, 
 private fun BlockedComposerBar() {
     val scheme = MaterialTheme.colorScheme
     Text(
-        text = "已拉黑，不再接收这个人的消息",
+        text = stringResource(Res.string.chat_blocked_notice),
         fontSize = 11.sp,
         lineHeight = 15.sp,
         color = scheme.onSurfaceVariant,
