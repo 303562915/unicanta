@@ -314,7 +314,11 @@ internal object AvatarLoader {
         }
         runCatching {
             // 跟随重定向在 client 那边已经关掉（见 `DisableRedirects`），所以 3xx 会原样回到这里。
-            val response = client.get(url) { header(HttpHeaders.UserAgent, USER_AGENT) }
+            // `Referer` 见 [ImageBed.REFERER]：现在只带不校验，给图床那边将来按来源挡外链铺路。
+            val response = client.get(url) {
+                header(HttpHeaders.UserAgent, USER_AGENT)
+                header("Referer", ImageBed.REFERER)
+            }
             if (!response.status.isSuccess()) {
                 // 4xx = 这个地址本来就没有图（没设过头像的占多数），记下来别反复问；
                 // 3xx（关掉了跟随，所以能看见它）= 图床把这张图指到别处去了，**不是**"这人没头像"，

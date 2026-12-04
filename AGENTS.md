@@ -252,6 +252,8 @@ gh run download <run-id> -n app-debug -D artifacts
 
 | `科学` / `科学里面排第一` | 「推荐」页最前面那一组分类，即 `Recommendations.CATEGORIES` 的第一个键 `vpn`（界面叫「科学上网 / Proxy and VPN」）。「科学里面排第一」= 把条目插在 `recommended_apps.json` 里 `vpn` 组的最前面（`grouped()` 按数组顺序出组内顺序，DB 上榜的 pinned 永远排在 shipped 之后，所以必须改打包目录，光插库不够） | 2026-12-04 | 用户原话：「v3ray … 加入软件推荐 … 科学里面排第一」。同句里的「和雹」按语音转写处理，未确认指向 |
 
+| `V3` / `v3ray 改名叫 V3` | 推荐页那条 `https://github.com/303562915/v3ray` 的**显示名**就叫 `V3`：`recommended_apps.json` 的 `name` 与 `mark` 都写 `V3`，`v3ray` 只留在 `id`/URL/仓库名里 | 2026-12-04 | 用户原话：「不是让你改名叫 V3 吗」。第一次交付填的是 `v3ray`，被纠正 |
+
 > `ga` 默认指 GitHub Actions；上下文明显在谈别的（统计分析、灰度发布）时以当轮为准，判断依据写进备注。
 
 ---

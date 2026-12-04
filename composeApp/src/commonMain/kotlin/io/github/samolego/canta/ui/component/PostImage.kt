@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.samolego.canta.data.community.ImageStore
+import io.github.samolego.canta.data.imagebed.ImageBed
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpTimeout
@@ -159,10 +160,10 @@ fun PostImage(
     var zoomed by remember(address) { mutableStateOf(false) }
     // 失败之后重试一次的机会：点灰框把它 +1，LaunchedEffect 就重跑一遍。
     var attempt by remember(address) { mutableIntStateOf(0) }
-val txtViewLarger = stringResource(Res.string.pi_view)
-val txtRetry = stringResource(Res.string.pi_retry)
-val txtClose = stringResource(Res.string.pi_close)
-val txtLinkCopied = stringResource(Res.string.pi_link_copied)
+val txtViewLarger = stringResource(Res.string.pi_view)
+val txtRetry = stringResource(Res.string.pi_retry)
+val txtClose = stringResource(Res.string.pi_close)
+val txtLinkCopied = stringResource(Res.string.pi_link_copied)
 val txtOpenFailed = stringResource(Res.string.pi_open_failed)
 
     LaunchedEffect(address, attempt) {
@@ -1028,9 +1029,18 @@ internal object PostImageCache {
      */
     private const val CACHE_ENTRIES = 24
 
-    private const val USER_AGENT = "Canta/4.3 (post image; https://github.com/303562915/unicanta)"
+    private val USER_AGENT = "Canta/4.3 (post image; https://github.com/303562915/unicanta)"
 
-    private val map = mutableMapOf<String, ImageBitmap>()
+    /**
+     * 内存表：**按最近使用排序**（LRU）。
+     *
+     * 以前是普通 `mutableMapOf` + 「满了整表丢掉」。整表一清，屏幕上正显示的那几张也一起没了，
+     * 下一帧又要各自去图床下一遍——滚一屏长帖子就是几十个白花的请求。现在满了只丢**最久没被读
+     * 的那一张**，正在看的那些不会被自己挤掉。
+     *
+     * 访问顺序靠 `LinkedHashMap` 的插入序模拟：每次命中先删再塞回末尾（见 [cache] / [get]）。
+     */
+    private val map = LinkedHashMap<String, ImageBitmap>()
 
     /** 盘上那一份（见 [ImageStore]）；没接上就是 null，退回纯内存。 */
     private var store: ImageStore? = null
@@ -1049,7 +1059,12 @@ internal object PostImageCache {
         expectSuccess = false
     }
 
-    fun get(url: String): ImageBitmap? = map[url]
+    fun get(url: String): ImageBitmap? {
+        // 命中就把这一格挪到队尾（最近用过），被踢的顺序才是「最久没看的那张」。
+        val hit = map.remove(url) ?: return null
+        map[url] = hit
+        return hit
+    }
 
     /**
      * 取字节并解码；任何一步失败都回答 null（调用点据此画「加载失败」）。
@@ -1059,13 +1074,17 @@ internal object PostImageCache {
      * [get] 是同步的、会被在组合里调用，大图在主线程解会卡帧。
      */
     suspend fun load(url: String): ImageBitmap? {
-        map[url]?.let { return it }
+        get(url)?.let { return it }
         if (!url.startsWith("http://") && !url.startsWith("https://")) return null
         store?.read(url)?.let { bytes ->
             decode(bytes)?.let { return cache(url, it) }
         }
         val bytes = runCatching {
-            val response = client.get(url) { header(HttpHeaders.UserAgent, USER_AGENT) }
+            val response = client.get(url) {
+                header(HttpHeaders.UserAgent, USER_AGENT)
+                // 直链是公开免鉴权的（见 [ImageBed.REFERER]），这一行给将来按来源挡外链铺路。
+                header("Referer", ImageBed.REFERER)
+            }
             if (!response.status.isSuccess()) null else response.body<ByteArray>()
         }.getOrNull() ?: return null
         if (bytes.isEmpty() || bytes.size > MAX_BYTES) return null

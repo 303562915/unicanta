@@ -546,11 +546,11 @@
   },
   {
    "id": "vpn-v3ray",
-   "name": "v3ray",
+   "name": "V3",
    "author": "开发者",
    "category": "vpn",
    "license": "GPL-3.0",
-   "mark": "v3",
+   "mark": "V3",
    "accent": "#7C3AED",
    "featured": true,
    "url": "https://github.com/303562915/v3ray",

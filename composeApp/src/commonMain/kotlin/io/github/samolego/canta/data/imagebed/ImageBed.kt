@@ -34,6 +34,19 @@ object ImageBed {
      */
     const val TOKEN = "imgbed_a9ca1aaf9b3ada8ef67725bc04122824f1db3123dc4a5b46434f1fad2c24cb20"
 
+    /**
+     * 请求图床时带上的 `Referer`。
+     *
+     * 图床的读是**公开免鉴权**的直链，被外站直接引用时图床也照样服侍，一个请求都不少花。
+     * 这一行是给将来「只认自家来源」的规则铺路：客户端所有直接读到图床的请求（头像、正文图、
+     * 聊天图）都带同一个值，等新版本覆盖率够了，在 Cloudflare 那边按 `Referer` 加一条规则就能
+     * 把外链盗用挡在 Functions 之外（挡掉的是**请求数**，不是流量）。
+     *
+     * 现在只带不校验：老客户端不带也不会被拒，图床侧规则在覆盖率到 90% 之前别开。
+     * 落地步骤见仓库本地笔记 `ops-notes/cloudflare-workers-pages-limit.md`。
+     */
+    const val REFERER = "https://303562915.github.io/unicanta/"
+
     /** 所有东西都在这个根目录下面，图床后台一眼能认出哪些是本 app 传的。 */
     const val ROOT = "unicanta"
 
