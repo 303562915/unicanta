@@ -2,31 +2,37 @@
 """Auto-detect and fill icons for community recommendations.
 
 读 `recommend_suggestions` 里 `icon` 为空的条目（上榜的、还在候选池的都算），逐个去它的 GitHub
-仓库找启动图标（优先 ic_launcher / logo 的 PNG/webp），下载、裁方、压成 256×256 PNG，传到我们
-自己的图床（`unicanta/推荐图标/<repo>.png`），再把直链写回 `recommend_suggestions.icon`。
+仓库找启动图标（优先 ic_launcher / logo 的 PNG/webp），下载、裁方、压成 256×256 PNG，写进仓库
+的 `site/icons/<slug>.png`，再把 GitHub Pages 直链写回 `recommend_suggestions.icon`。
 
-幂等：只处理 `icon = ''` 的条目；图床上已有同名对象就直接复用（不覆盖，避免把内置目录里
-维护者挑过的高清图标压回去），找不到图的条目跳过、下次再试。vector-only（LSPosed / Magisk 那类）
-不在此脚本能力内，留给维护者手工补。
+为什么不再传图床：图床 `cloudflare-imgbed-erh.pages.dev` 是 Cloudflare Pages + Functions，免费档
+每天只有 10 万次 Functions 请求，曾经被同一批图标请求打到 75%。图标是**不可变**的小静态图，放进
+`site/icons/` 就是纯静态资产，由 `pages.yml` 把 `site/` 推到 `gh-pages` 分支、再由 GitHub Pages
+直接吐给客户端，完全不经过 Functions，也不占那 10 万次额度。所以本脚本只写文件、只回填 Pages
+直链（`SITE_BASE + <slug>.png`），没有任何往图床写图的代码。
 
-在 GitHub Actions 里跑（见 .github/workflows/recommend-icons.yml）；本机跑时走 HTTPS_PROXY。
+幂等：只处理 `icon = ''` 的条目；`site/icons/<slug>.png` 已存在就直接复用（不覆盖，避免把维护者
+挑过的高清图标压回去），只把数据库里的地址补成 Pages 直链。找不到图的条目跳过、下次再试。
+vector-only（LSPosed / Magisk 那类）不在此脚本能力内，留给维护者手工补。
+
+在 GitHub Actions 里跑（见 .github/workflows/recommend-icons.yml，新写出的图标由那一步提交推送，
+`pages.yml` 随后发布）；本机跑时走 HTTPS_PROXY。
 """
 from __future__ import annotations
 
 import io
 import os
 import re
-from urllib.parse import quote
 
 import requests
 from PIL import Image
 
 SUPABASE_API = "https://api.supabase.com/v1/projects/{ref}/database/query"
-IMGBED_UPLOAD = "https://cloudflare-imgbed-erh.pages.dev/api/upload"
-IMGBED_BASE = "https://cloudflare-imgbed-erh.pages.dev"
-# 图床上传 token：与 ImageBed.kt 的 TOKEN 同一份，本来就是打进 APK 的匿名上传权限，非机密。
-IMGBED_TOKEN = "imgbed_a9ca1aaf9b3ada8ef67725bc04122824f1db3123dc4a5b46434f1fad2c24cb20"
-FOLDER = "unicanta/推荐图标"
+# 图标对外地址：site/icons/ 由 pages.yml 发布到 gh-pages 分支（https://303562915.github.io/unicanta/）。
+SITE_BASE = "https://303562915.github.io/unicanta/icons/"
+# 仓库根 = 本文件所在目录（tools/）的上一级；不硬编码任何本机路径。
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ICON_DIR = os.path.join(REPO_ROOT, "site", "icons")
 GH_API = "https://api.github.com"
 GH_RAW = "https://raw.githubusercontent.com"
 SIZE = 256
@@ -63,15 +69,21 @@ def repo_of(url: str):
     return (m.group(1), m.group(2)) if m else None
 
 
-def file_url(slug: str) -> str:
-    return f"{IMGBED_BASE}/file/{quote(FOLDER, safe='/')}/{quote(slug + '.png')}"
+def icon_path(slug: str) -> str:
+    return os.path.join(ICON_DIR, slug + ".png")
 
 
-def exists(url: str) -> bool:
-    try:
-        return requests.head(url, timeout=30).status_code == 200
-    except requests.RequestException:
-        return False
+def icon_url(slug: str) -> str:
+    return SITE_BASE + slug + ".png"
+
+
+def save_icon(slug: str, png: bytes) -> str:
+    """把 PNG 落到 site/icons/<slug>.png，返回它的 Pages 直链。"""
+    os.makedirs(ICON_DIR, exist_ok=True)
+    path = icon_path(slug)
+    with open(path, "wb") as f:
+        f.write(png)
+    return icon_url(slug)
 
 
 def default_branch(owner: str, repo: str) -> str:
@@ -153,22 +165,8 @@ def normalize(data: bytes) -> bytes:
     return buf.getvalue()
 
 
-def upload(slug: str, png: bytes):
-    r = requests.post(
-        IMGBED_UPLOAD,
-        data={"uid": IMGBED_TOKEN, "folder": FOLDER, "fileName": f"{slug}.png"},
-        files={"file": (f"{slug}.png", png, "image/png")},
-        timeout=90,
-    )
-    try:
-        j = r.json()
-    except ValueError:
-        return None
-    return j.get("url") if j.get("code") == 0 else None
-
-
 def update_icon(entry_id: int, url: str):
-    # url 来自图床直链（自己拼/自己传回来的），不含引号，可安全拼进 SQL。
+    # url 是本脚本自己按 slug 拼出来的 Pages 直链，不含引号，可安全拼进 SQL。
     mgmt_query(
         f"update public.recommend_suggestions set icon = '{url}', updated_at = now() where id = {entry_id}"
     )
@@ -180,8 +178,10 @@ def main() -> None:
     entries = missing_icon()
     if not entries:
         print("no entries missing icons")
+        print("本轮新写了 0 个图标到 site/icons/")
         return
     print(f"{len(entries)} entries to fill")
+    written = 0
     for e in entries:
         eid, name, url = e.get("id"), e.get("name"), e.get("url") or ""
         repo = repo_of(url)
@@ -190,24 +190,23 @@ def main() -> None:
             continue
         slug = repo[1].lower()
         try:
-            # 图床上已有同名对象就直接复用（比如和内置目录重复的条目），不覆盖。
-            existing = file_url(slug)
-            if exists(existing):
-                update_icon(eid, existing)
-                print(f"  reuse id={eid} ({name}) -> {existing}")
+            # site/icons/ 里已有同名文件就直接复用（比如和内置目录重复的条目），不覆盖。
+            if os.path.exists(icon_path(slug)):
+                link = icon_url(slug)
+                update_icon(eid, link)
+                print(f"  reuse id={eid} ({name}) -> {link}")
                 continue
             data = find_icon(repo[0], repo[1])
             if not data:
                 print(f"  skip id={eid} ({name}): no icon found")
                 continue
-            icon_url = upload(slug, normalize(data))
-            if not icon_url:
-                print(f"  skip id={eid} ({name}): upload failed")
-                continue
-            update_icon(eid, icon_url)
-            print(f"  ok id={eid} ({name}) -> {icon_url}")
+            link = save_icon(slug, normalize(data))
+            update_icon(eid, link)
+            written += 1
+            print(f"  ok id={eid} ({name}) -> {link}")
         except Exception as exc:  # noqa: BLE001 - 单条失败不该中断整批
             print(f"  fail id={eid} ({name}): {exc}")
+    print(f"本轮新写了 {written} 个图标到 site/icons/")
 
 
 if __name__ == "__main__":
