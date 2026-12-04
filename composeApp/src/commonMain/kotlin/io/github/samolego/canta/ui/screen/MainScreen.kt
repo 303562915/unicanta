@@ -85,6 +85,8 @@ import io.github.samolego.canta.generated.resources.rx_done_n
 import io.github.samolego.canta.generated.resources.rx_done_empty
 import io.github.samolego.canta.generated.resources.rx_saved
 import io.github.samolego.canta.generated.resources.rx_unsupported
+import io.github.samolego.canta.generated.resources.ms_records_cleared
+import io.github.samolego.canta.generated.resources.ms_restored_batch
 
 /** The app list screen: installed/records/uninstalled/disabled tabs, the action FAB and its dialogs. */
 @Composable
@@ -111,6 +113,8 @@ fun MainScreen(
     /** 身份号：上报的票记在它名下。 */
     authorId: String = "",
 ) {
+    val txtRestoredBatch = stringResource(Res.string.ms_restored_batch)
+    val txtRecordsCleared = stringResource(Res.string.ms_records_cleared)
     // 导出恢复脚本的结果提示：拼在协程里，先在这里取好。
     val txtRxDoneAll = stringResource(Res.string.rx_done_all)
     val txtRxDoneN = stringResource(Res.string.rx_done_n)
@@ -259,7 +263,7 @@ fun MainScreen(
                             reverseScope.launch {
                                 val done = appListViewModel.reinstallPackages(batch.packages)
                                 if (done > 0) {
-                                    platform.showMessage("已恢复 $done 个")
+                                    platform.showMessage(txtRestoredBatch.replace("%1$d", done.toString()))
                                 }
                             }
                         },
@@ -278,7 +282,7 @@ fun MainScreen(
                         onClearRecords = {
                             reverseScope.launch {
                                 history.clear()
-                                platform.showMessage("记录已清空")
+                                platform.showMessage(txtRecordsCleared)
                             }
                         },
                         modifier = Modifier.fillMaxSize(),

@@ -3453,4 +3453,6 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="cap_can_disable">Can disable</string>
     <string name="cap_disable_unsure">Disable?</string>
     <string name="cap_cannot_disable">Cannot disable</string>
+    <string name="ms_restored_batch">Restored %1$d apps</string>
+    <string name="ms_records_cleared">Records cleared</string>
 </resources>

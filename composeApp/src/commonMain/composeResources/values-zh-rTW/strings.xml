@@ -3355,4 +3355,6 @@
     <string name="cap_can_disable">可停</string>
     <string name="cap_disable_unsure">停?</string>
     <string name="cap_cannot_disable">停不了</string>
+    <string name="ms_restored_batch">已還原 %1$d 個</string>
+    <string name="ms_records_cleared">紀錄已清空</string>
 </resources>
