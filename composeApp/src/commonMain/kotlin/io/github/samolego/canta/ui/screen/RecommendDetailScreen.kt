@@ -87,6 +87,7 @@ import io.github.samolego.canta.data.recommend.githubProjectUrl
 import io.github.samolego.canta.data.recommend.githubRepoOf
 import io.github.samolego.canta.data.recommend.mirrorSizeLabel
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.delete
 import io.github.samolego.canta.generated.resources.about_download_failed
 import io.github.samolego.canta.generated.resources.about_download_failed_network
 import io.github.samolego.canta.generated.resources.about_download_failed_storage
@@ -153,6 +154,67 @@ import io.github.samolego.canta.generated.resources.recommend_detail_loading
 import io.github.samolego.canta.generated.resources.recommend_detail_missing
 import io.github.samolego.canta.generated.resources.recommend_detail_title
 import io.github.samolego.canta.generated.resources.recommend_open_browser
+import io.github.samolego.canta.generated.resources.common_more
+import io.github.samolego.canta.generated.resources.rd_agree
+import io.github.samolego.canta.generated.resources.rd_agree_ratio
+import io.github.samolego.canta.generated.resources.rd_all_comments
+import io.github.samolego.canta.generated.resources.rd_apk_no_package
+import io.github.samolego.canta.generated.resources.rd_apk_no_version
+import io.github.samolego.canta.generated.resources.rd_apk_offline
+import io.github.samolego.canta.generated.resources.rd_comments_backend
+import io.github.samolego.canta.generated.resources.rd_copy_link
+import io.github.samolego.canta.generated.resources.rd_delete_body
+import io.github.samolego.canta.generated.resources.rd_delete_comment
+import io.github.samolego.canta.generated.resources.rd_disagree
+import io.github.samolego.canta.generated.resources.rd_downvote_missing
+import io.github.samolego.canta.generated.resources.rd_err_comments
+import io.github.samolego.canta.generated.resources.rd_err_logs
+import io.github.samolego.canta.generated.resources.rd_err_rec
+import io.github.samolego.canta.generated.resources.rd_handed_off
+import io.github.samolego.canta.generated.resources.rd_image_failed
+import io.github.samolego.canta.generated.resources.rd_info_app
+import io.github.samolego.canta.generated.resources.rd_info_author
+import io.github.samolego.canta.generated.resources.rd_info_category
+import io.github.samolego.canta.generated.resources.rd_info_license
+import io.github.samolego.canta.generated.resources.rd_install_abi
+import io.github.samolego.canta.generated.resources.rd_install_blocked
+import io.github.samolego.canta.generated.resources.rd_install_blocked_short
+import io.github.samolego.canta.generated.resources.rd_install_failed_unknown
+import io.github.samolego.canta.generated.resources.rd_install_incompatible
+import io.github.samolego.canta.generated.resources.rd_installed
+import io.github.samolego.canta.generated.resources.rd_installed_named
+import io.github.samolego.canta.generated.resources.rd_latest
+import io.github.samolego.canta.generated.resources.rd_latest_unknown
+import io.github.samolego.canta.generated.resources.rd_link_copied
+import io.github.samolego.canta.generated.resources.rd_listed
+import io.github.samolego.canta.generated.resources.rd_loading
+import io.github.samolego.canta.generated.resources.rd_loading_short
+import io.github.samolego.canta.generated.resources.rd_local_state
+import io.github.samolego.canta.generated.resources.rd_mirror
+import io.github.samolego.canta.generated.resources.rd_no_comments
+import io.github.samolego.canta.generated.resources.rd_not_installed
+import io.github.samolego.canta.generated.resources.rd_official
+import io.github.samolego.canta.generated.resources.rd_offline_comments
+import io.github.samolego.canta.generated.resources.rd_offline_logs
+import io.github.samolego.canta.generated.resources.rd_offline_rec
+import io.github.samolego.canta.generated.resources.rd_offline_send
+import io.github.samolego.canta.generated.resources.rd_package
+import io.github.samolego.canta.generated.resources.rd_repo
+import io.github.samolego.canta.generated.resources.rd_send_failed
+import io.github.samolego.canta.generated.resources.rd_send_failed_hint
+import io.github.samolego.canta.generated.resources.rd_share
+import io.github.samolego.canta.generated.resources.rd_share_link
+import io.github.samolego.canta.generated.resources.rd_shared
+import io.github.samolego.canta.generated.resources.rd_text_only
+import io.github.samolego.canta.generated.resources.rd_time_days
+import io.github.samolego.canta.generated.resources.rd_time_hours
+import io.github.samolego.canta.generated.resources.rd_time_just_now
+import io.github.samolego.canta.generated.resources.rd_time_minutes
+import io.github.samolego.canta.generated.resources.rd_time_months
+import io.github.samolego.canta.generated.resources.rd_time_years
+import io.github.samolego.canta.generated.resources.rd_unmarked
+import io.github.samolego.canta.generated.resources.rd_vote_closed
+import io.github.samolego.canta.generated.resources.rd_vote_failed
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CommentComposer
 import io.github.samolego.canta.ui.component.ShareSheet
@@ -337,6 +399,28 @@ fun RecommendDetailScreen(
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
+    // 下面这些提示在回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
+    val txtOfflineRec = stringResource(Res.string.rd_offline_rec)
+    val txtErrRec = stringResource(Res.string.rd_err_rec)
+    val txtOfflineComments = stringResource(Res.string.rd_offline_comments)
+    val txtErrComments = stringResource(Res.string.rd_err_comments)
+    val txtOfflineLogs = stringResource(Res.string.rd_offline_logs)
+    val txtErrLogs = stringResource(Res.string.rd_err_logs)
+    val txtOfflineSend = stringResource(Res.string.rd_offline_send)
+    val txtSendFailed = stringResource(Res.string.rd_send_failed)
+    val txtSendFailedHint = stringResource(Res.string.rd_send_failed_hint)
+    val txtTextOnly = stringResource(Res.string.rd_text_only)
+    val txtVoteFailed = stringResource(Res.string.rd_vote_failed)
+    val txtDownvoteMissing = stringResource(Res.string.rd_downvote_missing)
+    val txtLinkCopied = stringResource(Res.string.rd_link_copied)
+    val txtInstalledNamed = stringResource(Res.string.rd_installed_named)
+    val txtHandedOff = stringResource(Res.string.rd_handed_off)
+    val txtInstallUnknown = stringResource(Res.string.rd_install_failed_unknown)
+    val txtInstallIncompatible = stringResource(Res.string.rd_install_incompatible)
+    val txtInstallBlocked = stringResource(Res.string.rd_install_blocked)
+    val txtInstallBlockedShort = stringResource(Res.string.rd_install_blocked_short)
+    val txtInstallAbi = stringResource(Res.string.rd_install_abi)
+
     // 评论署名：目录条目和社区条目共用同一套身份，与推荐页那些投稿是同一份。
     val me = authorId.ifEmpty { author }
     val authorLabel = author.ifEmpty { "u-anon" }
@@ -410,12 +494,12 @@ fun RecommendDetailScreen(
                 val repo = repository
                 val id = communityKey.toLongOrNull() ?: 0L
                 if (repo == null) {
-                    loadError = "社区后端没连上，这条推荐现在读不到。"
+                    loadError = txtOfflineRec
                     null
                 } else {
                     val fresh = repo.suggestedApps(me)
                     if (fresh == null) {
-                        loadError = repo.lastError ?: "社区推荐拉不到，检查一下网络或代理再刷新。"
+                        loadError = repo.lastError ?: txtErrRec
                         null
                     } else {
                         val hit = fresh.firstOrNull { it.id == id }?.let(::detailOf)
@@ -423,7 +507,7 @@ fun RecommendDetailScreen(
                         // 没有这一条"并不等于"这一条被下掉了"——先看那一趟是不是失败过，是就说网络/
                         // 代理，别让人以为条目被删了，更别让人以为是自己看错了。
                         if (hit == null && (repo.lastFailureWasNetwork || repo.lastError != null)) {
-                            loadError = repo.lastError ?: "社区推荐拉不到，检查一下网络或代理再刷新。"
+                            loadError = repo.lastError ?: txtErrRec
                         }
                         hit
                     }
@@ -446,14 +530,14 @@ fun RecommendDetailScreen(
         val repo = repository
         if (repo == null) {
             commentsLoading = false
-            commentsError = "社区后端没连上，评论拉不到。"
+            commentsError = txtOfflineComments
             return@LaunchedEffect
         }
         commentsLoading = true
         val fresh = repo.commentsOf(COMMENT_KIND_RECOMMEND, target, me)
         // `commentsOf` 失败时给的是空表，所以"没人评论"和"没拉到"要看 lastError 才分得开。
         if (repo.lastError != null || repo.lastFailureWasNetwork) {
-            commentsError = repo.lastError ?: "评论没拉到，检查一下网络或代理。"
+            commentsError = repo.lastError ?: txtErrComments
         } else {
             comments = fresh
             commentsError = null
@@ -478,14 +562,14 @@ fun RecommendDetailScreen(
         }
         val repo = repository
         if (repo == null) {
-            logsError = "社区后端没连上，发布记录读不到。"
+            logsError = txtOfflineLogs
             return@LaunchedEffect
         }
         logsLoading = true
         logsError = null
         val fresh = repo.githubReleases(loaded.url, platform.supportedAbis())
         logs = fresh
-        if (fresh == null) logsError = repo.lastError ?: "发布记录没拉到，检查一下网络或代理。"
+        if (fresh == null) logsError = repo.lastError ?: txtErrLogs
         logsLoading = false
     }
 
@@ -500,7 +584,7 @@ fun RecommendDetailScreen(
         if (body.isEmpty() || sending || target.isEmpty()) return@send
         val repo = repository
         if (repo == null) {
-            sendError = "社区后端没连上，评论没发出去。"
+            sendError = txtOfflineSend
             submitFailed = true
             return@send
         }
@@ -523,7 +607,7 @@ fun RecommendDetailScreen(
             sending = false
             submitFailed = id == null
             sendError = if (id == null) {
-                repo.lastError?.let { "发送失败：$it" } ?: "发送失败，检查一下网络再试"
+                repo.lastError?.let { txtSendFailed.replace("%1$s", it) } ?: txtSendFailedHint
             } else {
                 null
             }
@@ -536,7 +620,7 @@ fun RecommendDetailScreen(
                 // 自己打的星存下来了。TODO(comment-rating)：接口加参数后把 `rating` 传进上面
                 // `repo.comment(...)`，这一句提示一起删掉。
                 if (rating > 0) {
-                    platform.showMessage("这条只发了文字：评分要等后端支持 p_rating 后才会一起提交。")
+                    platform.showMessage(txtTextOnly)
                     rating = 0
                 }
                 // 回复挂在起始评论下面：把那一条拉开，让人立刻看见自己刚发的那句。
@@ -565,7 +649,7 @@ fun RecommendDetailScreen(
             val fresh = vote(suggestion.id, agree)
             voting = false
             if (fresh == null) {
-                platform.showMessage("没投上：${repository?.lastError ?: "检查一下网络再试"}")
+                platform.showMessage(txtVoteFailed.replace("%1$s", repository?.lastError ?: txtSendFailedHint))
             } else {
                 // 票数、够不够上榜、"我投过什么"一起换掉：`voteStateOf` 是从这条数据算出来的，
                 // 所以只要换掉它，"还差几票"那半句会跟着更新，不必另算一遍。
@@ -609,14 +693,14 @@ fun RecommendDetailScreen(
     val dislike: (PlanComment) -> Unit = {
         if (!dislikeNoticeShown) {
             dislikeNoticeShown = true
-            platform.showMessage("点踩接口还没接：这一下不会计数（后端 comment_like 需要先支持 p_vote）。")
+            platform.showMessage(txtDownvoteMissing)
         }
     }
 
     pendingDelete?.let { comment ->
         CantaDialog(
             onDismissRequest = { pendingDelete = null },
-            title = "删除评论",
+            title = stringResource(Res.string.rd_delete_comment),
             buttons = {
                 TextButton(onClick = { pendingDelete = null }) { Text(stringResource(Res.string.recommend_close)) }
                 TextButton(onClick = {
@@ -626,12 +710,12 @@ fun RecommendDetailScreen(
                         reloadKey++
                     }
                 }) {
-                    Text("删除", color = scheme.error)
+                    Text(stringResource(Res.string.delete), color = scheme.error)
                 }
             },
         ) {
             Text(
-                text = "「${comment.body.take(40)}」会被删除，它下面的回复一起去掉。",
+                text = stringResource(Res.string.rd_delete_body, comment.body.take(40)),
                 fontSize = 12.sp,
             )
         }
@@ -649,7 +733,7 @@ fun RecommendDetailScreen(
                         IconButton(onClick = { sharing = true }) {
                             Icon(
                                 imageVector = Icons.Default.Share,
-                                contentDescription = "分享",
+                                contentDescription = stringResource(Res.string.rd_share),
                             )
                         }
                     }
@@ -681,7 +765,7 @@ fun RecommendDetailScreen(
                     sending = sending,
                     failed = submitFailed,
                     sendLabel = stringResource(Res.string.plan_comment_send),
-                    failLabel = sendError ?: "发送失败，检查一下网络再试",
+                    failLabel = sendError ?: txtSendFailedHint,
                     pickerOpen = pickerOpen,
                     onPickerOpenChange = { pickerOpen = it },
                     gateHint = setupGate.prompt,
@@ -805,7 +889,7 @@ fun RecommendDetailScreen(
                                         Text(
                                             // 条数是**全部已读到的行**（含回复）：回复也是一条评论，
                                             // 只数起始评论会让人以为"怎么才三条"。括号写法与卡片那版一致。
-                                            text = "全部评论 (${comments.size})",
+                                            text = stringResource(Res.string.rd_all_comments, comments.size),
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = scheme.primary,
@@ -813,7 +897,7 @@ fun RecommendDetailScreen(
                                         Spacer(modifier = Modifier.weight(1f))
                                         if (commentsLoading) {
                                             Text(
-                                                text = "正在读…",
+                                                text = stringResource(Res.string.rd_loading),
                                                 fontSize = 11.sp,
                                                 color = scheme.onSurfaceVariant,
                                             )
@@ -835,7 +919,7 @@ fun RecommendDetailScreen(
                                             text = if (comments.isEmpty()) {
                                                 stringResource(Res.string.recommend_comment_empty)
                                             } else {
-                                                "这一栏里还没有评论，换个筛选看看。"
+                                                stringResource(Res.string.rd_no_comments)
                                             },
                                             fontSize = 11.sp,
                                             color = scheme.onSurfaceVariant,
@@ -843,7 +927,7 @@ fun RecommendDetailScreen(
                                         // "还没有评论"和"这一趟没拉到"不是一件事：后者要说出后端那句话。
                                         commentsError?.let { reason ->
                                             Text(
-                                                text = "后端没有返回评论：$reason",
+                                                text = stringResource(Res.string.rd_comments_backend, reason),
                                                 fontSize = 10.sp,
                                                 color = scheme.error,
                                                 modifier = Modifier.padding(top = 3.dp),
@@ -866,7 +950,7 @@ fun RecommendDetailScreen(
                                 // 的一列）一起下发；按 GitHub 用户名对名字不算数，重名就能冒充。
                                 authorId = loaded.suggestion?.authorId.orEmpty(),
                                 authorName = loaded.suggestion?.author.orEmpty(),
-                                authorTagLabel = "官方",
+                                authorTagLabel = stringResource(Res.string.rd_official),
                                 // 每条评论一张圆角卡片 + 右上角一个看得见的「…」：这一页的样式，
                                 // 方案 / 应用 / 机场三页仍是原来那种平铺（默认值没动）。
                                 carded = true,
@@ -929,30 +1013,33 @@ fun RecommendDetailScreen(
                             item(key = "info") {
                                 AppInfoSection(
                                     lines = listOf(
-                                        InfoLine("应用名称", loaded.name),
-                                        InfoLine("作者", loaded.author),
-                                        InfoLine("分类", categoryLabel(loaded.category)),
-                                        InfoLine("许可证", loaded.license.ifBlank { "未标注" }),
+                                        InfoLine(stringResource(Res.string.rd_info_app), loaded.name),
+                                        InfoLine(stringResource(Res.string.rd_info_author), loaded.author),
+                                        InfoLine(stringResource(Res.string.rd_info_category), categoryLabel(loaded.category)),
                                         InfoLine(
-                                            label = "包名",
+                    stringResource(Res.string.rd_info_license),
+                    loaded.license.ifBlank { stringResource(Res.string.rd_unmarked) },
+                ),
+                                        InfoLine(
+                                            label = stringResource(Res.string.rd_package),
                                             value = loaded.packageName.ifBlank {
                                                 apk.remembered?.packageName.orEmpty()
                                             },
                                         ),
                                         InfoLine(
-                                            label = "本机状态",
+                                            label = stringResource(Res.string.rd_local_state),
                                             value = apk.installed?.let {
-                                                "已安装 ${versionText(it.versionName, it.versionCode)}"
-                                            } ?: "未安装",
+                                                stringResource(Res.string.rd_installed, versionText(it.versionName, it.versionCode))
+                                            } ?: stringResource(Res.string.rd_not_installed),
                                         ),
                                         // 最新版号只在"本机装着这个包"时才自动查过一次（见 [ApkSlot.refresh]）；
                                         // 没查过就如实说没查，不写一个假版本号。
                                         InfoLine(
-                                            label = "最新版本",
-                                            value = apk.latest ?: "还没查（在下载区点一次「下载并安装」会读到）",
+                                            label = stringResource(Res.string.rd_latest),
+                                            value = apk.latest ?: stringResource(Res.string.rd_latest_unknown),
                                         ),
                                         InfoLine(
-                                            label = "项目地址",
+                                            label = stringResource(Res.string.rd_repo),
                                             value = loaded.url,
                                             onClick = { platform.openUrl(loaded.url) },
                                         ),
@@ -973,16 +1060,16 @@ fun RecommendDetailScreen(
         val note = shared?.summary?.trim().orEmpty()
         ShareSheet(
             onDismiss = { sharing = false },
-            copyLabel = "复制链接",
+            copyLabel = stringResource(Res.string.rd_copy_link),
             onCopy = {
                 shared?.let {
                     platform.copyToClipboard(it.url)
-                    platform.showMessage("链接已复制")
+                    platform.showMessage(txtLinkCopied)
                 }
             },
             repository = social,
             owner = me,
-            doneHint = "已分享",
+            doneHint = stringResource(Res.string.rd_shared),
             // 分享发的是**卡片**，不是一段链接：对方在聊天里看到的是名字 + 一句介绍，
             // 点开直接进这一页（目标就是本页路由的两段参数），下载 / 版本 / 评论都在那边。
             onSend = { target ->
@@ -998,8 +1085,8 @@ fun RecommendDetailScreen(
             },
             // 底部那排占位渠道：先摆出来，功能后面接。
             extraChannels = listOf(
-                ShareSheetChannel("link", "分享链接", Icons.Default.Link),
-                ShareSheetChannel("more", "更多", Icons.Default.MoreHoriz),
+                ShareSheetChannel("link", stringResource(Res.string.rd_share_link), Icons.Default.Link),
+                ShareSheetChannel("more", stringResource(Res.string.common_more), Icons.Default.MoreHoriz),
             ),
         )
     }
@@ -1088,7 +1175,7 @@ private fun RecommendHero(
                     if (applied) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "已上榜",
+                            text = stringResource(Res.string.rd_listed),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White,
@@ -1115,7 +1202,7 @@ private fun RecommendHero(
             // 两个数并排写出来，与原来那个弹窗里的一样。
             Text(
                 text = voteStateOf(suggestion) +
-                    " · ${suggestion.agrees} 认同 / ${suggestion.disagrees} 不认同",
+                    stringResource(Res.string.rd_agree_ratio, suggestion.agrees, suggestion.disagrees),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (applied) scheme.primary else scheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
@@ -1128,7 +1215,7 @@ private fun RecommendHero(
                     SettledVote()
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "票数已够，投票关闭",
+                        text = stringResource(Res.string.rd_vote_closed),
                         style = MaterialTheme.typography.labelSmall,
                         color = scheme.onSurfaceVariant,
                     )
@@ -1136,7 +1223,7 @@ private fun RecommendHero(
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CompactVote(
-                        label = "认同",
+                        label = stringResource(Res.string.rd_agree),
                         count = suggestion.agrees,
                         selected = suggestion.mine == true,
                         color = SuggestAgree,
@@ -1145,7 +1232,7 @@ private fun RecommendHero(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     CompactVote(
-                        label = "不认同",
+                        label = stringResource(Res.string.rd_disagree),
                         count = suggestion.disagrees,
                         selected = suggestion.mine == false,
                         color = SuggestDisagree,
@@ -1694,10 +1781,10 @@ private fun RecommendApkBox(
             // 本机状态那两行当场换掉：不用重进页面也知道"本机已装 X"。
             apk.remembered = last
             apk.installed = last.packageName.takeIf { it.isNotEmpty() }?.let { platform.installedApp(it) }
-            platform.showMessage("已安装 ${entry.name}")
+            platform.showMessage(txtInstalledNamed.replace("%1$s", entry.name))
         } else {
             val reason = attempt.failure.orEmpty()
-            val hint = installHintOf(reason)
+            val hint = installHintOf(reason, txtInstallBlockedShort, txtInstallAbi)
             // 页面里的状态文字跟着这一块走，人一滚到评论区就看不见了：能照着做的下一步也弹一次。
             hint?.let { platform.showMessage(it) }
             // 策略类的失败（`USER_RESTRICTED`）在我们这几条 shell 通道上都过不去，但系统安装器是
@@ -1705,8 +1792,8 @@ private fun RecommendApkBox(
             val policyBlocked = "USER_RESTRICTED" in reason.uppercase()
             val handedOver = policyBlocked && platform.requestInstall(path)
             apk.flow = ApkFlow.Failed(
-                installFailureText(reason) + if (handedOver) {
-                    "\n已经把包交给系统安装器，照着屏幕上的提示允许安装即可。"
+                installFailureText(reason, txtInstallUnknown, txtInstallIncompatible, txtInstallBlocked) + if (handedOver) {
+                    txtHandedOff
                 } else {
                     ""
                 },
@@ -1714,7 +1801,7 @@ private fun RecommendApkBox(
             // 异步上报失败日志：一个渠道一条，原始报错（`Shizuku·临时目录：…`、`avc: denied …` 那些）
             // 进 detail，release tag 进 version，统一 code=FOREIGN_APK 复用自更新的 update_report 通道。
             // 下次 `where code='FOREIGN_APK'` 就能按机型 + 渠道把这一批安装失败捞出来分析，不用再问用户要截图。
-            val pageText = installFailureText(reason)
+            val pageText = installFailureText(reason, txtInstallUnknown, txtInstallIncompatible, txtInstallBlocked)
             reason.lineSequence()
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
@@ -1761,7 +1848,7 @@ private fun RecommendApkBox(
         apk.flow = ApkFlow.Looking
         apk.scope.launch {
             if (repo == null) {
-                apk.flow = ApkFlow.Failed("社区后端没连上，这个仓库的 APK 查不了。")
+                apk.flow = ApkFlow.Failed(txtApkOffline)
                 return@launch
             }
             // 版本列表：abi 一起交给数据层，让它标出哪些资产适配这台机器（空表 = 认不出，不挑）。
@@ -1815,7 +1902,7 @@ private fun RecommendApkBox(
         if (busy) return@quick
         val repo = repository
         if (repo == null) {
-            apk.flow = ApkFlow.Failed("社区后端没连上，这个仓库的 APK 查不了。")
+            apk.flow = ApkFlow.Failed(txtApkOffline)
             return@quick
         }
         // 上一轮留下的说法 / 判定 / 缓存说的都是别的版本：这一轮从干净的开始。
@@ -1875,12 +1962,12 @@ private fun RecommendApkBox(
         if (busy) return@confirm
         val release = picked.release
         if (release == null) {
-            apk.flow = ApkFlow.Failed("这个通道里没有版本，换上面那一格再选。")
+            apk.flow = ApkFlow.Failed(txtApkNoVersion)
             return@confirm
         }
         val asset = release.assets.getOrNull(picked.selectedAsset)
         if (asset == null) {
-            apk.flow = ApkFlow.Failed("这一版没有可安装的包，换一个版本。")
+            apk.flow = ApkFlow.Failed(txtApkNoPackage)
             return@confirm
         }
         // 上一次点击只留了一句"本机已经是这个版本"：这一轮跳过比对，真的装。重装是允许的，
@@ -2187,7 +2274,7 @@ private fun RecommendApkBox(
         val mirrorHit = mirror?.takeIf { it.tag == mirrorTag && it.url.isNotBlank() }
         if (mirrorHit != null) {
             Text(
-                text = "图床 · ${mirrorSizeLabel(mirrorHit.size)}",
+                text = stringResource(Res.string.rd_mirror, mirrorSizeLabel(mirrorHit.size)),
                 fontSize = 10.sp,
                 color = scheme.primary,
                 modifier = Modifier.padding(top = 4.dp),
@@ -2531,7 +2618,11 @@ private fun ReleaseNotesImage(url: String, onClickLabel: String, onOpen: () -> U
             )
         } else {
             Text(
-                text = if (failed) "图片加载失败" else "加载中…",
+                text = if (failed) {
+                        stringResource(Res.string.rd_image_failed)
+                    } else {
+                        stringResource(Res.string.rd_loading_short)
+                    },
                 fontSize = 10.sp,
                 color = scheme.outline,
             )
@@ -2827,14 +2918,18 @@ private fun ApkFlowStatus(flow: ApkFlow, onOpen: (String) -> Unit = {}) {
  *    `INSTALL_FAILED_USER_RESTRICTED: Invalid apk`（这个后缀最误导——包是好的，是策略拦的），
  *    手机上没有这一句就永远装不上，而人只会以为"这个包坏了"。
  */
-private fun installFailureText(failure: String): String {
-    val reason = failure.trim().ifEmpty { "安装没成功，但没拿到原因。" }
+private fun installFailureText(
+    failure: String,
+    unknownText: String,
+    incompatibleText: String,
+    blockedText: String,
+): String {
+    val reason = failure.trim().ifEmpty { unknownText }
     val upper = reason.uppercase()
     val next = when {
-        "UPDATE_INCOMPATIBLE" in upper || "SIGNATURE" in upper -> "已装过别的版本，先卸载再装。"
+        "UPDATE_INCOMPATIBLE" in upper || "SIGNATURE" in upper -> incompatibleText
         "USER_RESTRICTED" in upper ->
-            "这是系统策略拦的，不是包坏了：去「开发者选项」打开「USB 安装」（部分 ROM 叫「通过 USB 安装应用」），" +
-                "或在安全中心关掉安装校验，再试一次。"
+            blockedText
         else -> null
     }
     return if (next == null) reason else "$reason\n$next"
@@ -2846,12 +2941,12 @@ private fun installFailureText(failure: String): String {
  * 单独抽出来是因为它同时要出现在两处：页面里那块状态文字，和装失败时那一声 toast ——
  * toast 是唯一在人切换到别的页面之后还看得见的说法。
  */
-private fun installHintOf(failure: String): String? {
+private fun installHintOf(failure: String, blockedShort: String, abiText: String): String? {
     val upper = failure.uppercase()
     return when {
         "USER_RESTRICTED" in upper ->
-            "系统拦下了安装：开发者选项里打开「USB 安装」，再试一次。"
-        "NO_MATCHING_ABIS" in upper -> "这个安装包不是给本机架构的，换一条包再装。"
+            blockedShort
+        "NO_MATCHING_ABIS" in upper -> abiText
         else -> null
     }
 }
@@ -2988,20 +3083,21 @@ private fun latestStableTagOf(releases: List<GithubRelease>): String? =
  * 取不到时间（`publishedAt` 是空串 / 解析不了）返回 null，调用方把这一段整个省掉——不写"未知"。
  */
 @OptIn(ExperimentalTime::class)
+@Composable
 private fun releaseAgeLabel(publishedAt: String): String? {
     val at = BeijingTime.instantOf(publishedAt) ?: return null
     // 用本机时钟算差值：发布时刻是服务端的一个瞬间，界面只关心"隔了多久"。
     val elapsedMillis = currentTimeMillis() - at.toEpochMilliseconds()
     // 设备时钟比服务器慢一点时会算出负数：当"刚刚"，不写"负 3 分钟前"。
-    if (elapsedMillis < 60_000L) return "刚刚"
+    if (elapsedMillis < 60_000L) return stringResource(Res.string.rd_time_just_now)
     val minutes = elapsedMillis / 60_000L
-    if (minutes < 60L) return "$minutes 分钟前"
+    if (minutes < 60L) return stringResource(Res.string.rd_time_minutes, minutes)
     val hours = minutes / 60L
-    if (hours < 24L) return "$hours 小时前"
+    if (hours < 24L) return stringResource(Res.string.rd_time_hours, hours)
     val days = hours / 24L
-    if (days < 30L) return "$days 天前"
-    if (days < 365L) return "${days / 30L} 个月前"
-    return "${days / 365L} 年前"
+    if (days < 30L) return stringResource(Res.string.rd_time_days, days)
+    if (days < 365L) return stringResource(Res.string.rd_time_months, days / 30L)
+    return stringResource(Res.string.rd_time_years, days / 365L)
 }
 
 /**
