@@ -2937,4 +2937,10 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="tw_group_xiaomi">Xiaomi tools</string>
     <string name="tw_count">%1$d items</string>
     <string name="ua_view_avatar">View avatar</string>
+    <string name="chat_quote_image">[Image]</string>
+    <string name="chat_quote_expired">[Image expired]</string>
+    <string name="chat_quote_share">[Shared card]</string>
+    <string name="chat_quote_card">[Contact card]</string>
+    <string name="chat_init_group">G</string>
+    <string name="chat_init_direct">C</string>
 </resources>

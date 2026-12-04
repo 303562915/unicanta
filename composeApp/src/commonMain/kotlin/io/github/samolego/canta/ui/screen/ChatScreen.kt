@@ -298,6 +298,12 @@ import io.github.samolego.canta.generated.resources.chat_share_plan
 import io.github.samolego.canta.generated.resources.chat_share_recommend
 import io.github.samolego.canta.generated.resources.chat_error_network
 import io.github.samolego.canta.generated.resources.chat_error_backend
+import io.github.samolego.canta.generated.resources.chat_quote_card
+import io.github.samolego.canta.generated.resources.chat_quote_expired
+import io.github.samolego.canta.generated.resources.chat_quote_image
+import io.github.samolego.canta.generated.resources.chat_quote_share
+import io.github.samolego.canta.generated.resources.chat_init_direct
+import io.github.samolego.canta.generated.resources.chat_init_group
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -1556,7 +1562,7 @@ fun ChatScreen(
         } else if (body.isNotEmpty()) {
             val mentions = pendingMentions
             // 引用块要的那两样在清掉 replyTarget 之前取好。
-            val summary = replyTarget?.quotePreview().orEmpty()
+            val summary = replyTarget?.quotePreview(quoteLabels).orEmpty()
             val name = replyTarget?.label.orEmpty()
             sendOptimistically(body, mentions, replyTarget?.id, summary, name, "text")
             draft = ""
@@ -1582,7 +1588,7 @@ fun ChatScreen(
             // 和图、文字一样先画后发：那一颗立刻出现在气泡里，圈转完就落定。
             // 打上的 kind 是**本机标记**：这一条画成大贴纸，后端不认，刷新合并时由
             // [mergeMessages] 保住它。
-            val summary = replyTarget?.quotePreview().orEmpty()
+            val summary = replyTarget?.quotePreview(quoteLabels).orEmpty()
             val name = replyTarget?.label.orEmpty()
             sendOptimistically(
                 emotion.token,
@@ -2549,7 +2555,7 @@ fun ChatScreen(
             replyTarget?.let { target ->
                 ReplyComposerBar(
                     name = target.label,
-                    body = target.quotePreview(),
+                    body = target.quotePreview(quoteLabels),
                     onCancel = { replyTarget = null },
                 )
             }
@@ -3650,7 +3656,7 @@ private fun ChatBubble(
     message: ChatMessage,
     mine: Boolean,
     /** 自己这一侧那张头像上画什么字：没有头像照片时用它兜底（见 [ChatRowAvatar]）。 */
-    myLabel: String = "我",
+    myLabel: String = "",
     /** 我自己那张头像的直链；空串就是首字母圆。由调用点按 owner 拼好递进来。 */
     myAvatarUrl: String = "",
     /**
@@ -3991,7 +3997,7 @@ private fun ChatBubble(
                         if (message.replyTo != null) {
                             ChatQuoteBlock(
                                 senderName = quotedMessage?.label ?: message.replySenderName,
-                                body = quotedMessage?.quotePreview() ?: legacyQuotePreview(message.replyBody),
+                                body = quotedMessage?.quotePreview(quoteLabels) ?: legacyQuotePreview(message.replyBody, quoteLabels),
                                 removed = quotedMessage?.removed == true,
                                 mine = mine,
                                 onClick = onQuoteClick,
@@ -4107,7 +4113,7 @@ private fun ChatBubble(
         if (mine) {
             Spacer(Modifier.width(8.dp))
             ChatRowAvatar(
-                label = myLabel,
+                label = myLabel.ifBlank { stringResource(Res.string.chat_me) },
                 url = myAvatarUrl,
                 onClick = onMyAvatarClick,
                 background = myAvatarBackground,
@@ -4254,21 +4260,36 @@ private fun ChatPersonCard(card: PersonCard, mine: Boolean) {
     }
 }
 
-private fun ChatMessage.quotePreview(): String = when {
+private class QuoteLabels(
+    val image: String,
+    val expired: String,
+    val share: String,
+    val card: String,
+)
+
+@Composable
+private fun quoteLabels(): QuoteLabels = QuoteLabels(
+    image = stringResource(Res.string.chat_quote_image),
+    expired = stringResource(Res.string.chat_quote_expired),
+    share = stringResource(Res.string.chat_quote_share),
+    card = stringResource(Res.string.chat_quote_card),
+)
+
+private fun ChatMessage.quotePreview(labels: QuoteLabels): String = when {
     removed -> ""
-    kind == "image" -> "[图片]"
-    kind == "expired" -> "[图片已过期]"
-    kind == "share" -> "[分享卡片]"
-    kind == "card" -> "[名片]"
+    kind == "image" -> labels.image
+    kind == "expired" -> labels.expired
+    kind == "share" -> labels.share
+    kind == "card" -> labels.card
     else -> body.take(60)
 }
 
 // 旧接口只返回正文前 60 字，没有引用类型。
 private val LegacyQuoteImagePath = Regex("""/?[0-9]+/[0-9]+-[0-9]+\.jpg""")
 
-private fun legacyQuotePreview(body: String): String = when {
-    body.startsWith("${ImageBed.BASE_URL}/file/") -> "[图片]"
-    LegacyQuoteImagePath.matches(body) -> "[图片]"
+private fun legacyQuotePreview(body: String, labels: QuoteLabels): String = when {
+    body.startsWith("${ImageBed.BASE_URL}/file/") -> labels.image
+    LegacyQuoteImagePath.matches(body) -> labels.image
     else -> body
 }
 
@@ -5540,7 +5561,7 @@ private fun ChatErrorLine(text: String) {
 private fun chatInitial(title: String, isGroup: Boolean): String {
     val first = title.trim().take(1)
     if (first.isNotEmpty()) return first
-    return if (isGroup) "群" else "聊"
+    return stringResource(if (isGroup) Res.string.chat_init_group else Res.string.chat_init_direct)
 }
 
 /** 消息落在哪一天（**北京时区**的日期键，`yyyy-MM-dd`）：分隔条要不要画的判据。 */

@@ -2876,4 +2876,10 @@
     <string name="tw_group_xiaomi">米系工具</string>
     <string name="tw_count">%1$d 项</string>
     <string name="ua_view_avatar">查看头像大图</string>
+    <string name="chat_quote_image">[图片]</string>
+    <string name="chat_quote_expired">[图片已过期]</string>
+    <string name="chat_quote_share">[分享卡片]</string>
+    <string name="chat_quote_card">[名片]</string>
+    <string name="chat_init_group">群</string>
+    <string name="chat_init_direct">聊</string>
 </resources>
