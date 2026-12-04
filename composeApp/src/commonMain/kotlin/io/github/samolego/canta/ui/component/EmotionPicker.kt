@@ -173,7 +173,7 @@ internal fun rememberEmotionDocument(
             ) {
                 Image(
                     painter = painterResource(span.emotion.resource),
-                    contentDescription = span.emotion.name,
+                    contentDescription = stringResource(span.emotion.displayRes),
                     modifier = Modifier.size(EmotionInlineSize * scale),
                 )
             }
@@ -798,7 +798,7 @@ private fun EmotionCell(emotion: Emotion, onPick: () -> Unit) {
     ) {
         Image(
             painter = painterResource(emotion.resource),
-            contentDescription = emotion.name,
+            contentDescription = stringResource(emotion.displayRes),
             modifier = Modifier.size(30.dp),
         )
     }

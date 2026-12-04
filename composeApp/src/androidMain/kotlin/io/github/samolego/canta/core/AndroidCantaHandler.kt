@@ -270,6 +270,8 @@ class AndroidCantaHandler(
 
     private suspend fun suspendOne(packageName: String, suspended: Boolean): OperationResult {
         val action = if (suspended) "suspend" else "unsuspend"
+        // 暂停只拦交互，进程可能还活着；Hail 的 setAppSuspended 也是先 forceStop 再 suspend。
+        if (suspended) shell.run("am force-stop '$packageName'")
         val run = shell.run("pm $action --user ${ShizukuServices.userId} '$packageName'")
         return OperationResult(
             packageName = packageName,

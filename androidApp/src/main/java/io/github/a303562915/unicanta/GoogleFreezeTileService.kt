@@ -37,8 +37,18 @@ class GoogleFreezeTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val intent = Intent(this, GoogleFreezeActionActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        collapseTo(GoogleFreezeActionActivity::class.java)
+    }
+
+    /** 长按磁贴：直接打开 App（冻结池在应用页右上角菜单里）。 */
+    override fun onLongClick() {
+        super.onLongClick()
+        collapseTo(MainActivity::class.java)
+    }
+
+    /** 把面板收起并启动 [activity]；Android 14 起要求走 PendingIntent。 */
+    private fun collapseTo(activity: Class<*>) {
+        val intent = Intent(this, activity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startActivityAndCollapse(
                 PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)

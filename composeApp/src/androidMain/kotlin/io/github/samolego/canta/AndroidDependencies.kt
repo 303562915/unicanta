@@ -12,6 +12,7 @@ import io.github.samolego.canta.core.dhizuku.DhizukuPrivilege
 import io.github.samolego.canta.core.root.RootCantaHandler
 import io.github.samolego.canta.core.root.RootTransport
 import io.github.samolego.canta.core.root.hasSuBinary
+import io.github.samolego.canta.core.sim.SimCarrierEnv
 import io.github.samolego.canta.data.FileAppStorage
 import io.github.samolego.canta.util.attachLogSink
 import java.io.File
@@ -26,6 +27,9 @@ fun provideAndroidDependencies(context: Context, platform: AndroidCantaPlatform)
     // Dhizuku needs the app context before the first status read, which can come from the settings
     // page or from a notification tap, not only from the handler below.
     DhizukuPrivilege.attach(appContext)
+    // SIM 卡国家码那一页要拿 callingPackage 和 TelephonyManager，也要读 subId：进程启动时先存一份
+    // context，页面进来时就能直接用（工具页那一行随时可能被点开）。
+    SimCarrierEnv.attach(appContext)
     // 更新链路（检查 → 下载 → 安装）的日志另落一份盘：`pm install` 装成功那一刻进程会被换掉，
     // 日志页内存里那些行跟着消失，事后就没法回答「到底哪条通道报了错、最后又是怎么装上的」。
     attachLogSink(File(appContext.filesDir, "update-log.txt").absolutePath)

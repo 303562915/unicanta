@@ -3978,7 +3978,7 @@ private fun ChatBubble(
                 // 贴纸那一路：没有底色、没有内边距，长按照样能撤回/复制/引用。
                 Image(
                     painter = painterResource(soloSticker.emotion.resource),
-                    contentDescription = soloSticker.emotion.name,
+                    contentDescription = stringResource(soloSticker.emotion.displayRes),
                     modifier = Modifier
                         .size(ChatStickerSize)
                         .then(holdModifier),
