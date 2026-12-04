@@ -15,6 +15,11 @@ import io.github.samolego.canta.generated.resources.dt_ok_wait
 import io.github.samolego.canta.generated.resources.dt_title
 import io.github.samolego.canta.generated.resources.dt_body
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.dt_body
+import io.github.samolego.canta.generated.resources.dt_ok
+import io.github.samolego.canta.generated.resources.dt_ok_wait
+import io.github.samolego.canta.generated.resources.dt_title
+import io.github.samolego.canta.generated.resources.Res
 
 /** 「我知道了」要等这么久才可点，强迫用户把说明读完。 */
 private const val COUNTDOWN_SECONDS = 5

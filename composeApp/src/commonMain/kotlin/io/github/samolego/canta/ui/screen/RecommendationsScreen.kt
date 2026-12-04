@@ -524,7 +524,7 @@ fun RecommendationsScreen(
                     val fresh = repo.voteSuggestedApp(app.id, authorId.ifEmpty { author }, agree)
                     votingId = 0L
                     if (fresh == null) {
-                        platform.showMessage(txtVoteFailed.replace("%1$s", repo.lastError ?: txtCheckNetwork))
+                        platform.showMessage(txtVoteFailed.replace("%1\$s", repo.lastError ?: txtCheckNetwork))
                     } else {
                         suggestReloads++
                     }

@@ -250,7 +250,7 @@ fun DeletionListScreen(
                 synced = enabled
                 platform.showMessage(if (enabled) txtSynced else txtPrivate)
             } else {
-                platform.showMessage(txtSyncFailed.replace("%1$s", repository?.lastError ?: txtCheckIdentity))
+                platform.showMessage(txtSyncFailed.replace("%1\$s", repository?.lastError ?: txtCheckIdentity))
             }
             syncing = false
         }
@@ -284,14 +284,14 @@ fun DeletionListScreen(
             val failedNote = if (result.failed.isEmpty()) {
                 ""
             } else {
-                txtActionFailedNote.replace("%1$d", result.failed.size.toString())
-                    .replace("%2$s", verb)
-                    .replace("%3$s", result.failed.take(3).joinToString("、"))
+                txtActionFailedNote.replace("%1\$d", result.failed.size.toString())
+                    .replace("%2\$s", verb)
+                    .replace("%3\$s", result.failed.take(3).joinToString("、"))
             }
             platform.showMessage(
-                txtActionDone.replace("%1$s", verb)
-                    .replace("%2$d", result.succeeded.toString())
-                    .replace("%3$d", result.total.toString()) + failedNote,
+                txtActionDone.replace("%1\$s", verb)
+                    .replace("%2\$d", result.succeeded.toString())
+                    .replace("%3\$d", result.total.toString()) + failedNote,
             )
         }
     }
@@ -368,7 +368,7 @@ fun DeletionListScreen(
                             val backup = deletionList.createBackup(snapshot.uninstall, snapshot.frozen, device)
                             snapshotSize = backup.total
                             expanded = backup.id
-                            platform.showMessage(txtBackedUp.replace("%1$s", backup.name).replace("%2$s", backup.counts))
+                            platform.showMessage(txtBackedUp.replace("%1\$s", backup.name).replace("%2\$s", backup.counts))
                         }
                         busy = false
                     }
@@ -445,7 +445,7 @@ fun DeletionListScreen(
                     lastExport = exported
                     if (!exported.shared) {
                         platform.showMessage(
-                            exported.path?.let { txtNoShareSaved.replace("%1$s", it) } ?: txtNoShare
+                            exported.path?.let { txtNoShareSaved.replace("%1\$s", it) } ?: txtNoShare
                         )
                     }
                 }
@@ -456,7 +456,7 @@ fun DeletionListScreen(
                     val exported = deletionList.saveAs(backup)
                     lastExport = exported
                     if (exported.path != null) {
-                        platform.showMessage(txtSavedTo.replace("%1$s", exported.path ?: ""))
+                        platform.showMessage(txtSavedTo.replace("%1\$s", exported.path ?: ""))
                     } else {
                         platform.showMessage(txtCancelled)
                     }
@@ -473,7 +473,7 @@ fun DeletionListScreen(
                 renameTarget = null
                 scope.launch {
                     val renamed = deletionList.rename(backup.id, name)
-                    platform.showMessage(renamed?.let { txtRenamed.replace("%1$s", it.name) } ?: txtGone)
+                    platform.showMessage(renamed?.let { txtRenamed.replace("%1\$s", it.name) } ?: txtGone)
                 }
             },
         )
@@ -566,9 +566,9 @@ fun DeletionListScreen(
                         val rejectedNote =
                             if (parsed.rejected > 0) stringResource(Res.string.dl_import_dropped, parsed.rejected) else ""
                         platform.showMessage(
-                        txtImported.replace("%1$s", backup.name)
-                            .replace("%2$d", backup.uninstall.size.toString())
-                            .replace("%3$s", rejectedNote),
+                        txtImported.replace("%1\$s", backup.name)
+                            .replace("%2\$d", backup.uninstall.size.toString())
+                            .replace("%3\$s", rejectedNote),
                     )
                     }
                 }

@@ -240,7 +240,7 @@ fun MyPlansScreen(
                     scope.launch {
                         val ok = repository.delete(plan.id, owner, token)
                         notice = if (ok) {
-                    txtDeleted.replace("%1$s", plan.title)
+                    txtDeleted.replace("%1\$s", plan.title)
                 } else {
                     txtDeleteFailed
                 }

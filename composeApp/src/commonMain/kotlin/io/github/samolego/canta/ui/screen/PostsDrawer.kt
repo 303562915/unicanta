@@ -62,6 +62,13 @@ import io.github.samolego.canta.generated.resources.pd_tab_categories
 import io.github.samolego.canta.generated.resources.pd_tab_tags
 import io.github.samolego.canta.generated.resources.pd_tags
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.pd_all_categories
+import io.github.samolego.canta.generated.resources.pd_all_topics
+import io.github.samolego.canta.generated.resources.pd_no_tags
+import io.github.samolego.canta.generated.resources.pd_tab_categories
+import io.github.samolego.canta.generated.resources.pd_tab_tags
+import io.github.samolego.canta.generated.resources.pd_tags
+import io.github.samolego.canta.generated.resources.Res
 
 /**
  * 面板宽度：fluxdo `ControlledCategoryDrawerState._panelWidth` 的值。

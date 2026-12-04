@@ -49,6 +49,13 @@ import io.github.samolego.canta.generated.resources.ah_share
 import io.github.samolego.canta.generated.resources.ah_start_crowd
 import io.github.samolego.canta.generated.resources.ah_title
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.ah_crowd
+import io.github.samolego.canta.generated.resources.ah_rank
+import io.github.samolego.canta.generated.resources.ah_rank_n
+import io.github.samolego.canta.generated.resources.ah_share
+import io.github.samolego.canta.generated.resources.ah_start_crowd
+import io.github.samolego.canta.generated.resources.ah_title
+import io.github.samolego.canta.generated.resources.Res
 
 /**
  * 「机场」独立页：**排行 / 众筹**两格（点开一条是第三页：机场详情）。

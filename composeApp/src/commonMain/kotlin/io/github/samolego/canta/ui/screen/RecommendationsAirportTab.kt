@@ -357,7 +357,7 @@ internal fun RecommendationsAirportTab(
             val fresh = repo.voteAirport(entry.id, who, agree)
             votingId = 0L
             if (fresh == null) {
-                platform.showMessage(txtVoteFailed.replace("%1$s", repo.lastError ?: txtCheckNetwork))
+                platform.showMessage(txtVoteFailed.replace("%1\$s", repo.lastError ?: txtCheckNetwork))
             } else {
                 // 这一行的三个数就地换掉，**不碰 `reloadKey`**：投票的回答已经是最新的
                 // `agrees / disagrees / mine`，再让后端整张榜重拉一趟，只是把刚拿到的同样数字再取一次，
@@ -373,7 +373,7 @@ internal fun RecommendationsAirportTab(
                 // 这一票把它送过线了：它已经从候选池搬到「机场推荐」，说一句，
                 // 否则人只会看到那一行凭空消失。
                 if (fresh.approved && !entry.approved) {
-                    platform.showMessage(txtPromoted.replace("%1$s", entry.name))
+                    platform.showMessage(txtPromoted.replace("%1\$s", entry.name))
                 }
             }
         }

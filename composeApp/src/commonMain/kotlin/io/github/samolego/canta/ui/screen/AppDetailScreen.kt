@@ -764,7 +764,7 @@ fun AppDetailScreen(
                 val fresh = repository?.votePackage(packageName, voter, verdict, profile)
                 if (fresh == null) {
                     // Nothing was recorded: keep the page showing what the server still says.
-                    voteError = repository?.lastError?.let { txtVoteFailed.replace("%1$s", it) } ?: txtVoteFailedHint
+                    voteError = repository?.lastError?.let { txtVoteFailed.replace("%1\$s", it) } ?: txtVoteFailedHint
                     if (repository == null) {
                         // No backend configured: the vote is this phone's own note, as before.
                         mine = verdict
@@ -827,7 +827,7 @@ fun AppDetailScreen(
                 submitFailed = repository != null && posted == null
                 if (submitFailed) {
                     // "网络问题" is wrong half the time: the backend names the actual refusal.
-                    sendError = repository?.lastError?.let { txtSendFailed.replace("%1$s", it) } ?: txtSendFailedHint
+                    sendError = repository?.lastError?.let { txtSendFailed.replace("%1\$s", it) } ?: txtSendFailedHint
                 } else {
                     sendError = null
                     draft = ""
@@ -937,7 +937,7 @@ fun AppDetailScreen(
                         addition = result.value
                         libraryNotice = if (agree) txtAgreed else txtDisagreed
                     }
-                    is LevelFixResult.Failed -> libraryNotice = txtLevelFailed.replace("%1$s", result.reason)
+                    is LevelFixResult.Failed -> libraryNotice = txtLevelFailed.replace("%1\$s", result.reason)
                 }
                 libraryBusy = false
             }

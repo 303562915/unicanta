@@ -65,6 +65,15 @@ import io.github.samolego.canta.generated.resources.cg_none
 import io.github.samolego.canta.generated.resources.cg_pick
 import io.github.samolego.canta.generated.resources.cg_title
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.cg_back
+import io.github.samolego.canta.generated.resources.cg_create
+import io.github.samolego.canta.generated.resources.cg_done
+import io.github.samolego.canta.generated.resources.cg_failed
+import io.github.samolego.canta.generated.resources.cg_name_hint
+import io.github.samolego.canta.generated.resources.cg_none
+import io.github.samolego.canta.generated.resources.cg_pick
+import io.github.samolego.canta.generated.resources.cg_title
+import io.github.samolego.canta.generated.resources.Res
 
 /**
  * 群名最多打几个字。

@@ -51,6 +51,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import io.github.samolego.canta.generated.resources.ua_view_avatar
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.ua_view_avatar
 
 /**
  * 这一趟进程里解好的头像，键是图床直链。

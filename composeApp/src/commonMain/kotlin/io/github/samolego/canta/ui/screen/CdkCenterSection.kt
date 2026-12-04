@@ -100,6 +100,55 @@ import io.github.samolego.canta.generated.resources.cdk_uploading
 import io.github.samolego.canta.generated.resources.cdk_yours
 import io.github.samolego.canta.generated.resources.chat_got_it
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.cdk_check_network
+import io.github.samolego.canta.generated.resources.cdk_code_copied
+import io.github.samolego.canta.generated.resources.cdk_codes_empty
+import io.github.samolego.canta.generated.resources.cdk_composer_body
+import io.github.samolego.canta.generated.resources.cdk_copy_code
+import io.github.samolego.canta.generated.resources.cdk_empty_shelf
+import io.github.samolego.canta.generated.resources.cdk_err_shelf
+import io.github.samolego.canta.generated.resources.cdk_field_codes
+import io.github.samolego.canta.generated.resources.cdk_field_note
+import io.github.samolego.canta.generated.resources.cdk_field_note_hint
+import io.github.samolego.canta.generated.resources.cdk_field_price
+import io.github.samolego.canta.generated.resources.cdk_field_stock
+import io.github.samolego.canta.generated.resources.cdk_field_title
+import io.github.samolego.canta.generated.resources.cdk_field_title_hint
+import io.github.samolego.canta.generated.resources.cdk_kind_account
+import io.github.samolego.canta.generated.resources.cdk_kind_invite
+import io.github.samolego.canta.generated.resources.cdk_kind_other
+import io.github.samolego.canta.generated.resources.cdk_kind_sub
+import io.github.samolego.canta.generated.resources.cdk_list
+import io.github.samolego.canta.generated.resources.cdk_listed_n
+import io.github.samolego.canta.generated.resources.cdk_loading
+import io.github.samolego.canta.generated.resources.cdk_mine_empty
+import io.github.samolego.canta.generated.resources.cdk_no_content
+import io.github.samolego.canta.generated.resources.cdk_offer_price
+import io.github.samolego.canta.generated.resources.cdk_offer_sold
+import io.github.samolego.canta.generated.resources.cdk_offer_stock
+import io.github.samolego.canta.generated.resources.cdk_offline_redeem
+import io.github.samolego.canta.generated.resources.cdk_order_fallback
+import io.github.samolego.canta.generated.resources.cdk_points
+import io.github.samolego.canta.generated.resources.cdk_points_note
+import io.github.samolego.canta.generated.resources.cdk_publish_failed
+import io.github.samolego.canta.generated.resources.cdk_publish_hint
+import io.github.samolego.canta.generated.resources.cdk_publish_offline
+import io.github.samolego.canta.generated.resources.cdk_publish_title
+import io.github.samolego.canta.generated.resources.cdk_redeem
+import io.github.samolego.canta.generated.resources.cdk_redeem_failed
+import io.github.samolego.canta.generated.resources.cdk_redeem_failed_short
+import io.github.samolego.canta.generated.resources.cdk_redeem_success
+import io.github.samolego.canta.generated.resources.cdk_section_mine_codes
+import io.github.samolego.canta.generated.resources.cdk_section_mine_offers
+import io.github.samolego.canta.generated.resources.cdk_section_offers
+import io.github.samolego.canta.generated.resources.cdk_sold_out
+import io.github.samolego.canta.generated.resources.cdk_success_body
+import io.github.samolego.canta.generated.resources.cdk_success_note
+import io.github.samolego.canta.generated.resources.cdk_uploading
+import io.github.samolego.canta.generated.resources.cdk_yours
+import io.github.samolego.canta.generated.resources.chat_got_it
+import io.github.samolego.canta.generated.resources.Res
 
 /** 这一块自己左右留 16dp：父级的 LazyColumn 不管别人的边距，子项各自留才对齐。 */
 private val CdkInset = 16.dp
@@ -239,7 +288,7 @@ internal fun CdkCenterSection(
             val result = s.redeem(offer.id)
             busyKey = null
             when {
-                result == null -> platform.showMessage(txtRedeemFailed.replace("%1$s", s.lastError ?: txtCheckNetwork))
+                result == null -> platform.showMessage(txtRedeemFailed.replace("%1\$s", s.lastError ?: txtCheckNetwork))
                 !result.ok -> platform.showMessage(result.error.ifBlank { txtRedeemFailedShort })
                 else -> {
                     redeemed = result
@@ -389,8 +438,8 @@ internal fun CdkCenterSection(
                         publishError = s.lastError ?: txtPublishFailed
                     } else {
                         composer = false
-                        publishNote = txtListedN.replace("%1$d", result.codes.toString())
-                        platform.showMessage(txtListedN.replace("%1$d", result.codes.toString()))
+                        publishNote = txtListedN.replace("%1\$d", result.codes.toString())
+                        platform.showMessage(txtListedN.replace("%1\$d", result.codes.toString()))
                         reloadKey++
                     }
                 }

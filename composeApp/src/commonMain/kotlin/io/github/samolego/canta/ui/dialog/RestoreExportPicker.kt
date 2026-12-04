@@ -108,11 +108,11 @@ fun restoreExportMessage(
         doneAll
 
     exported.shared && exported.packages > 0 ->
-        doneN.replace("%1$d", exported.packages.toString())
+        doneN.replace("%1\$d", exported.packages.toString())
 
     exported.shared -> doneEmpty
 
-    exported.path != null -> saved.replace("%1$s", exported.path ?: "")
+    exported.path != null -> saved.replace("%1\$s", exported.path ?: "")
 
     else -> unsupported
 }

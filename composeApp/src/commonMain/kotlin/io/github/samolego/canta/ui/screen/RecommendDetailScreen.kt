@@ -607,7 +607,7 @@ fun RecommendDetailScreen(
             sending = false
             submitFailed = id == null
             sendError = if (id == null) {
-                repo.lastError?.let { txtSendFailed.replace("%1$s", it) } ?: txtSendFailedHint
+                repo.lastError?.let { txtSendFailed.replace("%1\$s", it) } ?: txtSendFailedHint
             } else {
                 null
             }
@@ -649,7 +649,7 @@ fun RecommendDetailScreen(
             val fresh = vote(suggestion.id, agree)
             voting = false
             if (fresh == null) {
-                platform.showMessage(txtVoteFailed.replace("%1$s", repository?.lastError ?: txtSendFailedHint))
+                platform.showMessage(txtVoteFailed.replace("%1\$s", repository?.lastError ?: txtSendFailedHint))
             } else {
                 // 票数、够不够上榜、"我投过什么"一起换掉：`voteStateOf` 是从这条数据算出来的，
                 // 所以只要换掉它，"还差几票"那半句会跟着更新，不必另算一遍。
@@ -1781,7 +1781,7 @@ private fun RecommendApkBox(
             // 本机状态那两行当场换掉：不用重进页面也知道"本机已装 X"。
             apk.remembered = last
             apk.installed = last.packageName.takeIf { it.isNotEmpty() }?.let { platform.installedApp(it) }
-            platform.showMessage(txtInstalledNamed.replace("%1$s", entry.name))
+            platform.showMessage(txtInstalledNamed.replace("%1\$s", entry.name))
         } else {
             val reason = attempt.failure.orEmpty()
             val hint = installHintOf(reason, txtInstallBlockedShort, txtInstallAbi)

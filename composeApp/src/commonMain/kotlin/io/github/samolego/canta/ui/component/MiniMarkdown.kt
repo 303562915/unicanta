@@ -73,6 +73,17 @@ import io.github.samolego.canta.generated.resources.mm_open_link
 import io.github.samolego.canta.generated.resources.mm_reply_prefix
 import io.github.samolego.canta.generated.resources.mm_video
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.mm_code
+import io.github.samolego.canta.generated.resources.mm_collapse
+import io.github.samolego.canta.generated.resources.mm_collapse_code
+import io.github.samolego.canta.generated.resources.mm_copied
+import io.github.samolego.canta.generated.resources.mm_copy_code
+import io.github.samolego.canta.generated.resources.mm_expand_code
+import io.github.samolego.canta.generated.resources.mm_expand_n
+import io.github.samolego.canta.generated.resources.mm_open_link
+import io.github.samolego.canta.generated.resources.mm_reply_prefix
+import io.github.samolego.canta.generated.resources.mm_video
+import io.github.samolego.canta.generated.resources.Res
 
 /**
  * 行内标记：`**粗**` `*斜*` `_斜_` `` `代码` `` `~~删除~~` `[文字](链接)`、**裸地址**

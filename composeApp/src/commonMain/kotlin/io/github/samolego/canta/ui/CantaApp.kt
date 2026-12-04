@@ -879,7 +879,7 @@ private fun CantaNavigation(
                                     // 被点名和群里闲聊不是一回事：标题直接写「某某 @了你」，
                                     // 正文仍是那条消息的摘要。判断在后端（last_mentions_me），
                                     // 客户端只管照说的写。
-                                    title = if (conversation.lastMentionsMe) txtMentioned.replace("%1$s", who) else who,
+                                    title = if (conversation.lastMentionsMe) txtMentioned.replace("%1\$s", who) else who,
                                     body = noticeBody(conversation.lastBody, txtNewMessage, txtPreviewCard, txtPreviewImage),
                                     unread = conversation.unread,
                                 )
@@ -1252,7 +1252,7 @@ private fun CantaNavigation(
         val planId = sharedPlan ?: return@LaunchedEffect
         if (currentRoute != Screen.Main.route) return@LaunchedEffect
         sharedPlan = null
-        platform.showMessage(txtShareOpening.replace("%1$d", planId.toString()))
+        platform.showMessage(txtShareOpening.replace("%1\$d", planId.toString()))
         navController.navigate(Screen.PlanDetail.routeFor(planId))
     }
 
@@ -3262,7 +3262,7 @@ private fun PlanDetailRoute(
             // 不拼网页地址：方案没有可公开的静态页面，分享码才是接收方在应用里能打开的那一份。
             val code = ShareCode.of(plan.id)
             platform.copyToClipboard(ShareCode.message(plan.id, plan.title, plan.deviceLabel))
-            platform.showMessage(txtShareCopied.replace("%1$s", code))
+            platform.showMessage(txtShareCopied.replace("%1\$s", code))
         },
         onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
         // "Use this plan": select its packages on the app list and go there, so the uninstall action
@@ -3283,7 +3283,7 @@ private fun PlanDetailRoute(
             appListViewModel.selectedApps.clear()
             appListViewModel.selectedApps.addAll(usable)
             navController.navigate(Screen.Main.route) { launchSingleTop = true }
-            if (skipped > 0) platform.showMessage(txtSkipped.replace("%1$d", skipped.toString()))
+            if (skipped > 0) platform.showMessage(txtSkipped.replace("%1\$d", skipped.toString()))
         },
         // Sharing hands the plan to the clipboard as a code; the receiver's app reads it at launch
         // and opens this same page. The device line rides along so the message says which phone the
@@ -3291,7 +3291,7 @@ private fun PlanDetailRoute(
         onShare = { plan ->
             val code = ShareCode.of(plan.id)
             platform.copyToClipboard(ShareCode.message(plan.id, plan.title, plan.deviceLabel))
-            platform.showMessage(txtShareCopied.replace("%1$s", code))
+            platform.showMessage(txtShareCopied.replace("%1\$s", code))
         },
         anchorCommentId = anchorCommentId,
         // The page knows whose plan it is; handing that back keeps this call from guessing that the

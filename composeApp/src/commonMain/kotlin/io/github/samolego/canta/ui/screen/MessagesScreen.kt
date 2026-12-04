@@ -1923,7 +1923,7 @@ private fun searchFailureLine(
     noNewText: String,
 ): String = when {
     network -> networkText
-    error != null -> rejectedFormat.replace("%1$s", error)
+    error != null -> rejectedFormat.replace("%1\$s", error)
     else -> noNewText
 }
 

@@ -2105,7 +2105,7 @@ fun ChatScreen(
     val receiptText = when {
         lastMine == null || presence == null || readBy <= 0 -> null
         officialGroup -> null
-        grouped -> readByText.replace("%1$d", readBy.toString())
+        grouped -> readByText.replace("%1\$d", readBy.toString())
         else -> readText
     }
     // 顶栏那一行：「别人正在输入」优先；没人打字但自己刚叫了 AI，就写 AI 在思考。
@@ -2202,7 +2202,7 @@ fun ChatScreen(
                             if (ordered.isEmpty()) {
                                 noMatchText
                             } else {
-                                matchCountText.replace("%1$d", ordered.size.toString())
+                                matchCountText.replace("%1\$d", ordered.size.toString())
                             },
                         )
             }
@@ -2804,7 +2804,7 @@ fun ChatScreen(
                             moderatorTarget = null
                             scope.launch {
                                 actionHint = if (repository.kickMember(owner, conversationId, target)) {
-                                    hintRemovedMember.replace("%1$s", label)
+                                    hintRemovedMember.replace("%1\$s", label)
                                 } else {
                                     hintRemoveFailed
                                 }
@@ -2822,7 +2822,7 @@ fun ChatScreen(
                         .clickable {
                             moderatorTarget = null
                             onBlockMember(target)
-                            actionHint = hintBlockedUser.replace("%1$s", label)
+                            actionHint = hintBlockedUser.replace("%1\$s", label)
                         }
                         .padding(vertical = 10.dp),
                 )

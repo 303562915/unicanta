@@ -276,7 +276,7 @@ internal fun StoreScreen(
         if (result != null) {
             checkedIn = true
             if (result.awarded > 0) {
-                platform.showMessage(txtDailyLogin.replace("%1$d", result.awarded.toString()))
+                platform.showMessage(txtDailyLogin.replace("%1\$d", result.awarded.toString()))
                 reloadKey++
             }
         }
@@ -325,10 +325,10 @@ internal fun StoreScreen(
                 val result = repo.checkIn(who)
                 busyKey = null
                 if (result == null) {
-                    platform.showMessage(txtCheckinFailed.replace("%1$s", repo.lastError ?: txtCheckNetwork))
+                    platform.showMessage(txtCheckinFailed.replace("%1\$s", repo.lastError ?: txtCheckNetwork))
                 } else {
                     checkedIn = true
-                    if (result.awarded > 0) platform.showMessage(txtCheckinAwarded.replace("%1$d", result.awarded.toString()))
+                    if (result.awarded > 0) platform.showMessage(txtCheckinAwarded.replace("%1\$d", result.awarded.toString()))
                     reloadKey++
                 }
             }
@@ -346,7 +346,7 @@ internal fun StoreScreen(
             val result = repo.redeemPointOffer(offer.id, who)
             busyKey = null
             if (result == null) {
-                platform.showMessage(txtRedeemFailed.replace("%1$s", repo.lastError ?: txtCheckNetworkRetry))
+                platform.showMessage(txtRedeemFailed.replace("%1\$s", repo.lastError ?: txtCheckNetworkRetry))
             } else if (result.ok) {
                 redeemed = result
                 reloadKey++

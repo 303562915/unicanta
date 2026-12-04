@@ -200,7 +200,7 @@ internal fun AirportCrowdTab(
             val fresh = repo.pledgeCrowdAirport(entry.id, who)
             pledgingId = 0L
             if (fresh == null) {
-                platform.showMessage(txtPledgeFailed.replace("%1$s", repo.lastError ?: txtCheckNetwork))
+                platform.showMessage(txtPledgeFailed.replace("%1\$s", repo.lastError ?: txtCheckNetwork))
             } else {
                 // 认筹即入群：后端把他拉进去了，这里顺手把详情里的群号也更新上。
                 val updated = entry.copy(
@@ -216,10 +216,10 @@ internal fun AirportCrowdTab(
                 // 不用再回来点一次「进群」。
                 val joinedGroupId = fresh.groupId ?: entry.groupId
                 if (joinedGroupId != null) {
-                    platform.showMessage(txtJoinedGroup.replace("%1$s", entry.name))
+                    platform.showMessage(txtJoinedGroup.replace("%1\$s", entry.name))
                     onOpenGroup(joinedGroupId)
                 } else {
-                    platform.showMessage(txtJoined.replace("%1$s", entry.name))
+                    platform.showMessage(txtJoined.replace("%1\$s", entry.name))
                 }
                 reloadKey++
             }

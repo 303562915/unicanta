@@ -214,7 +214,7 @@ fun DescriptionFixScreen(
                         null
                     }
                     repository == null -> txtOfflineSend
-                    else -> txtSendFailed.replace("%1$s", repository?.lastError ?: txtCheckNetwork)
+                    else -> txtSendFailed.replace("%1\$s", repository?.lastError ?: txtCheckNetwork)
                 }
                 sending = false
                 if (id != null) reloads++
@@ -228,7 +228,7 @@ fun DescriptionFixScreen(
                 votingId = fix.id
                 val fresh = repository?.voteDescriptionFix(fix.id, authorId.ifEmpty { author }, agree)
                 notice = if (fresh == null) {
-                    txtVoteFailed.replace("%1$s", repository?.lastError ?: txtCheckNetwork)
+                    txtVoteFailed.replace("%1\$s", repository?.lastError ?: txtCheckNetwork)
                 } else {
                     null
                 }

@@ -384,7 +384,7 @@ private fun GroupRow(group: Conversation, onOpen: () -> Unit) {
  */
 private fun groupDigest(group: Conversation): String {
     val body = group.lastBody.ifBlank { txtNoMessage }
-    return if (group.unread > 0) txtUnread.replace("%1$d", group.unread.toString()).replace("%2$s", body) else body
+    return if (group.unread > 0) txtUnread.replace("%1\$d", group.unread.toString()).replace("%2\$s", body) else body
 }
 
 /** 群头像：群名首字画圆，和消息页的头像同一个尺寸与同一个底色。没有名字就画一个问号。 */

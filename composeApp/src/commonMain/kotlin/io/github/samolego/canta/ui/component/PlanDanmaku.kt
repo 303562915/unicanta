@@ -230,7 +230,9 @@ fun PlanDanmaku(
     val fontSize = style.fontSizeSp.sp
     val laneHeight = (style.fontSizeSp * DANMAKU_LANE_HEIGHT_FACTOR).dp
     // 点赞最多的那几条后面挂赞数：挂完的字才是要量的那个宽度，否则它们会提前消失。
-    val labels = remember(shown) { shown.map { it.label } }
+    // 格式串在这里取：`stringResource` 只能在 @Composable 里调，`label()` 是个普通函数。
+    val likesFormat = stringResource(Res.string.dm_likes)
+    val labels = remember(shown, likesFormat) { shown.map { it.label(likesFormat) } }
     // 量宽度用的是"表情换成一个字"的纯文字版：真正的段落里表情是 inline 图片，[Text] 之外的
     // 量器看不到它，会让带表情的那条行程短一截——走到左边还剩半个表情就从头开始了。
     val measured = remember(labels) { labels.map { measureTextOf(it) } }
@@ -334,8 +336,12 @@ fun PlanDanmaku(
 }
 
 /** 飘出去的那一行字：点赞最多的那条后面带上赞数，其余的只有正文。 */
-private fun DanmakuLine.label(likesFormat: String): String
-    get() = if (top && likes > 0) likesFormat.replace("%1$s", text).replace("%2$d", likes.toString()) else text
+private fun DanmakuLine.label(likesFormat: String): String =
+    if (top && likes > 0) {
+        likesFormat.replace("%1\$s", text).replace("%2\$d", likes.toString())
+    } else {
+        text
+    }
 
 /**
  * 用来量宽度的那一版文字：表情 token 换成一个全角圈。

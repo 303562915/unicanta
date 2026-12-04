@@ -184,7 +184,7 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
             val fresh = repo.voteAirport(entry.id, who, agree)
             votingId = 0L
             if (fresh == null) {
-                platform.showMessage(txtLikeFailed.replace("%1$s", repo.lastError ?: txtCheckNetwork))
+                platform.showMessage(txtLikeFailed.replace("%1\$s", repo.lastError ?: txtCheckNetwork))
             } else {
                 val updated = entry.copy(
                     agrees = fresh.agrees,

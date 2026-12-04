@@ -48,6 +48,16 @@ import io.github.samolego.canta.generated.resources.pc_reading
 import io.github.samolego.canta.generated.resources.pc_send_failed
 import io.github.samolego.canta.generated.resources.pc_stale
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.pc_chat
+import io.github.samolego.canta.generated.resources.pc_failed
+import io.github.samolego.canta.generated.resources.pc_group
+import io.github.samolego.canta.generated.resources.pc_no_answer
+import io.github.samolego.canta.generated.resources.pc_none
+import io.github.samolego.canta.generated.resources.pc_offline
+import io.github.samolego.canta.generated.resources.pc_reading
+import io.github.samolego.canta.generated.resources.pc_send_failed
+import io.github.samolego.canta.generated.resources.pc_stale
+import io.github.samolego.canta.generated.resources.Res
 
 /**
  * 这扇窗上一次列出来的那份会话，进程级存着（见 [ScreenCache]）。

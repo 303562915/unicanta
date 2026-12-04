@@ -312,7 +312,7 @@ fun AirportDetailScreen(
                     val fresh = repo.voteAirport(current.id, who, agree)
                     busy = false
                     if (fresh == null) {
-                        platform.showMessage(txtVoteFailed.replace("%1$s", repo.lastError ?: txtCheckNetwork))
+                        platform.showMessage(txtVoteFailed.replace("%1\$s", repo.lastError ?: txtCheckNetwork))
                     } else {
                         val updated = current.copy(
                             agrees = fresh.agrees,
@@ -340,7 +340,7 @@ fun AirportDetailScreen(
                     val fresh = repo.rateAirport(current.id, who, stars)
                     busy = false
                     if (fresh == null) {
-                        platform.showMessage(txtRatingFailed.replace("%1$s", repo.lastError ?: txtCheckNetwork))
+                        platform.showMessage(txtRatingFailed.replace("%1\$s", repo.lastError ?: txtCheckNetwork))
                     } else {
                         val updated = current.copy(
                             stars = fresh.stars,
@@ -371,7 +371,7 @@ fun AirportDetailScreen(
             val fresh = repo.airportSubscription(current.id, who)
             busy = false
             when {
-                fresh == null -> platform.showMessage(txtLinkFailed.replace("%1$s", repo.lastError ?: txtCheckNetworkShort))
+                fresh == null -> platform.showMessage(txtLinkFailed.replace("%1\$s", repo.lastError ?: txtCheckNetworkShort))
                 fresh.unlocked && fresh.subscribeUrl.isNotBlank() -> {
                     subscribeUrl = fresh.subscribeUrl
                     // 记进列表那一份：返回列表时卡片直接写「复制订阅」，不用再取一趟。
@@ -416,7 +416,7 @@ fun AirportDetailScreen(
             sending = false
             submitFailed = id == null
             sendError = if (id == null) {
-                repo.lastError?.let { txtSendFailed.replace("%1$s", it) } ?: txtSendFailedHint
+                repo.lastError?.let { txtSendFailed.replace("%1\$s", it) } ?: txtSendFailedHint
             } else {
                 null
             }

@@ -472,8 +472,8 @@ fun UserProfileScreen(
             }
         }
         problem = when {
-            social.lastError != null -> txtSocialIncomplete.replace("%1$s", social.lastError ?: "")
-            repository.lastError != null -> txtWorksFailed.replace("%1$s", repository.lastError ?: "")
+            social.lastError != null -> txtSocialIncomplete.replace("%1\$s", social.lastError ?: "")
+            repository.lastError != null -> txtWorksFailed.replace("%1\$s", repository.lastError ?: "")
             // 网络那一侧没有 error 文案，只有这一位布尔值说得清是不是请求没出去。
             social.lastFailureWasNetwork -> txtOffline
             else -> null
@@ -1487,7 +1487,7 @@ private fun profileCommentsProblem(
     backendFormat: String,
 ): String? = when {
     repository.lastFailureWasNetwork -> networkText
-    !repository.lastError.isNullOrBlank() -> backendFormat.replace("%1$s", repository.lastError ?: "")
+    !repository.lastError.isNullOrBlank() -> backendFormat.replace("%1\$s", repository.lastError ?: "")
     else -> null
 }
 

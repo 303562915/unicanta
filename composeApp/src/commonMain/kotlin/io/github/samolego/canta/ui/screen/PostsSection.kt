@@ -1822,12 +1822,12 @@ internal fun PostsScreen(
         val tag = raw.trim()
         if (tag.isEmpty()) return@addTag
         if (tag.length > TAG_LIMIT) {
-            platform.showMessage(txtTagTooLong.replace("%1$d", TAG_LIMIT.toString()))
+            platform.showMessage(txtTagTooLong.replace("%1\$d", TAG_LIMIT.toString()))
             return@addTag
         }
         if (tags.contains(tag)) return@addTag
         if (tags.size >= TAG_MAX) {
-            platform.showMessage(txtTagTooMany.replace("%1$d", TAG_MAX.toString()))
+            platform.showMessage(txtTagTooMany.replace("%1\$d", TAG_MAX.toString()))
             return@addTag
         }
         tags = tags + tag
@@ -2120,7 +2120,7 @@ internal fun PostsScreen(
             val fresh = current.list(posts.size, POSTS_PAGE)
             loadingMore = false
             when {
-                fresh == null -> platform.showMessage(txtLoadMoreFailed.replace("%1$s", current.reason ?: txtCheckNetwork))
+                fresh == null -> platform.showMessage(txtLoadMoreFailed.replace("%1\$s", current.reason ?: txtCheckNetwork))
                 fresh.isEmpty() -> {
                     hasMore = false
                     platform.showMessage(txtReachedEnd)
@@ -2138,7 +2138,7 @@ internal fun PostsScreen(
             val fresh = current.like(post.id, !post.mineLike)
             busyKey = null
             if (fresh == null) {
-                platform.showMessage(txtActionFailed.replace("%1$s", current.reason ?: txtCheckNetwork))
+                platform.showMessage(txtActionFailed.replace("%1\$s", current.reason ?: txtCheckNetwork))
             } else {
                 reloadKey++
             }
@@ -2199,7 +2199,7 @@ internal fun PostsScreen(
             val count = current.comment(openId, text, author, replyToId = quoteId)
             busyKey = null
             if (count == null) {
-                platform.showMessage(txtReplyFailed.replace("%1$s", current.reason ?: txtCheckNetwork))
+                platform.showMessage(txtReplyFailed.replace("%1\$s", current.reason ?: txtCheckNetwork))
             } else {
                 reply = ""
                 // 发完就清：留着的话下一条回帖会莫名其妙地又挂到上一次引用的那一楼上。
@@ -2225,7 +2225,7 @@ internal fun PostsScreen(
                 reloadKey++
                 platform.showMessage(txtDeleted)
             } else {
-                platform.showMessage(txtDeleteFailed.replace("%1$s", current.reason ?: txtOnlyAuthorDelete))
+                platform.showMessage(txtDeleteFailed.replace("%1\$s", current.reason ?: txtOnlyAuthorDelete))
             }
         }
     }
@@ -2242,7 +2242,7 @@ internal fun PostsScreen(
                 reloadKey++
                 platform.showMessage(txtReplyDeleted)
             } else {
-                platform.showMessage(txtDeleteFailed.replace("%1$s", current.reason ?: txtOnlyAuthorDelete))
+                platform.showMessage(txtDeleteFailed.replace("%1\$s", current.reason ?: txtOnlyAuthorDelete))
             }
         }
     }
@@ -2341,8 +2341,8 @@ internal fun PostsScreen(
         val head = if (snippet.isEmpty()) {
             ""
         } else {
-            txtQuoteHead.replace("%1$s", comment.author.ifBlank { stringResource(Res.string.posts_anon) })
-                .replace("%2$s", snippet) + "\n"
+            txtQuoteHead.replace("%1\$s", comment.author.ifBlank { stringResource(Res.string.posts_anon) })
+                .replace("%2\$s", snippet) + "\n"
         }
         reply = (head + reply).take(POST_BODY_LIMIT)
         replyTo = comment
@@ -3955,7 +3955,7 @@ private fun copyablePost(post: CommunityPost, labels: PostsClipLabels): String =
         post.tags.forEach { tag -> append("#$tag ") }
     }
     appendLine()
-    append(labels.counts.replace("%1$d", post.comments.toString()).replace("%2$d", post.likes.toString()))
+    append(labels.counts.replace("%1\$d", post.comments.toString()).replace("%2\$d", post.likes.toString()))
 }
 
 /**
@@ -4025,7 +4025,7 @@ private fun reportableFloor(
     append(labels.reasonLabel)
     appendLine(reason)
     // 编号给人对账用：帖名可能被别人改过、楼层号会随删帖变，这两个数不会。
-    append(labels.ids.replace("%1$d", post.id.toString()).replace("%2$d", comment.id.toString()))
+    append(labels.ids.replace("%1\$d", post.id.toString()).replace("%2\$d", comment.id.toString()))
 }
 
 /**
@@ -10045,9 +10045,9 @@ private fun PostEditorPane(
                         if (tag.isEmpty()) return@forEach
                         when {
                             // 单个标签太长：不收，但把话说到位（不然看起来像吞字）。
-                            tag.length > TAG_LIMIT -> pendingTagError = txtTagTooLong.replace("%1$d", TAG_LIMIT.toString())
+                            tag.length > TAG_LIMIT -> pendingTagError = txtTagTooLong.replace("%1\$d", TAG_LIMIT.toString())
                             next.contains(tag) -> Unit
-                            next.size >= TAG_MAX -> pendingTagError = txtTagTooMany.replace("%1$d", TAG_MAX.toString())
+                            next.size >= TAG_MAX -> pendingTagError = txtTagTooMany.replace("%1\$d", TAG_MAX.toString())
                             else -> next = next + tag
                         }
                     }

@@ -55,6 +55,16 @@ import io.github.samolego.canta.generated.resources.up_unverified
 import io.github.samolego.canta.generated.resources.up_verified
 import io.github.samolego.canta.generated.resources.up_votes
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.up_comments
+import io.github.samolego.canta.generated.resources.up_meta
+import io.github.samolego.canta.generated.resources.up_model_unknown
+import io.github.samolego.canta.generated.resources.up_none
+import io.github.samolego.canta.generated.resources.up_plans
+import io.github.samolego.canta.generated.resources.up_title
+import io.github.samolego.canta.generated.resources.up_unverified
+import io.github.samolego.canta.generated.resources.up_verified
+import io.github.samolego.canta.generated.resources.up_votes
 
 /**
  * 这一页的一屏快照：只有那份方案名单。

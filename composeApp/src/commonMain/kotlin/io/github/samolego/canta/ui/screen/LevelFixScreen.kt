@@ -119,6 +119,58 @@ import io.github.samolego.canta.generated.resources.lf_vote_saved
 import io.github.samolego.canta.generated.resources.lf_votes_n
 import io.github.samolego.canta.generated.resources.lf_votes_suffix
 import io.github.samolego.canta.generated.resources.lf_yes
+import io.github.samolego.canta.generated.resources.lf_anon
+import io.github.samolego.canta.generated.resources.lf_crime
+import io.github.samolego.canta.generated.resources.lf_dim_impact
+import io.github.samolego.canta.generated.resources.lf_dim_level
+import io.github.samolego.canta.generated.resources.lf_dim_system
+import io.github.samolego.canta.generated.resources.lf_entry_label
+import io.github.samolego.canta.generated.resources.lf_history
+import io.github.samolego.canta.generated.resources.lf_history_empty
+import io.github.samolego.canta.generated.resources.lf_listed_as
+import io.github.samolego.canta.generated.resources.lf_load_failed
+import io.github.samolego.canta.generated.resources.lf_my_pick
+import io.github.samolego.canta.generated.resources.lf_no
+import io.github.samolego.canta.generated.resources.lf_no_identity
+import io.github.samolego.canta.generated.resources.lf_no_one
+import io.github.samolego.canta.generated.resources.lf_not_in_list
+import io.github.samolego.canta.generated.resources.lf_not_recorded
+import io.github.samolego.canta.generated.resources.lf_opt_advanced
+import io.github.samolego.canta.generated.resources.lf_opt_bootloop
+import io.github.samolego.canta.generated.resources.lf_opt_breaks
+import io.github.samolego.canta.generated.resources.lf_opt_expert
+import io.github.samolego.canta.generated.resources.lf_opt_no
+import io.github.samolego.canta.generated.resources.lf_opt_recommended
+import io.github.samolego.canta.generated.resources.lf_opt_unknown
+import io.github.samolego.canta.generated.resources.lf_opt_unsafe
+import io.github.samolego.canta.generated.resources.lf_opt_yes
+import io.github.samolego.canta.generated.resources.lf_optional
+import io.github.samolego.canta.generated.resources.lf_pick_level_first
+import io.github.samolego.canta.generated.resources.lf_reason_empty
+import io.github.samolego.canta.generated.resources.lf_reason_failed
+import io.github.samolego.canta.generated.resources.lf_reason_label
+import io.github.samolego.canta.generated.resources.lf_reason_submitted
+import io.github.samolego.canta.generated.resources.lf_recording
+import io.github.samolego.canta.generated.resources.lf_refresh
+import io.github.samolego.canta.generated.resources.lf_refresh_failed
+import io.github.samolego.canta.generated.resources.lf_rule
+import io.github.samolego.canta.generated.resources.lf_stamp
+import io.github.samolego.canta.generated.resources.lf_stamp_already
+import io.github.samolego.canta.generated.resources.lf_stamp_rule
+import io.github.samolego.canta.generated.resources.lf_stamp_saved
+import io.github.samolego.canta.generated.resources.lf_stamped
+import io.github.samolego.canta.generated.resources.lf_submit_reason
+import io.github.samolego.canta.generated.resources.lf_title
+import io.github.samolego.canta.generated.resources.lf_unknown
+import io.github.samolego.canta.generated.resources.lf_unknown_no_reason
+import io.github.samolego.canta.generated.resources.lf_unknown_saved
+import io.github.samolego.canta.generated.resources.lf_vote
+import io.github.samolego.canta.generated.resources.lf_vote_passed
+import io.github.samolego.canta.generated.resources.lf_vote_saved
+import io.github.samolego.canta.generated.resources.lf_votes_n
+import io.github.samolego.canta.generated.resources.lf_votes_suffix
+import io.github.samolego.canta.generated.resources.lf_yes
+import io.github.samolego.canta.generated.resources.Res
 
 
 /**
@@ -252,7 +304,7 @@ fun LevelFixScreen(
                 }
                 // 原因原样显示：网络没通 / 后端拒绝的原话 / 选项不合法，必须是不同的字。
                 is LevelFixResult.Failed -> {
-                        notice = txtNotRecorded.replace("%1$s", result.reason)
+                        notice = txtNotRecorded.replace("%1\$s", result.reason)
                         noticeError = true
                     }
             }
@@ -282,13 +334,13 @@ fun LevelFixScreen(
                 is LevelFixResult.Ok -> {
                     stamps = result.value
                     notice = if (result.value.applied == title) {
-                        txtStampAlready.replace("%1$s", title)
+                        txtStampAlready.replace("%1\$s", title)
                     } else {
-                        txtStampSaved.replace("%1$s", title).replace("%2$d", result.value.needed.toString())
+                        txtStampSaved.replace("%1\$s", title).replace("%2\$d", result.value.needed.toString())
                     }
                 }
                 is LevelFixResult.Failed -> {
-                        notice = txtNotRecorded.replace("%1$s", result.reason)
+                        notice = txtNotRecorded.replace("%1\$s", result.reason)
                         noticeError = true
                     }
             }
@@ -343,7 +395,7 @@ fun LevelFixScreen(
                     reloads++
                 }
                 is LevelFixResult.Failed -> {
-                        notice = txtReasonFailed.replace("%1$s", result.reason)
+                        notice = txtReasonFailed.replace("%1\$s", result.reason)
                         noticeError = true
                     }
             }

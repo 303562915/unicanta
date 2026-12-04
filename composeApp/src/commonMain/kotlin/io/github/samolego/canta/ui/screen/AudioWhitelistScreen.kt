@@ -590,7 +590,7 @@ private fun ExplainCard() {
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                stringResource(Res.string.aw_engine_note)
+                stringResource(Res.string.aw_engine_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),

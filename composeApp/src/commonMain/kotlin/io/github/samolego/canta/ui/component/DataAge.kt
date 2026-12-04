@@ -1,5 +1,6 @@
 package io.github.samolego.canta.ui.component
 
+import androidx.compose.runtime.Composable
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.da_just_now

@@ -263,7 +263,7 @@ fun MainScreen(
                             reverseScope.launch {
                                 val done = appListViewModel.reinstallPackages(batch.packages)
                                 if (done > 0) {
-                                    platform.showMessage(txtRestoredBatch.replace("%1$d", done.toString()))
+                                    platform.showMessage(txtRestoredBatch.replace("%1\$d", done.toString()))
                                 }
                             }
                         },
