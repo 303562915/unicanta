@@ -126,11 +126,11 @@ fun FrozenPoolScreen(
         val google = appListViewModel.apps
             .filter { !it.isUninstalled && it.packageName in googlePackages }
             .map { it.packageName }
-        if (google.isEmpty()) {
-            platform.showMessage(getString(Res.string.frozen_pool_empty))
-            return
-        }
         scope.launch {
+            if (google.isEmpty()) {
+                platform.showMessage(getString(Res.string.frozen_pool_empty))
+                return@launch
+            }
             val done = appListViewModel.applySuspended(google, suspended = true)
             if (done > 0) platform.showMessage(getString(Res.string.frozen_pool_frozen, done))
         }
