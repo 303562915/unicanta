@@ -46,6 +46,68 @@ import io.github.samolego.canta.util.PackageTelemetry
 import io.github.samolego.canta.util.TweakReport
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.aw_active
+import io.github.samolego.canta.generated.resources.aw_already_off
+import io.github.samolego.canta.generated.resources.aw_busy
+import io.github.samolego.canta.generated.resources.aw_bypass
+import io.github.samolego.canta.generated.resources.aw_bypassed
+import io.github.samolego.canta.generated.resources.aw_copy
+import io.github.samolego.canta.generated.resources.aw_diagnostics
+import io.github.samolego.canta.generated.resources.aw_disable_help
+import io.github.samolego.canta.generated.resources.aw_disable_lowpower
+import io.github.samolego.canta.generated.resources.aw_done_no_output
+import io.github.samolego.canta.generated.resources.aw_effects_note
+import io.github.samolego.canta.generated.resources.aw_engine_note
+import io.github.samolego.canta.generated.resources.aw_entries_header
+import io.github.samolego.canta.generated.resources.aw_fail_broken
+import io.github.samolego.canta.generated.resources.aw_fail_nopriv
+import io.github.samolego.canta.generated.resources.aw_fail_timeout
+import io.github.samolego.canta.generated.resources.aw_fail_unsupported
+import io.github.samolego.canta.generated.resources.aw_failed_no_output
+import io.github.samolego.canta.generated.resources.aw_filter_hint
+import io.github.samolego.canta.generated.resources.aw_installed_state
+import io.github.samolego.canta.generated.resources.aw_k90_note
+import io.github.samolego.canta.generated.resources.aw_level_value
+import io.github.samolego.canta.generated.resources.aw_log
+import io.github.samolego.canta.generated.resources.aw_lowpower_note
+import io.github.samolego.canta.generated.resources.aw_no_file
+import io.github.samolego.canta.generated.resources.aw_no_file_short
+import io.github.samolego.canta.generated.resources.aw_no_match
+import io.github.samolego.canta.generated.resources.aw_no_scene
+import io.github.samolego.canta.generated.resources.aw_no_trackefx
+import io.github.samolego.canta.generated.resources.aw_none_note
+import io.github.samolego.canta.generated.resources.aw_not_installed_state
+import io.github.samolego.canta.generated.resources.aw_not_set
+import io.github.samolego.canta.generated.resources.aw_parse_failed
+import io.github.samolego.canta.generated.resources.aw_read_empty
+import io.github.samolego.canta.generated.resources.aw_reading
+import io.github.samolego.canta.generated.resources.aw_refresh
+import io.github.samolego.canta.generated.resources.aw_restore
+import io.github.samolego.canta.generated.resources.aw_restore_factory
+import io.github.samolego.canta.generated.resources.aw_root_needed
+import io.github.samolego.canta.generated.resources.aw_scene_k100
+import io.github.samolego.canta.generated.resources.aw_scene_k90
+import io.github.samolego.canta.generated.resources.aw_send_dev
+import io.github.samolego.canta.generated.resources.aw_state_unknown
+import io.github.samolego.canta.generated.resources.aw_stuck
+import io.github.samolego.canta.generated.resources.aw_switch_useless
+import io.github.samolego.canta.generated.resources.aw_title
+import io.github.samolego.canta.generated.resources.aw_unlock_effects
+import io.github.samolego.canta.generated.resources.aw_config_file
+import io.github.samolego.canta.generated.resources.aw_effects_header
+import io.github.samolego.canta.generated.resources.aw_effects_title
+import io.github.samolego.canta.generated.resources.aw_list_file
+import io.github.samolego.canta.generated.resources.aw_list_is_suppressed
+import io.github.samolego.canta.generated.resources.aw_lowpower_header
+import io.github.samolego.canta.generated.resources.aw_lowpower_title
+import io.github.samolego.canta.generated.resources.aw_manual
+import io.github.samolego.canta.generated.resources.aw_more_n
+import io.github.samolego.canta.generated.resources.aw_no_path
+import io.github.samolego.canta.generated.resources.aw_template_note
+import io.github.samolego.canta.generated.resources.aw_unlock_help
+import io.github.samolego.canta.generated.resources.aw_unlock_help2
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 音频白名单：一页看完「谁被压、开关是谁」，并且能当场开合。
@@ -86,6 +148,20 @@ fun AudioWhitelistScreen(
     /** 「本机没有名单文件」这一页已经报过一次了；同一次进入不重复写。 */
     var reportedUnsupported by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // 这里几个标签既当状态文字又当按钮文字，回调里读不了 stringResource，先取好。
+    val txtRunBypass = stringResource(Res.string.aw_bypass)
+    val txtRunRestore = stringResource(Res.string.aw_restore)
+    val txtRunDisableLowPower = stringResource(Res.string.aw_disable_lowpower)
+    val txtRunRestoreFactory = stringResource(Res.string.aw_restore_factory)
+    val txtRunUnlockEffects = stringResource(Res.string.aw_unlock_effects)
+    val txtReadEmpty = stringResource(Res.string.aw_read_empty)
+    val txtFailUnsupported = stringResource(Res.string.aw_fail_unsupported)
+    val txtFailNoPrivilege = stringResource(Res.string.aw_fail_nopriv)
+    val txtFailTimeout = stringResource(Res.string.aw_fail_timeout)
+    val txtFailBroken = stringResource(Res.string.aw_fail_broken)
+    val txtDoneNoOutput = stringResource(Res.string.aw_done_no_output)
+    val txtFailedNoOutput = stringResource(Res.string.aw_failed_no_output)
+
     val clipboard = LocalClipboardManager.current
 
     /**
@@ -120,7 +196,7 @@ fun AudioWhitelistScreen(
                     tweak = AudioWhitelist.TWEAK_ID,
                     stage = stage,
                     outcome = outcome,
-                    code = codeOf(result, failure),
+                    code = codeOf(result, failure, txtFailUnsupported, txtFailNoPrivilege, txtFailTimeout, txtFailBroken),
                     level = snapshot?.level.orEmpty(),
                     configPath = snapshot?.configPath.orEmpty(),
                     entries = snapshot?.entries?.size ?: 0,
@@ -145,7 +221,7 @@ fun AudioWhitelistScreen(
                 failure = failureText(run.failure)
                 state = null
             }
-            !run.ok -> failure = run.output.ifBlank { "读取失败，没有任何输出" }
+            !run.ok -> failure = run.output.ifBlank { txtReadEmpty }
             else -> {
                 val parsed = AudioWhitelist.parse(run.output)
                 state = parsed
@@ -171,18 +247,18 @@ fun AudioWhitelistScreen(
     }
 
     /** Runs one of the two scripts, keeps what it printed, then re-reads the state. */
-    fun run(label: String, script: String?) {
+    fun run(label: String, script: String?, restore: Boolean = false) {
         if (script.isNullOrBlank()) return
         scope.launch {
             busy = label
             val result = handler.runTweakCommand(script)
-            log = result.output.ifBlank { if (result.ok) "完成，没有输出" else "执行失败，没有输出" }
+            log = result.output.ifBlank { if (result.ok) txtDoneNoOutput else txtFailedNoOutput }
             busy = null
             refresh()
             // 报的是**操作之后**的状态：解除是否真的把开关写成了 -1。
             // 「恢复清单」也是恢复，所以按前缀判，不按完全相等。
             report(
-                stage = if (label.startsWith("恢复")) TweakReport.STAGE_RESTORE else TweakReport.STAGE_RUN,
+                stage = if (restore) TweakReport.STAGE_RESTORE else TweakReport.STAGE_RUN,
                 result = result,
                 snapshot = state,
             )
@@ -211,9 +287,9 @@ fun AudioWhitelistScreen(
             ScreenTopBar(
                 onNavigateBack = onNavigateBack,
                 title = when (mode) {
-                    "scene" -> "K100 Pro Max 音量白名单"
-                    "lowpower" -> "K90 Pro Max 音量白名单"
-                    else -> "音频白名单"
+                    "scene" -> stringResource(Res.string.aw_scene_k100)
+                    "lowpower" -> stringResource(Res.string.aw_scene_k90)
+                    else -> stringResource(Res.string.aw_title)
                 },
             )
         },
@@ -235,8 +311,8 @@ fun AudioWhitelistScreen(
                     canBypass = bypass != null && current != null && current.bypassed != true &&
                         !current.hasLowPower,
                     canRestore = restore != null && current?.bypassed == true,
-                    onBypass = { run("解除", bypass) },
-                    onRestore = { run("恢复", restore) },
+                    onBypass = { run(txtRunBypass, bypass) },
+                    onRestore = { run(txtRunRestore, restore, restore = true) },
                     onRefresh = { scope.launch { refresh() } },
                     onCopyManual = {
                         clipboard.setText(
@@ -250,8 +326,7 @@ fun AudioWhitelistScreen(
                 if (sceneOnly && current?.hasLowPower == true) {
                     item(key = "scene-wrong-machine") {
                         Text(
-                            text = "这台是 K90 Pro Max：它没有场景开关，压外放的是低功耗清单。" +
-                                "返回工具页点「K90 Pro Max」走 root 改清单那条路。",
+                            text = stringResource(Res.string.aw_k90_note),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
@@ -274,8 +349,8 @@ fun AudioWhitelistScreen(
                             // `maybe`（装了 root 管理器但没授权）仍然放行——点了会弹授权框，那才是他要的下一步。
                             canDisable = lowPowerDisable != null && snapshot.canElevate,
                             canRestore = lowPowerRestore != null && snapshot.canElevate,
-                            onDisable = { run("解除音量衰减", lowPowerDisable) },
-                            onRestore = { run("恢复原厂", lowPowerRestore) },
+                            onDisable = { run(txtRunDisableLowPower, lowPowerDisable) },
+                            onRestore = { run(txtRunRestoreFactory, lowPowerRestore, restore = true) },
                         )
                     }
                 }
@@ -288,8 +363,8 @@ fun AudioWhitelistScreen(
                             busy = busy,
                             canUnlock = effectsUnlock != null && snapshot.canElevate,
                             canRestore = effectsRestore != null && snapshot.canElevate,
-                            onUnlock = { run("解除音效压制", effectsUnlock) },
-                            onRestore = { run("恢复原厂", effectsRestore) },
+                            onUnlock = { run(txtRunUnlockEffects, effectsUnlock) },
+                            onRestore = { run(txtRunRestoreFactory, effectsRestore, restore = true) },
                         )
                     }
                 }
@@ -297,8 +372,7 @@ fun AudioWhitelistScreen(
                 if (lowPowerOnly && current != null && !current.hasLowPower && !current.hasEffects) {
                     item(key = "lowpower-missing") {
                         Text(
-                            text = "这台机器没有低功耗外放清单（audio_lowpower_app_list.xml），也没有音效配置（audio_effects_config.json）。" +
-                                "如果你用的是 K100 Pro Max，请返回点「K100 Pro Max」。",
+                            text = stringResource(Res.string.aw_none_note),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
@@ -313,14 +387,14 @@ fun AudioWhitelistScreen(
                 item(key = "list-head") {
                     Column(modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp)) {
                         Text(
-                            text = "被点名处理的应用（${entries.size} 个，本机装了 $installedCount 个）",
+                            text = stringResource(Res.string.aw_entries_header, entries.size, installedCount),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
                         OutlinedTextField(
                             value = query,
                             onValueChange = { query = it },
-                            label = { Text("筛选应用名或包名") },
+                            label = { Text(stringResource(Res.string.aw_filter_hint)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         )
@@ -330,7 +404,7 @@ fun AudioWhitelistScreen(
                 if (shown.isEmpty()) {
                     item(key = "no-match") {
                         Text(
-                            text = "没有匹配的应用。名字不认识就填包名——不在名单里的应用，系统本来就不处理它。",
+                            text = stringResource(Res.string.aw_no_match),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
@@ -342,17 +416,9 @@ fun AudioWhitelistScreen(
                     Text(
                         text = if (current.hasLowPower) {
                             // 已经有低功耗清单的机器：不要再引导他去点上面那个开关，答案在下面那张卡里。
-                            "这台机器上没有 trackefx 名单，场景开关对它无效——真正压外放的是上面那份「低功耗应用清单」，" +
-                                "要动的是那一份。清单在 /odm 只读分区，改它需要 root；" +
-                                "如果这台机器没有 root，那条路走不通，诊断信息里的 lowpower 属性是找免 root 入口的唯一线索。"
+                            stringResource(Res.string.aw_no_trackefx)
                         } else {
-                            "这台机器上没找到名单文件：按名字（trackefx_config.xml）、按目录（odm / vendor / system_ext / product / my_product）、" +
-                                "按内容都翻过一遍，odm 的 audio 目录里到底有什么，下面那栏诊断信息里列着。" +
-                                "这套机制是澎湃OS 4（Android 17）才有的：那代机器上有个 persist.sys.scene.partition.level 属性，" +
-                                "写成 -1 引擎就跳过整份名单（K100 Pro Max 上验证过）。" +
-                                "澎湃OS 3（Android 16）的机器本来就没有这条属性——K90 Pro Max 就是这一类，属性写得进去，但引擎不读，也没有名单文件，" +
-                                "所以「解除」在这台机器上多半只是空转。仍可以点一次试：点完自己听一遍，低频回来了就是生效，没变化就点「恢复」写回原值。" +
-                                "把这段诊断发给开发者，能确认这台机器是「没有这套东西」还是「换了个名字」。"
+                            stringResource(Res.string.aw_no_file)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -400,18 +466,25 @@ private fun StatusCard(
     onCopyManual: () -> Unit,
 ) {
     val headline = when {
-        failure != null -> "读不到状态"
-        state == null -> if (loading) "读取中…" else "读不到状态"
+        failure != null -> stringResource(Res.string.aw_state_unknown)
+        state == null -> if (loading) {
+                stringResource(Res.string.aw_reading)
+            } else {
+                stringResource(Res.string.aw_state_unknown)
+            }
         // 有低功耗清单的机器必须排在最前面：这类机器的开关往往已经被点成 -1（`bypassed`），
         // 如果把 `!supported && bypassed` 放前面，就永远显示「多半没有效果」，看不到「要改的是下面那份」
         // —— 群里那位 K90pm 骂的「还是一样」就是这个分支顺序的锅。
-        !state.supported && state.hasLowPower -> "这台机器没有场景名单：要改的是下面那份「低功耗应用清单」"
+        !state.supported && state.hasLowPower -> stringResource(Res.string.aw_no_scene)
         // 没有名单文件时，属性值说明不了「效果如何」：名单可能由云控下发，本机没有文件不等于这道处理不存在。
-        !state.supported && state.bypassed -> "开关已经是 -1，但这台机器上没有名单文件：多半没有效果，自己听一遍"
-        !state.supported -> "这台机器上没有名单文件：解除多半是空转，可以点一次试，没变化就点「恢复」"
-        state.bypassed -> "已解除：名单里的应用也按原始信号输出"
-        state.active -> "按名单处理：名单里的应用被切低频、压低音量"
-        else -> "开关值：${state.level.ifEmpty { "未设置" }}（不是 1 也不是 -1）"
+        !state.supported && state.bypassed -> stringResource(Res.string.aw_already_off)
+        !state.supported -> stringResource(Res.string.aw_no_file_short)
+        state.bypassed -> stringResource(Res.string.aw_bypassed)
+        state.active -> stringResource(Res.string.aw_active)
+        else -> stringResource(
+                    Res.string.aw_level_value,
+                    state.level.ifEmpty { stringResource(Res.string.aw_not_set) },
+                )
     }
     val accent = when {
         failure != null -> MaterialTheme.colorScheme.error
@@ -433,7 +506,7 @@ private fun StatusCard(
                 color = accent,
             )
             Text(
-                text = "${AudioWhitelist.PROP} = ${state?.level?.ifEmpty { "未设置" } ?: "?"}",
+                text = "${AudioWhitelist.PROP} = ${state?.level?.ifEmpty { stringResource(Res.string.aw_not_set) } ?: "?"}",
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
@@ -445,7 +518,7 @@ private fun StatusCard(
             val restoreStuck = failure?.contains("RESTORE_DELETE_FAIL") == true
             if (failure != null) {
                 Text(
-                    text = if (restoreStuck) "这条属性在这台机器上删不掉，还留着：$failure" else failure,
+                    text = if (restoreStuck) stringResource(Res.string.aw_stuck, failure ?: "") else failure,
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
@@ -460,7 +533,7 @@ private fun StatusCard(
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                     Text(
-                        text = "正在$busy…（云控生效最多要等 12 秒）",
+                        text = stringResource(Res.string.aw_busy, busy ?: ""),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(start = 8.dp),
                     )
@@ -469,7 +542,7 @@ private fun StatusCard(
             // 有低功耗清单时把这个开关为什么点不亮说清楚，不然置灰本身又成了一个「用不了」。
             if (state?.hasLowPower == true && state.bypassed != true) {
                 Text(
-                    text = "这个「解除」对你这台机器无效（引擎不读这条属性），所以没点亮——要动的是下面那份低功耗清单。",
+                    text = stringResource(Res.string.aw_switch_useless),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
@@ -480,22 +553,22 @@ private fun StatusCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = 6.dp),
             ) {
-                TextButton(onClick = onBypass, enabled = canBypass && busy == null) { Text("解除") }
-                TextButton(onClick = onRestore, enabled = canRestore && busy == null) { Text("恢复") }
-                TextButton(onClick = onRefresh, enabled = busy == null) { Text("重新读取") }
+                TextButton(onClick = onBypass, enabled = canBypass && busy == null) { Text(stringResource(Res.string.aw_bypass)) }
+                TextButton(onClick = onRestore, enabled = canRestore && busy == null) { Text(stringResource(Res.string.aw_restore)) }
+                TextButton(onClick = onRefresh, enabled = busy == null) { Text(stringResource(Res.string.aw_refresh)) }
             }
             // 删不掉那条属性时，把最后一步交给用户自己跑：这一步要 root，而且得重启才可能回落。
             if (failure?.contains("RESTORE_DELETE_FAIL") == true) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                     Text(
-                        text = "手工最后一步（Termux，要 root）：su -c \"setprop ${AudioWhitelist.PROP} ''\" 然后 su -c reboot",
+                        text = stringResource(Res.string.aw_manual, AudioWhitelist.PROP),
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = onCopyManual) { Text("复制") }
+                    TextButton(onClick = onCopyManual) { Text(stringResource(Res.string.aw_copy)) }
                 }
             }
         }
@@ -512,16 +585,12 @@ private fun ExplainCard() {
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
-                text = "名单是「被压制」的应用，不是「受益」的应用",
+                text = stringResource(Res.string.aw_list_is_suppressed),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "澎湃OS / MIUI 的音频引擎按 /odm/etc/audio/trackefx_config.xml 处理这批应用：短视频、电商、" +
-                    "资讯类切掉 280 Hz 以下低频并压低 3.5 dB，导航类压低 4.5 dB。开关为 -1 时整张名单一起跳过。" +
-                    "所以没出现在下面的应用（爱奇艺、腾讯视频、优酷、喜马拉雅、网易云、酷狗、红果这些）本来就不处理，" +
-                    "解锁前后都是原始信号；把它们加进名单，得到的反而是被压。" +
-                    "真要按应用挑，只能 root 后改 /odm 里那个文件，系统升级会被覆盖。",
+                stringResource(Res.string.aw_engine_note)
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
@@ -554,12 +623,15 @@ private fun LowPowerCard(
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
-                text = "这台机器压外放的是「低功耗应用清单」，不是上面那个开关",
+                text = stringResource(Res.string.aw_lowpower_title),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "清单文件：" + state.lowPowerPath.ifEmpty { "（没找到具体路径）" },
+                text = stringResource(
+                    Res.string.aw_list_file,
+                    state.lowPowerPath.ifEmpty { stringResource(Res.string.aw_no_path) },
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
@@ -567,16 +639,18 @@ private fun LowPowerCard(
                 modifier = Modifier.padding(top = 6.dp),
             )
             Text(
-                text = "被点名的应用在播放时，系统会压低功率（声音小、低频少）。它和上面的场景开关是两条机制：" +
-                    "这台机器没有 trackefx 名单，写那个开关不会改变这份清单——所以上面「解除」点了不会有变化，" +
-                    "真正要动的是这一份。",
+                text = stringResource(Res.string.aw_lowpower_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
             if (state.lowPowerPackages.isNotEmpty()) {
                 Text(
-                    text = "清单里的应用（${state.lowPowerPackages.size} 个，本机装了 ${state.lowPowerInstalled} 个）",
+                    text = stringResource(
+                    Res.string.aw_lowpower_header,
+                    state.lowPowerPackages.size,
+                    state.lowPowerInstalled,
+                ),
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.onSurface,
                     modifier = Modifier.padding(top = 10.dp),
@@ -594,7 +668,7 @@ private fun LowPowerCard(
                         )
                         if (entry.installed) {
                             Text(
-                                text = "已装",
+                                text = stringResource(Res.string.aw_installed),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = scheme.primary,
                             )
@@ -603,7 +677,7 @@ private fun LowPowerCard(
                 }
                 if (state.lowPowerPackages.size > 20) {
                     Text(
-                        text = "…还有 ${state.lowPowerPackages.size - 20} 个",
+                        text = stringResource(Res.string.aw_more_n, state.lowPowerPackages.size - 20),
                         style = MaterialTheme.typography.labelSmall,
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
@@ -611,8 +685,7 @@ private fun LowPowerCard(
                 }
             } else {
                 Text(
-                    text = "找到了这份清单文件，但没能从里面解析出包名（格式可能是二进制，或者名字不在这里）。" +
-                        "把下面那栏诊断发给开发者，用 root 直接看这个文件更准。",
+                    text = stringResource(Res.string.aw_parse_failed),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
@@ -620,7 +693,7 @@ private fun LowPowerCard(
             }
             if (state.lowPowerPackages.isNotEmpty()) {
                 Text(
-                    text = "这台机型的压制表（数值来自 ROM 里那份清单的 template）：",
+                    text = stringResource(Res.string.aw_template_note),
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.onSurface,
                     modifier = Modifier.padding(top = 10.dp),
@@ -635,13 +708,9 @@ private fun LowPowerCard(
                 }
                 Text(
                     text = if (state.rootAccess == "no") {
-                        "所以外放小不是「坏了」，是系统把这几组的音量乘了上面那个系数。要解除需要 root：点下面的按钮，" +
-                            "Canta 会自动生成一个 KernelSU / Magisk 模块（bind mount 覆盖 /odm，不改原文件），重启后生效。" +
-                            "这台机器没有 root，所以按钮点不动。"
+                        stringResource(Res.string.aw_root_needed)
                     } else {
-                        "点「解除音量衰减」：脚本会把清单里所有 template 的 volume 和 power_save 都改成 1.0（保留包名、分组），" +
-                            "先试直写 /odm（当场生效）；被 AVB 挡住就自动生成 KernelSU / Magisk 模块（bind mount），重启后生效。" +
-                            "恢复 = 点「恢复原厂」移除模块。"
+                        stringResource(Res.string.aw_disable_help)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
@@ -652,8 +721,8 @@ private fun LowPowerCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 2.dp),
                 ) {
-                    TextButton(onClick = onDisable, enabled = canDisable && busy == null) { Text("解除音量衰减") }
-                    TextButton(onClick = onRestore, enabled = canRestore && busy == null) { Text("恢复原厂") }
+                    TextButton(onClick = onDisable, enabled = canDisable && busy == null) { Text(stringResource(Res.string.aw_disable_lowpower)) }
+                    TextButton(onClick = onRestore, enabled = canRestore && busy == null) { Text(stringResource(Res.string.aw_restore_factory)) }
                 }
             }
         }
@@ -681,12 +750,15 @@ private fun EffectsCard(
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
-                text = "这台机器压外放的是「音效配置」，不是低功耗清单",
+                text = stringResource(Res.string.aw_effects_title),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "配置文件：" + state.effectsPath.ifEmpty { "（没找到具体路径）" },
+                text = stringResource(
+                    Res.string.aw_config_file,
+                    state.effectsPath.ifEmpty { stringResource(Res.string.aw_no_path) },
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
@@ -694,15 +766,18 @@ private fun EffectsCard(
                 modifier = Modifier.padding(top = 6.dp),
             )
             Text(
-                text = "这份 audio_effects_config.json 里有个 app_profiles，按应用把抖音/B站/导航塞进降音效的 profile。" +
-                    "它和低功耗清单、场景开关是三条不同的机制——这台机器只有这一份，所以上面那些开关对它是空转。",
+                text = stringResource(Res.string.aw_effects_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
             if (state.effectsPackages.isNotEmpty()) {
                 Text(
-                    text = "被点名降音效的应用（${state.effectsPackages.size} 个，本机装了 ${state.effectsPackages.count { it.installed }} 个）",
+                    text = stringResource(
+                    Res.string.aw_effects_header,
+                    state.effectsPackages.size,
+                    state.effectsPackages.count { it.installed },
+                ),
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.onSurface,
                     modifier = Modifier.padding(top = 10.dp),
@@ -719,16 +794,16 @@ private fun EffectsCard(
                             modifier = Modifier.weight(1f),
                         )
                         if (entry.installed) {
-                            Text(text = "已装", style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                            Text(text = stringResource(Res.string.aw_installed), style = MaterialTheme.typography.labelSmall, color = scheme.primary)
                         }
                     }
                 }
             }
             Text(
                 text = if (state.rootAccess == "no") {
-                    "要解除需要 root：点下面的按钮，Canta 会清空 app_profiles（统一默认音效），生成 KernelSU / Magisk 模块 bind mount 覆盖 /odm，重启后生效。这台机器没有 root，所以按钮点不动。"
+                    stringResource(Res.string.aw_unlock_help)
                 } else {
-                    "点「解除音效压制」：脚本会清空 app_profiles（保留其余音效字段），先试直写 /odm（当场生效）；被 AVB 挡住就自动生成模块（bind mount），重启后生效。恢复 = 点「恢复原厂」移除模块。"
+                    stringResource(Res.string.aw_unlock_help2)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
@@ -739,8 +814,8 @@ private fun EffectsCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = 2.dp),
             ) {
-                TextButton(onClick = onUnlock, enabled = canUnlock && busy == null) { Text("解除音效压制") }
-                TextButton(onClick = onRestore, enabled = canRestore && busy == null) { Text("恢复原厂") }
+                TextButton(onClick = onUnlock, enabled = canUnlock && busy == null) { Text(stringResource(Res.string.aw_unlock_effects)) }
+                TextButton(onClick = onRestore, enabled = canRestore && busy == null) { Text(stringResource(Res.string.aw_restore_factory)) }
             }
         }
     }
@@ -777,7 +852,9 @@ private fun EntryRow(entry: AudioWhitelist.Entry) {
                 )
             }
             Text(
-                text = if (entry.installed) "已安装" else "未安装",
+                text = stringResource(
+                        if (entry.installed) Res.string.aw_installed_state else Res.string.aw_not_installed_state,
+                    ),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (entry.installed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 10.dp),
@@ -797,12 +874,12 @@ private fun LogCard(log: String, onCopy: () -> Unit) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "执行日志",
+                    text = stringResource(Res.string.aw_log),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onCopy) { Text("复制", fontSize = 11.sp) }
+                TextButton(onClick = onCopy) { Text(stringResource(Res.string.aw_copy), fontSize = 11.sp) }
             }
             Text(
                 text = log,
@@ -828,15 +905,15 @@ private fun DiagnosticsCard(lines: List<String>, onCopy: () -> Unit) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "诊断信息",
+                    text = stringResource(Res.string.aw_diagnostics),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onCopy) { Text("复制", fontSize = 11.sp) }
+                TextButton(onClick = onCopy) { Text(stringResource(Res.string.aw_copy), fontSize = 11.sp) }
             }
             Text(
-                text = "不生效就把这一段发给开发者：它能直接看出这台机器和预期的差在哪。",
+                text = stringResource(Res.string.aw_send_dev),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 6.dp),
@@ -852,7 +929,14 @@ private fun DiagnosticsCard(lines: List<String>, onCopy: () -> Unit) {
 }
 
 /** 报给后端用的失败代号：脚本自己打的、失败枚举、最后一行输出，取第一个能用的。 */
-private fun codeOf(result: TweakRun?, failure: String?): String {
+private fun codeOf(
+    result: TweakRun?,
+    failure: String?,
+    unsupportedText: String,
+    noPrivilegeText: String,
+    timeoutText: String,
+    brokenText: String,
+): String {
     if (result == null) return failure?.take(60).orEmpty()
     result.failure?.let { return it.name.uppercase() }
     val known = listOf(
@@ -882,8 +966,8 @@ private suspend fun deviceOf(handler: CantaHandler): FailureReportDevice {
 }
 
 /** Why the shell never answered, in a sentence a reader can act on. */private fun failureText(failure: TweakFailure): String = when (failure) {
-    TweakFailure.Unsupported -> "这个平台没有 sudo 的 shell：只有 Android 上的 Shizuku 或 root 能读这些系统文件"
-    TweakFailure.NoPrivilege -> "Shizuku 没在运行，或者 Canta 还没被授权"
-    TweakFailure.Timeout -> "Shizuku 没有响应"
-    TweakFailure.Broken -> "Shizuku 返回了错误，没有结果"
+    TweakFailure.Unsupported -> unsupportedText
+    TweakFailure.NoPrivilege -> noPrivilegeText
+    TweakFailure.Timeout -> timeoutText
+    TweakFailure.Broken -> brokenText
 }
