@@ -27398,8 +27398,8 @@
    {
     "pkg": "com.android.systemui.overlay.miui",
     "small_batch": false,
-    "uninstalls": 402,
-    "updated_at": "2026-12-04T11:58:48.113988+00:00",
+    "uninstalls": 403,
+    "updated_at": "2026-12-04T12:10:46.078013+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28637,22 +28637,22 @@
    {
     "pkg": "com.miui.settings.rro.device.hide.statusbar.overlay",
     "small_batch": false,
-    "uninstalls": 260,
-    "updated_at": "2026-12-04T11:40:43.015498+00:00",
+    "uninstalls": 261,
+    "updated_at": "2026-12-04T12:11:44.008245+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.settings.rro.device.type.overlay",
     "small_batch": false,
-    "uninstalls": 279,
-    "updated_at": "2026-12-04T10:31:27.394743+00:00",
+    "uninstalls": 280,
+    "updated_at": "2026-12-04T12:11:44.008245+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.system.overlay",
     "small_batch": false,
-    "uninstalls": 356,
-    "updated_at": "2026-12-04T11:58:48.113988+00:00",
+    "uninstalls": 357,
+    "updated_at": "2026-12-04T12:11:44.008245+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36214,8 +36214,8 @@
    {
     "pkg": "com.android.systemui.overlay.miui",
     "small_batch": false,
-    "uninstalls": 298,
-    "updated_at": "2026-12-04T09:19:03.104559+00:00",
+    "uninstalls": 299,
+    "updated_at": "2026-12-04T12:10:46.078013+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37012,22 +37012,22 @@
    {
     "pkg": "com.miui.settings.rro.device.hide.statusbar.overlay",
     "small_batch": false,
-    "uninstalls": 197,
-    "updated_at": "2026-12-04T09:19:03.104559+00:00",
+    "uninstalls": 198,
+    "updated_at": "2026-12-04T12:11:44.008245+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.settings.rro.device.type.overlay",
     "small_batch": false,
-    "uninstalls": 205,
-    "updated_at": "2026-12-04T09:19:03.104559+00:00",
+    "uninstalls": 206,
+    "updated_at": "2026-12-04T12:11:44.008245+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.system.overlay",
     "small_batch": false,
-    "uninstalls": 270,
-    "updated_at": "2026-12-04T09:19:03.104559+00:00",
+    "uninstalls": 271,
+    "updated_at": "2026-12-04T12:11:44.008245+00:00",
     "verdict": "BREAKS"
    },
    {
