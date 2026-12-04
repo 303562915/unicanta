@@ -776,8 +776,8 @@
    {
     "pkg": "com.coloros.floatassistant",
     "small_batch": true,
-    "uninstalls": 67,
-    "updated_at": "2026-12-04T16:54:52.983892+00:00",
+    "uninstalls": 68,
+    "updated_at": "2026-12-04T17:10:59.346101+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9000,8 +9000,8 @@
    {
     "pkg": "com.coloros.floatassistant",
     "small_batch": false,
-    "uninstalls": 42,
-    "updated_at": "2026-12-04T16:54:52.983892+00:00",
+    "uninstalls": 43,
+    "updated_at": "2026-12-04T17:10:59.346101+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -15893,8 +15893,8 @@
    {
     "pkg": "com.vivo.are",
     "small_batch": true,
-    "uninstalls": 11,
-    "updated_at": "2026-12-01T07:39:26.284084+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-04T17:11:18.724255+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -16810,8 +16810,8 @@
    {
     "pkg": "com.vivo.space",
     "small_batch": true,
-    "uninstalls": 15,
-    "updated_at": "2026-12-04T17:10:19.810019+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-04T17:10:53.763849+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -19941,8 +19941,8 @@
    {
     "pkg": "com.vivo.space",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-04T17:10:19.810019+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-04T17:10:53.763849+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26223,8 +26223,8 @@
    {
     "pkg": "com.vivo.are",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-28T02:25:28.732195+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-04T17:11:18.724255+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -29288,8 +29288,8 @@
    {
     "pkg": "com.qualcomm.qti.powersavemode",
     "small_batch": false,
-    "uninstalls": 134,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 135,
+    "updated_at": "2026-12-04T17:10:44.673179+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29309,8 +29309,8 @@
    {
     "pkg": "com.qualcomm.qti.qms.service.trustzoneaccess",
     "small_batch": false,
-    "uninstalls": 165,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 166,
+    "updated_at": "2026-12-04T17:10:44.673179+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29337,8 +29337,8 @@
    {
     "pkg": "com.qualcomm.qti.server.wigig.tethering.rro",
     "small_batch": false,
-    "uninstalls": 201,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 202,
+    "updated_at": "2026-12-04T17:12:06.469728+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37537,8 +37537,8 @@
    {
     "pkg": "com.qualcomm.qti.powersavemode",
     "small_batch": false,
-    "uninstalls": 106,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 107,
+    "updated_at": "2026-12-04T17:10:44.673179+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -37558,8 +37558,8 @@
    {
     "pkg": "com.qualcomm.qti.qms.service.trustzoneaccess",
     "small_batch": false,
-    "uninstalls": 140,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 141,
+    "updated_at": "2026-12-04T17:10:44.673179+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37586,8 +37586,8 @@
    {
     "pkg": "com.qualcomm.qti.server.wigig.tethering.rro",
     "small_batch": false,
-    "uninstalls": 163,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 164,
+    "updated_at": "2026-12-04T17:12:06.469728+00:00",
     "verdict": "BREAKS"
    },
    {

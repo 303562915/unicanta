@@ -2208,6 +2208,18 @@
   "target": "com.miui.systemAdSolution"
  },
  {
+  "author": "hi",
+  "author_id": "18933",
+  "body": "给手机提供两款英文字体的资源包， 用来换字体样式",
+  "created_at": "2026-12-04T17:12:11.585393+00:00",
+  "device_model": "Redmi Note 12R",
+  "id": 1200,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 2.0.205",
+  "target": "com.android.theme.font.notoserifsource"
+ },
+ {
   "author": "#10599",
   "author_id": "10599",
   "body": "这个对骚扰电话还是有点用的吧",
