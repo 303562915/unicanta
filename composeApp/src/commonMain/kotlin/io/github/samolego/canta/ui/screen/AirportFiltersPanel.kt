@@ -32,6 +32,40 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.af_band_10_20
+import io.github.samolego.canta.generated.resources.af_band_5_10
+import io.github.samolego.canta.generated.resources.af_band_any
+import io.github.samolego.canta.generated.resources.af_band_le5
+import io.github.samolego.canta.generated.resources.af_cat_all
+import io.github.samolego.canta.generated.resources.af_cat_big
+import io.github.samolego.canta.generated.resources.af_cat_cheap
+import io.github.samolego.canta.generated.resources.af_cat_once
+import io.github.samolego.canta.generated.resources.af_cat_yearly
+import io.github.samolego.canta.generated.resources.af_done
+import io.github.samolego.canta.generated.resources.af_group_period
+import io.github.samolego.canta.generated.resources.af_group_price
+import io.github.samolego.canta.generated.resources.af_group_sort
+import io.github.samolego.canta.generated.resources.af_group_traffic
+import io.github.samolego.canta.generated.resources.af_period_all
+import io.github.samolego.canta.generated.resources.af_period_any
+import io.github.samolego.canta.generated.resources.af_period_half
+import io.github.samolego.canta.generated.resources.af_period_month
+import io.github.samolego.canta.generated.resources.af_period_once
+import io.github.samolego.canta.generated.resources.af_period_quarter
+import io.github.samolego.canta.generated.resources.af_period_year
+import io.github.samolego.canta.generated.resources.af_reset
+import io.github.samolego.canta.generated.resources.af_sort_name
+import io.github.samolego.canta.generated.resources.af_sort_price
+import io.github.samolego.canta.generated.resources.af_sort_traffic
+import io.github.samolego.canta.generated.resources.af_sort_votes
+import io.github.samolego.canta.generated.resources.af_title
+import io.github.samolego.canta.generated.resources.af_traffic_100
+import io.github.samolego.canta.generated.resources.af_traffic_1000
+import io.github.samolego.canta.generated.resources.af_traffic_200
+import io.github.samolego.canta.generated.resources.af_traffic_500
+import io.github.samolego.canta.generated.resources.af_traffic_all
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * 机场排行上的筛选条件。
@@ -56,7 +90,7 @@ data class AirportFilters(
 }
 
 /** 价格档：下标 0 是「不限」，其余是左闭右开区间。 */
-data class AirportPriceBand(val label: String, val min: Double, val max: Double?)
+data class AirportPriceBand(val labelRes: StringResource, val min: Double, val max: Double?)
 
 /**
  * 一排标签：每颗标签就是一整套筛选条件（点一下顶替掉当前条件）。
@@ -66,20 +100,20 @@ data class AirportPriceBand(val label: String, val min: Double, val max: Double?
  */
 data class AirportCategory(
     val key: String,
-    val label: String,
+    val labelRes: StringResource,
     val filters: AirportFilters,
 )
 
 val AirportCategories = listOf(
-    AirportCategory("all", "全部", AirportFilters()),
+    AirportCategory("all", Res.string.af_cat_all, AirportFilters()),
     // 月价 ≤5 元：先按便宜的排。
-    AirportCategory("cheap", "超便宜", AirportFilters(bandIndex = 1, sort = "price")),
+    AirportCategory("cheap", Res.string.af_cat_cheap, AirportFilters(bandIndex = 1, sort = "price")),
     // 月流量 ≥1000G：先按流量多的排。
-    AirportCategory("big", "大流量", AirportFilters(minTraffic = 1000, sort = "traffic")),
+    AirportCategory("big", Res.string.af_cat_big, AirportFilters(minTraffic = 1000, sort = "traffic")),
     // 年付：一次性付一年，折算下来通常最便宜。
-    AirportCategory("yearly", "年付", AirportFilters(period = "year", sort = "price")),
+    AirportCategory("yearly", Res.string.af_cat_yearly, AirportFilters(period = "year", sort = "price")),
     // 按量：买一包流量慢慢用。
-    AirportCategory("once", "按量", AirportFilters(period = "once", sort = "price")),
+    AirportCategory("once", Res.string.af_cat_once, AirportFilters(period = "once", sort = "price")),
 )
 
 /** 当前条件属于哪颗标签：不是整颗标签原样命中就落在「全部」上。 */
@@ -87,10 +121,10 @@ fun categoryOf(filters: AirportFilters): String =
     AirportCategories.firstOrNull { it.filters == filters }?.key ?: "all"
 
 val AirportPriceBands = listOf(
-    AirportPriceBand("不限", 0.0, null),
-    AirportPriceBand("≤5", 0.0, 5.0),
-    AirportPriceBand("5–10", 5.0, 10.0),
-    AirportPriceBand("10–20", 10.0, 20.0),
+    AirportPriceBand(Res.string.af_band_any, 0.0, null),
+    AirportPriceBand(Res.string.af_band_le5, 0.0, 5.0),
+    AirportPriceBand(Res.string.af_band_5_10, 5.0, 10.0),
+    AirportPriceBand(Res.string.af_band_10_20, 10.0, 20.0),
 )
 
 /**
@@ -115,57 +149,62 @@ internal fun AirportFiltersSheet(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "筛选",
+                    text = stringResource(Res.string.af_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { onChange(AirportFilters()) }) { Text("重置") }
-                TextButton(onClick = onDismiss) { Text("完成") }
+                TextButton(onClick = { onChange(AirportFilters()) }) { Text(stringResource(Res.string.af_reset)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.af_done)) }
             }
 
             // 排序放第一组：用户挑机场时先决定"按什么排"，再决定"切掉哪些"。
-            FilterGroup(label = "排序") {
+            FilterGroup(label = stringResource(Res.string.af_group_sort)) {
                 listOf(
-                    "votes" to "点赞多",
-                    "price" to "月价低",
-                    "traffic" to "流量多",
-                    "name" to "名字",
-                ).forEach { (value, text) ->
-                    FilterChip(text = text, selected = filters.sort == value) {
+                    "votes" to Res.string.af_sort_votes,
+                    "price" to Res.string.af_sort_price,
+                    "traffic" to Res.string.af_sort_traffic,
+                    "name" to Res.string.af_sort_name,
+                ).forEach { (value, res) ->
+                    FilterChip(text = stringResource(res), selected = filters.sort == value) {
                         onChange(filters.copy(sort = value))
                     }
                 }
             }
 
-            FilterGroup(label = "周期") {
+            FilterGroup(label = stringResource(Res.string.af_group_period)) {
                 listOf(
-                    "all" to "全部",
-                    "month" to "月付",
-                    "quarter" to "季付",
-                    "half" to "半年付",
-                    "year" to "年付",
-                    "once" to "按量",
-                ).forEach { (value, text) ->
-                    FilterChip(text = text, selected = filters.period == value) {
+                    "all" to Res.string.af_period_all,
+                    "month" to Res.string.af_period_month,
+                    "quarter" to Res.string.af_period_quarter,
+                    "half" to Res.string.af_period_half,
+                    "year" to Res.string.af_period_year,
+                    "once" to Res.string.af_period_once,
+                ).forEach { (value, res) ->
+                    FilterChip(text = stringResource(res), selected = filters.period == value) {
                         onChange(filters.copy(period = value))
                     }
                 }
             }
 
-            FilterGroup(label = "月价") {
+            FilterGroup(label = stringResource(Res.string.af_group_price)) {
                 AirportPriceBands.forEachIndexed { index, band ->
-                    FilterChip(text = band.label, selected = filters.bandIndex == index) {
+                    FilterChip(text = stringResource(band.labelRes), selected = filters.bandIndex == index) {
                         onChange(filters.copy(bandIndex = index))
                     }
                 }
             }
 
-            FilterGroup(label = "月流量") {
-                listOf(0 to "全部", 100 to "≥100G", 200 to "≥200G", 500 to "≥500G", 1000 to "≥1000G")
-                    .forEach { (value, text) ->
-                        FilterChip(text = text, selected = filters.minTraffic == value) {
+            FilterGroup(label = stringResource(Res.string.af_group_traffic)) {
+                listOf(
+                    0 to Res.string.af_traffic_all,
+                    100 to Res.string.af_traffic_100,
+                    200 to Res.string.af_traffic_200,
+                    500 to Res.string.af_traffic_500,
+                    1000 to Res.string.af_traffic_1000,
+                ).forEach { (value, res) ->
+                        FilterChip(text = stringResource(res), selected = filters.minTraffic == value) {
                             onChange(filters.copy(minTraffic = value))
                         }
                     }
@@ -234,22 +273,26 @@ internal fun AirportFilterRail(
     val current = categoryOf(filters)
     val railItems = buildList {
         AirportCategories.forEach { category ->
-            add(RailItem(category.label, current == category.key) { onChange(category.filters) })
-        }
-        listOf("price" to "月价低", "votes" to "点赞多", "traffic" to "流量多")
-            .forEach { (value, text) ->
-                add(RailItem(text, filters.sort == value) { onChange(filters.copy(sort = value)) })
-            }
-        AirportPriceBands.forEachIndexed { index, band ->
-            add(RailItem(band.label, filters.bandIndex == index) { onChange(filters.copy(bandIndex = index)) })
+            add(RailItem(stringResource(category.labelRes), current == category.key) { onChange(category.filters) })
         }
         listOf(
-            "all" to "不限期",
-            "month" to "月付",
-            "quarter" to "季付",
-            "half" to "半年付",
-        ).forEach { (value, text) ->
-            add(RailItem(text, filters.period == value) { onChange(filters.copy(period = value)) })
+            "price" to Res.string.af_sort_price,
+            "votes" to Res.string.af_sort_votes,
+            "traffic" to Res.string.af_sort_traffic,
+        )
+            .forEach { (value, res) ->
+                add(RailItem(stringResource(res), filters.sort == value) { onChange(filters.copy(sort = value)) })
+            }
+        AirportPriceBands.forEachIndexed { index, band ->
+            add(RailItem(stringResource(band.labelRes), filters.bandIndex == index) { onChange(filters.copy(bandIndex = index)) })
+        }
+        listOf(
+            "all" to Res.string.af_period_any,
+            "month" to Res.string.af_period_month,
+            "quarter" to Res.string.af_period_quarter,
+            "half" to Res.string.af_period_half,
+        ).forEach { (value, res) ->
+            add(RailItem(stringResource(res), filters.period == value) { onChange(filters.copy(period = value)) })
         }
     }
 
