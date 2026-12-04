@@ -170,6 +170,35 @@ import io.github.samolego.canta.generated.resources.chat_announcement_empty
 import io.github.samolego.canta.generated.resources.chat_got_it
 import io.github.samolego.canta.generated.resources.chat_sending_image
 import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.chat_close_emotions
+import io.github.samolego.canta.generated.resources.chat_close_more
+import io.github.samolego.canta.generated.resources.chat_composer_hint
+import io.github.samolego.canta.generated.resources.chat_composer_send
+import io.github.samolego.canta.generated.resources.chat_copy
+import io.github.samolego.canta.generated.resources.chat_emotions
+import io.github.samolego.canta.generated.resources.chat_forward
+import io.github.samolego.canta.generated.resources.chat_more_album
+import io.github.samolego.canta.generated.resources.chat_more_camera
+import io.github.samolego.canta.generated.resources.chat_more_chain
+import io.github.samolego.canta.generated.resources.chat_more_checkin
+import io.github.samolego.canta.generated.resources.chat_more_deletion
+import io.github.samolego.canta.generated.resources.chat_more_features
+import io.github.samolego.canta.generated.resources.chat_more_file
+import io.github.samolego.canta.generated.resources.chat_more_likes
+import io.github.samolego.canta.generated.resources.chat_more_location
+import io.github.samolego.canta.generated.resources.chat_reply
+import io.github.samolego.canta.generated.resources.chat_retract
+import io.github.samolego.canta.generated.resources.chat_save_msg
+import io.github.samolego.canta.generated.resources.chat_switch_keyboard
+import io.github.samolego.canta.generated.resources.chat_switch_voice
+import io.github.samolego.canta.generated.resources.chat_translate
+import io.github.samolego.canta.generated.resources.chat_unsave_msg
+import io.github.samolego.canta.generated.resources.chat_voice_hold
+import io.github.samolego.canta.generated.resources.chat_voice_listening
+import io.github.samolego.canta.generated.resources.chat_voice_release
+import io.github.samolego.canta.generated.resources.common_more
+import io.github.samolego.canta.generated.resources.delete
+import io.github.samolego.canta.generated.resources.msg_unpin
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -4186,7 +4215,7 @@ private fun ChatBubbleMenu(
     ) {
         if (canCopy) {
             DropdownMenuItem(
-                text = { Text("复制", fontSize = 14.sp) },
+                text = { Text(stringResource(Res.string.chat_copy), fontSize = 14.sp) },
                 onClick = {
                     onDismiss()
                     onCopy()
@@ -4195,7 +4224,7 @@ private fun ChatBubbleMenu(
         }
         if (canTranslate && onTranslate != null) {
             DropdownMenuItem(
-                text = { Text("翻译", fontSize = 14.sp) },
+                text = { Text(stringResource(Res.string.chat_translate), fontSize = 14.sp) },
                 onClick = {
                     onDismiss()
                     onTranslate()
@@ -4204,7 +4233,7 @@ private fun ChatBubbleMenu(
         }
         if (canReply && onReply != null) {
             DropdownMenuItem(
-                text = { Text("回复", fontSize = 14.sp) },
+                text = { Text(stringResource(Res.string.chat_reply), fontSize = 14.sp) },
                 onClick = {
                     onDismiss()
                     onReply()
@@ -4213,7 +4242,7 @@ private fun ChatBubbleMenu(
         }
         if (canForward && onForward != null) {
             DropdownMenuItem(
-                text = { Text("转发", fontSize = 14.sp) },
+                text = { Text(stringResource(Res.string.chat_forward), fontSize = 14.sp) },
                 onClick = {
                     onDismiss()
                     onForward()
@@ -4223,7 +4252,10 @@ private fun ChatBubbleMenu(
         // 置顶消息：群聊里挑一条钉到顶上。和"置顶聊天"不是一件事——那个在群设置里。
         if (canPin && onPin != null) {
             DropdownMenuItem(
-                text = { Text(if (pinned) "取消置顶" else "置顶消息", fontSize = 14.sp) },
+                text = { Text(
+                        stringResource(if (pinned) Res.string.msg_unpin else Res.string.chat_pinned_title),
+                        fontSize = 14.sp,
+                    ) },
                 onClick = {
                     onDismiss()
                     onPin()
@@ -4233,7 +4265,10 @@ private fun ChatBubbleMenu(
         // 收藏：只在这台设备上留着，别人看不见；放在置顶后面——它比"全群都看见"轻一档。
         if (canSave && onSave != null) {
             DropdownMenuItem(
-                text = { Text(if (saved) "取消收藏" else "收藏", fontSize = 14.sp) },
+                text = { Text(
+                        stringResource(if (saved) Res.string.chat_unsave_msg else Res.string.chat_save_msg),
+                        fontSize = 14.sp,
+                    ) },
                 onClick = {
                     onDismiss()
                     onSave()
@@ -4244,7 +4279,7 @@ private fun ChatBubbleMenu(
         // 撤回对所有人。放在同一张菜单里靠措辞分开，顺序是破坏力从小到大。
         if (canHide && onHide != null) {
             DropdownMenuItem(
-                text = { Text("删除", fontSize = 14.sp) },
+                text = { Text(stringResource(Res.string.delete), fontSize = 14.sp) },
                 onClick = {
                     onDismiss()
                     onHide()
@@ -4253,7 +4288,7 @@ private fun ChatBubbleMenu(
         }
         if (canRetract && onDelete != null) {
             DropdownMenuItem(
-                text = { Text("撤回", fontSize = 14.sp) },
+                text = { Text(stringResource(Res.string.chat_retract), fontSize = 14.sp) },
                 onClick = {
                     onDismiss()
                     onDelete()
@@ -4702,16 +4737,56 @@ private fun ChatMorePanel(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(Modifier.fillMaxWidth()) {
-            ChatMoreCell(FlGlyphs.iconTile, "相册", onPickImage, Modifier.weight(1f))
-            ChatMoreCell(FlGlyphs.eye, "拍摄", onUnavailable, Modifier.weight(1f))
-            ChatMoreCell(FlGlyphs.appsList, "卸载记录", onShareDeletion, Modifier.weight(1f))
-            ChatMoreCell(FlGlyphs.pin, "位置", onUnavailable, Modifier.weight(1f))
+            ChatMoreCell(
+                FlGlyphs.iconTile,
+                stringResource(Res.string.chat_more_album),
+                onPickImage,
+                Modifier.weight(1f),
+            )
+            ChatMoreCell(
+                FlGlyphs.eye,
+                stringResource(Res.string.chat_more_camera),
+                onUnavailable,
+                Modifier.weight(1f),
+            )
+            ChatMoreCell(
+                FlGlyphs.appsList,
+                stringResource(Res.string.chat_more_deletion),
+                onShareDeletion,
+                Modifier.weight(1f),
+            )
+            ChatMoreCell(
+                FlGlyphs.pin,
+                stringResource(Res.string.chat_more_location),
+                onUnavailable,
+                Modifier.weight(1f),
+            )
         }
         Row(Modifier.fillMaxWidth()) {
-            ChatMoreCell(FlGlyphs.star, "我的喜欢", onUnavailable, Modifier.weight(1f))
-            ChatMoreCell(FlGlyphs.link, "接龙", onUnavailable, Modifier.weight(1f))
-            ChatMoreCell(FlGlyphs.checkCircle, "打卡", onUnavailable, Modifier.weight(1f))
-            ChatMoreCell(FlGlyphs.importFile, "文件", onUnavailable, Modifier.weight(1f))
+            ChatMoreCell(
+                FlGlyphs.star,
+                stringResource(Res.string.chat_more_likes),
+                onUnavailable,
+                Modifier.weight(1f),
+            )
+            ChatMoreCell(
+                FlGlyphs.link,
+                stringResource(Res.string.chat_more_chain),
+                onUnavailable,
+                Modifier.weight(1f),
+            )
+            ChatMoreCell(
+                FlGlyphs.checkCircle,
+                stringResource(Res.string.chat_more_checkin),
+                onUnavailable,
+                Modifier.weight(1f),
+            )
+            ChatMoreCell(
+                FlGlyphs.importFile,
+                stringResource(Res.string.chat_more_file),
+                onUnavailable,
+                Modifier.weight(1f),
+            )
         }
     }
 }
@@ -5059,7 +5134,11 @@ private fun ChatComposer(
         ) {
             ChatComposerKey(
                 if (typing && !voiceMode) FlGlyphs.search else FlGlyphs.grid2x2,
-                if (typing && !voiceMode) "搜索聊天记录" else "更多功能",
+                if (typing && !voiceMode) {
+                            stringResource(Res.string.chat_search_open)
+                        } else {
+                            stringResource(Res.string.chat_more_features)
+                        },
                 if (typing && !voiceMode) onSearch else {
                     {
                         voice.stop()
@@ -5094,13 +5173,13 @@ private fun ChatComposer(
                     contentAlignment = Alignment.Center,
                 ) {
                     val voiceLabel = when {
-                        holding -> "松开 结束"
-                        voice.listening -> "正在识别…"
-                        else -> "按住 说话"
+                        holding -> stringResource(Res.string.chat_voice_release)
+                        voice.listening -> stringResource(Res.string.chat_voice_listening)
+                        else -> stringResource(Res.string.chat_voice_hold)
                     }
                     Text(voiceLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                 }
-                Box(Modifier.size(44.dp).clickable(onClickLabel = "切换到键盘") {
+                Box(Modifier.size(44.dp).clickable(onClickLabel = stringResource(Res.string.chat_switch_keyboard)) {
                     voice.stop()
                     changeVoiceMode(false)
                     onOpenKeyboard()
@@ -5131,23 +5210,36 @@ private fun ChatComposer(
                     decorationBox = { inner ->
                         Box(contentAlignment = Alignment.CenterStart) {
                             if (field.text.isEmpty()) {
-                                Text(if (panelOpen || focused) "发消息" else "发消息或按住说话...",
+                                Text(
+                                    if (panelOpen || focused) {
+                                        stringResource(Res.string.chat_composer_send)
+                                    } else {
+                                        stringResource(Res.string.chat_composer_hint)
+                                    },
                                     fontSize = 16.sp, color = composerPlaceholderColor(colors),
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
                             }
                             inner()
                         }
                     },
                 )
                 if (!typing) {
-                    ChatComposerKey(FlGlyphs.voiceWave, "切换按住说话", onClick = {
+                    ChatComposerKey(
+                FlGlyphs.voiceWave,
+                stringResource(Res.string.chat_switch_voice),
+                onClick = {
                         onEnterVoice()
                         focusManager.clearFocus(force = true)
                         keyboard?.hide()
                         changeVoiceMode(true)
                     })
                 }
-                ChatComposerKey(FlGlyphs.smile, if (showEmotions) "收起表情" else "表情", onToggleEmotions)
+                ChatComposerKey(
+                FlGlyphs.smile,
+                stringResource(if (showEmotions) Res.string.chat_close_emotions else Res.string.chat_emotions),
+                onToggleEmotions,
+            )
                 if (typing) {
                     Box(Modifier.padding(end = 3.dp).width(49.dp).height(32.dp).clip(CircleShape)
                         .background(ChatSendPink.copy(alpha = if (sending) 0.45f else 1f))
@@ -5156,8 +5248,12 @@ private fun ChatComposer(
                         FlGlyphIcon(FlGlyphs.send, size = 21.dp, tint = Color.White, fill = 1f)
                     }
                 } else {
-                    ChatComposerKey(if (showMore) FlGlyphs.close else FlGlyphs.addCircle,
-                        if (showMore) "收起更多" else "更多", onToggleMore, ring = showMore)
+                    ChatComposerKey(
+                        if (showMore) FlGlyphs.close else FlGlyphs.addCircle,
+                        stringResource(if (showMore) Res.string.chat_close_more else Res.string.common_more),
+                        onToggleMore,
+                        ring = showMore,
+                    )
                 }
             }
         }
