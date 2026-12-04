@@ -1056,8 +1056,8 @@
    {
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": true,
-    "uninstalls": 33,
-    "updated_at": "2026-12-04T16:04:58.18859+00:00",
+    "uninstalls": 34,
+    "updated_at": "2026-12-04T17:05:06.179605+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9161,8 +9161,8 @@
    {
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": true,
-    "uninstalls": 19,
-    "updated_at": "2026-12-04T16:04:58.18859+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-04T17:05:06.179605+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27237,8 +27237,8 @@
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": false,
-    "uninstalls": 434,
-    "updated_at": "2026-12-04T16:55:27.661173+00:00",
+    "uninstalls": 435,
+    "updated_at": "2026-12-04T17:04:46.82529+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27300,8 +27300,8 @@
    {
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": false,
-    "uninstalls": 393,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 394,
+    "updated_at": "2026-12-04T17:04:46.82529+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27364,7 +27364,7 @@
     "pkg": "com.android.packageinstaller",
     "small_batch": true,
     "uninstalls": 68,
-    "updated_at": "2026-12-04T11:49:12.939967+00:00",
+    "updated_at": "2026-12-04T17:05:52.318233+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -29778,8 +29778,8 @@
    {
     "pkg": "com.xiaomi.mirror",
     "small_batch": false,
-    "uninstalls": 467,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "uninstalls": 468,
+    "updated_at": "2026-12-04T17:05:27.893445+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33689,7 +33689,7 @@
     "pkg": "com.android.packageinstaller",
     "small_batch": true,
     "uninstalls": 27,
-    "updated_at": "2026-12-04T11:27:39.354751+00:00",
+    "updated_at": "2026-12-04T17:05:52.318233+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36130,8 +36130,8 @@
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": false,
-    "uninstalls": 339,
-    "updated_at": "2026-12-04T16:55:27.661173+00:00",
+    "uninstalls": 340,
+    "updated_at": "2026-12-04T17:04:46.82529+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36186,8 +36186,8 @@
    {
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": false,
-    "uninstalls": 287,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 288,
+    "updated_at": "2026-12-04T17:04:46.82529+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37964,8 +37964,8 @@
    {
     "pkg": "com.xiaomi.mirror",
     "small_batch": false,
-    "uninstalls": 314,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "uninstalls": 315,
+    "updated_at": "2026-12-04T17:05:27.893445+00:00",
     "verdict": "BREAKS"
    },
    {
