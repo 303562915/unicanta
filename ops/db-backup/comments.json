@@ -2292,6 +2292,18 @@
   "target": "com.newcall"
  },
  {
+  "author": "孤家寡人",
+  "author_id": "20050",
+  "body": "我建议恢复，安装软件使用这个省的小米一个劲检测你",
+  "created_at": "2026-12-04T18:11:44.677571+00:00",
+  "device_model": "REDMI K90 Max",
+  "id": 1208,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "com.android.packageinstaller"
+ },
+ {
   "author": "#10599",
   "author_id": "10599",
   "body": "这个对骚扰电话还是有点用的吧",
