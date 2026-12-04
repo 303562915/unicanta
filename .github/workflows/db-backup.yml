@@ -655,21 +655,28 @@ jobs:
           ARCHIVE_FOLDER="$ROOT_DIR/db/archive"
           FAILED=0
 
-          # 什么时候才真传：
-          #   * 内容变了 → 传（这一轮就是新的）；
-          #   * 内容没变，但**图床上那份不在**（404）→ 也传。第一份、以及图床那份被删/传坏的
-          #     情况靠这条补上；这一步不挂在 `changed` 上，否则那种状态永远等不到上一版。
-          #   * 内容没变、图床上也有 → 只花一次探测，退出。
-          # 探测本身很便宜（一次 GET 空响应），而上传一份快照 ~1.5 MB；外部 cron 现在很频繁，
-          # 不能每轮都全量重传。
-          PROBE_CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
-            "$BASE_URL/file/$LIVE_FOLDER/plans.json" || echo 000)
-          if [ "$PROBE_CODE" != "200" ] && [ "${{ steps.content.outputs.changed }}" != "true" ]; then
-            echo "图床上还没有这一份（HTTP $PROBE_CODE），补传这次。"
-          elif [ "${{ steps.content.outputs.changed }}" != "true" ]; then
-            echo "内容未变且图床上已有这份，跳过镜像。"
+          CHANGED_CONTENT="${{ steps.content.outputs.changed }}"
+
+          # 什么时候才发那次探测（一次 GET，问图床上 plans.json 的状态码）：
+          #   * 内容变了 → 探 + 照常传（这一轮有新东西）；
+          #   * 内容没变、但现在是 **UTC 0 点**那一轮 → 探一次自愈：图床上那份被人删了 / 传坏了
+          #     就补传，健康就什么都不做。每天留这一次，够用了。
+          #   * 其余轮次（外部 cron 每 2 分钟打一次，占绝大多数）→ **连探测都不发**，整个镜像跳过。
+          # 老写法每轮固定 1 次探测 + 3 份快照各 2 次请求 ≈ 7 次/轮、约 5000 次/天，免费档
+          # 10 万/天已经被打到 75%，其中一大半是「没变化的那两份」白传的。
+          UTC_HOUR=$(date -u +%H)
+          if [ "$CHANGED_CONTENT" != "true" ] && [ "$UTC_HOUR" != "00" ]; then
+            echo "内容未变，不探测图床；UTC 0 点那轮会自愈（补图床被删 / 传坏的那份）。本轮跳过镜像。"
             exit 0
           fi
+
+          PROBE_CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
+            "$BASE_URL/file/$LIVE_FOLDER/plans.json" || echo 000)
+          if [ "$PROBE_CODE" = "200" ] && [ "$CHANGED_CONTENT" != "true" ]; then
+            echo "内容未变，图床上这份也在（HTTP 200）；UTC 0 点自愈探测通过，跳过镜像。"
+            exit 0
+          fi
+          echo "开始镜像：内容变化=$CHANGED_CONTENT，图床探测=HTTP $PROBE_CODE。"
 
           # upload <本地文件> <文件名> <MIME> <目录>：传完回读比对 sha256，对不上按失败算。
           upload() {
@@ -700,20 +707,64 @@ jobs:
           if [ -f "$OUT_DIR/LATEST.md" ]; then
             upload "$OUT_DIR/LATEST.md" LATEST.md text/markdown "$ARCHIVE_FOLDER" || FAILED=$((FAILED + 1))
           fi
+          # 客户端快照这一圈只传**这一轮真的变过**的那几份：提交那一步（🚀 Commit & push）是正式的
+          # git commit，所以 `HEAD~1..HEAD` 里 `site/db/` 的清单就是本轮变更集（checkout 是
+          # fetch-depth: 0，历史完整）。
+          # 拿不到清单就退回「全量上传」，不让一次算不出来把镜像整段搞挂。会退回的情况：
+          #   * 这一轮压根没提交（`changed` 不是 true，只有 UTC 0 点自愈那轮走到这里）；
+          #   * `HEAD~1` 不存在 / git 命令失败 / HEAD 不是本轮那个提交；
+          #   * 探测发现图床上那份不在（HTTP ≠ 200）—— 要按全量补，否则被删的那份永远等不到自己。
+          # `$OUT_DIR` 那一圈不动：存档带日期目录，每轮天然是新文件。
+          SNAPSHOT_FILTER=0
+          SNAPSHOT_CHANGES=""
+          if [ "$CHANGED_CONTENT" = "true" ] && [ "$PROBE_CODE" = "200" ]; then
+            if HEAD_SUBJECT=$(git log -1 --pretty=%s 2>/dev/null); then
+              case "$HEAD_SUBJECT" in
+                'chore(db-backup)'*)
+                  if SNAPSHOT_CHANGES=$(git diff --name-only HEAD~1 HEAD -- site/db/ 2>/dev/null); then
+                    SNAPSHOT_FILTER=1
+                  fi
+                  ;;
+              esac
+            fi
+          fi
+          if [ "$SNAPSHOT_FILTER" = "1" ]; then
+            echo "本轮提交实际改动的客户端快照："
+            if [ -n "$SNAPSHOT_CHANGES" ]; then
+              printf '%s\n' "$SNAPSHOT_CHANGES" | sed 's/^/  /'
+            else
+              echo "  （site/db 这一轮没有文件变化）"
+            fi
+          else
+            echo "::warning::没拿到本轮的提交变更清单，客户端快照退回全量上传。"
+          fi
+
+          SKIPPED=0
+          LIVE_UPLOADED=0
           for f in site/db/*.json; do
-            upload "$f" "$(basename "$f")" application/json "$LIVE_FOLDER" || FAILED=$((FAILED + 1))
+            base=$(basename "$f")
+            if [ "$SNAPSHOT_FILTER" = "1" ] && ! printf '%s\n' "$SNAPSHOT_CHANGES" | grep -qxF "site/db/$base"; then
+              echo "未变，跳过：$base（这一轮的提交没动它）"
+              SKIPPED=$((SKIPPED + 1))
+              continue
+            fi
+            if upload "$f" "$base" application/json "$LIVE_FOLDER"; then
+              LIVE_UPLOADED=$((LIVE_UPLOADED + 1))
+            else
+              FAILED=$((FAILED + 1))
+            fi
           done
 
           if [ "$FAILED" -ne 0 ]; then
             echo "::warning::图床镜像有 $FAILED 个文件没传成 / 没对上；仓库那份不受影响，客户端会回退 GitHub"
           else
-            echo "图床镜像完成：$(ls site/db/*.json | wc -l) 份客户端快照 → $LIVE_FOLDER，存档 → $ARCHIVE_FOLDER"
+            echo "图床镜像完成：客户端快照传了 $LIVE_UPLOADED 份、跳过 $SKIPPED 份未变的 → $LIVE_FOLDER，存档 → $ARCHIVE_FOLDER"
           fi
           {
             echo ""
             echo "### 图床镜像（国内第一渠道）"
             echo ""
-            echo "- 客户端快照：$BASE_URL/file/$LIVE_FOLDER/"
+            echo "- 客户端快照：$BASE_URL/file/$LIVE_FOLDER/（本轮传 $LIVE_UPLOADED 份，跳过 $SKIPPED 份未变的）"
             echo "- 完整存档：$BASE_URL/file/$ARCHIVE_FOLDER/"
             echo "- 失败数：$FAILED"
           } >> "$GITHUB_STEP_SUMMARY"
