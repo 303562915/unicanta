@@ -808,4 +808,15 @@
     <string name="common_cancel">取消</string>
     <string name="common_confirm">確定</string>
     <string name="common_reset">重設</string>
+    <string name="page_mine">我的</string>
+    <string name="mine_plans">我的方案</string>
+    <string name="mine_favorites">收藏</string>
+    <string name="mine_store">商城</string>
+    <string name="mine_titles">稱號</string>
+    <string name="mine_settings">設定</string>
+    <string name="mine_about">關於</string>
+    <string name="mine_plan_count">%1$d 個</string>
+    <string name="mine_setup_none">還沒取名字、沒換頭像</string>
+    <string name="mine_setup_no_name">還沒取名字</string>
+    <string name="mine_setup_no_avatar">還沒換頭像</string>
 </resources>

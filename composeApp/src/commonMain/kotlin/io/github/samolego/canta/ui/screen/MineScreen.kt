@@ -42,6 +42,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.mine_about
+import io.github.samolego.canta.generated.resources.mine_favorites
+import io.github.samolego.canta.generated.resources.mine_plan_count
+import io.github.samolego.canta.generated.resources.mine_plans
+import io.github.samolego.canta.generated.resources.mine_settings
+import io.github.samolego.canta.generated.resources.mine_setup_no_avatar
+import io.github.samolego.canta.generated.resources.mine_setup_no_name
+import io.github.samolego.canta.generated.resources.mine_setup_none
+import io.github.samolego.canta.generated.resources.mine_store
+import io.github.samolego.canta.generated.resources.mine_titles
+import io.github.samolego.canta.generated.resources.page_mine
 import io.github.samolego.canta.generated.resources.profile_default_name
 import io.github.samolego.canta.ui.component.AppCardRowGap
 import io.github.samolego.canta.ui.component.AppCardRowInset
@@ -190,7 +201,7 @@ fun MineScreen(
     }
 
     Scaffold(
-        topBar = { ScreenTopBar(title = "我的") },
+        topBar = { ScreenTopBar(title = stringResource(Res.string.page_mine)) },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -224,23 +235,23 @@ fun MineScreen(
             AppLinkGroup {
                 AppLinkGroupRow(
                     glyph = FlGlyphs.requests,
-                    title = "我的方案",
+                    title = stringResource(Res.string.mine_plans),
                     onClick = onOpenMyComments,
-                    trailing = planCount?.let { "$it 个" } ?: "",
+                    trailing = planCount?.let { stringResource(Res.string.mine_plan_count, it) } ?: "",
                 )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.star,
-                    title = "收藏",
+                    title = stringResource(Res.string.mine_favorites),
                     onClick = onOpenFavorites,
                 )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.profiles,
-                    title = "商城",
+                    title = stringResource(Res.string.mine_store),
                     onClick = onOpenStore,
                 )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.checkCircle,
-                    title = "称号",
+                    title = stringResource(Res.string.mine_titles),
                     onClick = onOpenTitles,
                     divider = false,
                 )
@@ -251,12 +262,12 @@ fun MineScreen(
             AppLinkGroup {
                 AppLinkGroupRow(
                     glyph = FlGlyphs.settings,
-                    title = "设置",
+                    title = stringResource(Res.string.mine_settings),
                     onClick = onOpenSettings,
                 )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.info,
-                    title = "关于",
+                    title = stringResource(Res.string.mine_about),
                     onClick = onOpenAbout,
                     // 两个理由任一成立就点一个：有新版本；或者还没点过作者的群（那一行里面带点）。
                     showDot = updateAvailable || !qqGroupSeen,
@@ -356,9 +367,9 @@ private fun UserCard(
                     // reader would dismiss without reading.
                     Text(
                         text = when {
-                            unnamed && incomplete -> "还没起名字、没换头像"
-                            unnamed -> "还没起名字"
-                            else -> "还没换头像"
+                            unnamed && incomplete -> stringResource(Res.string.mine_setup_none)
+                            unnamed -> stringResource(Res.string.mine_setup_no_name)
+                            else -> stringResource(Res.string.mine_setup_no_avatar)
                         },
                         fontSize = 9.sp,
                         modifier = Modifier

@@ -814,4 +814,15 @@
     <string name="tab_posts">帖子</string>
     <string name="tab_messages">消息</string>
     <string name="tab_mine">我的</string>
+    <string name="page_mine">我的</string>
+    <string name="mine_plans">我的方案</string>
+    <string name="mine_favorites">收藏</string>
+    <string name="mine_store">商城</string>
+    <string name="mine_titles">称号</string>
+    <string name="mine_settings">设置</string>
+    <string name="mine_about">关于</string>
+    <string name="mine_plan_count">%1$d 个</string>
+    <string name="mine_setup_none">还没起名字、没换头像</string>
+    <string name="mine_setup_no_name">还没起名字</string>
+    <string name="mine_setup_no_avatar">还没换头像</string>
 </resources>
