@@ -1378,8 +1378,8 @@
    {
     "pkg": "com.heytap.opluscarlink",
     "small_batch": true,
-    "uninstalls": 23,
-    "updated_at": "2026-12-04T16:33:17.015578+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-04T16:57:39.958185+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9363,9 +9363,9 @@
    },
    {
     "pkg": "com.heytap.opluscarlink",
-    "small_batch": false,
-    "uninstalls": 11,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "small_batch": true,
+    "uninstalls": 12,
+    "updated_at": "2026-12-04T16:57:39.958185+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27454,8 +27454,8 @@
    {
     "pkg": "com.android.providers.partnerbookmarks",
     "small_batch": false,
-    "uninstalls": 305,
-    "updated_at": "2026-12-04T16:55:27.661173+00:00",
+    "uninstalls": 306,
+    "updated_at": "2026-12-04T16:57:03.323788+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27601,8 +27601,8 @@
    {
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
     "small_batch": false,
-    "uninstalls": 301,
-    "updated_at": "2026-12-04T16:23:04.519227+00:00",
+    "uninstalls": 302,
+    "updated_at": "2026-12-04T16:57:03.323788+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27615,8 +27615,8 @@
    {
     "pkg": "com.android.systemui.overlay.miui",
     "small_batch": false,
-    "uninstalls": 411,
-    "updated_at": "2026-12-04T16:55:27.661173+00:00",
+    "uninstalls": 412,
+    "updated_at": "2026-12-04T16:57:03.323788+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28868,8 +28868,8 @@
    {
     "pkg": "com.miui.system.overlay",
     "small_batch": false,
-    "uninstalls": 363,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 364,
+    "updated_at": "2026-12-04T16:57:59.226932+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33765,8 +33765,8 @@
    {
     "pkg": "com.android.providers.partnerbookmarks",
     "small_batch": false,
-    "uninstalls": 68,
-    "updated_at": "2026-12-04T10:19:13.009868+00:00",
+    "uninstalls": 69,
+    "updated_at": "2026-12-04T16:57:03.323788+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33898,8 +33898,8 @@
    {
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
     "small_batch": false,
-    "uninstalls": 64,
-    "updated_at": "2026-12-04T10:56:48.743489+00:00",
+    "uninstalls": 65,
+    "updated_at": "2026-12-04T16:57:03.323788+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33912,8 +33912,8 @@
    {
     "pkg": "com.android.systemui.overlay.miui",
     "small_batch": false,
-    "uninstalls": 73,
-    "updated_at": "2026-12-04T11:58:48.113988+00:00",
+    "uninstalls": 74,
+    "updated_at": "2026-12-04T16:57:03.323788+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -34836,8 +34836,8 @@
    {
     "pkg": "com.miui.system.overlay",
     "small_batch": false,
-    "uninstalls": 63,
-    "updated_at": "2026-12-04T11:58:48.113988+00:00",
+    "uninstalls": 64,
+    "updated_at": "2026-12-04T16:57:59.226932+00:00",
     "verdict": "BREAKS"
    },
    {
