@@ -29668,6 +29668,37 @@
   "title": "fold8"
  },
  {
+  "brand": "OnePlus",
+  "codename": "OP60EBL1",
+  "created_at": "2026-12-04T11:59:11.613304+00:00",
+  "id": 951,
+  "is_test": false,
+  "market_name": "一加 Ace 5 Pro",
+  "model": "PKR110",
+  "note": "",
+  "owner": "18859",
+  "packages": [
+   "com.android.adservices.api",
+   "com.heytap.pictorial",
+   "com.google.android.marvin.talkback",
+   "com.coloros.assistantscreen",
+   "com.coloros.gamesettings",
+   "com.android.printspooler",
+   "com.android.bips",
+   "com.heytap.browser",
+   "com.heytap.quicksearchbox",
+   "com.nearme.instant.platform",
+   "com.coloros.operationManual"
+  ],
+  "reboot_verified": true,
+  "rebooted_at": "2026-12-04T11:59:11.152797+00:00",
+  "rom": "coloros",
+  "rom_build": "V16.1.0",
+  "rom_version": 16,
+  "sdk": 36,
+  "title": "ACE5Pro可删 · 一加 Ace 5 Pro"
+ },
+ {
   "brand": "Nubia",
   "codename": "PQ85A01",
   "created_at": "2026-11-23T16:53:42.442777+00:00",

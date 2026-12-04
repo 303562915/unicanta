@@ -30190,5 +30190,37 @@
   "sdk": 37,
   "title": "fold8",
   "votes": 0
+ },
+ {
+  "brand": "OnePlus",
+  "comments": 0,
+  "created_at": "2026-12-04T11:59:11.613304+00:00",
+  "id": 951,
+  "is_test": false,
+  "market_name": "一加 Ace 5 Pro",
+  "model": "PKR110",
+  "note": "",
+  "owner": "18859",
+  "owner_name": "",
+  "packages": [
+   "com.android.adservices.api",
+   "com.heytap.pictorial",
+   "com.google.android.marvin.talkback",
+   "com.coloros.assistantscreen",
+   "com.coloros.gamesettings",
+   "com.android.printspooler",
+   "com.android.bips",
+   "com.heytap.browser",
+   "com.heytap.quicksearchbox",
+   "com.nearme.instant.platform",
+   "com.coloros.operationManual"
+  ],
+  "rebooted_at": "2026-12-04T11:59:11.152797+00:00",
+  "rom": "coloros",
+  "rom_build": "V16.1.0",
+  "rom_version": 16,
+  "sdk": 36,
+  "title": "ACE5Pro可删 · 一加 Ace 5 Pro",
+  "votes": 0
  }
 ]
