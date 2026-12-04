@@ -82,6 +82,90 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.decodeToImageBitmap
+import io.github.samolego.canta.generated.resources.gs_add_failed
+import io.github.samolego.canta.generated.resources.gs_adjust_avatar
+import io.github.samolego.canta.generated.resources.gs_ai
+import io.github.samolego.canta.generated.resources.gs_ai_sub
+import io.github.samolego.canta.generated.resources.gs_ai_tap
+import io.github.samolego.canta.generated.resources.gs_allow_images
+import io.github.samolego.canta.generated.resources.gs_allow_images_off
+import io.github.samolego.canta.generated.resources.gs_allow_images_on
+import io.github.samolego.canta.generated.resources.gs_announcement
+import io.github.samolego.canta.generated.resources.gs_announcement_field
+import io.github.samolego.canta.generated.resources.gs_announcement_rule
+import io.github.samolego.canta.generated.resources.gs_avatar_failed
+import io.github.samolego.canta.generated.resources.gs_avatar_updated
+import io.github.samolego.canta.generated.resources.gs_change_avatar_a11y
+import io.github.samolego.canta.generated.resources.gs_change_failed
+import io.github.samolego.canta.generated.resources.gs_chat_info
+import io.github.samolego.canta.generated.resources.gs_clear
+import io.github.samolego.canta.generated.resources.gs_clear_body
+import io.github.samolego.canta.generated.resources.gs_clear_failed
+import io.github.samolego.canta.generated.resources.gs_clear_history
+import io.github.samolego.canta.generated.resources.gs_clear_sub
+import io.github.samolego.canta.generated.resources.gs_cleared_n
+import io.github.samolego.canta.generated.resources.gs_cleared_none
+import io.github.samolego.canta.generated.resources.gs_find_content
+import io.github.samolego.canta.generated.resources.gs_find_hint
+import io.github.samolego.canta.generated.resources.gs_fold
+import io.github.samolego.canta.generated.resources.gs_fold_sub
+import io.github.samolego.canta.generated.resources.gs_group_number
+import io.github.samolego.canta.generated.resources.gs_id_copied
+import io.github.samolego.canta.generated.resources.gs_img_compress_failed
+import io.github.samolego.canta.generated.resources.gs_img_too_big
+import io.github.samolego.canta.generated.resources.gs_intro
+import io.github.samolego.canta.generated.resources.gs_intro_field
+import io.github.samolego.canta.generated.resources.gs_intro_rule
+import io.github.samolego.canta.generated.resources.gs_invite
+import io.github.samolego.canta.generated.resources.gs_invite_code
+import io.github.samolego.canta.generated.resources.gs_invite_failed
+import io.github.samolego.canta.generated.resources.gs_invite_link_preview
+import io.github.samolego.canta.generated.resources.gs_invite_members
+import io.github.samolego.canta.generated.resources.gs_join
+import io.github.samolego.canta.generated.resources.gs_joining
+import io.github.samolego.canta.generated.resources.gs_kick
+import io.github.samolego.canta.generated.resources.gs_leave
+import io.github.samolego.canta.generated.resources.gs_leave_failed
+import io.github.samolego.canta.generated.resources.gs_leaving
+import io.github.samolego.canta.generated.resources.gs_left
+import io.github.samolego.canta.generated.resources.gs_member_count
+import io.github.samolego.canta.generated.resources.gs_members
+import io.github.samolego.canta.generated.resources.gs_missing
+import io.github.samolego.canta.generated.resources.gs_more
+import io.github.samolego.canta.generated.resources.gs_mute
+import io.github.samolego.canta.generated.resources.gs_mute_sub
+import io.github.samolego.canta.generated.resources.gs_my_nickname
+import io.github.samolego.canta.generated.resources.gs_name_avatar
+import io.github.samolego.canta.generated.resources.gs_nickname_field
+import io.github.samolego.canta.generated.resources.gs_nickname_rule
+import io.github.samolego.canta.generated.resources.gs_no_one_left
+import io.github.samolego.canta.generated.resources.gs_not_filled
+import io.github.samolego.canta.generated.resources.gs_not_set
+import io.github.samolego.canta.generated.resources.gs_owner_only_announcement
+import io.github.samolego.canta.generated.resources.gs_owner_only_avatar
+import io.github.samolego.canta.generated.resources.gs_owner_only_intro
+import io.github.samolego.canta.generated.resources.gs_owner_only_name
+import io.github.samolego.canta.generated.resources.gs_owner_only_switch
+import io.github.samolego.canta.generated.resources.gs_pick_people
+import io.github.samolego.canta.generated.resources.gs_pin
+import io.github.samolego.canta.generated.resources.gs_pin_sub
+import io.github.samolego.canta.generated.resources.gs_remove_failed
+import io.github.samolego.canta.generated.resources.gs_report
+import io.github.samolego.canta.generated.resources.gs_reported
+import io.github.samolego.canta.generated.resources.gs_save_failed
+import io.github.samolego.canta.generated.resources.gs_saving
+import io.github.samolego.canta.generated.resources.gs_see_more_members
+import io.github.samolego.canta.generated.resources.gs_share_group
+import io.github.samolego.canta.generated.resources.gs_share_to
+import io.github.samolego.canta.generated.resources.gs_shared
+import io.github.samolego.canta.generated.resources.gs_tap_to_generate
+import io.github.samolego.canta.generated.resources.gs_title_field
+import io.github.samolego.canta.generated.resources.gs_title_required
+import io.github.samolego.canta.generated.resources.gs_title_rule
+import io.github.samolego.canta.generated.resources.gs_unnamed
+import io.github.samolego.canta.generated.resources.gs_working
+import io.github.samolego.canta.generated.resources.save
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 群人数不设上限：官方群（灰度测试群、Bug 反馈群）注册即全员加入，几千人是常态，
@@ -215,6 +299,32 @@ fun GroupSettingsScreen(
     val colors = MaterialTheme.colorScheme
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    // 下面这些提示在回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
+    val txtImgTooBig = stringResource(Res.string.gs_img_too_big)
+    val txtImgCompressFailed = stringResource(Res.string.gs_img_compress_failed)
+    val txtAvatarFailed = stringResource(Res.string.gs_avatar_failed)
+    val txtSaveFailed = stringResource(Res.string.gs_save_failed)
+    val txtOwnerOnlyAvatar = stringResource(Res.string.gs_owner_only_avatar)
+    val txtAvatarUpdated = stringResource(Res.string.gs_avatar_updated)
+    val txtInviteFailed = stringResource(Res.string.gs_invite_failed)
+    val txtChangeFailed = stringResource(Res.string.gs_change_failed)
+    val txtOwnerOnlySwitch = stringResource(Res.string.gs_owner_only_switch)
+    val txtTitleRequired = stringResource(Res.string.gs_title_required)
+    val txtIdCopied = stringResource(Res.string.gs_id_copied)
+    val txtAddFailed = stringResource(Res.string.gs_add_failed)
+    val txtOwnerOnlyName = stringResource(Res.string.gs_owner_only_name)
+    val txtOwnerOnlyIntro = stringResource(Res.string.gs_owner_only_intro)
+    val txtOwnerOnlyAnnouncement = stringResource(Res.string.gs_owner_only_announcement)
+    val txtAiTap = stringResource(Res.string.gs_ai_tap)
+    val txtFindHint = stringResource(Res.string.gs_find_hint)
+    val txtReported = stringResource(Res.string.gs_reported)
+    val txtLeft = stringResource(Res.string.gs_left)
+    val txtLeaveFailed = stringResource(Res.string.gs_leave_failed)
+    val txtClearedN = stringResource(Res.string.gs_cleared_n)
+    val txtClearedNone = stringResource(Res.string.gs_cleared_none)
+    val txtClearFailed = stringResource(Res.string.gs_clear_failed)
+    val txtRemoveFailed = stringResource(Res.string.gs_remove_failed)
+
 
     // 上一次进来读到的那份先摆上：这一页是「改完就走」的地方，从聊天页退回来时先看到群名和那几个
     // 开关，比先看一个「…」有用；网络回来的那一版再顶上去。快照在进程级的 [ScreenCache] 里，
@@ -265,7 +375,7 @@ fun GroupSettingsScreen(
                             runCatching { bytes.decodeToImageBitmap() }.getOrNull()
                         }
                         if (bitmap == null) {
-                            onMessage("这张图太大或者读不出来，换一张")
+                            onMessage(txtImgTooBig)
                         } else {
                             cropTarget = AvatarCropSource(source = picked, preview = bitmap)
                         }
@@ -284,19 +394,19 @@ fun GroupSettingsScreen(
             try {
                 val ready = withContext(Dispatchers.Default) { compressAvatar?.invoke(source, crop) }
                 if (ready == null || ready.isEmpty()) {
-                    onMessage("这张图压不下来，换一张")
+                    onMessage(txtImgCompressFailed)
                 } else {
                     val url = repository.uploadGroupAvatar(conversationId, ready)
                     if (url == null) {
-                        onMessage(repository.lastError?.takeIf { it.isNotBlank() } ?: "群头像没上传成，检查代理后再试")
+                        onMessage(repository.lastError?.takeIf { it.isNotBlank() } ?: txtAvatarFailed)
                     } else if (!repository.setGroupAvatar(owner, conversationId, url)) {
                         // 传上去了但存不进库。两种原因：不是群主（后端按 created_by 裁决），
                         // 或者根本没问到（断网/超时，[setGroupAvatar] 也是 false）。后者别冤枉人。
                         onMessage(
                             if (repository.lastFailureWasNetwork) {
-                                "没存上，检查代理后再试"
+                                txtSaveFailed
                             } else {
-                                "只有群主能换群头像"
+                                txtOwnerOnlyAvatar
                             },
                         )
                     } else {
@@ -318,7 +428,7 @@ fun GroupSettingsScreen(
                             ScreenCache.put(cacheKey, settingsSnapshotOf(next, muted, folded, pinned))
                         }
                         avatarVersion += 1
-                        onMessage("群头像已更新")
+                        onMessage(txtAvatarUpdated)
                     }
                 }
             } finally {
@@ -330,7 +440,7 @@ fun GroupSettingsScreen(
     cropTarget?.let { target ->
         AvatarCropDialog(
             bitmap = target.preview,
-            title = "调整群头像",
+            title = stringResource(Res.string.gs_adjust_avatar),
             onDismiss = { cropTarget = null },
             onConfirm = { crop ->
                 cropTarget = null
@@ -441,7 +551,7 @@ fun GroupSettingsScreen(
                     inviteCode = code
                     onReady(code)
                 } else {
-                    onMessage("生成邀请码失败，检查代理后再试")
+                    onMessage(txtInviteFailed)
                 }
                 inviting = false
             }
@@ -455,7 +565,7 @@ fun GroupSettingsScreen(
             toggling = true
             if (!repository.setMuted(owner, conversationId, next)) {
                 muted = !next
-                onMessage("没改成，检查代理后再试")
+                onMessage(txtChangeFailed)
             } else {
                 // 开关也是这一屏的一部分：缓存不换，下一次进来先画出来的是改之前那个状态。
                 commitCache()
@@ -471,7 +581,7 @@ fun GroupSettingsScreen(
             toggling = true
             if (!repository.setFolded(owner, conversationId, next)) {
                 folded = !next
-                onMessage("没改成，检查代理后再试")
+                onMessage(txtChangeFailed)
             } else {
                 commitCache()
             }
@@ -486,7 +596,7 @@ fun GroupSettingsScreen(
             toggling = true
             if (!repository.pinConversation(owner, conversationId, next)) {
                 pinned = !next
-                onMessage("没改成，检查代理后再试")
+                onMessage(txtChangeFailed)
             } else {
                 commitCache()
             }
@@ -505,7 +615,7 @@ fun GroupSettingsScreen(
             toggling = true
             if (!repository.setGroupAllowImage(owner, conversationId, next)) {
                 allowImage = !next
-                onMessage("没改成：只有群主能改这个开关")
+                onMessage(txtOwnerOnlySwitch)
             } else {
                 // 详情里那一份也要跟着改：缓存存的是它，不改的话下一次进来先画回旧状态。
                 detail = detail?.copy(allowImage = next)
@@ -532,13 +642,13 @@ fun GroupSettingsScreen(
                 editing = null
                 reloads++
             } else {
-                onMessage(if (field == EditField.Title) "群名不能为空" else "没存上，检查代理后再试")
+                onMessage(if (field == EditField.Title) txtTitleRequired else txtSaveFailed)
             }
         }
     }
 
     ScaffoldWithTopBar(
-        title = if (current?.isGroup == true) "聊天信息" else "聊天信息",
+        title = stringResource(Res.string.gs_chat_info),
         onNavigateBack = onNavigateBack,
     ) { padding ->
         when {
@@ -554,7 +664,7 @@ fun GroupSettingsScreen(
                         muted = muted,
                         onCopyNumber = {
                             clipboard.setText(AnnotatedString(conversationId.toString()))
-                            onMessage("群号码已复制")
+                            onMessage(txtIdCopied)
                         },
                         inviteBusy = inviting,
                         onInvite = { ensureInvite { code -> clipboard.setText(AnnotatedString(inviteLinkOf(code))); onMessage("邀请码已复制") } },
@@ -602,7 +712,7 @@ fun GroupSettingsScreen(
                                             selected = emptySet()
                                             reloads++
                                         } else {
-                                            onMessage("没加成，检查代理后再试")
+                                            onMessage(txtAddFailed)
                                         }
                                     }
                                 }
@@ -618,8 +728,8 @@ fun GroupSettingsScreen(
                     Column {
                         AppLinkCard(
                             glyph = FlGlyphs.edit,
-                            title = "群名称与头像",
-                            subtitle = current.title.ifBlank { "未命名" },
+                            title = stringResource(Res.string.gs_name_avatar),
+                            subtitle = current.title.ifBlank { stringResource(Res.string.gs_unnamed) },
                             onClick = {
                                 // 群名同样只有群主能改（后端 group_rename 也是这个判据）；
                                 // 别人点了给一句说明，不弹一个存不上的输入框。
@@ -627,47 +737,47 @@ fun GroupSettingsScreen(
                                     draft = current.title
                                     editing = EditField.Title
                                 } else {
-                                    onMessage("只有群主能改群名称")
+                                    onMessage(txtOwnerOnlyName)
                                 }
                             },
                         )
                         AppLinkCard(
                             glyph = FlGlyphs.info,
-                            title = "群简介",
-                            subtitle = current.intro.ifBlank { "未填写" }.take(24),
+                            title = stringResource(Res.string.gs_intro),
+                            subtitle = current.intro.ifBlank { stringResource(Res.string.gs_not_filled) }.take(24),
                             onClick = {
                                 // 简介和公告只有群主能改；别人点了给一句说明，不弹一个存不上的输入框。
                                 if (current.isOwner(owner)) {
                                     draft = current.intro
                                     editing = EditField.Intro
                                 } else {
-                                    onMessage("只有群主能改群简介")
+                                    onMessage(txtOwnerOnlyIntro)
                                 }
                             },
                         )
                         AppLinkCard(
                             glyph = FlGlyphs.logs,
-                            title = "群公告",
-                            subtitle = current.announcement.ifBlank { "未填写" }.take(24),
+                            title = stringResource(Res.string.gs_announcement),
+                            subtitle = current.announcement.ifBlank { stringResource(Res.string.gs_not_filled) }.take(24),
                             onClick = {
                                 if (current.isOwner(owner)) {
                                     draft = current.announcement
                                     editing = EditField.Announcement
                                 } else {
-                                    onMessage("只有群主能改群公告")
+                                    onMessage(txtOwnerOnlyAnnouncement)
                                 }
                             },
                         )
                         AppLinkCard(
                             glyph = FlGlyphs.link,
-                            title = "群邀请码",
-                            subtitle = inviteCode ?: "点一下生成",
+                            title = stringResource(Res.string.gs_invite_code),
+                            subtitle = inviteCode ?: stringResource(Res.string.gs_tap_to_generate),
                             onClick = { ensureInvite { code -> clipboard.setText(AnnotatedString(inviteLinkOf(code))); onMessage("邀请码已复制") } },
                         )
                         AppLinkCard(
                             glyph = FlGlyphs.profiles,
-                            title = "我在本群的昵称",
-                            subtitle = current.myNickname.ifBlank { "未设置" },
+                            title = stringResource(Res.string.gs_my_nickname),
+                            subtitle = current.myNickname.ifBlank { stringResource(Res.string.gs_not_set) },
                             onClick = { draft = current.myNickname; editing = EditField.Nickname },
                         )
                     }
@@ -676,69 +786,69 @@ fun GroupSettingsScreen(
                     Column {
                         AppLinkCard(
                             glyph = FlGlyphs.iconTile,
-                            title = "群聊 AI",
+                            title = stringResource(Res.string.gs_ai),
                             // 没有配置 key 时写「未配置」而不是「已关闭」：这两件事不一样，
                             // 一个是没人开，一个是开了也没用。
-                            subtitle = "仅群主可管理群资料与成员；群里 @群聊AI 召唤",
-                            onClick = { onMessage("在群里发 @群聊AI 就会有人接话；没配置模型时不会有回复") },
+                            subtitle = stringResource(Res.string.gs_ai_sub),
+                            onClick = { onMessage(txtAiTap) },
                         )
                         AppLinkCard(
                             glyph = FlGlyphs.search,
-                            title = "查找聊天内容",
+                            title = stringResource(Res.string.gs_find_content),
                             subtitle = "",
                             onClick = {
                                 val jump = onOpenSearch
-                                if (jump != null) jump() else onMessage("回到消息页用搜索框找")
+                                if (jump != null) jump() else onMessage(txtFindHint)
                             },
                         )
                         AppToggleCard(
                             glyph = FlGlyphs.block,
-                            title = "消息免打扰",
+                            title = stringResource(Res.string.gs_mute),
                             checked = muted,
                             onCheckedChange = { next -> toggleMute(next) },
-                            subtitle = if (muted) "新消息不再弹提醒，红点照旧" else "",
+                            subtitle = if (muted) stringResource(Res.string.gs_mute_sub) else "",
                         )
                         AppToggleCard(
                             glyph = FlGlyphs.importFile,
-                            title = "折叠群聊",
+                            title = stringResource(Res.string.gs_fold),
                             checked = folded,
                             onCheckedChange = { next -> toggleFold(next) },
-                            subtitle = if (folded) "收进消息页的「折叠的群聊」" else "",
+                            subtitle = if (folded) stringResource(Res.string.gs_fold_sub) else "",
                         )
                         AppToggleCard(
                             glyph = FlGlyphs.pin,
-                            title = "置顶聊天",
+                            title = stringResource(Res.string.gs_pin),
                             checked = pinned,
                             onCheckedChange = { next -> togglePin(next) },
-                            subtitle = if (pinned) "排在这一页最上面" else "",
+                            subtitle = if (pinned) stringResource(Res.string.gs_pin_sub) else "",
                         )
                         // 只有群主看得到这一行：这个开关决定别人能不能发图，成员看得到也只能点一下碰壁。
                         // 关着的时候后端也会拒成员发图，所以隐藏成员那一侧入口不是"藏功能"，是照实说。
                         if (current.isOwner(owner)) {
                             AppToggleCard(
                                 glyph = FlGlyphs.iconTile,
-                                title = "允许群成员发图片",
+                                title = stringResource(Res.string.gs_allow_images),
                                 checked = allowImage,
                                 onCheckedChange = { next -> toggleAllowImage(next) },
                                 subtitle = if (allowImage) {
-                                    "成员可以在群里发图"
+                                    stringResource(Res.string.gs_allow_images_on)
                                 } else {
-                                    "关着：只有你能发图"
+                                    stringResource(Res.string.gs_allow_images_off)
                                 },
                             )
                         }
                         AppLinkCard(
                             glyph = FlGlyphs.delete,
-                            title = "清空聊天记录",
+                            title = stringResource(Res.string.gs_clear_history),
                             // 说清"只对自己"：这是这个 App 里唯一一处会让人以为"我们的记录都没了"的操作。
-                            subtitle = "只清本机，对方那边一条不少",
+                            subtitle = stringResource(Res.string.gs_clear_sub),
                             onClick = { clearing = true },
                         )
                         AppLinkCard(
                             glyph = FlGlyphs.warning,
-                            title = "举报",
+                            title = stringResource(Res.string.gs_report),
                             subtitle = "",
-                            onClick = { onMessage("已记录，我们会处理") },
+                            onClick = { onMessage(txtReported) },
                         )
                     }
                 }
@@ -750,11 +860,11 @@ fun GroupSettingsScreen(
                                 if (repository.leaveConversation(owner, conversationId)) {
                                     // 已经不在这个群里了：缓存留着只会让下一次进来先画出一个你退掉的群。
                                     ScreenCache.remove(cacheKey)
-                                    onMessage("已退出群聊")
+                                    onMessage(txtLeft)
                                     onNavigateBack()
                                 } else {
                                     leaving = false
-                                    onMessage("没退成，检查代理后再试")
+                                    onMessage(txtLeaveFailed)
                                 }
                             }
                         }
@@ -770,7 +880,7 @@ fun GroupSettingsScreen(
             )
 
             else -> Text(
-                text = loadError ?: "会话不存在或还没同步",
+                text = loadError ?: stringResource(Res.string.gs_missing),
                 style = FlText.footnote,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
@@ -787,7 +897,7 @@ fun GroupSettingsScreen(
             buttons = {
                 TextButton(onClick = { if (!saving) editing = null }) { Text("取消") }
                 TextButton(onClick = { commitEdit() }, enabled = !saving) {
-                    Text(if (saving) "保存中…" else "保存")
+                    Text(stringResource(if (saving) Res.string.gs_saving else Res.string.save))
                 }
             },
         ) {
@@ -825,7 +935,7 @@ fun GroupSettingsScreen(
     if (clearing) {
         CantaDialog(
             onDismissRequest = { if (!clearingBusy) clearing = false },
-            title = "清空聊天记录",
+            title = stringResource(Res.string.gs_clear_history),
             buttons = {
                 TextButton(onClick = { if (!clearingBusy) clearing = false }) { Text("取消") }
                 TextButton(
@@ -837,19 +947,19 @@ fun GroupSettingsScreen(
                             clearingBusy = false
                             clearing = false
                             if (hidden != null) {
-                                onMessage(if (hidden > 0) "已清空 $hidden 条" else "这里本来就没有记录")
+                                onMessage(if (hidden > 0) txtClearedN.replace("%1$d", hidden.toString()) else txtClearedNone)
                                 reloads++
                             } else {
-                                onMessage("没清成，检查代理后再试")
+                                onMessage(txtClearFailed)
                             }
                         }
                     },
                     enabled = !clearingBusy,
-                ) { Text(if (clearingBusy) "处理中…" else "清空") }
+                ) { Text(stringResource(if (clearingBusy) Res.string.gs_working else Res.string.gs_clear)) }
             },
         ) {
             Text(
-                text = "只清掉你这台手机上的记录，群里其他人还看得到。清了以后拉不回来。",
+                text = stringResource(Res.string.gs_clear_body),
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
                 color = colors.onSurfaceVariant,
@@ -869,7 +979,7 @@ fun GroupSettingsScreen(
                     val ok = repository.kickMember(owner, conversationId, target.owner)
                     kicking = false
                     kickTarget = null
-                    if (ok) reloads++ else onMessage("没移成，检查代理后再试")
+                    if (ok) reloads++ else onMessage(txtRemoveFailed)
                 }
             },
         )
@@ -880,9 +990,9 @@ fun GroupSettingsScreen(
         PickConversationDialog(
             repository = repository,
             owner = owner,
-            title = "分享到",
-            preview = "邀请链接 · ${detail?.label.orEmpty()}",
-            doneHint = "已分享",
+            title = stringResource(Res.string.gs_share_to),
+            preview = stringResource(Res.string.gs_invite_link_preview, detail?.label.orEmpty()),
+            doneHint = stringResource(Res.string.gs_shared),
             // onPick 是 suspend 且要回答"成没成"：对话框据此决定关不关、说什么。
             onPick = { conversation ->
                 val code = inviteCode ?: repository.createInvite(owner, conversationId)
@@ -900,10 +1010,26 @@ fun GroupSettingsScreen(
 
 /** 编辑的是哪一个字段。四个字段共用一个对话框，标题/提示/上限跟着走。 */
 private enum class EditField(val title: String, val hint: String, val max: Int) {
-    Title("群名称", "最多 30 个字，改完群里所有人都看得到。", 30),
-    Intro("群简介", "说说这个群是干什么的，最多 200 字。", 200),
-    Announcement("群公告", "最多 500 字，发出来群里都看得见。", 500),
-    Nickname("我在本群的昵称", "只影响你在群里的显示名字，别人认的还是你的号码。最多 20 字。", 20),
+    Title(
+            stringResource(Res.string.gs_title_field),
+            stringResource(Res.string.gs_title_rule),
+            30,
+        ),
+    Intro(
+            stringResource(Res.string.gs_intro_field),
+            stringResource(Res.string.gs_intro_rule),
+            200,
+        ),
+    Announcement(
+            stringResource(Res.string.gs_announcement_field),
+            stringResource(Res.string.gs_announcement_rule),
+            500,
+        ),
+    Nickname(
+            stringResource(Res.string.gs_nickname_field),
+            stringResource(Res.string.gs_nickname_rule),
+            20,
+        ),
 }
 
 /** 群头：四宫格头像 + 群名 + 群号码 + 邀请码按钮 + 两个动作。 */
@@ -951,7 +1077,7 @@ private fun GroupHeadCard(
                                     Modifier
                                 } else {
                                     Modifier.clickable(
-                                        onClickLabel = "换群头像",
+                                        onClickLabel = stringResource(Res.string.gs_change_avatar_a11y),
                                         onClick = onChangeAvatar,
                                     )
                                 },
@@ -981,7 +1107,7 @@ private fun GroupHeadCard(
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onCopyNumber),
                 ) {
                     Text(
-                        text = "群号码：$conversationId",
+                        text = stringResource(Res.string.gs_group_number, conversationId),
                         fontSize = 11.sp,
                         color = scheme.onSurfaceVariant,
                     )
@@ -1005,8 +1131,12 @@ private fun GroupHeadCard(
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            HeadAction(glyph = FlGlyphs.send, label = "分享群聊", onClick = onShare)
-            HeadAction(glyph = FlGlyphs.addCircle, label = "邀请成员", onClick = onInviteMembers)
+            HeadAction(glyph = FlGlyphs.send, label = stringResource(Res.string.gs_share_group), onClick = onShare)
+            HeadAction(
+                glyph = FlGlyphs.addCircle,
+                label = stringResource(Res.string.gs_invite_members),
+                onClick = onInviteMembers,
+            )
         }
     }
 }
@@ -1050,24 +1180,24 @@ private fun GroupMembersCard(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth()
-                .clickable(onClickLabel = "查看更多群成员", onClick = onOpenMembers)
+                .clickable(onClickLabel = stringResource(Res.string.gs_see_more_members), onClick = onOpenMembers)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "群聊成员",
+                text = stringResource(Res.string.gs_members),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "$total 人",
+                text = stringResource(Res.string.gs_member_count, total),
                 fontSize = 11.sp,
                 color = scheme.onSurfaceVariant,
             )
             Spacer(Modifier.width(10.dp))
-            Text("更多", fontSize = 12.sp, color = scheme.onSurfaceVariant)
+            Text(stringResource(Res.string.gs_more), fontSize = 12.sp, color = scheme.onSurfaceVariant)
             Spacer(Modifier.width(4.dp))
             SettingsChevron()
         }
@@ -1094,7 +1224,7 @@ private fun GroupMembersCard(
                             } else {
                                 Modifier.combinedClickable(
                                     onClick = { onOpenProfile(member.owner) },
-                                    onLongClickLabel = if (kickable) "把这个人移出群聊" else null,
+                                    onLongClickLabel = if (kickable) stringResource(Res.string.gs_kick) else null,
                                     onLongClick = if (kickable) ({ onKick(member) }) else null,
                                 )
                             },
@@ -1135,7 +1265,12 @@ private fun GroupMembersCard(
                         FlGlyphIcon(glyph = FlGlyphs.add, size = 20.dp, tint = scheme.onSurfaceVariant)
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(text = "邀请", fontSize = 10.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+                    Text(
+                text = stringResource(Res.string.gs_invite),
+                fontSize = 10.sp,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+            )
                 }
             }
         }
@@ -1164,7 +1299,7 @@ private fun AddMembersCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "选人（已选 ${selected.size}）",
+                text = stringResource(Res.string.gs_pick_people, selected.size),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
@@ -1172,13 +1307,13 @@ private fun AddMembersCard(
             )
             TextButton(onClick = onCancel) { Text("取消") }
             TextButton(onClick = onConfirm, enabled = !busy && selected.isNotEmpty()) {
-                Text(if (busy) "加入中…" else "加入")
+                Text(stringResource(if (busy) Res.string.gs_joining else Res.string.gs_join))
             }
         }
         when {
             loading -> Text("…", fontSize = 12.sp, color = scheme.onSurfaceVariant)
             candidates.isEmpty() -> Text(
-                text = "没有可以加的人了，先去别人的主页关注一下。",
+                text = stringResource(Res.string.gs_no_one_left),
                 fontSize = 12.sp,
                 color = scheme.onSurfaceVariant,
             )
@@ -1232,7 +1367,7 @@ private fun LeaveRow(busy: Boolean, onLeave: () -> Unit) {
         FlGlyphIcon(glyph = FlGlyphs.removeCircle, size = 18.dp, tint = scheme.error)
         Spacer(Modifier.width(10.dp))
         Text(
-            text = if (busy) "正在退出…" else "退出群聊",
+            text = stringResource(if (busy) Res.string.gs_leaving else Res.string.gs_leave),
             fontSize = 14.sp,
             color = scheme.error,
             modifier = Modifier.weight(1f),
