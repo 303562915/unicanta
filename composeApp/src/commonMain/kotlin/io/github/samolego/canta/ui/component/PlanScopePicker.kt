@@ -87,6 +87,7 @@ import io.github.samolego.canta.generated.resources.psp_this_device
 import io.github.samolego.canta.generated.resources.psp_this_device_own
 import io.github.samolego.canta.generated.resources.psp_versions_note
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.ui.component.dataAgeText
 
 /**
  * Which phone's plans the page is showing.
@@ -485,7 +486,7 @@ fun PlanScopeDialog(
                         // 「什么时候同步的」这回事，写个 0 秒前是假的。
                         if (current == null && !loading && syncedAt > 0L) {
                             Text(
-                                text = dataAgeLabel(now - syncedAt),
+                                text = dataAgeText(now - syncedAt),
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.outline,
                                 maxLines = 1,

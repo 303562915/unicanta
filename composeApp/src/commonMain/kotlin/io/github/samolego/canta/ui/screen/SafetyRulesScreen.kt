@@ -151,6 +151,7 @@ import io.github.samolego.canta.ui.component.rememberLikeBurstState
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.component.storedScopeOf
 import io.github.samolego.canta.ui.component.toStoredValue
+import io.github.samolego.canta.ui.component.dataAgeText
 import io.github.samolego.canta.ui.fl.FlBarButton
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSegment
@@ -885,7 +886,7 @@ fun SafetyRulesScreen(
                     if (catalogLoading) {
                         add(stringResource(Res.string.sr_syncing) to stringResource(Res.string.sr_sync_time))
                     } else if (catalogFetchedAt > 0L) {
-                        add(dataAgeLabel(ageNow - catalogFetchedAt) to stringResource(Res.string.sr_sync_time))
+                        add(dataAgeText(ageNow - catalogFetchedAt) to stringResource(Res.string.sr_sync_time))
                     }
                 },
                 footer = {

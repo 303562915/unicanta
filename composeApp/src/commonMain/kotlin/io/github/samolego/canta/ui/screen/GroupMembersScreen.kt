@@ -49,6 +49,28 @@ import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlText
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.gm_back
+import io.github.samolego.canta.generated.resources.gm_kick
+import io.github.samolego.canta.generated.resources.gm_kick_body
+import io.github.samolego.canta.generated.resources.gm_kick_title
+import io.github.samolego.canta.generated.resources.gm_loaded
+import io.github.samolego.canta.generated.resources.gm_loading
+import io.github.samolego.canta.generated.resources.gm_missing
+import io.github.samolego.canta.generated.resources.gm_no_match
+import io.github.samolego.canta.generated.resources.gm_none
+import io.github.samolego.canta.generated.resources.gm_owner_only
+import io.github.samolego.canta.generated.resources.gm_owner_tag
+import io.github.samolego.canta.generated.resources.gm_remove
+import io.github.samolego.canta.generated.resources.gm_remove_failed
+import io.github.samolego.canta.generated.resources.gm_search
+import io.github.samolego.canta.generated.resources.gm_section_admins
+import io.github.samolego.canta.generated.resources.gm_section_members
+import io.github.samolego.canta.generated.resources.gm_title
+import io.github.samolego.canta.generated.resources.gm_title_count
+import io.github.samolego.canta.generated.resources.gm_working
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun GroupMembersScreen(
@@ -61,6 +83,7 @@ internal fun GroupMembersScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
+    val txtRemoveFailed = stringResource(Res.string.gm_remove_failed)
     var detail by remember(owner, conversationId) { mutableStateOf<ConversationDetail?>(null) }
     var loadError by remember(owner, conversationId) { mutableStateOf<String?>(null) }
     var query by rememberSaveable(conversationId) { mutableStateOf("") }
@@ -70,7 +93,7 @@ internal fun GroupMembersScreen(
 
     LaunchedEffect(owner, conversationId, reloads) {
         if (conversationId <= 0L) {
-            loadError = "会话不存在或还没同步"
+            loadError = stringResource(Res.string.gm_missing)
             return@LaunchedEffect
         }
         if (owner.isEmpty()) return@LaunchedEffect
@@ -79,12 +102,12 @@ internal fun GroupMembersScreen(
         // 从聊天或直接进入也要验证群主身份，验证前不从缓存展示任何成员数据。
         if (loaded != null) {
             detail = loaded.takeIf { it.isOwner(owner) }
-            loadError = if (detail == null) "仅群主可查看群成员" else null
+            loadError = if (detail == null) stringResource(Res.string.gm_owner_only) else null
         } else if (failure != null) {
             loadError = failure
         } else {
             detail = null
-            loadError = "会话不存在或还没同步"
+            loadError = stringResource(Res.string.gm_missing)
         }
     }
 
@@ -96,20 +119,24 @@ internal fun GroupMembersScreen(
         Box(modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp)) {
             FlBarButton(
                 glyph = FlGlyphs.arrowBack,
-                contentDescription = "返回",
+                contentDescription = stringResource(Res.string.gm_back),
                 onClick = onNavigateBack,
                 filled = false,
                 modifier = Modifier.align(Alignment.CenterStart),
             )
             Text(
-                text = if (current == null) "群成员" else "群成员(${current.memberTotal})",
+                text = if (current == null) {
+                stringResource(Res.string.gm_title)
+            } else {
+                stringResource(Res.string.gm_title_count, current.memberTotal)
+            },
                 style = FlText.headline,
                 color = colors.onSurface,
                 modifier = Modifier.align(Alignment.Center),
             )
         }
         if (current == null) {
-            MemberListNote(loadError ?: "正在加载群成员…")
+            MemberListNote(loadError ?: stringResource(Res.string.gm_loading))
         } else {
             val needle = query.trim()
             val (owners, members) = remember(current.members, current.createdBy, needle) {
@@ -126,23 +153,31 @@ internal fun GroupMembersScreen(
                 contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
             ) {
                 if (current.memberTotal > current.members.size) {
-                    item(key = "list-coverage") { MemberListNote("已加载 ${current.members.size} / ${current.memberTotal} 名成员") }
+                    item(key = "list-coverage") { MemberListNote(
+                        stringResource(Res.string.gm_loaded, current.members.size, current.memberTotal),
+                    ) }
                 }
                 if (owners.isNotEmpty() || needle.isEmpty()) {
-                    item(key = "management-section") { MemberSectionTitle("群主 / 管理员") }
+                    item(key = "management-section") { MemberSectionTitle(stringResource(Res.string.gm_section_admins)) }
                     items(owners, key = { "member:${it.owner}" }) { member ->
                         GroupMemberRow(member, onOpenProfile, isGroupOwner = true)
                     }
                 }
                 if (members.isNotEmpty() || needle.isEmpty()) {
-                    item(key = "members-section") { MemberSectionTitle("群成员") }
+                    item(key = "members-section") { MemberSectionTitle(stringResource(Res.string.gm_section_members)) }
                     items(members, key = { "member:${it.owner}" }) { member ->
                         GroupMemberRow(member, onOpenProfile, onKick = { kickTarget = member })
                     }
                 }
                 if (owners.isEmpty() && members.isEmpty()) {
                     item(key = "empty") {
-                        MemberListNote(if (needle.isEmpty()) "暂无群成员" else "未找到匹配的成员")
+                        MemberListNote(
+                    if (needle.isEmpty()) {
+                        stringResource(Res.string.gm_none)
+                    } else {
+                        stringResource(Res.string.gm_no_match)
+                    },
+                )
                     }
                 }
             }
@@ -169,7 +204,7 @@ internal fun GroupMembersScreen(
                         ScreenCache.remove(groupSettingsCacheKey(conversationId))
                         reloads++
                     } else {
-                        onMessage("没移成，检查代理后再试")
+                        onMessage(txtRemoveFailed)
                     }
                 }
             },
@@ -196,7 +231,13 @@ private fun MemberSearchField(query: String, onQueryChange: (String) -> Unit) {
                 FlGlyphIcon(glyph = FlGlyphs.search, size = 18.dp, tint = colors.onSurfaceVariant)
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text("搜索成员", style = FlText.subheadline, color = colors.onSurfaceVariant)
+                    if (query.isEmpty()) {
+                    Text(
+                        stringResource(Res.string.gm_search),
+                        style = FlText.subheadline,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
                     inner()
                 }
             }
@@ -234,7 +275,7 @@ private fun GroupMemberRow(
     val colors = MaterialTheme.colorScheme
     val actions = if (member.owner == AiSender) Modifier else Modifier.combinedClickable(
         onClick = { onOpenProfile(member.owner) },
-        onLongClickLabel = if (onKick != null) "把这个人移出群聊" else null,
+        onLongClickLabel = if (onKick != null) stringResource(Res.string.gm_kick) else null,
         onLongClick = onKick,
     )
     Row(
@@ -254,7 +295,11 @@ private fun GroupMemberRow(
         }
         if (isGroupOwner) {
             Spacer(Modifier.width(8.dp))
-            Text("群主", style = FlText.caption2, color = colors.onSurfaceVariant)
+            Text(
+                        stringResource(Res.string.gm_owner_tag),
+                        style = FlText.caption2,
+                        color = colors.onSurfaceVariant,
+                    )
         }
     }
 }
@@ -268,14 +313,16 @@ internal fun KickGroupMemberDialog(
 ) {
     CantaDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = "移出群聊",
+        title = stringResource(Res.string.gm_kick_title),
         buttons = {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text("取消") }
-            TextButton(onClick = onConfirm, enabled = !busy) { Text(if (busy) "处理中…" else "移出") }
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = onConfirm, enabled = !busy) {
+            Text(stringResource(if (busy) Res.string.gm_working else Res.string.gm_remove))
+        }
         },
     ) {
         Text(
-            text = "把「${target.label}」移出这个群？移出之后他收不到群消息，历史也留在群里带不走。",
+            text = stringResource(Res.string.gm_kick_body, target.label),
             fontSize = 13.sp,
             lineHeight = 19.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

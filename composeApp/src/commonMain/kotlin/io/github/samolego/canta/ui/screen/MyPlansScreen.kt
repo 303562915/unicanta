@@ -67,12 +67,31 @@ import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.dataAgeLabel
+import io.github.samolego.canta.ui.component.dataAgeText
 import io.github.samolego.canta.ui.fl.FlBarButton
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.delete
+import io.github.samolego.canta.generated.resources.mp_backend_none
+import io.github.samolego.canta.generated.resources.mp_delete_body
+import io.github.samolego.canta.generated.resources.mp_delete_failed
+import io.github.samolego.canta.generated.resources.mp_delete_title
+import io.github.samolego.canta.generated.resources.mp_deleted
+import io.github.samolego.canta.generated.resources.mp_empty_body
+import io.github.samolego.canta.generated.resources.mp_empty_title
+import io.github.samolego.canta.generated.resources.mp_refresh
+import io.github.samolego.canta.generated.resources.mp_stat_comments
+import io.github.samolego.canta.generated.resources.mp_stat_packages
+import io.github.samolego.canta.generated.resources.mp_stat_votes
+import io.github.samolego.canta.generated.resources.mp_summary
+import io.github.samolego.canta.generated.resources.mp_test_badge
+import io.github.samolego.canta.generated.resources.mp_title
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 这一页的一屏快照：我上传过的方案。
@@ -143,6 +162,8 @@ fun MyPlansScreen(
     onNavigateBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val txtDeleted = stringResource(Res.string.mp_deleted)
+    val txtDeleteFailed = stringResource(Res.string.mp_delete_failed)
     // 上一次画过的这份列表：有就直接铺上，`loading` 从 false 开始，不再先闪那一个「…」。
     val cacheKey = myPlansCacheKey(owner)
     val cached = remember(owner) { cacheKey?.let { key -> ScreenCache.get<MyPlansSnapshot>(key) } }
@@ -211,14 +232,18 @@ fun MyPlansScreen(
     pendingDelete?.let { plan ->
         CantaDialog(
             onDismissRequest = { pendingDelete = null },
-            title = "删除方案",
+            title = stringResource(Res.string.mp_delete_title),
             buttons = {
-                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
+                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(Res.string.cancel)) }
                 TextButton(onClick = {
                     pendingDelete = null
                     scope.launch {
                         val ok = repository.delete(plan.id, owner, token)
-                        notice = if (ok) "已删除「${plan.title}」" else "删不掉：这个方案不是本机上传的，或者后端没通。"
+                        notice = if (ok) {
+                    txtDeleted.replace("%1$s", plan.title)
+                } else {
+                    txtDeleteFailed
+                }
                         if (ok) {
                             val remaining = myPlans.filterNot { it.id == plan.id }
                             myPlans = remaining
@@ -229,12 +254,12 @@ fun MyPlansScreen(
                         }
                     }
                 }) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
         ) {
             Text(
-                text = "「${plan.title}」和它下面的 ${plan.comments} 条评论会一起消失，别人的点赞也不算数了。",
+                text = stringResource(Res.string.mp_delete_body, plan.title, plan.comments),
                 fontSize = 12.sp,
             )
         }
@@ -244,11 +269,11 @@ fun MyPlansScreen(
         topBar = {
             ScreenTopBar(
                 onNavigateBack = onNavigateBack,
-                title = "我的方案",
+                title = stringResource(Res.string.mp_title),
                 actions = {
                     FlBarButton(
                         glyph = FlGlyphs.refresh,
-                        contentDescription = "刷新",
+                        contentDescription = stringResource(Res.string.mp_refresh),
                         onClick = { reloads++ },
                         iconSize = 20.dp,
                         filled = false,
@@ -271,7 +296,7 @@ fun MyPlansScreen(
             // 就等于断网时什么都不说。
             loadError?.let { reason ->
                 Text(
-                    text = "后端没有返回列表：$reason",
+                    text = stringResource(Res.string.mp_backend_none, reason ?: ""),
                     fontSize = 10.sp,
                     lineHeight = 13.sp,
                     color = MaterialTheme.colorScheme.error,
@@ -289,7 +314,7 @@ fun MyPlansScreen(
             // 只要这一趟真的问到过答案（fetchedAt > 0），就把 0 和时间都写出来。
             if (!loading && fetchedAt > 0L) {
                 Text(
-                    text = "共 ${myPlans.size} 个方案 · ${ageLabel(now - fetchedAt)}",
+                    text = stringResource(Res.string.mp_summary, myPlans.size, ageLabel(now - fetchedAt)),
                     fontSize = 10.sp,
                     lineHeight = 13.sp,
                     color = MaterialTheme.colorScheme.outline,
@@ -311,9 +336,13 @@ fun MyPlansScreen(
                     myPlans.isEmpty() -> Column(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
                     ) {
-                        Text("你还没有上传过方案。", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text(
-                            text = "在安全页的悬浮按钮里上传一份，这里就能管理和删除。",
+                    stringResource(Res.string.mp_empty_title),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                        Text(
+                            text = stringResource(Res.string.mp_empty_body),
                             fontSize = 11.sp,
                             lineHeight = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -394,11 +423,23 @@ private fun MyPlanRow(plan: CommunityPlan, onOpen: () -> Unit, onDelete: () -> U
                     modifier = Modifier.padding(top = 8.dp, end = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PlanStat(Icons.Outlined.Inventory2, plan.packages.size, "包")
+                    PlanStat(
+                Icons.Outlined.Inventory2,
+                plan.packages.size,
+                stringResource(Res.string.mp_stat_packages),
+            )
                     StatDot()
-                    PlanStat(Icons.Outlined.ThumbUp, plan.votes, "赞")
+                    PlanStat(
+                Icons.Outlined.ThumbUp,
+                plan.votes,
+                stringResource(Res.string.mp_stat_votes),
+            )
                     StatDot()
-                    PlanStat(Icons.Outlined.ChatBubbleOutline, plan.comments, "评论")
+                    PlanStat(
+                Icons.Outlined.ChatBubbleOutline,
+                plan.comments,
+                stringResource(Res.string.mp_stat_comments),
+            )
                     StatDot()
                     Text(
                         text = plan.rebootedAt.take(10),
@@ -412,7 +453,7 @@ private fun MyPlanRow(plan: CommunityPlan, onOpen: () -> Unit, onDelete: () -> U
                     // 「测试」那条不该被当成社区里别人也能用的方案，所以单独一个标记，跟数字分开。
                     if (plan.isTest) {
                         Text(
-                            text = "测试",
+                            text = stringResource(Res.string.mp_test_badge),
                             fontSize = 9.sp,
                             color = colors.outline,
                             modifier = Modifier
@@ -502,7 +543,12 @@ private fun SwipeToDeleteRow(
             ) {
                 Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
                 Spacer(Modifier.width(4.dp))
-                Text("删除", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+            stringResource(Res.string.delete),
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
             }
         }
         // 前景：卡片跟着手指平移；点击时已露出就先收回，否则交给外层打开方案。
@@ -564,4 +610,6 @@ private fun RowScope.StatDot() {
  * 规则本身在 [dataAgeLabel]（选择器那边也用同一套），这里只补一个「更新」后缀：
  * 这一行说的不是「列表建于何时」，而是「我上一次真的问到后端是哪会儿」。
  */
-private fun ageLabel(elapsedMillis: Long): String = dataAgeLabel(elapsedMillis) + "更新"
+@Composable
+private fun ageLabel(elapsedMillis: Long): String =
+    dataAgeText(elapsedMillis) + stringResource(Res.string.mp_updated)

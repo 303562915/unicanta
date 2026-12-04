@@ -47,6 +47,27 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.colorOf
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.fv_more_plans
+import io.github.samolego.canta.generated.resources.fv_more_posts
+import io.github.samolego.canta.generated.resources.fv_no_plans
+import io.github.samolego.canta.generated.resources.fv_no_posts
+import io.github.samolego.canta.generated.resources.fv_plans_failed
+import io.github.samolego.canta.generated.resources.fv_plans_loading
+import io.github.samolego.canta.generated.resources.fv_post_counts
+import io.github.samolego.canta.generated.resources.fv_post_unsaved
+import io.github.samolego.canta.generated.resources.fv_posts
+import io.github.samolego.canta.generated.resources.fv_posts_failed
+import io.github.samolego.canta.generated.resources.fv_posts_loading
+import io.github.samolego.canta.generated.resources.fv_posts_offline
+import io.github.samolego.canta.generated.resources.fv_tab_plans
+import io.github.samolego.canta.generated.resources.fv_tab_plans_n
+import io.github.samolego.canta.generated.resources.fv_tab_posts
+import io.github.samolego.canta.generated.resources.fv_tab_posts_n
+import io.github.samolego.canta.generated.resources.fv_title
+import io.github.samolego.canta.generated.resources.fv_unsave_a11y
+import io.github.samolego.canta.generated.resources.fv_untitled
+import org.jetbrains.compose.resources.stringResource
 
 /** 一次从后端问回几条：收藏里可能存着两百条，逐个 RPC 打过去不合适，也打不完。 */
 private const val FavoritesPage = 20
@@ -108,7 +129,7 @@ fun FavoritesScreen(
     Scaffold(
         topBar = {
             ScreenTopBar(
-                title = "收藏",
+                title = stringResource(Res.string.fv_title),
                 onNavigateBack = onNavigateBack,
             )
         },
@@ -127,12 +148,20 @@ fun FavoritesScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FavoritesPill(
-                    label = if (planIds.isEmpty()) "方案" else "方案 ${planIds.size}",
+                    label = if (planIds.isEmpty()) {
+                    stringResource(Res.string.fv_tab_plans)
+                } else {
+                    stringResource(Res.string.fv_tab_plans_n, planIds.size)
+                },
                     selected = tab == 0,
                     onClick = { tab = 0 },
                 )
                 FavoritesPill(
-                    label = if (postIds.isEmpty()) "帖子" else "帖子 ${postIds.size}",
+                    label = if (postIds.isEmpty()) {
+                    stringResource(Res.string.fv_tab_posts)
+                } else {
+                    stringResource(Res.string.fv_tab_posts_n, postIds.size)
+                },
                     selected = tab == 1,
                     onClick = { tab = 1 },
                 )
@@ -153,13 +182,13 @@ fun FavoritesScreen(
                 ) {
                     when {
                         planIds.isEmpty() -> item("plans-empty") {
-                            FavoritesEmpty("还没有收藏的方案：在方案卡右上点一下星")
+                            FavoritesEmpty(stringResource(Res.string.fv_no_plans))
                         }
                         planRows.isEmpty() && planLoading -> item("plans-loading") {
-                            FavoritesEmpty("正在读收藏的方案…")
+                            FavoritesEmpty(stringResource(Res.string.fv_plans_loading))
                         }
                         planRows.isEmpty() -> item("plans-unreadable") {
-                            FavoritesEmpty("收藏的方案暂时读不到：检查一下网络再来")
+                            FavoritesEmpty(stringResource(Res.string.fv_plans_failed))
                         }
                         else -> {
                             items(planRows, key = { plan -> "fav-plan-${plan.id}" }) { plan ->
@@ -178,7 +207,11 @@ fun FavoritesScreen(
                             if (planIds.size > planRows.size) {
                                 item("plans-more") {
                                     FavoritesEmpty(
-                                        "还有 ${planIds.size - planRows.size} 条收藏没在这一屏：收藏多的时候这一页只读最近 $FavoritesPage 条。",
+                                        stringResource(
+                Res.string.fv_more_plans,
+                planIds.size - planRows.size,
+                FavoritesPage,
+            ),
                                     )
                                 }
                             }
@@ -192,16 +225,16 @@ fun FavoritesScreen(
                 ) {
                     when {
                         posts == null -> item("posts-offline") {
-                            FavoritesEmpty("这一版没有接上帖子后端，收藏的帖子暂时打不开")
+                            FavoritesEmpty(stringResource(Res.string.fv_posts_offline))
                         }
                         postIds.isEmpty() -> item("posts-empty") {
-                            FavoritesEmpty("还没有收藏的帖子：在帖子卡片右下角点一下星")
+                            FavoritesEmpty(stringResource(Res.string.fv_no_posts))
                         }
                         postRows.isEmpty() && postLoading -> item("posts-loading") {
-                            FavoritesEmpty("正在读收藏的帖子…")
+                            FavoritesEmpty(stringResource(Res.string.fv_posts_loading))
                         }
                         postRows.isEmpty() -> item("posts-unreadable") {
-                            FavoritesEmpty("收藏的帖子暂时读不到：可能被删了，或者网络不通")
+                            FavoritesEmpty(stringResource(Res.string.fv_posts_failed))
                         }
                         else -> {
                             items(postRows, key = { post -> "fav-post-${post.id}" }) { post ->
@@ -211,14 +244,18 @@ fun FavoritesScreen(
                                     onToggleSave = {
                                         postReads.toggleSaved(post.id)
                                         postIds = postReads.savedIds()
-                                        notice = "已取消收藏这条帖子"
+                                        notice = stringResource(Res.string.fv_post_unsaved)
                                     },
                                 )
                             }
                             if (postIds.size > postRows.size) {
                                 item("posts-more") {
                                     FavoritesEmpty(
-                                        "还有 ${postIds.size - postRows.size} 条收藏没在这一屏：收藏多的时候这一页只读最近 $FavoritesPage 条。",
+                                        stringResource(
+                Res.string.fv_more_posts,
+                postIds.size - postRows.size,
+                FavoritesPage,
+            ),
                                     )
                                 }
                             }
@@ -282,7 +319,7 @@ private fun FavoritePostCard(post: CommunityPost, onOpen: () -> Unit, onToggleSa
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "帖子",
+                    text = stringResource(Res.string.fv_posts),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = scheme.primary,
@@ -293,7 +330,7 @@ private fun FavoritePostCard(post: CommunityPost, onOpen: () -> Unit, onToggleSa
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = post.title.ifBlank { "（无标题）" },
+                    text = post.title.ifBlank { stringResource(Res.string.fv_untitled) },
                     style = FlText.footnote.copy(fontWeight = FontWeight.SemiBold),
                     color = scheme.onSurface,
                     maxLines = 1,
@@ -314,7 +351,7 @@ private fun FavoritePostCard(post: CommunityPost, onOpen: () -> Unit, onToggleSa
             Spacer(Modifier.height(4.dp))
             Text(
                 text = buildString {
-                    append("${post.comments} 回复 · ${post.likes} 赞")
+                    append(stringResource(Res.string.fv_post_counts, post.comments, post.likes))
                     if (post.author.isNotBlank()) append(" · @${post.author}")
                 },
                 style = FlText.caption2,
@@ -332,7 +369,7 @@ private fun FavoritePostCard(post: CommunityPost, onOpen: () -> Unit, onToggleSa
         ) {
             Icon(
                 imageVector = Icons.Rounded.Star,
-                contentDescription = "取消收藏",
+                contentDescription = stringResource(Res.string.fv_unsave_a11y),
                 modifier = Modifier.size(16.dp),
                 tint = scheme.primary,
             )
