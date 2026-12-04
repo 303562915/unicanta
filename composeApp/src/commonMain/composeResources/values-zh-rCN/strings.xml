@@ -2398,4 +2398,25 @@
     <string name="ca_copied">已复制</string>
     <string name="ca_preview_card">[卡片]</string>
     <string name="ca_preview_image">[图片]</string>
+    <string name="rr_tab_logs">更新日志</string>
+    <string name="rr_tab_comments">评论</string>
+    <string name="rr_tab_info">应用信息</string>
+    <string name="rr_sort_newest">最新发布</string>
+    <string name="rr_sort_replied">最新回复</string>
+    <string name="rr_sort_hottest">最热评论</string>
+    <string name="rr_filter_all">全部</string>
+    <string name="rr_filter_good">好评</string>
+    <string name="rr_filter_bad">差评</string>
+    <string name="rr_filter_issue">问题反馈</string>
+    <string name="rr_note_issue">问题反馈要等后端给评论加标记（接口：comments_for 的 issue 字段）；这一栏先按全部评论显示。</string>
+    <string name="rr_note_rating">星级评分还没接后端（接口：comments_for 的 rating、comment_add 的 p_rating）；好评 / 差评先按全部评论显示。</string>
+    <string name="rr_logs_loading">正在读发布记录…</string>
+    <string name="rr_logs_empty">还没读到这个项目的发布记录。</string>
+    <string name="rr_logs_failed">失败原因：%1$s</string>
+    <string name="rr_logs_none">这个项目还没有发布过版本。</string>
+    <string name="rr_prerelease">开发版</string>
+    <string name="rr_open_release">在 Release 页查看 ›</string>
+    <string name="rr_rate_title">给这个应用打分</string>
+    <string name="rr_stars_n">%1$d 星</string>
+    <string name="rr_rate_note">评分接口还没接：这条会先只发文字，星级等 comment_add 支持 p_rating 后再一起提交。</string>
 </resources>

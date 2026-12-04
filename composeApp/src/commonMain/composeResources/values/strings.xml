@@ -2462,4 +2462,25 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ca_copied">Copied</string>
     <string name="ca_preview_card">[Card]</string>
     <string name="ca_preview_image">[Image]</string>
+    <string name="rr_tab_logs">Release notes</string>
+    <string name="rr_tab_comments">Comments</string>
+    <string name="rr_tab_info">App info</string>
+    <string name="rr_sort_newest">Newest</string>
+    <string name="rr_sort_replied">Recently replied</string>
+    <string name="rr_sort_hottest">Most discussed</string>
+    <string name="rr_filter_all">All</string>
+    <string name="rr_filter_good">Positive</string>
+    <string name="rr_filter_bad">Negative</string>
+    <string name="rr_filter_issue">Issues</string>
+    <string name="rr_note_issue">Issue reports need a flag on comments in the backend (comments_for's issue field); until then this tab shows all comments.</string>
+    <string name="rr_note_rating">Star ratings aren't wired to the backend yet (comments_for's rating, comment_add's p_rating); positive / negative show all comments for now.</string>
+    <string name="rr_logs_loading">Reading release history…</string>
+    <string name="rr_logs_empty">No release history for this project yet.</string>
+    <string name="rr_logs_failed">Reason: %1$s</string>
+    <string name="rr_logs_none">This project hasn't published a version yet.</string>
+    <string name="rr_prerelease">Pre-release</string>
+    <string name="rr_open_release">View on the Release page ›</string>
+    <string name="rr_rate_title">Rate this app</string>
+    <string name="rr_stars_n">%1$d stars</string>
+    <string name="rr_rate_note">Ratings aren't wired to the backend yet: this comment goes out as text only until comment_add supports p_rating.</string>
 </resources>
