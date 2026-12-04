@@ -54,6 +54,19 @@ import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.FlTopBarHeight
 import io.github.samolego.canta.util.BeijingTime
 import kotlinx.coroutines.delay
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.gr_back
+import io.github.samolego.canta.generated.resources.gr_backend_none
+import io.github.samolego.canta.generated.resources.gr_create_closed
+import io.github.samolego.canta.generated.resources.gr_folded
+import io.github.samolego.canta.generated.resources.gr_folded_empty
+import io.github.samolego.canta.generated.resources.gr_folded_hint
+import io.github.samolego.canta.generated.resources.gr_muted
+import io.github.samolego.canta.generated.resources.gr_new_group
+import io.github.samolego.canta.generated.resources.gr_no_message
+import io.github.samolego.canta.generated.resources.gr_no_more
+import io.github.samolego.canta.generated.resources.gr_unread
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 页面开着时多久重拉一次群聊：没有推送通道，只能靠这一行让列表跟上别人的动作。
@@ -108,6 +121,10 @@ fun GroupsScreen(
     onNavigateBack: () -> Unit,
     onMessage: (String) -> Unit = {},
 ) {
+val txtCreateClosed = stringResource(Res.string.gr_create_closed)
+val txtNoMessage = stringResource(Res.string.gr_no_message)
+val txtUnread = stringResource(Res.string.gr_unread)
+
     // 上一屏留下的那一份先摆上：这一页每次被导航进来都是新的 Composable 实例，`remember` 跟着一起
     // 没了，所以快照放在进程级的 [ScreenCache] 里（见 [GroupsSnapshot]）。有它就直接画，没有再走加载。
     //
@@ -162,7 +179,7 @@ fun GroupsScreen(
             GroupsTopBar(
                 onNavigateBack = onNavigateBack,
                 // 建群先关着（后端 `group_create` 一律返回建不成），点在原地说明一句。
-                onCreateGroup = { onMessage("群聊暂未开放，只能进官方群") },
+                onCreateGroup = { onMessage(txtCreateClosed) },
             )
         },
     ) { padding ->
@@ -181,7 +198,7 @@ fun GroupsScreen(
                 ) {
                     loadError?.let { reason ->
                         Text(
-                            text = "后端没有返回群聊：$reason",
+                            text = stringResource(Res.string.gr_backend_none, reason ?: ""),
                             fontSize = 10.sp,
                             lineHeight = 13.sp,
                             color = scheme.onSurfaceVariant,
@@ -189,7 +206,7 @@ fun GroupsScreen(
                         )
                     }
                     Text(
-                        text = "还没有折叠的群聊",
+                        text = stringResource(Res.string.gr_folded_empty),
                         style = FlText.subheadline,
                         fontWeight = FlText.emphasized,
                         color = scheme.onSurface,
@@ -197,7 +214,7 @@ fun GroupsScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "在群设置里打开「折叠群聊」，那个群就收进这里",
+                        text = stringResource(Res.string.gr_folded_hint),
                         style = FlText.caption2,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
@@ -207,7 +224,7 @@ fun GroupsScreen(
                 else -> Column(modifier = Modifier.fillMaxSize()) {
                     loadError?.let { reason ->
                         Text(
-                            text = "后端没有返回群聊：$reason",
+                            text = stringResource(Res.string.gr_backend_none, reason ?: ""),
                             fontSize = 10.sp,
                             lineHeight = 13.sp,
                             color = scheme.onSurfaceVariant,
@@ -225,7 +242,7 @@ fun GroupsScreen(
                         // 不是还没加载出来。
                         item(key = "groups-end") {
                             Text(
-                                text = "暂时没有更多了",
+                                text = stringResource(Res.string.gr_no_more),
                                 style = FlText.caption2,
                                 color = scheme.outline,
                                 modifier = Modifier
@@ -257,14 +274,14 @@ private fun GroupsTopBar(onNavigateBack: () -> Unit, onCreateGroup: () -> Unit) 
         ) {
             FlBarButton(
                 glyph = FlGlyphs.chevronBack,
-                contentDescription = "返回",
+                contentDescription = stringResource(Res.string.gr_back),
                 onClick = onNavigateBack,
                 iconSize = 20.dp,
                 filled = false,
             )
             Spacer(Modifier.width(4.dp))
             Text(
-                text = "折叠的群聊",
+                text = stringResource(Res.string.gr_folded),
                 style = FlText.headline,
                 color = scheme.onSurface,
                 maxLines = 1,
@@ -273,7 +290,7 @@ private fun GroupsTopBar(onNavigateBack: () -> Unit, onCreateGroup: () -> Unit) 
             )
             FlBarButton(
                 glyph = FlGlyphs.addCircle,
-                contentDescription = "发起群聊",
+                contentDescription = stringResource(Res.string.gr_new_group),
                 onClick = onCreateGroup,
                 iconSize = 20.dp,
                 filled = false,
@@ -328,7 +345,7 @@ private fun GroupRow(group: Conversation, onOpen: () -> Unit) {
                     Spacer(Modifier.width(5.dp))
                     Icon(
                         imageVector = Icons.Default.NotificationsOff,
-                        contentDescription = "已设为免打扰",
+                        contentDescription = stringResource(Res.string.gr_muted),
                         modifier = Modifier.size(12.dp),
                         tint = scheme.outline,
                     )
@@ -366,8 +383,8 @@ private fun GroupRow(group: Conversation, onOpen: () -> Unit) {
  * 最后一条是谁说的，后端 `conversations_for` 没给，这里不猜。
  */
 private fun groupDigest(group: Conversation): String {
-    val body = group.lastBody.ifBlank { "还没有消息" }
-    return if (group.unread > 0) "[${group.unread}条] $body" else body
+    val body = group.lastBody.ifBlank { txtNoMessage }
+    return if (group.unread > 0) txtUnread.replace("%1$d", group.unread.toString()).replace("%2$s", body) else body
 }
 
 /** 群头像：群名首字画圆，和消息页的头像同一个尺寸与同一个底色。没有名字就画一个问号。 */

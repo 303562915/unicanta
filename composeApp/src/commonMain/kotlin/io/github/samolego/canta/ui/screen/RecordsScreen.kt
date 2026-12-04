@@ -67,6 +67,19 @@ import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.successColor
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.rc_clear_action
+import io.github.samolego.canta.generated.resources.rc_clear_title
+import io.github.samolego.canta.generated.resources.rc_enable_all
+import io.github.samolego.canta.generated.resources.rc_enable_all_title
+import io.github.samolego.canta.generated.resources.rc_filter_all
+import io.github.samolego.canta.generated.resources.rc_filter_disable
+import io.github.samolego.canta.generated.resources.rc_filter_restore
+import io.github.samolego.canta.generated.resources.rc_filter_uninstall
+import io.github.samolego.canta.generated.resources.rc_from
+import io.github.samolego.canta.generated.resources.rc_restore_all
+import io.github.samolego.canta.generated.resources.rc_restore_all_title
+import org.jetbrains.compose.resources.StringResource
 
 /** Room the list keeps at its foot for the floating bar drawn over the page. */
 private val FLOATING_BAR_ROOM = 96.dp
@@ -288,13 +301,13 @@ private fun RecordSettingChip(
  * rather than being counted among the removals; thawing it again stays in that same cut, because a
  * freeze and its undo are one story told twice.
  */
-private enum class RecordFilter(val label: String) {
-    ALL("全部"),
+private enum class RecordFilter(val labelRes: StringResource) {
+    ALL(Res.string.rc_filter_all),
 
     /** The pill says 恢复, not 安装: the app is put back the way it was, not installed anew. */
-    INSTALL("恢复"),
-    UNINSTALL("卸载"),
-    DISABLE("停用");
+    INSTALL(Res.string.rc_filter_restore),
+    UNINSTALL(Res.string.rc_filter_uninstall),
+    DISABLE(Res.string.rc_filter_disable);
 
     fun matches(record: OperationRecord): Boolean = when (this) {
         ALL -> true
@@ -338,7 +351,7 @@ private fun RecordFilters(
                 color = if (on) tint.copy(alpha = 0.16f) else FlSurfaceLevel.Card.colorOf(scheme),
             ) {
                 Text(
-                    text = cut.label,
+                    text = stringResource(cut.labelRes),
                     style = FlText.caption1.copy(
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium
                     ),
@@ -373,15 +386,14 @@ private fun ClearRecordsDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = "清空记录？",
+        title = stringResource(Res.string.rc_clear_title),
         buttons = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-            TextButton(onClick = onConfirm) { Text("清空", color = scheme.error) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = onConfirm) { Text(stringResource(Res.string.rc_clear_action), color = scheme.error) }
         },
     ) {
         Text(
-            text = "这一页的卸载 / 恢复 / 停用记录会全部清掉，下载目录里那份 canta-operations.csv 也一起清空。" +
-                "清掉之后就查不到删过哪些包，也没法再按记录一个个装回来。",
+            text = stringResource(Res.string.rc_clear_body),
             style = FlText.footnote,
             color = scheme.onSurfaceVariant,
         )
@@ -402,13 +414,17 @@ private fun RollbackBanner(batch: BatchRollback, onRollback: () -> Unit) {
     // A removal is the loud one (primary); a freeze is a pause (tertiary), the same way the rows
     // colour it, because the app is still on the device.
     val accent = if (isFreeze) scheme.tertiary else scheme.primary
-    val title = if (isFreeze) "把这一批全部启用" else "把这一批全部装回来"
+    val title = stringResource(
+            if (isFreeze) Res.string.rc_enable_all_title else Res.string.rc_restore_all_title,
+        )
     val body = if (isFreeze) {
-        "这一批停用了 ${batch.size} 个，还都没启用"
+        stringResource(Res.string.rc_batch_frozen, batch.size)
     } else {
-        "这一批删了 ${batch.size} 个，还都没回来"
+        stringResource(Res.string.rc_batch_removed, batch.size)
     }
-    val action = if (isFreeze) "全部启用" else "一键恢复"
+    val action = stringResource(
+            if (isFreeze) Res.string.rc_enable_all else Res.string.rc_restore_all,
+        )
     Surface(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onRollback),
         shape = RoundedCornerShape(12.dp),
@@ -611,7 +627,7 @@ private fun RecordRow(
             }.orEmpty()
             val installerNote = record.snapshot?.installerPackage
                 ?.takeIf { it.isNotEmpty() }
-                ?.let { "来自 $it" }
+                ?.let { stringResource(Res.string.rc_from, it) }
                 .orEmpty()
             val notes = listOf(batchNote, snapshotNote, installerNote, resetNote)
                 .filter { it.isNotEmpty() }

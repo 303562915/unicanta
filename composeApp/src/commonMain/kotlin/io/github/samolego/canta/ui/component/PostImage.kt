@@ -80,6 +80,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlin.math.roundToInt
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.pi_close
+import io.github.samolego.canta.generated.resources.pi_copy_link
+import io.github.samolego.canta.generated.resources.pi_failed
+import io.github.samolego.canta.generated.resources.pi_image
+import io.github.samolego.canta.generated.resources.pi_link_copied
+import io.github.samolego.canta.generated.resources.pi_loading
+import io.github.samolego.canta.generated.resources.pi_open_browser
+import io.github.samolego.canta.generated.resources.pi_open_failed
+import io.github.samolego.canta.generated.resources.pi_retry
+import io.github.samolego.canta.generated.resources.pi_view
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 方图墙的格子间距 6dp：参考 `image_grid_builder.dart:51` 就是 `const double spacing = 6.0`
@@ -147,6 +159,11 @@ fun PostImage(
     var zoomed by remember(address) { mutableStateOf(false) }
     // 失败之后重试一次的机会：点灰框把它 +1，LaunchedEffect 就重跑一遍。
     var attempt by remember(address) { mutableIntStateOf(0) }
+val txtViewLarger = stringResource(Res.string.pi_view)
+val txtRetry = stringResource(Res.string.pi_retry)
+val txtClose = stringResource(Res.string.pi_close)
+val txtLinkCopied = stringResource(Res.string.pi_link_copied)
+val txtOpenFailed = stringResource(Res.string.pi_open_failed)
 
     LaunchedEffect(address, attempt) {
         if (address.isEmpty()) {
@@ -190,7 +207,7 @@ fun PostImage(
             }
             Image(
                 bitmap = loaded,
-                contentDescription = alt.ifBlank { "图片" },
+                contentDescription = alt.ifBlank { stringResource(Res.string.pi_image) },
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -199,7 +216,7 @@ fun PostImage(
                     // 原来的 `clickable(onClickLabel = "查看大图")` 换成了 `detectTapGestures`：
                     // 长按要拿手指坐标去锚菜单，`clickable` 不给坐标。无障碍标签用
                     // `semantics { onClick(label = …) }` 补回来（不然读屏只剩"图片"两个字）。
-                    .semantics { onClick(label = "查看大图") { zoomed = true; true } }
+                    .semantics { onClick(label = txtViewLarger) { zoomed = true; true } }
                     .pointerInput(address) {
                         detectTapGestures(
                             onTap = { zoomed = true },
@@ -223,7 +240,7 @@ fun PostImage(
                         // 紧跟尾随 lambda 的写法，Kotlin 的解析器会和 `else` 抢那个 `}`，容易读成
                         // "clickable 的第二个参数"。
                         if (failed) {
-                            Modifier.clickable(onClickLabel = "重试") { attempt++ }
+                            Modifier.clickable(onClickLabel = txtRetry) { attempt++ }
                         } else {
                             Modifier
                         },
@@ -241,7 +258,7 @@ fun PostImage(
                             tint = MaterialTheme.colorScheme.outline,
                         )
                         Text(
-                            text = "图片加载失败",
+                            text = stringResource(Res.string.pi_failed),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.outline,
                         )
@@ -505,9 +522,9 @@ private fun PostImageGridTile(
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .then(
                 if (failed) {
-                    Modifier.clickable(onClickLabel = "重试") { attempt++ }
+                    Modifier.clickable(onClickLabel = txtRetry) { attempt++ }
                 } else {
-                    Modifier.clickable(onClickLabel = "查看大图", onClick = onClick)
+                    Modifier.clickable(onClickLabel = txtViewLarger, onClick = onClick)
                 },
             ),
         contentAlignment = Alignment.Center,
@@ -516,7 +533,7 @@ private fun PostImageGridTile(
         if (loaded != null) {
             Image(
                 bitmap = loaded,
-                contentDescription = "图片",
+                contentDescription = stringResource(Res.string.pi_image),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -686,12 +703,12 @@ private fun PostImageViewer(
                         .size(44.dp)
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.45f))
-                        .clickable(onClickLabel = "关闭", onClick = onDismiss),
+                        .clickable(onClickLabel = txtClose, onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "关闭",
+                        contentDescription = stringResource(Res.string.pi_close),
                         tint = Color.White,
                         modifier = Modifier.size(22.dp),
                     )
@@ -813,7 +830,7 @@ private fun PostImageViewerPage(url: String, scale: Float, offset: Offset) {
         if (loaded != null) {
             Image(
                 bitmap = loaded,
-                contentDescription = "图片",
+                contentDescription = stringResource(Res.string.pi_image),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
@@ -836,7 +853,9 @@ private fun PostImageViewerPage(url: String, scale: Float, offset: Offset) {
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = if (failed) "图片加载失败" else "加载中…",
+                    text = stringResource(
+                        if (failed) Res.string.pi_failed else Res.string.pi_loading,
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline,
                 )
@@ -880,20 +899,20 @@ private fun PostImageActionMenu(
     val uriHandler = LocalUriHandler.current
     Box(modifier = Modifier.offset { IntOffset(press.x.roundToInt(), press.y.roundToInt()) }) {
         DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
-            PostImageMenuRow(icon = Icons.Rounded.ContentCopy, label = "复制图片链接") {
+            PostImageMenuRow(icon = Icons.Rounded.ContentCopy, label = stringResource(Res.string.pi_copy_link)) {
                 clipboard.setText(AnnotatedString(url))
                 // 先收菜单再提示：提示条要落在图中间，菜单还开着会被压在下面。
                 onDismiss()
-                onHint("链接已复制")
+                onHint(txtLinkCopied)
             }
-            PostImageMenuRow(icon = Icons.Rounded.Link, label = "在浏览器打开") {
+            PostImageMenuRow(icon = Icons.Rounded.Link, label = stringResource(Res.string.pi_open_browser)) {
                 onDismiss()
                 // 没有默认浏览器（桌面/网页）、或者地址不是 http(s) 时会抛：不该让一次点击把
                 // 整个正文炸掉，所以吞掉异常，只把结果说成一句话。
-                if (!runCatching { uriHandler.openUri(url) }.isSuccess) onHint("打不开这个链接")
+                if (!runCatching { uriHandler.openUri(url) }.isSuccess) onHint(txtOpenFailed)
             }
             if (closeViewer != null) {
-                PostImageMenuRow(icon = Icons.Rounded.Close, label = "关闭") {
+                PostImageMenuRow(icon = Icons.Rounded.Close, label = stringResource(Res.string.pi_close)) {
                     onDismiss()
                     closeViewer()
                 }

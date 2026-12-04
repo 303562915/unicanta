@@ -55,6 +55,23 @@ import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.ar_check_network
+import io.github.samolego.canta.generated.resources.ar_down
+import io.github.samolego.canta.generated.resources.ar_like_failed
+import io.github.samolego.canta.generated.resources.ar_list_failed
+import io.github.samolego.canta.generated.resources.ar_no_match
+import io.github.samolego.canta.generated.resources.ar_not_in_community
+import io.github.samolego.canta.generated.resources.ar_offline_like
+import io.github.samolego.canta.generated.resources.ar_offline_submit
+import io.github.samolego.canta.generated.resources.ar_pull_retry
+import io.github.samolego.canta.generated.resources.ar_share_hint
+import io.github.samolego.canta.generated.resources.ar_share_title
+import io.github.samolego.canta.generated.resources.ar_shared
+import io.github.samolego.canta.generated.resources.ar_submit_failed
+import io.github.samolego.canta.generated.resources.ar_untitled
+import io.github.samolego.canta.generated.resources.ar_up
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 机场页第一格「排行」：**所有**机场按点赞、价格、流量、周期排成一张榜。
@@ -88,6 +105,16 @@ internal fun AirportRankTab(
     setupGate: IdentitySetup = IdentitySetup.UNSET,
     onOpenAirport: (CommunityAirport) -> Unit = {},
 ) {
+val txtListFailed = stringResource(Res.string.ar_list_failed)
+val txtPullRetry = stringResource(Res.string.ar_pull_retry)
+val txtOfflineLike = stringResource(Res.string.ar_offline_like)
+val txtLikeFailed = stringResource(Res.string.ar_like_failed)
+val txtCheckNetwork = stringResource(Res.string.ar_check_network)
+val txtOfflineSubmit = stringResource(Res.string.ar_offline_submit)
+val txtShared = stringResource(Res.string.ar_shared)
+val txtSubmitFailed = stringResource(Res.string.ar_submit_failed)
+val txtUntitled = stringResource(Res.string.ar_untitled)
+
     val scope = rememberCoroutineScope()
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
     val listState = rememberRememberedListState("airport-rank")
@@ -139,7 +166,7 @@ internal fun AirportRankTab(
             // 只有真拿到才记「这一屏已经是最新的」：失败也写会把这一格钉死在空列表上。
             state.loadedKey = reloadKey
         } else {
-            error = (repo.lastError ?: "机场列表没拉到，检查一下网络或代理。") + "（下拉再试）"
+            error = (repo.lastError ?: txtListFailed) + txtPullRetry
         }
         loading = false
         refreshing = false
@@ -148,7 +175,7 @@ internal fun AirportRankTab(
     val vote: (CommunityAirport, Boolean) -> Unit = vote@{ entry, agree ->
         val repo = repository
         if (repo == null) {
-            platform.showMessage("社区后端没连上，点赞没发出去。")
+            platform.showMessage(txtOfflineLike)
             return@vote
         }
         if (votingId != 0L) return@vote
@@ -157,7 +184,7 @@ internal fun AirportRankTab(
             val fresh = repo.voteAirport(entry.id, who, agree)
             votingId = 0L
             if (fresh == null) {
-                platform.showMessage("没点上：${repo.lastError ?: "检查一下网络再试"}")
+                platform.showMessage(txtLikeFailed.replace("%1$s", repo.lastError ?: txtCheckNetwork))
             } else {
                 val updated = entry.copy(
                     agrees = fresh.agrees,
@@ -261,7 +288,7 @@ internal fun AirportRankTab(
                     if (filtered.isEmpty()) {
                         item(key = "rank-empty") {
                             Text(
-                                text = "没有符合这些条件的。",
+                                text = stringResource(Res.string.ar_no_match),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.fillMaxWidth()
@@ -309,7 +336,7 @@ internal fun AirportRankTab(
                         return@submit
                     }
                     if (repo == null) {
-                        composerError = "社区后端没连上，提交没发出去。"
+                        composerError = txtOfflineSubmit
                         return@submit
                     }
                     scope.launch {
@@ -329,9 +356,9 @@ internal fun AirportRankTab(
                             composerOpen = false
                             reloadKey++
                             listState.scrollToItem(0)
-                            platform.showMessage("已分享，等大家来点赞")
+                            platform.showMessage(txtShared)
                         } else {
-                            composerError = repo.lastError ?: "没发出去：检查一下网络再试"
+                            composerError = repo.lastError ?: txtSubmitFailed
                         }
                     }
                 },
@@ -353,7 +380,7 @@ private data class RankEntry(val community: CommunityAirport?, val catalog: Cata
         get() = community?.let { "c${it.id}" } ?: "p${catalog?.slug ?: catalog?.name.orEmpty()}"
 
     val name: String
-        get() = community?.name?.ifBlank { null } ?: catalog?.name ?: "未命名"
+        get() = community?.name?.ifBlank { null } ?: catalog?.name ?: txtUntitled
 
     /** 图标方块里的字。 */
     val tileMark: String get() = name.trim().take(1).ifBlank { "?" }
@@ -406,13 +433,13 @@ private fun ShareRow(onClick: () -> Unit) {
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "分享一个机场",
+                text = stringResource(Res.string.ar_share_title),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
             )
             Text(
-                text = "贴官网和订阅就行",
+                text = stringResource(Res.string.ar_share_hint),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
@@ -500,7 +527,7 @@ private fun RankRow(
             }
             if (community == null) {
                 Text(
-                    text = "社区里还没有这家",
+                    text = stringResource(Res.string.ar_not_in_community),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,
@@ -563,7 +590,7 @@ private fun AirportVote(
     ) {
         Icon(
             imageVector = if (up) Icons.Filled.ThumbUp else Icons.Filled.ThumbDown,
-            contentDescription = if (up) "赞" else "踩",
+            contentDescription = stringResource(if (up) Res.string.ar_up else Res.string.ar_down),
             tint = if (selected) Color.White else scheme.onSurface,
             modifier = Modifier.size(13.dp),
         )
