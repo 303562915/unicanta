@@ -39,6 +39,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -297,6 +298,9 @@ fun FloatingPillBar(
     val barGlassColor = barColor.copy(
         alpha = when {
             glass == FlGlass.None -> 1f
+            // 停靠不走背后那层模糊（见下面 drawBackdrop 的条件）：没有模糊就不能这么透，
+            // 否则页面内容原样透上来，整条看着像一块没画完的区域。默认压到接近实底。
+            !floating -> barAlpha ?: 0.94f
             barAlpha != null && backdrop == null -> barAlpha
             barAlpha != null -> barAlpha.coerceAtMost(GlassTintCeiling)
             else -> glassTint
@@ -424,7 +428,10 @@ fun FloatingPillBar(
                 // 液态玻璃的底：背后那层页面先模一遍（vibrancy 提饱和、blur 打高斯、lens 在
                 // 边缘折射），再压一层半透明底色。没有 handle 或者玻璃关掉时退回纯底色。
                 .then(
-                    if (backdrop != null && glass != FlGlass.None) {
+                    // 只有悬浮胶囊才把页面摸一遍垫在下面。停靠时它是一整条贴底的导航栏：
+                    // FlClash 的停靠形态也不用 backdrop，而且全宽 + 方角的 backdrop 是最少
+                    // 验证的一条路径（4.3.23 上"改停靠就闪退"就出在这里面）。
+                    if (floating && backdrop != null && glass != FlGlass.None) {
                         Modifier.drawBackdrop(
                             backdrop = backdrop,
                             shape = { barShape },
@@ -681,11 +688,15 @@ private fun DockContents(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                // 选中块永远不许画到条外面：按下胀大那 8dp、以及任何尺寸/位置算歪的情况，
+                // 都在这里被切住，屏幕上不会出现"底栏上面多一块"。
+                .clipToBounds()
                 .drawBehind {
                     if (plainSelection) {
                         // 普通选中：一块贴住槽位的圆角底，尺寸只跟槽位走（不跟手指、不跟速度）。
-                        val slotLeft = layout.inset + lens.value * layout.pitch
-                        val slotWidth = layout.pitch
+                        val slotWidth = layout.pitch.coerceAtMost(size.width)
+                        val slotLeft = (layout.inset + lens.value * layout.pitch)
+                            .coerceIn(0f, (size.width - slotWidth).coerceAtLeast(0f))
                         val blockHeight = size.height - 2.dp.toPx()
                         drawRoundRect(
                             color = plainSelectedFill,
@@ -697,10 +708,15 @@ private fun DockContents(
                     }
                     val stretch = jelly.value
                     val grow = growth * lift.value
-                    val width = (layout.lens + grow) * (1f + stretch)
-                    val height = (size.height + grow) * (1f - stretch * JellyAspect)
-                    val left = layout.inset + (lens.value + 0.5f) * layout.pitch - width / 2f
-                    val top = (size.height - height) / 2f
+                    // 宽度不超过绘制区，位置夹在绘制区内：lens 是一格的高亮，不是一块盖住
+                    // 整条底栏的板子。
+                    val width = ((layout.lens + grow) * (1f + stretch))
+                        .coerceAtMost(size.width)
+                    val height = ((size.height + grow) * (1f - stretch * JellyAspect))
+                        .coerceAtMost(size.height)
+                    val left = (layout.inset + (lens.value + 0.5f) * layout.pitch - width / 2f)
+                        .coerceIn(0f, (size.width - width).coerceAtLeast(0f))
+                    val top = ((size.height - height) / 2f).coerceAtLeast(0f)
                     // 停靠时底纹是圆角方块而不是胶囊：贴满的一条底栏上再放一颗胶囊，看着像两个控件。
                     val radius = if (floating) minOf(width, height) / 2f else minOf(width, height) / 3f
                     val corner = CornerRadius(radius)

@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -1268,11 +1271,22 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // 半透明底色——一层"淡淡的灰"，看不出玻璃。
     val dockBackdrop = rememberLayerBackdrop()
 
+    // 停靠形态照 FlClash 的做法（`home.dart` 里那一条普通 `NavigationBar`）：它占据屏幕底部
+    // 一条、参与布局，页面内容让出这块高度；悬浮胶囊才是盖在内容上的浮层。
+    // 以前两种形态都用浮层，停靠时底栏直接压在页面底部内容上——屏幕上看着就是"底栏上面
+    // 多出一块"。停靠形态也不再随滚动收起：它在布局里，收起会让内容跟着上下跳。
+    val dockRouteShown = currentRoute != null && currentRoute in BOTTOM_BAR_ROUTES
+    val dockedBarSpace = if (dockedNavBar && dockRouteShown) {
+        DOCKED_BAR_HEIGHT + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    } else {
+        0.dp
+    }
+
     Box(modifier = Modifier.fillMaxSize().dockScroll(dockScroll)) {
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.fillMaxSize().layerBackdrop(dockBackdrop),
+            modifier = Modifier.fillMaxSize().layerBackdrop(dockBackdrop).padding(bottom = dockedBarSpace),
             // Independent pages, so the transition is the one a platform uses between pages:
             // the new page fades in while the old one fades out. No page is treated as a drawer
             // sliding in over another, and none of them moves sideways.
@@ -2949,7 +2963,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         // It steps out of the way while the page scrolls down and returns on the way up.
         if (currentRoute != null && currentRoute in BOTTOM_BAR_ROUTES) {
             CollapsingBottomBar(
-                visible = dock.visible,
+                // 停靠形态常驻：它已经在布局里给内容让出了位置，再跟着滚动消失会让页面上下跳。
+                visible = if (dockedNavBar) true else dock.visible,
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 FloatingPillBar(
@@ -3077,6 +3092,14 @@ private fun VpnNoticeCard(
         }
     }
 }
+
+/**
+ * 停靠底栏给页面让出的高度。
+ *
+ * 必须与 `FloatingPillBar` 里的 `BarHeight`（62dp）一致：那一头还要加上 `BarPadding` 与
+ * 系统导航栏的 inset，这边只让出条身——宁可多留两三个 dp，也不能少留导致内容被压住。
+ */
+private val DOCKED_BAR_HEIGHT = 62.dp
 
 /** Routes that show the floating bar. Onboarding deliberately has none. */
 // Every destination the bar itself leads to, so tapping an entry never lands on a page without it.
