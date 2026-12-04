@@ -118,6 +118,65 @@ import io.github.samolego.canta.generated.resources.plan_detail_stats_votes
 import io.github.samolego.canta.generated.resources.plan_detail_uploader
 import io.github.samolego.canta.generated.resources.plan_upload_failed
 import io.github.samolego.canta.generated.resources.plan_verified_chip
+import io.github.samolego.canta.generated.resources.common_more
+import io.github.samolego.canta.generated.resources.plan_ack
+import io.github.samolego.canta.generated.resources.plan_ack_big
+import io.github.samolego.canta.generated.resources.plan_add_note
+import io.github.samolego.canta.generated.resources.plan_big_warning
+import io.github.samolego.canta.generated.resources.plan_build_mismatch
+import io.github.samolego.canta.generated.resources.plan_check_network_retry
+import io.github.samolego.canta.generated.resources.plan_comments_error
+import io.github.samolego.canta.generated.resources.plan_comments_tab
+import io.github.samolego.canta.generated.resources.plan_comments_tab_plain
+import io.github.samolego.canta.generated.resources.plan_comments_total
+import io.github.samolego.canta.generated.resources.plan_confirm_big_title
+import io.github.samolego.canta.generated.resources.plan_confirm_title
+import io.github.samolego.canta.generated.resources.plan_copy_code
+import io.github.samolego.canta.generated.resources.plan_danmaku_off
+import io.github.samolego.canta.generated.resources.plan_danmaku_on
+import io.github.samolego.canta.generated.resources.plan_danmaku_settings
+import io.github.samolego.canta.generated.resources.plan_delete_comment
+import io.github.samolego.canta.generated.resources.plan_delete_comment_body
+import io.github.samolego.canta.generated.resources.plan_device_is
+import io.github.samolego.canta.generated.resources.plan_disclaimer
+import io.github.samolego.canta.generated.resources.plan_edit_note
+import io.github.samolego.canta.generated.resources.plan_from
+import io.github.samolego.canta.generated.resources.plan_loading
+import io.github.samolego.canta.generated.resources.plan_match
+import io.github.samolego.canta.generated.resources.plan_mine_chip
+import io.github.samolego.canta.generated.resources.plan_mismatch
+import io.github.samolego.canta.generated.resources.plan_no_device
+import io.github.samolego.canta.generated.resources.plan_no_device_upload
+import io.github.samolego.canta.generated.resources.plan_no_profile
+import io.github.samolego.canta.generated.resources.plan_not_read
+import io.github.samolego.canta.generated.resources.plan_note_example
+import io.github.samolego.canta.generated.resources.plan_note_hint
+import io.github.samolego.canta.generated.resources.plan_note_save_failed
+import io.github.samolego.canta.generated.resources.plan_other_devices
+import io.github.samolego.canta.generated.resources.plan_packages_count
+import io.github.samolego.canta.generated.resources.plan_rom_mismatch_msg
+import io.github.samolego.canta.generated.resources.plan_rom_mismatch_title
+import io.github.samolego.canta.generated.resources.plan_search_empty
+import io.github.samolego.canta.generated.resources.plan_search_match
+import io.github.samolego.canta.generated.resources.plan_search_packages
+import io.github.samolego.canta.generated.resources.plan_send_failed
+import io.github.samolego.canta.generated.resources.plan_send_failed_hint
+import io.github.samolego.canta.generated.resources.plan_share
+import io.github.samolego.canta.generated.resources.plan_share_link
+import io.github.samolego.canta.generated.resources.plan_shared
+import io.github.samolego.canta.generated.resources.plan_status_critical
+import io.github.samolego.canta.generated.resources.plan_status_risky
+import io.github.samolego.canta.generated.resources.plan_status_safe
+import io.github.samolego.canta.generated.resources.plan_status_unknown
+import io.github.samolego.canta.generated.resources.plan_test_chip
+import io.github.samolego.canta.generated.resources.plan_unknown_device
+import io.github.samolego.canta.generated.resources.plan_use
+import io.github.samolego.canta.generated.resources.plan_use_big
+import io.github.samolego.canta.generated.resources.plan_use_plan
+import io.github.samolego.canta.generated.resources.plan_write_comment
+import io.github.samolego.canta.generated.resources.plan_wrong_device_msg
+import io.github.samolego.canta.generated.resources.plan_wrong_device_title
+import io.github.samolego.canta.generated.resources.save
 import io.github.samolego.canta.ui.component.AppIconImage
 import io.github.samolego.canta.ui.component.CommentOrderRow
 import io.github.samolego.canta.ui.component.CommentComposer
@@ -152,6 +211,7 @@ import io.github.samolego.canta.util.romLabelOf
 import io.github.samolego.canta.util.rememberLikeSound
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString
 
 /** Icon size of a package row: small enough to fit a plan of twenty packages on one screen. */
 private val PACKAGE_ICON = 34.dp
@@ -470,7 +530,8 @@ fun PlanDetailScreen(
                 )
                 submitFailed = posted == null
                 sendError = if (submitFailed) {
-                    repository.lastError?.let { "发送失败：$it" } ?: "发送失败，检查一下网络再试"
+                    repository.lastError?.let { getString(Res.string.plan_send_failed, it) }
+                ?: getString(Res.string.plan_send_failed_hint)
                 } else {
                     null
                 }
@@ -515,7 +576,7 @@ fun PlanDetailScreen(
                 // The composer's own error line is the page's one place for "that call did not go
                 // through", so a failed note is said there rather than in a second place.
                 submitFailed = true
-                sendError = "说明没存上：${repository.lastError ?: "检查一下网络再试"}"
+                sendError = getString(Res.string.plan_note_save_failed, repository.lastError ?: getString(Res.string.plan_check_network_retry))
             }
         }
     }
@@ -574,14 +635,14 @@ fun PlanDetailScreen(
     if (editingNote) {
         CantaDialog(
             onDismissRequest = { editingNote = false },
-            title = "改说明",
+            title = stringResource(Res.string.plan_edit_note),
             buttons = {
                 TextButton(onClick = { editingNote = false }) { Text("取消") }
-                TextButton(onClick = { saveNote(noteDraft) }) { Text("保存") }
+                TextButton(onClick = { saveNote(noteDraft) }) { Text(stringResource(Res.string.save)) }
             },
         ) {
             Text(
-                text = "这一句会显示在方案卡片上，读的人先看到标题，再看到它。",
+                text = stringResource(Res.string.plan_note_hint),
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -600,7 +661,7 @@ fun PlanDetailScreen(
                 decorationBox = { inner ->
                     if (noteDraft.isEmpty()) {
                         Text(
-                            text = "比如：这几个包在这台机器上会一起把桌面图标删掉，重启前先把桌面换回来。",
+                            text = stringResource(Res.string.plan_note_example),
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.outline,
                         )
@@ -616,19 +677,19 @@ fun PlanDetailScreen(
         val sharedPlan = plan
         ShareSheet(
             onDismiss = { sharing = false },
-            copyLabel = "复制分享码",
+            copyLabel = stringResource(Res.string.plan_copy_code),
             onCopy = { sharedPlan?.let { onCopyShareLink(it) } },
             repository = social,
             owner = shareOwner,
-            doneHint = "已分享",
+            doneHint = stringResource(Res.string.plan_shared),
             onSend = { target ->
                 val p = sharedPlan
                 if (p == null) false else onSendShare(p, target)
             },
             // 底部那排占位渠道：先摆出来，功能后面接。
             extraChannels = listOf(
-                ShareSheetChannel("link", "分享链接", Icons.Default.Link),
-                ShareSheetChannel("more", "更多", Icons.Default.MoreHoriz),
+                ShareSheetChannel("link", stringResource(Res.string.plan_share_link), Icons.Default.Link),
+                ShareSheetChannel("more", stringResource(Res.string.common_more), Icons.Default.MoreHoriz),
             ),
         )
     }
@@ -636,7 +697,7 @@ fun PlanDetailScreen(
     pendingDelete?.let { comment ->
         CantaDialog(
             onDismissRequest = { pendingDelete = null },
-            title = "删除评论",
+            title = stringResource(Res.string.plan_delete_comment),
             buttons = {
                 TextButton(onClick = { pendingDelete = null }) { Text("取消") }
                 TextButton(onClick = {
@@ -651,7 +712,7 @@ fun PlanDetailScreen(
             },
         ) {
             Text(
-                text = "「${comment.body.take(40)}」会被删除，它下面的回复一起去掉。",
+                text = stringResource(Res.string.plan_delete_comment_body, comment.body.take(40)),
                 fontSize = 12.sp,
             )
         }
@@ -709,7 +770,7 @@ fun PlanDetailScreen(
                     // "…" alone gave no sign the page was working: the plan is a backend call and
                     // on a slow proxy it takes a while, so say what is being waited for.
                     Text(
-                        text = "正在读取方案…",
+                        text = stringResource(Res.string.plan_loading),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -807,8 +868,10 @@ fun PlanDetailScreen(
                                 .size(32.dp)
                                 .clip(RoundedCornerShape(percent = 50))
                                 .combinedClickable(
-                                    onClickLabel = if (danmakuOn) "关闭弹幕" else "打开弹幕",
-                                    onLongClickLabel = "弹幕设置",
+                                    onClickLabel = stringResource(
+            if (danmakuOn) Res.string.plan_danmaku_off else Res.string.plan_danmaku_on,
+        ),
+                                    onLongClickLabel = stringResource(Res.string.plan_danmaku_settings),
                                     onLongClick = { danmakuSettingsOpen = true },
                                     onClick = { danmakuOn = !danmakuOn },
                                 ),
@@ -841,7 +904,7 @@ fun PlanDetailScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Search,
-                                contentDescription = "搜索方案里的包",
+                                contentDescription = stringResource(Res.string.plan_search_packages),
                                 modifier = Modifier.size(17.dp),
                                 tint = if (searchOpen) {
                                     MaterialTheme.colorScheme.primary
@@ -861,7 +924,7 @@ fun PlanDetailScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Share,
-                                contentDescription = "分享方案",
+                                contentDescription = stringResource(Res.string.plan_share),
                                 modifier = Modifier.size(17.dp),
                                 tint = MaterialTheme.colorScheme.onSurface,
                             )
@@ -951,12 +1014,14 @@ private fun PlanUseDialog(
     val mismatch = !modelSame || !romSame || !buildSame
     // Unknown counts as needing a confirmation: "nobody said" is not "it fits".
     val needsAck = mismatch || big || unknownPlan
-    val planLabel = plan.deviceLabel.ifBlank { "未标注机型与系统版本" }
-    val thisLabel = profile?.shortLabel() ?: "未读取到"
+    val planLabel = plan.deviceLabel.ifBlank { stringResource(Res.string.plan_no_device) }
+    val thisLabel = profile?.shortLabel() ?: stringResource(Res.string.plan_not_read)
 
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = if (big) "大批量方案，请先确认" else "使用前确认",
+        title = stringResource(
+                if (big) Res.string.plan_confirm_big_title else Res.string.plan_confirm_title,
+            ),
         widthFraction = WIDE_DIALOG_WIDTH,
         scrollable = true,
         buttons = {
@@ -965,18 +1030,23 @@ private fun PlanUseDialog(
                 onClick = { if (acknowledged || !needsAck) onConfirm() },
                 enabled = acknowledged || !needsAck,
             ) {
-                Text(if (big) "仍然使用这 ${plan.packages.size} 个包" else "仍然使用")
+                Text(
+                stringResource(
+                    if (big) Res.string.plan_use_big else Res.string.plan_use,
+                    plan.packages.size,
+                ),
+            )
             }
         },
     ) {
         Text(
-            text = "方案来自：$planLabel",
+            text = stringResource(Res.string.plan_from, planLabel),
             fontSize = 12.sp,
             lineHeight = 17.sp,
             color = colors.onSurface,
         )
         Text(
-            text = "本机：$thisLabel",
+            text = stringResource(Res.string.plan_device_is, thisLabel),
             fontSize = 12.sp,
             lineHeight = 17.sp,
             color = colors.onSurface,
@@ -984,11 +1054,15 @@ private fun PlanUseDialog(
         )
         // 一行判定，用颜色说话：对上不是"可以放心"，对不上也不是"一定出事"。
         val verdict = when {
-            profile == null -> "未读取到本机机型，无法自动核对：请对照下列说明自行判断。"
-            unknownPlan -> "该方案未标注机型（或标注不完整），无法核对：请按应用包名自行判断。"
-            !modelSame || !romSame -> "机型或系统版本不一致：该方案未在本机验证。"
-            !buildSame -> "机型一致，系统构建不同（方案 ${plan.romBuild}，本机 ${profile?.romBuild ?: "未知"}）：应用清单可能存在差异。"
-            else -> "机型与系统版本一致；同一机型的不同构建仍可能存在差异，使用前请再核对。"
+            profile == null -> stringResource(Res.string.plan_no_profile)
+            unknownPlan -> stringResource(Res.string.plan_unknown_device)
+            !modelSame || !romSame -> stringResource(Res.string.plan_mismatch)
+            !buildSame -> stringResource(
+                Res.string.plan_build_mismatch,
+                plan.romBuild,
+                profile?.romBuild ?: stringResource(Res.string.plan_status_unknown),
+            )
+            else -> stringResource(Res.string.plan_match)
         }
         Text(
             text = verdict,
@@ -999,9 +1073,7 @@ private fun PlanUseDialog(
             modifier = Modifier.padding(top = 8.dp),
         )
         Text(
-            text = "本清单由其他用户在本人设备上验证，不构成对你设备的兼容性承诺。" +
-                "能否恢复取决于系统分区与是否保留了安装包；设备无法启动时，通常只能刷机。" +
-                "是否采用、采用哪些条目，由你自行判断并承担相应风险。",
+            text = stringResource(Res.string.plan_disclaimer),
             fontSize = 12.sp,
             lineHeight = 17.sp,
             color = colors.onSurfaceVariant,
@@ -1011,9 +1083,7 @@ private fun PlanUseDialog(
             Text(
                 // 「删得太多会削掉日常功能」那句在卡片角上的披带里说过了，这里只留下这个框真正要
                 // 问的问题：一次全卸下去，出问题时你没法知道是哪个包。
-                text = "一次性应用 ${plan.packages.size} 个条目：出问题时难以逐个排查。" +
-                    "建议先在 $FIRST_TRY_PACKAGES 个以内试用一轮，重启确认正常后再分批推进" +
-                    "（方案页搜索框可按包名挑选）。",
+                text = stringResource(Res.string.plan_big_warning, plan.packages.size, FIRST_TRY_PACKAGES),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 color = colors.error,
@@ -1025,9 +1095,9 @@ private fun PlanUseDialog(
                 checked = acknowledged,
                 onCheckedChange = { acknowledged = it },
                 label = if (big) {
-                    "我已核对机型与系统版本，并知悉一次性卸载 ${plan.packages.size} 个条目的后果由本人承担"
+                    stringResource(Res.string.plan_ack_big, plan.packages.size)
                 } else {
-                    "我已核对机型与系统版本，后果由本人承担"
+                    stringResource(Res.string.plan_ack)
                 },
                 textStyle = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 8.dp),
@@ -1244,7 +1314,7 @@ private fun PlanDetailContent(
                         profile?.displayModel ?: "-",
                     )
                 } else {
-                    "${ranked.size}/${plan.packages.size} 个包匹配「$needle」"
+                    stringResource(Res.string.plan_search_match, ranked.size, plan.packages.size, needle)
                 },
             )
         }
@@ -1262,7 +1332,7 @@ private fun PlanDetailContent(
         if (needle.isNotEmpty() && ranked.isEmpty()) {
             item(key = "package-filter-empty") {
                 Text(
-                    text = "这个方案里没有包含「$needle」的包。清掉搜索框里的字看全部 ${plan.packages.size} 个。",
+                    text = stringResource(Res.string.plan_search_empty, needle, plan.packages.size),
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1303,7 +1373,7 @@ private fun PlanDetailContent(
                     // is what a broken backend looks like.
                     loadError?.let { reason ->
                         Text(
-                            text = "后端没有返回评论：$reason",
+                            text = stringResource(Res.string.plan_comments_error, reason),
                             fontSize = 10.sp,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(top = 3.dp),
@@ -1534,7 +1604,7 @@ private fun PlanHero(
                     }
                     if (mine) {
                         Spacer(Modifier.width(6.dp))
-                        Chip(label = "我的方案", color = colors.primary)
+                        Chip(label = stringResource(Res.string.plan_mine_chip), color = colors.primary)
                     }
                     // 右上角那条披带就压在这一行的右边：这一行是小字、又刚好落在角上，给它让出三十见方，
                     // 否则日期和「我的方案」会被那条红带子压掉一半。
@@ -1557,7 +1627,9 @@ private fun PlanHero(
                 // 时候，读起来像两个小标题，而真正要读的是下面那段说明。
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = if (plan.isTest) "测试方案" else stringResource(Res.string.plan_verified_chip),
+                        text = stringResource(
+                if (plan.isTest) Res.string.plan_test_chip else Res.string.plan_verified_chip,
+            ),
                         fontSize = 9.sp,
                         lineHeight = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -1571,7 +1643,7 @@ private fun PlanHero(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = plan.deviceLabel.ifBlank { "未记录上传机型" },
+                        text = plan.deviceLabel.ifBlank { stringResource(Res.string.plan_no_device_upload) },
                         fontSize = 10.sp,
                         lineHeight = 13.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -1596,7 +1668,7 @@ private fun PlanHero(
                 if (others.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "也在另外 ${others.size} 台机器上验过",
+                        text = stringResource(Res.string.plan_other_devices, others.size),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.onPrimaryContainer.copy(alpha = 0.75f),
@@ -1622,7 +1694,9 @@ private fun PlanHero(
                     val edit = onEditNote
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = if (plan.note.isEmpty()) "补一句说明" else "改说明",
+                        text = stringResource(
+                if (plan.note.isEmpty()) Res.string.plan_add_note else Res.string.plan_edit_note,
+            ),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.primary,
@@ -1636,12 +1710,12 @@ private fun PlanHero(
 
                 if (foreign) {
                     PlanWarning(
-                        title = "这不是本机机型的方案",
-                        message = "Canta 只执行你所选的应用包，不会因机型不一致而中止。",
+                        title = stringResource(Res.string.plan_wrong_device_title),
+                        message = stringResource(Res.string.plan_wrong_device_msg),
                     )
                 } else if (profile != null && !plan.sameBuild(profile)) {
                     PlanWarning(
-                        title = "系统版本与本机不同",
+                        title = stringResource(Res.string.plan_rom_mismatch_title),
                         message = "该方案在「${romLabelOf(plan.rom, plan.romVersion, plan.romBuild)}」上验证，" +
                             "本机为「${romLabelOf(profile.rom, profile.romVersion, profile.romBuild)}」。" +
                             "使用前请先核对应用清单。",
@@ -1669,7 +1743,7 @@ private fun PlanHero(
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            text = "使用方案",
+                            text = stringResource(Res.string.plan_use_plan),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.onPrimary,
@@ -1749,7 +1823,7 @@ private fun BoxScope.CornerSash(count: Int, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "$count 包",
+            text = stringResource(Res.string.plan_packages_count, count),
             fontSize = 8.sp,
             lineHeight = 9.sp,
             fontWeight = FontWeight.Bold,
@@ -1971,10 +2045,10 @@ private fun PackageRankRow(
 @Composable
 private fun SafetyChip(verdict: SafetyVerdict?) {
     val (label, color) = when (verdict?.status) {
-        SafetyStatus.CRITICAL -> "禁区" to MaterialTheme.colorScheme.error
-        SafetyStatus.RISKY -> "有代价" to MaterialTheme.colorScheme.tertiary
-        SafetyStatus.SAFE -> "可卸" to MaterialTheme.colorScheme.primary
-        null -> "未知" to MaterialTheme.colorScheme.outline
+        SafetyStatus.CRITICAL -> stringResource(Res.string.plan_status_critical) to MaterialTheme.colorScheme.error
+        SafetyStatus.RISKY -> stringResource(Res.string.plan_status_risky) to MaterialTheme.colorScheme.tertiary
+        SafetyStatus.SAFE -> stringResource(Res.string.plan_status_safe) to MaterialTheme.colorScheme.primary
+        null -> stringResource(Res.string.plan_status_unknown) to MaterialTheme.colorScheme.outline
     }
     Text(
         text = label,
@@ -2006,7 +2080,7 @@ private fun CommentSectionHeader(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "共 $count 条评论",
+                text = stringResource(Res.string.plan_comments_total, count),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -2077,14 +2151,17 @@ private fun CommentTabBar(count: Int, onOpen: () -> Unit) {
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = if (count > 0) "评论 · $count 条" else "评论",
+                text = stringResource(
+                if (count > 0) Res.string.plan_comments_tab else Res.string.plan_comments_tab_plain,
+                count,
+            ),
                 fontSize = 13.sp,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
             Icon(
                 imageVector = Icons.Outlined.Edit,
-                contentDescription = "写评论",
+                contentDescription = stringResource(Res.string.plan_write_comment),
                 modifier = Modifier.size(16.dp),
                 tint = colors.onSurfaceVariant,
             )
