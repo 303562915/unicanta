@@ -2817,4 +2817,26 @@
     <string name="dr_unlabelled">其中 %1$d 個套件不在精簡名單裡，行尾沒有級別徽標。</string>
     <string name="dr_uninstalled">已解除安裝（%1$d）</string>
     <string name="dr_frozen">已凍結（%1$d）</string>
+    <string name="mm_reply_prefix">回覆 </string>
+    <string name="mm_code">程式碼</string>
+    <string name="mm_copied">已複製</string>
+    <string name="mm_copy_code">複製程式碼</string>
+    <string name="mm_collapse_code">收起程式碼</string>
+    <string name="mm_expand_code">展開全部程式碼</string>
+    <string name="mm_collapse">收起</string>
+    <string name="mm_expand_n">展開全部（共 %1$d 行）</string>
+    <string name="mm_video">影片 · 點開用瀏覽器播放</string>
+    <string name="mm_link_mark">鏈</string>
+    <string name="mm_open_link">開啟連結</string>
+    <string name="sd_export_restore">匯出還原腳本</string>
+    <string name="sd_keep_exit">重啟前先留好退路</string>
+    <string name="sd_step_usb">· 保持 USB 偵錯開啟：插上傳輸線，電腦上 `adb devices` 能列出這台手機</string>
+    <string name="sd_step_export">· 點下面「匯出還原腳本」，把這個 .bat 傳到電腦上（微信檔案傳輸助手、QQ 都行）</string>
+    <string name="sd_step_remember">· 記住這次刪了哪些套件：紀錄頁隨時能查，腳本裡也寫著它們</string>
+    <string name="sd_warning">現在正常不代表重啟後還正常；腳本沒發出去就重啟，起不來時能救回來的方式通常只有刷機。</string>
+    <string name="ep_recent">最近使用</string>
+    <string name="ep_dress_up">裝扮 ></string>
+    <string name="ep_all">全部表情</string>
+    <string name="ep_delete_last">刪掉最後一顆表情</string>
+    <string name="ep_send">傳送</string>
 </resources>

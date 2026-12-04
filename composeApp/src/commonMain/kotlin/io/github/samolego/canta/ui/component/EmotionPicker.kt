@@ -61,6 +61,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.painterResource
+import io.github.samolego.canta.generated.resources.ep_all
+import io.github.samolego.canta.generated.resources.ep_delete_last
+import io.github.samolego.canta.generated.resources.ep_dress_up
+import io.github.samolego.canta.generated.resources.ep_recent
+import io.github.samolego.canta.generated.resources.ep_send
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The last few stickers this install picked, newest first.
@@ -651,7 +657,10 @@ fun EmotionPicker(
             .background(background ?: colors.surfaceContainerLow),
     ) {
         if (recent.isNotEmpty()) {
-            SectionHeader(title = "最近使用", action = "装扮 >")
+            SectionHeader(
+                title = stringResource(Res.string.ep_recent),
+                action = stringResource(Res.string.ep_dress_up),
+            )
             // 一行八格正好铺满：最近那颗在最左，不横向滚动（横滑的话第八颗以后永远看不见）。
             Row(
                 modifier = Modifier
@@ -678,7 +687,10 @@ fun EmotionPicker(
                 }
             }
         }
-        SectionLabel("全部表情", top = if (recent.isEmpty()) 10.dp else 6.dp)
+        SectionLabel(
+                stringResource(Res.string.ep_all),
+                top = if (recent.isEmpty()) 10.dp else 6.dp,
+            )
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(8),
@@ -706,19 +718,19 @@ fun EmotionPicker(
                         .size(30.dp)
                         .clip(RoundedCornerShape(50))
                         .background(colors.surfaceContainerHighest)
-                        .clickable(onClickLabel = "删掉最后一颗表情", onClick = onDelete),
+                        .clickable(onClickLabel = stringResource(Res.string.ep_delete_last), onClick = onDelete),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "删掉最后一颗表情",
+                        contentDescription = stringResource(Res.string.ep_delete_last),
                         modifier = Modifier.size(15.dp),
                         tint = colors.onSurfaceVariant,
                     )
                 }
                 if (onSend != null) {
                     Text(
-                        text = "发送",
+                        text = stringResource(Res.string.ep_send),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = if (canSend) Color.White else colors.outline,
@@ -730,7 +742,7 @@ fun EmotionPicker(
                             )
                             .clickable(
                                 enabled = canSend,
-                                onClickLabel = "发送",
+                                onClickLabel = stringResource(Res.string.ep_send),
                                 onClick = onSend,
                             )
                             .padding(horizontal = 20.dp, vertical = 7.dp),

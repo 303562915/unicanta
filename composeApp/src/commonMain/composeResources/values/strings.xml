@@ -2887,4 +2887,26 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="dr_unlabelled">%1$d of these packages aren't in the slim list, so their rows have no level badge.</string>
     <string name="dr_uninstalled">Uninstalled (%1$d)</string>
     <string name="dr_frozen">Frozen (%1$d)</string>
+    <string name="mm_reply_prefix">Reply </string>
+    <string name="mm_code">Code</string>
+    <string name="mm_copied">Copied</string>
+    <string name="mm_copy_code">Copy code</string>
+    <string name="mm_collapse_code">Collapse code</string>
+    <string name="mm_expand_code">Show all code</string>
+    <string name="mm_collapse">Collapse</string>
+    <string name="mm_expand_n">Show all (%1$d lines)</string>
+    <string name="mm_video">Video · opens in the browser</string>
+    <string name="mm_link_mark">L</string>
+    <string name="mm_open_link">Open link</string>
+    <string name="sd_export_restore">Export restore script</string>
+    <string name="sd_keep_exit">Keep a way back before rebooting</string>
+    <string name="sd_step_usb">· Keep USB debugging on: plug the cable in and `adb devices` on the computer should list this phone</string>
+    <string name="sd_step_export">· Tap Export restore script below and send the .bat to the computer (WeChat File Transfer, QQ, anything)</string>
+    <string name="sd_step_remember">· Remember which packages you removed: the records page has them any time, and the script lists them too</string>
+    <string name="sd_warning">Working now doesn't mean it will after a reboot; rebooting before the script is out leaves reflashing as the usual way back.</string>
+    <string name="ep_recent">Recently used</string>
+    <string name="ep_dress_up">Looks ></string>
+    <string name="ep_all">All emoji</string>
+    <string name="ep_delete_last">Delete the last one</string>
+    <string name="ep_send">Send</string>
 </resources>

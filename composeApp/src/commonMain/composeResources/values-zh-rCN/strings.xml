@@ -2823,4 +2823,26 @@
     <string name="dr_unlabelled">其中 %1$d 个包不在精简名单里，行尾没有级别徽标。</string>
     <string name="dr_uninstalled">已卸载（%1$d）</string>
     <string name="dr_frozen">已冻结（%1$d）</string>
+    <string name="mm_reply_prefix">回复 </string>
+    <string name="mm_code">代码</string>
+    <string name="mm_copied">已复制</string>
+    <string name="mm_copy_code">复制代码</string>
+    <string name="mm_collapse_code">收起代码</string>
+    <string name="mm_expand_code">展开全部代码</string>
+    <string name="mm_collapse">收起</string>
+    <string name="mm_expand_n">展开全部（共 %1$d 行）</string>
+    <string name="mm_video">视频 · 点开用浏览器播放</string>
+    <string name="mm_link_mark">链</string>
+    <string name="mm_open_link">打开链接</string>
+    <string name="sd_export_restore">导出恢复脚本</string>
+    <string name="sd_keep_exit">重启前先留好退路</string>
+    <string name="sd_step_usb">· 保持 USB 调试开启：插上数据线，电脑上 `adb devices` 能列出这台手机</string>
+    <string name="sd_step_export">· 点下面「导出恢复脚本」，把这个 .bat 发到电脑上（微信文件传输助手、QQ 都行）</string>
+    <string name="sd_step_remember">· 记住这次删了哪些包：记录页随时能查，脚本里也写着它们</string>
+    <string name="sd_warning">现在正常不代表重启后还正常；脚本没发出去就重启，起不来时能救回来的路通常只有刷机。</string>
+    <string name="ep_recent">最近使用</string>
+    <string name="ep_dress_up">装扮 ></string>
+    <string name="ep_all">全部表情</string>
+    <string name="ep_delete_last">删掉最后一颗表情</string>
+    <string name="ep_send">发送</string>
 </resources>

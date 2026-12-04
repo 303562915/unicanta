@@ -62,6 +62,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import io.github.samolego.canta.generated.resources.mm_code
+import io.github.samolego.canta.generated.resources.mm_collapse
+import io.github.samolego.canta.generated.resources.mm_collapse_code
+import io.github.samolego.canta.generated.resources.mm_copied
+import io.github.samolego.canta.generated.resources.mm_copy_code
+import io.github.samolego.canta.generated.resources.mm_expand_code
+import io.github.samolego.canta.generated.resources.mm_expand_n
+import io.github.samolego.canta.generated.resources.mm_open_link
+import io.github.samolego.canta.generated.resources.mm_reply_prefix
+import io.github.samolego.canta.generated.resources.mm_video
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 行内标记：`**粗**` `*斜*` `_斜_` `` `代码` `` `~~删除~~` `[文字](链接)`、**裸地址**
@@ -727,7 +738,7 @@ private fun quoteHeadText(
     linkColor: Color,
     onFloorRef: ((Int) -> Unit)?,
 ): AnnotatedString = buildAnnotatedString {
-    append("回复 ")
+    append(txtReplyPrefix())
     val floor = quote.floor
     if (floor != null) {
         append(markdownInline("#$floor", linkColor, onFloorRef))
@@ -1027,9 +1038,15 @@ private const val CodeBlockLabelMaxChars = 12
  *   不碰 `language` 原文——[rememberHighlightedCode] 拿的仍是完整 info string，
  *   着色规则不因为标题被截短而变。
  */
+@Composable
+private fun txtReplyPrefix(): String = stringResource(Res.string.mm_reply_prefix)
+
+@Composable
+private fun txtCodeText(): String = stringResource(Res.string.mm_code)
+
 private fun codeBlockLabel(language: String): String {
     val name = language.trim()
-    if (name.isEmpty()) return "代码"
+    if (name.isEmpty()) return txtCodeText()
     if (name.length <= CodeBlockLabelMaxChars) return name
     // `take` 按 UTF-16 计，表情/罕见字可能被切成半个代理对；语言标签全是 ASCII，
     // 不为这种情形多套一层 codePoint 处理。
@@ -1125,7 +1142,7 @@ private fun CodeBlock(code: String, language: String, color: Color) {
                 // 空 info string 写「代码」、超长 info string 截断，都在 [codeBlockLabel] 里；
                 // 复制那 900ms 换成「已复制」—— 同一个槽位先答"这块是什么"、再答"刚才成没成"。
                 // 换词不改行高、不改右侧图标的位置（这一行是 `weight(1f)`），所以不会造成跳动。
-                text = if (copied) "已复制" else codeBlockLabel(language),
+                text = if (copied) stringResource(Res.string.mm_copied) else codeBlockLabel(language),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -1152,7 +1169,7 @@ private fun CodeBlock(code: String, language: String, color: Color) {
                     // 就是 `primary`，两处都上色会让顶部提示看起来像"第二个可点的开关"。
                     imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
                     // 无障碍：读屏把"成没成"也当状态说出来，而不是永远念"复制代码"。
-                    contentDescription = if (copied) "已复制" else "复制代码",
+                    contentDescription = stringResource(if (copied) Res.string.mm_copied else Res.string.mm_copy_code),
                     tint = if (copied) {
                         MaterialTheme.colorScheme.primary
                     } else {
@@ -1212,14 +1229,20 @@ private fun CodeBlock(code: String, language: String, color: Color) {
                     .fillMaxWidth()
                     .height(32.dp)
                     .clickable(
-                        onClickLabel = if (expanded) "收起代码" else "展开全部代码",
+                        onClickLabel = stringResource(
+                if (expanded) Res.string.mm_collapse_code else Res.string.mm_expand_code,
+            ),
                     ) { expanded = !expanded }
                     .padding(horizontal = 10.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (expanded) "收起" else "展开全部（共 $lineCount 行）",
+                    text = if (expanded) {
+                stringResource(Res.string.mm_collapse)
+            } else {
+                stringResource(Res.string.mm_expand_n, lineCount)
+            },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -1852,7 +1875,7 @@ private fun VideoCard(url: String) {
                     modifier = Modifier.size(40.dp),
                 )
                 Text(
-                    text = "视频 · 点开用浏览器播放",
+                    text = stringResource(Res.string.mm_video),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
@@ -1878,7 +1901,7 @@ private fun VideoCard(url: String) {
 // ---------------------------------------------------------------------------
 
 /** 卡片上那个方角标里放域名首字母，取不到（空域名）时的兜底字。 */
-private const val LinkCardFallbackMark = "链"
+private val LinkCardFallbackMark: String get() = "L"
 
 /**
  * 整行一个 http(s) 地址时画这张卡：左边一个 36dp 的方角标（域名首字母），右边两行
@@ -1968,7 +1991,7 @@ private fun LinkPreviewCard(url: String) {
             )
             Text(
                 // 路径整条常常很长（`/t/topic/12345/23`），这一行才是靠省略号收的地方。
-                text = path.ifEmpty { "打开链接" },
+                text = path.ifEmpty { stringResource(Res.string.mm_open_link) },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

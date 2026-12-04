@@ -18,6 +18,12 @@ import io.github.samolego.canta.generated.resources.success_disabled
 import io.github.samolego.canta.generated.resources.success_enabled
 import io.github.samolego.canta.generated.resources.success_reinstalled
 import io.github.samolego.canta.generated.resources.success_uninstalled
+import io.github.samolego.canta.generated.resources.sd_export_restore
+import io.github.samolego.canta.generated.resources.sd_keep_exit
+import io.github.samolego.canta.generated.resources.sd_step_export
+import io.github.samolego.canta.generated.resources.sd_step_remember
+import io.github.samolego.canta.generated.resources.sd_step_usb
+import io.github.samolego.canta.generated.resources.sd_warning
 import io.github.samolego.canta.ui.component.CantaDialog
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -42,7 +48,7 @@ fun SuccessDialog(
         scrollable = true,
         buttons = {
             if (onExportRestore != null) {
-                TextButton(onClick = onExportRestore) { Text("导出恢复脚本") }
+                TextButton(onClick = onExportRestore) { Text(stringResource(Res.string.sd_export_restore)) }
             }
             TextButton(onClick = onDismissRequest) { Text(stringResource(Res.string.ok)) }
         },
@@ -67,28 +73,28 @@ fun SuccessDialog(
             val colors = MaterialTheme.colorScheme
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "重启前先留好退路",
+                text = stringResource(Res.string.sd_keep_exit),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.onSurface,
             )
             Text(
-                text = "· 保持 USB 调试开启：插上数据线，电脑上 `adb devices` 能列出这台手机",
+                text = stringResource(Res.string.sd_step_usb),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
             Text(
-                text = "· 点下面「导出恢复脚本」，把这个 .bat 发到电脑上（微信文件传输助手、QQ 都行）",
+                text = stringResource(Res.string.sd_step_export),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
             Text(
-                text = "· 记住这次删了哪些包：记录页随时能查，脚本里也写着它们",
+                text = stringResource(Res.string.sd_step_remember),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
             Text(
-                text = "现在正常不代表重启后还正常；脚本没发出去就重启，起不来时能救回来的路通常只有刷机。",
+                text = stringResource(Res.string.sd_warning),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.error,
             )
