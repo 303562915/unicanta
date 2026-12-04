@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.asState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
@@ -150,6 +152,10 @@ private const val JellyAspect = 1.4f
 private const val LensMagnify = 0.16f
 // 拖出两端时整条按拖动方向拉伸的比例（prism_ui 的 `_pullStretch`）。
 private const val PullStretch = 0.5f
+// 触摸光晕：按下时在手指出开一圈柔光（`_glowReach` / `_glowGrowth` / `_glowPeak`）。
+private const val GlowReach = 28f
+private const val GlowGrowth = 3f
+private const val GlowPeak = 0.06f
 private const val Overdrag = 0.35f
 // 快速滑动松手时，lens 惯性投影时长（秒），FlClash 用 100 ms。
 private const val FlingProjection = 0.1f
@@ -162,6 +168,11 @@ private val LiftSpring = spring<Float>(dampingRatio = 1f, stiffness = 632f)
 private val PressSpring = spring<Float>(dampingRatio = 0.593f, stiffness = 311f)
 // FlClash 的果冻弹簧：很软、明显回弹，lens 停下后抖两下才定住。
 private val JellySpring = spring<Float>(dampingRatio = 0.4f, stiffness = 100f)
+// 拖动中镜头追手指用的弹簧（prism_ui 的 `_followSpring = 1024 / 0.9`）。
+private val FollowSpring = spring<Float>(dampingRatio = 0.9f, stiffness = 1024f)
+// 触摸光晕的进出（`_glowInSpring` 100 ms / `_glowOutSpring` 500 ms，都没有回弹）。
+private val GlowIn = tween<Float>(durationMillis = 100)
+private val GlowOut = tween<Float>(durationMillis = 500)
 
 /** A pill: the bar and its lens both round to half their shortest side. */
 private val Stadium: Shape = RoundedCornerShape(percent = 50)
@@ -352,6 +363,13 @@ fun FloatingPillBar(
     // 手指拖出两端之后多出来的那几像素：FlClash 用它把整条按方向拉长并跟着走
     // （`_PressTransform` 里 `scaleX = swell * (1 + |pull| / width * 0.5)`，平移就是 pull 本身）。
     var pullX by remember { mutableStateOf(0f) }
+    // 触摸光晕：按下时在手指出扩散一圈柔光（prism_ui 的 `_glow` / `_glowSpread`）。
+    // 0..1 两层各用一个 Animatable：一层管亮度（平方后当强度），一层管扩散半径。
+    val glow = remember { Animatable(0f) }
+    val glowSpread = remember { Animatable(0f) }
+    var glowAt by remember { mutableStateOf(Offset.Unspecified) }
+    val glowValue by glow.asState()
+    val glowSpreadValue by glowSpread.asState()
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val currentItems by rememberUpdatedState(items)
@@ -518,6 +536,12 @@ fun FloatingPillBar(
                                 )
                                 pressedIndex = index
                                 pullX = 0f
+                                // 光晕落在手指处（坐标要减去条内的 4dp 内边距）。
+                                glowAt = down.position - Offset(inner, inner)
+                                scope.launch {
+                                    glowSpread.snapTo(0f)
+                                    glow.animateTo(1f, GlowIn)
+                                }
                                 if (!plainSelection) {
                                     scope.launch { swell.animateTo(1f, PressSpring) }
                                     scope.launch { lift.animateTo(1f, LiftSpring) }
@@ -554,7 +578,10 @@ fun FloatingPillBar(
                                         val rawX = change.position.x - inner
                                         val position =
                                             dockPositionAt(rawX, layout, lastIndex)
-                                        scope.launch { lens.snapTo(position) }
+                                        // 镜头用 `_followSpring` 追手指（1024 / 0.9），不是硬贴上去。
+                                        scope.launch { lens.animateTo(position, FollowSpring) }
+                                        // 光晕跟着手指走（prism_ui 每次 move 都更新 `_glowAt`）。
+                                        glowAt = change.position - Offset(inner, inner)
                                         // 越出两端多出来的那几像素：整条跟着走一点，
                                         // 松手后归零（FlClash 的 `_stretch`）。
                                         val firstCentre = layout.inset + layout.pitch / 2f
@@ -573,6 +600,9 @@ fun FloatingPillBar(
 
                                 // UIKit keeps the lens lifted until it has arrived.
                                 pullX = 0f
+                                // 松手：光淡掉、同时往外散一圈（`_glowOutSpring`）。
+                                scope.launch { glow.animateTo(0f, GlowOut) }
+                                scope.launch { glowSpread.animateTo(1f, GlowOut) }
                                 val pressed = pressedIndex
                                 pressedIndex = null
                                 // 快速滑动松手：lens 带着惯性落到相邻项（最多一个），
@@ -632,6 +662,9 @@ fun FloatingPillBar(
                         jelly = jelly,
                         glass = glass,
                         backdrop = backdrop,
+                        glow = glowValue,
+                        glowSpread = glowSpreadValue,
+                        glowAt = glowAt,
                         floating = floating,
                         plainSelection = plainSelection,
                         onSelect = { index ->
@@ -663,6 +696,10 @@ private fun DockContents(
     glass: FlGlass,
     /** 背后那一层的句柄：选中块自己也是一片玻璃，要有它才能在边缘做折射（见下面的玻璃层）。 */
     backdrop: LayerBackdrop?,
+    /** 触摸光晕的亮度（0..1，平方后当强度）、扩散（0..1）和落点。 */
+    glow: Float,
+    glowSpread: Float,
+    glowAt: Offset,
     floating: Boolean,
     /** 玻璃关掉时的"普通选中"：不画镜头，只画一块静态底。 */
     plainSelection: Boolean,
@@ -936,6 +973,26 @@ private fun DockContents(
             }
         } else {
             entries(0f)
+        }
+
+        // 手指出那一圈柔光：压在内容之上，但峰值只有 0.06，不挡字。
+        if (glowAt.isSpecified && glow > 0.001f) {
+            Box(
+                modifier = Modifier.fillMaxSize().drawBehind {
+                    val strength = GlowPeak * glow * glow
+                    val reach = (GlowReach * (1f + GlowGrowth * glowSpread)).dp.toPx()
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0f to Color.White.copy(alpha = strength),
+                            1f to Color.Transparent,
+                            center = glowAt,
+                            radius = reach,
+                        ),
+                        radius = reach,
+                        center = glowAt,
+                    )
+                },
+            )
         }
     }
 }
