@@ -44,6 +44,12 @@ import io.github.samolego.canta.data.app.CapabilityVerdict
 import io.github.samolego.canta.data.app.PackageCapability
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.copy_package_name_to_clipboard
+import io.github.samolego.canta.generated.resources.cap_can_disable
+import io.github.samolego.canta.generated.resources.cap_can_remove
+import io.github.samolego.canta.generated.resources.cap_cannot_disable
+import io.github.samolego.canta.generated.resources.cap_cannot_remove
+import io.github.samolego.canta.generated.resources.cap_disable_unsure
+import io.github.samolego.canta.generated.resources.cap_remove_unsure
 import io.github.samolego.canta.util.CommunityScore
 import org.jetbrains.compose.resources.stringResource
 
@@ -191,12 +197,20 @@ fun AppTile(
                     // 而不是写进包里。
                     if (capability != null) {
                         CapabilityChip(
-                            label = capability.uninstall.label("卸"),
+                            label = capability.uninstall.label(
+                            allowed = stringResource(Res.string.cap_can_remove),
+                            unsure = stringResource(Res.string.cap_remove_unsure),
+                            blocked = stringResource(Res.string.cap_cannot_remove),
+                        ),
                             verdict = capability.uninstall,
                             icon = Icons.Default.Delete,
                         )
                         CapabilityChip(
-                            label = capability.disable.label("停"),
+                            label = capability.disable.label(
+                            allowed = stringResource(Res.string.cap_can_disable),
+                            unsure = stringResource(Res.string.cap_disable_unsure),
+                            blocked = stringResource(Res.string.cap_cannot_disable),
+                        ),
                             verdict = capability.disable,
                             icon = Icons.Default.DisabledByDefault,
                         )
@@ -248,11 +262,12 @@ private fun CapabilityChip(label: String, verdict: CapabilityVerdict, icon: Imag
     AppBadgeContent(label = label, description = label, icon = icon, color = color)
 }
 
-/** 「可卸」「卸不了」「卸?」：三档的文字只差一个动词，动词由调用方给。 */
-private fun CapabilityVerdict.label(verb: String): String = when (this) {
-    CapabilityVerdict.ALLOWED -> "可$verb"
-    CapabilityVerdict.UNSURE -> "$verb?"
-    CapabilityVerdict.BLOCKED -> "${verb}不了"
+/** 「可卸」「卸不了」「卸?」：三档的文字由调用方给，动词不同而已。 */
+@Composable
+private fun CapabilityVerdict.label(allowed: String, unsure: String, blocked: String): String = when (this) {
+    CapabilityVerdict.ALLOWED -> allowed
+    CapabilityVerdict.UNSURE -> unsure
+    CapabilityVerdict.BLOCKED -> blocked
 }
 
 @Composable

@@ -13,6 +13,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.data.app.AppBadgeInfo
+import io.github.samolego.canta.generated.resources.bi_code_boot
+import io.github.samolego.canta.generated.resources.bi_code_breaks
+import io.github.samolego.canta.generated.resources.bi_label_boot
+import io.github.samolego.canta.generated.resources.bi_label_breaks
+import io.github.samolego.canta.generated.resources.Res
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * 一个档位带来的两件后果，做成**标记**而不是一段话：
@@ -30,25 +37,25 @@ enum class BadgeImpact(
     /** 徽标里那枚 12dp 小图标。 */
     val icon: ImageVector,
     /** 徽标上的短字：一行里要和档位徽标并排，装不下整句。 */
-    val code: String,
+    val codeRes: StringResource,
     /** 完整说法：无障碍朗读用。 */
-    val label: String,
+    val labelRes: StringResource,
     /** 底色：破坏功能是橙（要修），卡在开机是红（要救）。 */
     val colour: Color,
 ) {
     /** 会破坏功能：掉通知、定位、某个系统服务，或者某个默认应用。 */
     BREAKS_FEATURES(
         icon = Icons.Default.Warning,
-        code = "破坏功能",
-        label = "会破坏常用功能",
+        codeRes = Res.string.bi_code_breaks,
+        labelRes = Res.string.bi_label_breaks,
         colour = Color(0xFF9A5B00),
     ),
 
     /** 可能卡在开机：删错就是开不了机（无限重启），要恢复脚本或重刷。 */
     BOOTLOOP(
         icon = Icons.Default.Block,
-        code = "卡开机",
-        label = "可能卡在开机",
+        codeRes = Res.string.bi_code_boot,
+        labelRes = Res.string.bi_label_boot,
         colour = Color(0xFFC62828),
     ),
 }
@@ -75,10 +82,10 @@ fun badgeImpacts(level: AppBadgeInfo): List<BadgeImpact> = when (level) {
 @Composable
 fun BadgeImpactTag(impact: BadgeImpact) {
     AppBadgeContent(
-        label = impact.code,
+        label = stringResource(impact.codeRes),
         icon = impact.icon,
         color = impact.colour,
-        description = impact.label,
+        description = stringResource(impact.labelRes),
     )
 }
 

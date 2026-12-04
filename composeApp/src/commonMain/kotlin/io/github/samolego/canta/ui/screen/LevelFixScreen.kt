@@ -884,7 +884,8 @@ private fun BallotHistoryRow(entry: LevelBallotEntry) {
     val label = when {
         undecided -> stringResource(Res.string.lf_unknown)
         entry.dimension == LevelBallotDimensions.LEVEL -> badge?.let { stringResource(it.nameRes) } ?: entry.choice
-        entry.dimension == LevelBallotDimensions.IMPACT -> impact?.label ?: entry.choice
+        entry.dimension == LevelBallotDimensions.IMPACT ->
+            impact?.let { stringResource(it.labelRes) } ?: entry.choice
         entry.dimension == LevelBallotDimensions.SYSTEM -> if (entry.choice == "yes") stringResource(Res.string.lf_yes) else stringResource(Res.string.lf_no)
         else -> entry.choice
     }

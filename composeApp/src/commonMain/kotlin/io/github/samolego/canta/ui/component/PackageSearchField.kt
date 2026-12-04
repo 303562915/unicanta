@@ -31,6 +31,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.samolego.canta.generated.resources.psf_close
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.psf_placeholder
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The package filter of any page that lists packages: it narrows what is already on screen, so
@@ -46,7 +50,7 @@ fun PackageSearchField(
     onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
     /** Shown while the field is empty; the rows print package names, so this is what to type. */
-    placeholder: String = "搜索包名，如 com.miui.daemon",
+    placeholder: String = "",
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -87,7 +91,7 @@ fun PackageSearchField(
             decorationBox = { inner ->
                 if (query.isEmpty()) {
                     Text(
-                        text = placeholder,
+                        text = placeholder.ifBlank { stringResource(Res.string.psf_placeholder) },
                         fontSize = 14.sp,
                         color = scheme.onSurfaceVariant,
                     )
@@ -98,7 +102,7 @@ fun PackageSearchField(
         IconButton(onClick = onClose) {
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = "关闭搜索",
+                contentDescription = stringResource(Res.string.psf_close),
                 modifier = Modifier.size(16.dp),
                 tint = scheme.onSurfaceVariant,
             )

@@ -38,6 +38,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.github.samolego.canta.generated.resources.av_close
+import io.github.samolego.canta.generated.resources.Res
+import org.jetbrains.compose.resources.stringResource
 
 /** 预览里最大放大到几倍，与帖子查看器（`PostImage.kt` 的 `PostImageViewerMaxZoom`）同一档。 */
 private const val AvatarViewerMaxZoom = 4f
@@ -132,13 +135,13 @@ fun AvatarViewerDialog(
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .padding(12.dp)
                     .clip(CircleShape)
-                    .clickable(onClickLabel = "关闭", onClick = onDismiss)
+                    .clickable(onClickLabel = stringResource(Res.string.av_close), onClick = onDismiss)
                     .padding(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "关闭",
+                    contentDescription = stringResource(Res.string.av_close),
                     tint = Color.White,
                     modifier = Modifier.size(28.dp),
                 )

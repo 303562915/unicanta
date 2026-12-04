@@ -1,6 +1,11 @@
 package io.github.samolego.canta.data.audio
 
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.aw_tpl_short_video
+import io.github.samolego.canta.generated.resources.aw_tpl_game
+import io.github.samolego.canta.generated.resources.aw_tpl_sva
+import io.github.samolego.canta.generated.resources.aw_tpl_long_video
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * HyperOS / MIUI 的音频白名单：谁被系统按场景切低频、压音量，以及那一个全局开关现在是谁。
@@ -139,11 +144,11 @@ object AudioWhitelist {
      * 值取自清单里的 `<template type="…" volume="…" power_save="…"/>`；系统升级后若改了数值，
      * 页面读到 /odm 时会以实际文件为准（见 [State.lowPowerPath]）。
      */
-    val LOWPOWER_TEMPLATES: List<Pair<String, String>> = listOf(
-        "lowPowerShortVideo" to "短视频（抖音 / B站 / 淘宝 / 拼多多 / 小红书…）音量 0.447 · 功率 0.447",
-        "lowPowerGame" to "游戏（王者荣耀 / QQ飞车）音量 0.631 · 功率 0.631",
-        "lowPowerSva" to "导航（高德 / 百度 / 腾讯 / Google 地图）音量 0.531 · 功率 0.398",
-        "lowPowerLongVideo" to "长视频（YouTube / YouTube Kids）1.0（不压）",
+    val LOWPOWER_TEMPLATES: List<Pair<String, StringResource>> = listOf(
+        "lowPowerShortVideo" to Res.string.aw_tpl_short_video,
+        "lowPowerGame" to Res.string.aw_tpl_game,
+        "lowPowerSva" to Res.string.aw_tpl_sva,
+        "lowPowerLongVideo" to Res.string.aw_tpl_long_video,
     )
 
     /**

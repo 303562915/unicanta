@@ -33,6 +33,8 @@ import io.github.samolego.canta.core.ImageCrop
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.ok
+import io.github.samolego.canta.generated.resources.ac_hint
+import io.github.samolego.canta.generated.resources.ac_title
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 
@@ -65,7 +67,7 @@ fun AvatarCropDialog(
     onDismiss: () -> Unit,
     onConfirm: (ImageCrop) -> Unit,
     /** 标题：个人头像是「调整头像」，群头像是「调整群头像」。 */
-    title: String = "调整头像",
+    title: String = "",
 ) {
     // 取景窗的边长写死：跟着屏幕缩放会让"拖多远"的手感在不同机器上来回变。
     val viewport = 260.dp
@@ -91,7 +93,7 @@ fun AvatarCropDialog(
 
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = title,
+        title = title.ifBlank { stringResource(Res.string.ac_title) },
         buttons = {
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             TextButton(
@@ -143,7 +145,7 @@ fun AvatarCropDialog(
             }
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "拖动图片调整位置，滑杆缩放",
+                text = stringResource(Res.string.ac_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

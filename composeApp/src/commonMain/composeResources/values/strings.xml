@@ -3432,4 +3432,25 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="emo_n_zuohengheng">左哼哼</string>
     <string name="emo_n_zuoshang">左上</string>
     <string name="emo_n_zuqiu">足球</string>
+    <string name="aw_tpl_short_video">Short video (Douyin / Bilibili / Taobao / Pinduoduo / Xiaohongshu…) volume 0.447 · power 0.447</string>
+    <string name="aw_tpl_game">Games (Honor of Kings / QQ Speed) volume 0.631 · power 0.631</string>
+    <string name="aw_tpl_sva">Navigation (Amap / Baidu / Tencent / Google Maps) volume 0.531 · power 0.398</string>
+    <string name="aw_tpl_long_video">Long video (YouTube / YouTube Kids) 1.0 (not lowered)</string>
+    <string name="bi_code_breaks">breaks</string>
+    <string name="bi_label_breaks">Breaks everyday features</string>
+    <string name="bi_code_boot">bootloop</string>
+    <string name="bi_label_boot">May leave it stuck at boot</string>
+    <string name="av_close">Close</string>
+    <string name="ac_title">Adjust avatar</string>
+    <string name="ac_hint">Drag to reposition, slide to zoom</string>
+    <string name="srd_root">This phone has root, so Canta works through root directly. The first action asks for permission once; after that it won't ask again.</string>
+    <string name="srd_allow">Allow Canta in your root manager</string>
+    <string name="psf_placeholder">Search package, e.g. com.miui.daemon</string>
+    <string name="psf_close">Close search</string>
+    <string name="cap_can_remove">Can remove</string>
+    <string name="cap_remove_unsure">Remove?</string>
+    <string name="cap_cannot_remove">Cannot remove</string>
+    <string name="cap_can_disable">Can disable</string>
+    <string name="cap_disable_unsure">Disable?</string>
+    <string name="cap_cannot_disable">Cannot disable</string>
 </resources>

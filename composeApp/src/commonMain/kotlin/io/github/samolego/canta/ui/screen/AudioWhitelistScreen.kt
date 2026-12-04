@@ -698,9 +698,9 @@ private fun LowPowerCard(
                     color = scheme.onSurface,
                     modifier = Modifier.padding(top = 10.dp),
                 )
-                AudioWhitelist.LOWPOWER_TEMPLATES.forEach { (_, text) ->
+                AudioWhitelist.LOWPOWER_TEMPLATES.forEach { (_, res) ->
                     Text(
-                        text = "· $text",
+                        text = "· " + stringResource(res),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp),

@@ -3343,4 +3343,25 @@
     <string name="emo_n_zuohengheng">左哼哼</string>
     <string name="emo_n_zuoshang">左上</string>
     <string name="emo_n_zuqiu">足球</string>
+    <string name="aw_tpl_short_video">短视频（抖音 / B站 / 淘宝 / 拼多多 / 小红书…）音量 0.447 · 功率 0.447</string>
+    <string name="aw_tpl_game">游戏（王者荣耀 / QQ飞车）音量 0.631 · 功率 0.631</string>
+    <string name="aw_tpl_sva">导航（高德 / 百度 / 腾讯 / Google 地图）音量 0.531 · 功率 0.398</string>
+    <string name="aw_tpl_long_video">长视频（YouTube / YouTube Kids）1.0（不压）</string>
+    <string name="bi_code_breaks">破坏功能</string>
+    <string name="bi_label_breaks">会破坏常用功能</string>
+    <string name="bi_code_boot">卡开机</string>
+    <string name="bi_label_boot">可能卡在开机</string>
+    <string name="av_close">关闭</string>
+    <string name="ac_title">调整头像</string>
+    <string name="ac_hint">拖动图片调整位置，滑杆缩放</string>
+    <string name="srd_root">这台手机有 root，Canta 直接通过 root 工作。第一次操作时会弹一次授权，允许之后就不用再问。</string>
+    <string name="srd_allow">在 root 管理器里允许 Canta</string>
+    <string name="psf_placeholder">搜索包名，如 com.miui.daemon</string>
+    <string name="psf_close">关闭搜索</string>
+    <string name="cap_can_remove">可卸</string>
+    <string name="cap_remove_unsure">卸?</string>
+    <string name="cap_cannot_remove">卸不了</string>
+    <string name="cap_can_disable">可停</string>
+    <string name="cap_disable_unsure">停?</string>
+    <string name="cap_cannot_disable">停不了</string>
 </resources>

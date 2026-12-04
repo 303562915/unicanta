@@ -43,6 +43,8 @@ import io.github.samolego.canta.generated.resources.start_shizuku_service
 import io.github.samolego.canta.generated.resources.take_action
 import io.github.samolego.canta.generated.resources.shizuku_required
 import io.github.samolego.canta.generated.resources.shizuku_requirement_description
+import io.github.samolego.canta.generated.resources.srd_allow
+import io.github.samolego.canta.generated.resources.srd_root
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.theme.GreenOk
@@ -137,14 +139,14 @@ internal fun ShizukuRequirementDialogContent(
         // four instructions about software the user does not need.
         if (handler.privilegeKind == PrivilegeKind.ROOT) {
             Text(
-                text = "这台手机有 root，Canta 直接通过 root 工作。第一次操作时会弹一次授权，允许之后就不用再问。",
+                text = stringResource(Res.string.srd_root),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 24.dp),
             )
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 RequirementItem(
-                    text = "在 root 管理器里允许 Canta",
+                    text = stringResource(Res.string.srd_allow),
                     isCompleted = isAuthorized,
                     onActionClick = { onClose(true) },
                 )
