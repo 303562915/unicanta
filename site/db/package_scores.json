@@ -133,7 +133,7 @@
     "pkg": "com.android.cellbroadcastreceiver.module",
     "small_batch": false,
     "uninstalls": 17,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -196,7 +196,7 @@
     "pkg": "com.android.dreams.basic",
     "small_batch": true,
     "uninstalls": 11,
-    "updated_at": "2026-12-03T17:48:40.103557+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -210,14 +210,14 @@
     "pkg": "com.android.egg",
     "small_batch": true,
     "uninstalls": 81,
-    "updated_at": "2026-12-04T08:09:05.159493+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.federatedcompute.services",
     "small_batch": true,
     "uninstalls": 42,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -238,7 +238,7 @@
     "pkg": "com.android.healthconnect.controller",
     "small_batch": true,
     "uninstalls": 44,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -301,7 +301,7 @@
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": true,
     "uninstalls": 49,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -343,7 +343,7 @@
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": true,
     "uninstalls": 40,
-    "updated_at": "2026-12-03T17:13:44.531326+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -420,7 +420,7 @@
     "pkg": "com.android.providers.userdictionary",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-03T09:16:23.400285+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -434,7 +434,7 @@
     "pkg": "com.android.rkpdapp",
     "small_batch": true,
     "uninstalls": 9,
-    "updated_at": "2026-12-02T11:37:29.124418+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -616,14 +616,14 @@
     "pkg": "com.android.traceur",
     "small_batch": true,
     "uninstalls": 79,
-    "updated_at": "2026-12-04T08:09:05.159493+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.vending",
     "small_batch": false,
     "uninstalls": 9,
-    "updated_at": "2026-12-03T07:39:29.972812+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -637,7 +637,7 @@
     "pkg": "com.android.virtualization.terminal",
     "small_batch": false,
     "uninstalls": 20,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -665,7 +665,7 @@
     "pkg": "com.baidu.input_oppo",
     "small_batch": true,
     "uninstalls": 24,
-    "updated_at": "2026-12-03T19:19:37.017342+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -679,14 +679,14 @@
     "pkg": "com.coloros.accessibilityassistant",
     "small_batch": true,
     "uninstalls": 30,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.activation",
     "small_batch": false,
     "uninstalls": 22,
-    "updated_at": "2026-12-03T13:45:31.884333+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -707,7 +707,7 @@
     "pkg": "com.coloros.baseocrscanner",
     "small_batch": true,
     "uninstalls": 15,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -728,7 +728,7 @@
     "pkg": "com.coloros.codebook",
     "small_batch": false,
     "uninstalls": 21,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -749,7 +749,7 @@
     "pkg": "com.coloros.digitalwellbeing",
     "small_batch": false,
     "uninstalls": 30,
-    "updated_at": "2026-12-04T02:29:53.41264+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -777,7 +777,7 @@
     "pkg": "com.coloros.floatassistant",
     "small_batch": false,
     "uninstalls": 65,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -805,7 +805,7 @@
     "pkg": "com.coloros.karaoke",
     "small_batch": false,
     "uninstalls": 38,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -819,7 +819,7 @@
     "pkg": "com.coloros.mapcom.frame",
     "small_batch": true,
     "uninstalls": 27,
-    "updated_at": "2026-12-04T01:59:29.066718+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -875,35 +875,35 @@
     "pkg": "com.coloros.phonemanager",
     "small_batch": true,
     "uninstalls": 56,
-    "updated_at": "2026-12-04T08:09:05.159493+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.remoteguardservice",
     "small_batch": true,
     "uninstalls": 76,
-    "updated_at": "2026-12-04T08:09:05.159493+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.scenemode",
     "small_batch": true,
     "uninstalls": 31,
-    "updated_at": "2026-12-04T06:15:53.268657+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.sceneservice",
     "small_batch": true,
-    "uninstalls": 30,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "uninstalls": 31,
+    "updated_at": "2026-12-04T10:00:24.411608+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.securepay",
     "small_batch": false,
     "uninstalls": 50,
-    "updated_at": "2026-12-03T13:45:31.884333+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -917,7 +917,7 @@
     "pkg": "com.coloros.sharescreen",
     "small_batch": true,
     "uninstalls": 37,
-    "updated_at": "2026-12-04T06:15:53.268657+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -931,7 +931,7 @@
     "pkg": "com.coloros.smartlock",
     "small_batch": true,
     "uninstalls": 30,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1183,7 +1183,7 @@
     "pkg": "com.google.android.gms.policy_sidecar_aps",
     "small_batch": false,
     "uninstalls": 4,
-    "updated_at": "2026-12-03T06:58:32.452593+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -1232,14 +1232,14 @@
     "pkg": "com.google.android.overlay.gmsconfig.common",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-11-29T15:09:04.886121+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.google.android.overlay.gmsconfig.nosafetycenter",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-03T11:01:29.737551+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -1281,7 +1281,7 @@
     "pkg": "com.google.ar.core",
     "small_batch": true,
     "uninstalls": 33,
-    "updated_at": "2026-12-04T02:29:53.41264+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1316,7 +1316,7 @@
     "pkg": "com.heytap.cloud",
     "small_batch": true,
     "uninstalls": 33,
-    "updated_at": "2026-12-03T15:14:16.73986+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -1379,7 +1379,7 @@
     "pkg": "com.heytap.opluscarlink",
     "small_batch": true,
     "uninstalls": 22,
-    "updated_at": "2026-12-03T13:45:31.884333+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1463,7 +1463,7 @@
     "pkg": "com.microsoft.appmanager",
     "small_batch": true,
     "uninstalls": 41,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1477,7 +1477,7 @@
     "pkg": "com.microsoftsdk.crossdeviceservicebroker",
     "small_batch": false,
     "uninstalls": 60,
-    "updated_at": "2026-12-04T07:53:06.946585+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1512,7 +1512,7 @@
     "pkg": "com.newcall",
     "small_batch": false,
     "uninstalls": 16,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1547,7 +1547,7 @@
     "pkg": "com.oplus.aicall",
     "small_batch": true,
     "uninstalls": 16,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1589,7 +1589,7 @@
     "pkg": "com.oplus.aiwriter",
     "small_batch": true,
     "uninstalls": 33,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1610,7 +1610,7 @@
     "pkg": "com.oplus.appdetail",
     "small_batch": false,
     "uninstalls": 54,
-    "updated_at": "2026-12-04T08:09:05.159493+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1659,7 +1659,7 @@
     "pkg": "com.oplus.beaconlink",
     "small_batch": false,
     "uninstalls": 24,
-    "updated_at": "2026-12-04T06:15:53.268657+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -1673,7 +1673,7 @@
     "pkg": "com.oplus.blacklistapp",
     "small_batch": false,
     "uninstalls": 5,
-    "updated_at": "2026-12-03T15:13:19.259481+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -1694,7 +1694,7 @@
     "pkg": "com.oplus.cardigitalkey",
     "small_batch": false,
     "uninstalls": 19,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1777,8 +1777,8 @@
    {
     "pkg": "com.oplus.deepthinker",
     "small_batch": false,
-    "uninstalls": 15,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-04T10:00:24.411608+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -1799,7 +1799,7 @@
     "pkg": "com.oplus.dmp",
     "small_batch": true,
     "uninstalls": 38,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1813,7 +1813,7 @@
     "pkg": "com.oplus.encryption",
     "small_batch": true,
     "uninstalls": 15,
-    "updated_at": "2026-12-03T11:01:29.737551+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1897,7 +1897,7 @@
     "pkg": "com.oplus.healthservice",
     "small_batch": false,
     "uninstalls": 57,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1953,14 +1953,14 @@
     "pkg": "com.oplus.lfeh",
     "small_batch": false,
     "uninstalls": 68,
-    "updated_at": "2026-12-04T08:09:05.159493+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.linker",
     "small_batch": false,
     "uninstalls": 20,
-    "updated_at": "2026-12-04T09:14:18.301446+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1988,14 +1988,14 @@
     "pkg": "com.oplus.logtrial",
     "small_batch": false,
     "uninstalls": 22,
-    "updated_at": "2026-12-04T06:17:44.063153+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.matrix",
     "small_batch": true,
     "uninstalls": 14,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -2008,8 +2008,8 @@
    {
     "pkg": "com.oplus.metis",
     "small_batch": true,
-    "uninstalls": 37,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "uninstalls": 38,
+    "updated_at": "2026-12-04T10:00:24.411608+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2100,7 +2100,7 @@
     "pkg": "com.oplus.ocar",
     "small_batch": true,
     "uninstalls": 43,
-    "updated_at": "2026-12-03T15:03:51.483845+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2114,7 +2114,7 @@
     "pkg": "com.oplus.ohome",
     "small_batch": false,
     "uninstalls": 33,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2128,7 +2128,7 @@
     "pkg": "com.oplus.omoji",
     "small_batch": true,
     "uninstalls": 42,
-    "updated_at": "2026-12-03T23:18:21.005461+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -2163,7 +2163,7 @@
     "pkg": "com.oplus.ovoicemanager.wakeup",
     "small_batch": true,
     "uninstalls": 41,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2177,7 +2177,7 @@
     "pkg": "com.oplus.owork",
     "small_batch": false,
     "uninstalls": 28,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2219,7 +2219,7 @@
     "pkg": "com.oplus.powermonitor",
     "small_batch": true,
     "uninstalls": 38,
-    "updated_at": "2026-12-04T06:15:53.268657+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2233,7 +2233,7 @@
     "pkg": "com.oplus.remotecontrol",
     "small_batch": false,
     "uninstalls": 25,
-    "updated_at": "2026-12-04T06:15:53.268657+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2268,7 +2268,7 @@
     "pkg": "com.oplus.securitykeyboard",
     "small_batch": true,
     "uninstalls": 25,
-    "updated_at": "2026-12-03T13:45:31.884333+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2296,14 +2296,14 @@
     "pkg": "com.oplus.smartmediacontroller",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.oplus.sos",
     "small_batch": false,
     "uninstalls": 21,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -2366,7 +2366,7 @@
     "pkg": "com.oplus.thirdkit",
     "small_batch": false,
     "uninstalls": 54,
-    "updated_at": "2026-12-04T08:09:05.159493+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2415,14 +2415,14 @@
     "pkg": "com.oplus.vdc",
     "small_batch": false,
     "uninstalls": 27,
-    "updated_at": "2026-12-04T09:13:10.926016+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.viewtalk",
     "small_batch": true,
     "uninstalls": 25,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2492,7 +2492,7 @@
     "pkg": "com.oppo.ctautoregist",
     "small_batch": true,
     "uninstalls": 84,
-    "updated_at": "2026-12-04T08:09:05.159493+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -8434,7 +8434,7 @@
     "pkg": "com.android.cellbroadcastreceiver.module",
     "small_batch": false,
     "uninstalls": 11,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8483,7 +8483,7 @@
     "pkg": "com.android.dreams.basic",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-03T17:48:40.103557+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -8497,14 +8497,14 @@
     "pkg": "com.android.egg",
     "small_batch": false,
     "uninstalls": 54,
-    "updated_at": "2026-12-04T07:53:06.946585+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.federatedcompute.services",
     "small_batch": true,
     "uninstalls": 29,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8518,7 +8518,7 @@
     "pkg": "com.android.healthconnect.controller",
     "small_batch": true,
     "uninstalls": 25,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8581,7 +8581,7 @@
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": true,
     "uninstalls": 33,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8602,7 +8602,7 @@
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": true,
     "uninstalls": 26,
-    "updated_at": "2026-12-03T17:13:44.531326+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8665,7 +8665,7 @@
     "pkg": "com.android.providers.userdictionary",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-03T09:16:23.400285+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -8679,7 +8679,7 @@
     "pkg": "com.android.rkpdapp",
     "small_batch": false,
     "uninstalls": 5,
-    "updated_at": "2026-11-30T20:46:49.805694+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "SAFE"
    },
    {
@@ -8749,14 +8749,14 @@
     "pkg": "com.android.traceur",
     "small_batch": false,
     "uninstalls": 46,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.vending",
     "small_batch": false,
     "uninstalls": 5,
-    "updated_at": "2026-12-03T07:39:29.972812+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -8770,7 +8770,7 @@
     "pkg": "com.android.virtualization.terminal",
     "small_batch": false,
     "uninstalls": 17,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8791,22 +8791,22 @@
     "pkg": "com.baidu.input_oppo",
     "small_batch": true,
     "uninstalls": 13,
-    "updated_at": "2026-12-03T19:19:37.017342+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.accessibilityassistant",
     "small_batch": true,
     "uninstalls": 19,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.activation",
     "small_batch": false,
     "uninstalls": 14,
-    "updated_at": "2026-12-03T07:54:32.165975+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.coloros.assistantscreen",
@@ -8819,7 +8819,7 @@
     "pkg": "com.coloros.baseocrscanner",
     "small_batch": true,
     "uninstalls": 15,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8840,7 +8840,7 @@
     "pkg": "com.coloros.codebook",
     "small_batch": false,
     "uninstalls": 9,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8854,7 +8854,7 @@
     "pkg": "com.coloros.digitalwellbeing",
     "small_batch": false,
     "uninstalls": 16,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -8868,7 +8868,7 @@
     "pkg": "com.coloros.floatassistant",
     "small_batch": false,
     "uninstalls": 40,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8882,14 +8882,14 @@
     "pkg": "com.coloros.karaoke",
     "small_batch": false,
     "uninstalls": 20,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.mapcom.frame",
     "small_batch": true,
     "uninstalls": 14,
-    "updated_at": "2026-12-04T01:59:29.066718+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8924,35 +8924,35 @@
     "pkg": "com.coloros.phonemanager",
     "small_batch": true,
     "uninstalls": 33,
-    "updated_at": "2026-12-04T04:21:55.143571+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.remoteguardservice",
     "small_batch": false,
     "uninstalls": 48,
-    "updated_at": "2026-12-04T04:23:33.823789+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.coloros.scenemode",
     "small_batch": true,
     "uninstalls": 20,
-    "updated_at": "2026-12-04T06:15:53.268657+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.sceneservice",
     "small_batch": false,
-    "uninstalls": 12,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-04T10:00:24.411608+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.securepay",
     "small_batch": false,
     "uninstalls": 30,
-    "updated_at": "2026-12-03T07:54:32.165975+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -8966,14 +8966,14 @@
     "pkg": "com.coloros.sharescreen",
     "small_batch": false,
     "uninstalls": 19,
-    "updated_at": "2026-12-04T06:15:53.268657+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.smartlock",
     "small_batch": false,
     "uninstalls": 16,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9092,7 +9092,7 @@
     "pkg": "com.google.android.gms.policy_sidecar_aps",
     "small_batch": false,
     "uninstalls": 4,
-    "updated_at": "2026-12-03T06:58:32.452593+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -9120,14 +9120,14 @@
     "pkg": "com.google.android.overlay.gmsconfig.common",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-11-29T15:09:04.886121+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.google.android.overlay.gmsconfig.nosafetycenter",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-11-30T12:10:31.235458+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -9155,7 +9155,7 @@
     "pkg": "com.google.ar.core",
     "small_batch": true,
     "uninstalls": 20,
-    "updated_at": "2026-12-03T14:45:07.605348+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9176,7 +9176,7 @@
     "pkg": "com.heytap.cloud",
     "small_batch": true,
     "uninstalls": 15,
-    "updated_at": "2026-12-03T15:14:16.73986+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -9225,7 +9225,7 @@
     "pkg": "com.heytap.opluscarlink",
     "small_batch": false,
     "uninstalls": 11,
-    "updated_at": "2026-12-03T07:55:06.858737+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9295,7 +9295,7 @@
     "pkg": "com.microsoft.appmanager",
     "small_batch": false,
     "uninstalls": 23,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9309,7 +9309,7 @@
     "pkg": "com.microsoftsdk.crossdeviceservicebroker",
     "small_batch": false,
     "uninstalls": 39,
-    "updated_at": "2026-12-04T07:53:06.946585+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9337,7 +9337,7 @@
     "pkg": "com.newcall",
     "small_batch": false,
     "uninstalls": 9,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -9358,7 +9358,7 @@
     "pkg": "com.oplus.aicall",
     "small_batch": true,
     "uninstalls": 12,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9400,7 +9400,7 @@
     "pkg": "com.oplus.aiwriter",
     "small_batch": true,
     "uninstalls": 21,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9414,7 +9414,7 @@
     "pkg": "com.oplus.appdetail",
     "small_batch": false,
     "uninstalls": 36,
-    "updated_at": "2026-12-04T07:53:06.946585+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9435,7 +9435,7 @@
     "pkg": "com.oplus.beaconlink",
     "small_batch": false,
     "uninstalls": 14,
-    "updated_at": "2026-12-04T06:15:53.268657+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -9449,7 +9449,7 @@
     "pkg": "com.oplus.blacklistapp",
     "small_batch": false,
     "uninstalls": 2,
-    "updated_at": "2026-12-03T15:13:19.259481+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -9463,7 +9463,7 @@
     "pkg": "com.oplus.cardigitalkey",
     "small_batch": false,
     "uninstalls": 11,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9511,8 +9511,8 @@
    {
     "pkg": "com.oplus.deepthinker",
     "small_batch": false,
-    "uninstalls": 8,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-04T10:00:24.411608+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9533,7 +9533,7 @@
     "pkg": "com.oplus.dmp",
     "small_batch": false,
     "uninstalls": 18,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9547,7 +9547,7 @@
     "pkg": "com.oplus.encryption",
     "small_batch": true,
     "uninstalls": 8,
-    "updated_at": "2026-12-03T07:54:32.165975+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9610,7 +9610,7 @@
     "pkg": "com.oplus.healthservice",
     "small_batch": false,
     "uninstalls": 35,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9631,14 +9631,14 @@
     "pkg": "com.oplus.lfeh",
     "small_batch": false,
     "uninstalls": 41,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.oplus.linker",
     "small_batch": false,
     "uninstalls": 12,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -9659,21 +9659,21 @@
     "pkg": "com.oplus.logtrial",
     "small_batch": false,
     "uninstalls": 16,
-    "updated_at": "2026-12-04T06:17:44.063153+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.matrix",
     "small_batch": true,
     "uninstalls": 10,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "SAFE"
    },
    {
     "pkg": "com.oplus.metis",
     "small_batch": false,
-    "uninstalls": 17,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "uninstalls": 18,
+    "updated_at": "2026-12-04T10:00:24.411608+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9736,14 +9736,14 @@
     "pkg": "com.oplus.ocar",
     "small_batch": false,
     "uninstalls": 26,
-    "updated_at": "2026-12-03T15:03:51.483845+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.ohome",
     "small_batch": false,
     "uninstalls": 33,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9757,7 +9757,7 @@
     "pkg": "com.oplus.omoji",
     "small_batch": true,
     "uninstalls": 25,
-    "updated_at": "2026-12-03T23:18:21.005461+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -9785,7 +9785,7 @@
     "pkg": "com.oplus.ovoicemanager.wakeup",
     "small_batch": true,
     "uninstalls": 21,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9799,7 +9799,7 @@
     "pkg": "com.oplus.owork",
     "small_batch": false,
     "uninstalls": 15,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -9827,7 +9827,7 @@
     "pkg": "com.oplus.powermonitor",
     "small_batch": true,
     "uninstalls": 16,
-    "updated_at": "2026-12-04T06:15:53.268657+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9841,7 +9841,7 @@
     "pkg": "com.oplus.remotecontrol",
     "small_batch": false,
     "uninstalls": 15,
-    "updated_at": "2026-12-04T06:15:53.268657+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9869,7 +9869,7 @@
     "pkg": "com.oplus.securitykeyboard",
     "small_batch": true,
     "uninstalls": 11,
-    "updated_at": "2026-12-03T07:52:29.100408+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "SAFE"
    },
    {
@@ -9890,14 +9890,14 @@
     "pkg": "com.oplus.smartmediacontroller",
     "small_batch": false,
     "uninstalls": 5,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.oplus.sos",
     "small_batch": false,
     "uninstalls": 11,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -9939,7 +9939,7 @@
     "pkg": "com.oplus.thirdkit",
     "small_batch": false,
     "uninstalls": 30,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -9988,14 +9988,14 @@
     "pkg": "com.oplus.vdc",
     "small_batch": false,
     "uninstalls": 16,
-    "updated_at": "2026-12-04T06:15:53.268657+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.oplus.viewtalk",
     "small_batch": true,
     "uninstalls": 16,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10037,7 +10037,7 @@
     "pkg": "com.oppo.ctautoregist",
     "small_batch": true,
     "uninstalls": 53,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T09:59:18.208045+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -14927,8 +14927,8 @@
    {
     "pkg": "com.google.ar.core",
     "small_batch": true,
-    "uninstalls": 11,
-    "updated_at": "2026-12-04T07:27:58.56539+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-04T09:59:27.890955+00:00",
     "verdict": "SAFE"
    },
    {
@@ -20619,8 +20619,8 @@
    {
     "pkg": "com.google.ar.core",
     "small_batch": false,
-    "uninstalls": 2,
-    "updated_at": "2026-12-01T07:39:26.284084+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-04T09:59:27.890955+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -26804,7 +26804,7 @@
     "pkg": "com.android.fileexplorer",
     "small_batch": false,
     "uninstalls": 56,
-    "updated_at": "2026-12-03T16:55:56.979581+00:00",
+    "updated_at": "2026-12-04T09:57:31.338145+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -27377,8 +27377,8 @@
    {
     "pkg": "com.android.updater",
     "small_batch": true,
-    "uninstalls": 96,
-    "updated_at": "2026-12-04T09:19:25.40106+00:00",
+    "uninstalls": 97,
+    "updated_at": "2026-12-04T09:52:47.335198+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -27664,8 +27664,8 @@
    {
     "pkg": "com.google.android.configupdater",
     "small_batch": false,
-    "uninstalls": 28,
-    "updated_at": "2026-12-04T09:19:03.104559+00:00",
+    "uninstalls": 29,
+    "updated_at": "2026-12-04T09:52:47.335198+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28329,8 +28329,8 @@
    {
     "pkg": "com.miui.guardprovider",
     "small_batch": false,
-    "uninstalls": 295,
-    "updated_at": "2026-12-04T09:31:58.808305+00:00",
+    "uninstalls": 296,
+    "updated_at": "2026-12-04T09:48:49.07801+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35711,7 +35711,7 @@
     "pkg": "com.android.fileexplorer",
     "small_batch": false,
     "uninstalls": 47,
-    "updated_at": "2026-12-03T16:55:56.979581+00:00",
+    "updated_at": "2026-12-04T09:57:31.338145+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36186,8 +36186,8 @@
    {
     "pkg": "com.android.updater",
     "small_batch": true,
-    "uninstalls": 56,
-    "updated_at": "2026-12-04T07:07:13.166708+00:00",
+    "uninstalls": 57,
+    "updated_at": "2026-12-04T09:52:47.335198+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36368,9 +36368,9 @@
    {
     "pkg": "com.google.android.configupdater",
     "small_batch": false,
-    "uninstalls": 20,
-    "updated_at": "2026-12-04T09:19:03.104559+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 21,
+    "updated_at": "2026-12-04T09:52:47.335198+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.google.android.documentsui",
@@ -36795,8 +36795,8 @@
    {
     "pkg": "com.miui.guardprovider",
     "small_batch": false,
-    "uninstalls": 228,
-    "updated_at": "2026-12-04T09:31:58.808305+00:00",
+    "uninstalls": 229,
+    "updated_at": "2026-12-04T09:48:49.07801+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -43921,8 +43921,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 32,
-    "updated_at": "2026-12-04T08:21:19.595904+00:00",
+    "uninstalls": 33,
+    "updated_at": "2026-12-04T09:57:01.734817+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -49838,9 +49838,9 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-03T01:20:47.933901+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-04T09:57:01.734817+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.android.emergency",
