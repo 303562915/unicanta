@@ -1215,4 +1215,5 @@
     <string name="posts_boost_group">「%1$s」· %2$d 人</string>
     <string name="posts_anon_hint">你还没改名字：头像和名字现在都用占位块盖着（骨架样式），别人认不出你。去「我的 → 昵称」写一个，帖子和评论马上换成真名。</string>
     <string name="posts_floor_range">#%1$d — %2$d</string>
+    <string name="posts_only_user">只看 %1$s</string>
 </resources>

@@ -444,6 +444,7 @@ import io.github.samolego.canta.generated.resources.posts_jump_replied_floor
 import io.github.samolego.canta.generated.resources.posts_login_to_reply
 import io.github.samolego.canta.generated.resources.posts_more_options
 import io.github.samolego.canta.generated.resources.posts_topic_closed
+import io.github.samolego.canta.generated.resources.posts_only_user
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -4375,7 +4376,7 @@ private fun PostThreadPane(
                 val first = floors.first()
                 ParticipantRow(
                     key = key,
-                    name = first.value.author.ifBlank { "匿名" },
+                    name = first.value.author.ifBlank { stringResource(Res.string.posts_anon) },
                     floors = floors.size,
                     firstFloorId = first.value.id,
                     firstIndex = first.index,
@@ -5073,7 +5074,11 @@ private fun PostThreadPane(
                                 ) {
                                     if (kids.isNotEmpty()) {
                                         FloorPill(
-                                            label = if (expanded) "收起" else "${kids.size} 条回复",
+                                            label = if (expanded) {
+                            stringResource(Res.string.posts_collapse)
+                        } else {
+                            stringResource(Res.string.posts_reply_count, kids.size)
+                        },
                                             icon = {
                                                 Icon(
                                                     imageVector = if (expanded) {
@@ -5217,9 +5222,9 @@ private fun PostThreadPane(
                 replyTo = replyTo?.let { quote ->
                     val floor = comments.indexOfFirst { it.id == quote.id } + 2
                     if (floor >= 2) {
-                        "${floor}" to quote.author.ifBlank { "匿名" }
+                        "$floor" to quote.author.ifBlank { stringResource(Res.string.posts_anon) }
                     } else {
-                        "" to quote.author.ifBlank { "匿名" }
+                        "" to quote.author.ifBlank { stringResource(Res.string.posts_anon) }
                     }
                 },
                 // 面板开关在 `PostThreadPane` 那一层：动作行左侧那颗回复胶囊也要开它。
@@ -6948,13 +6953,20 @@ private fun FloorReplyIndicator(
                     // 兜一个空 lambda 只是为了让签名成立，不会真的走到"点了没反应"。
                     Modifier.combinedClickable(
                         role = Role.Button,
-                        onClickLabel = if (onClick != null) "跳到被回复的楼层" else null,
-                        onLongClickLabel = if (expanded) "收起回复历史" else "展开回复历史",
+                        onClickLabel = if (onClick != null) {
+            stringResource(Res.string.posts_jump_replied_floor)
+        } else {
+            null
+        },
+                        onLongClickLabel = stringResource(
+            if (expanded) Res.string.posts_collapse_reply_history
+            else Res.string.posts_expand_reply_history,
+        ),
                         onLongClick = onLongClick,
                         onClick = onClick ?: {},
                     )
                 } else if (onClick != null) {
-                    Modifier.clickable(role = Role.Button, onClickLabel = "跳到被回复的楼层", onClick = onClick)
+                    Modifier.clickable(role = Role.Button, onClickLabel = stringResource(Res.string.posts_jump_replied_floor), onClick = onClick)
                 } else {
                     Modifier
                 }
@@ -6968,7 +6980,11 @@ private fun FloorReplyIndicator(
         PostAvatar(name = name, seed = authorSeed.ifEmpty { name }, size = 20.dp)
         Spacer(modifier = Modifier.width(4.dp))
         Text(
-            text = if (floor >= 2) "回复 #$floor · $name" else "回复 $name",
+            text = if (floor >= 2) {
+                        stringResource(Res.string.posts_reply_to_floor, floor, name)
+                    } else {
+                        stringResource(Res.string.posts_reply_to, name)
+                    },
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
             color = scheme.primary,
             maxLines = 1,
@@ -8097,7 +8113,7 @@ private fun ParticipantRowItem(
                 .clip(RoundedCornerShape(50))
                 .clickable(
                     role = Role.Button,
-                    onClickLabel = "只看 ${row.name}",
+                    onClickLabel = stringResource(Res.string.posts_only_user, row.name),
                     onClick = { onOnlyThisAuthor(row.key) },
                 )
                 .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -8241,7 +8257,11 @@ private fun NestedRepliesList(
                         val quotedName = reply.replyToAuthor.ifBlank { stringResource(Res.string.posts_anon) }
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = if (quotedFloor >= 2) "回复 #$quotedFloor · $quotedName" else "回复 $quotedName",
+                            text = if (quotedFloor >= 2) {
+                        stringResource(Res.string.posts_reply_to_floor, quotedFloor, quotedName)
+                    } else {
+                        stringResource(Res.string.posts_reply_to, quotedName)
+                    },
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                             color = scheme.primary,
                             maxLines = 1,
@@ -8386,7 +8406,7 @@ private fun ReplyBar(
                     .clickable(
                         enabled = enabled && !locked,
                         role = Role.Button,
-                        onClickLabel = "回复",
+                        onClickLabel = stringResource(Res.string.posts_reply),
                         onClick = { onOpenChange(true) },
                     )
                     .padding(horizontal = 14.dp),
@@ -8425,7 +8445,11 @@ private fun ReplyBar(
                                 // 已经选好了要回的那一楼）。
                                 replyTo != null -> {
                                     val (floor, name) = replyTo
-                                    if (floor.isEmpty()) "回复 $name" else "回复 #$floor · $name"
+                                    if (floor.isEmpty()) {
+                    stringResource(Res.string.posts_reply_to, name)
+                } else {
+                    stringResource(Res.string.posts_reply_to_floor, floor, name)
+                }
                                 }
                                 else -> stringResource(Res.string.posts_reply_hint)
                             },
@@ -8613,7 +8637,7 @@ private fun BoostChip(
                         onClick = onClick ?: {},
                     )
                 } else if (onClick != null) {
-                    Modifier.clickable(role = Role.Button, onClickLabel = "查看这条 boost", onClick = onClick)
+                    Modifier.clickable(role = Role.Button, onClickLabel = stringResource(Res.string.posts_boost_view), onClick = onClick)
                 } else {
                     Modifier
                 },
@@ -10757,7 +10781,7 @@ private fun DraftRow(
                         append(" · ")
                     }
                     append(draftClock(draft.updatedAt))
-                    append(" 改过")
+                    append(" " + stringResource(Res.string.posts_draft_edited))
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
