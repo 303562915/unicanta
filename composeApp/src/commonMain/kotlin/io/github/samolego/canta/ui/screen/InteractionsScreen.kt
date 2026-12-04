@@ -751,7 +751,7 @@ private fun InteractionsTopBar(
     // 左边那一栏的名字：消息段是选中的分类，关注段就是「新关注我的」。
     val title = if (inMessages) stringResource(messages.labelRes) else FOLLOWERS_LABEL
     // 紧挨着的另一个入口。
-    val other = if (inMessages) FOLLOWERS_LABEL else "互动消息"
+    val other = if (inMessages) FOLLOWERS_LABEL else stringResource(Res.string.inter_tab_all)
     Column(
         modifier = Modifier
             .fillMaxWidth()
