@@ -71,6 +71,45 @@ import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.ra_agree
+import io.github.samolego.canta.generated.resources.ra_approved
+import io.github.samolego.canta.generated.resources.ra_check_network
+import io.github.samolego.canta.generated.resources.ra_disagree
+import io.github.samolego.canta.generated.resources.ra_done_ranked
+import io.github.samolego.canta.generated.resources.ra_down
+import io.github.samolego.canta.generated.resources.ra_enough
+import io.github.samolego.canta.generated.resources.ra_field_intro
+import io.github.samolego.canta.generated.resources.ra_field_name
+import io.github.samolego.canta.generated.resources.ra_field_sub
+import io.github.samolego.canta.generated.resources.ra_field_url
+import io.github.samolego.canta.generated.resources.ra_form_body
+import io.github.samolego.canta.generated.resources.ra_intro_hint
+import io.github.samolego.canta.generated.resources.ra_kind_airport
+import io.github.samolego.canta.generated.resources.ra_kind_self
+import io.github.samolego.canta.generated.resources.ra_list_failed
+import io.github.samolego.canta.generated.resources.ra_missing
+import io.github.samolego.canta.generated.resources.ra_more_button
+import io.github.samolego.canta.generated.resources.ra_more_line
+import io.github.samolego.canta.generated.resources.ra_more_passed
+import io.github.samolego.canta.generated.resources.ra_more_ranked
+import io.github.samolego.canta.generated.resources.ra_name_hint
+import io.github.samolego.canta.generated.resources.ra_no_rating
+import io.github.samolego.canta.generated.resources.ra_offline_submit
+import io.github.samolego.canta.generated.resources.ra_offline_vote
+import io.github.samolego.canta.generated.resources.ra_promoted
+import io.github.samolego.canta.generated.resources.ra_settled
+import io.github.samolego.canta.generated.resources.ra_share_hint
+import io.github.samolego.canta.generated.resources.ra_share_now
+import io.github.samolego.canta.generated.resources.ra_share_title
+import io.github.samolego.canta.generated.resources.ra_shared
+import io.github.samolego.canta.generated.resources.ra_submit
+import io.github.samolego.canta.generated.resources.ra_submit_failed
+import io.github.samolego.canta.generated.resources.ra_submitting
+import io.github.samolego.canta.generated.resources.ra_tap_refresh
+import io.github.samolego.canta.generated.resources.ra_up
+import io.github.samolego.canta.generated.resources.ra_vote_failed
+import io.github.samolego.canta.generated.resources.ra_wait
 
 
 
@@ -174,8 +213,8 @@ private fun airportPagesKey(stateKey: String): String = "airport:pages:$stateKey
 /** 机场类型：值 → 页面上的名字，顺序就是选择器的顺序。 */
 private val AirportKinds = listOf(
     // 只有「机场」一类了：VPN 那一档删掉（用户要求：只保留机场），自建留着。
-    "airport" to "机场",
-    "self" to "自建",
+    "airport" to stringResource(Res.string.ra_kind_airport),
+    "self" to stringResource(Res.string.ra_kind_self),
 )
 
 /**
@@ -224,6 +263,16 @@ internal fun RecommendationsAirportTab(
     onOpenAirport: (CommunityAirport) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
+    // 下面这些提示在回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
+    val txtListFailed = stringResource(Res.string.ra_list_failed)
+    val txtTapRefresh = stringResource(Res.string.ra_tap_refresh)
+    val txtOfflineVote = stringResource(Res.string.ra_offline_vote)
+    val txtVoteFailed = stringResource(Res.string.ra_vote_failed)
+    val txtCheckNetwork = stringResource(Res.string.ra_check_network)
+    val txtPromoted = stringResource(Res.string.ra_promoted)
+    val txtOfflineSubmit = stringResource(Res.string.ra_offline_submit)
+    val txtShared = stringResource(Res.string.ra_shared)
+    val txtSubmitFailed = stringResource(Res.string.ra_submit_failed)
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
     val listState = rememberRememberedListState(stateKey)
 
@@ -291,7 +340,7 @@ internal fun RecommendationsAirportTab(
             // 钉死在空列表上——切 tab、退出重进都不再拉，屏幕上永远是「还没有」。
             state.loadedKey = reloadKey
         } else {
-            error = (repo.lastError ?: "机场列表没拉到，检查一下网络或代理。") + "（点右上角刷新再试）"
+            error = (repo.lastError ?: txtListFailed) + txtTapRefresh
         }
         loading = false
     }
@@ -299,7 +348,7 @@ internal fun RecommendationsAirportTab(
     val vote: (CommunityAirport, Boolean) -> Unit = vote@{ entry, agree ->
         val repo = repository
         if (repo == null) {
-            platform.showMessage("社区后端没连上，投票没发出去。")
+            platform.showMessage(txtOfflineVote)
             return@vote
         }
         if (votingId != 0L || entry.ballotSettled) return@vote
@@ -308,7 +357,7 @@ internal fun RecommendationsAirportTab(
             val fresh = repo.voteAirport(entry.id, who, agree)
             votingId = 0L
             if (fresh == null) {
-                platform.showMessage("没投上：${repo.lastError ?: "检查一下网络再试"}")
+                platform.showMessage(txtVoteFailed.replace("%1$s", repo.lastError ?: txtCheckNetwork))
             } else {
                 // 这一行的三个数就地换掉，**不碰 `reloadKey`**：投票的回答已经是最新的
                 // `agrees / disagrees / mine`，再让后端整张榜重拉一趟，只是把刚拿到的同样数字再取一次，
@@ -324,7 +373,7 @@ internal fun RecommendationsAirportTab(
                 // 这一票把它送过线了：它已经从候选池搬到「机场推荐」，说一句，
                 // 否则人只会看到那一行凭空消失。
                 if (fresh.approved && !entry.approved) {
-                    platform.showMessage("「${entry.name}」票数够了，已进「机场推荐」")
+                    platform.showMessage(txtPromoted.replace("%1$s", entry.name))
                 }
             }
         }
@@ -367,8 +416,8 @@ internal fun RecommendationsAirportTab(
                     // 候选池：分享入口 + 一行一个候选，行里直接投。
                     item(key = "airport-new") {
                         EntryRow(
-                            title = "分享一个机场",
-                            hint = "贴官网和订阅就行；票数够了才会进「机场推荐」。",
+                            title = stringResource(Res.string.ra_share_title),
+                            hint = stringResource(Res.string.ra_share_hint),
                             inset = 16.dp,
                             onClick = {
                                 airportError = null
@@ -410,7 +459,7 @@ internal fun RecommendationsAirportTab(
                             shown = shownCount,
                             total = ranked.size,
                             doneLabel = stringResource(Res.string.recommend_airport_vote_foot),
-                            moreLabel = "已经拉出 $shownCount / ${ranked.size} 家",
+                            moreLabel = stringResource(Res.string.ra_more_ranked, shownCount, ranked.size),
                             onLoadMore = { visiblePages++ },
                         )
                     }
@@ -445,8 +494,8 @@ internal fun RecommendationsAirportTab(
                             hasMore = hasMore,
                             shown = shownCount,
                             total = passed.size,
-                            doneLabel = "这些都是投票过线的。想推新的，去「机场投票」贴一个、投几票。",
-                            moreLabel = "已经拉出 $shownCount / ${passed.size} 家",
+                            doneLabel = stringResource(Res.string.ra_done_ranked),
+                            moreLabel = stringResource(Res.string.ra_more_passed, shownCount, passed.size),
                             onLoadMore = { visiblePages++ },
                         )
                     }
@@ -470,7 +519,7 @@ internal fun RecommendationsAirportTab(
                     return@submit
                 }
                 if (repo == null) {
-                    airportError = "社区后端没连上，提交没发出去。"
+                    airportError = txtOfflineSubmit
                     return@submit
                 }
                 scope.launch {
@@ -495,9 +544,9 @@ internal fun RecommendationsAirportTab(
                         // 顶部不记账（`ScrollMemory` 见 index<=0 就不写），所以盘上那份还停在上次的深处；
                         // 不清掉的话，切走再回来会落回老位置、而不是刚分享完的顶部。
                         ScreenCache.remove(scrollCacheKey(stateKey))
-                        platform.showMessage("已分享，等大家来评")
+                        platform.showMessage(txtShared)
                     } else {
-                        airportError = repo.lastError ?: "没发出去：检查一下网络再试"
+                        airportError = repo.lastError ?: txtSubmitFailed
                     }
                 }
             },
@@ -689,7 +738,7 @@ private fun AirportVoteRow(
             SettledVote()
         } else {
             CompactVote(
-                label = "认同",
+                label = stringResource(Res.string.ra_agree),
                 count = entry.agrees,
                 selected = entry.mine == true,
                 color = AirportAgree,
@@ -698,7 +747,7 @@ private fun AirportVoteRow(
             )
             Spacer(modifier = Modifier.width(4.dp))
             CompactVote(
-                label = "不认同",
+                label = stringResource(Res.string.ra_disagree),
                 count = entry.disagrees,
                 selected = entry.mine == false,
                 color = AirportDisagree,
@@ -718,14 +767,15 @@ internal fun airportVoteStateOf(entry: CommunityAirport): String {
     val share = entry.agreeShare
     val ballot = when {
         // 已经过线：它在另一格（「机场推荐」），这一行说的应该是"去哪了"，不是"还差几票"。
-        entry.approved -> "已进「机场推荐」 · 认同率 ${((share ?: 0f) * 100).toInt()}%"
-        entry.ballotSettled -> "投票结束 · 认同率 ${((share ?: 0f) * 100).toInt()}%"
+        entry.approved -> stringResource(Res.string.ra_approved, ((share ?: 0f) * 100).toInt())
+        entry.ballotSettled -> stringResource(Res.string.ra_settled, ((share ?: 0f) * 100).toInt())
         entry.missingVotes > 0 ->
-            "还差 ${entry.missingVotes} 票" + (share?.let { " · 认同 ${(it * 100).toInt()}%" } ?: "")
+            stringResource(Res.string.ra_missing, entry.missingVotes) +
+                    (share?.let { stringResource(Res.string.ra_share_now, (it * 100).toInt()) } ?: "")
         (share ?: 0f) < AirportBallot.SHARE_NEEDED ->
-            "票数够了 · 认同率 ${((share ?: 0f) * 100).toInt()}%，还差 " +
+            stringResource(Res.string.ra_enough, ((share ?: 0f) * 100).toInt()) +
                 "${(AirportBallot.SHARE_NEEDED * 100).toInt()}%"
-        else -> "已达成条件，等待结算"
+        else -> stringResource(Res.string.ra_wait)
     }
     // 评分跟在后面：票说的是「有多少人认」，星说的是「用过的人打几分」，两个一起才是这家的样子。
     // 窄屏上这一行可能被截断——截在评分上比截在票数上可惜，所以把它放最后。
@@ -757,13 +807,13 @@ private fun AirportFoot(
     Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp)) {
         if (hasMore) {
             Text(
-                text = "$moreLabel，继续往下划就再来一页。",
+                text = stringResource(Res.string.ra_more_line, moreLabel),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             // 手点一下也管用：划不动、或者只差最后几条的时候，不必再去猜手势。
             TextButton(onClick = onLoadMore) {
-                Text("再看一批", style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(Res.string.ra_more_button), style = MaterialTheme.typography.labelSmall)
             }
         } else {
             Text(
@@ -832,8 +882,8 @@ private fun AirportRecommendRow(
             Text(
                 text = if (entry.votes == 0 && entry.ratingCount == 0) {
                     // metaLine 的头一项恒是类型标签，永远不会是空串，所以兜底只能自己判：
-                    // 一票一星都没有时才知道"还没人评"。
-                    "还没人评"
+                    // 一票一星都没有时才知道stringResource(Res.string.ra_no_rating)。
+                    stringResource(Res.string.ra_no_rating)
                 } else {
                     entry.metaLine
                 },
@@ -894,7 +944,7 @@ internal fun AirportVotePill(
         if (up != null) {
             Icon(
                 imageVector = if (up) Icons.Filled.ThumbUp else Icons.Filled.ThumbDown,
-                contentDescription = if (up) "赞" else "踩",
+                contentDescription = stringResource(if (up) Res.string.ra_up else Res.string.ra_down),
                 tint = if (selected) Color.White else scheme.onSurface,
                 modifier = Modifier.size(13.dp),
             )
@@ -952,7 +1002,7 @@ internal fun AirportComposerSheet(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = "分享一个机场",
+            text = stringResource(Res.string.ra_share_title),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = scheme.onSurface,
@@ -967,7 +1017,7 @@ internal fun AirportComposerSheet(
             Spacer(modifier = Modifier.height(6.dp))
         }
         Text(
-            text = "名字和一句介绍就够。订阅链接可以留空；填了的话，只有投过票或打过分的人才取得出来。",
+            text = stringResource(Res.string.ra_form_body),
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant,
         )
@@ -985,8 +1035,8 @@ internal fun AirportComposerSheet(
             onValueChange = { name = it.take(60) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("名字") },
-            placeholder = { Text("现在在用的那家") },
+            label = { Text(stringResource(Res.string.ra_field_name)) },
+            placeholder = { Text(stringResource(Res.string.ra_name_hint)) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         )
         Spacer(modifier = Modifier.height(4.dp))
@@ -995,7 +1045,7 @@ internal fun AirportComposerSheet(
             onValueChange = { url = it.take(400) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("官网 / 邀请页（可留空）") },
+            label = { Text(stringResource(Res.string.ra_field_url)) },
             placeholder = { Text("https://…") },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         )
@@ -1004,7 +1054,7 @@ internal fun AirportComposerSheet(
             value = subscribeUrl,
             onValueChange = { subscribeUrl = it.take(600) },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("订阅链接（可留空）") },
+            label = { Text(stringResource(Res.string.ra_field_sub)) },
             placeholder = { Text("https://…/api/v1/client/subscribe?token=…") },
             textStyle = MaterialTheme.typography.bodySmall,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -1015,8 +1065,8 @@ internal fun AirportComposerSheet(
             onValueChange = { summary = it.take(400) },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
-            label = { Text("一句介绍") },
-            placeholder = { Text("线路、价格区间、什么协议") },
+            label = { Text(stringResource(Res.string.ra_field_intro)) },
+            placeholder = { Text(stringResource(Res.string.ra_intro_hint)) },
             textStyle = MaterialTheme.typography.bodySmall,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         )
@@ -1027,7 +1077,7 @@ internal fun AirportComposerSheet(
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
-            TextButton(onClick = onDismiss, enabled = !submitting) { Text("取消") }
+            TextButton(onClick = onDismiss, enabled = !submitting) { Text(stringResource(Res.string.cancel)) }
             Button(
                 enabled = canSend,
                 onClick = {
@@ -1039,7 +1089,7 @@ internal fun AirportComposerSheet(
                         summary.trim(),
                     )
                 },
-            ) { Text(if (submitting) "正在提交…" else "提交") }
+            ) { Text(stringResource(if (submitting) Res.string.ra_submitting else Res.string.ra_submit)) }
         }
         Spacer(Modifier.height(18.dp))
     }
