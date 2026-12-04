@@ -13,6 +13,7 @@ import io.github.samolego.canta.data.bloat.DEFAULT_LEVEL_FIXES_URL
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.recommend.AirportCatalog
 import io.github.samolego.canta.data.community.AppNoteStore
+import io.github.samolego.canta.data.community.AvatarMissStore
 import io.github.samolego.canta.data.community.ChatMessageCache
 import io.github.samolego.canta.data.community.ChatMessageStore
 import io.github.samolego.canta.data.community.ConversationCache
@@ -29,6 +30,7 @@ import io.github.samolego.canta.data.rank.WeeklyRankRepository
 import io.github.samolego.canta.util.PackageTelemetry
 import io.github.samolego.canta.util.Telemetry
 import io.github.samolego.canta.ui.component.PostImageCache
+import io.github.samolego.canta.ui.component.bindAvatarMissStore
 import io.github.samolego.canta.ui.component.bindAvatarStore
 import io.github.samolego.canta.ui.screen.ChatImagePreviewCache
 import io.ktor.client.HttpClient
@@ -109,6 +111,13 @@ object StoredData {
     /** 头像落盘的那一份：冷启动先画照片、不等网络（见 [ImageStore]）。 */
     const val AVATARS = "avatars.json"
 
+    /**
+     * 「这个头像地址 404 了」那一笔的落盘那份（见 [AvatarMissStore]）。
+     *
+     * 头像地址是从身份号推出来的，没设过头像的人占多数，一屏几十个 404；这个表让冷启动别再各问一遍图床。
+     */
+    const val AVATAR_MISSES = "avatar_misses.json"
+
     /** 聊天图片落盘的那一份：冷启动先画图片气泡、不等网络（见 [ImageStore]）。 */
     const val CHAT_IMAGES = "chat_images.json"
 
@@ -167,6 +176,9 @@ fun cantaAppDependencies(
     ChatMessageCache.bind(ChatMessageStore(storage(StoredData.CHAT_MESSAGES)))
     // 头像也落一份：个人头像/群头像都走同一套 URL→字节，冷启动先画照片再谈网络。
     bindAvatarStore(ImageStore(storage(StoredData.AVATARS)))
+    // 「这个地址 404 了」那一笔也落盘：不接这一步，冷启动进评论页/消息页又要为同一屏几十个没头像的人
+    // 各问一次图床（Cloudflare 免费额度，纯白花）。见 AvatarMissStore。
+    bindAvatarMissStore(AvatarMissStore(storage(StoredData.AVATAR_MISSES)))
     // 聊天图片、帖子/推荐图片同理：同一次运行里翻页靠各自内存缓存，冷启动就靠这几份盘上的字节。
     ChatImagePreviewCache.bind(ImageStore(storage(StoredData.CHAT_IMAGES), maxBase64Bytes = 8 * 1024 * 1024))
     PostImageCache.bind(

@@ -1012,7 +1012,8 @@ private fun PostImageHint(
  *
  *  * 只认 `http(s)`（Markdown 那边已经挡过一次，这里再挡）；
  *  * 单张上限 [MAX_BYTES]，超了当失败 —— 一屏几十兆会把内存吃光；
- *  * 缓存上限 [CACHE_ENTRIES]，满了整表丢掉重来（与头像表同一个策略：不做 LRU）。
+ *  * 缓存上限 [CACHE_ENTRIES]，满了按「最久没被读」逐张淘汰（见 [cache]）；以前是整表清空，
+ *    一清就把屏幕上正看着的那几张也丢了，下一帧又得各自去图床重下一遍。
  *
  * 只读网络、不写盘：帖子本来就是联网才有的内容，这张表只负责"滚动时别把同一张再下一次"。
  * 方图墙的格子与查看器的每一页都走这张表，所以同一张图在墙里和在查看器里只下一次。
@@ -1023,7 +1024,8 @@ internal object PostImageCache {
     private const val MAX_BYTES = 12 * 1024 * 1024
 
     /**
-     * 缓存几张。一张 1080 宽的解码位图约 4 MB，24 张就是 96 MB —— 到顶整表丢弃。
+     * 缓存几张。一张 1080 宽的解码位图约 4 MB，24 张就是 96 MB —— 到顶只丢**最久没被读**的那张
+     * （见 [cache]），整屏正在看的图不会被一次清空。
      *
      * 比头像表（200 张 256×256）保守得多：正文图的像素量高两个数量级，按张数算没有意义。
      */
@@ -1099,9 +1101,14 @@ internal object PostImageCache {
         runCatching { bytes.decodeToImageBitmap() }.getOrNull()
     }
 
-    /** 写进内存表（满了整表丢弃），返回同一张，方便 `return cache(...)`。 */
+    /** 写进内存表（满了只丢最久没读的那张），返回同一张，方便 `return cache(...)`。 */
     private fun cache(url: String, bitmap: ImageBitmap): ImageBitmap {
-        if (map.size >= CACHE_ENTRIES) map.clear()
+        map.remove(url)
+        // 满员就从队首（最久没被读）开始丢，一次只丢够用的那几张：屏幕上正看着的那些不会被挤掉。
+        while (map.size >= CACHE_ENTRIES) {
+            val oldest = map.keys.firstOrNull() ?: break
+            map.remove(oldest)
+        }
         map[url] = bitmap
         return bitmap
     }

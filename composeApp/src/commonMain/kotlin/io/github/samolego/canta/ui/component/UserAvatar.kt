@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import io.github.samolego.canta.data.community.AiSender
+import io.github.samolego.canta.data.community.AvatarMissStore
 import io.github.samolego.canta.data.community.ImageStore
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.util.LogUtils
@@ -41,8 +42,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import io.github.samolego.canta.generated.resources.ua_view_avatar
@@ -67,7 +71,9 @@ private object AvatarCache {
      *
      * 没设过头像的人占多数，而头像地址是可以从身份号**推**出来的（见 [personAvatarUrl]），所以
      * 一屏几十行就是几十个 404。不记这一笔的话，每次重组、每次翻页都会再问一遍图床。
-     * 只记 [AVATAR_MISS_TTL_MS] 这么久：人家刚换完头像，这一趟里也该能看见。
+     *
+     * 这一笔跟着 [AvatarMissStore] 一起落盘：进程被杀之后再进页面也不用重问。只认
+     * [AVATAR_MISS_TTL_MS] 这么久（理由见那个常量），过期就当作没记过。
      */
     val misses = mutableMapOf<String, Long>()
 
@@ -111,6 +117,52 @@ private object AvatarCache {
         this.store = store
     }
 
+    /** 负缓存（[misses]）落盘那一份（见 [AvatarMissStore]）；没接上就是 null，退回纯内存（等同旧行为）。 */
+    private var missStore: AvatarMissStore? = null
+
+    /** 接上负缓存的磁盘那一份；App 启动时调一次。 */
+    fun bindMisses(store: AvatarMissStore) {
+        missStore = store
+        val now = currentTimeMillis()
+        // 一次性合并：盘上那份是上一次冷启动攒的账，过期的不认；同一个 key 两处都有时留时间戳更新的，
+        // 免得反把这一次刚记下的失败当成旧的。
+        for ((key, at) in store.read()) {
+            if (now - at > AVATAR_MISS_TTL_MS) continue
+            val held = misses[key]
+            if (held != null && held >= at) continue
+            misses[key] = at
+        }
+    }
+
+    /**
+     * 把内存这份负缓存整份写回盘，顺手剔掉过期项——不剔的话文件只会越来越长。
+     *
+     * 写盘的时机只有两处：刚记下一笔 4xx、以及某个地址后来拿到了图（那一笔必须清掉）。
+     */
+    fun flushMisses() {
+        val store = missStore ?: return
+        val now = currentTimeMillis()
+        val live = misses.filterValues { at -> now - at <= AVATAR_MISS_TTL_MS }
+        misses.clear()
+        misses.putAll(live)
+        store.write(live)
+    }
+
+    /** 攒一小会儿再写：一屏几十个 4xx 不该对着同一个文件写几十遍（并发写还会互相截断）。 */
+    private val flushScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** 排队中的那一次写入；新的失败进来就把旧的取消，只留最后一次。 */
+    private var flushJob: Job? = null
+
+    /** 防抖后的 [flushMisses]：连着一屏 404 只落一次盘。 */
+    fun scheduleFlush() {
+        flushJob?.cancel()
+        flushJob = flushScope.launch {
+            delay(AVATAR_MISS_FLUSH_DELAY_MS)
+            flushMisses()
+        }
+    }
+
     /**
      * 内存 → 盘：冷启动时内存是空的，从盘上把上次那份字节读出来解。
      *
@@ -128,7 +180,9 @@ private object AvatarCache {
     fun write(url: String, bitmap: ImageBitmap, bytes: ByteArray?) {
         val key = url.trim()
         if (key.isEmpty()) return
-        misses.remove(key)
+        // 拿到图说明这个人现在有头像了：盘上那笔负缓存必须一起清掉，否则下次冷启动还会跳过这张。
+        // 只有真的记过一笔才回写盘，别让每次下载成功都去重写一遍文件。
+        if (misses.remove(key) != null) scheduleFlush()
         if (map.size >= AVATAR_CACHE_ENTRIES) map.clear()
         map[key] = bitmap
         if (bytes != null) store?.write(key, bytes)
@@ -143,8 +197,18 @@ private object AvatarCache {
     }
 }
 
-/** 失败过的地址记多久：够挡住一屏的重复请求，又不至于让"刚换的头像"等太久。 */
-private const val AVATAR_MISS_TTL_MS = 10 * 60 * 1000L
+/**
+ * 失败过的地址记多久。
+ *
+ * 落盘之前这个数是 10 分钟，理由是"人家刚换完头像，这一趟里也该能看见"。可这一笔现在已经写进
+ * [AvatarMissStore] 了，10 分钟比两次冷启动之间的间隔还短，盘上那份基本等于白记：刚攒下就过期，
+ * 下次进页面照样重问一圈图床。所以放到 1 小时——这是"别人刚设了头像，我最多晚一小时看到"的可接受
+ * 上界；换来的是没设头像的人（占多数）每次冷启动那几十个 404 只花一次。
+ */
+private const val AVATAR_MISS_TTL_MS = 60 * 60 * 1000L
+
+/** 负缓存落盘的防抖时长：一屏 404 连着来，只落一次盘。 */
+private const val AVATAR_MISS_FLUSH_DELAY_MS = 1_500L
 
 /**
  * 解码好的头像最多存几张。
@@ -163,9 +227,11 @@ private fun avatarMissed(url: String): Boolean {
     return false
 }
 
-/** 记一笔失败，下一次同一地址先别问了。 */
+/** 记一笔失败，下一次同一地址先别问了（内存 + 防抖落盘，落盘那份顺手剔掉过期项）。 */
 private fun rememberAvatarMiss(url: String) {
     AvatarCache.misses[url] = currentTimeMillis()
+    // 一屏几十个 404 会连着走到这里：攒一下再写，别对着同一个文件写几十遍。
+    AvatarCache.scheduleFlush()
 }
 
 /**
@@ -207,6 +273,14 @@ internal fun cacheAvatarBytes(url: String, bitmap: ImageBitmap, bytes: ByteArray
 
 /** 接上头像的磁盘缓存（见 [ImageStore]）。App 启动时调一次。 */
 internal fun bindAvatarStore(store: ImageStore) = AvatarCache.bind(store)
+
+/**
+ * 接上「这个地址 404 了」那一笔的磁盘那一份（见 [AvatarMissStore]）。
+ *
+ * 不接也不会坏，只是退回纯内存：进程一被杀，冷启动进评论页/消息页又要为同一屏几十个没头像的人
+ * 各问一次图床。App 启动时调一次。
+ */
+internal fun bindAvatarMissStore(store: AvatarMissStore) = AvatarCache.bindMisses(store)
 
 /**
  * 下载并解码头像的那一半：一个 client、一次 GET、一次 decode。
