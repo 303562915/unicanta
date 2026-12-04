@@ -58,6 +58,54 @@ import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.ac_already
+import io.github.samolego.canta.generated.resources.ac_check_network
+import io.github.samolego.canta.generated.resources.ac_details
+import io.github.samolego.canta.generated.resources.ac_empty
+import io.github.samolego.canta.generated.resources.ac_enter_group
+import io.github.samolego.canta.generated.resources.ac_field_details
+import io.github.samolego.canta.generated.resources.ac_field_name
+import io.github.samolego.canta.generated.resources.ac_field_per
+import io.github.samolego.canta.generated.resources.ac_field_seats
+import io.github.samolego.canta.generated.resources.ac_field_total
+import io.github.samolego.canta.generated.resources.ac_field_url
+import io.github.samolego.canta.generated.resources.ac_group_after
+import io.github.samolego.canta.generated.resources.ac_join
+import io.github.samolego.canta.generated.resources.ac_joined
+import io.github.samolego.canta.generated.resources.ac_joined_group
+import io.github.samolego.canta.generated.resources.ac_list_failed
+import io.github.samolego.canta.generated.resources.ac_mine
+import io.github.samolego.canta.generated.resources.ac_no_group
+import io.github.samolego.canta.generated.resources.ac_not_filled
+import io.github.samolego.canta.generated.resources.ac_offline
+import io.github.samolego.canta.generated.resources.ac_offline_pledge
+import io.github.samolego.canta.generated.resources.ac_offline_publish
+import io.github.samolego.canta.generated.resources.ac_per_person
+import io.github.samolego.canta.generated.resources.ac_period
+import io.github.samolego.canta.generated.resources.ac_period_half
+import io.github.samolego.canta.generated.resources.ac_period_month
+import io.github.samolego.canta.generated.resources.ac_period_once
+import io.github.samolego.canta.generated.resources.ac_period_quarter
+import io.github.samolego.canta.generated.resources.ac_period_year
+import io.github.samolego.canta.generated.resources.ac_pledge
+import io.github.samolego.canta.generated.resources.ac_pledge_failed
+import io.github.samolego.canta.generated.resources.ac_pledged_of
+import io.github.samolego.canta.generated.resources.ac_pledging
+import io.github.samolego.canta.generated.resources.ac_publish_failed
+import io.github.samolego.canta.generated.resources.ac_published
+import io.github.samolego.canta.generated.resources.ac_seats
+import io.github.samolego.canta.generated.resources.ac_seats_detail
+import io.github.samolego.canta.generated.resources.ac_start
+import io.github.samolego.canta.generated.resources.ac_start_sub
+import io.github.samolego.canta.generated.resources.ac_starter
+import io.github.samolego.canta.generated.resources.ac_submit
+import io.github.samolego.canta.generated.resources.ac_submitting
+import io.github.samolego.canta.generated.resources.ac_summary
+import io.github.samolego.canta.generated.resources.ac_total
+import io.github.samolego.canta.generated.resources.ac_untitled
+import io.github.samolego.canta.generated.resources.cancel
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 机场页第二格「众筹」：一群人合买同一家的订阅，凑够人数就开团。
@@ -84,6 +132,20 @@ internal fun AirportCrowdTab(
     onOpenGroup: (Long) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
+    // 下面这些提示在回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
+    val txtOffline = stringResource(Res.string.ac_offline)
+    val txtListFailed = stringResource(Res.string.ac_list_failed)
+    val txtOfflinePledge = stringResource(Res.string.ac_offline_pledge)
+    val txtPledgeFailed = stringResource(Res.string.ac_pledge_failed)
+    val txtCheckNetwork = stringResource(Res.string.ac_check_network)
+    val txtJoinedGroup = stringResource(Res.string.ac_joined_group)
+    val txtJoined = stringResource(Res.string.ac_joined)
+    val txtOfflinePublish = stringResource(Res.string.ac_offline_publish)
+    val txtPublished = stringResource(Res.string.ac_published)
+    val txtPublishFailed = stringResource(Res.string.ac_publish_failed)
+    val txtEnterGroup = stringResource(Res.string.ac_enter_group)
+    val txtJoin = stringResource(Res.string.ac_join)
+
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
 
     var entries by remember(repository, who) { mutableStateOf<List<CrowdAirport>>(emptyList()) }
@@ -112,7 +174,7 @@ internal fun AirportCrowdTab(
         val repo = repository
         if (repo == null) {
             loading = false
-            error = "社区后端没连上。"
+            error = txtOffline
             return@LaunchedEffect
         }
         if (entries.isEmpty()) loading = true
@@ -121,7 +183,7 @@ internal fun AirportCrowdTab(
             entries = fresh
             error = null
         } else {
-            error = repo.lastError ?: "众筹列表没拉到，检查一下网络或代理。"
+            error = repo.lastError ?: txtListFailed
         }
         loading = false
     }
@@ -129,7 +191,7 @@ internal fun AirportCrowdTab(
     val pledge: (CrowdAirport) -> Unit = pledge@{ entry ->
         val repo = repository
         if (repo == null) {
-            platform.showMessage("社区后端没连上，认筹没发出去。")
+            platform.showMessage(txtOfflinePledge)
             return@pledge
         }
         if (pledgingId != 0L || !entry.joinable || entry.pledged) return@pledge
@@ -138,7 +200,7 @@ internal fun AirportCrowdTab(
             val fresh = repo.pledgeCrowdAirport(entry.id, who)
             pledgingId = 0L
             if (fresh == null) {
-                platform.showMessage("没认上：${repo.lastError ?: "检查一下网络再试"}")
+                platform.showMessage(txtPledgeFailed.replace("%1$s", repo.lastError ?: txtCheckNetwork))
             } else {
                 // 认筹即入群：后端把他拉进去了，这里顺手把详情里的群号也更新上。
                 val updated = entry.copy(
@@ -154,10 +216,10 @@ internal fun AirportCrowdTab(
                 // 不用再回来点一次「进群」。
                 val joinedGroupId = fresh.groupId ?: entry.groupId
                 if (joinedGroupId != null) {
-                    platform.showMessage("已加入「${entry.name}」，进群了")
+                    platform.showMessage(txtJoinedGroup.replace("%1$s", entry.name))
                     onOpenGroup(joinedGroupId)
                 } else {
-                    platform.showMessage("已加入「${entry.name}」")
+                    platform.showMessage(txtJoined.replace("%1$s", entry.name))
                 }
                 reloadKey++
             }
@@ -178,7 +240,7 @@ internal fun AirportCrowdTab(
                 if (entries.isEmpty()) {
                     item(key = "crowd-empty") {
                         Text(
-                            text = error ?: "还没有人发起众筹。",
+                            text = error ?: stringResource(Res.string.ac_empty),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth()
@@ -192,8 +254,8 @@ internal fun AirportCrowdTab(
                     // 群在发起时就建好了、认筹即入群，所以这两个动作之间没有第三种状态。
                     val joinedGroup = entry.groupId
                     val action = when {
-                        joinedGroup != null && entry.mine -> "进群"
-                        entry.joinable -> "加入"
+                        joinedGroup != null && entry.mine -> txtEnterGroup
+                        entry.joinable -> txtJoin
                         else -> null
                     }
                     CrowdRow(
@@ -202,7 +264,7 @@ internal fun AirportCrowdTab(
                         action = action,
                         busy = pledgingId == entry.id,
                         onAction = {
-                            if (action == "进群" && joinedGroup != null) onOpenGroup(joinedGroup) else pledge(entry)
+                            if (joinedGroup != null && entry.mine) onOpenGroup(joinedGroup) else pledge(entry)
                         },
                     )
                 }
@@ -251,7 +313,7 @@ internal fun AirportCrowdTab(
                         return@submit
                     }
                     if (repo == null) {
-                        composerError = "社区后端没连上，提交没发出去。"
+                        composerError = txtOfflinePublish
                         return@submit
                     }
                     scope.launch {
@@ -274,9 +336,9 @@ internal fun AirportCrowdTab(
                         if (id != null) {
                             composerOpen = false
                             reloadKey++
-                            platform.showMessage("已发起，合买群也建好了")
+                            platform.showMessage(txtPublished)
                         } else {
-                            composerError = repo.lastError ?: "没发出去：检查一下网络再试"
+                            composerError = repo.lastError ?: txtPublishFailed
                         }
                     }
                 },
@@ -311,13 +373,13 @@ private fun CrowdEntryRow(onClick: () -> Unit) {
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "发起一个众筹",
+                text = stringResource(Res.string.ac_start),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
             )
             Text(
-                text = "填好金额和发车细节，自动建群",
+                text = stringResource(Res.string.ac_start_sub),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
@@ -371,7 +433,7 @@ private fun CrowdRow(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = entry.name.ifBlank { "未命名众筹" },
+                    text = entry.name.ifBlank { stringResource(Res.string.ac_untitled) },
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -393,7 +455,7 @@ private fun CrowdRow(
             Text(
                 text = listOfNotNull(
                     entry.amountLine.ifBlank { null },
-                    "已认筹 ${entry.joined} / ${entry.target.coerceAtLeast(1)} 人",
+                    stringResource(Res.string.ac_pledged_of, entry.joined, entry.target.coerceAtLeast(1)),
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
@@ -459,7 +521,7 @@ private fun CrowdDetailSheet(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = entry.name.ifBlank { "未命名众筹" },
+                text = entry.name.ifBlank { stringResource(Res.string.ac_untitled) },
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
@@ -476,22 +538,38 @@ private fun CrowdDetailSheet(
             )
         }
 
-        DetailLine("人均", entry.share.ifBlank { "未填" })
-        DetailLine("周期", entry.periodLabel.ifBlank { "未填" })
-        DetailLine("整单总价", entry.groupTotal?.let { "¥${it.toString().removeSuffix(".0")}" } ?: "未填")
-        DetailLine("人数", "已认筹 ${entry.joined} / ${entry.target.coerceAtLeast(1)} 人 · ${entry.progressLabel}")
-        if (entry.author.isNotBlank()) DetailLine("发起人", entry.author)
-        if (entry.summary.isNotBlank()) DetailLine("说明", entry.summary)
-        if (entry.details.isNotBlank()) DetailLine("发车细节", entry.details)
+        DetailLine(stringResource(Res.string.ac_per_person), entry.share.ifBlank { stringResource(Res.string.ac_not_filled) })
+        DetailLine(stringResource(Res.string.ac_period), entry.periodLabel.ifBlank { stringResource(Res.string.ac_not_filled) })
+        DetailLine(
+            stringResource(Res.string.ac_total),
+            entry.groupTotal?.let { "¥${it.toString().removeSuffix(".0")}" }
+                ?: stringResource(Res.string.ac_not_filled),
+        )
+        DetailLine(
+            stringResource(Res.string.ac_seats),
+            stringResource(
+                Res.string.ac_seats_detail,
+                entry.joined,
+                entry.target.coerceAtLeast(1),
+                entry.progressLabel,
+            ),
+        )
+        if (entry.author.isNotBlank()) DetailLine(stringResource(Res.string.ac_starter), entry.author)
+        if (entry.summary.isNotBlank()) DetailLine(stringResource(Res.string.ac_summary), entry.summary)
+        if (entry.details.isNotBlank()) DetailLine(stringResource(Res.string.ac_details), entry.details)
 
         Spacer(modifier = Modifier.height(2.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // 筹够才给群：没满员就只说还差多少，不给进群入口（群里此刻也只有发起人）。
             if (group != null && entry.isFunded) {
-                TextButton(onClick = { onOpenGroup(group) }) { Text("进群") }
+                TextButton(onClick = { onOpenGroup(group) }) { Text(stringResource(Res.string.ac_enter_group)) }
             } else {
                 Text(
-                    text = if (group == null) "还没建群" else "筹够 ${entry.target.coerceAtLeast(1)} 人后开群",
+                    text = if (group == null) {
+                stringResource(Res.string.ac_no_group)
+            } else {
+                stringResource(Res.string.ac_group_after, entry.target.coerceAtLeast(1))
+            },
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.CenterVertically),
@@ -500,19 +578,19 @@ private fun CrowdDetailSheet(
             Spacer(modifier = Modifier.weight(1f))
             when {
                 entry.mine -> Text(
-                    text = "我发起的",
+                    text = stringResource(Res.string.ac_mine),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.CenterVertically),
                 )
                 entry.pledged -> Text(
-                    text = "已认筹",
+                    text = stringResource(Res.string.ac_already),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.primary,
                     modifier = Modifier.align(Alignment.CenterVertically),
                 )
                 entry.joinable -> Button(onClick = onPledge, enabled = !pledging) {
-                    Text(if (pledging) "认筹中…" else "认筹")
+                    Text(stringResource(if (pledging) Res.string.ac_pledging else Res.string.ac_pledge))
                 }
                 else -> Text(
                     text = entry.statusLabel,
@@ -575,7 +653,7 @@ private fun CrowdComposerSheet(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = "发起一个众筹",
+            text = stringResource(Res.string.ac_start),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
@@ -583,7 +661,7 @@ private fun CrowdComposerSheet(
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("机场 / 商家名字", style = MaterialTheme.typography.labelSmall) },
+            label = { Text(stringResource(Res.string.ac_field_name), style = MaterialTheme.typography.labelSmall) },
             singleLine = true,
             textStyle = MaterialTheme.typography.bodySmall,
             modifier = Modifier.fillMaxWidth(),
@@ -591,7 +669,7 @@ private fun CrowdComposerSheet(
         OutlinedTextField(
             value = url,
             onValueChange = { url = it },
-            label = { Text("官网或邀请页（可空）", style = MaterialTheme.typography.labelSmall) },
+            label = { Text(stringResource(Res.string.ac_field_url), style = MaterialTheme.typography.labelSmall) },
             singleLine = true,
             textStyle = MaterialTheme.typography.bodySmall,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
@@ -604,7 +682,7 @@ private fun CrowdComposerSheet(
             OutlinedTextField(
                 value = share,
                 onValueChange = { share = it },
-                label = { Text("人均", style = MaterialTheme.typography.labelSmall) },
+                label = { Text(stringResource(Res.string.ac_field_per), style = MaterialTheme.typography.labelSmall) },
                 placeholder = { Text("18", style = MaterialTheme.typography.bodySmall) },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodySmall,
@@ -614,7 +692,7 @@ private fun CrowdComposerSheet(
             OutlinedTextField(
                 value = totalText,
                 onValueChange = { totalText = it.filter { c -> c.isDigit() || c == '.' }.take(8) },
-                label = { Text("整单总价", style = MaterialTheme.typography.labelSmall) },
+                label = { Text(stringResource(Res.string.ac_field_total), style = MaterialTheme.typography.labelSmall) },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodySmall,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
@@ -624,7 +702,7 @@ private fun CrowdComposerSheet(
         OutlinedTextField(
             value = targetText,
             onValueChange = { text -> targetText = text.filter { it.isDigit() }.take(3) },
-            label = { Text("几人开团", style = MaterialTheme.typography.labelSmall) },
+            label = { Text(stringResource(Res.string.ac_field_seats), style = MaterialTheme.typography.labelSmall) },
             singleLine = true,
             textStyle = MaterialTheme.typography.bodySmall,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
@@ -636,11 +714,11 @@ private fun CrowdComposerSheet(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             listOf(
-                "month" to "月付",
-                "quarter" to "季付",
-                "half" to "半年",
-                "year" to "年付",
-                "once" to "按量",
+                "month" to stringResource(Res.string.ac_period_month),
+                "quarter" to stringResource(Res.string.ac_period_quarter),
+                "half" to stringResource(Res.string.ac_period_half),
+                "year" to stringResource(Res.string.ac_period_year),
+                "once" to stringResource(Res.string.ac_period_once),
             ).forEach { (value, text) ->
                 PeriodChip(text = text, selected = period == value) { period = value }
             }
@@ -649,7 +727,12 @@ private fun CrowdComposerSheet(
         OutlinedTextField(
             value = details,
             onValueChange = { details = it },
-            label = { Text("发车细节：几号开、怎么分、谁收钱", style = MaterialTheme.typography.labelSmall) },
+            label = {
+                Text(
+                    stringResource(Res.string.ac_field_details),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            },
             minLines = 2,
             maxLines = 5,
             textStyle = MaterialTheme.typography.bodySmall,
@@ -669,7 +752,7 @@ private fun CrowdComposerSheet(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onDismiss, enabled = !submitting) { Text("取消") }
+            TextButton(onClick = onDismiss, enabled = !submitting) { Text(stringResource(Res.string.cancel)) }
             Button(
                 onClick = {
                     onSubmit(
@@ -684,7 +767,7 @@ private fun CrowdComposerSheet(
                 },
                 enabled = !submitting && name.isNotBlank(),
             ) {
-                Text(if (submitting) "提交中…" else "发起")
+                Text(stringResource(if (submitting) Res.string.ac_submitting else Res.string.ac_submit))
             }
         }
         Spacer(Modifier.height(18.dp))
