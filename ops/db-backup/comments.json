@@ -2220,6 +2220,18 @@
   "target": "com.android.theme.font.notoserifsource"
  },
  {
+  "author": "hi",
+  "author_id": "18933",
+  "body": "记录小米服务框架日志，维持它后台运行，删了可能影响小米账号，云服务",
+  "created_at": "2026-12-04T17:15:34.783594+00:00",
+  "device_model": "Redmi Note 12R",
+  "id": 1201,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 2.0.205",
+  "target": "com.xiaomi.xmsfkeeper"
+ },
+ {
   "author": "#10599",
   "author_id": "10599",
   "body": "这个对骚扰电话还是有点用的吧",
