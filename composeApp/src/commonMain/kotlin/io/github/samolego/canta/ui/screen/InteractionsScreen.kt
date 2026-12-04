@@ -85,6 +85,44 @@ import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.FlTopBarHeight
 import io.github.samolego.canta.util.BeijingTime
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.delete
+import io.github.samolego.canta.generated.resources.inter_back
+import io.github.samolego.canta.generated.resources.inter_comment_a11y
+import io.github.samolego.canta.generated.resources.inter_delete_body
+import io.github.samolego.canta.generated.resources.inter_delete_comment
+import io.github.samolego.canta.generated.resources.inter_delete_failed
+import io.github.samolego.canta.generated.resources.inter_deleted
+import io.github.samolego.canta.generated.resources.inter_empty_pane
+import io.github.samolego.canta.generated.resources.inter_err_network
+import io.github.samolego.canta.generated.resources.inter_err_reason
+import io.github.samolego.canta.generated.resources.inter_follow_back
+import io.github.samolego.canta.generated.resources.inter_followed
+import io.github.samolego.canta.generated.resources.inter_followed_day
+import io.github.samolego.canta.generated.resources.inter_followed_recent
+import io.github.samolego.canta.generated.resources.inter_hint
+import io.github.samolego.canta.generated.resources.inter_kind_generic
+import io.github.samolego.canta.generated.resources.inter_kind_heart
+import io.github.samolego.canta.generated.resources.inter_kind_heart_many
+import io.github.samolego.canta.generated.resources.inter_kind_like
+import io.github.samolego.canta.generated.resources.inter_kind_like_many
+import io.github.samolego.canta.generated.resources.inter_kind_plan_comment
+import io.github.samolego.canta.generated.resources.inter_kind_reply
+import io.github.samolego.canta.generated.resources.inter_like
+import io.github.samolego.canta.generated.resources.inter_liked
+import io.github.samolego.canta.generated.resources.inter_me
+import io.github.samolego.canta.generated.resources.inter_no_comments
+import io.github.samolego.canta.generated.resources.inter_no_comments_hint
+import io.github.samolego.canta.generated.resources.inter_no_followers
+import io.github.samolego.canta.generated.resources.inter_no_followers_hint
+import io.github.samolego.canta.generated.resources.inter_no_page
+import io.github.samolego.canta.generated.resources.inter_no_page_comment
+import io.github.samolego.canta.generated.resources.inter_nothing
+import io.github.samolego.canta.generated.resources.inter_reply_pill
+import io.github.samolego.canta.generated.resources.inter_reply_prefix
+import io.github.samolego.canta.generated.resources.inter_someone
+import io.github.samolego.canta.generated.resources.inter_view_profile
+import org.jetbrains.compose.resources.stringResource
 
 /** 一页互动消息从每个来源各取多少行。 */
 private const val INTERACTION_PER_SOURCE = 8
@@ -189,6 +227,12 @@ fun InteractionsScreen(
     onNavigateBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
+    val txtDeleted = stringResource(Res.string.inter_deleted)
+    val txtDeleteFailed = stringResource(Res.string.inter_delete_failed)
+    val txtNoPage = stringResource(Res.string.inter_no_page)
+    val txtNoPageComment = stringResource(Res.string.inter_no_page_comment)
+
     // 顶栏的两段；消息段里再选分类。两个状态分开记，是因为「切到关注再切回来」要回到原来的分类。
     var section by remember { mutableStateOf(InteractionSection.MESSAGES) }
     var messages by remember { mutableStateOf(InteractionMessages.ALL_MESSAGES) }
@@ -420,14 +464,14 @@ fun InteractionsScreen(
     pendingDelete?.let { comment ->
         CantaDialog(
             onDismissRequest = { pendingDelete = null },
-            title = "删除评论",
+            title = stringResource(Res.string.inter_delete_comment),
             buttons = {
-                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
+                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(Res.string.cancel)) }
                 TextButton(onClick = {
                     pendingDelete = null
                     scope.launch {
                         val ok = repository.deleteComment(comment.id, owner, token)
-                        notice = if (ok) "已删除这条评论" else "删不掉：这条评论不是本机写的，或者后端没通。"
+                        notice = if (ok) txtDeleted else txtDeleteFailed
                         // 删完当场从列表里拿掉：等下一次进这一栏太慢，人也看不出来删没删掉。
                         if (ok) {
                             mine = Page(mine.items.filterNot { it.id == comment.id }, mine.hasMore)
@@ -436,12 +480,12 @@ fun InteractionsScreen(
                         }
                     }
                 }) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
         ) {
             Text(
-                text = "「${comment.body.take(40)}」会被删除，下面别人给的回复一起去掉。",
+                text = stringResource(Res.string.inter_delete_body, comment.body.take(40)),
                 fontSize = 12.sp,
             )
         }
@@ -460,7 +504,7 @@ fun InteractionsScreen(
             airportId != null -> onOpenAirportComment(airportId, commentId)
             recommendId != null -> onOpenRecommendComment(recommendId, commentId)
             // 落点丢了（老后端没有 ref 列，或推荐的地址不在目录里）：说一句，不让这一下变成没反应。
-            else -> notice = "这条互动暂时找不到落脚页"
+            else -> notice = txtNoPage
         }
     }
 
@@ -481,7 +525,7 @@ fun InteractionsScreen(
             airport != null -> onOpenAirportComment(airport, comment.id)
             recommend != null -> onOpenRecommendComment(recommend, comment.id)
             // 落点丢了（老后端没有 ref 列，或推荐的地址不在目录里）：说一句，不让这一下变成"点了没反应"。
-            else -> notice = "这条评论暂时找不到落脚页"
+            else -> notice = txtNoPageComment
         }
     }
 
@@ -555,8 +599,8 @@ fun InteractionsScreen(
                             Text("…", fontSize = 12.sp, modifier = Modifier.padding(14.dp))
 
                         followers.isEmpty() -> InteractionEmptyNotice(
-                            title = "还没有人关注你",
-                            hint = "别人关注你之后，会出现在这里，你可以从这里回关。",
+                            title = stringResource(Res.string.inter_no_followers),
+                            hint = stringResource(Res.string.inter_no_followers_hint),
                         )
 
                         else -> LazyColumn(
@@ -590,8 +634,8 @@ fun InteractionsScreen(
                             Text("…", fontSize = 12.sp, modifier = Modifier.padding(14.dp))
 
                         mine.items.isEmpty() -> InteractionEmptyNotice(
-                            title = "你还没有写过评论。",
-                            hint = "在方案详情或应用详情里写一条，这里就会出现；点一条就能回到你写的那一行。",
+                            title = stringResource(Res.string.inter_no_comments),
+                            hint = stringResource(Res.string.inter_no_comments_hint),
                         )
 
                         else -> LazyColumn(
@@ -601,7 +645,7 @@ fun InteractionsScreen(
                             items(mine.items, key = { comment -> "mine-${comment.id}" }) { comment ->
                                 MyCommentRow(
                                     // 头像首字：这台设备的名字，没名字时用「我」，反正这一栏全是自己的。
-                                    author = author.ifBlank { "我" },
+                                    author = author.ifBlank { stringResource(Res.string.inter_me) },
                                     // 这一栏全是自己的评论：有了身份号，头像就能显示自己那张照片。
                                     owner = owner,
                                     body = comment.body,
@@ -630,11 +674,11 @@ fun InteractionsScreen(
 
                         visibleInbox.isEmpty() -> InteractionEmptyNotice(
                             title = if (messages == InteractionMessages.ALL_MESSAGES) {
-                                "还没有新的互动。"
+                                stringResource(Res.string.inter_nothing)
                             } else {
-                                "「${messages.label}」这一栏还没有消息。"
+                                stringResource(Res.string.inter_empty_pane, messages.label)
                             },
-                            hint = "有人回复你、评论你上传的方案，或者赞了你的评论和方案时，会出现在这里。",
+                            hint = stringResource(Res.string.inter_hint),
                         )
 
                         else -> LazyColumn(
@@ -724,7 +768,7 @@ private fun InteractionsTopBar(
             Box(modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp)) {
                 FlBarButton(
                     glyph = FlGlyphs.chevronBack,
-                    contentDescription = "返回",
+                    contentDescription = stringResource(Res.string.inter_back),
                     onClick = onNavigateBack,
                     iconSize = 20.dp,
                     filled = false,
@@ -891,7 +935,7 @@ private fun InteractionRow(
                     size = 40.dp,
                     modifier = Modifier.clickable(
                         enabled = item.actorId.isNotEmpty(),
-                        onClickLabel = "看主页",
+                        onClickLabel = stringResource(Res.string.inter_view_profile),
                     ) { onOpenProfile(item.actorId) },
                 )
                 InteractionKindBadge(kind = item.kind, modifier = Modifier.align(Alignment.BottomEnd))
@@ -905,7 +949,7 @@ private fun InteractionRow(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = item.actor.ifBlank { "有人" },
+                            text = item.actor.ifBlank { stringResource(Res.string.inter_someone) },
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.onSurface,
@@ -948,11 +992,13 @@ private fun InteractionRow(
                 val written = item.kind == InboxKind.REPLY || item.kind == InboxKind.PLAN_COMMENT
                 if (written) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        InteractionPill(text = "回复评论", onClick = onOpen)
+                        InteractionPill(text = stringResource(Res.string.inter_reply_pill), onClick = onOpen)
                         if (item.commentIdOrZero > 0L) {
                             Spacer(Modifier.width(8.dp))
                             InteractionPill(
-                                text = if (liked) "已赞" else "赞",
+                                text = stringResource(
+                        if (liked) Res.string.inter_liked else Res.string.inter_like,
+                    ),
                                 liked = liked,
                                 heart = true,
                                 onClick = onLike,
@@ -1000,7 +1046,9 @@ private fun InteractionKindBadge(kind: InboxKind, modifier: Modifier = Modifier)
     ) {
         Icon(
             imageVector = if (heart) Icons.Default.Favorite else Icons.Default.Chat,
-            contentDescription = if (heart) "赞" else "评论",
+            contentDescription = stringResource(
+                        if (heart) Res.string.inter_like else Res.string.inter_comment_a11y,
+                    ),
             modifier = Modifier.size(9.dp),
             tint = Color.White,
         )
@@ -1103,13 +1151,13 @@ private fun FollowerRow(person: SocialPerson, busy: Boolean, onToggleFollow: () 
             )
             Text(
                 text = if (person.since.isBlank()) {
-                    "最近关注了你"
+                    stringResource(Res.string.inter_followed_recent)
                 } else {
                     // 后端给的是 `2026-11-22T13:09:33.5Z`：只留日期，整串贴上去读不懂也太长。
                     // 日期按**北京时间**：`2026-11-22T13:09:33.5Z` 在 UTC 里是 22 号，在北京也是 22 号；
                     // 但凌晨那几个小时会跨天，所以按北京日期取，而不是切 UTC 串的前 10 个字符。
                     val day = BeijingTime.dayKey(person.since).ifEmpty { person.since.substringBefore('T') }
-                    "$day 关注了你"
+                    stringResource(Res.string.inter_followed_day, day)
                 },
                 fontSize = 10.sp,
                 color = colors.onSurfaceVariant,
@@ -1140,7 +1188,9 @@ private fun InteractionFollowButton(followed: Boolean, enabled: Boolean, onClick
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = if (followed) "已关注" else "回关",
+            text = stringResource(
+                        if (followed) Res.string.inter_followed else Res.string.inter_follow_back,
+                    ),
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (followed) colors.onSurfaceVariant else Color.White,
@@ -1231,13 +1281,21 @@ private fun InteractionEndlessScroll(state: LazyListState, enabled: Boolean, onE
 
 /** 一行互动的动词：做了什么，落在什么上。 */
 private fun interactionActionOf(item: InboxItem): String = when (item.kind) {
-    InboxKind.REPLY -> "回复了你"
-    InboxKind.PLAN_COMMENT -> "评论了你的方案"
+    InboxKind.REPLY -> stringResource(Res.string.inter_kind_reply)
+    InboxKind.PLAN_COMMENT -> stringResource(Res.string.inter_kind_plan_comment)
     InboxKind.COMMENT_HEART ->
-        if (item.likes > 1) "等 ${item.likes} 人赞了你的评论" else "赞了你的评论"
+        if (item.likes > 1) {
+                    stringResource(Res.string.inter_kind_like_many, item.likes)
+                } else {
+                    stringResource(Res.string.inter_kind_like)
+                }
     InboxKind.PLAN_HEART ->
-        if (item.likes > 1) "等 ${item.likes} 人认同了你的方案" else "认同了你的方案"
-    else -> "有新的互动"
+        if (item.likes > 1) {
+                    stringResource(Res.string.inter_kind_heart_many, item.likes)
+                } else {
+                    stringResource(Res.string.inter_kind_heart)
+                }
+    else -> stringResource(Res.string.inter_kind_generic)
 }
 
 /**
@@ -1250,7 +1308,7 @@ private fun interactionStampOf(createdAt: String): String = BeijingTime.listStam
 
 /** 列表读空的两种原因分开说：没连上是网络的事，被拒绝是后端的事。 */
 private fun interactionErrorOf(reason: String?, network: Boolean): String? = when {
-    network -> "没连上后端，检查代理或网络后再试。"
-    !reason.isNullOrBlank() -> "后端没有返回列表：$reason"
+    network -> stringResource(Res.string.inter_err_network)
+    !reason.isNullOrBlank() -> stringResource(Res.string.inter_err_reason, reason)
     else -> null
 }
