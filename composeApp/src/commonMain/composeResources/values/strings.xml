@@ -1716,4 +1716,27 @@
     <string name="dl_import_body">The file lists %1$d package names; importing saves them as a new backup you can restore any time.</string>
     <string name="dl_import_from">From %1$s</string>
     <string name="dl_import_rejected">%1$d entries aren't valid package names and will be dropped.</string>
+    <string name="sr_no_profile">No device info yet — give it a moment and retry</string>
+    <string name="sr_this_device">This device</string>
+    <string name="sr_other_plan">Other device · %1$s</string>
+    <string name="sr_all_versions">all versions</string>
+    <string name="sr_all_models">Community-verified plans · all devices</string>
+    <string name="sr_verified">Verified</string>
+    <string name="sr_awaiting_reboot">Waiting for first reboot check</string>
+    <string name="sr_syncing">Syncing</string>
+    <string name="sr_sync_time">Cloud sync time</string>
+    <string name="sr_delete_plan">Delete plan</string>
+    <string name="sr_delete_failed">Delete failed: this plan wasn't uploaded from this device, or the backend is down.</string>
+    <string name="sr_delete_body">「%1$s」 will be deleted for good, along with everyone's likes and comments.</string>
+    <string name="sr_search_hint">Search package, app name or description</string>
+    <string name="sr_close_search">Close search</string>
+    <string name="sr_no_pkg_match">No package in this model has 「%1$s」 in its name or description.</string>
+    <string name="sr_no_plan_match">No plan in this scope contains 「%1$s」.</string>
+    <string name="sr_all_models_note">These plans are shared by all devices and sorted by community likes; what you upload stays this device's own.</string>
+    <string name="sr_plans_label">Plans</string>
+    <string name="sr_save_a11y">Save this plan</string>
+    <string name="sr_unsave_a11y">Unsave this plan</string>
+    <string name="sr_edit_a11y">Edit this plan</string>
+    <string name="sr_plan_meta">%1$d packages · %2$s</string>
+    <string name="sr_other_device">Other device</string>
 </resources>

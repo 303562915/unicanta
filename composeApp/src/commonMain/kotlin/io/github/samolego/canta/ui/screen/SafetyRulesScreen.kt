@@ -106,6 +106,31 @@ import io.github.samolego.canta.generated.resources.ranking_empty
 import io.github.samolego.canta.generated.resources.ranking_marks
 import io.github.samolego.canta.generated.resources.safety_tab_apps
 import io.github.samolego.canta.generated.resources.safety_tab_plans
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.delete
+import io.github.samolego.canta.generated.resources.sr_all_models
+import io.github.samolego.canta.generated.resources.sr_all_models_note
+import io.github.samolego.canta.generated.resources.sr_all_versions
+import io.github.samolego.canta.generated.resources.sr_awaiting_reboot
+import io.github.samolego.canta.generated.resources.sr_close_search
+import io.github.samolego.canta.generated.resources.sr_delete_body
+import io.github.samolego.canta.generated.resources.sr_delete_failed
+import io.github.samolego.canta.generated.resources.sr_delete_plan
+import io.github.samolego.canta.generated.resources.sr_edit_a11y
+import io.github.samolego.canta.generated.resources.sr_no_pkg_match
+import io.github.samolego.canta.generated.resources.sr_no_plan_match
+import io.github.samolego.canta.generated.resources.sr_no_profile
+import io.github.samolego.canta.generated.resources.sr_other_device
+import io.github.samolego.canta.generated.resources.sr_other_plan
+import io.github.samolego.canta.generated.resources.sr_plan_meta
+import io.github.samolego.canta.generated.resources.sr_plans_label
+import io.github.samolego.canta.generated.resources.sr_save_a11y
+import io.github.samolego.canta.generated.resources.sr_search_hint
+import io.github.samolego.canta.generated.resources.sr_sync_time
+import io.github.samolego.canta.generated.resources.sr_syncing
+import io.github.samolego.canta.generated.resources.sr_this_device
+import io.github.samolego.canta.generated.resources.sr_unsave_a11y
+import io.github.samolego.canta.generated.resources.sr_verified
 import io.github.samolego.canta.ui.component.AppBadge
 import io.github.samolego.canta.ui.component.AppIconImage
 import io.github.samolego.canta.ui.component.CantaDialog
@@ -683,7 +708,7 @@ fun SafetyRulesScreen(
     // What a plan may contain: everything this phone no longer has, plus whatever is ticked right
     // now. The sheet decides which of them may actually go up — only the reboot-checked ones.
     val candidates = (uninstalledApps + tickedApps).distinctBy { it.packageName }
-    val noProfileHint = "还没有读到机型信息，稍等一下再试。"
+    val noProfileHint = stringResource(Res.string.sr_no_profile)
     // The preflight: one call, short timeout, and the answer is kept so the sheet can refuse to
     // start an upload it knows cannot leave the phone. Retried from the sheet when it failed.
     val checkReach: () -> Unit = {
@@ -789,11 +814,14 @@ fun SafetyRulesScreen(
         opened != null -> opened.model.label
         allModels -> PlanScope.All.label(ownLabel)
         showDevicePhoto -> ownLabel.ifBlank { "-" }
-        else -> "本机"
+        else -> stringResource(Res.string.sr_this_device)
     }
     val heroSubtitle = when {
-        opened != null -> "他机方案 · " + (opened.build?.versionLabel ?: "全部版本")
-        allModels -> "全社区已验证方案 · 不分机型"
+        opened != null -> stringResource(
+            Res.string.sr_other_plan,
+            opened.build?.versionLabel ?: stringResource(Res.string.sr_all_versions),
+        )
+        allModels -> stringResource(Res.string.sr_all_models)
         else -> profile?.let { romLine(it) }.orEmpty()
     }
     // What the empty states and the ranking call the device: the model on screen, or "本机" when
@@ -801,7 +829,7 @@ fun SafetyRulesScreen(
     val listLabel = when {
         opened != null -> opened.model.label
         allModels -> PlanScope.All.label(ownLabel)
-        else -> ownLabel.ifBlank { "本机" }
+        else -> ownLabel.ifBlank { stringResource(Res.string.sr_this_device) }
     }
 
     Scaffold(
@@ -848,16 +876,16 @@ fun SafetyRulesScreen(
                     // and under "全部机型" it would be read as if the whole community were counted.
                     val pending = deletedPackages.size
                     if (pending > 0 && opened == null && !allModels) {
-                        add("$confirmed/$pending" to "已验证")
+                        add("$confirmed/$pending" to stringResource(Res.string.sr_verified))
                         if (awaitingFirstReboot > 0) {
-                            add("$awaitingFirstReboot" to "待首次重启验证")
+                            add("$awaitingFirstReboot" to stringResource(Res.string.sr_awaiting_reboot))
                         }
                     }
                     // 只留云端同步时间：机型目录从后端拉到的时间。加载中写「同步中」，还没拉到过就不画。
                     if (catalogLoading) {
-                        add("同步中" to "云端同步时间")
+                        add(stringResource(Res.string.sr_syncing) to stringResource(Res.string.sr_sync_time))
                     } else if (catalogFetchedAt > 0L) {
-                        add(dataAgeLabel(ageNow - catalogFetchedAt) to "云端同步时间")
+                        add(dataAgeLabel(ageNow - catalogFetchedAt) to stringResource(Res.string.sr_sync_time))
                     }
                 },
                 footer = {
@@ -1097,9 +1125,9 @@ fun SafetyRulesScreen(
     pendingDelete?.let { plan ->
         CantaDialog(
             onDismissRequest = { pendingDelete = null },
-            title = "删除方案",
+            title = stringResource(Res.string.sr_delete_plan),
             buttons = {
-                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
+                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(Res.string.cancel)) }
                 Button(
                     onClick = {
                         pendingDelete = null
@@ -1111,7 +1139,7 @@ fun SafetyRulesScreen(
                             notice = if (ok) {
                                 null
                             } else {
-                                Notice("删除失败：这个方案不是本机上传的，或者后端没通。", error = true)
+                                Notice(stringResource(Res.string.sr_delete_failed), error = true)
                             }
                             // Re-read the same list that is on screen: under "全部机型" that is every
                             // model's, and reloading this phone's instead would silently narrow it.
@@ -1138,11 +1166,11 @@ fun SafetyRulesScreen(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError,
                     ),
-                ) { Text("删除") }
+                ) { Text(stringResource(Res.string.delete)) }
             },
         ) {
             Text(
-                text = "「${plan.title}」会被永久删除，别人的点赞和评论一起消失。",
+                text = stringResource(Res.string.sr_delete_body, plan.title),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -1206,7 +1234,7 @@ private fun PackageSearchField(
                     Text(
                         // The rows print the package under the app's name, so this is the string
                         // people already have in front of them.
-                        text = "搜索包名、应用名或介绍",
+                        text = stringResource(Res.string.sr_search_hint),
                         fontSize = 12.sp,
                         color = scheme.onSurfaceVariant,
                     )
@@ -1217,7 +1245,7 @@ private fun PackageSearchField(
         IconButton(onClick = onClose) {
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = "关闭搜索",
+                contentDescription = stringResource(Res.string.sr_close_search),
                 modifier = Modifier.size(16.dp),
                 tint = scheme.onSurfaceVariant,
             )
@@ -1301,7 +1329,7 @@ private fun RankingTab(
             retryHint = offline,
         )
         rows.isEmpty() -> Text(
-            text = "这个机型下没有包名、应用名或介绍里含「$needle」的包。",
+            text = stringResource(Res.string.sr_no_pkg_match, needle),
             fontSize = 11.sp,
             lineHeight = 15.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1490,7 +1518,7 @@ private fun PlansTab(
             retryHint = offline,
         )
         shown.isEmpty() -> Text(
-            text = "这个范围内没有包含「$needle」的方案。",
+            text = stringResource(Res.string.sr_no_plan_match, needle),
             fontSize = 11.sp,
             lineHeight = 15.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1500,7 +1528,7 @@ private fun PlansTab(
             // 上传入口现在跟范围无关、常驻在页面顶端，所以这一行只解释列表是谁的（以及上传的是谁的）。
             if (widerScope) {
                 Text(
-                    text = "这是全部机型共用的方案，按社区点赞排序；上传的一直是本机这一份。",
+                    text = stringResource(Res.string.sr_all_models_note),
                     fontSize = 10.sp,
                     lineHeight = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1597,7 +1625,7 @@ internal fun PlanCard(
                     // 这是什么：方案卡上立一枚「方案」标签，帖子那边立「帖子」，收藏页把两类混在一页
                     // 时读者才分得清（两栏各一张卡时也一样，标签是那一行的身份）。
                     NameTag(
-                        label = "方案",
+                        label = stringResource(Res.string.sr_plans_label),
                         container = colors.primary.copy(alpha = 0.14f),
                         content = colors.primary,
                     )
@@ -1624,7 +1652,9 @@ internal fun PlanCard(
                         IconButton(onClick = onToggleSave, modifier = Modifier.size(28.dp)) {
                             Icon(
                                 imageVector = if (saved) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                                contentDescription = if (saved) "取消收藏" else "收藏这个方案",
+                                contentDescription = stringResource(
+                if (saved) Res.string.sr_unsave_a11y else Res.string.sr_save_a11y,
+            ),
                                 modifier = Modifier.size(16.dp),
                                 tint = if (saved) colors.primary else colors.outline,
                             )
@@ -1634,7 +1664,7 @@ internal fun PlanCard(
                         IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
                             Icon(
                                 Icons.Default.Edit,
-                                contentDescription = "编辑这个方案",
+                                contentDescription = stringResource(Res.string.sr_edit_a11y),
                                 modifier = Modifier.size(14.dp),
                                 tint = colors.outline,
                             )
@@ -1683,7 +1713,7 @@ internal fun PlanCard(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = buildString {
-                            append("${plan.packages.size} 包 · ${plan.rebootedAt.take(10)}")
+                            append(stringResource(Res.string.sr_plan_meta, plan.packages.size, plan.rebootedAt.take(10)))
                             if (author.isNotEmpty()) append(" · @$author")
                             val phone = plan.marketName.ifBlank { plan.model }
                             val romLabel = romLabelOf(plan.rom, plan.romVersion, plan.romBuild)
@@ -1787,7 +1817,7 @@ private fun VoteButton(
 @Composable
 private fun ForeignChip() {
     Text(
-        text = "他机方案",
+        text = stringResource(Res.string.sr_other_device),
         fontSize = 9.sp,
         lineHeight = 11.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -1651,4 +1651,27 @@
     <string name="dl_import_body">这份文件里写了 %1$d 个包名，导入后存成一份新备份，随时可以恢复。</string>
     <string name="dl_import_from">来自 %1$s</string>
     <string name="dl_import_rejected">另有 %1$d 条不是合法包名，会被丢掉。</string>
+    <string name="sr_no_profile">还没有读到机型信息，稍等一下再试。</string>
+    <string name="sr_this_device">本机</string>
+    <string name="sr_other_plan">他机方案 · %1$s</string>
+    <string name="sr_all_versions">全部版本</string>
+    <string name="sr_all_models">全社区已验证方案 · 不分机型</string>
+    <string name="sr_verified">已验证</string>
+    <string name="sr_awaiting_reboot">待首次重启验证</string>
+    <string name="sr_syncing">同步中</string>
+    <string name="sr_sync_time">云端同步时间</string>
+    <string name="sr_delete_plan">删除方案</string>
+    <string name="sr_delete_failed">删除失败：这个方案不是本机上传的，或者后端没通。</string>
+    <string name="sr_delete_body">「%1$s」会被永久删除，别人的点赞和评论一起消失。</string>
+    <string name="sr_search_hint">搜索包名、应用名或介绍</string>
+    <string name="sr_close_search">关闭搜索</string>
+    <string name="sr_no_pkg_match">这个机型下没有包名、应用名或介绍里含「%1$s」的包。</string>
+    <string name="sr_no_plan_match">这个范围内没有包含「%1$s」的方案。</string>
+    <string name="sr_all_models_note">这是全部机型共用的方案，按社区点赞排序；上传的一直是本机这一份。</string>
+    <string name="sr_plans_label">方案</string>
+    <string name="sr_save_a11y">收藏这个方案</string>
+    <string name="sr_unsave_a11y">取消收藏</string>
+    <string name="sr_edit_a11y">编辑这个方案</string>
+    <string name="sr_plan_meta">%1$d 包 · %2$s</string>
+    <string name="sr_other_device">他机方案</string>
 </resources>
