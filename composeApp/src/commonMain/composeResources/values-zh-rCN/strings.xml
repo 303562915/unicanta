@@ -2286,4 +2286,22 @@
     <string name="ra_intro_hint">线路、价格区间、什么协议</string>
     <string name="ra_submitting">正在提交…</string>
     <string name="ra_submit">提交</string>
+    <string name="lg_birthday">生日</string>
+    <string name="lg_bad_date">这不像一个日期</string>
+    <string name="lg_set_question">设置启动问题</string>
+    <string name="lg_change_question">更换启动问题</string>
+    <string name="lg_again">再输一次</string>
+    <string name="lg_disable_lock">关闭误操作锁</string>
+    <string name="lg_close_protection">关闭保护</string>
+    <string name="lg_cancel">取消</string>
+    <string name="lg_back">返回</string>
+    <string name="lg_next">下一步</string>
+    <string name="lg_mismatch">两次输入不一样，重新设一次</string>
+    <string name="lg_save">保存</string>
+    <string name="lg_close">关闭</string>
+    <string name="lg_date_wrong">日期不对</string>
+    <string name="lg_hint_set">输入%1$s，比如 2000-11-01。设好后每次打开软件都要填它，请记牢——忘了只能清除应用数据才能进来。</string>
+    <string name="lg_hint_confirm">确认刚才那一天，两次一样才算设好。</string>
+    <string name="lg_hint_verify">输入现在的日期答案，确认是你本人在关闭保护。</string>
+    <string name="lg_pick_question">选一个家里人记得住的日子</string>
 </resources>

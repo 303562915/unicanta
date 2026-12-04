@@ -2350,4 +2350,22 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ra_intro_hint">Routes, price range, protocol</string>
     <string name="ra_submitting">Submitting…</string>
     <string name="ra_submit">Submit</string>
+    <string name="lg_birthday">birthday</string>
+    <string name="lg_bad_date">That doesn't look like a date</string>
+    <string name="lg_set_question">Set a launch question</string>
+    <string name="lg_change_question">Change the launch question</string>
+    <string name="lg_again">Enter it again</string>
+    <string name="lg_disable_lock">Turn off the lock</string>
+    <string name="lg_close_protection">Turn off protection</string>
+    <string name="lg_cancel">Cancel</string>
+    <string name="lg_back">Back</string>
+    <string name="lg_next">Next</string>
+    <string name="lg_mismatch">The two entries don't match — set it again</string>
+    <string name="lg_save">Save</string>
+    <string name="lg_close">Close</string>
+    <string name="lg_date_wrong">Wrong date</string>
+    <string name="lg_hint_set">Enter %1$s, e.g. 2000-11-01. Once set, you'll fill it in every time the app opens — remember it: forgetting it means clearing app data to get back in.</string>
+    <string name="lg_hint_confirm">Confirm that date; both entries must match.</string>
+    <string name="lg_hint_verify">Enter today's answer to confirm it's you turning the protection off.</string>
+    <string name="lg_pick_question">Pick a date the people at home will remember</string>
 </resources>

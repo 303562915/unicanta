@@ -2280,4 +2280,22 @@
     <string name="ra_intro_hint">線路、價格區間、什麼協議</string>
     <string name="ra_submitting">正在提交…</string>
     <string name="ra_submit">提交</string>
+    <string name="lg_birthday">生日</string>
+    <string name="lg_bad_date">這不像一個日期</string>
+    <string name="lg_set_question">設定啟動問題</string>
+    <string name="lg_change_question">更換啟動問題</string>
+    <string name="lg_again">再輸入一次</string>
+    <string name="lg_disable_lock">關閉誤操作鎖</string>
+    <string name="lg_close_protection">關閉保護</string>
+    <string name="lg_cancel">取消</string>
+    <string name="lg_back">返回</string>
+    <string name="lg_next">下一步</string>
+    <string name="lg_mismatch">兩次輸入不一樣，重新設定一次</string>
+    <string name="lg_save">儲存</string>
+    <string name="lg_close">關閉</string>
+    <string name="lg_date_wrong">日期不對</string>
+    <string name="lg_hint_set">輸入%1$s，例如 2000-11-01。設定好後每次開啟軟體都要填它，請記牢——忘了只能清除應用程式資料才能進來。</string>
+    <string name="lg_hint_confirm">確認剛才那一天，兩次一樣才算設定好。</string>
+    <string name="lg_hint_verify">輸入現在的日期答案，確認是你本人在關閉保護。</string>
+    <string name="lg_pick_question">選一個家裡人記得住的日子</string>
 </resources>

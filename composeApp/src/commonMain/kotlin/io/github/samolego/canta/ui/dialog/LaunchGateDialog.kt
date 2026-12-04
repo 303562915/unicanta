@@ -33,6 +33,26 @@ import io.github.samolego.canta.ui.lock.LAUNCH_QUESTIONS
 import io.github.samolego.canta.ui.lock.LaunchGate
 import io.github.samolego.canta.ui.lock.answersGate
 import io.github.samolego.canta.ui.lock.normalizeBirthday
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.lg_again
+import io.github.samolego.canta.generated.resources.lg_back
+import io.github.samolego.canta.generated.resources.lg_bad_date
+import io.github.samolego.canta.generated.resources.lg_birthday
+import io.github.samolego.canta.generated.resources.lg_cancel
+import io.github.samolego.canta.generated.resources.lg_change_question
+import io.github.samolego.canta.generated.resources.lg_close
+import io.github.samolego.canta.generated.resources.lg_close_protection
+import io.github.samolego.canta.generated.resources.lg_date_wrong
+import io.github.samolego.canta.generated.resources.lg_disable_lock
+import io.github.samolego.canta.generated.resources.lg_hint_confirm
+import io.github.samolego.canta.generated.resources.lg_hint_set
+import io.github.samolego.canta.generated.resources.lg_hint_verify
+import io.github.samolego.canta.generated.resources.lg_mismatch
+import io.github.samolego.canta.generated.resources.lg_next
+import io.github.samolego.canta.generated.resources.lg_pick_question
+import io.github.samolego.canta.generated.resources.lg_save
+import io.github.samolego.canta.generated.resources.lg_set_question
+import org.jetbrains.compose.resources.stringResource
 
 /** What the dialog is asking for right now. */
 private enum class GateStep {
@@ -74,7 +94,8 @@ fun LaunchGateDialog(
     var candidate by remember { mutableStateOf("") }
     var rejected by remember { mutableStateOf<String?>(null) }
 
-    val label = LAUNCH_QUESTIONS.firstOrNull { it.id == questionId }?.label ?: "生日"
+    val label = LAUNCH_QUESTIONS.firstOrNull { it.id == questionId }?.label
+        ?: stringResource(Res.string.lg_birthday)
 
     /** Shared by all steps: a rejected line clears the moment something is typed again. */
     val onDigits: (String) -> Unit = {
@@ -86,13 +107,17 @@ fun LaunchGateDialog(
     // button that stays grey with no explanation reads as a broken button. Say what is wrong
     // instead, once the field is full and the answer is conclusive.
     val fullButInvalid = digits.length == DATE_DIGITS && normalizeBirthday(digits) == null
-    val errorText = rejected ?: if (fullButInvalid) "这不像一个日期" else null
+    val errorText = rejected ?: if (fullButInvalid) stringResource(Res.string.lg_bad_date) else null
 
     val title = when (step) {
-        GateStep.Choose -> if (existing == null) "设置启动问题" else "更换启动问题"
+        GateStep.Choose -> if (existing == null) {
+                    stringResource(Res.string.lg_set_question)
+                } else {
+                    stringResource(Res.string.lg_change_question)
+                }
         GateStep.Answer -> label
-        GateStep.Confirm -> "再输一次"
-        GateStep.Verify -> "关闭误操作锁"
+        GateStep.Confirm -> stringResource(Res.string.lg_again)
+        GateStep.Verify -> stringResource(Res.string.lg_disable_lock)
     }
 
     CantaDialog(
@@ -108,9 +133,9 @@ fun LaunchGateDialog(
                             step = GateStep.Verify
                             digits = ""
                             rejected = null
-                        }) { Text("关闭保护") }
+                        }) { Text(stringResource(Res.string.lg_close_protection)) }
                     }
-                    TextButton(onClick = onDismiss) { Text("取消") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.lg_cancel)) }
                 }
 
                 GateStep.Answer -> {
@@ -118,7 +143,7 @@ fun LaunchGateDialog(
                         step = GateStep.Choose
                         digits = ""
                         rejected = null
-                    }) { Text("返回") }
+                    }) { Text(stringResource(Res.string.lg_back)) }
                     TextButton(
                         enabled = normalizeBirthday(digits) != null,
                         onClick = {
@@ -126,7 +151,7 @@ fun LaunchGateDialog(
                             digits = ""
                             step = GateStep.Confirm
                         },
-                    ) { Text("下一步") }
+                    ) { Text(stringResource(Res.string.lg_next)) }
                 }
 
                 GateStep.Confirm -> {
@@ -134,7 +159,7 @@ fun LaunchGateDialog(
                         step = GateStep.Answer
                         digits = ""
                         rejected = null
-                    }) { Text("返回") }
+                    }) { Text(stringResource(Res.string.lg_back)) }
                     TextButton(
                         enabled = normalizeBirthday(digits) != null,
                         onClick = {
@@ -143,12 +168,12 @@ fun LaunchGateDialog(
                                 onSave(questionId, typed)
                                 onDismiss()
                             } else {
-                                rejected = "两次输入不一样，重新设一次"
+                                rejected = stringResource(Res.string.lg_mismatch)
                                 digits = ""
                                 step = GateStep.Answer
                             }
                         },
-                    ) { Text("保存") }
+                    ) { Text(stringResource(Res.string.lg_save)) }
                 }
 
                 GateStep.Verify -> {
@@ -156,7 +181,7 @@ fun LaunchGateDialog(
                         step = GateStep.Choose
                         digits = ""
                         rejected = null
-                    }) { Text("返回") }
+                    }) { Text(stringResource(Res.string.lg_back)) }
                     TextButton(
                         enabled = normalizeBirthday(digits) != null,
                         onClick = {
@@ -164,11 +189,11 @@ fun LaunchGateDialog(
                                 onClear()
                                 onDismiss()
                             } else {
-                                rejected = "日期不对"
+                                rejected = stringResource(Res.string.lg_date_wrong)
                                 digits = ""
                             }
                         },
-                    ) { Text("关闭") }
+                    ) { Text(stringResource(Res.string.lg_close)) }
                 }
             }
         },
@@ -185,22 +210,21 @@ fun LaunchGateDialog(
             )
 
             GateStep.Answer -> DateStep(
-                hint = "输入$label，比如 2000-11-01。设好后每次打开软件都要填它，" +
-                    "请记牢——忘了只能清除应用数据才能进来。",
+                hint = stringResource(Res.string.lg_hint_set, label),
                 digits = digits,
                 onDigits = onDigits,
                 error = errorText,
             )
 
             GateStep.Confirm -> DateStep(
-                hint = "确认刚才那一天，两次一样才算设好。",
+                hint = stringResource(Res.string.lg_hint_confirm),
                 digits = digits,
                 onDigits = onDigits,
                 error = errorText,
             )
 
             GateStep.Verify -> DateStep(
-                hint = "输入现在的日期答案，确认是你本人在关闭保护。",
+                hint = stringResource(Res.string.lg_hint_verify),
                 digits = digits,
                 onDigits = onDigits,
                 error = errorText,
@@ -215,7 +239,7 @@ private fun QuestionPicker(selected: String, onSelect: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "选一个家里人记得住的日子",
+            text = stringResource(Res.string.lg_pick_question),
             style = FlText.caption2,
             color = scheme.onSurfaceVariant,
         )
