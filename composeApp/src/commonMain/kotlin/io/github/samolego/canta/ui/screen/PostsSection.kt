@@ -287,6 +287,46 @@ import io.github.samolego.canta.generated.resources.posts_empty_saved
 import io.github.samolego.canta.generated.resources.posts_empty_filtered
 import io.github.samolego.canta.generated.resources.posts_empty_first
 import io.github.samolego.canta.generated.resources.posts_empty_offline
+import io.github.samolego.canta.generated.resources.posts_boost_failed
+import io.github.samolego.canta.generated.resources.posts_boosted
+import io.github.samolego.canta.generated.resources.posts_check_network
+import io.github.samolego.canta.generated.resources.posts_copied
+import io.github.samolego.canta.generated.resources.posts_copied_short
+import io.github.samolego.canta.generated.resources.posts_delete_failed
+import io.github.samolego.canta.generated.resources.posts_deleted
+import io.github.samolego.canta.generated.resources.posts_discarded
+import io.github.samolego.canta.generated.resources.posts_draft_deleted
+import io.github.samolego.canta.generated.resources.posts_edit_failed
+import io.github.samolego.canta.generated.resources.posts_edit_failed_hint
+import io.github.samolego.canta.generated.resources.posts_editor_no_title
+import io.github.samolego.canta.generated.resources.posts_editor_no_topic
+import io.github.samolego.canta.generated.resources.posts_editor_offline
+import io.github.samolego.canta.generated.resources.posts_editor_too_short
+import io.github.samolego.canta.generated.resources.posts_err_load
+import io.github.samolego.canta.generated.resources.posts_err_thread
+import io.github.samolego.canta.generated.resources.posts_action_failed
+import io.github.samolego.canta.generated.resources.posts_load_more_failed
+import io.github.samolego.canta.generated.resources.posts_no_identity_edit
+import io.github.samolego.canta.generated.resources.posts_no_identity_save
+import io.github.samolego.canta.generated.resources.posts_only_author_delete
+import io.github.samolego.canta.generated.resources.posts_only_author_edit
+import io.github.samolego.canta.generated.resources.posts_plans_load_failed
+import io.github.samolego.canta.generated.resources.posts_publish_failed_hint
+import io.github.samolego.canta.generated.resources.posts_published
+import io.github.samolego.canta.generated.resources.posts_quoted
+import io.github.samolego.canta.generated.resources.posts_reached_end
+import io.github.samolego.canta.generated.resources.posts_reply_deleted
+import io.github.samolego.canta.generated.resources.posts_reply_failed
+import io.github.samolego.canta.generated.resources.posts_report_copied
+import io.github.samolego.canta.generated.resources.posts_saved
+import io.github.samolego.canta.generated.resources.posts_saved_draft
+import io.github.samolego.canta.generated.resources.posts_saved_edit
+import io.github.samolego.canta.generated.resources.posts_tag_too_long
+import io.github.samolego.canta.generated.resources.posts_tag_too_many
+import io.github.samolego.canta.generated.resources.posts_unboost_failed
+import io.github.samolego.canta.generated.resources.posts_unboosted
+import io.github.samolego.canta.generated.resources.posts_unsaved
+import io.github.samolego.canta.generated.resources.posts_wait_storage
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -1298,6 +1338,48 @@ internal fun PostsScreen(
 ) {
     val scope = rememberCoroutineScope()
     /** 草稿挂在能认出来的身份上：身份码有了就用它，没有才退回署名。 */
+    // 下面这些提示都在点击回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
+    val txtErrLoad = stringResource(Res.string.posts_err_load)
+    val txtErrThread = stringResource(Res.string.posts_err_thread)
+    val txtTagTooLong = stringResource(Res.string.posts_tag_too_long)
+    val txtTagTooMany = stringResource(Res.string.posts_tag_too_many)
+    val txtNoIdentitySave = stringResource(Res.string.posts_no_identity_save)
+    val txtNoIdentityEdit = stringResource(Res.string.posts_no_identity_edit)
+    val txtOnlyAuthorEdit = stringResource(Res.string.posts_only_author_edit)
+    val txtDiscarded = stringResource(Res.string.posts_discarded)
+    val txtSavedDraft = stringResource(Res.string.posts_saved_draft)
+    val txtEditorOffline = stringResource(Res.string.posts_editor_offline)
+    val txtNoTitle = stringResource(Res.string.posts_editor_no_title)
+    val txtNoTopic = stringResource(Res.string.posts_editor_no_topic)
+    val txtTooShort = stringResource(Res.string.posts_editor_too_short)
+    val txtSavedEdit = stringResource(Res.string.posts_saved_edit)
+    val txtEditFailed = stringResource(Res.string.posts_edit_failed)
+    val txtEditFailedHint = stringResource(Res.string.posts_edit_failed_hint)
+    val txtPublishFailedHint = stringResource(Res.string.posts_publish_failed_hint)
+    val txtPublished = stringResource(Res.string.posts_published)
+    val txtDraftDeleted = stringResource(Res.string.posts_draft_deleted)
+    val txtLoadMoreFailed = stringResource(Res.string.posts_load_more_failed)
+    val txtActionFailed = stringResource(Res.string.posts_action_failed)
+    val txtCheckNetwork = stringResource(Res.string.posts_check_network)
+    val txtReachedEnd = stringResource(Res.string.posts_reached_end)
+    val txtBoosted = stringResource(Res.string.posts_boosted)
+    val txtBoostFailed = stringResource(Res.string.posts_boost_failed)
+    val txtUnboosted = stringResource(Res.string.posts_unboosted)
+    val txtUnboostFailed = stringResource(Res.string.posts_unboost_failed)
+    val txtReplyFailed = stringResource(Res.string.posts_reply_failed)
+    val txtDeleted = stringResource(Res.string.posts_deleted)
+    val txtReplyDeleted = stringResource(Res.string.posts_reply_deleted)
+    val txtDeleteFailed = stringResource(Res.string.posts_delete_failed)
+    val txtOnlyAuthorDelete = stringResource(Res.string.posts_only_author_delete)
+    val txtQuoted = stringResource(Res.string.posts_quoted)
+    val txtReportCopied = stringResource(Res.string.posts_report_copied)
+    val txtCopied = stringResource(Res.string.posts_copied)
+    val txtCopiedShort = stringResource(Res.string.posts_copied_short)
+    val txtPlansLoadFailed = stringResource(Res.string.posts_plans_load_failed)
+    val txtWaitStorage = stringResource(Res.string.posts_wait_storage)
+    val txtSaved = stringResource(Res.string.posts_saved)
+    val txtUnsaved = stringResource(Res.string.posts_unsaved)
+
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
     val canWrite = authorId.isNotBlank()
     // 双击底栏「帖子」那一格：这一页的列表回顶部。
@@ -1530,7 +1612,7 @@ internal fun PostsScreen(
             }
             error = null
         } else {
-            error = current.reason ?: "帖子没拉到，检查一下网络或代理。"
+            error = current.reason ?: txtErrLoad
         }
         loading = false
         refreshing = false
@@ -1545,7 +1627,7 @@ internal fun PostsScreen(
         val fresh = current.get(openId)
         if (fresh == null) {
             thread = null
-            threadError = current.reason ?: "这条帖子没拉到。"
+            threadError = current.reason ?: txtErrThread
         } else {
             thread = fresh
             // 先问「进来之前有没有新的回帖」，**再**标记已读：`markRead` 会把回帖数对齐到
@@ -1585,12 +1667,12 @@ internal fun PostsScreen(
         val tag = raw.trim()
         if (tag.isEmpty()) return@addTag
         if (tag.length > TAG_LIMIT) {
-            platform.showMessage("单个标签最多 $TAG_LIMIT 字")
+            platform.showMessage(txtTagTooLong.replace("%1$d", TAG_LIMIT.toString()))
             return@addTag
         }
         if (tags.contains(tag)) return@addTag
         if (tags.size >= TAG_MAX) {
-            platform.showMessage("标签最多 $TAG_MAX 个")
+            platform.showMessage(txtTagTooMany.replace("%1$d", TAG_MAX.toString()))
             return@addTag
         }
         tags = tags + tag
@@ -1664,7 +1746,7 @@ internal fun PostsScreen(
      */
     val openEditor: (PostDraft?) -> Unit = edit@{ draft ->
         if (!canWrite) {
-            platform.showMessage("还没认出身份，帖子记不上")
+            platform.showMessage(txtNoIdentitySave)
             return@edit
         }
         editingPostId = 0L
@@ -1690,11 +1772,11 @@ internal fun PostsScreen(
      */
     val editPost: (CommunityPost) -> Unit = edit@{ post ->
         if (!canWrite) {
-            platform.showMessage("还没认出身份，改不了")
+            platform.showMessage(txtNoIdentityEdit)
             return@edit
         }
         if (authorId.isBlank() || post.authorId != authorId) {
-            platform.showMessage("只有作者本人能改")
+            platform.showMessage(txtOnlyAuthorEdit)
             return@edit
         }
         editingPostId = post.id
@@ -1731,7 +1813,7 @@ internal fun PostsScreen(
             composing = false
             editingPostId = 0L
             editorId = ""
-            platform.showMessage("已放弃修改")
+            platform.showMessage(txtDiscarded)
             onEditorClosed?.invoke()
             return@cancel
         }
@@ -1762,7 +1844,7 @@ internal fun PostsScreen(
             draftList = draftStore.drafts(who)
         }
         composing = false
-        platform.showMessage("已存为草稿")
+        platform.showMessage(txtSavedDraft)
         onEditorClosed?.invoke()
     }
 
@@ -1778,24 +1860,24 @@ internal fun PostsScreen(
             return@pub
         }
         if (current == null) {
-            editorError = "社区后端没连上，帖子没发出去。"
+            editorError = txtEditorOffline
             return@pub
         }
         if (posting) return@pub
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) {
-            editorError = "标题不能空"
+            editorError = txtNoTitle
             return@pub
         }
         // 话题是发帖的必填项：列表里"这帖属于哪一类"要靠它区分，允许空发就会出现
         // 一片分不出类别的帖子（历史上的老帖就是这么来的）。
         if (category.isBlank()) {
-            editorError = "先选一个话题再发"
+            editorError = txtNoTopic
             return@pub
         }
         // 反水帖：正文（文字部分）要 > 100 字符，短了直接挡在本地（后端 post_add 也有同一道闸）。
         if (body.text.trim().length <= POST_BODY_MIN) {
-            editorError = "正文太短，至少写满 100 字再发"
+            editorError = txtTooShort
             return@pub
         }
         val draftId = editorId
@@ -1812,11 +1894,11 @@ internal fun PostsScreen(
                 // 那就只把结果说一声，不去清别人的状态，也不再弹一次页。
                 // 判断照自动保存那条的守卫写法（见上面那条 LaunchedEffect）。
                 if (!composing || editingPostId != editing) {
-                    platform.showMessage(if (done) "已保存修改" else (current.reason ?: "没改上"))
+                    platform.showMessage(if (done) txtSavedEdit else (current.reason ?: txtEditFailed))
                     return@launch
                 }
                 if (!done) {
-                    editorError = current.reason ?: "没改上：检查一下网络再试"
+                    editorError = current.reason ?: txtEditFailedHint
                     return@launch
                 }
                 // 改完回详情那条帖子：人刚编辑过它，接着要看的是它自己的样子，不是列表。
@@ -1830,14 +1912,14 @@ internal fun PostsScreen(
                 tagInput = ""
                 savedAt = 0L
                 reloadKey++
-                platform.showMessage("已保存修改")
+                platform.showMessage(txtSavedEdit)
                 onEditorClosed?.invoke()
                 return@launch
             }
             val id = current.add(cleanTitle, body.text, author, category, finalTags)
             posting = false
             if (id == null) {
-                editorError = current.reason ?: "没发出去：检查一下网络再试"
+                editorError = current.reason ?: txtPublishFailedHint
                 return@launch
             }
             composing = false
@@ -1852,7 +1934,7 @@ internal fun PostsScreen(
             drafts?.delete(who, draftId)
             draftList = drafts?.drafts(who).orEmpty()
             reloadKey++
-            platform.showMessage("已发布")
+            platform.showMessage(txtPublished)
             // 发完了就回去看列表里的新帖：独立那一页留在这里只会是一条空编辑器。
             onEditorClosed?.invoke()
         }
@@ -1872,7 +1954,7 @@ internal fun PostsScreen(
             tagInput = ""
             savedAt = 0L
         }
-        platform.showMessage("草稿已删除")
+        platform.showMessage(txtDraftDeleted)
     }
 
     val loadMore: () -> Unit = more@{
@@ -1883,10 +1965,10 @@ internal fun PostsScreen(
             val fresh = current.list(posts.size, POSTS_PAGE)
             loadingMore = false
             when {
-                fresh == null -> platform.showMessage("没拉到更多：${current.reason ?: "检查一下网络"}")
+                fresh == null -> platform.showMessage(txtLoadMoreFailed.replace("%1$s", current.reason ?: txtCheckNetwork))
                 fresh.isEmpty() -> {
                     hasMore = false
-                    platform.showMessage("到底了")
+                    platform.showMessage(txtReachedEnd)
                 }
                 else -> posts = posts + fresh.filterNot { next -> posts.any { it.id == next.id } }
             }
@@ -1901,7 +1983,7 @@ internal fun PostsScreen(
             val fresh = current.like(post.id, !post.mineLike)
             busyKey = null
             if (fresh == null) {
-                platform.showMessage("没点上：${current.reason ?: "检查一下网络"}")
+                platform.showMessage(txtActionFailed.replace("%1$s", current.reason ?: txtCheckNetwork))
             } else {
                 reloadKey++
             }
@@ -1925,9 +2007,9 @@ internal fun PostsScreen(
             boostBusy = false
             if (ok) {
                 reloadKey++
-                platform.showMessage("已 boost")
+                platform.showMessage(txtBoosted)
             } else {
-                platform.showMessage(current.reason ?: "boost 没发出去：检查一下网络")
+                platform.showMessage(current.reason ?: txtBoostFailed)
             }
         }
     }
@@ -1944,9 +2026,9 @@ internal fun PostsScreen(
             val ok = current.deleteBoost(boost.id)
             if (ok) {
                 reloadKey++
-                platform.showMessage("已撤掉这条 boost")
+                platform.showMessage(txtUnboosted)
             } else {
-                platform.showMessage(current.reason ?: "撤不掉这条 boost：检查一下网络")
+                platform.showMessage(current.reason ?: txtUnboostFailed)
             }
         }
     }
@@ -1962,7 +2044,7 @@ internal fun PostsScreen(
             val count = current.comment(openId, text, author, replyToId = quoteId)
             busyKey = null
             if (count == null) {
-                platform.showMessage("没回上：${current.reason ?: "检查一下网络"}")
+                platform.showMessage(txtReplyFailed.replace("%1$s", current.reason ?: txtCheckNetwork))
             } else {
                 reply = ""
                 // 发完就清：留着的话下一条回帖会莫名其妙地又挂到上一次引用的那一楼上。
@@ -1986,9 +2068,9 @@ internal fun PostsScreen(
                     thread = null
                 }
                 reloadKey++
-                platform.showMessage("已删除")
+                platform.showMessage(txtDeleted)
             } else {
-                platform.showMessage("没删掉：${current.reason ?: "只有作者本人能删"}")
+                platform.showMessage(txtDeleteFailed.replace("%1$s", current.reason ?: txtOnlyAuthorDelete))
             }
         }
     }
@@ -2003,9 +2085,9 @@ internal fun PostsScreen(
             busyKey = null
             if (done) {
                 reloadKey++
-                platform.showMessage("已删除回帖")
+                platform.showMessage(txtReplyDeleted)
             } else {
-                platform.showMessage("没删掉：${current.reason ?: "只有作者本人能删"}")
+                platform.showMessage(txtDeleteFailed.replace("%1$s", current.reason ?: txtOnlyAuthorDelete))
             }
         }
     }
@@ -2024,7 +2106,7 @@ internal fun PostsScreen(
             composing = false
             editingPostId = 0L
             editorId = ""
-            platform.showMessage("已放弃修改")
+            platform.showMessage(txtDiscarded)
             onNavigateBack?.invoke()
             return@leave
         }
@@ -2040,7 +2122,7 @@ internal fun PostsScreen(
                     updatedAt = currentTimeMillis(),
                 ),
             )
-            platform.showMessage("已存为草稿")
+            platform.showMessage(txtSavedDraft)
         }
         onNavigateBack?.invoke()
     }
@@ -2104,7 +2186,7 @@ internal fun PostsScreen(
         val head = if (snippet.isEmpty()) "" else "> ${comment.author.ifBlank { "匿名" }}：$snippet\n"
         reply = (head + reply).take(POST_BODY_LIMIT)
         replyTo = comment
-        platform.showMessage("已引用，写完点发送")
+        platform.showMessage(txtQuoted)
     }
 
     /**
@@ -2120,7 +2202,7 @@ internal fun PostsScreen(
     val onReportFloor: (CommunityPost, PostComment, Int, String) -> Unit =
         report@{ post, comment, floor, reason ->
             platform.copyToClipboard(reportableFloor(post, comment, floor, reason))
-            platform.showMessage("举报内容已复制，请发到反馈群")
+            platform.showMessage(txtReportCopied)
         }
 
     /** 当前这一屏的口径算出来的列表：分类、标签、搜索词、排序都只在这一层做，不动网络。 */
@@ -2326,7 +2408,7 @@ internal fun PostsScreen(
                                 onDelete = { confirmTarget = open },
                                 onCopy = {
                                     platform.copyToClipboard(copyablePost(open))
-                                    platform.showMessage("帖子已复制")
+                                    platform.showMessage(txtCopied)
                                 },
                                 onOpenToc = { tocOpen = true },
                                 onOpenSearch = { searchOpen = true },
@@ -2511,7 +2593,7 @@ internal fun PostsScreen(
                 onCopy = {
                     thread?.post?.let { post ->
                         platform.copyToClipboard(copyablePost(post))
-                        platform.showMessage("帖子已复制")
+                        platform.showMessage(txtCopied)
                     }
                 },
                 // 复制某一楼：与上面那条「复制帖子」同一个落点（platform 只在 PostsScreen 手里），
@@ -2520,7 +2602,7 @@ internal fun PostsScreen(
                 // 所以复出来的 `#N` 与卡片上画的、与跳转用的那一个数完全一致。
                 onCopyFloor = { comment, floor ->
                     platform.copyToClipboard(copyableFloor(floor, comment))
-                    platform.showMessage("已复制")
+                    platform.showMessage(txtCopiedShort)
                 },
                 // 举报某一楼：**文本在 PostsScreen 里拼、剪贴板也在这里写**（见 [onReportFloor]
                 // 那条 val 的注释）。面板本身画在 `PostThreadPane` 里张罗，只有"点提交"那一下
@@ -2610,7 +2692,7 @@ internal fun PostsScreen(
                             shareError = null
                             scope.launch {
                                 sharePlans = runCatching { load() }.getOrElse { problem ->
-                                    shareError = problem.message ?: "方案列表没拉到"
+                                    shareError = problem.message ?: txtPlansLoadFailed
                                     emptyList()
                                 }
                                 shareLoading = false
@@ -2650,11 +2732,11 @@ internal fun PostsScreen(
                 onLongPress = { post ->
                     val store = reads
                     if (store == null) {
-                        platform.showMessage("收藏要等本机存储就绪")
+                        platform.showMessage(txtWaitStorage)
                     } else {
                         val nowSaved = store.toggleSaved(post.id)
                         readsVersion++
-                        platform.showMessage(if (nowSaved) "已收藏" else "已取消收藏")
+                        platform.showMessage(if (nowSaved) txtSaved else txtUnsaved)
                     }
                 },
                 listState = postListState,
@@ -9708,9 +9790,9 @@ private fun PostEditorPane(
                         if (tag.isEmpty()) return@forEach
                         when {
                             // 单个标签太长：不收，但把话说到位（不然看起来像吞字）。
-                            tag.length > TAG_LIMIT -> pendingTagError = "单个标签最多 $TAG_LIMIT 字"
+                            tag.length > TAG_LIMIT -> pendingTagError = txtTagTooLong.replace("%1$d", TAG_LIMIT.toString())
                             next.contains(tag) -> Unit
-                            next.size >= TAG_MAX -> pendingTagError = "标签最多 $TAG_MAX 个"
+                            next.size >= TAG_MAX -> pendingTagError = txtTagTooMany.replace("%1$d", TAG_MAX.toString())
                             else -> next = next + tag
                         }
                     }
