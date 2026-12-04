@@ -2170,4 +2170,24 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ct_hours_ago">%1$d h ago</string>
     <string name="ct_days_ago">%1$d d ago</string>
     <string name="ct_months_ago">%1$d mo ago</string>
+    <string name="posts_quote_head">> %1$s：%2$s</string>
+    <string name="posts_save_a11y">Save this post</string>
+    <string name="posts_unsave_a11y">Remove from saved</string>
+    <string name="pr_off_topic">Off topic</string>
+    <string name="pr_off_topic_desc">This post isn't about the current discussion and belongs elsewhere</string>
+    <string name="pr_inappropriate">Inappropriate</string>
+    <string name="pr_inappropriate_desc">This post contains inappropriate content</string>
+    <string name="pr_spam">Spam</string>
+    <string name="pr_spam_desc">This post is advertising or spam</string>
+    <string name="pr_other">Something else</string>
+    <string name="pr_other_desc">Something else that needs a moderator's attention</string>
+    <string name="pcp_untitled">(untitled)</string>
+    <string name="pcp_anon">Anonymous</string>
+    <string name="pcp_counts">(%1$d replies · %2$d likes)</string>
+    <string name="pcp_report_header">[Report]</string>
+    <string name="pcp_post_label">Post: </string>
+    <string name="pcp_floor_label">Floor: #</string>
+    <string name="pcp_time_label">Time: </string>
+    <string name="pcp_reason_label">Reason: </string>
+    <string name="pcp_ids">(post id %1$d · floor id %2$d)</string>
 </resources>

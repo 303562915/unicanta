@@ -461,6 +461,26 @@ import io.github.samolego.canta.generated.resources.posts_tool_ordered_list
 import io.github.samolego.canta.generated.resources.posts_tool_quote
 import io.github.samolego.canta.generated.resources.posts_tool_strikethrough
 import io.github.samolego.canta.generated.resources.posts_tool_table
+import io.github.samolego.canta.generated.resources.posts_quote_head
+import io.github.samolego.canta.generated.resources.posts_save_a11y
+import io.github.samolego.canta.generated.resources.posts_unsave_a11y
+import io.github.samolego.canta.generated.resources.pr_inappropriate
+import io.github.samolego.canta.generated.resources.pr_inappropriate_desc
+import io.github.samolego.canta.generated.resources.pr_off_topic
+import io.github.samolego.canta.generated.resources.pr_off_topic_desc
+import io.github.samolego.canta.generated.resources.pr_other
+import io.github.samolego.canta.generated.resources.pr_other_desc
+import io.github.samolego.canta.generated.resources.pr_spam
+import io.github.samolego.canta.generated.resources.pr_spam_desc
+import io.github.samolego.canta.generated.resources.pcp_anon
+import io.github.samolego.canta.generated.resources.pcp_counts
+import io.github.samolego.canta.generated.resources.pcp_floor_label
+import io.github.samolego.canta.generated.resources.pcp_ids
+import io.github.samolego.canta.generated.resources.pcp_post_label
+import io.github.samolego.canta.generated.resources.pcp_reason_label
+import io.github.samolego.canta.generated.resources.pcp_report_header
+import io.github.samolego.canta.generated.resources.pcp_time_label
+import io.github.samolego.canta.generated.resources.pcp_untitled
 import org.jetbrains.compose.resources.StringResource
 import kotlin.math.PI
 import kotlin.math.abs
@@ -2318,7 +2338,12 @@ internal fun PostsScreen(
      */
     val quoteComment: (PostComment) -> Unit = quote@{ comment ->
         val snippet = comment.body.lineSequence().firstOrNull().orEmpty().trim().take(40)
-        val head = if (snippet.isEmpty()) "" else "> ${comment.author.ifBlank { "匿名" }}：$snippet\n"
+        val head = if (snippet.isEmpty()) {
+            ""
+        } else {
+            txtQuoteHead.replace("%1$s", comment.author.ifBlank { stringResource(Res.string.posts_anon) })
+                .replace("%2$s", snippet) + "\n"
+        }
         reply = (head + reply).take(POST_BODY_LIMIT)
         replyTo = comment
         platform.showMessage(txtQuoted)
@@ -2334,9 +2359,12 @@ internal fun PostsScreen(
      * 为什么不是"发请求"：后端没有举报 RPC（见 [reportableFloor] 的说明），所以这里做到
      * "把要说的话整理好、复制走"为止，并如实告诉人下一步是发到反馈群。
      */
+    // 引用那一行要拼作者名，回调里读不了 stringResource，先取好。
+    val txtQuoteHead = stringResource(Res.string.posts_quote_head)
+    val clip = postsClipLabels()
     val onReportFloor: (CommunityPost, PostComment, Int, String) -> Unit =
         report@{ post, comment, floor, reason ->
-            platform.copyToClipboard(reportableFloor(post, comment, floor, reason))
+            platform.copyToClipboard(reportableFloor(post, comment, floor, reason, clip))
             platform.showMessage(txtReportCopied)
         }
 
@@ -2542,7 +2570,7 @@ internal fun PostsScreen(
                                 onEdit = { editPost(open) },
                                 onDelete = { confirmTarget = open },
                                 onCopy = {
-                                    platform.copyToClipboard(copyablePost(open))
+                                    platform.copyToClipboard(copyablePost(open, clip))
                                     platform.showMessage(txtCopied)
                                 },
                                 onOpenToc = { tocOpen = true },
@@ -2727,7 +2755,7 @@ internal fun PostsScreen(
                 onQuote = quoteComment,
                 onCopy = {
                     thread?.post?.let { post ->
-                        platform.copyToClipboard(copyablePost(post))
+                        platform.copyToClipboard(copyablePost(post, clip))
                         platform.showMessage(txtCopied)
                     }
                 },
@@ -2736,7 +2764,7 @@ internal fun PostsScreen(
                 // 楼层号由 `PostThreadPane` 里 `items(floorRows)` 那个 `index + 2` 传上来，
                 // 所以复出来的 `#N` 与卡片上画的、与跳转用的那一个数完全一致。
                 onCopyFloor = { comment, floor ->
-                    platform.copyToClipboard(copyableFloor(floor, comment))
+                    platform.copyToClipboard(copyableFloor(floor, comment, clip))
                     platform.showMessage(txtCopiedShort)
                 },
                 // 举报某一楼：**文本在 PostsScreen 里拼、剪贴板也在这里写**（见 [onReportFloor]
@@ -3879,10 +3907,36 @@ private fun RelatedPostRow(post: CommunityPost, onClick: () -> Unit) {
  * 不拼帖子 id、也不拼站内链接：这个社区没有可分享的帖子地址，拼出来别人也点不开，
  * 反而像一条坏链接。要传给别人时，贴上去的就是能读的整段字。
  */
-private fun copyablePost(post: CommunityPost): String = buildString {
-    appendLine(post.title.ifBlank { "（无标题）" })
+/** 复制到剪贴板那几段文字里用到的词：都在 composable 里取好再传进来。 */
+private class PostsClipLabels(
+    val untitled: String,
+    val anon: String,
+    val counts: String,
+    val reportHeader: String,
+    val postLabel: String,
+    val floorLabel: String,
+    val timeLabel: String,
+    val reasonLabel: String,
+    val ids: String,
+)
+
+@Composable
+private fun postsClipLabels(): PostsClipLabels = PostsClipLabels(
+    untitled = stringResource(Res.string.pcp_untitled),
+    anon = stringResource(Res.string.pcp_anon),
+    counts = stringResource(Res.string.pcp_counts),
+    reportHeader = stringResource(Res.string.pcp_report_header),
+    postLabel = stringResource(Res.string.pcp_post_label),
+    floorLabel = stringResource(Res.string.pcp_floor_label),
+    timeLabel = stringResource(Res.string.pcp_time_label),
+    reasonLabel = stringResource(Res.string.pcp_reason_label),
+    ids = stringResource(Res.string.pcp_ids),
+)
+
+private fun copyablePost(post: CommunityPost, labels: PostsClipLabels): String = buildString {
+    appendLine(post.title.ifBlank { labels.untitled })
     append("—— ")
-    append(post.author.ifBlank { "匿名" })
+    append(post.author.ifBlank { labels.anon })
     // 日期用绝对的那一段（ISO 前 10 位就是 yyyy-MM-dd）：复制出去的文字可能是过几天才被人看到，
     // "3 分钟前"贴到别处就失真了。
     val day = post.createdAt.take(10)
@@ -3901,7 +3955,7 @@ private fun copyablePost(post: CommunityPost): String = buildString {
         post.tags.forEach { tag -> append("#$tag ") }
     }
     appendLine()
-    append("（${post.comments} 回复 · ${post.likes} 赞）")
+    append(labels.counts.replace("%1$d", post.comments.toString()).replace("%2$d", post.likes.toString()))
 }
 
 /**
@@ -3920,10 +3974,10 @@ private fun copyablePost(post: CommunityPost): String = buildString {
  * 签名，**没有**"复制这一楼"；本仓补上它，并把楼层号与日期一起拼进去 ——
  * 复制出去的字常被转到别处（群里、文档里），"第几楼 + 哪天"是它唯一还能对回原帖的凭据。
  */
-private fun copyableFloor(floor: Int, comment: PostComment): String = buildString {
+private fun copyableFloor(floor: Int, comment: PostComment, labels: PostsClipLabels): String = buildString {
     append("#$floor")
     append(" —— ")
-    append(comment.author.ifBlank { "匿名" })
+    append(comment.author.ifBlank { labels.anon })
     // 绝对日期（ISO 前 10 位就是 yyyy-MM-dd）；解析不出形状时干脆不写这一段。
     val day = comment.createdAt.take(10)
     if (day.length == 10) {
@@ -3954,27 +4008,24 @@ private fun reportableFloor(
     comment: PostComment,
     floor: Int,
     reason: String,
+    labels: PostsClipLabels,
 ): String = buildString {
-    appendLine("【举报】")
-    append("帖子：")
-    appendLine(post.title.ifBlank { "（无标题）" })
-    append("楼层：#")
+    appendLine(labels.reportHeader)
+    append(labels.postLabel)
+    appendLine(post.title.ifBlank { labels.untitled })
+    append(labels.floorLabel)
     append(floor)
     append(" · ")
-    appendLine(comment.author.ifBlank { "匿名" })
+    appendLine(comment.author.ifBlank { labels.anon })
     val day = comment.createdAt.take(10)
     if (day.length == 10) {
-        append("时间：")
+        append(labels.timeLabel)
         appendLine(day)
     }
-    append("理由：")
+    append(labels.reasonLabel)
     appendLine(reason)
     // 编号给人对账用：帖名可能被别人改过、楼层号会随删帖变，这两个数不会。
-    append("（帖子编号 ")
-    append(post.id)
-    append(" · 楼层编号 ")
-    append(comment.id)
-    append("）")
+    append(labels.ids.replace("%1$d", post.id.toString()).replace("%2$d", comment.id.toString()))
 }
 
 /**
@@ -7666,8 +7717,8 @@ private fun ReplyCardFoldToggle(label: String, onClick: () -> Unit) {
  */
 private class FloorReportReason(
     val key: String,
-    val title: String,
-    val description: String,
+    val titleRes: StringResource,
+    val descriptionRes: StringResource,
 )
 
 /**
@@ -7684,10 +7735,18 @@ private class FloorReportReason(
  * 顺序按源码的 `position`，`other`（= `notify_moderators`）照旧在最后。
  */
 private val FLOOR_REPORT_REASONS = listOf(
-    FloorReportReason("off_topic", "离题", "此帖与当前讨论无关，应该移到其他话题"),
-    FloorReportReason("inappropriate", "不当内容", "此帖包含不适当的内容"),
-    FloorReportReason("spam", "垃圾信息", "此帖是广告或垃圾信息"),
-    FloorReportReason("other", "其他问题", "需要管理人员关注的其他问题"),
+    FloorReportReason(
+        "off_topic",
+        Res.string.pr_off_topic,
+        Res.string.pr_off_topic_desc,
+    ),
+    FloorReportReason(
+        "inappropriate",
+        Res.string.pr_inappropriate,
+        Res.string.pr_inappropriate_desc,
+    ),
+    FloorReportReason("spam", Res.string.pr_spam, Res.string.pr_spam_desc),
+    FloorReportReason("other", Res.string.pr_other, Res.string.pr_other_desc),
 )
 
 /**
@@ -7725,6 +7784,8 @@ private fun FloorReportSheet(
 ) {
     val scheme = MaterialTheme.colorScheme
     var picked by remember { mutableStateOf<FloorReportReason?>(null) }
+    // 选中理由的标题：点「复制」那个回调里读不了 stringResource，先取好。
+    val pickedTitle = picked?.let { stringResource(it.titleRes) }
     BasicAlertDialog(
         onDismissRequest = onDismiss,
         // 整宽：面板里每一行都是"整宽一行都可点"的候选，平台默认宽度会让它缩成中间一条。
@@ -7838,7 +7899,7 @@ private fun FloorReportSheet(
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Button(
-                            onClick = { picked?.let { reason -> onSubmit(reason.title) } },
+                            onClick = { picked?.let { onSubmit(pickedTitle.orEmpty()) } },
                             // 没选理由就点不动：见这个函数上面的注释。
                             enabled = picked != null,
                         ) {
@@ -7869,7 +7930,7 @@ private fun ReportReasonRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .clickable(role = Role.RadioButton, onClickLabel = reason.title, onClick = onClick)
+            .clickable(role = Role.RadioButton, onClickLabel = stringResource(reason.titleRes), onClick = onClick)
             // 最小 48dp 放在 padding **之前**：这样那一行算上内边距正好 48（与菜单项、胶囊
             // 同一个触控档），写在 padding 之后会变成 48 + 12 = 60，四条理由就凭空高出 48dp。
             .heightIn(min = 48.dp)
@@ -7893,7 +7954,7 @@ private fun ReportReasonRow(
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = reason.title,
+                text = stringResource(reason.titleRes),
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
                 fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (picked) scheme.primary else scheme.onSurface,
@@ -7901,7 +7962,7 @@ private fun ReportReasonRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = reason.description,
+                text = stringResource(reason.descriptionRes),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 2,
@@ -8504,7 +8565,7 @@ private fun ReplyBar(
                 androidx.compose.material3.IconButton(onClick = { onToggleSave() }, modifier = Modifier.size(40.dp)) {
                     Icon(
                         if (saved) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
-                        if (saved) "取消收藏" else "收藏",
+                        stringResource(if (saved) Res.string.posts_unsave_a11y else Res.string.posts_save_a11y),
                         tint = if (saved) scheme.primary else scheme.onSurfaceVariant,
                     )
                 }

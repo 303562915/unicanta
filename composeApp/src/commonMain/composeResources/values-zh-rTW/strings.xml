@@ -2100,4 +2100,24 @@
     <string name="ct_hours_ago">%1$d小時前</string>
     <string name="ct_days_ago">%1$d天前</string>
     <string name="ct_months_ago">%1$d個月前</string>
+    <string name="posts_quote_head">> %1$s：%2$s</string>
+    <string name="posts_save_a11y">收藏</string>
+    <string name="posts_unsave_a11y">取消收藏</string>
+    <string name="pr_off_topic">離題</string>
+    <string name="pr_off_topic_desc">此帖與目前討論無關，應該移到其他話題</string>
+    <string name="pr_inappropriate">不當內容</string>
+    <string name="pr_inappropriate_desc">此帖包含不適當的內容</string>
+    <string name="pr_spam">垃圾訊息</string>
+    <string name="pr_spam_desc">此帖是廣告或垃圾訊息</string>
+    <string name="pr_other">其他問題</string>
+    <string name="pr_other_desc">需要管理人員關注的其他問題</string>
+    <string name="pcp_untitled">（無標題）</string>
+    <string name="pcp_anon">匿名</string>
+    <string name="pcp_counts">（%1$d 回覆 · %2$d 讚）</string>
+    <string name="pcp_report_header">【檢舉】</string>
+    <string name="pcp_post_label">帖子：</string>
+    <string name="pcp_floor_label">樓層：#</string>
+    <string name="pcp_time_label">時間：</string>
+    <string name="pcp_reason_label">理由：</string>
+    <string name="pcp_ids">（帖子編號 %1$d · 樓層編號 %2$d）</string>
 </resources>
