@@ -252,6 +252,34 @@ import io.github.samolego.canta.generated.resources.chat_hide_fail
 import io.github.samolego.canta.generated.resources.chat_recall_fail
 import io.github.samolego.canta.generated.resources.chat_resend
 import io.github.samolego.canta.generated.resources.chat_send_fail_hint
+import io.github.samolego.canta.generated.resources.chat_ai_thinking
+import io.github.samolego.canta.generated.resources.chat_hint_blocked_user
+import io.github.samolego.canta.generated.resources.chat_hint_forward_failed
+import io.github.samolego.canta.generated.resources.chat_hint_forwarded
+import io.github.samolego.canta.generated.resources.chat_hint_group_image_off
+import io.github.samolego.canta.generated.resources.chat_hint_image_failed
+import io.github.samolego.canta.generated.resources.chat_hint_image_loading
+import io.github.samolego.canta.generated.resources.chat_hint_image_preview_failed
+import io.github.samolego.canta.generated.resources.chat_hint_image_retry
+import io.github.samolego.canta.generated.resources.chat_hint_image_too_big
+import io.github.samolego.canta.generated.resources.chat_hint_original_failed
+import io.github.samolego.canta.generated.resources.chat_hint_original_hidden
+import io.github.samolego.canta.generated.resources.chat_hint_original_out_of_range
+import io.github.samolego.canta.generated.resources.chat_hint_photo_gone
+import io.github.samolego.canta.generated.resources.chat_hint_pin_failed
+import io.github.samolego.canta.generated.resources.chat_hint_pinned
+import io.github.samolego.canta.generated.resources.chat_hint_remove_failed
+import io.github.samolego.canta.generated.resources.chat_hint_removed_member
+import io.github.samolego.canta.generated.resources.chat_hint_saved
+import io.github.samolego.canta.generated.resources.chat_hint_translate_failed
+import io.github.samolego.canta.generated.resources.chat_hint_unavailable
+import io.github.samolego.canta.generated.resources.chat_hint_unpinned
+import io.github.samolego.canta.generated.resources.chat_hint_unsaved
+import io.github.samolego.canta.generated.resources.chat_locating
+import io.github.samolego.canta.generated.resources.chat_match_count
+import io.github.samolego.canta.generated.resources.chat_no_match
+import io.github.samolego.canta.generated.resources.chat_read
+import io.github.samolego.canta.generated.resources.chat_read_by
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -677,6 +705,35 @@ fun ChatScreen(
     /** 点了公告的「知道了」或者关掉过横幅：把这条公告的指纹记到本机（由上层落盘）。 */
     onNoticeSeen: (String) -> Unit = {},
 ) {
+    // 下面这些提示都在点击回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
+    val hintPinned = stringResource(Res.string.chat_hint_pinned)
+    val hintUnpinned = stringResource(Res.string.chat_hint_unpinned)
+    val hintPinFailed = stringResource(Res.string.chat_hint_pin_failed)
+    val hintImageFailed = stringResource(Res.string.chat_hint_image_failed)
+    val hintImageLoading = stringResource(Res.string.chat_hint_image_loading)
+    val hintImageRetry = stringResource(Res.string.chat_hint_image_retry)
+    val hintImageTooBig = stringResource(Res.string.chat_hint_image_too_big)
+    val hintImagePreviewFailed = stringResource(Res.string.chat_hint_image_preview_failed)
+    val hintPhotoGone = stringResource(Res.string.chat_hint_photo_gone)
+    val hintForwarded = stringResource(Res.string.chat_hint_forwarded)
+    val hintForwardFailed = stringResource(Res.string.chat_hint_forward_failed)
+    val hintTranslateFailed = stringResource(Res.string.chat_hint_translate_failed)
+    val hintOriginalFailed = stringResource(Res.string.chat_hint_original_failed)
+    val hintOriginalOutOfRange = stringResource(Res.string.chat_hint_original_out_of_range)
+    val hintOriginalHidden = stringResource(Res.string.chat_hint_original_hidden)
+    val hintSaved = stringResource(Res.string.chat_hint_saved)
+    val hintUnsaved = stringResource(Res.string.chat_hint_unsaved)
+    val hintGroupImageOff = stringResource(Res.string.chat_hint_group_image_off)
+    val hintUnavailable = stringResource(Res.string.chat_hint_unavailable)
+    val hintRemovedMember = stringResource(Res.string.chat_hint_removed_member)
+    val hintRemoveFailed = stringResource(Res.string.chat_hint_remove_failed)
+    val hintBlockedUser = stringResource(Res.string.chat_hint_blocked_user)
+    val readByText = stringResource(Res.string.chat_read_by)
+    val readText = stringResource(Res.string.chat_read)
+    val aiThinkingText = stringResource(Res.string.chat_ai_thinking)
+    val locatingText = stringResource(Res.string.chat_locating)
+    val noMatchText = stringResource(Res.string.chat_no_match)
+    val matchCountText = stringResource(Res.string.chat_match_count)
     val scope = rememberCoroutineScope()
     // 上一次看过的这一屏先画出来：从消息页点进来时不该再看一次「… → 等网络」。
     // 缓存是进程级的（见 [ChatMessageCache]），所以来回切页面不会重拉；网络回来的那一版再顶上去。
@@ -834,9 +891,9 @@ fun ChatScreen(
                 pinnedMessages = runCatching {
                     repository.pinnedMessages(owner, conversationId)
                 }.getOrDefault(pinnedMessages)
-                actionHint = if (target) "已置顶这条消息" else "已取消置顶"
+                actionHint = if (target) hintPinned else hintUnpinned
             } else {
-                actionHint = "没钉上，检查代理后再试"
+                actionHint = hintPinFailed
             }
         }
     }
@@ -1568,7 +1625,7 @@ fun ChatScreen(
                     } else {
                         pendingImageFailed = true
                         pendingFailed = pendingFailed + pending.message.id
-                        imageHint = "图片没发出去，点图片重试"
+                        imageHint = hintImageFailed
                     }
                 } finally {
                     sendingImage = false
@@ -1581,9 +1638,9 @@ fun ChatScreen(
         if (!setupGate.ready) {
             imageHint = setupGate.refusal
         } else if (!grouped && peerOwner.isBlank()) {
-            imageHint = "正在读取会话资料，请稍后再发图"
+            imageHint = hintImageLoading
         } else if (!sendingImage && pendingImage != null) {
-            imageHint = "请先点击聊天中发送失败的图片重试"
+            imageHint = hintImageRetry
         } else if (!sendingImage) {
             scope.launch {
                 sendingImage = true
@@ -1599,7 +1656,7 @@ fun ChatScreen(
                             picked
                         }
                         if (bytes == null || bytes.size > ImageBed.MAX_BYTES) {
-                            imageHint = "这张图超过 6MB，压不下来，换一张或先在相册里裁一下"
+                            imageHint = hintImageTooBig
                         } else {
                             // 预览只需要"看得清发的是哪张"：超过 ChatPreviewDirectBytes 就先
                             // 降采样一份再解，避免一张高清原图把位图撑到几十兆；上传仍用原字节。
@@ -1614,7 +1671,7 @@ fun ChatScreen(
                                 runCatching { previewBytes.decodeToImageBitmap() }.getOrNull()
                             }
                             if (preview == null) {
-                                imageHint = "图片预览失败，换一张再试"
+                                imageHint = hintImagePreviewFailed
                                 return@launch
                             }
                             val pending = PendingChatImage(
@@ -1658,7 +1715,7 @@ fun ChatScreen(
                     selectedRecentPhoto = null
                     selectAndSendImage {
                         readChatPhoto(id) ?: run {
-                            imageHint = "照片已不可用，请从相册重新选择"
+                            imageHint = hintPhotoGone
                             null
                         }
                     }
@@ -1777,9 +1834,9 @@ fun ChatScreen(
             scope.launch {
                 if (repository.forwardMessage(owner, message.id, target.id)) {
                     forwarding = null
-                    forwardHint = "已转发"
+                    forwardHint = hintForwarded
                 } else {
-                    forwardHint = "没转发成，检查代理后再试"
+                    forwardHint = hintForwardFailed
                 }
             }
         }
@@ -1869,7 +1926,7 @@ fun ChatScreen(
         val result = runCatching { repository.translate(message.body, target) }.getOrNull()
         translating = translating - message.id
         if (result.isNullOrBlank()) {
-            translateHint = "没翻成：这个免费接口可能到今天的额度了，过一会儿再试"
+            translateHint = hintTranslateFailed
         } else {
             translations = translations + (message.id to result)
         }
@@ -1966,7 +2023,7 @@ fun ChatScreen(
                     if (original != null) {
                         messages = mergeMessages(messages, listOf(original))
                     } else if (repository.lastError != null || repository.lastFailureWasNetwork) {
-                        actionHint = "原消息加载失败，请再试一次"
+                        actionHint = hintOriginalFailed
                         return@LaunchedEffect
                     }
                     break
@@ -1974,7 +2031,7 @@ fun ChatScreen(
                 val older = repository.messagesBefore(owner, conversationId, oldest, ChatPageSize)
                 if (older.none { it.id < oldest }) {
                     if (repository.lastError != null || repository.lastFailureWasNetwork) {
-                        actionHint = "原消息加载失败，请再试一次"
+                        actionHint = hintOriginalFailed
                         return@LaunchedEffect
                     }
                     reachedHistoryStart = true
@@ -1984,9 +2041,9 @@ fun ChatScreen(
             }
             if (messages.none { it.id == target }) {
                 actionHint = if (!reachedHistoryStart && (messages.minOfOrNull { it.id } ?: 0) > target) {
-                    "原消息不在已加载范围内，可向上翻阅后再试"
+                    hintOriginalOutOfRange
                 } else {
-                    "原消息暂不可见"
+                    hintOriginalHidden
                 }
                 return@LaunchedEffect
             }
@@ -2024,12 +2081,12 @@ fun ChatScreen(
     val receiptText = when {
         lastMine == null || presence == null || readBy <= 0 -> null
         officialGroup -> null
-        grouped -> "$readBy 人已读"
-        else -> "已读"
+        grouped -> readByText.replace("%1$d", readBy.toString())
+        else -> readText
     }
     // 顶栏那一行：「别人正在输入」优先；没人打字但自己刚叫了 AI，就写 AI 在思考。
     val typingLine = presence?.typingLine.orEmpty()
-        .ifEmpty { if (aiThinking) "群聊AI 正在思考…" else "" }
+        .ifEmpty { if (aiThinking) aiThinkingText else "" }
 
     Scaffold(
         topBar = {
@@ -2115,9 +2172,15 @@ fun ChatScreen(
                 )
             }
             loadError?.let { reason -> ChatErrorLine(reason) }
-            if (quoteJump != null) ChatErrorLine("正在定位原消息…")
+            if (quoteJump != null) ChatErrorLine(locatingText)
             if (chatSearchQuery.isNotBlank()) {
-                ChatErrorLine(if (ordered.isEmpty()) "已加载的消息里没有匹配项" else "${ordered.size} 条匹配消息")
+                ChatErrorLine(
+                            if (ordered.isEmpty()) {
+                                noMatchText
+                            } else {
+                                matchCountText.replace("%1$d", ordered.size.toString())
+                            },
+                        )
             }
             // 翻译失败那句只借一次机会：它和 loadError 同一个样式，两秒后自己收走。
             translateHint?.let { line -> ChatErrorLine(line) }
@@ -2340,7 +2403,7 @@ fun ChatScreen(
                                                 // 用 `?.` 而不是靠智能转换：这个回调是外面递进来的可空参数，
                                                 // lambda 里按非空用会踩到"捕获的可空值"。
                                                 onToggleSaved?.invoke(message, keep)
-                                                actionHint = if (keep) "已收藏这条消息" else "已取消收藏"
+                                                actionHint = if (keep) hintSaved else hintUnsaved
                                             }
                                         } else {
                                             null
@@ -2539,9 +2602,9 @@ fun ChatScreen(
                 ChatMorePanel(
                     onPickImage = {
                         if (imagesAllowed) selectAndSendImage(pickImage)
-                        else imageHint = "这个群关闭了发图片，等群主打开"
+                        else imageHint = hintGroupImageOff
                     },
-                    onUnavailable = { imageHint = "该功能暂未开放" },
+                    onUnavailable = { imageHint = hintUnavailable },
                     onShareDeletion = {
                         scope.launch {
                             if (requestShareDeletion()) showMore = false
@@ -2639,7 +2702,7 @@ fun ChatScreen(
                     text = forwardHint.orEmpty(),
                     fontSize = 10.sp,
                     lineHeight = 13.sp,
-                    color = if (forwardHint == "已转发") {
+                    color = if (forwardHint == hintForwarded) {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
                         MaterialTheme.colorScheme.error
@@ -2717,9 +2780,9 @@ fun ChatScreen(
                             moderatorTarget = null
                             scope.launch {
                                 actionHint = if (repository.kickMember(owner, conversationId, target)) {
-                                    "已把 $label 移出群聊"
+                                    hintRemovedMember.replace("%1$s", label)
                                 } else {
-                                    "没移出去：可能不是群主，或对方已经不在群里"
+                                    hintRemoveFailed
                                 }
                             }
                         }
@@ -2735,7 +2798,7 @@ fun ChatScreen(
                         .clickable {
                             moderatorTarget = null
                             onBlockMember(target)
-                            actionHint = "已拉黑 $label，他的私聊不会再出现"
+                            actionHint = hintBlockedUser.replace("%1$s", label)
                         }
                         .padding(vertical = 10.dp),
                 )
