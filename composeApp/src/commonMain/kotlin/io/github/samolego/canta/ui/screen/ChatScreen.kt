@@ -5595,7 +5595,6 @@ private fun chatAppend(current: List<ChatMessage>, incoming: ChatMessage): List<
     (listOf(incoming) + current).distinctBy { message -> message.id }.sortedBy { message -> message.id }
 
 /** 拉不到消息的两种原因分开说：没连上是网络的事，被拒绝是后端的事。 */
-@Composable
 private fun chatErrorOf(
     reason: String?,
     network: Boolean,
@@ -5605,7 +5604,6 @@ private fun chatErrorOf(
     network -> networkText
     !reason.isNullOrBlank() -> reasonFormat.replace("%1\$s", reason)
     else -> null
-}
 }
 
 /**
