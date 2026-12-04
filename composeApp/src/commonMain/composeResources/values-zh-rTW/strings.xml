@@ -990,4 +990,10 @@
     <string name="chat_conversation_fallback">會話</string>
     <string name="chat_mention_who">提醒誰看</string>
     <string name="chat_group_no_others">群組裡還沒有其他人</string>
+    <string name="chat_send_fail_hint">沒發出去，檢查代理後再試</string>
+    <string name="chat_resend">重送</string>
+    <string name="chat_recall_fail">沒收回成，檢查代理後再試</string>
+    <string name="chat_copied_message">已複製這則訊息</string>
+    <string name="chat_copied_link">已複製鏈結</string>
+    <string name="chat_hide_fail">沒刪成，檢查代理後再試</string>
 </resources>

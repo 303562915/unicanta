@@ -996,4 +996,10 @@
     <string name="chat_conversation_fallback">会话</string>
     <string name="chat_mention_who">提醒谁看</string>
     <string name="chat_group_no_others">群里还没有别人</string>
+    <string name="chat_send_fail_hint">没发出去，检查代理后再试</string>
+    <string name="chat_resend">重发</string>
+    <string name="chat_recall_fail">没撤回成，检查代理后再试</string>
+    <string name="chat_copied_message">已复制这条消息</string>
+    <string name="chat_copied_link">已复制链接</string>
+    <string name="chat_hide_fail">没删成，检查代理后再试</string>
 </resources>

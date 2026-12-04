@@ -202,7 +202,6 @@ import io.github.samolego.canta.generated.resources.msg_unpin
 import io.github.samolego.canta.generated.resources.chat_announcement_close
 import io.github.samolego.canta.generated.resources.chat_announcement_collapse
 import io.github.samolego.canta.generated.resources.chat_announcement_collapse_a11y
-import io.github.samolego.canta.generated.resources.chat_announcement_empty
 import io.github.samolego.canta.generated.resources.chat_announcement_expand
 import io.github.samolego.canta.generated.resources.chat_announcement_expand_a11y
 import io.github.samolego.canta.generated.resources.chat_announcement_full
@@ -224,11 +223,9 @@ import io.github.samolego.canta.generated.resources.chat_send_failed_retry
 import io.github.samolego.canta.generated.resources.chat_send_failed_tap
 import io.github.samolego.canta.generated.resources.chat_sending
 import io.github.samolego.canta.generated.resources.chat_view_image
-import io.github.samolego.canta.generated.resources.chat_announcement_collapse
 import io.github.samolego.canta.generated.resources.chat_block_self
 import io.github.samolego.canta.generated.resources.chat_card_unavailable
 import io.github.samolego.canta.generated.resources.chat_conversation_fallback
-import io.github.samolego.canta.generated.resources.chat_dm_fallback
 import io.github.samolego.canta.generated.resources.chat_features_collapse
 import io.github.samolego.canta.generated.resources.chat_features_expand
 import io.github.samolego.canta.generated.resources.chat_group_no_others
@@ -243,14 +240,18 @@ import io.github.samolego.canta.generated.resources.chat_open_group_info
 import io.github.samolego.canta.generated.resources.chat_owner_actions
 import io.github.samolego.canta.generated.resources.chat_personal_card
 import io.github.samolego.canta.generated.resources.chat_remove_from_group
-import io.github.samolego.canta.generated.resources.chat_scroll_latest
-import io.github.samolego.canta.generated.resources.chat_send
 import io.github.samolego.canta.generated.resources.chat_tab_announcement
 import io.github.samolego.canta.generated.resources.chat_tab_pinned
 import io.github.samolego.canta.generated.resources.chat_tab_saved
 import io.github.samolego.canta.generated.resources.chat_tab_settings
 import io.github.samolego.canta.generated.resources.chat_this_message
 import io.github.samolego.canta.generated.resources.chat_view_profile
+import io.github.samolego.canta.generated.resources.chat_copied_link
+import io.github.samolego.canta.generated.resources.chat_copied_message
+import io.github.samolego.canta.generated.resources.chat_hide_fail
+import io.github.samolego.canta.generated.resources.chat_recall_fail
+import io.github.samolego.canta.generated.resources.chat_resend
+import io.github.samolego.canta.generated.resources.chat_send_fail_hint
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -2577,14 +2578,14 @@ fun ChatScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "没发出去，检查代理后再试",
+                        text = stringResource(Res.string.chat_send_fail_hint),
                         fontSize = 10.sp,
                         lineHeight = 13.sp,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = "重发",
+                        text = stringResource(Res.string.chat_resend),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
@@ -2597,7 +2598,7 @@ fun ChatScreen(
             }
             if (recallFailed) {
                 Text(
-                    text = "没撤回成，检查代理后再试",
+                    text = stringResource(Res.string.chat_recall_fail),
                     fontSize = 10.sp,
                     lineHeight = 13.sp,
                     color = MaterialTheme.colorScheme.error,
@@ -2606,7 +2607,7 @@ fun ChatScreen(
             }
             if (copiedId != null) {
                 Text(
-                    text = "已复制这条消息",
+                    text = stringResource(Res.string.chat_copied_message),
                     fontSize = 10.sp,
                     lineHeight = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2615,7 +2616,7 @@ fun ChatScreen(
             }
             if (copiedLink) {
                 Text(
-                    text = "已复制链接",
+                    text = stringResource(Res.string.chat_copied_link),
                     fontSize = 10.sp,
                     lineHeight = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2624,7 +2625,7 @@ fun ChatScreen(
             }
             if (hideFailed) {
                 Text(
-                    text = "没删成，检查代理后再试",
+                    text = stringResource(Res.string.chat_hide_fail),
                     fontSize = 10.sp,
                     lineHeight = 13.sp,
                     color = MaterialTheme.colorScheme.error,
@@ -2739,7 +2740,7 @@ fun ChatScreen(
                         .padding(vertical = 10.dp),
                 )
                 Text(
-                    text = "取消",
+                    text = stringResource(Res.string.cancel),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,

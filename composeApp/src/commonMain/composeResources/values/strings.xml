@@ -1061,4 +1061,10 @@
     <string name="chat_conversation_fallback">Chat</string>
     <string name="chat_mention_who">Mention someone</string>
     <string name="chat_group_no_others">Nobody else in this group yet</string>
+    <string name="chat_send_fail_hint">Didn't send — check the proxy and retry</string>
+    <string name="chat_resend">Resend</string>
+    <string name="chat_recall_fail">Couldn't recall — check the proxy and retry</string>
+    <string name="chat_copied_message">Message copied</string>
+    <string name="chat_copied_link">Link copied</string>
+    <string name="chat_hide_fail">Couldn't delete — check the proxy and retry</string>
 </resources>
