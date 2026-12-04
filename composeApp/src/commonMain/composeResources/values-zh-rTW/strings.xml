@@ -842,4 +842,25 @@
     <string name="msg_notifications_blocked">目前無法接收朋友訊息提醒</string>
     <string name="msg_open_notifications">開啟提醒 ›</string>
     <string name="msg_no_friends">還沒有好友</string>
+    <string name="posts_sort_latest">最新</string>
+    <string name="posts_sort_hot">熱門</string>
+    <string name="posts_sort_saved">收藏</string>
+    <string name="posts_sort_mine">我的</string>
+    <string name="posts_categories">瀏覽分類</string>
+    <string name="posts_search">搜尋貼文</string>
+    <string name="posts_new">建立貼文</string>
+    <string name="posts_drafts">我的草稿</string>
+    <string name="posts_drafts_count">我的草稿 (%1$d)</string>
+    <string name="posts_fab_open">發文</string>
+    <string name="posts_fab_close">收起</string>
+    <string name="posts_search_in_thread">貼文內搜尋</string>
+    <string name="posts_edit">編輯貼文</string>
+    <string name="posts_search_hint">搜尋貼文…</string>
+    <string name="posts_clear_search">清除搜尋</string>
+    <string name="posts_empty_mine">還沒辨識出身份，「我的」這一欄要等身份就緒。</string>
+    <string name="posts_empty_saved_pending">收藏裡有 %1$d 則，只是都還沒載入清單：往下滑，或點「載入更多」。</string>
+    <string name="posts_empty_saved">收藏是空的：在貼文詳情裡點「收藏」，它就會收到這一欄。</string>
+    <string name="posts_empty_filtered">這個分類下沒有貼文，換個分類或點「最新」看看。</string>
+    <string name="posts_empty_first">還沒有人發文。第一篇可以是你在用的某個方案、某台機器，或一句吐槽。</string>
+    <string name="posts_empty_offline">社群後端沒連上：這一欄現在只是一張空頁，連上後沒有貼文才是真的沒人發。</string>
 </resources>

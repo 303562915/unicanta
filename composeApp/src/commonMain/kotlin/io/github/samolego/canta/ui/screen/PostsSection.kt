@@ -265,6 +265,28 @@ import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.ShareCode
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.util.rememberLikeSound
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.posts_sort_latest
+import io.github.samolego.canta.generated.resources.posts_sort_hot
+import io.github.samolego.canta.generated.resources.posts_sort_saved
+import io.github.samolego.canta.generated.resources.posts_sort_mine
+import io.github.samolego.canta.generated.resources.posts_categories
+import io.github.samolego.canta.generated.resources.posts_search
+import io.github.samolego.canta.generated.resources.posts_new
+import io.github.samolego.canta.generated.resources.posts_drafts
+import io.github.samolego.canta.generated.resources.posts_drafts_count
+import io.github.samolego.canta.generated.resources.posts_fab_open
+import io.github.samolego.canta.generated.resources.posts_fab_close
+import io.github.samolego.canta.generated.resources.posts_search_in_thread
+import io.github.samolego.canta.generated.resources.posts_edit
+import io.github.samolego.canta.generated.resources.posts_search_hint
+import io.github.samolego.canta.generated.resources.posts_clear_search
+import io.github.samolego.canta.generated.resources.posts_empty_mine
+import io.github.samolego.canta.generated.resources.posts_empty_saved_pending
+import io.github.samolego.canta.generated.resources.posts_empty_saved
+import io.github.samolego.canta.generated.resources.posts_empty_filtered
+import io.github.samolego.canta.generated.resources.posts_empty_first
+import io.github.samolego.canta.generated.resources.posts_empty_offline
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -275,6 +297,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
+import org.jetbrains.compose.resources.stringResource
 
 /** 一页拉多少条。后端把 `p_limit` 夹在 1..50，这里取一屏够看的数。 */
 private const val POSTS_PAGE = 20
@@ -808,12 +831,23 @@ private fun postsPageColor(): Color {
 }
 
 /** 列表上方的四个口径：最新（后端原序）、热门（赞与回复算出来的热度）、收藏、我的。 */
-private enum class PostBoard(val label: String) {
-    Latest("最新"),
-    Hot("热门"),
-    Saved("收藏"),
-    Mine("我的"),
+private enum class PostBoard {
+    Latest,
+    Hot,
+    Saved,
+    Mine,
 }
+
+/** 四个口径的名字走资源：写死在枚举里，英文/繁中用户看到的还是那四个汉字。 */
+@Composable
+private fun PostBoard.label(): String = stringResource(
+    when (this) {
+        PostBoard.Latest -> Res.string.posts_sort_latest
+        PostBoard.Hot -> Res.string.posts_sort_hot
+        PostBoard.Saved -> Res.string.posts_sort_saved
+        PostBoard.Mine -> Res.string.posts_sort_mine
+    }
+)
 
 /**
  * 「社区帖子」这一页：列表 → 帖子详情 → 编辑器，三种形态在同一个 composable 里切。
@@ -899,7 +933,7 @@ private fun PostsToolbar(
         // 图标必须是**三条等长横线**：`appsList` 那种"左三块右三线"的格子看着像应用列表。
         TopBarIconButton(
             icon = Icons.Rounded.Menu,
-            label = "浏览分类",
+            label = stringResource(Res.string.posts_categories),
             active = category.isNotBlank() || tag.isNotBlank(),
             onClick = onOpenCategories,
         )
@@ -916,7 +950,7 @@ private fun PostsToolbar(
         ) {
             Text(
                 text = buildString {
-                    append(board.label)
+                    append(board.label())
                     if (newCount > 0) append(" ($newCount)")
                     // 当前按哪个分类/标签筛，写在这里：抽屉关了以后，列表为什么短了要有交代。
                     if (tag.isNotBlank()) {
@@ -973,7 +1007,7 @@ private fun PostsToolbar(
         if (onSearch != null) {
             TopBarIconButton(
                 icon = Icons.Rounded.Search,
-                label = "搜索话题",
+                label = stringResource(Res.string.posts_search),
                 onClick = onSearch,
             )
         }
@@ -1076,13 +1110,17 @@ private fun PostsFab(
             FabAction(
                 visible = open,
                 icon = Icons.Rounded.Edit,
-                label = "创建话题",
+                label = stringResource(Res.string.posts_new),
                 onClick = onNewPost,
             )
             FabAction(
                 visible = open,
                 icon = Icons.Rounded.Drafts,
-                label = if (draftCount > 0) "我的草稿 ($draftCount)" else "我的草稿",
+                label = if (draftCount > 0) {
+                    stringResource(Res.string.posts_drafts_count, draftCount)
+                } else {
+                    stringResource(Res.string.posts_drafts)
+                },
                 onClick = onDrafts,
             )
         }
@@ -1091,7 +1129,9 @@ private fun PostsFab(
                 .size(56.dp)
                 .clip(corner)
                 .background(fill)
-                .clickable(role = Role.Button, onClickLabel = if (open) "收起" else "发帖", onClick = onToggle),
+                .clickable(role = Role.Button, onClickLabel = stringResource(
+                    if (open) Res.string.posts_fab_close else Res.string.posts_fab_open,
+                ), onClick = onToggle),
             contentAlignment = Alignment.Center,
         ) {
             // ＋ / × 走自绘：这颗 FAB 两态要同一个族，而 Material 的 Add/Close 笔画粗细
@@ -2263,7 +2303,7 @@ internal fun PostsScreen(
                                     .clip(RoundedCornerShape(50))
                                     .clickable(
                                         role = Role.Button,
-                                        onClickLabel = "帖内搜索",
+                                        onClickLabel = stringResource(Res.string.posts_search_in_thread),
                                         onClick = { searchOpen = true },
                                     ),
                                 contentAlignment = Alignment.Center,
@@ -2299,7 +2339,9 @@ internal fun PostsScreen(
                 composing -> ScreenTopBar(
                     // 改帖时标题写「编辑话题」，新建写「创建话题」：同一个编辑器两种语义，
                     // 顶栏是唯一能一眼看出"我是在改还是在新写"的地方。
-                    title = if (editingPostId > 0L) "编辑话题" else "创建话题",
+                    title = stringResource(
+                        if (editingPostId > 0L) Res.string.posts_edit else Res.string.posts_new,
+                    ),
                     onNavigateBack = cancelEditor,
                     actions = {
                         // 顺序照 fluxdo 的 `ComposerPageGrid`（`composer_page_chrome.dart:27-47`）：
@@ -2360,7 +2402,7 @@ internal fun PostsScreen(
                         ) {
                             PostBoard.entries.forEach { entry ->
                                 DropdownMenuItem(
-                                    text = { Text(entry.label) },
+                                    text = { Text(entry.label()) },
                                     onClick = {
                                         board = entry
                                         filterMenuOpen = false
@@ -2394,7 +2436,7 @@ internal fun PostsScreen(
                                 }
                             }
                         } else {
-                            TopBarIconButton(icon = Icons.Rounded.Search, label = "搜索话题", onClick = {
+                            TopBarIconButton(icon = Icons.Rounded.Search, label = stringResource(Res.string.posts_search), onClick = {
                                 headerOffset = 0f
                                 requestSearchFocus = true
                             })
@@ -2746,7 +2788,7 @@ private fun SearchCapsule(
                 ) {
                     if (value.isEmpty()) {
                         Text(
-                            text = "搜索话题…",
+                            text = stringResource(Res.string.posts_search_hint),
                             fontSize = 14.sp,
                             color = scheme.onSurfaceVariant,
                             maxLines = 1,
@@ -2761,7 +2803,7 @@ private fun SearchCapsule(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .clickable(role = Role.Button, onClickLabel = "清空搜索", onClick = { onValueChange("") }),
+                            .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.posts_clear_search), onClick = { onValueChange("") }),
                         contentAlignment = Alignment.Center,
                     ) {
                         // `clearField` 的外圈是 `GlyphCircle`（默认 `GlyphRole.Body`，`fill = 0f` 画不出来），
@@ -2924,13 +2966,13 @@ private fun PostListPane(
                     item(key = "posts-filtered-empty") {
                         PostNote(
                             text = if (board == PostBoard.Mine && authorId.isBlank()) {
-                                "还没认出身份，「我的」这一栏要等身份就绪。"
+                                stringResource(Res.string.posts_empty_mine)
                             } else if (board == PostBoard.Saved && savedTotal > 0) {
-                                "收藏里有 $savedTotal 条，只是都还没拉到列表里：往下翻，或者点「加载更多」。"
+                                stringResource(Res.string.posts_empty_saved_pending, savedTotal)
                             } else if (board == PostBoard.Saved) {
-                                "收藏是空的：在帖子详情里点「收藏」，它就会收到这一栏。"
+                                stringResource(Res.string.posts_empty_saved)
                             } else {
-                                "这个口径下没有帖子，换个分类或者点「最新」看看。"
+                                stringResource(Res.string.posts_empty_filtered)
                             },
                         )
                     }
@@ -2940,9 +2982,9 @@ private fun PostListPane(
                     item(key = "posts-empty") {
                         PostNote(
                             text = if (hasBackend) {
-                                "还没有人发帖。第一帖可以是你在用的某个方案、某台机器，或者一句吐槽。"
+                                stringResource(Res.string.posts_empty_first)
                             } else {
-                                "社区后端没连上：这一栏现在只是一张空页，连上没有帖子的时候才是真的没人发。"
+                                stringResource(Res.string.posts_empty_offline)
                             },
                         )
                     }

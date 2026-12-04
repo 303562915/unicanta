@@ -848,4 +848,25 @@
     <string name="msg_notifications_blocked">当前无法接收朋友的消息提醒</string>
     <string name="msg_open_notifications">打开提醒 ›</string>
     <string name="msg_no_friends">还没有好友</string>
+    <string name="posts_sort_latest">最新</string>
+    <string name="posts_sort_hot">热门</string>
+    <string name="posts_sort_saved">收藏</string>
+    <string name="posts_sort_mine">我的</string>
+    <string name="posts_categories">浏览分类</string>
+    <string name="posts_search">搜索话题</string>
+    <string name="posts_new">创建话题</string>
+    <string name="posts_drafts">我的草稿</string>
+    <string name="posts_drafts_count">我的草稿 (%1$d)</string>
+    <string name="posts_fab_open">发帖</string>
+    <string name="posts_fab_close">收起</string>
+    <string name="posts_search_in_thread">帖内搜索</string>
+    <string name="posts_edit">编辑话题</string>
+    <string name="posts_search_hint">搜索话题…</string>
+    <string name="posts_clear_search">清空搜索</string>
+    <string name="posts_empty_mine">还没认出身份，「我的」这一栏要等身份就绪。</string>
+    <string name="posts_empty_saved_pending">收藏里有 %1$d 条，只是都还没拉到列表里：往下翻，或者点「加载更多」。</string>
+    <string name="posts_empty_saved">收藏是空的：在帖子详情里点「收藏」，它就会收到这一栏。</string>
+    <string name="posts_empty_filtered">这个口径下没有帖子，换个分类或者点「最新」看看。</string>
+    <string name="posts_empty_first">还没有人发帖。第一帖可以是你在用的某个方案、某台机器，或者一句吐槽。</string>
+    <string name="posts_empty_offline">社区后端没连上：这一栏现在只是一张空页，连上没有帖子的时候才是真的没人发。</string>
 </resources>

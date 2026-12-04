@@ -913,4 +913,25 @@
     <string name="msg_notifications_blocked">Can’t receive friend message alerts right now</string>
     <string name="msg_open_notifications">Open alerts ›</string>
     <string name="msg_no_friends">No friends yet</string>
+    <string name="posts_sort_latest">Latest</string>
+    <string name="posts_sort_hot">Hot</string>
+    <string name="posts_sort_saved">Saved</string>
+    <string name="posts_sort_mine">Mine</string>
+    <string name="posts_categories">Categories</string>
+    <string name="posts_search">Search posts</string>
+    <string name="posts_new">New post</string>
+    <string name="posts_drafts">My drafts</string>
+    <string name="posts_drafts_count">My drafts (%1$d)</string>
+    <string name="posts_fab_open">New post</string>
+    <string name="posts_fab_close">Close</string>
+    <string name="posts_search_in_thread">Search in post</string>
+    <string name="posts_edit">Edit post</string>
+    <string name="posts_search_hint">Search posts…</string>
+    <string name="posts_clear_search">Clear search</string>
+    <string name="posts_empty_mine">No identity yet: the Mine feed waits for one.</string>
+    <string name="posts_empty_saved_pending">%1$d saved, not loaded yet: scroll down or load more.</string>
+    <string name="posts_empty_saved">Nothing saved yet: tap Save on a post and it lands here.</string>
+    <string name="posts_empty_filtered">Nothing under this filter: pick another category or Latest.</string>
+    <string name="posts_empty_first">Nobody has posted yet. Your first post can be a plan you use, a device, or a thought.</string>
+    <string name="posts_empty_offline">Community backend is unreachable: this feed is blank until it comes back.</string>
 </resources>
