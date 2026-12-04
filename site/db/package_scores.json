@@ -27567,7 +27567,7 @@
     "pkg": "com.android.updater",
     "small_batch": true,
     "uninstalls": 99,
-    "updated_at": "2026-12-04T13:23:43.544025+00:00",
+    "updated_at": "2026-12-04T13:41:08.735873+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -31807,7 +31807,7 @@
     "pkg": "com.android.updater",
     "small_batch": true,
     "uninstalls": 7,
-    "updated_at": "2026-12-04T13:23:43.544025+00:00",
+    "updated_at": "2026-12-04T13:41:08.735873+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -65950,6 +65950,13 @@
     "uninstalls": 0,
     "updated_at": "2026-12-02T11:29:27.853807+00:00",
     "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "vendor.qti.data.txpwradmin",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-04T13:41:12.284283+00:00",
+    "verdict": "INSUFFICIENT"
    }
   ]
  },
@@ -68435,6 +68442,13 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-11-27T15:03:57.583656+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "vendor.qti.data.txpwradmin",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-04T13:41:12.284283+00:00",
     "verdict": "INSUFFICIENT"
    }
   ]
