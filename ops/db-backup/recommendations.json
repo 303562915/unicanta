@@ -727,7 +727,7 @@
   "category": "vpn",
   "created_at": "2026-12-04T07:13:31.677985+00:00",
   "disagree": 0,
-  "icon": "",
+  "icon": "https://303562915.github.io/unicanta/icons/v3ray.png",
   "id": 53,
   "license": "GPL-3.0",
   "name": "V3",

@@ -13941,7 +13941,7 @@
     "pkg": "com.android.bbklog",
     "small_batch": false,
     "uninstalls": 38,
-    "updated_at": "2026-12-03T17:37:36.788299+00:00",
+    "updated_at": "2026-12-04T15:24:15.341929+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -13983,7 +13983,7 @@
     "pkg": "com.android.browser",
     "small_batch": true,
     "uninstalls": 38,
-    "updated_at": "2026-12-04T14:45:37.259359+00:00",
+    "updated_at": "2026-12-04T15:24:15.341929+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -14102,7 +14102,7 @@
     "pkg": "com.android.dynsystem",
     "small_batch": false,
     "uninstalls": 21,
-    "updated_at": "2026-12-04T03:25:58.484184+00:00",
+    "updated_at": "2026-12-04T15:24:15.341929+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -15474,7 +15474,7 @@
     "pkg": "com.qualcomm.location",
     "small_batch": false,
     "uninstalls": 12,
-    "updated_at": "2026-12-03T17:43:29.338632+00:00",
+    "updated_at": "2026-12-04T15:24:15.341929+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -15551,7 +15551,7 @@
     "pkg": "com.qualcomm.qti.qms.service.connectionsecurity",
     "small_batch": true,
     "uninstalls": 11,
-    "updated_at": "2026-12-04T01:01:13.225947+00:00",
+    "updated_at": "2026-12-04T15:24:15.341929+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -16482,7 +16482,7 @@
     "pkg": "com.vivo.networkimprove",
     "small_batch": true,
     "uninstalls": 37,
-    "updated_at": "2026-12-04T14:45:37.259359+00:00",
+    "updated_at": "2026-12-04T15:24:15.341929+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -16874,7 +16874,7 @@
     "pkg": "com.vivo.vhomeguide",
     "small_batch": true,
     "uninstalls": 29,
-    "updated_at": "2026-12-04T14:45:37.259359+00:00",
+    "updated_at": "2026-12-04T15:24:15.341929+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25608,7 +25608,7 @@
     "pkg": "com.android.bbklog",
     "small_batch": true,
     "uninstalls": 8,
-    "updated_at": "2026-12-03T17:37:36.788299+00:00",
+    "updated_at": "2026-12-04T15:24:15.341929+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25622,7 +25622,7 @@
     "pkg": "com.android.browser",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-03T17:34:09.997733+00:00",
+    "updated_at": "2026-12-04T15:24:15.341929+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -25643,7 +25643,7 @@
     "pkg": "com.android.dynsystem",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-03T17:39:04.742973+00:00",
+    "updated_at": "2026-12-04T15:24:15.341929+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -25979,7 +25979,7 @@
     "pkg": "com.qualcomm.location",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-03T17:43:29.338632+00:00",
+    "updated_at": "2026-12-04T15:24:15.341929+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -25993,7 +25993,7 @@
     "pkg": "com.qualcomm.qti.qms.service.connectionsecurity",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-03T17:45:16.775465+00:00",
+    "updated_at": "2026-12-04T15:24:15.341929+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -26392,7 +26392,7 @@
     "pkg": "com.vivo.networkimprove",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-03T17:38:10.598071+00:00",
+    "updated_at": "2026-12-04T15:24:15.341929+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26539,7 +26539,7 @@
     "pkg": "com.vivo.vhomeguide",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-03T17:40:38.355264+00:00",
+    "updated_at": "2026-12-04T15:24:15.341929+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -28868,8 +28868,8 @@
    {
     "pkg": "com.miui.uireporter",
     "small_batch": false,
-    "uninstalls": 189,
-    "updated_at": "2026-12-04T09:19:03.104559+00:00",
+    "uninstalls": 190,
+    "updated_at": "2026-12-04T15:23:50.855+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37229,8 +37229,8 @@
    {
     "pkg": "com.miui.uireporter",
     "small_batch": false,
-    "uninstalls": 118,
-    "updated_at": "2026-12-04T09:19:03.104559+00:00",
+    "uninstalls": 119,
+    "updated_at": "2026-12-04T15:23:50.855+00:00",
     "verdict": "BREAKS"
    },
    {
