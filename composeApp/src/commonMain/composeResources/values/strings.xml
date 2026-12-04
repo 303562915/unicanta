@@ -1113,4 +1113,19 @@
     <string name="chat_preview_message">[Message]</string>
     <string name="chat_error_network">Couldn't reach the backend — check the proxy or network and retry.</string>
     <string name="chat_error_backend">Backend returned no messages: %1$s</string>
+    <string name="msg_preview_image">[Image]</string>
+    <string name="msg_preview_plan">[Plan]</string>
+    <string name="msg_preview_app">[App]</string>
+    <string name="msg_preview_recommend">[Picks]</string>
+    <string name="msg_preview_deletion">[Record]</string>
+    <string name="msg_preview_card">[Card]</string>
+    <string name="msg_search_network_fail">Couldn't reach the backend — this is the last result</string>
+    <string name="msg_search_rejected">Backend refused: %1$s</string>
+    <string name="msg_search_no_new">Nothing new this time</string>
+    <string name="msg_inbox_empty">No new interactions</string>
+    <string name="msg_inbox_replies">%1$d replies</string>
+    <string name="msg_inbox_plan_comments">%1$d comments</string>
+    <string name="msg_inbox_plan_hearts">%1$d agreed with your plan</string>
+    <string name="msg_inbox_comment_hearts">%1$d likes on your comments</string>
+    <string name="msg_followed_person">Follows</string>
 </resources>

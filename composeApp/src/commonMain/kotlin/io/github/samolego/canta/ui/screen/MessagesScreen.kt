@@ -164,6 +164,21 @@ import io.github.samolego.canta.generated.resources.msg_block
 import io.github.samolego.canta.generated.resources.msg_unblock
 import io.github.samolego.canta.generated.resources.msg_backend_no_messages
 import io.github.samolego.canta.generated.resources.msg_search_no_update
+import io.github.samolego.canta.generated.resources.msg_followed_person
+import io.github.samolego.canta.generated.resources.msg_inbox_comment_hearts
+import io.github.samolego.canta.generated.resources.msg_inbox_empty
+import io.github.samolego.canta.generated.resources.msg_inbox_plan_comments
+import io.github.samolego.canta.generated.resources.msg_inbox_plan_hearts
+import io.github.samolego.canta.generated.resources.msg_inbox_replies
+import io.github.samolego.canta.generated.resources.msg_preview_app
+import io.github.samolego.canta.generated.resources.msg_preview_card
+import io.github.samolego.canta.generated.resources.msg_preview_deletion
+import io.github.samolego.canta.generated.resources.msg_preview_image
+import io.github.samolego.canta.generated.resources.msg_preview_plan
+import io.github.samolego.canta.generated.resources.msg_preview_recommend
+import io.github.samolego.canta.generated.resources.msg_search_network_fail
+import io.github.samolego.canta.generated.resources.msg_search_no_new
+import io.github.samolego.canta.generated.resources.msg_search_rejected
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -228,6 +243,7 @@ private suspend fun warmImages(repository: SocialRepository, messages: List<Chat
     }
 }
 
+@Composable
 private fun messagePreview(body: String, kind: String = "text"): String {
     // 分享卡片/名片在库里是 JSON，直接摆出来就是一段大括号。会话列表只给一句人话。
     previewOfCard(body, kind)?.let { return it }
@@ -236,9 +252,14 @@ private fun messagePreview(body: String, kind: String = "text"): String {
         text.contains("/file/") && !text.contains(' ')
     val bucketImage = !text.contains(' ') && text.endsWith(".jpg", true) &&
         (text.contains('/') || text.contains("chat-images"))
-    return if (kind == "image" || directImage || bucketImage) "[图片]" else body
+    return if (kind == "image" || directImage || bucketImage) {
+        stringResource(Res.string.msg_preview_image)
+    } else {
+        body
+    }
 }
 
+@Composable
 private fun previewOfCard(body: String, kind: String): String? {
     if (kind == "share" || kind == "card" || body.trimStart().startsWith("{")) {
         val obj = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
@@ -246,11 +267,11 @@ private fun previewOfCard(body: String, kind: String): String? {
             fun text(key: String) = runCatching { obj[key]?.jsonPrimitive?.contentOrNull }.getOrNull().orEmpty()
             val title = text("n")
             return when {
-                text("k") == "plan" -> "[方案]" + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
-                text("k") == "app" -> "[应用]" + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
-                text("k") == "recommend" -> "[推荐]" + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
-                text("k") == "deletion" -> "[卸载记录]" + text("d").takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
-                text("o").isNotBlank() -> "[名片]" + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+                text("k") == "plan" -> stringResource(Res.string.msg_preview_plan) + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+                text("k") == "app" -> stringResource(Res.string.msg_preview_app) + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+                text("k") == "recommend" -> stringResource(Res.string.msg_preview_recommend) + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+                text("k") == "deletion" -> stringResource(Res.string.msg_preview_deletion) + text("d").takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+                text("o").isNotBlank() -> stringResource(Res.string.msg_preview_card) + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
                 else -> null
             }
         }
@@ -396,6 +417,11 @@ fun MessagesScreen(
     onMessage: (String) -> Unit = {},
 ) {
     // 这一页的提示语与菜单名先在这里取好：点击回调不是 composable，读不了 stringResource。
+    // 搜索失败的三句话：LaunchedEffect 里用，那里不是 composable。
+    val searchNetworkFail = stringResource(Res.string.msg_search_network_fail)
+    val searchRejectedFmt = stringResource(Res.string.msg_search_rejected)
+    val searchNoNew = stringResource(Res.string.msg_search_no_new)
+    val inboxLabel = stringResource(Res.string.msg_interactions)
     val txtFail = stringResource(Res.string.msg_fail_hint)
     val txtHiddenLocalOnly = stringResource(Res.string.msg_hidden_local_only)
     val txtDeletedLocalOnly = stringResource(Res.string.msg_deleted_local_only)
@@ -978,7 +1004,13 @@ fun MessagesScreen(
         // 分不出来就会因为断一次网把结果区清空，人得再把关键词打一遍。
         val failed = repository.lastError != null || repository.lastFailureWasNetwork
         if (failed) {
-            searchError = searchFailureLine(repository.lastError, repository.lastFailureWasNetwork)
+            searchError = searchFailureLine(
+                repository.lastError,
+                repository.lastFailureWasNetwork,
+                searchNetworkFail,
+                searchRejectedFmt,
+                searchNoNew,
+            )
             return@LaunchedEffect
         }
         messageHits = fresh
@@ -1031,14 +1063,14 @@ fun MessagesScreen(
             // 互动消息那一行或者某个官方群被本人删掉后，恢复入口都在左上角那个图标的长按菜单里：
             // 删是「长按列表行」做的，恢复要有一个看得见的地方。名单顺序就是菜单里的顺序。
             restorableRows = buildList {
-                if (!showInboxEntry) add(inboxRestoreLabel)
+                if (!showInboxEntry) add(inboxLabel)
                 OfficialGroups.entries.forEach { entry ->
                     if (officialRowKey(entry.title) in hiddenRows) add(entry.title)
                 }
             },
             onRestoreRow = { label ->
                 onHideRow(
-                    if (label == inboxRestoreLabel) inboxRowKey else officialRowKey(label),
+                    if (label == inboxLabel) inboxRowKey else officialRowKey(label),
                     false,
                 )
                 onMessage(txtRestored)
@@ -1705,8 +1737,7 @@ private const val inboxRowKey: String = "entry:inbox"
 private const val inboxPinKey: String = "entry:inbox:pin"
 private const val inboxMuteKey: String = "entry:inbox:mute"
 
-/** 互动消息那一行在恢复菜单里叫什么；恢复时靠它和群名区分开。 */
-private const val inboxRestoreLabel: String = "互动消息"
+/** 互动消息那一行在恢复菜单里叫什么；恢复时靠它和群名区分开（见页面里的 inboxLabel）。 */
 
 /**
  * 这一行是不是拉黑过的那个人的私聊。
@@ -1884,10 +1915,16 @@ private object SearchCacheKeys {
  * 与这一页其它失败提示同一套判断：`lastError` 是后端拒绝的理由，`lastFailureWasNetwork` 是请求
  * 根本没出去。两个都空说明失败得没头没脑，也得给一句实话，不能把上一次的结果冒充成这一次的。
  */
-private fun searchFailureLine(error: String?, network: Boolean): String = when {
-    network -> "连不上后端，这是上一次的结果"
-    error != null -> "后端拒绝：$error"
-    else -> "这次没拿到新结果"
+private fun searchFailureLine(
+    error: String?,
+    network: Boolean,
+    networkText: String,
+    rejectedFormat: String,
+    noNewText: String,
+): String = when {
+    network -> networkText
+    error != null -> rejectedFormat.replace("%1$s", error)
+    else -> noNewText
 }
 
 /**
@@ -1912,6 +1949,7 @@ private data class SearchHit(
  *
  * 群聊也在会话里，所以搜群名同样命中；已经聊过的人不会在人那一半再出现一次。
  */
+@Composable
 private fun searchHitsOf(
     conversations: List<Conversation>,
     followers: List<SocialPerson>,
@@ -1932,7 +1970,9 @@ private fun searchHitsOf(
             hits += SearchHit(
                 key = key,
                 label = conversation.label,
-                subtitle = messagePreview(conversation.lastBody).ifBlank { "还没有消息" },
+                subtitle = messagePreview(conversation.lastBody).ifBlank {
+                    stringResource(Res.string.msg_no_messages)
+                },
                 conversation = conversation,
             )
         }
@@ -1947,7 +1987,7 @@ private fun searchHitsOf(
             hits += SearchHit(
                 key = key,
                 label = person.label,
-                subtitle = if (person.id.isNotEmpty()) "#" + person.id else "关注的人",
+                subtitle = if (person.id.isNotEmpty()) "#" + person.id else stringResource(Res.string.msg_followed_person),
                 personId = person.id,
             )
         }
@@ -2458,7 +2498,9 @@ private fun ConversationRow(
                         Spacer(Modifier.width(4.dp))
                     }
                     Text(
-                        text = messagePreview(conversation.lastBody).ifBlank { "还没有消息" },
+                        text = messagePreview(conversation.lastBody).ifBlank {
+                    stringResource(Res.string.msg_no_messages)
+                },
                         style = FlText.caption2,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
@@ -2640,14 +2682,15 @@ private fun clockOf(stamp: String): String = BeijingTime.listStamp(stamp)
  * 本来是每分钟都在轮询的一页（见类注释里那串请求量），为一个副标题多一次请求不划算——点进去就是
  * 那张带人名的列表。
  */
+@Composable
 private fun inboxLine(summary: InboxSummary): String {
-    if (summary.total <= 0) return "还没有新的互动"
+    if (summary.total <= 0) return stringResource(Res.string.msg_inbox_empty)
     val parts = buildList {
-        if (summary.replies > 0) add("${summary.replies} 条回复")
-        if (summary.planComments > 0) add("${summary.planComments} 条评论")
-        if (summary.planHearts > 0) add("${summary.planHearts} 人认同了你的方案")
-        if (summary.commentHearts > 0) add("你的评论获赞 ${summary.commentHearts}")
+        if (summary.replies > 0) add(stringResource(Res.string.msg_inbox_replies, summary.replies))
+        if (summary.planComments > 0) add(stringResource(Res.string.msg_inbox_plan_comments, summary.planComments))
+        if (summary.planHearts > 0) add(stringResource(Res.string.msg_inbox_plan_hearts, summary.planHearts))
+        if (summary.commentHearts > 0) add(stringResource(Res.string.msg_inbox_comment_hearts, summary.commentHearts))
     }
-    return parts.joinToString(" · ").ifBlank { "还没有新的互动" }
+    return parts.joinToString(" · ").ifBlank { stringResource(Res.string.msg_inbox_empty) }
 }
 

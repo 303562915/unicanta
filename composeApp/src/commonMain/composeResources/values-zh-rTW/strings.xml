@@ -1042,4 +1042,19 @@
     <string name="chat_preview_message">[訊息]</string>
     <string name="chat_error_network">沒連上後端，檢查代理或網路後再試。</string>
     <string name="chat_error_backend">後端沒有回傳訊息：%1$s</string>
+    <string name="msg_preview_image">[圖片]</string>
+    <string name="msg_preview_plan">[方案]</string>
+    <string name="msg_preview_app">[應用]</string>
+    <string name="msg_preview_recommend">[推薦]</string>
+    <string name="msg_preview_deletion">[解除安裝紀錄]</string>
+    <string name="msg_preview_card">[名片]</string>
+    <string name="msg_search_network_fail">連不上後端，這是上一次的結果</string>
+    <string name="msg_search_rejected">後端拒絕：%1$s</string>
+    <string name="msg_search_no_new">這次沒拿到新結果</string>
+    <string name="msg_inbox_empty">還沒有新的互動</string>
+    <string name="msg_inbox_replies">%1$d 則回覆</string>
+    <string name="msg_inbox_plan_comments">%1$d 則評論</string>
+    <string name="msg_inbox_plan_hearts">%1$d 人認同了你的方案</string>
+    <string name="msg_inbox_comment_hearts">你的評論獲讚 %1$d</string>
+    <string name="msg_followed_person">追蹤的人</string>
 </resources>
