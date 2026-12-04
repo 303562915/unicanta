@@ -6,6 +6,23 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.bt_fri
+import io.github.samolego.canta.generated.resources.bt_just_now
+import io.github.samolego.canta.generated.resources.bt_minutes_ago
+import io.github.samolego.canta.generated.resources.bt_mon
+import io.github.samolego.canta.generated.resources.bt_month_day
+import io.github.samolego.canta.generated.resources.bt_sat
+import io.github.samolego.canta.generated.resources.bt_sun
+import io.github.samolego.canta.generated.resources.bt_thu
+import io.github.samolego.canta.generated.resources.bt_today
+import io.github.samolego.canta.generated.resources.bt_tue
+import io.github.samolego.canta.generated.resources.bt_wed
+import io.github.samolego.canta.generated.resources.bt_year_month_day
+import io.github.samolego.canta.generated.resources.bt_yesterday
+import io.github.samolego.canta.generated.resources.bt_yesterday_clock
+import androidx.compose.runtime.Composable
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 界面上所有时间一律按**北京时间**（Asia/Shanghai）显示。
@@ -122,4 +139,52 @@ object BeijingTime {
     }
 
     private fun two(value: Int): String = if (value < 10) "0$value" else value.toString()
+}
+
+/** 界面用的「列表时间」：与 [listStamp] 同一套判断，文案走资源。 */
+@Composable
+fun listStampText(iso: String, now: Instant = Clock.System.now()): String {
+    val at = instantOf(iso) ?: return ""
+    val local = at.toLocalDateTime(zone)
+    val current = now.toLocalDateTime(zone)
+    val minutes = (now - at).inWholeMinutes
+    if (minutes in 0..0) return stringResource(Res.string.bt_just_now)
+    if (minutes in 1 until 60) return stringResource(Res.string.bt_minutes_ago, minutes)
+    val clock = two(local.hour) + ":" + two(local.minute)
+    if (local.date == current.date) return clock
+    val days = current.date.toEpochDays() - local.date.toEpochDays()
+    if (days == 1L) return stringResource(Res.string.bt_yesterday_clock, clock)
+    if (days in 2L..6L) return textOf(local.date.dayOfWeek)
+    val date = local.date.toString()
+    return if (local.date.year == current.date.year) date.substring(5) else date
+}
+
+/** 界面用的日期分隔条：与 [dayLabel] 同一套判断，文案走资源。 */
+@Composable
+fun dayLabelText(iso: String, now: Instant = Clock.System.now()): String {
+    val at = instantOf(iso) ?: return ""
+    val local = at.toLocalDateTime(zone)
+    val current = now.toLocalDateTime(zone)
+    val days = current.date.toEpochDays() - local.date.toEpochDays()
+    val date = local.date.toString()
+    val month = date.substring(5, 7).toInt()
+    val day = date.substring(8).toInt()
+    return when {
+        days == 0L -> stringResource(Res.string.bt_today)
+        days == 1L -> stringResource(Res.string.bt_yesterday)
+        local.date.year == current.date.year -> stringResource(Res.string.bt_month_day, month, day)
+        else -> stringResource(Res.string.bt_year_month_day, local.date.year, month, day)
+    }
+}
+
+/** 周几：周一…周日。 */
+@Composable
+private fun textOf(day: DayOfWeek): String = when (day) {
+    DayOfWeek.MONDAY -> stringResource(Res.string.bt_mon)
+    DayOfWeek.TUESDAY -> stringResource(Res.string.bt_tue)
+    DayOfWeek.WEDNESDAY -> stringResource(Res.string.bt_wed)
+    DayOfWeek.THURSDAY -> stringResource(Res.string.bt_thu)
+    DayOfWeek.FRIDAY -> stringResource(Res.string.bt_fri)
+    DayOfWeek.SATURDAY -> stringResource(Res.string.bt_sat)
+    else -> stringResource(Res.string.bt_sun)
 }

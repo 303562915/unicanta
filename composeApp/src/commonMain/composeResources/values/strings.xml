@@ -2821,4 +2821,18 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ct_traffic">%1$d GB / month</string>
     <string name="ct_discount">%1$s off</string>
     <string name="ct_until">until %1$s</string>
+    <string name="bt_just_now">just now</string>
+    <string name="bt_minutes_ago">%1$d min ago</string>
+    <string name="bt_yesterday_clock">Yesterday %1$s</string>
+    <string name="bt_today">Today</string>
+    <string name="bt_yesterday">Yesterday</string>
+    <string name="bt_month_day">%1$d month, %2$d day</string>
+    <string name="bt_year_month_day">%1$d/%2$d/%3$d</string>
+    <string name="bt_mon">Mon</string>
+    <string name="bt_tue">Tue</string>
+    <string name="bt_wed">Wed</string>
+    <string name="bt_thu">Thu</string>
+    <string name="bt_fri">Fri</string>
+    <string name="bt_sat">Sat</string>
+    <string name="bt_sun">Sun</string>
 </resources>

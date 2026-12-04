@@ -2666,7 +2666,8 @@ private fun MutualFollowTag() {
  * 换算在 [BeijingTime] 里做（后端给的是 UTC）。以前这里是切字符串，等于把 UTC 的钟点直接当本地
  * 时间画，下午发的消息会显示成上午。
  */
-private fun clockOf(stamp: String): String = BeijingTime.listStamp(stamp)
+@Composable
+private fun clockOf(stamp: String): String = BeijingTime.listStampText(stamp)
 
 /**
  * 互动消息那一行的副标题：调用方没有现成的一句时，用后端已经数好的几个数字拼一句。

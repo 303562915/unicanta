@@ -5552,7 +5552,8 @@ private fun chatDayOf(createdAt: String): String = BeijingTime.dayKey(createdAt)
  * 换算与"今/昨"的判断都在 [BeijingTime]（后端给的是 UTC）。以前这里直接切字符串，日期按 UTC 算，
  * 北京时间 0 点到 8 点之间发的消息会被归到前一天。
  */
-private fun chatDayStampOf(createdAt: String): String = BeijingTime.dayLabel(createdAt)
+@Composable
+private fun chatDayStampOf(createdAt: String): String = BeijingTime.dayLabelText(createdAt)
 
 /** 气泡上那一格时间：`HH:mm`（北京），不是这个形状就返回空串，不画一个猜出来的时间。 */
 private fun chatClockOf(createdAt: String): String = BeijingTime.clock(createdAt)

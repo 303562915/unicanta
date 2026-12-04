@@ -6914,7 +6914,7 @@ private fun FloorDateSeparator(iso: String) {
     // 标签文字直接复用 `BeijingTime.dayLabel`（聊天里的日期分隔条就是它）：同一个项目里"今天/昨天/
     // M月d日"不该有两种写法。`dayKey` 负责判断要不要画，`dayLabel` 负责写什么。
     // 它是 `@OptIn(ExperimentalTime::class)` 的：opt-in 只挂在这个函数上，不传染给别的调用方。
-    val label = BeijingTime.dayLabel(iso)
+    val label = BeijingTime.dayLabelText(iso)
     if (label.isEmpty()) return
     Box(
         modifier = Modifier

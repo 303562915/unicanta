@@ -2751,4 +2751,18 @@
     <string name="ct_traffic">%1$d GB / 月</string>
     <string name="ct_discount">%1$s 折</string>
     <string name="ct_until">截止 %1$s</string>
+    <string name="bt_just_now">剛剛</string>
+    <string name="bt_minutes_ago">%1$d分鐘前</string>
+    <string name="bt_yesterday_clock">昨天 %1$s</string>
+    <string name="bt_today">今天</string>
+    <string name="bt_yesterday">昨天</string>
+    <string name="bt_month_day">%1$d月%2$d日</string>
+    <string name="bt_year_month_day">%1$d年%2$d月%3$d日</string>
+    <string name="bt_mon">週一</string>
+    <string name="bt_tue">週二</string>
+    <string name="bt_wed">週三</string>
+    <string name="bt_thu">週四</string>
+    <string name="bt_fri">週五</string>
+    <string name="bt_sat">週六</string>
+    <string name="bt_sun">週日</string>
 </resources>

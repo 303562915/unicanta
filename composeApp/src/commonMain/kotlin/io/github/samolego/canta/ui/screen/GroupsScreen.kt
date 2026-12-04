@@ -413,4 +413,5 @@ private fun GroupAvatar(label: String) {
  *
  * 这一页原来自己切字符串取 `HH:mm`，那是 UTC 的钟点，比北京时间早八小时；现在统一走北京时间。
  */
-private fun groupClockOf(stamp: String): String = BeijingTime.listStamp(stamp)
+@Composable
+private fun groupClockOf(stamp: String): String = BeijingTime.listStampText(stamp)

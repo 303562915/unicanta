@@ -1309,7 +1309,8 @@ private fun interactionActionOf(item: InboxItem): String = when (item.kind) {
  * 原来这里是把 `2026-11-22T19:20:33Z` 截到分钟、把 `T` 换成空格——直接显示 UTC，比北京时间早八小时。
  * 参考图那边是"昨天 20:09""周日"这种相对写法，名单越长，相对时间越好扫。
  */
-private fun interactionStampOf(createdAt: String): String = BeijingTime.listStamp(createdAt)
+@Composable
+private fun interactionStampOf(createdAt: String): String = BeijingTime.listStampText(createdAt)
 
 /** 列表读空的两种原因分开说：没连上是网络的事，被拒绝是后端的事。 */
 private fun interactionErrorOf(reason: String?, network: Boolean): String? = when {
