@@ -2064,6 +2064,18 @@
   "target": "com.android.devicediagnostics"
  },
  {
+  "author": "寂至",
+  "author_id": "12813",
+  "body": "过分妖魔化不可取，本质更多是合作共赢。获取和统计大众的应用画像可能是用于改造和推行相关的定向应用流量之类的运营商套餐。根据设备标识统计各类尚在载入网络设备的存量，是为了淘汰和优化旧时代网络制式，比如3G网络的淘汰。根据位置信息统计出大众联网设备的点位密度图是最正常的，根据其与其它信息整合，推算出基站所要建设的位置、需要的数量和类型，优化用户的联网质量。",
+  "created_at": "2026-12-04T11:22:42.240732+00:00",
+  "device_model": "Redmi Note 11T Pro",
+  "id": 1184,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.mobiletools.systemhelper"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "卸载这么多，没异常吗[戳手手][擦汗]",
