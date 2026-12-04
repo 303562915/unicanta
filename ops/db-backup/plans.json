@@ -20499,10 +20499,12 @@
    "com.heytap.pictorial",
    "com.heytap.quicksearchbox",
    "com.nearme.instant.card",
-   "com.oplus.gleanerservice"
+   "com.oplus.gleanerservice",
+   "com.oplus.linker",
+   "com.coloros.oshare"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-03T12:57:14.342732+00:00",
+  "rebooted_at": "2026-12-04T02:14:08.992908+00:00",
   "rom": "coloros",
   "rom_build": "V17.0.0",
   "rom_version": 17,
