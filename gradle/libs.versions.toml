@@ -6,7 +6,7 @@ composeMultiplatform = "1.12.2"
 jvm = "21"
 android-compileSdk = "37"
 # compose 1.13 / backdrop 要求 minor SDK 37.1 以上（`requires compileSdk 37.1 or later`）
-android-compileSdkMinor = "1"
+android-compileSdkMinor = "2"
 android-targetSdk = "37"
 # Android 9: hidden API access (Shizuku and the ADB helper) is only handled from
 # there on. Also the floor desktop/web accept (see the device_android_too_old string).
