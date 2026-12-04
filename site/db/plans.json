@@ -22718,7 +22718,7 @@
   "votes": 33
  },
  {
-  "brand": "Xiaomi",
+  "brand": "Redmi",
   "comments": 0,
   "created_at": "2026-12-01T07:15:44.600471+00:00",
   "id": 695,
@@ -22776,9 +22776,10 @@
    "com.miui.passwords",
    "com.xiaomi.aiasst.service",
    "com.xiaomi.digitalkey",
-   "com.miui.guardprovider"
+   "com.miui.guardprovider",
+   "com.xiaomi.trustservice"
   ],
-  "rebooted_at": "2026-12-04T16:34:02.540172+00:00",
+  "rebooted_at": "2026-12-04T17:10:04.820228+00:00",
   "rom": "hyperos",
   "rom_build": "OS4.0.3.0.XONCNXM",
   "rom_version": 4,
