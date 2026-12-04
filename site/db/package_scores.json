@@ -28959,8 +28959,8 @@
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": false,
-    "uninstalls": 524,
-    "updated_at": "2026-12-04T23:43:48.119304+00:00",
+    "uninstalls": 525,
+    "updated_at": "2026-12-04T23:46:28.879284+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -37355,8 +37355,8 @@
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": false,
-    "uninstalls": 406,
-    "updated_at": "2026-12-04T23:43:48.119304+00:00",
+    "uninstalls": 407,
+    "updated_at": "2026-12-04T23:46:28.879284+00:00",
     "verdict": "BOOTLOOP"
    },
    {
