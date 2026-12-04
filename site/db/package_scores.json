@@ -28680,7 +28680,7 @@
     "pkg": "com.miui.personalassistant",
     "small_batch": false,
     "uninstalls": 366,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "updated_at": "2026-12-04T15:51:02.353199+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -29044,7 +29044,7 @@
     "pkg": "com.qti.qcc",
     "small_batch": false,
     "uninstalls": 189,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "updated_at": "2026-12-04T15:51:19.646386+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29799,8 +29799,8 @@
    {
     "pkg": "com.xiaomi.type",
     "small_batch": true,
-    "uninstalls": 326,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "uninstalls": 327,
+    "updated_at": "2026-12-04T15:51:44.084416+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34662,7 +34662,7 @@
     "pkg": "com.miui.personalassistant",
     "small_batch": false,
     "uninstalls": 67,
-    "updated_at": "2026-12-04T04:51:26.329713+00:00",
+    "updated_at": "2026-12-04T15:51:02.353199+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37363,7 +37363,7 @@
     "pkg": "com.qti.qcc",
     "small_batch": false,
     "uninstalls": 131,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "updated_at": "2026-12-04T15:51:19.646386+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37971,8 +37971,8 @@
    {
     "pkg": "com.xiaomi.type",
     "small_batch": true,
-    "uninstalls": 326,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "uninstalls": 327,
+    "updated_at": "2026-12-04T15:51:44.084416+00:00",
     "verdict": "BREAKS"
    },
    {
