@@ -28224,8 +28224,8 @@
    {
     "pkg": "com.miui.nextpay",
     "small_batch": false,
-    "uninstalls": 256,
-    "updated_at": "2026-12-04T06:02:31.205902+00:00",
+    "uninstalls": 257,
+    "updated_at": "2026-12-04T07:17:50.593807+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28413,8 +28413,8 @@
    {
     "pkg": "com.miui.thirdappassistant",
     "small_batch": false,
-    "uninstalls": 394,
-    "updated_at": "2026-12-04T06:53:20.974658+00:00",
+    "uninstalls": 395,
+    "updated_at": "2026-12-04T07:17:50.593807+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36641,8 +36641,8 @@
    {
     "pkg": "com.miui.nextpay",
     "small_batch": false,
-    "uninstalls": 187,
-    "updated_at": "2026-12-04T06:02:31.205902+00:00",
+    "uninstalls": 188,
+    "updated_at": "2026-12-04T07:17:50.593807+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36767,8 +36767,8 @@
    {
     "pkg": "com.miui.thirdappassistant",
     "small_batch": false,
-    "uninstalls": 293,
-    "updated_at": "2026-12-04T06:02:31.205902+00:00",
+    "uninstalls": 294,
+    "updated_at": "2026-12-04T07:17:50.593807+00:00",
     "verdict": "BREAKS"
    },
    {
