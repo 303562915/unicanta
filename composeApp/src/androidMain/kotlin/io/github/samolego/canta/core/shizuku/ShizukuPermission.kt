@@ -22,7 +22,7 @@ object ShizukuPermission {
     private val TAG: String = ShizukuPermission::class.java.simpleName
     // Written from Shizuku's binder threads.
     @Volatile
-    private var binderStatus = Shizuku.pingBinder()
+    private var binderStatus: Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 
     /**
      * 本进程里服务端曾经说过「Canta 没被授权」。
@@ -35,8 +35,12 @@ object ShizukuPermission {
     private var lastDenialSeen = false
 
     init {
-        Shizuku.addBinderDeadListener { binderStatus = false }
-        Shizuku.addBinderReceivedListener { binderStatus = true }
+        // 监听器本身也可能在 Shizuku 类初始化失败时抛（管理器被卸载过、binder 已死）。
+        // 挂不上就退化成"每次调用现场问一次"（见 [pingBinder]），不能让这个 object 初始化崩。
+        runCatching {
+            Shizuku.addBinderDeadListener { binderStatus = false }
+            Shizuku.addBinderReceivedListener { binderStatus = true }
+        }.onFailure { LogUtils.w(TAG, "Shizuku binder listeners unavailable: $it") }
     }
 
     /**
@@ -54,13 +58,13 @@ object ShizukuPermission {
         if (!checkRequirements()) {
             LogUtils.i(
                 TAG,
-                "Shizuku permission result: ping: ${Shizuku.pingBinder()}, preV11: ${Shizuku.isPreV11()}"
+                "Shizuku permission result: ping: ${pingBinder()}, preV11: ${isPreV11()}"
             )
             onPermissionResult(PackageManager.PERMISSION_DENIED)
         } else if (isPermissionGranted()) {
             LogUtils.i(
                 TAG,
-                "Shizuku permission result: ${Shizuku.checkSelfPermission()}, sui status: $isSui"
+                "Shizuku permission result: ${selfPermission()}, sui status: $isSui"
             )
             onPermissionResult(PackageManager.PERMISSION_GRANTED)
         } else {
@@ -76,7 +80,12 @@ object ShizukuPermission {
                 }
             }
             Shizuku.addRequestPermissionResultListener(listener)
-            Shizuku.requestPermission(SHIZUKU_CODE)
+            // 管理器在申请途中被关掉时这里会抛「Not an attached client」；那不是用户的错，
+            // 也不能让它从 UI 回调里冒出去（主线程未捕获就是一次闪退）。
+            if (!requestPermission(SHIZUKU_CODE)) {
+                Shizuku.removeRequestPermissionResultListener(listener)
+                onPermissionResult(PackageManager.PERMISSION_DENIED)
+            }
         }
     }
 
@@ -89,12 +98,59 @@ object ShizukuPermission {
      * 而服务端那边 Canta 其实 attach 着、只是 `clientRecord.allowed=false`。
      * 这条误判会连累 `requestShizukuPermission` 根本不发请求，用户点多少次授权都没反应。
      */
-    private fun checkRequirements(): Boolean {
-        return binderStatus && !Shizuku.isPreV11()
+    private fun checkRequirements(): Boolean = binderStatus && isPreV11().not()
+
+    /**
+     * `checkSelfPermission()` 也会抛。
+     *
+     * 管理器重起、用户在管理器里撤销授权、或服务端把本进程的 client record 摘掉之后，这个调用
+     * 会抛 `IllegalStateException: Not an attached client`（线上 `crash_reports` 里 4.3.23 那条
+     * 就是它，从 `AppListViewModel` 的后台流里冒出来直接把进程带走）。这里一律当成"没授权"，
+     * 同时把 [binderStatus] 记成 false —— 服务端已经不认识这个进程了，再按"已授权"往下走只会
+     * 每一步都失败。
+     */
+    private fun isPermissionGranted(): Boolean {
+        if (isSui) return true
+        val result = runCatching { Shizuku.checkSelfPermission() }
+        result.exceptionOrNull()?.let { error ->
+            noteBinderTrouble("checkSelfPermission", error)
+            return false
+        }
+        return result.getOrDefault(PackageManager.PERMISSION_DENIED) ==
+            PackageManager.PERMISSION_GRANTED
     }
 
-    private fun isPermissionGranted(): Boolean {
-        return isSui || Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    private fun selfPermission(): Int =
+        runCatching { Shizuku.checkSelfPermission() }
+            .onFailure { noteBinderTrouble("checkSelfPermission", it) }
+            .getOrDefault(PackageManager.PERMISSION_DENIED)
+
+    private fun pingBinder(): Boolean =
+        runCatching { Shizuku.pingBinder() }
+            .onFailure { noteBinderTrouble("pingBinder", it) }
+            .getOrDefault(false)
+
+    private fun isPreV11(): Boolean =
+        runCatching { Shizuku.isPreV11() }
+            .onFailure { noteBinderTrouble("isPreV11", it) }
+            .getOrDefault(true)
+
+    private fun requestPermission(code: Int): Boolean =
+        runCatching { Shizuku.requestPermission(code) }
+            .onFailure { noteBinderTrouble("requestPermission", it) }
+            .isSuccess
+
+    /**
+     * 调用抛了：先记一行日志，能确定的"服务端已摘掉本进程"就把 binder 状态压成 false。
+     *
+     * 打印而不是往上抛，是因为这些调用全都在 UI / 后台流的中间层，抛出去没人接就是闪退。
+     */
+    private fun noteBinderTrouble(call: String, error: Throwable) {
+        val text = (error.message ?: error.toString()).lowercase()
+        if ("not an attached client" in text || "dead object" in text) {
+            binderStatus = false
+        }
+        LogUtils.w(TAG, "Shizuku $call failed: $error")
     }
 
     fun isCantaAuthorized(): Boolean {
@@ -120,7 +176,8 @@ object ShizukuPermission {
      * **不看 `lastDenialSeen`**：那是"授权状态过期"的标记，和"进程在不在"无关。
      */
     fun isRuntimeRunning(): Boolean =
-        runCatching { binderStatus && Shizuku.pingBinder() && Shizuku.getUid() != -1 }
+        runCatching { binderStatus && pingBinder() && Shizuku.getUid() != -1 }
+            .onFailure { noteBinderTrouble("getUid", it) }
             .getOrDefault(false)
 
     fun privilegeStatus(packageManager: PackageManager): PrivilegeStatus {
@@ -131,7 +188,7 @@ object ShizukuPermission {
         }
         // 然后是 binder 本身：**谁是管理器不重要**。群里提的 AXManager、改过包名的分支，走的都是
         // 同一套 API；只要 binder 在，这台机器上就有能用的运行时，只差授权。
-        if (Shizuku.pingBinder() && !Shizuku.isPreV11()) {
+        if (pingBinder() && !isPreV11()) {
             return PrivilegeStatus.NOT_AUTHORIZED
         }
         // 「装没装」不能只看两个包名（原 [runtimeInstalled] 的做法）：包名一栏为空不代表没装。
