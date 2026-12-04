@@ -41,6 +41,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.github.samolego.canta.generated.resources.pj_cancel
+import io.github.samolego.canta.generated.resources.pj_close_a11y
+import io.github.samolego.canta.generated.resources.pj_go
+import io.github.samolego.canta.generated.resources.pj_go_a11y
+import io.github.samolego.canta.generated.resources.pj_only
+import io.github.samolego.canta.generated.resources.pj_title
+import io.github.samolego.canta.generated.resources.pj_total
+import io.github.samolego.canta.generated.resources.pj_placeholder
+import io.github.samolego.canta.generated.resources.pj_field_label
+import org.jetbrains.compose.resources.stringResource
 
 /** 卡片宽度占窗口宽度的比例：再窄一点「只有 #1 到 200」这行红字就要折行。 */
 private const val CARD_WIDTH_FRACTION = 0.8f
@@ -61,10 +71,10 @@ private val FIELD_CORNER = 12.dp
 private const val FLOOR_DIGITS_MAX = 4
 
 /** 输入框还没输入时的示例。写成「如 12」而不是「楼层号」：label 已经写了楼层号，占位再写一遍是重复。 */
-private const val PLACEHOLDER = "如 12"
+
 
 /** 输入框的标签（也是 TalkBack 读这个框时说的名字）。 */
-private const val FIELD_LABEL = "楼层号"
+
 
 /**
  * 文字按钮的最小高度：与 M3 `ButtonDefaults.MinHeight`（40dp）同数，改成自绘之后触控高度不掉档。
@@ -211,13 +221,13 @@ internal fun PostJumpDialog(
                     // 标题行：标题在前、层数在后，层级用字号分（`titleMedium` vs `labelSmall`），
                     // 不靠颜色以外的第二套排版。
                     Text(
-                        text = "跳到第几楼",
+                        text = stringResource(Res.string.pj_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = scheme.onSurface,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "共 $upper 层",
+                        text = stringResource(Res.string.pj_total, upper),
                         style = MaterialTheme.typography.labelSmall,
                         color = scheme.onSurfaceVariant,
                     )
@@ -241,10 +251,10 @@ internal fun PostJumpDialog(
                         // **不**再额外挂 `contentDescription`：`semantics` 里的 contentDescription 会
                         // 盖掉输入框自己读出来的值，人听不到自己刚敲的数字。
                         label = {
-                            Text(text = FIELD_LABEL, style = MaterialTheme.typography.labelSmall)
+                            Text(text = stringResource(Res.string.pj_field_label), style = MaterialTheme.typography.labelSmall)
                         },
                         placeholder = {
-                            Text(text = PLACEHOLDER, style = MaterialTheme.typography.bodyMedium)
+                            Text(text = stringResource(Res.string.pj_placeholder), style = MaterialTheme.typography.bodyMedium)
                         },
                         shape = RoundedCornerShape(FIELD_CORNER),
                         keyboardOptions = KeyboardOptions(
@@ -274,17 +284,21 @@ internal fun PostJumpDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CardTextAction(
-                            label = "取消",
-                            onClickLabel = "关闭「跳到第几楼」",
+                            label = stringResource(Res.string.pj_cancel),
+                            onClickLabel = stringResource(Res.string.pj_close_a11y),
                             enabled = true,
                             color = scheme.onSurfaceVariant,
                             onClick = close,
                         )
                         CardTextAction(
-                            label = "跳过去",
+                            label = stringResource(Res.string.pj_go),
                             // 无障碍的动作名把结果说出来：读屏用户听到的是「跳到第 12 楼，按钮」，
                             // 而不是一句没有宾语的动作。
-                            onClickLabel = if (floor != null) "跳到第 $floor 楼" else "跳过去",
+                            onClickLabel = if (floor != null) {
+                        stringResource(Res.string.pj_go_a11y, floor)
+                    } else {
+                        stringResource(Res.string.pj_go)
+                    },
                             // 空 / 0 / 超上界都点不动（见上面 `floor` 的注释）。
                             enabled = floor != null,
                             color = if (floor != null) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.38f),
@@ -307,7 +321,7 @@ internal fun PostJumpDialog(
 @Composable
 private fun FloorRangeError(upper: Int) {
     Text(
-        text = "只有 #1 到 #$upper",
+        text = stringResource(Res.string.pj_only, upper),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.error,
     )

@@ -99,6 +99,22 @@ import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.SafetyRules
 import io.github.samolego.canta.util.SafetyStatus
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.up_pick_ads
+import io.github.samolego.canta.generated.resources.up_pick_ads_hint
+import io.github.samolego.canta.generated.resources.up_pick_ai
+import io.github.samolego.canta.generated.resources.up_pick_ai_hint
+import io.github.samolego.canta.generated.resources.up_pick_cloud
+import io.github.samolego.canta.generated.resources.up_pick_cloud_hint
+import io.github.samolego.canta.generated.resources.up_pick_games
+import io.github.samolego.canta.generated.resources.up_pick_games_hint
+import io.github.samolego.canta.generated.resources.up_pick_input
+import io.github.samolego.canta.generated.resources.up_pick_input_hint
+import io.github.samolego.canta.generated.resources.up_pick_lean
+import io.github.samolego.canta.generated.resources.up_pick_lean_hint
+import io.github.samolego.canta.generated.resources.up_pick_telemetry
+import io.github.samolego.canta.generated.resources.up_pick_telemetry_hint
+import io.github.samolego.canta.generated.resources.up_pick_none
+import org.jetbrains.compose.resources.StringResource
 
 /** Icon size of a package row inside the sheet: small, so a batch of twenty still fits. */
 private val CANDIDATE_ICON = 28.dp
@@ -133,9 +149,9 @@ private val PLAN_NAME_PRESETS =
  * 一行高度，滑到右边就能看见剩下的格子。
  */
 private class PlanPick(
-    val label: String,
+    val labelRes: StringResource,
     /** 它挑的是什么，一行说完；灰掉的时候这一行就是解释。 */
-    val hint: String,
+    val hintRes: StringResource,
     val match: (AppInfo) -> Boolean,
 )
 
@@ -316,27 +332,27 @@ fun UploadPlanDialog(
     // 直接重算而不是 remember：这张表跟着上面那几个 TextButton 一起变，缓存一个旧计数只会多一处
     // 要维护的状态，而候选清单本身也就是几十到几百行。
     val pickHits = listOf(
-        PlanPick("最精简", "规则判「安全」的") { app ->
+        PlanPick(Res.string.up_pick_lean, Res.string.up_pick_lean_hint) { app ->
             rules?.verdict(app.packageName, profile)?.status == SafetyStatus.SAFE
         },
-        PlanPick("广告追踪", "广告 / 统计 / 追踪") { app ->
+        PlanPick(Res.string.up_pick_ads, Res.string.up_pick_ads_hint) { app ->
             app.hasSegment(AD_SEGMENTS) || app.namedLike(AD_NAMES) ||
                 app.hasPhrase(XIAOMI_AD_PACKAGES)
         },
-        PlanPick("精简游戏", "游戏中心 / 游戏服务") { app ->
+        PlanPick(Res.string.up_pick_games, Res.string.up_pick_games_hint) { app ->
             app.hasSegment(GAME_SEGMENTS) || app.namedLike(GAME_NAMES)
         },
-        PlanPick("精简AI", "语音助手 / AI 服务") { app ->
+        PlanPick(Res.string.up_pick_ai, Res.string.up_pick_ai_hint) { app ->
             app.hasSegment(AI_SEGMENTS) || app.namedLike(AI_NAMES)
         },
-        PlanPick("遥测诊断", "遥测 / 诊断 / 日志") { app ->
+        PlanPick(Res.string.up_pick_telemetry, Res.string.up_pick_telemetry_hint) { app ->
             app.hasSegment(TELEMETRY_SEGMENTS) || app.namedLike(TELEMETRY_NAMES) ||
                 app.hasPhrase(XIAOMI_TELEMETRY_PACKAGES)
         },
-        PlanPick("云同步备份", "云 / 备份 / 同步") { app ->
+        PlanPick(Res.string.up_pick_cloud, Res.string.up_pick_cloud_hint) { app ->
             (app.hasSegment(CLOUD_SEGMENTS) || app.namedLike(CLOUD_NAMES)) && !app.isCloudKeystone()
         },
-        PlanPick("输入法语音", "输入法 / 语音 / 翻译") { app ->
+        PlanPick(Res.string.up_pick_input, Res.string.up_pick_input_hint) { app ->
             app.hasSegment(UTILITY_SEGMENTS) || app.namedLike(UTILITY_NAMES)
         },
     ).map { pick -> pick to uploadable.filter(pick.match).map { it.packageName } }
@@ -894,11 +910,11 @@ private fun PickRow(
                         .width(PICK_WIDTH)
                         .clip(RoundedCornerShape(10.dp))
                         .background(container)
-                        .clickable(enabled = enabled) { onToggle(packages, pick.label) }
+                        .clickable(enabled = enabled) { onToggle(packages, stringResource(pick.labelRes)) }
                         .padding(horizontal = 9.dp, vertical = 5.dp),
                 ) {
                     Text(
-                        text = pick.label + (if (enabled) " · ${packages.size}" else ""),
+                        text = stringResource(pick.labelRes) + (if (enabled) " · ${packages.size}" else ""),
                         fontSize = 11.sp,
                         fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal,
                         color = content,
@@ -906,7 +922,7 @@ private fun PickRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = if (enabled) pick.hint else "这一批里没有",
+                        text = if (enabled) stringResource(pick.hintRes) else stringResource(Res.string.up_pick_none),
                         fontSize = 8.5.sp,
                         lineHeight = 11.sp,
                         color = if (picked) colors.onPrimary.copy(alpha = 0.8f) else content.copy(alpha = 0.75f),

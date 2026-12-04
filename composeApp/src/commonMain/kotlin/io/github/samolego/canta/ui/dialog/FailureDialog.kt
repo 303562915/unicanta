@@ -16,6 +16,15 @@ import io.github.samolego.canta.generated.resources.ok
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.screen.DOWNLOAD_PAGE_URL
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.fd_details
+import io.github.samolego.canta.generated.resources.fd_disable
+import io.github.samolego.canta.generated.resources.fd_download_hint
+import io.github.samolego.canta.generated.resources.fd_enable
+import io.github.samolego.canta.generated.resources.fd_many_refused
+import io.github.samolego.canta.generated.resources.fd_one_refused
+import io.github.samolego.canta.generated.resources.fd_open_download
+import io.github.samolego.canta.generated.resources.fd_reinstall
+import io.github.samolego.canta.generated.resources.fd_uninstall
 
 /**
  * Why a batch did nothing at all — the case the app used to answer with silence.
@@ -41,10 +50,10 @@ fun FailureDialog(
     CantaDialog(
         onDismissRequest = onDismissRequest,
         title = when (kind) {
-            OperationKind.UNINSTALL -> "没能卸载"
-            OperationKind.REINSTALL -> "没能恢复"
-            OperationKind.DISABLE -> "没能停用"
-            OperationKind.ENABLE -> "没能启用"
+            OperationKind.UNINSTALL -> stringResource(Res.string.fd_uninstall)
+            OperationKind.REINSTALL -> stringResource(Res.string.fd_reinstall)
+            OperationKind.DISABLE -> stringResource(Res.string.fd_disable)
+            OperationKind.ENABLE -> stringResource(Res.string.fd_enable)
         },
         dismissible = false,
         scrollable = true,
@@ -55,9 +64,9 @@ fun FailureDialog(
         Column {
             Text(
                 text = if (attempts == 1) {
-                    "尝试了 1 个应用，设备没有同意。"
+                    stringResource(Res.string.fd_one_refused)
                 } else {
-                    "尝试了 $attempts 个应用，设备一个都没有同意。"
+                    stringResource(Res.string.fd_many_refused, attempts)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
@@ -80,18 +89,18 @@ fun FailureDialog(
             }
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "详细过程都在「记录」里，失败项带着原话。",
+                text = stringResource(Res.string.fd_details),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (onOpenDownloadPage != null) {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "这台手机实在装不回去的话，到我们的 GitHub 下载页取安装包，发给对方手动装：$DOWNLOAD_PAGE_URL",
+                    text = stringResource(Res.string.fd_download_hint, DOWNLOAD_PAGE_URL),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = onOpenDownloadPage) { Text("打开 GitHub 下载页") }
+                TextButton(onClick = onOpenDownloadPage) { Text(stringResource(Res.string.fd_open_download)) }
             }
         }
     }
