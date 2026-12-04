@@ -231,6 +231,7 @@ import io.github.samolego.canta.generated.resources.chat_features_expand
 import io.github.samolego.canta.generated.resources.chat_group_no_others
 import io.github.samolego.canta.generated.resources.chat_image
 import io.github.samolego.canta.generated.resources.chat_jump_to_original
+import io.github.samolego.canta.generated.resources.chat_mention_ai
 import io.github.samolego.canta.generated.resources.chat_mention_him
 import io.github.samolego.canta.generated.resources.chat_mention_who
 import io.github.samolego.canta.generated.resources.chat_mentioned_you
@@ -1764,6 +1765,17 @@ fun ChatScreen(
     }
 
     /**
+     * 把一段 `@某某 ` 塞进草稿，顺手吃掉那个「召唤符」。
+     *
+     * 敲出 @ 会弹出名单（见 [ChatComposer] 的 `onMentionAtTyped`），那个 @ 是叫人出来的，不是要留在正文里；
+     * 点完人应该得到 `@张三 `，不是 `@ @张三 `。所以末尾正好是一个 @ 时先摘掉再插。
+     */
+    val insertMentionTag: (String) -> Unit = { tag ->
+        if (draft.endsWith("@")) draft = draft.dropLast(1)
+        insert(tag)
+    }
+
+    /**
      * 把一个人点进草稿：正文里加 `@名字`，名单里加他的号码。
      *
      * 正文里那串只是一句给人看的话，后端不拿它反查是谁——名字会变，号码不会。所以两处都要加，
@@ -1774,10 +1786,10 @@ fun ChatScreen(
         if (pendingMentions.none { it == member.owner }) {
             pendingMentions = pendingMentions + member.owner
             // 尾巴带一个空格：接着打的字不会粘在名字后面（`@张三你好` 会被整段当成一个 @）。
-            insert("@$handle ")
+            insertMentionTag("@$handle ")
         } else {
             // 已经点过就只把正文补上，名单不动。
-            insert("@$handle ")
+            insertMentionTag("@$handle ")
         }
         showMentions = false
     }
@@ -2554,6 +2566,15 @@ fun ChatScreen(
                     members = detail?.members.orEmpty().filter { it.owner != owner },
                     onPick = mention,
                     onDismiss = { showMentions = false },
+                    // 群聊AI 不是成员表里的一行，插字走同一条路；服务端靠 `@群聊AI` 这串字决定叫不叫它。
+                    onPickAi = if (grouped) {
+                        {
+                            insertMentionTag("@群聊AI ")
+                            showMentions = false
+                        }
+                    } else {
+                        null
+                    },
                 )
             }
             // 正在回复的那一条：贴在输入栏正上方，一边打字一边看得见在回谁。
@@ -2615,6 +2636,19 @@ fun ChatScreen(
                     null
                 },
                 showMentions = showMentions,
+                // 在键盘上敲出 @ 就把名单亮出来：输入栏那颗 @ 键已经拿掉了，不收键盘、不清焦点，
+                // 人可以一边接着打一边点名字。私聊（以及没有人的群）不给这个反应，@ 就是普通字符。
+                onMentionAtTyped = if (grouped) {
+                    {
+                        if (!showMentions) {
+                            showMore = false
+                            showEmotions = false
+                            showMentions = true
+                        }
+                    }
+                } else {
+                    null
+                },
                 // 占位文案与「点输入框收面板」都看这两个：面板开着只说「发消息」，
                 // 点进输入框（键盘起来）就把三个面板让位。
                 panelOpen = panelOpen,
@@ -5166,6 +5200,13 @@ private fun MentionPanel(
     members: List<ConversationMember>,
     onPick: (ConversationMember) -> Unit,
     onDismiss: () -> Unit,
+    /**
+     * 点「群聊AI」：拿它当名单第一项。
+     *
+     * 这个功能原本只藏在表情面板下面那一排 sticker 里，敲 @ 的人根本找不到。null = 这个会话没有 AI
+     * （私聊不传），面板只剩真人。
+     */
+    onPickAi: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
@@ -5197,7 +5238,7 @@ private fun MentionPanel(
             )
         }
         Spacer(Modifier.height(8.dp))
-        if (members.isEmpty()) {
+        if (members.isEmpty() && onPickAi == null) {
             Text(
                 text = stringResource(Res.string.chat_group_no_others),
                 fontSize = 11.sp,
@@ -5205,42 +5246,75 @@ private fun MentionPanel(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         } else {
+            // 提到局部 val：面板的 lambda 里要非空引用，参数直接用会有 smart cast 的顾虑。
+            val pickAi = onPickAi
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                items(members, key = { it.owner }) { member ->
-                    Column(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onPick(member) }
-                            .padding(2.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        PersonAvatar(
-                            name = member.label,
-                            owner = member.owner,
-                            size = 44.dp,
+                // 群聊AI 排第一个：敲 @ 出来找人的时候，十有八九先找它；排在头像后面要横着滑才看得见。
+                if (pickAi != null) {
+                    item(key = "ai") {
+                        MentionFace(
+                            label = stringResource(Res.string.chat_mention_ai),
+                            owner = AiSender,
                             background = scheme.primary.copy(alpha = 0.12f),
                             letterColor = scheme.primary,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = member.label,
-                            fontSize = 10.sp,
-                            color = scheme.onSurfaceVariant,
-                            maxLines = 1,
-                            modifier = Modifier.widthIn(max = 56.dp),
+                            onClick = pickAi,
                         )
                     }
+                }
+                items(members, key = { it.owner }) { member ->
+                    MentionFace(
+                        label = member.label,
+                        owner = member.owner,
+                        background = scheme.primary.copy(alpha = 0.12f),
+                        letterColor = scheme.primary,
+                        onClick = { onPick(member) },
+                    )
                 }
             }
         }
     }
 }
 
+/** @ 面板里的一格：头像 + 名字，点一下就是「@ 这个人」。 */
+@Composable
+private fun MentionFace(
+    label: String,
+    owner: String,
+    background: Color,
+    letterColor: Color,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        PersonAvatar(
+            name = label,
+            owner = owner,
+            size = 44.dp,
+            background = background,
+            letterColor = letterColor,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.widthIn(max = 56.dp),
+        )
+    }
+}
+
 /**
- * 底部那一行：四宫格（展开更多）+ 可选的 @ + 会长的输入框 + 语音/发送 + 表情 + 加号。
+ * 底部那一行：四宫格（展开更多）+ 会长的输入框 + 语音/发送 + 表情 + 加号。
+ * 群里敲出一个 `@` 就把 [MentionPanel] 亮出来（见 `onMentionAtTyped`）；输入栏本身不再有 @ 键。
  *
  * 右边第一个圆按钮是**会变的那一个**：草稿非空时它变成粉色「发送」，空着时才是语音。
  * 发送是这个页面唯一的出口，输入栏和表情面板都走它（[ChatSendPill]），不能让它藏在别处。
@@ -5269,6 +5343,13 @@ private fun ChatComposer(
     onToggleEmotions: () -> Unit = {},
     /** @ 面板的开关；null 表示这个会话不该有 @（私聊，或者群里没有别人）。 */
     onMention: (() -> Unit)? = null,
+    /**
+     * 打字打出 `@` 的那一刻：把名单当场亮出来，**不收键盘、不清焦点**。
+     *
+     * 输入栏左边那颗 @ 键已经拿掉了（见 [MentionKey]），所以「敲出 @」就是用户唯一的自然召唤方式；
+     * 这里再收键盘的话，人刚打一个字符就被踹出输入框，比找不到入口更难受。null = 这个会话没有可 @ 的人。
+     */
+    onMentionAtTyped: (() -> Unit)? = null,
     showMentions: Boolean = false,
     /** 三个面板里有没有开着的：面板开着时占位文案回落到「发消息」。 */
     panelOpen: Boolean = false,
@@ -5395,7 +5476,18 @@ private fun ChatComposer(
             } else {
                 BasicTextField(
                     value = field,
-                    onValueChange = { next -> field = next; onDraftChange(next.text) },
+                    onValueChange = { next ->
+                        // 刚敲出一个 @（光标正好停在它后面）：亮名单，但不动键盘。
+                        // 判据用「@ 的个数变多」而不是「末尾是 @」，这样粘贴一段以 @ 开头的话也算。
+                        val atTyped = onMentionAtTyped != null &&
+                            next.text.count { it == '@' } > field.text.count { it == '@' } &&
+                            next.selection.collapsed &&
+                            next.selection.end in 1..next.text.length &&
+                            next.text[next.selection.end - 1] == '@'
+                        field = next
+                        onDraftChange(next.text)
+                        if (atTyped) onMentionAtTyped?.invoke()
+                    },
                     modifier = Modifier.weight(1f).heightIn(min = 40.dp, max = 120.dp)
                         .focusRequester(fieldFocus).onFocusChanged { onFocusedChange(it.isFocused) }
                         .padding(start = 5.dp, end = 3.dp, top = 9.dp, bottom = 9.dp),

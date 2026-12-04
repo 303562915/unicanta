@@ -1053,6 +1053,7 @@
     <string name="chat_features_expand">Show group tools</string>
     <string name="chat_features_collapse">Hide group tools</string>
     <string name="chat_mention_him">Mention in the box</string>
+    <string name="chat_mention_ai">Group AI</string>
     <string name="chat_this_message">This message</string>
     <string name="chat_message_menu">Message menu</string>
     <string name="chat_mentioned_you"> @you</string>
