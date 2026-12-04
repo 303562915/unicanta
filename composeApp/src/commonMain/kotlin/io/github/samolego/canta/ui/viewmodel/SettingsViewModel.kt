@@ -150,7 +150,7 @@ class SettingsViewModel(
 
     /**
      * 「已停用」那一页要不要也列出系统自动停用的包。**出厂关**：那一页默认只收自己动手停的，
-     * 系统停用的留在原处不动；想核对完整清单的人在页首勾上那一行（见 `AppList`）。
+     * 系统停用的留在原处不动；想核对完整清单的人在设置页打开那一行（见 `AppList` 的过滤）。
      */
     val showDisabledApps = settingsStore.showDisabledAppsFlow.state(false)
 
@@ -446,7 +446,7 @@ class SettingsViewModel(
     fun saveClearRecordsAfterBoot(clear: Boolean) = save { setClearRecordsAfterBoot(clear) }
     /** 应用列表要不要标「可卸 / 可停」；出厂关，开关在应用页右上角那个菜单里。 */
     fun saveShowCapabilityBadges(show: Boolean) = save { setShowCapabilityBadges(show) }
-    /** 「已停用」那一页要不要也列出系统自动停用的包；出厂关，勾选在那一页的页首。 */
+    /** 「已停用」那一页要不要也列出系统自动停用的包；出厂关，开关在设置页。 */
     fun saveShowDisabledApps(show: Boolean) = save { setShowDisabledApps(show) }
     /** 锁屏自动冻结 Google 服务组；服务本身的起停在设置页调 [io.github.samolego.canta.core.CantaPlatform.setGoogleAutoFreeze]。 */
     fun saveAutoFreezeGoogle(auto: Boolean) = save { setAutoFreezeGoogle(auto) }    /** 「已停用」页的说明弹窗点掉了：以后不再弹。 */

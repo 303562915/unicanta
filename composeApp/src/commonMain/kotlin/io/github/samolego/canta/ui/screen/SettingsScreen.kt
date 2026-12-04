@@ -171,6 +171,8 @@ fun SettingsScreen(
     /** 手动挑的界面语言（BCP-47 标签）；空串 = 跟随系统。 */
     val appLanguage by settingsViewModel.appLanguage.collectAsStateWithLifecycle()
     val showDevicePhoto by settingsViewModel.showDevicePhoto.collectAsStateWithLifecycle()
+    /** 「已停用」那一页要不要也列出系统自动停用的包；出厂关。 */
+    val showDisabledApps by settingsViewModel.showDisabledApps.collectAsStateWithLifecycle()
 
     // 启动锁，按库里的值摊开。认不出的题加一个真日期的组合也按「未设置」显示，
     // 免得关锁的那一页自己先被一个没人答得出的问题挡住。
@@ -339,6 +341,18 @@ fun SettingsScreen(
                     },
                 )
             }
+            Spacer(Modifier.height(AppCardRowGap))
+
+            // 「已停用」那一页的范围：默认只列自己动手停的（出厂），打开后连厂家预设停用的
+            // 预装一起列出来。放在设置页而不是那一页的页首，是因为它是"这个列表怎么读"的偏好，
+            // 不是每次进那一页都要改的东西。
+            AppToggleCard(
+                glyph = FlGlyphs.block,
+                title = "显示系统停用的应用",
+                subtitle = "「已停用」页也列出厂家预设停用的应用",
+                checked = showDisabledApps,
+                onCheckedChange = settingsViewModel::saveShowDisabledApps,
+            )
             Spacer(Modifier.height(AppCardRowGap))
 
             // 两个"别被人乱动"的入口并排：

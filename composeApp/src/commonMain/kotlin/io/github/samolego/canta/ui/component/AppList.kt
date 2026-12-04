@@ -145,12 +145,12 @@ fun AppList(
     }
 
     /**
-     * 「已停用」那一页要不要也列出**系统自动停用**的应用（页首那一行勾选，出厂关）。
+     * 「已停用」那一页要不要也列出**系统自动停用**的应用（设置在设置页，出厂关）。
      *
      * 这一页默认只收"自己动手停的"：`isDisabledByUser` 为真的包，加上被暂停的。厂家出厂就
      * 关掉的预装（`isDisabled` 为真、但没人在这里动过它）不在里面——那是系统的决定，不是
-     * 用户要做的事，混进来只会让人以为"我停过这么多"。想核对全部停用状态的人，勾上这一行
-     * 就能看到完整的清单。
+     * 用户要做的事，混进来只会让人以为"我停过这么多"。想核对全部停用状态的人，在设置页
+     * 打开那一行就能看到完整的清单。
      */
     val showSystemDisabled by settingsViewModel.showDisabledApps.collectAsStateWithLifecycle()
 
@@ -283,18 +283,6 @@ fun AppList(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-            )
-        }
-
-        // 「已停用」这一页默认只收**自己动手停的**：厂家出厂就关掉的预装也是停用状态，
-        // 但那是系统的决定，混进来只会让人以为"我停过这么多"。想核对完整清单的人勾这一行，
-        // 它跟着这一页走，不必去设置里翻。
-        if (appType == AppsType.DISABLED) {
-            CheckboxRow(
-                checked = showSystemDisabled,
-                onCheckedChange = settingsViewModel::saveShowDisabledApps,
-                label = "也显示系统自动停用的应用",
-                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
 
