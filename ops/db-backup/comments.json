@@ -1896,6 +1896,18 @@
   "target": "com.xiaomi.aiservice"
  },
  {
+  "author": "蔡徐坤",
+  "author_id": "11578",
+  "body": "不行",
+  "created_at": "2026-12-04T02:24:52.815955+00:00",
+  "device_model": "REDMI K80 Pro",
+  "id": 1171,
+  "kind": "app",
+  "parent_id": 1061,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.android.internal.display.cutout.emulation.tall"
+ },
+ {
   "author": "我是你爹",
   "author_id": "10362",
   "body": "[6]表情真好玩[爱来了][爱慕][布鲁托][布鲁托][布鲁托]",
