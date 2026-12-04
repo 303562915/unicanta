@@ -327,6 +327,48 @@ import io.github.samolego.canta.generated.resources.posts_unboost_failed
 import io.github.samolego.canta.generated.resources.posts_unboosted
 import io.github.samolego.canta.generated.resources.posts_unsaved
 import io.github.samolego.canta.generated.resources.posts_wait_storage
+import io.github.samolego.canta.generated.resources.common_more
+import io.github.samolego.canta.generated.resources.posts_anon
+import io.github.samolego.canta.generated.resources.posts_anon_short
+import io.github.samolego.canta.generated.resources.posts_back_to_start
+import io.github.samolego.canta.generated.resources.posts_collapse_reply_history
+import io.github.samolego.canta.generated.resources.posts_copy_floor
+import io.github.samolego.canta.generated.resources.posts_copy_post
+import io.github.samolego.canta.generated.resources.posts_expand_full
+import io.github.samolego.canta.generated.resources.posts_expand_reply_history
+import io.github.samolego.canta.generated.resources.posts_floor_more
+import io.github.samolego.canta.generated.resources.posts_jump_floor
+import io.github.samolego.canta.generated.resources.posts_jump_floor_top
+import io.github.samolego.canta.generated.resources.posts_jump_replied
+import io.github.samolego.canta.generated.resources.posts_latest
+import io.github.samolego.canta.generated.resources.posts_like
+import io.github.samolego.canta.generated.resources.posts_load_more
+import io.github.samolego.canta.generated.resources.posts_loading_more
+import io.github.samolego.canta.generated.resources.posts_locked
+import io.github.samolego.canta.generated.resources.posts_me_badge
+import io.github.samolego.canta.generated.resources.posts_minutes_read
+import io.github.samolego.canta.generated.resources.posts_no_body
+import io.github.samolego.canta.generated.resources.posts_no_replies
+import io.github.samolego.canta.generated.resources.posts_only_this_user
+import io.github.samolego.canta.generated.resources.posts_only_user_count
+import io.github.samolego.canta.generated.resources.posts_participants
+import io.github.samolego.canta.generated.resources.posts_participants_a11y
+import io.github.samolego.canta.generated.resources.posts_pinned
+import io.github.samolego.canta.generated.resources.posts_quote_reply
+import io.github.samolego.canta.generated.resources.posts_related
+import io.github.samolego.canta.generated.resources.posts_reply
+import io.github.samolego.canta.generated.resources.posts_reply_count
+import io.github.samolego.canta.generated.resources.posts_reply_to
+import io.github.samolego.canta.generated.resources.posts_reply_to_floor
+import io.github.samolego.canta.generated.resources.posts_report
+import io.github.samolego.canta.generated.resources.posts_save_label
+import io.github.samolego.canta.generated.resources.posts_save_toggle_a11y
+import io.github.samolego.canta.generated.resources.posts_show_all
+import io.github.samolego.canta.generated.resources.posts_thread_search
+import io.github.samolego.canta.generated.resources.posts_toc
+import io.github.samolego.canta.generated.resources.posts_unread
+import io.github.samolego.canta.generated.resources.posts_unsave_label
+import io.github.samolego.canta.generated.resources.posts_untitled
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -3090,7 +3132,15 @@ private fun PostListPane(
                             horizontalArrangement = Arrangement.Center,
                         ) {
                             TextButton(onClick = onLoadMore, enabled = !loadingMore) {
-                                Text(if (loadingMore) "正在拉…" else "加载更多")
+                                Text(
+                                    stringResource(
+                                        if (loadingMore) {
+                                            Res.string.posts_loading_more
+                                        } else {
+                                            Res.string.posts_load_more
+                                        },
+                                    ),
+                                )
                             }
                         }
                     }
@@ -3430,14 +3480,14 @@ private fun PostCard(
             // 长按 = 收藏 / 取消收藏：列表上最常用的两个动作（看、收）各占一种手势，不必先进详情。
             .combinedClickable(
                 role = Role.Button,
-                onLongClickLabel = "收藏或取消收藏",
+                onLongClickLabel = stringResource(Res.string.posts_save_toggle_a11y),
                 onLongClick = onLongClick,
                 onClick = onClick,
             )
             // 圆点没有节点（`drawBehind` 画的），读屏软件看不见它，所以"有未读"在这里补一句话。
             // 排在 `combinedClickable` 之后：并进它那个按钮节点一起念，不新增一个读屏停靠点。
             .semantics {
-                if (unread) stateDescription = "有未读"
+                if (unread) stateDescription = stringResource(Res.string.posts_unread)
             }
             .padding(horizontal = 12.dp, vertical = 10.dp),
 ) {
@@ -3461,7 +3511,7 @@ private fun PostCard(
                         Spacer(modifier = Modifier.width(4.dp))
                     }
                     Text(
-                        text = post.title.ifBlank { "（无标题）" },
+                        text = post.title.ifBlank { stringResource(Res.string.posts_untitled) },
                         // 标题：**16sp / 行高 22 / 加粗**。比正文大一档，又不像 17sp 那样压住整张卡。
                         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 22.sp),
                         fontWeight = if (read) FontWeight.SemiBold else FontWeight.Bold,
@@ -3507,7 +3557,7 @@ private fun PostCard(
                             )
                             if (mine) {
                                 Spacer(modifier = Modifier.width(5.dp))
-                                PostBadge(text = "我", color = scheme.primary)
+                                PostBadge(text = stringResource(Res.string.posts_me_badge), color = scheme.primary)
                             }
                             if (stamp.isNotBlank()) {
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -3682,7 +3732,7 @@ private fun RelatedPostRow(post: CommunityPost, onClick: () -> Unit) {
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = post.title.ifBlank { "（无标题）" },
+                text = post.title.ifBlank { stringResource(Res.string.posts_untitled) },
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
                 fontWeight = FontWeight.Medium,
                 color = scheme.onSurface,
@@ -4566,8 +4616,8 @@ private fun PostThreadPane(
                             stamp = relativeStamp(shown.createdAt),
                             body = shown.body,
                             badges = buildList {
-                                if (shown.pinned) add("置顶")
-                                if (shown.locked) add("已锁")
+                                if (shown.pinned) add(stringResource(Res.string.posts_pinned))
+                                if (shown.locked) add(stringResource(Res.string.posts_locked))
                                 if (authorId.isNotBlank() && shown.authorId == authorId) add("我")
                             },
                             // 主楼永远不引用别的楼：引用只在同一帖子的楼层之间成立。
@@ -4591,7 +4641,7 @@ private fun PostThreadPane(
                                 // 本仓真实有的功能上，不做成点了没反应的装饰。
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     FloorPill(
-                                        label = "${shown.comments} 条回复",
+                                        label = stringResource(Res.string.posts_reply_count, shown.comments),
                                         icon = {
                                             Icon(
                                                 imageVector = Icons.Rounded.ChatBubble,
@@ -4646,18 +4696,22 @@ private fun PostThreadPane(
                                     }
                                     if (!shown.locked && authorId.isNotBlank()) {
                                         Spacer(Modifier.width(8.dp))
-                                        FloorCircleButton("回复", scheme.onSurfaceVariant, onClick = { composerOpen = true }) {
+                                        FloorCircleButton(
+                                stringResource(Res.string.posts_reply),
+                                scheme.onSurfaceVariant,, onClick = { composerOpen = true }) {
                                             Icon(Icons.AutoMirrored.Rounded.Reply, null, Modifier.size(18.dp))
                                         }
                                     }
                                     Spacer(Modifier.width(8.dp))
                                     var actionsOpen by remember { mutableStateOf(false) }
                                     Box {
-                                        FloorCircleButton("更多", scheme.onSurfaceVariant, onClick = { actionsOpen = true }) {
+                                        FloorCircleButton(
+                                stringResource(Res.string.common_more),
+                                scheme.onSurfaceVariant,, onClick = { actionsOpen = true }) {
                                             Icon(Icons.Rounded.MoreHoriz, null, Modifier.size(18.dp))
                                         }
                                         DropdownMenu(expanded = actionsOpen, onDismissRequest = { actionsOpen = false }) {
-                                            DropdownMenuItem(text = { Text("复制帖子") }, onClick = {
+                                            DropdownMenuItem(text = { Text(stringResource(Res.string.posts_copy_post)) }, onClick = {
                                                 actionsOpen = false
                                                 onCopy()
                                             })
@@ -4747,7 +4801,7 @@ private fun PostThreadPane(
                         item(key = "thread-empty") {
                             // 这一层 `item` 覆盖 `FLOORS_FIRST(3)` 那个位置，回复从 4 开始数；
                             // 没有回复时 `onJumpToFloor` 本来就是 null，索引算不到这里来。
-                            PostNote(text = "还没有人回。")
+                            PostNote(text = stringResource(Res.string.posts_no_replies))
                         }
                     }
 
@@ -4972,7 +5026,7 @@ private fun PostThreadPane(
                                     Spacer(modifier = Modifier.weight(1f))
                                     if (!shown.locked && authorId.isNotBlank()) {
                                         FloorCircleButton(
-                                            label = "引用回复",
+                                            label = stringResource(Res.string.posts_quote_reply),
                                             tint = scheme.onSurfaceVariant,
                                             onClick = {
                                                 onQuote(comment)
@@ -5028,7 +5082,7 @@ private fun PostThreadPane(
 
                     if (related.isNotEmpty()) {
                         item(key = "related-head") {
-                            PostSectionHeader(label = "相关帖子", count = related.size)
+                            PostSectionHeader(label = stringResource(Res.string.posts_related), count = related.size)
                         }
                         items(related, key = { "rel-${it.id}" }) { rel ->
                             RelatedPostRow(post = rel, onClick = { onOpenRelated(rel) })
@@ -5078,7 +5132,7 @@ private fun PostThreadPane(
                 onOpenToc = onOpenToc,
                 // 上滑这一格 → 回到开头。对应 fluxdo `ProgressGestureAction.scrollToTop`
                 //（`topic_detail_page.dart:2723-2724` → `_scrollToTop()`）。
-                swipeUp = SwipeUpAction("回到开头", Icons.Rounded.ArrowUpward) {
+                swipeUp = SwipeUpAction(stringResource(Res.string.posts_back_to_start), Icons.Rounded.ArrowUpward) {
                     scope.launch { listState.animateScrollToItem(0) }
                 },
                 // 胶囊上那句「回复 #N · 名字」：楼层号 = 它在 `comments` 里的位置 + 2（主楼是 #1）。
@@ -5127,17 +5181,17 @@ private fun PostThreadPane(
                             onPick = { composerOpen = true },
                         ),
                         QuickAction(
-                            label = if (saved) "取消收藏" else "收藏",
+                            label = stringResource(if (saved) Res.string.posts_unsave_label else Res.string.posts_save_label),
                             icon = if (saved) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                             onPick = { onToggleSave() },
                         ),
                         QuickAction(
-                            label = "目录",
+                            label = stringResource(Res.string.posts_toc),
                             icon = Icons.AutoMirrored.Rounded.FormatListBulleted,
                             onPick = { onOpenToc() },
                         ),
                         QuickAction(
-                            label = "回到开头",
+                            label = stringResource(Res.string.posts_back_to_start),
                             icon = Icons.Rounded.KeyboardArrowUp,
                             onPick = { scope.launch { listState.animateScrollToItem(0) } },
                         ),
@@ -5331,7 +5385,7 @@ private fun ThreadHeader(
                     Spacer(modifier = Modifier.width(8.dp))
                 }
                 Text(
-                    text = post.title.ifBlank { "（无标题）" },
+                    text = post.title.ifBlank { stringResource(Res.string.posts_untitled) },
                     // **必须显式给字号**：本仓的 `headlineSmall` 被 FlTypography 映射到
                     // `FlText.headline`（17sp/22，那是 FlClash 二级页标题的档），
                     // 直接写 `typography.headlineSmall` 点进帖子标题反倒比列表卡片还小一截。
@@ -5397,7 +5451,7 @@ private fun ThreadHeader(
             ThreadMeta(
                 glyph = Icons.Rounded.Favorite,
                 value = "${post.likes}",
-                label = "赞",
+                label = stringResource(Res.string.posts_like),
                 tint = if (post.mineLike) scheme.primary else scheme.onSurfaceVariant,
             )
             val stamp = relativeStamp(post.createdAt)
@@ -5441,7 +5495,7 @@ private fun ThreadHeader(
                             .clip(RoundedCornerShape(50))
                             .clickable(
                                 role = Role.Button,
-                                onClickLabel = "查看参与者名单",
+                                onClickLabel = stringResource(Res.string.posts_participants_a11y),
                                 onClick = onOpenParticipants,
                             ),
                         verticalAlignment = Alignment.CenterVertically,
@@ -5458,7 +5512,7 @@ private fun ThreadHeader(
                         )
                         Spacer(modifier = Modifier.width(2.dp))
                         Text(
-                            text = "参与者",
+                            text = stringResource(Res.string.posts_participants),
                             style = MaterialTheme.typography.bodySmall,
                             color = metaTint(scheme.onSurfaceVariant, 0.5f),
                         )
@@ -5483,7 +5537,7 @@ private fun ThreadHeader(
                         )
                         Spacer(modifier = Modifier.width(2.dp))
                         Text(
-                            text = "分钟阅读",
+                            text = stringResource(Res.string.posts_minutes_read),
                             style = MaterialTheme.typography.bodySmall,
                             color = metaTint(scheme.onSurfaceVariant, 0.5f),
                         )
@@ -5698,7 +5752,7 @@ private fun TopBarSaveButton(
 ) {
     val scheme = MaterialTheme.colorScheme
     // 无障碍名跟着状态走：读屏念的是"收藏"/"取消收藏"，而不是一个光秃秃的"按钮"。
-    val label = if (saved) "取消收藏" else "收藏"
+    val label = stringResource(if (saved) Res.string.posts_unsave_label else Res.string.posts_save_label)
     Box(
         modifier = Modifier
             .size(48.dp)
@@ -5777,7 +5831,7 @@ private fun DetailMoreMenu(
                 // `AutoMirrored` 版本：`Icons.Rounded.FormatListBulleted` 在本仓的 Compose 版本里
                 // 已标 `@Deprecated`（RTL 语言下图标该镜像），CI 会报 warning。
                 icon = Icons.AutoMirrored.Rounded.FormatListBulleted,
-                label = "目录",
+                label = stringResource(Res.string.posts_toc),
                 tint = scheme.onSurface,
                 enabled = true,
                 onClick = {
@@ -5789,7 +5843,7 @@ private fun DetailMoreMenu(
             // 一个按楼层列表找、一个按关键词找。
             MenuRow(
                 icon = Icons.Rounded.Search,
-                label = "帖内搜索",
+                label = stringResource(Res.string.posts_thread_search),
                 tint = scheme.onSurface,
                 enabled = true,
                 onClick = {
@@ -5801,7 +5855,7 @@ private fun DetailMoreMenu(
             // 一个按列表找、一个按关键词找、一个按号直达。
             MenuRow(
                 icon = Icons.Rounded.Numbers,
-                label = "跳到楼层",
+                label = stringResource(Res.string.posts_jump_floor),
                 tint = scheme.onSurface,
                 enabled = true,
                 onClick = {
@@ -5825,7 +5879,7 @@ private fun DetailMoreMenu(
                 // 「复制整帖」对谁都有用（把这条转给别处看），不分作者。
                 MenuRow(
                     icon = Icons.Rounded.ContentCopy,
-                    label = "复制帖子",
+                    label = stringResource(Res.string.posts_copy_post),
                     tint = scheme.onSurface,
                     enabled = true,
                     onClick = {
@@ -5850,7 +5904,7 @@ private fun DetailMoreMenu(
                 // 所以菜单只有这一项 —— 不放灰掉的编辑/删除，那会像"我应该能点"。
                 MenuRow(
                     icon = Icons.Rounded.ContentCopy,
-                    label = "复制帖子",
+                    label = stringResource(Res.string.posts_copy_post),
                     tint = scheme.onSurface,
                     enabled = true,
                     onClick = {
@@ -6100,7 +6154,7 @@ private fun FloorMoreMenu(
     var menuOpen by remember { mutableStateOf(false) }
     Box {
         FloorCircleButton(
-            label = "本楼更多",
+            label = stringResource(Res.string.posts_floor_more),
             tint = scheme.onSurfaceVariant,
             onClick = { menuOpen = true },
         ) {
@@ -6139,7 +6193,7 @@ private fun FloorMoreMenu(
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
             MenuRow(
                 icon = Icons.Rounded.ContentCopy,
-                label = "复制本楼",
+                label = stringResource(Res.string.posts_copy_floor),
                 tint = scheme.onSurface,
                 enabled = true,
                 onClick = {
@@ -6149,7 +6203,7 @@ private fun FloorMoreMenu(
             )
             MenuRow(
                 icon = Icons.Rounded.ArrowUpward,
-                label = "跳到本楼顶部",
+                label = stringResource(Res.string.posts_jump_floor_top),
                 tint = scheme.onSurface,
                 enabled = true,
                 onClick = {
@@ -6162,7 +6216,7 @@ private fun FloorMoreMenu(
                 // 过滤态：这一层就是"被留下来的那一批"，出口是「看全部」。
                 MenuRow(
                     icon = Icons.Rounded.Visibility,
-                    label = "看全部",
+                    label = stringResource(Res.string.posts_show_all),
                     tint = scheme.onSurface,
                     enabled = true,
                     onClick = {
@@ -6173,7 +6227,7 @@ private fun FloorMoreMenu(
             } else {
                 MenuRow(
                     icon = Icons.Rounded.Person,
-                    label = "只看此人",
+                    label = stringResource(Res.string.posts_only_this_user),
                     tint = scheme.onSurface,
                     enabled = true,
                     onClick = {
@@ -6202,7 +6256,7 @@ private fun FloorMoreMenu(
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
             MenuRow(
                 icon = Icons.Rounded.Flag,
-                label = "举报",
+                label = stringResource(Res.string.posts_report),
                 tint = scheme.error,
                 enabled = true,
                 onClick = {
@@ -6259,12 +6313,12 @@ private fun FloorFilterBanner(name: String, count: Int, onClear: () -> Unit) {
                 .heightIn(min = 32.dp)
                 .clip(RoundedCornerShape(50))
                 .background(scheme.primaryContainer.copy(alpha = 0.3f))
-                .clickable(role = Role.Button, onClickLabel = "看全部", onClick = onClear)
+                .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.posts_show_all), onClick = onClear)
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "看全部",
+                text = stringResource(Res.string.posts_show_all),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.primary,
