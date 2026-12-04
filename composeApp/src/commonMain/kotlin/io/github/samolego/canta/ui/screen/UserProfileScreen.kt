@@ -83,6 +83,73 @@ import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlText
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.save
+import io.github.samolego.canta.generated.resources.up_action_failed
+import io.github.samolego.canta.generated.resources.up_back
+import io.github.samolego.canta.generated.resources.up_bio_failed
+import io.github.samolego.canta.generated.resources.up_bio_hint
+import io.github.samolego.canta.generated.resources.up_bio_updated
+import io.github.samolego.canta.generated.resources.up_close
+import io.github.samolego.canta.generated.resources.up_comments_backend
+import io.github.samolego.canta.generated.resources.up_comments_failed
+import io.github.samolego.canta.generated.resources.up_comments_loading
+import io.github.samolego.canta.generated.resources.up_deletion_record
+import io.github.samolego.canta.generated.resources.up_device
+import io.github.samolego.canta.generated.resources.up_edit_bio
+import io.github.samolego.canta.generated.resources.up_edit_bio_a11y
+import io.github.samolego.canta.generated.resources.up_edit_profile
+import io.github.samolego.canta.generated.resources.up_empty_bio
+import io.github.samolego.canta.generated.resources.up_follow
+import io.github.samolego.canta.generated.resources.up_following
+import io.github.samolego.canta.generated.resources.up_go_sync
+import io.github.samolego.canta.generated.resources.up_ip
+import io.github.samolego.canta.generated.resources.up_load_more_comments
+import io.github.samolego.canta.generated.resources.up_loading_more
+import io.github.samolego.canta.generated.resources.up_loading_short
+import io.github.samolego.canta.generated.resources.up_more
+import io.github.samolego.canta.generated.resources.up_more_soon
+import io.github.samolego.canta.generated.resources.up_need_identity
+import io.github.samolego.canta.generated.resources.up_no_comments
+import io.github.samolego.canta.generated.resources.up_no_comments_other
+import io.github.samolego.canta.generated.resources.up_no_page
+import io.github.samolego.canta.generated.resources.up_no_plans
+import io.github.samolego.canta.generated.resources.up_no_saved
+import io.github.samolego.canta.generated.resources.up_offline
+import io.github.samolego.canta.generated.resources.up_processing
+import io.github.samolego.canta.generated.resources.up_record_local
+import io.github.samolego.canta.generated.resources.up_record_synced
+import io.github.samolego.canta.generated.resources.up_saved_failed
+import io.github.samolego.canta.generated.resources.up_saved_loading
+import io.github.samolego.canta.generated.resources.up_saving
+import io.github.samolego.canta.generated.resources.up_search
+import io.github.samolego.canta.generated.resources.up_search_soon
+import io.github.samolego.canta.generated.resources.up_see_all
+import io.github.samolego.canta.generated.resources.up_sent
+import io.github.samolego.canta.generated.resources.up_share_card
+import io.github.samolego.canta.generated.resources.up_social_incomplete
+import io.github.samolego.canta.generated.resources.up_sponsor_empty
+import io.github.samolego.canta.generated.resources.up_sponsor_failed
+import io.github.samolego.canta.generated.resources.up_sponsor_other
+import io.github.samolego.canta.generated.resources.up_sponsor_token
+import io.github.samolego.canta.generated.resources.up_sponsor_total
+import io.github.samolego.canta.generated.resources.up_sponsor_unavailable
+import io.github.samolego.canta.generated.resources.up_sponsors
+import io.github.samolego.canta.generated.resources.up_stat_followers
+import io.github.samolego.canta.generated.resources.up_stat_following
+import io.github.samolego.canta.generated.resources.up_stat_votes
+import io.github.samolego.canta.generated.resources.up_tab_comments
+import io.github.samolego.canta.generated.resources.up_tab_comments_plain
+import io.github.samolego.canta.generated.resources.up_tab_saved
+import io.github.samolego.canta.generated.resources.up_tab_saved_plain
+import io.github.samolego.canta.generated.resources.up_tab_works
+import io.github.samolego.canta.generated.resources.up_unknown
+import io.github.samolego.canta.generated.resources.up_unknown_user
+import io.github.samolego.canta.generated.resources.up_view
+import io.github.samolego.canta.generated.resources.up_view_titles
+import io.github.samolego.canta.generated.resources.up_works_failed
+import org.jetbrains.compose.resources.stringResource
 
 /** 封面高度：抖音那一张背景图的份量，白字压在它下半截。 */
 private val CoverHeight = 190.dp
@@ -234,16 +301,31 @@ fun UserProfileScreen(
     var sponsorDetail by remember(owner, viewer) { mutableStateOf<SponsorOwnerDetail?>(null) }
     var sponsorProblem by remember(owner, viewer) { mutableStateOf<String?>(null) }
     var sponsorLoading by remember(owner, viewer) { mutableStateOf(false) }
+    // 下面这些提示在点击回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
+    val txtSponsorUnavailable = stringResource(Res.string.up_sponsor_unavailable)
+    val txtCommentsFailed = stringResource(Res.string.up_comments_failed)
+    val txtCommentsBackendFmt = stringResource(Res.string.up_comments_backend)
+    val txtSponsorFailed = stringResource(Res.string.up_sponsor_failed)
+    val txtNoPage = stringResource(Res.string.up_no_page)
+    val txtSocialIncomplete = stringResource(Res.string.up_social_incomplete)
+    val txtWorksFailed = stringResource(Res.string.up_works_failed)
+    val txtOffline = stringResource(Res.string.up_offline)
+    val txtSearchSoon = stringResource(Res.string.up_search_soon)
+    val txtMoreSoon = stringResource(Res.string.up_more_soon)
+    val txtNeedIdentity = stringResource(Res.string.up_need_identity)
+    val txtActionFailed = stringResource(Res.string.up_action_failed)
+    val txtBioUpdated = stringResource(Res.string.up_bio_updated)
+    val txtBioFailed = stringResource(Res.string.up_bio_failed)
     val openSponsor: (String) -> Unit = { who ->
         if (titleStore == null) {
-            sponsorProblem = "这个版本还打不开赞助明细"
+            sponsorProblem = txtSponsorUnavailable
         } else {
             scope.launch {
                 sponsorLoading = true
                 sponsorProblem = null
                 val fresh = titleStore.sponsorByOwner(who)
                 if (fresh == null) {
-                    sponsorProblem = "没拉到赞助记录，检查网络或代理后再试"
+                    sponsorProblem = txtSponsorFailed
                 } else {
                     sponsorDetail = fresh
                 }
@@ -304,7 +386,7 @@ fun UserProfileScreen(
                 offset = 0,
                 limit = ProfileCommentsPage,
             )
-            val problem = profileCommentsProblem(repository)
+            val problem = profileCommentsProblem(repository, txtCommentsFailed, txtCommentsBackendFmt)
             // 失败不把这一栏标成「已经读过了」：否则这一页永远停在加载失败，再切回来也不会重问。
             if (problem == null) {
                 comments = page.items
@@ -330,7 +412,7 @@ fun UserProfileScreen(
                         offset = comments.size,
                         limit = ProfileCommentsPage,
                     )
-                    val problem = profileCommentsProblem(repository)
+                    val problem = profileCommentsProblem(repository, txtCommentsFailed, txtCommentsBackendFmt)
                     if (problem == null) {
                         comments = (comments + next.items).distinctBy { it.id }
                         commentsMore = next.hasMore
@@ -362,7 +444,7 @@ fun UserProfileScreen(
             airport != null -> onOpenAirportComment(airport, comment.id)
             recommend != null -> onOpenRecommendComment(recommend, comment.id)
             // 后端还没给出落点（老后端没有 ref 列，或者推荐的地址已经不在目录里）：说清楚，不装死。
-            else -> onMessage("这条评论暂时找不到落脚页")
+            else -> onMessage(txtNoPage)
         }
     }
 
@@ -390,10 +472,10 @@ fun UserProfileScreen(
             }
         }
         problem = when {
-            social.lastError != null -> "后端没有返回完整资料：${social.lastError}"
-            repository.lastError != null -> "后端没有返回作品：${repository.lastError}"
+            social.lastError != null -> txtSocialIncomplete.replace("%1$s", social.lastError ?: "")
+            repository.lastError != null -> txtWorksFailed.replace("%1$s", repository.lastError ?: "")
             // 网络那一侧没有 error 文案，只有这一位布尔值说得清是不是请求没出去。
-            social.lastFailureWasNetwork -> "连不上后端，检查代理后再试"
+            social.lastFailureWasNetwork -> txtOffline
             else -> null
         }
         loading = false
@@ -405,7 +487,7 @@ fun UserProfileScreen(
     }
 
     val shown = profile
-    val displayName = (shown?.name ?: "").ifBlank { owner }.ifBlank { "未知用户" }
+    val displayName = (shown?.name ?: "").ifBlank { owner }.ifBlank { stringResource(Res.string.up_unknown_user) }
     // 列表拉失败时退回头像那一行给的数目：后端说他有几个方案，页签就写几个。
     val planCount = if (plans.isNotEmpty()) plans.size else (shown?.plans ?: 0)
 
@@ -438,8 +520,8 @@ fun UserProfileScreen(
                             name = displayName,
                             owner = owner,
                             onBack = onNavigateBack,
-                            onSearch = { onMessage("搜索还没做") },
-                            onMore = { onMessage("更多还没做") },
+                            onSearch = { onMessage(txtSearchSoon) },
+                            onMore = { onMessage(txtMoreSoon) },
                         )
                         Spacer(Modifier.height(CoverGap))
                         ProfileStats(
@@ -482,7 +564,7 @@ fun UserProfileScreen(
                             onToggleFollow = {
                                 when {
                                     busy -> Unit
-                                    viewer.isBlank() -> onMessage("还没有身份，先登录再来关注")
+                                    viewer.isBlank() -> onMessage(txtNeedIdentity)
                                     else -> {
                                         val want = !following
                                         scope.launch {
@@ -495,7 +577,7 @@ fun UserProfileScreen(
                                                 next != want
                                             busy = false
                                             if (refused) {
-                                                onMessage("操作失败，检查代理后再试")
+                                                onMessage(txtActionFailed)
                                             } else {
                                                 following = next
                                                 // 快照跟上：否则下次进来先画的是点关注之前那一版，
@@ -532,9 +614,9 @@ fun UserProfileScreen(
                             PickConversationDialog(
                                 repository = social,
                                 owner = viewer,
-                                title = "分享名片",
+                                title = stringResource(Res.string.up_share_card),
                                 preview = profile?.name?.ifBlank { "#$owner" } ?: "#$owner",
-                                doneHint = "已发送",
+                                doneHint = stringResource(Res.string.up_sent),
                                 onPick = { conversation ->
                                     social.sendCard(viewer, conversation.id, owner) != null
                                 },
@@ -561,20 +643,20 @@ fun UserProfileScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "卸载记录",
+                                    text = stringResource(Res.string.up_deletion_record),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = scheme.onSurface,
                                 )
                                 Text(
-                                    text = record?.let { it.counts + " · 同步到云端" } ?: "未同步（仅自己可见）",
+                                    text = record?.let { stringResource(Res.string.up_record_synced, it.counts) } ?: stringResource(Res.string.up_record_local),
                                     fontSize = 11.sp,
                                     color = scheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 2.dp),
                                 )
                             }
                             Text(
-                                text = if (record != null) "查看" else "去同步",
+                                text = if (record != null) stringResource(Res.string.up_view) else stringResource(Res.string.up_go_sync),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = scheme.primary,
@@ -587,7 +669,7 @@ fun UserProfileScreen(
                     ProfileTab.Plans -> {
                         if (plans.isEmpty()) {
                             item(key = "empty-plans", span = { GridItemSpan(maxLineSpan) }) {
-                                ProfileEmptyNote(text = "还没有上传过方案")
+                                ProfileEmptyNote(text = stringResource(Res.string.up_no_plans))
                             }
                         } else {
                             items(
@@ -618,14 +700,14 @@ fun UserProfileScreen(
                                 key = "empty-favorites",
                                 span = { GridItemSpan(maxLineSpan) },
                             ) {
-                                ProfileEmptyNote(text = "还没有收藏的方案：在方案卡右上点一下星")
+                                ProfileEmptyNote(text = stringResource(Res.string.up_no_saved))
                             }
                             rows.isEmpty() -> item(
                                 key = "loading-favorites",
                                 span = { GridItemSpan(maxLineSpan) },
                             ) {
                                 ProfileEmptyNote(
-                                    text = if (savedLoading) "正在读收藏的方案…" else "收藏的方案暂时读不到",
+                                    text = if (savedLoading) stringResource(Res.string.up_saved_loading) else stringResource(Res.string.up_saved_failed),
                                 )
                             }
                             else -> items(
@@ -664,7 +746,7 @@ fun UserProfileScreen(
                                 key = "comments-loading",
                                 span = { GridItemSpan(maxLineSpan) },
                             ) {
-                                ProfileEmptyNote(text = "正在读评论…")
+                                ProfileEmptyNote(text = stringResource(Res.string.up_comments_loading))
                             }
                             rows.isEmpty() -> item(
                                 key = "comments-empty",
@@ -672,9 +754,9 @@ fun UserProfileScreen(
                             ) {
                                 ProfileEmptyNote(
                                     text = if (viewer.isNotEmpty() && viewer == owner) {
-                                        "还没有写过评论"
+                                        stringResource(Res.string.up_no_comments)
                                     } else {
-                                        "TA 还没有写过评论"
+                                        stringResource(Res.string.up_no_comments_other)
                                     },
                                 )
                             }
@@ -711,7 +793,7 @@ fun UserProfileScreen(
                                 if (commentsMore) {
                                     item(key = "comments-more", span = { GridItemSpan(maxLineSpan) }) {
                                         ProfileMoreNote(
-                                            text = if (commentsBusyMore) "正在加载…" else "加载更多评论",
+                                            text = if (commentsBusyMore) stringResource(Res.string.up_loading_more) else stringResource(Res.string.up_load_more_comments),
                                             onClick = loadMoreComments,
                                         )
                                     }
@@ -729,9 +811,9 @@ fun UserProfileScreen(
     if (showBioEditor) {
         CantaDialog(
             onDismissRequest = { if (!savingBio) showBioEditor = false },
-            title = "编辑简介",
+            title = stringResource(Res.string.up_edit_bio),
             buttons = {
-                TextButton(onClick = { showBioEditor = false }) { Text("取消") }
+                TextButton(onClick = { showBioEditor = false }) { Text(stringResource(Res.string.cancel)) }
                 TextButton(
                     enabled = !savingBio,
                     onClick = {
@@ -750,14 +832,14 @@ fun UserProfileScreen(
                                         UserProfileSnapshot(profile, plans, following),
                                     )
                                 }
-                                onMessage("简介已更新")
+                                onMessage(txtBioUpdated)
                             } else {
-                                onMessage("没保存成，检查代理后再试")
+                                onMessage(txtBioFailed)
                             }
                         }
                     },
                 ) {
-                    Text(if (savingBio) "保存中" else "保存")
+                    Text(stringResource(if (savingBio) Res.string.up_saving else Res.string.save))
                 }
             },
         ) {
@@ -775,7 +857,7 @@ fun UserProfileScreen(
                 decorationBox = { inner ->
                     if (bioDraft.isEmpty()) {
                         Text(
-                            text = "介绍一下自己（可不填）",
+                            text = stringResource(Res.string.up_bio_hint),
                             fontSize = 14.sp,
                             color = scheme.onSurfaceVariant,
                         )
@@ -796,14 +878,14 @@ fun UserProfileScreen(
                     sponsorProblem = null
                 }
             },
-            title = "赞助记录",
+            title = stringResource(Res.string.up_sponsors),
             buttons = {
                 TextButton(
                     onClick = {
                         sponsorDetail = null
                         sponsorProblem = null
                     },
-                ) { Text("关闭") }
+                ) { Text(stringResource(Res.string.up_close)) }
             },
         ) {
             Column(
@@ -814,7 +896,7 @@ fun UserProfileScreen(
             ) {
                 when {
                     sponsorLoading -> Text(
-                        text = "正在取…",
+                        text = stringResource(Res.string.up_loading_short),
                         fontSize = 13.sp,
                         color = scheme.onSurfaceVariant,
                     )
@@ -825,14 +907,14 @@ fun UserProfileScreen(
                     )
                     else -> sponsorDetail?.let { d ->
                         Text(
-                            text = "共 ${d.count} 笔 · 合计 ¥${moneyText(d.totalExact)}",
+                            text = stringResource(Res.string.up_sponsor_total, d.count, moneyText(d.totalExact)),
                             fontSize = 13.sp,
                             color = scheme.onSurface,
                         )
                         Spacer(Modifier.height(8.dp))
                         if (d.entries.isEmpty()) {
                             Text(
-                                text = "没有可显示的记录",
+                                text = stringResource(Res.string.up_sponsor_empty),
                                 fontSize = 12.sp,
                                 color = scheme.onSurfaceVariant,
                             )
@@ -901,19 +983,19 @@ private fun ProfileCover(
         ) {
             GlassBarButton(
                 glyph = FlGlyphs.chevronBack,
-                contentDescription = "返回",
+                contentDescription = stringResource(Res.string.up_back),
                 onClick = onBack,
             )
             Spacer(Modifier.weight(1f))
             GlassBarButton(
                 glyph = FlGlyphs.search,
-                contentDescription = "搜索",
+                contentDescription = stringResource(Res.string.up_search),
                 onClick = onSearch,
             )
             Spacer(Modifier.width(8.dp))
             GlassBarButton(
                 glyph = FlGlyphs.more,
-                contentDescription = "更多",
+                contentDescription = stringResource(Res.string.up_more),
                 onClick = onMore,
             )
         }
@@ -1014,15 +1096,15 @@ private fun ProfileStats(
     onOpenFollowers: () -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-        ProfileStat(value = votes, label = "获赞", modifier = Modifier.weight(1f))
+        ProfileStat(value = votes, label = stringResource(Res.string.up_stat_votes), modifier = Modifier.weight(1f))
         ProfileStat(
             value = following,
-            label = "关注",
+            label = stringResource(Res.string.up_stat_following),
             modifier = Modifier.weight(1f).clickable(onClick = onOpenFollowing),
         )
         ProfileStat(
             value = followers,
-            label = "粉丝",
+            label = stringResource(Res.string.up_stat_followers),
             modifier = Modifier.weight(1f).clickable(onClick = onOpenFollowers),
         )
     }
@@ -1067,7 +1149,7 @@ private fun ProfileTitlesRow(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .clickable(onClickLabel = "查看称号") { onOpenTitles(owner) }
+            .clickable(onClickLabel = stringResource(Res.string.up_view_titles)) { onOpenTitles(owner) }
             .padding(horizontal = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1078,14 +1160,14 @@ private fun ProfileTitlesRow(
                 title = title,
                 fontSize = 10.sp,
                 modifier = Modifier.clickable(
-                    onClickLabel = if (title.key == "sponsor") "赞助记录" else "查看称号",
+                    onClickLabel = if (title.key == "sponsor") stringResource(Res.string.up_sponsors) else stringResource(Res.string.up_view_titles),
                 ) {
                     if (title.key == "sponsor") onOpenSponsor(owner) else onOpenTitles(owner)
                 },
             )
         }
         Text(
-            text = "查看全部",
+            text = stringResource(Res.string.up_see_all),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary,
         )
@@ -1126,7 +1208,7 @@ private fun ProfileBio(
                 )
             } else {
                 Text(
-                    text = "这个人很懒，什么都没写",
+                    text = stringResource(Res.string.up_empty_bio),
                     style = FlText.footnote,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -1136,7 +1218,7 @@ private fun ProfileBio(
                 Spacer(Modifier.width(4.dp))
                 FlBarButton(
                     glyph = FlGlyphs.edit,
-                    contentDescription = "编辑简介",
+                    contentDescription = stringResource(Res.string.up_edit_bio_a11y),
                     onClick = onEdit,
                     iconSize = 18.dp,
                     filled = false,
@@ -1147,7 +1229,7 @@ private fun ProfileBio(
         Text(
             // 模板里别把中文直接拼在 `$` 后面：Kotlin 会把紧跟着的汉字当成标识符的一部分
             // （`"$ipRegion未知"` 会被读成变量 `ipRegion未知`），所以这里用 `${}` 括起来。
-            text = "IP：${ipRegion.ifBlank { "未知" }}",
+            text = stringResource(Res.string.up_ip, ipRegion.ifBlank { stringResource(Res.string.up_unknown) }),
             style = FlText.caption2,
             color = scheme.onSurfaceVariant,
             maxLines = 1,
@@ -1159,7 +1241,7 @@ private fun ProfileBio(
         if (deviceLabel.isNotBlank()) {
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "设备：$deviceLabel",
+                text = stringResource(Res.string.up_device, deviceLabel),
                 style = FlText.caption2,
                 color = scheme.onSurfaceVariant,
             )
@@ -1214,7 +1296,7 @@ private fun ProfileActionRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "编辑资料",
+                    text = stringResource(Res.string.up_edit_profile),
                     style = FlText.callout,
                     fontWeight = FontWeight.Bold,
                     color = scheme.onSurface,
@@ -1248,9 +1330,9 @@ private fun ProfileActionRow(
         ) {
             Text(
                 text = when {
-                    busy -> "处理中"
-                    following -> "已关注"
-                    else -> "+ 关注"
+                    busy -> stringResource(Res.string.up_processing)
+                    following -> stringResource(Res.string.up_following)
+                    else -> stringResource(Res.string.up_follow)
                 },
                 style = FlText.callout,
                 fontWeight = FontWeight.Bold,
@@ -1298,19 +1380,19 @@ private fun ProfileTabs(
 ) {
     Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
         ProfileTabCell(
-            label = "作品 $planCount ▾",
+            label = stringResource(Res.string.up_tab_works, planCount),
             selected = selected == ProfileTab.Plans,
             onClick = { onSelect(ProfileTab.Plans) },
             modifier = Modifier.weight(1f),
         )
         ProfileTabCell(
-            label = if (savedCount > 0) "收藏 $savedCount" else "收藏",
+            label = if (savedCount > 0) stringResource(Res.string.up_tab_saved, savedCount) else stringResource(Res.string.up_tab_saved_plain),
             selected = selected == ProfileTab.Favorites,
             onClick = { onSelect(ProfileTab.Favorites) },
             modifier = Modifier.weight(1f),
         )
         ProfileTabCell(
-            label = if (commentCount != null) "评论 $commentCount" else "评论",
+            label = if (commentCount != null) stringResource(Res.string.up_tab_comments, commentCount) else stringResource(Res.string.up_tab_comments_plain),
             selected = selected == ProfileTab.Comments,
             onClick = { onSelect(ProfileTab.Comments) },
             modifier = Modifier.weight(1f),
@@ -1399,9 +1481,13 @@ private fun ProfileMoreNote(text: String, onClick: () -> Unit) {
  * 和消息页同一个读法：网络没通和后端拒绝分开说，但都不抛异常——[PlanRepository] 那几个读方法
  * 失败时就是空列表加上这两位标志。
  */
-private fun profileCommentsProblem(repository: PlanRepository): String? = when {
-    repository.lastFailureWasNetwork -> "没连上后端，检查代理或网络后再试"
-    !repository.lastError.isNullOrBlank() -> "后端没有返回评论：${repository.lastError}"
+private fun profileCommentsProblem(
+    repository: PlanRepository,
+    networkText: String,
+    backendFormat: String,
+): String? = when {
+    repository.lastFailureWasNetwork -> networkText
+    !repository.lastError.isNullOrBlank() -> backendFormat.replace("%1$s", repository.lastError ?: "")
     else -> null
 }
 
@@ -1423,13 +1509,14 @@ private fun moneyText(value: Double): String {
 }
 
 /** 赞助明细的一行：金额或 token 数 · 日期 · 留言。 */
+@Composable
 private fun sponsorEntryLine(entry: SponsorDetailEntry): String = buildString {
     if (entry.amountExact > 0.0) {
         append("¥${moneyText(entry.amountExact)}")
     } else if (entry.tokenCount > 0) {
         append("${entry.tokenCount} token")
     } else {
-        append(if (entry.kind == "ai") "token 赞助" else "其它支持")
+        append(if (entry.kind == "ai") stringResource(Res.string.up_sponsor_token) else stringResource(Res.string.up_sponsor_other))
     }
     if (entry.createdAt.length >= 10) append(" · ${entry.createdAt.take(10)}")
     if (entry.note.isNotBlank()) append(" · ${entry.note}")
