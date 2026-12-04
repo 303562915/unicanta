@@ -55,6 +55,47 @@ import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.df_agree
+import io.github.samolego.canta.generated.resources.df_agreed
+import io.github.samolego.canta.generated.resources.df_agrees
+import io.github.samolego.canta.generated.resources.df_anon
+import io.github.samolego.canta.generated.resources.df_applied
+import io.github.samolego.canta.generated.resources.df_backend_none
+import io.github.samolego.canta.generated.resources.df_check_network
+import io.github.samolego.canta.generated.resources.df_disagree
+import io.github.samolego.canta.generated.resources.df_disagreed
+import io.github.samolego.canta.generated.resources.df_disagrees
+import io.github.samolego.canta.generated.resources.df_edit_mine
+import io.github.samolego.canta.generated.resources.df_enough_low_share
+import io.github.samolego.canta.generated.resources.df_fix_by
+import io.github.samolego.canta.generated.resources.df_history
+import io.github.samolego.canta.generated.resources.df_live
+import io.github.samolego.canta.generated.resources.df_missing
+import io.github.samolego.canta.generated.resources.df_no_desc
+import io.github.samolego.canta.generated.resources.df_none
+import io.github.samolego.canta.generated.resources.df_note_label
+import io.github.samolego.canta.generated.resources.df_offline_latest
+import io.github.samolego.canta.generated.resources.df_offline_send
+import io.github.samolego.canta.generated.resources.df_overwrite
+import io.github.samolego.canta.generated.resources.df_prompt
+import io.github.samolego.canta.generated.resources.df_refresh
+import io.github.samolego.canta.generated.resources.df_refresh_failed
+import io.github.samolego.canta.generated.resources.df_rule
+import io.github.samolego.canta.generated.resources.df_send_failed
+import io.github.samolego.canta.generated.resources.df_sending
+import io.github.samolego.canta.generated.resources.df_share_now
+import io.github.samolego.canta.generated.resources.df_showing_community
+import io.github.samolego.canta.generated.resources.df_showing_official
+import io.github.samolego.canta.generated.resources.df_submit
+import io.github.samolego.canta.generated.resources.df_title
+import io.github.samolego.canta.generated.resources.df_update
+import io.github.samolego.canta.generated.resources.df_votable
+import io.github.samolego.canta.generated.resources.df_vote_failed
+import io.github.samolego.canta.generated.resources.df_wait_settle
+import io.github.samolego.canta.generated.resources.df_why
+import io.github.samolego.canta.generated.resources.df_write
+import org.jetbrains.compose.resources.stringResource
 
 /** Green for "这条修正说得对", the same pass colour the vote bar uses. */
 private val FIX_AGREE = Color(0xFF2FA84F)
@@ -101,6 +142,12 @@ fun DescriptionFixScreen(
     onNavigateBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    // 下面这些提示在回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
+    val txtOfflineLatest = stringResource(Res.string.df_offline_latest)
+    val txtOfflineSend = stringResource(Res.string.df_offline_send)
+    val txtSendFailed = stringResource(Res.string.df_send_failed)
+    val txtCheckNetwork = stringResource(Res.string.df_check_network)
+    val txtVoteFailed = stringResource(Res.string.df_vote_failed)
     val scheme = MaterialTheme.colorScheme
     // 这个应用上一次画出来的那份历史（进程级，见 [ScreenCache]）：有它就先画它，`loading` 直接是
     // false，于是进页面不再先闪一下「…」。每次被导航进来都是新的 Composable，`remember` 跟着一起
@@ -130,7 +177,7 @@ fun DescriptionFixScreen(
             // 「还没有人改过这条说明」等于把断网画成「数据被清空」。
             // `lastError` 在断网时是 null（那是"没答"不是"被拒"），所以两种情况分开说。
             loadError = repository?.lastError
-                ?: if (repository?.lastFailureWasNetwork == true) "网络没通，没拉到最新的一版" else null
+                ?: if (repository?.lastFailureWasNetwork == true) txtOfflineLatest else null
         } else {
             fixes = fetched
             // A backend without the function is not a failure of the page: it simply has no corrections
@@ -166,8 +213,8 @@ fun DescriptionFixScreen(
                         note = ""
                         null
                     }
-                    repository == null -> "没有连上社区后端，修正没发出去。"
-                    else -> "没发出去：${repository?.lastError ?: "检查一下网络再试"}"
+                    repository == null -> txtOfflineSend
+                    else -> txtSendFailed.replace("%1$s", repository?.lastError ?: txtCheckNetwork)
                 }
                 sending = false
                 if (id != null) reloads++
@@ -181,7 +228,7 @@ fun DescriptionFixScreen(
                 votingId = fix.id
                 val fresh = repository?.voteDescriptionFix(fix.id, authorId.ifEmpty { author }, agree)
                 notice = if (fresh == null) {
-                    "没投上：${repository?.lastError ?: "检查一下网络再试"}"
+                    txtVoteFailed.replace("%1$s", repository?.lastError ?: txtCheckNetwork)
                 } else {
                     null
                 }
@@ -195,11 +242,11 @@ fun DescriptionFixScreen(
         topBar = {
             ScreenTopBar(
                 onNavigateBack = onNavigateBack,
-                title = "描述修正",
+                title = stringResource(Res.string.df_title),
                 actions = {
                     FlBarButton(
                         glyph = FlGlyphs.refresh,
-                        contentDescription = "刷新",
+                        contentDescription = stringResource(Res.string.df_refresh),
                         onClick = { reloads++ },
                         iconSize = 20.dp,
                         filled = false,
@@ -218,7 +265,7 @@ fun DescriptionFixScreen(
                 // line otherwise. Naming the source is what keeps "这是谁写的" answerable.
                 Card {
                     Text(
-                        text = if (applied != null) "现在显示（社区修正）" else "现在显示（官方说明）",
+                        text = if (applied != null) stringResource(Res.string.df_showing_community) else stringResource(Res.string.df_showing_official)",
                         style = FlText.caption2.copy(fontWeight = FlText.emphasized),
                         color = if (applied != null) scheme.primary else scheme.onSurfaceVariant,
                     )
@@ -229,7 +276,7 @@ fun DescriptionFixScreen(
                         UrlText(text = shown, style = FlText.footnote)
                     } else {
                         Text(
-                            text = "这个应用还没有说明，你可以写第一条。",
+                            text = stringResource(Res.string.df_no_desc),
                             style = FlText.footnote,
                             color = scheme.onSurfaceVariant,
                         )
@@ -237,7 +284,12 @@ fun DescriptionFixScreen(
                     applied?.let { fix ->
                         Spacer(Modifier.height(5.dp))
                         Text(
-                            text = "由 ${fix.author.ifEmpty { "匿名" }} 修正 · ${fix.agrees}/${fix.votes} 人认同",
+                            text = stringResource(
+                    Res.string.df_fix_by,
+                    fix.author.ifEmpty { stringResource(Res.string.df_anon) },
+                    fix.agrees,
+                    fix.votes,
+                ),
                             style = FlText.caption2,
                             color = scheme.onSurfaceVariant,
                         )
@@ -247,9 +299,11 @@ fun DescriptionFixScreen(
 
             item {
                 Text(
-                    text = "认同满 ${DescriptionFix.VOTES_NEEDED} 票、且认同率到 " +
-                        "${(DescriptionFix.SHARE_NEEDED * 100).toInt()}% 时自动替换上面的说明；" +
-                        "票数掉下去也会自动退回官方说明。",
+                    stringResource(
+                        Res.string.df_rule,
+                        DescriptionFix.VOTES_NEEDED,
+                        (DescriptionFix.SHARE_NEEDED * 100).toInt(),
+                    ),
                     style = FlText.caption2,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),
@@ -259,7 +313,7 @@ fun DescriptionFixScreen(
             item {
                 Card {
                     Text(
-                        text = if (mine != null) "修改我提交的修正" else "写一条修正",
+                        text = stringResource(if (mine != null) Res.string.df_edit_mine else Res.string.df_write),
                         style = FlText.caption1.copy(fontWeight = FlText.emphasized),
                         color = scheme.onSurface,
                     )
@@ -273,7 +327,7 @@ fun DescriptionFixScreen(
                         maxLines = 8,
                         placeholder = {
                             Text(
-                                text = "$appName 是做什么的？用你自己的话说一遍。",
+                                text = stringResource(Res.string.df_prompt, appName),
                                 style = FlText.footnote,
                                 color = scheme.outline,
                             )
@@ -289,7 +343,7 @@ fun DescriptionFixScreen(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         placeholder = {
                             Text(
-                                text = "哪里不对（可选，例如「这条是 2 年前的旧说明」）",
+                                text = stringResource(Res.string.df_note_label),
                                 style = FlText.caption1,
                                 color = scheme.outline,
                             )
@@ -299,10 +353,10 @@ fun DescriptionFixScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = when {
-                                sending -> "正在提交…"
+                                sending -> stringResource(Res.string.df_sending)
                                 notice != null -> notice.orEmpty()
-                                mine != null -> "再提交会覆盖你还没被采纳的那条"
-                                else -> "提交后别人可以投票"
+                                mine != null -> stringResource(Res.string.df_overwrite)
+                                else -> stringResource(Res.string.df_votable)
                             },
                             style = FlText.caption2,
                             color = if (notice != null) scheme.error else scheme.onSurfaceVariant,
@@ -318,7 +372,7 @@ fun DescriptionFixScreen(
                                 .padding(horizontal = 14.dp, vertical = 8.dp),
                         ) {
                             Text(
-                                text = if (mine != null) "更新修正" else "提交修正",
+                                text = stringResource(if (mine != null) Res.string.df_update else Res.string.df_submit),
                                 style = FlText.footnote.copy(fontWeight = FlText.emphasized),
                                 color = if (canSend) scheme.onPrimary else scheme.onSurfaceVariant,
                             )
@@ -329,7 +383,7 @@ fun DescriptionFixScreen(
 
             item {
                 Text(
-                    text = "修正历史 · ${fixes.size}",
+                    text = stringResource(Res.string.df_history, fixes.size),
                     style = FlText.headline,
                     color = scheme.onSurface,
                     modifier = Modifier.padding(start = 4.dp, top = 6.dp),
@@ -349,8 +403,8 @@ fun DescriptionFixScreen(
 
                 fixes.isEmpty() -> item {
                     Text(
-                        text = loadError?.let { "后端没有返回修正：$it" }
-                            ?: "还没有人改过这条说明。写一条，让下一个人不用对着旧文案猜。",
+                        text = loadError?.let { stringResource(Res.string.df_backend_none, it) }
+                            ?: stringResource(Res.string.df_none),
                         style = FlText.footnote,
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -363,7 +417,7 @@ fun DescriptionFixScreen(
                     loadError?.let { reason ->
                         item {
                             Text(
-                                text = "这次没刷新成功：$reason",
+                                text = stringResource(Res.string.df_refresh_failed, reason),
                                 style = FlText.caption2,
                                 color = scheme.error,
                                 modifier = Modifier.padding(start = 4.dp, top = 2.dp),
@@ -404,7 +458,7 @@ private fun FixCard(
             )
             Spacer(Modifier.width(7.dp))
             Text(
-                text = fix.author.ifEmpty { "匿名" },
+                text = fix.author.ifEmpty { stringResource(Res.string.df_anon) },
                 style = FlText.caption1.copy(fontWeight = FlText.emphasized),
                 color = scheme.onSurface,
                 maxLines = 1,
@@ -420,7 +474,7 @@ private fun FixCard(
             Spacer(Modifier.weight(1f))
             if (fix.applied) {
                 Text(
-                    text = "已采纳",
+                    text = stringResource(Res.string.df_applied),
                     style = FlText.caption2.copy(fontWeight = FlText.emphasized),
                     color = scheme.onPrimary,
                     modifier = Modifier
@@ -437,7 +491,7 @@ private fun FixCard(
         if (fix.note.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "为什么改：${fix.note}",
+                text = stringResource(Res.string.df_why, fix.note),
                 style = FlText.caption2,
                 color = scheme.onSurfaceVariant,
             )
@@ -476,10 +530,10 @@ private fun FixCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = buildString {
-                    append("${fix.agrees} 人认同")
+                    append(stringResource(Res.string.df_agrees, fix.agrees))
                     fix.share?.let { append(" · ${(it * 100).toInt()}%") }
                     append(" · ")
-                    append("${fix.disagrees} 人不认同")
+                    append(stringResource(Res.string.df_disagrees, fix.disagrees))
                 },
                 style = FlText.caption2,
                 color = scheme.onSurfaceVariant,
@@ -491,13 +545,13 @@ private fun FixCard(
         Spacer(Modifier.height(2.dp))
         Text(
             text = when {
-                fix.applied -> "已在所有页面生效；认同率掉下去会自动退回官方说明。"
-                fix.missingVotes > 0 -> "还差 ${fix.missingVotes} 票认同" +
-                    ((fix.share?.let { " · 现在 ${(it * 100).toInt()}%" }) ?: "")
+                fix.applied -> stringResource(Res.string.df_live)
+                fix.missingVotes > 0 -> stringResource(Res.string.df_missing, fix.missingVotes) +
+                    ((fix.share?.let { stringResource(Res.string.df_share_now, (it * 100).toInt()) }) ?: "")
                 (fix.share ?: 0f) < fix.shareNeeded ->
-                    "票数够了，但认同率只有 ${((fix.share ?: 0f) * 100).toInt()}%，还差 " +
+                    stringResource(Res.string.df_enough_low_share, ((fix.share ?: 0f) * 100).toInt()) +
                         "${(fix.shareNeeded * 100).toInt()}%"
-                else -> "已达成条件，等待后端结算"
+                else -> stringResource(Res.string.df_wait_settle)
             },
             style = FlText.caption2,
             color = if (fix.applied) scheme.primary else scheme.onSurfaceVariant,
@@ -506,7 +560,7 @@ private fun FixCard(
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             VotePill(
-                label = if (fix.mine == true) "已认同" else "认同",
+                label = stringResource(if (fix.mine == true) Res.string.df_agreed else Res.string.df_agree),
                 count = fix.agrees,
                 selected = fix.mine == true,
                 color = FIX_AGREE,
@@ -515,7 +569,7 @@ private fun FixCard(
             )
             Spacer(Modifier.width(8.dp))
             VotePill(
-                label = if (fix.mine == false) "已不认同" else "不认同",
+                label = stringResource(if (fix.mine == false) Res.string.df_disagreed else Res.string.df_disagree),
                 count = fix.disagrees,
                 selected = fix.mine == false,
                 color = FIX_DISAGREE,
