@@ -1396,7 +1396,7 @@
     <string name="app_all_models">所有機型</string>
     <string name="app_this_device">本機</string>
     <string name="app_total_votes"> · 共 %1$d 票</string>
-    <string name="app_unknown_votes"> %1$d 人不知道</string>
+    <string name="app_unknown_votes"> · %1$d 人不知道</string>
     <string name="app_no_votes"> · 還沒有人投票，你可以是第一票</string>
     <string name="app_vote_yes">可以刪</string>
     <string name="app_vote_no">不可以刪</string>
@@ -1428,4 +1428,5 @@
     <string name="app_plans_community_empty">別的機型也沒有寫過</string>
     <string name="app_plans_community_sub">別的機型寫的，套件名稱和順序照樣能抄</string>
     <string name="app_plan_meta">%1$d 個套件 · 讚 %2$d · %3$d 則評論</string>
+    <string name="app_fix_agree"> · %1$d/%2$d 人認同</string>
 </resources>

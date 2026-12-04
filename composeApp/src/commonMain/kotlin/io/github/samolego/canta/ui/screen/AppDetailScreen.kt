@@ -135,6 +135,9 @@ import io.github.samolego.canta.ui.fl.FlTopBarCompactHeight
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.app_fix_agree
+import io.github.samolego.canta.generated.resources.delete
+import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.description_source
 import io.github.samolego.canta.generated.resources.description_translated_source
 import io.github.samolego.canta.generated.resources.app_agreed
@@ -965,7 +968,7 @@ fun AppDetailScreen(
             onDismissRequest = { pendingDelete = null },
             title = stringResource(Res.string.app_delete_comment),
             buttons = {
-                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
+                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(Res.string.cancel)) }
                 TextButton(onClick = {
                     pendingDelete = null
                     scope.launch {
@@ -982,7 +985,7 @@ fun AppDetailScreen(
                         }
                     }
                 }) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
         ) {
@@ -1524,7 +1527,7 @@ private fun AppHero(
                             body = fix.body,
                             footnote = buildString {
                                 append(fix.author.ifEmpty { stringResource(Res.string.posts_anon) })
-                                append(" · ${fix.agrees}/${fix.votes} 人认同")
+                                append(stringResource(Res.string.app_fix_agree, fix.agrees, fix.votes))
                                 if (fix.missingVotes > 0) append(stringResource(Res.string.app_votes_needed, fix.missingVotes))
                             },
                         ),
@@ -1822,15 +1825,11 @@ private fun VoteBlock(
                         else -> profile?.shortLabel() ?: stringResource(Res.string.app_this_device)
                     }
                 )
-                append(" · 共 ")
-                append(total)
-                append(" 票")
+                append(stringResource(Res.string.app_total_votes, total))
                 // 「不知道」不是票：它不进上面的比例，也不进这个总数，只单独说一句有多少人说了不知道——
                 // 那几个人的意思是"这事儿我说不准"，不是"我投了第三方"。
                 if (unknown > 0) {
-                    append(" · ")
-                    append(unknown)
-                    append(" 人不知道")
+                    append(stringResource(Res.string.app_unknown_votes, unknown))
                 }
                 if (total == 0 && unknown == 0) append(stringResource(Res.string.app_no_votes))
             },

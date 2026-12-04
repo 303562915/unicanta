@@ -1467,7 +1467,7 @@
     <string name="app_all_models">All models</string>
     <string name="app_this_device">This device</string>
     <string name="app_total_votes"> · %1$d votes</string>
-    <string name="app_unknown_votes"> %1$d don't know</string>
+    <string name="app_unknown_votes"> · %1$d don't know</string>
     <string name="app_no_votes"> · no votes yet, yours can be first</string>
     <string name="app_vote_yes">Can remove</string>
     <string name="app_vote_no">Can't remove</string>
@@ -1499,4 +1499,5 @@
     <string name="app_plans_community_empty">No one on other models wrote one either</string>
     <string name="app_plans_community_sub">Written on other models; package names and order still apply</string>
     <string name="app_plan_meta">%1$d packages · %2$d likes · %3$d comments</string>
+    <string name="app_fix_agree"> · %1$d/%2$d agree</string>
 </resources>
