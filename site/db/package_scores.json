@@ -28981,7 +28981,7 @@
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
     "uninstalls": 671,
-    "updated_at": "2026-12-04T04:51:26.329713+00:00",
+    "updated_at": "2026-12-04T05:01:13.617785+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29078,8 +29078,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
-    "uninstalls": 836,
-    "updated_at": "2026-12-04T04:51:26.329713+00:00",
+    "uninstalls": 837,
+    "updated_at": "2026-12-04T04:58:32.940179+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37167,7 +37167,7 @@
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
     "uninstalls": 521,
-    "updated_at": "2026-12-04T04:21:56.141899+00:00",
+    "updated_at": "2026-12-04T05:01:13.617785+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37250,8 +37250,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
-    "uninstalls": 581,
-    "updated_at": "2026-12-04T04:21:36.290324+00:00",
+    "uninstalls": 582,
+    "updated_at": "2026-12-04T04:58:32.940179+00:00",
     "verdict": "BREAKS"
    },
    {
