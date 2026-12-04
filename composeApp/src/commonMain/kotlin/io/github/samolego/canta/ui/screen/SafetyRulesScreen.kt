@@ -1124,6 +1124,7 @@ fun SafetyRulesScreen(
     }
 
     pendingDelete?.let { plan ->
+        val deleteFailed = stringResource(Res.string.sr_delete_failed)
         CantaDialog(
             onDismissRequest = { pendingDelete = null },
             title = stringResource(Res.string.sr_delete_plan),
@@ -1140,7 +1141,7 @@ fun SafetyRulesScreen(
                             notice = if (ok) {
                                 null
                             } else {
-                                Notice(stringResource(Res.string.sr_delete_failed), error = true)
+                                Notice(deleteFailed, error = true)
                             }
                             // Re-read the same list that is on screen: under "全部机型" that is every
                             // model's, and reloading this phone's instead would silently narrow it.

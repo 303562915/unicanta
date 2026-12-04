@@ -571,12 +571,13 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                 if (bannedNow != null) {
                     // 封号页 **代替** 导航，而不是盖在它上面：一个不许进去的应用，不该在底下还把
                     // 页面、轮询、上报都跑起来（那正是"封了号却还在给别人刷数据"）。
+                    val bannedGroupCopied = stringResource(Res.string.ca_group_copied)
                     BannedScreen(
                         record = bannedNow,
                         contact = BAN_APPEAL_CONTACT,
                         onCopyContact = {
                             deps.platform.copyToClipboard(BAN_APPEAL_CONTACT)
-                            deps.platform.showMessage(stringResource(Res.string.ca_group_copied))
+                            deps.platform.showMessage(bannedGroupCopied)
                         },
                         onExit = closeApp,
                     )
@@ -668,6 +669,7 @@ private fun CantaNavigation(
     val txtIdentityMissing = stringResource(Res.string.ca_identity_missing)
     val txtRecordUnsynced = stringResource(Res.string.ca_record_unsynced)
     val txtRecordsSent = stringResource(Res.string.ca_records_sent)
+val txtMyRecords = stringResource(Res.string.ca_my_records)
     val txtSendFailed = stringResource(Res.string.ca_send_failed)
     val txtShareCopied = stringResource(Res.string.ca_share_copied)
     val txtSkipped = stringResource(Res.string.ca_skipped)
@@ -2696,7 +2698,7 @@ private fun CantaNavigation(
                                     conversation = conversationId,
                                     kind = "deletion",
                                     target = me,
-                                    title = stringResource(Res.string.ca_my_records),
+                                    title = txtMyRecords,
                                     note = record.counts,
                                 ) != null
                                 platform.showMessage(if (ok) txtRecordsSent else txtSendFailed)
@@ -3220,6 +3222,8 @@ private fun PlanDetailRoute(
     /** 名字与头像设过了没有：没设过这一页的评论发不出去。 */
     setupGate: IdentitySetup = IdentitySetup.UNSET,
 ) {
+    val txtSkipped = stringResource(Res.string.ca_skipped)
+    val txtShareCopied = stringResource(Res.string.ca_share_copied)
     var planProfile by remember { mutableStateOf<DeviceProfile?>(null) }
     // Comments are posted under this install's own code: no account, no login.
     var planAuthor by remember { mutableStateOf("") }
@@ -3327,6 +3331,7 @@ private fun AppDetailRoute(
     /** 名字与头像设过了没有：没设过这一页的评论发不出去。 */
     setupGate: IdentitySetup = IdentitySetup.UNSET,
 ) {
+    val txtCopied = stringResource(Res.string.ca_copied)
     var appProfile by remember { mutableStateOf<DeviceProfile?>(null) }
     var appAuthor by remember { mutableStateOf("") }
     // Who the vote and the comments are recorded under: the number this install owns, or the token

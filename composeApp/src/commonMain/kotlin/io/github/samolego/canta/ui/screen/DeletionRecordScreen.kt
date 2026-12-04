@@ -45,13 +45,6 @@ import io.github.samolego.canta.generated.resources.dr_title
 import io.github.samolego.canta.generated.resources.dr_uninstalled
 import io.github.samolego.canta.generated.resources.dr_unlabelled
 import org.jetbrains.compose.resources.stringResource
-import io.github.samolego.canta.generated.resources.dr_from
-import io.github.samolego.canta.generated.resources.dr_frozen
-import io.github.samolego.canta.generated.resources.dr_no_sync
-import io.github.samolego.canta.generated.resources.dr_synced
-import io.github.samolego.canta.generated.resources.dr_title
-import io.github.samolego.canta.generated.resources.dr_uninstalled
-import io.github.samolego.canta.generated.resources.dr_unlabelled
 import io.github.samolego.canta.generated.resources.Res
 
 /**

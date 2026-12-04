@@ -937,6 +937,9 @@ private fun SponsorWallCard(
     // 复制群号之后那句提示：和本文件上面 `qqGroupCopied` 同一个道理——`stringResource` 是
     // @Composable，只能在组合里读，不能在点击的 lambda 里现读（那里不是可组合上下文）。
     val groupCopied = stringResource(Res.string.about_qq_group_copied)
+    // 赞助榜失败的两句话同理：写在协程里赋值，那里读不了 stringResource。
+    val noBoard = stringResource(Res.string.ab_no_board)
+    val loadFailed = stringResource(Res.string.ab_load_failed)
 
     // 只在展开时才去拉：折叠状态下这一页不该为一块看不见的东西多发一次请求。
     LaunchedEffect(store, expanded, reloadKey) {
@@ -963,9 +966,9 @@ private fun SponsorWallCard(
         } else {
             // 旧榜留着看，但这次没刷到要说得出来（下面非空分支也会把这句话画出来）。
             error = if (s.functionMissing) {
-                stringResource(Res.string.ab_no_board)
+                noBoard
             } else {
-                s.lastError ?: stringResource(Res.string.ab_load_failed)
+                s.lastError ?: loadFailed
             }
         }
     }

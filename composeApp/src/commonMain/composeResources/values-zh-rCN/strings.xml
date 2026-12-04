@@ -3366,4 +3366,7 @@
     <string name="cap_cannot_disable">停不了</string>
     <string name="ms_restored_batch">已恢复 %1$d 个</string>
     <string name="ms_records_cleared">记录已清空</string>
+    <string name="ps_hint_idle">输入关键词搜索帖子</string>
+    <string name="ps_hint_empty">没有命中</string>
+    <string name="ps_placeholder">搜索正文、作者或楼层号</string>
 </resources>

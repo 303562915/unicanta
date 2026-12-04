@@ -167,91 +167,8 @@ import io.github.samolego.canta.generated.resources.gs_working
 import io.github.samolego.canta.generated.resources.save
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.cancel
-import io.github.samolego.canta.generated.resources.gs_add_failed
-import io.github.samolego.canta.generated.resources.gs_adjust_avatar
-import io.github.samolego.canta.generated.resources.gs_ai
-import io.github.samolego.canta.generated.resources.gs_ai_sub
-import io.github.samolego.canta.generated.resources.gs_ai_tap
-import io.github.samolego.canta.generated.resources.gs_allow_images
-import io.github.samolego.canta.generated.resources.gs_allow_images_off
-import io.github.samolego.canta.generated.resources.gs_allow_images_on
-import io.github.samolego.canta.generated.resources.gs_announcement
-import io.github.samolego.canta.generated.resources.gs_announcement_field
-import io.github.samolego.canta.generated.resources.gs_announcement_rule
-import io.github.samolego.canta.generated.resources.gs_avatar_failed
-import io.github.samolego.canta.generated.resources.gs_avatar_updated
-import io.github.samolego.canta.generated.resources.gs_change_avatar_a11y
-import io.github.samolego.canta.generated.resources.gs_change_failed
-import io.github.samolego.canta.generated.resources.gs_chat_info
-import io.github.samolego.canta.generated.resources.gs_clear
-import io.github.samolego.canta.generated.resources.gs_clear_body
-import io.github.samolego.canta.generated.resources.gs_clear_failed
-import io.github.samolego.canta.generated.resources.gs_clear_history
-import io.github.samolego.canta.generated.resources.gs_clear_sub
-import io.github.samolego.canta.generated.resources.gs_cleared_n
-import io.github.samolego.canta.generated.resources.gs_cleared_none
-import io.github.samolego.canta.generated.resources.gs_find_content
-import io.github.samolego.canta.generated.resources.gs_find_hint
-import io.github.samolego.canta.generated.resources.gs_fold
-import io.github.samolego.canta.generated.resources.gs_fold_sub
-import io.github.samolego.canta.generated.resources.gs_group_number
-import io.github.samolego.canta.generated.resources.gs_id_copied
-import io.github.samolego.canta.generated.resources.gs_img_compress_failed
-import io.github.samolego.canta.generated.resources.gs_img_too_big
-import io.github.samolego.canta.generated.resources.gs_intro
-import io.github.samolego.canta.generated.resources.gs_intro_field
-import io.github.samolego.canta.generated.resources.gs_intro_rule
-import io.github.samolego.canta.generated.resources.gs_invite
-import io.github.samolego.canta.generated.resources.gs_invite_code
 import io.github.samolego.canta.generated.resources.gs_invite_copied
-import io.github.samolego.canta.generated.resources.gs_invite_failed
-import io.github.samolego.canta.generated.resources.gs_invite_link_preview
-import io.github.samolego.canta.generated.resources.gs_invite_members
-import io.github.samolego.canta.generated.resources.gs_join
-import io.github.samolego.canta.generated.resources.gs_joining
-import io.github.samolego.canta.generated.resources.gs_kick
-import io.github.samolego.canta.generated.resources.gs_leave
-import io.github.samolego.canta.generated.resources.gs_leave_failed
-import io.github.samolego.canta.generated.resources.gs_leaving
-import io.github.samolego.canta.generated.resources.gs_left
-import io.github.samolego.canta.generated.resources.gs_member_count
-import io.github.samolego.canta.generated.resources.gs_members
-import io.github.samolego.canta.generated.resources.gs_missing
-import io.github.samolego.canta.generated.resources.gs_more
-import io.github.samolego.canta.generated.resources.gs_mute
-import io.github.samolego.canta.generated.resources.gs_mute_sub
-import io.github.samolego.canta.generated.resources.gs_my_nickname
-import io.github.samolego.canta.generated.resources.gs_name_avatar
-import io.github.samolego.canta.generated.resources.gs_nickname_field
-import io.github.samolego.canta.generated.resources.gs_nickname_rule
-import io.github.samolego.canta.generated.resources.gs_no_one_left
-import io.github.samolego.canta.generated.resources.gs_not_filled
-import io.github.samolego.canta.generated.resources.gs_not_set
-import io.github.samolego.canta.generated.resources.gs_owner_only_announcement
-import io.github.samolego.canta.generated.resources.gs_owner_only_avatar
-import io.github.samolego.canta.generated.resources.gs_owner_only_intro
-import io.github.samolego.canta.generated.resources.gs_owner_only_name
-import io.github.samolego.canta.generated.resources.gs_owner_only_switch
-import io.github.samolego.canta.generated.resources.gs_pick_people
-import io.github.samolego.canta.generated.resources.gs_pin
-import io.github.samolego.canta.generated.resources.gs_pin_sub
-import io.github.samolego.canta.generated.resources.gs_remove_failed
-import io.github.samolego.canta.generated.resources.gs_report
-import io.github.samolego.canta.generated.resources.gs_reported
-import io.github.samolego.canta.generated.resources.gs_save_failed
-import io.github.samolego.canta.generated.resources.gs_saving
-import io.github.samolego.canta.generated.resources.gs_see_more_members
-import io.github.samolego.canta.generated.resources.gs_share_group
-import io.github.samolego.canta.generated.resources.gs_share_to
-import io.github.samolego.canta.generated.resources.gs_shared
-import io.github.samolego.canta.generated.resources.gs_tap_to_generate
-import io.github.samolego.canta.generated.resources.gs_title_field
-import io.github.samolego.canta.generated.resources.gs_title_required
-import io.github.samolego.canta.generated.resources.gs_title_rule
-import io.github.samolego.canta.generated.resources.gs_unnamed
-import io.github.samolego.canta.generated.resources.gs_working
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.save
 
 /**
  * 群人数不设上限：官方群（灰度测试群、Bug 反馈群）注册即全员加入，几千人是常态，
@@ -980,7 +897,7 @@ fun GroupSettingsScreen(
     if (field != null) {
         CantaDialog(
             onDismissRequest = { if (!saving) editing = null },
-            title = field.title,
+            title = stringResource(field.titleRes),
             buttons = {
                 TextButton(onClick = { if (!saving) editing = null }) { Text(stringResource(Res.string.cancel)) }
                 TextButton(onClick = { commitEdit() }, enabled = !saving) {
@@ -990,7 +907,7 @@ fun GroupSettingsScreen(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = field.hint,
+                    text = stringResource(field.hintRes),
                     style = FlText.caption2,
                     color = colors.onSurfaceVariant,
                 )
@@ -1096,25 +1013,25 @@ fun GroupSettingsScreen(
 }
 
 /** 编辑的是哪一个字段。四个字段共用一个对话框，标题/提示/上限跟着走。 */
-private enum class EditField(val title: String, val hint: String, val max: Int) {
+private enum class EditField(val titleRes: StringResource, val hintRes: StringResource, val max: Int) {
     Title(
-            stringResource(Res.string.gs_title_field),
-            stringResource(Res.string.gs_title_rule),
+            Res.string.gs_title_field,
+            Res.string.gs_title_rule,
             30,
         ),
     Intro(
-            stringResource(Res.string.gs_intro_field),
-            stringResource(Res.string.gs_intro_rule),
+            Res.string.gs_intro_field,
+            Res.string.gs_intro_rule,
             200,
         ),
     Announcement(
-            stringResource(Res.string.gs_announcement_field),
-            stringResource(Res.string.gs_announcement_rule),
+            Res.string.gs_announcement_field,
+            Res.string.gs_announcement_rule,
             500,
         ),
     Nickname(
-            stringResource(Res.string.gs_nickname_field),
-            stringResource(Res.string.gs_nickname_rule),
+            Res.string.gs_nickname_field,
+            Res.string.gs_nickname_rule,
             20,
         ),
 }
@@ -1474,4 +1391,3 @@ private fun ScaffoldWithTopBar(
         content(PaddingValues(0.dp))
     }
 }
-

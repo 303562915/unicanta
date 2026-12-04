@@ -219,7 +219,7 @@ fun AudioWhitelistScreen(
         loading = false
         when {
             run.failure != null -> {
-                failure = failureText(run.failure)
+                failure = failureText(run.failure, txtFailUnsupported, txtFailNoPrivilege, txtFailTimeout, txtFailBroken)
                 state = null
             }
             !run.ok -> failure = run.output.ifBlank { txtReadEmpty }
@@ -966,7 +966,19 @@ private suspend fun deviceOf(handler: CantaHandler): FailureReportDevice {
     )
 }
 
-/** Why the shell never answered, in a sentence a reader can act on. */private fun failureText(failure: TweakFailure): String = when (failure) {
+/**
+ * Why the shell never answered, in a sentence a reader can act on.
+ *
+ * 四句话由调用方传进来：唯一调用点在 `refresh()` 这个 suspend 函数里，那里读不了
+ * `stringResource`，所以文案在组合里取好再传下来。
+ */
+private fun failureText(
+    failure: TweakFailure,
+    unsupportedText: String,
+    noPrivilegeText: String,
+    timeoutText: String,
+    brokenText: String,
+): String = when (failure) {
     TweakFailure.Unsupported -> unsupportedText
     TweakFailure.NoPrivilege -> noPrivilegeText
     TweakFailure.Timeout -> timeoutText

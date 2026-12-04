@@ -905,12 +905,13 @@ private fun PickRow(
                     enabled -> colors.onSurface
                     else -> colors.onSurfaceVariant.copy(alpha = 0.45f)
                 }
+                val pickLabel = stringResource(pick.labelRes)
                 Column(
                     modifier = Modifier
                         .width(PICK_WIDTH)
                         .clip(RoundedCornerShape(10.dp))
                         .background(container)
-                        .clickable(enabled = enabled) { onToggle(packages, stringResource(pick.labelRes)) }
+                        .clickable(enabled = enabled) { onToggle(packages, pickLabel) }
                         .padding(horizontal = 9.dp, vertical = 5.dp),
                 ) {
                     Text(

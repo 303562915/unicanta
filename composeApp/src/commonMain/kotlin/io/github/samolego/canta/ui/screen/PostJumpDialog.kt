@@ -51,15 +51,6 @@ import io.github.samolego.canta.generated.resources.pj_total
 import io.github.samolego.canta.generated.resources.pj_placeholder
 import io.github.samolego.canta.generated.resources.pj_field_label
 import org.jetbrains.compose.resources.stringResource
-import io.github.samolego.canta.generated.resources.pj_cancel
-import io.github.samolego.canta.generated.resources.pj_close_a11y
-import io.github.samolego.canta.generated.resources.pj_field_label
-import io.github.samolego.canta.generated.resources.pj_go
-import io.github.samolego.canta.generated.resources.pj_go_a11y
-import io.github.samolego.canta.generated.resources.pj_only
-import io.github.samolego.canta.generated.resources.pj_placeholder
-import io.github.samolego.canta.generated.resources.pj_title
-import io.github.samolego.canta.generated.resources.pj_total
 import io.github.samolego.canta.generated.resources.Res
 
 /** 卡片宽度占窗口宽度的比例：再窄一点「只有 #1 到 200」这行红字就要折行。 */

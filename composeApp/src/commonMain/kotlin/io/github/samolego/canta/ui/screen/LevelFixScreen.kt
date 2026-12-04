@@ -119,57 +119,6 @@ import io.github.samolego.canta.generated.resources.lf_vote_saved
 import io.github.samolego.canta.generated.resources.lf_votes_n
 import io.github.samolego.canta.generated.resources.lf_votes_suffix
 import io.github.samolego.canta.generated.resources.lf_yes
-import io.github.samolego.canta.generated.resources.lf_anon
-import io.github.samolego.canta.generated.resources.lf_crime
-import io.github.samolego.canta.generated.resources.lf_dim_impact
-import io.github.samolego.canta.generated.resources.lf_dim_level
-import io.github.samolego.canta.generated.resources.lf_dim_system
-import io.github.samolego.canta.generated.resources.lf_entry_label
-import io.github.samolego.canta.generated.resources.lf_history
-import io.github.samolego.canta.generated.resources.lf_history_empty
-import io.github.samolego.canta.generated.resources.lf_listed_as
-import io.github.samolego.canta.generated.resources.lf_load_failed
-import io.github.samolego.canta.generated.resources.lf_my_pick
-import io.github.samolego.canta.generated.resources.lf_no
-import io.github.samolego.canta.generated.resources.lf_no_identity
-import io.github.samolego.canta.generated.resources.lf_no_one
-import io.github.samolego.canta.generated.resources.lf_not_in_list
-import io.github.samolego.canta.generated.resources.lf_not_recorded
-import io.github.samolego.canta.generated.resources.lf_opt_advanced
-import io.github.samolego.canta.generated.resources.lf_opt_bootloop
-import io.github.samolego.canta.generated.resources.lf_opt_breaks
-import io.github.samolego.canta.generated.resources.lf_opt_expert
-import io.github.samolego.canta.generated.resources.lf_opt_no
-import io.github.samolego.canta.generated.resources.lf_opt_recommended
-import io.github.samolego.canta.generated.resources.lf_opt_unknown
-import io.github.samolego.canta.generated.resources.lf_opt_unsafe
-import io.github.samolego.canta.generated.resources.lf_opt_yes
-import io.github.samolego.canta.generated.resources.lf_optional
-import io.github.samolego.canta.generated.resources.lf_pick_level_first
-import io.github.samolego.canta.generated.resources.lf_reason_empty
-import io.github.samolego.canta.generated.resources.lf_reason_failed
-import io.github.samolego.canta.generated.resources.lf_reason_label
-import io.github.samolego.canta.generated.resources.lf_reason_submitted
-import io.github.samolego.canta.generated.resources.lf_recording
-import io.github.samolego.canta.generated.resources.lf_refresh
-import io.github.samolego.canta.generated.resources.lf_refresh_failed
-import io.github.samolego.canta.generated.resources.lf_rule
-import io.github.samolego.canta.generated.resources.lf_stamp
-import io.github.samolego.canta.generated.resources.lf_stamp_already
-import io.github.samolego.canta.generated.resources.lf_stamp_rule
-import io.github.samolego.canta.generated.resources.lf_stamp_saved
-import io.github.samolego.canta.generated.resources.lf_stamped
-import io.github.samolego.canta.generated.resources.lf_submit_reason
-import io.github.samolego.canta.generated.resources.lf_title
-import io.github.samolego.canta.generated.resources.lf_unknown
-import io.github.samolego.canta.generated.resources.lf_unknown_no_reason
-import io.github.samolego.canta.generated.resources.lf_unknown_saved
-import io.github.samolego.canta.generated.resources.lf_vote
-import io.github.samolego.canta.generated.resources.lf_vote_passed
-import io.github.samolego.canta.generated.resources.lf_vote_saved
-import io.github.samolego.canta.generated.resources.lf_votes_n
-import io.github.samolego.canta.generated.resources.lf_votes_suffix
-import io.github.samolego.canta.generated.resources.lf_yes
 import io.github.samolego.canta.generated.resources.Res
 
 
@@ -501,7 +450,7 @@ fun LevelFixScreen(
                         BallotGroup(
                             title = stringResource(Res.string.lf_dim_level),
                             dimension = LevelBallotDimensions.LEVEL,
-                            options = LEVEL_OPTIONS,
+                            options = levelOptions(),
                             ballots = ballots,
                             enabled = authorId.isNotEmpty() && !votingBallot,
                             onPick = { pick(LevelBallotDimensions.LEVEL, it) },
@@ -510,7 +459,7 @@ fun LevelFixScreen(
                         BallotGroup(
                             title = stringResource(Res.string.lf_dim_impact),
                             dimension = LevelBallotDimensions.IMPACT,
-                            options = IMPACT_OPTIONS,
+                            options = impactOptions(),
                             ballots = ballots,
                             enabled = authorId.isNotEmpty() && !votingBallot,
                             onPick = { pick(LevelBallotDimensions.IMPACT, it) },
@@ -519,7 +468,7 @@ fun LevelFixScreen(
                         BallotGroup(
                             title = stringResource(Res.string.lf_dim_system),
                             dimension = LevelBallotDimensions.SYSTEM,
-                            options = SYSTEM_OPTIONS,
+                            options = systemOptions(),
                             ballots = ballots,
                             enabled = authorId.isNotEmpty() && !votingBallot,
                             onPick = { pick(LevelBallotDimensions.SYSTEM, it) },
@@ -716,7 +665,8 @@ private data class BallotOption(
  * 最后一档是「不知道」：没见过这个包的人不该被逼着在四档里挑一个（挑错了还会在历史里挂着）。
  * 它没有徽标、不算进百分比，后端结算时也排除（见 [LevelBallotChoices.UNKNOWN]）。
  */
-private val LEVEL_OPTIONS: List<BallotOption> = listOf(
+@Composable
+private fun levelOptions(): List<BallotOption> = listOf(
     BallotOption("Recommended", stringResource(Res.string.lf_opt_recommended), BallotBadge.Level(AppBadgeInfo.RECOMMENDED)),
     BallotOption("Advanced", stringResource(Res.string.lf_opt_advanced), BallotBadge.Level(AppBadgeInfo.ADVANCED)),
     BallotOption("Expert", stringResource(Res.string.lf_opt_expert), BallotBadge.Level(AppBadgeInfo.EXPERT)),
@@ -725,14 +675,16 @@ private val LEVEL_OPTIONS: List<BallotOption> = listOf(
 )
 
 /** 后果：删了会不会破坏功能 / 会不会卡在开机；没见过就说「不知道」。 */
-private val IMPACT_OPTIONS: List<BallotOption> = listOf(
+@Composable
+private fun impactOptions(): List<BallotOption> = listOf(
     BallotOption("breaks", stringResource(Res.string.lf_opt_breaks), BallotBadge.Impact(BadgeImpact.BREAKS_FEATURES)),
     BallotOption("bootloop", stringResource(Res.string.lf_opt_bootloop), BallotBadge.Impact(BadgeImpact.BOOTLOOP)),
     BallotOption(LevelBallotChoices.UNKNOWN, stringResource(Res.string.lf_opt_unknown), BallotBadge.None),
 )
 
 /** 系统应用：是不是随机器预装的那一类；不确定就说「不知道」。 */
-private val SYSTEM_OPTIONS: List<BallotOption> = listOf(
+@Composable
+private fun systemOptions(): List<BallotOption> = listOf(
     BallotOption("yes", stringResource(Res.string.lf_opt_yes), BallotBadge.SystemApp),
     BallotOption("no", stringResource(Res.string.lf_opt_no), BallotBadge.None),
     BallotOption(LevelBallotChoices.UNKNOWN, stringResource(Res.string.lf_opt_unknown), BallotBadge.None),
@@ -1000,4 +952,3 @@ private fun Card(content: @Composable ColumnScope.() -> Unit) {
         content = content,
     )
 }
-

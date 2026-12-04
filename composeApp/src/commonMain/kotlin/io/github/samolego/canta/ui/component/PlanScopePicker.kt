@@ -110,9 +110,10 @@ sealed interface PlanScope {
 }
 
 /** What the scope calls itself on the page: "全部机型", "本机", or the model's name. */
+@Composable
 fun PlanScope.label(ownLabel: String): String = when (this) {
     PlanScope.All -> stringResource(Res.string.psp_all_models)
-    PlanScope.ThisPhone -> ownLabel.ifBlank { stringResource(Res.string.psp_this_device) }
+    PlanScope.ThisPhone -> if (ownLabel.isBlank()) stringResource(Res.string.psp_this_device) else ownLabel
     is PlanScope.Other -> model.label
 }
 
@@ -231,6 +232,7 @@ fun PlanScope.memoryKey(): String = when (this) {
 }
 
 /** The build part of the scope: only another model has a separate build chip. */
+@Composable
 fun PlanScope.buildLabel(): String? = when (this) {
     PlanScope.All -> null
     PlanScope.ThisPhone -> null

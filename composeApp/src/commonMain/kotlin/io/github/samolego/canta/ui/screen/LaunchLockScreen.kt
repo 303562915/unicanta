@@ -35,10 +35,6 @@ import io.github.samolego.canta.generated.resources.ll_locked
 import io.github.samolego.canta.generated.resources.ll_prompt
 import io.github.samolego.canta.generated.resources.ll_unlock
 import io.github.samolego.canta.generated.resources.ll_wrong
-import io.github.samolego.canta.generated.resources.ll_locked
-import io.github.samolego.canta.generated.resources.ll_prompt
-import io.github.samolego.canta.generated.resources.ll_unlock
-import io.github.samolego.canta.generated.resources.ll_wrong
 import io.github.samolego.canta.generated.resources.Res
 
 /**

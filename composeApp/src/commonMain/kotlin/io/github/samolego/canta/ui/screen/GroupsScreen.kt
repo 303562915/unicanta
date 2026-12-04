@@ -121,8 +121,10 @@ fun GroupsScreen(
     onNavigateBack: () -> Unit,
     onMessage: (String) -> Unit = {},
 ) {
-val txtCreateClosed = stringResource(Res.string.gr_create_closed)
-val txtNoMessage = stringResource(Res.string.gr_no_message)
+val txtCreateClosed = stringResource(Res.string.gr_create_closed)
+
+val txtNoMessage = stringResource(Res.string.gr_no_message)
+
 val txtUnread = stringResource(Res.string.gr_unread)
 
     // 上一屏留下的那一份先摆上：这一页每次被导航进来都是新的 Composable 实例，`remember` 跟着一起
@@ -382,9 +384,12 @@ private fun GroupRow(group: Conversation, onOpen: () -> Unit) {
  * 「[N条]」是微信折叠群聊的写法，一眼看得出「这个群攒了多少」，而不是只有一句旧话在那儿。
  * 最后一条是谁说的，后端 `conversations_for` 没给，这里不猜。
  */
+@Composable
 private fun groupDigest(group: Conversation): String {
-    val body = group.lastBody.ifBlank { txtNoMessage }
-    return if (group.unread > 0) txtUnread.replace("%1\$d", group.unread.toString()).replace("%2\$s", body) else body
+    val noMessage = stringResource(Res.string.gr_no_message)
+    val unreadFormat = stringResource(Res.string.gr_unread)
+    val body = group.lastBody.ifBlank { noMessage }
+    return if (group.unread > 0) unreadFormat.replace("%1\$d", group.unread.toString()).replace("%2\$s", body) else body
 }
 
 /** 群头像：群名首字画圆，和消息页的头像同一个尺寸与同一个底色。没有名字就画一个问号。 */

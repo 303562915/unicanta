@@ -1042,6 +1042,7 @@ private fun CatalogRow(label: String, value: String) {
  * 从价目算出来的分类标签：与列表顶上那排分类（超便宜 / 大流量 / 年付 / 按量）同一套口径，
  * 详情页据此说明"这条为什么会被归到那一类"。没有价目就是空表。
  */
+@Composable
 internal fun airportTagsOf(entry: CatalogAirport): List<String> = buildList {
     val perMonth = entry.cnyPerMonth
     if (perMonth != null && perMonth <= 5.0) add(stringResource(Res.string.ad_tag_cheap))

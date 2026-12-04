@@ -48,15 +48,6 @@ import io.github.samolego.canta.generated.resources.pc_reading
 import io.github.samolego.canta.generated.resources.pc_send_failed
 import io.github.samolego.canta.generated.resources.pc_stale
 import org.jetbrains.compose.resources.stringResource
-import io.github.samolego.canta.generated.resources.pc_chat
-import io.github.samolego.canta.generated.resources.pc_failed
-import io.github.samolego.canta.generated.resources.pc_group
-import io.github.samolego.canta.generated.resources.pc_no_answer
-import io.github.samolego.canta.generated.resources.pc_none
-import io.github.samolego.canta.generated.resources.pc_offline
-import io.github.samolego.canta.generated.resources.pc_reading
-import io.github.samolego.canta.generated.resources.pc_send_failed
-import io.github.samolego.canta.generated.resources.pc_stale
 import io.github.samolego.canta.generated.resources.Res
 
 /**
@@ -127,6 +118,8 @@ fun PickConversationDialog(
     /** 现在画着的是上次那一份（刷新失败之后保留下来的），顶部那句话据此说"下面是上次的"。 */
     var stale by remember(owner) { mutableStateOf(false) }
 
+    val pcOffline = stringResource(Res.string.pc_offline)
+    val pcNoAnswer = stringResource(Res.string.pc_no_answer)
     LaunchedEffect(owner, repository) {
         if (owner.isEmpty()) {
             targets = emptyList()
@@ -142,9 +135,9 @@ fun PickConversationDialog(
             repository.lastFailureWasNetwork
         if (failed) {
             loadError = if (repository.lastFailureWasNetwork) {
-                stringResource(Res.string.pc_offline)
+                pcOffline
             } else {
-                stringResource(Res.string.pc_no_answer)
+                pcNoAnswer
             }
             // 有上一份就留着画（只在顶部说一行原因）；没有才退成空列表，走下面那句"还没有可以发送的会话"。
             stale = cached != null
@@ -223,6 +216,7 @@ fun PickConversationDialog(
 
                 else -> LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
                     items(loaded, key = { it.id }) { target ->
+                        val sendFailed = stringResource(Res.string.pc_send_failed)
                         val label = if (target.isGroup) {
                             target.title.ifBlank { stringResource(Res.string.pc_group) }
                         } else {
@@ -244,7 +238,7 @@ fun PickConversationDialog(
                                             onDismiss()
                                         } else {
                                             // 失败留在这扇窗里：换一个会话再点是下一步，不是重来一次。
-                                            hint = stringResource(Res.string.pc_send_failed)
+                                            hint = sendFailed
                                         }
                                     }
                                 }

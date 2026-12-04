@@ -427,6 +427,7 @@ fun TweaksScreen(
 }
 
 /** 组名：小米这一组直接叫「米系工具」，其余仍用厂商全称。 */
+@Composable
 private fun groupTitle(family: String): String = when (family) {
     "xiaomi" -> stringResource(Res.string.tw_group_xiaomi)
     else -> familyLabel(family)

@@ -91,9 +91,11 @@ internal fun GroupMembersScreen(
     var kickTarget by remember(owner, conversationId) { mutableStateOf<ConversationMember?>(null) }
     var kicking by remember(owner, conversationId) { mutableStateOf(false) }
 
+    val gmMissing = stringResource(Res.string.gm_missing)
+    val gmOwnerOnly = stringResource(Res.string.gm_owner_only)
     LaunchedEffect(owner, conversationId, reloads) {
         if (conversationId <= 0L) {
-            loadError = stringResource(Res.string.gm_missing)
+            loadError = gmMissing
             return@LaunchedEffect
         }
         if (owner.isEmpty()) return@LaunchedEffect
@@ -102,12 +104,12 @@ internal fun GroupMembersScreen(
         // 从聊天或直接进入也要验证群主身份，验证前不从缓存展示任何成员数据。
         if (loaded != null) {
             detail = loaded.takeIf { it.isOwner(owner) }
-            loadError = if (detail == null) stringResource(Res.string.gm_owner_only) else null
+            loadError = if (detail == null) gmOwnerOnly else null
         } else if (failure != null) {
             loadError = failure
         } else {
             detail = null
-            loadError = stringResource(Res.string.gm_missing)
+            loadError = gmMissing
         }
     }
 

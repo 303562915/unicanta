@@ -552,6 +552,7 @@ fun DeletionListScreen(
     }
 
     pendingImport?.let { parsed ->
+        val importDropped = stringResource(Res.string.dl_import_dropped)
         ImportConfirmDialog(
             parsed = parsed,
             onDismiss = { pendingImport = null },
@@ -564,7 +565,7 @@ fun DeletionListScreen(
                     } else {
                         expanded = backup.id
                         val rejectedNote =
-                            if (parsed.rejected > 0) stringResource(Res.string.dl_import_dropped, parsed.rejected) else ""
+                            if (parsed.rejected > 0) importDropped.replace("%1\$d", parsed.rejected.toString()) else ""
                         platform.showMessage(
                         txtImported.replace("%1\$s", backup.name)
                             .replace("%2\$d", backup.uninstall.size.toString())

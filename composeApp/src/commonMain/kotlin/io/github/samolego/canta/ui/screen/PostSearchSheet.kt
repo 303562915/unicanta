@@ -67,6 +67,9 @@ import io.github.samolego.canta.data.community.PostComment
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.ps_hint_empty
+import io.github.samolego.canta.generated.resources.ps_hint_idle
+import io.github.samolego.canta.generated.resources.ps_placeholder
 import io.github.samolego.canta.generated.resources.ps2_clear
 import io.github.samolego.canta.generated.resources.ps2_close
 import io.github.samolego.canta.generated.resources.ps2_hits
@@ -301,8 +304,8 @@ internal fun PostSearchSheet(
                     )
                     when {
                         // 空查询不画结果区，只给一句提示：一行"0 条命中"会让人以为搜过、没搜到。
-                        needle.isEmpty() -> SearchHint(text = HINT_IDLE)
-                        hits.isEmpty() -> SearchHint(text = HINT_EMPTY)
+                        needle.isEmpty() -> SearchHint(text = stringResource(Res.string.ps_hint_idle))
+                        hits.isEmpty() -> SearchHint(text = stringResource(Res.string.ps_hint_empty))
                         else -> {
                             SearchCountRow(count = hits.size)
                             LazyColumn(
@@ -665,7 +668,7 @@ private fun SearchInput(
         textStyle = MaterialTheme.typography.bodyMedium,
         placeholder = {
             Text(
-                text = SEARCH_PLACEHOLDER,
+                text = stringResource(Res.string.ps_placeholder),
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
             )

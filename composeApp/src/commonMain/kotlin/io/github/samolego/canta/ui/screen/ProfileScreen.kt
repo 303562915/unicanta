@@ -203,12 +203,16 @@ fun ProfileScreen(
      * 解码、缩放、裁剪、编码都是同步的重活，全部挪到 [Dispatchers.Default]：
      * 在主线程调会卡住界面几百毫秒，人只会看见"点了没反应"。
      */
+    // 三个提示都在协程里赋值，那里读不了 stringResource，先取好。
+    val pfIdentityPending = stringResource(Res.string.pf_identity_pending)
+    val pfImageBad = stringResource(Res.string.pf_image_bad)
+    val pfCompressFailed = stringResource(Res.string.pf_image_compress)
     val changeAvatar: () -> Unit = {
         if (!uploading) {
             if (owner.isBlank()) {
                 // 没有身份号就没有对象名：头像是 `unicanta/头像/<owner>.jpg`，这时候上传只会
                 // 落到一个空名字上，下次谁也找不回来。
-                hint = stringResource(Res.string.pf_identity_pending)
+                hint = pfIdentityPending
             } else {
                 scope.launch {
                     uploading = true
@@ -223,7 +227,7 @@ fun ProfileScreen(
                             }
                             if (bitmap == null) {
                                 // 预览都压不出来：要么字节不是图，要么大到连 400KB 都收不住。
-                                hint = stringResource(Res.string.pf_image_bad)
+                                hint = pfImageBad
                             } else {
                                 // 交给裁剪框；上传在它按「确定」之后才开始。
                                 cropTarget = AvatarCropSource(source = picked, preview = bitmap)
@@ -251,7 +255,7 @@ fun ProfileScreen(
             try {
                 val ready = withContext(Dispatchers.Default) { compressAvatar(source, crop) }
                 if (ready == null || ready.size > ImageBed.AVATAR_MAX_BYTES) {
-                    hint = stringResource(Res.string.pf_image_compress)
+                    hint = pfCompressFailed
                 } else {
                     val repo = repository
                     val url = repo?.uploadAvatar(owner.trim(), ready)

@@ -73,16 +73,6 @@ import io.github.samolego.canta.generated.resources.mm_open_link
 import io.github.samolego.canta.generated.resources.mm_reply_prefix
 import io.github.samolego.canta.generated.resources.mm_video
 import org.jetbrains.compose.resources.stringResource
-import io.github.samolego.canta.generated.resources.mm_code
-import io.github.samolego.canta.generated.resources.mm_collapse
-import io.github.samolego.canta.generated.resources.mm_collapse_code
-import io.github.samolego.canta.generated.resources.mm_copied
-import io.github.samolego.canta.generated.resources.mm_copy_code
-import io.github.samolego.canta.generated.resources.mm_expand_code
-import io.github.samolego.canta.generated.resources.mm_expand_n
-import io.github.samolego.canta.generated.resources.mm_open_link
-import io.github.samolego.canta.generated.resources.mm_reply_prefix
-import io.github.samolego.canta.generated.resources.mm_video
 import io.github.samolego.canta.generated.resources.Res
 
 /**
@@ -744,6 +734,7 @@ private fun quoteBodyMaxHeight(base: TextStyle): Dp {
  * [markdownInline] 出来的 `#N`，最后接作者名与间隔点 —— `AnnotatedString` 的 span 会被
  * `Builder.append(AnnotatedString)` 原样搬过来。
  */
+@Composable
 private fun quoteHeadText(
     quote: FloorQuote,
     linkColor: Color,
@@ -1055,6 +1046,7 @@ private fun txtReplyPrefix(): String = stringResource(Res.string.mm_reply_prefix
 @Composable
 private fun txtCodeText(): String = stringResource(Res.string.mm_code)
 
+@Composable
 private fun codeBlockLabel(language: String): String {
     val name = language.trim()
     if (name.isEmpty()) return txtCodeText()

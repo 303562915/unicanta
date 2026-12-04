@@ -3385,4 +3385,7 @@
     <string name="sim_refresh">重新整理</string>
     <string name="sim_retry">重試</string>
     <string name="sim_working">正在執行…</string>
+    <string name="ps_hint_idle">輸入關鍵詞搜尋貼文</string>
+    <string name="ps_hint_empty">沒有命中</string>
+    <string name="ps_placeholder">搜尋正文、作者或樓層號</string>
 </resources>

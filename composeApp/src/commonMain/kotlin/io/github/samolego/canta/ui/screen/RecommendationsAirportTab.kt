@@ -211,7 +211,9 @@ private const val AirportPageSize = 10
 private fun airportPagesKey(stateKey: String): String = "airport:pages:$stateKey"
 
 /** 机场类型：值 → 页面上的名字，顺序就是选择器的顺序。 */
-private val AirportKinds = listOf(
+
+@Composable
+private fun airportKinds(): List<Pair<String, String>> = listOf(
     // 只有「机场」一类了：VPN 那一档删掉（用户要求：只保留机场），自建留着。
     "airport" to stringResource(Res.string.ra_kind_airport),
     "self" to stringResource(Res.string.ra_kind_self),
@@ -763,6 +765,7 @@ private fun AirportVoteRow(
  *
  * 与应用投票的 [voteStateOf] 同一副口吻：差票就说差几票、顺手报认同率，够了就说等结算。
  */
+@Composable
 internal fun airportVoteStateOf(entry: CommunityAirport): String {
     val share = entry.agreeShare
     val ballot = when {
@@ -984,6 +987,7 @@ internal fun AirportComposerSheet(
     /** 名字与头像设过了没有：没设过提交键灰掉并说一句为什么（见 [IdentitySetup]）。 */
     setupGate: IdentitySetup = IdentitySetup.UNSET,
 ) {
+    val kinds = airportKinds()
     val scheme = MaterialTheme.colorScheme
     var name by remember { mutableStateOf("") }
     var kindIndex by remember { mutableIntStateOf(0) }
@@ -1023,7 +1027,7 @@ internal fun AirportComposerSheet(
         )
         Spacer(modifier = Modifier.height(8.dp))
         FlSegmentedControl(
-            segments = AirportKinds.map { FlSegment(it.first, it.second) },
+            segments = kinds.map { FlSegment(it.first, it.second) },
             selectedIndex = kindIndex,
             onSelect = { kindIndex = it },
             // 对话框自己已经有 22dp 的边距，选择器再缩 16 就会比下面的输入框窄一截。
@@ -1083,7 +1087,7 @@ internal fun AirportComposerSheet(
                 onClick = {
                     onSubmit(
                         name.trim(),
-                        AirportKinds[kindIndex].first,
+                        kinds[kindIndex].first,
                         url.trim(),
                         subscribeUrl.trim(),
                         summary.trim(),

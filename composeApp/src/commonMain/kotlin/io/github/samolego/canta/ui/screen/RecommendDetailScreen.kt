@@ -937,6 +937,7 @@ fun RecommendDetailScreen(
                                 }
                             }
 
+                            val officialTag = stringResource(Res.string.rd_official)
                             commentThreads(
                                 threads = threads,
                                 me = me,
@@ -950,7 +951,7 @@ fun RecommendDetailScreen(
                                 // 的一列）一起下发；按 GitHub 用户名对名字不算数，重名就能冒充。
                                 authorId = loaded.suggestion?.authorId.orEmpty(),
                                 authorName = loaded.suggestion?.author.orEmpty(),
-                                authorTagLabel = stringResource(Res.string.rd_official),
+                                authorTagLabel = officialTag,
                                 // 每条评论一张圆角卡片 + 右上角一个看得见的「…」：这一页的样式，
                                 // 方案 / 应用 / 机场三页仍是原来那种平铺（默认值没动）。
                                 carded = true,
@@ -1698,6 +1699,13 @@ private fun RecommendApkBox(
         abi: String,
         cachedPath: String? = null,
     ) {
+        val txtInstallUnknown = stringResource(Res.string.rd_install_failed_unknown)
+        val txtInstallIncompatible = stringResource(Res.string.rd_install_incompatible)
+        val txtInstalledNamed = stringResource(Res.string.rd_installed_named)
+        val txtInstallBlockedShort = stringResource(Res.string.rd_install_blocked_short)
+        val txtInstallBlocked = stringResource(Res.string.rd_install_blocked)
+        val txtInstallAbi = stringResource(Res.string.rd_install_abi)
+        val txtHandedOff = stringResource(Res.string.rd_handed_off)
         // 选中的这一份是给哪个架构的：下载区那行小字照它说，换了资产就跟着换（空串 = 认不出，不画）。
         apk.foundAbi = abi
         // 文件名走 [apkFileName]：缓存命中判定用的也是它，两处必须是同一个名字（见那个函数的注释）。
@@ -1848,6 +1856,9 @@ private fun RecommendApkBox(
         apk.flow = ApkFlow.Looking
         apk.scope.launch {
             if (repo == null) {
+                val txtApkNoPackage = stringResource(Res.string.rd_apk_no_package)
+                val txtApkNoVersion = stringResource(Res.string.rd_apk_no_version)
+                val txtApkOffline = stringResource(Res.string.rd_apk_offline)
                 apk.flow = ApkFlow.Failed(txtApkOffline)
                 return@launch
             }

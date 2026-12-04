@@ -61,16 +61,6 @@ import io.github.samolego.canta.generated.resources.pt2_op_floor
 import io.github.samolego.canta.generated.resources.pt2_placeholder
 import io.github.samolego.canta.generated.resources.pt2_toc
 import org.jetbrains.compose.resources.stringResource
-import io.github.samolego.canta.generated.resources.pt2_clear
-import io.github.samolego.canta.generated.resources.pt2_floors
-import io.github.samolego.canta.generated.resources.pt2_floors_hits
-import io.github.samolego.canta.generated.resources.pt2_jump_floor
-import io.github.samolego.canta.generated.resources.pt2_jump_op
-import io.github.samolego.canta.generated.resources.pt2_no_match
-import io.github.samolego.canta.generated.resources.pt2_no_replies
-import io.github.samolego.canta.generated.resources.pt2_op_floor
-import io.github.samolego.canta.generated.resources.pt2_placeholder
-import io.github.samolego.canta.generated.resources.pt2_toc
 import io.github.samolego.canta.generated.resources.Res
 
 /**

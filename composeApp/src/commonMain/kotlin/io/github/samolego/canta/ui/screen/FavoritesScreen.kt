@@ -238,13 +238,14 @@ fun FavoritesScreen(
                         }
                         else -> {
                             items(postRows, key = { post -> "fav-post-${post.id}" }) { post ->
+                                val postUnsaved = stringResource(Res.string.fv_post_unsaved)
                                 FavoritePostCard(
                                     post = post,
                                     onOpen = { onOpenPost(post.id) },
                                     onToggleSave = {
                                         postReads.toggleSaved(post.id)
                                         postIds = postReads.savedIds()
-                                        notice = stringResource(Res.string.fv_post_unsaved)
+                                        notice = postUnsaved
                                     },
                                 )
                             }

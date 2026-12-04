@@ -490,6 +490,8 @@ private fun PostImageGridTile(
     badge: String? = null,
     onClick: () -> Unit,
 ) {
+    val txtViewLarger = stringResource(Res.string.pi_view)
+    val txtRetry = stringResource(Res.string.pi_retry)
     val address = url.trim()
     var bitmap by remember(address) { mutableStateOf<ImageBitmap?>(null) }
     var failed by remember(address) { mutableStateOf(false) }
@@ -595,6 +597,7 @@ private fun PostImageViewer(
     startIndex: Int,
     onDismiss: () -> Unit,
 ) {
+    val txtClose = stringResource(Res.string.pi_close)
     val start = startIndex.coerceIn(0, (urls.size - 1).coerceAtLeast(0))
     Dialog(
         onDismissRequest = onDismiss,
@@ -892,6 +895,8 @@ private fun PostImageActionMenu(
     /** 让调用方挂一行自绘提示（[PostImageHint]）——本文件没有 Toast 可用。 */
     onHint: (String) -> Unit,
 ) {
+    val txtOpenFailed = stringResource(Res.string.pi_open_failed)
+    val txtLinkCopied = stringResource(Res.string.pi_link_copied)
     // 先落成非空的局部 val：下面 `Modifier.offset { … }` 的 lambda 里要用坐标，
     // 直接拿可空参数在 lambda 里做 smart cast 是能过，但读起来像在赌编译器。
     val press = anchor ?: return

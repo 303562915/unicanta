@@ -1304,6 +1304,7 @@ fun AppDetailScreen(
     // 抖音式底部分享面板：第一排复制 + 发送到会话，第二排占位渠道。
     if (sharing) {
         val title = app?.name ?: packageName
+        val androidAppNote = stringResource(Res.string.app_android_app)
         ShareSheet(
             onDismiss = { sharing = false },
             copyLabel = stringResource(Res.string.app_copy_package),
@@ -1318,7 +1319,7 @@ fun AppDetailScreen(
                         target = packageName,
                         title = title,
                         note = buildString {
-                            append(stringResource(Res.string.app_android_app))
+                            append(androidAppNote)
                             if (!app?.versionName.isNullOrBlank()) append(" · ").append(app?.versionName)
                         },
                     ),
@@ -1509,32 +1510,33 @@ private fun AppHero(
                     fix.votes,
                 )
         }
-        val descriptionPages = remember(shownDescription, pendingFixes, publishedSource, appliedSource) {
-            buildList {
-                if (shownDescription != null) {
-                    add(
-                        DescriptionPage(
-                            title = stringResource(Res.string.app_section_about),
-                            body = shownDescription,
-                            footnote = appliedSource ?: publishedSource,
-                        ),
-                    )
-                }
-                pendingFixes.forEach { fix ->
-                    add(
-                        DescriptionPage(
-                            title = stringResource(Res.string.app_section_fix),
-                            body = fix.body,
-                            footnote = buildString {
-                                append(fix.author.ifEmpty { stringResource(Res.string.posts_anon) })
-                                append(stringResource(Res.string.app_fix_agree, fix.agrees, fix.votes))
-                                if (fix.missingVotes > 0) append(stringResource(Res.string.app_votes_needed, fix.missingVotes))
-                            },
-                        ),
-                    )
-                }
-            }
+        // 这几页在这里拼，而不是塞进 `remember { buildList { } }`：`buildList` / `buildString` 的
+        // lambda 不是可组合上下文，里面的 `stringResource` 编译不过。`let` / `map` 都是 inline，
+        // 拆成这几步就还是可组合的（少一层缓存，换来能编译）。
+        val sectionAbout = stringResource(Res.string.app_section_about)
+        val sectionFix = stringResource(Res.string.app_section_fix)
+        val anonAuthorName = stringResource(Res.string.posts_anon)
+        val aboutPage = shownDescription?.let { body ->
+            DescriptionPage(
+                title = sectionAbout,
+                body = body,
+                footnote = appliedSource ?: publishedSource,
+            )
         }
+        val fixPages = pendingFixes.map { fix ->
+            DescriptionPage(
+                title = sectionFix,
+                body = fix.body,
+                footnote = fix.author.ifEmpty { anonAuthorName } +
+                    stringResource(Res.string.app_fix_agree, fix.agrees, fix.votes) +
+                    if (fix.missingVotes > 0) {
+                        stringResource(Res.string.app_votes_needed, fix.missingVotes)
+                    } else {
+                        ""
+                    },
+            )
+        }
+        val descriptionPages = listOfNotNull(aboutPage) + fixPages
         if (descriptionPages.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             // 章盖在**介绍这一层上面**：Box 叠一层，不占布局高度，所以有没有章，下面的卡片都
@@ -1911,6 +1913,7 @@ private fun CapabilityLine(capability: PackageCapability) {
  * 刻意压到两三个字：「卸被拒」比「这台机器上要动它只能卸载」短十倍，而后者正是原来那行
  * 把版本号和档位标签挤出屏幕的原因。
  */
+@Composable
 private fun CapabilityVerdict.word(action: String): String = when (this) {
     CapabilityVerdict.ALLOWED -> stringResource(Res.string.app_cap_allowed, action)
     CapabilityVerdict.UNSURE -> "$action?"
@@ -2180,6 +2183,7 @@ private fun DescriptionCarousel(pages: List<DescriptionPage>, onExpand: (Descrip
  * 只说**这一枚**：`badgeRiskSummary` 是"这一档会怎样"的合订本，两枚都在里面；点单枚的人要的是
  * "我会破坏什么"或"我会不会开不了机"，把另一件也念一遍只会让他以为两张弹窗是一张。
  */
+@Composable
 private fun impactExplanation(impact: BadgeImpact): String = when (impact) {
     BadgeImpact.BREAKS_FEATURES ->
         stringResource(Res.string.app_risk_deps)

@@ -1611,6 +1611,7 @@ internal fun PostsScreen(
         }
     }
     LaunchedEffect(searchFocused, query) {
+        val txtQuoteHead = stringResource(Res.string.posts_quote_head)
         if (searchFocused || query.isNotBlank()) headerOffset = 0f
     }
     LaunchedEffect(postListState) {
@@ -2336,12 +2337,13 @@ internal fun PostsScreen(
      *
      * 再点另一楼就覆盖：最新一次点击就是这句话要回的那一楼。
      */
+    val anonAuthor = stringResource(Res.string.posts_anon)
     val quoteComment: (PostComment) -> Unit = quote@{ comment ->
         val snippet = comment.body.lineSequence().firstOrNull().orEmpty().trim().take(40)
         val head = if (snippet.isEmpty()) {
             ""
         } else {
-            txtQuoteHead.replace("%1\$s", comment.author.ifBlank { stringResource(Res.string.posts_anon) })
+            txtQuoteHead.replace("%1\$s", comment.author.ifBlank { anonAuthor })
                 .replace("%2\$s", snippet) + "\n"
         }
         reply = (head + reply).take(POST_BODY_LIMIT)
@@ -2360,7 +2362,6 @@ internal fun PostsScreen(
      * "把要说的话整理好、复制走"为止，并如实告诉人下一步是发到反馈群。
      */
     // 引用那一行要拼作者名，回调里读不了 stringResource，先取好。
-    val txtQuoteHead = stringResource(Res.string.posts_quote_head)
     val clip = postsClipLabels()
     val onReportFloor: (CommunityPost, PostComment, Int, String) -> Unit =
         report@{ post, comment, floor, reason ->
@@ -3551,6 +3552,7 @@ private fun PostCard(
     onLongClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val unreadText = stringResource(Res.string.posts_unread)
     val stamp = relativeStampText(post.createdAt)
     val cardInk = if (scheme.isDark) scheme.onSurface else Color(0xFF1B1B1B)
     val titleColor = cardInk
@@ -3608,7 +3610,7 @@ private fun PostCard(
             // 圆点没有节点（`drawBehind` 画的），读屏软件看不见它，所以"有未读"在这里补一句话。
             // 排在 `combinedClickable` 之后：并进它那个按钮节点一起念，不新增一个读屏停靠点。
             .semantics {
-                if (unread) stateDescription = stringResource(Res.string.posts_unread)
+                if (unread) stateDescription = unreadText
             }
             .padding(horizontal = 12.dp, vertical = 10.dp),
 ) {
@@ -3887,7 +3889,8 @@ private fun RelatedPostRow(post: CommunityPost, onClick: () -> Unit) {
                     maxLines = 1,
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                val stamp = relativeStampText(post.createdAt)
+                val unreadText = stringResource(Res.string.posts_unread)
+    val stamp = relativeStampText(post.createdAt)
                 if (stamp.isNotBlank()) {
                     Text(
                         text = stamp,
@@ -4437,6 +4440,7 @@ private fun PostThreadPane(
      * `remember(comments)`：只在列表换血时重建，O(n)。**不放进 [ParticipantsSheet] 里算**：
      * 面板关着的时候 `ThreadHeader` 的人数也要用它（见那个 `participantCount` 的注释）。
      */
+    val rosterAnon = stringResource(Res.string.posts_anon)
     val participantRoster: List<ParticipantRow> = remember(comments) {
         comments.withIndex()
             .groupBy { authorKeyOf(it.value) }
@@ -4444,7 +4448,7 @@ private fun PostThreadPane(
                 val first = floors.first()
                 ParticipantRow(
                     key = key,
-                    name = first.value.author.ifBlank { stringResource(Res.string.posts_anon) },
+                    name = first.value.author.ifBlank { rosterAnon },
                     floors = floors.size,
                     firstFloorId = first.value.id,
                     firstIndex = first.index,
@@ -5602,6 +5606,7 @@ private fun ThreadHeader(
                 label = stringResource(Res.string.posts_like),
                 tint = if (post.mineLike) scheme.primary else scheme.onSurfaceVariant,
             )
+            val unreadText = stringResource(Res.string.posts_unread)
             val stamp = relativeStampText(post.createdAt)
             if (stamp.isNotBlank()) {
                 ThreadMeta(
@@ -9677,6 +9682,8 @@ private fun PostEditorPane(
     onInsertShare: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val txtTagTooMany = stringResource(Res.string.posts_tag_too_many)
+    val txtTagTooLong = stringResource(Res.string.posts_tag_too_long)
     val scheme = MaterialTheme.colorScheme
     // 分类与标签都**点开一个底部面板**（[ComposerPickerSheet]），照 fluxdo
     // `topic_editor_helpers.dart:653-683` 的 `showAppBottomSheet`：
@@ -11372,4 +11379,3 @@ private fun tagsWithPending(tags: List<String>, pending: String): List<String> {
     if (tags.size >= TAG_MAX) return tags
     return tags + tag
 }
-

@@ -67,11 +67,6 @@ import io.github.samolego.canta.generated.resources.ep_dress_up
 import io.github.samolego.canta.generated.resources.ep_recent
 import io.github.samolego.canta.generated.resources.ep_send
 import org.jetbrains.compose.resources.stringResource
-import io.github.samolego.canta.generated.resources.ep_all
-import io.github.samolego.canta.generated.resources.ep_delete_last
-import io.github.samolego.canta.generated.resources.ep_dress_up
-import io.github.samolego.canta.generated.resources.ep_recent
-import io.github.samolego.canta.generated.resources.ep_send
 import io.github.samolego.canta.generated.resources.Res
 
 /**

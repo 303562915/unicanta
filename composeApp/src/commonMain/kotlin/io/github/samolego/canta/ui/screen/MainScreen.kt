@@ -456,6 +456,11 @@ internal fun MainDialogs(
     /** Where the restore script comes from; null on builds that cannot hand a file out. */
     history: OperationLogStore? = null,
 ) {
+    val txtRxUnsupported = stringResource(Res.string.rx_unsupported)
+    val txtRxSaved = stringResource(Res.string.rx_saved)
+    val txtRxDoneN = stringResource(Res.string.rx_done_n)
+    val txtRxDoneEmpty = stringResource(Res.string.rx_done_empty)
+    val txtRxDoneAll = stringResource(Res.string.rx_done_all)
     val scope = rememberCoroutineScope()
     // 卸载成功之后的那一步：先把恢复脚本带走，再谈重启。弹窗关掉、选择框开着，是本页的两个状态。
     var restorePicker by remember { mutableStateOf(false) }

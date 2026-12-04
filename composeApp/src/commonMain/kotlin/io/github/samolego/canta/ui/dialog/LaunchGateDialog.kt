@@ -155,6 +155,7 @@ fun LaunchGateDialog(
                 }
 
                 GateStep.Confirm -> {
+                    val mismatch = stringResource(Res.string.lg_mismatch)
                     TextButton(onClick = {
                         step = GateStep.Answer
                         digits = ""
@@ -168,7 +169,7 @@ fun LaunchGateDialog(
                                 onSave(questionId, typed)
                                 onDismiss()
                             } else {
-                                rejected = stringResource(Res.string.lg_mismatch)
+                                rejected = mismatch
                                 digits = ""
                                 step = GateStep.Answer
                             }
@@ -177,6 +178,7 @@ fun LaunchGateDialog(
                 }
 
                 GateStep.Verify -> {
+                    val dateWrong = stringResource(Res.string.lg_date_wrong)
                     TextButton(onClick = {
                         step = GateStep.Choose
                         digits = ""
@@ -189,7 +191,7 @@ fun LaunchGateDialog(
                                 onClear()
                                 onDismiss()
                             } else {
-                                rejected = stringResource(Res.string.lg_date_wrong)
+                                rejected = dateWrong
                                 digits = ""
                             }
                         },

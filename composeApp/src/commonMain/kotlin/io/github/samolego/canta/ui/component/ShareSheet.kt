@@ -195,6 +195,8 @@ private fun RecentConversationsRow(
                     } else {
                         target.title.ifBlank { target.peerName }.ifBlank { stringResource(Res.string.ss_chat) }
                     }
+                    // 点进去之后在协程里回填提示，那里读不了 stringResource，先取好。
+                    val sendFailed = stringResource(Res.string.ss_send_failed)
                     Column(
                         modifier = Modifier
                             .width(56.dp)
@@ -210,7 +212,7 @@ private fun RecentConversationsRow(
                                         hint = doneHint
                                         onDone()
                                     } else {
-                                        hint = stringResource(Res.string.ss_send_failed)
+                                        hint = sendFailed
                                     }
                                 }
                             }

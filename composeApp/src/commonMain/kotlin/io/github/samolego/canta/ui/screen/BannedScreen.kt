@@ -29,10 +29,6 @@ import io.github.samolego.canta.generated.resources.bn_copy
 import io.github.samolego.canta.generated.resources.bn_exit
 import io.github.samolego.canta.generated.resources.bn_title
 import org.jetbrains.compose.resources.stringResource
-import io.github.samolego.canta.generated.resources.bn_appeal
-import io.github.samolego.canta.generated.resources.bn_copy
-import io.github.samolego.canta.generated.resources.bn_exit
-import io.github.samolego.canta.generated.resources.bn_title
 import io.github.samolego.canta.generated.resources.Res
 
 /**

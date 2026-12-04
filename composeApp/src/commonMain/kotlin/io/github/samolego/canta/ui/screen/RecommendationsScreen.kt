@@ -971,6 +971,7 @@ private fun SuggestedRow(
 }
 
 /** The one line under a proposed app's name: how far it is from the bar, in the fewest words. */
+@Composable
 internal fun voteStateOf(app: SuggestedApp): String = when {
     app.applied -> stringResource(Res.string.rec_listed_share, ((app.share ?: 0f) * 100).toInt())
     app.missingVotes > 0 ->

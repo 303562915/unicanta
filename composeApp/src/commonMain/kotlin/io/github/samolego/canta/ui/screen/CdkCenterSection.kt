@@ -100,61 +100,15 @@ import io.github.samolego.canta.generated.resources.cdk_uploading
 import io.github.samolego.canta.generated.resources.cdk_yours
 import io.github.samolego.canta.generated.resources.chat_got_it
 import org.jetbrains.compose.resources.stringResource
-import io.github.samolego.canta.generated.resources.cancel
-import io.github.samolego.canta.generated.resources.cdk_check_network
-import io.github.samolego.canta.generated.resources.cdk_code_copied
-import io.github.samolego.canta.generated.resources.cdk_codes_empty
-import io.github.samolego.canta.generated.resources.cdk_composer_body
-import io.github.samolego.canta.generated.resources.cdk_copy_code
-import io.github.samolego.canta.generated.resources.cdk_empty_shelf
-import io.github.samolego.canta.generated.resources.cdk_err_shelf
-import io.github.samolego.canta.generated.resources.cdk_field_codes
-import io.github.samolego.canta.generated.resources.cdk_field_note
-import io.github.samolego.canta.generated.resources.cdk_field_note_hint
-import io.github.samolego.canta.generated.resources.cdk_field_price
-import io.github.samolego.canta.generated.resources.cdk_field_stock
-import io.github.samolego.canta.generated.resources.cdk_field_title
-import io.github.samolego.canta.generated.resources.cdk_field_title_hint
-import io.github.samolego.canta.generated.resources.cdk_kind_account
-import io.github.samolego.canta.generated.resources.cdk_kind_invite
-import io.github.samolego.canta.generated.resources.cdk_kind_other
-import io.github.samolego.canta.generated.resources.cdk_kind_sub
-import io.github.samolego.canta.generated.resources.cdk_list
-import io.github.samolego.canta.generated.resources.cdk_listed_n
-import io.github.samolego.canta.generated.resources.cdk_loading
-import io.github.samolego.canta.generated.resources.cdk_mine_empty
-import io.github.samolego.canta.generated.resources.cdk_no_content
-import io.github.samolego.canta.generated.resources.cdk_offer_price
-import io.github.samolego.canta.generated.resources.cdk_offer_sold
-import io.github.samolego.canta.generated.resources.cdk_offer_stock
-import io.github.samolego.canta.generated.resources.cdk_offline_redeem
-import io.github.samolego.canta.generated.resources.cdk_order_fallback
-import io.github.samolego.canta.generated.resources.cdk_points
-import io.github.samolego.canta.generated.resources.cdk_points_note
-import io.github.samolego.canta.generated.resources.cdk_publish_failed
-import io.github.samolego.canta.generated.resources.cdk_publish_hint
-import io.github.samolego.canta.generated.resources.cdk_publish_offline
-import io.github.samolego.canta.generated.resources.cdk_publish_title
-import io.github.samolego.canta.generated.resources.cdk_redeem
-import io.github.samolego.canta.generated.resources.cdk_redeem_failed
-import io.github.samolego.canta.generated.resources.cdk_redeem_failed_short
-import io.github.samolego.canta.generated.resources.cdk_redeem_success
-import io.github.samolego.canta.generated.resources.cdk_section_mine_codes
-import io.github.samolego.canta.generated.resources.cdk_section_mine_offers
-import io.github.samolego.canta.generated.resources.cdk_section_offers
-import io.github.samolego.canta.generated.resources.cdk_sold_out
-import io.github.samolego.canta.generated.resources.cdk_success_body
-import io.github.samolego.canta.generated.resources.cdk_success_note
-import io.github.samolego.canta.generated.resources.cdk_uploading
-import io.github.samolego.canta.generated.resources.cdk_yours
-import io.github.samolego.canta.generated.resources.chat_got_it
 import io.github.samolego.canta.generated.resources.Res
 
 /** 这一块自己左右留 16dp：父级的 LazyColumn 不管别人的边距，子项各自留才对齐。 */
 private val CdkInset = 16.dp
 
 /** 商品类型：值 → 页面上的名字，顺序就是选择器的顺序（与后端 `point_offer_publish_codes` 的归一化一致）。 */
-private val CdkKinds = listOf(
+
+@Composable
+private fun cdkKinds(): List<Pair<String, String>> = listOf(
     "airport" to stringResource(Res.string.cdk_kind_sub),
     "invite" to stringResource(Res.string.cdk_kind_invite),
     "account" to stringResource(Res.string.cdk_kind_account),
@@ -226,6 +180,7 @@ internal fun CdkCenterSection(
     /** 画哪一侧：商城页两个 tab 各传一侧（见 [CdkPane]）。默认 [CdkPane.ALL] 即老布局。 */
     pane: CdkPane = CdkPane.ALL,
 ) {
+    val txtOfflineNote = stringResource(Res.string.cdk_offline_note)
     val scope = rememberCoroutineScope()
     // 下面这些提示在回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
     val txtErrShelf = stringResource(Res.string.cdk_err_shelf)
@@ -735,6 +690,7 @@ private fun CdkPublishDialog(
     /** 名字与头像设过了没有：没设过上架键灰掉并说一句为什么（见 [IdentitySetup]）。 */
     setupGate: IdentitySetup = IdentitySetup.UNSET,
 ) {
+    val kinds = cdkKinds()
     val scheme = MaterialTheme.colorScheme
     var title by remember { mutableStateOf("") }
     var detail by remember { mutableStateOf("") }
@@ -761,7 +717,7 @@ private fun CdkPublishDialog(
                         detail.trim(),
                         priceValue ?: 20,
                         codes,
-                        CdkKinds[kindIndex].first,
+                        kinds[kindIndex].first,
                     )
                 },
             ) { Text(stringResource(if (submitting) Res.string.cdk_uploading else Res.string.cdk_list)) }
@@ -782,7 +738,7 @@ private fun CdkPublishDialog(
         )
         Spacer(modifier = Modifier.height(8.dp))
         FlSegmentedControl(
-            segments = CdkKinds.map { FlSegment(it.first, it.second) },
+            segments = kinds.map { FlSegment(it.first, it.second) },
             selectedIndex = kindIndex,
             onSelect = { kindIndex = it },
             // 对话框自己已经有 22dp 的边距，选择器再缩 16 就会比下面的输入框窄一截。

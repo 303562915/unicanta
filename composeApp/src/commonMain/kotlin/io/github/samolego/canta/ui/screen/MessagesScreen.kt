@@ -1440,6 +1440,7 @@ private fun MessagesTopBar(
     /** 进某个官方群（已在群里就直接进会话，没进就先幂等加入）。 */
     onOpenOfficialGroup: (OfficialGroupEntry) -> Unit = {},
 ) {
+    val txtRestoreRow = stringResource(Res.string.msg_restore_row)
     val scheme = MaterialTheme.colorScheme
     val searchFocusRequester = remember { FocusRequester() }
     // 左上角那个图标的长按菜单：锚在图标上，用 Box 包一层才贴得住。
@@ -2067,6 +2068,7 @@ private fun SearchSectionLabel(text: String, modifier: Modifier = Modifier) {
  */
 @Composable
 private fun MessageHitRow(hit: MessageHit, onClick: () -> Unit) {
+    val txtOpenConversation = stringResource(Res.string.msg_open_conversation)
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -2268,6 +2270,8 @@ private fun MessageEntryRow(
      */
     menu: List<MessageEntryAction> = emptyList(),
 ) {
+    val txtMuted = stringResource(Res.string.msg_muted)
+    val txtMoreActions = stringResource(Res.string.msg_more_actions)
     val scheme = MaterialTheme.colorScheme
     var menuOpen by remember { mutableStateOf(false) }
     // 菜单锚在这一行上：用 Box 包一层，DropdownMenu 才能贴着这一行的边上弹出来。
@@ -2414,6 +2418,18 @@ private fun ConversationRow(
     /** 删除：清掉自己这边的消息再把行拿走，所以它和「不显示」是两条，不合并。 */
     onDelete: () -> Unit,
 ) {
+    val txtUnpin = stringResource(Res.string.msg_unpin)
+    val txtUnmute = stringResource(Res.string.msg_unmute)
+    val txtUnblock = stringResource(Res.string.msg_unblock)
+    val txtPin = stringResource(Res.string.msg_pin)
+    val txtOpenChat = stringResource(Res.string.msg_open_chat)
+    val txtMuted = stringResource(Res.string.msg_muted)
+    val txtMute = stringResource(Res.string.msg_mute)
+    val txtMentionsMe = stringResource(Res.string.msg_mentions_me)
+    val txtHideRow = stringResource(Res.string.msg_hide_row)
+    val txtDeleteRow = stringResource(Res.string.msg_delete_row)
+    val txtChatActions = stringResource(Res.string.msg_chat_actions)
+    val txtBlock = stringResource(Res.string.msg_block)
     val scheme = MaterialTheme.colorScheme
     val pinnedLook = conversation.pinned || forcePinnedLook
     var menuOpen by remember { mutableStateOf(false) }
@@ -2647,6 +2663,7 @@ private fun ConversationMenuItem(
 /** 名字右边那个小灰标：两个人互相都关注了，说一句。 */
 @Composable
 private fun MutualFollowTag() {
+    val txtMutualFollow = stringResource(Res.string.msg_mutual_follow)
     val scheme = MaterialTheme.colorScheme
     Text(
         text = txtMutualFollow,
@@ -2694,4 +2711,3 @@ private fun inboxLine(summary: InboxSummary): String {
     }
     return parts.joinToString(" · ").ifBlank { stringResource(Res.string.msg_inbox_empty) }
 }
-

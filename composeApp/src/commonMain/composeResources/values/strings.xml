@@ -3455,4 +3455,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="cap_cannot_disable">Cannot disable</string>
     <string name="ms_restored_batch">Restored %1$d apps</string>
     <string name="ms_records_cleared">Records cleared</string>
+    <string name="ps_hint_idle">Type to search posts</string>
+    <string name="ps_hint_empty">Nothing matches here</string>
+    <string name="ps_placeholder">Search text, author, or floor</string>
 </resources>

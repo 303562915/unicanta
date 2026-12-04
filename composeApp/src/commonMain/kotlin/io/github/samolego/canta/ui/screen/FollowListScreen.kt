@@ -262,6 +262,7 @@ private fun List<SocialPerson>.withIFollow(id: String, value: Boolean): List<Soc
     map { row -> if (row.id == id) row.copy(iFollow = value) else row }
 
 /** 第二行那句小字：后端给了关系开始的时间就显示日期，没给就按页签说清方向。 */
+@Composable
 private fun followNoteOf(since: String, tab: Int): String = when {
     since.isNotEmpty() -> followDateOf(since)
     tab == FOLLOWS_TAB_FOLLOWERS -> stringResource(Res.string.fl_followed_you)

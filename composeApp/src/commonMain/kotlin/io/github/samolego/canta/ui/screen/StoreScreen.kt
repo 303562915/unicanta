@@ -143,7 +143,9 @@ import io.github.samolego.canta.generated.resources.store_yours
 import org.jetbrains.compose.resources.stringResource
 
 /** 商品类型：值 → 页面上的名字。 */
-private val OfferKinds = listOf(
+
+@Composable
+private fun offerKinds(): List<Pair<String, String>> = listOf(
     "airport" to stringResource(Res.string.store_kind_subscription),
     "invite" to stringResource(Res.string.store_kind_invite),
     "account" to stringResource(Res.string.store_kind_account),
@@ -980,6 +982,7 @@ private fun OfferComposerDialog(
     /** 名字与头像设过了没有：没设过上架键灰掉并说一句为什么（见 [IdentitySetup]）。 */
     setupGate: IdentitySetup = IdentitySetup.UNSET,
 ) {
+    val kinds = offerKinds()
     val scheme = MaterialTheme.colorScheme
     var title by remember { mutableStateOf("") }
     var kindIndex by remember { mutableIntStateOf(0) }
@@ -1005,7 +1008,7 @@ private fun OfferComposerDialog(
                 onClick = {
                     onSubmit(
                         title.trim(),
-                        OfferKinds[kindIndex].first,
+                        kinds[kindIndex].first,
                         priceValue ?: 10,
                         stockValue ?: 1,
                         detail.trim(),
@@ -1034,7 +1037,7 @@ private fun OfferComposerDialog(
         )
         Spacer(modifier = Modifier.height(8.dp))
         FlSegmentedControl(
-            segments = OfferKinds.map { FlSegment(it.first, it.second) },
+            segments = kinds.map { FlSegment(it.first, it.second) },
             selectedIndex = kindIndex,
             onSelect = { kindIndex = it },
             insetHorizontal = 0.dp,
