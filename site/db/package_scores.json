@@ -615,8 +615,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": true,
-    "uninstalls": 80,
-    "updated_at": "2026-12-04T11:58:19.9513+00:00",
+    "uninstalls": 81,
+    "updated_at": "2026-12-04T12:04:07.701151+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8748,8 +8748,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 46,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "uninstalls": 47,
+    "updated_at": "2026-12-04T12:04:07.701151+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -16138,8 +16138,8 @@
    {
     "pkg": "com.vivo.gamespace",
     "small_batch": false,
-    "uninstalls": 16,
-    "updated_at": "2026-12-04T02:28:44.310075+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-04T12:02:22.577813+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -16474,8 +16474,8 @@
    {
     "pkg": "com.vivo.remoteassistant",
     "small_batch": false,
-    "uninstalls": 8,
-    "updated_at": "2026-12-04T02:28:44.310075+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-04T12:02:22.577813+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -21410,9 +21410,9 @@
    {
     "pkg": "com.vivo.gamespace",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-04T02:28:44.310075+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-04T12:02:22.577813+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.vivo.gametrain",
@@ -21690,8 +21690,8 @@
    {
     "pkg": "com.vivo.remoteassistant",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-04T02:28:44.310075+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-04T12:02:22.577813+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -26930,7 +26930,7 @@
     "pkg": "com.android.inputsettings.overlay.miui",
     "small_batch": false,
     "uninstalls": 234,
-    "updated_at": "2026-12-04T11:47:27.135329+00:00",
+    "updated_at": "2026-12-04T12:02:40.816219+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27440,8 +27440,8 @@
    {
     "pkg": "com.android.updater",
     "small_batch": true,
-    "uninstalls": 97,
-    "updated_at": "2026-12-04T09:52:47.335198+00:00",
+    "uninstalls": 98,
+    "updated_at": "2026-12-04T12:01:34.532664+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33297,7 +33297,7 @@
     "pkg": "com.android.inputsettings.overlay.miui",
     "small_batch": false,
     "uninstalls": 45,
-    "updated_at": "2026-12-04T11:47:27.135329+00:00",
+    "updated_at": "2026-12-04T12:02:40.816219+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36249,8 +36249,8 @@
    {
     "pkg": "com.android.updater",
     "small_batch": true,
-    "uninstalls": 57,
-    "updated_at": "2026-12-04T09:52:47.335198+00:00",
+    "uninstalls": 58,
+    "updated_at": "2026-12-04T12:01:34.532664+00:00",
     "verdict": "BOOTLOOP"
    },
    {
