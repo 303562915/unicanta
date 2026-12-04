@@ -133,6 +133,37 @@ import io.github.samolego.canta.generated.resources.msg_all_folded_groups
 import io.github.samolego.canta.generated.resources.msg_notifications_blocked
 import io.github.samolego.canta.generated.resources.msg_open_notifications
 import io.github.samolego.canta.generated.resources.msg_no_friends
+import io.github.samolego.canta.generated.resources.msg_fail_hint
+import io.github.samolego.canta.generated.resources.msg_hidden_local_only
+import io.github.samolego.canta.generated.resources.msg_deleted_local_only
+import io.github.samolego.canta.generated.resources.msg_group_no_block
+import io.github.samolego.canta.generated.resources.msg_join_failed
+import io.github.samolego.canta.generated.resources.msg_pin
+import io.github.samolego.canta.generated.resources.msg_unpin
+import io.github.samolego.canta.generated.resources.msg_mute
+import io.github.samolego.canta.generated.resources.msg_unmute
+import io.github.samolego.canta.generated.resources.msg_hide_row
+import io.github.samolego.canta.generated.resources.msg_delete_row
+import io.github.samolego.canta.generated.resources.msg_inbox_hidden
+import io.github.samolego.canta.generated.resources.msg_inbox_deleted
+import io.github.samolego.canta.generated.resources.msg_new_group_closed
+import io.github.samolego.canta.generated.resources.msg_restored
+import io.github.samolego.canta.generated.resources.msg_all_read
+import io.github.samolego.canta.generated.resources.msg_no_folded_groups
+import io.github.samolego.canta.generated.resources.msg_restore_row
+import io.github.samolego.canta.generated.resources.msg_open_conversation
+import io.github.samolego.canta.generated.resources.msg_more_actions
+import io.github.samolego.canta.generated.resources.msg_muted
+import io.github.samolego.canta.generated.resources.msg_open_chat
+import io.github.samolego.canta.generated.resources.msg_chat_actions
+import io.github.samolego.canta.generated.resources.msg_mentions_me
+import io.github.samolego.canta.generated.resources.msg_mutual_follow
+import io.github.samolego.canta.generated.resources.msg_load_failed
+import io.github.samolego.canta.generated.resources.msg_identity_not_ready
+import io.github.samolego.canta.generated.resources.msg_block
+import io.github.samolego.canta.generated.resources.msg_unblock
+import io.github.samolego.canta.generated.resources.msg_backend_no_messages
+import io.github.samolego.canta.generated.resources.msg_search_no_update
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -364,6 +395,36 @@ fun MessagesScreen(
     onEnableNotices: () -> Unit = {},
     onMessage: (String) -> Unit = {},
 ) {
+    // 这一页的提示语与菜单名先在这里取好：点击回调不是 composable，读不了 stringResource。
+    val txtFail = stringResource(Res.string.msg_fail_hint)
+    val txtHiddenLocalOnly = stringResource(Res.string.msg_hidden_local_only)
+    val txtDeletedLocalOnly = stringResource(Res.string.msg_deleted_local_only)
+    val txtGroupNoBlock = stringResource(Res.string.msg_group_no_block)
+    val txtJoinFailed = stringResource(Res.string.msg_join_failed)
+    val txtPin = stringResource(Res.string.msg_pin)
+    val txtUnpin = stringResource(Res.string.msg_unpin)
+    val txtMute = stringResource(Res.string.msg_mute)
+    val txtUnmute = stringResource(Res.string.msg_unmute)
+    val txtHideRow = stringResource(Res.string.msg_hide_row)
+    val txtDeleteRow = stringResource(Res.string.msg_delete_row)
+    val txtInboxHidden = stringResource(Res.string.msg_inbox_hidden)
+    val txtInboxDeleted = stringResource(Res.string.msg_inbox_deleted)
+    val txtNewGroupClosed = stringResource(Res.string.msg_new_group_closed)
+    val txtRestored = stringResource(Res.string.msg_restored)
+    val txtAllRead = stringResource(Res.string.msg_all_read)
+    val txtNoFoldedGroups = stringResource(Res.string.msg_no_folded_groups)
+    val txtRestoreRow = stringResource(Res.string.msg_restore_row)
+    val txtOpenConversation = stringResource(Res.string.msg_open_conversation)
+    val txtMoreActions = stringResource(Res.string.msg_more_actions)
+    val txtMuted = stringResource(Res.string.msg_muted)
+    val txtOpenChat = stringResource(Res.string.msg_open_chat)
+    val txtChatActions = stringResource(Res.string.msg_chat_actions)
+    val txtMentionsMe = stringResource(Res.string.msg_mentions_me)
+    val txtMutualFollow = stringResource(Res.string.msg_mutual_follow)
+    val txtLoadFailed = stringResource(Res.string.msg_load_failed)
+    val txtIdentityNotReady = stringResource(Res.string.msg_identity_not_ready)
+    val txtBlock = stringResource(Res.string.msg_block)
+    val txtUnblock = stringResource(Res.string.msg_unblock)
     // 上一屏留下的快照：有它就先画它，画面不闪；没有才走一次完整的加载。
     //
     // 这一页每次被导航进来都是新实例，`remember` 跟着一起没了——所以快照放在
@@ -485,7 +546,7 @@ fun MessagesScreen(
             // 空卡片等下去——等一小会儿，收骨架，写一句原因。
             delay(IdentityGraceMs)
             if (conversations.isEmpty()) {
-                loadError = "本机身份还没读到"
+                loadError = txtIdentityNotReady
                 loading = false
             }
             // 这一趟没去拉后端，下拉那一次的转圈也得收：不然手指拽出来的指示器会一直转下去。
@@ -566,7 +627,7 @@ fun MessagesScreen(
             throw e
         } catch (e: Throwable) {
             // 意料之外的失败也得留一句话：宁可写一行原因，也别把整页顶在骨架上或者直接崩掉。
-            loadError = e.message ?: "加载失败"
+            loadError = e.message ?: txtLoadFailed
         } finally {
             // 这一趟不管怎么结束（正常、出错、被下一趟顶掉）都得把骨架放下。只有最新那一趟有权
             // 清：被取消的旧那一趟收尾时，新那一趟可能已经开始了，它一清就把「正在加载」抹掉。
@@ -669,7 +730,7 @@ fun MessagesScreen(
                     },
                 )
             } else {
-                onMessage("没成功，检查代理后再试")
+                onMessage(txtFail)
             }
         }
     }
@@ -685,7 +746,7 @@ fun MessagesScreen(
                 // 但要说实话——只是「这台手机不显示了」。
                 rememberHidden(conversation)
                 commitConversations(conversations.filterNot { it.id == conversation.id })
-                onMessage("已在本机不显示，没能同步到后端")
+                onMessage(txtHiddenLocalOnly)
             }
         }
     }
@@ -704,7 +765,7 @@ fun MessagesScreen(
             // 「清空并藏掉」；有一部落下就如实说一句，别让人以为历史也清了。
             rememberHidden(conversation)
             commitConversations(conversations.filterNot { it.id == conversation.id })
-            if (cleared == null || !hidden) onMessage("已在本机删掉，没能同步到后端")
+            if (cleared == null || !hidden) onMessage(txtDeletedLocalOnly)
         }
     }
 
@@ -723,7 +784,7 @@ fun MessagesScreen(
                     },
                 )
             } else {
-                onMessage("没成功，检查代理后再试")
+                onMessage(txtFail)
             }
         }
     }
@@ -738,7 +799,7 @@ fun MessagesScreen(
     val toggleBlock: (Conversation) -> Unit = { conversation ->
         val peer = conversation.peer.ifEmpty { conversation.peerName }
         if (conversation.isGroup || peer.isEmpty()) {
-            onMessage("群聊不能拉黑")
+            onMessage(txtGroupNoBlock)
         } else {
             val blocked = peer in blockedPeers
             onBlockPeer(peer, !blocked)
@@ -746,7 +807,7 @@ fun MessagesScreen(
                 scope.launch {
                     // 拉黑之后这一行本来就会被过滤掉；这里只是顺手让后端也别再给它。
                     if (!repository.hideConversation(owner, conversation.id)) {
-                        onMessage("没成功，检查代理后再试")
+                        onMessage(txtFail)
                     }
                 }
             }
@@ -773,7 +834,7 @@ fun MessagesScreen(
                     // 官方群都是群：进来就把群身份带上，否则第一帧按私聊画，别人的头像全没有。
                     onOpenChat(id, true)
                 } else {
-                    onMessage("没进成「${entry.title}」，检查代理后再试")
+                    onMessage(txtJoinFailed)
                 }
             }
         }
@@ -847,34 +908,34 @@ fun MessagesScreen(
     val inboxMenu: List<MessageEntryAction> = buildList {
         add(
             MessageEntryAction(
-                label = if (inboxPinned) "取消置顶" else "置顶",
+                label = if (inboxPinned) txtUnpin else txtPin,
                 glyph = FlGlyphs.pin,
             ) { onHideRow(inboxPinKey, !inboxPinned) },
         )
         add(
             MessageEntryAction(
-                label = if (inboxMuted) "取消免打扰" else "设为免打扰",
+                label = if (inboxMuted) txtUnmute else txtMute,
                 glyph = FlGlyphs.eyeOff,
             ) { onHideRow(inboxMuteKey, !inboxMuted) },
         )
         if (inboxUnread <= 0) {
             add(
                 MessageEntryAction(
-                    label = "不显示",
+                    label = txtHideRow,
                     glyph = FlGlyphs.eyeOff,
                 ) {
                     onHideRow(inboxRowKey, true)
-                    onMessage("互动消息已隐藏，长按左上角图标可以恢复")
+                    onMessage(txtInboxHidden)
                 },
             )
             add(
                 MessageEntryAction(
-                    label = "删除",
+                    label = txtDeleteRow,
                     glyph = FlGlyphs.delete,
                     danger = true,
                 ) {
                     onHideRow(inboxRowKey, true)
-                    onMessage("互动消息已删除，长按左上角图标可以恢复")
+                    onMessage(txtInboxDeleted)
                 },
             )
         }
@@ -950,7 +1011,7 @@ fun MessagesScreen(
             },
             // 建群先关着：后端 `group_create` 现在一律返回 `conversation_id = 0`，进来也是一页
             // 建不成的表单。所以点在原地说一句，人不会白填一遍再被拒。
-            onNewGroup = { onMessage("群聊暂未开放，只能进官方群") },
+            onNewGroup = { onMessage(txtNewGroupClosed) },
             // 左上角那个图标不再是菜单了：点一下展开 / 收起最近联系人那一排，长按才是「全部标为已读」。
             contactsExpanded = MessagesPanelState.contactsExpanded,
             onToggleContacts = {
@@ -980,7 +1041,7 @@ fun MessagesScreen(
                     if (label == inboxRestoreLabel) inboxRowKey else officialRowKey(label),
                     false,
                 )
-                onMessage("已恢复「$label」")
+                onMessage(txtRestored)
             },
             onMarkAllRead = {
                 scope.launch {
@@ -989,9 +1050,9 @@ fun MessagesScreen(
                     // 两个都干净才算成功，否则这一页的未读数不能假装已经清掉。
                     if (repository.lastError == null && !repository.lastFailureWasNetwork) {
                         commitConversations(conversations.map { it.copy(unread = 0) })
-                        onMessage("已全部标为已读")
+                        onMessage(txtAllRead)
                     } else {
-                        onMessage("没成功，检查代理后再试")
+                        onMessage(txtFail)
                     }
                 }
             },
@@ -1140,7 +1201,7 @@ fun MessagesScreen(
                         loadError?.let { reason ->
                             item(key = "load-error") {
                                 Text(
-                                    text = "后端没有返回消息：$reason",
+                                    text = stringResource(Res.string.msg_backend_no_messages, reason),
                                     fontSize = 10.sp,
                                     lineHeight = 13.sp,
                                     color = scheme.onSurfaceVariant,
@@ -1154,7 +1215,7 @@ fun MessagesScreen(
                             if (searching) {
                                 item(key = "search-error") {
                                     Text(
-                                        text = "搜索没有更新：$reason",
+                                        text = stringResource(Res.string.msg_search_no_update, reason),
                                         fontSize = 10.sp,
                                         lineHeight = 13.sp,
                                         color = scheme.error,
@@ -1202,7 +1263,7 @@ fun MessagesScreen(
                                 unread = groupUnread,
                                 onClick = {
                                     val group = latestGroup
-                                    if (group != null) onOpenChat(group.id, true) else onMessage("还没有折叠的群聊")
+                                    if (group != null) onOpenChat(group.id, true) else onMessage(txtNoFoldedGroups)
                                 },
                                 // 折叠的群不止一个时，这一行右边再给一个「全部 N 个群」的小字入口：
                                 // 这里只剩最近说话的那个群可以点，剩下的得有地方去。
@@ -1419,7 +1480,7 @@ private fun MessagesTopBar(
                     // 删掉的那几行在这儿才能回来：长按列表行删的，恢复也放在一处，不再各摆一个按钮。
                     restorableRows.forEach { row ->
                         ConversationMenuItem(
-                            label = "恢复「$row」",
+                            label = "$txtRestoreRow $row",
                             onClick = {
                                 menuOpen = false
                                 onRestoreRow(row)
@@ -1972,7 +2033,7 @@ private fun MessageHitRow(hit: MessageHit, onClick: () -> Unit) {
             .fillMaxWidth()
             .background(scheme.surface)
             .bottomHairline(scheme.outlineVariant.copy(alpha = 0.6f))
-            .clickable(onClickLabel = "打开这条消息所在的会话", onClick = onClick)
+            .clickable(onClickLabel = txtOpenConversation, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -2184,7 +2245,7 @@ private fun MessageEntryRow(
                 .bottomHairline(scheme.outlineVariant.copy(alpha = 0.6f))
                 .combinedClickable(
                     onClickLabel = title,
-                    onLongClickLabel = if (menu.isNotEmpty()) "更多操作" else null,
+                    onLongClickLabel = if (menu.isNotEmpty()) txtMoreActions else null,
                     onLongClick = if (menu.isNotEmpty()) ({ menuOpen = true }) else null,
                     onClick = onClick,
                 )
@@ -2222,7 +2283,7 @@ private fun MessageEntryRow(
             if (muted) {
                 Icon(
                     imageVector = Icons.Default.NotificationsOff,
-                    contentDescription = "已设为免打扰",
+                    contentDescription = txtMuted,
                     modifier = Modifier.size(12.dp),
                     tint = scheme.outline,
                 )
@@ -2333,8 +2394,8 @@ private fun ConversationRow(
                 )
                 .bottomHairline(scheme.outlineVariant.copy(alpha = 0.6f))
                 .combinedClickable(
-                    onClickLabel = "打开会话",
-                    onLongClickLabel = "会话操作",
+                    onClickLabel = txtOpenChat,
+                    onLongClickLabel = txtChatActions,
                     onLongClick = { menuOpen = true },
                     onClick = onOpen,
                 )
@@ -2388,7 +2449,7 @@ private fun ConversationRow(
                             conversation.lastBody.contains("@$myName"))
                     if (mentionsMe) {
                         Text(
-                            text = "[有人@我]",
+                            text = txtMentionsMe,
                             style = FlText.caption2,
                             fontWeight = FlText.emphasized,
                             color = scheme.error,
@@ -2420,7 +2481,7 @@ private fun ConversationRow(
                     if (conversation.muted) {
                         Icon(
                             imageVector = Icons.Default.NotificationsOff,
-                            contentDescription = "已设为免打扰",
+                            contentDescription = txtMuted,
                             modifier = Modifier.size(12.dp),
                             tint = scheme.outline,
                         )
@@ -2443,7 +2504,7 @@ private fun ConversationRow(
         ) {
             // 顺序照抖音的消息页：免打扰、置顶、不显示、拉黑、删除。
             ConversationMenuItem(
-                label = if (conversation.muted) "取消免打扰" else "设为免打扰",
+                label = if (conversation.muted) txtUnmute else txtMute,
                 onClick = {
                     menuOpen = false
                     onToggleMute()
@@ -2464,7 +2525,7 @@ private fun ConversationRow(
                 },
             )
             ConversationMenuItem(
-                label = if (conversation.pinned) "取消置顶" else "置顶",
+                label = if (conversation.pinned) txtUnpin else txtPin,
                 onClick = {
                     menuOpen = false
                     onTogglePin()
@@ -2474,7 +2535,7 @@ private fun ConversationRow(
                 },
             )
             ConversationMenuItem(
-                label = "不显示",
+                label = txtHideRow,
                 onClick = {
                     menuOpen = false
                     onHide()
@@ -2486,7 +2547,7 @@ private fun ConversationRow(
             // 群聊不给这一条：拉黑是对一个人做的事，群里没有"那个人"。
             if (!conversation.isGroup) {
                 ConversationMenuItem(
-                    label = if (blocked) "取消拉黑" else "拉黑",
+                    label = if (blocked) txtUnblock else txtBlock,
                     onClick = {
                         menuOpen = false
                         onToggleBlock()
@@ -2497,7 +2558,7 @@ private fun ConversationRow(
                 )
             }
             ConversationMenuItem(
-                label = "删除",
+                label = txtDeleteRow,
                 danger = true,
                 onClick = {
                     menuOpen = false
@@ -2546,7 +2607,7 @@ private fun ConversationMenuItem(
 private fun MutualFollowTag() {
     val scheme = MaterialTheme.colorScheme
     Text(
-        text = "互相关注",
+        text = txtMutualFollow,
         style = FlText.caption2,
         color = scheme.outline,
         maxLines = 1,
