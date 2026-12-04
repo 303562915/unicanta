@@ -24,6 +24,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.dm_group_color
+import io.github.samolego.canta.generated.resources.dm_group_order
+import io.github.samolego.canta.generated.resources.dm_group_size
+import io.github.samolego.canta.generated.resources.dm_group_speed
+import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.af_done
+import io.github.samolego.canta.generated.resources.dm_preview_line
+import io.github.samolego.canta.generated.resources.dm_preview_top
+import io.github.samolego.canta.generated.resources.dm_settings_intro
+import io.github.samolego.canta.generated.resources.dm_settings_title
 
 /**
  * 弹幕设置面板：颜色、大小、速度。
@@ -43,24 +54,24 @@ fun DanmakuSettingsDialog(
     val scheme = MaterialTheme.colorScheme
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = "弹幕设置",
+        title = stringResource(Res.string.dm_settings_title),
         widthFraction = WIDE_DIALOG_WIDTH,
         scrollable = true,
         buttons = {
-            TextButton(onClick = onDismiss) { Text("完成") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.af_done)) }
         },
     ) {
         Text(
-            text = "点顶栏那个图标是开关弹幕，长按就是这里。",
+            text = stringResource(Res.string.dm_settings_intro),
             fontSize = 11.sp,
             lineHeight = 15.sp,
             color = scheme.onSurfaceVariant,
         )
 
         // 颜色：一排圆点，选中那个描一圈主色边。
-        DialogGroup(label = "颜色") {
+        DialogGroup(label = stringResource(Res.string.dm_group_color)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                DanmakuColorChoices.forEach { (label, argb) ->
+                DanmakuColorChoices.forEach { (labelRes, argb) ->
                     val selected = style.colorArgb == argb
                     val fill = if (argb == DANMAKU_COLOR_FOLLOW_THEME) {
                         scheme.onPrimaryContainer
@@ -99,11 +110,11 @@ fun DanmakuSettingsDialog(
         }
 
         // 大小：字号档位；「大小」这个词在这里就是它字面上的意思。
-        DialogGroup(label = "大小") {
+        DialogGroup(label = stringResource(Res.string.dm_group_size)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DanmakuSizeChoices.forEach { (label, sp) ->
+                DanmakuSizeChoices.forEach { (labelRes, sp) ->
                     ChoiceChip(
-                        label = label,
+                        label = stringResource(labelRes),
                         selected = style.fontSizeSp == sp,
                         onClick = { onStyleChange(style.copy(fontSizeSp = sp)) },
                     )
@@ -112,18 +123,18 @@ fun DanmakuSettingsDialog(
         }
 
         // 排列：一级和回复怎么往外取。默认「混排」，想读楼层就切「跟帖」。
-        DialogGroup(label = "排列") {
+        DialogGroup(label = stringResource(Res.string.dm_group_order)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DanmakuOrder.entries.forEach { order ->
                     ChoiceChip(
-                        label = order.label,
+                        label = stringResource(order.labelRes),
                         selected = style.order == order,
                         onClick = { onStyleChange(style.copy(order = order)) },
                     )
                 }
             }
             Text(
-                text = style.order.hint,
+                text = stringResource(style.order.hintRes),
                 fontSize = 10.sp,
                 lineHeight = 14.sp,
                 color = scheme.onSurfaceVariant,
@@ -132,11 +143,11 @@ fun DanmakuSettingsDialog(
         }
 
         // 速度：一条弹幕走完全程要几秒（越小越快）。
-        DialogGroup(label = "速度") {
+        DialogGroup(label = stringResource(Res.string.dm_group_speed)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DanmakuSpeedChoices.forEach { (label, seconds) ->
+                DanmakuSpeedChoices.forEach { (labelRes, seconds) ->
                     ChoiceChip(
-                        label = label,
+                        label = stringResource(labelRes),
                         selected = style.passSeconds == seconds,
                         onClick = { onStyleChange(style.copy(passSeconds = seconds)) },
                     )
@@ -155,13 +166,13 @@ fun DanmakuSettingsDialog(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             Text(
-                text = "这条评论会这样飘过去",
+                text = stringResource(Res.string.dm_preview_line),
                 fontSize = style.fontSizeSp.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = style.resolvedColor(),
             )
             Text(
-                text = "这条是点赞最多的 · 12 赞",
+                text = stringResource(Res.string.dm_preview_top),
                 fontSize = style.fontSizeSp.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = DanmakuTopColor,

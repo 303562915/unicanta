@@ -26,6 +26,27 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.min
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.dm_color_cyan
+import io.github.samolego.canta.generated.resources.dm_color_default
+import io.github.samolego.canta.generated.resources.dm_color_green
+import io.github.samolego.canta.generated.resources.dm_color_pink
+import io.github.samolego.canta.generated.resources.dm_color_white
+import io.github.samolego.canta.generated.resources.dm_color_yellow
+import io.github.samolego.canta.generated.resources.dm_order_grouped
+import io.github.samolego.canta.generated.resources.dm_order_grouped_hint
+import io.github.samolego.canta.generated.resources.dm_order_mixed
+import io.github.samolego.canta.generated.resources.dm_order_mixed_hint
+import io.github.samolego.canta.generated.resources.dm_order_threaded
+import io.github.samolego.canta.generated.resources.dm_order_threaded_hint
+import io.github.samolego.canta.generated.resources.dm_size_l
+import io.github.samolego.canta.generated.resources.dm_size_m
+import io.github.samolego.canta.generated.resources.dm_size_s
+import io.github.samolego.canta.generated.resources.dm_size_xl
+import io.github.samolego.canta.generated.resources.dm_speed_fast
+import io.github.samolego.canta.generated.resources.dm_speed_mid
+import io.github.samolego.canta.generated.resources.dm_speed_slow
+import org.jetbrains.compose.resources.StringResource
 
 /** 「颜色跟随主题」的那个值；见 [DanmakuStyle.colorArgb]。 */
 const val DANMAKU_COLOR_FOLLOW_THEME = 0
@@ -50,15 +71,15 @@ data class DanmakuLine(
  * 众口难调：有人要一级二级混成一锅，有人要每条一级后面跟自己的回复，也有人只想先看一级的。
  * 所以在长按面板里让人自己选，默认 [MIXED]。
  */
-enum class DanmakuOrder(val label: String, val hint: String) {
+enum class DanmakuOrder(val labelRes: StringResource, val hintRes: StringResource) {
     /** 一级一条、回复一条，交替往外取：屏幕上同时看得到两种，最"弹幕"。 */
-    MIXED("混排", "一级和回复交替出现，混在一起"),
+    MIXED(Res.string.dm_order_mixed, Res.string.dm_order_mixed_hint),
 
     /** 每条一级后面紧跟它自己的回复，像读楼层一样。 */
-    THREADED("跟帖", "每条评论后面跟着它自己的回复"),
+    THREADED(Res.string.dm_order_threaded, Res.string.dm_order_threaded_hint),
 
     /** 一级全部排在前面，回复排在后面。 */
-    GROUPED("分级", "先上一级评论，再上回复"),
+    GROUPED(Res.string.dm_order_grouped, Res.string.dm_order_grouped_hint),
 }
 
 /**
@@ -91,28 +112,28 @@ val DefaultDanmakuStyle = DanmakuStyle()
 val DanmakuTopColor = Color(0xFFFFB300)
 
 /** 字号可选档位（sp）。 */
-val DanmakuSizeChoices: List<Pair<String, Float>> = listOf(
-    "小" to 10f,
-    "中" to 12f,
-    "大" to 14f,
-    "特大" to 17f,
+val DanmakuSizeChoices: List<Pair<StringResource, Float>> = listOf(
+    Res.string.dm_size_s to 10f,
+    Res.string.dm_size_m to 12f,
+    Res.string.dm_size_l to 14f,
+    Res.string.dm_size_xl to 17f,
 )
 
 /** 速度可选档位：一条弹幕走完全程要几秒（越小越快）。 */
-val DanmakuSpeedChoices: List<Pair<String, Float>> = listOf(
-    "快" to 6.5f,
-    "中" to 9f,
-    "慢" to 12f,
+val DanmakuSpeedChoices: List<Pair<StringResource, Float>> = listOf(
+    Res.string.dm_speed_fast to 6.5f,
+    Res.string.dm_speed_mid to 9f,
+    Res.string.dm_speed_slow to 12f,
 )
 
 /** 颜色可选档位（ARGB）；第一项是"默认"，跟主题走。 */
-val DanmakuColorChoices: List<Pair<String, Int>> = listOf(
-    "默认" to DANMAKU_COLOR_FOLLOW_THEME,
-    "白" to 0xFFFFFFFF.toInt(),
-    "黄" to 0xFFFFD54F.toInt(),
-    "青" to 0xFF4DD0E1.toInt(),
-    "粉" to 0xFFFF8A80.toInt(),
-    "绿" to 0xFFA5D6A7.toInt(),
+val DanmakuColorChoices: List<Pair<StringResource, Int>> = listOf(
+    Res.string.dm_color_default to DANMAKU_COLOR_FOLLOW_THEME,
+    Res.string.dm_color_white to 0xFFFFFFFF.toInt(),
+    Res.string.dm_color_yellow to 0xFFFFD54F.toInt(),
+    Res.string.dm_color_cyan to 0xFF4DD0E1.toInt(),
+    Res.string.dm_color_pink to 0xFFFF8A80.toInt(),
+    Res.string.dm_color_green to 0xFFA5D6A7.toInt(),
 )
 
 /**
@@ -313,8 +334,8 @@ fun PlanDanmaku(
 }
 
 /** 飘出去的那一行字：点赞最多的那条后面带上赞数，其余的只有正文。 */
-private val DanmakuLine.label: String
-    get() = if (top && likes > 0) "$text · $likes 赞" else text
+private fun DanmakuLine.label(likesFormat: String): String
+    get() = if (top && likes > 0) likesFormat.replace("%1$s", text).replace("%2$d", likes.toString()) else text
 
 /**
  * 用来量宽度的那一版文字：表情 token 换成一个全角圈。
