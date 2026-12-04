@@ -60,6 +60,7 @@ import io.github.samolego.canta.generated.resources.frozen_pool_thawed
 import io.github.samolego.canta.generated.resources.tab_frozen
 import io.github.samolego.canta.ui.AppSort
 import io.github.samolego.canta.ui.comparator
+import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
