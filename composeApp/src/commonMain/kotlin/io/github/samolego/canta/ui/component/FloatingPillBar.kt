@@ -148,6 +148,8 @@ private const val JellyBrake = 25f
 private const val JellyAspect = 1.4f
 // FlClash 的 `_lensMagnify`：抬起时镜头按住的这一格，内容整体放大 16%。
 private const val LensMagnify = 0.16f
+// 拖出两端时整条按拖动方向拉伸的比例（prism_ui 的 `_pullStretch`）。
+private const val PullStretch = 0.5f
 private const val Overdrag = 0.35f
 // 快速滑动松手时，lens 惯性投影时长（秒），FlClash 用 100 ms。
 private const val FlingProjection = 0.1f
@@ -347,6 +349,9 @@ fun FloatingPillBar(
     val swell = remember { Animatable(0f) }
     val jelly = remember { Animatable(0f) }
     var pressedIndex by remember { mutableStateOf<Int?>(null) }
+    // 手指拖出两端之后多出来的那几像素：FlClash 用它把整条按方向拉长并跟着走
+    // （`_PressTransform` 里 `scaleX = swell * (1 + |pull| / width * 0.5)`，平移就是 pull 本身）。
+    var pullX by remember { mutableStateOf(0f) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val currentItems by rememberUpdatedState(items)
@@ -404,6 +409,8 @@ fun FloatingPillBar(
         } else {
             (MaxItemExtent * items.size + BarPadding.value * 4f).dp
         }
+        // 在组合阶段读一次：`graphicsLayer` 的 block 里读 State 不会让图层更新。
+        val pull = pullX
         Box(
             modifier = Modifier
                 .padding(
@@ -422,8 +429,12 @@ fun FloatingPillBar(
                     val side = maxOf(size.width, size.height)
                     val growth = if (side > 0f) minOf(0.25f, 16f / side) else 0f
                     val scale = 1f + swell.value * growth
-                    scaleX = scale
+                    // 拖出两端时跟着手指走：整条沿拖动方向拉长（prism_ui 的 `_pullStretch = 0.5`），
+                    // 松手后 pull 归零、弹簧把它收回去。
+                    val pullRatio = if (size.width > 0f) abs(pull) / size.width else 0f
+                    scaleX = scale * (1f + pullRatio * PullStretch)
                     scaleY = scale
+                    translationX = pull
                 }
                 // A soft, wide drop in the manner of iOS rather than a Material
                 // elevation: the bar is meant to float over the content.
@@ -506,6 +517,7 @@ fun FloatingPillBar(
                                     lastIndex,
                                 )
                                 pressedIndex = index
+                                pullX = 0f
                                 if (!plainSelection) {
                                     scope.launch { swell.animateTo(1f, PressSpring) }
                                     scope.launch { lift.animateTo(1f, LiftSpring) }
@@ -539,9 +551,16 @@ fun FloatingPillBar(
                                         // The lens rides the finger, so the slot it
                                         // covers is the one a release would pick.
                                         velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                        val rawX = change.position.x - inner
                                         val position =
-                                            dockPositionAt(change.position.x - inner, layout, lastIndex)
+                                            dockPositionAt(rawX, layout, lastIndex)
                                         scope.launch { lens.snapTo(position) }
+                                        // 越出两端多出来的那几像素：整条跟着走一点，
+                                        // 松手后归零（FlClash 的 `_stretch`）。
+                                        val firstCentre = layout.inset + layout.pitch / 2f
+                                        val lastCentre =
+                                            layout.inset + (items.size - 0.5f) * layout.pitch
+                                        pullX = rawX - rawX.coerceIn(firstCentre, lastCentre)
                                         val moved = dockIndexAt(position, lastIndex)
                                         if (moved != index) {
                                             index = moved
@@ -553,6 +572,7 @@ fun FloatingPillBar(
                                 }
 
                                 // UIKit keeps the lens lifted until it has arrived.
+                                pullX = 0f
                                 val pressed = pressedIndex
                                 pressedIndex = null
                                 // 快速滑动松手：lens 带着惯性落到相邻项（最多一个），
