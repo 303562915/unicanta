@@ -776,8 +776,8 @@
    {
     "pkg": "com.coloros.floatassistant",
     "small_batch": true,
-    "uninstalls": 66,
-    "updated_at": "2026-12-04T14:45:52.648746+00:00",
+    "uninstalls": 67,
+    "updated_at": "2026-12-04T16:04:00.526156+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -881,8 +881,8 @@
    {
     "pkg": "com.coloros.remoteguardservice",
     "small_batch": true,
-    "uninstalls": 77,
-    "updated_at": "2026-12-04T13:43:37.244537+00:00",
+    "uninstalls": 79,
+    "updated_at": "2026-12-04T16:00:52.807824+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -916,8 +916,8 @@
    {
     "pkg": "com.coloros.sharescreen",
     "small_batch": true,
-    "uninstalls": 40,
-    "updated_at": "2026-12-04T15:43:11.354496+00:00",
+    "uninstalls": 41,
+    "updated_at": "2026-12-04T16:00:02.101001+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1056,8 +1056,8 @@
    {
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": true,
-    "uninstalls": 32,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "uninstalls": 33,
+    "updated_at": "2026-12-04T16:04:58.18859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1462,22 +1462,22 @@
    {
     "pkg": "com.microsoft.appmanager",
     "small_batch": true,
-    "uninstalls": 43,
-    "updated_at": "2026-12-04T12:36:49.801361+00:00",
+    "uninstalls": 44,
+    "updated_at": "2026-12-04T16:04:33.164025+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.microsoft.deviceintegrationservice",
     "small_batch": true,
-    "uninstalls": 40,
-    "updated_at": "2026-12-04T13:09:19.040107+00:00",
+    "uninstalls": 42,
+    "updated_at": "2026-12-04T16:04:33.164025+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.microsoftsdk.crossdeviceservicebroker",
     "small_batch": false,
-    "uninstalls": 62,
-    "updated_at": "2026-12-04T13:03:53.224674+00:00",
+    "uninstalls": 63,
+    "updated_at": "2026-12-04T16:04:33.164025+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2232,8 +2232,8 @@
    {
     "pkg": "com.oplus.remotecontrol",
     "small_batch": false,
-    "uninstalls": 25,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "uninstalls": 26,
+    "updated_at": "2026-12-04T15:59:18.898438+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8993,8 +8993,8 @@
    {
     "pkg": "com.coloros.floatassistant",
     "small_batch": false,
-    "uninstalls": 41,
-    "updated_at": "2026-12-04T14:45:52.648746+00:00",
+    "uninstalls": 42,
+    "updated_at": "2026-12-04T16:04:00.526156+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9056,8 +9056,8 @@
    {
     "pkg": "com.coloros.remoteguardservice",
     "small_batch": false,
-    "uninstalls": 49,
-    "updated_at": "2026-12-04T13:43:37.244537+00:00",
+    "uninstalls": 51,
+    "updated_at": "2026-12-04T16:00:52.807824+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -9091,8 +9091,8 @@
    {
     "pkg": "com.coloros.sharescreen",
     "small_batch": false,
-    "uninstalls": 22,
-    "updated_at": "2026-12-04T15:43:11.354496+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-04T16:00:02.101001+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9154,8 +9154,8 @@
    {
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": true,
-    "uninstalls": 18,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-04T16:04:58.18859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9419,23 +9419,23 @@
    },
    {
     "pkg": "com.microsoft.appmanager",
-    "small_batch": false,
-    "uninstalls": 25,
-    "updated_at": "2026-12-04T12:36:49.801361+00:00",
+    "small_batch": true,
+    "uninstalls": 26,
+    "updated_at": "2026-12-04T16:04:33.164025+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.microsoft.deviceintegrationservice",
     "small_batch": false,
-    "uninstalls": 22,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-04T16:04:33.164025+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.microsoftsdk.crossdeviceservicebroker",
     "small_batch": false,
-    "uninstalls": 40,
-    "updated_at": "2026-12-04T12:36:49.801361+00:00",
+    "uninstalls": 41,
+    "updated_at": "2026-12-04T16:04:33.164025+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9966,8 +9966,8 @@
    {
     "pkg": "com.oplus.remotecontrol",
     "small_batch": false,
-    "uninstalls": 15,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-04T15:59:18.898438+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28358,7 +28358,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 697,
-    "updated_at": "2026-12-04T15:09:02.586199+00:00",
+    "updated_at": "2026-12-04T15:58:05.003745+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29380,7 +29380,7 @@
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
     "uninstalls": 578,
-    "updated_at": "2026-12-04T15:11:44.931804+00:00",
+    "updated_at": "2026-12-04T16:05:01.79466+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36887,7 +36887,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 472,
-    "updated_at": "2026-12-04T15:09:02.586199+00:00",
+    "updated_at": "2026-12-04T15:58:05.003745+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37608,7 +37608,7 @@
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
     "uninstalls": 442,
-    "updated_at": "2026-12-04T15:11:44.931804+00:00",
+    "updated_at": "2026-12-04T16:05:01.79466+00:00",
     "verdict": "BREAKS"
    },
    {
