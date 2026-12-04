@@ -2737,4 +2737,18 @@
     <string name="dc_other">其他機型</string>
     <string name="dc_people"> · %1$d人</string>
     <string name="dc_realme">realme</string>
+    <string name="ct_period_month">月付</string>
+    <string name="ct_period_quarter">季付</string>
+    <string name="ct_period_half">半年付</string>
+    <string name="ct_period_year">年付</string>
+    <string name="ct_period_week">週付</string>
+    <string name="ct_period_day">日付</string>
+    <string name="ct_period_once">按量</string>
+    <string name="ct_period_unknown">未標週期</string>
+    <string name="ct_per_month">%1$s / 月</string>
+    <string name="ct_price_period">%1$s %2$s</string>
+    <string name="ct_price_per_month">%1$s · ≈%2$s/月</string>
+    <string name="ct_traffic">%1$d GB / 月</string>
+    <string name="ct_discount">%1$s 折</string>
+    <string name="ct_until">截止 %1$s</string>
 </resources>

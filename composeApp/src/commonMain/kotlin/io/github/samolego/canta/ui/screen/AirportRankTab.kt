@@ -395,7 +395,8 @@ private data class RankEntry(val community: CommunityAirport?, val catalog: Cata
     val communityLine: String get() = community?.metaLine.orEmpty()
 
     /** 价目那一行小字（价格、流量、速度、设备）；没有价目条目就是空串。 */
-    val priceLine: String get() = catalog?.metaLine.orEmpty()
+    @Composable
+    fun priceLineText(): String = catalog?.metaText().orEmpty()
 
     /** 图标：价目那边带的 `files/airport_icons/<slug>.png`；没有就是 null，格子退回首字色块。 */
     val iconPath: String? get() = catalog?.icon?.ifBlank { null }
@@ -516,9 +517,10 @@ private fun RankRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (row.priceLine.isNotEmpty()) {
+            val priceLine = row.priceLineText()
+                if (priceLine.isNotEmpty()) {
                 Text(
-                    text = row.priceLine,
+                    text = priceLine,
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.primary,
                     maxLines = 2,

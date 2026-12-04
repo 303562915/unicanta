@@ -2807,4 +2807,18 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="dc_other">Other models</string>
     <string name="dc_people"> · %1$d people</string>
     <string name="dc_realme">realme</string>
+    <string name="ct_period_month">monthly</string>
+    <string name="ct_period_quarter">quarterly</string>
+    <string name="ct_period_half">half-year</string>
+    <string name="ct_period_year">yearly</string>
+    <string name="ct_period_week">weekly</string>
+    <string name="ct_period_day">daily</string>
+    <string name="ct_period_once">pay as you go</string>
+    <string name="ct_period_unknown">period not marked</string>
+    <string name="ct_per_month">%1$s / month</string>
+    <string name="ct_price_period">%1$s %2$s</string>
+    <string name="ct_price_per_month">%1$s · ≈%2$s/month</string>
+    <string name="ct_traffic">%1$d GB / month</string>
+    <string name="ct_discount">%1$s off</string>
+    <string name="ct_until">until %1$s</string>
 </resources>

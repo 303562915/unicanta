@@ -4,6 +4,20 @@ import io.github.samolego.canta.data.AppBlobStorage
 import io.github.samolego.canta.data.community.BED_AIRPORTS_URL
 import io.github.samolego.canta.data.community.PAGES_AIRPORTS_URL
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.ct_discount
+import io.github.samolego.canta.generated.resources.ct_per_month
+import io.github.samolego.canta.generated.resources.ct_period_day
+import io.github.samolego.canta.generated.resources.ct_period_half
+import io.github.samolego.canta.generated.resources.ct_period_month
+import io.github.samolego.canta.generated.resources.ct_period_once
+import io.github.samolego.canta.generated.resources.ct_period_quarter
+import io.github.samolego.canta.generated.resources.ct_period_unknown
+import io.github.samolego.canta.generated.resources.ct_period_week
+import io.github.samolego.canta.generated.resources.ct_period_year
+import io.github.samolego.canta.generated.resources.ct_price_per_month
+import io.github.samolego.canta.generated.resources.ct_price_period
+import io.github.samolego.canta.generated.resources.ct_traffic
+import io.github.samolego.canta.generated.resources.ct_until
 import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
@@ -19,6 +33,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.round
+import androidx.compose.runtime.Composable
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 机场价目目录：按价格 / 流量 / 周期列出来的一份参考价目。
@@ -72,16 +88,16 @@ data class CatalogAirport(
     val plans: List<CatalogPlan> = emptyList(),
 ) {
     /** 周期怎么说：`月付` / `季付` / `按量`……认不出的写「价格未标」。 */
-    val periodLabel: String
-        get() = when (period) {
-            "month" -> "月付"
-            "quarter" -> "季付"
-            "half" -> "半年付"
-            "year" -> "年付"
-            "week" -> "周付"
-            "day" -> "日付"
-            "once" -> "按量"
-            else -> "未标周期"
+    @Composable
+    fun periodText(): String = when (period) {
+            "month" -> stringResource(Res.string.ct_period_month)
+            "quarter" -> stringResource(Res.string.ct_period_quarter)
+            "half" -> stringResource(Res.string.ct_period_half)
+            "year" -> stringResource(Res.string.ct_period_year)
+            "week" -> stringResource(Res.string.ct_period_week)
+            "day" -> stringResource(Res.string.ct_period_day)
+            "once" -> stringResource(Res.string.ct_period_once)
+            else -> stringResource(Res.string.ct_period_unknown)
         }
 
     /**
@@ -100,21 +116,24 @@ data class CatalogAirport(
         }
 
     /** 一行小字里价格那一格：能折月价就写月价，不能就写原文 + 周期。 */
-    val priceLabel: String
-        get() = cnyPerMonth?.let { "¥${money(it)} / 月" } ?: "¥${money(price)} · $periodLabel"
+    @Composable
+    fun priceText(): String = cnyPerMonth?.let {
+        stringResource(Res.string.ct_per_month, "¥${money(it)}")
+    } ?: stringResource(Res.string.ct_price_period, "¥${money(price)}", periodText())
 
     /** 流量那一格；没标流量就不写。 */
-    val trafficLabel: String
-        get() = if (trafficGb <= 0) "" else "$trafficGb GB / 月"
+    @Composable
+    fun trafficText(): String =
+        if (trafficGb <= 0) "" else stringResource(Res.string.ct_traffic, trafficGb)
 
     /** 列表里那一行副文字：价格 · 流量 · 速度 · 设备，空的不占位。 */
-    val metaLine: String
-        get() = listOfNotNull(
-            priceLabel,
-            trafficLabel.ifEmpty { null },
-            speed.ifBlank { null },
-            devices.ifBlank { null },
-        ).joinToString(" · ")
+    @Composable
+    fun metaText(): String = listOfNotNull(
+        priceText(),
+        trafficText().ifEmpty { null },
+        speed.ifBlank { null },
+        devices.ifBlank { null },
+    ).joinToString(" · ")
 
     /** 图标方块里的字。 */
     val tileMark: String get() = name.trim().take(1).ifBlank { "?" }
@@ -131,11 +150,11 @@ data class CatalogPromo(
     val note: String = "",
 ) {
     /** 「7 折 · 截止 2026-11-15」。 */
-    val label: String
-        get() = listOfNotNull(
-            discount?.let { "${money(it)} 折" },
-            until.ifBlank { null }?.let { "截止 $it" },
-        ).joinToString(" · ")
+    @Composable
+    fun labelText(): String = listOfNotNull(
+        discount?.let { stringResource(Res.string.ct_discount, money(it)) },
+        until.ifBlank { null }?.let { stringResource(Res.string.ct_until, it) },
+    ).joinToString(" · ")
 }
 
 /** 一档套餐：详情页里"有几种、各多少钱"那几行。 */@Serializable
@@ -149,17 +168,17 @@ data class CatalogPlan(
     /** `month` / `quarter` / `half` / `year` / `week` / `day` / `once` / `unknown`。 */
     val period: String = "unknown",
 ) {
-    val periodLabel: String
-        get() = when (period) {
-            "month" -> "月付"
-            "quarter" -> "季付"
-            "half" -> "半年付"
-            "year" -> "年付"
-            "week" -> "周付"
-            "day" -> "日付"
-            "once" -> "按量"
-            else -> ""
-        }
+    @Composable
+    fun periodText(): String = when (period) {
+        "month" -> stringResource(Res.string.ct_period_month)
+        "quarter" -> stringResource(Res.string.ct_period_quarter)
+        "half" -> stringResource(Res.string.ct_period_half)
+        "year" -> stringResource(Res.string.ct_period_year)
+        "week" -> stringResource(Res.string.ct_period_week)
+        "day" -> stringResource(Res.string.ct_period_day)
+        "once" -> stringResource(Res.string.ct_period_once)
+        else -> ""
+    }
 
     /** 折合月价；按量/日付没有月价。 */
     val cnyPerMonth: Double?
@@ -172,19 +191,27 @@ data class CatalogPlan(
         }
 
     /** 「¥128 年付 · ≈¥10.67/月」。 */
-    val priceLabel: String
-        get() {
-            val base = "¥${money(price)}" + periodLabel.ifBlank { "" }
-            val perMonth = cnyPerMonth
-            return if (perMonth != null && period != "month") "$base · ≈¥${money(perMonth)}/月" else base
+    @Composable
+    fun priceText(): String {
+        val base = stringResource(
+            Res.string.ct_price_period,
+            "¥${money(price)}",
+            periodText().ifBlank { "" },
+        ).trim()
+        val perMonth = cnyPerMonth
+        return if (perMonth != null && period != "month") {
+            stringResource(Res.string.ct_price_per_month, base, "¥${money(perMonth)}")
+        } else {
+            base
         }
+    }
 
     /** 一行摘要：`100GB · ¥2 月付`。 */
-    val line: String
-        get() = listOfNotNull(
-            if (trafficGb > 0) "$trafficGb GB" else null,
-            priceLabel,
-        ).joinToString(" · ")
+    @Composable
+    fun lineText(): String = listOfNotNull(
+        if (trafficGb > 0) "$trafficGb GB" else null,
+        priceText(),
+    ).joinToString(" · ")
 }
 
 /** 一整份目录（随包发的那一份 / 图床与 Pages 上的最新那份，两者同形）。 */data class AirportCatalog(

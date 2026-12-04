@@ -657,9 +657,10 @@ fun AirportDetailScreen(
                                         fontWeight = FontWeight.SemiBold,
                                         color = scheme.onTertiaryContainer,
                                     )
-                                    if (promo.label.isNotBlank()) {
+                                    val promoLabel = promo.labelText()
+            if (promoLabel.isNotBlank()) {
                                         Text(
-                                            text = promo.label,
+                                            text = promoLabel,
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.SemiBold,
                                             color = scheme.onTertiaryContainer,
@@ -712,7 +713,7 @@ fun AirportDetailScreen(
                                         }
                                     }
                                     CatalogRow(stringResource(Res.string.ad_amount), "¥${money(pricedRow.price)}")
-                                    CatalogRow(stringResource(Res.string.ad_period), pricedRow.periodLabel)
+                                    CatalogRow(stringResource(Res.string.ad_period), pricedRow.periodText())
                                     pricedRow.cnyPerMonth?.let {
             CatalogRow(
                 stringResource(Res.string.ad_monthly),
@@ -721,7 +722,7 @@ fun AirportDetailScreen(
         }
                                     CatalogRow(
             stringResource(Res.string.ad_traffic),
-            pricedRow.trafficLabel.ifEmpty { stringResource(Res.string.ad_unmarked) },
+            pricedRow.trafficText().ifEmpty { stringResource(Res.string.ad_unmarked) },
         )
                                     CatalogRow(
             stringResource(Res.string.ad_speed),
