@@ -67,6 +67,26 @@ import io.github.samolego.canta.data.community.groupedByFamily
 import io.github.samolego.canta.data.community.peopleSuffix
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.psp_all
+import io.github.samolego.canta.generated.resources.psp_all_models
+import io.github.samolego.canta.generated.resources.psp_all_versions
+import io.github.samolego.canta.generated.resources.psp_back_models
+import io.github.samolego.canta.generated.resources.psp_close
+import io.github.samolego.canta.generated.resources.psp_close_search
+import io.github.samolego.canta.generated.resources.psp_loading_models
+import io.github.samolego.canta.generated.resources.psp_model_end
+import io.github.samolego.canta.generated.resources.psp_model_people
+import io.github.samolego.canta.generated.resources.psp_model_plans
+import io.github.samolego.canta.generated.resources.psp_no_models
+import io.github.samolego.canta.generated.resources.psp_note
+import io.github.samolego.canta.generated.resources.psp_pick_model
+import io.github.samolego.canta.generated.resources.psp_retry
+import io.github.samolego.canta.generated.resources.psp_search_package
+import io.github.samolego.canta.generated.resources.psp_this_device
+import io.github.samolego.canta.generated.resources.psp_this_device_own
+import io.github.samolego.canta.generated.resources.psp_versions_note
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Which phone's plans the page is showing.
@@ -90,8 +110,8 @@ sealed interface PlanScope {
 
 /** What the scope calls itself on the page: "全部机型", "本机", or the model's name. */
 fun PlanScope.label(ownLabel: String): String = when (this) {
-    PlanScope.All -> "全部机型"
-    PlanScope.ThisPhone -> ownLabel.ifBlank { "本机" }
+    PlanScope.All -> stringResource(Res.string.psp_all_models)
+    PlanScope.ThisPhone -> ownLabel.ifBlank { stringResource(Res.string.psp_this_device) }
     is PlanScope.Other -> model.label
 }
 
@@ -213,7 +233,7 @@ fun PlanScope.memoryKey(): String = when (this) {
 fun PlanScope.buildLabel(): String? = when (this) {
     PlanScope.All -> null
     PlanScope.ThisPhone -> null
-    is PlanScope.Other -> build?.versionLabel ?: "全部版本"
+    is PlanScope.Other -> build?.versionLabel ?: stringResource(Res.string.psp_all_versions)
 }
 
 /**
@@ -253,7 +273,7 @@ fun ScopeActionIcons(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "全",
+                        text = stringResource(Res.string.psp_all),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (descriptions) colors.onPrimary else colors.onSurfaceVariant,
@@ -264,7 +284,9 @@ fun ScopeActionIcons(
         IconButton(onClick = onSearch, modifier = Modifier.size(34.dp)) {
             Icon(
                 imageVector = if (searching) Icons.Default.Close else Icons.Default.Search,
-                contentDescription = if (searching) "关闭搜索" else "搜索包名",
+                contentDescription = stringResource(
+            if (searching) Res.string.psp_close_search else Res.string.psp_search_package,
+        ),
                 modifier = Modifier.size(18.dp),
                 // Muted, not primary: the page switch beside it is the loud thing on this line.
                 tint = colors.onSurfaceVariant,
@@ -325,7 +347,7 @@ fun PlanScopeBar(
         // 那个入口跟着没了，没有这一格就退不回去。
         item(key = "all-builds") {
             ScopeChip(
-                text = "全部版本",
+                text = stringResource(Res.string.psp_all_versions),
                 selected = currentBuild == null,
                 onClick = { onSelectBuild(null) },
                 outlined = true,
@@ -444,10 +466,10 @@ fun PlanScopeDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (current != null) {
-                            TextButton(onClick = { opened = null }) { Text("‹ 机型") }
+                            TextButton(onClick = { opened = null }) { Text(stringResource(Res.string.psp_back_models)) }
                         }
                         Text(
-                            text = if (current == null) "选择机型" else current.label,
+                            text = if (current == null) stringResource(Res.string.psp_pick_model) else current.label,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -525,7 +547,7 @@ private fun SheetGrip(onClose: () -> Unit) {
         ) {
             Icon(
                 Icons.Default.Close,
-                contentDescription = "关闭",
+                contentDescription = stringResource(Res.string.psp_close),
                 modifier = Modifier.size(18.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -553,7 +575,7 @@ private fun ModelPicker(
         Text(
             // The one thing a visitor must know before the list: choosing a phone here only changes
             // what is *read*. Nothing is blocked later, whichever phone the plan came from.
-            text = "选中别的机型后，下面的列表换成它的社区方案；用他机方案时 Canta 不会拦截。",
+            text = stringResource(Res.string.psp_note),
             fontSize = 10.sp,
             lineHeight = 14.sp,
             color = colors.onSurfaceVariant,
@@ -567,12 +589,12 @@ private fun ModelPicker(
             // The widest scope first, and the one a young community starts on: every plan the
             // backend has, before this phone has a single one of its own.
             ScopeChip(
-                text = "全部机型",
+                text = stringResource(Res.string.psp_all_models),
                 selected = scope == PlanScope.All,
                 onClick = onSelectAll,
             )
             ScopeChip(
-                text = "本机 · ${ownLabel.ifBlank { "-" }}",
+                text = stringResource(Res.string.psp_this_device_own, ownLabel.ifBlank { "-" }),
                 selected = scope == PlanScope.ThisPhone,
                 onClick = onSelectThisPhone,
             )
@@ -581,7 +603,7 @@ private fun ModelPicker(
 
         when {
             loading && models.isEmpty() -> Text(
-                text = "正在读取机型…",
+                text = stringResource(Res.string.psp_loading_models),
                 fontSize = 11.sp,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
@@ -589,12 +611,12 @@ private fun ModelPicker(
 
             models.isEmpty() -> Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
                 Text(
-                    text = "后端还没有任何机型的方案，或者这次没连上。",
+                    text = stringResource(Res.string.psp_no_models),
                     fontSize = 11.sp,
                     color = colors.onSurfaceVariant,
                 )
                 Text(
-                    text = "重试",
+                    text = stringResource(Res.string.psp_retry),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.primary,
@@ -669,7 +691,7 @@ private fun BuildPicker(
 
     Column(modifier = modifier) {
         Text(
-            text = "只有后端的方案库里出现过的系统版本才在这里：没有版本，就没有那一版的人试过。",
+            text = stringResource(Res.string.psp_versions_note),
             fontSize = 10.sp,
             lineHeight = 14.sp,
             color = colors.onSurfaceVariant,
@@ -681,7 +703,7 @@ private fun BuildPicker(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             ScopeChip(
-                text = "全部版本" + peopleSuffix(model.people),
+                text = stringResource(Res.string.psp_all_versions) + peopleSuffix(model.people),
                 selected = selectedBuild == null,
                 onClick = { onSelect(PlanScope.Other(model, null)) },
             )
@@ -695,8 +717,12 @@ private fun BuildPicker(
         }
         Text(
             // The same line as the chips above: no "12 人加入" while the chip itself stays quiet.
-            text = "${model.label} 一共有 ${model.plans} 个方案" +
-                if (model.people > PEOPLE_COUNT_THRESHOLD) "、${model.people} 人加入。" else "。",
+            text = stringResource(Res.string.psp_model_plans, model.label, model.plans) +
+                if (model.people > PEOPLE_COUNT_THRESHOLD) {
+                    stringResource(Res.string.psp_model_people, model.people)
+                } else {
+                    stringResource(Res.string.psp_model_end)
+                },
             fontSize = 10.sp,
             color = colors.onSurfaceVariant,
             maxLines = 2,

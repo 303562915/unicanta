@@ -2304,4 +2304,22 @@
     <string name="lg_hint_confirm">确认刚才那一天，两次一样才算设好。</string>
     <string name="lg_hint_verify">输入现在的日期答案，确认是你本人在关闭保护。</string>
     <string name="lg_pick_question">选一个家里人记得住的日子</string>
+    <string name="psp_all_models">全部机型</string>
+    <string name="psp_this_device">本机</string>
+    <string name="psp_all_versions">全部版本</string>
+    <string name="psp_all">全</string>
+    <string name="psp_close_search">关闭搜索</string>
+    <string name="psp_search_package">搜索包名</string>
+    <string name="psp_back_models">‹ 机型</string>
+    <string name="psp_pick_model">选择机型</string>
+    <string name="psp_close">关闭</string>
+    <string name="psp_note">选中别的机型后，下面的列表换成它的社区方案；用他机方案时 Canta 不会拦截。</string>
+    <string name="psp_this_device_own">本机 · %1$s</string>
+    <string name="psp_loading_models">正在读取机型…</string>
+    <string name="psp_no_models">后端还没有任何机型的方案，或者这次没连上。</string>
+    <string name="psp_retry">重试</string>
+    <string name="psp_versions_note">只有后端的方案库里出现过的系统版本才在这里：没有版本，就没有那一版的人试过。</string>
+    <string name="psp_model_plans">%1$s 一共有 %2$d 个方案</string>
+    <string name="psp_model_people">、%1$d 人加入。</string>
+    <string name="psp_model_end">。</string>
 </resources>

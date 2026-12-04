@@ -2368,4 +2368,22 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="lg_hint_confirm">Confirm that date; both entries must match.</string>
     <string name="lg_hint_verify">Enter today's answer to confirm it's you turning the protection off.</string>
     <string name="lg_pick_question">Pick a date the people at home will remember</string>
+    <string name="psp_all_models">All models</string>
+    <string name="psp_this_device">This device</string>
+    <string name="psp_all_versions">All versions</string>
+    <string name="psp_all">All</string>
+    <string name="psp_close_search">Close search</string>
+    <string name="psp_search_package">Search package name</string>
+    <string name="psp_back_models">‹ Models</string>
+    <string name="psp_pick_model">Pick a model</string>
+    <string name="psp_close">Close</string>
+    <string name="psp_note">Picking another model switches the list below to its community plans; with another model's plan Canta won't block anything.</string>
+    <string name="psp_this_device_own">This device · %1$s</string>
+    <string name="psp_loading_models">Reading models…</string>
+    <string name="psp_no_models">The backend has no plans for any model yet, or this connection didn't go through.</string>
+    <string name="psp_retry">Retry</string>
+    <string name="psp_versions_note">Only OS versions that appear in the backend's plan library show up here: no version means nobody on that build has tried it.</string>
+    <string name="psp_model_plans">%1$s has %2$d plans</string>
+    <string name="psp_model_people"> and %1$d people joined.</string>
+    <string name="psp_model_end">。</string>
 </resources>
