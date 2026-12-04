@@ -413,13 +413,6 @@ fun RecommendDetailScreen(
     val txtVoteFailed = stringResource(Res.string.rd_vote_failed)
     val txtDownvoteMissing = stringResource(Res.string.rd_downvote_missing)
     val txtLinkCopied = stringResource(Res.string.rd_link_copied)
-    val txtInstalledNamed = stringResource(Res.string.rd_installed_named)
-    val txtHandedOff = stringResource(Res.string.rd_handed_off)
-    val txtInstallUnknown = stringResource(Res.string.rd_install_failed_unknown)
-    val txtInstallIncompatible = stringResource(Res.string.rd_install_incompatible)
-    val txtInstallBlocked = stringResource(Res.string.rd_install_blocked)
-    val txtInstallBlockedShort = stringResource(Res.string.rd_install_blocked_short)
-    val txtInstallAbi = stringResource(Res.string.rd_install_abi)
 
     // 评论署名：目录条目和社区条目共用同一套身份，与推荐页那些投稿是同一份。
     val me = authorId.ifEmpty { author }
@@ -1692,6 +1685,17 @@ private fun RecommendApkBox(
      *   **一个字节都不重下**，直接拿它当"下载完的路径"往下走。装前判定、进度、结束态、记住安装、
      *   「打开」全都和真下载那条路共用同一段代码——缓存只是把"拿到路径"这一步换掉，不是另一条流程。
      */
+    // 这十条文案在协程 / suspend 函数里用，那里读不了 stringResource，先在组合里取好。
+    val txtInstallUnknown = stringResource(Res.string.rd_install_failed_unknown)
+    val txtInstallIncompatible = stringResource(Res.string.rd_install_incompatible)
+    val txtInstalledNamed = stringResource(Res.string.rd_installed_named)
+    val txtInstallBlockedShort = stringResource(Res.string.rd_install_blocked_short)
+    val txtInstallBlocked = stringResource(Res.string.rd_install_blocked)
+    val txtInstallAbi = stringResource(Res.string.rd_install_abi)
+    val txtHandedOff = stringResource(Res.string.rd_handed_off)
+    val txtApkOffline = stringResource(Res.string.rd_apk_offline)
+    val txtApkNoVersion = stringResource(Res.string.rd_apk_no_version)
+    val txtApkNoPackage = stringResource(Res.string.rd_apk_no_package)
     suspend fun downloadAndInstall(
         tag: String,
         assetName: String,
@@ -1699,13 +1703,6 @@ private fun RecommendApkBox(
         abi: String,
         cachedPath: String? = null,
     ) {
-        val txtInstallUnknown = stringResource(Res.string.rd_install_failed_unknown)
-        val txtInstallIncompatible = stringResource(Res.string.rd_install_incompatible)
-        val txtInstalledNamed = stringResource(Res.string.rd_installed_named)
-        val txtInstallBlockedShort = stringResource(Res.string.rd_install_blocked_short)
-        val txtInstallBlocked = stringResource(Res.string.rd_install_blocked)
-        val txtInstallAbi = stringResource(Res.string.rd_install_abi)
-        val txtHandedOff = stringResource(Res.string.rd_handed_off)
         // 选中的这一份是给哪个架构的：下载区那行小字照它说，换了资产就跟着换（空串 = 认不出，不画）。
         apk.foundAbi = abi
         // 文件名走 [apkFileName]：缓存命中判定用的也是它，两处必须是同一个名字（见那个函数的注释）。
@@ -1856,9 +1853,6 @@ private fun RecommendApkBox(
         apk.flow = ApkFlow.Looking
         apk.scope.launch {
             if (repo == null) {
-                val txtApkNoPackage = stringResource(Res.string.rd_apk_no_package)
-                val txtApkNoVersion = stringResource(Res.string.rd_apk_no_version)
-                val txtApkOffline = stringResource(Res.string.rd_apk_offline)
                 apk.flow = ApkFlow.Failed(txtApkOffline)
                 return@launch
             }

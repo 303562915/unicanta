@@ -333,8 +333,8 @@ fun DeletionListScreen(
                         FlBarButton(
                             glyph = FlGlyphs.cloudDownload,
                             contentDescription = stringResource(
-                            if (synced) Res.string.dl_synced_cloud else Res.string.dl_sync_cloud,
-                        ),,
+                                if (synced) Res.string.dl_synced_cloud else Res.string.dl_sync_cloud,
+                            ),
                             selected = synced,
                             onClick = { if (!syncing) toggleSync(!synced) },
                         )

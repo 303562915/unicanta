@@ -538,7 +538,7 @@ private fun TocSearchField(
         textStyle = MaterialTheme.typography.bodyMedium,
         placeholder = {
             Text(
-                text = TOC_SEARCH_PLACEHOLDER,
+                text = stringResource(TOC_SEARCH_PLACEHOLDER),
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
             )
@@ -618,7 +618,7 @@ private fun TocNoMatchHint() {
 @Composable
 private fun TocOpRow(current: Boolean, onClick: () -> Unit) {
     TocEntryRow(
-        floorText = OP_FLOOR_TEXT,
+        floorText = stringResource(OP_FLOOR_TEXT),
         author = "",
         summary = "",
         current = current,

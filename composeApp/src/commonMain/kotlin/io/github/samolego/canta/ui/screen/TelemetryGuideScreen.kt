@@ -186,7 +186,7 @@ internal fun TelemetryGuideScreen(onNavigateBack: () -> Unit) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
         ) {
             item(key = "routes") { RoutesCard() }
-            items(TelemetryVendors, key = { it.title }) { vendor -> VendorCard(vendor) }
+            items(TelemetryVendors, key = { it.titleRes.key }) { vendor -> VendorCard(vendor) }
             item(key = "dns") { NetworkFallbackCard() }
             item(key = "source") {
                 Text(

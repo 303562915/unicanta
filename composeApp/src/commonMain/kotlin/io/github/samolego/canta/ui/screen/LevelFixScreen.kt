@@ -769,7 +769,7 @@ private fun StampGroup(
                 Res.string.lf_stamp_rule,
                 stamps?.needed ?: Stamps.NEEDED,
                 ((stamps?.shareNeeded ?: Stamps.SHARE_NEEDED) * 100).toInt(),
-            )
+            ),
             style = FlText.caption2,
             color = scheme.outline,
         )

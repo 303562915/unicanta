@@ -265,7 +265,7 @@ fun DescriptionFixScreen(
                 // line otherwise. Naming the source is what keeps "这是谁写的" answerable.
                 Card {
                     Text(
-                        text = if (applied != null) stringResource(Res.string.df_showing_community) else stringResource(Res.string.df_showing_official)",
+                        text = if (applied != null) stringResource(Res.string.df_showing_community) else stringResource(Res.string.df_showing_official),
                         style = FlText.caption2.copy(fontWeight = FlText.emphasized),
                         color = if (applied != null) scheme.primary else scheme.onSurfaceVariant,
                     )

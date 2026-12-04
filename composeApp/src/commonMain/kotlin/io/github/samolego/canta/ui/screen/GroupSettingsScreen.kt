@@ -81,6 +81,7 @@ import io.github.samolego.canta.ui.fl.colorOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import io.github.samolego.canta.generated.resources.gs_add_failed
 import io.github.samolego.canta.generated.resources.gs_adjust_avatar

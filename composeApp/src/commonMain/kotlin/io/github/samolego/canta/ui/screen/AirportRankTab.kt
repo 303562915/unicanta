@@ -105,14 +105,22 @@ internal fun AirportRankTab(
     setupGate: IdentitySetup = IdentitySetup.UNSET,
     onOpenAirport: (CommunityAirport) -> Unit = {},
 ) {
-val txtListFailed = stringResource(Res.string.ar_list_failed)
-val txtPullRetry = stringResource(Res.string.ar_pull_retry)
-val txtOfflineLike = stringResource(Res.string.ar_offline_like)
-val txtLikeFailed = stringResource(Res.string.ar_like_failed)
-val txtCheckNetwork = stringResource(Res.string.ar_check_network)
-val txtOfflineSubmit = stringResource(Res.string.ar_offline_submit)
-val txtShared = stringResource(Res.string.ar_shared)
-val txtSubmitFailed = stringResource(Res.string.ar_submit_failed)
+val txtListFailed = stringResource(Res.string.ar_list_failed)
+
+val txtPullRetry = stringResource(Res.string.ar_pull_retry)
+
+val txtOfflineLike = stringResource(Res.string.ar_offline_like)
+
+val txtLikeFailed = stringResource(Res.string.ar_like_failed)
+
+val txtCheckNetwork = stringResource(Res.string.ar_check_network)
+
+val txtOfflineSubmit = stringResource(Res.string.ar_offline_submit)
+
+val txtShared = stringResource(Res.string.ar_shared)
+
+val txtSubmitFailed = stringResource(Res.string.ar_submit_failed)
+
 val txtUntitled = stringResource(Res.string.ar_untitled)
 
     val scope = rememberCoroutineScope()
@@ -380,7 +388,7 @@ private data class RankEntry(val community: CommunityAirport?, val catalog: Cata
         get() = community?.let { "c${it.id}" } ?: "p${catalog?.slug ?: catalog?.name.orEmpty()}"
 
     val name: String
-        get() = community?.name?.ifBlank { null } ?: catalog?.name ?: txtUntitled
+        get() = community?.name?.ifBlank { null } ?: catalog?.name.orEmpty()
 
     /** 图标方块里的字。 */
     val tileMark: String get() = name.trim().take(1).ifBlank { "?" }
@@ -486,7 +494,7 @@ private fun RankRow(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = row.name,
+                    text = row.name.ifBlank { stringResource(Res.string.ar_untitled) },
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,

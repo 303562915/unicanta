@@ -46,6 +46,7 @@ import io.github.samolego.canta.generated.resources.dm_size_xl
 import io.github.samolego.canta.generated.resources.dm_speed_fast
 import io.github.samolego.canta.generated.resources.dm_speed_mid
 import io.github.samolego.canta.generated.resources.dm_speed_slow
+import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.StringResource
 import io.github.samolego.canta.generated.resources.dm_likes
 

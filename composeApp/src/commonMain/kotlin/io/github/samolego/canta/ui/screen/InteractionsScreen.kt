@@ -407,12 +407,15 @@ fun InteractionsScreen(
     }
 
     // 关注列表：每次切到这一栏都重新问一次，别人刚关注你那一眼就该在。
+    // 两句失败提示：赋值的都在协程里，那里读不了 stringResource。
+    val networkError = stringResource(Res.string.inter_err_network)
+    val reasonTemplate = stringResource(Res.string.inter_err_reason)
     LaunchedEffect(section, owner) {
         if (section == InteractionSection.FOLLOWERS) {
             followersLoading = true
             followersError = null
             val fresh = social.followersOf(owner)
-            val failure = interactionErrorOf(social.lastError, social.lastFailureWasNetwork)
+            val failure = interactionErrorOf(social.lastError, social.lastFailureWasNetwork, networkError, reasonTemplate)
             // 失败不覆盖：缓存里那份关注名单比空列表有用，为什么没刷新由上面那一行说。
             if (failure == null) {
                 followers = fresh
@@ -436,7 +439,7 @@ fun InteractionsScreen(
         mineError = null
         try {
             val fresh = repository.myCommentsPage(owner, token, offset = 0)
-            val failure = interactionErrorOf(repository.lastError, false)
+            val failure = interactionErrorOf(repository.lastError, false, networkError, reasonTemplate)
             // 失败不覆盖屏幕上那一份（可能是上一次进来留下的缓存），只把原因摆在顶上。
             if (failure == null) {
                 mine = fresh
@@ -455,7 +458,7 @@ fun InteractionsScreen(
             scope.launch {
                 mineLoadingMore = true
                 val next = repository.myCommentsPage(owner, token, offset = mine.items.size)
-                val failure = interactionErrorOf(repository.lastError, false)
+                val failure = interactionErrorOf(repository.lastError, false, networkError, reasonTemplate)
                 if (failure == null) {
                     mine = Page(
                         items = (mine.items + next.items).distinctBy { it.id },
@@ -543,7 +546,7 @@ fun InteractionsScreen(
             scope.launch {
                 followBusy = person.id
                 val following = social.setFollow(owner, person.id, !person.iFollow)
-                val reason = interactionErrorOf(social.lastError, social.lastFailureWasNetwork)
+                val reason = interactionErrorOf(social.lastError, social.lastFailureWasNetwork, networkError, reasonTemplate)
                 if (reason == null) {
                     followersError = null
                     followers = followers.map { row ->
@@ -830,7 +833,7 @@ private fun InteractionsTopBar(
                                 text = {
                                     Text(
                                         text = if (option == InteractionMessages.MINE && mineCount != null) {
-                                            stringResource(stringResource(option.menuLabelRes)Res) + " · $mineCount"
+                                            stringResource(option.menuLabelRes) + " · $mineCount"
                                         } else {
                                             stringResource(option.menuLabelRes)
                                         },
@@ -1320,9 +1323,18 @@ private fun interactionActionOf(item: InboxItem): String = when (item.kind) {
 @Composable
 private fun interactionStampOf(createdAt: String): String = BeijingTime.listStampText(createdAt)
 
-/** 列表读空的两种原因分开说：没连上是网络的事，被拒绝是后端的事。 */
-private fun interactionErrorOf(reason: String?, network: Boolean): String? = when {
-    network -> stringResource(Res.string.inter_err_network)
-    !reason.isNullOrBlank() -> stringResource(Res.string.inter_err_reason, reason)
+/**
+ * 列表读空的两种原因分开说：没连上是网络的事，被拒绝是后端的事。
+ *
+ * 两句文案由调用方传进来：四个调用点都在 LaunchedEffect / 协程里，那里读不了 stringResource。
+ */
+private fun interactionErrorOf(
+    reason: String?,
+    network: Boolean,
+    networkText: String,
+    reasonFormat: String,
+): String? = when {
+    network -> networkText
+    !reason.isNullOrBlank() -> reasonFormat.replace("%1$s", reason)
     else -> null
 }

@@ -683,8 +683,10 @@ fun RecommendationsScreen(
                             CommunityHint(text = stringResource(Res.string.rec_all_listed), inset = 16.dp)
                         }
                     } else if (suggestError != null) {
+                        // 委托属性不参与智能转换：先落到局部。
+                        val suggestErrorText = suggestError
                         item(key = "suggest-error") {
-                            CommunityHint(text = stringResource(Res.string.rec_load_error, suggestError), inset = 16.dp)
+                            CommunityHint(text = stringResource(Res.string.rec_load_error, suggestErrorText), inset = 16.dp)
                         }
                     }
                     item(key = "community-foot") { CommunityFoot(inset = 16.dp) }

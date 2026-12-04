@@ -147,6 +147,8 @@ fun FollowListScreen(
     // 正在写关注关系的那几行：写的时候按钮先别理手指，免得一次点击写两遍。
     var busy by remember { mutableStateOf<Set<String>>(emptySet()) }
 
+    // 这句在 LaunchedEffect 里赋值，那里读不了 stringResource。
+    val offlineText = stringResource(Res.string.fl_offline)
     LaunchedEffect(tab, owner, reloads) {
         // 这里不再点 loading：点刷新（reloads 加一）不该把已经画着的名单换成转圈，那是后台替换。
         // 「第一次进来什么都没有」由 `loading` 的初值（`cached == null`）管。
@@ -157,7 +159,7 @@ fun FollowListScreen(
         val reason = repository.lastError
         loadError = when {
             reason != null -> reason
-            repository.lastFailureWasNetwork -> stringResource(Res.string.fl_offline)
+            repository.lastFailureWasNetwork -> offlineText
             else -> null
         }
         // 失败时**不覆盖**已经画在屏幕上的那一份：这两个调用拉挂了给的也是空列表，照着画就等于

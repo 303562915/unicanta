@@ -436,7 +436,7 @@ internal fun AppInfoSection(lines: List<InfoLine>) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(line.labelRes),
+                        text = line.label,
                         fontSize = 11.sp,
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.width(76.dp),

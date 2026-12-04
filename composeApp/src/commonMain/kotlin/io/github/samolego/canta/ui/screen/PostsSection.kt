@@ -1611,7 +1611,6 @@ internal fun PostsScreen(
         }
     }
     LaunchedEffect(searchFocused, query) {
-        val txtQuoteHead = stringResource(Res.string.posts_quote_head)
         if (searchFocused || query.isNotBlank()) headerOffset = 0f
     }
     LaunchedEffect(postListState) {
@@ -2338,6 +2337,7 @@ internal fun PostsScreen(
      * 再点另一楼就覆盖：最新一次点击就是这句话要回的那一楼。
      */
     val anonAuthor = stringResource(Res.string.posts_anon)
+    val txtQuoteHead = stringResource(Res.string.posts_quote_head)
     val quoteComment: (PostComment) -> Unit = quote@{ comment ->
         val snippet = comment.body.lineSequence().firstOrNull().orEmpty().trim().take(40)
         val head = if (snippet.isEmpty()) {
@@ -4846,7 +4846,7 @@ private fun PostThreadPane(
                                         Spacer(Modifier.width(8.dp))
                                         FloorCircleButton(
                                 stringResource(Res.string.posts_reply),
-                                scheme.onSurfaceVariant,, onClick = { composerOpen = true }) {
+                                scheme.onSurfaceVariant, onClick = { composerOpen = true }) {
                                             Icon(Icons.AutoMirrored.Rounded.Reply, null, Modifier.size(18.dp))
                                         }
                                     }
@@ -4855,7 +4855,7 @@ private fun PostThreadPane(
                                     Box {
                                         FloorCircleButton(
                                 stringResource(Res.string.common_more),
-                                scheme.onSurfaceVariant,, onClick = { actionsOpen = true }) {
+                                scheme.onSurfaceVariant, onClick = { actionsOpen = true }) {
                                             Icon(Icons.Rounded.MoreHoriz, null, Modifier.size(18.dp))
                                         }
                                         DropdownMenu(expanded = actionsOpen, onDismissRequest = { actionsOpen = false }) {

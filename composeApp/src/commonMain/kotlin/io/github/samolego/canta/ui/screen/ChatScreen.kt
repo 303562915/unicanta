@@ -1553,6 +1553,9 @@ fun ChatScreen(
             deliver(local)
         }
 
+    // 引用块那四句话在组合里取好：发送回调不是可组合上下文。
+    val quoteLabelsForSend = quoteLabels()
+
     /** 发一条：**先画后发**——输入框立刻清空，气泡立刻带圈，后端慢只体现在圈多久。 */
     val send: () -> Unit = {
         val body = draft.trim()
@@ -1562,7 +1565,7 @@ fun ChatScreen(
         } else if (body.isNotEmpty()) {
             val mentions = pendingMentions
             // 引用块要的那两样在清掉 replyTarget 之前取好。
-            val summary = replyTarget?.quotePreview(quoteLabels).orEmpty()
+            val summary = replyTarget?.quotePreview(quoteLabelsForSend).orEmpty()
             val name = replyTarget?.label.orEmpty()
             sendOptimistically(body, mentions, replyTarget?.id, summary, name, "text")
             draft = ""
@@ -1588,7 +1591,7 @@ fun ChatScreen(
             // 和图、文字一样先画后发：那一颗立刻出现在气泡里，圈转完就落定。
             // 打上的 kind 是**本机标记**：这一条画成大贴纸，后端不认，刷新合并时由
             // [mergeMessages] 保住它。
-            val summary = replyTarget?.quotePreview(quoteLabels).orEmpty()
+            val summary = replyTarget?.quotePreview(quoteLabelsForSend).orEmpty()
             val name = replyTarget?.label.orEmpty()
             sendOptimistically(
                 emotion.token,
@@ -2555,7 +2558,7 @@ fun ChatScreen(
             replyTarget?.let { target ->
                 ReplyComposerBar(
                     name = target.label,
-                    body = target.quotePreview(quoteLabels),
+                    body = target.quotePreview(quoteLabels()),
                     onCancel = { replyTarget = null },
                 )
             }
@@ -3997,7 +4000,7 @@ private fun ChatBubble(
                         if (message.replyTo != null) {
                             ChatQuoteBlock(
                                 senderName = quotedMessage?.label ?: message.replySenderName,
-                                body = quotedMessage?.quotePreview(quoteLabels) ?: legacyQuotePreview(message.replyBody, quoteLabels),
+                                body = quotedMessage?.quotePreview(quoteLabels()) ?: legacyQuotePreview(message.replyBody, quoteLabels()),
                                 removed = quotedMessage?.removed == true,
                                 mine = mine,
                                 onClick = onQuoteClick,
@@ -5557,7 +5560,7 @@ private fun ChatErrorLine(text: String) {
     )
 }
 
-/** 顶栏头像上的那一个字：标题空了按群/私聊给一个字，别留一个空圆。 */
+    @Composable
 private fun chatInitial(title: String, isGroup: Boolean): String {
     val first = title.trim().take(1)
     if (first.isNotEmpty()) return first
@@ -5677,5 +5680,4 @@ private fun daysBeforeMonth(year: Int, month: Int): Long {
     }
     return sum
 }
-
 
