@@ -105,6 +105,9 @@ import io.github.samolego.canta.data.community.rankPackages
 import io.github.samolego.canta.data.community.threads
 import io.github.samolego.canta.data.community.updatedComment
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.plan_size_warning
+import io.github.samolego.canta.generated.resources.delete
+import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.plan_comment_send
 import io.github.samolego.canta.generated.resources.plan_detail_missing
 import io.github.samolego.canta.generated.resources.plan_detail_no_comments
@@ -637,7 +640,7 @@ fun PlanDetailScreen(
             onDismissRequest = { editingNote = false },
             title = stringResource(Res.string.plan_edit_note),
             buttons = {
-                TextButton(onClick = { editingNote = false }) { Text("取消") }
+                TextButton(onClick = { editingNote = false }) { Text(stringResource(Res.string.cancel)) }
                 TextButton(onClick = { saveNote(noteDraft) }) { Text(stringResource(Res.string.save)) }
             },
         ) {
@@ -699,7 +702,7 @@ fun PlanDetailScreen(
             onDismissRequest = { pendingDelete = null },
             title = stringResource(Res.string.plan_delete_comment),
             buttons = {
-                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
+                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(Res.string.cancel)) }
                 TextButton(onClick = {
                     pendingDelete = null
                     scope.launch {
@@ -707,7 +710,7 @@ fun PlanDetailScreen(
                         reloadComments()
                     }
                 }) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
         ) {
@@ -983,10 +986,12 @@ private const val FIRST_TRY_PACKAGES = 10
  *
  * 不吓人也不打包票——它说的是「删得太多」这件事本身的代价，而不是这个方案有问题。
  */
-private fun heavyPlanNote(count: Int): String =
-    "这条方案要卸 $count 个包：它验证过能正常开机，但删得太多会削掉日常功能" +
-        "（通知、拍照、支付、定位之类可能失效）。" +
-        "建议先挑 $FIRST_TRY_PACKAGES 个以内试一轮，重启确认正常后再分批推进。"
+@Composable
+private fun heavyPlanNote(count: Int): String = stringResource(
+    Res.string.plan_size_warning,
+    count,
+    FIRST_TRY_PACKAGES,
+)
 
 /**
  * 使用方案前的确认。
@@ -1025,7 +1030,7 @@ private fun PlanUseDialog(
         widthFraction = WIDE_DIALOG_WIDTH,
         scrollable = true,
         buttons = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             Button(
                 onClick = { if (acknowledged || !needsAck) onConfirm() },
                 enabled = acknowledged || !needsAck,
@@ -1716,9 +1721,11 @@ private fun PlanHero(
                 } else if (profile != null && !plan.sameBuild(profile)) {
                     PlanWarning(
                         title = stringResource(Res.string.plan_rom_mismatch_title),
-                        message = "该方案在「${romLabelOf(plan.rom, plan.romVersion, plan.romBuild)}」上验证，" +
-                            "本机为「${romLabelOf(profile.rom, profile.romVersion, profile.romBuild)}」。" +
-                            "使用前请先核对应用清单。",
+                        message = stringResource(
+                        Res.string.plan_rom_mismatch_msg,
+                        romLabelOf(plan.rom, plan.romVersion, plan.romBuild),
+                        romLabelOf(profile.rom, profile.romVersion, profile.romBuild),
+                    ),
                     )
                 }
                 Row(

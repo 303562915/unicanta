@@ -1362,4 +1362,5 @@
     <string name="plan_comments_tab">评论 · %1$d 条</string>
     <string name="plan_comments_tab_plain">评论</string>
     <string name="plan_write_comment">写评论</string>
+    <string name="plan_size_warning">这条方案要卸 %1$d 个包：它验证过能正常开机，但删得太多会削掉日常功能（通知、拍照、支付、定位之类可能失效）。建议先挑 %2$d 个以内试一轮，重启确认正常后再分批推进。</string>
 </resources>

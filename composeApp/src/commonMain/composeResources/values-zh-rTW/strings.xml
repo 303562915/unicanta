@@ -1356,4 +1356,5 @@
     <string name="plan_comments_tab">評論 · %1$d 則</string>
     <string name="plan_comments_tab_plain">評論</string>
     <string name="plan_write_comment">寫評論</string>
+    <string name="plan_size_warning">這條方案要卸 %1$d 個套件：它驗證過能正常開機，但刪太多會削掉日常功能（通知、拍照、支付、定位之類可能失效）。建議先挑 %2$d 個以內試一輪，重啟確認正常後再分批推進。</string>
 </resources>

@@ -1427,4 +1427,5 @@
     <string name="plan_comments_tab">Comments · %1$d</string>
     <string name="plan_comments_tab_plain">Comments</string>
     <string name="plan_write_comment">Write a comment</string>
+    <string name="plan_size_warning">This plan removes %1$d packages: it was verified to boot fine, but removing too many erodes everyday features (notifications, camera, payments, location may stop working). Try %2$d or fewer first, reboot and confirm, then continue in batches.</string>
 </resources>
