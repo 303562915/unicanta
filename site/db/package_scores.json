@@ -398,8 +398,8 @@
    {
     "pkg": "com.android.providers.downloads.ui",
     "small_batch": true,
-    "uninstalls": 9,
-    "updated_at": "2026-12-03T11:10:23.658106+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-04T09:45:22.328367+00:00",
     "verdict": "SAFE"
    },
    {
@@ -8649,9 +8649,9 @@
    },
    {
     "pkg": "com.android.providers.downloads.ui",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-28T01:45:28.725418+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-04T09:45:22.328367+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -27301,7 +27301,7 @@
     "pkg": "com.android.stk",
     "small_batch": false,
     "uninstalls": 94,
-    "updated_at": "2026-12-04T06:54:19.020829+00:00",
+    "updated_at": "2026-12-04T09:45:22.85078+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27784,7 +27784,7 @@
     "pkg": "com.google.android.projection.gearhead",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-02T18:24:26.713257+00:00",
+    "updated_at": "2026-12-04T09:45:22.85078+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -27798,7 +27798,7 @@
     "pkg": "com.google.android.verifier",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-02T18:24:26.713257+00:00",
+    "updated_at": "2026-12-04T09:45:22.85078+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -28092,7 +28092,7 @@
     "pkg": "com.mi.globalminusscreen",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-03T00:01:38.625105+00:00",
+    "updated_at": "2026-12-04T09:45:22.85078+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -28372,7 +28372,7 @@
     "pkg": "com.miui.miservice",
     "small_batch": true,
     "uninstalls": 35,
-    "updated_at": "2026-12-03T14:46:38.654437+00:00",
+    "updated_at": "2026-12-04T09:45:22.85078+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36117,7 +36117,7 @@
     "pkg": "com.android.stk",
     "small_batch": false,
     "uninstalls": 70,
-    "updated_at": "2026-12-04T06:54:19.020829+00:00",
+    "updated_at": "2026-12-04T09:45:22.85078+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36453,7 +36453,7 @@
     "pkg": "com.google.android.projection.gearhead",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-02T18:24:26.713257+00:00",
+    "updated_at": "2026-12-04T09:45:22.85078+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -36467,7 +36467,7 @@
     "pkg": "com.google.android.verifier",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-02T18:24:26.713257+00:00",
+    "updated_at": "2026-12-04T09:45:22.85078+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -36642,7 +36642,7 @@
     "pkg": "com.mi.globalminusscreen",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-02T18:27:23.947307+00:00",
+    "updated_at": "2026-12-04T09:45:22.85078+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -36824,7 +36824,7 @@
     "pkg": "com.miui.miservice",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-02T18:26:11.117806+00:00",
+    "updated_at": "2026-12-04T09:45:22.85078+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
