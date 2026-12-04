@@ -50,6 +50,76 @@ import io.github.samolego.canta.data.history.RestoreMode
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.delete
+import io.github.samolego.canta.generated.resources.dl_action_done
+import io.github.samolego.canta.generated.resources.dl_action_failed_note
+import io.github.samolego.canta.generated.resources.dl_apply
+import io.github.samolego.canta.generated.resources.dl_apply_device
+import io.github.samolego.canta.generated.resources.dl_backed_up
+import io.github.samolego.canta.generated.resources.dl_backed_up_at
+import io.github.samolego.canta.generated.resources.dl_backup
+import io.github.samolego.canta.generated.resources.dl_bad_file
+import io.github.samolego.canta.generated.resources.dl_cancelled
+import io.github.samolego.canta.generated.resources.dl_check_identity
+import io.github.samolego.canta.generated.resources.dl_collapse
+import io.github.samolego.canta.generated.resources.dl_confirm_apply
+import io.github.samolego.canta.generated.resources.dl_confirm_apply_body
+import io.github.samolego.canta.generated.resources.dl_confirm_restore
+import io.github.samolego.canta.generated.resources.dl_confirm_restore_body
+import io.github.samolego.canta.generated.resources.dl_delete_body
+import io.github.samolego.canta.generated.resources.dl_delete_title
+import io.github.samolego.canta.generated.resources.dl_deleted
+import io.github.samolego.canta.generated.resources.dl_device
+import io.github.samolego.canta.generated.resources.dl_empty_backup
+import io.github.samolego.canta.generated.resources.dl_enable_pkg
+import io.github.samolego.canta.generated.resources.dl_expand_rest
+import io.github.samolego.canta.generated.resources.dl_export_body
+import io.github.samolego.canta.generated.resources.dl_export_title
+import io.github.samolego.canta.generated.resources.dl_frozen_section
+import io.github.samolego.canta.generated.resources.dl_gone
+import io.github.samolego.canta.generated.resources.dl_import_backup
+import io.github.samolego.canta.generated.resources.dl_import_body
+import io.github.samolego.canta.generated.resources.dl_import_button
+import io.github.samolego.canta.generated.resources.dl_import_dropped
+import io.github.samolego.canta.generated.resources.dl_import_from
+import io.github.samolego.canta.generated.resources.dl_import_nothing
+import io.github.samolego.canta.generated.resources.dl_import_rejected
+import io.github.samolego.canta.generated.resources.dl_import_title
+import io.github.samolego.canta.generated.resources.dl_imported
+import io.github.samolego.canta.generated.resources.dl_imported_tag
+import io.github.samolego.canta.generated.resources.dl_last_saved
+import io.github.samolego.canta.generated.resources.dl_list_empty
+import io.github.samolego.canta.generated.resources.dl_list_header
+import io.github.samolego.canta.generated.resources.dl_name_hint
+import io.github.samolego.canta.generated.resources.dl_name_label
+import io.github.samolego.canta.generated.resources.dl_no_share
+import io.github.samolego.canta.generated.resources.dl_no_share_saved
+import io.github.samolego.canta.generated.resources.dl_nothing_to_backup
+import io.github.samolego.canta.generated.resources.dl_private
+import io.github.samolego.canta.generated.resources.dl_rename
+import io.github.samolego.canta.generated.resources.dl_rename_title
+import io.github.samolego.canta.generated.resources.dl_renamed
+import io.github.samolego.canta.generated.resources.dl_restore
+import io.github.samolego.canta.generated.resources.dl_restore_one
+import io.github.samolego.canta.generated.resources.dl_restore_pkg
+import io.github.samolego.canta.generated.resources.dl_restore_script
+import io.github.samolego.canta.generated.resources.dl_save_phone
+import io.github.samolego.canta.generated.resources.dl_save_phone_sub
+import io.github.samolego.canta.generated.resources.dl_saved_to
+import io.github.samolego.canta.generated.resources.dl_share_export
+import io.github.samolego.canta.generated.resources.dl_share_out
+import io.github.samolego.canta.generated.resources.dl_share_out_sub
+import io.github.samolego.canta.generated.resources.dl_shared_to
+import io.github.samolego.canta.generated.resources.dl_snapshot_hint
+import io.github.samolego.canta.generated.resources.dl_snapshot_hint_plain
+import io.github.samolego.canta.generated.resources.dl_sync_cloud
+import io.github.samolego.canta.generated.resources.dl_sync_failed
+import io.github.samolego.canta.generated.resources.dl_synced
+import io.github.samolego.canta.generated.resources.dl_synced_cloud
+import io.github.samolego.canta.generated.resources.dl_title
+import io.github.samolego.canta.generated.resources.dl_uninstall_section
+import io.github.samolego.canta.generated.resources.dl_working
+import io.github.samolego.canta.generated.resources.save
 import io.github.samolego.canta.ui.component.AppCardCorner
 import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.component.CantaDialog
@@ -109,6 +179,28 @@ fun DeletionListScreen(
 ) {
     val backups by deletionList.backups.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    // 下面这些提示在回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
+    val txtSynced = stringResource(Res.string.dl_synced)
+    val txtPrivate = stringResource(Res.string.dl_private)
+    val txtSyncFailed = stringResource(Res.string.dl_sync_failed)
+    val txtCheckIdentity = stringResource(Res.string.dl_check_identity)
+    val txtRestoreVerb = stringResource(Res.string.dl_restore)
+    val txtApplyVerb = stringResource(Res.string.dl_apply)
+    val txtActionDone = stringResource(Res.string.dl_action_done)
+    val txtActionFailedNote = stringResource(Res.string.dl_action_failed_note)
+    val txtBadFile = stringResource(Res.string.dl_bad_file)
+    val txtNothingToBackup = stringResource(Res.string.dl_nothing_to_backup)
+    val txtBackedUp = stringResource(Res.string.dl_backed_up)
+    val txtNoShareSaved = stringResource(Res.string.dl_no_share_saved)
+    val txtNoShare = stringResource(Res.string.dl_no_share)
+    val txtSavedTo = stringResource(Res.string.dl_saved_to)
+    val txtCancelled = stringResource(Res.string.dl_cancelled)
+    val txtRenamed = stringResource(Res.string.dl_renamed)
+    val txtGone = stringResource(Res.string.dl_gone)
+    val txtDeleted = stringResource(Res.string.dl_deleted)
+    val txtImportNothing = stringResource(Res.string.dl_import_nothing)
+    val txtImported = stringResource(Res.string.dl_imported)
+
 
     /** 点开的那一份：非空就把它那条铺开，旁边给「恢复这一份」。 */
     var expanded by remember { mutableStateOf<String?>(null) }
@@ -156,9 +248,9 @@ fun DeletionListScreen(
             ) == true
             if (ok) {
                 synced = enabled
-                platform.showMessage(if (enabled) "已同步到云端，别人能在你的主页看到" else "已设为私密")
+                platform.showMessage(if (enabled) txtSynced else txtPrivate)
             } else {
-                platform.showMessage("没同步上：${repository?.lastError ?: "检查网络或身份后再试"}")
+                platform.showMessage(txtSyncFailed.replace("%1$s", repository?.lastError ?: txtCheckIdentity))
             }
             syncing = false
         }
@@ -188,20 +280,26 @@ fun DeletionListScreen(
                 )
             }
             working = null
-            val verb = if (action.kind == BackupKind.RESTORE) "恢复" else "应用"
+            val verb = if (action.kind == BackupKind.RESTORE) txtRestoreVerb else txtApplyVerb
             val failedNote = if (result.failed.isEmpty()) {
                 ""
             } else {
-                "，${result.failed.size} 个没$verb（${result.failed.take(3).joinToString("、")}）"
+                txtActionFailedNote.replace("%1$d", result.failed.size.toString())
+                    .replace("%2$s", verb)
+                    .replace("%3$s", result.failed.take(3).joinToString("、"))
             }
-            platform.showMessage("${verb}完成：成功 ${result.succeeded} / ${result.total}$failedNote")
+            platform.showMessage(
+                txtActionDone.replace("%1$s", verb)
+                    .replace("%2$d", result.succeeded.toString())
+                    .replace("%3$d", result.total.toString()) + failedNote,
+            )
         }
     }
 
     Scaffold(
         topBar = {
             ScreenTopBar(
-                title = "卸载记录",
+                title = stringResource(Res.string.dl_title),
                 onNavigateBack = onNavigateBack,
                 actions = {
                     // 恢复脚本：这一页记下的东西，除了在手机上装回来，还能生成一份在电脑上双击就跑的
@@ -209,20 +307,20 @@ fun DeletionListScreen(
                     // 和「导入」并排——两个都是"把名单搬进搬出"，不该在列表里各占一行。
                     FlBarButton(
                         glyph = FlGlyphs.send,
-                        contentDescription = "恢复脚本",
+                        contentDescription = stringResource(Res.string.dl_restore_script),
                         onClick = { restoreDialogShown = true },
                     )
                     // 导入：把别处那一份带进来，和本机做的备份并列排着。
                     FlBarButton(
                         glyph = FlGlyphs.importFile,
-                        contentDescription = "导入备份",
+                        contentDescription = stringResource(Res.string.dl_import_backup),
                         onClick = {
                             scope.launch {
                                 val text = platform.pickTextFile()
                                 if (text == null) return@launch
                                 val parsed = deletionList.parse(text)
                                 if (parsed == null) {
-                                    platform.showMessage("这份文件读不懂：要选备份出来的那份 JSON")
+                                    platform.showMessage(txtBadFile)
                                 } else {
                                     pendingImport = parsed
                                 }
@@ -234,7 +332,9 @@ fun DeletionListScreen(
                     if (repository != null) {
                         FlBarButton(
                             glyph = FlGlyphs.cloudDownload,
-                            contentDescription = if (synced) "已同步云端" else "同步到云端",
+                            contentDescription = stringResource(
+                            if (synced) Res.string.dl_synced_cloud else Res.string.dl_sync_cloud,
+                        ),,
                             selected = synced,
                             onClick = { if (!syncing) toggleSync(!synced) },
                         )
@@ -252,9 +352,9 @@ fun DeletionListScreen(
         ) {
             BackupButton(
                 subtitle = if (snapshotSize > 0) {
-                    "这一刻有 $snapshotSize 个包可以记下来"
+                    stringResource(Res.string.dl_snapshot_hint, snapshotSize)
                 } else {
-                    "把此刻的卸载名单和冻结名单存成一份"
+                    stringResource(Res.string.dl_snapshot_hint_plain)
                 },
                 enabled = !busy,
                 onClick = {
@@ -263,12 +363,12 @@ fun DeletionListScreen(
                         val snapshot = runCatching { currentSnapshot() }.getOrNull() ?: DeletionSnapshot()
                         val device = runCatching { deviceLabel() }.getOrDefault("")
                         if (snapshot.total == 0) {
-                            platform.showMessage("现在没有可备份的：没有删掉未装回的包，也没有冻结的包")
+                            platform.showMessage(txtNothingToBackup)
                         } else {
                             val backup = deletionList.createBackup(snapshot.uninstall, snapshot.frozen, device)
                             snapshotSize = backup.total
                             expanded = backup.id
-                            platform.showMessage("已备份「${backup.name}」：${backup.counts}")
+                            platform.showMessage(txtBackedUp.replace("%1$s", backup.name).replace("%2$s", backup.counts))
                         }
                         busy = false
                     }
@@ -277,7 +377,7 @@ fun DeletionListScreen(
 
             Spacer(Modifier.height(14.dp))
             Text(
-                text = "备份列表（${backups.size}）",
+                text = stringResource(Res.string.dl_list_header, backups.size),
                 style = FlText.caption1.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = AppCardInset + 2.dp, vertical = 4.dp),
@@ -286,7 +386,7 @@ fun DeletionListScreen(
             if (backups.isEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "还没有备份。点上面的「备份」按此刻的两份名单存一份；以后换手机用右上角导回来。",
+                    text = stringResource(Res.string.dl_list_empty),
                     style = FlText.footnote,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = AppCardInset + 10.dp),
@@ -318,7 +418,11 @@ fun DeletionListScreen(
             lastExport?.let { exported ->
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = if (exported.shared) "已交给分享面板：${exported.fileName}" else "上次保存：${exported.path}",
+                    text = if (exported.shared) {
+                    stringResource(Res.string.dl_shared_to, exported.fileName)
+                } else {
+                    stringResource(Res.string.dl_last_saved, exported.path ?: "")
+                },
                     style = FlText.caption2,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -341,8 +445,7 @@ fun DeletionListScreen(
                     lastExport = exported
                     if (!exported.shared) {
                         platform.showMessage(
-                            exported.path?.let { "这个版本没有分享面板，已存到 $it" }
-                                ?: "这个版本没有分享面板，也没能写文件"
+                            exported.path?.let { txtNoShareSaved.replace("%1$s", it) } ?: txtNoShare
                         )
                     }
                 }
@@ -353,9 +456,9 @@ fun DeletionListScreen(
                     val exported = deletionList.saveAs(backup)
                     lastExport = exported
                     if (exported.path != null) {
-                        platform.showMessage("已保存到 ${exported.path}")
+                        platform.showMessage(txtSavedTo.replace("%1$s", exported.path ?: ""))
                     } else {
-                        platform.showMessage("已取消，没有写出文件")
+                        platform.showMessage(txtCancelled)
                     }
                 }
             },
@@ -370,7 +473,7 @@ fun DeletionListScreen(
                 renameTarget = null
                 scope.launch {
                     val renamed = deletionList.rename(backup.id, name)
-                    platform.showMessage(renamed?.let { "已改名为「${it.name}」" } ?: "这一份已经不在了")
+                    platform.showMessage(renamed?.let { txtRenamed.replace("%1$s", it.name) } ?: txtGone)
                 }
             },
         )
@@ -379,7 +482,7 @@ fun DeletionListScreen(
     deleteTarget?.let { backup ->
         CantaDialog(
             onDismissRequest = { deleteTarget = null },
-            title = "删除「${backup.name}」",
+            title = stringResource(Res.string.dl_delete_title, backup.name),
             buttons = {
                 TextButton(onClick = { deleteTarget = null }) {
                     Text(stringResource(Res.string.cancel))
@@ -389,12 +492,12 @@ fun DeletionListScreen(
                     scope.launch {
                         val gone = deletionList.removeBackup(backup.id)
                         if (expanded == backup.id) expanded = null
-                        platform.showMessage(if (gone) "已删除这一份备份" else "这一份已经不在了")
+                        platform.showMessage(if (gone) txtDeleted else txtGone)
                     }
-                }) { Text("删除") }
+                }) { Text(stringResource(Res.string.delete)) }
             },
         ) {
-            Text("删的是这一份备份本身，手机上的应用不会被改动。")
+            Text(stringResource(Res.string.dl_delete_body))
         }
     }
 
@@ -405,7 +508,10 @@ fun DeletionListScreen(
         val restore = action.kind == BackupKind.RESTORE
         CantaDialog(
             onDismissRequest = { pendingAction = null },
-            title = if (restore) "恢复「${backup.name}」？" else "把「${backup.name}」应用到本机？",
+            title = stringResource(
+                if (restore) Res.string.dl_confirm_restore else Res.string.dl_confirm_apply,
+                backup.name,
+            ),
             buttons = {
                 TextButton(onClick = { pendingAction = null }) {
                     Text(stringResource(Res.string.cancel))
@@ -415,7 +521,7 @@ fun DeletionListScreen(
                     startAction(action)
                 }) {
                     Text(
-                        text = if (restore) "恢复" else "应用",
+                        text = stringResource(if (restore) Res.string.dl_restore else Res.string.dl_apply),
                         color = if (restore) {
                             MaterialTheme.colorScheme.primary
                         } else {
@@ -427,13 +533,17 @@ fun DeletionListScreen(
         ) {
             Text(
                 text = if (restore) {
-                    "会把这份备份里卸载的 ${backup.uninstall.size} 个包装回来、" +
-                        "停用的 ${backup.frozen.size} 个启用回来。装回要 Shizuku 或 root，" +
-                        "没有授权就用右上角「恢复脚本」在电脑上跑；安装包已经被彻底删掉的包装不回来。"
+                    stringResource(
+                        Res.string.dl_confirm_restore_body,
+                        backup.uninstall.size,
+                        backup.frozen.size,
+                    )
                 } else {
-                    "会照这份备份改这台手机：卸载 ${backup.uninstall.size} 个包、停用 ${backup.frozen.size} 个包。" +
-                        "卸载会把应用从这台手机删掉；之后要装回来得靠这份备份——安装包还留着的能装回，" +
-                        "彻底删掉的只能自己重新安装。"
+                    stringResource(
+                        Res.string.dl_confirm_apply_body,
+                        backup.uninstall.size,
+                        backup.frozen.size,
+                    )
                 },
                 style = FlText.footnote,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -450,12 +560,16 @@ fun DeletionListScreen(
                 scope.launch {
                     val backup = deletionList.import(parsed.raw)
                     if (backup == null) {
-                        platform.showMessage("这份文件恢复不了任何包")
+                        platform.showMessage(txtImportNothing)
                     } else {
                         expanded = backup.id
                         val rejectedNote =
-                            if (parsed.rejected > 0) "，丢掉 ${parsed.rejected} 条看不懂的" else ""
-                        platform.showMessage("已导入「${backup.name}」：${backup.uninstall.size} 个包$rejectedNote")
+                            if (parsed.rejected > 0) stringResource(Res.string.dl_import_dropped, parsed.rejected) else ""
+                        platform.showMessage(
+                        txtImported.replace("%1$s", backup.name)
+                            .replace("%2$d", backup.uninstall.size.toString())
+                            .replace("%3$s", rejectedNote),
+                    )
                     }
                 }
             },
@@ -509,7 +623,7 @@ private fun BackupButton(subtitle: String, enabled: Boolean, onClick: () -> Unit
         Spacer(Modifier.width(11.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "备份",
+                text = stringResource(Res.string.dl_backup),
                 style = FlText.subheadline.copy(fontWeight = FontWeight.SemiBold),
                 color = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant,
             )
@@ -585,7 +699,7 @@ private fun BackupRow(
                         append(BackupTime.point(backup.createdAt))
                         append(" · ")
                         append(backup.counts)
-                        if (backup.imported) append(" · 导入")
+                        if (backup.imported) append(stringResource(Res.string.dl_imported_tag))
                     },
                     style = FlText.caption2,
                     color = scheme.onSurfaceVariant,
@@ -607,13 +721,13 @@ private fun BackupRow(
             Column(modifier = Modifier.padding(horizontal = 14.dp).padding(bottom = 12.dp)) {
                 if (backup.device.isNotEmpty()) {
                     Text(
-                        text = "机型：${backup.device}",
+                        text = stringResource(Res.string.dl_device, backup.device),
                         style = FlText.caption2,
                         color = scheme.onSurfaceVariant,
                     )
                 }
                 Text(
-                    text = "备份于 ${BackupTime.point(backup.createdAt)}",
+                    text = stringResource(Res.string.dl_backed_up_at, BackupTime.point(backup.createdAt)),
                     style = FlText.caption2,
                     color = scheme.onSurfaceVariant,
                 )
@@ -621,15 +735,15 @@ private fun BackupRow(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DetailAction(
                         label = when {
-                            restoring != null -> "处理中 ${restoring.done}/${restoring.total}"
-                            else -> "恢复这一份"
+                            restoring != null -> stringResource(Res.string.dl_working, restoring.done, restoring.total)
+                            else -> stringResource(Res.string.dl_restore_one)
                         },
                         enabled = restoring == null && backup.total > 0,
                         onClick = onRestore,
                         modifier = Modifier.weight(1f),
                     )
                     DetailAction(
-                        label = "应用到本机",
+                        label = stringResource(Res.string.dl_apply_device),
                         enabled = restoring == null && backup.total > 0,
                         onClick = onApply,
                         modifier = Modifier.weight(1f),
@@ -638,14 +752,14 @@ private fun BackupRow(
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DetailAction(
-                        label = "分享/导出",
+                        label = stringResource(Res.string.dl_share_export),
                         enabled = true,
                         onClick = onShare,
                         modifier = Modifier.weight(1f),
                         secondary = true,
                     )
                     DetailAction(
-                        label = "重命名",
+                        label = stringResource(Res.string.dl_rename),
                         enabled = true,
                         onClick = onRename,
                         modifier = Modifier.weight(1f),
@@ -655,7 +769,7 @@ private fun BackupRow(
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DetailAction(
-                        label = "删除",
+                        label = stringResource(Res.string.delete),
                         enabled = true,
                         onClick = onDelete,
                         modifier = Modifier.weight(1f),
@@ -665,10 +779,10 @@ private fun BackupRow(
                 }
                 if (backup.uninstall.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
-                    SectionHeader("卸载名单（${backup.uninstall.size}）")
+                    SectionHeader(stringResource(Res.string.dl_uninstall_section, backup.uninstall.size))
                     // 一长串包名不用一次铺满屏：先放前 PACKS_PREVIEW 个，点「展开」再放全。
                     val shown = if (allPackages) backup.uninstall else backup.uninstall.take(PACKS_PREVIEW)
-                    shown.forEach { app -> AppRow(app, "装回") }
+                    shown.forEach { app -> AppRow(app, stringResource(Res.string.dl_restore_pkg)) }
                     MoreRow(
                         hidden = backup.uninstall.size - shown.size,
                         all = allPackages,
@@ -677,9 +791,9 @@ private fun BackupRow(
                 }
                 if (backup.frozen.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
-                    SectionHeader("冻结名单（${backup.frozen.size}）")
+                    SectionHeader(stringResource(Res.string.dl_frozen_section, backup.frozen.size))
                     val shown = if (allPackages) backup.frozen else backup.frozen.take(PACKS_PREVIEW)
-                    shown.forEach { app -> AppRow(app, "启用") }
+                    shown.forEach { app -> AppRow(app, stringResource(Res.string.dl_enable_pkg)) }
                     MoreRow(
                         hidden = backup.frozen.size - shown.size,
                         all = allPackages,
@@ -689,7 +803,7 @@ private fun BackupRow(
                 if (backup.total == 0) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "这一份是空的。",
+                        text = stringResource(Res.string.dl_empty_backup),
                         style = FlText.footnote,
                         color = scheme.onSurfaceVariant,
                     )
@@ -715,7 +829,11 @@ private fun SectionHeader(text: String) {
 private fun MoreRow(hidden: Int, all: Boolean, onClick: () -> Unit) {
     if (hidden <= 0 && !all) return
     Text(
-        text = if (all) "收起" else "展开剩下 $hidden 个",
+        text = if (all) {
+                        stringResource(Res.string.dl_collapse)
+                    } else {
+                        stringResource(Res.string.dl_expand_rest, hidden)
+                    },
         style = FlText.caption1,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
@@ -815,23 +933,23 @@ private fun RenameDialog(
     var text by remember(backup.id) { mutableStateOf(backup.name) }
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = "重命名备份",
+        title = stringResource(Res.string.dl_rename_title),
         buttons = {
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
-            TextButton(onClick = { onConfirm(text) }) { Text("保存") }
+            TextButton(onClick = { onConfirm(text) }) { Text(stringResource(Res.string.save)) }
         },
     ) {
         Column {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
-                label = { Text("备份名字") },
+                label = { Text(stringResource(Res.string.dl_name_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "留空就用默认名字：${DeletionBackup.defaultName(backup.createdAt)}",
+                text = stringResource(Res.string.dl_name_hint, DeletionBackup.defaultName(backup.createdAt)),
                 style = FlText.caption2,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -849,26 +967,26 @@ private fun ExportDialog(
 ) {
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = "导出「${backup.name}」",
+        title = stringResource(Res.string.dl_export_title, backup.name),
         buttons = {
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
         },
     ) {
         Column {
             Text(
-                "导出的是一份 JSON（卸载名单 + 冻结名单）。分享给别人或换手机后，用这一页右上角的「导入」带回来。",
+                stringResource(Res.string.dl_export_body),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(10.dp))
             OptionRow(
-                title = "分享出去",
-                subtitle = "发到微信文件传输助手、QQ、邮件或 U 盘",
+                title = stringResource(Res.string.dl_share_out),
+                subtitle = stringResource(Res.string.dl_share_out_sub),
                 onClick = onShare,
             )
             Spacer(Modifier.height(6.dp))
             OptionRow(
-                title = "存到手机",
-                subtitle = "自己挑文件夹和文件名",
+                title = stringResource(Res.string.dl_save_phone),
+                subtitle = stringResource(Res.string.dl_save_phone_sub),
                 onClick = onSaveToDevice,
             )
         }
@@ -903,20 +1021,20 @@ private fun ImportConfirmDialog(
 ) {
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = "导入「${parsed.name}」",
+        title = stringResource(Res.string.dl_import_title, parsed.name),
         buttons = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(Res.string.cancel))
             }
-            TextButton(onClick = onConfirm) { Text("导入") }
+            TextButton(onClick = onConfirm) { Text(stringResource(Res.string.dl_import_button)) }
         },
     ) {
         Column {
-            Text("这份文件里写了 ${parsed.uninstall.size} 个包名，导入后存成一份新备份，随时可以恢复。")
+            Text(stringResource(Res.string.dl_import_body, parsed.uninstall.size))
             if (parsed.device.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "来自 ${parsed.device}",
+                    stringResource(Res.string.dl_import_from, parsed.device),
                     style = FlText.caption2,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -924,7 +1042,7 @@ private fun ImportConfirmDialog(
             if (parsed.rejected > 0) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "另有 ${parsed.rejected} 条不是合法包名，会被丢掉。",
+                    stringResource(Res.string.dl_import_rejected, parsed.rejected),
                     color = MaterialTheme.colorScheme.error,
                 )
             }
