@@ -1284,4 +1284,20 @@
     <string name="posts_anon_hint">You haven't picked a name yet: your avatar and name are covered by a placeholder block, so nobody can tell who you are. Write one under Mine → Nickname and your posts and comments switch to it right away.</string>
     <string name="posts_floor_range">#%1$d — %2$d</string>
     <string name="posts_only_user">Only %1$s</string>
+    <string name="posts_tool_group_format">Format</string>
+    <string name="posts_tool_group_insert">Insert</string>
+    <string name="posts_tool_group_editing">Edit</string>
+    <string name="posts_tool_bold">Bold</string>
+    <string name="posts_tool_italic">Italic</string>
+    <string name="posts_tool_strikethrough">Strikethrough</string>
+    <string name="posts_tool_heading">Heading</string>
+    <string name="posts_tool_ordered_list">Numbered list</string>
+    <string name="posts_tool_list">Bullet list</string>
+    <string name="posts_tool_link">Link</string>
+    <string name="posts_tool_quote">Quote</string>
+    <string name="posts_tool_code">Code</string>
+    <string name="posts_tool_code_block">Code block</string>
+    <string name="posts_tool_divider">Divider</string>
+    <string name="posts_tool_table">Table</string>
+    <string name="posts_tool_clear">Clear body</string>
 </resources>

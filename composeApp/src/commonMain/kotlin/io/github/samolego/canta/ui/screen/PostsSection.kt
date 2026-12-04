@@ -445,6 +445,23 @@ import io.github.samolego.canta.generated.resources.posts_login_to_reply
 import io.github.samolego.canta.generated.resources.posts_more_options
 import io.github.samolego.canta.generated.resources.posts_topic_closed
 import io.github.samolego.canta.generated.resources.posts_only_user
+import io.github.samolego.canta.generated.resources.posts_tool_bold
+import io.github.samolego.canta.generated.resources.posts_tool_clear
+import io.github.samolego.canta.generated.resources.posts_tool_code
+import io.github.samolego.canta.generated.resources.posts_tool_code_block
+import io.github.samolego.canta.generated.resources.posts_tool_divider
+import io.github.samolego.canta.generated.resources.posts_tool_group_editing
+import io.github.samolego.canta.generated.resources.posts_tool_group_format
+import io.github.samolego.canta.generated.resources.posts_tool_group_insert
+import io.github.samolego.canta.generated.resources.posts_tool_heading
+import io.github.samolego.canta.generated.resources.posts_tool_italic
+import io.github.samolego.canta.generated.resources.posts_tool_link
+import io.github.samolego.canta.generated.resources.posts_tool_list
+import io.github.samolego.canta.generated.resources.posts_tool_ordered_list
+import io.github.samolego.canta.generated.resources.posts_tool_quote
+import io.github.samolego.canta.generated.resources.posts_tool_strikethrough
+import io.github.samolego.canta.generated.resources.posts_tool_table
+import org.jetbrains.compose.resources.StringResource
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -816,10 +833,10 @@ private const val TAG_LIMIT = 20
  * 没有历史栈，做不出"点一下倒退一步"的真动作，所以那一组只收**真能用**的编辑动作
  * （见 [EditorToolAction] 里的 `Clear`）。
  */
-private enum class ToolGroup(val label: String) {
-    Format("格式"),
-    Insert("插入"),
-    Editing("编辑"),
+private enum class ToolGroup(val labelRes: StringResource) {
+    Format(Res.string.posts_tool_group_format),
+    Insert(Res.string.posts_tool_group_insert),
+    Editing(Res.string.posts_tool_group_editing),
 }
 
 /**
@@ -830,7 +847,7 @@ private enum class ToolGroup(val label: String) {
  * 那会让每个调用点都多一次 `?:` 判空，而它只有一个"没有模板"的用途）。
  */
 private class EditorTool(
-    val label: String,
+    val labelRes: StringResource,
     val icon: ImageVector,
     val group: ToolGroup,
     val snippet: String,
@@ -852,24 +869,24 @@ private class EditorTool(
  * `code / link` 用的是它原有的那两个。
  */
 private val EDITOR_TOOLS = listOf(
-    EditorTool("粗体", Icons.Rounded.FormatBold, ToolGroup.Format, "**粗体**"),
-    EditorTool("斜体", Icons.Rounded.FormatItalic, ToolGroup.Format, "*斜体*"),
-    EditorTool("删除线", Icons.Rounded.FormatStrikethrough, ToolGroup.Format, "~~删除线~~"),
-    EditorTool("标题", Icons.Rounded.Title, ToolGroup.Format, "## 小标题"),
-    EditorTool("有序列表", Icons.Rounded.FormatListNumbered, ToolGroup.Format, "1. 一项"),
-    EditorTool("列表", Icons.AutoMirrored.Rounded.FormatListBulleted, ToolGroup.Format, "- 一项"),
-    EditorTool("链接", Icons.Rounded.Link, ToolGroup.Insert, "[文字](https://)"),
-    EditorTool("引用", Icons.Rounded.FormatQuote, ToolGroup.Insert, "> 引用"),
-    EditorTool("代码", Icons.Rounded.Code, ToolGroup.Insert, "`代码`"),
-    EditorTool("代码块", Icons.Rounded.DataObject, ToolGroup.Insert, "\n```\n代码\n```"),
-    EditorTool("分隔线", Icons.Rounded.HorizontalRule, ToolGroup.Insert, "\n---\n"),
+    EditorTool(Res.string.posts_tool_bold, Icons.Rounded.FormatBold, ToolGroup.Format, "**粗体**"),
+    EditorTool(Res.string.posts_tool_italic, Icons.Rounded.FormatItalic, ToolGroup.Format, "*斜体*"),
+    EditorTool(Res.string.posts_tool_strikethrough, Icons.Rounded.FormatStrikethrough, ToolGroup.Format, "~~删除线~~"),
+    EditorTool(Res.string.posts_tool_heading, Icons.Rounded.Title, ToolGroup.Format, "## 小标题"),
+    EditorTool(Res.string.posts_tool_ordered_list, Icons.Rounded.FormatListNumbered, ToolGroup.Format, "1. 一项"),
+    EditorTool(Res.string.posts_tool_list, Icons.AutoMirrored.Rounded.FormatListBulleted, ToolGroup.Format, "- 一项"),
+    EditorTool(Res.string.posts_tool_link, Icons.Rounded.Link, ToolGroup.Insert, "[文字](https://)"),
+    EditorTool(Res.string.posts_tool_quote, Icons.Rounded.FormatQuote, ToolGroup.Insert, "> 引用"),
+    EditorTool(Res.string.posts_tool_code, Icons.Rounded.Code, ToolGroup.Insert, "`代码`"),
+    EditorTool(Res.string.posts_tool_code_block, Icons.Rounded.DataObject, ToolGroup.Insert, "\n```\n代码\n```"),
+    EditorTool(Res.string.posts_tool_divider, Icons.Rounded.HorizontalRule, ToolGroup.Insert, "\n---\n"),
     EditorTool(
-        "表格",
+        Res.string.posts_tool_table,
         Icons.Rounded.TableChart,
         ToolGroup.Insert,
         "\n| 列 1 | 列 2 |\n| --- | --- |\n| 内容 | 内容 |",
     ),
-    EditorTool("清空正文", Icons.Rounded.Delete, ToolGroup.Editing, "", EditorToolAction.Clear),
+    EditorTool(Res.string.posts_tool_clear, Icons.Rounded.Delete, ToolGroup.Editing, "", EditorToolAction.Clear),
 )
 
 /** 工具栏一项点下去干什么：[Insert] 往游标处插 [EditorTool.snippet]，[Clear] 清空正文。 */
@@ -10289,12 +10306,12 @@ private fun EditorToolButton(tool: EditorTool, size: Dp, onClick: () -> Unit) {
         modifier = Modifier
             .size(size)
             .clip(RoundedCornerShape(50))
-            .clickable(role = Role.Button, onClickLabel = tool.label, onClick = onClick),
+            .clickable(role = Role.Button, onClickLabel = stringResource(tool.labelRes), onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = tool.icon,
-            contentDescription = tool.label,
+            contentDescription = stringResource(tool.labelRes),
             modifier = Modifier.size(16.dp),
             tint = scheme.onSurfaceVariant,
         )
@@ -10428,7 +10445,7 @@ private fun EditorToolsPanel(
                 val tools = TOOLS_BY_GROUP[group].orEmpty()
                 if (tools.isEmpty()) return@forEach
                 Text(
-                    text = group.label,
+                    text = stringResource(group.labelRes),
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.padding(
@@ -10450,7 +10467,7 @@ private fun EditorToolsPanel(
                         Box(modifier = Modifier.width(columnWidth)) {
                             ToolCellBody(
                                 icon = tool.icon,
-                                label = tool.label,
+                                label = stringResource(tool.labelRes),
                                 pinned = pinnedTools.any { it === tool },
                                 onClick = { onTool(tool) },
                             )

@@ -32,6 +32,9 @@
     <string name="frozen_pool_copy">複製包名</string>
     <string name="frozen_pool_select">多選</string>
     <string name="frozen_pool_select_done">完成</string>
+    <string name="frozen_pool_google_thaw">Google 解凍</string>
+    <string name="frozen_pool_google_freeze">Google 凍結</string>
+    <string name="frozen_pool_frozen">已凍結 %1$d 個</string>
     <string name="frozen_pool_thawed">已解凍 %1$d 個</string>
     <string name="sort_name">按名稱</string>
     <string name="sort_package">按包名</string>
@@ -805,9 +808,6 @@
     <string name="tab_posts">貼文</string>
     <string name="tab_messages">訊息</string>
     <string name="tab_mine">我的</string>
-    <string name="common_cancel">取消</string>
-    <string name="common_confirm">確定</string>
-    <string name="common_reset">重設</string>
     <string name="page_mine">我的</string>
     <string name="mine_plans">我的方案</string>
     <string name="mine_favorites">收藏</string>
@@ -1210,4 +1210,23 @@
     <string name="posts_anon_hint">你還沒改名字：頭像和名字現在都用佔位塊蓋著（骨架樣式），別人認不出你。去「我的 → 暱稱」寫一個，貼文和評論馬上換成真名。</string>
     <string name="posts_floor_range">#%1$d — %2$d</string>
     <string name="posts_only_user">只看 %1$s</string>
+    <string name="posts_tool_group_format">格式</string>
+    <string name="posts_tool_group_insert">插入</string>
+    <string name="posts_tool_group_editing">編輯</string>
+    <string name="posts_tool_bold">粗體</string>
+    <string name="posts_tool_italic">斜體</string>
+    <string name="posts_tool_strikethrough">刪除線</string>
+    <string name="posts_tool_heading">標題</string>
+    <string name="posts_tool_ordered_list">有序清單</string>
+    <string name="posts_tool_list">清單</string>
+    <string name="posts_tool_link">連結</string>
+    <string name="posts_tool_quote">引用</string>
+    <string name="posts_tool_code">程式碼</string>
+    <string name="posts_tool_code_block">程式碼區塊</string>
+    <string name="posts_tool_divider">分隔線</string>
+    <string name="posts_tool_table">表格</string>
+    <string name="posts_tool_clear">清空正文</string>
+    <string name="common_cancel">取消</string>
+    <string name="common_confirm">確定</string>
+    <string name="common_reset">重設</string>
 </resources>
