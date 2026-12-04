@@ -26894,8 +26894,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 517,
-    "updated_at": "2026-12-04T17:41:11.319314+00:00",
+    "uninstalls": 518,
+    "updated_at": "2026-12-04T18:04:03.0307+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27336,7 +27336,7 @@
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": false,
     "uninstalls": 399,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "updated_at": "2026-12-04T18:01:34.531873+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28882,8 +28882,8 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": false,
-    "uninstalls": 293,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "uninstalls": 294,
+    "updated_at": "2026-12-04T18:01:12.53677+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29128,7 +29128,7 @@
     "pkg": "com.qti.dcf",
     "small_batch": false,
     "uninstalls": 242,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "updated_at": "2026-12-04T18:01:34.531873+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29191,7 +29191,7 @@
     "pkg": "com.qualcomm.atfwd",
     "small_batch": false,
     "uninstalls": 161,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "updated_at": "2026-12-04T18:01:34.531873+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29331,7 +29331,7 @@
     "pkg": "com.qualcomm.qti.qms.service.trustzoneaccess",
     "small_batch": false,
     "uninstalls": 169,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "updated_at": "2026-12-04T18:02:46.94008+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29359,7 +29359,7 @@
     "pkg": "com.qualcomm.qti.server.wigig.tethering.rro",
     "small_batch": false,
     "uninstalls": 205,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "updated_at": "2026-12-04T18:01:34.531873+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29569,7 +29569,7 @@
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
     "uninstalls": 573,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "updated_at": "2026-12-04T18:01:34.531873+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29674,7 +29674,7 @@
     "pkg": "com.xiaomi.digitalkey",
     "small_batch": false,
     "uninstalls": 542,
-    "updated_at": "2026-12-04T17:57:11.881154+00:00",
+    "updated_at": "2026-12-04T18:01:34.531873+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35864,8 +35864,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 348,
-    "updated_at": "2026-12-04T17:41:11.319314+00:00",
+    "uninstalls": 349,
+    "updated_at": "2026-12-04T18:04:03.0307+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36222,7 +36222,7 @@
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": false,
     "uninstalls": 292,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "updated_at": "2026-12-04T18:01:34.531873+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37271,8 +37271,8 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": false,
-    "uninstalls": 208,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "uninstalls": 209,
+    "updated_at": "2026-12-04T18:01:12.53677+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37454,7 +37454,7 @@
     "pkg": "com.qti.dcf",
     "small_batch": false,
     "uninstalls": 187,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "updated_at": "2026-12-04T18:01:34.531873+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37496,7 +37496,7 @@
     "pkg": "com.qualcomm.atfwd",
     "small_batch": false,
     "uninstalls": 118,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "updated_at": "2026-12-04T18:01:34.531873+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37580,7 +37580,7 @@
     "pkg": "com.qualcomm.qti.qms.service.trustzoneaccess",
     "small_batch": false,
     "uninstalls": 144,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "updated_at": "2026-12-04T18:02:46.94008+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37608,7 +37608,7 @@
     "pkg": "com.qualcomm.qti.server.wigig.tethering.rro",
     "small_batch": false,
     "uninstalls": 167,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "updated_at": "2026-12-04T18:01:34.531873+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37783,7 +37783,7 @@
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
     "uninstalls": 378,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "updated_at": "2026-12-04T18:01:34.531873+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37874,7 +37874,7 @@
     "pkg": "com.xiaomi.digitalkey",
     "small_batch": false,
     "uninstalls": 397,
-    "updated_at": "2026-12-04T17:57:11.881154+00:00",
+    "updated_at": "2026-12-04T18:01:34.531873+00:00",
     "verdict": "BREAKS"
    },
    {
