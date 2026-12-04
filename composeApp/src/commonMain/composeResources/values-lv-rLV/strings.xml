@@ -148,4 +148,8 @@
     <string name="tab_posts">Ieraksti</string>
     <string name="tab_messages">Ziņojumi</string>
     <string name="tab_mine">Mans</string>
+    <string name="tab_apps">Lietotnes</string>
+    <string name="tab_rules">Drošība</string>
+    <string name="tab_tweaks">Rīki</string>
+    <string name="tab_recommend">Ieteikumi</string>
 </resources>

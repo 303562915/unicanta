@@ -144,4 +144,8 @@
     <string name="tab_posts">Julkaisut</string>
     <string name="tab_messages">Viestit</string>
     <string name="tab_mine">Oma</string>
+    <string name="tab_apps">Sovellukset</string>
+    <string name="tab_rules">Turvallisuus</string>
+    <string name="tab_tweaks">Työkalut</string>
+    <string name="tab_recommend">Valinnat</string>
 </resources>

@@ -144,4 +144,8 @@
     <string name="tab_posts">পোস্ট</string>
     <string name="tab_messages">বার্তা</string>
     <string name="tab_mine">আমার</string>
+    <string name="tab_apps">অ্যাপ</string>
+    <string name="tab_rules">নিরাপত্তা</string>
+    <string name="tab_tweaks">টুলস</string>
+    <string name="tab_recommend">বাছাই</string>
 </resources>

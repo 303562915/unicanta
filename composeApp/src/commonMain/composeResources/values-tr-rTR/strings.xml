@@ -144,4 +144,8 @@
     <string name="tab_posts">Gönderiler</string>
     <string name="tab_messages">Mesajlar</string>
     <string name="tab_mine">Benim</string>
+    <string name="tab_apps">Uygulamalar</string>
+    <string name="tab_rules">Güvenlik</string>
+    <string name="tab_tweaks">Araçlar</string>
+    <string name="tab_recommend">Öneriler</string>
 </resources>

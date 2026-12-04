@@ -148,4 +148,8 @@
     <string name="tab_posts">פוסטים</string>
     <string name="tab_messages">הודעות</string>
     <string name="tab_mine">שלי</string>
+    <string name="tab_apps">אפליקציות</string>
+    <string name="tab_rules">אבטחה</string>
+    <string name="tab_tweaks">כלים</string>
+    <string name="tab_recommend">מומלצים</string>
 </resources>

@@ -152,4 +152,8 @@
     <string name="tab_posts">Posty</string>
     <string name="tab_messages">Wiadomości</string>
     <string name="tab_mine">Moje</string>
+    <string name="tab_apps">Aplikacje</string>
+    <string name="tab_rules">Bezpieczeństwo</string>
+    <string name="tab_tweaks">Narzędzia</string>
+    <string name="tab_recommend">Polecane</string>
 </resources>

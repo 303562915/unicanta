@@ -144,4 +144,8 @@
     <string name="tab_posts">Αναρτήσεις</string>
     <string name="tab_messages">Μηνύματα</string>
     <string name="tab_mine">Δικά μου</string>
+    <string name="tab_apps">Εφαρμογές</string>
+    <string name="tab_rules">Ασφάλεια</string>
+    <string name="tab_tweaks">Εργαλεία</string>
+    <string name="tab_recommend">Επιλογές</string>
 </resources>

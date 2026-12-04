@@ -160,4 +160,8 @@
     <string name="tab_posts">المنشورات</string>
     <string name="tab_messages">الرسائل</string>
     <string name="tab_mine">حسابي</string>
+    <string name="tab_apps">التطبيقات</string>
+    <string name="tab_rules">الأمان</string>
+    <string name="tab_tweaks">الأدوات</string>
+    <string name="tab_recommend">مختارات</string>
 </resources>

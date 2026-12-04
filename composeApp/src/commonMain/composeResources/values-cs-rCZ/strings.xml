@@ -152,4 +152,8 @@
     <string name="tab_posts">Příspěvky</string>
     <string name="tab_messages">Zprávy</string>
     <string name="tab_mine">Moje</string>
+    <string name="tab_apps">Aplikace</string>
+    <string name="tab_rules">Zabezpečení</string>
+    <string name="tab_tweaks">Nástroje</string>
+    <string name="tab_recommend">Doporučené</string>
 </resources>

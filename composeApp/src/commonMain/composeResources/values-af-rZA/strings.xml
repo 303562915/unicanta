@@ -144,4 +144,8 @@
     <string name="tab_posts">Plassings</string>
     <string name="tab_messages">Boodskappe</string>
     <string name="tab_mine">Myne</string>
+    <string name="tab_apps">Toepassings</string>
+    <string name="tab_rules">Veiligheid</string>
+    <string name="tab_tweaks">Gereedskap</string>
+    <string name="tab_recommend">Keuses</string>
 </resources>

@@ -144,4 +144,8 @@
     <string name="tab_posts">Publicações</string>
     <string name="tab_messages">Mensagens</string>
     <string name="tab_mine">Meu</string>
+    <string name="tab_apps">Apps</string>
+    <string name="tab_rules">Segurança</string>
+    <string name="tab_tweaks">Ferramentas</string>
+    <string name="tab_recommend">Recomendados</string>
 </resources>

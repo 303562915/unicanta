@@ -144,4 +144,8 @@
     <string name="tab_posts">Boostada</string>
     <string name="tab_messages">Farriimaha</string>
     <string name="tab_mine">Kayga</string>
+    <string name="tab_apps">Barnaamijyada</string>
+    <string name="tab_rules">Ammaan</string>
+    <string name="tab_tweaks">Qalabka</string>
+    <string name="tab_recommend">Doorashooyin</string>
 </resources>

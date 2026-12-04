@@ -152,4 +152,8 @@
     <string name="tab_posts">Дописи</string>
     <string name="tab_messages">Повідомлення</string>
     <string name="tab_mine">Моє</string>
+    <string name="tab_apps">Застосунки</string>
+    <string name="tab_rules">Безпека</string>
+    <string name="tab_tweaks">Інструменти</string>
+    <string name="tab_recommend">Рекомендації</string>
 </resources>

@@ -148,4 +148,8 @@
     <string name="tab_posts">Postări</string>
     <string name="tab_messages">Mesaje</string>
     <string name="tab_mine">Ale mele</string>
+    <string name="tab_apps">Aplicații</string>
+    <string name="tab_rules">Siguranță</string>
+    <string name="tab_tweaks">Instrumente</string>
+    <string name="tab_recommend">Recomandate</string>
 </resources>

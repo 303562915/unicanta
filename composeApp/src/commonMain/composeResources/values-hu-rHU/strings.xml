@@ -144,4 +144,8 @@
     <string name="tab_posts">Bejegyzések</string>
     <string name="tab_messages">Üzenetek</string>
     <string name="tab_mine">Saját</string>
+    <string name="tab_apps">Alkalmazások</string>
+    <string name="tab_rules">Biztonság</string>
+    <string name="tab_tweaks">Eszközök</string>
+    <string name="tab_recommend">Ajánlott</string>
 </resources>

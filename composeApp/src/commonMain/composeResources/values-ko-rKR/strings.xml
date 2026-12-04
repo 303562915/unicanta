@@ -140,4 +140,8 @@
     <string name="tab_posts">게시물</string>
     <string name="tab_messages">메시지</string>
     <string name="tab_mine">내 정보</string>
+    <string name="tab_apps">앱</string>
+    <string name="tab_rules">안전</string>
+    <string name="tab_tweaks">도구</string>
+    <string name="tab_recommend">추천</string>
 </resources>

@@ -148,4 +148,8 @@
     <string name="tab_posts">Објаве</string>
     <string name="tab_messages">Поруке</string>
     <string name="tab_mine">Моје</string>
+    <string name="tab_apps">Апликације</string>
+    <string name="tab_rules">Безбедност</string>
+    <string name="tab_tweaks">Алати</string>
+    <string name="tab_recommend">Препоруке</string>
 </resources>

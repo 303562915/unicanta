@@ -152,4 +152,8 @@
     <string name="tab_posts">Objave</string>
     <string name="tab_messages">Sporočila</string>
     <string name="tab_mine">Moje</string>
+    <string name="tab_apps">Aplikacije</string>
+    <string name="tab_rules">Varnost</string>
+    <string name="tab_tweaks">Orodja</string>
+    <string name="tab_recommend">Priporočeno</string>
 </resources>

@@ -144,4 +144,8 @@
     <string name="tab_posts">पोस्ट</string>
     <string name="tab_messages">सन्देश</string>
     <string name="tab_mine">मेरो</string>
+    <string name="tab_apps">एप</string>
+    <string name="tab_rules">सुरक्षा</string>
+    <string name="tab_tweaks">उपकरण</string>
+    <string name="tab_recommend">सिफारिस</string>
 </resources>

@@ -144,4 +144,8 @@
     <string name="tab_posts">Posten</string>
     <string name="tab_messages">Berichten</string>
     <string name="tab_mine">Mijn</string>
+    <string name="tab_apps">Apps</string>
+    <string name="tab_rules">Veiligheid</string>
+    <string name="tab_tweaks">Hulpmiddelen</string>
+    <string name="tab_recommend">Aanbevolen</string>
 </resources>

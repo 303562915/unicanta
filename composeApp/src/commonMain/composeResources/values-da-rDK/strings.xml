@@ -144,4 +144,8 @@
     <string name="tab_posts">Opslag</string>
     <string name="tab_messages">Beskeder</string>
     <string name="tab_mine">Mig</string>
+    <string name="tab_apps">Apps</string>
+    <string name="tab_rules">Sikkerhed</string>
+    <string name="tab_tweaks">Værktøjer</string>
+    <string name="tab_recommend">Udvalgte</string>
 </resources>

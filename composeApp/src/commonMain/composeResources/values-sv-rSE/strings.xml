@@ -144,4 +144,8 @@
     <string name="tab_posts">Inlägg</string>
     <string name="tab_messages">Meddelanden</string>
     <string name="tab_mine">Mitt</string>
+    <string name="tab_apps">Appar</string>
+    <string name="tab_rules">Säkerhet</string>
+    <string name="tab_tweaks">Verktyg</string>
+    <string name="tab_recommend">Utvalda</string>
 </resources>

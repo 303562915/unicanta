@@ -144,4 +144,8 @@
     <string name="tab_posts">Постууд</string>
     <string name="tab_messages">Мессежүүд</string>
     <string name="tab_mine">Миний</string>
+    <string name="tab_apps">Апп</string>
+    <string name="tab_rules">Аюулгүй байдал</string>
+    <string name="tab_tweaks">Хэрэгсэл</string>
+    <string name="tab_recommend">Санал болгосон</string>
 </resources>

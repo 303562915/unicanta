@@ -99,4 +99,8 @@
     <string name="tab_posts">پست‌ها</string>
     <string name="tab_messages">پیام‌ها</string>
     <string name="tab_mine">من</string>
+    <string name="tab_apps">برنامه‌ها</string>
+    <string name="tab_rules">ایمنی</string>
+    <string name="tab_tweaks">ابزارها</string>
+    <string name="tab_recommend">پیشنهادی</string>
 </resources>
