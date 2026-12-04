@@ -50,16 +50,66 @@ import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.cdk_check_network
+import io.github.samolego.canta.generated.resources.cdk_code_copied
+import io.github.samolego.canta.generated.resources.cdk_codes_empty
+import io.github.samolego.canta.generated.resources.cdk_composer_body
+import io.github.samolego.canta.generated.resources.cdk_copy_code
+import io.github.samolego.canta.generated.resources.cdk_empty_shelf
+import io.github.samolego.canta.generated.resources.cdk_err_shelf
+import io.github.samolego.canta.generated.resources.cdk_field_codes
+import io.github.samolego.canta.generated.resources.cdk_field_note
+import io.github.samolego.canta.generated.resources.cdk_field_note_hint
+import io.github.samolego.canta.generated.resources.cdk_field_price
+import io.github.samolego.canta.generated.resources.cdk_field_stock
+import io.github.samolego.canta.generated.resources.cdk_field_title
+import io.github.samolego.canta.generated.resources.cdk_field_title_hint
+import io.github.samolego.canta.generated.resources.cdk_kind_account
+import io.github.samolego.canta.generated.resources.cdk_kind_invite
+import io.github.samolego.canta.generated.resources.cdk_kind_other
+import io.github.samolego.canta.generated.resources.cdk_kind_sub
+import io.github.samolego.canta.generated.resources.cdk_list
+import io.github.samolego.canta.generated.resources.cdk_listed_n
+import io.github.samolego.canta.generated.resources.cdk_loading
+import io.github.samolego.canta.generated.resources.cdk_mine_empty
+import io.github.samolego.canta.generated.resources.cdk_no_content
+import io.github.samolego.canta.generated.resources.cdk_offer_price
+import io.github.samolego.canta.generated.resources.cdk_offer_sold
+import io.github.samolego.canta.generated.resources.cdk_offer_stock
+import io.github.samolego.canta.generated.resources.cdk_offline_note
+import io.github.samolego.canta.generated.resources.cdk_offline_redeem
+import io.github.samolego.canta.generated.resources.cdk_order_fallback
+import io.github.samolego.canta.generated.resources.cdk_points
+import io.github.samolego.canta.generated.resources.cdk_points_note
+import io.github.samolego.canta.generated.resources.cdk_publish_failed
+import io.github.samolego.canta.generated.resources.cdk_publish_hint
+import io.github.samolego.canta.generated.resources.cdk_publish_offline
+import io.github.samolego.canta.generated.resources.cdk_publish_title
+import io.github.samolego.canta.generated.resources.cdk_redeem
+import io.github.samolego.canta.generated.resources.cdk_redeem_failed
+import io.github.samolego.canta.generated.resources.cdk_redeem_failed_short
+import io.github.samolego.canta.generated.resources.cdk_redeem_success
+import io.github.samolego.canta.generated.resources.cdk_section_mine_codes
+import io.github.samolego.canta.generated.resources.cdk_section_mine_offers
+import io.github.samolego.canta.generated.resources.cdk_section_offers
+import io.github.samolego.canta.generated.resources.cdk_sold_out
+import io.github.samolego.canta.generated.resources.cdk_success_body
+import io.github.samolego.canta.generated.resources.cdk_success_note
+import io.github.samolego.canta.generated.resources.cdk_uploading
+import io.github.samolego.canta.generated.resources.cdk_yours
+import io.github.samolego.canta.generated.resources.chat_got_it
+import org.jetbrains.compose.resources.stringResource
 
 /** 这一块自己左右留 16dp：父级的 LazyColumn 不管别人的边距，子项各自留才对齐。 */
 private val CdkInset = 16.dp
 
 /** 商品类型：值 → 页面上的名字，顺序就是选择器的顺序（与后端 `point_offer_publish_codes` 的归一化一致）。 */
 private val CdkKinds = listOf(
-    "airport" to "订阅",
-    "invite" to "邀请码",
-    "account" to "账号",
-    "other" to "其它",
+    "airport" to stringResource(Res.string.cdk_kind_sub),
+    "invite" to stringResource(Res.string.cdk_kind_invite),
+    "account" to stringResource(Res.string.cdk_kind_account),
+    "other" to stringResource(Res.string.cdk_kind_other),
 )
 
 /** 粘贴框最多收多少字符：200 条 × 600 字符的正文，多出来的直接截掉，免得一个手滑粘进一整本书。 */
@@ -128,6 +178,17 @@ internal fun CdkCenterSection(
     pane: CdkPane = CdkPane.ALL,
 ) {
     val scope = rememberCoroutineScope()
+    // 下面这些提示在回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
+    val txtErrShelf = stringResource(Res.string.cdk_err_shelf)
+    val txtOfflineRedeem = stringResource(Res.string.cdk_offline_redeem)
+    val txtRedeemFailed = stringResource(Res.string.cdk_redeem_failed)
+    val txtCheckNetwork = stringResource(Res.string.cdk_check_network)
+    val txtRedeemFailedShort = stringResource(Res.string.cdk_redeem_failed_short)
+    val txtCodeCopied = stringResource(Res.string.cdk_code_copied)
+    val txtPublishOffline = stringResource(Res.string.cdk_publish_offline)
+    val txtPublishFailed = stringResource(Res.string.cdk_publish_failed)
+    val txtListedN = stringResource(Res.string.cdk_listed_n)
+
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
 
     var balance by remember(store) { mutableStateOf<Long?>(null) }
@@ -158,7 +219,7 @@ internal fun CdkCenterSection(
             offers = shelf
             error = null
         } else {
-            error = s.lastError ?: "货架没拉到，检查一下网络或代理。"
+            error = s.lastError ?: txtErrShelf
         }
         // 码只增不减（后端不会把取走的码收回去），所以这一趟没拉到东西时不要把已经画出来的擦掉。
         val mine = s.myCodes()
@@ -169,7 +230,7 @@ internal fun CdkCenterSection(
     val redeem: (CdkOffer) -> Unit = redeem@{ offer ->
         val s = store
         if (s == null) {
-            platform.showMessage("社区后端没连上，兑换没发出去。")
+            platform.showMessage(txtOfflineRedeem)
             return@redeem
         }
         if (busyKey != null) return@redeem
@@ -178,8 +239,8 @@ internal fun CdkCenterSection(
             val result = s.redeem(offer.id)
             busyKey = null
             when {
-                result == null -> platform.showMessage("没换成：${s.lastError ?: "检查一下网络再试"}")
-                !result.ok -> platform.showMessage(result.error.ifBlank { "没换成" })
+                result == null -> platform.showMessage(txtRedeemFailed.replace("%1$s", s.lastError ?: txtCheckNetwork))
+                !result.ok -> platform.showMessage(result.error.ifBlank { txtRedeemFailedShort })
                 else -> {
                     redeemed = result
                     reloadKey++
@@ -204,8 +265,8 @@ internal fun CdkCenterSection(
 
         if (pane == CdkPane.ALL || pane == CdkPane.MINE) {
             CdkEntryRow(
-                title = "贴一批码上架",
-                hint = "一行一个码或订阅链接；别人用积分换，换走一个就少一个。",
+                title = stringResource(Res.string.cdk_publish_title),
+                hint = stringResource(Res.string.cdk_publish_hint),
                 onClick = {
                     publishError = null
                     composer = true
@@ -224,12 +285,12 @@ internal fun CdkCenterSection(
 
         if (pane == CdkPane.ALL || pane == CdkPane.SHOP) {
             val emptyNote = if (store == null) {
-                "社区后端没连上，这一块只看得到说明。"
+                txtOfflineNote
             } else {
-                error ?: "还没有人挂码。你手里有闲着的订阅或邀请码，贴一批上来换点积分。"
+                error ?: stringResource(Res.string.cdk_empty_shelf)
             }
 
-            CdkSectionHeader(label = "可兑换的码", count = shelfOffers.size)
+            CdkSectionHeader(label = stringResource(Res.string.cdk_section_offers), count = shelfOffers.size)
 
             when {
                 loading && shelfOffers.isEmpty() -> CdkLoadingRow()
@@ -250,17 +311,17 @@ internal fun CdkCenterSection(
 
         // 换到手的码是买家侧的东西：老布局归兑换侧，商城页单独给「我的兑换」那一栏。
         if (pane == CdkPane.ALL || pane == CdkPane.REDEEMED) {
-            CdkSectionHeader(label = "我的码", count = codes.size)
+            CdkSectionHeader(label = stringResource(Res.string.cdk_section_mine_codes), count = codes.size)
 
             if (codes.isEmpty()) {
-                CdkNote(text = "还没换到过码。换到一个，它就会留在这里，随时能复制。")
+                CdkNote(text = stringResource(Res.string.cdk_codes_empty))
             } else {
                 codes.forEach { code ->
                     CdkCodeRow(
                         code = code,
                         onCopy = {
                             platform.copyToClipboard(code.code)
-                            platform.showMessage("码已复制")
+                            platform.showMessage(txtCodeCopied)
                         },
                     )
                 }
@@ -269,14 +330,14 @@ internal fun CdkCenterSection(
 
         // 发布侧的「我挂的码」：卖家视角，同一张 CdkOfferCard 会画出「你的」和「剩 N 个 · 已兑 M」。
         if (pane == CdkPane.MINE) {
-            CdkSectionHeader(label = "我挂的码", count = mineOffers.size)
+            CdkSectionHeader(label = stringResource(Res.string.cdk_section_mine_offers), count = mineOffers.size)
 
             when {
                 mineOffers.isEmpty() && loading -> CdkLoadingRow()
 
                 // 发布侧不接 error：这里没有"货架没拉到"这回事，免得同一句话在两个 tab 各出现一遍。
                 mineOffers.isEmpty() -> CdkNote(
-                    text = "还没挂过码。手里闲着的订阅链接或邀请码，贴一批上来换积分。",
+                    text = stringResource(Res.string.cdk_mine_empty),
                 )
 
                 else -> mineOffers.forEach { offer ->
@@ -308,7 +369,7 @@ internal fun CdkCenterSection(
                     return@submit
                 }
                 if (s == null) {
-                    publishError = "社区后端没连上，提交没发出去。"
+                    publishError = txtPublishOffline
                     return@submit
                 }
                 if (busyKey != null) return@submit
@@ -325,11 +386,11 @@ internal fun CdkCenterSection(
                     )
                     busyKey = null
                     if (result == null) {
-                        publishError = s.lastError ?: "没发出去：检查一下网络再试"
+                        publishError = s.lastError ?: txtPublishFailed
                     } else {
                         composer = false
-                        publishNote = "已上架 ${result.codes} 个码"
-                        platform.showMessage("已上架 ${result.codes} 个码")
+                        publishNote = txtListedN.replace("%1$d", result.codes.toString())
+                        platform.showMessage(txtListedN.replace("%1$d", result.codes.toString()))
                         reloadKey++
                     }
                 }
@@ -344,7 +405,7 @@ internal fun CdkCenterSection(
             onDismiss = { redeemed = null },
             onCopy = {
                 platform.copyToClipboard(result.code)
-                platform.showMessage("码已复制")
+                platform.showMessage(txtCodeCopied)
             },
         )
     }
@@ -372,14 +433,14 @@ private fun CdkBalanceBar(balance: Long, loading: Boolean) {
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = "积分",
+                    text = stringResource(Res.string.cdk_points),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
             Text(
-                text = "签到 +10 / 兑换扣买家的分、全额进卖家账",
+                text = stringResource(Res.string.cdk_points_note),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 2,
@@ -477,7 +538,7 @@ private fun CdkLoadingRow() {
         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = "正在拉货架…",
+            text = stringResource(Res.string.cdk_loading),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -527,9 +588,9 @@ private fun CdkOfferCard(
                 }
                 Text(
                     text = buildString {
-                        append("${offer.price} 积分")
-                        append(" · 剩 ${offer.stock} 个")
-                        if (offer.sold > 0) append(" · 已兑 ${offer.sold}")
+                        append(stringResource(Res.string.cdk_offer_price, offer.price))
+                        append(stringResource(Res.string.cdk_offer_stock, offer.stock))
+                        if (offer.sold > 0) append(stringResource(Res.string.cdk_offer_sold, offer.sold))
                         if (offer.seller.isNotBlank()) append(" · ${offer.seller}")
                     },
                     style = MaterialTheme.typography.labelSmall,
@@ -550,19 +611,19 @@ private fun CdkOfferCard(
             Spacer(modifier = Modifier.width(8.dp))
             when {
                 offer.mine -> Text(
-                    text = "你的",
+                    text = stringResource(Res.string.cdk_yours),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                 )
 
                 !offer.available -> Text(
-                    text = "发完了",
+                    text = stringResource(Res.string.cdk_sold_out),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                 )
 
                 else -> Button(onClick = onRedeem, enabled = canAct && !busy) {
-                    Text(if (busy) "…" else "兑换")
+                    Text(stringResource(if (busy) Res.string.cdk_loading else Res.string.cdk_redeem))
                 }
             }
         }
@@ -583,7 +644,7 @@ private fun CdkCodeRow(code: CdkCode, onCopy: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = code.title.ifBlank { "兑换记录 #${code.id}" },
+                text = code.title.ifBlank { stringResource(Res.string.cdk_order_fallback, code.id) },
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -638,11 +699,11 @@ private fun CdkPublishDialog(
 
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = "贴一批码上架",
+        title = stringResource(Res.string.cdk_publish_title),
         widthFraction = WIDE_DIALOG_WIDTH,
         scrollable = true,
         buttons = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             Button(
                 enabled = canSend,
                 onClick = {
@@ -654,7 +715,7 @@ private fun CdkPublishDialog(
                         CdkKinds[kindIndex].first,
                     )
                 },
-            ) { Text(if (submitting) "正在上架…" else "上架") }
+            ) { Text(stringResource(if (submitting) Res.string.cdk_uploading else Res.string.cdk_list)) }
         },
     ) {
         if (!setupGate.ready) {
@@ -666,8 +727,7 @@ private fun CdkPublishDialog(
             Spacer(modifier = Modifier.height(6.dp))
         }
         Text(
-            text = "一行一个码。上架不花积分；别人兑换时，买家扣分、你得分，全额到账，" +
-                "他拿到的是池子里一个没人用过的码。",
+            text = stringResource(Res.string.cdk_composer_body),
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant,
         )
@@ -685,8 +745,8 @@ private fun CdkPublishDialog(
             onValueChange = { title = it.take(80) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("标题") },
-            placeholder = { Text("机场 A 一个月订阅 ×10") },
+            label = { Text(stringResource(Res.string.cdk_field_title)) },
+            placeholder = { Text(stringResource(Res.string.cdk_field_title_hint)) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         )
         Spacer(modifier = Modifier.height(4.dp))
@@ -696,13 +756,13 @@ private fun CdkPublishDialog(
                 onValueChange = { price = it.filter { ch -> ch.isDigit() }.take(4) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                label = { Text("每个多少积分") },
+                label = { Text(stringResource(Res.string.cdk_field_price)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             )
             Spacer(modifier = Modifier.width(8.dp))
             // 份数不由人填：份数就是码的条数，填一个和粘贴内容对不上的数字只会让人以为挂错了。
             Text(
-                text = "份数 =\n码的条数",
+                text = stringResource(Res.string.cdk_field_stock),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
             )
@@ -713,8 +773,8 @@ private fun CdkPublishDialog(
             onValueChange = { detail = it.take(400) },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
-            label = { Text("说明（可留空）") },
-            placeholder = { Text("什么线路、有效期多久、怎么用") },
+            label = { Text(stringResource(Res.string.cdk_field_note)) },
+            placeholder = { Text(stringResource(Res.string.cdk_field_note_hint)) },
             textStyle = MaterialTheme.typography.bodySmall,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         )
@@ -725,7 +785,7 @@ private fun CdkPublishDialog(
             modifier = Modifier.fillMaxWidth(),
             minLines = 6,
             maxLines = 12,
-            label = { Text("码（一行一个）") },
+            label = { Text(stringResource(Res.string.cdk_field_codes)) },
             placeholder = {
                 Text("https://…/api/v1/client/subscribe?token=…\nABCD-1234-EFGH\n…")
             },
@@ -749,18 +809,18 @@ private fun CdkRedeemDialog(
     val scheme = MaterialTheme.colorScheme
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = "兑换成功",
+        title = stringResource(Res.string.cdk_redeem_success),
         widthFraction = WIDE_DIALOG_WIDTH,
         scrollable = true,
         buttons = {
-            TextButton(onClick = onDismiss) { Text("知道了") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.chat_got_it)) }
             if (result.code.isNotBlank()) {
-                Button(onClick = onCopy) { Text("复制码") }
+                Button(onClick = onCopy) { Text(stringResource(Res.string.cdk_copy_code)) }
             }
         },
     ) {
         Text(
-            text = "${result.title} · ${result.price} 积分 · 余额 ${result.balance}",
+            text = stringResource(Res.string.cdk_success_body, result.title, result.price, result.balance),
             style = MaterialTheme.typography.labelMedium,
             color = scheme.onSurfaceVariant,
         )
@@ -777,13 +837,13 @@ private fun CdkRedeemDialog(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "这个码只发给了你，卖家和你各有一份记录；它不会再发给第二个人。",
+                text = stringResource(Res.string.cdk_success_note),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
             )
         } else {
             Text(
-                text = "卖家没写交付内容，去社区里找他吧。",
+                text = stringResource(Res.string.cdk_no_content),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
             )
