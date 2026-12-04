@@ -2,7 +2,6 @@ package io.github.samolego.canta.ui.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.asState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -59,6 +58,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -368,8 +368,8 @@ fun FloatingPillBar(
     val glow = remember { Animatable(0f) }
     val glowSpread = remember { Animatable(0f) }
     var glowAt by remember { mutableStateOf(Offset.Unspecified) }
-    val glowValue by glow.asState()
-    val glowSpreadValue by glowSpread.asState()
+    val glowValue = glow.value
+    val glowSpreadValue = glowSpread.value
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val currentItems by rememberUpdatedState(items)
@@ -765,9 +765,9 @@ private fun DockContents(
     val horizontalInset = with(density) { layout.inset.toDp() }
     // 抬起值（按下/长按那一档）。FlClash 用它串起三件事：platter 淡出、`_GlassLens` 出现、
     // 镜头里的内容放大 `_lensMagnify`。这里同样一处读、几处共用。
-    val liftValue by lift.asState()
-    val lensPosition by lens.asState()
-    val jellyValue by jelly.asState()
+    val liftValue = lift.value
+    val lensPosition = lens.value
+    val jellyValue = jelly.value
     val liftFade = 1f - liftValue.coerceIn(0f, 1f)
     // 静止时就是那块淡色 platter；抬起来之后它淡掉，交给下面那一片玻璃。
     val lensFill = lensGlass.copy(alpha = lensGlass.alpha * liftFade)
@@ -954,7 +954,11 @@ private fun DockContents(
         if (lensed) {
             Box(
                 modifier = Modifier.fillMaxSize().drawWithContent {
-                    clipPath(lensPath, ClipOp.Difference) { drawContent() }
+                    // `clipPath` 的 block receiver 是 DrawScope，而 `drawContent()` 只在
+                    // ContentDrawScope 上：先把"画内容"这一步记下来再交给裁剪。
+                    val content = this
+                    val lensDraw: DrawScope.() -> Unit = { content.drawContent() }
+                    clipPath(lensPath, ClipOp.Difference) { lensDraw() }
                 },
             ) {
                 entries(0f)
@@ -966,7 +970,9 @@ private fun DockContents(
                     .clearAndSetSemantics {}
                     .drawWithContent {
                         // 镜头里那一份：放大之后由这条轮廓裁住，边缘正好压在玻璃上。
-                        clipPath(lensPath) { drawContent() }
+                        val content = this
+                        val lensDraw: DrawScope.() -> Unit = { content.drawContent() }
+                        clipPath(lensPath) { lensDraw() }
                     },
             ) {
                 entries(liftValue)
