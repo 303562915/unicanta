@@ -890,4 +890,27 @@
     <string name="mine_setup_none">No name or avatar yet</string>
     <string name="mine_setup_no_name">No name yet</string>
     <string name="mine_setup_no_avatar">No avatar yet</string>
+    <string name="page_messages">Messages</string>
+    <string name="msg_interactions">Interactions</string>
+    <string name="msg_folded_groups">Folded group chats</string>
+    <string name="msg_no_messages">No messages yet</string>
+    <string name="msg_search_no_result">No results for “%1$s”</string>
+    <string name="msg_search_count">Messages · %1$d</string>
+    <string name="msg_searching_messages">Searching messages…</string>
+    <string name="msg_contacts_expand">Show recent contacts</string>
+    <string name="msg_contacts_collapse">Hide recent contacts</string>
+    <string name="common_more">More</string>
+    <string name="msg_mark_all_read">Mark all as read</string>
+    <string name="common_search">Search</string>
+    <string name="msg_new_group_unavailable">New group chat (not available yet)</string>
+    <string name="msg_close_search">Close search</string>
+    <string name="msg_refreshing">Refreshing…</string>
+    <string name="msg_release_to_refresh">Release to refresh</string>
+    <string name="msg_pull_to_refresh">Pull to refresh</string>
+    <string name="msg_search_hint">Search contacts or group chats</string>
+    <string name="msg_all_groups">All %1$d groups ›</string>
+    <string name="msg_all_folded_groups">All folded group chats</string>
+    <string name="msg_notifications_blocked">Can’t receive friend message alerts right now</string>
+    <string name="msg_open_notifications">Open alerts ›</string>
+    <string name="msg_no_friends">No friends yet</string>
 </resources>

@@ -819,4 +819,27 @@
     <string name="mine_setup_none">還沒取名字、沒換頭像</string>
     <string name="mine_setup_no_name">還沒取名字</string>
     <string name="mine_setup_no_avatar">還沒換頭像</string>
+    <string name="page_messages">訊息</string>
+    <string name="msg_interactions">互動訊息</string>
+    <string name="msg_folded_groups">摺疊的群組</string>
+    <string name="msg_no_messages">還沒有訊息</string>
+    <string name="msg_search_no_result">找不到「%1$s」</string>
+    <string name="msg_search_count">訊息 · %1$d 則</string>
+    <string name="msg_searching_messages">正在搜尋訊息…</string>
+    <string name="msg_contacts_expand">展開最近聯絡人</string>
+    <string name="msg_contacts_collapse">收起最近聯絡人</string>
+    <string name="common_more">更多</string>
+    <string name="msg_mark_all_read">全部標為已讀</string>
+    <string name="common_search">搜尋</string>
+    <string name="msg_new_group_unavailable">新增群組（尚未開放）</string>
+    <string name="msg_close_search">收起搜尋</string>
+    <string name="msg_refreshing">正在重新整理…</string>
+    <string name="msg_release_to_refresh">放開即可重新整理</string>
+    <string name="msg_pull_to_refresh">下拉重新整理</string>
+    <string name="msg_search_hint">搜尋聯絡人或群組</string>
+    <string name="msg_all_groups">全部 %1$d 個群組 ›</string>
+    <string name="msg_all_folded_groups">全部摺疊的群組</string>
+    <string name="msg_notifications_blocked">目前無法接收朋友訊息提醒</string>
+    <string name="msg_open_notifications">開啟提醒 ›</string>
+    <string name="msg_no_friends">還沒有好友</string>
 </resources>

@@ -825,4 +825,27 @@
     <string name="mine_setup_none">还没起名字、没换头像</string>
     <string name="mine_setup_no_name">还没起名字</string>
     <string name="mine_setup_no_avatar">还没换头像</string>
+    <string name="page_messages">消息</string>
+    <string name="msg_interactions">互动消息</string>
+    <string name="msg_folded_groups">折叠的群聊</string>
+    <string name="msg_no_messages">还没有消息</string>
+    <string name="msg_search_no_result">没有找到「%1$s」</string>
+    <string name="msg_search_count">消息 · %1$d 条</string>
+    <string name="msg_searching_messages">正在搜索消息…</string>
+    <string name="msg_contacts_expand">展开最近联系人</string>
+    <string name="msg_contacts_collapse">收起最近联系人</string>
+    <string name="common_more">更多</string>
+    <string name="msg_mark_all_read">全部标为已读</string>
+    <string name="common_search">搜索</string>
+    <string name="msg_new_group_unavailable">新建群聊（暂未开放）</string>
+    <string name="msg_close_search">收起搜索</string>
+    <string name="msg_refreshing">正在刷新…</string>
+    <string name="msg_release_to_refresh">松手刷新</string>
+    <string name="msg_pull_to_refresh">下拉刷新</string>
+    <string name="msg_search_hint">搜索联系人或群聊</string>
+    <string name="msg_all_groups">全部 %1$d 个群 ›</string>
+    <string name="msg_all_folded_groups">全部折叠的群聊</string>
+    <string name="msg_notifications_blocked">当前无法接收朋友的消息提醒</string>
+    <string name="msg_open_notifications">打开提醒 ›</string>
+    <string name="msg_no_friends">还没有好友</string>
 </resources>

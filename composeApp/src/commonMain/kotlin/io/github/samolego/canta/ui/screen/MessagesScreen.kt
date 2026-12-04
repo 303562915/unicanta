@@ -109,6 +109,30 @@ import io.github.samolego.canta.ui.fl.FlTopBarHeight
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.util.currentTimeMillis
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.page_messages
+import io.github.samolego.canta.generated.resources.msg_interactions
+import io.github.samolego.canta.generated.resources.msg_folded_groups
+import io.github.samolego.canta.generated.resources.msg_no_messages
+import io.github.samolego.canta.generated.resources.msg_search_no_result
+import io.github.samolego.canta.generated.resources.msg_search_count
+import io.github.samolego.canta.generated.resources.msg_searching_messages
+import io.github.samolego.canta.generated.resources.msg_contacts_expand
+import io.github.samolego.canta.generated.resources.msg_contacts_collapse
+import io.github.samolego.canta.generated.resources.common_more
+import io.github.samolego.canta.generated.resources.msg_mark_all_read
+import io.github.samolego.canta.generated.resources.common_search
+import io.github.samolego.canta.generated.resources.msg_new_group_unavailable
+import io.github.samolego.canta.generated.resources.msg_close_search
+import io.github.samolego.canta.generated.resources.msg_refreshing
+import io.github.samolego.canta.generated.resources.msg_release_to_refresh
+import io.github.samolego.canta.generated.resources.msg_pull_to_refresh
+import io.github.samolego.canta.generated.resources.msg_search_hint
+import io.github.samolego.canta.generated.resources.msg_all_groups
+import io.github.samolego.canta.generated.resources.msg_all_folded_groups
+import io.github.samolego.canta.generated.resources.msg_notifications_blocked
+import io.github.samolego.canta.generated.resources.msg_open_notifications
+import io.github.samolego.canta.generated.resources.msg_no_friends
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -120,6 +144,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 页面在前台时多久问一次后端：没有推送，靠这一行让列表跟上别人的动作。
@@ -1100,7 +1125,7 @@ fun MessagesScreen(
                                 MessageEntryRow(
                                     glyph = FlGlyphs.send,
                                     circle = UnreadRed,
-                                    title = "互动消息",
+                                    title = stringResource(Res.string.msg_interactions),
                                     subtitle = inboxPreview.ifBlank { inboxLine(summary) },
                                     unread = inboxUnread,
                                     // 有未读时这一行**不消失**：删了它，等于把"有人回复我"这件事藏起来。
@@ -1172,8 +1197,8 @@ fun MessagesScreen(
                             MessageEntryRow(
                                 glyph = FlGlyphs.appsList,
                                 circle = GroupGreen,
-                                title = "折叠的群聊",
-                                subtitle = latestGroup?.let { messagePreview(it.lastBody).ifBlank { "还没有消息" } } ?: "",
+                                title = stringResource(Res.string.msg_folded_groups),
+                                subtitle = latestGroup?.let { messagePreview(it.lastBody).ifBlank { stringResource(Res.string.msg_no_messages) } } ?: "",
                                 unread = groupUnread,
                                 onClick = {
                                     val group = latestGroup
@@ -1196,7 +1221,7 @@ fun MessagesScreen(
                     searching && hits.isEmpty() && messageHits.isEmpty() && !searchingMessages ->
                         item(key = "search-empty") {
                             Text(
-                                text = "没有找到「${keyword}」",
+                                text = stringResource(Res.string.msg_search_no_result, keyword),
                                 style = FlText.footnote,
                                 color = scheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
@@ -1223,7 +1248,7 @@ fun MessagesScreen(
                         if (messageHits.isNotEmpty()) {
                             item(key = "hit-messages-head") {
                                 SearchSectionLabel(
-                                    text = "消息 · ${messageHits.size} 条",
+                                    text = stringResource(Res.string.msg_search_count, messageHits.size),
                                     modifier = Modifier.padding(top = 10.dp),
                                 )
                             }
@@ -1238,7 +1263,7 @@ fun MessagesScreen(
                         } else if (searchingMessages) {
                             item(key = "hit-messages-loading") {
                                 Text(
-                                    text = "正在搜索消息…",
+                                    text = stringResource(Res.string.msg_searching_messages),
                                     style = FlText.caption2,
                                     color = scheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
@@ -1344,8 +1369,11 @@ private fun MessagesTopBar(
                         .clip(CircleShape)
                         .combinedClickable(
                             role = Role.Button,
-                            onClickLabel = if (contactsExpanded) "收起最近联系人" else "展开最近联系人",
-                            onLongClickLabel = "更多",
+                            onClickLabel = stringResource(
+                                if (contactsExpanded) Res.string.msg_contacts_collapse
+                                else Res.string.msg_contacts_expand,
+                            ),
+                            onLongClickLabel = stringResource(Res.string.common_more),
                             onLongClick = {
                                 menuOpen = true
                                 // 长按在这里顺手把「全部标为已读」也交出去，见下面那条菜单项。
@@ -1366,7 +1394,7 @@ private fun MessagesTopBar(
                     modifier = Modifier.width(ConversationMenuWidth),
                 ) {
                     ConversationMenuItem(
-                        label = "全部标为已读",
+                        label = stringResource(Res.string.msg_mark_all_read),
                         onClick = {
                             menuOpen = false
                             onMarkAllRead()
@@ -1404,7 +1432,7 @@ private fun MessagesTopBar(
                 }
             }
             Text(
-                text = "消息",
+                text = stringResource(Res.string.page_messages),
                 style = FlText.headline,
                 color = scheme.onSurface,
                 maxLines = 1,
@@ -1417,7 +1445,7 @@ private fun MessagesTopBar(
             ) {
                 FlBarButton(
                     glyph = FlGlyphs.search,
-                    contentDescription = "搜索",
+                    contentDescription = stringResource(Res.string.common_search),
                     onClick = onToggleSearch,
                     iconSize = 20.dp,
                     filled = false,
@@ -1426,7 +1454,7 @@ private fun MessagesTopBar(
                 // 比藏起来更好——藏了人会以为是自己找不到入口。
                 FlBarButton(
                     glyph = FlGlyphs.addCircle,
-                    contentDescription = "新建群聊（暂未开放）",
+                    contentDescription = stringResource(Res.string.msg_new_group_unavailable),
                     onClick = onNewGroup,
                     iconSize = 20.dp,
                     filled = false,
@@ -1448,7 +1476,7 @@ private fun MessagesTopBar(
                 Spacer(Modifier.width(8.dp))
                 FlBarButton(
                     glyph = FlGlyphs.close,
-                    contentDescription = "收起搜索",
+                    contentDescription = stringResource(Res.string.msg_close_search),
                     onClick = onCloseSearch,
                     iconSize = 20.dp,
                     filled = false,
@@ -1511,9 +1539,9 @@ private fun MessagesRefreshIndicator(
         Spacer(Modifier.width(6.dp))
         Text(
             text = when {
-                refreshing -> "正在刷新…"
-                fraction >= 1f -> "松手刷新"
-                else -> "下拉刷新"
+                refreshing -> stringResource(Res.string.msg_refreshing)
+                fraction >= 1f -> stringResource(Res.string.msg_release_to_refresh)
+                else -> stringResource(Res.string.msg_pull_to_refresh)
             },
             style = FlText.caption2,
             color = scheme.onSurfaceVariant,
@@ -1546,7 +1574,7 @@ private fun MessagesSearchField(
     ) {
         if (value.isEmpty()) {
             Text(
-                text = "搜索联系人或群聊",
+                text = stringResource(Res.string.msg_search_hint),
                 style = FlText.subheadline,
                 color = scheme.onSurfaceVariant,
             )
@@ -1573,13 +1601,13 @@ private fun MessagesSearchField(
 private fun AllGroupsLink(count: Int, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Text(
-        text = "全部 $count 个群 ›",
+        text = stringResource(Res.string.msg_all_groups, count),
         style = FlText.caption2,
         color = scheme.primary,
         maxLines = 1,
         modifier = Modifier
             .clip(RoundedCornerShape(percent = 50))
-            .clickable(onClickLabel = "全部折叠的群聊", onClick = onClick)
+            .clickable(onClickLabel = stringResource(Res.string.msg_all_folded_groups), onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 4.dp),
     )
 }
@@ -2008,7 +2036,7 @@ private fun NoticeBanner(onOpen: () -> Unit) {
         FlGlyphIcon(glyph = FlGlyphs.warning, size = 14.dp, tint = scheme.onSurfaceVariant)
         Spacer(Modifier.width(8.dp))
         Text(
-            text = "当前无法接收朋友的消息提醒",
+            text = stringResource(Res.string.msg_notifications_blocked),
             style = FlText.caption2,
             color = scheme.onSurfaceVariant,
             maxLines = 1,
@@ -2017,7 +2045,7 @@ private fun NoticeBanner(onOpen: () -> Unit) {
         )
         Spacer(Modifier.weight(1f))
         Text(
-            text = "打开提醒 ›",
+            text = stringResource(Res.string.msg_open_notifications),
             style = FlText.caption2,
             color = scheme.primary,
             maxLines = 1,
@@ -2103,7 +2131,7 @@ private fun NoFriendsCell() {
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "还没有好友",
+            text = stringResource(Res.string.msg_no_friends),
             style = FlText.caption2,
             color = scheme.onSurfaceVariant,
             maxLines = 1,
