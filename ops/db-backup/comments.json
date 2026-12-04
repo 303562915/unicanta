@@ -1992,6 +1992,18 @@
   "target": "com.android.vending"
  },
  {
+  "author": "nie",
+  "author_id": "18388",
+  "body": "米系系统自带搜狗适配的输入法，可以删除。实测使用不如自带的超级小爱输入法",
+  "created_at": "2026-12-04T09:43:38.279996+00:00",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1179,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.9",
+  "target": "com.sohu.inputmethod.sogou.xiaomi"
+ },
+ {
   "author": "我是你爹",
   "author_id": "10362",
   "body": "[6]表情真好玩[爱来了][爱慕][布鲁托][布鲁托][布鲁托]",
