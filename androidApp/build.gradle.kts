@@ -14,6 +14,7 @@ val keystoreProperties = Properties().apply {
 android {
     namespace = "io.github.a303562915.unicanta"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
 
     // Reproducible builds (F-Droid): no dependency metadata blobs.
     dependenciesInfo {

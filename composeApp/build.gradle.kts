@@ -231,6 +231,7 @@ kotlin {
     android {
         namespace = "io.github.samolego.canta.compose"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
+        compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
 
         // Package Compose resources into the Android assets.
