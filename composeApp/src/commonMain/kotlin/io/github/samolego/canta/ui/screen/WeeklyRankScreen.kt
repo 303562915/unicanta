@@ -55,6 +55,56 @@ import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.wr_11_22
+import io.github.samolego.canta.generated.resources.wr_accelerating
+import io.github.samolego.canta.generated.resources.wr_back
+import io.github.samolego.canta.generated.resources.wr_by_stars
+import io.github.samolego.canta.generated.resources.wr_by_week
+import io.github.samolego.canta.generated.resources.wr_cache
+import io.github.samolego.canta.generated.resources.wr_card_header
+import io.github.samolego.canta.generated.resources.wr_days
+import io.github.samolego.canta.generated.resources.wr_fail_retry
+import io.github.samolego.canta.generated.resources.wr_fail_stale
+import io.github.samolego.canta.generated.resources.wr_fetching
+import io.github.samolego.canta.generated.resources.wr_first_run
+import io.github.samolego.canta.generated.resources.wr_from_github
+import io.github.samolego.canta.generated.resources.wr_header
+import io.github.samolego.canta.generated.resources.wr_hours
+import io.github.samolego.canta.generated.resources.wr_just_now
+import io.github.samolego.canta.generated.resources.wr_last_period
+import io.github.samolego.canta.generated.resources.wr_live_cached
+import io.github.samolego.canta.generated.resources.wr_live_now
+import io.github.samolego.canta.generated.resources.wr_loading
+import io.github.samolego.canta.generated.resources.wr_minutes
+import io.github.samolego.canta.generated.resources.wr_never
+import io.github.samolego.canta.generated.resources.wr_no_data
+import io.github.samolego.canta.generated.resources.wr_no_previous
+import io.github.samolego.canta.generated.resources.wr_no_snapshot
+import io.github.samolego.canta.generated.resources.wr_open_repo
+import io.github.samolego.canta.generated.resources.wr_pace_down
+import io.github.samolego.canta.generated.resources.wr_pace_down_pct
+import io.github.samolego.canta.generated.resources.wr_pace_flat
+import io.github.samolego.canta.generated.resources.wr_pace_up
+import io.github.samolego.canta.generated.resources.wr_pace_up_pct
+import io.github.samolego.canta.generated.resources.wr_rank_down
+import io.github.samolego.canta.generated.resources.wr_rank_up
+import io.github.samolego.canta.generated.resources.wr_refresh
+import io.github.samolego.canta.generated.resources.wr_refreshing
+import io.github.samolego.canta.generated.resources.wr_rule
+import io.github.samolego.canta.generated.resources.wr_stars
+import io.github.samolego.canta.generated.resources.wr_stars_total
+import io.github.samolego.canta.generated.resources.wr_title
+import io.github.samolego.canta.generated.resources.wr_top_share
+import io.github.samolego.canta.generated.resources.wr_topic_llm
+import io.github.samolego.canta.generated.resources.wr_total_range
+import io.github.samolego.canta.generated.resources.wr_total_stars
+import io.github.samolego.canta.generated.resources.wr_view
+import io.github.samolego.canta.generated.resources.wr_wait_snapshots
+import io.github.samolego.canta.generated.resources.wr_week_growth
+import io.github.samolego.canta.generated.resources.wr_weekly
+import io.github.samolego.canta.generated.resources.wr_weekly_range
+import org.jetbrains.compose.resources.stringResource
 
 /** 海报上那支黄：名次前三位、净增数和分区标签都用它。 */
 private val RankGold = Color(0xFFE0A400)
@@ -90,7 +140,7 @@ internal fun WeeklyRankIconButton(onClick: () -> Unit) {
         modifier = Modifier
             .size(40.dp)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClickLabel = "GitHub AI 开源周榜", onClick = onClick),
+            .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.wr_title), onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -132,7 +182,7 @@ internal fun WeeklyRankTeaserCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "GitHub AI 开源周榜",
+                text = stringResource(Res.string.wr_title),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = scheme.onSurface,
@@ -140,9 +190,9 @@ internal fun WeeklyRankTeaserCard(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = if (cached != null) {
-                    "实时 · 抓取于 ${agoText(cached.fetchedAt)}"
+                    stringResource(Res.string.wr_live_cached, agoText(cached.fetchedAt))
                 } else {
-                    "实时 · 数据现拉"
+                    stringResource(Res.string.wr_live_now)
                 },
                 fontSize = 10.sp,
                 color = scheme.onSurfaceVariant,
@@ -151,7 +201,7 @@ internal fun WeeklyRankTeaserCard(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "查看",
+                text = stringResource(Res.string.wr_view),
                 fontSize = 11.sp,
                 color = scheme.primary,
             )
@@ -230,9 +280,9 @@ internal fun WeeklyRankScreen(
                 item(key = "error") {
                     Text(
                         text = if (rows.isEmpty()) {
-                            "这次没拉到：$message · 点右上角「刷新」再试"
+                            stringResource(Res.string.wr_fail_retry, message ?: "")
                         } else {
-                            "这次没拉到：$message · 下面是上次抓到的"
+                            stringResource(Res.string.wr_fail_stale, message ?: "")
                         },
                         color = RankDown,
                         fontSize = 11.sp,
@@ -262,20 +312,18 @@ internal fun WeeklyRankScreen(
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Text(
-                        text = "GitHub AI  |  开源周榜",
+                        text = stringResource(Res.string.wr_header),
                         color = RankGold,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
                     )
                     Text(
-                        text = "口径：候选池是 GitHub 上带 topic:llm / ai / ai-agent 标签、star 最多的仓库；" +
-                            "「本周净增」= 今天与 7 天前两个采样点的 star 差，「上期」再看前 7 天。",
+                        text = stringResource(Res.string.wr_rule),
                         color = RankMuted,
                         fontSize = 10.sp,
                     )
                     Text(
-                        text = "为什么第一次装上看不到净增：GitHub 只给当前 star 总数，不给历史曲线；" +
-                            "净增只能靠本机一天一个采样点自己攒，攒不满 7 天就按 star 总数排，不编数字。",
+                        text = stringResource(Res.string.wr_first_run),
                         color = RankMuted,
                         fontSize = 10.sp,
                     )
@@ -306,13 +354,25 @@ private fun RankHeader(board: RankBoard?, loading: Boolean, failed: Boolean) {
         val fontScale = LocalDensity.current.fontScale
         val narrow = maxWidth < 300.dp || fontScale > 1.25f
         val dateLine = when {
-            end == null -> if (loading) "正在抓取榜单" else "还没有榜单数据"
-            weekly -> "近 7 天  |  ${rankDate(end - WEEK_MS).takeLast(5)} — ${rankDate(end).takeLast(5)}"
-            else -> "Star 总榜  |  ${rankDate(end).takeLast(5)}"
+            end == null -> if (loading) {
+                stringResource(Res.string.wr_fetching)
+            } else {
+                stringResource(Res.string.wr_no_data)
+            }
+            weekly -> stringResource(
+                Res.string.wr_weekly_range,
+                rankDate(end - WEEK_MS).takeLast(5),
+                rankDate(end).takeLast(5),
+            )
+            else -> stringResource(Res.string.wr_total_range, rankDate(end).takeLast(5))
         }
         val title: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("GitHub  |  开源项目榜单", color = RankMuted, fontSize = 10.sp)
+                Text(
+                    stringResource(Res.string.wr_card_header),
+                    color = RankMuted,
+                    fontSize = 10.sp,
+                )
                 Text(
                     text = "GitHub AI",
                     color = RankInk,
@@ -321,7 +381,7 @@ private fun RankHeader(board: RankBoard?, loading: Boolean, failed: Boolean) {
                     lineHeight = 38.sp,
                 )
                 Text(
-                    text = "开源周榜",
+                    text = stringResource(Res.string.wr_weekly),
                     color = RankGold,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 33.sp,
@@ -339,29 +399,33 @@ private fun RankHeader(board: RankBoard?, loading: Boolean, failed: Boolean) {
             ) {
                 // 图上那一列小标签：排序口径 / 抓取方式 / 速度档位，各自一块底，不是一行光字。
                 RankHeaderPill(
-                    text = if (end == null) "数据来自 GitHub" else if (weekly) "按本周净增排" else "按 star 总数排",
+                    text = when {
+                    end == null -> stringResource(Res.string.wr_from_github)
+                    weekly -> stringResource(Res.string.wr_by_week)
+                    else -> stringResource(Res.string.wr_by_stars)
+                },
                     tint = RankGold,
                 )
                 if (end != null) {
                     RankHeaderPill(
                         text = when {
-                            failed -> "缓存 · ${agoText(end)}"
-                            loading -> "正在刷新"
-                            else -> "11—22 抓取 · 7 天"
+                            failed -> stringResource(Res.string.wr_cache, agoText(end))
+                            loading -> stringResource(Res.string.wr_refreshing)
+                            else -> stringResource(Res.string.wr_11_22)
                         },
                         tint = RankMuted,
                     )
                     if (comparable.isNotEmpty()) {
                         RankHeaderStat(
                             value = "$accelerated/${comparable.size}",
-                            label = "个在加速",
+                            label = stringResource(Res.string.wr_accelerating),
                             tint = RankGold,
                         )
                     }
                     if (share?.isNotEmpty() == true) {
-                        RankHeaderStat(value = share, label = "第一名占比", tint = RankInk)
+                        RankHeaderStat(value = share, label = stringResource(Res.string.wr_top_share), tint = RankInk)
                     } else if (!weekly) {
-                        RankHeaderPill(text = "待攒够周快照", tint = RankMuted)
+                        RankHeaderPill(text = stringResource(Res.string.wr_wait_snapshots), tint = RankMuted)
                     }
                 }
             }
@@ -410,7 +474,7 @@ private fun RankOverlayActions(loading: Boolean, onBack: () -> Unit, onRefresh: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "‹ 返回",
+            text = stringResource(Res.string.wr_back),
             color = RankMuted,
             fontSize = 12.sp,
             modifier = Modifier
@@ -420,7 +484,7 @@ private fun RankOverlayActions(loading: Boolean, onBack: () -> Unit, onRefresh: 
         )
         Spacer(Modifier.weight(1f))
         Text(
-            text = if (loading) "刷新中…" else "刷新",
+            text = stringResource(if (loading) Res.string.wr_loading else Res.string.wr_refresh),
             color = if (loading) RankMuted else RankGold,
             fontSize = 12.sp,
             modifier = Modifier
@@ -483,18 +547,22 @@ private fun RankPosterRow(
     val week = row.week
     val previous = row.previous
     val percent = weekIncreasePercent(week, previous)
+    val paceUp = week != null && previous != null &&
+        (if (previous <= 0) week > previous else percent > 5)
+    val paceDown = week != null && previous != null &&
+        (if (previous <= 0) week < previous else percent < -5)
     val pace = when {
         week == null || previous == null -> null
-        previous <= 0 && week > previous -> "加速"
-        previous <= 0 && week < previous -> "放缓"
-        percent > 5 -> "加速 +$percent%"
-        percent < -5 -> "放缓 −${-percent}%"
-        else -> "持平"
+        paceUp && previous <= 0 -> stringResource(Res.string.wr_pace_up)
+        paceDown && previous <= 0 -> stringResource(Res.string.wr_pace_down)
+        paceUp -> stringResource(Res.string.wr_pace_up_pct, percent)
+        paceDown -> stringResource(Res.string.wr_pace_down_pct, -percent)
+        else -> stringResource(Res.string.wr_pace_flat)
     }
     val paceColor = when {
         pace == null -> RankMuted
-        pace.startsWith("加速") -> RankUp
-        pace.startsWith("放缓") -> RankDown
+        paceUp -> RankUp
+        paceDown -> RankDown
         else -> RankMuted
     }
     BoxWithConstraints(
@@ -505,7 +573,7 @@ private fun RankPosterRow(
             .clickable(
                 enabled = row.url.isNotBlank(),
                 role = Role.Button,
-                onClickLabel = "在浏览器打开 ${row.repo}",
+                onClickLabel = stringResource(Res.string.wr_open_repo, row.repo),
                 onClick = onOpen,
             )
             .background(if (rank % 2 == 0) Color(0xFFF4F1EA) else Color(0xFFFBF9F4))
@@ -572,12 +640,12 @@ private fun RankPosterRow(
                     row.language?.takeIf { it.isNotBlank() }?.let { RankMiniTag(it, RankInk) }
                     if (hasWeekly && week != null && week > 0 && row.stars > week) {
                         val growth = week.toLong() * 100 / (row.stars - week).coerceAtLeast(1)
-                        RankMiniTag("本周 +$growth%", RankUp)
+                        RankMiniTag(stringResource(Res.string.wr_week_growth, growth), RankUp)
                     }
                     if (week != null && previous != null && previous > 0 && week > previous) {
-                        RankMiniTag("名次在升", RankUp)
+                        RankMiniTag(stringResource(Res.string.wr_rank_up), RankUp)
                     } else if (week != null && previous != null && week < previous) {
-                        RankMiniTag("名次在降", RankDown)
+                        RankMiniTag(stringResource(Res.string.wr_rank_down), RankDown)
                     }
                 }
             }
@@ -598,7 +666,7 @@ private fun RankPosterRow(
                 if (hasWeekly) {
                     if (previous != null) {
                         Text(
-                            text = "上期 ${signed(previous)}",
+                            text = stringResource(Res.string.wr_last_period, signed(previous)),
                             color = RankMuted,
                             fontSize = 9.sp,
                             lineHeight = 12.sp,
@@ -615,7 +683,7 @@ private fun RankPosterRow(
                         }
                     } else {
                         Text(
-                            text = if (week == null) "缺周快照" else "暂无上期",
+                            text = stringResource(if (week == null) Res.string.wr_no_snapshot else Res.string.wr_no_previous),
                             color = RankMuted,
                             fontSize = 9.sp,
                             lineHeight = 12.sp,
@@ -623,7 +691,13 @@ private fun RankPosterRow(
                         )
                     }
                 } else {
-                    Text("总 Star", color = RankMuted, fontSize = 9.sp, lineHeight = 12.sp, textAlign = TextAlign.End)
+                    Text(
+                            stringResource(Res.string.wr_total_stars),
+                            color = RankMuted,
+                            fontSize = 9.sp,
+                            lineHeight = 12.sp,
+                            textAlign = TextAlign.End,
+                        )
                 }
             }
         }
@@ -635,7 +709,7 @@ private fun RankPosterRow(
 private fun RankTopicChip(topic: String) {
     val label = when (topic) {
         "ai-agent" -> "Agent"
-        "llm" -> "大模型"
+        "llm" -> stringResource(Res.string.wr_topic_llm)
         "ai" -> "AI"
         else -> topic
     }
@@ -665,8 +739,13 @@ private fun rankDate(at: Long): String =
     Instant.fromEpochMilliseconds(at).toLocalDateTime(TimeZone.UTC).date.toString().replace('-', '.')
 
 /** 有周净增时副标题写「总 N ★」，没有时只说 star 总数。 */
+@Composable
 private fun starLine(stars: Int, weekly: Boolean): String =
-    if (weekly) "总 ${thousands(stars)} ★" else "${thousands(stars)} ★"
+    if (weekly) {
+                            stringResource(Res.string.wr_stars_total, thousands(stars))
+                        } else {
+                            stringResource(Res.string.wr_stars, thousands(stars))
+                        }
 
 /** 这一周比上一周快多少（百分数）；估不出来时返回 0。 */
 private fun weekIncreasePercent(week: Int?, previous: Int?): Long =
@@ -687,13 +766,14 @@ private fun thousands(value: Int): String {
 }
 
 /** 相对时间：卡片和页面顶部都要一句"多久之前"。 */
+@Composable
 private fun agoText(at: Long): String {
-    if (at <= 0L) return "还没抓过"
+    if (at <= 0L) return stringResource(Res.string.wr_never)
     val diff = currentTimeMillis() - at
     return when {
-        diff < 60_000L -> "刚刚"
-        diff < 3_600_000L -> "${diff / 60_000L} 分钟前"
-        diff < 86_400_000L -> "${diff / 3_600_000L} 小时前"
-        else -> "${diff / 86_400_000L} 天前"
+        diff < 60_000L -> stringResource(Res.string.wr_just_now)
+        diff < 3_600_000L -> stringResource(Res.string.wr_minutes, diff / 60_000L)
+        diff < 86_400_000L -> stringResource(Res.string.wr_hours, diff / 3_600_000L)
+        else -> stringResource(Res.string.wr_days, diff / 86_400_000L)
     }
 }
