@@ -2,7 +2,7 @@ package io.github.samolego.canta.ui.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.asState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -140,6 +140,8 @@ private const val JellySpeed = 3f
 private const val JellySquash = 0.15f
 private const val JellyBrake = 25f
 private const val JellyAspect = 1.4f
+// FlClash 的 `_lensMagnify`：抬起时镜头按住的这一格，内容整体放大 16%。
+private const val LensMagnify = 0.16f
 private const val Overdrag = 0.35f
 // 快速滑动松手时，lens 惯性投影时长（秒），FlClash 用 100 ms。
 private const val FlingProjection = 0.1f
@@ -698,8 +700,13 @@ private fun DockContents(
     }
     val textStyle = labelStyle.copy(fontSize = LabelSize * scale)
     val horizontalInset = with(density) { layout.inset.toDp() }
-    // 玻璃档位、而且背后那层拿得到：选中块由下面那一片真玻璃画（带边缘折射），
-    // 静态色块那一段就不画了。
+    // 抬起值（按下/长按那一档）。FlClash 用它串起三件事：platter 淡出、`_GlassLens` 出现、
+    // 镜头里的内容放大 `_lensMagnify`。这里同样一处读、三处用。
+    val liftValue by lift.asState()
+    val liftFade = 1f - liftValue.coerceIn(0f, 1f)
+    // 静止时就是那块淡色 platter；抬起来之后它淡掉，交给下面那一片玻璃。
+    val lensFill = lensGlass.copy(alpha = lensGlass.alpha * liftFade)
+    // 玻璃档位、而且背后那层拿得到：抬起时补一片真玻璃（只画折射，底色几乎不留）。
     val glassLensLayer = glass != FlGlass.None && backdrop != null
     val lensRadiusPercent = if (floating) 50 else 34
 
@@ -727,8 +734,6 @@ private fun DockContents(
                         )
                         return@drawBehind
                     }
-                    // 玻璃层接管时这块由 [LensGlass] 画（它要采样背后的页面才能弯折边缘）。
-                    if (glassLensLayer) return@drawBehind
                     val stretch = jelly.value
                     val grow = growth * lift.value
                     // 宽度不超过绘制区，位置夹在绘制区内：lens 是一格的高亮，不是一块盖住
@@ -753,9 +758,9 @@ private fun DockContents(
                             cornerRadius = corner,
                         )
                     }
-                    // 玻璃本体：近实底色，比半透明的底栏更亮更实。
+                    // 玻璃本体：静止是淡色 platter，抬起时淡出（见 lensFill）。
                     drawRoundRect(
-                        color = lensGlass,
+                        color = lensFill,
                         topLeft = Offset(left, top),
                         size = Size(width, height),
                         cornerRadius = corner,
@@ -784,7 +789,8 @@ private fun DockContents(
         // 选中块的那一片玻璃：跟整条底栏一样采样背后的页面，边缘按镜头半径弯折。这就是
         // FlClash 长按时胶囊边缘"放大"的那一手（prism_ui 的 `_GlassLens` +
         // `LiquidGlassStyle.lens`，镜头里的内容另有 `_lensMagnify = 0.16` 的放大）。
-        if (glassLensLayer && backdrop != null) {
+        // 只在抬起时出现：FlClash 的 `_GlassLens` 在 `lift <= 0` 时是 `SizedBox.shrink()`。
+        if (glassLensLayer && backdrop != null && liftValue > 0.001f) {
             Box(
                 modifier = Modifier
                     // 位置和大小每帧都在变，所以在测量阶段读动画值：绘制阶段读 state 不会
@@ -820,7 +826,10 @@ private fun DockContents(
                         },
                         highlight = null,
                         shadow = null,
-                        onDrawSurface = { drawRect(lensGlass) },
+                        onDrawSurface = {
+                            // 玻璃自己几乎不留色：抬起时那点 platter 已经淡掉了。
+                            drawRect(lensGlass.copy(alpha = 0.14f * liftValue))
+                        },
                     )
                     .drawWithContent {
                         drawContent()
@@ -859,6 +868,7 @@ private fun DockContents(
                     item = item,
                     selected = index == selectedIndex,
                     tinted = index == tintedIndex,
+                    liftValue = liftValue,
                     textStyle = textStyle,
                     onClick = { onSelect(index) },
                     modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -873,6 +883,8 @@ private fun BarEntry(
     item: BottomBarItem,
     selected: Boolean,
     tinted: Boolean,
+    /** 抬起值：FlClash 的 `_motion(1 + _lensMagnify * lift)` 就是拿它放大这一格的内容。 */
+    liftValue: Float,
     textStyle: TextStyle,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -884,22 +896,23 @@ private fun BarEntry(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    // FlClash 抬起镜头时会把这一格的内容放大（prism_ui 的 `_lensMagnify = 0.16`）。这里做成
-    // 常驻的轻放大：选中的那一格比邻居大一点、切换时跟着弹簧过去，手指也一眼看得出在哪一页。
-    val iconScale by animateFloatAsState(
-        targetValue = if (tinted) 1.12f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 480f),
-        label = "dock-icon-scale",
-    )
+    // 照 `_lensMagnify = 0.16`：长按时这一格的图标+文字整体放大 16%，松手回到原尺寸。
+    // 放大的是整格内容而不是只放图标，和 FlClash 的 `_LensTint` 一致。
+    val contentScale = if (tinted) 1f + LensMagnify * liftValue.coerceIn(0f, 1f) else 1f
     Column(
-        modifier = modifier.semantics(mergeDescendants = true) {
-            role = Role.Tab
-            this.selected = selected
-            onClick(label = item.label) {
-                onClick()
-                true
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = contentScale
+                scaleY = contentScale
             }
-        },
+            .semantics(mergeDescendants = true) {
+                role = Role.Tab
+                this.selected = selected
+                onClick(label = item.label) {
+                    onClick()
+                    true
+                }
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -910,10 +923,6 @@ private fun BarEntry(
                 tint = color,
                 // FlClash fills every dock glyph and lets the lens tint the one it covers.
                 fill = 1f,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = iconScale
-                    scaleY = iconScale
-                },
             )
             // The dot sits on the glyph's top corner rather than beside the label: the label is
             // already tight in a five-slot bar, and the corner is where every chat app puts it.
