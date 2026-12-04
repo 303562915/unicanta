@@ -2443,4 +2443,23 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="da_hours">%1$d h ago</string>
     <string name="da_days">%1$d d ago</string>
     <string name="mp_updated">updated</string>
+    <string name="ca_group_copied">Group number copied</string>
+    <string name="ca_identity_pending">Identity isn't ready yet, so the invite didn't go through: wait for the app to finish loading and tap again</string>
+    <string name="ca_invite_failed">The invite didn't go through: the link may have expired, or the backend is unreachable</string>
+    <string name="ca_new_message">New message</string>
+    <string name="ca_mentions_you">%1$s mentioned you</string>
+    <string name="ca_share_opening">Share code found, opening plan #%1$d</string>
+    <string name="ca_dm_failed">Couldn't open the chat — check the proxy and retry</string>
+    <string name="ca_notify_on">Message alerts are on</string>
+    <string name="ca_notify_off">No notification permission, so the system won't show message alerts</string>
+    <string name="ca_identity_missing">No identity number yet — connect to the network and retry</string>
+    <string name="ca_record_unsynced">Uninstall records aren't synced yet: open the Uninstall records page, tap the cloud icon in the top bar, then share</string>
+    <string name="ca_my_records">My uninstall records</string>
+    <string name="ca_records_sent">Uninstall records sent</string>
+    <string name="ca_send_failed">Send failed — check the network and retry</string>
+    <string name="ca_share_copied">Share code copied: %1$s</string>
+    <string name="ca_skipped">Skipped %1$d packages that aren't on this device</string>
+    <string name="ca_copied">Copied</string>
+    <string name="ca_preview_card">[Card]</string>
+    <string name="ca_preview_image">[Image]</string>
 </resources>

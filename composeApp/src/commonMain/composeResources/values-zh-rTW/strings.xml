@@ -2373,4 +2373,23 @@
     <string name="da_hours">%1$d小時前</string>
     <string name="da_days">%1$d天前</string>
     <string name="mp_updated">更新</string>
+    <string name="ca_group_copied">群號已複製</string>
+    <string name="ca_identity_pending">還沒認出身份，邀請連結沒進去：等 App 載入完再點一次</string>
+    <string name="ca_invite_failed">邀請連結沒進成：連結可能已經失效，或沒連上後端</string>
+    <string name="ca_new_message">新訊息</string>
+    <string name="ca_mentions_you">%1$s @了你</string>
+    <string name="ca_share_opening">識別到分享碼，正在開啟方案 #%1$d</string>
+    <string name="ca_dm_failed">開不了私聊，檢查代理後再試</string>
+    <string name="ca_notify_on">訊息提醒已開啟</string>
+    <string name="ca_notify_off">沒有通知權限，系統不會顯示訊息提醒</string>
+    <string name="ca_identity_missing">身份號還沒拿到，連上網路再試</string>
+    <string name="ca_record_unsynced">還沒同步解除安裝紀錄：先去「解除安裝紀錄」頁點頂欄的雲端圖示同步，再來分享</string>
+    <string name="ca_my_records">我的解除安裝紀錄</string>
+    <string name="ca_records_sent">已傳送解除安裝紀錄</string>
+    <string name="ca_send_failed">傳送失敗，檢查網路後再試</string>
+    <string name="ca_share_copied">分享碼已複製：%1$s</string>
+    <string name="ca_skipped">已跳過 %1$d 個本機沒有的套件</string>
+    <string name="ca_copied">已複製</string>
+    <string name="ca_preview_card">[卡片]</string>
+    <string name="ca_preview_image">[圖片]</string>
 </resources>

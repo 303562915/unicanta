@@ -216,6 +216,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.ca_copied
+import io.github.samolego.canta.generated.resources.ca_dm_failed
+import io.github.samolego.canta.generated.resources.ca_group_copied
+import io.github.samolego.canta.generated.resources.ca_identity_missing
+import io.github.samolego.canta.generated.resources.ca_identity_pending
+import io.github.samolego.canta.generated.resources.ca_invite_failed
+import io.github.samolego.canta.generated.resources.ca_mentions_you
+import io.github.samolego.canta.generated.resources.ca_my_records
+import io.github.samolego.canta.generated.resources.ca_new_message
+import io.github.samolego.canta.generated.resources.ca_notify_off
+import io.github.samolego.canta.generated.resources.ca_notify_on
+import io.github.samolego.canta.generated.resources.ca_preview_card
+import io.github.samolego.canta.generated.resources.ca_preview_image
+import io.github.samolego.canta.generated.resources.ca_record_unsynced
+import io.github.samolego.canta.generated.resources.ca_records_sent
+import io.github.samolego.canta.generated.resources.ca_send_failed
+import io.github.samolego.canta.generated.resources.ca_share_copied
+import io.github.samolego.canta.generated.resources.ca_share_opening
+import io.github.samolego.canta.generated.resources.ca_skipped
 
 /** How long one page takes to fade in while the one under it fades out. */
 private const val PAGE_FADE_MS = 220
@@ -551,7 +570,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                         contact = BAN_APPEAL_CONTACT,
                         onCopyContact = {
                             deps.platform.copyToClipboard(BAN_APPEAL_CONTACT)
-                            deps.platform.showMessage("群号已复制")
+                            deps.platform.showMessage(stringResource(Res.string.ca_group_copied))
                         },
                         onExit = closeApp,
                     )
@@ -623,6 +642,24 @@ private fun CantaNavigation(
      */
     writtenIdentity: Identity,
 ) {
+    // 这些提示在协程 / 回调里用，那里读不了 stringResource，先在这里取好。
+    val txtIdentityPending = stringResource(Res.string.ca_identity_pending)
+    val txtInviteFailed = stringResource(Res.string.ca_invite_failed)
+    val txtNewMessage = stringResource(Res.string.ca_new_message)
+    val txtMentioned = stringResource(Res.string.ca_mentions_you)
+    val txtPreviewCard = stringResource(Res.string.ca_preview_card)
+    val txtPreviewImage = stringResource(Res.string.ca_preview_image)
+    val txtShareOpening = stringResource(Res.string.ca_share_opening)
+    val txtDmFailed = stringResource(Res.string.ca_dm_failed)
+    val txtNotifyOn = stringResource(Res.string.ca_notify_on)
+    val txtNotifyOff = stringResource(Res.string.ca_notify_off)
+    val txtIdentityMissing = stringResource(Res.string.ca_identity_missing)
+    val txtRecordUnsynced = stringResource(Res.string.ca_record_unsynced)
+    val txtRecordsSent = stringResource(Res.string.ca_records_sent)
+    val txtSendFailed = stringResource(Res.string.ca_send_failed)
+    val txtShareCopied = stringResource(Res.string.ca_share_copied)
+    val txtSkipped = stringResource(Res.string.ca_skipped)
+    val txtCopied = stringResource(Res.string.ca_copied)
     val handler = deps.handler
     val platform = deps.platform
 
@@ -781,7 +818,7 @@ private fun CantaNavigation(
                 }
             }
             if (owner.isEmpty()) {
-                platform.showMessage("还没认出身份，邀请链接没进去：等 App 加载完再点一次")
+                platform.showMessage(txtIdentityPending)
                 return@collect
             }
             // 后端幂等：本来就在群里也返回同一个会话号，所以点两次不会变成"进不去"。
@@ -789,7 +826,7 @@ private fun CantaNavigation(
             if (joined != null) {
                 navController.navigate(Screen.Chat.routeFor(joined)) { launchSingleTop = true }
             } else {
-                platform.showMessage("邀请链接没进成：链接可能已经失效，或者没连上后端")
+                platform.showMessage(txtInviteFailed)
             }
         }
     }
@@ -824,14 +861,14 @@ private fun CantaNavigation(
                             if (conversation.unread > (before[conversation.id] ?: 0)) {
                                 val who = conversation.title
                                     .ifBlank { conversation.peerName }
-                                    .ifBlank { "新消息" }
+                                    .ifBlank { txtNewMessage }
                                 platform.notifyChat(
                                     conversationId = conversation.id,
                                     // 被点名和群里闲聊不是一回事：标题直接写「某某 @了你」，
                                     // 正文仍是那条消息的摘要。判断在后端（last_mentions_me），
                                     // 客户端只管照说的写。
-                                    title = if (conversation.lastMentionsMe) "$who @了你" else who,
-                                    body = noticeBody(conversation.lastBody),
+                                    title = if (conversation.lastMentionsMe) txtMentioned.replace("%1$s", who) else who,
+                                    body = noticeBody(conversation.lastBody, txtNewMessage, txtPreviewCard, txtPreviewImage),
                                     unread = conversation.unread,
                                 )
                             }
@@ -1203,7 +1240,7 @@ private fun CantaNavigation(
         val planId = sharedPlan ?: return@LaunchedEffect
         if (currentRoute != Screen.Main.route) return@LaunchedEffect
         sharedPlan = null
-        platform.showMessage("识别到分享码，正在打开方案 #$planId")
+        platform.showMessage(txtShareOpening.replace("%1$d", planId.toString()))
         navController.navigate(Screen.PlanDetail.routeFor(planId))
     }
 
@@ -2241,7 +2278,7 @@ private fun CantaNavigation(
                             if (opened != null && opened > 0L) {
                                 navController.navigate(Screen.Chat.routeFor(opened))
                             } else {
-                                platform.showMessage("开不了私聊，检查代理后再试")
+                                platform.showMessage(txtDmFailed)
                             }
                         }
                     },
@@ -2444,7 +2481,7 @@ private fun CantaNavigation(
                             if (opened != null && opened > 0L) {
                                 navController.navigate(Screen.Chat.routeFor(opened))
                             } else {
-                                platform.showMessage("开不了私聊，检查代理后再试")
+                                platform.showMessage(txtDmFailed)
                             }
                         }
                     },
@@ -2467,7 +2504,7 @@ private fun CantaNavigation(
                             noticesAllowed = platform.canNotify()
                             // 成功也说一句：说了"打开提醒"，屏幕上得有一句"开了"。
                             platform.showMessage(
-                                if (granted) "消息提醒已开启" else "没有通知权限，系统不会显示消息提醒",
+                                if (granted) txtNotifyOn else txtNotifyOff,
                             )
                         }
                     },
@@ -2620,12 +2657,12 @@ private fun CantaNavigation(
                     requestShareDeletion = {
                         val me = chatIdentity.owner
                         if (me.isEmpty()) {
-                            platform.showMessage("身份号还没拿到，连上网络再试")
+                            platform.showMessage(txtIdentityMissing)
                             false
                         } else {
                             val record = communityRepository.deletionGet(me)
                             if (record == null || !record.isPublic) {
-                                platform.showMessage("还没同步卸载记录：先去「卸载记录」页点顶栏的云图标同步，再来分享")
+                                platform.showMessage(txtRecordUnsynced)
                                 false
                             } else {
                                 val ok = socialRepository.sendShare(
@@ -2633,10 +2670,10 @@ private fun CantaNavigation(
                                     conversation = conversationId,
                                     kind = "deletion",
                                     target = me,
-                                    title = "我的卸载记录",
+                                    title = stringResource(Res.string.ca_my_records),
                                     note = record.counts,
                                 ) != null
-                                platform.showMessage(if (ok) "已发送卸载记录" else "发送失败，检查网络后再试")
+                                platform.showMessage(if (ok) txtRecordsSent else txtSendFailed)
                                 ok
                             }
                         }
@@ -2829,7 +2866,7 @@ private fun CantaNavigation(
                             if (opened != null && opened > 0L) {
                                 navController.navigate(Screen.Chat.routeFor(opened))
                             } else {
-                                platform.showMessage("开不了私聊，检查代理后再试")
+                                platform.showMessage(txtDmFailed)
                             }
                         }
                     },
@@ -3199,7 +3236,7 @@ private fun PlanDetailRoute(
             // 不拼网页地址：方案没有可公开的静态页面，分享码才是接收方在应用里能打开的那一份。
             val code = ShareCode.of(plan.id)
             platform.copyToClipboard(ShareCode.message(plan.id, plan.title, plan.deviceLabel))
-            platform.showMessage("分享码已复制：$code")
+            platform.showMessage(txtShareCopied.replace("%1$s", code))
         },
         onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
         // "Use this plan": select its packages on the app list and go there, so the uninstall action
@@ -3220,7 +3257,7 @@ private fun PlanDetailRoute(
             appListViewModel.selectedApps.clear()
             appListViewModel.selectedApps.addAll(usable)
             navController.navigate(Screen.Main.route) { launchSingleTop = true }
-            if (skipped > 0) platform.showMessage("已跳过 $skipped 个本机没有的包")
+            if (skipped > 0) platform.showMessage(txtSkipped.replace("%1$d", skipped.toString()))
         },
         // Sharing hands the plan to the clipboard as a code; the receiver's app reads it at launch
         // and opens this same page. The device line rides along so the message says which phone the
@@ -3228,7 +3265,7 @@ private fun PlanDetailRoute(
         onShare = { plan ->
             val code = ShareCode.of(plan.id)
             platform.copyToClipboard(ShareCode.message(plan.id, plan.title, plan.deviceLabel))
-            platform.showMessage("分享码已复制：$code")
+            platform.showMessage(txtShareCopied.replace("%1$s", code))
         },
         anchorCommentId = anchorCommentId,
         // The page knows whose plan it is; handing that back keeps this call from guessing that the
@@ -3309,7 +3346,7 @@ private fun AppDetailRoute(
         // 方案详情复制的是分享码（接收方在本应用里粘贴就打开这一份）。
         onCopyShareLink = { text ->
             platform.copyToClipboard(text)
-            platform.showMessage("已复制")
+            platform.showMessage(txtCopied)
         },
         voter = appVoter,
         token = appToken,
@@ -3355,16 +3392,21 @@ private fun AppDetailRoute(
  * "/" 开头又没有空格的老路径，以及 http(s) 且带 `/file/` 的图床直链（人发的一句裸链接不会长这样，
  * 所以这一条不会把分享的网址误判成图片）。
  */
-private fun noticeBody(lastBody: String): String {
+private fun noticeBody(
+    lastBody: String,
+    newMessage: String,
+    card: String,
+    image: String,
+): String {
     val text = lastBody.trim()
     val looksLikeImageUrl = (text.startsWith("https://") || text.startsWith("http://")) &&
         text.contains("/file/") && !text.contains(' ')
     return when {
-        text.isEmpty() -> "新消息"
+        text.isEmpty() -> newMessage
         // 分享卡片/名片在库里是 JSON：通知栏不能大字报一串大括号。
-        text.startsWith("{") && (text.contains("\"k\"") || text.contains("\"o\"")) -> "[卡片]"
-        text.startsWith("/") && !text.contains(' ') -> "[图片]"
-        looksLikeImageUrl -> "[图片]"
+        text.startsWith("{") && (text.contains("\"k\"") || text.contains("\"o\"")) -> card
+        text.startsWith("/") && !text.contains(' ') -> image
+        looksLikeImageUrl -> image
         // 通知栏正文两三行就是极限，长消息在通知里截断比撑成一大块更容易读；点进去是全文。
         text.length > 120 -> text.take(117) + "…"
         else -> text
