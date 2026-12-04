@@ -2723,4 +2723,18 @@
     <string name="tg_freeze_note">停用/凍結是另一回事：受保護的套件在 ColorOS 上連 Dhizuku 的 hide 都會被拒，所以「卸不掉就凍結」在這些套件上給不出結果，別指望它。</string>
     <string name="tg_fallback_title">卸不了的怎麼辦：改攔截回報，而不是動系統套件</string>
     <string name="tg_fallback_body">與系統共享 UID 1000 的元件（vivo 的 aiengine / abe / vms 這一類）卸掉或停用都會傷到系統功能，官方報告的建議是只做網路層攔截。vivo 的埋點網域大量是「業務前綴 + ort-stsdk」這種連字號寫法，普通廣告規則裡的 `*.stsdk.vivo.com.cn` 匹配不到，需要正規表示式：</string>
+    <string name="dc_xiaomi">小米系</string>
+    <string name="dc_honor">榮耀</string>
+    <string name="dc_oppo">OPPO 系</string>
+    <string name="dc_vivo">vivo 系</string>
+    <string name="dc_huawei">華為</string>
+    <string name="dc_samsung">三星</string>
+    <string name="dc_oneplus">一加</string>
+    <string name="dc_meizu">魅族</string>
+    <string name="dc_nubia">努比亞 / 紅魔</string>
+    <string name="dc_motorola">摩托羅拉</string>
+    <string name="dc_google">Google</string>
+    <string name="dc_other">其他機型</string>
+    <string name="dc_people"> · %1$d人</string>
+    <string name="dc_realme">realme</string>
 </resources>

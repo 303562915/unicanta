@@ -2,6 +2,24 @@ package io.github.samolego.canta.data.community
 
 import io.github.samolego.canta.util.romLabelOf
 import kotlinx.serialization.Serializable
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.dc_google
+import io.github.samolego.canta.generated.resources.dc_honor
+import io.github.samolego.canta.generated.resources.dc_huawei
+import io.github.samolego.canta.generated.resources.dc_meizu
+import io.github.samolego.canta.generated.resources.dc_motorola
+import io.github.samolego.canta.generated.resources.dc_nubia
+import io.github.samolego.canta.generated.resources.dc_oneplus
+import io.github.samolego.canta.generated.resources.dc_oppo
+import io.github.samolego.canta.generated.resources.dc_other
+import io.github.samolego.canta.generated.resources.dc_people
+import io.github.samolego.canta.generated.resources.dc_realme
+import io.github.samolego.canta.generated.resources.dc_samsung
+import io.github.samolego.canta.generated.resources.dc_vivo
+import io.github.samolego.canta.generated.resources.dc_xiaomi
+import androidx.compose.runtime.Composable
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * One build the community has plans for: a model plus the ROM build those plans were made on.
@@ -118,20 +136,20 @@ fun List<CatalogBuild>.toCatalogModels(): List<CatalogModel> {
  * `ro.product.manufacturer` said, which is "Xiaomi" for Redmi, "OPPO" for OnePlus, and often just
  * "unknown" for a plan uploaded before it was read.
  */
-enum class DeviceFamily(val title: String, val order: Int) {
-    XIAOMI("小米系", 0),
-    HONOR("荣耀", 1),
-    OPPO("OPPO 系", 2),
-    VIVO("vivo 系", 3),
-    HUAWEI("华为", 4),
-    SAMSUNG("三星", 5),
-    REALME("realme", 6),
-    ONE_PLUS("一加", 7),
-    MEIZU("魅族", 8),
-    NUBIA("努比亚 / 红魔", 9),
-    MOTOROLA("摩托罗拉", 10),
-    GOOGLE("谷歌", 11),
-    OTHER("其他机型", 12),
+enum class DeviceFamily(val titleRes: StringResource, val order: Int) {
+    XIAOMI(Res.string.dc_xiaomi, 0),
+    HONOR(Res.string.dc_honor, 1),
+    OPPO(Res.string.dc_oppo, 2),
+    VIVO(Res.string.dc_vivo, 3),
+    HUAWEI(Res.string.dc_huawei, 4),
+    SAMSUNG(Res.string.dc_samsung, 5),
+    REALME(Res.string.dc_realme, 6),
+    ONE_PLUS(Res.string.dc_oneplus, 7),
+    MEIZU(Res.string.dc_meizu, 8),
+    NUBIA(Res.string.dc_nubia, 9),
+    MOTOROLA(Res.string.dc_motorola, 10),
+    GOOGLE(Res.string.dc_google, 11),
+    OTHER(Res.string.dc_other, 12),
 }
 
 /** The family [brand] (and, when the brand says nothing, [model]) belongs to. */
@@ -280,8 +298,9 @@ const val PEOPLE_COUNT_THRESHOLD = 50
  * A handful of people is not a community yet, and a number under every chip would read as one: only
  * more than [threshold] people are worth printing.
  */
+@Composable
 fun peopleSuffix(people: Int, threshold: Int = PEOPLE_COUNT_THRESHOLD): String =
-    if (people > threshold) " · ${people}人" else ""
+    if (people > threshold) stringResource(Res.string.dc_people, people) else ""
 
 /**
  * One phone a plan's package set was reboot-proven on, as `plan_device_coverage` counts it.

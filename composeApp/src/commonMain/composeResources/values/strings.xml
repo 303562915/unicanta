@@ -2793,4 +2793,18 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="tg_freeze_note">Disabling or freezing is a different matter: on ColorOS even Dhizuku's hide is refused for protected packages, so “can't remove it, freeze it instead” gets you nowhere with these — don't count on it.</string>
     <string name="tg_fallback_title">Can't remove it? Block its reporting instead of touching the system package</string>
     <string name="tg_fallback_body">Components that share UID 1000 with the system (vivo's aiengine / abe / vms and friends) break system features when removed or disabled; the official reports suggest network-level blocking only. Many of vivo's tracking domains are hyphenated like “business-prefix + ort-stsdk”, so a plain `*.stsdk.vivo.com.cn` ad rule won't match them — you need a regex:</string>
+    <string name="dc_xiaomi">Xiaomi line</string>
+    <string name="dc_honor">Honor</string>
+    <string name="dc_oppo">OPPO line</string>
+    <string name="dc_vivo">vivo line</string>
+    <string name="dc_huawei">Huawei</string>
+    <string name="dc_samsung">Samsung</string>
+    <string name="dc_oneplus">OnePlus</string>
+    <string name="dc_meizu">Meizu</string>
+    <string name="dc_nubia">Nubia / RedMagic</string>
+    <string name="dc_motorola">Motorola</string>
+    <string name="dc_google">Google</string>
+    <string name="dc_other">Other models</string>
+    <string name="dc_people"> · %1$d people</string>
+    <string name="dc_realme">realme</string>
 </resources>

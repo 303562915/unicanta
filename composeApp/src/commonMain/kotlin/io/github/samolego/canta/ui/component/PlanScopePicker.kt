@@ -656,7 +656,7 @@ private fun FamilyBlock(
 ) {
     Column {
         Text(
-            text = "${group.family.title} · ${group.models.size}",
+            text = "${stringResource(group.family.titleRes)} · ${group.models.size}",
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary,
