@@ -66,6 +66,41 @@ import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.store_check_network
+import io.github.samolego.canta.generated.resources.store_check_network_retry
+import io.github.samolego.canta.generated.resources.store_checkin_awarded
+import io.github.samolego.canta.generated.resources.store_checkin_failed
+import io.github.samolego.canta.generated.resources.store_copied
+import io.github.samolego.canta.generated.resources.store_daily_login
+import io.github.samolego.canta.generated.resources.store_err_shelf
+import io.github.samolego.canta.generated.resources.store_listed
+import io.github.samolego.canta.generated.resources.store_loading_mine
+import io.github.samolego.canta.generated.resources.store_loading_orders
+import io.github.samolego.canta.generated.resources.store_loading_shelf
+import io.github.samolego.canta.generated.resources.store_mine_empty
+import io.github.samolego.canta.generated.resources.store_no_identity_checkin
+import io.github.samolego.canta.generated.resources.store_offer_failed
+import io.github.samolego.canta.generated.resources.store_offer_offline
+import io.github.samolego.canta.generated.resources.store_offline
+import io.github.samolego.canta.generated.resources.store_orders_empty
+import io.github.samolego.canta.generated.resources.store_publish_free
+import io.github.samolego.canta.generated.resources.store_publish_hint
+import io.github.samolego.canta.generated.resources.store_publish_title
+import io.github.samolego.canta.generated.resources.store_publish_where
+import io.github.samolego.canta.generated.resources.store_redeem_failed
+import io.github.samolego.canta.generated.resources.store_redeem_failed_short
+import io.github.samolego.canta.generated.resources.store_rules
+import io.github.samolego.canta.generated.resources.store_rules_seller
+import io.github.samolego.canta.generated.resources.store_section_mine
+import io.github.samolego.canta.generated.resources.store_section_orders
+import io.github.samolego.canta.generated.resources.store_section_shop
+import io.github.samolego.canta.generated.resources.store_shelf_empty
+import io.github.samolego.canta.generated.resources.store_tab_mine
+import io.github.samolego.canta.generated.resources.store_tab_offers
+import io.github.samolego.canta.generated.resources.store_tab_redeemed
+import io.github.samolego.canta.generated.resources.store_title
+import org.jetbrains.compose.resources.stringResource
 
 /** 商品类型：值 → 页面上的名字。 */
 private val OfferKinds = listOf(
@@ -178,6 +213,21 @@ internal fun StoreScreen(
     val mineOffers = remember(offers) { offers.filter { it.mine } }
     val shopOffers = remember(offers) { offers.filter { !it.mine } }
 
+    // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
+    val txtDailyLogin = stringResource(Res.string.store_daily_login)
+    val txtErrShelf = stringResource(Res.string.store_err_shelf)
+    val txtOffline = stringResource(Res.string.store_offline)
+    val txtNoIdentity = stringResource(Res.string.store_no_identity_checkin)
+    val txtCheckinFailed = stringResource(Res.string.store_checkin_failed)
+    val txtCheckinAwarded = stringResource(Res.string.store_checkin_awarded)
+    val txtCheckNetwork = stringResource(Res.string.store_check_network)
+    val txtCheckNetworkRetry = stringResource(Res.string.store_check_network_retry)
+    val txtRedeemFailed = stringResource(Res.string.store_redeem_failed)
+    val txtRedeemFailedShort = stringResource(Res.string.store_redeem_failed_short)
+    val txtCopied = stringResource(Res.string.store_copied)
+    val txtOfferOffline = stringResource(Res.string.store_offer_offline)
+    val txtListed = stringResource(Res.string.store_listed)
+    val txtOfferFailed = stringResource(Res.string.store_offer_failed)
     // 每天进来领 10 分：后端按天幂等，重复进来只回答 already。
     LaunchedEffect(repository, who) {
         val repo = repository ?: return@LaunchedEffect
@@ -186,7 +236,7 @@ internal fun StoreScreen(
         if (result != null) {
             checkedIn = true
             if (result.awarded > 0) {
-                platform.showMessage("每日登录 +${result.awarded} 积分")
+                platform.showMessage(txtDailyLogin.replace("%1$d", result.awarded.toString()))
                 reloadKey++
             }
         }
@@ -210,7 +260,7 @@ internal fun StoreScreen(
             error = null
         } ?: run {
             // 这一趟挂了要留一句话：空货架照画就成了「还没有人挂东西」，那是假话（与 CDK 那块同一个口径）。
-            error = repo.lastError ?: "货架没拉到，检查一下网络或代理。"
+            error = repo.lastError ?: txtErrShelf
         }
         // 订单那趟挂了给的是空列表：照着画就等于因为一次断网把「我兑换的」清空，
         // 缓存里那份也白留了，所以只在后端真答了的时候替换。
@@ -226,19 +276,19 @@ internal fun StoreScreen(
     val checkIn: () -> Unit = {
         val repo = repository
         if (repo == null) {
-            platform.showMessage("社区后端没连上")
+            platform.showMessage(txtOffline)
         } else if (who.isEmpty()) {
-            platform.showMessage("还没认出身份，签到记不上")
+            platform.showMessage(txtNoIdentity)
         } else if (busyKey == null) {
             busyKey = "checkin"
             scope.launch {
                 val result = repo.checkIn(who)
                 busyKey = null
                 if (result == null) {
-                    platform.showMessage("签到没成功：${repo.lastError ?: "检查一下网络"}")
+                    platform.showMessage(txtCheckinFailed.replace("%1$s", repo.lastError ?: txtCheckNetwork))
                 } else {
                     checkedIn = true
-                    if (result.awarded > 0) platform.showMessage("签到 +${result.awarded} 积分")
+                    if (result.awarded > 0) platform.showMessage(txtCheckinAwarded.replace("%1$d", result.awarded.toString()))
                     reloadKey++
                 }
             }
@@ -247,7 +297,7 @@ internal fun StoreScreen(
 
     val redeem: (PointOffer) -> Unit = buy@{ offer ->
         val repo = repository ?: run {
-            platform.showMessage("社区后端没连上")
+            platform.showMessage(txtOffline)
             return@buy
         }
         if (busyKey != null) return@buy
@@ -256,12 +306,12 @@ internal fun StoreScreen(
             val result = repo.redeemPointOffer(offer.id, who)
             busyKey = null
             if (result == null) {
-                platform.showMessage("没换成：${repo.lastError ?: "检查一下网络再试"}")
+                platform.showMessage(txtRedeemFailed.replace("%1$s", repo.lastError ?: txtCheckNetworkRetry))
             } else if (result.ok) {
                 redeemed = result
                 reloadKey++
             } else {
-                platform.showMessage(result.error.ifBlank { "没换成" })
+                platform.showMessage(result.error.ifBlank { txtRedeemFailedShort })
             }
         }
     }
@@ -269,7 +319,7 @@ internal fun StoreScreen(
     Scaffold(
         topBar = {
             // 二级页：顶栏给返回箭头（从「我的」进来）。
-            ScreenTopBar(title = "商城", onNavigateBack = onNavigateBack)
+            ScreenTopBar(title = stringResource(Res.string.store_title), onNavigateBack = onNavigateBack)
         },
     ) { padding ->
         // 不再整页画转圈：点进商城那一刻就该看见这一页（顶栏、钱包、货架标题都在），
@@ -297,15 +347,15 @@ internal fun StoreScreen(
                 when (tab) {
                     0 -> {
                         item(key = "store-head") {
-                            StoreSectionHeader(label = "积分商城", count = shopOffers.size)
+                            StoreSectionHeader(label = stringResource(Res.string.store_section_shop), count = shopOffers.size)
                         }
 
                         if (shopOffers.isEmpty()) {
                             item(key = "store-empty") {
                                 Note(
                                     text = when {
-                                        loading -> "正在读取货架…"
-                                        else -> error ?: "还没有人挂东西。你手上多出来的码，可以放上来换积分。"
+                                        loading -> stringResource(Res.string.store_loading_shelf)
+                                        else -> error ?: stringResource(Res.string.store_shelf_empty)
                                     },
                                     inset = 16.dp,
                                 )
@@ -336,8 +386,8 @@ internal fun StoreScreen(
 
                         item(key = "foot") {
                             Note(
-                                text = "积分只在我们之间转：每天登录 +10，兑换扣买家的分、全额进卖家的账，平台不抽成。" +
-                                    "订阅链接由分享者自负，用之前确认来源。",
+                                text = stringResource(Res.string.store_rules) +
+                                    stringResource(Res.string.store_rules_seller),
                                 inset = 16.dp,
                             )
                         }
@@ -345,16 +395,16 @@ internal fun StoreScreen(
 
                     1 -> {
                         item(key = "orders-head") {
-                            StoreSectionHeader(label = "我兑换的", count = orders.size)
+                            StoreSectionHeader(label = stringResource(Res.string.store_section_orders), count = orders.size)
                         }
 
                         if (orders.isEmpty()) {
                             item(key = "orders-empty") {
                                 Note(
                                     text = if (loading) {
-                                        "正在读取兑换记录…"
+                                        stringResource(Res.string.store_loading_orders)
                                     } else {
-                                        "还没兑换过东西。商城里的商品或 CDK 码，换到之后都会留在这里。"
+                                        stringResource(Res.string.store_orders_empty)
                                     },
                                     inset = 16.dp,
                                 )
@@ -367,7 +417,7 @@ internal fun StoreScreen(
                                 inset = 16.dp,
                                 onCopy = {
                                     platform.copyToClipboard(order.deliverable)
-                                    platform.showMessage("已复制")
+                                    platform.showMessage(txtCopied)
                                 },
                             )
                         }
@@ -388,8 +438,8 @@ internal fun StoreScreen(
                     else -> {
                         item(key = "store-new") {
                             EntryRow(
-                                title = "发布一件商品赚积分",
-                                hint = "订阅、邀请码、账号都行；别人用积分换，分数直接到你账上。",
+                                title = stringResource(Res.string.store_publish_title),
+                                hint = stringResource(Res.string.store_publish_hint),
                                 inset = 16.dp,
                                 onClick = {
                                     offerError = null
@@ -399,15 +449,15 @@ internal fun StoreScreen(
                         }
 
                         item(key = "mine-head") {
-                            StoreSectionHeader(label = "我挂的商品", count = mineOffers.size)
+                            StoreSectionHeader(label = stringResource(Res.string.store_section_mine), count = mineOffers.size)
                         }
 
                         if (mineOffers.isEmpty()) {
                             item(key = "mine-empty") {
                                 Note(
                                     text = when {
-                                        loading -> "正在读取你挂的商品…"
-                                        else -> error ?: "还没挂过东西。手上多出来的订阅、邀请码或账号，放上来换积分。"
+                                        loading -> stringResource(Res.string.store_loading_mine)
+                                        else -> error ?: stringResource(Res.string.store_mine_empty)
                                     },
                                     inset = 16.dp,
                                 )
@@ -435,8 +485,8 @@ internal fun StoreScreen(
                         if (mineOffers.isNotEmpty()) {
                             item(key = "foot") {
                                 Note(
-                                    text = "发布不花积分。别人兑换时，买家扣分、全额进你账上；交付内容只有买家看得到。" +
-                                        "你兑换到的东西在「我的兑换」那一格。",
+                                    text = stringResource(Res.string.store_publish_free) +
+                                        stringResource(Res.string.store_publish_where),
                                     inset = 16.dp,
                                 )
                             }
@@ -451,9 +501,9 @@ internal fun StoreScreen(
             ) {
                 FloatingPillBar(
                     items = listOf(
-                        BottomBarItem("shop", FlGlyphs.dashboard, "商城商品", tab == 0),
-                        BottomBarItem("redeemed", FlGlyphs.key, "我的兑换", tab == 1),
-                        BottomBarItem("mine", FlGlyphs.upload, "我发布的", tab == 2),
+                        BottomBarItem("shop", FlGlyphs.dashboard, stringResource(Res.string.store_tab_offers), tab == 0),
+                        BottomBarItem("redeemed", FlGlyphs.key, stringResource(Res.string.store_tab_redeemed), tab == 1),
+                        BottomBarItem("mine", FlGlyphs.upload, stringResource(Res.string.store_tab_mine), tab == 2),
                     ),
                     onSelect = { key -> tab = when (key) { "redeemed" -> 1; "mine" -> 2; else -> 0 } },
                     // 双击当前这一格 → 回顶部（与主底栏同一套手势）。
@@ -478,7 +528,7 @@ internal fun StoreScreen(
                     return@submit
                 }
                 if (repo == null) {
-                    offerError = "社区后端没连上，发布没发出去。"
+                    offerError = txtOfferOffline
                     return@submit
                 }
                 scope.launch {
@@ -498,9 +548,9 @@ internal fun StoreScreen(
                     if (id != null) {
                         offerComposer = false
                         reloadKey++
-                        platform.showMessage("已上架")
+                        platform.showMessage(txtListed)
                     } else {
-                        offerError = repo.lastError ?: "没发出去：检查一下网络再试"
+                        offerError = repo.lastError ?: txtOfferFailed
                     }
                 }
             },
@@ -514,7 +564,7 @@ internal fun StoreScreen(
             onDismiss = { redeemed = null },
             onCopy = {
                 platform.copyToClipboard(result.deliverable)
-                platform.showMessage("已复制")
+                platform.showMessage(txtCopied)
             },
         )
     }
