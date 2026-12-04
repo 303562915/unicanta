@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -136,6 +137,15 @@ class AirportTabState {
     var loadedKey by mutableIntStateOf(-1)
 
     /**
+     * 上一次**真的拉到**列表的时间（毫秒时间戳）；0 = 这一趟进程里还没拉到过。
+     *
+     * 用处只有一个：进机场页时别再无条件重拉。以前每次进这一页都 `refresh()`，屏幕上先空一屏
+     * 等网络，用户看着就是"每次都重新加载"。现在只有列表为空、或者这一份已经旧了（见
+     * [AirportStaleMillis]）才主动拉，其余情况直接画手上的那份。
+     */
+    var loadedAt by mutableLongStateOf(0L)
+
+    /**
      * 榜单上现在一共几条（社区条目 + 只在价目里的条目，合并去重后）。
      *
      * 由 [AirportRankTab] 写回、机场页拿去显示在 tab 标签上。**只有这一个数**：标签与列表用同一份，
@@ -181,6 +191,14 @@ class AirportTabState {
         subscriptions = subscriptions + (id to url)
     }
 }
+
+/**
+ * 机场列表多久算旧：进页面时超过这个时间才主动重拉。
+ *
+ * 票数、评分变化慢，用不着每次进页面都问一遍后端；用户下拉刷新永远可以立刻重拉。
+ * 比这新就直接画手上那份（进程里那份，或者盘上那份）。
+ */
+internal const val AirportStaleMillis: Long = 5 * 60_000L
 
 /** 认同这一条：与社区队列的绿色同一个。 */
 internal val AirportAgree = Color(0xFF2FA84F)

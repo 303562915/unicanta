@@ -42,6 +42,7 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.util.IdentitySetup
+import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.generated.resources.ah_crowd
 import io.github.samolego.canta.generated.resources.ah_rank
 import io.github.samolego.canta.generated.resources.ah_rank_n
@@ -91,9 +92,14 @@ fun AirportHubScreen(
     var crowdComposerTick by remember { mutableIntStateOf(0) }
     val scheme = MaterialTheme.colorScheme
 
-    // 每次从底栏/别处进这一页都重新拉一次：上一次可能是在后端抽风时拉的，那时列表留在空、
-    // `loadedKey` 又已经被写上（旧逻辑），进来就是一片空。`refresh()` 把这两件事一起归位。
-    LaunchedEffect(state) { state.refresh() }
+    // 进这一页**不再无条件重拉**：以前每次 `refresh()` 都把 `loadedKey` 归位，屏幕上先空一屏
+    // 等网络（国内线路慢的时候就是一屏空白 + 转圈），用户只能自己下拉刷新第二次。
+    // 现在手上那份（进程里的、或 `AirportListCache` 盘上的）够新就直接画；列表为空、或者已经旧了
+    // 才主动拉一次。下拉刷新仍然是随时可用的强制重拉。
+    LaunchedEffect(state) {
+        val stale = currentTimeMillis() - state.loadedAt > AirportStaleMillis
+        if (state.airports.isEmpty() || stale) state.refresh()
+    }
 
     // 条数挂在标签上：数字由榜单自己写回（社区条目 + 价目条目合并后的条数），
     // 与列表里实际看到的条数是同一个来源，不会出现"标签 68、列表 66"。

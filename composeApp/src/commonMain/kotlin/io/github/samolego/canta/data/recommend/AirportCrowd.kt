@@ -1,5 +1,7 @@
 package io.github.samolego.canta.data.recommend
 
+import kotlinx.serialization.Serializable
+
 /**
  * 「众筹机场」这一格的数据：一群人合买同一家的订阅，凑够人数就开团。
  *
@@ -9,6 +11,7 @@ package io.github.samolego.canta.data.recommend
  *
  * 后端还没推这张表时列表是空的（见 `crowd_airports`），页面说明一句就够，不是报错。
  */
+@Serializable
 data class CrowdAirport(
     val id: Long = 0L,
     val name: String = "",

@@ -11,6 +11,7 @@ import kotlin.math.round
  */
 
 /** 一个被分享出来的机场 / VPN / 自建节点，以及它在别人眼里的票和星。 */
+@Serializable
 data class CommunityAirport(
     val id: Long = 0L,
     val name: String = "",
@@ -127,6 +128,7 @@ object AirportBallot {
  *
  * 全都可以为空。那些为空的是"这家没说"，不是"零"：页面据此少画一行，而不是写一个 0。
  */
+@Serializable
 data class AirportDetail(
     /** 参考价格原文：`¥6 / 月`、`≈ $0.6 / 月`、`¥208.95 按量`，币种和周期都保留。 */
     val price: String = "",

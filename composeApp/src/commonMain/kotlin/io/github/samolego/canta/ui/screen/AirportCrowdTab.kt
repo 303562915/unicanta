@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.community.PlanRepository
+import io.github.samolego.canta.data.recommend.AirportListCache
 import io.github.samolego.canta.data.recommend.CrowdAirport
 import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -148,8 +149,12 @@ internal fun AirportCrowdTab(
 
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
 
-    var entries by remember(repository, who) { mutableStateOf<List<CrowdAirport>>(emptyList()) }
-    var loading by remember(repository, who) { mutableStateOf(true) }
+    var entries by remember(repository, who) {
+        // 上一次那份（盘上的）先画上：切 tab、冷启动都不再是空一屏 + 转圈等网络。
+        mutableStateOf(AirportListCache.readCrowd(who))
+    }
+    // 已经有列表可画就不挂整屏转圈，网络那一趟在后台补。
+    var loading by remember(repository, who) { mutableStateOf(entries.isEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
     /** 发起、认筹之后 +1：只有它变了才重新拉一遍。 */
     var reloadKey by remember { mutableIntStateOf(0) }
@@ -182,6 +187,8 @@ internal fun AirportCrowdTab(
         if (fresh != null) {
             entries = fresh
             error = null
+            // 顺手落盘：下一次切到这一格 / 冷启动，首帧就有东西可画。
+            AirportListCache.writeCrowd(who, fresh)
         } else {
             error = repo.lastError ?: txtListFailed
         }

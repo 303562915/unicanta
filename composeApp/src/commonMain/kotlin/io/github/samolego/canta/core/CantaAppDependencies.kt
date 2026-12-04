@@ -12,6 +12,7 @@ import io.github.samolego.canta.data.bloat.DEFAULT_LEVEL_FIXES_COMMITS_URL
 import io.github.samolego.canta.data.bloat.DEFAULT_LEVEL_FIXES_URL
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.recommend.AirportCatalog
+import io.github.samolego.canta.data.recommend.AirportListCache
 import io.github.samolego.canta.data.community.AppNoteStore
 import io.github.samolego.canta.data.community.AvatarMissStore
 import io.github.samolego.canta.data.community.ChatMessageCache
@@ -147,6 +148,17 @@ object StoredData {
      */
     const val AIRPORT_CATALOG = "airport_catalog.json"
 
+    /**
+     * 机场榜单上一次拉到的整份列表（见 `AirportListCache`）。
+     *
+     * `AirportTabState` 只活在进程里：被系统回收之后再进机场页，内存是空的，只能等网络——
+     * 冷启动那一屏空白就是这里没落盘。接上之后先画上次那份，网络回来再换。
+     */
+    const val AIRPORT_LIST = "airport_list.json"
+
+    /** 机场页「众筹」那一格上一次拉到的列表（见 `AirportListCache`）：切 tab / 冷启动先画它。 */
+    const val CROWD_LIST = "crowd_list.json"
+
     /** 上次扫出来的包列表（见 [AppListSnapshotStore]）：冷启动先画它，不等整机扫描。 */
     const val APP_LIST = "app_list.json"
 
@@ -192,6 +204,12 @@ fun cantaAppDependencies(
     ScreenCache.bind(storage(StoredData.SCREEN_CACHE))
     // 机场价目目录同理：先用盘上那份把价目画出来，新的目录在后台换（见 AirportCatalog.load）。
     AirportCatalog.bind(storage(StoredData.AIRPORT_CATALOG))
+    // 机场榜单（社区条目：票数、评价、分享者）也落一份：它以前只有进程内那一份，
+    // 冷启动 / 被系统杀过之后再进机场页就是一屏空白等网络。见 AirportListCache。
+    AirportListCache.bind(
+        storage(StoredData.AIRPORT_LIST),
+        crowdStorage = storage(StoredData.CROWD_LIST),
+    )
     val telemetry = Telemetry(
         client = client,
         platform = platformName,

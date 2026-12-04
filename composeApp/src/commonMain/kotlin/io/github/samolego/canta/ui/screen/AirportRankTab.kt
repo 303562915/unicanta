@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.recommend.AirportCatalog
+import io.github.samolego.canta.data.recommend.AirportListCache
 import io.github.samolego.canta.data.recommend.CatalogAirport
 import io.github.samolego.canta.data.recommend.CommunityAirport
 import io.github.samolego.canta.data.recommend.normalizeAirportName
@@ -54,6 +55,7 @@ import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
+import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.ar_check_network
@@ -127,8 +129,13 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
     val listState = rememberRememberedListState("airport-rank")
 
-    var airports by remember(state) { mutableStateOf(state.airports) }
-    var loading by remember(state) { mutableStateOf(state.loading) }
+    var airports by remember(state) {
+        // 进程里那份通常在；进程被杀过 / 冷启动时它是空的，就取盘上那份（见 `AirportListCache`）。
+        // 没有这一步，进来必然是空一屏 + 转圈，网络不顺时还要用户自己下拉刷新第二次。
+        mutableStateOf(state.airports.ifEmpty { AirportListCache.read(who) })
+    }
+    // 手上已经有列表可画就不挂整屏转圈：网络那一趟在后台补，屏幕上先摆上一次那份。
+    var loading by remember(state) { mutableStateOf(state.loading && airports.isEmpty()) }
     var error by remember(state) { mutableStateOf(state.error) }
     var reloadKey by remember(state) { mutableIntStateOf(state.reloadKey) }
     /** 参考价目：先图床 / Pages 上的最新那份，读不到回随包那份（见 `AirportCatalog.load`）。 */
@@ -173,6 +180,10 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
             error = null
             // 只有真拿到才记「这一屏已经是最新的」：失败也写会把这一格钉死在空列表上。
             state.loadedKey = reloadKey
+            // 记一下这一份是刚拉的：进页面那个 `refresh()` 靠它判断要不要再拉一趟（见 `AirportHubScreen`）。
+            state.loadedAt = currentTimeMillis()
+            // 顺手落盘：下一次冷启动 / 进程刚被杀之后，首帧就有这一份可画。
+            AirportListCache.write(who, fresh)
         } else {
             error = (repo.lastError ?: txtListFailed) + txtPullRetry
         }

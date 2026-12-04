@@ -51,6 +51,7 @@ import io.github.samolego.canta.data.community.withAnchorFirst
 import io.github.samolego.canta.data.community.threads
 import io.github.samolego.canta.data.community.updatedComment
 import io.github.samolego.canta.data.recommend.AirportCatalog
+import io.github.samolego.canta.data.recommend.AirportListCache
 import io.github.samolego.canta.data.recommend.money
 import io.github.samolego.canta.data.recommend.normalizeAirportName
 import io.github.samolego.canta.data.recommend.CatalogAirport
@@ -216,8 +217,12 @@ fun AirportDetailScreen(
     val authorLabel = author.ifEmpty { "u-anon" }
 
     // 列表刚刚画过这一条：先摆上它，页面第一帧就有内容，也不会闪一句"没找到"。
+    // 冷启动直接进详情（进程被回收过、列表还没画）时退一步读盘上那份缓存，仍然是立刻有内容。
     var entry by remember(airportId) {
-        mutableStateOf(state.airports.firstOrNull { it.id == airportId })
+        mutableStateOf(
+            state.airports.firstOrNull { it.id == airportId }
+                ?: AirportListCache.read(who).firstOrNull { it.id == airportId },
+        )
     }
     var loading by remember(airportId) { mutableStateOf(entry == null) }
     /** 这一趟没拿到（网络 / 后端）：和"列表里没有这一条"是两件事。 */
@@ -253,8 +258,14 @@ fun AirportDetailScreen(
     var pickerOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(airportId, who) {
-        // 列表已经画过这一条就不挂加载态：那一屏刚才还在，再转一圈只会让人以为页面没进来。
-        if (entry == null) loading = true
+        // 手上已经有这一条（列表刚画过 / 盘上那份缓存）就别再为它把整份列表重拉一遍：
+        // 详情页要的东西都在列表行里（`detail`、票、评分），评论是另外一趟。以前每次进详情
+        // 都 `airports(who)` 拉全量，慢线路下就是"每打开一次先转一圈"。
+        if (entry != null) {
+            loading = false
+            return@LaunchedEffect
+        }
+        loading = true
         loadError = null
         val repo = repository
         if (repo == null) {
