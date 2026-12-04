@@ -341,9 +341,20 @@ data class CatalogPlan(
             }
         }
 
+        /**
+         * 只取**手上已经有的**那一份：内存里的、或盘上的。同步返回，不联网、不算新鲜度。
+         *
+         * 给首帧用。以前列表页要等 `LaunchedEffect` 里那趟 `load()` 回来才有价目，于是第一帧
+         * 榜单是空的（社区列表也还没到的时候就是一句"没有符合条件的"）。先用盘上那份把价目
+         * 摆出来，网络那一趟照旧在后台换。
+         */
+        fun peek(): AirportCatalog? = cached ?: diskCached()
+
         /** 接上落盘。App 启动时调一次（见 `CantaAppDependencies`）；没接上时只剩内存与网络两层。 */
         fun bind(storage: AppBlobStorage) {
             this.storage = storage
+            // 启动这一下同步读一次盘：首帧 `peek()` 直接命中内存，不用在组合里做 IO。
+            if (cached == null) cached = diskCached()
         }
 
         /** [load] 读到的那份，放 [CACHE_TTL_MS]；失败不进缓存，下一次还试。 */

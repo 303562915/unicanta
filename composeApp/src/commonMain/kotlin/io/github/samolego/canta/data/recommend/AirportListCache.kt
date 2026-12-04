@@ -165,8 +165,11 @@ object AirportListCache {
         if (airportsLoaded) return null
         // 还没接上落盘（测试、或启动那一行还没跑到）时不算"已经读过一次"：接上之后还要能读。
         val sink = airportStorage ?: return null
+        // 读盘本身抛错（权限、瞬时 IO）不算"读过了"：这一次返回空，下一次进来还能再试。
+        // 以前是先置标记再读，一次异常就把这层缓存永久关掉，看起来就像"根本没做磁盘缓存"。
+        val raw = runCatching { sink.read() }.getOrNull() ?: return null
         airportsLoaded = true
-        val blob = decodeFrom(sink, AirportListBlob.serializer()) ?: return null
+        val blob = decode(raw, AirportListBlob.serializer()) ?: return null
         airports = blob
         return blob
     }
@@ -175,14 +178,15 @@ object AirportListCache {
         crowds?.let { return it }
         if (crowdsLoaded) return null
         val sink = crowdStorage ?: return null
+        val raw = runCatching { sink.read() }.getOrNull() ?: return null
         crowdsLoaded = true
-        val blob = decodeFrom(sink, CrowdListBlob.serializer()) ?: return null
+        val blob = decode(raw, CrowdListBlob.serializer()) ?: return null
         crowds = blob
         return blob
     }
 
-    private fun <T> decodeFrom(storage: AppBlobStorage, serializer: KSerializer<T>): T? = runCatching {
-        storage.read()?.decodeToString()?.takeIf { it.isNotBlank() }
+    private fun <T> decode(raw: ByteArray, serializer: KSerializer<T>): T? = runCatching {
+        raw.decodeToString().takeIf { it.isNotBlank() }
             ?.let { json.decodeFromString(serializer, it) }
     }.getOrNull()
 

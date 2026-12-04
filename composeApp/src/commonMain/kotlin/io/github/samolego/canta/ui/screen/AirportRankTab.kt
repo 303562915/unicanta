@@ -129,17 +129,22 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
     val listState = rememberRememberedListState("airport-rank")
 
+    /** 参考价目：先图床 / Pages 上的最新那份，读不到回随包那份（见 `AirportCatalog.load`）。 */
+    // 首帧直接取手上那份（盘上的 / 上次读到的），别等 `LaunchedEffect` 里那趟网络：
+    // 等它的话，社区列表也还没到的那一瞬，榜上一条都没有。
+    var catalog by remember { mutableStateOf<AirportCatalog?>(AirportCatalog.peek()) }
     var airports by remember(state) {
         // 进程里那份通常在；进程被杀过 / 冷启动时它是空的，就取盘上那份（见 `AirportListCache`）。
         // 没有这一步，进来必然是空一屏 + 转圈，网络不顺时还要用户自己下拉刷新第二次。
         mutableStateOf(state.airports.ifEmpty { AirportListCache.read(who) })
     }
-    // 手上已经有列表可画就不挂整屏转圈：网络那一趟在后台补，屏幕上先摆上一次那份。
-    var loading by remember(state) { mutableStateOf(state.loading && airports.isEmpty()) }
+    // 手上一份东西都没有（社区列表与价目都是空的）就整屏转圈，别先画一屏"没有符合这些条件的"
+    // 再换成列表。`state.loading` 不进这个判断：它一旦被上一次写成 false，首帧就会漏出空态。
+    var loading by remember(state) {
+        mutableStateOf(airports.isEmpty() && catalog == null)
+    }
     var error by remember(state) { mutableStateOf(state.error) }
     var reloadKey by remember(state) { mutableIntStateOf(state.reloadKey) }
-    /** 参考价目：先图床 / Pages 上的最新那份，读不到回随包那份（见 `AirportCatalog.load`）。 */
-    var catalog by remember { mutableStateOf<AirportCatalog?>(null) }
     var votingId by remember { mutableStateOf(0L) }
     var composerOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -186,6 +191,10 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
             AirportListCache.write(who, fresh)
         } else {
             error = (repo.lastError ?: txtListFailed) + txtPullRetry
+            // 这一趟没拿到：把「已经是最新的」和「刚问过」一起归位。否则下一次进这一页会拿
+            // 上一次成功的 `loadedKey` 提前返回，屏幕就一直停在空列表 + 这句红字上。
+            state.loadedKey = -1
+            state.loadedAt = 0L
         }
         loading = false
         refreshing = false

@@ -94,11 +94,13 @@ fun AirportHubScreen(
 
     // 进这一页**不再无条件重拉**：以前每次 `refresh()` 都把 `loadedKey` 归位，屏幕上先空一屏
     // 等网络（国内线路慢的时候就是一屏空白 + 转圈），用户只能自己下拉刷新第二次。
-    // 现在手上那份（进程里的、或 `AirportListCache` 盘上的）够新就直接画；列表为空、或者已经旧了
-    // 才主动拉一次。下拉刷新仍然是随时可用的强制重拉。
+    //
+    // 现在只在「已经有列表、而且上一次问过后端超过 [AirportStaleMillis]」时静默重拉一次。
+    // 没有列表、或者上一次失败了（`AirportRankTab` 会把 `loadedKey` 归位）时不用管这里：
+    // 榜单自己进来就会拉，那一趟本来就会发出。
     LaunchedEffect(state) {
-        val stale = currentTimeMillis() - state.loadedAt > AirportStaleMillis
-        if (state.airports.isEmpty() || stale) state.refresh()
+        val stale = state.loadedAt > 0 && currentTimeMillis() - state.loadedAt > AirportStaleMillis
+        if (state.airports.isNotEmpty() && stale) state.refresh()
     }
 
     // 条数挂在标签上：数字由榜单自己写回（社区条目 + 价目条目合并后的条数），
