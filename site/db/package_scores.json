@@ -27119,7 +27119,7 @@
     "pkg": "com.android.fileexplorer",
     "small_batch": false,
     "uninstalls": 59,
-    "updated_at": "2026-12-04T18:07:48.933315+00:00",
+    "updated_at": "2026-12-04T18:08:38.215562+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -28848,7 +28848,7 @@
     "pkg": "com.miui.screenshot",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-04T06:40:38.911744+00:00",
+    "updated_at": "2026-12-04T18:08:59.610389+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -36033,7 +36033,7 @@
     "pkg": "com.android.fileexplorer",
     "small_batch": false,
     "uninstalls": 50,
-    "updated_at": "2026-12-04T18:07:48.933315+00:00",
+    "updated_at": "2026-12-04T18:08:38.215562+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -37251,7 +37251,7 @@
     "pkg": "com.miui.screenshot",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-04T06:40:38.911744+00:00",
+    "updated_at": "2026-12-04T18:08:59.610389+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
