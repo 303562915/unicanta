@@ -137,6 +137,81 @@ import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.description_source
 import io.github.samolego.canta.generated.resources.description_translated_source
+import io.github.samolego.canta.generated.resources.app_agreed
+import io.github.samolego.canta.generated.resources.app_all_models
+import io.github.samolego.canta.generated.resources.app_android_app
+import io.github.samolego.canta.generated.resources.app_can_remove
+import io.github.samolego.canta.generated.resources.app_cannot_remove
+import io.github.samolego.canta.generated.resources.app_cap_allowed
+import io.github.samolego.canta.generated.resources.app_cap_blocked
+import io.github.samolego.canta.generated.resources.app_close
+import io.github.samolego.canta.generated.resources.app_comments_empty
+import io.github.samolego.canta.generated.resources.app_comments_heading
+import io.github.samolego.canta.generated.resources.app_comments_note
+import io.github.samolego.canta.generated.resources.app_comments_yours
+import io.github.samolego.canta.generated.resources.app_copy_package
+import io.github.samolego.canta.generated.resources.app_delete_comment
+import io.github.samolego.canta.generated.resources.app_delete_comment_body
+import io.github.samolego.canta.generated.resources.app_disagreed
+import io.github.samolego.canta.generated.resources.app_fix_by
+import io.github.samolego.canta.generated.resources.app_fix_by_anon
+import io.github.samolego.canta.generated.resources.app_got_it
+import io.github.samolego.canta.generated.resources.app_in_plans_a11y
+import io.github.samolego.canta.generated.resources.app_level_failed
+import io.github.samolego.canta.generated.resources.app_library_added
+import io.github.samolego.canta.generated.resources.app_no_identity
+import io.github.samolego.canta.generated.resources.app_no_system_data
+import io.github.samolego.canta.generated.resources.app_no_votes
+import io.github.samolego.canta.generated.resources.app_other_models
+import io.github.samolego.canta.generated.resources.app_pager
+import io.github.samolego.canta.generated.resources.app_plan_meta
+import io.github.samolego.canta.generated.resources.app_plans_community
+import io.github.samolego.canta.generated.resources.app_plans_community_empty
+import io.github.samolego.canta.generated.resources.app_plans_community_sub
+import io.github.samolego.canta.generated.resources.app_plans_counts
+import io.github.samolego.canta.generated.resources.app_plans_loading
+import io.github.samolego.canta.generated.resources.app_plans_loading_community
+import io.github.samolego.canta.generated.resources.app_plans_loading_model
+import io.github.samolego.canta.generated.resources.app_plans_model_empty
+import io.github.samolego.canta.generated.resources.app_plans_model_sub
+import io.github.samolego.canta.generated.resources.app_plans_none
+import io.github.samolego.canta.generated.resources.app_plans_this_model
+import io.github.samolego.canta.generated.resources.app_recommend_swap
+import io.github.samolego.canta.generated.resources.app_removable
+import io.github.samolego.canta.generated.resources.app_restore
+import io.github.samolego.canta.generated.resources.app_risk_bootloop
+import io.github.samolego.canta.generated.resources.app_risk_deps
+import io.github.samolego.canta.generated.resources.app_scope_all
+import io.github.samolego.canta.generated.resources.app_scope_device
+import io.github.samolego.canta.generated.resources.app_scope_system
+import io.github.samolego.canta.generated.resources.app_section_about
+import io.github.samolego.canta.generated.resources.app_section_desc_fix
+import io.github.samolego.canta.generated.resources.app_section_fix
+import io.github.samolego.canta.generated.resources.app_section_level_fix
+import io.github.samolego.canta.generated.resources.app_share_a11y
+import io.github.samolego.canta.generated.resources.app_share_link
+import io.github.samolego.canta.generated.resources.app_shared
+import io.github.samolego.canta.generated.resources.app_state_installed
+import io.github.samolego.canta.generated.resources.app_state_uninstalled
+import io.github.samolego.canta.generated.resources.app_state_unknown
+import io.github.samolego.canta.generated.resources.app_system_app
+import io.github.samolego.canta.generated.resources.app_take_a_look
+import io.github.samolego.canta.generated.resources.app_this_device
+import io.github.samolego.canta.generated.resources.app_total_votes
+import io.github.samolego.canta.generated.resources.app_uninstall
+import io.github.samolego.canta.generated.resources.app_unknown_votes
+import io.github.samolego.canta.generated.resources.app_vote_failed
+import io.github.samolego.canta.generated.resources.app_vote_failed_hint
+import io.github.samolego.canta.generated.resources.app_vote_no
+import io.github.samolego.canta.generated.resources.app_vote_unknown
+import io.github.samolego.canta.generated.resources.app_vote_yes
+import io.github.samolego.canta.generated.resources.app_voted
+import io.github.samolego.canta.generated.resources.app_votes_needed
+import io.github.samolego.canta.generated.resources.app_voting
+import io.github.samolego.canta.generated.resources.common_more
+import io.github.samolego.canta.generated.resources.plan_send_failed
+import io.github.samolego.canta.generated.resources.plan_send_failed_hint
+import io.github.samolego.canta.generated.resources.posts_anon
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.DeviceProfile
@@ -668,6 +743,16 @@ fun AppDetailScreen(
         }
     }
 
+    // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
+    val txtVoteFailed = stringResource(Res.string.app_vote_failed)
+    val txtVoteFailedHint = stringResource(Res.string.app_vote_failed_hint)
+    val txtSendFailed = stringResource(Res.string.plan_send_failed)
+    val txtSendFailedHint = stringResource(Res.string.plan_send_failed_hint)
+    val txtLibraryAdded = stringResource(Res.string.app_library_added)
+    val txtNoIdentity = stringResource(Res.string.app_no_identity)
+    val txtAgreed = stringResource(Res.string.app_agreed)
+    val txtDisagreed = stringResource(Res.string.app_disagreed)
+    val txtLevelFailed = stringResource(Res.string.app_level_failed)
     val castVote: (PackageVerdict) -> Unit = { verdict ->
         if (!voting) {
             scope.launch {
@@ -676,7 +761,7 @@ fun AppDetailScreen(
                 val fresh = repository?.votePackage(packageName, voter, verdict, profile)
                 if (fresh == null) {
                     // Nothing was recorded: keep the page showing what the server still says.
-                    voteError = repository?.lastError?.let { "投票没记上：$it" } ?: "投票没发出去，检查一下网络。"
+                    voteError = repository?.lastError?.let { txtVoteFailed.replace("%1$s", it) } ?: txtVoteFailedHint
                     if (repository == null) {
                         // No backend configured: the vote is this phone's own note, as before.
                         mine = verdict
@@ -739,7 +824,7 @@ fun AppDetailScreen(
                 submitFailed = repository != null && posted == null
                 if (submitFailed) {
                     // "网络问题" is wrong half the time: the backend names the actual refusal.
-                    sendError = repository?.lastError?.let { "发送失败：$it" } ?: "发送失败，检查一下网络再试"
+                    sendError = repository?.lastError?.let { txtSendFailed.replace("%1$s", it) } ?: txtSendFailedHint
                 } else {
                     sendError = null
                     draft = ""
@@ -827,7 +912,7 @@ fun AppDetailScreen(
                     is LevelFixResult.Ok -> {
                         addition = result.value
                         additionFormOpen = false
-                        libraryNotice = "已上报：它已经进库，下一次名单更新之后所有手机都查得到它。"
+                        libraryNotice = txtLibraryAdded
                     }
                     is LevelFixResult.Failed -> additionFormError = result.reason
                 }
@@ -840,16 +925,16 @@ fun AppDetailScreen(
         val repo = additionsRepo
         val current = addition
         if (voter.isEmpty()) {
-            libraryNotice = "本机还没有身份，先设置名字和头像"
+            libraryNotice = txtNoIdentity
         } else if (repo != null && current != null) {
             libraryBusy = true
             scope.launch {
                 when (val result = repo.vote(current.id, voter, agree)) {
                     is LevelFixResult.Ok -> {
                         addition = result.value
-                        libraryNotice = if (agree) "已记下你的认同" else "已记下你的不认同"
+                        libraryNotice = if (agree) txtAgreed else txtDisagreed
                     }
-                    is LevelFixResult.Failed -> libraryNotice = "没记上：${result.reason}"
+                    is LevelFixResult.Failed -> libraryNotice = txtLevelFailed.replace("%1$s", result.reason)
                 }
                 libraryBusy = false
             }
@@ -878,7 +963,7 @@ fun AppDetailScreen(
     pendingDelete?.let { comment ->
         CantaDialog(
             onDismissRequest = { pendingDelete = null },
-            title = "删除评论",
+            title = stringResource(Res.string.app_delete_comment),
             buttons = {
                 TextButton(onClick = { pendingDelete = null }) { Text("取消") }
                 TextButton(onClick = {
@@ -902,7 +987,7 @@ fun AppDetailScreen(
             },
         ) {
             Text(
-                text = "「${comment.body.take(40)}」会被删除，它下面的回复一起去掉。",
+                text = stringResource(Res.string.app_delete_comment_body, comment.body.take(40)),
                 fontSize = 12.sp,
             )
         }
@@ -924,7 +1009,7 @@ fun AppDetailScreen(
                 onCancelReply = { replyTo = null },
                 sending = sending,
                 failed = submitFailed,
-                failLabel = sendError ?: "发送失败，检查一下网络再试",
+                failLabel = sendError ?: txtSendFailedHint,
                 pickerOpen = pickerOpen,
                 onPickerOpenChange = { pickerOpen = it },
                 gateHint = setupGate.prompt,
@@ -1054,12 +1139,12 @@ fun AppDetailScreen(
             // （`COMMENT_SECTION_INDEX + 1`），提示另起一行会把那条公式推后一格。
             item {
                 Column {
-                    SectionHeading("评论 · ${visibleComments.size}")
+                    SectionHeading(stringResource(Res.string.app_comments_heading, visibleComments.size))
                     // 一句话就够：评论区最容易坑人的是「可以删」三个字不要成本，票才是别人真按过的。
                     // 原来那版把红绿标记的含义也写在这里，两行小字把评论区往下推了一截，删掉；
                     // 标记本身的含义在长按菜单的说明里。
                     Text(
-                        text = "评论仅供参考，以投票为准。",
+                        text = stringResource(Res.string.app_comments_note),
                         style = FlText.caption2,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
@@ -1071,7 +1156,7 @@ fun AppDetailScreen(
             if (visibleComments.size < comments.size) {
                 item {
                     Text(
-                        text = "另有 ${comments.size - visibleComments.size} 条其他机型的评论",
+                        text = stringResource(Res.string.app_other_models, comments.size - visibleComments.size),
                         style = FlText.caption2,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
@@ -1116,7 +1201,7 @@ fun AppDetailScreen(
                 reviews.isNotEmpty() -> {
                     item {
                         Text(
-                            text = "还没有别人的评论，下面是本机写过的：",
+                            text = stringResource(Res.string.app_comments_yours),
                             style = FlText.caption2,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -1127,7 +1212,7 @@ fun AppDetailScreen(
 
                 else -> item {
                     Text(
-                        text = "还没有人评论这个应用。写一条，告诉别人它在你的机型上是什么样。",
+                        text = stringResource(Res.string.app_comments_empty),
                         style = FlText.footnote,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -1153,7 +1238,7 @@ fun AppDetailScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.PlaylistAddCheck,
-                            contentDescription = "包含这个应用的方案",
+                            contentDescription = stringResource(Res.string.app_in_plans_a11y),
                             modifier = Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
@@ -1172,7 +1257,7 @@ fun AppDetailScreen(
                         IconButton(onClick = { sharing = true }) {
                             Icon(
                                 imageVector = Icons.Default.Share,
-                                contentDescription = "分享应用",
+                                contentDescription = stringResource(Res.string.app_share_a11y),
                                 tint = MaterialTheme.colorScheme.onSurface,
                             )
                         }
@@ -1218,11 +1303,11 @@ fun AppDetailScreen(
         val title = app?.name ?: packageName
         ShareSheet(
             onDismiss = { sharing = false },
-            copyLabel = "复制包名",
+            copyLabel = stringResource(Res.string.app_copy_package),
             onCopy = { onCopyShareLink(packageName) },
             repository = social,
             owner = owner,
-            doneHint = "已分享",
+            doneHint = stringResource(Res.string.app_shared),
             onSend = { target ->
                 onSendShare(
                     ShareCard(
@@ -1230,7 +1315,7 @@ fun AppDetailScreen(
                         target = packageName,
                         title = title,
                         note = buildString {
-                            append("Android 应用")
+                            append(stringResource(Res.string.app_android_app))
                             if (!app?.versionName.isNullOrBlank()) append(" · ").append(app?.versionName)
                         },
                     ),
@@ -1239,8 +1324,8 @@ fun AppDetailScreen(
             },
             // 底部那排占位渠道：先摆出来，功能后面接。
             extraChannels = listOf(
-                ShareSheetChannel("link", "分享链接", Icons.Default.Link),
-                ShareSheetChannel("more", "更多", Icons.Default.MoreHoriz),
+                ShareSheetChannel("link", stringResource(Res.string.app_share_link), Icons.Default.Link),
+                ShareSheetChannel("more", stringResource(Res.string.common_more), Icons.Default.MoreHoriz),
             ),
         )
     }
@@ -1336,7 +1421,7 @@ private fun AppHero(
                 val facts = buildList {
                     app?.let { add("v${it.versionName}") }
                     app?.apkSize?.let { add(formatSize(it)) }
-                    if (app?.isSystemApp == true) add("系统应用")
+                    if (app?.isSystemApp == true) add(stringResource(Res.string.app_system_app))
                 }
                 if (facts.isNotEmpty()) {
                     Text(
@@ -1414,14 +1499,19 @@ private fun AppHero(
         val pendingFixes = remember(fixes) { fixes.filter { !it.applied && it.body.isNotBlank() } }
         // 生效的那一条修正署上是谁提的、多少人认同；没有就用名单自己的来源那一行。
         val appliedSource = appliedFix?.let { fix ->
-            "社区修正 · 由 ${fix.author.ifEmpty { "匿名" }} 提出 · ${fix.agrees}/${fix.votes} 人认同"
+            stringResource(
+                    Res.string.app_fix_by,
+                    fix.author.ifEmpty { stringResource(Res.string.posts_anon) },
+                    fix.agrees,
+                    fix.votes,
+                )
         }
         val descriptionPages = remember(shownDescription, pendingFixes, publishedSource, appliedSource) {
             buildList {
                 if (shownDescription != null) {
                     add(
                         DescriptionPage(
-                            title = "应用介绍",
+                            title = stringResource(Res.string.app_section_about),
                             body = shownDescription,
                             footnote = appliedSource ?: publishedSource,
                         ),
@@ -1430,12 +1520,12 @@ private fun AppHero(
                 pendingFixes.forEach { fix ->
                     add(
                         DescriptionPage(
-                            title = "社区修正",
+                            title = stringResource(Res.string.app_section_fix),
                             body = fix.body,
                             footnote = buildString {
-                                append(fix.author.ifEmpty { "匿名" })
+                                append(fix.author.ifEmpty { stringResource(Res.string.posts_anon) })
                                 append(" · ${fix.agrees}/${fix.votes} 人认同")
-                                if (fix.missingVotes > 0) append(" · 还差 ${fix.missingVotes} 票")
+                                if (fix.missingVotes > 0) append(stringResource(Res.string.app_votes_needed, fix.missingVotes))
                             },
                         ),
                     )
@@ -1475,14 +1565,14 @@ private fun AppHero(
             // 按档位投票」都去掉了：一眼要看的是"这两件事可以改"，不是先读一遍进度。
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FixCard(
-                    title = "描述修正",
+                    title = stringResource(Res.string.app_section_desc_fix),
                     icon = Icons.Rounded.EditNote,
                     onClick = onOpenDescriptionFixes,
                     modifier = Modifier.weight(1f),
                 )
                 if (badge != null) {
                     FixCard(
-                        title = "级别修正",
+                        title = stringResource(Res.string.app_section_level_fix),
                         icon = Icons.Rounded.Tune,
                         onClick = onOpenLevelFixes,
                         modifier = Modifier.weight(1f),
@@ -1517,7 +1607,7 @@ private fun AppHero(
             title = stringResource(level.nameRes),
             scrollable = true,
             buttons = {
-                TextButton(onClick = { badgeSheet = null }) { Text("知道了") }
+                TextButton(onClick = { badgeSheet = null }) { Text(stringResource(Res.string.app_got_it)) }
             },
         ) {
             Text(
@@ -1552,7 +1642,7 @@ private fun AppHero(
             title = page.title,
             scrollable = true,
             buttons = {
-                TextButton(onClick = { expandedPage = null }) { Text("关闭") }
+                TextButton(onClick = { expandedPage = null }) { Text(stringResource(Res.string.app_close)) }
             },
         ) {
             io.github.samolego.canta.ui.component.text.UrlText(
@@ -1626,20 +1716,20 @@ private fun VoteBlock(
         // control with its own padding would end up too narrow to read.
         Row(verticalAlignment = Alignment.CenterVertically) {
             ScopePill(
-                label = "只看本机",
+                label = stringResource(Res.string.app_scope_device),
                 selected = scope == 0,
                 onClick = { onScopeChange(0) },
             )
             Spacer(Modifier.width(8.dp))
             ScopePill(
-                label = "全部机型",
+                label = stringResource(Res.string.app_scope_all),
                 selected = scope == 1,
                 onClick = { onScopeChange(1) },
             )
             Spacer(Modifier.width(8.dp))
             Box {
                 ScopePill(
-                    label = if (scope == 2) selectedSystem else "系统版本",
+                    label = if (scope == 2) selectedSystem else stringResource(Res.string.app_scope_system),
                     selected = scope == 2,
                     onClick = { onSystemsExpandedChange(true) },
                 )
@@ -1649,7 +1739,7 @@ private fun VoteBlock(
                 ) {
                     if (votes.bySystem.isEmpty()) {
                         DropdownMenuItem(
-                            text = { Text("暂无系统版本数据") },
+                            text = { Text(stringResource(Res.string.app_no_system_data)) },
                             onClick = { onSystemsExpandedChange(false) },
                             enabled = false,
                         )
@@ -1705,13 +1795,15 @@ private fun VoteBlock(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "$canRemove 人可以删" + if (total > 0) " · ${(share * 100).toInt()}%" else "",
+                text = stringResource(Res.string.app_can_remove, canRemove) +
+                if (total > 0) " · ${(share * 100).toInt()}%" else "",
                 style = FlText.caption1.copy(fontWeight = FontWeight.W600),
                 color = if (canRemove > 0) CAN_REMOVE else scheme.onSurfaceVariant,
             )
             Spacer(Modifier.weight(1f))
             Text(
-                text = "$cannotRemove 人不可以删" + if (total > 0) " · ${((1f - share) * 100).toInt()}%" else "",
+                text = stringResource(Res.string.app_cannot_remove, cannotRemove) +
+                if (total > 0) " · ${((1f - share) * 100).toInt()}%" else "",
                 style = FlText.caption1.copy(fontWeight = FontWeight.W600),
                 color = if (cannotRemove > 0) CANNOT_REMOVE else scheme.onSurfaceVariant,
             )
@@ -1722,12 +1814,12 @@ private fun VoteBlock(
             text = buildString {
                 append(
                     when (scope) {
-                        1 -> "所有机型"
+                        1 -> stringResource(Res.string.app_all_models)
                         // The system list only ever holds this phone's own builds, so name the
                         // phone once here: "HyperOS 3" alone does not say whose HyperOS 3.
-                        2 -> (profile?.displayModel.orEmpty().ifBlank { "本机" }) +
-                            " · " + selectedSystem.ifBlank { "系统版本" }
-                        else -> profile?.shortLabel() ?: "本机"
+                        2 -> (profile?.displayModel.orEmpty().ifBlank { stringResource(Res.string.app_this_device) }) +
+                            " · " + selectedSystem.ifBlank { stringResource(Res.string.app_scope_system) }
+                        else -> profile?.shortLabel() ?: stringResource(Res.string.app_this_device)
                     }
                 )
                 append(" · 共 ")
@@ -1740,7 +1832,7 @@ private fun VoteBlock(
                     append(unknown)
                     append(" 人不知道")
                 }
-                if (total == 0 && unknown == 0) append(" · 还没有人投票，你可以是第一票")
+                if (total == 0 && unknown == 0) append(stringResource(Res.string.app_no_votes))
             },
             style = FlText.caption2,
             color = scheme.onSurfaceVariant,
@@ -1752,7 +1844,7 @@ private fun VoteBlock(
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             VoteButton(
-                label = "可以删",
+                label = stringResource(Res.string.app_vote_yes),
                 color = CAN_REMOVE,
                 selected = mine == PackageVerdict.CAN_REMOVE,
                 enabled = !voting,
@@ -1760,7 +1852,7 @@ private fun VoteBlock(
             )
             Spacer(Modifier.width(8.dp))
             VoteButton(
-                label = "不可以删",
+                label = stringResource(Res.string.app_vote_no),
                 color = CANNOT_REMOVE,
                 selected = mine == PackageVerdict.CANNOT_REMOVE,
                 enabled = !voting,
@@ -1769,7 +1861,7 @@ private fun VoteBlock(
             Spacer(Modifier.width(8.dp))
             // 「不知道」用中性色：它不是第三种结论，是一句"我拿不准"，别给它一个和两边并列的强色。
             VoteButton(
-                label = "不知道",
+                label = stringResource(Res.string.app_vote_unknown),
                 color = scheme.onSurfaceVariant,
                 selected = mine == PackageVerdict.UNKNOWN,
                 enabled = !voting,
@@ -1779,9 +1871,9 @@ private fun VoteBlock(
         // 没投过、也没在投的时候一行字都不画：三个按钮本身就写着「可以删 / 不可以删 / 不知道」，
         // 底下再补一句「点选你的判断」是把同一件事说第二遍。
         val hint = when {
-            voting -> "正在投票…"
+            voting -> stringResource(Res.string.app_voting)
             voteError != null -> voteError
-            mine != null -> "已投：${mine.label}，再点一次改票"
+            mine != null -> stringResource(Res.string.app_voted, mine.label)
             else -> ""
         }
         if (hint.isNotEmpty()) {
@@ -1821,9 +1913,9 @@ private fun CapabilityLine(capability: PackageCapability) {
  * 把版本号和档位标签挤出屏幕的原因。
  */
 private fun CapabilityVerdict.word(action: String): String = when (this) {
-    CapabilityVerdict.ALLOWED -> "可$action"
+    CapabilityVerdict.ALLOWED -> stringResource(Res.string.app_cap_allowed, action)
     CapabilityVerdict.UNSURE -> "$action?"
-    CapabilityVerdict.BLOCKED -> "${action}被拒"
+    CapabilityVerdict.BLOCKED -> stringResource(Res.string.app_cap_blocked, action)
 }
 
 /**
@@ -1841,9 +1933,9 @@ private fun UninstallStatus(app: AppInfo?) {
         else -> CAN_REMOVE
     }
     val label = when {
-        app == null -> "状态未知"
-        uninstalled -> "已卸载"
-        else -> "未卸载"
+        app == null -> stringResource(Res.string.app_state_unknown)
+        uninstalled -> stringResource(Res.string.app_state_uninstalled)
+        else -> stringResource(Res.string.app_state_installed)
     }
     Row(
         modifier = Modifier
@@ -1892,7 +1984,9 @@ private fun UninstallAction(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = if (uninstalled) "恢复" else "卸载",
+            text = stringResource(
+                if (uninstalled) Res.string.app_restore else Res.string.app_uninstall,
+            ),
             style = FlText.caption1.copy(fontWeight = FlText.emphasized),
             color = color,
             maxLines = 1,
@@ -1940,7 +2034,7 @@ private fun ReplacementRow(suggestion: RecommendedApp, onOpen: () -> Unit) {
         Spacer(Modifier.width(9.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "推荐替换",
+                text = stringResource(Res.string.app_recommend_swap),
                 style = FlText.caption2.copy(fontWeight = FlText.emphasized),
                 color = scheme.primary,
                 maxLines = 1,
@@ -1955,7 +2049,7 @@ private fun ReplacementRow(suggestion: RecommendedApp, onOpen: () -> Unit) {
         }
         Spacer(Modifier.width(6.dp))
         Text(
-            text = "看看",
+            text = stringResource(Res.string.app_take_a_look),
             style = FlText.caption2,
             color = scheme.primary,
             maxLines = 1,
@@ -2071,7 +2165,7 @@ private fun DescriptionCarousel(pages: List<DescriptionPage>, onExpand: (Descrip
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = "${pager.currentPage + 1}/${pages.size} · 左右滑动看修正",
+                    text = stringResource(Res.string.app_pager, pager.currentPage + 1, pages.size),
                     style = FlText.caption2,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,
@@ -2089,9 +2183,9 @@ private fun DescriptionCarousel(pages: List<DescriptionPage>, onExpand: (Descrip
  */
 private fun impactExplanation(impact: BadgeImpact): String = when (impact) {
     BadgeImpact.BREAKS_FEATURES ->
-        "删掉之后，依赖它的功能会失效：通知、定位、某个系统服务，或者某个默认应用（桌面、输入法、相册）。"
+        stringResource(Res.string.app_risk_deps)
     BadgeImpact.BOOTLOOP ->
-        "删错会卡在开机（无限重启），得靠恢复脚本或重刷系统才能救回来。"
+        stringResource(Res.string.app_risk_bootloop)
 }
 
 /**
@@ -2240,7 +2334,7 @@ private fun ReviewRow(review: AppReview) {
             Spacer(Modifier.weight(1f))
             if (review.removable) {
                 Text(
-                    text = "可卸",
+                    text = stringResource(Res.string.app_removable),
                     style = FlText.caption2,
                     color = scheme.primary,
                 )
@@ -2346,7 +2440,7 @@ private fun RelatedPlansPanel(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "包含这个应用的方案",
+                        text = stringResource(Res.string.app_in_plans_a11y),
                         style = FlText.subheadline,
                         color = scheme.onSurface,
                     )
@@ -2354,9 +2448,9 @@ private fun RelatedPlansPanel(
                         // 两层的数都说出来：本机型 0、全社区 37 的时候，读者该看到的正是这一句，
                         // 而不是「本机型还没有这样的方案」那一句像结论的话。
                         text = when {
-                            loading && widerLoading -> "正在读…"
-                            total == 0 && !loading && !widerLoading -> "还没有人把它写进方案"
-                            else -> "本机型 ${plans.size} 个 · 全社区 ${widerPlans.size} 个"
+                            loading && widerLoading -> stringResource(Res.string.app_plans_loading)
+                            total == 0 && !loading && !widerLoading -> stringResource(Res.string.app_plans_none)
+                            else -> stringResource(Res.string.app_plans_counts, plans.size, widerPlans.size)
                         },
                         style = FlText.caption2,
                         color = scheme.onSurfaceVariant,
@@ -2365,7 +2459,7 @@ private fun RelatedPlansPanel(
                 IconButton(onClick = onClose) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "关闭",
+                        contentDescription = stringResource(Res.string.app_close),
                         modifier = Modifier.size(16.dp),
                         tint = scheme.onSurfaceVariant,
                     )
@@ -2374,11 +2468,15 @@ private fun RelatedPlansPanel(
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 item("mine-header") {
                     SectionLabel(
-                        title = "本机型",
+                        title = stringResource(Res.string.app_plans_this_model),
                         hint = if (plans.isEmpty()) {
-                            if (loading) "正在读这一机型的方案…" else "这台手机上还没有人写过"
+                            if (loading) {
+                        stringResource(Res.string.app_plans_loading_model)
+                    } else {
+                        stringResource(Res.string.app_plans_model_empty)
+                    }
                         } else {
-                            "同一台手机、同一个版本"
+                            stringResource(Res.string.app_plans_model_sub)
                         },
                     )
                 }
@@ -2387,11 +2485,15 @@ private fun RelatedPlansPanel(
                 }
                 item("wider-header") {
                     SectionLabel(
-                        title = "全社区",
+                        title = stringResource(Res.string.app_plans_community),
                         hint = if (widerPlans.isEmpty()) {
-                            if (widerLoading) "正在读全社区的方案…" else "别的机型也没有写过"
+                            if (widerLoading) {
+                        stringResource(Res.string.app_plans_loading_community)
+                    } else {
+                        stringResource(Res.string.app_plans_community_empty)
+                    }
                         } else {
-                            "别的机型写的，包名和顺序照样能抄"
+                            stringResource(Res.string.app_plans_community_sub)
                         },
                     )
                 }
@@ -2452,7 +2554,7 @@ private fun RelatedPlanRow(plan: CommunityPlan, showDevice: Boolean = false, onO
             // The package count leads: a plan that holds forty packages is a different thing from
             // one that holds five, and that is the number the drawer is compared on.
             text = buildString {
-                append("${plan.packages.size} 包 · 点赞 ${plan.votes} · ${plan.comments} 评论")
+                append(stringResource(Res.string.app_plan_meta, plan.packages.size, plan.votes, plan.comments))
                 val author = plan.authorName
                 if (author.isNotEmpty()) append(" · @$author")
                 // 全社区那一批要写出是哪台手机：同一份包在一台老机型上验证过，拿到本机型上是参考，
