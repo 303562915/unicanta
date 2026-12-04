@@ -27020,8 +27020,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": false,
-    "uninstalls": 400,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "uninstalls": 401,
+    "updated_at": "2026-12-04T15:28:52.629859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27909,8 +27909,8 @@
    {
     "pkg": "com.google.android.gms.location.history",
     "small_batch": false,
-    "uninstalls": 451,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "uninstalls": 452,
+    "updated_at": "2026-12-04T15:24:29.362473+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28392,8 +28392,8 @@
    {
     "pkg": "com.miui.backup",
     "small_batch": false,
-    "uninstalls": 232,
-    "updated_at": "2026-12-04T12:47:07.080933+00:00",
+    "uninstalls": 233,
+    "updated_at": "2026-12-04T15:33:27.125805+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -28448,8 +28448,8 @@
    {
     "pkg": "com.miui.cloudservice",
     "small_batch": false,
-    "uninstalls": 255,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "uninstalls": 256,
+    "updated_at": "2026-12-04T15:25:08.75954+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28525,8 +28525,8 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 639,
-    "updated_at": "2026-12-04T14:29:29.230442+00:00",
+    "uninstalls": 640,
+    "updated_at": "2026-12-04T15:33:27.125805+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28896,8 +28896,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 475,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "uninstalls": 476,
+    "updated_at": "2026-12-04T15:27:21.165798+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29477,8 +29477,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 692,
-    "updated_at": "2026-12-04T15:11:44.931804+00:00",
+    "uninstalls": 693,
+    "updated_at": "2026-12-04T15:35:37.219877+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29596,8 +29596,8 @@
    {
     "pkg": "com.xiaomi.healthkit",
     "small_batch": false,
-    "uninstalls": 208,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "uninstalls": 209,
+    "updated_at": "2026-12-04T15:29:31.236764+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29709,7 +29709,7 @@
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
     "uninstalls": 669,
-    "updated_at": "2026-12-04T15:11:44.931804+00:00",
+    "updated_at": "2026-12-04T15:30:45.578498+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29757,8 +29757,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 684,
-    "updated_at": "2026-12-04T15:11:44.931804+00:00",
+    "uninstalls": 686,
+    "updated_at": "2026-12-04T15:35:37.219877+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34430,8 +34430,8 @@
    {
     "pkg": "com.miui.backup",
     "small_batch": false,
-    "uninstalls": 49,
-    "updated_at": "2026-12-04T04:51:26.329713+00:00",
+    "uninstalls": 50,
+    "updated_at": "2026-12-04T15:33:27.125805+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34556,8 +34556,8 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 173,
-    "updated_at": "2026-12-04T11:47:01.434092+00:00",
+    "uninstalls": 174,
+    "updated_at": "2026-12-04T15:33:27.125805+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35494,8 +35494,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": true,
-    "uninstalls": 157,
-    "updated_at": "2026-12-04T11:58:48.113988+00:00",
+    "uninstalls": 158,
+    "updated_at": "2026-12-04T15:31:05.253303+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35934,8 +35934,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": false,
-    "uninstalls": 305,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "uninstalls": 306,
+    "updated_at": "2026-12-04T15:28:52.629859+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36620,8 +36620,8 @@
    {
     "pkg": "com.google.android.gms.location.history",
     "small_batch": false,
-    "uninstalls": 349,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "uninstalls": 350,
+    "updated_at": "2026-12-04T15:24:29.362473+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36949,8 +36949,8 @@
    {
     "pkg": "com.miui.cloudservice",
     "small_batch": false,
-    "uninstalls": 166,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "uninstalls": 167,
+    "updated_at": "2026-12-04T15:25:08.75954+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37243,8 +37243,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 297,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "uninstalls": 298,
+    "updated_at": "2026-12-04T15:27:21.165798+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -37691,8 +37691,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 541,
-    "updated_at": "2026-12-04T15:11:44.931804+00:00",
+    "uninstalls": 542,
+    "updated_at": "2026-12-04T15:35:37.219877+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37796,8 +37796,8 @@
    {
     "pkg": "com.xiaomi.healthkit",
     "small_batch": false,
-    "uninstalls": 208,
-    "updated_at": "2026-12-04T15:09:36.027484+00:00",
+    "uninstalls": 209,
+    "updated_at": "2026-12-04T15:29:31.236764+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37895,7 +37895,7 @@
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
     "uninstalls": 508,
-    "updated_at": "2026-12-04T15:11:44.931804+00:00",
+    "updated_at": "2026-12-04T15:30:45.578498+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37936,8 +37936,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 497,
-    "updated_at": "2026-12-04T15:11:44.931804+00:00",
+    "uninstalls": 498,
+    "updated_at": "2026-12-04T15:35:37.219877+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -65170,9 +65170,9 @@
    {
     "pkg": "com.heytap.market",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-03T16:13:52.480244+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-04T15:28:27.055126+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.heytap.mcs",
@@ -67922,8 +67922,8 @@
    {
     "pkg": "com.heytap.market",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-03T16:13:52.480244+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-04T15:28:27.055126+00:00",
     "verdict": "INSUFFICIENT"
    },
    {

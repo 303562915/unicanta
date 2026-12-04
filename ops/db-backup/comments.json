@@ -2148,6 +2148,18 @@
   "target": "52"
  },
  {
+  "author": "rjg520",
+  "author_id": "19989",
+  "body": "可删除",
+  "created_at": "2026-12-04T15:35:15.739209+00:00",
+  "device_model": "Xiaomi 12S Pro",
+  "id": 1190,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.4",
+  "target": "com.miui.analytics"
+ },
+ {
   "author": "#11432",
   "author_id": "11432",
   "body": "我觉得值得卸载的，就是定向推送应用，删除掉浏览器 应用商店会卡两三秒。受影响应用不多，浏览器可以其他应用替代",
