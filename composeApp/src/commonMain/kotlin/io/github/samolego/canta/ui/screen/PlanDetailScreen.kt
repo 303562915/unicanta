@@ -1791,6 +1791,7 @@ private fun PlanHero(
             )
         }
         // 卸得太多的披带，压在卡片右上角（裁切框见上面那个 Box）。
+        val heavyNote = heavyPlanNote(plan.packages.size)
         if (heavy) {
             Box(
                 modifier = Modifier
@@ -1799,7 +1800,7 @@ private fun PlanHero(
             ) {
                 CornerSash(
                     count = plan.packages.size,
-                    onClick = { onMessage(heavyPlanNote(plan.packages.size)) },
+                    onClick = { onMessage(heavyNote) },
                 )
             }
         }
