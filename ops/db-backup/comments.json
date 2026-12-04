@@ -1836,6 +1836,18 @@
   "target": "com.xiaomi.payment"
  },
  {
+  "author": "刘建成",
+  "author_id": "11531",
+  "body": "傻鸟",
+  "created_at": "2026-12-04T00:33:37.980026+00:00",
+  "device_model": "Xiaomi 15 Pro",
+  "id": 1167,
+  "kind": "app",
+  "parent_id": 154,
+  "system_name": "HyperOS 4",
+  "target": "com.android.adservices.api"
+ },
+ {
   "author": "我是你爹",
   "author_id": "10362",
   "body": "[安排]",
