@@ -934,4 +934,27 @@
     <string name="posts_empty_filtered">Nothing under this filter: pick another category or Latest.</string>
     <string name="posts_empty_first">Nobody has posted yet. Your first post can be a plan you use, a device, or a thought.</string>
     <string name="posts_empty_offline">Community backend is unreachable: this feed is blank until it comes back.</string>
+    <string name="chat_group_fallback">Group chat</string>
+    <string name="chat_dm_fallback">Chat</string>
+    <string name="chat_photo_confirm_title">Send photo?</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_send_to_chat">Send to this chat</string>
+    <string name="chat_empty">No messages yet — say hi</string>
+    <string name="chat_empty_hint">Only what you and the other side (or the group) said shows here.</string>
+    <string name="chat_me">Me</string>
+    <string name="chat_retracted">Message recalled</string>
+    <string name="chat_image_expired">Image expired (kept 10 days)</string>
+    <string name="chat_scroll_latest">Scroll to latest</string>
+    <string name="chat_back">Back</string>
+    <string name="chat_search_open">Search chat</string>
+    <string name="chat_search_close">Close chat search</string>
+    <string name="chat_search_hint">Search loaded messages</string>
+    <string name="chat_pinned_title">Pinned messages</string>
+    <string name="chat_pinned_empty">No pinned message yet: long-press one and pick Pin.</string>
+    <string name="chat_saved_title">Saved messages</string>
+    <string name="chat_saved_empty">Nothing saved yet: long-press a message to keep it.</string>
+    <string name="chat_announcement">Group announcement</string>
+    <string name="chat_announcement_empty">This group has no announcement yet.</string>
+    <string name="chat_got_it">Got it</string>
+    <string name="chat_sending_image">Sending image…</string>
 </resources>

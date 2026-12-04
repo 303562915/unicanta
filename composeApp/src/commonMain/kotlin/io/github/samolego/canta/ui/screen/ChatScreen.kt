@@ -145,6 +145,31 @@ import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.util.rememberVoiceInput
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.chat_group_fallback
+import io.github.samolego.canta.generated.resources.chat_dm_fallback
+import io.github.samolego.canta.generated.resources.chat_photo_confirm_title
+import io.github.samolego.canta.generated.resources.chat_send
+import io.github.samolego.canta.generated.resources.chat_send_to_chat
+import io.github.samolego.canta.generated.resources.chat_empty
+import io.github.samolego.canta.generated.resources.chat_empty_hint
+import io.github.samolego.canta.generated.resources.chat_me
+import io.github.samolego.canta.generated.resources.chat_retracted
+import io.github.samolego.canta.generated.resources.chat_image_expired
+import io.github.samolego.canta.generated.resources.chat_scroll_latest
+import io.github.samolego.canta.generated.resources.chat_back
+import io.github.samolego.canta.generated.resources.chat_search_open
+import io.github.samolego.canta.generated.resources.chat_search_close
+import io.github.samolego.canta.generated.resources.chat_search_hint
+import io.github.samolego.canta.generated.resources.chat_pinned_title
+import io.github.samolego.canta.generated.resources.chat_pinned_empty
+import io.github.samolego.canta.generated.resources.chat_saved_title
+import io.github.samolego.canta.generated.resources.chat_saved_empty
+import io.github.samolego.canta.generated.resources.chat_announcement
+import io.github.samolego.canta.generated.resources.chat_announcement_empty
+import io.github.samolego.canta.generated.resources.chat_got_it
+import io.github.samolego.canta.generated.resources.chat_sending_image
+import io.github.samolego.canta.generated.resources.cancel
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -152,6 +177,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 /** 单颗表情那条消息画多大：比气泡里内联的表情大得多，又没有大到占半屏。 */
 private val ChatStickerSize = 112.dp
@@ -1541,10 +1567,10 @@ fun ChatScreen(
 
     selectedRecentPhoto?.let { id ->
         CantaDialog(
-            title = "发送照片？",
+            title = stringResource(Res.string.chat_photo_confirm_title),
             onDismissRequest = { selectedRecentPhoto = null },
             buttons = {
-                TextButton(onClick = { selectedRecentPhoto = null }) { Text("取消") }
+                TextButton(onClick = { selectedRecentPhoto = null }) { Text(stringResource(Res.string.cancel)) }
                 TextButton(onClick = {
                     selectedRecentPhoto = null
                     selectAndSendImage {
@@ -1553,9 +1579,9 @@ fun ChatScreen(
                             null
                         }
                     }
-                }) { Text("发送") }
+                }) { Text(stringResource(Res.string.chat_send)) }
             },
-        ) { Text("发送到当前聊天") }
+        ) { Text(stringResource(Res.string.chat_send_to_chat)) }
     }
 
     /** 快捷短语 / 语音 / 表情都往输入框里塞字：前面有字又不是空格就隔开一个。 */
@@ -1772,11 +1798,11 @@ fun ChatScreen(
     val imagesAllowed = !grouped || detail?.allowImage == true || detail?.isOwner(owner) == true
     // 标题：形参空的时候用详情里的群名，都空就叫「私聊」；人数优先用调用方给的，没有数成员。
     val heading = if (grouped) {
-        detail?.title.orEmpty().ifBlank { title }.ifBlank { "群聊" }
+        detail?.title.orEmpty().ifBlank { title }.ifBlank { stringResource(Res.string.chat_group_fallback) }
     } else {
         peerMember?.name.orEmpty().ifBlank { title }
             .ifBlank { peerOwner.takeIf { it.isNotBlank() }?.let { "#$it" }.orEmpty() }
-            .ifBlank { "聊天" }
+            .ifBlank { stringResource(Res.string.chat_dm_fallback) }
     }
     // 人数用后端给的总数：`members` 只有前 200 个（官方群几千人），数它会数少。
     val members = if (memberCount > 0) memberCount else detail?.memberTotal ?: 0
@@ -2026,12 +2052,12 @@ fun ChatScreen(
 
                     messages.isEmpty() && pendingSends.isEmpty() -> Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "还没有消息，打个招呼吧",
+                            text = stringResource(Res.string.chat_empty),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = "这里只显示你和对方（或群里）说过的话。",
+                            text = stringResource(Res.string.chat_empty_hint),
                             fontSize = 11.sp,
                             lineHeight = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2064,7 +2090,7 @@ fun ChatScreen(
                                 onOpenImage = null,
                                 // 还没发出去的那条里也可能带着链接：长按复制那一截地址。
                                 onCopyLink = { copyLink(it) },
-                                myLabel = userName.ifBlank { "我" },
+                                myLabel = userName.ifBlank { stringResource(Res.string.chat_me) },
                                 myAvatarUrl = personAvatarUrl(owner),
                                 myAvatarBackground = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
                                 myAvatarLetterColor = Color.White,
@@ -2123,7 +2149,7 @@ fun ChatScreen(
                                 if (message.removed) {
                                     // 撤回过的消息不画气泡：一行居中灰字，不带头像，也不参与长按复制。
                                     Text(
-                                        text = "该消息已撤回",
+                                        text = stringResource(Res.string.chat_retracted),
                                         style = FlText.caption2,
                                         color = MaterialTheme.colorScheme.outline,
                                         textAlign = TextAlign.Center,
@@ -2133,7 +2159,7 @@ fun ChatScreen(
                                 } else if (message.kind == "expired") {
                                     // 过期的图片后端不再留存，只剩一行灰字占住当时的位置。
                                     Text(
-                                        text = "图片已过期（只保留 10 天）",
+                                        text = stringResource(Res.string.chat_image_expired),
                                         style = FlText.caption2,
                                         color = MaterialTheme.colorScheme.outline,
                                         textAlign = TextAlign.Center,
@@ -2151,7 +2177,7 @@ fun ChatScreen(
                                         message = message,
                                         mine = message.sender == owner,
                                         // 自己那张头像上画名字首字：后端没有头像字段，首字就是兜底。
-                                        myLabel = userName.ifBlank { "我" },
+                                        myLabel = userName.ifBlank { stringResource(Res.string.chat_me) },
                                         // 自己那张头像：换了头像之后同一个 URL 就是新图（覆盖式上传）。
                                         myAvatarUrl = personAvatarUrl(owner),
                                         // 右边那张头像的配色：和聊天页其它话题一致的主色实底 + 白字。
@@ -2303,7 +2329,7 @@ fun ChatScreen(
                         }
                         FlBarButton(
                             glyph = FlGlyphs.chevronDown,
-                            contentDescription = "滚到最新消息",
+                            contentDescription = stringResource(Res.string.chat_scroll_latest),
                             onClick = scrollToBottom,
                             size = 34.dp,
                             iconSize = 16.dp,
@@ -2443,7 +2469,7 @@ fun ChatScreen(
             // 图片这一路的提示与文字那条同款：传的时候一直亮，失败了才说话，成功了不说话。
             if (sendingImage) {
                 Text(
-                    text = "正在发送图片…",
+                    text = stringResource(Res.string.chat_sending_image),
                     fontSize = 10.sp,
                     lineHeight = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2654,12 +2680,12 @@ fun ChatScreen(
                     .padding(18.dp),
             ) {
                 Text(
-                    text = "群公告",
+                    text = stringResource(Res.string.chat_announcement),
                     style = FlText.headline,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 EmotionText(
-                    body = detail?.announcement.orEmpty().ifBlank { "这个群还没有公告。" },
+                    body = detail?.announcement.orEmpty().ifBlank { stringResource(Res.string.chat_announcement_empty) },
                     fontSize = 14,
                     lineHeight = 21,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -2667,7 +2693,7 @@ fun ChatScreen(
                     modifier = Modifier.padding(top = 10.dp),
                 )
                 Text(
-                    text = "知道了",
+                    text = stringResource(Res.string.chat_got_it),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
@@ -2811,7 +2837,7 @@ private fun ChatTopBar(
         ) {
             FlBarButton(
                 glyph = FlGlyphs.chevronBack,
-                contentDescription = "返回",
+                contentDescription = stringResource(Res.string.chat_back),
                 onClick = onNavigateBack,
                 size = 40.dp,
                 iconSize = 20.dp,
@@ -2847,7 +2873,9 @@ private fun ChatTopBar(
             }
             FlBarButton(
                 glyph = FlGlyphs.search,
-                contentDescription = if (searchOpen) "关闭聊天搜索" else "搜索聊天记录",
+                contentDescription = stringResource(
+                    if (searchOpen) Res.string.chat_search_close else Res.string.chat_search_open,
+                ),
                 onClick = { onSearchOpenChange(!searchOpen) },
                 size = 36.dp,
                 iconSize = 18.dp,
@@ -2874,7 +2902,7 @@ private fun ChatTopBar(
                 cursorBrush = SolidColor(ChatSendPink),
                 decorationBox = { inner ->
                     Box {
-                        if (searchQuery.isEmpty()) Text("搜索本页已加载的消息", color = scheme.onSurfaceVariant, fontSize = 13.sp)
+                        if (searchQuery.isEmpty()) Text(stringResource(Res.string.chat_search_hint), color = scheme.onSurfaceVariant, fontSize = 13.sp)
                         inner()
                     }
                 },
@@ -2916,14 +2944,14 @@ private fun ChatTopBar(
                     onOpenUrl = onOpenUrl,
                 )
                 ChatHeaderSection.Pinned -> ChatMessageListCard(
-                    title = "置顶消息",
+                    title = stringResource(Res.string.chat_pinned_title),
                     messages = pinnedMessages,
-                    emptyText = "这个群还没有置顶消息：长按一条消息，菜单里有「置顶消息」。",
+                    emptyText = stringResource(Res.string.chat_pinned_empty),
                 )
                 ChatHeaderSection.Saved -> ChatMessageListCard(
-                    title = "我收藏的消息",
+                    title = stringResource(Res.string.chat_saved_title),
                     messages = savedMessages,
-                    emptyText = "还没有收藏的消息：长按一条消息就能收进来。",
+                    emptyText = stringResource(Res.string.chat_saved_empty),
                 )
                 ChatHeaderSection.Chat -> Unit
             }
@@ -3193,7 +3221,7 @@ private fun ChatAnnouncementCard(text: String, onOpenUrl: (String) -> Unit) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Text(
-            text = "群公告",
+            text = stringResource(Res.string.chat_announcement),
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = scheme.primary,
@@ -4770,7 +4798,7 @@ private fun ForwardDialog(
         onDismissRequest = onDismiss,
         title = "转发到",
         buttons = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
         },
     ) {
         Text(

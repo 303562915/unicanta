@@ -869,4 +869,27 @@
     <string name="posts_empty_filtered">这个口径下没有帖子，换个分类或者点「最新」看看。</string>
     <string name="posts_empty_first">还没有人发帖。第一帖可以是你在用的某个方案、某台机器，或者一句吐槽。</string>
     <string name="posts_empty_offline">社区后端没连上：这一栏现在只是一张空页，连上没有帖子的时候才是真的没人发。</string>
+    <string name="chat_group_fallback">群聊</string>
+    <string name="chat_dm_fallback">聊天</string>
+    <string name="chat_photo_confirm_title">发送照片？</string>
+    <string name="chat_send">发送</string>
+    <string name="chat_send_to_chat">发送到当前聊天</string>
+    <string name="chat_empty">还没有消息，打个招呼吧</string>
+    <string name="chat_empty_hint">这里只显示你和对方（或群里）说过的话。</string>
+    <string name="chat_me">我</string>
+    <string name="chat_retracted">该消息已撤回</string>
+    <string name="chat_image_expired">图片已过期（只保留 10 天）</string>
+    <string name="chat_scroll_latest">滚到最新消息</string>
+    <string name="chat_back">返回</string>
+    <string name="chat_search_open">搜索聊天记录</string>
+    <string name="chat_search_close">关闭聊天搜索</string>
+    <string name="chat_search_hint">搜索本页已加载的消息</string>
+    <string name="chat_pinned_title">置顶消息</string>
+    <string name="chat_pinned_empty">这个群还没有置顶消息：长按一条消息，菜单里有「置顶消息」。</string>
+    <string name="chat_saved_title">我收藏的消息</string>
+    <string name="chat_saved_empty">还没有收藏的消息：长按一条消息就能收进来。</string>
+    <string name="chat_announcement">群公告</string>
+    <string name="chat_announcement_empty">这个群还没有公告。</string>
+    <string name="chat_got_it">知道了</string>
+    <string name="chat_sending_image">正在发送图片…</string>
 </resources>
