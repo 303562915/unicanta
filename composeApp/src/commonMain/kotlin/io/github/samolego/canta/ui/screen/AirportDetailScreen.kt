@@ -76,6 +76,52 @@ import io.github.samolego.canta.generated.resources.comment_section_title
 import io.github.samolego.canta.generated.resources.plan_comment_send
 import io.github.samolego.canta.generated.resources.recommend_close
 import io.github.samolego.canta.generated.resources.recommend_detail_back
+import io.github.samolego.canta.generated.resources.ad_agrees
+import io.github.samolego.canta.generated.resources.ad_amount
+import io.github.samolego.canta.generated.resources.ad_catalog
+import io.github.samolego.canta.generated.resources.ad_check_network
+import io.github.samolego.canta.generated.resources.ad_check_network_short
+import io.github.samolego.canta.generated.resources.ad_comments_backend
+import io.github.samolego.canta.generated.resources.ad_comments_failed
+import io.github.samolego.canta.generated.resources.ad_current
+import io.github.samolego.canta.generated.resources.ad_delete_body
+import io.github.samolego.canta.generated.resources.ad_delete_comment
+import io.github.samolego.canta.generated.resources.ad_device_limit
+import io.github.samolego.canta.generated.resources.ad_devices
+import io.github.samolego.canta.generated.resources.ad_down
+import io.github.samolego.canta.generated.resources.ad_link_copied
+import io.github.samolego.canta.generated.resources.ad_link_failed
+import io.github.samolego.canta.generated.resources.ad_list_failed
+import io.github.samolego.canta.generated.resources.ad_monthly
+import io.github.samolego.canta.generated.resources.ad_monthly_value
+import io.github.samolego.canta.generated.resources.ad_no_identity
+import io.github.samolego.canta.generated.resources.ad_no_rating
+import io.github.samolego.canta.generated.resources.ad_offline_comments
+import io.github.samolego.canta.generated.resources.ad_offline_detail
+import io.github.samolego.canta.generated.resources.ad_offline_rating
+import io.github.samolego.canta.generated.resources.ad_offline_send
+import io.github.samolego.canta.generated.resources.ad_offline_vote
+import io.github.samolego.canta.generated.resources.ad_open_url
+import io.github.samolego.canta.generated.resources.ad_period
+import io.github.samolego.canta.generated.resources.ad_plan_fallback
+import io.github.samolego.canta.generated.resources.ad_plans_n
+import io.github.samolego.canta.generated.resources.ad_rating_failed
+import io.github.samolego.canta.generated.resources.ad_ratings
+import io.github.samolego.canta.generated.resources.ad_reading
+import io.github.samolego.canta.generated.resources.ad_send_failed
+import io.github.samolego.canta.generated.resources.ad_send_failed_hint
+import io.github.samolego.canta.generated.resources.ad_speed
+import io.github.samolego.canta.generated.resources.ad_tag_big
+import io.github.samolego.canta.generated.resources.ad_tag_cheap
+import io.github.samolego.canta.generated.resources.ad_tag_long
+import io.github.samolego.canta.generated.resources.ad_tag_metered
+import io.github.samolego.canta.generated.resources.ad_tag_yearly
+import io.github.samolego.canta.generated.resources.ad_traffic
+import io.github.samolego.canta.generated.resources.ad_unmarked
+import io.github.samolego.canta.generated.resources.ad_up
+import io.github.samolego.canta.generated.resources.ad_vote_failed
+import io.github.samolego.canta.generated.resources.ad_vote_first
+import io.github.samolego.canta.generated.resources.delete
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CommentComposer
 import io.github.samolego.canta.ui.component.CommentOrderRow
@@ -148,6 +194,24 @@ fun AirportDetailScreen(
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
+    // 下面这些提示在回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
+    val txtOfflineDetail = stringResource(Res.string.ad_offline_detail)
+    val txtListFailed = stringResource(Res.string.ad_list_failed)
+    val txtOfflineComments = stringResource(Res.string.ad_offline_comments)
+    val txtCommentsFailed = stringResource(Res.string.ad_comments_failed)
+    val txtOfflineVote = stringResource(Res.string.ad_offline_vote)
+    val txtVoteFailed = stringResource(Res.string.ad_vote_failed)
+    val txtCheckNetwork = stringResource(Res.string.ad_check_network)
+    val txtCheckNetworkShort = stringResource(Res.string.ad_check_network_short)
+    val txtOfflineRating = stringResource(Res.string.ad_offline_rating)
+    val txtRatingFailed = stringResource(Res.string.ad_rating_failed)
+    val txtLinkCopied = stringResource(Res.string.ad_link_copied)
+    val txtLinkFailed = stringResource(Res.string.ad_link_failed)
+    val txtVoteFirst = stringResource(Res.string.ad_vote_first)
+    val txtOfflineSend = stringResource(Res.string.ad_offline_send)
+    val txtSendFailed = stringResource(Res.string.ad_send_failed)
+    val txtSendFailedHint = stringResource(Res.string.ad_send_failed_hint)
+
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
     val authorLabel = author.ifEmpty { "u-anon" }
 
@@ -194,11 +258,11 @@ fun AirportDetailScreen(
         loadError = null
         val repo = repository
         if (repo == null) {
-            loadError = "社区后端没连上，这条机场现在读不到。"
+            loadError = txtOfflineDetail
         } else {
             val fresh = repo.airports(who)
             if (fresh == null) {
-                loadError = repo.lastError ?: "机场列表没拉到，检查一下网络或代理。"
+                loadError = repo.lastError ?: txtListFailed
             } else {
                 entry = fresh.firstOrNull { it.id == airportId }
             }
@@ -218,14 +282,14 @@ fun AirportDetailScreen(
         val repo = repository
         if (repo == null) {
             commentsLoading = false
-            commentsError = "社区后端没连上，评论拉不到。"
+            commentsError = txtOfflineComments
             return@LaunchedEffect
         }
         commentsLoading = true
         val fresh = repo.airportComments(airportId, who)
         // `airportComments` 失败时给的是空表：要读 lastError 才分得开"没人评论"和"没拉到"。
         if (repo.lastError != null || repo.lastFailureWasNetwork) {
-            commentsError = repo.lastError ?: "评论没拉到，检查一下网络或代理。"
+            commentsError = repo.lastError ?: txtCommentsFailed
         } else {
             comments = fresh
             commentsError = null
@@ -237,7 +301,7 @@ fun AirportDetailScreen(
         val repo = repository
         val current = entry
         when {
-            repo == null -> platform.showMessage("社区后端没连上，投票没发出去。")
+            repo == null -> platform.showMessage(txtOfflineVote)
             // 只有"这一条不在手里"和"上一趟还没回来"才挡：点赞没有结算这回事，
             // 票数再多也照点（它只是"多少人觉得值得看"，不决定上不上架）。
             current == null || busy -> Unit
@@ -248,7 +312,7 @@ fun AirportDetailScreen(
                     val fresh = repo.voteAirport(current.id, who, agree)
                     busy = false
                     if (fresh == null) {
-                        platform.showMessage("没投上：${repo.lastError ?: "检查一下网络再试"}")
+                        platform.showMessage(txtVoteFailed.replace("%1$s", repo.lastError ?: txtCheckNetwork))
                     } else {
                         val updated = current.copy(
                             agrees = fresh.agrees,
@@ -268,7 +332,7 @@ fun AirportDetailScreen(
         val repo = repository
         val current = entry
         when {
-            repo == null -> platform.showMessage("社区后端没连上，评分没发出去。")
+            repo == null -> platform.showMessage(txtOfflineRating)
             current == null || busy -> Unit
             else -> {
                 busy = true
@@ -276,7 +340,7 @@ fun AirportDetailScreen(
                     val fresh = repo.rateAirport(current.id, who, stars)
                     busy = false
                     if (fresh == null) {
-                        platform.showMessage("没评上：${repo.lastError ?: "检查一下网络再试"}")
+                        platform.showMessage(txtRatingFailed.replace("%1$s", repo.lastError ?: txtCheckNetwork))
                     } else {
                         val updated = current.copy(
                             stars = fresh.stars,
@@ -295,7 +359,7 @@ fun AirportDetailScreen(
         val current = entry ?: return@subscribe
         if (subscribeUrl.isNotEmpty()) {
             platform.copyToClipboard(subscribeUrl)
-            platform.showMessage("订阅链接已复制")
+            platform.showMessage(txtLinkCopied)
             return@subscribe
         }
         // 不解锁也照样问一次后端：`unlocked` 只是上一次列表的快照，拿旧快照挡人会把刚投过票、
@@ -307,15 +371,15 @@ fun AirportDetailScreen(
             val fresh = repo.airportSubscription(current.id, who)
             busy = false
             when {
-                fresh == null -> platform.showMessage("订阅没取到：${repo.lastError ?: "检查一下网络"}")
+                fresh == null -> platform.showMessage(txtLinkFailed.replace("%1$s", repo.lastError ?: txtCheckNetworkShort))
                 fresh.unlocked && fresh.subscribeUrl.isNotBlank() -> {
                     subscribeUrl = fresh.subscribeUrl
                     // 记进列表那一份：返回列表时卡片直接写「复制订阅」，不用再取一趟。
                     state.rememberSubscription(current.id, fresh.subscribeUrl)
                     platform.copyToClipboard(fresh.subscribeUrl)
-                    platform.showMessage("订阅链接已复制")
+                    platform.showMessage(txtLinkCopied)
                 }
-                else -> platform.showMessage("先投一票或打个星，才能取订阅")
+                else -> platform.showMessage(txtVoteFirst)
             }
         }
     }
@@ -331,7 +395,7 @@ fun AirportDetailScreen(
         if (body.isEmpty() || sending) return@send
         val repo = repository
         if (repo == null) {
-            sendError = "社区后端没连上，评论没发出去。"
+            sendError = txtOfflineSend
             submitFailed = true
             return@send
         }
@@ -352,7 +416,7 @@ fun AirportDetailScreen(
             sending = false
             submitFailed = id == null
             sendError = if (id == null) {
-                repo.lastError?.let { "发送失败：$it" } ?: "发送失败，检查一下网络再试"
+                repo.lastError?.let { txtSendFailed.replace("%1$s", it) } ?: txtSendFailedHint
             } else {
                 null
             }
@@ -390,7 +454,7 @@ fun AirportDetailScreen(
     pendingDelete?.let { comment ->
         CantaDialog(
             onDismissRequest = { pendingDelete = null },
-            title = "删除评论",
+            title = stringResource(Res.string.ad_delete_comment),
             buttons = {
                 TextButton(onClick = { pendingDelete = null }) { Text(stringResource(Res.string.recommend_close)) }
                 TextButton(onClick = {
@@ -400,12 +464,12 @@ fun AirportDetailScreen(
                         reloadKey++
                     }
                 }) {
-                    Text("删除", color = scheme.error)
+                    Text(stringResource(Res.string.delete), color = scheme.error)
                 }
             },
         ) {
             Text(
-                text = "「${comment.body.take(40)}」会被删除，它下面的回复一起去掉。",
+                text = stringResource(Res.string.ad_delete_body, comment.body.take(40)),
                 fontSize = 12.sp,
             )
         }
@@ -423,7 +487,7 @@ fun AirportDetailScreen(
                         IconButton(onClick = { platform.openUrl(siteUrl) }) {
                             Icon(
                                 imageVector = Icons.Filled.OpenInNew,
-                                contentDescription = "打开网址",
+                                contentDescription = stringResource(Res.string.ad_open_url),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         }
@@ -445,7 +509,7 @@ fun AirportDetailScreen(
                     sending = sending,
                     failed = submitFailed,
                     sendLabel = stringResource(Res.string.plan_comment_send),
-                    failLabel = sendError ?: "发送失败，检查一下网络再试",
+                    failLabel = sendError ?: txtSendFailedHint,
                     pickerOpen = pickerOpen,
                     onPickerOpenChange = { pickerOpen = it },
                     gateHint = setupGate.prompt,
@@ -529,7 +593,7 @@ fun AirportDetailScreen(
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     Text(
-                                        text = loaded.metaLine.ifEmpty { "还没人评" },
+                                        text = loaded.metaLine.ifEmpty { stringResource(Res.string.ad_no_rating) },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = scheme.onSurfaceVariant,
                                     )
@@ -568,7 +632,7 @@ fun AirportDetailScreen(
                         if (deviceLimit.isNotBlank()) {
                             item(key = "device-limit") {
                                 Text(
-                                    text = "设备限制 · $deviceLimit",
+                                    text = stringResource(Res.string.ad_device_limit, deviceLimit),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = scheme.onSurfaceVariant,
                                 )
@@ -588,7 +652,7 @@ fun AirportDetailScreen(
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     Text(
-                                        text = "当前活动",
+                                        text = stringResource(Res.string.ad_current),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = scheme.onTertiaryContainer,
@@ -627,7 +691,7 @@ fun AirportDetailScreen(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = "参考价目",
+                                            text = stringResource(Res.string.ad_catalog),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = scheme.primary,
@@ -647,12 +711,26 @@ fun AirportDetailScreen(
                                             Spacer(modifier = Modifier.width(4.dp))
                                         }
                                     }
-                                    CatalogRow("参考金额", "¥${money(pricedRow.price)}")
-                                    CatalogRow("付费周期", pricedRow.periodLabel)
-                                    pricedRow.cnyPerMonth?.let { CatalogRow("折合月价", "≈ ¥${money(it)} / 月") }
-                                    CatalogRow("套餐流量", pricedRow.trafficLabel.ifEmpty { "未标注" })
-                                    CatalogRow("速度上限", pricedRow.speed.ifBlank { "未标注" })
-                                    CatalogRow("设备数", pricedRow.devices.ifBlank { "未标注" })
+                                    CatalogRow(stringResource(Res.string.ad_amount), "¥${money(pricedRow.price)}")
+                                    CatalogRow(stringResource(Res.string.ad_period), pricedRow.periodLabel)
+                                    pricedRow.cnyPerMonth?.let {
+            CatalogRow(
+                stringResource(Res.string.ad_monthly),
+                stringResource(Res.string.ad_monthly_value, "¥${money(it)}"),
+            )
+        }
+                                    CatalogRow(
+            stringResource(Res.string.ad_traffic),
+            pricedRow.trafficLabel.ifEmpty { stringResource(Res.string.ad_unmarked) },
+        )
+                                    CatalogRow(
+            stringResource(Res.string.ad_speed),
+            pricedRow.speed.ifBlank { stringResource(Res.string.ad_unmarked) },
+        )
+                                    CatalogRow(
+            stringResource(Res.string.ad_devices),
+            pricedRow.devices.ifBlank { stringResource(Res.string.ad_unmarked) },
+        )
                                 }
                             }
                         }
@@ -670,7 +748,7 @@ fun AirportDetailScreen(
                                     verticalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
                                     Text(
-                                        text = "套餐 ${pricedRow.plans.size} 款",
+                                        text = stringResource(Res.string.ad_plans_n, pricedRow.plans.size),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = scheme.primary,
@@ -681,7 +759,7 @@ fun AirportDetailScreen(
                                             verticalAlignment = Alignment.Top,
                                         ) {
                                             Text(
-                                                text = plan.name.ifBlank { "套餐" },
+                                                text = plan.name.ifBlank { stringResource(Res.string.ad_plan_fallback) },
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = scheme.onSurface,
                                                 modifier = Modifier.weight(1f),
@@ -738,7 +816,7 @@ fun AirportDetailScreen(
                                     // 点赞，不是"投票决定上不上架"：认同一票就是赞，没有过线就结束这回事，
                                     // 所以两个按钮一直在，票数只说明多少人觉得这家值得看。
                                     AirportVotePill(
-                                        label = "赞",
+                                        label = stringResource(Res.string.ad_up),
                                         up = true,
                                         count = loaded.agrees,
                                         selected = loaded.mine == true,
@@ -748,7 +826,7 @@ fun AirportDetailScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     AirportVotePill(
-                                        label = "踩",
+                                        label = stringResource(Res.string.ad_down),
                                         up = false,
                                         count = loaded.disagrees,
                                         selected = loaded.mine == false,
@@ -759,14 +837,14 @@ fun AirportDetailScreen(
                                     Spacer(modifier = Modifier.weight(1f))
                                     if (!canAct) {
                                         Text(
-                                            text = "认不出身份，只能看",
+                                            text = stringResource(Res.string.ad_no_identity),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = scheme.onSurfaceVariant,
                                         )
                                     }
                                 }
                                 Text(
-                                    text = "${loaded.agrees} 赞 · ${loaded.disagrees} 踩",
+                                    text = stringResource(Res.string.ad_agrees, loaded.agrees, loaded.disagrees),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = scheme.onSurfaceVariant,
                                 )
@@ -779,7 +857,7 @@ fun AirportDetailScreen(
                                     if (loaded.ratingCount > 0) {
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "${loaded.starsText} · ${loaded.ratingCount} 人评分",
+                                            text = stringResource(Res.string.ad_ratings, loaded.starsText, loaded.ratingCount),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = scheme.onSurfaceVariant,
                                         )
@@ -862,7 +940,7 @@ fun AirportDetailScreen(
                                 Spacer(modifier = Modifier.weight(1f))
                                 if (commentsLoading) {
                                     Text(
-                                        text = "正在读…",
+                                        text = stringResource(Res.string.ad_reading),
                                         fontSize = 11.sp,
                                         color = scheme.onSurfaceVariant,
                                     )
@@ -886,7 +964,7 @@ fun AirportDetailScreen(
                                     )
                                     commentsError?.let { reason ->
                                         Text(
-                                            text = "后端没有返回评论：$reason",
+                                            text = stringResource(Res.string.ad_comments_backend, reason ?: ""),
                                             fontSize = 10.sp,
                                             color = scheme.error,
                                             modifier = Modifier.padding(top = 3.dp),
@@ -965,11 +1043,11 @@ private fun CatalogRow(label: String, value: String) {
  */
 internal fun airportTagsOf(entry: CatalogAirport): List<String> = buildList {
     val perMonth = entry.cnyPerMonth
-    if (perMonth != null && perMonth <= 5.0) add("超便宜")
-    if ((entry.trafficGb ?: 0) >= 1000) add("大流量")
+    if (perMonth != null && perMonth <= 5.0) add(stringResource(Res.string.ad_tag_cheap))
+    if ((entry.trafficGb ?: 0) >= 1000) add(stringResource(Res.string.ad_tag_big))
     when (entry.period) {
-        "year" -> add("年付")
-        "once" -> add("按量")
-        "quarter", "half" -> add("长周期")
+        "year" -> add(stringResource(Res.string.ad_tag_yearly))
+        "once" -> add(stringResource(Res.string.ad_tag_metered))
+        "quarter", "half" -> add(stringResource(Res.string.ad_tag_long))
     }
 }
