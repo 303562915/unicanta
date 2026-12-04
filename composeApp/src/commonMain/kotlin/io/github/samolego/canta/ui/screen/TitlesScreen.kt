@@ -94,9 +94,7 @@ fun TitlesScreen(
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "除了「维护者」，其余都是按行为自动算的：赞助、上传方案、写评价。" +
-                                "评价一小时最多 10 条；「评价家」还要求评价分散在至少 15 个不同页面，" +
-                                "在同一个包下面刷 50 条是拿不到的。",
+                            text = stringResource(Res.string.ts_auto_note),
                             style = MaterialTheme.typography.bodySmall,
                             color = titleMutedColor(),
                         )
