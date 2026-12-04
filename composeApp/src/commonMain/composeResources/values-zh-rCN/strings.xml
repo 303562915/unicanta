@@ -1514,4 +1514,10 @@
     <string name="inter_kind_generic">有新的互动</string>
     <string name="inter_err_network">没连上后端，检查代理或网络后再试。</string>
     <string name="inter_err_reason">后端没有返回列表：%1$s</string>
+    <string name="inter_tab_all">互动消息</string>
+    <string name="inter_menu_all">全部消息</string>
+    <string name="inter_tab_reply">回复我的</string>
+    <string name="inter_tab_plan_comment">方案评论</string>
+    <string name="inter_tab_heart">赞与收藏</string>
+    <string name="inter_tab_mine">我的评论</string>
 </resources>

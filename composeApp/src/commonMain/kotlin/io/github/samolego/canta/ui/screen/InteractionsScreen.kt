@@ -123,6 +123,7 @@ import io.github.samolego.canta.generated.resources.inter_reply_prefix
 import io.github.samolego.canta.generated.resources.inter_someone
 import io.github.samolego.canta.generated.resources.inter_view_profile
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.StringResource
 
 /** 一页互动消息从每个来源各取多少行。 */
 private const val INTERACTION_PER_SOURCE = 8
@@ -140,16 +141,16 @@ private const val FOLLOWERS_LABEL = "新关注我的"
  * 写过的评论」，走 [PlanRepository.myCommentsPage]），所以为 null——这一栏是本地判断的，不看后端。
  */
 private enum class InteractionMessages(
-    val label: String,
     val filter: InboxFilter?,
+    val labelRes: StringResource,
     /** 菜单里的名字：顶栏那条叫「互动消息」，菜单第一项按后端的分组叫「全部消息」。 */
-    val menuLabel: String = label,
+    val menuLabelRes: StringResource = labelRes,
 ) {
-    ALL_MESSAGES("互动消息", InboxFilter.ALL, "全部消息"),
-    REPLY("回复我的", InboxFilter.REPLY),
-    PLAN_COMMENT("方案评论", InboxFilter.PLAN_COMMENT),
-    HEART("赞与收藏", InboxFilter.HEART),
-    MINE("我的评论", null),
+    ALL_MESSAGES(InboxFilter.ALL, Res.string.inter_tab_all, Res.string.inter_menu_all),
+    REPLY(InboxFilter.REPLY, Res.string.inter_tab_reply),
+    PLAN_COMMENT(InboxFilter.PLAN_COMMENT, Res.string.inter_tab_plan_comment),
+    HEART(InboxFilter.HEART, Res.string.inter_tab_heart),
+    MINE(null, Res.string.inter_tab_mine),
 }
 
 /**
@@ -676,7 +677,7 @@ fun InteractionsScreen(
                             title = if (messages == InteractionMessages.ALL_MESSAGES) {
                                 stringResource(Res.string.inter_nothing)
                             } else {
-                                stringResource(Res.string.inter_empty_pane, messages.label)
+                                stringResource(Res.string.inter_empty_pane, stringResource(messages.labelRes))
                             },
                             hint = stringResource(Res.string.inter_hint),
                         )
@@ -748,7 +749,7 @@ private fun InteractionsTopBar(
     var expanded by remember { mutableStateOf(false) }
     val inMessages = section != InteractionSection.FOLLOWERS
     // 左边那一栏的名字：消息段是选中的分类，关注段就是「新关注我的」。
-    val title = if (inMessages) messages.label else FOLLOWERS_LABEL
+    val title = if (inMessages) stringResource(messages.labelRes) else FOLLOWERS_LABEL
     // 紧挨着的另一个入口。
     val other = if (inMessages) FOLLOWERS_LABEL else "互动消息"
     Column(
@@ -822,9 +823,9 @@ private fun InteractionsTopBar(
                                 text = {
                                     Text(
                                         text = if (option == InteractionMessages.MINE && mineCount != null) {
-                                            "${option.menuLabel} · $mineCount"
+                                            stringResource(stringResource(option.menuLabelRes)Res) + " · $mineCount"
                                         } else {
-                                            option.menuLabel
+                                            stringResource(option.menuLabelRes)
                                         },
                                         fontSize = 13.sp,
                                         color = if (selected) colors.primary else colors.onSurface,
@@ -978,7 +979,11 @@ private fun InteractionRow(
                 // 回复那种行按参考图的写法加「回复: 」前缀——一眼看出这是"他回了我哪句"，
                 // 而不是一条没头没尾的话。（方案评论、点赞那些不加：名字那一行已经说了是什么事。）
                 Text(
-                    text = if (item.kind == InboxKind.REPLY) "回复: " + item.body else item.body,
+                    text = if (item.kind == InboxKind.REPLY) {
+                    stringResource(Res.string.inter_reply_prefix) + item.body
+                } else {
+                    item.body
+                },
                     fontSize = 13.sp,
                     lineHeight = 17.sp,
                     color = colors.onSurface,

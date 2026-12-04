@@ -1508,4 +1508,10 @@
     <string name="inter_kind_generic">有新的互動</string>
     <string name="inter_err_network">沒連上後端，檢查代理或網路後再試。</string>
     <string name="inter_err_reason">後端沒有回傳清單：%1$s</string>
+    <string name="inter_tab_all">互動訊息</string>
+    <string name="inter_menu_all">全部訊息</string>
+    <string name="inter_tab_reply">回覆我的</string>
+    <string name="inter_tab_plan_comment">方案評論</string>
+    <string name="inter_tab_heart">讚與收藏</string>
+    <string name="inter_tab_mine">我的評論</string>
 </resources>

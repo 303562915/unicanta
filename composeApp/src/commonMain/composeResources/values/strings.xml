@@ -1579,4 +1579,10 @@
     <string name="inter_kind_generic">new interaction</string>
     <string name="inter_err_network">Couldn't reach the backend — check the proxy or network and retry.</string>
     <string name="inter_err_reason">Backend returned no list: %1$s</string>
+    <string name="inter_tab_all">Interactions</string>
+    <string name="inter_menu_all">All messages</string>
+    <string name="inter_tab_reply">Replies</string>
+    <string name="inter_tab_plan_comment">Plan comments</string>
+    <string name="inter_tab_heart">Likes &amp; saves</string>
+    <string name="inter_tab_mine">My comments</string>
 </resources>
