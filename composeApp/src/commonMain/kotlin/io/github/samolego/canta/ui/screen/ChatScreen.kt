@@ -296,6 +296,8 @@ import io.github.samolego.canta.generated.resources.chat_share_deletion
 import io.github.samolego.canta.generated.resources.chat_share_generic
 import io.github.samolego.canta.generated.resources.chat_share_plan
 import io.github.samolego.canta.generated.resources.chat_share_recommend
+import io.github.samolego.canta.generated.resources.chat_error_network
+import io.github.samolego.canta.generated.resources.chat_error_backend
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -2878,10 +2880,10 @@ fun ChatScreen(
     forwarding?.let { message ->
         ForwardDialog(
             preview = when {
-                message.kind == "image" -> "图片"
-                message.kind == "share" -> "[分享卡片]"
-                message.kind == "card" -> "[名片]"
-                message.removed -> "该消息已撤回"
+                message.kind == "image" -> stringResource(Res.string.chat_image)
+                message.kind == "share" -> stringResource(Res.string.chat_preview_share)
+                message.kind == "card" -> stringResource(Res.string.chat_preview_card)
+                message.removed -> stringResource(Res.string.chat_retracted)
                 else -> message.body
             },
             targets = forwardTargets,
@@ -5050,7 +5052,11 @@ private fun ForwardDialog(
             Text(
                 text = hint,
                 fontSize = 10.sp,
-                color = if (hint == "已转发") scheme.primary else scheme.error,
+                color = if (hint == stringResource(Res.string.chat_hint_forwarded)) {
+                    scheme.primary
+                } else {
+                    scheme.error
+                },
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -5561,9 +5567,10 @@ private fun chatAppend(current: List<ChatMessage>, incoming: ChatMessage): List<
     (listOf(incoming) + current).distinctBy { message -> message.id }.sortedBy { message -> message.id }
 
 /** 拉不到消息的两种原因分开说：没连上是网络的事，被拒绝是后端的事。 */
+@Composable
 private fun chatErrorOf(reason: String?, network: Boolean): String? = when {
-    network -> "没连上后端，检查代理或网络后再试。"
-    !reason.isNullOrBlank() -> "后端没有返回消息：$reason"
+    network -> stringResource(Res.string.chat_error_network)
+    !reason.isNullOrBlank() -> stringResource(Res.string.chat_error_backend, reason)
     else -> null
 }
 

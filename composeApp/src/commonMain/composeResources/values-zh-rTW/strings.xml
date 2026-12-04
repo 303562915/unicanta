@@ -1040,4 +1040,6 @@
     <string name="chat_preview_share">[分享卡片]</string>
     <string name="chat_preview_card">[名片]</string>
     <string name="chat_preview_message">[訊息]</string>
+    <string name="chat_error_network">沒連上後端，檢查代理或網路後再試。</string>
+    <string name="chat_error_backend">後端沒有回傳訊息：%1$s</string>
 </resources>

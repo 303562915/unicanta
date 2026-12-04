@@ -1046,4 +1046,6 @@
     <string name="chat_preview_share">[分享卡片]</string>
     <string name="chat_preview_card">[名片]</string>
     <string name="chat_preview_message">[消息]</string>
+    <string name="chat_error_network">没连上后端，检查代理或网络后再试。</string>
+    <string name="chat_error_backend">后端没有返回消息：%1$s</string>
 </resources>
