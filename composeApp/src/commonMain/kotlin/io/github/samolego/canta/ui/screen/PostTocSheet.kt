@@ -50,6 +50,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.data.community.PostComment
 import kotlinx.coroutines.delay
+import io.github.samolego.canta.generated.resources.pt2_clear
+import io.github.samolego.canta.generated.resources.pt2_floors
+import io.github.samolego.canta.generated.resources.pt2_floors_hits
+import io.github.samolego.canta.generated.resources.pt2_jump_floor
+import io.github.samolego.canta.generated.resources.pt2_jump_op
+import io.github.samolego.canta.generated.resources.pt2_no_match
+import io.github.samolego.canta.generated.resources.pt2_no_replies
+import io.github.samolego.canta.generated.resources.pt2_op_floor
+import io.github.samolego.canta.generated.resources.pt2_placeholder
+import io.github.samolego.canta.generated.resources.pt2_toc
 
 /**
  * 帖子详情页的**目录面板**：一列楼层索引，点一行就跳到那一楼。
@@ -297,7 +307,7 @@ internal fun PostTocSheet(
                             // 圆点只在真正对得上时出现，不编一个"你在第 0 层"。
                             // 跳转途中读的是 `jumpingTo` 而不是 `currentFloorId`（见文件头）。
                             current = floor > 0 && comment.id == highlightedId,
-                            onClickLabel = "跳到第 $floor 层",
+                            onClickLabel = stringResource(Res.string.pt2_jump_floor, floor),
                             onClick = { jump(comment.id) },
                         )
                     }
@@ -308,7 +318,7 @@ internal fun PostTocSheet(
 }
 
 /** 主楼那一行的楼层号写法：参考里主楼也是 `#1`，这里写「主楼」是因为面板里只有它不在 [PostTocSheet] 的 `comments` 里。 */
-private const val OP_FLOOR_TEXT = "主楼"
+private val OP_FLOOR_TEXT get() = Res.string.pt2_op_floor
 
 /** 主楼行在 `LazyColumn` 里的键（与回帖的 `Long` 键区分开、不会撞）。 */
 private const val OP_KEY = "toc-op"
@@ -320,10 +330,10 @@ private const val NO_MATCH_KEY = "toc-no-match"
 private const val SUMMARY_MAX = 40
 
 /** 过滤框的占位文案。与搜索面板的「在这条帖子里找…」（`PostSearchSheet.kt:361`）差一个字：这里找的是**楼层**。 */
-private const val TOC_SEARCH_PLACEHOLDER = "在这条帖子的楼层里找…"
+private val TOC_SEARCH_PLACEHOLDER get() = Res.string.pt2_placeholder
 
 /** 有关键词但一条回帖都没命中时那一行。 */
-private const val TOC_NO_MATCH_TEXT = "没有匹配的楼层"
+private val TOC_NO_MATCH_TEXT get() = Res.string.pt2_no_match
 
 /**
  * 跳转期间冻结高亮的时长（毫秒）。
@@ -469,7 +479,7 @@ private fun TocSheetHeader(floorCount: Int, hitCount: Int?) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "目录",
+            text = stringResource(Res.string.pt2_toc),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = scheme.onSurface,
@@ -481,7 +491,11 @@ private fun TocSheetHeader(floorCount: Int, hitCount: Int?) {
         Text(
             // 单个 `Text` 拼完再画，而不是「层数」「·」「命中」三个文本节点：三个节点各自
             // 参与一次测量、还要靠 `Row` 对齐，而这一行本来就是一句话。
-            text = if (hitCount == null) "$floorCount 层" else "$floorCount 层 · 命中 $hitCount",
+            text = if (hitCount == null) {
+                                stringResource(Res.string.pt2_floors, floorCount)
+                            } else {
+                                stringResource(Res.string.pt2_floors_hits, floorCount, hitCount)
+                            },
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant,
             maxLines = 1,
@@ -538,7 +552,7 @@ private fun TocSearchField(
                         .clip(RoundedCornerShape(50))
                         .clickable(
                             role = Role.Button,
-                            onClickLabel = "清空",
+                            onClickLabel = stringResource(Res.string.pt2_clear),
                             onClick = { onQueryChange("") },
                         ),
                     contentAlignment = Alignment.Center,
@@ -606,7 +620,7 @@ private fun TocOpRow(current: Boolean, onClick: () -> Unit) {
         author = "",
         summary = "",
         current = current,
-        onClickLabel = "跳到主楼",
+        onClickLabel = stringResource(Res.string.pt2_jump_op),
         onClick = onClick,
     )
 }
@@ -716,7 +730,7 @@ private fun TocEntryRow(
 private fun TocEmptyHint(modifier: Modifier = Modifier) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Text(
-            text = "还没有回复",
+            text = stringResource(Res.string.pt2_no_replies),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

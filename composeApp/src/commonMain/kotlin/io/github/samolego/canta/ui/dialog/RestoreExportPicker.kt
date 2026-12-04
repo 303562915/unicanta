@@ -22,6 +22,11 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.ui.component.CantaDialog
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.rx_all
+import io.github.samolego.canta.generated.resources.rx_all_sub
+import io.github.samolego.canta.generated.resources.rx_recent
+import io.github.samolego.canta.generated.resources.rx_recent_sub
+import io.github.samolego.canta.generated.resources.rx_title
 
 /**
  * 恢复脚本的两个版本，各占一行：记录里的按名字逐个装，全部的交给保底那段自己列。
@@ -36,20 +41,20 @@ fun RestoreExportDialog(
 ) {
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = "导出恢复脚本",
+        title = stringResource(Res.string.rx_title),
         buttons = {
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
         },
     ) {
         RestoreChoiceRow(
-            title = "最近删除的包名",
-            subtitle = "只写 Canta 记录里还没装回来的包，最后再保底全量恢复一次",
+            title = stringResource(Res.string.rx_recent),
+            subtitle = stringResource(Res.string.rx_recent_sub),
             onClick = { onPick(RestoreMode.REMOVED) },
         )
         Spacer(Modifier.height(6.dp))
         RestoreChoiceRow(
-            title = "导出全部",
-            subtitle = "不看记录：一键还原所有「已卸载但文件还在」的包",
+            title = stringResource(Res.string.rx_all),
+            subtitle = stringResource(Res.string.rx_all_sub),
             onClick = { onPick(RestoreMode.ALL) },
         )
     }
@@ -91,16 +96,23 @@ private fun RestoreChoiceRow(
  * 三件事要分开说：面板开了没有、脚本里写了几个包、以及没有面板时文件落在哪里——
  * 只回一句「已导出」，人不知道该去哪里点。
  */
-fun restoreExportMessage(exported: RestoreExport): String = when {
+fun restoreExportMessage(
+    exported: RestoreExport,
+    doneAll: String,
+    doneN: String,
+    doneEmpty: String,
+    saved: String,
+    unsupported: String,
+): String = when {
     exported.shared && exported.mode == RestoreMode.ALL ->
-        "已生成一键恢复脚本（全部已卸载的包），选「发送到电脑」即可"
+        doneAll
 
     exported.shared && exported.packages > 0 ->
-        "已生成 ${exported.packages} 个包名的恢复脚本，选「发送到电脑」即可"
+        doneN.replace("%1$d", exported.packages.toString())
 
-    exported.shared -> "已生成恢复脚本（记录里没有待恢复的包），选「发送到电脑」即可"
+    exported.shared -> doneEmpty
 
-    exported.path != null -> "已保存到 ${exported.path}，拷到电脑上双击运行"
+    exported.path != null -> saved.replace("%1$s", exported.path ?: "")
 
-    else -> "这个版本不能导出文件"
+    else -> unsupported
 }

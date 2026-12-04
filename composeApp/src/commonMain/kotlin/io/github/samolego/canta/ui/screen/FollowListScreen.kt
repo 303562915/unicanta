@@ -56,6 +56,21 @@ import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.FlTopBarHeight
 import io.github.samolego.canta.ui.fl.colorOf
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.fl_action_failed
+import io.github.samolego.canta.generated.resources.fl_back
+import io.github.samolego.canta.generated.resources.fl_dm
+import io.github.samolego.canta.generated.resources.fl_follow_back
+import io.github.samolego.canta.generated.resources.fl_followed_you
+import io.github.samolego.canta.generated.resources.fl_following
+import io.github.samolego.canta.generated.resources.fl_no_followers
+import io.github.samolego.canta.generated.resources.fl_no_following
+import io.github.samolego.canta.generated.resources.fl_offline
+import io.github.samolego.canta.generated.resources.fl_refresh
+import io.github.samolego.canta.generated.resources.fl_tab_followers
+import io.github.samolego.canta.generated.resources.fl_tab_following
+import io.github.samolego.canta.generated.resources.fl_you_follow
+import org.jetbrains.compose.resources.stringResource
 
 /** 页签下标：0 是「关注」，1 是「粉丝」。 */
 private const val FOLLOWS_TAB_FOLLOWING = 0
@@ -111,6 +126,7 @@ fun FollowListScreen(
     onNavigateBack: () -> Unit,
     onMessage: (String) -> Unit = {},
 ) {
+    val txtActionFailed = stringResource(Res.string.fl_action_failed)
     val scope = rememberCoroutineScope()
     // 从哪个页签进来：粉丝列表从粉丝那一边打开，关注列表从关注那一边。
     var tab by remember(owner, startOnFollowers) {
@@ -141,7 +157,7 @@ fun FollowListScreen(
         val reason = repository.lastError
         loadError = when {
             reason != null -> reason
-            repository.lastFailureWasNetwork -> "没连上后端，检查代理或网络后再试。"
+            repository.lastFailureWasNetwork -> stringResource(Res.string.fl_offline)
             else -> null
         }
         // 失败时**不覆盖**已经画在屏幕上的那一份：这两个调用拉挂了给的也是空列表，照着画就等于
@@ -170,7 +186,7 @@ fun FollowListScreen(
                 val result = repository.setFollow(owner, person.id, !person.iFollow)
                 val failed = repository.lastError != null || repository.lastFailureWasNetwork
                 if (failed) {
-                    onMessage("操作失败，检查代理后再试")
+                    onMessage(txtActionFailed)
                 } else {
                     val nextFollowing = following.withIFollow(person.id, result)
                     val nextFollowers = followers.withIFollow(person.id, result)
@@ -213,9 +229,9 @@ fun FollowListScreen(
 
                 rows.isEmpty() -> FollowEmptyNotice(
                     text = if (tab == FOLLOWS_TAB_FOLLOWERS) {
-                        "还没有人关注你"
+                        stringResource(Res.string.fl_no_followers)
                     } else {
-                        "还没有关注任何人"
+                        stringResource(Res.string.fl_no_following)
                     },
                 )
 
@@ -248,8 +264,8 @@ private fun List<SocialPerson>.withIFollow(id: String, value: Boolean): List<Soc
 /** 第二行那句小字：后端给了关系开始的时间就显示日期，没给就按页签说清方向。 */
 private fun followNoteOf(since: String, tab: Int): String = when {
     since.isNotEmpty() -> followDateOf(since)
-    tab == FOLLOWS_TAB_FOLLOWERS -> "关注了你"
-    else -> "你关注的"
+    tab == FOLLOWS_TAB_FOLLOWERS -> stringResource(Res.string.fl_followed_you)
+    else -> stringResource(Res.string.fl_you_follow)
 }
 
 /**
@@ -292,7 +308,7 @@ private fun FollowListTopBar(
         ) {
             FlBarButton(
                 glyph = FlGlyphs.chevronBack,
-                contentDescription = "返回",
+                contentDescription = stringResource(Res.string.fl_back),
                 onClick = onNavigateBack,
                 iconSize = 20.dp,
                 filled = false,
@@ -300,13 +316,13 @@ private fun FollowListTopBar(
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FollowTabText(
-                        label = "关注 ${followingCount}",
+                        label = stringResource(Res.string.fl_tab_following, followingCount),
                         active = tab == FOLLOWS_TAB_FOLLOWING,
                         onClick = { onSelectTab(FOLLOWS_TAB_FOLLOWING) },
                     )
                     Spacer(Modifier.width(6.dp))
                     FollowTabText(
-                        label = "粉丝 ${followersCount}",
+                        label = stringResource(Res.string.fl_tab_followers, followersCount),
                         active = tab == FOLLOWS_TAB_FOLLOWERS,
                         onClick = { onSelectTab(FOLLOWS_TAB_FOLLOWERS) },
                     )
@@ -314,7 +330,7 @@ private fun FollowListTopBar(
             }
             FlBarButton(
                 glyph = FlGlyphs.refresh,
-                contentDescription = "刷新",
+                contentDescription = stringResource(Res.string.fl_refresh),
                 onClick = onRefresh,
                 iconSize = 20.dp,
                 filled = false,
@@ -410,7 +426,7 @@ private fun FollowTogglePill(followed: Boolean, enabled: Boolean, onClick: () ->
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = if (followed) "已关注" else "回关",
+            text = stringResource(if (followed) Res.string.fl_following else Res.string.fl_follow_back),
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (followed) colors.onSurfaceVariant else Color.White,
@@ -432,7 +448,7 @@ private fun FollowChatPill(onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "私信",
+            text = stringResource(Res.string.fl_dm),
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
             color = colors.onSurfaceVariant,

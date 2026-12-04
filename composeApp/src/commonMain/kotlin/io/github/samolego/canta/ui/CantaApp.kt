@@ -235,6 +235,11 @@ import io.github.samolego.canta.generated.resources.ca_send_failed
 import io.github.samolego.canta.generated.resources.ca_share_copied
 import io.github.samolego.canta.generated.resources.ca_share_opening
 import io.github.samolego.canta.generated.resources.ca_skipped
+import io.github.samolego.canta.generated.resources.rx_done_all
+import io.github.samolego.canta.generated.resources.rx_done_n
+import io.github.samolego.canta.generated.resources.rx_done_empty
+import io.github.samolego.canta.generated.resources.rx_saved
+import io.github.samolego.canta.generated.resources.rx_unsupported
 
 /** How long one page takes to fade in while the one under it fades out. */
 private const val PAGE_FADE_MS = 220
@@ -642,6 +647,12 @@ private fun CantaNavigation(
      */
     writtenIdentity: Identity,
 ) {
+    // 导出恢复脚本的结果提示：拼在协程里，先在这里取好。
+    val txtRxDoneAll = stringResource(Res.string.rx_done_all)
+    val txtRxDoneN = stringResource(Res.string.rx_done_n)
+    val txtRxDoneEmpty = stringResource(Res.string.rx_done_empty)
+    val txtRxSaved = stringResource(Res.string.rx_saved)
+    val txtRxUnsupported = stringResource(Res.string.rx_unsupported)
     // 这些提示在协程 / 回调里用，那里读不了 stringResource，先在这里取好。
     val txtIdentityPending = stringResource(Res.string.ca_identity_pending)
     val txtInviteFailed = stringResource(Res.string.ca_invite_failed)
@@ -1916,7 +1927,16 @@ private fun CantaNavigation(
                     onExportRestoreScript = { mode ->
                         coroutineScope.launch {
                             val exported = deps.history.shareRestoreScript(mode)
-                            platform.showMessage(restoreExportMessage(exported))
+                            platform.showMessage(
+            restoreExportMessage(
+                exported,
+                txtRxDoneAll,
+                txtRxDoneN,
+                txtRxDoneEmpty,
+                txtRxSaved,
+                txtRxUnsupported,
+            ),
+        )
                         }
                     },
                 )

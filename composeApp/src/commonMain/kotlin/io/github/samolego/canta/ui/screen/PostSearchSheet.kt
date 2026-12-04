@@ -66,6 +66,16 @@ import androidx.compose.ui.window.DialogProperties
 import io.github.samolego.canta.data.community.PostComment
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.ps2_clear
+import io.github.samolego.canta.generated.resources.ps2_close
+import io.github.samolego.canta.generated.resources.ps2_hits
+import io.github.samolego.canta.generated.resources.ps2_jump_floor
+import io.github.samolego.canta.generated.resources.ps2_jump_this
+import io.github.samolego.canta.generated.resources.ps2_limited
+import io.github.samolego.canta.generated.resources.ps2_next
+import io.github.samolego.canta.generated.resources.ps2_prev
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 帖子详情页的**帖内搜索面板**：在这条帖子的楼层里找词，点一条结果跳到那一楼。
@@ -337,7 +347,11 @@ internal fun PostSearchSheet(
                                         author = authorText,
                                         summary = summaryText,
                                         selected = comment.id == selectedId,
-                                        onClickLabel = if (floor > 0) "跳到第 $floor 层" else "跳到这一楼",
+                                        onClickLabel = if (floor > 0) {
+            stringResource(Res.string.ps2_jump_floor, floor)
+        } else {
+            stringResource(Res.string.ps2_jump_this)
+        },
                                         onClick = {
                                             focusManager.clearFocus()
                                             onJump(comment.id)
@@ -358,13 +372,13 @@ internal fun PostSearchSheet(
 }
 
 /** 输入框里的占位文案。 */
-private const val SEARCH_PLACEHOLDER = "在这条帖子里找…"
+
 
 /** 还没输入时的提示（空查询不画结果区）。 */
-private const val HINT_IDLE = "输入关键词开始搜索"
+
 
 /** 有查询但一条没命中。 */
-private const val HINT_EMPTY = "没有匹配的楼层"
+
 
 /** 最多渲染多少条命中；再多就只画前这么多，末尾补一行说明。 */
 private const val RESULT_LIMIT = 200
@@ -581,7 +595,7 @@ private fun SearchSheetTopBar(onClose: () -> Unit) {
                 .padding(end = 8.dp)
                 .size(40.dp)
                 .clip(RoundedCornerShape(50))
-                .clickable(role = Role.Button, onClickLabel = "关闭", onClick = onClose),
+                .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.ps2_close), onClick = onClose),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Rounded.Close, null, Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
@@ -666,7 +680,7 @@ private fun SearchInput(
             ) {
                 SearchNavButton(
                     icon = Icons.Rounded.KeyboardArrowUp,
-                    onClickLabel = "上一处",
+                    onClickLabel = stringResource(Res.string.ps2_prev),
                     enabled = total > 0,
                     onClick = onPrev,
                 )
@@ -685,7 +699,7 @@ private fun SearchInput(
                 )
                 SearchNavButton(
                     icon = Icons.Rounded.KeyboardArrowDown,
-                    onClickLabel = "下一处",
+                    onClickLabel = stringResource(Res.string.ps2_next),
                     enabled = total > 0,
                     onClick = onNext,
                 )
@@ -698,7 +712,7 @@ private fun SearchInput(
                                 .clip(RoundedCornerShape(50))
                                 .clickable(
                                     role = Role.Button,
-                                    onClickLabel = "清空",
+                                    onClickLabel = stringResource(Res.string.ps2_clear),
                                     onClick = { onQueryChange("") },
                                 ),
                             contentAlignment = Alignment.Center,
@@ -774,7 +788,7 @@ private fun SearchNavButton(
 @Composable
 private fun SearchCountRow(count: Int) {
     Text(
-        text = "$count 条命中",
+        text = stringResource(Res.string.ps2_hits, count),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
@@ -872,7 +886,7 @@ private fun SearchResultRow(
 @Composable
 private fun SearchLimitFooter() {
     Text(
-        text = "只显示前 $RESULT_LIMIT 条",
+        text = stringResource(Res.string.ps2_limited, RESULT_LIMIT),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,

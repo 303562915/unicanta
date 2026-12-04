@@ -80,6 +80,11 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.rx_done_all
+import io.github.samolego.canta.generated.resources.rx_done_n
+import io.github.samolego.canta.generated.resources.rx_done_empty
+import io.github.samolego.canta.generated.resources.rx_saved
+import io.github.samolego.canta.generated.resources.rx_unsupported
 
 /** The app list screen: installed/records/uninstalled/disabled tabs, the action FAB and its dialogs. */
 @Composable
@@ -106,6 +111,12 @@ fun MainScreen(
     /** 身份号：上报的票记在它名下。 */
     authorId: String = "",
 ) {
+    // 导出恢复脚本的结果提示：拼在协程里，先在这里取好。
+    val txtRxDoneAll = stringResource(Res.string.rx_done_all)
+    val txtRxDoneN = stringResource(Res.string.rx_done_n)
+    val txtRxDoneEmpty = stringResource(Res.string.rx_done_empty)
+    val txtRxSaved = stringResource(Res.string.rx_saved)
+    val txtRxUnsupported = stringResource(Res.string.rx_unsupported)
     // Reversing a record runs on the page's own scope: the dialog is already closed by then.
     val reverseScope = rememberCoroutineScope()
 
@@ -532,7 +543,16 @@ internal fun MainDialogs(
                 history?.let { store ->
                     scope.launch {
                         val exported = store.shareRestoreScript(mode)
-                        platform.showMessage(restoreExportMessage(exported))
+                        platform.showMessage(
+            restoreExportMessage(
+                exported,
+                txtRxDoneAll,
+                txtRxDoneN,
+                txtRxDoneEmpty,
+                txtRxSaved,
+                txtRxUnsupported,
+            ),
+        )
                     }
                 }
             },
