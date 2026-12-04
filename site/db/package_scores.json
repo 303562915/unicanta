@@ -28511,8 +28511,8 @@
    {
     "pkg": "com.miui.bugreport",
     "small_batch": false,
-    "uninstalls": 485,
-    "updated_at": "2026-12-04T19:40:49.008494+00:00",
+    "uninstalls": 486,
+    "updated_at": "2026-12-04T19:43:34.964946+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28659,7 +28659,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 996,
-    "updated_at": "2026-12-04T19:04:55.028969+00:00",
+    "updated_at": "2026-12-04T19:47:03.403029+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29079,7 +29079,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 1038,
-    "updated_at": "2026-12-04T19:42:14.262619+00:00",
+    "updated_at": "2026-12-04T19:47:03.403029+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29820,8 +29820,8 @@
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
-    "uninstalls": 679,
-    "updated_at": "2026-12-04T19:00:00.872819+00:00",
+    "uninstalls": 680,
+    "updated_at": "2026-12-04T19:47:03.403029+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30835,7 +30835,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 40,
-    "updated_at": "2026-12-04T19:04:55.028969+00:00",
+    "updated_at": "2026-12-04T19:47:03.403029+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31115,7 +31115,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 41,
-    "updated_at": "2026-12-04T19:42:14.262619+00:00",
+    "updated_at": "2026-12-04T19:47:03.403029+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31520,8 +31520,8 @@
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
-    "uninstalls": 19,
-    "updated_at": "2026-12-03T12:27:48.085151+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-04T19:47:03.403029+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37033,8 +37033,8 @@
    {
     "pkg": "com.miui.bugreport",
     "small_batch": false,
-    "uninstalls": 357,
-    "updated_at": "2026-12-04T19:40:49.008494+00:00",
+    "uninstalls": 358,
+    "updated_at": "2026-12-04T19:43:34.964946+00:00",
     "verdict": "BREAKS"
    },
    {

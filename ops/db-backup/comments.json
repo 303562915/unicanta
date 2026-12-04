@@ -2304,6 +2304,18 @@
   "target": "com.android.packageinstaller"
  },
  {
+  "author": "孤家寡人",
+  "author_id": "20050",
+  "body": "这玩意我都卸了半个多月也没发现异常，澎湃4",
+  "created_at": "2026-12-04T19:53:09.363755+00:00",
+  "device_model": "REDMI K90 Max",
+  "id": 1209,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "com.miui.analytics"
+ },
+ {
   "author": "#10599",
   "author_id": "10599",
   "body": "这个对骚扰电话还是有点用的吧",
