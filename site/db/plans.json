@@ -30048,5 +30048,40 @@
   "sdk": 37,
   "title": "荣耀WIN游戏少后台",
   "votes": 0
+ },
+ {
+  "brand": "Redmi",
+  "comments": 0,
+  "created_at": "2026-12-04T06:05:39.874549+00:00",
+  "id": 914,
+  "is_test": false,
+  "market_name": "REDMI K90 Pro Max",
+  "model": "25102RKBEC",
+  "note": "江南官改，去掉小爱全家桶，去掉备份云盘组件。保留相机 ai 和其他 ai 核心组件",
+  "owner": "19512",
+  "owner_name": "",
+  "packages": [
+   "com.android.privatespace",
+   "com.android.packageinstaller",
+   "com.miui.voiceassist",
+   "com.miui.voicetrigger",
+   "com.xiaomi.aireco",
+   "com.xiaomi.aiasst.service",
+   "com.xiaomi.aiasst.vision",
+   "com.miui.voiceassistoverlay",
+   "com.miui.cloudbackup",
+   "com.miui.backup",
+   "com.miui.cloudservice",
+   "com.miui.micloudsync",
+   "com.xiaomi.gamecenter.sdk.service",
+   "com.xiaomi.macro"
+  ],
+  "rebooted_at": "2026-12-04T06:05:38.830776+00:00",
+  "rom": "hyperos",
+  "rom_build": "OS4.0.8.0.XPMCNXM",
+  "rom_version": 4,
+  "sdk": 37,
+  "title": "大超自用精简",
+  "votes": 0
  }
 ]
