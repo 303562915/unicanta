@@ -2328,6 +2328,18 @@
   "target": "com.xiaomi.aiasst.service"
  },
  {
+  "author": "RedmiK40",
+  "author_id": "10108",
+  "body": "订阅链接呢？",
+  "created_at": "2026-12-04T23:15:08.355458+00:00",
+  "device_model": "Redmi K40",
+  "id": 1210,
+  "kind": "airport",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "10"
+ },
+ {
   "author": "#10865",
   "author_id": "10865",
   "body": "可以",
