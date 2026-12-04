@@ -30904,5 +30904,41 @@
   "sdk": 37,
   "title": "hyperOS4 · Xiaomi 14",
   "votes": 0
+ },
+ {
+  "brand": "OPPO",
+  "comments": 0,
+  "created_at": "2026-12-04T22:15:22.149915+00:00",
+  "id": 963,
+  "is_test": false,
+  "market_name": "OPPO Find X9 Pro",
+  "model": "PLG110",
+  "note": "",
+  "owner": "20097",
+  "owner_name": "",
+  "packages": [
+   "com.mobiletools.systemhelper",
+   "com.oppo.ctautoregist",
+   "com.oplus.crashbox",
+   "com.oplus.onetrace",
+   "com.sohu.inputmethod.sogouoem",
+   "com.android.egg",
+   "com.oplus.locationproxy",
+   "com.android.systemui.accessibility.accessibilitymenu",
+   "com.coloros.digitalwellbeing",
+   "com.android.microdroid.empty_payload",
+   "com.oplus.obrain",
+   "com.coloros.remoteguardservice",
+   "com.coloros.childrenspace",
+   "com.oplus.games",
+   "com.coloros.karaoke"
+  ],
+  "rebooted_at": "2026-12-04T22:15:21.120464+00:00",
+  "rom": "coloros",
+  "rom_build": "V16.0.0",
+  "rom_version": 16,
+  "sdk": 36,
+  "title": "findx9pro",
+  "votes": 0
  }
 ]

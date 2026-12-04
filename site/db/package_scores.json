@@ -636,8 +636,8 @@
    {
     "pkg": "com.android.virtualization.terminal",
     "small_batch": false,
-    "uninstalls": 22,
-    "updated_at": "2026-12-04T17:52:15.9853+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-04T22:15:30.883996+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -875,21 +875,21 @@
     "pkg": "com.coloros.phonemanager",
     "small_batch": true,
     "uninstalls": 57,
-    "updated_at": "2026-12-04T12:06:11.566311+00:00",
+    "updated_at": "2026-12-04T22:07:00.729834+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.remoteguardservice",
     "small_batch": true,
     "uninstalls": 81,
-    "updated_at": "2026-12-04T17:52:15.9853+00:00",
+    "updated_at": "2026-12-04T22:07:17.818201+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.scenemode",
     "small_batch": true,
     "uninstalls": 31,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "updated_at": "2026-12-04T22:07:31.997251+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -903,21 +903,21 @@
     "pkg": "com.coloros.securepay",
     "small_batch": false,
     "uninstalls": 50,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "updated_at": "2026-12-04T22:08:12.047462+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.securityguard",
     "small_batch": false,
     "uninstalls": 73,
-    "updated_at": "2026-12-04T17:52:15.9853+00:00",
+    "updated_at": "2026-12-04T22:08:27.573864+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.sharescreen",
     "small_batch": true,
     "uninstalls": 42,
-    "updated_at": "2026-12-04T17:52:15.9853+00:00",
+    "updated_at": "2026-12-04T22:08:45.38032+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -931,8 +931,8 @@
     "pkg": "com.coloros.smartlock",
     "small_batch": true,
     "uninstalls": 31,
-    "updated_at": "2026-12-04T12:36:49.801361+00:00",
-    "verdict": "BREAKS"
+    "updated_at": "2026-12-04T22:09:02.70715+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.coloros.smartsidebar",
@@ -952,7 +952,7 @@
     "pkg": "com.coloros.systemclone",
     "small_batch": false,
     "uninstalls": 14,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T22:09:19.081102+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1379,7 +1379,7 @@
     "pkg": "com.heytap.opluscarlink",
     "small_batch": true,
     "uninstalls": 24,
-    "updated_at": "2026-12-04T16:57:39.958185+00:00",
+    "updated_at": "2026-12-04T22:14:07.66632+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1400,7 +1400,7 @@
     "pkg": "com.heytap.speechassist",
     "small_batch": true,
     "uninstalls": 37,
-    "updated_at": "2026-12-04T17:24:02.718314+00:00",
+    "updated_at": "2026-12-04T22:15:13.072082+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1463,7 +1463,7 @@
     "pkg": "com.microsoft.appmanager",
     "small_batch": true,
     "uninstalls": 45,
-    "updated_at": "2026-12-04T17:08:37.834105+00:00",
+    "updated_at": "2026-12-04T22:16:19.865912+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8909,8 +8909,8 @@
    {
     "pkg": "com.android.virtualization.terminal",
     "small_batch": false,
-    "uninstalls": 19,
-    "updated_at": "2026-12-04T17:52:15.9853+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-04T22:15:30.883996+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9064,22 +9064,22 @@
     "pkg": "com.coloros.phonemanager",
     "small_batch": true,
     "uninstalls": 33,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "updated_at": "2026-12-04T22:07:00.729834+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.remoteguardservice",
     "small_batch": false,
     "uninstalls": 52,
-    "updated_at": "2026-12-04T17:52:15.9853+00:00",
+    "updated_at": "2026-12-04T22:07:17.818201+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.coloros.scenemode",
     "small_batch": true,
     "uninstalls": 20,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
-    "verdict": "BREAKS"
+    "updated_at": "2026-12-04T22:07:31.997251+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.coloros.sceneservice",
@@ -9092,28 +9092,28 @@
     "pkg": "com.coloros.securepay",
     "small_batch": false,
     "uninstalls": 30,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "updated_at": "2026-12-04T22:08:12.047462+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.coloros.securityguard",
     "small_batch": false,
     "uninstalls": 45,
-    "updated_at": "2026-12-04T17:52:15.9853+00:00",
+    "updated_at": "2026-12-04T22:08:27.573864+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.sharescreen",
     "small_batch": false,
     "uninstalls": 23,
-    "updated_at": "2026-12-04T17:52:15.9853+00:00",
+    "updated_at": "2026-12-04T22:08:45.38032+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.smartlock",
     "small_batch": false,
     "uninstalls": 17,
-    "updated_at": "2026-12-04T12:36:49.801361+00:00",
+    "updated_at": "2026-12-04T22:09:02.70715+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9127,7 +9127,7 @@
     "pkg": "com.coloros.systemclone",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-04T02:06:15.752176+00:00",
+    "updated_at": "2026-12-04T22:09:19.081102+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9372,7 +9372,7 @@
     "pkg": "com.heytap.opluscarlink",
     "small_batch": true,
     "uninstalls": 12,
-    "updated_at": "2026-12-04T16:57:39.958185+00:00",
+    "updated_at": "2026-12-04T22:14:07.66632+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9393,8 +9393,8 @@
     "pkg": "com.heytap.speechassist",
     "small_batch": true,
     "uninstalls": 14,
-    "updated_at": "2026-12-04T12:25:19.936207+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-04T22:15:13.072082+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.heytap.tas",
@@ -9442,7 +9442,7 @@
     "pkg": "com.microsoft.appmanager",
     "small_batch": true,
     "uninstalls": 27,
-    "updated_at": "2026-12-04T17:08:37.834105+00:00",
+    "updated_at": "2026-12-04T22:16:19.865912+00:00",
     "verdict": "BREAKS"
    },
    {
