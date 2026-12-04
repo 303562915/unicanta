@@ -1190,4 +1190,23 @@
     <string name="posts_resume_read">上次讀到 #%1$d · 後面 %2$d 則沒看</string>
     <string name="posts_resume_new">後面有新回覆</string>
     <string name="posts_resume_continue">接著看</string>
+    <string name="posts_expand">展開</string>
+    <string name="posts_collapse">收起</string>
+    <string name="posts_topic_closed">話題已關閉</string>
+    <string name="posts_login_to_reply">登入後參與討論</string>
+    <string name="posts_draft_badge">草稿</string>
+    <string name="posts_more_options">更多選項</string>
+    <string name="posts_jump_replied_floor">跳到被回覆的樓層</string>
+    <string name="posts_jump_floor_n">跳到第 %1$d 樓</string>
+    <string name="posts_collapse_reply">收起回覆</string>
+    <string name="posts_expand_quote">展開或收起引用的原文</string>
+    <string name="posts_close">關閉</string>
+    <string name="posts_boost_view">查看這條 boost</string>
+    <string name="posts_boost_remove">撤掉這條 boost</string>
+    <string name="posts_boost_collapse">收起 boost</string>
+    <string name="posts_boost_expand">展開全部 boost</string>
+    <string name="posts_boost_add">發一條 boost</string>
+    <string name="posts_boost_group">「%1$s」· %2$d 人</string>
+    <string name="posts_anon_hint">你還沒改名字：頭像和名字現在都用佔位塊蓋著（骨架樣式），別人認不出你。去「我的 → 暱稱」寫一個，貼文和評論馬上換成真名。</string>
+    <string name="posts_floor_range">#%1$d — %2$d</string>
 </resources>

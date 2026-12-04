@@ -1261,4 +1261,23 @@
     <string name="posts_resume_read">Last read #%1$d · %2$d new below</string>
     <string name="posts_resume_new">New replies below</string>
     <string name="posts_resume_continue">Continue</string>
+    <string name="posts_expand">Show more</string>
+    <string name="posts_collapse">Show less</string>
+    <string name="posts_topic_closed">This topic is closed</string>
+    <string name="posts_login_to_reply">Sign in to join in</string>
+    <string name="posts_draft_badge">Draft</string>
+    <string name="posts_more_options">More options</string>
+    <string name="posts_jump_replied_floor">Jump to the replied floor</string>
+    <string name="posts_jump_floor_n">Jump to floor %1$d</string>
+    <string name="posts_collapse_reply">Hide replies</string>
+    <string name="posts_expand_quote">Show or hide the quoted original</string>
+    <string name="posts_close">Close</string>
+    <string name="posts_boost_view">View this boost</string>
+    <string name="posts_boost_remove">Remove this boost</string>
+    <string name="posts_boost_collapse">Hide boost</string>
+    <string name="posts_boost_expand">Show all boosts</string>
+    <string name="posts_boost_add">Send a boost</string>
+    <string name="posts_boost_group">「%1$s」· %2$d</string>
+    <string name="posts_anon_hint">You haven't picked a name yet: your avatar and name are covered by a placeholder block, so nobody can tell who you are. Write one under Mine → Nickname and your posts and comments switch to it right away.</string>
+    <string name="posts_floor_range">#%1$d — %2$d</string>
 </resources>

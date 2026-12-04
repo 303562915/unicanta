@@ -1196,4 +1196,23 @@
     <string name="posts_resume_read">上次读到 #%1$d · 后面 %2$d 条没看</string>
     <string name="posts_resume_new">后面有新回复</string>
     <string name="posts_resume_continue">接着看</string>
+    <string name="posts_expand">展开</string>
+    <string name="posts_collapse">收起</string>
+    <string name="posts_topic_closed">话题已关闭</string>
+    <string name="posts_login_to_reply">登录后参与讨论</string>
+    <string name="posts_draft_badge">草稿</string>
+    <string name="posts_more_options">更多选项</string>
+    <string name="posts_jump_replied_floor">跳到被回复的楼层</string>
+    <string name="posts_jump_floor_n">跳到第 %1$d 楼</string>
+    <string name="posts_collapse_reply">收起回复</string>
+    <string name="posts_expand_quote">展开或收起引用的原文</string>
+    <string name="posts_close">关闭</string>
+    <string name="posts_boost_view">查看这条 boost</string>
+    <string name="posts_boost_remove">撤掉这条 boost</string>
+    <string name="posts_boost_collapse">收起 boost</string>
+    <string name="posts_boost_expand">展开全部 boost</string>
+    <string name="posts_boost_add">发一条 boost</string>
+    <string name="posts_boost_group">「%1$s」· %2$d 人</string>
+    <string name="posts_anon_hint">你还没改名字：头像和名字现在都用占位块盖着（骨架样式），别人认不出你。去「我的 → 昵称」写一个，帖子和评论马上换成真名。</string>
+    <string name="posts_floor_range">#%1$d — %2$d</string>
 </resources>

@@ -422,6 +422,28 @@ import io.github.samolego.canta.generated.resources.posts_resume_continue
 import io.github.samolego.canta.generated.resources.posts_resume_new
 import io.github.samolego.canta.generated.resources.posts_resume_read
 import io.github.samolego.canta.generated.resources.posts_share_plan_title
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.chat_got_it
+import io.github.samolego.canta.generated.resources.chat_send
+import io.github.samolego.canta.generated.resources.posts_anon_hint
+import io.github.samolego.canta.generated.resources.posts_boost_add
+import io.github.samolego.canta.generated.resources.posts_boost_collapse
+import io.github.samolego.canta.generated.resources.posts_boost_expand
+import io.github.samolego.canta.generated.resources.posts_boost_group
+import io.github.samolego.canta.generated.resources.posts_boost_remove
+import io.github.samolego.canta.generated.resources.posts_boost_view
+import io.github.samolego.canta.generated.resources.posts_close
+import io.github.samolego.canta.generated.resources.posts_collapse
+import io.github.samolego.canta.generated.resources.posts_collapse_reply
+import io.github.samolego.canta.generated.resources.posts_draft_badge
+import io.github.samolego.canta.generated.resources.posts_expand
+import io.github.samolego.canta.generated.resources.posts_expand_quote
+import io.github.samolego.canta.generated.resources.posts_floor_range
+import io.github.samolego.canta.generated.resources.posts_jump_floor_n
+import io.github.samolego.canta.generated.resources.posts_jump_replied_floor
+import io.github.samolego.canta.generated.resources.posts_login_to_reply
+import io.github.samolego.canta.generated.resources.posts_more_options
+import io.github.samolego.canta.generated.resources.posts_topic_closed
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -3586,7 +3608,7 @@ private fun PostCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PostAvatar(
-                        name = post.author.ifBlank { "匿" },
+                        name = post.author.ifBlank { stringResource(Res.string.posts_anon_short) },
                         seed = post.authorId.ifEmpty { post.author },
                         size = 32.dp,
                     )
@@ -3597,7 +3619,7 @@ private fun PostCard(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AuthorLabel(
-                                name = post.author.ifBlank { "匿名" },
+                                name = post.author.ifBlank { stringResource(Res.string.posts_anon) },
                                 // 署名与下面那行话题**同一号**（`labelSmall`），只是加粗：
                                 // 头像旁边的名字是"谁说的"，不是第二个标题，比标题小一档才分得出主次。
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -3777,7 +3799,7 @@ private fun RelatedPostRow(post: CommunityPost, onClick: () -> Unit) {
     ) {
         Box(modifier = Modifier.padding(top = 1.dp)) {
             PostAvatar(
-                name = post.author.ifBlank { "匿" },
+                name = post.author.ifBlank { stringResource(Res.string.posts_anon_short) },
                 seed = post.authorId.ifEmpty { post.author },
                 size = 32.dp,
             )
@@ -4606,7 +4628,7 @@ private fun PostThreadPane(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
                 ) {
                     Text(
-                        text = error ?: "这条帖子没拉到。",
+                        text = error ?: stringResource(Res.string.posts_err_thread),
                         style = MaterialTheme.typography.labelSmall,
                         color = scheme.error,
                     )
@@ -4671,7 +4693,7 @@ private fun PostThreadPane(
                             badges = buildList {
                                 if (shown.pinned) add(stringResource(Res.string.posts_pinned))
                                 if (shown.locked) add(stringResource(Res.string.posts_locked))
-                                if (authorId.isNotBlank() && shown.authorId == authorId) add("我")
+                                if (authorId.isNotBlank() && shown.authorId == authorId) add(stringResource(Res.string.posts_me_badge))
                             },
                             // 主楼永远不引用别的楼：引用只在同一帖子的楼层之间成立。
                             replyIndicator = null,
@@ -4842,8 +4864,8 @@ private fun PostThreadPane(
                         // 那些楼，正好是这里要说的两个数（不必再扫一遍全量 `comments`）。
                         if (authorFilter.isNotBlank()) {
                             FloorFilterBanner(
-                                name = floorRows.firstOrNull()?.value?.author?.ifBlank { "匿名" }
-                                    ?: "匿名",
+                                name = floorRows.firstOrNull()?.value?.author?.ifBlank { stringResource(Res.string.posts_anon) }
+                                    ?: stringResource(Res.string.posts_anon),
                                 count = floorRows.size,
                                 onClear = { clearAuthorFilter() },
                             )
@@ -4924,7 +4946,7 @@ private fun PostThreadPane(
                             stamp = relativeStamp(comment.createdAt),
                             body = comment.body,
                             badges = if (authorId.isNotBlank() && comment.authorId == authorId) {
-                                listOf("我")
+                                listOf(stringResource(Res.string.posts_me_badge))
                             } else {
                                 emptyList()
                             },
@@ -5228,7 +5250,7 @@ private fun PostThreadPane(
                     onDismiss = { quickActionsOpen = false },
                     actions = listOf(
                         QuickAction(
-                            label = "回复",
+                            label = stringResource(Res.string.posts_reply),
                             icon = Icons.AutoMirrored.Rounded.Reply,
                             enabled = !shown.locked && authorId.isNotBlank(),
                             onPick = { composerOpen = true },
@@ -5498,7 +5520,7 @@ private fun ThreadHeader(
             ThreadMeta(
                 glyph = Icons.Rounded.ChatBubble,
                 value = "${post.comments}",
-                label = "回复",
+                label = stringResource(Res.string.posts_reply),
                 tint = scheme.onSurfaceVariant,
             )
             ThreadMeta(
@@ -5771,7 +5793,7 @@ private fun ParticipantStack(participants: List<Pair<String, String>>) {
                         },
                 ) {
                     PostAvatar(
-                        name = name.ifBlank { "匿" },
+                        name = name.ifBlank { stringResource(Res.string.posts_anon_short) },
                         seed = seed,
                         size = size,
                     )
@@ -5868,7 +5890,7 @@ private fun DetailMoreMenu(
                 .clip(RoundedCornerShape(50))
                 .clickable(
                     role = Role.Button,
-                    onClickLabel = "更多选项",
+                    onClickLabel = stringResource(Res.string.posts_more_options),
                     onClick = { menuOpen = true },
                 ),
             contentAlignment = Alignment.Center,
@@ -5921,7 +5943,7 @@ private fun DetailMoreMenu(
                 // 第一项：编辑话题（作者本人 / 有编辑权）。
                 MenuRow(
                     icon = Icons.Rounded.Edit,
-                    label = "编辑话题",
+                    label = stringResource(Res.string.posts_edit),
                     tint = if (open.locked) scheme.onSurfaceVariant.copy(alpha = 0.38f) else scheme.onSurface,
                     enabled = !busy && !open.locked,
                     onClick = {
@@ -5944,7 +5966,7 @@ private fun DetailMoreMenu(
                 // 最后一项：删除（红色）。放在分隔线下面，和上面的常用项隔开。
                 MenuRow(
                     icon = Icons.Rounded.Delete,
-                    label = "删除",
+                    label = stringResource(Res.string.delete),
                     tint = scheme.error,
                     enabled = !busy,
                     onClick = {
@@ -6233,7 +6255,7 @@ private fun FloorMoreMenu(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = author.ifBlank { "匿名" },
+                    text = author.ifBlank { stringResource(Res.string.posts_anon) },
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,
@@ -6294,7 +6316,7 @@ private fun FloorMoreMenu(
                 HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
                 MenuRow(
                     icon = Icons.Rounded.Delete,
-                    label = "删除",
+                    label = stringResource(Res.string.delete),
                     tint = scheme.error,
                     enabled = true,
                     onClick = {
@@ -6795,7 +6817,7 @@ private fun ScrollToLatestButton(
         ) {
             Icon(
                 imageVector = Icons.Rounded.KeyboardArrowDown,
-                contentDescription = "回到最新",
+                contentDescription = stringResource(Res.string.posts_latest),
                 modifier = Modifier.size(18.dp),
                 tint = scheme.onSurfaceVariant,
             )
@@ -6892,7 +6914,7 @@ private fun FloorReplyIndicator(
     inline: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val name = author.ifBlank { "匿名" }
+    val name = author.ifBlank { stringResource(Res.string.posts_anon) }
     Row(
         modifier = Modifier
             .then(
@@ -7141,7 +7163,7 @@ private fun PostFloorCard(
                             )
                         },
                 ) {
-                    PostAvatar(name = author.ifBlank { "匿" }, seed = authorSeed, size = 40.dp)
+                    PostAvatar(name = author.ifBlank { stringResource(Res.string.posts_anon_short) }, seed = authorSeed, size = 40.dp)
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -7159,7 +7181,7 @@ private fun PostFloorCard(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AuthorLabel(
-                                name = author.ifBlank { "匿名" },
+                                name = author.ifBlank { stringResource(Res.string.posts_anon) },
                                 // **14sp / w600**：`post_header.dart:240-249` 的名字行是
                                 // `titleSmall?.copyWith(fontWeight: w600, fontSize: 14)`。
                                 // 本仓 `titleSmall` 被 FlTypography 映射到 `subheadline`（15sp、W400），
@@ -7249,7 +7271,7 @@ private fun PostFloorCard(
                     Spacer(modifier = Modifier.height(12.dp))
                     if (body.isBlank()) {
                         Text(
-                            text = "（没有正文）",
+                            text = stringResource(Res.string.posts_no_body),
                             style = MaterialTheme.typography.labelSmall,
                             color = scheme.onSurfaceVariant,
                         )
@@ -7278,7 +7300,7 @@ private fun PostFloorCard(
                         if (!foldable || bodyExpanded) {
                             bodyText()
                             if (foldable) {
-                                FoldBodyToggle(label = "收起", onClick = toggleBody)
+                                FoldBodyToggle(label = stringResource(Res.string.posts_collapse), onClick = toggleBody)
                             }
                         } else {
                             // 折叠态：容器夹到 8 行高，超出的部分裁掉，再在底部叠一段 32dp 的
@@ -7319,7 +7341,7 @@ private fun PostFloorCard(
                                 bodyText()
                             }
                             FoldBodyToggle(
-                                label = "展开全文（共 ${body.length} 字）",
+                                label = stringResource(Res.string.posts_expand_full, body.length),
                                 onClick = toggleBody,
                             )
                         }
@@ -7464,7 +7486,7 @@ private fun ReplyHistoryCard(
     onFloorRef: ((Int) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val name = parent.author.ifBlank { "匿名" }
+    val name = parent.author.ifBlank { stringResource(Res.string.posts_anon) }
     // 只在正文变了时重算：一次刷新不该把每张卡都重数一遍行。
     val long = remember(parent.body) { isLongReplyCardBody(parent.body) }
     val foldHeight = replyHistoryCardFoldHeight(LocalDensity.current)
@@ -7484,7 +7506,7 @@ private fun ReplyHistoryCard(
                 if (jump != null) {
                     Modifier.clickable(
                         role = Role.Button,
-                        onClickLabel = "跳到第 $floor 楼",
+                        onClickLabel = stringResource(Res.string.posts_jump_floor_n, floor),
                         onClick = jump,
                     )
                 } else {
@@ -7530,7 +7552,7 @@ private fun ReplyHistoryCard(
         Spacer(modifier = Modifier.height(6.dp))
         if (parent.body.isBlank()) {
             Text(
-                text = "（没有正文）",
+                text = stringResource(Res.string.posts_no_body),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
             )
@@ -7551,7 +7573,7 @@ private fun ReplyHistoryCard(
             // Markdown 会在表格/代码块中间切出残片）。
             if (!long || unfolded) {
                 bodyText()
-                if (long) ReplyCardFoldToggle(label = "收起", onClick = onToggleUnfold)
+                if (long) ReplyCardFoldToggle(label = stringResource(Res.string.posts_collapse), onClick = onToggleUnfold)
             } else {
                 Box(
                     modifier = Modifier
@@ -7563,7 +7585,7 @@ private fun ReplyHistoryCard(
                 ) {
                     bodyText()
                 }
-                ReplyCardFoldToggle(label = "展开", onClick = onToggleUnfold)
+                ReplyCardFoldToggle(label = stringResource(Res.string.posts_expand), onClick = onToggleUnfold)
             }
         }
     }
@@ -7587,7 +7609,7 @@ private fun ReplyCardFoldToggle(label: String, onClick: () -> Unit) {
             .fillMaxWidth()
             .clickable(
                 role = Role.Button,
-                onClickLabel = "展开或收起引用的原文",
+                onClickLabel = stringResource(Res.string.posts_expand_quote),
                 onClick = onClick,
             )
             .padding(top = 2.dp),
@@ -7715,7 +7737,7 @@ private fun FloorReportSheet(
                                 .padding(end = 8.dp)
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(50))
-                                .clickable(role = Role.Button, onClickLabel = "关闭", onClick = onDismiss),
+                                .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.posts_close), onClick = onDismiss),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(Icons.Rounded.Close, null, Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
@@ -7779,7 +7801,7 @@ private fun FloorReportSheet(
                         // 「取消」与标题右边那颗 X 是同一个出口，多给一颗文字按钮是因为这一行
                         // 已经有「提交」了：只给 X 时人得先找一次出口。
                         TextButton(onClick = onDismiss) {
-                            Text("取消", color = scheme.onSurfaceVariant)
+                            Text(stringResource(Res.string.cancel), color = scheme.onSurfaceVariant)
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Button(
@@ -7945,7 +7967,7 @@ private fun ParticipantsSheet(
                                 .padding(end = 8.dp)
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(50))
-                                .clickable(role = Role.Button, onClickLabel = "关闭", onClick = onDismiss),
+                                .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.posts_close), onClick = onDismiss),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(Icons.Rounded.Close, null, Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
@@ -8168,7 +8190,7 @@ private fun NestedRepliesList(
                         if (jump != null) {
                             Modifier.clickable(
                                 role = Role.Button,
-                                onClickLabel = "跳到第 $floor 楼",
+                                onClickLabel = stringResource(Res.string.posts_jump_floor_n, floor),
                                 onClick = jump,
                             )
                         } else {
@@ -8184,7 +8206,7 @@ private fun NestedRepliesList(
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     PostAvatar(
-                        name = reply.author.ifBlank { "匿" },
+                        name = reply.author.ifBlank { stringResource(Res.string.posts_anon_short) },
                         seed = reply.authorId.ifEmpty { reply.author },
                         size = NESTED_AVATAR,
                     )
@@ -8193,7 +8215,7 @@ private fun NestedRepliesList(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = reply.author.ifBlank { "匿名" },
+                            text = reply.author.ifBlank { stringResource(Res.string.posts_anon) },
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = scheme.onSurface,
@@ -8216,7 +8238,7 @@ private fun NestedRepliesList(
                     // 引用关系：这一层在回哪一楼（嵌套列表里都回同一个父楼，但写出来才不用靠猜）。
                     if (reply.replyToId > 0L) {
                         val quotedFloor = floorLabelOf(reply.replyToId)
-                        val quotedName = reply.replyToAuthor.ifBlank { "匿名" }
+                        val quotedName = reply.replyToAuthor.ifBlank { stringResource(Res.string.posts_anon) }
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = if (quotedFloor >= 2) "回复 #$quotedFloor · $quotedName" else "回复 $quotedName",
@@ -8229,7 +8251,7 @@ private fun NestedRepliesList(
                     Spacer(modifier = Modifier.height(4.dp))
                     if (reply.body.isBlank()) {
                         Text(
-                            text = "（没有正文）",
+                            text = stringResource(Res.string.posts_no_body),
                             style = MaterialTheme.typography.labelSmall,
                             color = scheme.onSurfaceVariant,
                         )
@@ -8268,7 +8290,7 @@ private fun NestedRepliesList(
                         style = Stroke(width = 1.dp.toPx()),
                     )
                 }
-                .clickable(role = Role.Button, onClickLabel = "收起回复", onClick = onCollapse),
+                .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.posts_collapse_reply), onClick = onCollapse),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -8387,7 +8409,7 @@ private fun ReplyBar(
                     buildAnnotatedString {
                         withStyle(SpanStyle(color = scheme.primary, fontWeight = FontWeight.SemiBold)) {
                             // 参考里是两个空格（`'${l10n.drafts_draft}  '`），不是冒号。
-                            append("草稿  ")
+                            append(stringResource(Res.string.posts_draft_badge) + "  ")
                         }
                         withStyle(SpanStyle(color = scheme.onSurface)) { append(draftHead.take(30)) }
                     }
@@ -8395,8 +8417,8 @@ private fun ReplyBar(
                     buildAnnotatedString {
                         append(
                             when {
-                                locked -> "话题已关闭"
-                                !enabled -> "登录后参与讨论"
+                                locked -> stringResource(Res.string.posts_topic_closed)
+                                !enabled -> stringResource(Res.string.posts_login_to_reply)
                                 // 引用回复优先于草稿摘要：这一句说明"这条要挂到哪一楼下面"，
                                 // 比摘要更该先说。引用状态和草稿是分开的两件事（人格化一点说：
                                 // 引用了哪一楼，跟正文写了几个字无关；正文可以一个字没写就
@@ -8405,7 +8427,7 @@ private fun ReplyBar(
                                     val (floor, name) = replyTo
                                     if (floor.isEmpty()) "回复 $name" else "回复 #$floor · $name"
                                 }
-                                else -> "写下你的回复…"
+                                else -> stringResource(Res.string.posts_reply_hint)
                             },
                         )
                     }
@@ -8585,8 +8607,8 @@ private fun BoostChip(
                     // 有长按就必须用 `combinedClickable`：`clickable` 不认长按。
                     Modifier.combinedClickable(
                         role = Role.Button,
-                        onClickLabel = if (onClick != null) "查看这条 boost" else null,
-                        onLongClickLabel = "撤掉这条 boost",
+                        onClickLabel = if (onClick != null) stringResource(Res.string.posts_boost_view) else null,
+                        onLongClickLabel = stringResource(Res.string.posts_boost_remove),
                         onLongClick = onLongPress,
                         onClick = onClick ?: {},
                     )
@@ -8604,7 +8626,7 @@ private fun BoostChip(
         } else {
             val one = group.boosts.first()
             PostAvatar(
-                name = one.author.ifBlank { "匿" },
+                name = one.author.ifBlank { stringResource(Res.string.posts_anon_short) },
                 seed = one.authorId.ifEmpty { one.author },
                 size = 20.dp,
             )
@@ -8691,7 +8713,9 @@ private fun BoostToggleChip(expanded: Boolean, onClick: () -> Unit) {
             .background(scheme.surfaceContainerHighest.copy(alpha = 0.4f))
             .clickable(
                 role = Role.Button,
-                onClickLabel = if (expanded) "收起 boost" else "展开全部 boost",
+                onClickLabel = stringResource(
+            if (expanded) Res.string.posts_boost_collapse else Res.string.posts_boost_expand,
+        ),
                 onClick = onClick,
             )
             .padding(vertical = 4.dp),
@@ -8718,7 +8742,7 @@ private fun BoostAddButton(busy: Boolean, onAdd: () -> Unit) {
             .clickable(
                 enabled = !busy,
                 role = Role.Button,
-                onClickLabel = "发一条 boost",
+                onClickLabel = stringResource(Res.string.posts_boost_add),
                 onClick = onAdd,
             ),
         contentAlignment = Alignment.Center,
@@ -8749,7 +8773,7 @@ private fun BoostGroupDialog(group: BoostGroup, onDismiss: () -> Unit) {
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "「${group.text}」· ${group.boosts.size} 人",
+                    text = stringResource(Res.string.posts_boost_group, group.text, group.boosts.size),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = scheme.onSurface,
@@ -8766,13 +8790,13 @@ private fun BoostGroupDialog(group: BoostGroup, onDismiss: () -> Unit) {
                     group.boosts.forEach { boost ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             PostAvatar(
-                                name = boost.author.ifBlank { "匿" },
+                                name = boost.author.ifBlank { stringResource(Res.string.posts_anon_short) },
                                 seed = boost.authorId.ifEmpty { boost.author },
                                 size = 20.dp,
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = boost.author.ifBlank { "匿名" },
+                                text = boost.author.ifBlank { stringResource(Res.string.posts_anon) },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = scheme.onSurface,
                                 maxLines = 1,
@@ -8783,7 +8807,7 @@ private fun BoostGroupDialog(group: BoostGroup, onDismiss: () -> Unit) {
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("知道了") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.chat_got_it)) }
                 }
             }
         }
@@ -8838,7 +8862,7 @@ private fun BoostDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = onDismiss) { Text("取消") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
                     TextButton(
                         onClick = { onSubmit(text.trim()) },
                         enabled = text.isNotBlank() && !busy,
@@ -9318,7 +9342,7 @@ private fun ReplyComposerPanel(
                             .clickable(
                                 enabled = reply.isNotBlank() && !busy,
                                 role = Role.Button,
-                                onClickLabel = "发送",
+                                onClickLabel = stringResource(Res.string.chat_send),
                                 onClick = onSend,
                             ),
                         contentAlignment = Alignment.Center,
@@ -9331,7 +9355,7 @@ private fun ReplyComposerPanel(
                             )
                         } else {
                             Text(
-                                text = "发送",
+                                text = stringResource(Res.string.chat_send),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (reply.isBlank()) scheme.onSurfaceVariant else scheme.onPrimary,
                             )
@@ -9439,7 +9463,7 @@ private fun ComposerDraftMenuButton(savedAt: Long) {
     Box {
         TopBarIconButton(
             icon = Icons.Rounded.MoreVert,
-            label = "更多",
+            label = stringResource(Res.string.common_more),
             onClick = { menuOpen = true },
         )
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -9511,7 +9535,7 @@ private fun PublishCircleButton(busy: Boolean, enabled: Boolean, onClick: () -> 
                 .clickable(
                     enabled = enabled && !busy,
                     role = Role.Button,
-                    onClickLabel = "发送",
+                    onClickLabel = stringResource(Res.string.chat_send),
                     onClick = onClick,
                 ),
             contentAlignment = Alignment.Center,
@@ -9750,7 +9774,7 @@ private fun PostEditorPane(
                 ) {
                     if (body.text.isBlank()) {
                         Text(
-                            text = "（没有正文）",
+                            text = stringResource(Res.string.posts_no_body),
                             style = MaterialTheme.typography.labelSmall,
                             color = scheme.onSurfaceVariant,
                         )
@@ -10051,7 +10075,7 @@ private fun ComposerPickerSheet(
                                 .padding(end = 8.dp)
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(50))
-                                .clickable(role = Role.Button, onClickLabel = "关闭", onClick = onDismiss),
+                                .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.posts_close), onClick = onDismiss),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(Icons.Rounded.Close, null, Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
@@ -10909,8 +10933,7 @@ private fun AnonymousHintBanner() {
         AnonymousDot(size = 7.dp)
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = "你还没改名字：头像和名字现在都用占位块盖着（骨架样式），别人认不出你。" +
-                "去「我的 → 昵称」写一个，帖子和评论马上换成真名。",
+            text = stringResource(Res.string.posts_anon_hint),
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant,
         )
@@ -10986,7 +11009,7 @@ private fun PostDeleteDialog(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.posts_delete_confirm_title),
         buttons = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             Button(enabled = !busy, onClick = onConfirm) {
                 Text(
                     stringResource(
@@ -11026,7 +11049,7 @@ private fun SharePlanPickerDialog(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.posts_share_plan_title),
         scrollable = true,
-        buttons = { TextButton(onClick = onDismiss) { Text("取消") } },
+        buttons = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     ) {
         val scheme = MaterialTheme.colorScheme
         when {
