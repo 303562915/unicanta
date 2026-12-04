@@ -300,6 +300,7 @@ fun GroupSettingsScreen(
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     // 下面这些提示在回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
+    val boardInviteCopied = stringResource(Res.string.gs_invite_copied)
     val txtImgTooBig = stringResource(Res.string.gs_img_too_big)
     val txtImgCompressFailed = stringResource(Res.string.gs_img_compress_failed)
     val txtAvatarFailed = stringResource(Res.string.gs_avatar_failed)
@@ -667,7 +668,7 @@ fun GroupSettingsScreen(
                             onMessage(txtIdCopied)
                         },
                         inviteBusy = inviting,
-                        onInvite = { ensureInvite { code -> clipboard.setText(AnnotatedString(inviteLinkOf(code))); onMessage("邀请码已复制") } },
+                        onInvite = { ensureInvite { code -> clipboard.setText(AnnotatedString(inviteLinkOf(code))); onMessage(boardInviteCopied) } },
                         onShare = { sharing = true },
                         onInviteMembers = { adding = true },
                         // 只有建群的人能换群头像（后端也按 createdBy 判；这里只是不给别人一个点了没用的入口）。
@@ -772,7 +773,7 @@ fun GroupSettingsScreen(
                             glyph = FlGlyphs.link,
                             title = stringResource(Res.string.gs_invite_code),
                             subtitle = inviteCode ?: stringResource(Res.string.gs_tap_to_generate),
-                            onClick = { ensureInvite { code -> clipboard.setText(AnnotatedString(inviteLinkOf(code))); onMessage("邀请码已复制") } },
+                            onClick = { ensureInvite { code -> clipboard.setText(AnnotatedString(inviteLinkOf(code))); onMessage(boardInviteCopied) } },
                         )
                         AppLinkCard(
                             glyph = FlGlyphs.profiles,
@@ -895,7 +896,7 @@ fun GroupSettingsScreen(
             onDismissRequest = { if (!saving) editing = null },
             title = field.title,
             buttons = {
-                TextButton(onClick = { if (!saving) editing = null }) { Text("取消") }
+                TextButton(onClick = { if (!saving) editing = null }) { Text(stringResource(Res.string.cancel)) }
                 TextButton(onClick = { commitEdit() }, enabled = !saving) {
                     Text(stringResource(if (saving) Res.string.gs_saving else Res.string.save))
                 }
@@ -937,7 +938,7 @@ fun GroupSettingsScreen(
             onDismissRequest = { if (!clearingBusy) clearing = false },
             title = stringResource(Res.string.gs_clear_history),
             buttons = {
-                TextButton(onClick = { if (!clearingBusy) clearing = false }) { Text("取消") }
+                TextButton(onClick = { if (!clearingBusy) clearing = false }) { Text(stringResource(Res.string.cancel)) }
                 TextButton(
                     onClick = {
                         if (clearingBusy) return@TextButton
@@ -1305,7 +1306,7 @@ private fun AddMembersCard(
                 color = scheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onCancel) { Text("取消") }
+            TextButton(onClick = onCancel) { Text(stringResource(Res.string.cancel)) }
             TextButton(onClick = onConfirm, enabled = !busy && selected.isNotEmpty()) {
                 Text(stringResource(if (busy) Res.string.gs_joining else Res.string.gs_join))
             }

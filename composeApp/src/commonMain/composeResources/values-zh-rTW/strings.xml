@@ -1750,4 +1750,5 @@
     <string name="gs_no_one_left">沒有可以加的人了，先去別人的主頁追蹤一下。</string>
     <string name="gs_leaving">正在退出…</string>
     <string name="gs_leave">退出群組</string>
+    <string name="gs_invite_copied">邀請碼已複製</string>
 </resources>

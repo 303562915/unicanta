@@ -1821,4 +1821,5 @@
     <string name="gs_no_one_left">No one left to add — follow someone from their profile first.</string>
     <string name="gs_leaving">Leaving…</string>
     <string name="gs_leave">Leave group</string>
+    <string name="gs_invite_copied">Invite code copied</string>
 </resources>
