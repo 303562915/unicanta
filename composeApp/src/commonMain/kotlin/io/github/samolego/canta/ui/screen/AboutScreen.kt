@@ -107,6 +107,10 @@ import io.github.samolego.canta.generated.resources.about_install_handoff
 import io.github.samolego.canta.generated.resources.update_channel
 import io.github.samolego.canta.generated.resources.update_channel_dev
 import io.github.samolego.canta.generated.resources.update_channel_stable
+import io.github.samolego.canta.generated.resources.ab_anon
+import io.github.samolego.canta.generated.resources.ab_anon_mark
+import io.github.samolego.canta.generated.resources.ab_load_failed
+import io.github.samolego.canta.generated.resources.ab_no_board
 import io.github.samolego.canta.ui.component.AppCardCorner
 import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.component.AppCardRowGap
@@ -959,9 +963,9 @@ private fun SponsorWallCard(
         } else {
             // 旧榜留着看，但这次没刷到要说得出来（下面非空分支也会把这句话画出来）。
             error = if (s.functionMissing) {
-                "这一版的社区后端还没有赞助榜。"
+                stringResource(Res.string.ab_no_board)
             } else {
-                s.lastError ?: "没拉到，检查网络。"
+                s.lastError ?: stringResource(Res.string.ab_load_failed)
             }
         }
     }
@@ -1165,7 +1169,7 @@ private fun SponsorWallCell(
     // 头像仍走下面 entry.anonymous 那条「匿」的分支，不会露出脸。
     val shownName = when {
         entry.anonymous && entry.name.isNotBlank() -> entry.name
-        entry.anonymous -> "匿名"
+        entry.anonymous -> stringResource(Res.string.ab_anon)
         entry.name.isNotBlank() -> entry.name
         else -> "#${entry.owner}"
     }
@@ -1189,7 +1193,11 @@ private fun SponsorWallCell(
                     .background(scheme.surfaceContainerHighest.copy(alpha = 0.6f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = "匿", style = FlText.caption1, color = scheme.onSurfaceVariant)
+                Text(
+                    text = stringResource(Res.string.ab_anon_mark),
+                    style = FlText.caption1,
+                    color = scheme.onSurfaceVariant,
+                )
             }
         } else {
             PersonAvatar(

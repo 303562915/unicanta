@@ -10,6 +10,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.samolego.canta.ui.component.CantaDialog
 import kotlinx.coroutines.delay
+import io.github.samolego.canta.generated.resources.dt_ok
+import io.github.samolego.canta.generated.resources.dt_ok_wait
+import io.github.samolego.canta.generated.resources.dt_title
+import io.github.samolego.canta.generated.resources.dt_body
+import org.jetbrains.compose.resources.stringResource
 
 /** 「我知道了」要等这么久才可点，强迫用户把说明读完。 */
 private const val COUNTDOWN_SECONDS = 5
@@ -30,20 +35,25 @@ fun DisabledTabNoticeDialog(onDismiss: () -> Unit) {
     }
     CantaDialog(
         onDismissRequest = { if (secondsLeft == 0) onDismiss() },
-        title = "关于「已停用」应用",
+        title = stringResource(Res.string.dt_title),
         dismissible = false,
         buttons = {
             TextButton(
                 enabled = secondsLeft == 0,
                 onClick = onDismiss,
             ) {
-                Text(if (secondsLeft == 0) "我知道了" else "我知道了（${secondsLeft}s）")
+                Text(
+                    if (secondsLeft == 0) {
+                        stringResource(Res.string.dt_ok)
+                    } else {
+                        stringResource(Res.string.dt_ok_wait, secondsLeft)
+                    },
+                )
             }
         },
     ) {
         Text(
-            "这里默认只列你自己停用的应用。厂家出厂预设停用的不在其中，想一并看就去设置页打开" +
-                "「显示系统停用的应用」；那些属系统正常状态，不用管，恢复不了的也一样。",
+            text = stringResource(Res.string.dt_body),
         )
     }
 }

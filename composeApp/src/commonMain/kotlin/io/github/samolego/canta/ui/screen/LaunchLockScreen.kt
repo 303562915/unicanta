@@ -31,6 +31,10 @@ import io.github.samolego.canta.ui.lock.LaunchGate
 import io.github.samolego.canta.ui.lock.answersGate
 import io.github.samolego.canta.ui.lock.normalizeBirthday
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.ll_locked
+import io.github.samolego.canta.generated.resources.ll_prompt
+import io.github.samolego.canta.generated.resources.ll_unlock
+import io.github.samolego.canta.generated.resources.ll_wrong
 
 /**
  * The gate in front of everything: one question, one line for the date, one button.
@@ -90,7 +94,7 @@ fun LaunchLockScreen(gate: LaunchGate, onUnlock: () -> Unit) {
 
             // A label, not a title: the question under it is the thing being read.
             Text(
-                text = "已锁定",
+                text = stringResource(Res.string.ll_locked),
                 style = FlText.caption2.copy(letterSpacing = 2.sp),
                 color = scheme.onSurfaceVariant,
             )
@@ -103,7 +107,7 @@ fun LaunchLockScreen(gate: LaunchGate, onUnlock: () -> Unit) {
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "输入这一天的日期来解锁",
+                text = stringResource(Res.string.ll_prompt),
                 style = FlText.footnote,
                 color = scheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -126,7 +130,7 @@ fun LaunchLockScreen(gate: LaunchGate, onUnlock: () -> Unit) {
             Box(modifier = Modifier.height(20.dp), contentAlignment = Alignment.Center) {
                 if (rejected) {
                     Text(
-                        text = "日期不对，再试一次",
+                        text = stringResource(Res.string.ll_wrong),
                         style = FlText.caption2,
                         color = scheme.error,
                     )
@@ -144,7 +148,7 @@ fun LaunchLockScreen(gate: LaunchGate, onUnlock: () -> Unit) {
                 // The one filled thing here, so "this is the tap" needs no reading.
                 enabled = normalizeBirthday(digits) != null,
             ) {
-                Text(text = "解锁", fontSize = 16.sp)
+                Text(text = stringResource(Res.string.ll_unlock), fontSize = 16.sp)
             }
 
             Spacer(Modifier.weight(1.2f))

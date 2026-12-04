@@ -42,6 +42,13 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.util.IdentitySetup
+import io.github.samolego.canta.generated.resources.ah_crowd
+import io.github.samolego.canta.generated.resources.ah_rank
+import io.github.samolego.canta.generated.resources.ah_rank_n
+import io.github.samolego.canta.generated.resources.ah_share
+import io.github.samolego.canta.generated.resources.ah_start_crowd
+import io.github.samolego.canta.generated.resources.ah_title
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 「机场」独立页：**排行 / 众筹**两格（点开一条是第三页：机场详情）。
@@ -89,19 +96,23 @@ fun AirportHubScreen(
 
     // 条数挂在标签上：数字由榜单自己写回（社区条目 + 价目条目合并后的条数），
     // 与列表里实际看到的条数是同一个来源，不会出现"标签 68、列表 66"。
-    val rankLabel = if (state.mergedCount > 0) "排行 ${state.mergedCount}" else "排行"
+    val rankLabel = if (state.mergedCount > 0) {
+            stringResource(Res.string.ah_rank_n, state.mergedCount)
+        } else {
+            stringResource(Res.string.ah_rank)
+        }
 
     Scaffold(
         topBar = {
             Column {
                 ScreenTopBar(
                     onNavigateBack = onNavigateBack,
-                    title = "机场",
+                    title = stringResource(Res.string.ah_title),
                 )
                 FlSegmentedControl(
                     segments = listOf(
                         FlSegment("rank", rankLabel),
-                        FlSegment("crowd", "众筹"),
+                        FlSegment("crowd", stringResource(Res.string.ah_crowd)),
                     ),
                     selectedIndex = tab,
                     onSelect = { tab = it },
@@ -128,7 +139,9 @@ fun AirportHubScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
-                        contentDescription = if (tab == 0) "分享一个机场" else "发起众筹",
+                        contentDescription = stringResource(
+                if (tab == 0) Res.string.ah_share else Res.string.ah_start_crowd,
+            ),
                     )
                 }
             }

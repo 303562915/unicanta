@@ -167,6 +167,8 @@ import io.github.samolego.canta.generated.resources.privacy_policy
 import io.github.samolego.canta.generated.resources.settings_privilege_dhizuku_active
 import io.github.samolego.canta.generated.resources.show_whats_sent
 import io.github.samolego.canta.generated.resources.vpn_notice_switch_network
+import io.github.samolego.canta.generated.resources.ob_root_yes
+import io.github.samolego.canta.generated.resources.ob_root_body
 import io.github.samolego.canta.ui.dialog.NoWarrantyContent
 import io.github.samolego.canta.ui.component.SettingsChevron
 import io.github.samolego.canta.ui.dialog.TelemetryPreviewDialog
@@ -806,13 +808,12 @@ private fun PrivilegePage(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = "这台手机有 root，Canta 直接用 root 工作",
+                    text = stringResource(Res.string.ob_root_yes),
                     style = FlText.subheadline,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "不需要装 Shizuku 或 Stellar。第一次卸载时会弹一次 root 授权，允许之后就一直免询问。" +
-                        "如果你在 root 管理器里拒绝过授权，回到这里点「重新检测」或重装 Canta 再授权一次。",
+                    text = stringResource(Res.string.ob_root_body),
                     style = FlText.caption1,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

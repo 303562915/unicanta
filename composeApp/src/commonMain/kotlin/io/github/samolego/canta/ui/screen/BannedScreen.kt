@@ -24,6 +24,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.util.BanRecord
+import io.github.samolego.canta.generated.resources.bn_appeal
+import io.github.samolego.canta.generated.resources.bn_copy
+import io.github.samolego.canta.generated.resources.bn_exit
+import io.github.samolego.canta.generated.resources.bn_title
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 被封号的那台机器启动时唯一能看到的页面。
@@ -61,7 +66,11 @@ fun BannedScreen(
             Text(text = "✕", fontSize = 34.sp, color = colors.error)
         }
         Spacer(Modifier.height(20.dp))
-        Text(text = "已被封号", style = FlText.title2, color = colors.onSurface)
+        Text(
+                text = stringResource(Res.string.bn_title),
+                style = FlText.title2,
+                color = colors.onSurface,
+            )
         Spacer(Modifier.height(6.dp))
         Text(
             text = record.reasonText,
@@ -71,7 +80,7 @@ fun BannedScreen(
         )
         Spacer(Modifier.height(18.dp))
         Text(
-            text = "解封：$contact",
+            text = stringResource(Res.string.bn_appeal, contact),
             style = FlText.headline,
             color = colors.onSurface,
             textAlign = TextAlign.Center,
@@ -81,10 +90,14 @@ fun BannedScreen(
             onClick = onCopyContact,
             modifier = Modifier.clip(RoundedCornerShape(50)),
         ) {
-            Text(text = "复制群号", style = FlText.headline)
+            Text(text = stringResource(Res.string.bn_copy), style = FlText.headline)
         }
         TextButton(onClick = onExit) {
-            Text(text = "退出", style = FlText.subheadline, color = colors.onSurfaceVariant)
+            Text(
+                text = stringResource(Res.string.bn_exit),
+                style = FlText.subheadline,
+                color = colors.onSurfaceVariant,
+            )
         }
     }
 }
