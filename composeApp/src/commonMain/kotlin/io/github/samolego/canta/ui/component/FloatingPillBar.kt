@@ -2,6 +2,7 @@ package io.github.samolego.canta.ui.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -269,7 +271,6 @@ fun FloatingPillBar(
     // The dock stands one surface level above the page, its lens one above that, as
     // FlClash's NavigationDock does.
     val barColor = FlSurfaceLevel.floatingOf(colors).colorOf(colors)
-    val lensColor = FlSurfaceLevel.floatingOf(colors).raised.colorOf(colors)
     // Modifier.shadow takes the colours explicitly: a black-tinted drop in light
     // mode, a solid black in dark mode (this Compose version's ColorScheme no
     // longer carries a `shadow` member).
@@ -598,7 +599,6 @@ fun FloatingPillBar(
                         lens = lens,
                         lift = lift,
                         jelly = jelly,
-                        lensColor = lensColor,
                         glass = glass,
                         floating = floating,
                         plainSelection = plainSelection,
@@ -628,7 +628,6 @@ private fun DockContents(
     lens: Animatable<Float, AnimationVector1D>,
     lift: Animatable<Float, AnimationVector1D>,
     jelly: Animatable<Float, AnimationVector1D>,
-    lensColor: Color,
     glass: FlGlass,
     floating: Boolean,
     /** 玻璃关掉时的"普通选中"：不画镜头，只画一块静态底。 */
@@ -636,27 +635,39 @@ private fun DockContents(
     onSelect: (Int) -> Unit,
 ) {
     val density = LocalDensity.current
-    val dark = MaterialTheme.colorScheme.isDark
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.isDark
     // 胶囊跟着底栏那三档走：关 = 实底无光，标准 = 本仓原来那套，超强 = 更透更亮。
     // 关掉玻璃时选中块退回 Material 那种"实心指示块"：不再是"比底栏更亮的一层玻璃"，
     // 而是一块和底色明确不同色的实色——这样"关掉"在屏幕上是看得见的变化，而不是只是少了点光。
+    //
+    // 玻璃开着时这块底是「主题色相的浅调」，不是 surface 那个近白色（FlClash 的 `_Lens` 用
+    // secondary 的 HCT tone 90/4 + 85% 不透明度）。以前这里直接用近白的 surface 色再刷一层
+    // 95% 白高光，玻璃底栏上就成了一颗跟着手指走的白色长圆——正是群里反馈的那块。
+    val platter = if (dark) {
+        lerp(scheme.surface, scheme.secondary, 0.32f)
+    } else {
+        lerp(Color.White, scheme.secondary, 0.16f)
+    }
     val lensGlass = when (glass) {
-        FlGlass.None -> MaterialTheme.colorScheme.secondaryContainer
-        FlGlass.Standard -> lensColor.copy(alpha = if (dark) 0.78f else 0.92f)
-        FlGlass.Ultra -> lensColor.copy(alpha = if (dark) 0.58f else 0.74f)
+        FlGlass.None -> scheme.secondaryContainer
+        FlGlass.Standard -> platter.copy(alpha = if (dark) 0.70f else 0.58f)
+        FlGlass.Ultra -> platter.copy(alpha = if (dark) 0.42f else 0.34f)
     }
     val lensHighlight = when (glass) {
         FlGlass.None -> Color.Transparent
-        FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.16f else 0.95f)
-        FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.26f else 1f)
+        FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.10f else 0.32f)
+        FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.14f else 0.40f)
     }
     // 玻璃关掉时不描边：一圈亮边本身就会让方块看起来像块玻璃。
+    // 开着时也只留一道很浅的光边（浅色下用白而不是灰），重了就会读成一个"框"。
     val lensEdge = when {
         glass == FlGlass.None -> Color.Transparent
-        dark -> Color.White.copy(alpha = 0.28f)
-        else -> Color(0xFF9AA0AE).copy(alpha = 0.85f)
+        dark -> Color.White.copy(alpha = 0.22f)
+        else -> Color.White.copy(alpha = 0.75f)
     }
-    val lensShadow = Color.Black.copy(alpha = if (dark) 0.30f else 0.14f)
+    // FlClash 的镜头投影只在抬起时有（0.055*lift）；常驻状态压到很轻。
+    val lensShadow = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
     // 普通选中那块底：在可组合作用域里取一次，`drawBehind` 里不能再调 MaterialTheme。
     val plainSelectedFill = MaterialTheme.colorScheme.secondaryContainer
     val measurer = rememberTextMeasurer()
@@ -792,6 +803,13 @@ private fun BarEntry(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
+    // FlClash 抬起镜头时会把这一格的内容放大（prism_ui 的 `_lensMagnify = 0.16`）。这里做成
+    // 常驻的轻放大：选中的那一格比邻居大一点、切换时跟着弹簧过去，手指也一眼看得出在哪一页。
+    val iconScale by animateFloatAsState(
+        targetValue = if (tinted) 1.12f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 480f),
+        label = "dock-icon-scale",
+    )
     Column(
         modifier = modifier.semantics(mergeDescendants = true) {
             role = Role.Tab
@@ -811,6 +829,10 @@ private fun BarEntry(
                 tint = color,
                 // FlClash fills every dock glyph and lets the lens tint the one it covers.
                 fill = 1f,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                },
             )
             // The dot sits on the glyph's top corner rather than beside the label: the label is
             // already tight in a five-slot bar, and the corner is where every chat app puts it.
