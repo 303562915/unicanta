@@ -1,5 +1,13 @@
 package io.github.samolego.canta.ui.lock
 
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.lg_self
+import io.github.samolego.canta.generated.resources.lg_father
+import io.github.samolego.canta.generated.resources.lg_mother
+import io.github.samolego.canta.generated.resources.lg_spouse
+import io.github.samolego.canta.generated.resources.lg_child
+import org.jetbrains.compose.resources.StringResource
+
 /**
  * The questions the start-up lock can ask, and the date that answers each of them.
  *
@@ -11,7 +19,7 @@ package io.github.samolego.canta.ui.lock
  * The labels are the question as it reads on the lock screen, so they are written the way a
  * person asks it, not the way a form labels it.
  */
-data class LaunchQuestion(val id: String, val label: String)
+data class LaunchQuestion(val id: String, val labelRes: StringResource)
 
 /** A lock in force: the question it asks and the date that answers it. */
 data class LaunchGate(val question: LaunchQuestion, val answer: String)
@@ -22,11 +30,11 @@ data class LaunchGate(val question: LaunchQuestion, val answer: String)
  * silently change what an existing install is being asked.
  */
 val LAUNCH_QUESTIONS: List<LaunchQuestion> = listOf(
-    LaunchQuestion("self_birthday", "您的生日"),
-    LaunchQuestion("father_birthday", "您父亲的生日"),
-    LaunchQuestion("mother_birthday", "您母亲的生日"),
-    LaunchQuestion("spouse_birthday", "您伴侣的生日"),
-    LaunchQuestion("child_birthday", "您孩子的生日"),
+    LaunchQuestion("self_birthday", Res.string.lg_self),
+    LaunchQuestion("father_birthday", Res.string.lg_father),
+    LaunchQuestion("mother_birthday", Res.string.lg_mother),
+    LaunchQuestion("spouse_birthday", Res.string.lg_spouse),
+    LaunchQuestion("child_birthday", Res.string.lg_child),
 )
 
 /** The question with [id], or null when a stored id names one this build no longer has. */

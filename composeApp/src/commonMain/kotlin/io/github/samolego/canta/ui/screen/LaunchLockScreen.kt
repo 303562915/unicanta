@@ -30,6 +30,7 @@ import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.lock.LaunchGate
 import io.github.samolego.canta.ui.lock.answersGate
 import io.github.samolego.canta.ui.lock.normalizeBirthday
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The gate in front of everything: one question, one line for the date, one button.
@@ -95,7 +96,7 @@ fun LaunchLockScreen(gate: LaunchGate, onUnlock: () -> Unit) {
             )
             Spacer(Modifier.height(20.dp))
             Text(
-                text = gate.question.label,
+                text = stringResource(gate.question.labelRes),
                 style = FlText.title1,
                 color = scheme.onSurface,
                 textAlign = TextAlign.Center,

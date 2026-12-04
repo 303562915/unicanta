@@ -5,6 +5,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.rb_continue
+import io.github.samolego.canta.generated.resources.rb_hint
+import io.github.samolego.canta.generated.resources.rb_skip
+import io.github.samolego.canta.generated.resources.rb_title
+import org.jetbrains.compose.resources.stringResource
 
 /** Most package names listed in the resume dialog; the rest is summarised. */
 private const val MAX_SHOWN = 8
@@ -28,10 +34,10 @@ fun ResumeBatchDialog(
 
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = "上一次没做完",
+        title = stringResource(Res.string.rb_title),
         buttons = {
-            TextButton(onClick = onDismiss) { Text("算了") }
-            TextButton(onClick = onResume) { Text("继续") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.rb_skip)) }
+            TextButton(onClick = onResume) { Text(stringResource(Res.string.rb_continue)) }
         },
     ) {
         Text(
@@ -40,7 +46,7 @@ fun ResumeBatchDialog(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            text = "点是就接着删剩下的，已经处理过的不会再来一遍。",
+            text = stringResource(Res.string.rb_hint),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

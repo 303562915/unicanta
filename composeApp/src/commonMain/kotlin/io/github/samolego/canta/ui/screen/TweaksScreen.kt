@@ -80,6 +80,10 @@ import io.github.samolego.canta.generated.resources.tweaks_run_unsupported
 import io.github.samolego.canta.generated.resources.tweaks_running
 import io.github.samolego.canta.generated.resources.tweaks_splash_needs_service
 import io.github.samolego.canta.generated.resources.tweaks_title
+import io.github.samolego.canta.generated.resources.tw_audio_k100
+import io.github.samolego.canta.generated.resources.tw_audio_k90
+import io.github.samolego.canta.generated.resources.tw_count
+import io.github.samolego.canta.generated.resources.tw_group_xiaomi
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.component.ScreenTopBar
@@ -275,11 +279,11 @@ fun TweaksScreen(
                             if (hasAudio) {
                                 ToolChip(
                                     lead = "root",
-                                    title = "K90 Pro Max 音量白名单",
+                                    title = stringResource(Res.string.tw_audio_k90),
                                     onClick = onOpenAudioLowPower,
                                 )
                                 ToolChip(
-                                    title = "K100 Pro Max 音量白名单",
+                                    title = stringResource(Res.string.tw_audio_k100),
                                     onClick = onOpenAudioScene,
                                 )
                             }
@@ -400,7 +404,7 @@ fun TweaksScreen(
                 // The link is printed rather than only linked: a phone that could not take its apps
                 // back is exactly the case where someone passes the download page on by hand.
                 if (current.failed > 0) {
-                    "\n\n装不回去的可以到我们的 GitHub 下载页取安装包：$DOWNLOAD_PAGE_URL"
+                    stringResource(Res.string.tw_download_hint, DOWNLOAD_PAGE_URL)
                 } else {
                     ""
                 },
@@ -411,7 +415,7 @@ fun TweaksScreen(
 
 /** 组名：小米这一组直接叫「米系工具」，其余仍用厂商全称。 */
 private fun groupTitle(family: String): String = when (family) {
-    "xiaomi" -> "米系工具"
+    "xiaomi" -> stringResource(Res.string.tw_group_xiaomi)
     else -> familyLabel(family)
 }
 
@@ -469,7 +473,7 @@ private fun GroupHeader(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "$count 项",
+                text = stringResource(Res.string.tw_count, count),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -382,7 +382,7 @@ fun SettingsScreen(
             if (activeGate != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = stringResource(Res.string.st_gate_on, activeGate.question.label),
+                    text = stringResource(Res.string.st_gate_on, stringResource(activeGate.question.labelRes)),
                     style = FlText.caption2,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = AppCardInset + 2.dp),

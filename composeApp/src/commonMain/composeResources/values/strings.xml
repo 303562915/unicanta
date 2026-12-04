@@ -2909,4 +2909,32 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ep_all">All emoji</string>
     <string name="ep_delete_last">Delete the last one</string>
     <string name="ep_send">Send</string>
+    <string name="br_recommended">Barely affects daily use: you can put it back when needed.</string>
+    <string name="br_advanced">Loses some minor features (keyboard, gallery, launcher and the like); replacements usually exist.</string>
+    <string name="br_expert">Breaks everyday features (notifications, location, a system service), but usually won't leave it stuck at boot.</string>
+    <string name="br_unsafe">Breaks critical parts of the system and risks getting stuck at boot (endless reboot).</string>
+    <string name="br_system">A preinstalled system app; removing it takes a piece of this device with it. Not recommended.</string>
+    <string name="ss_shared">Shared</string>
+    <string name="ss_no_recent">No recent chats to send to</string>
+    <string name="ss_group">Group</string>
+    <string name="ss_chat">Chat</string>
+    <string name="ss_send_failed">Not sent — check the proxy and retry</string>
+    <string name="rb_title">Last batch didn't finish</string>
+    <string name="rb_skip">Skip</string>
+    <string name="rb_continue">Continue</string>
+    <string name="rb_body">The previous batch of uninstalls stopped halfway; these %1$d haven't been touched:</string>
+    <string name="rb_hint">Tap yes to keep removing the rest; the ones already handled won't be repeated.</string>
+    <string name="lg_self">Your birthday</string>
+    <string name="lg_father">Your father's birthday</string>
+    <string name="lg_mother">Your mother's birthday</string>
+    <string name="lg_spouse">Your partner's birthday</string>
+    <string name="lg_child">Your child's birthday</string>
+    <string name="tw_audio_k90">K90 Pro Max volume whitelist</string>
+    <string name="tw_audio_k100">K100 Pro Max volume whitelist</string>
+    <string name="tw_download_hint">
+
+If any can't be put back, grab the package from our GitHub download page: %1$s</string>
+    <string name="tw_group_xiaomi">Xiaomi tools</string>
+    <string name="tw_count">%1$d items</string>
+    <string name="ua_view_avatar">View avatar</string>
 </resources>

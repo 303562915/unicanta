@@ -45,6 +45,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.decodeToImageBitmap
+import io.github.samolego.canta.generated.resources.ua_view_avatar
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 这一趟进程里解好的头像，键是图床直链。
@@ -416,7 +418,7 @@ fun UserAvatar(
     val clickToOpen = onPhotoClick
     val previewModifier = if (photoToOpen != null && clickToOpen != null) {
         Modifier.clickable(
-            onClickLabel = "查看头像大图",
+            onClickLabel = stringResource(Res.string.ua_view_avatar),
             onClick = { clickToOpen(photoToOpen) },
         )
     } else {

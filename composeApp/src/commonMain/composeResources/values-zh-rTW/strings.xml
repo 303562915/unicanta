@@ -2839,4 +2839,32 @@
     <string name="ep_all">全部表情</string>
     <string name="ep_delete_last">刪掉最後一顆表情</string>
     <string name="ep_send">傳送</string>
+    <string name="br_recommended">基本不影響使用：刪了需要時能裝回來。</string>
+    <string name="br_advanced">會少掉一些次要功能（輸入法、相簿、桌面這類），通常有替代品。</string>
+    <string name="br_expert">會破壞常用功能（通知、定位、某個系統服務等），但一般不會卡在開機。</string>
+    <string name="br_unsafe">會破壞系統關鍵部分，有卡在開機（無限重啟）的風險。</string>
+    <string name="br_system">系統預裝應用，刪了這台機器就少一塊，不建議動。</string>
+    <string name="ss_shared">已分享</string>
+    <string name="ss_no_recent">還沒有最近聊天的會話</string>
+    <string name="ss_group">群組</string>
+    <string name="ss_chat">會話</string>
+    <string name="ss_send_failed">沒發出去，檢查代理後再試</string>
+    <string name="rb_title">上一次沒做完</string>
+    <string name="rb_skip">算了</string>
+    <string name="rb_continue">繼續</string>
+    <string name="rb_body">上次那批解除安裝沒走完，這 %1$d 個還沒動手：</string>
+    <string name="rb_hint">點是就接著刪剩下的，已經處理過的不會再來一遍。</string>
+    <string name="lg_self">您的生日</string>
+    <string name="lg_father">您父親的生日</string>
+    <string name="lg_mother">您母親的生日</string>
+    <string name="lg_spouse">您伴侶的生日</string>
+    <string name="lg_child">您孩子的生日</string>
+    <string name="tw_audio_k90">K90 Pro Max 音量白名單</string>
+    <string name="tw_audio_k100">K100 Pro Max 音量白名單</string>
+    <string name="tw_download_hint">
+
+裝不回去的可以到我們的 GitHub 下載頁取安裝套件：%1$s</string>
+    <string name="tw_group_xiaomi">米系工具</string>
+    <string name="tw_count">%1$d 項</string>
+    <string name="ua_view_avatar">檢視頭像大圖</string>
 </resources>

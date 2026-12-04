@@ -1,6 +1,14 @@
 package io.github.samolego.canta.ui.component
 
 import io.github.samolego.canta.data.app.AppBadgeInfo
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.br_advanced
+import io.github.samolego.canta.generated.resources.br_expert
+import io.github.samolego.canta.generated.resources.br_recommended
+import io.github.samolego.canta.generated.resources.br_system
+import io.github.samolego.canta.generated.resources.br_unsafe
+import androidx.compose.runtime.Composable
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 这一档落到用户手上会发生什么——一句话，先说最要紧的那件事。
@@ -14,10 +22,11 @@ import io.github.samolego.canta.data.app.AppBadgeInfo
  *
  * 中文硬编码，与这两页其余文案一致；要本地化时连同那两页一起改，不要只改这里。
  */
+@Composable
 fun badgeRiskSummary(level: AppBadgeInfo): String = when (level) {
-    AppBadgeInfo.RECOMMENDED -> "基本不影响使用：删了需要时能装回来。"
-    AppBadgeInfo.ADVANCED -> "会少掉一些次要功能（输入法、相册、桌面这类），通常有替代品。"
-    AppBadgeInfo.EXPERT -> "会破坏常用功能（通知、定位、某个系统服务等），但一般不会卡在开机。"
-    AppBadgeInfo.UNSAFE -> "会破坏系统关键部分，有卡在开机（无限重启）的风险。"
-    AppBadgeInfo.SYSTEM -> "系统预装应用，删了这台机器就少一块，不建议动。"
+    AppBadgeInfo.RECOMMENDED -> stringResource(Res.string.br_recommended)
+    AppBadgeInfo.ADVANCED -> stringResource(Res.string.br_advanced)
+    AppBadgeInfo.EXPERT -> stringResource(Res.string.br_expert)
+    AppBadgeInfo.UNSAFE -> stringResource(Res.string.br_unsafe)
+    AppBadgeInfo.SYSTEM -> stringResource(Res.string.br_system)
 }

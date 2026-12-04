@@ -44,6 +44,12 @@ import io.github.samolego.canta.data.community.Conversation
 import io.github.samolego.canta.data.community.SocialRepository
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.ss_chat
+import io.github.samolego.canta.generated.resources.ss_group
+import io.github.samolego.canta.generated.resources.ss_no_recent
+import io.github.samolego.canta.generated.resources.ss_send_failed
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 分享面板里的一个渠道：一个圆形图标加一行小字（抖音底部那一排操作）。
@@ -83,7 +89,7 @@ fun ShareSheet(
     repository: SocialRepository? = null,
     owner: String = "",
     /** 发送成功那一下说什么。 */
-    doneHint: String = "已分享",
+    doneHint: String = "",
     onSend: suspend (Conversation) -> Boolean = { false },
     /** 底部那排占位渠道（分享链接、保存、举报等），暂时无动作。 */
     extraChannels: List<ShareSheetChannel> = emptyList(),
@@ -174,7 +180,7 @@ private fun RecentConversationsRow(
     Column {
         if (recent.isEmpty()) {
             Text(
-                text = "还没有最近聊天的会话",
+                text = stringResource(Res.string.ss_no_recent),
                 fontSize = 11.sp,
                 color = scheme.onSurfaceVariant,
             )
@@ -185,9 +191,9 @@ private fun RecentConversationsRow(
             ) {
                 items(recent, key = { it.id }) { target ->
                     val label = if (target.isGroup) {
-                        target.title.ifBlank { "群聊" }
+                        target.title.ifBlank { stringResource(Res.string.ss_group) }
                     } else {
-                        target.title.ifBlank { target.peerName }.ifBlank { "会话" }
+                        target.title.ifBlank { target.peerName }.ifBlank { stringResource(Res.string.ss_chat) }
                     }
                     Column(
                         modifier = Modifier
@@ -204,7 +210,7 @@ private fun RecentConversationsRow(
                                         hint = doneHint
                                         onDone()
                                     } else {
-                                        hint = "没发出去，检查代理后再试"
+                                        hint = stringResource(Res.string.ss_send_failed)
                                     }
                                 }
                             }

@@ -94,7 +94,7 @@ fun LaunchGateDialog(
     var candidate by remember { mutableStateOf("") }
     var rejected by remember { mutableStateOf<String?>(null) }
 
-    val label = LAUNCH_QUESTIONS.firstOrNull { it.id == questionId }?.label
+    val label = LAUNCH_QUESTIONS.firstOrNull { it.id == questionId }?.let { stringResource(it.labelRes) }
         ?: stringResource(Res.string.lg_birthday)
 
     /** Shared by all steps: a rejected line clears the moment something is typed again. */
@@ -261,7 +261,7 @@ private fun QuestionPicker(selected: String, onSelect: (String) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = question.label,
+                    text = stringResource(question.labelRes),
                     style = FlText.subheadline,
                     color = scheme.onSurface,
                     modifier = Modifier.weight(1f),

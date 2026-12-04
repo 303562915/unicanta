@@ -2848,4 +2848,32 @@
     <string name="common_cancel">取消</string>
     <string name="common_confirm">确定</string>
     <string name="common_reset">重置</string>
+    <string name="br_recommended">基本不影响使用：删了需要时能装回来。</string>
+    <string name="br_advanced">会少掉一些次要功能（输入法、相册、桌面这类），通常有替代品。</string>
+    <string name="br_expert">会破坏常用功能（通知、定位、某个系统服务等），但一般不会卡在开机。</string>
+    <string name="br_unsafe">会破坏系统关键部分，有卡在开机（无限重启）的风险。</string>
+    <string name="br_system">系统预装应用，删了这台机器就少一块，不建议动。</string>
+    <string name="ss_shared">已分享</string>
+    <string name="ss_no_recent">还没有最近聊天的会话</string>
+    <string name="ss_group">群聊</string>
+    <string name="ss_chat">会话</string>
+    <string name="ss_send_failed">没发出去，检查代理后再试</string>
+    <string name="rb_title">上一次没做完</string>
+    <string name="rb_skip">算了</string>
+    <string name="rb_continue">继续</string>
+    <string name="rb_body">上次那批卸载没走完，这 %1$d 个还没动手：</string>
+    <string name="rb_hint">点是就接着删剩下的，已经处理过的不会再来一遍。</string>
+    <string name="lg_self">您的生日</string>
+    <string name="lg_father">您父亲的生日</string>
+    <string name="lg_mother">您母亲的生日</string>
+    <string name="lg_spouse">您伴侣的生日</string>
+    <string name="lg_child">您孩子的生日</string>
+    <string name="tw_audio_k90">K90 Pro Max 音量白名单</string>
+    <string name="tw_audio_k100">K100 Pro Max 音量白名单</string>
+    <string name="tw_download_hint">
+
+装不回去的可以到我们的 GitHub 下载页取安装包：%1$s</string>
+    <string name="tw_group_xiaomi">米系工具</string>
+    <string name="tw_count">%1$d 项</string>
+    <string name="ua_view_avatar">查看头像大图</string>
 </resources>
