@@ -26859,8 +26859,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 515,
-    "updated_at": "2026-12-04T16:37:03.31457+00:00",
+    "uninstalls": 516,
+    "updated_at": "2026-12-04T16:59:04.136949+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27482,8 +27482,8 @@
    {
     "pkg": "com.android.quicksearchbox",
     "small_batch": false,
-    "uninstalls": 571,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 572,
+    "updated_at": "2026-12-04T16:59:04.136949+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27622,8 +27622,8 @@
    {
     "pkg": "com.android.theme.font.notoserifsource",
     "small_batch": false,
-    "uninstalls": 228,
-    "updated_at": "2026-12-04T16:55:27.661173+00:00",
+    "uninstalls": 230,
+    "updated_at": "2026-12-04T16:59:13.486218+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28665,8 +28665,8 @@
    {
     "pkg": "com.miui.misightservice",
     "small_batch": true,
-    "uninstalls": 741,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 742,
+    "updated_at": "2026-12-04T16:58:28.838551+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29456,8 +29456,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 579,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 580,
+    "updated_at": "2026-12-04T16:58:28.838551+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29519,8 +29519,8 @@
    {
     "pkg": "com.xiaomi.ab",
     "small_batch": false,
-    "uninstalls": 604,
-    "updated_at": "2026-12-04T16:55:27.661173+00:00",
+    "uninstalls": 605,
+    "updated_at": "2026-12-04T16:59:50.187137+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29834,8 +29834,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 687,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 688,
+    "updated_at": "2026-12-04T16:58:28.838551+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33919,8 +33919,8 @@
    {
     "pkg": "com.android.theme.font.notoserifsource",
     "small_batch": false,
-    "uninstalls": 55,
-    "updated_at": "2026-12-04T11:47:27.135329+00:00",
+    "uninstalls": 56,
+    "updated_at": "2026-12-04T16:58:46.109633+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35304,9 +35304,9 @@
    },
    {
     "pkg": "com.xiaomi.ab",
-    "small_batch": false,
-    "uninstalls": 117,
-    "updated_at": "2026-12-04T10:19:13.009868+00:00",
+    "small_batch": true,
+    "uninstalls": 118,
+    "updated_at": "2026-12-04T16:59:50.187137+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35829,8 +35829,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 346,
-    "updated_at": "2026-12-04T16:37:03.31457+00:00",
+    "uninstalls": 347,
+    "updated_at": "2026-12-04T16:59:04.136949+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36333,8 +36333,8 @@
    {
     "pkg": "com.android.quicksearchbox",
     "small_batch": false,
-    "uninstalls": 439,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 440,
+    "updated_at": "2026-12-04T16:59:04.136949+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36445,8 +36445,8 @@
    {
     "pkg": "com.android.theme.font.notoserifsource",
     "small_batch": false,
-    "uninstalls": 156,
-    "updated_at": "2026-12-04T16:55:27.661173+00:00",
+    "uninstalls": 157,
+    "updated_at": "2026-12-04T16:59:13.486218+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37131,8 +37131,8 @@
    {
     "pkg": "com.miui.misightservice",
     "small_batch": true,
-    "uninstalls": 548,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 549,
+    "updated_at": "2026-12-04T16:58:28.838551+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37684,8 +37684,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 443,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 444,
+    "updated_at": "2026-12-04T16:58:28.838551+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38013,8 +38013,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 499,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 500,
+    "updated_at": "2026-12-04T16:58:28.838551+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -64947,7 +64947,7 @@
     "pkg": "com.coloros.translate.engine",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-04T16:55:28.998723+00:00",
+    "updated_at": "2026-12-04T16:58:56.524821+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -65024,7 +65024,7 @@
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-04T16:53:58.385496+00:00",
+    "updated_at": "2026-12-04T16:58:56.524821+00:00",
     "verdict": "SAFE"
    },
    {
@@ -65815,7 +65815,7 @@
     "pkg": "com.oplus.ovoicemanager.wakeup",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-04T16:55:28.998723+00:00",
+    "updated_at": "2026-12-04T16:58:56.524821+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -65850,7 +65850,7 @@
     "pkg": "com.oplus.postmanservice",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-04T16:55:28.998723+00:00",
+    "updated_at": "2026-12-04T16:58:56.524821+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -66819,7 +66819,7 @@
     "pkg": "com.coloros.translate.engine",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-04T16:55:28.998723+00:00",
+    "updated_at": "2026-12-04T16:58:56.524821+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -66882,7 +66882,7 @@
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-04T16:53:58.385496+00:00",
+    "updated_at": "2026-12-04T16:58:56.524821+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -67204,7 +67204,7 @@
     "pkg": "com.oplus.ovoicemanager.wakeup",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-04T16:55:28.998723+00:00",
+    "updated_at": "2026-12-04T16:58:56.524821+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -67218,7 +67218,7 @@
     "pkg": "com.oplus.postmanservice",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-04T16:55:28.998723+00:00",
+    "updated_at": "2026-12-04T16:58:56.524821+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
