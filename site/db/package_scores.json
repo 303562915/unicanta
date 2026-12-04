@@ -2359,8 +2359,8 @@
     "pkg": "com.oplus.themestore",
     "small_batch": true,
     "uninstalls": 13,
-    "updated_at": "2026-12-03T13:47:04.426195+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-04T13:47:57.920803+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.thirdkit",
@@ -10058,7 +10058,7 @@
     "pkg": "com.oplus.themestore",
     "small_batch": false,
     "uninstalls": 1,
-    "updated_at": "2026-11-27T15:34:29.292327+00:00",
+    "updated_at": "2026-12-04T13:47:57.920803+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -27391,8 +27391,8 @@
    {
     "pkg": "com.android.quicksearchbox",
     "small_batch": false,
-    "uninstalls": 567,
-    "updated_at": "2026-12-04T13:21:07.284617+00:00",
+    "uninstalls": 568,
+    "updated_at": "2026-12-04T13:56:11.991217+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28518,8 +28518,8 @@
    {
     "pkg": "com.miui.guardprovider",
     "small_batch": false,
-    "uninstalls": 300,
-    "updated_at": "2026-12-04T13:00:46.285114+00:00",
+    "uninstalls": 301,
+    "updated_at": "2026-12-04T13:53:41.065244+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29365,8 +29365,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 570,
-    "updated_at": "2026-12-04T13:28:25.43538+00:00",
+    "uninstalls": 572,
+    "updated_at": "2026-12-04T13:51:02.435354+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29561,8 +29561,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
-    "uninstalls": 854,
-    "updated_at": "2026-12-04T13:36:19.282067+00:00",
+    "uninstalls": 856,
+    "updated_at": "2026-12-04T13:54:47.52932+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29743,8 +29743,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 682,
-    "updated_at": "2026-12-04T13:00:46.285114+00:00",
+    "uninstalls": 683,
+    "updated_at": "2026-12-04T13:51:04.80266+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36242,8 +36242,8 @@
    {
     "pkg": "com.android.quicksearchbox",
     "small_batch": false,
-    "uninstalls": 435,
-    "updated_at": "2026-12-04T13:21:07.284617+00:00",
+    "uninstalls": 436,
+    "updated_at": "2026-12-04T13:56:11.991217+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36998,8 +36998,8 @@
    {
     "pkg": "com.miui.guardprovider",
     "small_batch": false,
-    "uninstalls": 233,
-    "updated_at": "2026-12-04T13:00:46.285114+00:00",
+    "uninstalls": 234,
+    "updated_at": "2026-12-04T13:53:41.065244+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37593,8 +37593,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 434,
-    "updated_at": "2026-12-04T13:28:25.43538+00:00",
+    "uninstalls": 436,
+    "updated_at": "2026-12-04T13:51:02.435354+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37761,8 +37761,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
-    "uninstalls": 596,
-    "updated_at": "2026-12-04T13:26:00.843863+00:00",
+    "uninstalls": 598,
+    "updated_at": "2026-12-04T13:54:47.52932+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37922,8 +37922,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 495,
-    "updated_at": "2026-12-04T13:00:46.285114+00:00",
+    "uninstalls": 496,
+    "updated_at": "2026-12-04T13:51:04.80266+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38470,6 +38470,13 @@
     "uninstalls": 11,
     "updated_at": "2026-12-04T05:42:39.250971+00:00",
     "verdict": "BOOTLOOP"
+   },
+   {
+    "pkg": "com.android.virtualdevicemanager",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-04T13:45:04.785931+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.virtualization.terminal",
@@ -39061,9 +39068,9 @@
    },
    {
     "pkg": "com.hihonor.deviceauth",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-30T10:17:37.094967+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-04T13:45:04.785931+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42667,6 +42674,13 @@
     "verdict": "BOOTLOOP"
    },
    {
+    "pkg": "com.android.virtualdevicemanager",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-04T13:45:04.785931+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.android.virtualization.terminal",
     "small_batch": false,
     "uninstalls": 15,
@@ -43130,9 +43144,9 @@
    },
    {
     "pkg": "com.hihonor.deviceauth",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-30T10:17:37.094967+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-04T13:45:04.785931+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -64155,8 +64169,8 @@
    {
     "pkg": "com.android.bips",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-02T15:56:43.499786+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-04T13:55:37.028415+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -64253,8 +64267,8 @@
    {
     "pkg": "com.android.dreams.basic",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-04T12:48:22.622271+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-04T13:55:37.028415+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -64372,8 +64386,8 @@
    {
     "pkg": "com.android.printspooler",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-02T05:56:09.087552+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-04T13:55:37.028415+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -67201,8 +67215,8 @@
    {
     "pkg": "com.android.bips",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-02T15:56:43.499786+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-04T13:55:37.028415+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -67278,8 +67292,8 @@
    {
     "pkg": "com.android.dreams.basic",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-04T12:48:22.622271+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-04T13:55:37.028415+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -67355,8 +67369,8 @@
    {
     "pkg": "com.android.printspooler",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-02T05:56:09.087552+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-04T13:55:37.028415+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
