@@ -13800,8 +13800,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 36,
-    "updated_at": "2026-12-04T00:56:29.207664+00:00",
+    "uninstalls": 37,
+    "updated_at": "2026-12-04T02:15:57.154588+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -17155,9 +17155,9 @@
    },
    {
     "pkg": "com.android.browser",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-26T14:18:08.309865+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-04T02:15:57.154588+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -26173,8 +26173,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 493,
-    "updated_at": "2026-12-04T02:05:53.833139+00:00",
+    "uninstalls": 494,
+    "updated_at": "2026-12-04T02:18:45.814723+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26705,8 +26705,8 @@
    {
     "pkg": "com.android.printspooler",
     "small_batch": false,
-    "uninstalls": 264,
-    "updated_at": "2026-12-04T02:03:03.375332+00:00",
+    "uninstalls": 265,
+    "updated_at": "2026-12-04T02:18:22.088116+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27749,7 +27749,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 680,
-    "updated_at": "2026-12-04T02:03:03.375332+00:00",
+    "updated_at": "2026-12-04T02:20:00.14281+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27979,8 +27979,8 @@
    {
     "pkg": "com.miui.misightservice",
     "small_batch": true,
-    "uninstalls": 716,
-    "updated_at": "2026-12-04T01:40:19.63364+00:00",
+    "uninstalls": 717,
+    "updated_at": "2026-12-04T02:15:47.575866+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28161,8 +28161,8 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": false,
-    "uninstalls": 279,
-    "updated_at": "2026-12-04T01:20:31.777338+00:00",
+    "uninstalls": 280,
+    "updated_at": "2026-12-04T02:19:59.263354+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33794,7 +33794,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 171,
-    "updated_at": "2026-12-04T00:36:42.688642+00:00",
+    "updated_at": "2026-12-04T02:20:00.14281+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35129,8 +35129,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 327,
-    "updated_at": "2026-12-04T02:05:53.833139+00:00",
+    "uninstalls": 328,
+    "updated_at": "2026-12-04T02:18:45.814723+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35549,8 +35549,8 @@
    {
     "pkg": "com.android.printspooler",
     "small_batch": false,
-    "uninstalls": 181,
-    "updated_at": "2026-12-04T02:03:03.375332+00:00",
+    "uninstalls": 182,
+    "updated_at": "2026-12-04T02:18:22.088116+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36410,8 +36410,8 @@
    {
     "pkg": "com.miui.misightservice",
     "small_batch": true,
-    "uninstalls": 525,
-    "updated_at": "2026-12-04T01:40:19.63364+00:00",
+    "uninstalls": 526,
+    "updated_at": "2026-12-04T02:15:47.575866+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36515,8 +36515,8 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": false,
-    "uninstalls": 196,
-    "updated_at": "2026-12-04T01:19:10.513029+00:00",
+    "uninstalls": 197,
+    "updated_at": "2026-12-04T02:19:59.263354+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -45545,8 +45545,8 @@
    {
     "pkg": "com.miui.miservice",
     "small_batch": true,
-    "uninstalls": 37,
-    "updated_at": "2026-12-03T14:21:46.08629+00:00",
+    "uninstalls": 38,
+    "updated_at": "2026-12-04T02:19:20.51582+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -46560,8 +46560,8 @@
    {
     "pkg": "com.xiaomi.aiasst.vision",
     "small_batch": true,
-    "uninstalls": 33,
-    "updated_at": "2026-12-03T15:24:21.941419+00:00",
+    "uninstalls": 34,
+    "updated_at": "2026-12-04T02:17:42.140438+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -52657,8 +52657,8 @@
    {
     "pkg": "com.miui.miservice",
     "small_batch": true,
-    "uninstalls": 15,
-    "updated_at": "2026-12-03T13:30:35.339648+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-04T02:19:20.51582+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -53238,8 +53238,8 @@
    {
     "pkg": "com.xiaomi.aiasst.vision",
     "small_batch": true,
-    "uninstalls": 19,
-    "updated_at": "2026-12-03T15:24:21.941419+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-04T02:17:42.140438+00:00",
     "verdict": "BREAKS"
    },
    {
