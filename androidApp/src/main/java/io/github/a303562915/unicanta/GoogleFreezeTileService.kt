@@ -40,12 +40,9 @@ class GoogleFreezeTileService : TileService() {
         collapseTo(GoogleFreezeActionActivity::class.java)
     }
 
-    /** 长按磁贴：直接打开 App（冻结池在应用页右上角菜单里）。 */
-    override fun onLongClick() {
-        super.onLongClick()
-        collapseTo(MainActivity::class.java)
-    }
-
+    // 长按**没有**回调：`android.service.quicksettings.TileService` 没有 onLongClick（写过一版，
+    // 编译报 "overrides nothing"）。系统对磁贴的长按只会打开这一格的设置页，应用收不到事件；
+    // 想「点一下就进 App」只能把 onClick 本身改成打开 Activity（现在是冻结/解冻，保持原样）。
     /** 把面板收起并启动 [activity]；Android 14 起要求走 PendingIntent。 */
     private fun collapseTo(activity: Class<*>) {
         val intent = Intent(this, activity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
