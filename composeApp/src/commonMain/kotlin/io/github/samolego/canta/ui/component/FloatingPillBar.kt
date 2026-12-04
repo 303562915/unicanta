@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,9 +47,14 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -61,6 +67,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -70,9 +77,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
@@ -701,16 +707,41 @@ private fun DockContents(
     val textStyle = labelStyle.copy(fontSize = LabelSize * scale)
     val horizontalInset = with(density) { layout.inset.toDp() }
     // 抬起值（按下/长按那一档）。FlClash 用它串起三件事：platter 淡出、`_GlassLens` 出现、
-    // 镜头里的内容放大 `_lensMagnify`。这里同样一处读、三处用。
+    // 镜头里的内容放大 `_lensMagnify`。这里同样一处读、几处共用。
     val liftValue by lift.asState()
+    val lensPosition by lens.asState()
+    val jellyValue by jelly.asState()
     val liftFade = 1f - liftValue.coerceIn(0f, 1f)
     // 静止时就是那块淡色 platter；抬起来之后它淡掉，交给下面那一片玻璃。
     val lensFill = lensGlass.copy(alpha = lensGlass.alpha * liftFade)
     // 玻璃档位、而且背后那层拿得到：抬起时补一片真玻璃（只画折射，底色几乎不留）。
     val glassLensLayer = glass != FlGlass.None && backdrop != null
     val lensRadiusPercent = if (floating) 50 else 34
+    // FlClash 的 `lensed = glass && _lifted`：抬起时内容要拆成两遍画——镜头外那一份原尺寸、
+    // 镜头里那一份放大 `_lensMagnify` 且单独折射（`_LensContent`）。
+    val lensed = glassLensLayer && liftValue > 0.001f && !plainSelection
 
-    Box(modifier = Modifier.fillMaxSize().padding(BarPadding)) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(BarPadding)) {
+        val areaWidth = constraints.maxWidth.toFloat()
+        val areaHeight = constraints.maxHeight.toFloat()
+        val stretch = jellyValue
+        val grow = growth * liftValue
+        val lensWidth = ((layout.lens + grow) * (1f + stretch)).coerceAtMost(areaWidth)
+        val lensHeight = ((areaHeight + grow) * (1f - stretch * JellyAspect))
+            .coerceAtMost(areaHeight)
+        val lensLeft = (layout.inset + (lensPosition + 0.5f) * layout.pitch - lensWidth / 2f)
+            .coerceIn(0f, (areaWidth - lensWidth).coerceAtLeast(0f))
+        val lensTop = ((areaHeight - lensHeight) / 2f).coerceAtLeast(0f)
+        val lensCorner = if (floating) {
+            minOf(lensWidth, lensHeight) / 2f
+        } else {
+            minOf(lensWidth, lensHeight) / 3f
+        }
+        val lensRect = Rect(lensLeft, lensTop, lensLeft + lensWidth, lensTop + lensHeight)
+        // 镜头那条轮廓：玻璃层用它当形状，内容用它分"里面/外面"两份。
+        val lensPath = Path().apply {
+            addRoundRect(RoundRect(lensRect, CornerRadius(lensCorner)))
+        }
         // The lens: a stadium that rests over the selected slot, overhanging it
         // by the bar's inner padding, and grows and stretches while pressed.
         Box(
@@ -765,8 +796,9 @@ private fun DockContents(
                         size = Size(width, height),
                         cornerRadius = corner,
                     )
-                    // 顶部高光更锐利，压在最上 40% 内，浅色下几乎纯白。玻璃关掉时不画。
-                    if (lensHighlight != Color.Transparent) {
+                    // 顶部高光更锐利，压在最上 40% 内，浅色下几乎纯白。玻璃关掉时不画；
+                    // 抬起那一段由玻璃层自己画（它在上面，画在这里会被盖掉）。
+                    if (!lensed && lensHighlight != Color.Transparent) {
                         drawRoundRect(
                             brush = Brush.verticalGradient(0f to lensHighlight, 1f to Color.Transparent),
                             topLeft = Offset(left, top),
@@ -774,8 +806,9 @@ private fun DockContents(
                             cornerRadius = corner,
                         )
                     }
-                    // 描边用对比色，白底上也能看清轮廓。玻璃关掉时这一圈不画（见 lensEdge）。
-                    if (lensEdge != Color.Transparent) {
+                    // 描边用对比色，白底上也能看清轮廓。玻璃关掉时这一圈不画（见 lensEdge）；
+                    // 抬起时同理，那一圈由玻璃层压在它自己上面。
+                    if (!lensed && lensEdge != Color.Transparent) {
                         drawRoundRect(
                             color = lensEdge,
                             topLeft = Offset(left, top),
@@ -790,32 +823,14 @@ private fun DockContents(
         // FlClash 长按时胶囊边缘"放大"的那一手（prism_ui 的 `_GlassLens` +
         // `LiquidGlassStyle.lens`，镜头里的内容另有 `_lensMagnify = 0.16` 的放大）。
         // 只在抬起时出现：FlClash 的 `_GlassLens` 在 `lift <= 0` 时是 `SizedBox.shrink()`。
-        if (glassLensLayer && backdrop != null && liftValue > 0.001f) {
+        if (lensed && backdrop != null) {
             Box(
                 modifier = Modifier
-                    // 位置和大小每帧都在变，所以在测量阶段读动画值：绘制阶段读 state 不会
-                    // 让这一层重画。
-                    .layout { measurable, constraints ->
-                        val areaWidth = constraints.maxWidth.toFloat()
-                        val areaHeight = constraints.maxHeight.toFloat()
-                        val stretch = jelly.value
-                        val grow = growth * lift.value
-                        val width = ((layout.lens + grow) * (1f + stretch)).coerceAtMost(areaWidth)
-                        val height = ((areaHeight + grow) * (1f - stretch * JellyAspect))
-                            .coerceAtMost(areaHeight)
-                        val left = (layout.inset + (lens.value + 0.5f) * layout.pitch - width / 2f)
-                            .coerceIn(0f, (areaWidth - width).coerceAtLeast(0f))
-                        val top = ((areaHeight - height) / 2f).coerceAtLeast(0f)
-                        val placeable = measurable.measure(
-                            Constraints.fixed(
-                                width.roundToInt().coerceAtLeast(1),
-                                height.roundToInt().coerceAtLeast(1),
-                            ),
-                        )
-                        layout(constraints.maxWidth, constraints.maxHeight) {
-                            placeable.place(left.roundToInt(), top.roundToInt())
-                        }
-                    }
+                    .offset { IntOffset(lensLeft.roundToInt(), lensTop.roundToInt()) }
+                    .size(
+                        with(density) { lensWidth.toDp() },
+                        with(density) { lensHeight.toDp() },
+                    )
                     .drawBackdrop(
                         backdrop = backdrop,
                         shape = { RoundedCornerShape(percent = lensRadiusPercent) },
@@ -859,21 +874,48 @@ private fun DockContents(
                     },
             )
         }
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = horizontalInset),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items.forEachIndexed { index, item ->
-                BarEntry(
-                    item = item,
-                    selected = index == selectedIndex,
-                    tinted = index == tintedIndex,
-                    liftValue = liftValue,
-                    textStyle = textStyle,
-                    onClick = { onSelect(index) },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                )
+        // 图标与文字。抬起时拆成两份画，和 FlClash 的 `_LensContent` 一样：镜头外那份原尺寸，
+        // 镜头里那份放大 `_lensMagnify`——内容本来就在同一行上，按镜头轮廓裁一刀就分开了。
+        val entries: @Composable (Float) -> Unit = { boost ->
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = horizontalInset),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items.forEachIndexed { index, item ->
+                    BarEntry(
+                        item = item,
+                        selected = index == selectedIndex,
+                        tinted = index == tintedIndex,
+                        liftValue = boost,
+                        textStyle = textStyle,
+                        onClick = { onSelect(index) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
             }
+        }
+        if (lensed) {
+            Box(
+                modifier = Modifier.fillMaxSize().drawWithContent {
+                    clipPath(lensPath, ClipOp.Difference) { drawContent() }
+                },
+            ) {
+                entries(0f)
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    // 这份是画出来的第二遍（镜头里那份），不该再报一遍语义：读屏只听外面那一份。
+                    .clearAndSetSemantics {}
+                    .drawWithContent {
+                        // 镜头里那一份：放大之后由这条轮廓裁住，边缘正好压在玻璃上。
+                        clipPath(lensPath) { drawContent() }
+                    },
+            ) {
+                entries(liftValue)
+            }
+        } else {
+            entries(0f)
         }
     }
 }
