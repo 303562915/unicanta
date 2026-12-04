@@ -1054,6 +1054,9 @@ fun ChatScreen(
     // 一个会话一页：本地画着的那一屏照旧先画，之后只补「比它更新的那几条」——本地一条都没有才整页拉。
     // 读完把已读位置推到现在，顺便问一次会话详情。
     // 详情排在消息之后，是为了不让它的失败覆盖掉下面读的 lastError 文案。
+    // 两句失败文案在协程里用，那里读不了 stringResource。
+    val chatNetworkError = stringResource(Res.string.chat_error_network)
+    val chatReasonTemplate = stringResource(Res.string.chat_error_backend)
     LaunchedEffect(conversationId, owner) {
         // 换一个会话就把面板全收掉：上一个会话开着的表情面板不该跟着过来。
         showMore = false
@@ -1112,7 +1115,7 @@ fun ChatScreen(
             }
             messages = mergeMessages(page, kept)
         }
-        loadError = chatErrorOf(repository.lastError, repository.lastFailureWasNetwork)
+        loadError = chatErrorOf(repository.lastError, repository.lastFailureWasNetwork, chatNetworkError, chatReasonTemplate)
         // 把尾巴记到盘上（只前进不后退）：下一次冷启动从这里往后补，不再整页拉。单独记一遍是因为
         // 整份落盘只在真有正文可写时才发生——一个会话最新那几条全是分享卡片时，它一条都不会写。
         messages.maxOfOrNull { it.id }?.takeIf { id -> id > 0L }?.let { id ->
@@ -5593,10 +5596,16 @@ private fun chatAppend(current: List<ChatMessage>, incoming: ChatMessage): List<
 
 /** 拉不到消息的两种原因分开说：没连上是网络的事，被拒绝是后端的事。 */
 @Composable
-private fun chatErrorOf(reason: String?, network: Boolean): String? = when {
-    network -> stringResource(Res.string.chat_error_network)
-    !reason.isNullOrBlank() -> stringResource(Res.string.chat_error_backend, reason)
+private fun chatErrorOf(
+    reason: String?,
+    network: Boolean,
+    networkText: String,
+    reasonFormat: String,
+): String? = when {
+    network -> networkText
+    !reason.isNullOrBlank() -> reasonFormat.replace("%1\$s", reason)
     else -> null
+}
 }
 
 /**
@@ -5680,4 +5689,3 @@ private fun daysBeforeMonth(year: Int, month: Int): Long {
     }
     return sum
 }
-

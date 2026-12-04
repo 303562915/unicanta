@@ -397,6 +397,8 @@ fun RecommendDetailScreen(
      */
     focusCommentId: Long = 0L,
 ) {
+    // 这句在 LazyColumn 的 DSL 里用，那里读不了 stringResource。
+    val officialTag = stringResource(Res.string.rd_official)
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     // 下面这些提示在回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
@@ -930,7 +932,6 @@ fun RecommendDetailScreen(
                                 }
                             }
 
-                            val officialTag = stringResource(Res.string.rd_official)
                             commentThreads(
                                 threads = threads,
                                 me = me,

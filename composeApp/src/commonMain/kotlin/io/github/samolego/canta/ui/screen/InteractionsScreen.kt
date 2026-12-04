@@ -1335,6 +1335,6 @@ private fun interactionErrorOf(
     reasonFormat: String,
 ): String? = when {
     network -> networkText
-    !reason.isNullOrBlank() -> reasonFormat.replace("%1$s", reason)
+    !reason.isNullOrBlank() -> reasonFormat.replace("%1\$s", reason)
     else -> null
 }

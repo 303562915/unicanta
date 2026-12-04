@@ -594,7 +594,7 @@ private fun TocNoMatchHint() {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = TOC_NO_MATCH_TEXT,
+            text = stringResource(TOC_NO_MATCH_TEXT),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

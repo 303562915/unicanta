@@ -684,7 +684,7 @@ fun RecommendationsScreen(
                         }
                     } else if (suggestError != null) {
                         // 委托属性不参与智能转换：先落到局部。
-                        val suggestErrorText = suggestError
+                        val suggestErrorText = suggestError.orEmpty()
                         item(key = "suggest-error") {
                             CommunityHint(text = stringResource(Res.string.rec_load_error, suggestErrorText), inset = 16.dp)
                         }
