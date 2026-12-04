@@ -2268,6 +2268,18 @@
   "target": "com.miui.hybrid"
  },
  {
+  "author": "孤家寡人",
+  "author_id": "20050",
+  "body": "我是真想卸了这玩应，每次装了某个软件反诈就要上门检查",
+  "created_at": "2026-12-04T18:00:01.73286+00:00",
+  "device_model": "REDMI K90 Max",
+  "id": 1206,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "com.miui.packageinstaller"
+ },
+ {
   "author": "#10599",
   "author_id": "10599",
   "body": "这个对骚扰电话还是有点用的吧",

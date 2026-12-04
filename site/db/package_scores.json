@@ -29554,8 +29554,8 @@
    {
     "pkg": "com.xiaomi.ab",
     "small_batch": false,
-    "uninstalls": 608,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "uninstalls": 609,
+    "updated_at": "2026-12-04T17:58:20.53267+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29673,8 +29673,8 @@
    {
     "pkg": "com.xiaomi.digitalkey",
     "small_batch": false,
-    "uninstalls": 541,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "uninstalls": 542,
+    "updated_at": "2026-12-04T17:57:11.881154+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29764,8 +29764,8 @@
    {
     "pkg": "com.xiaomi.mi_connect_service",
     "small_batch": false,
-    "uninstalls": 285,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "uninstalls": 286,
+    "updated_at": "2026-12-04T17:57:11.881154+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29869,8 +29869,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 691,
-    "updated_at": "2026-12-04T17:41:56.127451+00:00",
+    "uninstalls": 693,
+    "updated_at": "2026-12-04T18:00:39.499948+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35340,8 +35340,8 @@
    {
     "pkg": "com.xiaomi.ab",
     "small_batch": true,
-    "uninstalls": 118,
-    "updated_at": "2026-12-04T17:09:45.397369+00:00",
+    "uninstalls": 119,
+    "updated_at": "2026-12-04T17:58:20.53267+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35606,8 +35606,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": true,
-    "uninstalls": 158,
-    "updated_at": "2026-12-04T15:31:05.253303+00:00",
+    "uninstalls": 159,
+    "updated_at": "2026-12-04T18:00:39.499948+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37873,8 +37873,8 @@
    {
     "pkg": "com.xiaomi.digitalkey",
     "small_batch": false,
-    "uninstalls": 396,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "uninstalls": 397,
+    "updated_at": "2026-12-04T17:57:11.881154+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37957,8 +37957,8 @@
    {
     "pkg": "com.xiaomi.mi_connect_service",
     "small_batch": false,
-    "uninstalls": 197,
-    "updated_at": "2026-12-04T17:54:10.483922+00:00",
+    "uninstalls": 198,
+    "updated_at": "2026-12-04T17:57:11.881154+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38048,8 +38048,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 503,
-    "updated_at": "2026-12-04T17:41:56.127451+00:00",
+    "uninstalls": 504,
+    "updated_at": "2026-12-04T17:59:19.710427+00:00",
     "verdict": "BREAKS"
    },
    {
