@@ -46,7 +46,7 @@ import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.avatarColorOf
-import io.github.samolego.canta.ui.component.relativeStamp
+import io.github.samolego.canta.ui.component.relativeStampText
 import io.github.samolego.canta.ui.component.text.UrlText
 import io.github.samolego.canta.ui.fl.FlBarButton
 import io.github.samolego.canta.ui.fl.FlGlyphs
@@ -466,7 +466,7 @@ private fun FixCard(
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text = relativeStamp(fix.createdAt),
+                text = relativeStampText(fix.createdAt),
                 style = FlText.caption2,
                 color = scheme.outline,
                 maxLines = 1,

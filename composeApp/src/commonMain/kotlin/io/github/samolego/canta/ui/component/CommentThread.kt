@@ -112,6 +112,41 @@ import org.jetbrains.compose.resources.painterResource
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.ct_anon
+import io.github.samolego.canta.generated.resources.ct_author
+import io.github.samolego.canta.generated.resources.ct_cancel_reply
+import io.github.samolego.canta.generated.resources.ct_collapse
+import io.github.samolego.canta.generated.resources.ct_collapsed
+import io.github.samolego.canta.generated.resources.ct_compose_hint
+import io.github.samolego.canta.generated.resources.ct_copied
+import io.github.samolego.canta.generated.resources.ct_copy_action
+import io.github.samolego.canta.generated.resources.ct_delete_action
+import io.github.samolego.canta.generated.resources.ct_dislike_a11y
+import io.github.samolego.canta.generated.resources.ct_emoji
+import io.github.samolego.canta.generated.resources.ct_expand
+import io.github.samolego.canta.generated.resources.ct_expand_more
+import io.github.samolego.canta.generated.resources.ct_expand_replies
+import io.github.samolego.canta.generated.resources.ct_hide_emoji
+import io.github.samolego.canta.generated.resources.ct_insert_mention
+import io.github.samolego.canta.generated.resources.ct_kind_airport
+import io.github.samolego.canta.generated.resources.ct_kind_app
+import io.github.samolego.canta.generated.resources.ct_kind_plan
+import io.github.samolego.canta.generated.resources.ct_kind_recommend
+import io.github.samolego.canta.generated.resources.ct_like_a11y
+import io.github.samolego.canta.generated.resources.ct_me
+import io.github.samolego.canta.generated.resources.ct_more_a11y
+import io.github.samolego.canta.generated.resources.ct_not_removed
+import io.github.samolego.canta.generated.resources.ct_open_profile
+import io.github.samolego.canta.generated.resources.ct_removed
+import io.github.samolego.canta.generated.resources.ct_reply
+import io.github.samolego.canta.generated.resources.ct_reply_action
+import io.github.samolego.canta.generated.resources.ct_reply_to
+import io.github.samolego.canta.generated.resources.ct_send
+import io.github.samolego.canta.generated.resources.ct_send_failed
+import io.github.samolego.canta.generated.resources.ct_target
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The avatar colours, one per commenter, picked by name so the same person keeps the same circle on
@@ -492,7 +527,7 @@ fun LazyListScope.commentThreads(
      */
     carded: Boolean = false,
     /** 「作者」徽章上的字；推荐条目上的开发者回复写「官方」，其余页面保持「作者」。 */
-    authorTagLabel: String = "作者",
+    authorTagLabel: String = "",
     /** 点踩：null = 不画（见 [CommentRow.onDislike]）。 */
     onDislike: ((PlanComment) -> Unit)? = null,
     /** 每条评论右上角是否画那颗「…」（见 [CommentRow.moreMenu]）。 */
@@ -575,7 +610,7 @@ fun LazyListScope.commentThreads(
                 // Closed: one line that opens the first batch.
                 !open -> item(key = "thread-more-$key") {
                     ThreadToggle(
-                        label = "展开 ${thread.replies.size} 条回复",
+                        label = stringResource(Res.string.ct_expand_replies, thread.replies.size),
                         up = false,
                         onClick = { onToggleThread(key) },
                     )
@@ -591,14 +626,14 @@ fun LazyListScope.commentThreads(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ThreadToggle(
-                            label = "展开更多 $remaining 条",
+                            label = stringResource(Res.string.ct_expand_more, remaining),
                             up = false,
                             onClick = { onShowMoreReplies(key) },
                             modifier = Modifier,
                         )
                         Spacer(Modifier.width(10.dp))
                         ThreadToggle(
-                            label = "收起",
+                            label = stringResource(Res.string.ct_collapse),
                             up = true,
                             onClick = { onToggleThread(key) },
                             modifier = Modifier,
@@ -607,7 +642,7 @@ fun LazyListScope.commentThreads(
                 }
                 // Open and at the end: nothing left to unfold, so "收起" stands alone.
                 else -> item(key = "thread-less-$key") {
-                    ThreadToggle(label = "收起", up = true, onClick = { onToggleThread(key) })
+                    ThreadToggle(label = stringResource(Res.string.ct_collapse), up = true, onClick = { onToggleThread(key) })
                 }
             }
         }
@@ -790,7 +825,9 @@ private fun VerdictTag(removed: Boolean?) {
     if (removed == null) return
     Spacer(Modifier.width(4.dp))
     NameTag(
-        label = if (removed) "删" else "未删",
+        label = stringResource(
+                if (removed) Res.string.ct_removed else Res.string.ct_not_removed,
+            ),
         container = if (removed) VOTE_REMOVED else VOTE_KEPT,
         content = Color.White,
     )
@@ -831,7 +868,7 @@ fun CommentRow(
      *
      * 默认值保持原样，所以方案 / 应用 / 机场三页一个字都不变。
      */
-    authorTagLabel: String = "作者",
+    authorTagLabel: String = "",
     /**
      * 点踩：null = 这一页不画这颗按钮（后端 `comment_like` 还没收 `p_vote`，见推荐详情页那段 TODO）。
      *
@@ -901,7 +938,7 @@ fun CommentRow(
                 .clip(CircleShape)
                 .then(
                     if (comment.authorId.isNotBlank()) {
-                        Modifier.clickable(onClickLabel = "看这个人的主页", onClick = onOpenProfile)
+                        Modifier.clickable(onClickLabel = stringResource(Res.string.ct_open_profile), onClick = onOpenProfile)
                     } else {
                         Modifier
                     },
@@ -923,7 +960,7 @@ fun CommentRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // 名字走 AuthorLabel：还没改名字的人是马赛克 + 红点，改过的人照常显示。
                 AuthorLabel(
-                    name = comment.author.ifEmpty { "匿名" },
+                    name = comment.author.ifEmpty { stringResource(Res.string.ct_anon) },
                     // The name is the one step below the comment itself: grey, and quiet enough that
                     // the text under it is what the eye lands on.
                     // The line height is given, not inherited: the ambient body style would leave a
@@ -939,7 +976,11 @@ fun CommentRow(
                 )
                 if (byAuthor) {
                     Spacer(Modifier.width(4.dp))
-                    NameTag(label = authorTagLabel, container = AUTHOR_TAG, content = Color.White)
+                    NameTag(
+                        label = authorTagLabel.ifBlank { stringResource(Res.string.ct_author) },
+                        container = AUTHOR_TAG,
+                        content = Color.White,
+                    )
                 }
                 // 等级徽章：后端给了才画（`comments_for` 的 `level`），没给的人不硬编一个 Lv1。
                 if (comment.level > 0) {
@@ -952,7 +993,11 @@ fun CommentRow(
                 }
                 if (mine) {
                     Spacer(Modifier.width(4.dp))
-                    NameTag(label = "我", container = colors.primary, content = colors.onPrimary)
+                    NameTag(
+                        label = stringResource(Res.string.ct_me),
+                        container = colors.primary,
+                        content = colors.onPrimary,
+                    )
                 }
                 // 这个人自己到底卸没卸这个包（只在应用页有）：正文说「可以删」是一句话，
                 // 名字后面这枚章才是他方案清单里有没有它。
@@ -975,7 +1020,7 @@ fun CommentRow(
                 if (stampOnTop) {
                     Spacer(Modifier.weight(1f))
                     Text(
-                        text = relativeStamp(comment.createdAt),
+                        text = relativeStampText(comment.createdAt),
                         fontSize = META_SIZE,
                         lineHeight = META_LINE,
                         color = colors.outline,
@@ -1038,7 +1083,7 @@ fun CommentRow(
                         // 卡片那版时间已经在上面的名字行右端，这里就不再重复。
                         if (!stampOnTop) {
                             Text(
-                                text = relativeStamp(comment.createdAt),
+                                text = relativeStampText(comment.createdAt),
                                 fontSize = META_SIZE,
                                 lineHeight = META_LINE,
                                 color = colors.outline,
@@ -1047,7 +1092,7 @@ fun CommentRow(
                         if (copied) {
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "已复制",
+                                text = stringResource(Res.string.ct_copied),
                                 fontSize = META_SIZE,
                                 lineHeight = META_LINE,
                                 fontWeight = FontWeight.Medium,
@@ -1066,7 +1111,7 @@ fun CommentRow(
                             )
                         }
                         Text(
-                            text = "回复",
+                            text = stringResource(Res.string.ct_reply),
                             fontSize = META_SIZE,
                             lineHeight = META_LINE,
                             color = colors.onSurfaceVariant,
@@ -1088,14 +1133,14 @@ fun CommentRow(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "评论已折叠",
+                        text = stringResource(Res.string.ct_collapsed),
                         fontSize = 11.sp,
                         lineHeight = 14.sp,
                         color = colors.outline,
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "展开",
+                        text = stringResource(Res.string.ct_expand),
                         fontSize = 11.sp,
                         lineHeight = 14.sp,
                         fontWeight = FontWeight.Medium,
@@ -1140,7 +1185,7 @@ fun CommentRow(
                 ) {
                     Icon(
                         imageVector = if (comment.liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = "赞这条评论",
+                        contentDescription = stringResource(Res.string.ct_like_a11y),
                         modifier = Modifier.size(16.dp),
                         tint = if (comment.liked) LIKE_RED else colors.outline,
                     )
@@ -1169,7 +1214,7 @@ fun CommentRow(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ThumbDown,
-                        contentDescription = "踩这条评论",
+                        contentDescription = stringResource(Res.string.ct_dislike_a11y),
                         modifier = Modifier.size(16.dp),
                         tint = if (comment.disliked) colors.primary else colors.outline,
                     )
@@ -1208,7 +1253,7 @@ fun CommentRow(
             if (moreMenu) {
                 Icon(
                     imageVector = Icons.Default.MoreHoriz,
-                    contentDescription = "更多操作",
+                    contentDescription = stringResource(Res.string.ct_more_a11y),
                     tint = colors.outline,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
@@ -1257,7 +1302,7 @@ private fun CommentActions(
         Column(modifier = Modifier.fillMaxWidth()) {
             if (canReply) {
                 Text(
-                    text = "回复这条评论",
+                    text = stringResource(Res.string.ct_reply_action),
                     fontSize = 14.sp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1268,7 +1313,7 @@ private fun CommentActions(
             }
             // 复制排在回复下面：长按一条别人写的话，最常见的两件事就是回它、以及把它拿走。
             Text(
-                text = "复制这条评论",
+                text = stringResource(Res.string.ct_copy_action),
                 fontSize = 14.sp,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1278,7 +1323,7 @@ private fun CommentActions(
             )
             if (mine) {
                 Text(
-                    text = "删除这条评论",
+                    text = stringResource(Res.string.ct_delete_action),
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier
@@ -1289,7 +1334,7 @@ private fun CommentActions(
                 )
             }
             Text(
-                text = "取消",
+                text = stringResource(Res.string.cancel),
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -1320,7 +1365,7 @@ private fun commentFieldFill(): Color =
 
 /**
  * The composer every comment page ends with: one quiet pill field and the send button. The field
- * asks for a comment on its own — "分享你此刻的想法" — and names the person it answers once
+ * asks for a comment on its own — stringResource(Res.string.ct_compose_hint) — and names the person it answers once
  * one was picked, the way a short-video composer does it. Picking a comment brings the field up
  * focused, so the answer starts where the thumb landed.
  */
@@ -1334,8 +1379,8 @@ fun CommentComposer(
     onCancelReply: () -> Unit = {},
     sending: Boolean = false,
     failed: Boolean = false,
-    sendLabel: String = "发送",
-    failLabel: String = "发送失败，检查一下网络再试",
+    sendLabel: String = "",
+    failLabel: String = "",
     /**
      * Whether the sticker panel is up.
      *
@@ -1442,7 +1487,7 @@ fun CommentComposer(
                 val draftKeys: @Composable () -> Unit = {
                     Icon(
                         imageVector = Icons.Outlined.AlternateEmail,
-                        contentDescription = "插入 @",
+                        contentDescription = stringResource(Res.string.ct_insert_mention),
                         modifier = Modifier
                             .size(36.dp)
                             .clip(RoundedCornerShape(50))
@@ -1456,7 +1501,9 @@ fun CommentComposer(
                         } else {
                             Icons.Outlined.EmojiEmotions
                         },
-                        contentDescription = if (pickerOpen) "收起表情" else "表情",
+                        contentDescription = stringResource(
+                        if (pickerOpen) Res.string.ct_hide_emoji else Res.string.ct_emoji,
+                    ),
                         modifier = Modifier
                             .size(36.dp)
                             .clip(RoundedCornerShape(50))
@@ -1490,7 +1537,7 @@ fun CommentComposer(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = sendLabel,
+                            text = sendLabel.ifBlank { stringResource(Res.string.ct_send) },
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
@@ -1633,9 +1680,9 @@ fun CommentComposer(
                                 if (draft.isEmpty()) {
                                     Text(
                                         text = if (replyToName.isNotEmpty()) {
-                                            "回复 @$replyToName"
+                                            stringResource(Res.string.ct_reply_to, replyToName)
                                         } else {
-                                            "分享你此刻的想法"
+                                            stringResource(Res.string.ct_compose_hint)
                                         },
                                         fontSize = 14.sp,
                                         lineHeight = 19.sp,
@@ -1664,7 +1711,7 @@ fun CommentComposer(
                 }
                 if (failed) {
                     Text(
-                        text = failLabel,
+                        text = failLabel.ifBlank { stringResource(Res.string.ct_send_failed) },
                         fontSize = 10.sp,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(top = 3.dp),
@@ -1755,7 +1802,11 @@ private fun ReplyChip(name: String, onCancel: () -> Unit) {
                 tint = colors.primary,
             )
             Spacer(Modifier.width(4.dp))
-            Text(text = "回复 $name", fontSize = 9.sp, color = colors.primary)
+            Text(
+                text = stringResource(Res.string.ct_reply_to, name),
+                fontSize = 9.sp,
+                color = colors.primary,
+            )
             Spacer(Modifier.width(2.dp))
             // The glyph stays 12dp but the tap target does not: a 14dp square is unmissable only
             // with a mouse. The chip grows by 6dp to hold it, which is what makes "cancel" reachable
@@ -1769,7 +1820,7 @@ private fun ReplyChip(name: String, onCancel: () -> Unit) {
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "取消回复",
+                    contentDescription = stringResource(Res.string.ct_cancel_reply),
                     modifier = Modifier.size(12.dp),
                     tint = colors.primary,
                 )
@@ -1867,7 +1918,7 @@ fun MyCommentRow(
                 Spacer(Modifier.width(6.dp))
                 Icon(
                     imageVector = Icons.Default.Delete,
-                    contentDescription = "删除这条评论",
+                    contentDescription = stringResource(Res.string.ct_delete_action),
                     modifier = Modifier
                         .size(18.dp)
                         .clip(RoundedCornerShape(50))
@@ -1887,9 +1938,9 @@ fun MyCommentRow(
             // otherwise "3 人赞了" would arrive without the row it is about ever showing the 3.
             Text(
                 text = buildList {
-                    if (likes > 0) add("$likes 赞")
-                    if (replies > 0) add("$replies 条回复")
-                    if (isEmpty()) add("查看详情")
+                    if (likes > 0) add(stringResource(Res.string.ct_likes_n, likes))
+                    if (replies > 0) add(stringResource(Res.string.ct_replies_n, replies))
+                    if (isEmpty()) add(stringResource(Res.string.ct_view_detail))
                 }.joinToString(" · "),
                 fontSize = 10.sp,
                 color = if (likes > 0 || replies > 0) colors.primary else colors.outline,
@@ -1912,15 +1963,16 @@ fun MyCommentRow(
  * 三种列表（我的评论、别人的主页「最近评论」、互动消息）共用这一行标签：同一条评论在三个地方
  * 读起来必须是同一句话。机场 / 推荐那两种 kind 是后加的，也照这个格式说。
  */
+@Composable
 fun commentTargetLabel(comment: MyComment): String {
     val kind = when (comment.kind) {
-        COMMENT_KIND_APP -> "应用"
-        COMMENT_KIND_AIRPORT -> "机场"
-        COMMENT_KIND_RECOMMEND -> "推荐"
-        else -> "方案"
+        COMMENT_KIND_APP -> stringResource(Res.string.ct_kind_app)
+        COMMENT_KIND_AIRPORT -> stringResource(Res.string.ct_kind_airport)
+        COMMENT_KIND_RECOMMEND -> stringResource(Res.string.ct_kind_recommend)
+        else -> stringResource(Res.string.ct_kind_plan)
     }
     val name = comment.title.ifEmpty { comment.target }
-    return "$kind · $name"
+    return stringResource(Res.string.ct_target, kind, name)
 }
 
 /**
@@ -1942,6 +1994,37 @@ fun shortStamp(iso: String): String {
  * parser wants as "Z". Anything that does not parse — a drifted clock, a row written before the
  * column existed — falls back to [shortStamp] instead of blanking the row.
  */
+/**
+ * 界面用的相对时间：与 [relativeStamp] 同一套判断，只是文案走资源。
+ * [relativeStamp] 保持纯函数，单测直接断言它的输出，所以那边不能调 `stringResource`。
+ */
+@OptIn(ExperimentalTime::class)
+@Composable
+fun relativeStampText(
+    iso: String,
+    now: Instant = Clock.System.now(),
+    zone: TimeZone = BeijingTime.zone,
+): String {
+    val parsed = runCatching { Instant.parse(iso.replace(Regex("[+]00:00$"), "Z")) }.getOrNull()
+        ?: return shortStamp(iso)
+    val elapsed = now - parsed
+    if (elapsed.inWholeSeconds < 60L) return stringResource(Res.string.ct_just_now)
+    val minutes = elapsed.inWholeMinutes
+    if (minutes < 60L) return stringResource(Res.string.ct_minutes_ago, minutes)
+    val daysBetween = now.toLocalDateTime(zone).date.toEpochDays() -
+        parsed.toLocalDateTime(zone).date.toEpochDays()
+    if (daysBetween == 1L) {
+        val time = parsed.toLocalDateTime(zone).time
+        val stamp = time.hour.toString().padStart(2, '0') + ":" + time.minute.toString().padStart(2, '0')
+        return stringResource(Res.string.ct_yesterday, stamp)
+    }
+    val hours = elapsed.inWholeHours
+    if (hours < 24L) return stringResource(Res.string.ct_hours_ago, hours)
+    val days = elapsed.inWholeDays
+    if (days < 30L) return stringResource(Res.string.ct_days_ago, days)
+    if (days < 365L) return stringResource(Res.string.ct_months_ago, days / 30)
+    return shortStamp(iso)
+}
 @OptIn(ExperimentalTime::class)
 fun relativeStamp(
     iso: String,

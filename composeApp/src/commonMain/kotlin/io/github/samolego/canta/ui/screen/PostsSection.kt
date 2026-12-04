@@ -255,7 +255,7 @@ import io.github.samolego.canta.ui.component.isDefaultAuthorName
 import io.github.samolego.canta.ui.component.metaTint
 import io.github.samolego.canta.ui.component.parseHexColor
 import io.github.samolego.canta.ui.component.readableBrandColor
-import io.github.samolego.canta.ui.component.relativeStamp
+import io.github.samolego.canta.ui.component.relativeStampText
 import io.github.samolego.canta.ui.component.rememberLikeBurstState
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -3523,7 +3523,7 @@ private fun PostCard(
     onLongClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val stamp = relativeStamp(post.createdAt)
+    val stamp = relativeStampText(post.createdAt)
     val cardInk = if (scheme.isDark) scheme.onSurface else Color(0xFF1B1B1B)
     val titleColor = cardInk
     val timeColor = cardInk
@@ -3859,7 +3859,7 @@ private fun RelatedPostRow(post: CommunityPost, onClick: () -> Unit) {
                     maxLines = 1,
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                val stamp = relativeStamp(post.createdAt)
+                val stamp = relativeStampText(post.createdAt)
                 if (stamp.isNotBlank()) {
                     Text(
                         text = stamp,
@@ -4706,7 +4706,7 @@ private fun PostThreadPane(
                             floorLabel = "#1",
                             author = shown.author,
                             authorSeed = shown.authorId.ifEmpty { shown.author },
-                            stamp = relativeStamp(shown.createdAt),
+                            stamp = relativeStampText(shown.createdAt),
                             body = shown.body,
                             badges = buildList {
                                 if (shown.pinned) add(stringResource(Res.string.posts_pinned))
@@ -4961,7 +4961,7 @@ private fun PostThreadPane(
                             floorLabel = "#${index + 2}",
                             author = comment.author,
                             authorSeed = comment.authorId.ifEmpty { comment.author },
-                            stamp = relativeStamp(comment.createdAt),
+                            stamp = relativeStampText(comment.createdAt),
                             body = comment.body,
                             badges = if (authorId.isNotBlank() && comment.authorId == authorId) {
                                 listOf(stringResource(Res.string.posts_me_badge))
@@ -5551,7 +5551,7 @@ private fun ThreadHeader(
                 label = stringResource(Res.string.posts_like),
                 tint = if (post.mineLike) scheme.primary else scheme.onSurfaceVariant,
             )
-            val stamp = relativeStamp(post.createdAt)
+            val stamp = relativeStampText(post.createdAt)
             if (stamp.isNotBlank()) {
                 ThreadMeta(
                     glyph = Icons.Rounded.Schedule,

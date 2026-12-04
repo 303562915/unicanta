@@ -59,7 +59,7 @@ import io.github.samolego.canta.ui.component.StampChip
 import io.github.samolego.canta.ui.component.StampInk
 import io.github.samolego.canta.ui.component.SystemBadge
 import io.github.samolego.canta.ui.component.badgeRiskSummary
-import io.github.samolego.canta.ui.component.relativeStamp
+import io.github.samolego.canta.ui.component.relativeStampText
 import io.github.samolego.canta.ui.fl.FlBarButton
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -918,7 +918,7 @@ private fun BallotHistoryRow(entry: LevelBallotEntry) {
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text = relativeStamp(entry.at),
+                text = relativeStampText(entry.at),
                 style = FlText.caption2,
                 color = scheme.outline,
                 maxLines = 1,
