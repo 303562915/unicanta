@@ -122,6 +122,51 @@ import io.github.samolego.canta.generated.resources.recommend_tab_list
 import io.github.samolego.canta.generated.resources.recommend_tab_vote
 import io.github.samolego.canta.generated.resources.recommend_title
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.rec_agree
+import io.github.samolego.canta.generated.resources.rec_all
+import io.github.samolego.canta.generated.resources.rec_all_listed
+import io.github.samolego.canta.generated.resources.rec_category
+import io.github.samolego.canta.generated.resources.rec_check_network
+import io.github.samolego.canta.generated.resources.rec_clear_search
+import io.github.samolego.canta.generated.resources.rec_close_search
+import io.github.samolego.canta.generated.resources.rec_collapse
+import io.github.samolego.canta.generated.resources.rec_disagree
+import io.github.samolego.canta.generated.resources.rec_downvote
+import io.github.samolego.canta.generated.resources.rec_enough_share
+import io.github.samolego.canta.generated.resources.rec_err_load
+import io.github.samolego.canta.generated.resources.rec_expand
+import io.github.samolego.canta.generated.resources.rec_intro_hint
+import io.github.samolego.canta.generated.resources.rec_intro_label
+import io.github.samolego.canta.generated.resources.rec_license_label
+import io.github.samolego.canta.generated.resources.rec_listed
+import io.github.samolego.canta.generated.resources.rec_listed_share
+import io.github.samolego.canta.generated.resources.rec_load_error
+import io.github.samolego.canta.generated.resources.rec_missing_votes
+import io.github.samolego.canta.generated.resources.rec_name_hint
+import io.github.samolego.canta.generated.resources.rec_name_label
+import io.github.samolego.canta.generated.resources.rec_repo_hint
+import io.github.samolego.canta.generated.resources.rec_repo_invalid
+import io.github.samolego.canta.generated.resources.rec_repo_label
+import io.github.samolego.canta.generated.resources.rec_rule
+import io.github.samolego.canta.generated.resources.rec_search_apps
+import io.github.samolego.canta.generated.resources.rec_search_empty
+import io.github.samolego.canta.generated.resources.rec_search_hint
+import io.github.samolego.canta.generated.resources.rec_section_community
+import io.github.samolego.canta.generated.resources.rec_settled_wait
+import io.github.samolego.canta.generated.resources.rec_share_part
+import io.github.samolego.canta.generated.resources.rec_submit
+import io.github.samolego.canta.generated.resources.rec_submit_failed
+import io.github.samolego.canta.generated.resources.rec_submit_offline
+import io.github.samolego.canta.generated.resources.rec_submitted
+import io.github.samolego.canta.generated.resources.rec_submitting
+import io.github.samolego.canta.generated.resources.rec_suggest
+import io.github.samolego.canta.generated.resources.rec_suggest_rule
+import io.github.samolego.canta.generated.resources.rec_suggest_sub
+import io.github.samolego.canta.generated.resources.rec_upvote
+import io.github.samolego.canta.generated.resources.rec_vote_ended
+import io.github.samolego.canta.generated.resources.rec_vote_failed
+import io.github.samolego.canta.generated.resources.rec_vote_offline
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.rememberRememberedGridState
@@ -282,6 +327,15 @@ fun RecommendationsScreen(
     setupGate: IdentitySetup = IdentitySetup.UNSET,
 ) {
     val scope = rememberCoroutineScope()
+    // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
+    val txtErrLoad = stringResource(Res.string.rec_err_load)
+    val txtSubmitOffline = stringResource(Res.string.rec_submit_offline)
+    val txtSubmitted = stringResource(Res.string.rec_submitted)
+    val txtSubmitFailed = stringResource(Res.string.rec_submit_failed)
+    val txtVoteOffline = stringResource(Res.string.rec_vote_offline)
+    val txtVoteFailed = stringResource(Res.string.rec_vote_failed)
+    val txtCheckNetwork = stringResource(Res.string.rec_check_network)
+
     // 上一次进来画出来的那一份：先画它，网络回来再顶掉（见 [RecommendationsSnapshot]）。
     // 身份是这一格的一部分：队列里的「我投过没有」按身份算。
     val cacheOwner = authorId.ifEmpty { author }
@@ -382,7 +436,7 @@ fun RecommendationsScreen(
             // A backend without the function is not a failure of the page: it simply has no
             // proposals, and `lastError` is the function-missing message. A call that never
             // arrived leaves `lastError` null, which is the case that needs words of its own.
-            suggestError = repo.lastError ?: "社区推荐拉不到，检查一下网络或代理再刷新。"
+            suggestError = repo.lastError ?: txtErrLoad
         }
     }
 
@@ -430,7 +484,7 @@ fun RecommendationsScreen(
     val submit: (String, String, String, String, String) -> Unit = submit@{ name, url, summary, category, license ->
         val repo = repository
         if (repo == null) {
-            submitError = "社区后端没连上，提交没发出去。"
+            submitError = txtSubmitOffline
             return@submit
         }
         scope.launch {
@@ -449,9 +503,9 @@ fun RecommendationsScreen(
             if (id != null) {
                 composerOpen = false
                 suggestReloads++
-                platform.showMessage("已提交，等大家投票")
+                platform.showMessage(txtSubmitted)
             } else {
-                submitError = repo.lastError ?: "没发出去：检查一下网络再试"
+                submitError = repo.lastError ?: txtSubmitFailed
             }
         }
     }
@@ -460,7 +514,7 @@ fun RecommendationsScreen(
         if (votingId == 0L) {
             val repo = repository
             if (repo == null) {
-                platform.showMessage("社区后端没连上，投票没发出去。")
+                platform.showMessage(txtVoteOffline)
             } else {
                 // Lifted out of the coroutine on purpose: two taps that arrive in the same frame
                 // both pass the check above, and the second one would then overwrite the marker
@@ -470,7 +524,7 @@ fun RecommendationsScreen(
                     val fresh = repo.voteSuggestedApp(app.id, authorId.ifEmpty { author }, agree)
                     votingId = 0L
                     if (fresh == null) {
-                        platform.showMessage("没投上：${repo.lastError ?: "检查一下网络再试"}")
+                        platform.showMessage(txtVoteFailed.replace("%1$s", repo.lastError ?: txtCheckNetwork))
                     } else {
                         suggestReloads++
                     }
@@ -507,7 +561,7 @@ fun RecommendationsScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Search,
-                                    contentDescription = "搜索应用",
+                                    contentDescription = stringResource(Res.string.rec_search_apps),
                                 )
                             }
                             IconButton(onClick = onToggleLayout) {
@@ -610,7 +664,7 @@ fun RecommendationsScreen(
                     item(key = "suggest-new") { SuggestEntryRow(onClick = openSuggest, inset = 16.dp) }
                     if (queue.isNotEmpty()) {
                         item(key = "community-head") {
-                            SectionHeader(label = "大家推荐的", count = queue.size, inset = 16.dp)
+                            SectionHeader(label = stringResource(Res.string.rec_section_community), count = queue.size, inset = 16.dp)
                         }
                         items(queue.size, key = { "suggest-$it" }) { index ->
                             val entry = queue[index]
@@ -626,11 +680,11 @@ fun RecommendationsScreen(
                     } else if (suggested.isNotEmpty()) {
                         // 拉到了内容、但每一条都已经上榜：这不是"没人推荐"，说清楚去哪儿看。
                         item(key = "all-applied") {
-                            CommunityHint(text = "都上榜了，去上面的推荐列表看", inset = 16.dp)
+                            CommunityHint(text = stringResource(Res.string.rec_all_listed), inset = 16.dp)
                         }
                     } else if (suggestError != null) {
                         item(key = "suggest-error") {
-                            CommunityHint(text = "社区推荐暂时没拉到：$suggestError", inset = 16.dp)
+                            CommunityHint(text = stringResource(Res.string.rec_load_error, suggestError), inset = 16.dp)
                         }
                     }
                     item(key = "community-foot") { CommunityFoot(inset = 16.dp) }
@@ -807,8 +861,11 @@ private fun CommunityHint(text: String, inset: Dp = 6.dp) {
 @Composable
 private fun CommunityFoot(inset: Dp = 6.dp) {
     Text(
-        text = "满 ${SuggestedApp.VOTES_NEEDED} 票、且认同率到 " +
-            "${(SuggestedApp.SHARE_NEEDED * 100).toInt()}% 就进「精选」；票数掉下去会自动退回来。",
+        text = stringResource(
+                Res.string.rec_rule,
+                SuggestedApp.VOTES_NEEDED,
+                (SuggestedApp.SHARE_NEEDED * 100).toInt(),
+            ),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth().padding(start = inset, end = inset, top = 10.dp, bottom = 8.dp),
@@ -867,7 +924,7 @@ private fun SuggestedRow(
                 if (app.applied) {
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        text = "已上榜",
+                        text = stringResource(Res.string.rec_listed),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
@@ -893,7 +950,7 @@ private fun SuggestedRow(
             SettledVote()
         } else {
             CompactVote(
-                label = "认同",
+                label = stringResource(Res.string.rec_agree),
                 count = app.agrees,
                 selected = app.mine == true,
                 color = SuggestAgree,
@@ -902,7 +959,7 @@ private fun SuggestedRow(
             )
             Spacer(modifier = Modifier.width(4.dp))
             CompactVote(
-                label = "不认同",
+                label = stringResource(Res.string.rec_disagree),
                 count = app.disagrees,
                 selected = app.mine == false,
                 color = SuggestDisagree,
@@ -915,13 +972,14 @@ private fun SuggestedRow(
 
 /** The one line under a proposed app's name: how far it is from the bar, in the fewest words. */
 internal fun voteStateOf(app: SuggestedApp): String = when {
-    app.applied -> "已上榜 · 认同率 ${((app.share ?: 0f) * 100).toInt()}%"
+    app.applied -> stringResource(Res.string.rec_listed_share, ((app.share ?: 0f) * 100).toInt())
     app.missingVotes > 0 ->
-        "还差 ${app.missingVotes} 票" + (app.share?.let { " · 认同 ${(it * 100).toInt()}%" } ?: "")
+        stringResource(Res.string.rec_missing_votes, app.missingVotes) +
+                (app.share?.let { stringResource(Res.string.rec_share_part, (it * 100).toInt()) } ?: "")
     (app.share ?: 0f) < app.shareNeeded ->
-        "票数够了 · 认同率 ${((app.share ?: 0f) * 100).toInt()}%，还差 " +
+        stringResource(Res.string.rec_enough_share, ((app.share ?: 0f) * 100).toInt()) +
             "${(app.shareNeeded * 100).toInt()}%"
-    else -> "已达成条件，等待结算"
+    else -> stringResource(Res.string.rec_settled_wait)
 }
 
 /**
@@ -979,7 +1037,9 @@ internal fun CompactVote(
         if (up != null) {
             Icon(
                 imageVector = if (up) Icons.Filled.ThumbUp else Icons.Filled.ThumbDown,
-                contentDescription = if (up) "赞" else "踩",
+                contentDescription = stringResource(
+                    if (up) Res.string.rec_upvote else Res.string.rec_downvote,
+                ),
                 tint = if (selected) Color.White else scheme.onSurface,
                 modifier = Modifier.size(13.dp),
             )
@@ -1099,7 +1159,7 @@ private fun CategoryRail(
                 }
             }
             CategoryChip(
-                label = "全部",
+                label = stringResource(Res.string.rec_all),
                 count = total,
                 selected = selected.isEmpty(),
                 onClick = { onSelect("") },
@@ -1128,7 +1188,7 @@ private fun CategoryRail(
             // 「全部」排在最后：页面默认落在第一个分类上，想一次扫完整个目录才点它。
             item(key = "cat-all") {
                 CategoryChip(
-                    label = "全部",
+                    label = stringResource(Res.string.rec_all),
                     count = total,
                     selected = selected.isEmpty(),
                     onClick = { onSelect("") },
@@ -1154,7 +1214,9 @@ internal fun CategoryToggle(expanded: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = if (expanded) "收起" else "展开",
+            text = stringResource(
+                if (expanded) Res.string.rec_collapse else Res.string.rec_expand,
+            ),
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = scheme.onSecondaryContainer,
@@ -1313,13 +1375,13 @@ private fun SuggestEntryRow(onClick: () -> Unit, inset: Dp = 6.dp) {
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "推荐一个开源应用",
+                text = stringResource(Res.string.rec_suggest),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
             )
             Text(
-                text = "只收 GitHub 上的开源项目，提交后由大家投票。",
+                text = stringResource(Res.string.rec_suggest_sub),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 2,
@@ -1366,18 +1428,22 @@ private fun SuggestComposerDialog(
 
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = "推荐一个开源应用",
+        title = stringResource(Res.string.rec_suggest),
         widthFraction = WIDE_DIALOG_WIDTH,
         scrollable = true,
         buttons = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             Button(
                 enabled = canSend,
                 onClick = {
                     if (!setupGate.ready) return@Button
                     onSubmit(name.trim(), normalized.orEmpty(), summary.trim(), category, license.trim())
                 },
-            ) { Text(if (submitting) "正在提交…" else "提交") }
+            ) { Text(
+                    stringResource(
+                        if (submitting) Res.string.rec_submitting else Res.string.rec_submit,
+                    ),
+                ) }
         },
     ) {
         // 差哪一步先摆出来：藏在灰按钮里没人看得懂。
@@ -1390,9 +1456,11 @@ private fun SuggestComposerDialog(
             Spacer(modifier = Modifier.height(6.dp))
         }
         Text(
-            text = "只收 GitHub 上的开源项目。提交后大家投票：满 " +
-                "${SuggestedApp.VOTES_NEEDED} 票、且认同率到 " +
-                "${(SuggestedApp.SHARE_NEEDED * 100).toInt()}% 才进「精选」；票数掉下去也会自动退出。",
+            stringResource(
+                Res.string.rec_suggest_rule,
+                SuggestedApp.VOTES_NEEDED,
+                (SuggestedApp.SHARE_NEEDED * 100).toInt(),
+            ),
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant,
         )
@@ -1406,15 +1474,15 @@ private fun SuggestComposerDialog(
             textStyle = MaterialTheme.typography.bodySmall,
             isError = url.isNotBlank() && normalized == null,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            label = { Text("GitHub 项目地址") },
+            label = { Text(stringResource(Res.string.rec_repo_label)) },
             placeholder = { Text("https://github.com/owner/repo") },
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = if (url.isNotBlank() && normalized == null) {
-                "这不像一个 GitHub 项目地址；只有 owner/repo 也行。"
+                stringResource(Res.string.rec_repo_invalid)
             } else {
-                "粘贴项目主页或 owner/repo；仓库下的子页面会收成项目根。"
+                stringResource(Res.string.rec_repo_hint)
             },
             style = MaterialTheme.typography.labelSmall,
             color = if (url.isNotBlank() && normalized == null) scheme.error else scheme.onSurfaceVariant,
@@ -1428,12 +1496,16 @@ private fun SuggestComposerDialog(
             singleLine = true,
             textStyle = MaterialTheme.typography.bodySmall,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            label = { Text("应用名") },
-            placeholder = { Text("别人在列表里看到的名字") },
+            label = { Text(stringResource(Res.string.rec_name_label)) },
+            placeholder = { Text(stringResource(Res.string.rec_name_hint)) },
         )
 
         Spacer(modifier = Modifier.height(10.dp))
-        Text(text = "分类", style = MaterialTheme.typography.labelMedium, color = scheme.onSurface)
+        Text(
+                text = stringResource(Res.string.rec_category),
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.onSurface,
+            )
         Spacer(modifier = Modifier.height(6.dp))
         ComposerCategories.chunked(3).forEach { rowKeys ->
             Row(
@@ -1464,8 +1536,8 @@ private fun SuggestComposerDialog(
             minLines = 2,
             maxLines = 5,
             textStyle = MaterialTheme.typography.bodySmall,
-            label = { Text("一句话介绍（可选）") },
-            placeholder = { Text("它解决什么问题，为什么值得装") },
+            label = { Text(stringResource(Res.string.rec_intro_label)) },
+            placeholder = { Text(stringResource(Res.string.rec_intro_hint)) },
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -1476,7 +1548,7 @@ private fun SuggestComposerDialog(
             singleLine = true,
             textStyle = MaterialTheme.typography.bodySmall,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            label = { Text("许可证（可选）") },
+            label = { Text(stringResource(Res.string.rec_license_label)) },
             placeholder = { Text("GPL-3.0、MIT…") },
         )
 
@@ -1703,7 +1775,7 @@ private fun CatalogSearchField(
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) {
                         Text(
-                            text = "搜应用、作者，或系统包名",
+                            text = stringResource(Res.string.rec_search_hint),
                             fontSize = 14.sp,
                             color = scheme.onSurfaceVariant,
                             maxLines = 1,
@@ -1719,7 +1791,7 @@ private fun CatalogSearchField(
                             .clip(CircleShape)
                             .clickable(
                                 role = Role.Button,
-                                onClickLabel = "清空搜索",
+                                onClickLabel = stringResource(Res.string.rec_clear_search),
                                 onClick = { onQueryChange("") },
                             ),
                         contentAlignment = Alignment.Center,
@@ -1739,7 +1811,7 @@ private fun CatalogSearchField(
                             .clip(CircleShape)
                             .clickable(
                                 role = Role.Button,
-                                onClickLabel = "收起搜索",
+                                onClickLabel = stringResource(Res.string.rec_close_search),
                                 onClick = {
                                     focusManager.clearFocus()
                                     onDismiss()
@@ -1772,7 +1844,7 @@ private fun CatalogSearchField(
 @Composable
 private fun NoHits(query: String, inset: Dp = 6.dp) {
     Text(
-        text = "没有匹配「$query」的应用。",
+        text = stringResource(Res.string.rec_search_empty, query),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth().padding(start = inset, end = inset, top = 14.dp),
