@@ -1,6 +1,6 @@
 {
- "version": 10,
- "updated": "2026-12-01",
+ "version": 11,
+ "updated": "2026-12-04",
  "apps": [
   {
    "id": "via",
@@ -545,6 +545,19 @@
    "summary": "Rime 系的开源中文输入法，26 键 / 九键 / 双拼五笔都支持，词库和皮肤全本地；装它就能把预装的搜狗输入法卸掉。"
   },
   {
+   "id": "vpn-v3ray",
+   "name": "v3ray",
+   "author": "开发者",
+   "category": "vpn",
+   "license": "GPL-3.0",
+   "mark": "v3",
+   "accent": "#7C3AED",
+   "featured": true,
+   "url": "https://github.com/303562915/v3ray",
+   "icon": "files/recommend_icons/v3ray.png",
+   "summary": "v2rayNG 的二次开发分发版（Xray 内核）：界面重做成 Compose 悬浮底栏 + 首页仪表盘，自带应用内更新与 Shizuku 静默安装；包名与官方版相同，装之前先卸掉官方 v2rayNG。"
+  },
+  {
    "id": "vpn-v2rayng",
    "packageName": "com.v2ray.ang",
    "name": "v2rayNG",
@@ -554,7 +567,7 @@
    "accent": "#2563EB",
    "url": "https://github.com/2dust/v2rayNG",
    "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/v2rayng.png",
-   "summary": "面向 Android 的 V2Ray 图形客户端，导入节点就能用，GeoIP / GeoSite 参与路由；综合排名第一。"
+   "summary": "面向 Android 的 V2Ray 图形客户端，导入节点就能用，GeoIP / GeoSite 参与路由。"
   },
   {
    "id": "vpn-flclash",
