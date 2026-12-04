@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -69,6 +70,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
@@ -600,6 +603,7 @@ fun FloatingPillBar(
                         lift = lift,
                         jelly = jelly,
                         glass = glass,
+                        backdrop = backdrop,
                         floating = floating,
                         plainSelection = plainSelection,
                         onSelect = { index ->
@@ -629,6 +633,8 @@ private fun DockContents(
     lift: Animatable<Float, AnimationVector1D>,
     jelly: Animatable<Float, AnimationVector1D>,
     glass: FlGlass,
+    /** 背后那一层的句柄：选中块自己也是一片玻璃，要有它才能在边缘做折射（见下面的玻璃层）。 */
+    backdrop: LayerBackdrop?,
     floating: Boolean,
     /** 玻璃关掉时的"普通选中"：不画镜头，只画一块静态底。 */
     plainSelection: Boolean,
@@ -692,6 +698,10 @@ private fun DockContents(
     }
     val textStyle = labelStyle.copy(fontSize = LabelSize * scale)
     val horizontalInset = with(density) { layout.inset.toDp() }
+    // 玻璃档位、而且背后那层拿得到：选中块由下面那一片真玻璃画（带边缘折射），
+    // 静态色块那一段就不画了。
+    val glassLensLayer = glass != FlGlass.None && backdrop != null
+    val lensRadiusPercent = if (floating) 50 else 34
 
     Box(modifier = Modifier.fillMaxSize().padding(BarPadding)) {
         // The lens: a stadium that rests over the selected slot, overhanging it
@@ -717,6 +727,8 @@ private fun DockContents(
                         )
                         return@drawBehind
                     }
+                    // 玻璃层接管时这块由 [LensGlass] 画（它要采样背后的页面才能弯折边缘）。
+                    if (glassLensLayer) return@drawBehind
                     val stretch = jelly.value
                     val grow = growth * lift.value
                     // 宽度不超过绘制区，位置夹在绘制区内：lens 是一格的高亮，不是一块盖住
@@ -769,6 +781,75 @@ private fun DockContents(
                     }
                 },
         )
+        // 选中块的那一片玻璃：跟整条底栏一样采样背后的页面，边缘按镜头半径弯折。这就是
+        // FlClash 长按时胶囊边缘"放大"的那一手（prism_ui 的 `_GlassLens` +
+        // `LiquidGlassStyle.lens`，镜头里的内容另有 `_lensMagnify = 0.16` 的放大）。
+        if (glassLensLayer && backdrop != null) {
+            Box(
+                modifier = Modifier
+                    // 位置和大小每帧都在变，所以在测量阶段读动画值：绘制阶段读 state 不会
+                    // 让这一层重画。
+                    .layout { measurable, constraints ->
+                        val areaWidth = constraints.maxWidth.toFloat()
+                        val areaHeight = constraints.maxHeight.toFloat()
+                        val stretch = jelly.value
+                        val grow = growth * lift.value
+                        val width = ((layout.lens + grow) * (1f + stretch)).coerceAtMost(areaWidth)
+                        val height = ((areaHeight + grow) * (1f - stretch * JellyAspect))
+                            .coerceAtMost(areaHeight)
+                        val left = (layout.inset + (lens.value + 0.5f) * layout.pitch - width / 2f)
+                            .coerceIn(0f, (areaWidth - width).coerceAtLeast(0f))
+                        val top = ((areaHeight - height) / 2f).coerceAtLeast(0f)
+                        val placeable = measurable.measure(
+                            Constraints.fixed(
+                                width.roundToInt().coerceAtLeast(1),
+                                height.roundToInt().coerceAtLeast(1),
+                            ),
+                        )
+                        layout(constraints.maxWidth, constraints.maxHeight) {
+                            placeable.place(left.roundToInt(), top.roundToInt())
+                        }
+                    }
+                    .drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { RoundedCornerShape(percent = lensRadiusPercent) },
+                        effects = {
+                            vibrancy()
+                            // 弯折半径跟着块高走：边缘那一圈像放大镜，把底下的页面推一下。
+                            lens(size.height / 3f, size.height / 3f)
+                        },
+                        highlight = null,
+                        shadow = null,
+                        onDrawSurface = { drawRect(lensGlass) },
+                    )
+                    .drawWithContent {
+                        drawContent()
+                        // 光边和最上面那道高光压在玻璃之上，不然会被它的底色盖掉。
+                        val radius = if (floating) {
+                            size.minDimension / 2f
+                        } else {
+                            size.minDimension / 3f
+                        }
+                        if (lensHighlight != Color.Transparent) {
+                            drawRoundRect(
+                                brush = Brush.verticalGradient(
+                                    0f to lensHighlight,
+                                    1f to Color.Transparent,
+                                ),
+                                size = Size(size.width, size.height * 0.40f),
+                                cornerRadius = CornerRadius(radius),
+                            )
+                        }
+                        if (lensEdge != Color.Transparent) {
+                            drawRoundRect(
+                                color = lensEdge,
+                                cornerRadius = CornerRadius(radius),
+                                style = Stroke(width = 1.dp.toPx()),
+                            )
+                        }
+                    },
+            )
+        }
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = horizontalInset),
             verticalAlignment = Alignment.CenterVertically,
