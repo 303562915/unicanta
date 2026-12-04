@@ -131,6 +131,12 @@ internal fun AirportCrowdTab(
     modifier: Modifier = Modifier,
     setupGate: IdentitySetup = IdentitySetup.UNSET,
     onOpenGroup: (Long) -> Unit = {},
+    /**
+     * 身份读出来了没有。首帧 `author` / `authorId` 还是空串（`DeviceIdentity` 是挂起读取），
+     * 这时先别发请求：`who` 一变真值，这一趟就会被取消，而取消会被当成"没答上"
+     * （见 `PlanRepository.call`），页面上就闪一句"没拉到"。false 时只是不发，就绪后自己会拉。
+     */
+    identityReady: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     // 下面这些提示在回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
@@ -175,14 +181,18 @@ internal fun AirportCrowdTab(
         }
     }
 
-    LaunchedEffect(repository, who, reloadKey) {
+    LaunchedEffect(repository, who, reloadKey, identityReady) {
         val repo = repository
         if (repo == null) {
             loading = false
             error = txtOffline
             return@LaunchedEffect
         }
+        // 身份还没读出来：这一趟先不发（见 `identityReady`）。它一变真值这个 effect 就会重启。
+        if (!identityReady) return@LaunchedEffect
         if (entries.isEmpty()) loading = true
+        // 同上：上一次的红字先收起来，别让它成了进页面看到的第一眼。
+        error = null
         val fresh = repo.crowdAirports(who)
         if (fresh != null) {
             entries = fresh

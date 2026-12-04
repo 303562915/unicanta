@@ -82,6 +82,11 @@ fun AirportHubScreen(
     /** 众筹「进群」：交给调用方导航到群聊（`Screen.ChatGroup`）。 */
     onOpenGroup: (Long) -> Unit = {},
     setupGate: IdentitySetup = IdentitySetup.UNSET,
+    /**
+     * 身份读出来了没有：`author` / `authorId` 由调用方挂起读取，首帧还是空串。false 时两格都
+     * 先不发请求（见 [AirportRankTab] / [AirportCrowdTab] 的同名参数）。
+     */
+    identityReady: Boolean = true,
 ) {
     /** 0 排行 / 1 众筹。存着它，从这里进详情再回来还停在原来那一格。 */
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -169,6 +174,7 @@ fun AirportHubScreen(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 setupGate = setupGate,
                 onOpenAirport = onOpenAirport,
+                identityReady = identityReady,
             )
 
             // 合买：另一条数据线（`CrowdAirport`），见 [AirportCrowdTab]。
@@ -181,6 +187,7 @@ fun AirportHubScreen(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 setupGate = setupGate,
                 onOpenGroup = onOpenGroup,
+                identityReady = identityReady,
             )
         }
     }

@@ -1586,12 +1586,15 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 } ?: 0L
                 var airportAuthor by remember { mutableStateOf("") }
                 var airportIdentity by remember { mutableStateOf(Identity("")) }
+                // 身份还没读出来时先别让详情页发请求（见 AirportDetailScreen 的 identityReady）。
+                var airportIdentityReady by remember { mutableStateOf(false) }
                 // 机型与系统：评论行前面那一列，取法与推荐详情、应用详情同一份。
                 var airportProfile by remember { mutableStateOf<DeviceProfile?>(null) }
                 LaunchedEffect(airportId) {
                     airportAuthor = DeviceIdentity.displayName(deps.settings)
                     airportIdentity = DeviceIdentity.current(deps.settings)
                     airportProfile = handler.deviceProfile()
+                    airportIdentityReady = true
                 }
                 AirportDetailScreen(
                     airportId = airportId,
@@ -1602,6 +1605,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     author = airportAuthor,
                     authorId = airportIdentity.owner.ifEmpty { airportIdentity.token },
                     token = airportIdentity.token,
+                    identityReady = airportIdentityReady,
                     // 机型 / 系统同上：这一格说的是「哪条线路在什么机器上掉了」，不带机型就只是抱怨。
                     profile = airportProfile,
                     onNavigateBack = { navController.navigateUp() },
@@ -1627,11 +1631,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 } ?: 0L
                 var targetAuthor by remember { mutableStateOf("") }
                 var targetIdentity by remember { mutableStateOf(Identity("")) }
+                var targetIdentityReady by remember { mutableStateOf(false) }
                 var targetProfile by remember { mutableStateOf<DeviceProfile?>(null) }
                 LaunchedEffect(airportId) {
                     targetAuthor = DeviceIdentity.displayName(deps.settings)
                     targetIdentity = DeviceIdentity.current(deps.settings)
                     targetProfile = handler.deviceProfile()
+                    targetIdentityReady = true
                 }
                 AirportDetailScreen(
                     airportId = airportId,
@@ -1641,6 +1647,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     author = targetAuthor,
                     authorId = targetIdentity.owner.ifEmpty { targetIdentity.token },
                     token = targetIdentity.token,
+                    identityReady = targetIdentityReady,
                     profile = targetProfile,
                     onNavigateBack = { navController.navigateUp() },
                     onOpenUploader = { owner ->
@@ -1655,9 +1662,14 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 // 快照与机场详情页共用同一个实例，详情里投的票 / 取到的订阅回来直接是新的。
                 var hubAuthor by remember { mutableStateOf("") }
                 var hubIdentity by remember { mutableStateOf(Identity("")) }
+                // 身份是挂起读的：读出来之前 `who` 是空串。以前那一趟请求照样发出去，
+                // 随后 `who` 一变真值 effect 重启、把那一趟取消，取消被记成"没答上"，
+                // 页面就先闪一句"机场列表没拉到"。这一个标记让那趟请求干脆别发。
+                var hubIdentityReady by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     hubAuthor = DeviceIdentity.displayName(deps.settings)
                     hubIdentity = DeviceIdentity.current(deps.settings)
+                    hubIdentityReady = true
                 }
                 AirportHubScreen(
                     platform = platform,
@@ -1665,6 +1677,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     author = hubAuthor,
                     authorId = hubIdentity.owner.ifEmpty { hubIdentity.token },
                     state = airportTabState,
+                    identityReady = hubIdentityReady,
                     onOpenAirport = { airport ->
                         navController.navigate(Screen.AirportDetail.routeFor(airport.id)) {
                             launchSingleTop = true

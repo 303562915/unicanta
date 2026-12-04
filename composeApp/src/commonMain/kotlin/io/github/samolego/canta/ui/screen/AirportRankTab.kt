@@ -106,6 +106,11 @@ internal fun AirportRankTab(
     modifier: Modifier = Modifier,
     setupGate: IdentitySetup = IdentitySetup.UNSET,
     onOpenAirport: (CommunityAirport) -> Unit = {},
+    /**
+     * 身份读出来了没有（见 [AirportCrowdTab] 的同名参数）：首帧 `author` / `authorId` 还是空串，
+     * 这时先不发请求，等它变成真值后这个 effect 自己会重启。
+     */
+    identityReady: Boolean = true,
 ) {
 val txtListFailed = stringResource(Res.string.ar_list_failed)
 
@@ -171,14 +176,20 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
         if (reloadKey > state.reloadKey) state.reloadKey = reloadKey
     }
 
-    LaunchedEffect(repository, who, reloadKey) {
+    LaunchedEffect(repository, who, reloadKey, identityReady) {
         val repo = repository
         if (repo == null) {
             loading = false
             return@LaunchedEffect
         }
+        // 身份还没读出来：这一趟先不发（见 `identityReady`）。它一变真值这个 effect 就会重启，
+        // 以前那次重启会把第一趟请求取消掉，而取消被当成"没答上"，页面上就闪一句红字。
+        if (!identityReady) return@LaunchedEffect
         if (state.loadedKey == reloadKey && airports.isNotEmpty()) return@LaunchedEffect
         if (airports.isEmpty()) loading = true
+        // 这一趟重新拉：先把上一次留下的红字收起来。留着它，进页面第一眼看到的是
+        // 「机场列表没拉到…（下拉再试）」，然后才换成列表——那正是"先说没有 / 没拉到、再显示"。
+        error = null
         val fresh = repo.airports(who)
         if (fresh != null) {
             airports = fresh

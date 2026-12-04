@@ -1025,7 +1025,14 @@ class PlanRepository(
         }.getOrDefault(false)
 
     private suspend fun call(name: String, body: String): Call {
-        val answered = runCatching {
+        // 取消要原样抛出去，**不能**记成"没答上"。
+        //
+        // 这里以前是 `runCatching { withTimeoutOrNull(...) }`：页面切走、或者身份从空变成真值时
+        // `LaunchedEffect(repository, who, …)` 换 key，这一趟被取消，异常被 runCatching 吞成
+        // `Call.Unreachable`，`rpc` 于是把 `lastFailureWasNetwork` 置真、返回 null。页面照这个
+        // 答案写一句「机场列表没拉到，检查一下网络或代理（下拉再试）」，下一趟请求成功了才换成
+        // 列表——这就是「先显示没拉到 / 没有符合条件，再显示」的真正来源：那一次失败是自己取消的。
+        val answered = try {
             withTimeoutOrNull(RPC_TIMEOUT_MS) {
                 val response = client.post(baseUrl + name) {
                     header("apikey", apiKey)
@@ -1044,9 +1051,13 @@ class PlanRepository(
                     Call.Refused(message.ifBlank { "HTTP ${response.status.value}" })
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            null
         }
         // A call that threw, and a call that ran out of time, both mean nothing answered.
-        return answered.getOrNull() ?: Call.Unreachable
+        return answered ?: Call.Unreachable
     }
 
     private suspend fun rpc(name: String, body: String): String? {

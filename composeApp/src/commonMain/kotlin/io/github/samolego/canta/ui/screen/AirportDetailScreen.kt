@@ -192,6 +192,12 @@ fun AirportDetailScreen(
      * 0 表示普通打开。没有这一格时这里也和以前一样，只是落在页面顶部。
      */
     focusCommentId: Long = 0L,
+    /**
+     * 身份读出来了没有：首帧 `author` / `authorId` 还是空串（挂起读取），这时先不发那一趟
+     * 「整份列表」请求——`who` 一变真值 effect 就会重启并把它取消掉，而取消会被当成"没答上"
+     * （见 `PlanRepository.call`），页面上就闪一句「详情没拉到」。
+     */
+    identityReady: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -257,7 +263,7 @@ fun AirportDetailScreen(
     var sendError by remember(airportId) { mutableStateOf<String?>(null) }
     var pickerOpen by remember { mutableStateOf(false) }
 
-    LaunchedEffect(airportId, who) {
+    LaunchedEffect(airportId, who, identityReady) {
         // 手上已经有这一条（列表刚画过 / 盘上那份缓存）就别再为它把整份列表重拉一遍：
         // 详情页要的东西都在列表行里（`detail`、票、评分），评论是另外一趟。以前每次进详情
         // 都 `airports(who)` 拉全量，慢线路下就是"每打开一次先转一圈"。
@@ -265,6 +271,8 @@ fun AirportDetailScreen(
             loading = false
             return@LaunchedEffect
         }
+        // 身份还没读出来就先不发：那一趟一定会被取消，取消会被记成"没答上"。
+        if (!identityReady) return@LaunchedEffect
         loading = true
         loadError = null
         val repo = repository
