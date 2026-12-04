@@ -231,18 +231,21 @@ private const val SNAPSHOT_RETRY_BACKOFF_MS = 60_000L
 /**
  * 快照内存缓存的有效期。
  *
- * **30 秒**（原 60 秒，2026-11-27 收紧）。钱不是问题，时效才是：
- * GitHub Pages 对静态文件基本不限流量，`plans.json` 现在 320 KB，一个月被读几千次
- * 也就几百 MB，离 100 GB 额度差着两个数量级。没理由为了省这点带宽让人等一分钟。
+ * **5 分钟**（原 30 秒）。30 秒是 2026-11-27 为「提交完立刻能看到」收紧的，那会儿 `plans.json`
+ * 才 320 KB，带宽不要钱。现在它 **878 KB**，而且快照已经从「后端挂了才走的兜底」变成了
+ * [plansAll] / [plansFor] 的**首选来源**：进应用详情页、进安全规则页、刷一次列表，只要距上次
+ * 拉取超过 30 秒，就要把整份 878 KB 从图床重新下一遍。图床是 Cloudflare Pages + Functions 的
+ * 免费档，10 万次 Functions 请求一天，已经被打到 75%，而最大的单一来源就是客户端自己这轮狂拉。
  *
- * 30 秒的依据是这个文件多久变一次：`db-backup` 现在 3–5 分钟跑一轮，所以
- * 「30 秒缓存」比「1 秒缓存」几乎不会多读到一次**内容不同**的版本，却能让
- * 「刚提交完、回去看列表」在半分钟内成立。
+ * 所以时效不再靠短 TTL 兜：**写路径自己主动失效**（见 [dropSnapshotCaches]）——刚提交完方案、
+ * 刚投完票，缓存当场作废，下一次读必然去拿新的，「提交完立刻能看到」照样成立；没人写的时候
+ * 就安心用旧的那份。TTL 现在只剩「别人改的，我这边多久能看到」这一个用途，5 分钟够。
  *
- * 这条**必须有**：2026-11-27 有人提交方案后，自己开着 App 一天都看不到它，
- * 就是因为缓存原来永不过期（见 [snapshotCache]）。
+ * 这条缓存**必须有**：2026-11-27 有人提交方案后，自己开着 App 一天都看不到它，
+ * 就是因为缓存原来永不过期（见 [snapshotCache]）。现在兜住这件事的是两条：TTL 兜底 +
+ * 写成功之后的主动失效。
  */
-private const val SNAPSHOT_CACHE_TTL_MS = 30_000L
+private const val SNAPSHOT_CACHE_TTL_MS = 300_000L
 
 /**
  * 随包带的那一份方案快照（composeResources/files/plans_snapshot.json）。
@@ -670,8 +673,9 @@ class PlanRepository(
      * 这一格缓存**永远不会失效**——App 开着一天就一天看不到，刷新也没用，因为刷新走的是
      * 同一个 `offlinePlans()`，第一行就是 `snapshotCache?.let { return it }`。
      *
-     * 所以缓存要带时间：过了 TTL 就重新去网上读一次。一分钟这个量级既不会让用户等
-     * （有旧内容可用时先画旧的、后台换新的），也不会让一份几十 KB 的文件被反复下载。
+     * 所以缓存要带时间：过了 TTL 就重新去网上读一次。五分钟这个量级既不会让用户等
+     * （有旧内容可用时先画旧的、后台换新的），也不会让一份 878 KB 的文件被反复下载；
+     * 自己刚提交完这种「必须立刻看到」的场景由 [dropSnapshotCaches] 直接作废缓存兜住。
      */
     private var snapshotCache: List<CommunityPlan>? = null
 
@@ -717,6 +721,20 @@ class PlanRepository(
      */
     private val plansSnapshotLock = Mutex()
     private val suggestionsSnapshotLock = Mutex()
+
+    /**
+     * 让两份快照缓存立刻过期：自己刚写过库，下一次读必须拿新的。
+     *
+     * 只在自己那次写**成功**之后调（被拒还清缓存等于白拉一次 878 KB）。有了它，
+     * [SNAPSHOT_CACHE_TTL_MS] 才敢放长到分钟级：「提交完立刻能看到」由这里保证，
+     * 不再靠把每一份快照的下载频率压到 30 秒。
+     */
+    private fun dropSnapshotCaches() {
+        snapshotCache = null
+        snapshotCachedAt = 0L
+        suggestionCache = null
+        suggestionCachedAt = 0L
+    }
 
     /**
      * 读离线快照：先图床，再 Pages，再 raw；三个都不通才落到磁盘 / 随包那份。
@@ -1572,7 +1590,7 @@ class PlanRepository(
         val proof = callerToken()
         // 先取服务端的挑战：同一份提交被截获重放时，这个 nonce 在第一次提交里已经作废。
         val challenge = uploadChallenge()
-        return rpc(
+        val id = rpc(
             "plan_submit",
             buildJsonObject {
                 put("p_plan", Json.parseToJsonElement(body))
@@ -1583,6 +1601,9 @@ class PlanRepository(
             }.toString(),
         )
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.longOrNull }.getOrNull() }
+        // 自己刚写进去的这条，下一份快照里才有；不清缓存的话列表要等 TTL 才认得它。
+        if (id != null) dropSnapshotCaches()
+        return id
     }
 
     /**
@@ -1597,8 +1618,11 @@ class PlanRepository(
             put("p_owner", owner)
             put("p_token", token)
         }.toString()
-        return rpc("plan_delete", body)
+        val deleted = rpc("plan_delete", body)
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
+        // 删掉的那条还在快照里，下一次读别再把它拿回来。
+        if (deleted) dropSnapshotCaches()
+        return deleted
     }
 
     /**
@@ -1616,8 +1640,11 @@ class PlanRepository(
             put("p_token", token)
             put("p_note", note)
         }.toString()
-        return rpc("plan_set_note", body)
+        val written = rpc("plan_set_note", body)
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
+        // 备注也写在快照里，改完要让缓存作废。
+        if (written) dropSnapshotCaches()
+        return written
     }
 
     /**
@@ -1841,7 +1868,10 @@ class PlanRepository(
             put("p_voter", voter)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        return rpc("plan_vote", body)?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.longOrNull?.toInt() }.getOrNull() }
+        val votes = rpc("plan_vote", body)?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.longOrNull?.toInt() }.getOrNull() }
+        // 票数变了，快照里那一行的 votes 也就旧了；后端拒了（null）就别清，白拉一次 878 KB。
+        if (votes != null) dropSnapshotCaches()
+        return votes
     }
 
     /**
@@ -1858,7 +1888,10 @@ class PlanRepository(
             put("p_voter", voter)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        return rpc("plan_unvote", body)?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.longOrNull?.toInt() }.getOrNull() }
+        val votes = rpc("plan_unvote", body)?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.longOrNull?.toInt() }.getOrNull() }
+        // 与 [vote] 一样：票数变了，快照里那一行也旧了。
+        if (votes != null) dropSnapshotCaches()
+        return votes
     }
 
     /**
@@ -2056,7 +2089,10 @@ class PlanRepository(
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         rpc("comment_add", payload)?.let { text ->
-            return runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull()
+            val id = runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull()
+            // 评论数进了快照，写完要让它旧掉。
+            if (id != null) dropSnapshotCaches()
+            return id
         }
         // 走到这里说明这次被拒了。后端的两种新拒绝是英文原文（限速、原样重复），
         // 直接显示会让人以为坏了；在这里换成人话，页面读 lastError 的那个位置不用改。
@@ -2079,8 +2115,10 @@ class PlanRepository(
                 put("p_body", text)
                 put("p_author", author)
             }.toString()
-            return rpc("plan_comment", legacyBody)
+            val added = rpc("plan_comment", legacyBody)
                 ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull() }
+            if (added != null) dropSnapshotCaches()
+            return added
         }
         return null
     }
@@ -2415,9 +2453,12 @@ class PlanRepository(
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         val text = rpc("description_fix_add", payload) ?: return null
-        return runCatching {
+        val id = runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
+        // 修正历史会进快照，写完让自己下次读新的。
+        if (id != null) dropSnapshotCaches()
+        return id
     }
 
     /**
@@ -2618,9 +2659,12 @@ class PlanRepository(
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         val text = rpc("recommend_suggestion_add", payload) ?: return null
-        return runCatching {
+        val id = runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
+        // 推荐条目是另外那一份快照（suggestionCache），一起作废。
+        if (id != null) dropSnapshotCaches()
+        return id
     }
 
     /**
