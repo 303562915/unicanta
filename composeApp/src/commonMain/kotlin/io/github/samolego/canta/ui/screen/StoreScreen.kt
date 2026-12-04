@@ -67,6 +67,7 @@ import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.store_check_network
 import io.github.samolego.canta.generated.resources.store_check_network_retry
 import io.github.samolego.canta.generated.resources.store_checkin_awarded
@@ -100,14 +101,53 @@ import io.github.samolego.canta.generated.resources.store_tab_mine
 import io.github.samolego.canta.generated.resources.store_tab_offers
 import io.github.samolego.canta.generated.resources.store_tab_redeemed
 import io.github.samolego.canta.generated.resources.store_title
+import io.github.samolego.canta.generated.resources.chat_got_it
+import io.github.samolego.canta.generated.resources.store_checkin_button
+import io.github.samolego.canta.generated.resources.store_composer_note
+import io.github.samolego.canta.generated.resources.store_copy_content
+import io.github.samolego.canta.generated.resources.store_earned
+import io.github.samolego.canta.generated.resources.store_field_content
+import io.github.samolego.canta.generated.resources.store_field_content_hint
+import io.github.samolego.canta.generated.resources.store_field_desc
+import io.github.samolego.canta.generated.resources.store_field_price
+import io.github.samolego.canta.generated.resources.store_field_stock
+import io.github.samolego.canta.generated.resources.store_field_title
+import io.github.samolego.canta.generated.resources.store_field_title_hint
+import io.github.samolego.canta.generated.resources.store_kind_account
+import io.github.samolego.canta.generated.resources.store_kind_invite
+import io.github.samolego.canta.generated.resources.store_kind_other
+import io.github.samolego.canta.generated.resources.store_kind_subscription
+import io.github.samolego.canta.generated.resources.store_list_button
+import io.github.samolego.canta.generated.resources.store_mine_label
+import io.github.samolego.canta.generated.resources.store_no_content
+import io.github.samolego.canta.generated.resources.store_offer_meta
+import io.github.samolego.canta.generated.resources.store_offer_price
+import io.github.samolego.canta.generated.resources.store_offer_sold
+import io.github.samolego.canta.generated.resources.store_offer_sold_units
+import io.github.samolego.canta.generated.resources.store_offer_stock
+import io.github.samolego.canta.generated.resources.store_order_fallback
+import io.github.samolego.canta.generated.resources.store_order_price
+import io.github.samolego.canta.generated.resources.store_points
+import io.github.samolego.canta.generated.resources.store_publish_dialog_title
+import io.github.samolego.canta.generated.resources.store_publishing
+import io.github.samolego.canta.generated.resources.store_redeem
+import io.github.samolego.canta.generated.resources.store_redeem_success
+import io.github.samolego.canta.generated.resources.store_redeem_success_body
+import io.github.samolego.canta.generated.resources.store_sold_out
+import io.github.samolego.canta.generated.resources.store_wallet_checked_in
+import io.github.samolego.canta.generated.resources.store_wallet_claimed
+import io.github.samolego.canta.generated.resources.store_wallet_flow
+import io.github.samolego.canta.generated.resources.store_wallet_not_checked_in
+import io.github.samolego.canta.generated.resources.store_wallet_streak
+import io.github.samolego.canta.generated.resources.store_yours
 import org.jetbrains.compose.resources.stringResource
 
 /** 商品类型：值 → 页面上的名字。 */
 private val OfferKinds = listOf(
-    "airport" to "订阅",
-    "invite" to "邀请码",
-    "account" to "账号",
-    "other" to "其它",
+    "airport" to stringResource(Res.string.store_kind_subscription),
+    "invite" to stringResource(Res.string.store_kind_invite),
+    "account" to stringResource(Res.string.store_kind_account),
+    "other" to stringResource(Res.string.store_kind_other),
 )
 
 /**
@@ -600,7 +640,7 @@ private fun WalletCard(
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = "积分",
+                    text = stringResource(Res.string.store_points),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 4.dp),
@@ -609,14 +649,16 @@ private fun WalletCard(
             Text(
                 text = buildString {
                     append(
-                        if (checkedIn) "今天已领 +${account?.reward ?: 10}"
-                        else "今天还没领，点右边 +10",
+                        if (checkedIn) {
+                        stringResource(Res.string.store_wallet_checked_in, account?.reward ?: 10)
+                    }
+                        else stringResource(Res.string.store_wallet_not_checked_in),
                     )
                     val streak = account?.streak ?: 0
-                    if (streak > 1) append(" · 连签 $streak 天")
+                    if (streak > 1) append(stringResource(Res.string.store_wallet_streak, streak))
                     val earned = account?.earned ?: 0
                     val spent = account?.spent ?: 0
-                    if (earned > 0 || spent > 0) append(" · 收到 $earned / 花掉 $spent")
+                    if (earned > 0 || spent > 0) append(stringResource(Res.string.store_wallet_flow, earned, spent))
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
@@ -626,7 +668,13 @@ private fun WalletCard(
         }
         Spacer(modifier = Modifier.width(8.dp))
         Button(onClick = onCheckIn, enabled = !busy && !checkedIn) {
-            Text(if (checkedIn) "已领" else if (busy) "…" else "签到 +10")
+            Text(
+                when {
+                    checkedIn -> stringResource(Res.string.store_wallet_claimed)
+                    busy -> "…"
+                    else -> stringResource(Res.string.store_checkin_button)
+                },
+            )
         }
     }
 }
@@ -754,7 +802,7 @@ private fun OfferCard(
                     if (offer.mine) {
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "我挂的",
+                            text = stringResource(Res.string.store_mine_label),
                             style = MaterialTheme.typography.labelSmall,
                             color = scheme.onSurfaceVariant,
                         )
@@ -762,9 +810,9 @@ private fun OfferCard(
                 }
                 Text(
                     text = buildString {
-                        append("${offer.price} 积分")
-                        append(" · 剩 ${offer.stock} 份")
-                        if (offer.sold > 0) append(" · 已兑 ${offer.sold}")
+                        append(stringResource(Res.string.store_offer_price, offer.price))
+                        append(stringResource(Res.string.store_offer_stock, offer.stock))
+                        if (offer.sold > 0) append(stringResource(Res.string.store_offer_sold, offer.sold))
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = if (short && !offer.mine) scheme.error else scheme.onSurfaceVariant,
@@ -781,7 +829,11 @@ private fun OfferCard(
             }
             Spacer(modifier = Modifier.width(8.dp))
             if (offer.mine) {
-                Text(text = "你的", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                Text(
+                text = stringResource(Res.string.store_yours),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+            )
             } else {
                 Button(
                     onClick = onRedeem,
@@ -792,8 +844,8 @@ private fun OfferCard(
                     Text(
                         when {
                             busy -> "…"
-                            offer.soldOut -> "卖完"
-                            else -> "兑换"
+                            offer.soldOut -> stringResource(Res.string.store_sold_out)
+                            else -> stringResource(Res.string.store_redeem)
                         },
                         style = MaterialTheme.typography.labelSmall,
                     )
@@ -844,8 +896,8 @@ private fun SellerOfferCard(offer: PointOffer, inset: Dp) {
         }
         Text(
             text = buildString {
-                append("${offer.price} 积分 · 剩 ${offer.stock} 份")
-                if (offer.sold > 0) append(" · 已兑 ${offer.sold} 份")
+                append(stringResource(Res.string.store_offer_meta, offer.price, offer.stock))
+                if (offer.sold > 0) append(stringResource(Res.string.store_offer_sold_units, offer.sold))
             },
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant,
@@ -853,7 +905,7 @@ private fun SellerOfferCard(offer: PointOffer, inset: Dp) {
         // 一件没换出去时不画这一行：0 积分不是"进账"，是还没开张。
         if (earned > 0) {
             Text(
-                text = "已进账 $earned 积分",
+                text = stringResource(Res.string.store_earned, earned),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.primary,
             )
@@ -885,7 +937,7 @@ private fun OrderCard(order: PointOrder, inset: Dp, onCopy: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = order.title.ifBlank { "兑换记录 #${order.id}" },
+                text = order.title.ifBlank { stringResource(Res.string.store_order_fallback, order.id) },
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -893,7 +945,7 @@ private fun OrderCard(order: PointOrder, inset: Dp, onCopy: () -> Unit) {
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "${order.price} 积分",
+                text = stringResource(Res.string.store_order_price, order.price),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
             )
@@ -913,7 +965,7 @@ private fun OrderCard(order: PointOrder, inset: Dp, onCopy: () -> Unit) {
             )
         }
         TextButton(onClick = onCopy, enabled = order.deliverable.isNotBlank()) {
-            Text("复制内容", style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(Res.string.store_copy_content), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -943,11 +995,11 @@ private fun OfferComposerDialog(
 
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = "发布一件商品",
+        title = stringResource(Res.string.store_publish_dialog_title),
         widthFraction = WIDE_DIALOG_WIDTH,
         scrollable = true,
         buttons = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             Button(
                 enabled = canSend,
                 onClick = {
@@ -960,7 +1012,11 @@ private fun OfferComposerDialog(
                         deliverable.trim(),
                     )
                 },
-            ) { Text(if (submitting) "正在发布…" else "上架") }
+            ) { Text(
+                    stringResource(
+                        if (submitting) Res.string.store_publishing else Res.string.store_list_button,
+                    ),
+                ) }
         },
     ) {
         if (!setupGate.ready) {
@@ -972,7 +1028,7 @@ private fun OfferComposerDialog(
             Spacer(modifier = Modifier.height(6.dp))
         }
         Text(
-            text = "发布不花积分。别人兑换时，买家扣分、你得分，全额到账；交付内容只有买家看得到。",
+            text = stringResource(Res.string.store_composer_note),
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant,
         )
@@ -989,8 +1045,8 @@ private fun OfferComposerDialog(
             onValueChange = { title = it.take(80) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("标题") },
-            placeholder = { Text("机场 A 一个月订阅") },
+            label = { Text(stringResource(Res.string.store_field_title)) },
+            placeholder = { Text(stringResource(Res.string.store_field_title_hint)) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         )
         Spacer(modifier = Modifier.height(4.dp))
@@ -1000,7 +1056,7 @@ private fun OfferComposerDialog(
                 onValueChange = { price = it.filter { ch -> ch.isDigit() }.take(4) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                label = { Text("价格（积分）") },
+                label = { Text(stringResource(Res.string.store_field_price)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -1009,7 +1065,7 @@ private fun OfferComposerDialog(
                 onValueChange = { stock = it.filter { ch -> ch.isDigit() }.take(3) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                label = { Text("库存") },
+                label = { Text(stringResource(Res.string.store_field_stock)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             )
         }
@@ -1019,7 +1075,7 @@ private fun OfferComposerDialog(
             onValueChange = { detail = it.take(400) },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
-            label = { Text("说明（可留空）") },
+            label = { Text(stringResource(Res.string.store_field_desc)) },
             textStyle = MaterialTheme.typography.bodySmall,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         )
@@ -1029,8 +1085,8 @@ private fun OfferComposerDialog(
             onValueChange = { deliverable = it.take(600) },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
-            label = { Text("兑换后交付的内容") },
-            placeholder = { Text("邀请码 / 订阅链接 / 配置") },
+            label = { Text(stringResource(Res.string.store_field_content)) },
+            placeholder = { Text(stringResource(Res.string.store_field_content_hint)) },
             textStyle = MaterialTheme.typography.bodySmall,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         )
@@ -1051,18 +1107,18 @@ private fun RedeemDialog(
     val scheme = MaterialTheme.colorScheme
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = "兑换成功",
+        title = stringResource(Res.string.store_redeem_success),
         widthFraction = WIDE_DIALOG_WIDTH,
         scrollable = true,
         buttons = {
-            TextButton(onClick = onDismiss) { Text("知道了") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.chat_got_it)) }
             if (result.deliverable.isNotBlank()) {
-                Button(onClick = onCopy) { Text("复制内容") }
+                Button(onClick = onCopy) { Text(stringResource(Res.string.store_copy_content)) }
             }
         },
     ) {
         Text(
-            text = "${result.title} · ${result.price} 积分 · 余额 ${result.balance}",
+            text = stringResource(Res.string.store_redeem_success_body, result.title, result.price, result.balance),
             style = MaterialTheme.typography.labelMedium,
             color = scheme.onSurfaceVariant,
         )
@@ -1079,7 +1135,7 @@ private fun RedeemDialog(
             )
         } else {
             Text(
-                text = "卖家没写交付内容，去社区里找他吧。",
+                text = stringResource(Res.string.store_no_content),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
             )
