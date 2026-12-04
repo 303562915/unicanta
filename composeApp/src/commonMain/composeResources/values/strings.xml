@@ -1095,4 +1095,20 @@
     <string name="chat_hint_removed_member">Removed %1$s from the group</string>
     <string name="chat_hint_remove_failed">Couldn't remove: you may not be the owner, or they already left</string>
     <string name="chat_hint_blocked_user">Blocked %1$s — their chats won't show up again</string>
+    <string name="chat_account">Account #%1$s</string>
+    <string name="chat_share_app">App</string>
+    <string name="chat_share_plan">Plan</string>
+    <string name="chat_share_recommend">Picks</string>
+    <string name="chat_share_deletion">Record</string>
+    <string name="chat_share_generic">Share</string>
+    <string name="chat_sender_unknown">Someone</string>
+    <string name="chat_loading">Loading…</string>
+    <string name="chat_photos_reading">Reading recent photos…</string>
+    <string name="chat_photos_empty">No photo to preview — pick one from the album</string>
+    <string name="chat_photo_send_a11y">Photo to send</string>
+    <string name="chat_photo_pick_a11y">Send this photo</string>
+    <string name="chat_preview_image">[Image]</string>
+    <string name="chat_preview_share">[Shared card]</string>
+    <string name="chat_preview_card">[Card]</string>
+    <string name="chat_preview_message">[Message]</string>
 </resources>

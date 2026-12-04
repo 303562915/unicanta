@@ -1024,4 +1024,20 @@
     <string name="chat_hint_removed_member">已將 %1$s 移出群組</string>
     <string name="chat_hint_remove_failed">沒移出去：可能不是群主，或對方已經不在群組</string>
     <string name="chat_hint_blocked_user">已封鎖 %1$s，他的私聊不會再出現</string>
+    <string name="chat_account">帳號 #%1$s</string>
+    <string name="chat_share_app">應用</string>
+    <string name="chat_share_plan">方案</string>
+    <string name="chat_share_recommend">推薦</string>
+    <string name="chat_share_deletion">解除安裝紀錄</string>
+    <string name="chat_share_generic">分享</string>
+    <string name="chat_sender_unknown">某人</string>
+    <string name="chat_loading">載入中…</string>
+    <string name="chat_photos_reading">正在讀取最近照片…</string>
+    <string name="chat_photos_empty">暫無可預覽照片，可從相簿選擇</string>
+    <string name="chat_photo_send_a11y">傳送照片</string>
+    <string name="chat_photo_pick_a11y">傳送這張照片</string>
+    <string name="chat_preview_image">[圖片]</string>
+    <string name="chat_preview_share">[分享卡片]</string>
+    <string name="chat_preview_card">[名片]</string>
+    <string name="chat_preview_message">[訊息]</string>
 </resources>

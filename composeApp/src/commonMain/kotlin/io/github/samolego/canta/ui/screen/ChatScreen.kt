@@ -280,6 +280,22 @@ import io.github.samolego.canta.generated.resources.chat_match_count
 import io.github.samolego.canta.generated.resources.chat_no_match
 import io.github.samolego.canta.generated.resources.chat_read
 import io.github.samolego.canta.generated.resources.chat_read_by
+import io.github.samolego.canta.generated.resources.chat_account
+import io.github.samolego.canta.generated.resources.chat_loading
+import io.github.samolego.canta.generated.resources.chat_photo_pick_a11y
+import io.github.samolego.canta.generated.resources.chat_photo_send_a11y
+import io.github.samolego.canta.generated.resources.chat_photos_empty
+import io.github.samolego.canta.generated.resources.chat_photos_reading
+import io.github.samolego.canta.generated.resources.chat_preview_card
+import io.github.samolego.canta.generated.resources.chat_preview_image
+import io.github.samolego.canta.generated.resources.chat_preview_message
+import io.github.samolego.canta.generated.resources.chat_preview_share
+import io.github.samolego.canta.generated.resources.chat_sender_unknown
+import io.github.samolego.canta.generated.resources.chat_share_app
+import io.github.samolego.canta.generated.resources.chat_share_deletion
+import io.github.samolego.canta.generated.resources.chat_share_generic
+import io.github.samolego.canta.generated.resources.chat_share_plan
+import io.github.samolego.canta.generated.resources.chat_share_recommend
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -3012,7 +3028,7 @@ private fun ChatTopBar(
                 )
                 if (typingLine.isNotEmpty() || (!isGroup && peerOwner.isNotBlank())) {
                     Text(
-                        text = listOfNotNull(peerOwner.takeIf { !isGroup && it.isNotBlank() }?.let { "账号 #$it" }, typingLine.takeIf { it.isNotBlank() }).joinToString(" · "),
+                        text = listOfNotNull(peerOwner.takeIf { !isGroup && it.isNotBlank() }?.let { stringResource(Res.string.chat_account, it) }, typingLine.takeIf { it.isNotBlank() }).joinToString(" · "),
                         style = FlText.caption2,
                         color = scheme.primary,
                         maxLines = 1,
@@ -3468,11 +3484,11 @@ private fun ChatMessageListCard(
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = when {
-                        message.removed -> "该消息已撤回"
-                        message.kind == "image" -> "[图片]"
-                        message.kind == "share" -> "[分享卡片]"
-                        message.kind == "card" -> "[名片]"
-                        message.body.isBlank() -> "[消息]"
+                        message.removed -> stringResource(Res.string.chat_retracted)
+                        message.kind == "image" -> stringResource(Res.string.chat_preview_image)
+                        message.kind == "share" -> stringResource(Res.string.chat_preview_share)
+                        message.kind == "card" -> stringResource(Res.string.chat_preview_card)
+                        message.body.isBlank() -> stringResource(Res.string.chat_preview_message)
                         else -> message.body
                     },
                     fontSize = 12.sp,
@@ -4115,11 +4131,11 @@ private fun ChatShareCard(share: ShareCard, mine: Boolean) {
     val shape = RoundedCornerShape(14.dp)
     val accent = colors.primary
     val kindLabel = when (share.kind) {
-        "app" -> "应用"
-        "plan" -> "方案"
-        "recommend" -> "推荐"
-        "deletion" -> "卸载记录"
-        else -> "分享"
+        "app" -> stringResource(Res.string.chat_share_app)
+        "plan" -> stringResource(Res.string.chat_share_plan)
+        "recommend" -> stringResource(Res.string.chat_share_recommend)
+        "deletion" -> stringResource(Res.string.chat_share_deletion)
+        else -> stringResource(Res.string.chat_share_generic)
     }
     val glyph = when (share.kind) {
         "app" -> FlGlyphs.iconTile
@@ -4293,9 +4309,9 @@ private fun ChatQuoteBlock(senderName: String, body: String, removed: Boolean, m
         Spacer(Modifier.width(6.dp))
         Text(
             text = when {
-                removed -> "该消息已撤回"
-                body.isBlank() -> "原消息暂不可见"
-                else -> "${senderName.ifBlank { "某人" }}：$body"
+                removed -> stringResource(Res.string.chat_retracted)
+                body.isBlank() -> stringResource(Res.string.chat_hint_original_hidden)
+                else -> "${senderName.ifBlank { stringResource(Res.string.chat_sender_unknown) }}：$body"
             },
             fontSize = 10.sp,
             lineHeight = 13.sp,
@@ -4680,9 +4696,9 @@ private fun ChatImageViewer(
                 } else {
                     Text(
                         text = when {
-                            path == null -> "图片加载失败"
-                            failed -> "图片加载失败"
-                            else -> "加载中…"
+                            path == null -> stringResource(Res.string.chat_image_load_failed)
+                            failed -> stringResource(Res.string.chat_image_load_failed)
+                            else -> stringResource(Res.string.chat_loading)
                         },
                         fontSize = 13.sp,
                         color = Color.White.copy(alpha = 0.7f),
@@ -4849,7 +4865,13 @@ private fun ChatRecentPhotos(load: suspend () -> List<RecentChatPhoto>, onPick: 
     }
     val shown = photos
     if (shown.isNullOrEmpty()) {
-        ChatErrorLine(if (shown == null) "正在读取最近照片…" else "暂无可预览照片，可从相册选择")
+        ChatErrorLine(
+                    if (shown == null) {
+                        stringResource(Res.string.chat_photos_reading)
+                    } else {
+                        stringResource(Res.string.chat_photos_empty)
+                    },
+                )
     } else {
         LazyRow(
             Modifier.fillMaxWidth().background(composerBarColor(colors)),
@@ -4857,8 +4879,8 @@ private fun ChatRecentPhotos(load: suspend () -> List<RecentChatPhoto>, onPick: 
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             items(shown, key = { it.first }) { (id, bitmap) ->
-                Image(bitmap, "发送照片", Modifier.size(69.dp).clip(RoundedCornerShape(5.dp))
-                    .clickable(onClickLabel = "发送这张照片") { onPick(id) }, contentScale = ContentScale.Crop)
+                Image(bitmap, stringResource(Res.string.chat_photo_send_a11y), Modifier.size(69.dp).clip(RoundedCornerShape(5.dp))
+                    .clickable(onClickLabel = stringResource(Res.string.chat_photo_pick_a11y)) { onPick(id) }, contentScale = ContentScale.Crop)
             }
         }
     }

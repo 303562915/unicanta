@@ -1030,4 +1030,20 @@
     <string name="chat_hint_removed_member">已把 %1$s 移出群聊</string>
     <string name="chat_hint_remove_failed">没移出去：可能不是群主，或对方已经不在群里</string>
     <string name="chat_hint_blocked_user">已拉黑 %1$s，他的私聊不会再出现</string>
+    <string name="chat_account">账号 #%1$s</string>
+    <string name="chat_share_app">应用</string>
+    <string name="chat_share_plan">方案</string>
+    <string name="chat_share_recommend">推荐</string>
+    <string name="chat_share_deletion">卸载记录</string>
+    <string name="chat_share_generic">分享</string>
+    <string name="chat_sender_unknown">某人</string>
+    <string name="chat_loading">加载中…</string>
+    <string name="chat_photos_reading">正在读取最近照片…</string>
+    <string name="chat_photos_empty">暂无可预览照片，可从相册选择</string>
+    <string name="chat_photo_send_a11y">发送照片</string>
+    <string name="chat_photo_pick_a11y">发送这张照片</string>
+    <string name="chat_preview_image">[图片]</string>
+    <string name="chat_preview_share">[分享卡片]</string>
+    <string name="chat_preview_card">[名片]</string>
+    <string name="chat_preview_message">[消息]</string>
 </resources>
