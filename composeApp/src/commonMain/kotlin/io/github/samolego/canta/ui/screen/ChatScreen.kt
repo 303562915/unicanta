@@ -631,6 +631,15 @@ fun ChatScreen(
     onNavigateBack: () -> Unit,
     initialPeer: String = "",
     initialGroupAvatar: String = "",
+    /**
+     * 消息页那一行上的预览：会话列表里最后一条的正文。
+     *
+     * 用途只有一个——**缓存里还没有这个会话时，别让人对着一个「…」等网络**。消息页明明已经在
+     * 那一行上显示了"最后一条说了什么"，点进来却是一片空白再转几秒，看起来就是"后台没加载好、
+     * 进来又加载一次"。有这一份就先把它摆在消息区，和真正的首屏用同样的位置表现，网络回来
+     * 一换就行。
+     */
+    initialLastBody: String = "",
     memberCount: Int = 0,
     onOpenGroupInfo: () -> Unit = {},
 
@@ -2236,7 +2245,23 @@ fun ChatScreen(
                 contentAlignment = Alignment.TopStart,
             ) {
                 when {
-                    loading -> Text("…", fontSize = 12.sp, modifier = Modifier.padding(14.dp))
+                    // 首屏还没到手：有会话列表带过来的最后一条，就先把它摆在这儿。
+                    // 只摆一个「…」时，人看到的是"点进来又要加载一次"——而那一条的消息页上明明
+                    // 已经写着。正文一到（[messages] 非空）这个分支就整块换掉，不是叠加。
+                    loading -> Column(modifier = Modifier.padding(14.dp)) {
+                        Text("…", fontSize = 12.sp)
+                        if (initialLastBody.isNotBlank()) {
+                            Text(
+                                text = initialLastBody,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                        }
+                    }
 
                     messages.isEmpty() && pendingSends.isEmpty() -> Column(modifier = Modifier.padding(16.dp)) {
                         Text(

@@ -220,14 +220,20 @@ private const val IdentityGraceMs: Long = 2_500L
  */
 private const val PinnedTintAlpha: Float = 0.06f
 
-/** 预取几个会话的消息：够覆盖「刚聊过的那几个」，再多就是替没打开的页面花流量。 */
-private const val WarmConversationLimit = 6
+/**
+ * 预取几个会话的消息。
+ *
+ * 从 6 提到 12：这一页同时在用的会话常常不止六个（官方群两个、折叠群、几个朋友），
+ * 6 个按时间排完剩下的点进去就是空页 + 转圈。排序见下面那段（未读优先、群优先），
+ * 所以多出来的这几份也是「最可能被点开的那几个」，不是随机铺开。
+ */
+private const val WarmConversationLimit = 12
 
 /** 每个会话预取多少条：和聊天页首屏那一页一致。 */
 private const val WarmMessageLimit = 30
 
 /** 两次预取之间停一下：并发打出去只会抢同一条连接。 */
-private const val WarmPauseMillis = 150L
+private const val WarmPauseMillis = 100L
 private const val WarmImageLimit = 2
 
 private suspend fun warmImages(repository: SocialRepository, messages: List<ChatMessage>) {
@@ -365,6 +371,14 @@ fun MessagesScreen(
     owner: String,
     userName: String,
     token: String,
+    /**
+     * 本机四条已读游标（[io.github.samolego.canta.data.community.InboxCursors.encode] 的编码）。
+     *
+     * 这一页自己也要算一次「有多少条新互动」画在那一行的副标题上——不传的话它只能按"从没读过"
+     * 去问后端，于是**读完之后副标题还挂着历史总数**，红点也被这一份读数撑着。上层（`CantaApp`）
+     * 手上就有这一个值，直接递进来。
+     */
+    seenAt: String = "",
     inboxUnread: Int,
     inboxPreview: String,
     onOpenInteractions: () -> Unit,
@@ -562,7 +576,11 @@ fun MessagesScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { inForeground = false }
 
     // 一页三次请求，一次拉完再画。
-    LaunchedEffect(owner, reloads) {
+    //
+    // `seenAt` 也在 key 里：从互动消息页读完之后游标会往前推，这一页要立刻按新游标重算一次
+    // （那一行副标题上的条数就是这一趟算出来的）。不带上它，这趟不会重跑，人退回来看到的是
+    // 读之前那份"还有 3 条回复"，得等三十秒轮询或者切一次页才消失。
+    LaunchedEffect(owner, reloads, seenAt) {
         // 这一趟带不带增量起点：只有轮询那一支会放值，读完就清。放值和 reloads++ 之间没有别的
         // 挂起点，所以不会有一趟"捡到别人的 since"这种情况。
         val since = pollSince.value
@@ -641,7 +659,8 @@ fun MessagesScreen(
             loadError = if (conversations.isEmpty()) repository.lastError else null
             val people = repository.followersOf(owner)
             val peopleFailed = repository.lastError != null
-            val counted = planRepository.inboxSummary(owner, token) ?: InboxSummary.EMPTY
+            // 带上本机的已读游标：读完之后这一句才回答 0，副标题也不会一直挂着历史总数。
+            val counted = planRepository.inboxSummary(owner, token, seenAt) ?: InboxSummary.EMPTY
             if (!chatsFailed) {
                 if (!peopleFailed) followers = people
                 summary = counted
@@ -678,9 +697,17 @@ fun MessagesScreen(
     val warmedConversations = remember { mutableSetOf<Long>() }
     LaunchedEffect(owner, conversations.map { it.id }, reloads) {
         if (owner.isEmpty()) return@LaunchedEffect
+        // 顺序就是「最可能被点开的那几个」：有未读的先（那正是人进消息页要看的东西），
+        // 其中群排在私聊前面（群是多数人这一页的主角），剩下的按最后活跃时间倒序。
+        // 以前只按 lastAt 排，注释写的「群优先」并没有真的发生——群被一堆刚有人搭话的私聊挤掉了，
+        // 点进去就成了「消息页看得见预览，聊天页还要转一次」。
         val targets = conversations
             .filter { it.lastAt.isNotBlank() }
-            .sortedByDescending { it.lastAt }
+            .sortedWith(
+                compareByDescending<Conversation> { it.unread > 0 }
+                    .thenByDescending { it.isGroup }
+                    .thenByDescending { it.lastAt },
+            )
             .take(WarmConversationLimit)
         for (conversation in targets) {
             if (conversation.id <= 0L || conversation.id in warmedConversations) continue
@@ -701,7 +728,7 @@ fun MessagesScreen(
                 warmImages(repository, fresh)
                 warmedConversations += conversation.id
             }
-            // 一条一条来：四个请求同时打出去只会抢同一条连接，反而更慢。
+            // 一条一条来：几个请求同时打出去只会抢同一条连接，反而更慢。
             delay(WarmPauseMillis)
         }
     }

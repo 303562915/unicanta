@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.data.cache.ScreenCache
 import kotlinx.serialization.Serializable
 import io.github.samolego.canta.data.community.COMMENT_KIND_APP
+import io.github.samolego.canta.data.community.InboxCursors
 import io.github.samolego.canta.data.community.InboxFilter
 import io.github.samolego.canta.data.community.InboxItem
 import io.github.samolego.canta.data.community.InboxKind
@@ -71,6 +72,7 @@ import io.github.samolego.canta.data.community.SocialPerson
 import io.github.samolego.canta.data.community.SocialRepository
 import io.github.samolego.canta.data.community.matching
 import io.github.samolego.canta.data.community.newestInboxCommentId
+import io.github.samolego.canta.data.community.newestPerKind
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.MyCommentRow
 import io.github.samolego.canta.ui.component.PersonAvatar
@@ -223,7 +225,14 @@ fun InteractionsScreen(
     /** 这台设备签评论用的名字：只是「我的评论」那一行的头像首字。 */
     author: String = "",
     seenAt: String = "",
-    onInboxSeen: (newestCommentId: Long, checkedAt: String) -> Unit = { _, _ -> },
+    /**
+     * 这一趟看到了什么：最新的一条评论 id，和四条已读位置编码后的字符串
+     * （[io.github.samolego.canta.data.community.InboxCursors.encode]）。
+     *
+     * 第二个参数不是"后端计数的那一瞬间"，而是**本页真正画出来过的东西**合并之后的位置——
+     * 上游直接 `AppNoteStore.markInboxSeen(it)` 落盘即可。
+     */
+    onInboxSeen: (newestCommentId: Long, cursors: String) -> Unit = { _, _ -> },
     onOpenPlanComment: (planId: Long, commentId: Long) -> Unit = { id, _ -> },
     onOpenAppComment: (packageName: String, commentId: Long) -> Unit = { pkg, _ -> },
     /** 机场评论的落点：那条机场 + 评论号（见「我的评论」的 [MyComment.ref]）。 */
@@ -333,19 +342,29 @@ fun InteractionsScreen(
     ScrollToTopEffect(followersListState)
     ScrollToTopEffect(mineListState)
 
-    // 首屏：一次计数 + 一次消息页。计数是为了拿到「最新一条」和「从哪个瞬间开始算」，
-    // 没有它，红点就只能靠本页自己猜。
+    // 首屏：一次消息页 + 一次计数。**页在前、计数在后**，顺序不能换：
+    //
+    // 计数（`inboxSummary`）里的「这一栏读过没有」只认**真的送到过屏幕上**的行
+    // （`servedSinceCount`，由 `inboxPage` 收集）。先计数、后取页的话，这一趟计数发生时那一份
+    // 送达记录还是上一趟的（冷启动时是空的），于是四栏都算「有新东西但没露过面」，位置一格都
+    // 不往前推 —— 人进去了、看完了、退出来，红点还在，得再点一次才消。这就是「点进去返回，
+    // 已读不及时」。
+    //
+    // 反过来先取页：这一趟真画出来的行先记进送达记录，紧接着的计数才把它们算成本次看过。
     LaunchedEffect(owner, token) {
         // 有缓存的那一趟不点 loading：上一次画出来的内容还在屏幕上，转圈会把它盖住。
         if (cached == null) loading = true
         loadError = null
-        val freshSummary = repository.inboxSummary(owner, token, seenAt) ?: InboxSummary.EMPTY
         val freshInbox = repository.inboxPage(owner, token, offset = 0, perSource = INTERACTION_PER_SOURCE)
+        // 两次调用共用一个 `lastError`，所以页这一句的结果**当场**记下来：计数那一句成功会把
+        // 它清成 null，等两次都跑完再看，一次失败的取页就被当成了"后端回了空页"。
+        val pageFailure = repository.lastError
+        val freshSummary = repository.inboxSummary(owner, token, seenAt) ?: InboxSummary.EMPTY
         // 后端没这个函数、或者手机没连上，都不能读成「没人理你」：把原因摆出来。
         //
         // 而且失败时**不覆盖**屏幕上那一份：`inboxPage` 拉挂了给的也是空页，照着它画就等于因为
         // 一次断网把刚才还在的消息清空，人还得再进一次页面才可能看到它们回来。
-        val failure = repository.lastError
+        val failure = pageFailure ?: repository.lastError
         if (failure == null) {
             summary = freshSummary
             inbox = freshInbox
@@ -388,22 +407,37 @@ fun InteractionsScreen(
         }
     }
 
-    // 消息这一栏被真正看见了，才算读过：交回去的是「最新的一条」和「后端计数时的那个瞬间」，
-    // 后者才是游标，本页记住看了几行没有意义。「我的评论」不是消息流，不该把别的分类标成读过。
+    // 消息这一栏被真正看见了，才算读过。交回去两样东西：最新的一条 id（旧的回复计数用），和
+    // **四条已读游标**（本机存的就是这个编码）。「我的评论」不是消息流，不该把别的分类标成读过。
     //
     // `freshLoaded` 是那道闸：**只有这一趟从后端读到了新数据才熄红点**。少了它，上面那份缓存
     // 一画出来 `inbox.items` 就非空，人刚点进这一页、还没看一个字，红点就消失了。
+    //
+    // 游标不直接拿 `summary.checkedAt`：那只是后端按"送达记录"算出来的结果，有两条路会让它
+    // 停在原地——(1) 这一趟的半路里到达记录还不全；(2) 某些行没有 `created_at`（老部署），
+    // 计数认得它们、`newestPerKind` 认不出。两种情况的表现都是「人已经看完了，退出来红点还在」。
+    // 所以这里把**本次真画在屏幕上的行**也并进去（每栏取更晚的那一个），再交给上层落盘。
+    //
+    // 页面本来就是空的（列表里一条都没画）而计数说还有新的：那就是这一页没有任何可看的东西，
+    // 把四栏一起推到当前最新位置，别让一个永远点不出内容的红点挂着。
     LaunchedEffect(section, messages, inbox, summary, freshLoaded) {
-        if (freshLoaded &&
-            section == InteractionSection.MESSAGES &&
-            messages != InteractionMessages.MINE &&
-            inbox.items.isNotEmpty()
+        if (!freshLoaded ||
+            section != InteractionSection.MESSAGES ||
+            messages == InteractionMessages.MINE
         ) {
-            onInboxSeen(
-                maxOf(newestInboxCommentId(inbox.items), summary.newestCommentId),
-                summary.checkedAt,
-            )
+            return@LaunchedEffect
         }
+        if (inbox.items.isEmpty() && summary.total <= 0) return@LaunchedEffect
+        var cursors = InboxCursors.decode(summary.checkedAt)
+        inbox.items.newestPerKind().forEach { (kind, at) -> cursors = cursors.with(kind, at) }
+        if (inbox.items.isEmpty()) {
+            val newest = cursors.latest
+            if (newest.isNotEmpty()) cursors = InboxCursors.of(newest)
+        }
+        onInboxSeen(
+            maxOf(newestInboxCommentId(inbox.items), summary.newestCommentId),
+            cursors.encode(),
+        )
     }
 
     // 关注列表：每次切到这一栏都重新问一次，别人刚关注你那一眼就该在。

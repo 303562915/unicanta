@@ -1121,7 +1121,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     LaunchedEffect(Unit) {
         runCatching { socialRepository.purgeOldImages(10) }
     }
-    LaunchedEffect(currentRoute, countTick) {
+    // `inboxSeenAt` 也在这里：读完互动消息、游标往前推之后要**立刻**重算一次。
+    // 只挂在当前页面和那一拍上时，人从互动页退回来看到的还是读之前那个数——要等三分钟那一拍
+    // 或者再切一次页才消失，这正是「点进去返回了，红点还挂着」。
+    LaunchedEffect(currentRoute, countTick, inboxSeenAt) {
         // The three pages that carry the count: the app list (top bar bell), the messages page
         // (its own row and the bar entry) and the interactions list. Anywhere else the number is
         // not on screen, so counting there would be a call for nothing.
@@ -2518,6 +2521,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     owner = messagesIdentity.owner.ifEmpty { messagesIdentity.token },
                     userName = messagesName,
                     token = messagesIdentity.token,
+                    // 这一页自己也按游标算一次互动条数（那一行的副标题），拿的是同一份已读位置：
+                    // 读完互动消息退回来，这里的数要跟着变 0，而不是一直报历史总数。
+                    seenAt = inboxSeenAt,
                     // The same count the bar and the top bar carry: the page repeats it on the
                     // interactions row, and none of it is a second source of truth.
                     inboxUnread = unreadReplies,
@@ -2599,13 +2605,19 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     token = interactionsIdentity.token,
                     author = interactionsName,
                     seenAt = inboxSeenAt,
-                    onInboxSeen = { newest, checkedAt ->
+                    onInboxSeen = { newest, cursors ->
                         // The same closing of the loop the bar does: reading a row is what moves
                         // the cursor the count is taken from.
+                        //
+                        // `cursors` 是四条已读位置编码后的字符串（`InboxCursors.encode`），里面已经
+                        // 并进了这一趟真画在屏幕上的行（见 `InteractionsScreen`）——不是后端那一个
+                        // `checked_at`，所以"看完了但计数没往前推"的两种情况也能落盘。
                         coroutineScope.launch {
-                            val moved = deps.notes.markInboxSeen(checkedAt)
+                            val moved = deps.notes.markInboxSeen(cursors)
                             deps.notes.markRepliesSeen(newest)
                             inboxSeenAt = deps.notes.inboxSeenAt.value
+                            // 四栏齐平时当场清零；没齐平（还有没露过面的消息）时不清，交给下面
+                            // 那个跟着 `inboxSeenAt` 跑一次的计数给准确数字。
                             if (moved) unreadReplies = 0
                         }
                     },
@@ -2690,6 +2702,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     title = if (chatIsGroup) chatRow?.title.orEmpty() else chatRow?.peerName.orEmpty(),
                     initialPeer = chatPeer,
                     initialGroupAvatar = chatRow?.avatar.orEmpty(),
+                    // 缓存里还没有这个会话这一屏时，先把它摆在消息区：消息页那一行上已经写着
+                    // 「最后一条说了什么」，点进来不该先给一片空白再等网络。
+                    initialLastBody = chatRow?.lastBody.orEmpty(),
                     isGroup = chatIsGroup,
                     onNavigateBack = { navController.navigateUp() },
                     onOpenGroupInfo = {
