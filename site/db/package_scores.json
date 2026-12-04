@@ -300,8 +300,8 @@
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": true,
-    "uninstalls": 52,
-    "updated_at": "2026-12-04T15:02:07.903448+00:00",
+    "uninstalls": 53,
+    "updated_at": "2026-12-04T15:52:26.009416+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1657,9 +1657,9 @@
    },
    {
     "pkg": "com.oplus.beaconlink",
-    "small_batch": false,
-    "uninstalls": 24,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "small_batch": true,
+    "uninstalls": 26,
+    "updated_at": "2026-12-04T15:53:18.27058+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -8699,8 +8699,8 @@
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": true,
-    "uninstalls": 35,
-    "updated_at": "2026-12-04T15:02:07.903448+00:00",
+    "uninstalls": 36,
+    "updated_at": "2026-12-04T15:52:26.009416+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9559,9 +9559,9 @@
    },
    {
     "pkg": "com.oplus.beaconlink",
-    "small_batch": false,
-    "uninstalls": 14,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "small_batch": true,
+    "uninstalls": 16,
+    "updated_at": "2026-12-04T15:53:18.27058+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -29561,8 +29561,8 @@
    {
     "pkg": "com.xiaomi.digitalkey",
     "small_batch": false,
-    "uninstalls": 536,
-    "updated_at": "2026-12-04T15:49:59.945112+00:00",
+    "uninstalls": 537,
+    "updated_at": "2026-12-04T15:53:41.949637+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29708,8 +29708,8 @@
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
-    "uninstalls": 669,
-    "updated_at": "2026-12-04T15:49:59.945112+00:00",
+    "uninstalls": 670,
+    "updated_at": "2026-12-04T15:53:41.949637+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37761,8 +37761,8 @@
    {
     "pkg": "com.xiaomi.digitalkey",
     "small_batch": false,
-    "uninstalls": 391,
-    "updated_at": "2026-12-04T15:49:59.945112+00:00",
+    "uninstalls": 392,
+    "updated_at": "2026-12-04T15:53:41.949637+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37894,8 +37894,8 @@
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
-    "uninstalls": 508,
-    "updated_at": "2026-12-04T15:49:59.945112+00:00",
+    "uninstalls": 509,
+    "updated_at": "2026-12-04T15:53:41.949637+00:00",
     "verdict": "BREAKS"
    },
    {
