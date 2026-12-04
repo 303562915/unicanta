@@ -967,4 +967,27 @@
     <string name="chat_view_image">檢視大圖</string>
     <string name="chat_image_menu">開啟圖片選單</string>
     <string name="chat_open">開啟</string>
+    <string name="chat_tab_announcement">公告</string>
+    <string name="chat_tab_pinned">置頂</string>
+    <string name="chat_tab_saved">收藏</string>
+    <string name="chat_tab_settings">設定</string>
+    <string name="chat_owner_actions">群主操作</string>
+    <string name="chat_view_profile">檢視主頁</string>
+    <string name="chat_remove_from_group">移出群組</string>
+    <string name="chat_block_self">封鎖（只對自己生效）</string>
+    <string name="chat_open_group_info">開啟群組資料</string>
+    <string name="chat_features_expand">展開群組功能</string>
+    <string name="chat_features_collapse">收起群組功能</string>
+    <string name="chat_mention_him">在輸入框裡 @ 他</string>
+    <string name="chat_this_message">這則訊息</string>
+    <string name="chat_message_menu">開啟這則訊息的選單</string>
+    <string name="chat_mentioned_you"> @你</string>
+    <string name="chat_open_card">開啟這張卡片</string>
+    <string name="chat_card_unavailable">這張卡片打不開</string>
+    <string name="chat_personal_card">個人名片</string>
+    <string name="chat_jump_to_original">跳到原訊息</string>
+    <string name="chat_image">圖片</string>
+    <string name="chat_conversation_fallback">會話</string>
+    <string name="chat_mention_who">提醒誰看</string>
+    <string name="chat_group_no_others">群組裡還沒有其他人</string>
 </resources>

@@ -224,6 +224,33 @@ import io.github.samolego.canta.generated.resources.chat_send_failed_retry
 import io.github.samolego.canta.generated.resources.chat_send_failed_tap
 import io.github.samolego.canta.generated.resources.chat_sending
 import io.github.samolego.canta.generated.resources.chat_view_image
+import io.github.samolego.canta.generated.resources.chat_announcement_collapse
+import io.github.samolego.canta.generated.resources.chat_block_self
+import io.github.samolego.canta.generated.resources.chat_card_unavailable
+import io.github.samolego.canta.generated.resources.chat_conversation_fallback
+import io.github.samolego.canta.generated.resources.chat_dm_fallback
+import io.github.samolego.canta.generated.resources.chat_features_collapse
+import io.github.samolego.canta.generated.resources.chat_features_expand
+import io.github.samolego.canta.generated.resources.chat_group_no_others
+import io.github.samolego.canta.generated.resources.chat_image
+import io.github.samolego.canta.generated.resources.chat_jump_to_original
+import io.github.samolego.canta.generated.resources.chat_mention_him
+import io.github.samolego.canta.generated.resources.chat_mention_who
+import io.github.samolego.canta.generated.resources.chat_mentioned_you
+import io.github.samolego.canta.generated.resources.chat_message_menu
+import io.github.samolego.canta.generated.resources.chat_open_card
+import io.github.samolego.canta.generated.resources.chat_open_group_info
+import io.github.samolego.canta.generated.resources.chat_owner_actions
+import io.github.samolego.canta.generated.resources.chat_personal_card
+import io.github.samolego.canta.generated.resources.chat_remove_from_group
+import io.github.samolego.canta.generated.resources.chat_scroll_latest
+import io.github.samolego.canta.generated.resources.chat_send
+import io.github.samolego.canta.generated.resources.chat_tab_announcement
+import io.github.samolego.canta.generated.resources.chat_tab_pinned
+import io.github.samolego.canta.generated.resources.chat_tab_saved
+import io.github.samolego.canta.generated.resources.chat_tab_settings
+import io.github.samolego.canta.generated.resources.chat_this_message
+import io.github.samolego.canta.generated.resources.chat_view_profile
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -2659,14 +2686,14 @@ fun ChatScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "群主操作",
+                    text = stringResource(Res.string.chat_owner_actions),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "查看主页",
+                    text = stringResource(Res.string.chat_view_profile),
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
@@ -2679,7 +2706,7 @@ fun ChatScreen(
                         .padding(vertical = 10.dp),
                 )
                 Text(
-                    text = "移出群聊",
+                    text = stringResource(Res.string.chat_remove_from_group),
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier
@@ -2698,7 +2725,7 @@ fun ChatScreen(
                         .padding(vertical = 10.dp),
                 )
                 Text(
-                    text = "拉黑（只对自己生效）",
+                    text = stringResource(Res.string.chat_block_self),
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier
@@ -2870,7 +2897,9 @@ private fun ChatTopBar(
         Modifier
     } else {
         Modifier.clickable(
-            onClickLabel = if (isGroup) "打开群资料" else "看主页",
+            onClickLabel = stringResource(
+                if (isGroup) Res.string.chat_open_group_info else Res.string.chat_view_profile,
+            ),
             onClick = openHeader,
         )
     }
@@ -3052,7 +3081,9 @@ private fun ChatFoldButton(
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Button,
-                onClickLabel = if (expanded) "收起群功能" else "展开群功能",
+                onClickLabel = stringResource(
+                if (expanded) Res.string.chat_features_collapse else Res.string.chat_features_expand,
+            ),
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
@@ -3112,35 +3143,35 @@ private fun ChatHeaderEntries(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         ChatEntryCell(
-            label = "聊天",
+            label = stringResource(Res.string.chat_dm_fallback),
             selected = section == ChatHeaderSection.Chat,
             dot = false,
             modifier = Modifier.weight(1f),
             onClick = { onPick(ChatHeaderSection.Chat) },
         )
         ChatEntryCell(
-            label = "公告",
+            label = stringResource(Res.string.chat_tab_announcement),
             selected = section == ChatHeaderSection.Announcement,
             dot = hasAnnouncement,
             modifier = Modifier.weight(1f),
             onClick = { onPick(ChatHeaderSection.Announcement) },
         )
         ChatEntryCell(
-            label = "置顶",
+            label = stringResource(Res.string.chat_tab_pinned),
             selected = section == ChatHeaderSection.Pinned,
             dot = pinnedCount > 0,
             modifier = Modifier.weight(1f),
             onClick = { onPick(ChatHeaderSection.Pinned) },
         )
         ChatEntryCell(
-            label = "收藏",
+            label = stringResource(Res.string.chat_tab_saved),
             selected = section == ChatHeaderSection.Saved,
             dot = savedCount > 0,
             modifier = Modifier.weight(1f),
             onClick = { onPick(ChatHeaderSection.Saved) },
         )
         ChatEntryCell(
-            label = "设置",
+            label = stringResource(Res.string.chat_tab_settings),
             selected = false,
             dot = false,
             modifier = Modifier.weight(1f),
@@ -3422,7 +3453,9 @@ private fun ChatHeaderAvatar(
         Modifier
     } else {
         Modifier.clickable(
-            onClickLabel = if (isGroup) "打开群资料" else "看主页",
+            onClickLabel = stringResource(
+                if (isGroup) Res.string.chat_open_group_info else Res.string.chat_view_profile,
+            ),
             onClick = onClick,
         )
     }
@@ -3484,8 +3517,8 @@ private fun ChatRowAvatar(
         circle
     } else {
         circle.combinedClickable(
-            onClickLabel = "看主页",
-            onLongClickLabel = "在输入框里 @ 他",
+            onClickLabel = stringResource(Res.string.chat_view_profile),
+            onLongClickLabel = stringResource(Res.string.chat_mention_him),
             onClick = { onClick?.invoke() },
             onLongClick = onLongClick,
         )
@@ -3650,8 +3683,8 @@ private fun ChatBubble(
         Modifier
     } else {
         Modifier.combinedClickable(
-            onClickLabel = "这条消息",
-            onLongClickLabel = "打开这条消息的菜单",
+            onClickLabel = stringResource(Res.string.chat_this_message),
+            onLongClickLabel = stringResource(Res.string.chat_message_menu),
             onLongClick = longPress,
             onClick = {},
         )
@@ -3716,7 +3749,7 @@ private fun ChatBubble(
                     // 把"被点名"和"刚好有人说了一句话"看混。
                     if (mentionsMe) {
                         Text(
-                            text = " @你",
+                            text = stringResource(Res.string.chat_mentioned_you),
                             fontSize = 9.sp,
                             color = colors.primary,
                             maxLines = 1,
@@ -3806,8 +3839,8 @@ private fun ChatBubble(
                         .then(
                             if (cardClick != null) {
                                 Modifier.combinedClickable(
-                                    onClickLabel = "打开这张卡片",
-                                    onLongClickLabel = "打开这条消息的菜单",
+                                    onClickLabel = stringResource(Res.string.chat_open_card),
+                                    onLongClickLabel = stringResource(Res.string.chat_message_menu),
                                     onClick = cardClick,
                                     onLongClick = longPress,
                                 )
@@ -3822,7 +3855,7 @@ private fun ChatBubble(
                         personCard != null -> ChatPersonCard(card = personCard, mine = mine)
                         // 解析不出卡片（后端换了格式、或者库被人手改过）：说一句，不画个空框。
                         else -> Text(
-                            text = "这条卡片打不开",
+                            text = stringResource(Res.string.chat_card_unavailable),
                             fontSize = 13.sp,
                             color = colors.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -4130,7 +4163,7 @@ private fun ChatPersonCard(card: PersonCard, mine: Boolean) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "个人名片",
+                text = stringResource(Res.string.chat_personal_card),
                 fontSize = 9.sp,
                 color = colors.outline,
                 maxLines = 1,
@@ -4183,7 +4216,7 @@ private fun ChatQuoteBlock(senderName: String, body: String, removed: Boolean, m
     }
     Row(
         modifier = Modifier.widthIn(max = 230.dp).then(
-            if (onClick != null) Modifier.clickable(onClickLabel = "跳到原消息", onClick = onClick) else Modifier,
+            if (onClick != null) Modifier.clickable(onClickLabel = stringResource(Res.string.chat_jump_to_original), onClick = onClick) else Modifier,
         ),
     ) {
         Box(
@@ -4402,7 +4435,7 @@ private fun ChatImageBody(
         }
         Image(
             bitmap = loaded,
-            contentDescription = "图片",
+            contentDescription = stringResource(Res.string.chat_image),
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .size(width = boxWidth, height = boxHeight)
@@ -4567,7 +4600,7 @@ private fun ChatImageViewer(
                 if (bitmap != null) {
                     Image(
                         bitmap = bitmap,
-                        contentDescription = "图片",
+                        contentDescription = stringResource(Res.string.chat_image),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
@@ -4694,7 +4727,7 @@ private fun ChatNewMessagesPill(count: Int, onClick: () -> Unit) {
         modifier = Modifier
             .clip(RoundedCornerShape(percent = 50))
             .background(scheme.primary)
-            .clickable(onClickLabel = "滚到最新消息", onClick = onClick)
+            .clickable(onClickLabel = stringResource(Res.string.chat_scroll_latest), onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 5.dp),
     )
 }
@@ -4944,7 +4977,7 @@ private fun ForwardDialog(
         } else {
             LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                 items(targets, key = { it.id }) { target ->
-                    val label = target.title.ifBlank { target.peerName }.ifBlank { "会话" }
+                    val label = target.title.ifBlank { target.peerName }.ifBlank { stringResource(Res.string.chat_conversation_fallback) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -5029,13 +5062,13 @@ private fun MentionPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "提醒谁看",
+                text = stringResource(Res.string.chat_mention_who),
                 fontSize = 11.sp,
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "收起",
+                text = stringResource(Res.string.chat_announcement_collapse),
                 fontSize = 11.sp,
                 color = scheme.primary,
                 modifier = Modifier
@@ -5047,7 +5080,7 @@ private fun MentionPanel(
         Spacer(Modifier.height(8.dp))
         if (members.isEmpty()) {
             Text(
-                text = "群里还没有别人",
+                text = stringResource(Res.string.chat_group_no_others),
                 fontSize = 11.sp,
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -5286,7 +5319,7 @@ private fun ChatComposer(
                 if (typing) {
                     Box(Modifier.padding(end = 3.dp).width(49.dp).height(32.dp).clip(CircleShape)
                         .background(ChatSendPink.copy(alpha = if (sending) 0.45f else 1f))
-                        .clickable(enabled = !sending, onClickLabel = "发送", onClick = onSend),
+                        .clickable(enabled = !sending, onClickLabel = stringResource(Res.string.chat_send), onClick = onSend),
                         contentAlignment = Alignment.Center) {
                         FlGlyphIcon(FlGlyphs.send, size = 21.dp, tint = Color.White, fill = 1f)
                     }

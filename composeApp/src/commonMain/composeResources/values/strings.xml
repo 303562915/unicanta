@@ -1038,4 +1038,27 @@
     <string name="chat_view_image">View full image</string>
     <string name="chat_image_menu">Image menu</string>
     <string name="chat_open">Open</string>
+    <string name="chat_tab_announcement">Notice</string>
+    <string name="chat_tab_pinned">Pinned</string>
+    <string name="chat_tab_saved">Saved</string>
+    <string name="chat_tab_settings">Settings</string>
+    <string name="chat_owner_actions">Owner actions</string>
+    <string name="chat_view_profile">View profile</string>
+    <string name="chat_remove_from_group">Remove from group</string>
+    <string name="chat_block_self">Block (only affects you)</string>
+    <string name="chat_open_group_info">Open group info</string>
+    <string name="chat_features_expand">Show group tools</string>
+    <string name="chat_features_collapse">Hide group tools</string>
+    <string name="chat_mention_him">Mention in the box</string>
+    <string name="chat_this_message">This message</string>
+    <string name="chat_message_menu">Message menu</string>
+    <string name="chat_mentioned_you"> @you</string>
+    <string name="chat_open_card">Open this card</string>
+    <string name="chat_card_unavailable">This card won't open</string>
+    <string name="chat_personal_card">Personal card</string>
+    <string name="chat_jump_to_original">Jump to original</string>
+    <string name="chat_image">Image</string>
+    <string name="chat_conversation_fallback">Chat</string>
+    <string name="chat_mention_who">Mention someone</string>
+    <string name="chat_group_no_others">Nobody else in this group yet</string>
 </resources>

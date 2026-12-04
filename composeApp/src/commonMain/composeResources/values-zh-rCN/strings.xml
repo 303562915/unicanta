@@ -973,4 +973,27 @@
     <string name="chat_view_image">查看大图</string>
     <string name="chat_image_menu">打开图片菜单</string>
     <string name="chat_open">打开</string>
+    <string name="chat_tab_announcement">公告</string>
+    <string name="chat_tab_pinned">置顶</string>
+    <string name="chat_tab_saved">收藏</string>
+    <string name="chat_tab_settings">设置</string>
+    <string name="chat_owner_actions">群主操作</string>
+    <string name="chat_view_profile">查看主页</string>
+    <string name="chat_remove_from_group">移出群聊</string>
+    <string name="chat_block_self">拉黑（只对自己生效）</string>
+    <string name="chat_open_group_info">打开群资料</string>
+    <string name="chat_features_expand">展开群功能</string>
+    <string name="chat_features_collapse">收起群功能</string>
+    <string name="chat_mention_him">在输入框里 @ 他</string>
+    <string name="chat_this_message">这条消息</string>
+    <string name="chat_message_menu">打开这条消息的菜单</string>
+    <string name="chat_mentioned_you"> @你</string>
+    <string name="chat_open_card">打开这张卡片</string>
+    <string name="chat_card_unavailable">这条卡片打不开</string>
+    <string name="chat_personal_card">个人名片</string>
+    <string name="chat_jump_to_original">跳到原消息</string>
+    <string name="chat_image">图片</string>
+    <string name="chat_conversation_fallback">会话</string>
+    <string name="chat_mention_who">提醒谁看</string>
+    <string name="chat_group_no_others">群里还没有别人</string>
 </resources>
