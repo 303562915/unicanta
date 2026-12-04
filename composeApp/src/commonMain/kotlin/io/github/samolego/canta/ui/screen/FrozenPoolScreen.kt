@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -20,12 +22,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,11 +47,15 @@ import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.app.googleServiceApps
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.frozen_pool_copy
 import io.github.samolego.canta.generated.resources.frozen_pool_description
 import io.github.samolego.canta.generated.resources.frozen_pool_details
 import io.github.samolego.canta.generated.resources.frozen_pool_empty
+import io.github.samolego.canta.generated.resources.frozen_pool_frozen
+import io.github.samolego.canta.generated.resources.frozen_pool_google_freeze
+import io.github.samolego.canta.generated.resources.frozen_pool_google_thaw
 import io.github.samolego.canta.generated.resources.frozen_pool_select
 import io.github.samolego.canta.generated.resources.frozen_pool_select_done
 import io.github.samolego.canta.generated.resources.frozen_pool_thaw
@@ -105,6 +110,7 @@ fun FrozenPoolScreen(
                 .sortedWith(sort.comparator())
         }
     }
+    val googlePackages = remember { googleServiceApps.mapTo(HashSet()) { it.packageName } }
 
     fun thaw(packages: List<String>) {
         if (packages.isEmpty()) return
@@ -112,6 +118,21 @@ fun FrozenPoolScreen(
             val done = appListViewModel.applySuspended(packages, suspended = false)
             if (done > 0) platform.showMessage(getString(Res.string.frozen_pool_thawed, done))
             selected.clear()
+        }
+    }
+
+    /** 把设备上还装着的 Google 组整组冻上；冻结后它们会出现在下面这个池子里。 */
+    fun freezeGoogleGroup() {
+        val google = appListViewModel.apps
+            .filter { !it.isUninstalled && it.packageName in googlePackages }
+            .map { it.packageName }
+        if (google.isEmpty()) {
+            platform.showMessage(getString(Res.string.frozen_pool_empty))
+            return
+        }
+        scope.launch {
+            val done = appListViewModel.applySuspended(google, suspended = true)
+            if (done > 0) platform.showMessage(getString(Res.string.frozen_pool_frozen, done))
         }
     }
 
@@ -215,18 +236,51 @@ fun FrozenPoolScreen(
                     }
                 }
 
-                FloatingActionButton(
-                    onClick = {
-                        if (multiSelect) thaw(selected.toList()) else thaw(frozen.map { it.packageName })
-                    },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    tonalElevation = 3.dp,
                 ) {
-                    Icon(
-                        Icons.Default.PlayArrow,
-                        contentDescription = stringResource(
-                            if (multiSelect) Res.string.frozen_pool_thaw_selected else Res.string.frozen_pool_thaw_all
-                        ),
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // 全部解冻 / 多选时解冻选中；后面两颗是 Google 组自己的批量开关。
+                        TextButton(
+                            onClick = {
+                                if (multiSelect) thaw(selected.toList()) else thaw(frozen.map { it.packageName })
+                            },
+                        ) {
+                            Text(
+                                if (multiSelect) {
+                                    stringResource(Res.string.frozen_pool_thaw_selected) + " (${selected.size})"
+                                } else {
+                                    stringResource(Res.string.frozen_pool_thaw_all)
+                                }
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                thaw(
+                                    frozen.filter { it.packageName in googlePackages }.map { it.packageName }
+                                )
+                            },
+                            enabled = frozen.any { it.packageName in googlePackages },
+                        ) {
+                            Text(stringResource(Res.string.frozen_pool_google_thaw))
+                        }
+                        TextButton(
+                            onClick = { freezeGoogleGroup() },
+                            enabled = handler.supportsSuspending,
+                        ) {
+                            Text(stringResource(Res.string.frozen_pool_google_freeze))
+                        }
+                    }
                 }
             }
         }

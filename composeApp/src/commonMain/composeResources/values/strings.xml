@@ -36,6 +36,9 @@
     <string name="frozen_pool_copy">Copy package name</string>
     <string name="frozen_pool_select">Select</string>
     <string name="frozen_pool_select_done">Done</string>
+    <string name="frozen_pool_google_thaw">Thaw Google</string>
+    <string name="frozen_pool_google_freeze">Freeze Google</string>
+    <string name="frozen_pool_frozen">Froze %1$d app(s)</string>
     <string name="frozen_pool_thawed">Thawed %1$d app(s)</string>
     <string name="sort_name">By name</string>
     <string name="sort_package">By package name</string>
