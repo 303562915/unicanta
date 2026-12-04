@@ -38,6 +38,16 @@ import kotlinx.serialization.Serializable
 import io.github.samolego.canta.data.community.Conversation
 import io.github.samolego.canta.data.community.SocialRepository
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.generated.resources.pc_chat
+import io.github.samolego.canta.generated.resources.pc_failed
+import io.github.samolego.canta.generated.resources.pc_group
+import io.github.samolego.canta.generated.resources.pc_no_answer
+import io.github.samolego.canta.generated.resources.pc_none
+import io.github.samolego.canta.generated.resources.pc_offline
+import io.github.samolego.canta.generated.resources.pc_reading
+import io.github.samolego.canta.generated.resources.pc_send_failed
+import io.github.samolego.canta.generated.resources.pc_stale
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 这扇窗上一次列出来的那份会话，进程级存着（见 [ScreenCache]）。
@@ -81,7 +91,7 @@ fun PickConversationDialog(
     /** 顶部那儿一行摘要：转发是正文前几十字，分享是应用名，名片是那个人的名字。 */
     preview: String,
     /** 成功那一下说什么（「已转发」「已分享」「已发送」）。 */
-    doneHint: String = "已发送",
+    doneHint: String = "",
     /**
      * 按钮栏里那颗额外动作，比如「复制链接」。
      *
@@ -122,9 +132,9 @@ fun PickConversationDialog(
             repository.lastFailureWasNetwork
         if (failed) {
             loadError = if (repository.lastFailureWasNetwork) {
-                "没连上后端，检查代理或网络"
+                stringResource(Res.string.pc_offline)
             } else {
-                "后端没有答上来"
+                stringResource(Res.string.pc_no_answer)
             }
             // 有上一份就留着画（只在顶部说一行原因）；没有才退成空列表，走下面那句"还没有可以发送的会话"。
             stale = cached != null
@@ -168,7 +178,11 @@ fun PickConversationDialog(
             loadError?.let { reason ->
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = if (stale) "$reason，下面是上次列出来的会话" else "$reason，没拉到会话列表",
+                    text = if (stale) {
+                        stringResource(Res.string.pc_stale, reason)
+                    } else {
+                        stringResource(Res.string.pc_failed, reason)
+                    },
                     fontSize = 10.sp,
                     color = scheme.error,
                 )
@@ -185,14 +199,14 @@ fun PickConversationDialog(
             val loaded = targets
             when {
                 loaded == null -> Text(
-                    text = "正在读取会话…",
+                    text = stringResource(Res.string.pc_reading),
                     fontSize = 11.sp,
                     color = scheme.onSurfaceVariant,
                 )
 
                 // 拉挂了的时候上面那行已经说明了原因，这里不再说一遍"还没有会话"——那是另一件事。
                 loaded.isEmpty() -> if (loadError == null) Text(
-                    text = "还没有可以发送的会话",
+                    text = stringResource(Res.string.pc_none),
                     fontSize = 11.sp,
                     color = scheme.onSurfaceVariant,
                 )
@@ -200,9 +214,9 @@ fun PickConversationDialog(
                 else -> LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
                     items(loaded, key = { it.id }) { target ->
                         val label = if (target.isGroup) {
-                            target.title.ifBlank { "群聊" }
+                            target.title.ifBlank { stringResource(Res.string.pc_group) }
                         } else {
-                            target.title.ifBlank { target.peerName }.ifBlank { "会话" }
+                            target.title.ifBlank { target.peerName }.ifBlank { stringResource(Res.string.pc_chat) }
                         }
                         Row(
                             modifier = Modifier
@@ -220,7 +234,7 @@ fun PickConversationDialog(
                                             onDismiss()
                                         } else {
                                             // 失败留在这扇窗里：换一个会话再点是下一步，不是重来一次。
-                                            hint = "没发出去，检查代理后再试"
+                                            hint = stringResource(Res.string.pc_send_failed)
                                         }
                                     }
                                 }

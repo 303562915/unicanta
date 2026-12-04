@@ -45,6 +45,16 @@ import io.github.samolego.canta.ui.component.AvatarViewerDialog
 import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlText
+import io.github.samolego.canta.generated.resources.up_comments
+import io.github.samolego.canta.generated.resources.up_meta
+import io.github.samolego.canta.generated.resources.up_model_unknown
+import io.github.samolego.canta.generated.resources.up_none
+import io.github.samolego.canta.generated.resources.up_plans
+import io.github.samolego.canta.generated.resources.up_title
+import io.github.samolego.canta.generated.resources.up_unverified
+import io.github.samolego.canta.generated.resources.up_verified
+import io.github.samolego.canta.generated.resources.up_votes
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 这一页的一屏快照：只有那份方案名单。
@@ -113,7 +123,7 @@ fun UploaderProfileScreen(
         topBar = {
             ScreenTopBar(
                 onNavigateBack = onNavigateBack,
-                title = "上传者",
+                title = stringResource(Res.string.up_title),
             )
         },
     ) { padding ->
@@ -145,7 +155,7 @@ fun UploaderProfileScreen(
             if (loaded.isEmpty()) {
                 item(key = "empty") {
                     Text(
-                        text = "这个人还没有公开的方案，或者后端连不上。",
+                        text = stringResource(Res.string.up_none),
                         style = FlText.caption1,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 12.dp),
@@ -207,9 +217,9 @@ private fun UploaderHeader(
             // Three numbers, all of them counted from the plans below: nothing here is a rate or an
             // average, because a rate over four plans would say more about the sample than the person.
             Row(modifier = Modifier.fillMaxWidth()) {
-                HeaderStat(value = "${plans.size}", label = "方案", modifier = Modifier.weight(1f))
-                HeaderStat(value = "$votes", label = "赞", modifier = Modifier.weight(1f))
-                HeaderStat(value = "$comments", label = "评论", modifier = Modifier.weight(1f))
+                HeaderStat(value = "${plans.size}", label = stringResource(Res.string.up_plans), modifier = Modifier.weight(1f))
+                HeaderStat(value = "$votes", label = stringResource(Res.string.up_votes), modifier = Modifier.weight(1f))
+                HeaderStat(value = "$comments", label = stringResource(Res.string.up_comments), modifier = Modifier.weight(1f))
             }
         }
     }
@@ -252,8 +262,8 @@ private fun UploaderPlanRow(plan: CommunityPlan, onClick: () -> Unit) {
             )
             Text(
                 text = listOf(
-                    plan.deviceLabel.ifBlank { "机型未知" },
-                    if (plan.isTest) "未验证" else "已验过重启",
+                    plan.deviceLabel.ifBlank { stringResource(Res.string.up_model_unknown) },
+                    if (plan.isTest) stringResource(Res.string.up_unverified) else stringResource(Res.string.up_verified),
                 ).joinToString(" · "),
                 style = FlText.caption2,
                 color = scheme.onSurfaceVariant,
@@ -262,7 +272,7 @@ private fun UploaderPlanRow(plan: CommunityPlan, onClick: () -> Unit) {
                 modifier = Modifier.padding(top = 2.dp),
             )
             Text(
-                text = "${plan.packages.size} 个包 · ${plan.votes} 赞 · ${plan.comments} 评论",
+                text = stringResource(Res.string.up_meta, plan.packages.size, plan.votes, plan.comments),
                 style = FlText.caption2,
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp),

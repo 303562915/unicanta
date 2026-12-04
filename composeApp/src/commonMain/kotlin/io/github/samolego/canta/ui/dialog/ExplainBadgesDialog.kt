@@ -20,6 +20,9 @@ import io.github.samolego.canta.ui.component.AppBadge
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.eb_disable
+import io.github.samolego.canta.generated.resources.eb_extra
+import io.github.samolego.canta.generated.resources.eb_remove
 
 /** Explains what each bloat-list badge means. */
 @Composable
@@ -49,29 +52,27 @@ fun ExplainBadgesDialog(
             item(key = "capability") {
                 Column(modifier = Modifier.padding(top = 12.dp)) {
                     Text(
-                        text = "另有两枚说的是这台机器，不是这个包",
+                        text = stringResource(Res.string.eb_extra),
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
-                        text = "在右上角菜单里打开「可卸 / 可停标记」，已安装的每一行就多出两枚；" +
-                            "结论跟着当前走的权限（Shizuku / root / Dhizuku）变。",
+                        text = stringResource(Res.string.eb_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                     Text(
-                        text = "• 可卸 / 卸不了 / 卸? —— 这台 ROM 允不允许把应用卸掉",
+                        text = stringResource(Res.string.eb_remove),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(top = 6.dp),
                     )
                     Text(
-                        text = "• 可停 / 停不了 / 停? —— 允不允许停用（冻结）它",
+                        text = stringResource(Res.string.eb_disable),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                     Text(
-                        text = "绿色 = 能做；红色 = 这条 ROM 一定会拒，别白点一次；" +
-                            "橙色 = 厂商名单读不到，试一次才知道。",
+                        text = stringResource(Res.string.eb_colors),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp),

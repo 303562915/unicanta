@@ -103,6 +103,13 @@ import io.github.samolego.canta.ui.lock.launchGateOf
 import io.github.samolego.canta.ui.locale.AppLanguageOptions
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.st_detail
+import io.github.samolego.canta.generated.resources.st_gate
+import io.github.samolego.canta.generated.resources.st_gate_on
+import io.github.samolego.canta.generated.resources.st_images
+import io.github.samolego.canta.generated.resources.st_records
+import io.github.samolego.canta.generated.resources.st_show_disabled
+import io.github.samolego.canta.generated.resources.st_show_disabled_sub
 
 /**
  * 「设置」页：从「我的」页进来，摆的是那些不常改、但总要能改到的开关。
@@ -328,13 +335,13 @@ fun SettingsScreen(
             AppCardPair {
                 AppToggleTile(
                     glyph = FlGlyphs.iconTile,
-                    title = "机型图片",
+                    title = stringResource(Res.string.st_images),
                     checked = showDevicePhoto,
                     onCheckedChange = settingsViewModel::saveShowDevicePhoto,
                 )
                 AppToggleTile(
                     glyph = FlGlyphs.appsList,
-                    title = "点开详情",
+                    title = stringResource(Res.string.st_detail),
                     checked = !appTapOpensDialog,
                     onCheckedChange = { openPage ->
                         settingsViewModel.saveAppTapOpensDialog(!openPage)
@@ -348,8 +355,8 @@ fun SettingsScreen(
             // 不是每次进那一页都要改的东西。
             AppToggleCard(
                 glyph = FlGlyphs.block,
-                title = "显示系统停用的应用",
-                subtitle = "「已停用」页也列出厂家预设停用的应用",
+                title = stringResource(Res.string.st_show_disabled),
+                subtitle = stringResource(Res.string.st_show_disabled_sub),
                 checked = showDisabledApps,
                 onCheckedChange = settingsViewModel::saveShowDisabledApps,
             )
@@ -362,12 +369,12 @@ fun SettingsScreen(
             AppCardPair {
                 AppLinkTile(
                     glyph = FlGlyphs.lock,
-                    title = "长辈误操作锁",
+                    title = stringResource(Res.string.st_gate),
                     onClick = { gateDialogShown = true },
                 )
                 AppLinkTile(
                     glyph = FlGlyphs.importFile,
-                    title = "卸载记录",
+                    title = stringResource(Res.string.st_records),
                     onClick = onOpenDeletionList,
                 )
             }
@@ -375,7 +382,7 @@ fun SettingsScreen(
             if (activeGate != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "${activeGate.question.label} · 已开启",
+                    text = stringResource(Res.string.st_gate_on, activeGate.question.label),
                     style = FlText.caption2,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = AppCardInset + 2.dp),

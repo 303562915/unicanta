@@ -37,6 +37,14 @@ import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.ui.component.AppBadge
 import io.github.samolego.canta.ui.component.AppIconImage
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.generated.resources.dr_from
+import io.github.samolego.canta.generated.resources.dr_frozen
+import io.github.samolego.canta.generated.resources.dr_no_sync
+import io.github.samolego.canta.generated.resources.dr_synced
+import io.github.samolego.canta.generated.resources.dr_title
+import io.github.samolego.canta.generated.resources.dr_uninstalled
+import io.github.samolego.canta.generated.resources.dr_unlabelled
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 「卸载记录」详情：某人同步到云端的那份名单。样式照应用列表——每行图标 + 名称 + 包名，行尾只有
@@ -71,7 +79,7 @@ fun DeletionRecordScreen(
     }
 
     Scaffold(
-        topBar = { ScreenTopBar(title = "卸载记录", onNavigateBack = onNavigateBack) },
+        topBar = { ScreenTopBar(title = stringResource(Res.string.dr_title), onNavigateBack = onNavigateBack) },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when {
@@ -79,7 +87,11 @@ fun DeletionRecordScreen(
                     CircularProgressIndicator()
                 }
                 record == null -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("没有同步的卸载记录", fontSize = 13.sp, color = scheme.onSurfaceVariant)
+                    Text(
+                stringResource(Res.string.dr_no_sync),
+                fontSize = 13.sp,
+                color = scheme.onSurfaceVariant,
+            )
                 }
                 else -> {
                     val r = record!!
@@ -102,7 +114,7 @@ fun DeletionRecordScreen(
                                     color = scheme.onSurface,
                                 )
                                 Text(
-                                    text = "同步到云端 · ${r.updatedAt.take(10)}",
+                                    text = stringResource(Res.string.dr_synced, r.updatedAt.take(10)),
                                     fontSize = 11.sp,
                                     color = scheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 2.dp),
@@ -110,7 +122,7 @@ fun DeletionRecordScreen(
                                 // 哪台手机同步上来的：写出来才知道这份名单是哪台机器的。
                                 r.deviceLabel.takeIf { it.isNotBlank() }?.let { label ->
                                     Text(
-                                        text = "来自 $label",
+                                        text = stringResource(Res.string.dr_from, label),
                                         fontSize = 11.sp,
                                         color = scheme.onSurfaceVariant,
                                         modifier = Modifier.padding(top = 2.dp),
@@ -120,7 +132,7 @@ fun DeletionRecordScreen(
                                 // 免得让人以为"没徽标 = 安全"。
                                 if (unlabelled > 0) {
                                     Text(
-                                        text = "其中 $unlabelled 个包不在精简名单里，行尾没有级别徽标。",
+                                        text = stringResource(Res.string.dr_unlabelled, unlabelled),
                                         fontSize = 11.sp,
                                         lineHeight = 15.sp,
                                         color = scheme.onSurfaceVariant,
@@ -131,7 +143,7 @@ fun DeletionRecordScreen(
                         }
                         if (r.uninstall.isNotEmpty()) {
                             item {
-                                SectionHeader("已卸载（${r.uninstall.size}）")
+                                SectionHeader(stringResource(Res.string.dr_uninstalled, r.uninstall.size))
                             }
                             items(r.uninstall, key = { "u-$it" }) { pkg ->
                                 DeletionPackageRow(
@@ -144,7 +156,7 @@ fun DeletionRecordScreen(
                         }
                         if (r.frozen.isNotEmpty()) {
                             item {
-                                SectionHeader("已冻结（${r.frozen.size}）")
+                                SectionHeader(stringResource(Res.string.dr_frozen, r.frozen.size))
                             }
                             items(r.frozen, key = { "f-$it" }) { pkg ->
                                 DeletionPackageRow(

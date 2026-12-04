@@ -55,6 +55,13 @@ import io.github.samolego.canta.ui.fl.FlGlyphs
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import io.github.samolego.canta.generated.resources.pd_all_categories
+import io.github.samolego.canta.generated.resources.pd_all_topics
+import io.github.samolego.canta.generated.resources.pd_no_tags
+import io.github.samolego.canta.generated.resources.pd_tab_categories
+import io.github.samolego.canta.generated.resources.pd_tab_tags
+import io.github.samolego.canta.generated.resources.pd_tags
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 面板宽度：fluxdo `ControlledCategoryDrawerState._panelWidth` 的值。
@@ -245,11 +252,11 @@ internal fun PostCategoryDrawer(
                 contentPadding = PaddingValues(start = 12.dp, top = 4.dp, end = 12.dp, bottom = 24.dp),
             ) {
                 if (!showTags) {
-                    item { DrawerSectionLabel("全部分类") }
+                    item { DrawerSectionLabel(stringResource(Res.string.pd_all_categories)) }
                     item {
                         DrawerRow(
                             accent = scheme.primary,
-                            label = "全部话题",
+                            label = stringResource(Res.string.pd_all_topics),
                             selected = category.isBlank(),
                             onClick = {
                                 onPickCategory("")
@@ -285,17 +292,17 @@ internal fun PostCategoryDrawer(
                         }
                     }
                 } else if (tags.isEmpty()) {
-                    item { DrawerSectionLabel("标签") }
+                    item { DrawerSectionLabel(stringResource(Res.string.pd_tags)) }
                     item {
                         Text(
-                            text = "这批帖子上还没有标签",
+                            text = stringResource(Res.string.pd_no_tags),
                             modifier = Modifier.padding(start = 8.dp, top = 4.dp, end = 8.dp),
                             fontSize = 13.sp,
                             color = scheme.onSurfaceVariant,
                         )
                     }
                 } else {
-                    item { DrawerSectionLabel("标签") }
+                    item { DrawerSectionLabel(stringResource(Res.string.pd_tags)) }
                     items(tags) { entry ->
                         val heat = if (tags.first().count > 0) {
                             entry.count.toFloat() / tags.first().count
@@ -340,8 +347,8 @@ private fun DrawerTabSwitcher(showTags: Boolean, onChanged: (Boolean) -> Unit) {
             .background(scheme.surfaceContainerHighest.copy(alpha = 0.45f))
             .padding(3.dp),
     ) {
-        DrawerTab("分类", selected = !showTags) { onChanged(false) }
-        DrawerTab("标签", selected = showTags) { onChanged(true) }
+        DrawerTab(stringResource(Res.string.pd_tab_categories), selected = !showTags) { onChanged(false) }
+        DrawerTab(stringResource(Res.string.pd_tab_tags), selected = showTags) { onChanged(true) }
     }
 }
 

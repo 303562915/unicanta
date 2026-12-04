@@ -56,6 +56,15 @@ import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.FlTopBarHeight
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.generated.resources.cg_back
+import io.github.samolego.canta.generated.resources.cg_create
+import io.github.samolego.canta.generated.resources.cg_done
+import io.github.samolego.canta.generated.resources.cg_failed
+import io.github.samolego.canta.generated.resources.cg_name_hint
+import io.github.samolego.canta.generated.resources.cg_none
+import io.github.samolego.canta.generated.resources.cg_pick
+import io.github.samolego.canta.generated.resources.cg_title
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 群名最多打几个字。
@@ -105,6 +114,7 @@ fun CreateGroupScreen(
     onNavigateBack: () -> Unit,
     onMessage: (String) -> Unit = {},
 ) {
+    val txtCreateFailed = stringResource(Res.string.cg_failed)
     val scope = rememberCoroutineScope()
     // 群名是这一页的输入，不进缓存：下次进来该是空的，不该带上一次没建成的那串字。
     var title by remember { mutableStateOf("") }
@@ -157,7 +167,7 @@ fun CreateGroupScreen(
                 if (created != null && created > 0L) {
                     onCreated(created)
                 } else {
-                    onMessage("建群失败，检查代理后再试")
+                    onMessage(txtCreateFailed)
                 }
                 creating = false
             }
@@ -176,7 +186,7 @@ fun CreateGroupScreen(
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             GroupTitleField(title = title, onTitleChange = { title = it })
             Text(
-                text = "选择联系人 · 已选 ${selected.size}",
+                text = stringResource(Res.string.cg_pick, selected.size),
                 style = FlText.footnote,
                 color = colors.onSurfaceVariant,
                 maxLines = 1,
@@ -192,7 +202,7 @@ fun CreateGroupScreen(
                 )
 
                 candidates.isEmpty() -> Text(
-                    text = "还没有可以拉进群的人，先去别人的主页关注一下。",
+                    text = stringResource(Res.string.cg_none),
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
                     color = colors.onSurfaceVariant,
@@ -243,14 +253,14 @@ private fun CreateGroupTopBar(
         ) {
             FlBarButton(
                 glyph = FlGlyphs.chevronBack,
-                contentDescription = "返回",
+                contentDescription = stringResource(Res.string.cg_back),
                 onClick = onNavigateBack,
                 iconSize = 20.dp,
                 filled = false,
             )
             Spacer(Modifier.width(2.dp))
             Text(
-                text = "发起群聊",
+                text = stringResource(Res.string.cg_title),
                 style = FlText.headline,
                 color = colors.onSurface,
                 maxLines = 1,
@@ -258,7 +268,7 @@ private fun CreateGroupTopBar(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "完成",
+                text = stringResource(Res.string.cg_done),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 // 一个人都没勾的时候它是灰的，也点不动：没有「完成」可做。
@@ -266,7 +276,7 @@ private fun CreateGroupTopBar(
                 maxLines = 1,
                 modifier = Modifier
                     .clip(RoundedCornerShape(percent = 50))
-                    .clickable(enabled = canSubmit, onClickLabel = "建群", onClick = onDone)
+                    .clickable(enabled = canSubmit, onClickLabel = stringResource(Res.string.cg_create), onClick = onDone)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }
@@ -295,7 +305,11 @@ private fun GroupTitleField(title: String, onTitleChange: (String) -> Unit) {
         maxLines = 1,
         decorationBox = { inner ->
             if (title.isEmpty()) {
-                Text(text = "群聊名称（可不填）", fontSize = 14.sp, color = colors.outline)
+                Text(
+                    text = stringResource(Res.string.cg_name_hint),
+                    fontSize = 14.sp,
+                    color = colors.outline,
+                )
             }
             inner()
         },
