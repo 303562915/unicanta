@@ -27384,8 +27384,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 582,
-    "updated_at": "2026-12-04T10:52:17.632814+00:00",
+    "uninstalls": 583,
+    "updated_at": "2026-12-04T10:55:48.324068+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27580,8 +27580,8 @@
    {
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": false,
-    "uninstalls": 299,
-    "updated_at": "2026-12-04T10:11:55.738774+00:00",
+    "uninstalls": 300,
+    "updated_at": "2026-12-04T10:55:48.324068+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28637,8 +28637,8 @@
    {
     "pkg": "com.miui.thirdappassistant",
     "small_batch": false,
-    "uninstalls": 396,
-    "updated_at": "2026-12-04T10:11:55.738774+00:00",
+    "uninstalls": 397,
+    "updated_at": "2026-12-04T10:55:48.324068+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28868,8 +28868,8 @@
    {
     "pkg": "com.qti.qualcomm.deviceinfo",
     "small_batch": false,
-    "uninstalls": 240,
-    "updated_at": "2026-12-04T10:11:55.738774+00:00",
+    "uninstalls": 241,
+    "updated_at": "2026-12-04T10:55:48.324068+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29645,8 +29645,8 @@
    {
     "pkg": "com.xiaomi.xmsfkeeper",
     "small_batch": false,
-    "uninstalls": 340,
-    "updated_at": "2026-12-04T10:11:55.738774+00:00",
+    "uninstalls": 341,
+    "updated_at": "2026-12-04T10:55:48.324068+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36193,8 +36193,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 435,
-    "updated_at": "2026-12-04T10:52:17.632814+00:00",
+    "uninstalls": 436,
+    "updated_at": "2026-12-04T10:55:48.324068+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36333,8 +36333,8 @@
    {
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": false,
-    "uninstalls": 224,
-    "updated_at": "2026-12-04T10:11:55.738774+00:00",
+    "uninstalls": 225,
+    "updated_at": "2026-12-04T10:55:48.324068+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37005,8 +37005,8 @@
    {
     "pkg": "com.miui.thirdappassistant",
     "small_batch": false,
-    "uninstalls": 295,
-    "updated_at": "2026-12-04T10:11:55.738774+00:00",
+    "uninstalls": 296,
+    "updated_at": "2026-12-04T10:55:48.324068+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37166,8 +37166,8 @@
    {
     "pkg": "com.qti.qualcomm.deviceinfo",
     "small_batch": false,
-    "uninstalls": 188,
-    "updated_at": "2026-12-04T10:11:55.738774+00:00",
+    "uninstalls": 189,
+    "updated_at": "2026-12-04T10:55:48.324068+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37803,8 +37803,8 @@
    {
     "pkg": "com.xiaomi.xmsfkeeper",
     "small_batch": false,
-    "uninstalls": 252,
-    "updated_at": "2026-12-04T10:11:55.738774+00:00",
+    "uninstalls": 253,
+    "updated_at": "2026-12-04T10:55:48.324068+00:00",
     "verdict": "BREAKS"
    },
    {
