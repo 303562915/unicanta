@@ -2112,6 +2112,18 @@
   "target": "vendor.qti.data.txpwradmin"
  },
  {
+  "author": "Palpitateyu",
+  "author_id": "13556",
+  "body": "魔戒130GB 我硬是用了好多年[尴尬流汗]",
+  "created_at": "2026-12-04T14:41:55.045125+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1188,
+  "kind": "airport",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.0",
+  "target": "4"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "卸载这么多，没异常吗[戳手手][擦汗]",
