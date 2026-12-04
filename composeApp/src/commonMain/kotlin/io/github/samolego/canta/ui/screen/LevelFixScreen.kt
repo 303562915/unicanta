@@ -68,6 +68,57 @@ import io.github.samolego.canta.ui.fl.FlTopBarCompactHeight
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.generated.resources.lf_anon
+import io.github.samolego.canta.generated.resources.lf_crime
+import io.github.samolego.canta.generated.resources.lf_dim_impact
+import io.github.samolego.canta.generated.resources.lf_dim_level
+import io.github.samolego.canta.generated.resources.lf_dim_system
+import io.github.samolego.canta.generated.resources.lf_entry_label
+import io.github.samolego.canta.generated.resources.lf_history
+import io.github.samolego.canta.generated.resources.lf_history_empty
+import io.github.samolego.canta.generated.resources.lf_listed_as
+import io.github.samolego.canta.generated.resources.lf_load_failed
+import io.github.samolego.canta.generated.resources.lf_my_pick
+import io.github.samolego.canta.generated.resources.lf_no
+import io.github.samolego.canta.generated.resources.lf_no_identity
+import io.github.samolego.canta.generated.resources.lf_no_one
+import io.github.samolego.canta.generated.resources.lf_not_in_list
+import io.github.samolego.canta.generated.resources.lf_not_recorded
+import io.github.samolego.canta.generated.resources.lf_opt_advanced
+import io.github.samolego.canta.generated.resources.lf_opt_bootloop
+import io.github.samolego.canta.generated.resources.lf_opt_breaks
+import io.github.samolego.canta.generated.resources.lf_opt_expert
+import io.github.samolego.canta.generated.resources.lf_opt_no
+import io.github.samolego.canta.generated.resources.lf_opt_recommended
+import io.github.samolego.canta.generated.resources.lf_opt_unknown
+import io.github.samolego.canta.generated.resources.lf_opt_unsafe
+import io.github.samolego.canta.generated.resources.lf_opt_yes
+import io.github.samolego.canta.generated.resources.lf_optional
+import io.github.samolego.canta.generated.resources.lf_pick_level_first
+import io.github.samolego.canta.generated.resources.lf_reason_empty
+import io.github.samolego.canta.generated.resources.lf_reason_failed
+import io.github.samolego.canta.generated.resources.lf_reason_label
+import io.github.samolego.canta.generated.resources.lf_reason_submitted
+import io.github.samolego.canta.generated.resources.lf_recording
+import io.github.samolego.canta.generated.resources.lf_refresh
+import io.github.samolego.canta.generated.resources.lf_refresh_failed
+import io.github.samolego.canta.generated.resources.lf_rule
+import io.github.samolego.canta.generated.resources.lf_stamp
+import io.github.samolego.canta.generated.resources.lf_stamp_already
+import io.github.samolego.canta.generated.resources.lf_stamp_rule
+import io.github.samolego.canta.generated.resources.lf_stamp_saved
+import io.github.samolego.canta.generated.resources.lf_stamped
+import io.github.samolego.canta.generated.resources.lf_submit_reason
+import io.github.samolego.canta.generated.resources.lf_title
+import io.github.samolego.canta.generated.resources.lf_unknown
+import io.github.samolego.canta.generated.resources.lf_unknown_no_reason
+import io.github.samolego.canta.generated.resources.lf_unknown_saved
+import io.github.samolego.canta.generated.resources.lf_vote
+import io.github.samolego.canta.generated.resources.lf_vote_passed
+import io.github.samolego.canta.generated.resources.lf_vote_saved
+import io.github.samolego.canta.generated.resources.lf_votes_n
+import io.github.samolego.canta.generated.resources.lf_votes_suffix
+import io.github.samolego.canta.generated.resources.lf_yes
 
 
 /**
@@ -108,6 +159,20 @@ fun LevelFixScreen(
     onNavigateBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    // 下面这些提示在回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
+    val txtLoadFailed = stringResource(Res.string.lf_load_failed)
+    val txtNoIdentity = stringResource(Res.string.lf_no_identity)
+    val txtUnknownSaved = stringResource(Res.string.lf_unknown_saved)
+    val txtVoteSaved = stringResource(Res.string.lf_vote_saved)
+    val txtNotRecorded = stringResource(Res.string.lf_not_recorded)
+    val txtStampAlready = stringResource(Res.string.lf_stamp_already)
+    val txtStampSaved = stringResource(Res.string.lf_stamp_saved)
+    val txtPickLevel = stringResource(Res.string.lf_pick_level_first)
+    val txtUnknownNoReason = stringResource(Res.string.lf_unknown_no_reason)
+    val txtReasonEmpty = stringResource(Res.string.lf_reason_empty)
+    val txtReasonSubmitted = stringResource(Res.string.lf_reason_submitted)
+    val txtReasonFailed = stringResource(Res.string.lf_reason_failed)
+
     val scheme = MaterialTheme.colorScheme
     var ballots by remember(packageName) { mutableStateOf<LevelBallots?>(null) }
     // 印章那一路：与三组投票分开一趟（后端也是两张表），失败不影响上面三组正常画。
@@ -118,13 +183,15 @@ fun LevelFixScreen(
     var note by remember { mutableStateOf("") }
     var votingBallot by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
+    // 提示是「出错」还是「成功」：文案已经走资源，不能再靠前缀判断。
+    var noticeError by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(packageName, authorId, reloads) {
         // 两个请求一起发：一个给三组的票数与"我投了什么"，一个给「修正历史」里的人和依据。
         val freshBallots = repository.ballots(packageName, authorId)
         if (freshBallots == null) {
-            loadError = "没拉到最新的一版（网络或后端没通）"
+            loadError = txtLoadFailed
         } else {
             ballots = freshBallots
             loadError = null
@@ -147,7 +214,7 @@ fun LevelFixScreen(
             return
         }
         if (authorId.isEmpty()) {
-            notice = "本机还没有身份，先设置名字和头像"
+            notice = txtNoIdentity
             return
         }
         votingBallot = true
@@ -175,16 +242,19 @@ fun LevelFixScreen(
                     if (dimension == LevelBallotDimensions.LEVEL) {
                         // 「不知道」不是一档，别再说"记下你选的一档"——那句话只对真实档位成立。
                         notice = if (choice == LevelBallotChoices.UNKNOWN) {
-                            "已记下：你不确定这一档（不计入百分比，随时可以改）"
+                            txtUnknownSaved
                         } else {
-                            "已记下你选的一档；票够了会由工作流合并进名单"
+                            txtVoteSaved
                         }
                     }
                     // 三组都要刷新历史：这一票刚进去，历史里该多一行（或那一行改了选项）。
                     reloads++
                 }
                 // 原因原样显示：网络没通 / 后端拒绝的原话 / 选项不合法，必须是不同的字。
-                is LevelFixResult.Failed -> notice = "没记上：${result.reason}"
+                is LevelFixResult.Failed -> {
+                        notice = txtNotRecorded.replace("%1$s", result.reason)
+                        noticeError = true
+                    }
             }
             votingBallot = false
         }
@@ -202,7 +272,7 @@ fun LevelFixScreen(
             return
         }
         if (authorId.isEmpty()) {
-            notice = "本机还没有身份，先设置名字和头像"
+            notice = txtNoIdentity
             return
         }
         votingBallot = true
@@ -212,12 +282,15 @@ fun LevelFixScreen(
                 is LevelFixResult.Ok -> {
                     stamps = result.value
                     notice = if (result.value.applied == title) {
-                        "已盖：$title（这枚已经是这个包的章了）"
+                        txtStampAlready.replace("%1$s", title)
                     } else {
-                        "已记下：$title（票到 ${result.value.needed} 票、占多数就盖上去）"
+                        txtStampSaved.replace("%1$s", title).replace("%2$d", result.value.needed.toString())
                     }
                 }
-                is LevelFixResult.Failed -> notice = "没记上：${result.reason}"
+                is LevelFixResult.Failed -> {
+                        notice = txtNotRecorded.replace("%1$s", result.reason)
+                        noticeError = true
+                    }
             }
             votingBallot = false
         }
@@ -233,15 +306,18 @@ fun LevelFixScreen(
         if (votingBallot) return
         val level = ballots?.mineOf(LevelBallotDimensions.LEVEL)
         if (level == null) {
-            notice = "先在上面选一个级别，依据跟着那一票一起存"
+            notice = txtPickLevel
+                noticeError = true
             return
         }
         if (level == LevelBallotChoices.UNKNOWN) {
-            notice = "选了「不知道」就没有级别可挂依据；先从上面选一档"
+            notice = txtUnknownNoReason
+                noticeError = true
             return
         }
         if (note.isBlank()) {
-            notice = "依据还是空的"
+            notice = txtReasonEmpty
+                noticeError = true
             return
         }
         if (!setupGate.ready) {
@@ -261,11 +337,15 @@ fun LevelFixScreen(
             )) {
                 is LevelFixResult.Ok -> {
                     ballots = result.value
-                    notice = "依据已提交"
+                    notice = txtReasonSubmitted
+                noticeError = false
                     // 历史里那条记录现在带着依据，重新拉一趟让它显示出来。
                     reloads++
                 }
-                is LevelFixResult.Failed -> notice = "没提交上：${result.reason}"
+                is LevelFixResult.Failed -> {
+                        notice = txtReasonFailed.replace("%1$s", result.reason)
+                        noticeError = true
+                    }
             }
             votingBallot = false
         }
@@ -275,14 +355,14 @@ fun LevelFixScreen(
         topBar = {
             ScreenTopBar(
                 onNavigateBack = onNavigateBack,
-                title = "级别修正",
+                title = stringResource(Res.string.lf_title),
                 // 这一页第一张卡就是"这包现在什么级别"，顶栏用紧凑高度，卡片紧贴其下：
                 // 原来 72dp 顶栏 + 6dp 留白，看起来像内容飘在半空。
                 height = FlTopBarCompactHeight,
                 actions = {
                     FlBarButton(
                         glyph = FlGlyphs.refresh,
-                        contentDescription = "刷新",
+                        contentDescription = stringResource(Res.string.lf_refresh),
                         onClick = { reloads++ },
                         iconSize = 20.dp,
                         filled = false,
@@ -309,7 +389,7 @@ fun LevelFixScreen(
                     )
                     Spacer(Modifier.height(1.dp))
                     Text(
-                        text = "名单现在标的是",
+                        text = stringResource(Res.string.lf_listed_as),
                         style = FlText.caption2,
                         color = scheme.onSurfaceVariant,
                     )
@@ -345,7 +425,7 @@ fun LevelFixScreen(
                         )
                     } else {
                         Text(
-                            text = "这个包不在这份名单里（不是系统包，或者名单还没收录它），没有可改的级别。",
+                            text = stringResource(Res.string.lf_not_in_list),
                             style = FlText.footnote,
                             color = scheme.onSurfaceVariant,
                         )
@@ -357,13 +437,17 @@ fun LevelFixScreen(
                 item {
                     Card {
                         Text(
-                            text = if (ballots?.applied == true) "投票 · 已通过，等待下发" else "投票",
+                            text = if (ballots?.applied == true) {
+                stringResource(Res.string.lf_vote_passed)
+            } else {
+                stringResource(Res.string.lf_vote)
+            },
                             style = FlText.caption1.copy(fontWeight = FlText.emphasized),
                             color = scheme.onSurface,
                         )
                         Spacer(Modifier.height(8.dp))
                         BallotGroup(
-                            title = "级别",
+                            title = stringResource(Res.string.lf_dim_level),
                             dimension = LevelBallotDimensions.LEVEL,
                             options = LEVEL_OPTIONS,
                             ballots = ballots,
@@ -372,7 +456,7 @@ fun LevelFixScreen(
                         )
                         Spacer(Modifier.height(12.dp))
                         BallotGroup(
-                            title = "后果",
+                            title = stringResource(Res.string.lf_dim_impact),
                             dimension = LevelBallotDimensions.IMPACT,
                             options = IMPACT_OPTIONS,
                             ballots = ballots,
@@ -381,7 +465,7 @@ fun LevelFixScreen(
                         )
                         Spacer(Modifier.height(12.dp))
                         BallotGroup(
-                            title = "系统应用",
+                            title = stringResource(Res.string.lf_dim_system),
                             dimension = LevelBallotDimensions.SYSTEM,
                             options = SYSTEM_OPTIONS,
                             ballots = ballots,
@@ -409,7 +493,7 @@ fun LevelFixScreen(
                             Spacer(Modifier.height(9.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = "我选的这一档",
+                                    text = stringResource(Res.string.lf_my_pick),
                                     style = FlText.caption2.copy(fontWeight = FlText.emphasized),
                                     color = scheme.onSurfaceVariant,
                                 )
@@ -434,11 +518,11 @@ fun LevelFixScreen(
                             maxLines = 4,
                             // 这个框是**选填**：不填也能投，填了就跟着级别那一票存下来。
                             label = {
-                                Text(text = "依据（选填）", style = FlText.caption2)
+                                Text(text = stringResource(Res.string.lf_reason_label), style = FlText.caption2)
                             },
                             placeholder = {
                                 Text(
-                                    text = "可以不填",
+                                    text = stringResource(Res.string.lf_optional),
                                     style = FlText.caption1,
                                     color = scheme.outline,
                                 )
@@ -448,12 +532,12 @@ fun LevelFixScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = notice ?: if (votingBallot) {
-                                    "正在记录…"
+                                    stringResource(Res.string.lf_recording)
                                 } else {
-                                    "级别票到 $needed 票、占比到 ${(shareNeeded * 100).toInt()}% 才通过（不知道不算票）"
+                                    stringResource(Res.string.lf_rule, needed, (shareNeeded * 100).toInt())
                                 },
                                 style = FlText.caption2,
-                                color = if (notice != null && notice!!.startsWith("没")) {
+                                color = if (notice != null && noticeError) {
                                     scheme.error
                                 } else {
                                     scheme.onSurfaceVariant
@@ -478,7 +562,7 @@ fun LevelFixScreen(
                                     .padding(horizontal = 14.dp, vertical = 7.dp),
                             ) {
                                 Text(
-                                    text = "提交依据",
+                                    text = stringResource(Res.string.lf_submit_reason),
                                     style = FlText.caption2.copy(fontWeight = FlText.emphasized),
                                     color = if (canSubmit) scheme.onPrimary else scheme.onSurfaceVariant,
                                 )
@@ -496,7 +580,7 @@ fun LevelFixScreen(
                     modifier = Modifier.padding(start = 2.dp, top = 4.dp),
                 ) {
                     Text(
-                        text = "修正历史",
+                        text = stringResource(Res.string.lf_history),
                         style = FlText.caption1.copy(fontWeight = FlText.emphasized),
                         color = scheme.onSurfaceVariant,
                     )
@@ -524,7 +608,7 @@ fun LevelFixScreen(
 
                 history.isEmpty() -> item {
                     Text(
-                        text = loadError ?: "还没有人投过。投完就会出现在这里（待通过的也在）。",
+                        text = loadError ?: stringResource(Res.string.lf_history_empty),
                         style = FlText.footnote,
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -535,7 +619,7 @@ fun LevelFixScreen(
                     loadError?.let { reason ->
                         item {
                             Text(
-                                text = "这次没刷新成功：$reason",
+                                text = stringResource(Res.string.lf_refresh_failed, reason),
                                 style = FlText.caption2,
                                 color = scheme.error,
                                 modifier = Modifier.padding(start = 4.dp, top = 2.dp),
@@ -581,25 +665,25 @@ private data class BallotOption(
  * 它没有徽标、不算进百分比，后端结算时也排除（见 [LevelBallotChoices.UNKNOWN]）。
  */
 private val LEVEL_OPTIONS: List<BallotOption> = listOf(
-    BallotOption("Recommended", "推荐卸载", BallotBadge.Level(AppBadgeInfo.RECOMMENDED)),
-    BallotOption("Advanced", "进阶", BallotBadge.Level(AppBadgeInfo.ADVANCED)),
-    BallotOption("Expert", "专家", BallotBadge.Level(AppBadgeInfo.EXPERT)),
-    BallotOption("Unsafe", "不安全", BallotBadge.Level(AppBadgeInfo.UNSAFE)),
-    BallotOption(LevelBallotChoices.UNKNOWN, "不知道", BallotBadge.None),
+    BallotOption("Recommended", stringResource(Res.string.lf_opt_recommended), BallotBadge.Level(AppBadgeInfo.RECOMMENDED)),
+    BallotOption("Advanced", stringResource(Res.string.lf_opt_advanced), BallotBadge.Level(AppBadgeInfo.ADVANCED)),
+    BallotOption("Expert", stringResource(Res.string.lf_opt_expert), BallotBadge.Level(AppBadgeInfo.EXPERT)),
+    BallotOption("Unsafe", stringResource(Res.string.lf_opt_unsafe), BallotBadge.Level(AppBadgeInfo.UNSAFE)),
+    BallotOption(LevelBallotChoices.UNKNOWN, stringResource(Res.string.lf_opt_unknown), BallotBadge.None),
 )
 
 /** 后果：删了会不会破坏功能 / 会不会卡在开机；没见过就说「不知道」。 */
 private val IMPACT_OPTIONS: List<BallotOption> = listOf(
-    BallotOption("breaks", "会破坏功能", BallotBadge.Impact(BadgeImpact.BREAKS_FEATURES)),
-    BallotOption("bootloop", "可能卡在开机", BallotBadge.Impact(BadgeImpact.BOOTLOOP)),
-    BallotOption(LevelBallotChoices.UNKNOWN, "不知道", BallotBadge.None),
+    BallotOption("breaks", stringResource(Res.string.lf_opt_breaks), BallotBadge.Impact(BadgeImpact.BREAKS_FEATURES)),
+    BallotOption("bootloop", stringResource(Res.string.lf_opt_bootloop), BallotBadge.Impact(BadgeImpact.BOOTLOOP)),
+    BallotOption(LevelBallotChoices.UNKNOWN, stringResource(Res.string.lf_opt_unknown), BallotBadge.None),
 )
 
 /** 系统应用：是不是随机器预装的那一类；不确定就说「不知道」。 */
 private val SYSTEM_OPTIONS: List<BallotOption> = listOf(
-    BallotOption("yes", "是", BallotBadge.SystemApp),
-    BallotOption("no", "否", BallotBadge.None),
-    BallotOption(LevelBallotChoices.UNKNOWN, "不知道", BallotBadge.None),
+    BallotOption("yes", stringResource(Res.string.lf_opt_yes), BallotBadge.SystemApp),
+    BallotOption("no", stringResource(Res.string.lf_opt_no), BallotBadge.None),
+    BallotOption(LevelBallotChoices.UNKNOWN, stringResource(Res.string.lf_opt_unknown), BallotBadge.None),
 )
 
 /**
@@ -620,14 +704,18 @@ private fun StampGroup(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "印章",
+                text = stringResource(Res.string.lf_stamp),
                 style = FlText.caption2.copy(fontWeight = FlText.emphasized),
                 color = scheme.onSurfaceVariant,
             )
             Spacer(Modifier.weight(1f))
             // 已经盖上去的是哪一枚，就写在标题这一行；没盖就问它犯了什么罪。
             Text(
-                text = if (applied.isNotEmpty()) "已盖：$applied" else "它犯了什么罪",
+                text = if (applied.isNotEmpty()) {
+                        stringResource(Res.string.lf_stamped, applied)
+                    } else {
+                        stringResource(Res.string.lf_crime)
+                    },
                 style = FlText.caption2.copy(fontWeight = FlText.emphasized),
                 color = if (applied.isNotEmpty()) StampInk.colorOf(applied) else scheme.outline,
             )
@@ -659,7 +747,7 @@ private fun StampGroup(
                         StampChip(text = title, selected = picked)
                         Spacer(Modifier.width(7.dp))
                         Text(
-                            text = if (votes > 0) "$votes 票" else "没人盖",
+                            text = if (votes > 0) stringResource(Res.string.lf_votes_n, votes) else stringResource(Res.string.lf_no_one),
                             style = FlText.caption2.copy(
                                 fontWeight = if (picked) FlText.emphasized else null,
                             ),
@@ -673,9 +761,11 @@ private fun StampGroup(
             }
         }
         Text(
-            text = "票到 ${stamps?.needed ?: Stamps.NEEDED} 票、占 " +
-                "${((stamps?.shareNeeded ?: Stamps.SHARE_NEEDED) * 100).toInt()}% 就盖到详情页上；" +
-                "换一枚就是改票",
+            text = stringResource(
+                Res.string.lf_stamp_rule,
+                stamps?.needed ?: Stamps.NEEDED,
+                ((stamps?.shareNeeded ?: Stamps.SHARE_NEEDED) * 100).toInt(),
+            )
             style = FlText.caption2,
             color = scheme.outline,
         )
@@ -756,7 +846,7 @@ private fun BallotGroup(
                         // 所以显示它自己的票数（0 票就不显示，别写一个误导人的 "0%"）。
                         Text(
                             text = if (isUnknown) {
-                                if (unknownVotes > 0) "${unknownVotes}票" else ""
+                                if (unknownVotes > 0) stringResource(Res.string.lf_votes_suffix, unknownVotes) else ""
                             } else {
                                 "$percent%"
                             },
@@ -792,10 +882,10 @@ private fun BallotHistoryRow(entry: LevelBallotEntry) {
         else -> null
     }
     val label = when {
-        undecided -> "不知道"
+        undecided -> stringResource(Res.string.lf_unknown)
         entry.dimension == LevelBallotDimensions.LEVEL -> badge?.let { stringResource(it.nameRes) } ?: entry.choice
         entry.dimension == LevelBallotDimensions.IMPACT -> impact?.label ?: entry.choice
-        entry.dimension == LevelBallotDimensions.SYSTEM -> if (entry.choice == "yes") "是" else "否"
+        entry.dimension == LevelBallotDimensions.SYSTEM -> if (entry.choice == "yes") stringResource(Res.string.lf_yes) else stringResource(Res.string.lf_no)
         else -> entry.choice
     }
     Card {
@@ -815,7 +905,11 @@ private fun BallotHistoryRow(entry: LevelBallotEntry) {
                 }
             }
             Text(
-                text = "$label · ${entry.name.ifBlank { "匿名" }}",
+                text = stringResource(
+                Res.string.lf_entry_label,
+                label,
+                entry.name.ifBlank { stringResource(Res.string.lf_anon) },
+            ),
                 style = FlText.caption1.copy(fontWeight = FlText.emphasized),
                 color = scheme.onSurface,
                 maxLines = 1,
