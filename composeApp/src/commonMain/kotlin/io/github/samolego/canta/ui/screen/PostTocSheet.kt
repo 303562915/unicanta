@@ -60,6 +60,7 @@ import io.github.samolego.canta.generated.resources.pt2_no_replies
 import io.github.samolego.canta.generated.resources.pt2_op_floor
 import io.github.samolego.canta.generated.resources.pt2_placeholder
 import io.github.samolego.canta.generated.resources.pt2_toc
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 帖子详情页的**目录面板**：一列楼层索引，点一行就跳到那一楼。

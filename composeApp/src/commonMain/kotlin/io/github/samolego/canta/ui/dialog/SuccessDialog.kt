@@ -27,6 +27,7 @@ import io.github.samolego.canta.generated.resources.sd_warning
 import io.github.samolego.canta.ui.component.CantaDialog
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.StringResource
 
 @Composable
 fun SuccessDialog(

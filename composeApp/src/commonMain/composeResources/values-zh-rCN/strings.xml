@@ -2845,4 +2845,7 @@
     <string name="ep_all">全部表情</string>
     <string name="ep_delete_last">删掉最后一颗表情</string>
     <string name="ep_send">发送</string>
+    <string name="common_cancel">取消</string>
+    <string name="common_confirm">确定</string>
+    <string name="common_reset">重置</string>
 </resources>

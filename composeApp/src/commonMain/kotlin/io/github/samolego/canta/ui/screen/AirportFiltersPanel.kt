@@ -66,6 +66,7 @@ import io.github.samolego.canta.generated.resources.af_traffic_200
 import io.github.samolego.canta.generated.resources.af_traffic_500
 import io.github.samolego.canta.generated.resources.af_traffic_all
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 机场排行上的筛选条件。

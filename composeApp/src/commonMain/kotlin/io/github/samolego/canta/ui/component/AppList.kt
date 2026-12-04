@@ -74,6 +74,7 @@ import io.github.samolego.canta.ui.dialog.PackageReportDialog
 import io.github.samolego.canta.ui.fl.FlProgressBar
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
+import org.jetbrains.compose.resources.StringResource
 
 /** Space below the last row so the FAB never covers it. */
 private val FAB_CLEARANCE = 64.dp
