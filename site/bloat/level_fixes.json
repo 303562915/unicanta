@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 9,
-  "updated": "2026-12-03",
+  "version": 10,
+  "updated": "2026-12-04",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -91,6 +91,33 @@
       "notes": {
         "zh": "sdk：似乎是橘子6突然多出来的（iQOO Neo7 竞速版 · Funtouch OS 16.0 · Android 16；社区上报 by 蓝莓）",
         "en": "sdk：似乎是橘子6突然多出来的（iQOO Neo7 竞速版 · Funtouch OS 16.0 · Android 16；社区上报 by 蓝莓）"
+      }
+    },
+    "com.xiaomi.type": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "超级小爱输入法：小米内置输入法！小米官方的（REDMI K80 Pro · HyperOS 4.0.3 · Android 17；社区上报 by 蔡徐坤）",
+        "en": "超级小爱输入法：小米内置输入法！小米官方的（REDMI K80 Pro · HyperOS 4.0.3 · Android 17；社区上报 by 蔡徐坤）"
+      }
+    },
+    "vendor.qti.data.ntnsatapp": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "NtnSatApp：可以删吗？（REDMI K90 Pro Max · HyperOS 3.0.308 · Android 16；社区上报 by ꧁༺欧皇💗降临༻꧂）",
+        "en": "NtnSatApp：可以删吗？（REDMI K90 Pro Max · HyperOS 3.0.308 · Android 16；社区上报 by ꧁༺欧皇💗降临༻꧂）"
+      }
+    },
+    "com.android.photopicker": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "照片和视频：可以删吗？（REDMI K90 Pro Max · HyperOS 3.0.308 · Android 16；社区上报 by ꧁༺欧皇💗降临༻꧂）",
+        "en": "照片和视频：可以删吗？（REDMI K90 Pro Max · HyperOS 3.0.308 · Android 16；社区上报 by ꧁༺欧皇💗降临༻꧂）"
       }
     }
   }
