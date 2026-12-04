@@ -129,6 +129,7 @@ fun ProfileScreen(
     setupGate: IdentitySetup = IdentitySetup.UNSET,
     onNavigateBack: () -> Unit,
 ) {
+    val txtAvatarFailed = stringResource(Res.string.pf_avatar_failed)
     val scope = rememberCoroutineScope()
     val defaultName = stringResource(Res.string.profile_default_name)
 
@@ -191,7 +192,7 @@ fun ProfileScreen(
             if (owner.isBlank()) {
                 // 没有身份号就没有对象名：头像是 `unicanta/头像/<owner>.jpg`，这时候上传只会
                 // 落到一个空名字上，下次谁也找不回来。
-                hint = "身份号还没拿到，连上网络再试一次"
+                hint = stringResource(Res.string.pf_identity_pending)
             } else {
                 scope.launch {
                     uploading = true
@@ -206,7 +207,7 @@ fun ProfileScreen(
                             }
                             if (bitmap == null) {
                                 // 预览都压不出来：要么字节不是图，要么大到连 400KB 都收不住。
-                                hint = "这张图太大或者读不出来，换一张"
+                                hint = stringResource(Res.string.pf_image_bad)
                             } else {
                                 // 交给裁剪框；上传在它按「确定」之后才开始。
                                 cropTarget = AvatarCropSource(source = picked, preview = bitmap)
@@ -234,13 +235,13 @@ fun ProfileScreen(
             try {
                 val ready = withContext(Dispatchers.Default) { compressAvatar(source, crop) }
                 if (ready == null || ready.size > ImageBed.AVATAR_MAX_BYTES) {
-                    hint = "这张图压不下来，换一张"
+                    hint = stringResource(Res.string.pf_image_compress)
                 } else {
                     val repo = repository
                     val url = repo?.uploadAvatar(owner.trim(), ready)
                     if (url == null) {
                         hint = repo?.lastError?.takeIf { it.isNotBlank() }
-                            ?: "头像没上传成，检查代理后再试"
+                            ?: txtAvatarFailed
                     } else {
                         // 头像是覆盖式上传，直链不会变：把刚上传的字节解出来盖掉缓存里那一格，
                         // 否则页面会立刻画出缓存中的旧头像，看起来像没换成功。
@@ -277,7 +278,7 @@ fun ProfileScreen(
     }
 
     Scaffold(
-        topBar = { ScreenTopBar(onNavigateBack = onNavigateBack, title = "个人主页") },
+        topBar = { ScreenTopBar(onNavigateBack = onNavigateBack, title = stringResource(Res.string.pf_title)) },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -328,10 +329,10 @@ fun ProfileScreen(
 
             SettingsGroup {
                 SettingsItem(
-                    title = "名字",
+                    title = stringResource(Res.string.pf_name_label),
                     description = when {
-                        unnamed -> "点这里起个名字，别拿 $shownName 当名字"
-                        else -> "别人看到的署名，随时能改"
+                        unnamed -> stringResource(Res.string.pf_name_hint_new, shownName)
+                        else -> stringResource(Res.string.pf_name_hint)
                     },
                     onClick = { showRename = true },
                     trailing = {
@@ -350,8 +351,8 @@ fun ProfileScreen(
                     },
                 )
                 SettingsItem(
-                    title = "身份号",
-                    description = "后端给的号码，改不了；别人用它找到我",
+                    title = stringResource(Res.string.pf_id_label),
+                    description = stringResource(Res.string.pf_id_desc),
                     divider = false,
                     trailing = {
                         Text(
@@ -366,19 +367,19 @@ fun ProfileScreen(
             // 这两行只在拿到数字时出现：拿不到就整组不画，不摆两个"—"。
             if (planCount != null || commentCount != null) {
                 Spacer(Modifier.height(12.dp))
-                SettingsGroup(title = "我留下的") {
+                SettingsGroup(title = stringResource(Res.string.pf_group_left)) {
                     if (planCount != null) {
                         SettingsItem(
-                            title = "方案",
-                            description = "我上传过的方案",
+                            title = stringResource(Res.string.pf_plans),
+                            description = stringResource(Res.string.pf_plans_desc),
                             divider = commentCount != null,
                             trailing = { CountText(planCount) },
                         )
                     }
                     if (commentCount != null) {
                         SettingsItem(
-                            title = "评论",
-                            description = "我在别人的方案和应用下写过的",
+                            title = stringResource(Res.string.pf_comments),
+                            description = stringResource(Res.string.pf_comments_desc),
                             divider = false,
                             trailing = { CountText(commentCount) },
                         )
@@ -456,7 +457,7 @@ private fun AvatarWithBadge(
             ) {
                 Icon(
                     imageVector = Icons.Default.Edit,
-                    contentDescription = "换头像",
+                    contentDescription = stringResource(Res.string.pf_change_avatar),
                     tint = Color.White,
                     modifier = Modifier.size(14.dp),
                 )

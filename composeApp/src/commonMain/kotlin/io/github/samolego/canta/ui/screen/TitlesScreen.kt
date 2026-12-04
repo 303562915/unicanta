@@ -41,6 +41,8 @@ import io.github.samolego.canta.ui.component.TitleChip
 import io.github.samolego.canta.ui.component.titleColorOf
 import io.github.samolego.canta.ui.component.titleMutedColor
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.generated.resources.Res
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 称号页：全部称号、获得条件，以及这个身份的进度。
@@ -74,7 +76,7 @@ fun TitlesScreen(
     val manual = allItems.filter { it.key == "staff" }
 
     Scaffold(
-        topBar = { ScreenTopBar(title = "称号", onNavigateBack = onNavigateBack) },
+        topBar = { ScreenTopBar(title = stringResource(Res.string.ts_title), onNavigateBack = onNavigateBack) },
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -87,7 +89,7 @@ fun TitlesScreen(
                 AppLinkGroup {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                         Text(
-                            text = "称号挂在名字后面，点名字旁边那枚小标签就能看到它的来历。",
+                            text = stringResource(Res.string.ts_intro),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.height(6.dp))
@@ -101,8 +103,8 @@ fun TitlesScreen(
                         if (sheet != null) {
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = "已获得 ${sheet?.earned?.size ?: 0} / ${allItems.size} 枚" +
-                                    if (owner.isNotEmpty()) "" else "（还没有身份，先登录再算）",
+                                text = stringResource(Res.string.ts_earned_n, sheet?.earned?.size ?: 0, allItems.size) +
+                                    if (owner.isNotEmpty()) "" else stringResource(Res.string.ts_no_identity),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -114,7 +116,7 @@ fun TitlesScreen(
             if (loading && sheet == null) {
                 item(key = "loading") {
                     Text(
-                        text = "正在取称号…",
+                        text = stringResource(Res.string.ts_loading),
                         style = MaterialTheme.typography.bodySmall,
                         color = titleMutedColor(),
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
@@ -124,9 +126,9 @@ fun TitlesScreen(
                 item(key = "failed") {
                     Text(
                         text = if (store?.functionMissing == true) {
-                            "后端还没上称号接口，等下一版服务端。"
+                            stringResource(Res.string.ts_backend_none)
                         } else {
-                            "没拉到称号，检查网络或代理后再进一次。"
+                            stringResource(Res.string.ts_load_failed)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
@@ -136,13 +138,13 @@ fun TitlesScreen(
             }
 
             if (auto.isNotEmpty()) {
-                item(key = "auto-head") { SectionHead("行为称号") }
+                item(key = "auto-head") { SectionHead(stringResource(Res.string.ts_section_auto)) }
                 items(auto, key = { it.key }) { title ->
                     TitleRow(title, sheet, owner.isNotEmpty())
                 }
             }
             if (manual.isNotEmpty()) {
-                item(key = "manual-head") { SectionHead("手工授予") }
+                item(key = "manual-head") { SectionHead(stringResource(Res.string.ts_section_manual)) }
                 items(manual, key = { it.key }) { title ->
                     TitleRow(title, sheet, owner.isNotEmpty())
                 }
@@ -186,7 +188,11 @@ private fun TitleRow(title: TitleItem, sheet: TitleSheet?, hasIdentity: Boolean)
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = if (title.have) "已获得" else if (hasIdentity) "未获得" else "",
+                    text = when {
+                                    title.have -> stringResource(Res.string.ts_have)
+                                    hasIdentity -> stringResource(Res.string.ts_not_have)
+                                    else -> ""
+                                },
                     style = MaterialTheme.typography.labelMedium,
                     color = if (title.have) color else titleMutedColor(),
                     fontWeight = if (title.have) FontWeight.Medium else FontWeight.Normal,
@@ -206,7 +212,7 @@ private fun TitleRow(title: TitleItem, sheet: TitleSheet?, hasIdentity: Boolean)
                 )
                 Spacer(Modifier.height(4.dp))
                 val extra = if (title.key.startsWith("reviewer_") && sheet != null) {
-                    " · 已覆盖 ${sheet.targets} 个页面"
+                    stringResource(Res.string.ts_coverage, sheet.targets)
                 } else {
                     ""
                 }
