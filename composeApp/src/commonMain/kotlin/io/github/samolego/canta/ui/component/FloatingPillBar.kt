@@ -150,12 +150,15 @@ private val JellySpring = spring<Float>(dampingRatio = 0.4f, stiffness = 100f)
 /** A pill: the bar and its lens both round to half their shortest side. */
 private val Stadium: Shape = RoundedCornerShape(percent = 50)
 
-// 玻璃背后的那层模糊：标准档取 FlClash pill 的量级（hazeBlur 15.6dp、折射 60dp 的一半），
-// 超强档再厚一档。Android 的 RenderEffect 掉对比度快，铺不够高斯就看不出是玻璃。
-private val GlassBlurStandard = 15.6.dp
+// 玻璃背后的那层模糊：标准档取 FlClash pill 的量级（hazeBlur 15.6dp 起，Android 的
+// RenderEffect 掉对比度快，铺到 20dp 才看得出高斯），超强档再厚一档。
+private val GlassBlurStandard = 20.dp
 private val GlassLensStandard = 30.dp
-private val GlassBlurUltra = 30.dp
+private val GlassBlurUltra = 34.dp
 private val GlassLensUltra = 44.dp
+
+/** 有模糊层时，底色最多占这么多：再高就把底下的模糊盖死了。 */
+private const val GlassTintCeiling = 0.80f
 
 /** Where the destinations sit inside the bar, in pixels. */
 private data class DockLayout(val pitch: Float, val lens: Float, val inset: Float)
@@ -280,28 +283,35 @@ fun FloatingPillBar(
 
     // Liquid-glass treatment: the dock drops to a translucent film and picks up a
     // white sheen and a hairline rim, the frosted look FlClash gives its dock.
-    // 三档：关 = 实底；标准 = 本仓原来那套；超强 = 更透、光边更亮。
+    // 三档：关 = 实底；标准 = 半透明 + 模糊；超强 = 更透、模糊更厚、光边更亮。
     // 玻璃关掉就是实底，这时"不透明度"没有意义；开着时用自己调过的值，没调过就按档走。
+    //
+    // 有 backdrop（能真模糊）时底色必须压得低：0.55 这种alpha会把模糊层盖成一整块实色，
+    // 看着跟关掉玻璃没区别——这就是"液态玻璃不出来"最常见的样子。滑杆也一起封顶，
+    // 调到 100% 时仍然留 20% 给背后的内容。
+    val glassTint = when (glass) {
+        FlGlass.None -> 1f
+        FlGlass.Standard -> if (dark) 0.30f else 0.34f
+        FlGlass.Ultra -> if (dark) 0.18f else 0.22f
+    }
     val barGlassColor = barColor.copy(
-        alpha = if (glass == FlGlass.None) {
-            1f
-        } else {
-            barAlpha ?: when (glass) {
-                FlGlass.None -> 1f
-                FlGlass.Standard -> if (dark) 0.60f else 0.55f
-                FlGlass.Ultra -> if (dark) 0.42f else 0.38f
-            }
+        alpha = when {
+            glass == FlGlass.None -> 1f
+            barAlpha != null && backdrop == null -> barAlpha
+            barAlpha != null -> barAlpha.coerceAtMost(GlassTintCeiling)
+            else -> glassTint
         },
     )
     val barHighlight = when (glass) {
         FlGlass.None -> Color.Transparent
-        FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.06f else 0.40f)
-        FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.14f else 0.55f)
+        // 浅色主题下面这块以前是 0.40 白：压在半透明底上等于又把胶囊刷白了，模糊同样看不见。
+        FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.06f else 0.10f)
+        FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.10f else 0.16f)
     }
     val barEdgeColor = when (glass) {
         FlGlass.None -> Color.Transparent
-        FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.14f else 0.65f)
-        FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.26f else 0.85f)
+        FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.18f else 0.55f)
+        FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.28f else 0.75f)
     }
 
     val density = LocalDensity.current
