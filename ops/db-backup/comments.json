@@ -2244,6 +2244,18 @@
   "target": "com.xiaomi.aiasst.service"
  },
  {
+  "author": "hi",
+  "author_id": "18933",
+  "body": "删掉可能变卡，游戏不稳，耗电变高，不建议删",
+  "created_at": "2026-12-04T17:38:07.459872+00:00",
+  "device_model": "Redmi Note 12R",
+  "id": 1204,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 2.0.205",
+  "target": "com.xiaomi.mtb"
+ },
+ {
   "author": "#10599",
   "author_id": "10599",
   "body": "这个对骚扰电话还是有点用的吧",

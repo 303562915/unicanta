@@ -16740,8 +16740,8 @@
    {
     "pkg": "com.vivo.smartanswer",
     "small_batch": false,
-    "uninstalls": 27,
-    "updated_at": "2026-12-04T16:06:46.320979+00:00",
+    "uninstalls": 28,
+    "updated_at": "2026-12-04T17:37:31.742807+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -17034,8 +17034,8 @@
    {
     "pkg": "com.vivo.widget.gallery",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-03T21:03:57.404676+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-04T17:37:31.742807+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -19913,8 +19913,8 @@
    {
     "pkg": "com.vivo.smartanswer",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-03T04:44:49.173134+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-04T17:37:31.742807+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -20048,6 +20048,13 @@
     "small_batch": false,
     "uninstalls": 1,
     "updated_at": "2026-12-04T00:56:04.163989+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.vivo.widget.gallery",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-04T17:37:31.742807+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -28868,8 +28875,8 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": false,
-    "uninstalls": 291,
-    "updated_at": "2026-12-04T17:20:50.285623+00:00",
+    "uninstalls": 292,
+    "updated_at": "2026-12-04T17:36:31.970723+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29611,7 +29618,7 @@
     "pkg": "com.xiaomi.bluetooth",
     "small_batch": false,
     "uninstalls": 171,
-    "updated_at": "2026-12-04T17:20:50.285623+00:00",
+    "updated_at": "2026-12-04T17:36:31.970723+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29855,8 +29862,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 689,
-    "updated_at": "2026-12-04T17:29:33.96517+00:00",
+    "uninstalls": 690,
+    "updated_at": "2026-12-04T17:38:19.032222+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37257,8 +37264,8 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": false,
-    "uninstalls": 206,
-    "updated_at": "2026-12-04T17:20:50.285623+00:00",
+    "uninstalls": 207,
+    "updated_at": "2026-12-04T17:36:31.970723+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37825,7 +37832,7 @@
     "pkg": "com.xiaomi.bluetooth",
     "small_batch": false,
     "uninstalls": 118,
-    "updated_at": "2026-12-04T17:20:50.285623+00:00",
+    "updated_at": "2026-12-04T17:36:31.970723+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -38034,8 +38041,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 501,
-    "updated_at": "2026-12-04T17:29:33.96517+00:00",
+    "uninstalls": 502,
+    "updated_at": "2026-12-04T17:38:19.032222+00:00",
     "verdict": "BREAKS"
    },
    {
