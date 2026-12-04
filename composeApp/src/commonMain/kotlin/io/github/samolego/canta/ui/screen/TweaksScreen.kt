@@ -98,6 +98,7 @@ import io.github.samolego.canta.util.familyKeyOf
 import io.github.samolego.canta.util.familyLabel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.tw_download_hint
 
 /** Package names listed in the confirmation dialog; the rest is summarised with an ellipsis. */
 private const val MAX_SHOWN_PACKAGES = 8

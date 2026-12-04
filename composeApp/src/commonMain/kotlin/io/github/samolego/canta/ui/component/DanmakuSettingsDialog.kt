@@ -99,7 +99,7 @@ fun DanmakuSettingsDialog(
                                 ),
                         )
                         Text(
-                            text = label,
+                            text = stringResource(labelRes),
                             fontSize = 9.sp,
                             color = if (selected) scheme.primary else scheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 3.dp),

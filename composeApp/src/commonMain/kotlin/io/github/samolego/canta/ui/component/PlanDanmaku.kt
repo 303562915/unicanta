@@ -47,6 +47,7 @@ import io.github.samolego.canta.generated.resources.dm_speed_fast
 import io.github.samolego.canta.generated.resources.dm_speed_mid
 import io.github.samolego.canta.generated.resources.dm_speed_slow
 import org.jetbrains.compose.resources.StringResource
+import io.github.samolego.canta.generated.resources.dm_likes
 
 /** 「颜色跟随主题」的那个值；见 [DanmakuStyle.colorArgb]。 */
 const val DANMAKU_COLOR_FOLLOW_THEME = 0

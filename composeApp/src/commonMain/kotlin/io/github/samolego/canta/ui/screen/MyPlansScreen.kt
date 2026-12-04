@@ -92,6 +92,7 @@ import io.github.samolego.canta.generated.resources.mp_summary
 import io.github.samolego.canta.generated.resources.mp_test_badge
 import io.github.samolego.canta.generated.resources.mp_title
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.mp_updated
 
 /**
  * 这一页的一屏快照：我上传过的方案。

@@ -23,6 +23,8 @@ import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.eb_disable
 import io.github.samolego.canta.generated.resources.eb_extra
 import io.github.samolego.canta.generated.resources.eb_remove
+import io.github.samolego.canta.generated.resources.eb_body
+import io.github.samolego.canta.generated.resources.eb_colors
 
 /** Explains what each bloat-list badge means. */
 @Composable

@@ -43,6 +43,19 @@ import io.github.samolego.canta.ui.component.titleMutedColor
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.generated.resources.Res
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.ts_auto_note
+import io.github.samolego.canta.generated.resources.ts_backend_none
+import io.github.samolego.canta.generated.resources.ts_coverage
+import io.github.samolego.canta.generated.resources.ts_earned_n
+import io.github.samolego.canta.generated.resources.ts_have
+import io.github.samolego.canta.generated.resources.ts_intro
+import io.github.samolego.canta.generated.resources.ts_load_failed
+import io.github.samolego.canta.generated.resources.ts_loading
+import io.github.samolego.canta.generated.resources.ts_no_identity
+import io.github.samolego.canta.generated.resources.ts_not_have
+import io.github.samolego.canta.generated.resources.ts_section_auto
+import io.github.samolego.canta.generated.resources.ts_section_manual
+import io.github.samolego.canta.generated.resources.ts_title
 
 /**
  * 称号页：全部称号、获得条件，以及这个身份的进度。

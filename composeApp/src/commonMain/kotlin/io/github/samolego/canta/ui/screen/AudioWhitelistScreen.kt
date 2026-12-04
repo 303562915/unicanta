@@ -108,6 +108,7 @@ import io.github.samolego.canta.generated.resources.aw_template_note
 import io.github.samolego.canta.generated.resources.aw_unlock_help
 import io.github.samolego.canta.generated.resources.aw_unlock_help2
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.aw_installed
 
 /**
  * 音频白名单：一页看完「谁被压、开关是谁」，并且能当场开合。

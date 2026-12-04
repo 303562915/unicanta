@@ -80,6 +80,9 @@ import io.github.samolego.canta.generated.resources.rc_from
 import io.github.samolego.canta.generated.resources.rc_restore_all
 import io.github.samolego.canta.generated.resources.rc_restore_all_title
 import org.jetbrains.compose.resources.StringResource
+import io.github.samolego.canta.generated.resources.rc_batch_frozen
+import io.github.samolego.canta.generated.resources.rc_batch_removed
+import io.github.samolego.canta.generated.resources.rc_clear_body
 
 /** Room the list keeps at its foot for the floating bar drawn over the page. */
 private val FLOATING_BAR_ROOM = 96.dp

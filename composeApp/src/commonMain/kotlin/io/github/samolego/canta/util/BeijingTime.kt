@@ -139,7 +139,6 @@ object BeijingTime {
     }
 
     private fun two(value: Int): String = if (value < 10) "0$value" else value.toString()
-}
 
 /** 界面用的「列表时间」：与 [listStamp] 同一套判断，文案走资源。 */
 @Composable
@@ -187,4 +186,5 @@ private fun textOf(day: DayOfWeek): String = when (day) {
     DayOfWeek.FRIDAY -> stringResource(Res.string.bt_fri)
     DayOfWeek.SATURDAY -> stringResource(Res.string.bt_sat)
     else -> stringResource(Res.string.bt_sun)
+}
 }

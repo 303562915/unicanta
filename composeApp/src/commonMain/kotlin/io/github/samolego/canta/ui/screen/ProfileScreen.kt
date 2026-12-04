@@ -73,6 +73,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.pf_avatar_failed
+import io.github.samolego.canta.generated.resources.pf_change_avatar
+import io.github.samolego.canta.generated.resources.pf_comments
+import io.github.samolego.canta.generated.resources.pf_comments_desc
+import io.github.samolego.canta.generated.resources.pf_group_left
+import io.github.samolego.canta.generated.resources.pf_id_desc
+import io.github.samolego.canta.generated.resources.pf_id_label
+import io.github.samolego.canta.generated.resources.pf_identity_pending
+import io.github.samolego.canta.generated.resources.pf_image_bad
+import io.github.samolego.canta.generated.resources.pf_image_compress
+import io.github.samolego.canta.generated.resources.pf_name_hint
+import io.github.samolego.canta.generated.resources.pf_name_hint_new
+import io.github.samolego.canta.generated.resources.pf_name_label
+import io.github.samolego.canta.generated.resources.pf_plans
+import io.github.samolego.canta.generated.resources.pf_plans_desc
+import io.github.samolego.canta.generated.resources.pf_title
 
 /** 名字最长到这儿（和原来「我的」页那个对话框同一个数）：再长列表里那一行就该换行了。 */
 private const val MAX_NAME_LENGTH = 24

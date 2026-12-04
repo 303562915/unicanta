@@ -147,6 +147,15 @@ import io.github.samolego.canta.generated.resources.ct_send
 import io.github.samolego.canta.generated.resources.ct_send_failed
 import io.github.samolego.canta.generated.resources.ct_target
 import org.jetbrains.compose.resources.stringResource
+import io.github.samolego.canta.generated.resources.ct_days_ago
+import io.github.samolego.canta.generated.resources.ct_hours_ago
+import io.github.samolego.canta.generated.resources.ct_just_now
+import io.github.samolego.canta.generated.resources.ct_likes_n
+import io.github.samolego.canta.generated.resources.ct_minutes_ago
+import io.github.samolego.canta.generated.resources.ct_months_ago
+import io.github.samolego.canta.generated.resources.ct_replies_n
+import io.github.samolego.canta.generated.resources.ct_view_detail
+import io.github.samolego.canta.generated.resources.ct_yesterday
 
 /**
  * The avatar colours, one per commenter, picked by name so the same person keeps the same circle on
