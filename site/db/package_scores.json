@@ -818,8 +818,8 @@
    {
     "pkg": "com.coloros.mapcom.frame",
     "small_batch": true,
-    "uninstalls": 27,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "uninstalls": 29,
+    "updated_at": "2026-12-04T10:37:29.993059+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8888,8 +8888,8 @@
    {
     "pkg": "com.coloros.mapcom.frame",
     "small_batch": true,
-    "uninstalls": 14,
-    "updated_at": "2026-12-04T09:59:18.208045+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-04T10:37:29.993059+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -14725,7 +14725,7 @@
     "pkg": "com.cmcc.dcservice",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-04T10:29:36.736513+00:00",
+    "updated_at": "2026-12-04T10:34:30.728896+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -16328,7 +16328,7 @@
     "pkg": "com.vivo.nps",
     "small_batch": true,
     "uninstalls": 69,
-    "updated_at": "2026-12-04T10:31:51.372491+00:00",
+    "updated_at": "2026-12-04T10:34:30.728896+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24013,7 +24013,7 @@
     "pkg": "com.cmcc.dcservice",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-04T10:29:36.736513+00:00",
+    "updated_at": "2026-12-04T10:34:30.728896+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -24972,7 +24972,7 @@
     "pkg": "com.vivo.nps",
     "small_batch": true,
     "uninstalls": 33,
-    "updated_at": "2026-12-04T10:31:51.372491+00:00",
+    "updated_at": "2026-12-04T10:34:30.728896+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29253,8 +29253,8 @@
    {
     "pkg": "com.xiaomi.ab",
     "small_batch": false,
-    "uninstalls": 589,
-    "updated_at": "2026-12-04T10:19:13.009868+00:00",
+    "uninstalls": 590,
+    "updated_at": "2026-12-04T10:36:05.774131+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29295,8 +29295,8 @@
    {
     "pkg": "com.xiaomi.aiservice",
     "small_batch": false,
-    "uninstalls": 383,
-    "updated_at": "2026-12-04T10:11:55.738774+00:00",
+    "uninstalls": 384,
+    "updated_at": "2026-12-04T10:36:05.774131+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37453,8 +37453,8 @@
    {
     "pkg": "com.xiaomi.ab",
     "small_batch": false,
-    "uninstalls": 428,
-    "updated_at": "2026-12-04T10:11:55.738774+00:00",
+    "uninstalls": 429,
+    "updated_at": "2026-12-04T10:36:05.774131+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37495,8 +37495,8 @@
    {
     "pkg": "com.xiaomi.aiservice",
     "small_batch": false,
-    "uninstalls": 284,
-    "updated_at": "2026-12-04T10:11:55.738774+00:00",
+    "uninstalls": 285,
+    "updated_at": "2026-12-04T10:36:05.774131+00:00",
     "verdict": "BREAKS"
    },
    {
