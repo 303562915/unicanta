@@ -293,14 +293,15 @@ fun List<CatalogModel>.groupedByFamily(): List<FamilyGroup> {
 const val PEOPLE_COUNT_THRESHOLD = 50
 
 /**
- * The count shown next to a model or build, or "" when there is nothing worth saying.
- *
- * A handful of people is not a community yet, and a number under every chip would read as one: only
- * more than [threshold] people are worth printing.
+ * Whether [people] is worth printing at all — the rule on its own, so it can be tested without a
+ * composition: the sentence itself is a resource, and [peopleSuffix] is where it gets composed.
  */
+internal fun peopleSuffixApplies(people: Int, threshold: Int = PEOPLE_COUNT_THRESHOLD): Boolean =
+    people > threshold
+
 @Composable
 fun peopleSuffix(people: Int, threshold: Int = PEOPLE_COUNT_THRESHOLD): String =
-    if (people > threshold) stringResource(Res.string.dc_people, people) else ""
+    if (peopleSuffixApplies(people, threshold)) stringResource(Res.string.dc_people, people) else ""
 
 /**
  * One phone a plan's package set was reboot-proven on, as `plan_device_coverage` counts it.

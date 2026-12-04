@@ -152,11 +152,12 @@ class DeviceCatalogTest {
 
     @Test
     fun onlyMoreThanFiftyPeopleAreWorthPrinting() {
-        assertEquals("", peopleSuffix(0))
-        assertEquals("", peopleSuffix(50))
-        assertEquals("", peopleSuffix(49))
-        assertEquals(" · 51人", peopleSuffix(51))
-        assertEquals(" · 120人", peopleSuffix(120))
+        // 文案本身走资源（peopleSuffix 是 @Composable，测试里调不了），这里测门槛。
+        assertFalse(peopleSuffixApplies(0))
+        assertFalse(peopleSuffixApplies(50))
+        assertFalse(peopleSuffixApplies(49))
+        assertTrue(peopleSuffixApplies(51))
+        assertTrue(peopleSuffixApplies(120))
     }
 
     @Test
