@@ -250,6 +250,8 @@ gh run download <run-id> -n app-debug -D artifacts
 
 | `发帖` / `发帖必须要求` | 发帖必须要求：发帖人不要水帖，文字部分（正文）要大于 100 字符。已落地：后端 `post_add` 加 `char_length(btrim(body_text)) <= 100` 即拒、前端 `PostsSection.publish` 同样挡 | 2026-12-01 | 用户原话：「发帖必须要求 发帖人不要水贴文字部分要大于100字符」。只挡发帖，不挡回帖；存量短帖不动 |
 
+| `科学` / `科学里面排第一` | 「推荐」页最前面那一组分类，即 `Recommendations.CATEGORIES` 的第一个键 `vpn`（界面叫「科学上网 / Proxy and VPN」）。「科学里面排第一」= 把条目插在 `recommended_apps.json` 里 `vpn` 组的最前面（`grouped()` 按数组顺序出组内顺序，DB 上榜的 pinned 永远排在 shipped 之后，所以必须改打包目录，光插库不够） | 2026-12-04 | 用户原话：「v3ray … 加入软件推荐 … 科学里面排第一」。同句里的「和雹」按语音转写处理，未确认指向 |
+
 > `ga` 默认指 GitHub Actions；上下文明显在谈别的（统计分析、灰度发布）时以当轮为准，判断依据写进备注。
 
 ---
