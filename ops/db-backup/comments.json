@@ -2100,6 +2100,18 @@
   "target": "com.android.dreams.basic"
  },
  {
+  "author": "潘潘",
+  "author_id": "15099",
+  "body": "可以",
+  "created_at": "2026-12-04T13:40:23.218455+00:00",
+  "device_model": "真我Neo8",
+  "id": 1187,
+  "kind": "app",
+  "parent_id": 1159,
+  "system_name": "realme UI 7.0",
+  "target": "vendor.qti.data.txpwradmin"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "卸载这么多，没异常吗[戳手手][擦汗]",
