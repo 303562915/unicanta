@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 10,
+  "version": 11,
   "updated": "2026-12-04",
   "packages": {
     "com.qualcomm.location": {
@@ -118,6 +118,69 @@
       "notes": {
         "zh": "照片和视频：可以删吗？（REDMI K90 Pro Max · HyperOS 3.0.308 · Android 16；社区上报 by ꧁༺欧皇💗降临༻꧂）",
         "en": "照片和视频：可以删吗？（REDMI K90 Pro Max · HyperOS 3.0.308 · Android 16；社区上报 by ꧁༺欧皇💗降临༻꧂）"
+      }
+    },
+    "com.xiaomi.gnss.polaris": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "是小米系统中与北斗卫星导航系统相关的定位组件，主要服务于中国地区的定位需求。：可能帮到别人（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）",
+        "en": "是小米系统中与北斗卫星导航系统相关的定位组件，主要服务于中国地区的定位需求。：可能帮到别人（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）"
+      }
+    },
+    "com.android.cts.permissionapp": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "CtsPermissionApp：原生含义：CTS = Android 兼容性测试套件，这类 App 本来是给厂商/开发者做权限相关测试用的测试程序，不是手机日常开机、通话、上网必需的核心组件 。（OPPO A93 5G · ColorOS 12.1 · Android 12；社区上报 by 夏芝秋）",
+        "en": "CtsPermissionApp：原生含义：CTS = Android 兼容性测试套件，这类 App 本来是给厂商/开发者做权限相关测试用的测试程序，不是手机日常开机、通话、上网必需的核心组件 。（OPPO A93 5G · ColorOS 12.1 · Android 12；社区上报 by 夏芝秋）"
+      }
+    },
+    "com.android.appsearch.apk": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "主要作用是为系统提供快速、高效的数据索引和查询能力，比如让应用内的搜索更快、更省电。它通常以 APEX 包的形式存在于系统底层，而非普通用户应用。：提醒其他用户谨慎对待。（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）",
+        "en": "主要作用是为系统提供快速、高效的数据索引和查询能力，比如让应用内的搜索更快、更省电。它通常以 APEX 包的形式存在于系统底层，而非普通用户应用。：提醒其他用户谨慎对待。（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）"
+      }
+    },
+    "com.cmcc.dcservice": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "DcService：cmcc 代表中国移动，dc 指代 Data Channel（数据通道）。它本身不是一个能独立打开的 App，而是支撑手机系统在通话时实现增强功能的后台服务。\n\n这项 DC 技术旨在把传统电话变成“触屏交互”入口。在通话中，它可以支持屏幕共享、智能翻译、趣味通话，（iQOO Neo9 Pro · Funtouch OS 16.0 · Android 16；社区上报 by 3566）",
+        "en": "DcService：cmcc 代表中国移动，dc 指代 Data Channel（数据通道）。它本身不是一个能独立打开的 App，而是支撑手机系统在通话时实现增强功能的后台服务。\n\n这项 DC 技术旨在把传统电话变成“触屏交互”入口。在通话中，它可以支持屏幕共享、智能翻译、趣味通话，（iQOO Neo9 Pro · Funtouch OS 16.0 · Android 16；社区上报 by 3566）"
+      }
+    },
+    "com.vivo.livewallpaper.behaviorskylight": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "光之遇见：莫名其妙的动态壁纸（iQOO Neo7 SE · Funtouch OS 16.0 · Android 16；社区上报 by #19866）",
+        "en": "光之遇见：莫名其妙的动态壁纸（iQOO Neo7 SE · Funtouch OS 16.0 · Android 16；社区上报 by #19866）"
+      }
+    },
+    "com.vivo.livewallpaper.cubewave": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "破浪：莫名其妙的动态壁纸（iQOO Neo7 SE · Funtouch OS 16.0 · Android 16；社区上报 by #19866）",
+        "en": "破浪：莫名其妙的动态壁纸（iQOO Neo7 SE · Funtouch OS 16.0 · Android 16；社区上报 by #19866）"
+      }
+    },
+    "com.android.overlay.cngmstelecomm": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "是中国定制版 Google 移动服务（GMS）的电信功能覆盖层。它本身没有用户界面，属于后台系统组件，用于适配或调整与通信相关的谷歌服务资源。：系统内存在该包但公共库缺失，为帮助 Redmi Note 12 Turbo (HyperOS) 用户准确识别此 RRO 覆盖层性质。”（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）",
+        "en": "是中国定制版 Google 移动服务（GMS）的电信功能覆盖层。它本身没有用户界面，属于后台系统组件，用于适配或调整与通信相关的谷歌服务资源。：系统内存在该包但公共库缺失，为帮助 Redmi Note 12 Turbo (HyperOS) 用户准确识别此 RRO 覆盖层性质。”（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）"
       }
     }
   }
