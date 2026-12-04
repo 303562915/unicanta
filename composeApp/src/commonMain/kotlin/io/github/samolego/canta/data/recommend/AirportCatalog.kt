@@ -227,20 +227,28 @@ data class CatalogPlan(
         /**
          * 读随包发的那一份。读不到就给空目录——这一格是"参考价"，读不出来只是没法筛，
          * 不该让整页崩掉。
+         *
+         * 解析结果留在进程里（[bundledCache]）：这份编译时就固定，反复 `Res.readBytes` + 解码
+         * 只是白花，而它正好在首帧那条路径上（见 [peek]）。
          */
-        suspend fun bundled(): AirportCatalog = runCatching {
-            val dto = json.decodeFromString<AirportCatalogDto>(
-                Res.readBytes(RESOURCE_PATH).decodeToString(),
-            )
-            AirportCatalog(entries = dto.entries, fetchedAt = dto.fetchedAt)
-        }.getOrDefault(AirportCatalog())
+        suspend fun bundled(): AirportCatalog {
+            bundledCache?.let { return it }
+            val loaded = runCatching {
+                val dto = json.decodeFromString<AirportCatalogDto>(
+                    Res.readBytes(RESOURCE_PATH).decodeToString(),
+                )
+                AirportCatalog(entries = dto.entries, fetchedAt = dto.fetchedAt)
+            }.getOrDefault(AirportCatalog())
+            if (loaded.entries.isNotEmpty()) bundledCache = loaded
+            return loaded
+        }
 
         /**
-         * 读**最新**的那一份：**图床 → GitHub Pages → 随包**。
+         * 读**最新**的那一份：**盘上 → 随包**，网络只在后台补。
          *
          * 以前只读随包那份，于是「新机场 / 调价」要等下一次发版。现在 `airport-catalog-sync.yml`
          * 每天抓完把 `site/airports/catalog.json` 传一份进图床（`unicanta/db/airports.json`），
-         * 客户端优先读它——国内直连，比 Pages 快；图床不通再读 Pages；两个都不通才回随包，
+         * 客户端优先读它——国内直连，比 Pages 快；两个源都不通也还有随包那份，
          * 所以断网的人看到的仍是装机那天的价目，不是空白。
          *
          * 解析出空表（文件被写坏、或者抓到 0 家）也算没读到，接着试下一个源。
@@ -257,8 +265,22 @@ data class CatalogPlan(
                 LogUtils.i(LogUtils.ROUTE_TAG, "机场目录 · 磁盘缓存（${disk.entries.size} 家）→ 后台刷新中")
                 return disk
             }
-            // 1) 没盘上那份才同步等网络。
-            return fetchOnline() ?: bundled()
+            // 1) 盘上还没有（第一次装 / 刚清过数据）：**先用随包那份**，网络放到后台。
+            //    以前这里同步等网络——图床 8 秒、Pages 再 8 秒，首次进机场页就是一屏空白 +
+            //    转圈，用户说的"卡"就是这一段。随包那份是几毫秒的本地读取。
+            val bundledNow = bundled()
+            if (bundledNow.entries.isNotEmpty()) {
+                cached = bundledNow
+                cachedAt = 0L
+                refreshInBackground()
+                LogUtils.i(
+                    LogUtils.ROUTE_TAG,
+                    "机场目录 · 随包那份（${bundledNow.entries.size} 家）→ 后台刷新中",
+                )
+                return bundledNow
+            }
+            // 2) 连随包那份都没读到（打包坏了）：这时才值得同步等一次网络。
+            return fetchOnline() ?: bundledNow
         }
 
         /** 网络那一趟：图床 → Pages；成功就写内存 + 落盘。返回 null = 两个源都没读到。 */
@@ -348,19 +370,30 @@ data class CatalogPlan(
          * 榜单是空的（社区列表也还没到的时候就是一句"没有符合条件的"）。先用盘上那份把价目
          * 摆出来，网络那一趟照旧在后台换。
          */
-        fun peek(): AirportCatalog? = cached ?: diskCached()
+        fun peek(): AirportCatalog? = cached ?: diskCached() ?: bundledCache
 
         /** 接上落盘。App 启动时调一次（见 `CantaAppDependencies`）；没接上时只剩内存与网络两层。 */
         fun bind(storage: AppBlobStorage) {
             this.storage = storage
             // 启动这一下同步读一次盘：首帧 `peek()` 直接命中内存，不用在组合里做 IO。
             if (cached == null) cached = diskCached()
+            // 随包那份也在后台先解出来：第一次装、或者盘上还没有价目时，首帧 `peek()` 就有价目可画，
+            // 不必先转一圈再把它读出来（见 `load` 的第 1 步）。
+            scope.launch { runCatching { bundled() } }
         }
 
         /** [load] 读到的那份，放 [CACHE_TTL_MS]；失败不进缓存，下一次还试。 */
         private var cached: AirportCatalog? = null
         private var cachedAt: Long = 0L
         private const val CACHE_TTL_MS = 5 * 60_000L
+
+        /**
+         * 随包那份（`files/airports_catalog.json`）解析好之后留在这里。
+         *
+         * 它是编译时就固定的一份，不需要每进一次页面就 `Res.readBytes` + 解码一次；更重要的是
+         * 首帧 [peek] 要用它——盘上还没有价目时，这一份决定了页面是"立刻有价目"还是"先转圈"。
+         */
+        private var bundledCache: AirportCatalog? = null
 
         /** 落盘那一处；null = 还没接上（测试、或还没到启动那一行）。 */
         private var storage: AppBlobStorage? = null
