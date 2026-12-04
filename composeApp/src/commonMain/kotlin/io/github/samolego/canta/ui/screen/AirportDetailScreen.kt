@@ -766,7 +766,7 @@ fun AirportDetailScreen(
                                                 modifier = Modifier.weight(1f),
                                             )
                                             Text(
-                                                text = plan.line,
+                                                text = plan.lineText(),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = scheme.onSurfaceVariant,
