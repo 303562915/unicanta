@@ -2628,6 +2628,18 @@
   "target": "10"
  },
  {
+  "author": "讲解石",
+  "author_id": "16155",
+  "body": "为何这样说",
+  "created_at": "2026-12-05T08:40:55.716828+00:00",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1234,
+  "kind": "app",
+  "parent_id": 760,
+  "system_name": "HyperOS 3.0.20",
+  "target": "com.mobiletools.systemhelper"
+ },
+ {
   "author": "否极泰来",
   "author_id": "10161",
   "body": "队，卸载之前最好把小组件弄好，再卸载[爱慕]",
