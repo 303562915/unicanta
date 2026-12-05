@@ -279,8 +279,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": true,
-    "uninstalls": 48,
-    "updated_at": "2026-12-05T14:59:48.302688+00:00",
+    "uninstalls": 49,
+    "updated_at": "2026-12-05T15:34:13.95562+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1007,8 +1007,8 @@
    {
     "pkg": "com.coloros.smartsidebar",
     "small_batch": true,
-    "uninstalls": 19,
-    "updated_at": "2026-12-05T05:58:05.34699+00:00",
+    "uninstalls": 21,
+    "updated_at": "2026-12-05T15:30:25.703322+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -1469,8 +1469,8 @@
    {
     "pkg": "com.heytap.speechassist",
     "small_batch": true,
-    "uninstalls": 39,
-    "updated_at": "2026-12-05T09:09:55.160768+00:00",
+    "uninstalls": 40,
+    "updated_at": "2026-12-05T15:31:27.451824+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1987,8 +1987,8 @@
    {
     "pkg": "com.oplus.healthservice",
     "small_batch": false,
-    "uninstalls": 59,
-    "updated_at": "2026-12-05T07:06:17.019763+00:00",
+    "uninstalls": 60,
+    "updated_at": "2026-12-05T15:34:13.95562+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2155,8 +2155,8 @@
    {
     "pkg": "com.oplus.nhs",
     "small_batch": false,
-    "uninstalls": 45,
-    "updated_at": "2026-12-05T08:35:51.382795+00:00",
+    "uninstalls": 46,
+    "updated_at": "2026-12-05T15:34:13.95562+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8839,8 +8839,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": true,
-    "uninstalls": 29,
-    "updated_at": "2026-12-05T14:59:48.302688+00:00",
+    "uninstalls": 30,
+    "updated_at": "2026-12-05T15:34:13.95562+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9342,10 +9342,10 @@
    },
    {
     "pkg": "com.coloros.smartsidebar",
-    "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-12-05T05:58:05.34699+00:00",
-    "verdict": "BOOTLOOP"
+    "small_batch": true,
+    "uninstalls": 15,
+    "updated_at": "2026-12-05T15:30:25.703322+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.systemclone",
@@ -9616,8 +9616,8 @@
    {
     "pkg": "com.heytap.speechassist",
     "small_batch": true,
-    "uninstalls": 16,
-    "updated_at": "2026-12-05T09:09:55.160768+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-05T15:31:27.451824+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10043,8 +10043,8 @@
    {
     "pkg": "com.oplus.healthservice",
     "small_batch": false,
-    "uninstalls": 36,
-    "updated_at": "2026-12-05T07:06:17.019763+00:00",
+    "uninstalls": 37,
+    "updated_at": "2026-12-05T15:34:13.95562+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10155,8 +10155,8 @@
    {
     "pkg": "com.oplus.nhs",
     "small_batch": false,
-    "uninstalls": 31,
-    "updated_at": "2026-12-05T08:35:51.382795+00:00",
+    "uninstalls": 32,
+    "updated_at": "2026-12-05T15:34:13.95562+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27769,7 +27769,7 @@
     "pkg": "com.android.browser",
     "small_batch": true,
     "uninstalls": 540,
-    "updated_at": "2026-12-05T15:22:05.348302+00:00",
+    "updated_at": "2026-12-05T15:33:23.954553+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28412,8 +28412,8 @@
    {
     "pkg": "com.android.quicksearchbox",
     "small_batch": false,
-    "uninstalls": 596,
-    "updated_at": "2026-12-05T15:10:21.796362+00:00",
+    "uninstalls": 597,
+    "updated_at": "2026-12-05T15:23:32.008868+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30617,8 +30617,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
-    "uninstalls": 893,
-    "updated_at": "2026-12-05T14:57:43.16575+00:00",
+    "uninstalls": 894,
+    "updated_at": "2026-12-05T15:23:32.008868+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30681,7 +30681,7 @@
     "pkg": "com.xiaomi.market",
     "small_batch": true,
     "uninstalls": 166,
-    "updated_at": "2026-12-05T12:43:43.127289+00:00",
+    "updated_at": "2026-12-05T15:24:17.615532+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36453,7 +36453,7 @@
     "pkg": "com.xiaomi.market",
     "small_batch": false,
     "uninstalls": 58,
-    "updated_at": "2026-12-05T07:28:22.025604+00:00",
+    "updated_at": "2026-12-05T15:24:17.615532+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36823,7 +36823,7 @@
     "pkg": "com.android.browser",
     "small_batch": true,
     "uninstalls": 366,
-    "updated_at": "2026-12-05T15:22:05.348302+00:00",
+    "updated_at": "2026-12-05T15:33:23.954553+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37354,8 +37354,8 @@
    {
     "pkg": "com.android.quicksearchbox",
     "small_batch": false,
-    "uninstalls": 457,
-    "updated_at": "2026-12-05T14:57:53.334943+00:00",
+    "uninstalls": 458,
+    "updated_at": "2026-12-05T15:23:32.008868+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38929,8 +38929,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
-    "uninstalls": 627,
-    "updated_at": "2026-12-05T12:22:41.567289+00:00",
+    "uninstalls": 628,
+    "updated_at": "2026-12-05T15:23:32.008868+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -71700,7 +71700,7 @@
     "pkg": "com.coloros.sceneservice",
     "small_batch": false,
     "uninstalls": 16,
-    "updated_at": "2026-11-29T05:49:07.329534+00:00",
+    "updated_at": "2026-12-05T15:33:51.397052+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -74080,7 +74080,7 @@
     "pkg": "com.oplus.metis",
     "small_batch": true,
     "uninstalls": 22,
-    "updated_at": "2026-11-27T05:50:35.793296+00:00",
+    "updated_at": "2026-12-05T15:33:14.081988+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -74304,7 +74304,7 @@
     "pkg": "com.oplus.statistics.rom",
     "small_batch": true,
     "uninstalls": 47,
-    "updated_at": "2026-12-02T15:51:49.573856+00:00",
+    "updated_at": "2026-12-05T15:32:36.933984+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -74339,8 +74339,8 @@
     "pkg": "com.oplus.thirdkit",
     "small_batch": false,
     "uninstalls": 28,
-    "updated_at": "2026-11-29T21:49:59.678782+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-05T15:32:36.933984+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.trafficmonitor",
@@ -76970,7 +76970,7 @@
     "pkg": "com.coloros.sceneservice",
     "small_batch": false,
     "uninstalls": 16,
-    "updated_at": "2026-11-29T05:49:07.329534+00:00",
+    "updated_at": "2026-12-05T15:33:51.397052+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -78846,7 +78846,7 @@
     "pkg": "com.oplus.metis",
     "small_batch": true,
     "uninstalls": 22,
-    "updated_at": "2026-11-27T05:50:35.793296+00:00",
+    "updated_at": "2026-12-05T15:33:14.081988+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -79070,7 +79070,7 @@
     "pkg": "com.oplus.statistics.rom",
     "small_batch": true,
     "uninstalls": 47,
-    "updated_at": "2026-12-02T15:51:49.573856+00:00",
+    "updated_at": "2026-12-05T15:32:36.933984+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -79105,8 +79105,8 @@
     "pkg": "com.oplus.thirdkit",
     "small_batch": false,
     "uninstalls": 28,
-    "updated_at": "2026-11-29T21:49:59.678782+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-05T15:32:36.933984+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.trafficmonitor",
