@@ -285,6 +285,21 @@
   "url": "https://gitlab.com/fdroid/fdroidclient"
  },
  {
+  "agrees": 44,
+  "applied": true,
+  "author": "开发者",
+  "author_id": "10003",
+  "category": "files",
+  "created_at": "2026-11-22T08:44:54.633742+00:00",
+  "disagrees": 1,
+  "icon": "https://303562915.github.io/unicanta/icons/neo-backup.png",
+  "id": 5,
+  "license": "AGPL-3.0",
+  "name": "Neo Backup",
+  "summary": "一键备份和恢复应用与数据，动手精简之前先留退路。",
+  "url": "https://github.com/NeoApplications/Neo-Backup"
+ },
+ {
   "agrees": 43,
   "applied": true,
   "author": "开发者",
@@ -360,22 +375,7 @@
   "url": "https://github.com/303562915/v3ray"
  },
  {
-  "agrees": 43,
-  "applied": false,
-  "author": "开发者",
-  "author_id": "10003",
-  "category": "files",
-  "created_at": "2026-11-22T08:44:54.633742+00:00",
-  "disagrees": 1,
-  "icon": "https://303562915.github.io/unicanta/icons/neo-backup.png",
-  "id": 5,
-  "license": "AGPL-3.0",
-  "name": "Neo Backup",
-  "summary": "一键备份和恢复应用与数据，动手精简之前先留退路。",
-  "url": "https://github.com/NeoApplications/Neo-Backup"
- },
- {
-  "agrees": 38,
+  "agrees": 39,
   "applied": false,
   "author": "开发者",
   "author_id": "official",

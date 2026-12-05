@@ -150,7 +150,7 @@
   "url": "https://github.com/Droid-ify/client"
  },
  {
-  "agree": 38,
+  "agree": 39,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -660,8 +660,8 @@
   "url": "https://github.com/SukiSU-Nova/SukiSU-Nova"
  },
  {
-  "agree": 43,
-  "applied": false,
+  "agree": 44,
+  "applied": true,
   "author": "开发者",
   "author_id": "10003",
   "category": "files",
