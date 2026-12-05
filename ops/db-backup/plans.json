@@ -21740,7 +21740,7 @@
   "is_test": false,
   "market_name": "Redmi Note 12 Turbo",
   "model": "23049RAD8C",
-  "note": "极简稳定不卡米。删除了部分系统预装应用（推荐同类需求使用第三方开源平替），清理了 AI 类应用、系统监控应用、高通厂商调试用的服务及诊断组件。清理后会损失一部分相关的高级扩展功能",
+  "note": "极简稳定不卡米。删除了部分系统预装应用推荐使用第三方开源平替，清理了 AI 类应用、系统监控应用、高通厂商调试等对日常无用。会损失一部分功能",
   "owner": "17405",
   "packages": [
    "com.miui.contentextension",
@@ -21858,7 +21858,7 @@
    "com.xiaomi.digitalkey"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-05T05:30:58.045916+00:00",
+  "rebooted_at": "2026-12-05T05:37:09.754642+00:00",
   "rom": "hyperos",
   "rom_build": "OS3.0.5.0.VMRCNXM",
   "rom_version": 3,
