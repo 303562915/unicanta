@@ -26896,7 +26896,7 @@
   "is_test": false,
   "market_name": "REDMI K100 Pro Max",
   "model": "M098FE",
-  "note": "",
+  "note": "增加设备互联，因设备互联影响投屏入口，推荐使用bj 投屏替代。同时小米云服务影响查找手机入口，不得不说还是小米恶心",
   "owner": "18388",
   "packages": [
    "com.android.privatespace",
@@ -26964,15 +26964,16 @@
    "com.qualcomm.qti.powersavemode",
    "com.qualcomm.qti.ridemodeaudio",
    "com.android.inputsettings.overlay.miui",
-   "com.qti.dcf"
+   "com.qti.dcf",
+   "com.milink.service"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-03T13:43:25.290093+00:00",
+  "rebooted_at": "2026-12-05T16:06:34.018767+00:00",
   "rom": "hyperos",
-  "rom_build": "OS4.0.8.0.XGNCNXM",
+  "rom_build": "OS4.0.9.0.XGNCNXM",
   "rom_version": 4,
   "sdk": 37,
-  "title": "米系直接删"
+  "title": "米系直接删2.0"
  },
  {
   "brand": "Xiaomi",
