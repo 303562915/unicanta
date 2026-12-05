@@ -510,8 +510,8 @@
    {
     "pkg": "com.android.systemui.overlay.common",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-05T07:36:26.281741+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-05T07:56:23.236563+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -1626,6 +1626,13 @@
     "uninstalls": 14,
     "updated_at": "2026-12-04T02:06:15.752176+00:00",
     "verdict": "BREAKS"
+   },
+   {
+    "pkg": "com.oplus.appbooster",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-05T07:56:56.408832+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.oplus.appdetail",
@@ -8923,8 +8930,8 @@
    {
     "pkg": "com.android.systemui.overlay.common",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-05T07:36:26.281741+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-05T07:56:23.236563+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -9605,6 +9612,13 @@
     "uninstalls": 6,
     "updated_at": "2026-12-04T02:06:15.752176+00:00",
     "verdict": "BOOTLOOP"
+   },
+   {
+    "pkg": "com.oplus.appbooster",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-05T07:56:56.408832+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.oplus.appdetail",
@@ -15592,8 +15606,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 137,
-    "updated_at": "2026-12-05T07:26:52.414176+00:00",
+    "uninstalls": 138,
+    "updated_at": "2026-12-05T07:56:28.739738+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -21165,8 +21179,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 22,
-    "updated_at": "2026-12-05T05:14:37.761036+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-05T07:56:28.739738+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28840,8 +28854,8 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 674,
-    "updated_at": "2026-12-05T07:04:36.753126+00:00",
+    "uninstalls": 675,
+    "updated_at": "2026-12-05T08:00:25.814233+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29015,15 +29029,15 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 658,
-    "updated_at": "2026-12-05T07:28:22.025604+00:00",
+    "uninstalls": 659,
+    "updated_at": "2026-12-05T08:00:25.814233+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.guardprovider",
     "small_batch": false,
     "uninstalls": 310,
-    "updated_at": "2026-12-05T07:28:22.025604+00:00",
+    "updated_at": "2026-12-05T08:00:13.369439+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29386,8 +29400,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 490,
-    "updated_at": "2026-12-05T07:49:31.484298+00:00",
+    "uninstalls": 491,
+    "updated_at": "2026-12-05T08:00:25.814233+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37474,8 +37488,8 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 458,
-    "updated_at": "2026-12-05T07:00:07.74874+00:00",
+    "uninstalls": 459,
+    "updated_at": "2026-12-05T08:00:25.814233+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37600,15 +37614,15 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 450,
-    "updated_at": "2026-12-05T07:00:07.74874+00:00",
+    "uninstalls": 451,
+    "updated_at": "2026-12-05T08:00:25.814233+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.guardprovider",
     "small_batch": false,
     "uninstalls": 241,
-    "updated_at": "2026-12-05T07:00:07.74874+00:00",
+    "updated_at": "2026-12-05T08:00:13.369439+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37845,8 +37859,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 311,
-    "updated_at": "2026-12-05T07:49:31.484298+00:00",
+    "uninstalls": 312,
+    "updated_at": "2026-12-05T08:00:25.814233+00:00",
     "verdict": "BOOTLOOP"
    },
    {
