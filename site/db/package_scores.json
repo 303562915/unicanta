@@ -27733,8 +27733,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 533,
-    "updated_at": "2026-12-05T12:29:24.930646+00:00",
+    "uninstalls": 535,
+    "updated_at": "2026-12-05T13:27:53.127907+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29385,8 +29385,8 @@
    {
     "pkg": "com.miui.bugreport",
     "small_batch": false,
-    "uninstalls": 498,
-    "updated_at": "2026-12-05T12:50:57.676501+00:00",
+    "uninstalls": 499,
+    "updated_at": "2026-12-05T13:28:11.4663+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29511,8 +29511,8 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 665,
-    "updated_at": "2026-12-05T12:58:28.251679+00:00",
+    "uninstalls": 666,
+    "updated_at": "2026-12-05T13:27:26.409815+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34198,8 +34198,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 146,
-    "updated_at": "2026-12-05T07:28:22.025604+00:00",
+    "uninstalls": 148,
+    "updated_at": "2026-12-05T13:27:53.127907+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35570,8 +35570,8 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 176,
-    "updated_at": "2026-12-05T10:24:57.421313+00:00",
+    "uninstalls": 177,
+    "updated_at": "2026-12-05T13:27:26.409815+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38019,8 +38019,8 @@
    {
     "pkg": "com.miui.bugreport",
     "small_batch": false,
-    "uninstalls": 368,
-    "updated_at": "2026-12-05T12:50:57.676501+00:00",
+    "uninstalls": 369,
+    "updated_at": "2026-12-05T13:28:11.4663+00:00",
     "verdict": "BREAKS"
    },
    {
