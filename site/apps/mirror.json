@@ -2,14 +2,14 @@
   "_about": "已上榜推荐应用的最新版 APK 镜像清单：图床一份（unicanta/apps/<owner>__<repo>/latest.apk）。超过上限的条目记在 skipped 里，客户端据此显示「国内源暂不可用」。由 .github/workflows/app-mirror.yml 生成。",
   "apps": [
     {
-      "asset": "CyIME-1.15.110-arm64-v8a.apk",
+      "asset": "CyIME-1.16.8-arm64-v8a.apk",
       "name": "CyIME输入法",
       "package": "com.cyletix.cyime",
       "repo": "Cyletix/CyIME",
-      "sha256": "0b9f7a8eb91f05830d6d0ad696f3d7ac3c8546e73ae9d7669090a7283360d7aa",
-      "size": 78275686,
-      "source": "https://github.com/Cyletix/CyIME/releases/download/1.15.110/CyIME-1.15.110-arm64-v8a.apk",
-      "tag": "1.15.110",
+      "sha256": "97c2f34f555fa4f13f2d717ad8976c05e2eb6d1dde220f580c92414a501405a3",
+      "size": 83593662,
+      "source": "https://github.com/Cyletix/CyIME/releases/download/1.16.8/CyIME-1.16.8-arm64-v8a.apk",
+      "tag": "1.16.8",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Cyletix__CyIME/latest.apk"
     },
     {
@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "63ea4009d228deaf623f5a048cbd67c7bd66970725fdb24ee87d8566f9a3c010",
-      "size": 14316528,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.23/androidApp-release.apk",
-      "tag": "v4.3.23",
+      "sha256": "e2339b0531d24ef1f1e8e772eac64793d8262dd949282de30a61314384e27761",
+      "size": 17906773,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.25/androidApp-release.apk",
+      "tag": "v4.3.25",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -244,13 +244,13 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/RikkaApps__Shizuku/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.179_arm64-v8a.apk",
+      "asset": "v3ray_2.4.4.221_arm64-v8a.apk",
       "name": "V3",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "9d8205ed22a2ac3b1162844f25ac5a512818f525f22a630e092d5e2bea8a3cf1",
-      "size": 35197959,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.179_arm64-v8a.apk",
+      "sha256": "c5220c430591c3044a9a9f60b5633f6ff50cd3d328c459872c0b4f860d1a1922",
+      "size": 35378213,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.221_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
     },
@@ -281,5 +281,5 @@
       "repo": "whyorean/AuroraStore"
     }
   ],
-  "updated_at": "2026-12-05T07:46:29Z"
+  "updated_at": "2026-12-05T20:30:18Z"
 }
