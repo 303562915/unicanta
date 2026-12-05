@@ -2520,6 +2520,18 @@
   "target": "com.oplus.deepthinker"
  },
  {
+  "author": "zed",
+  "author_id": "19062",
+  "body": "删了不能一键清除后台。",
+  "created_at": "2026-12-05T05:59:29.138524+00:00",
+  "device_model": "真我Neo7",
+  "id": 1225,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "realme UI 6.0",
+  "target": "com.oplus.obrain"
+ },
+ {
   "author": "否极泰来",
   "author_id": "10161",
   "body": "删除之前记得现下载个第三方的安装器",
