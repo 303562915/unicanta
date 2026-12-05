@@ -28365,7 +28365,7 @@
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
     "small_batch": false,
     "uninstalls": 312,
-    "updated_at": "2026-12-05T09:47:33.765739+00:00",
+    "updated_at": "2026-12-05T10:13:05.394402+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28413,8 +28413,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 609,
-    "updated_at": "2026-12-05T09:49:35.71057+00:00",
+    "uninstalls": 610,
+    "updated_at": "2026-12-05T10:14:05.214296+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30632,8 +30632,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 715,
-    "updated_at": "2026-12-05T09:42:06.435067+00:00",
+    "uninstalls": 716,
+    "updated_at": "2026-12-05T10:13:33.369288+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37279,7 +37279,7 @@
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
     "small_batch": false,
     "uninstalls": 239,
-    "updated_at": "2026-12-05T09:47:33.765739+00:00",
+    "updated_at": "2026-12-05T10:13:05.394402+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37327,8 +37327,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 459,
-    "updated_at": "2026-12-05T09:49:35.71057+00:00",
+    "uninstalls": 460,
+    "updated_at": "2026-12-05T10:14:05.214296+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38916,8 +38916,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 519,
-    "updated_at": "2026-12-05T08:01:34.738259+00:00",
+    "uninstalls": 520,
+    "updated_at": "2026-12-05T10:13:33.369288+00:00",
     "verdict": "BREAKS"
    },
    {
