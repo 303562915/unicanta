@@ -60,11 +60,12 @@ val AppsType.operationKind: OperationKind
     }
 
 /**
- * The pages of the app list, in the order they are swiped through: what is installed, the record
- * of what Canta did to it, what is uninstalled, and what is frozen.
+ * The pages of the app list, in the order they are swiped through: what is installed, what is
+ * uninstalled, the record of what Canta did to them, and what is disabled.
  *
- * The records page is the middle one because it explains the others: an app leaves the first
- * list, is written down here, and appears in one of the two below it.
+ * The records page used to sit second (between the two install lists); it is moved after them so
+ * it no longer splits the lists apart: the three app lists (installed / uninstalled / disabled)
+ * are read first, then the log of what moved between them.
  */
 enum class AppsTab(
     val glyph: FlGlyph,
@@ -73,8 +74,8 @@ enum class AppsTab(
     val appsType: AppsType?,
 ) {
     INSTALLED(FlGlyphs.resources, Res.string.tab_installed, AppsType.INSTALLED),
-    RECORDS(FlGlyphs.requests, Res.string.tab_records, null),
     UNINSTALLED(FlGlyphs.profiles, Res.string.tab_uninstalled, AppsType.UNINSTALLED),
+    RECORDS(FlGlyphs.requests, Res.string.tab_records, null),
     // Last, so the three lists that came before keep their page indexes (a preset applied from
     // another page falls back to the first one).
     DISABLED(FlGlyphs.block, Res.string.tab_disabled, AppsType.DISABLED),
