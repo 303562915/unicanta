@@ -21740,7 +21740,7 @@
   "is_test": false,
   "market_name": "Redmi Note 12 Turbo",
   "model": "23049RAD8C",
-  "note": "极简稳定不卡米。删除了部分系统预装应用,推荐使用第三方开源的,删除了ai类的应用.系统监控应用.厂商调试用的.毒瘤等,会损失一部分功能。",
+  "note": "本方案主打“极简稳定不卡米”。重点清除了高通底层的测试与诊断服务（如 atfwd、dcf、wigig 等）、系统隐私追踪组件（SecurityOnetrack）以及小米的 AI 扩展服务（AI 通话、数字钥匙）。这些组件对绝大多数日常场景无用且会占用后台。移除后系统更干净，但代价是失去 AI 通话辅助、无感车钥匙，以及部分底层网络诊断功能。需能接受部分功能缺失的用户下载。",
   "owner": "17405",
   "packages": [
    "com.miui.contentextension",
@@ -21858,7 +21858,7 @@
    "com.xiaomi.digitalkey"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-04T13:43:17.732033+00:00",
+  "rebooted_at": "2026-12-05T05:13:23.625329+00:00",
   "rom": "hyperos",
   "rom_build": "OS3.0.5.0.VMRCNXM",
   "rom_version": 3,
