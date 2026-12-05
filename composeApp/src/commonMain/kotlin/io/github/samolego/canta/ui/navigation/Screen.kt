@@ -17,16 +17,10 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
      * 长按弹菜单（冻结/解冻、标签、白名单、延迟冻结、从池子移除），顶部按标签分页。
      *
      * 池子收的是用户自己选进来的应用（`AppSettingsProto.poolPackages`），不是"系统里当前冻结的"
-     * 那一批；后者只是池子里的状态。它是应用页右上角菜单进的二级页，**不占底栏**。
+     * 那一批；后者只是池子里的状态。它是应用页右上角菜单和「我的」页进的二级页，**不占底栏**。
+     * 设备上冻着但不在池子里的包也一并显示在这里（图标压暗），不再单独开「其他冻结」页。
      */
     data object FrozenPool : Screen("frozen-pool")
-
-    /**
-     * 「其他冻结」子页：设备上冻着、但不在首页池子里的包，加上 Google 服务组。
-     *
-     * 入口在 [Mine]，不占底栏。从菜单里撤掉了「冻结池」「Google 服务」两个入口，统一收到这里。
-     */
-    data object OtherFrozen : Screen("other-frozen")
 
     /**
      * 新设置页：外观、通用开关、权限、底栏槽位、启动密码与高级项，布局照关于页的卡片流。

@@ -45,7 +45,7 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.mine_about
 import io.github.samolego.canta.generated.resources.mine_favorites
 import io.github.samolego.canta.generated.resources.mine_plan_count
-import io.github.samolego.canta.generated.resources.mine_other_frozen
+import io.github.samolego.canta.generated.resources.tab_frozen
 import io.github.samolego.canta.generated.resources.mine_plans
 import io.github.samolego.canta.generated.resources.mine_settings
 import io.github.samolego.canta.generated.resources.mine_setup_no_avatar
@@ -144,8 +144,8 @@ fun MineScreen(
     /** 打开收藏页：方案与帖子两栏，都只在本机（见 `FavoritesScreen`）。 */
     onOpenFavorites: () -> Unit = {},
 
-    /** 其他冻结：设备上冻着但不在首页池子里的包（含 Google 服务组）。 */
-    onOpenOtherFrozen: () -> Unit = {},
+    /** 冻结池：池子里与设备上冻着的应用都在这一页，和 Hail 首页一样点一下冻结/解冻。 */
+    onOpenFrozen: () -> Unit = {},
     /** 打开称号页：全部称号、获得条件，以及自己的进度（见 `TitlesScreen`）。 */
     onOpenTitles: () -> Unit = {},
     /** 还没打开过的回复数；大于 0 时「我的方案」那行点一个红点，提醒去消息页看。 */
@@ -239,8 +239,8 @@ fun MineScreen(
             AppLinkGroup {
                 AppLinkGroupRow(
                     glyph = FlGlyphs.appsList,
-                    title = stringResource(Res.string.mine_other_frozen),
-                    onClick = onOpenOtherFrozen,
+                    title = stringResource(Res.string.tab_frozen),
+                    onClick = onOpenFrozen,
                 )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.requests,
