@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,11 +50,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.ApkFileInfo
@@ -232,9 +238,10 @@ import io.github.samolego.canta.ui.component.rememberCommentAnchorHighlight
 import io.github.samolego.canta.ui.component.dismissInputOnTap
 import io.github.samolego.canta.ui.component.threadKey
 import io.github.samolego.canta.ui.fl.FlProgressBar
-import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
+import io.github.samolego.canta.ui.fl.FlPalette
+import io.github.samolego.canta.ui.fl.LocalFlColorScheme
 import io.github.samolego.canta.ui.fl.successColor
 import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.util.DeviceProfile
@@ -2192,7 +2199,6 @@ private fun RecommendApkBox(
                 // 稳定版：主路径。本机装着而且就是最新版时，这一格改说「打开」。
                 DownloadCard(
                     modifier = Modifier.weight(1f),
-                    glyph = FlGlyphs.checkCircle,
                     title = stringResource(Res.string.recommend_apk_channel_stable),
                     note = stringResource(Res.string.recommend_apk_stable_note),
                     buttonLabel = when {
@@ -2201,6 +2207,7 @@ private fun RecommendApkBox(
                         else -> stringResource(Res.string.recommend_apk_download_stable)
                     },
                     enabled = !busy,
+                    icon = { ShieldCheckGlyph(size = 22.dp, tint = scheme.primary) },
                     onClick = {
                         val pkg = localInstalled?.packageName
                         if (openInstead && pkg != null) {
@@ -2213,11 +2220,11 @@ private fun RecommendApkBox(
                 // 开发版：整仓只有预发布时也能从这里直接拿到最新那一版。
                 DownloadCard(
                     modifier = Modifier.weight(1f),
-                    glyph = FlGlyphs.wrench,
                     title = stringResource(Res.string.recommend_apk_channel_dev),
                     note = stringResource(Res.string.recommend_apk_dev_note),
                     buttonLabel = stringResource(Res.string.recommend_apk_download_dev),
                     enabled = !busy,
+                    icon = { FlaskGlyph(size = 22.dp, tint = scheme.primary) },
                     onClick = { quickDownload(ApkChannel.DEVELOPMENT) },
                 )
             }
@@ -2470,11 +2477,12 @@ private fun VersionBanner(
 ) {
     val scheme = MaterialTheme.colorScheme
     val okColor = successColor()
+    // 勾的对比色：亮绿底上用深绿，深绿底上用白（浅色主题 success 是深绿、深色主题是亮绿）。
+    val onOk = if (LocalFlColorScheme.current.isDark) FlPalette.darkOnSuccess else FlPalette.lightOnSuccess
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = scheme.surfaceContainerLow,
-        shadowElevation = 1.dp,
+        color = scheme.primaryContainer,
     ) {
         Row(
             modifier = Modifier
@@ -2482,17 +2490,18 @@ private fun VersionBanner(
                 .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // 已是最新：绿底白勾的圆标；还没查到 / 比不出来：容器色底上的信息点。
             Box(
                 modifier = Modifier
                     .size(30.dp)
                     .clip(CircleShape)
-                    .background(if (ok) okColor.copy(alpha = 0.14f) else scheme.surfaceContainerHigh),
+                    .background(if (ok) okColor else scheme.onPrimaryContainer.copy(alpha = 0.10f)),
                 contentAlignment = Alignment.Center,
             ) {
                 FlGlyphIcon(
-                    glyph = if (ok) FlGlyphs.checkCircle else FlGlyphs.info,
+                    glyph = if (ok) FlGlyphs.check else FlGlyphs.info,
                     size = 18.dp,
-                    tint = if (ok) okColor else scheme.onSurfaceVariant,
+                    tint = if (ok) onOk else scheme.onPrimaryContainer,
                 )
             }
             Spacer(modifier = Modifier.width(10.dp))
@@ -2501,6 +2510,7 @@ private fun VersionBanner(
                     text = title,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
+                    color = scheme.onPrimaryContainer,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -2508,14 +2518,21 @@ private fun VersionBanner(
                     Text(
                         text = subtitle,
                         fontSize = 11.sp,
-                        color = scheme.onSurfaceVariant,
+                        color = scheme.onPrimaryContainer.copy(alpha = 0.72f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 1.dp),
                     )
                 }
             }
+            // 「检查更新」：刷新箭头 + 文字，主色（浅蓝卡片上唯一的高饱和动作）。
             TextButton(onClick = onCheck, enabled = !checking) {
+                FlGlyphIcon(
+                    glyph = FlGlyphs.refresh,
+                    size = 15.dp,
+                    tint = scheme.primary,
+                )
+                Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = if (checking) {
                         stringResource(Res.string.rd_loading_short)
@@ -2534,46 +2551,51 @@ private fun VersionBanner(
  *
  * 两张并排（稳定版 / 开发版）而不是一颗「下载并安装」：点之前就看得到"还有没有别的通道"，
  * "选哪一条"是这一块唯一要回答的问题。版本身份（哪个版本、哪条包）在下方摊开时再说。
+ *
+ * 颜色照应用商店那套卡片：**整卡铺主色的容器色**（浅蓝底），图标与按钮用主色，
+ * 标题/说明用 `onPrimaryContainer`——不是灰卡片上点一颗蓝图标，那样看起来像设置项。
+ *
+ * @param icon 左上的通道图标（稳定版盾牌+勾 / 开发版烧瓶），由调用方画。
  */
 @Composable
 private fun DownloadCard(
     modifier: Modifier,
-    glyph: FlGlyph,
     title: String,
     note: String,
     buttonLabel: String,
     enabled: Boolean,
     onClick: () -> Unit,
+    icon: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        color = scheme.surfaceContainerLow,
-        shadowElevation = 1.dp,
+        color = scheme.primaryContainer,
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FlGlyphIcon(glyph = glyph, size = 18.dp, tint = scheme.primary)
-                Spacer(modifier = Modifier.width(6.dp))
+                icon()
+                Spacer(modifier = Modifier.width(7.dp))
                 Text(
                     text = title,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onPrimaryContainer,
                     maxLines = 1,
                 )
             }
             Text(
                 text = note,
-                fontSize = 10.sp,
-                lineHeight = 13.sp,
-                color = scheme.onSurfaceVariant,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                color = scheme.onPrimaryContainer.copy(alpha = 0.72f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 // 两张卡高度对齐：说明只占一行时也留出两行的位置，按钮不会被顶得高低不齐。
                 modifier = Modifier
-                    .padding(top = 3.dp)
-                    .heightIn(min = 26.dp),
+                    .padding(top = 4.dp)
+                    .heightIn(min = 30.dp),
             )
             Button(
                 onClick = onClick,
@@ -2581,22 +2603,103 @@ private fun DownloadCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 8.dp),
+                // 参考图的按钮是圆角矩形（≈10dp），不是 Material 默认的胶囊：胶囊在两并排的小卡里
+                // 两端弧得太厉害，看起来像两颗糖。
+                shape = RoundedCornerShape(10.dp),
                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.Download,
                     contentDescription = null,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(15.dp),
                 )
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(5.dp))
                 Text(
                     text = buttonLabel,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
+    }
+}
+
+/**
+ * 稳定版那个图标：**盾牌 + 白勾**（照参考图重画，不是勾圈也不是扳手）。
+ *
+ * 为什么手画：Material 的 core 图标集没有盾牌，`FlGlyphs` 也没有；`checkCircle` 看起来
+ * 像"已完成"，不像"稳定/安全"。
+ *
+ * @param size  图标边长
+ * @param tint  盾牌填充色（主色）
+ * @param check 勾的颜色：参考图里是白的，画在盾牌上像"镂空"
+ */
+@Composable
+private fun ShieldCheckGlyph(
+    size: Dp,
+    tint: Color,
+    check: Color = Color.White,
+) {
+    Canvas(modifier = Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val shield = Path().apply {
+            moveTo(w * 0.50f, h * 0.04f)
+            cubicTo(w * 0.63f, h * 0.13f, w * 0.77f, h * 0.18f, w * 0.88f, h * 0.20f)
+            lineTo(w * 0.88f, h * 0.42f)
+            cubicTo(w * 0.88f, h * 0.65f, w * 0.73f, h * 0.84f, w * 0.50f, h * 0.96f)
+            cubicTo(w * 0.27f, h * 0.84f, w * 0.12f, h * 0.65f, w * 0.12f, h * 0.42f)
+            lineTo(w * 0.12f, h * 0.20f)
+            cubicTo(w * 0.23f, h * 0.18f, w * 0.37f, h * 0.13f, w * 0.50f, h * 0.04f)
+            close()
+        }
+        drawPath(shield, tint)
+        val tick = Path().apply {
+            moveTo(w * 0.30f, h * 0.46f)
+            lineTo(w * 0.43f, h * 0.59f)
+            lineTo(w * 0.71f, h * 0.32f)
+        }
+        drawPath(
+            path = tick,
+            color = check,
+            style = Stroke(width = w * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+    }
+}
+
+/**
+ * 开发版那个图标：**烧瓶**（Erlenmeyer 瓶，照参考图重画）。
+ *
+ * 瓶口一条横杠、细颈、下面张开的瓶身与圆底；整只填充主色，和盾牌同一档粗细，
+ * 两张卡的图标因此看起来是一套。
+ */
+@Composable
+private fun FlaskGlyph(size: Dp, tint: Color) {
+    Canvas(modifier = Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val flask = Path().apply {
+            // 瓶口：一条比颈宽的横杠
+            moveTo(w * 0.34f, h * 0.08f)
+            lineTo(w * 0.66f, h * 0.08f)
+            lineTo(w * 0.66f, h * 0.16f)
+            lineTo(w * 0.60f, h * 0.16f)
+            // 右颈
+            lineTo(w * 0.60f, h * 0.38f)
+            // 瓶身右侧张开
+            lineTo(w * 0.87f, h * 0.80f)
+            quadraticBezierTo(w * 0.93f, h * 0.94f, w * 0.79f, h * 0.94f)
+            // 圆底
+            lineTo(w * 0.21f, h * 0.94f)
+            quadraticBezierTo(w * 0.07f, h * 0.94f, w * 0.13f, h * 0.80f)
+            // 左侧收回颈
+            lineTo(w * 0.40f, h * 0.38f)
+            lineTo(w * 0.40f, h * 0.16f)
+            lineTo(w * 0.34f, h * 0.16f)
+            close()
+        }
+        drawPath(flask, tint)
     }
 }
 
