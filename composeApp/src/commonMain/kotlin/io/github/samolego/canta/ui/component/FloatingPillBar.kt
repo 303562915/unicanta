@@ -96,6 +96,7 @@ import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.isDark
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -367,6 +368,10 @@ fun FloatingPillBar(
     // 手指是否正压着底栏并开始拖动。只给下面那个采样循环读，故意不进组合状态：
     // 它每帧都在变，没必要为它重组整条底栏。
     val dragFlag = remember { booleanArrayOf(false) }
+    // 拖动中把镜头挪到手指下。`awaitEachGesture` 的 block 是 restricted 的 suspend 作用域，
+    // 调不了 `Animatable.snapTo`，只能交给外面这个 scope；每次只留最新一个任务，松手前取消，
+    // 免得残留任务在落位动画开始之后又把镜头拽回手指最后压着的位置。
+    val followJob = remember { arrayOfNulls<Job>(1) }
     // 手指拖出两端之后多出来的那几像素：FlClash 用它把整条按方向拉长并跟着走
     // （`_PressTransform` 里 `scaleX = swell * (1 + |pull| / width * 0.5)`，平移就是 pull 本身）。
     var pullX by remember { mutableStateOf(0f) }
@@ -614,7 +619,8 @@ fun FloatingPillBar(
                                             dockPositionAt(rawX, layout, lastIndex)
                                         // 镜头直接贴到手指的位置：一帧到位，不会因为被下一次
                                         // move 取消而反复重启弹簧（见文件头 FollowSpring 那段注释）。
-                                        lens.snapTo(position)
+                                        followJob[0]?.cancel()
+                                        followJob[0] = scope.launch { lens.snapTo(position) }
                                         // 光晕跟着手指走（prism_ui 每次 move 都更新 `_glowAt`）。
                                         glowAt = change.position - Offset(inner, inner)
                                         // 越出两端多出来的那几像素：整条跟着走一点，
@@ -635,6 +641,9 @@ fun FloatingPillBar(
 
                                 // 松手（或指针被系统收走）之后果冻才重新接管。
                                 dragFlag[0] = false
+                                // 先断掉还在排队的跟手任务，再让下面的落位动画接管。
+                                followJob[0]?.cancel()
+                                followJob[0] = null
                                 // UIKit keeps the lens lifted until it has arrived.
                                 pullX = 0f
                                 // 松手：光淡掉、同时往外散一圈（`_glowOutSpring`）。
