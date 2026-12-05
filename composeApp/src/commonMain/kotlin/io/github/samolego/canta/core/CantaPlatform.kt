@@ -207,9 +207,15 @@ interface CantaPlatform {
 
     /**
      * 安排 [minutes] 分钟后把 [packageName] 冻结（Hail 的延迟冻结）。Android 用 AlarmManager
-     * 发一条广播，接收器醒来后 suspend；桌面、网页没有这一套，默认什么都不做。
+     * 发一条广播，接收器醒来后 suspend；桌面、网页没有这一套。
+     *
+     * @return 闹钟真的排上了才返回 true；平台不支持或系统拒绝时返回 false，调用方据此决定要不要
+     * 提示"已安排"——不然用户会以为设好了，到点什么都没发生。
      */
-    fun scheduleDeferredFreeze(packageName: String, minutes: Int) {}
+    fun scheduleDeferredFreeze(packageName: String, minutes: Int): Boolean = false
+
+    /** 撤销还没触发的延迟冻结（解冻、移出池子、卸载时调）。 */
+    fun cancelDeferredFreeze(packageName: String) {}
 
     /**
      * 让用户从文件管理器里挑一个文本文件，返回它的内容（UTF-8）。取消、超时、打不开都回答 null。

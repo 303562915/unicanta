@@ -60,6 +60,7 @@ import io.github.samolego.canta.data.app.googleServiceApps
 import io.github.samolego.canta.data.app.labelsOf
 import io.github.samolego.canta.data.app.withPackage
 import io.github.samolego.canta.data.app.withoutPackage
+import io.github.samolego.canta.data.app.withoutPackageEverywhere
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.frozen_pool_add
 import io.github.samolego.canta.generated.resources.frozen_pool_copy
@@ -77,8 +78,7 @@ import io.github.samolego.canta.generated.resources.frozen_pool_deferred
 import io.github.samolego.canta.generated.resources.frozen_pool_new_tag
 import io.github.samolego.canta.generated.resources.frozen_pool_tags
 import io.github.samolego.canta.generated.resources.frozen_pool_all
-import io.github.samolego.canta.generated.resources.frozen_pool_tags_title
-import io.github.samolego.canta.generated.resources.frozen_pool_tags_empty
+import io.github.samolego.canta.generated.resources.frozen_pool_defer_failed
 import io.github.samolego.canta.generated.resources.frozen_pool_whitelist_add
 import io.github.samolego.canta.generated.resources.frozen_pool_whitelist_remove
 import io.github.samolego.canta.generated.resources.cancel
@@ -165,6 +165,8 @@ fun FrozenPoolScreen(
 
     fun toggle(packages: List<String>, freeze: Boolean) {
         if (packages.isEmpty()) return
+        // 解冻/冻结是先撤掉还没触发的延迟冻结：用户手动改主意了，闹钟就不该再把它冻上。
+        packages.forEach { platform.cancelDeferredFreeze(it) }
         scope.launch {
             val done = appListViewModel.applySuspended(packages, suspended = freeze)
             if (done > 0) {
@@ -187,6 +189,9 @@ fun FrozenPoolScreen(
 
     fun removeFromPool(packageName: String) {
         settingsViewModel.savePoolPackages((pool - packageName).toList())
+        // 移出池子就一并摘掉它在所有标签里的归属，不然重新加回来会静默继承旧标签。
+        settingsViewModel.savePoolTags(encodePoolTags(tags.withoutPackageEverywhere(packageName)))
+        platform.cancelDeferredFreeze(packageName)
         if (packageName in selected) selected.remove(packageName)
     }
 
@@ -333,11 +338,15 @@ fun FrozenPoolScreen(
                                 },
                                 onDefer = { minutes ->
                                     menuFor = null
-                                    platform.scheduleDeferredFreeze(app.packageName, minutes)
+                                    val scheduled = platform.scheduleDeferredFreeze(app.packageName, minutes)
                                     scope.launch {
-                                        platform.showMessage(
-                                            getString(Res.string.frozen_pool_deferred, minutes)
-                                        )
+                                        if (scheduled) {
+                                            platform.showMessage(
+                                                getString(Res.string.frozen_pool_deferred, minutes)
+                                            )
+                                        } else {
+                                            platform.showMessage(getString(Res.string.frozen_pool_defer_failed))
+                                        }
                                     }
                                 },
                                 onDetails = {
@@ -486,7 +495,8 @@ fun FrozenPoolScreen(
                 TextButton(
                     onClick = {
                         val trimmed = name.trim()
-                        if (trimmed.isNotEmpty()) {
+                        // 重名不新建：标签名是唯一键，重复会让 chip 与分组都对不上。
+                        if (trimmed.isNotEmpty() && tags.none { it.name == trimmed }) {
                             settingsViewModel.savePoolTags(encodePoolTags(tags + PoolTag(trimmed)))
                             newTagDialog = false
                         }

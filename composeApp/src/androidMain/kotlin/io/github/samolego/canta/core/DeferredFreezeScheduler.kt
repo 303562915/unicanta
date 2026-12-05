@@ -38,15 +38,15 @@ object DeferredFreezeScheduler {
 
     private const val MINUTE_MS = 60_000L
 
-    /** 把一个包在 [minutes] 分钟后冻结；重复设置同一个包会覆盖旧闹钟。 */
-    fun schedule(context: Context, packageName: String, minutes: Int) {
+    /** 把一个包在 [minutes] 分钟后冻结；重复设置同一个包会覆盖旧闹钟。返回是否真的排上了。 */
+    fun schedule(context: Context, packageName: String, minutes: Int): Boolean {
         val alarm = context.getSystemService(AlarmManager::class.java)
         if (alarm == null) {
             LogUtils.w(TAG, "no AlarmManager; $packageName stays unfrozen")
-            return
+            return false
         }
         val triggerAt = System.currentTimeMillis() + minutes.coerceAtLeast(1) * MINUTE_MS
-        try {
+        return try {
             val pi = pendingIntent(context, packageName)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 // 允许在 Doze 里触发一次：冻结不是毫秒级的事，晚几分钟无所谓，但不能永远不触发。
@@ -56,9 +56,11 @@ object DeferredFreezeScheduler {
                 alarm.set(AlarmManager.RTC_WAKEUP, triggerAt, pi)
             }
             LogUtils.i(TAG, "scheduled $packageName in $minutes min(s)")
+            true
         } catch (error: Exception) {
-            // 部分 ROM 对"精确闹钟"有额外限制；这里只记一行，上层照常显示"已设置"由它自己判断。
+            // 部分 ROM 对"精确闹钟"有额外限制；返回 false，让上层别提示"已安排"。
             LogUtils.e(TAG, "could not schedule $packageName", error)
+            false
         }
     }
 

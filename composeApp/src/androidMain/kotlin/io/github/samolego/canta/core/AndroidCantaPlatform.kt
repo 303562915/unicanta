@@ -1149,8 +1149,12 @@ class AndroidCantaPlatform(
     }
 
     /** 延迟冻结：交给 AlarmManager 发一条广播，见 `DeferredFreezeScheduler`。 */
-    override fun scheduleDeferredFreeze(packageName: String, minutes: Int) {
+    override fun scheduleDeferredFreeze(packageName: String, minutes: Int): Boolean =
         DeferredFreezeScheduler.schedule(context, packageName, minutes)
+
+    /** 撤销还没触发的延迟冻结。 */
+    override fun cancelDeferredFreeze(packageName: String) {
+        DeferredFreezeScheduler.cancel(context, packageName)
     }
 
     /**

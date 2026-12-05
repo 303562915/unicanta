@@ -29,6 +29,8 @@ fun decodePoolTags(raw: String): List<PoolTag> {
     return runCatching { poolTagsJson.decodeFromString<PoolTagsBlob>(raw).tags }
         .getOrDefault(emptyList())
         .filter { it.name.isNotBlank() }
+        // 名字是标签的唯一键：旧数据/手改过的 JSON 里出现重名会让列表和分组都乱。
+        .distinctBy { it.name }
 }
 
 /** 把标签列表写回设置用的 JSON。 */

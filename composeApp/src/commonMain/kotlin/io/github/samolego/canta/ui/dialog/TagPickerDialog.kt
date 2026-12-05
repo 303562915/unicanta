@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 // Compose 资源是扩展属性，每个用到的 key 都必须单独 import，否则 Unresolved reference。
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.frozen_pool_create_tag
+import io.github.samolego.canta.generated.resources.frozen_pool_new_tag
 import io.github.samolego.canta.generated.resources.frozen_pool_tags_empty
 import io.github.samolego.canta.generated.resources.frozen_pool_tags_title
 import io.github.samolego.canta.generated.resources.ok
@@ -36,10 +38,6 @@ import org.jetbrains.compose.resources.stringResource
 
 /** 标签列表最多占这么高，再多让名单自己滚，底下按钮始终看得见。 */
 private val TAG_LIST_MAX_HEIGHT = 320.dp
-
-/** 「新建」按钮与输入框占位文案的语言无关常量（本文件只允许用 4 个资源 key，这两处先用字面量）。 */
-private const val CREATE_TAG_LABEL = "新建"
-private const val CREATE_TAG_PLACEHOLDER = "新标签名"
 
 /**
  * 「给一个应用选标签」的对话框。
@@ -64,6 +62,9 @@ fun TagPickerDialog(
     // 勾选状态跟着本次对话框走，取消就丢掉，不污染调用方那份。
     var checkedTags by remember { mutableStateOf(selected) }
     var newTagName by remember { mutableStateOf("") }
+    // 本次对话框里新建的标签：列进来让用户看得见、也默认勾上，确定时才落盘。
+    val createdTags = remember { mutableListOf<String>() }
+    val visibleTags = allTags + createdTags
 
     CantaDialog(
         onDismissRequest = onDismiss,
@@ -92,7 +93,7 @@ fun TagPickerDialog(
             OutlinedTextField(
                 value = newTagName,
                 onValueChange = { newTagName = it },
-                placeholder = { Text(CREATE_TAG_PLACEHOLDER) },
+                placeholder = { Text(stringResource(Res.string.frozen_pool_new_tag)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
@@ -100,15 +101,17 @@ fun TagPickerDialog(
             TextButton(
                 onClick = {
                     val name = newTagName.trim()
-                    if (name.isNotEmpty()) {
+                    // 重名不再新增一个（标签名是唯一键；重复会让下面的列表和分组都乱）。
+                    if (name.isNotEmpty() && name !in visibleTags) {
+                        createdTags += name
+                        checkedTags = checkedTags + name
                         onCreateTag(name)
-                        // 清空输入，方便接着再建一个。
                         newTagName = ""
                     }
                 },
                 enabled = newTagName.isNotBlank(),
             ) {
-                Text(CREATE_TAG_LABEL)
+                Text(stringResource(Res.string.frozen_pool_create_tag))
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -123,7 +126,7 @@ fun TagPickerDialog(
             )
         } else {
             LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = TAG_LIST_MAX_HEIGHT)) {
-                items(allTags, key = { it }) { tag ->
+                itemsIndexed(visibleTags) { index, tag ->
                     val checked = tag in checkedTags
                     Row(
                         modifier = Modifier
