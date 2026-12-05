@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -82,11 +81,12 @@ import io.github.samolego.canta.generated.resources.frozen_pool_whitelist_remove
 import io.github.samolego.canta.generated.resources.tab_apps
 import io.github.samolego.canta.generated.resources.tab_frozen
 import io.github.samolego.canta.generated.resources.tab_home
+import io.github.samolego.canta.ui.component.BottomBarItem
+import io.github.samolego.canta.ui.component.FloatingPillBar
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.dialog.TagPickerDialog
 import io.github.samolego.canta.ui.fl.FlGlyphs
-import io.github.samolego.canta.ui.fl.FlSegment
-import io.github.samolego.canta.ui.fl.FlSegmentedControl
+import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
@@ -222,16 +222,7 @@ fun FrozenPoolScreen(
             },
         )
 
-        // 照 Hail 底部「首页 / 应用」两页；这里是二级页，用顶部分段控件承载同样两页。
-        FlSegmentedControl(
-            segments = listOf(
-                FlSegment("home", stringResource(Res.string.tab_home), FlGlyphs.lock),
-                FlSegment("apps", stringResource(Res.string.tab_apps), FlGlyphs.appsList),
-            ),
-            selectedIndex = tab,
-            onSelect = { tab = it },
-        )
-
+        // 「首页 / 应用」两页由底部底栏切换（见下面的 FloatingPillBar）。
         if (tab == 0) {
             // —— 首页：一张干净图标网格，点一下启动、长按出菜单，底部 FAB「冻结可见」 ——
             if (shown.isEmpty()) {
@@ -352,7 +343,6 @@ fun FrozenPoolScreen(
                         },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
                             .padding(16.dp),
                         icon = { Icon(Icons.Default.Add, contentDescription = null) },
                         text = { Text(stringResource(Res.string.frozen_pool_freeze_current)) },
@@ -382,6 +372,16 @@ fun FrozenPoolScreen(
                 }
             }
         }
+
+        // 底部底栏：照 Hail 的底部导航，「首页 / 应用」两格。
+        FloatingPillBar(
+            items = listOf(
+                BottomBarItem("home", FlGlyphs.lock, stringResource(Res.string.tab_home), tab == 0),
+                BottomBarItem("apps", FlGlyphs.appsList, stringResource(Res.string.tab_apps), tab == 1),
+            ),
+            onSelect = { key -> tab = if (key == "apps") 1 else 0 },
+            style = FlNavBarStyle.Docked,
+        )
     }
 
     // 给某个包挑标签：确定时按勾选结果重写它在各标签里的归属；新建的标签同时挂到这个包上。
