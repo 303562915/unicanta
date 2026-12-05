@@ -247,14 +247,28 @@ jobs:
           )
 
           echo "--- querying ---"
-          set +e
-          RESP=$(printf '%s' "$SQL" | jq -Rs '{query: .}' | curl -sS --fail-with-body -X POST \
-            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data-binary @- 2>&1)
-          CODE=$?
-          set -e
+          # Management API 偶尔会被 Cloudflare 挡一次 502（2026-12-05 06:18 实测：HTTP 502 的
+          # HTML 错误页，随后每一轮都正常）。备份每小时一轮、内容没变就不提交，所以单次 5xx
+          # 不该让整轮失败：同一个请求重试三次，仍失败才算真出事。
+          RESP=""
+          CODE=1
+          for attempt in 1 2 3; do
+            set +e
+            RESP=$(printf '%s' "$SQL" | jq -Rs '{query: .}' | curl -sS --fail-with-body -X POST \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data-binary @- 2>&1)
+            CODE=$?
+            set -e
+            if [ "$CODE" -eq 0 ] && printf '%s' "$RESP" | jq -e '.[0].dump' > /dev/null 2>&1; then
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::导出第 $attempt 次没成（code=$CODE），20s 后重试"
+              sleep 20
+            fi
+          done
           if [ "$CODE" -ne 0 ]; then
             echo "::error::导出失败：$RESP"
             exit 1

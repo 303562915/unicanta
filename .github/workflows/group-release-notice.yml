@@ -242,13 +242,26 @@ jobs:
                )
                select ins.id as message_id, ins.conversation_id as conversation_id, ins.created_at
                  from ins join upd on upd.id = ins.conversation_id'
-          RESP=$(curl -sS --fail-with-body -X POST \
-            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d "$(jq -n --arg q "$SQL" '{query: $q}')")
+          run_sql() {
+            curl -sS --fail-with-body -X POST \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d "$(jq -n --arg q "$SQL" '{query: $q}')"
+          }
+          RESP=$(run_sql)
           echo "$RESP"
           # 匹配不到群就红：一条没发出去比悄悄跳过更容易被发现。
+          #
+          # 但 `[]` 表示这条 insert…select 一行都没插进去 —— 不是"插了、只是响应坏了"，
+          # 所以原地重跑一次是安全的，不会重复发公告。2026-12-05 07:08 出现过一次当场空匹配、
+          # 07:46 又正常的形状，单次空结果不值得让人以为发版公告坏了。
+          if [ "$(echo "$RESP" | tr -d '[:space:]')" = "[]" ]; then
+            echo "no group matched on first try — retrying once" >&2
+            sleep 15
+            RESP=$(run_sql)
+            echo "$RESP"
+          fi
           echo "$RESP" | jq -e 'length >= 1 and .[0].message_id != null' > /dev/null || {
             echo "no group matched (内测/灰度/内部) — nothing was posted" >&2
             exit 1
