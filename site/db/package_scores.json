@@ -29470,7 +29470,7 @@
     "pkg": "com.miui.backup",
     "small_batch": false,
     "uninstalls": 243,
-    "updated_at": "2026-12-05T16:45:38.672169+00:00",
+    "updated_at": "2026-12-05T20:39:39.204823+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -35536,7 +35536,7 @@
     "pkg": "com.miui.backup",
     "small_batch": false,
     "uninstalls": 51,
-    "updated_at": "2026-12-05T16:45:38.672169+00:00",
+    "updated_at": "2026-12-05T20:39:39.204823+00:00",
     "verdict": "BREAKS"
    },
    {
