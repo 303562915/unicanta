@@ -200,6 +200,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/wxxsfxyzm__InstallerX-Revived/latest.apk"
     },
     {
+      "asset": "Neo_Backup_8.4.0-1_release.apk",
+      "name": "Neo Backup",
+      "package": "com.machiav3lli.backup",
+      "repo": "NeoApplications/Neo-Backup",
+      "sha256": "5a1430525cf89f10e0b081d2992678aa19d32d88abdbede4f38a840e839a78e4",
+      "size": 10376177,
+      "source": "https://github.com/NeoApplications/Neo-Backup/releases/download/8.4.0-1/Neo_Backup_8.4.0-1_release.apk",
+      "tag": "8.4.0-1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/NeoApplications__Neo-Backup/latest.apk"
+    },
+    {
       "asset": "app-default-arm64-v8a-release.apk",
       "name": "mpv-android",
       "package": "is.xyz.mpv",
@@ -233,15 +244,26 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/RikkaApps__Shizuku/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.154_arm64-v8a.apk",
+      "asset": "v3ray_2.4.4.179_arm64-v8a.apk",
       "name": "V3",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "2694316cee6e5c5ff0a4e581432595bdf8e9588b6d9427d8e02f311020661dcb",
-      "size": 35144659,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.154_arm64-v8a.apk",
+      "sha256": "9d8205ed22a2ac3b1162844f25ac5a512818f525f22a630e092d5e2bea8a3cf1",
+      "size": 35197959,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.179_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
+    },
+    {
+      "asset": "stellar-v1.1-release.apk",
+      "name": "Stellar",
+      "package": "roro.stellar.manager",
+      "repo": "roro2239/Stellar",
+      "sha256": "47276b8b9296553cde1e29bd67f925d993b33a4e52bc8e6c78f283691f670856",
+      "size": 4828744,
+      "source": "https://github.com/roro2239/Stellar/releases/download/v1.1%28101000%29/stellar-v1.1-release.apk",
+      "tag": "v1.1(101000)",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/roro2239__Stellar/latest.apk"
     }
   ],
   "limit_bytes": 104857600,
@@ -253,7 +275,11 @@
     {
       "reason": "no_release",
       "repo": "LSPosed/LSPosed"
+    },
+    {
+      "reason": "no_release",
+      "repo": "whyorean/AuroraStore"
     }
   ],
-  "updated_at": "2026-12-04T20:51:57Z"
+  "updated_at": "2026-12-05T07:42:50Z"
 }
