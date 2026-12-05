@@ -242,6 +242,7 @@ import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlPalette
 import io.github.samolego.canta.ui.fl.LocalFlColorScheme
+import io.github.samolego.canta.ui.fl.isDark
 import io.github.samolego.canta.ui.fl.successColor
 import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.util.DeviceProfile
