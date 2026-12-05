@@ -65,10 +65,6 @@ fun CantaTopBar(
     /** 列表行上「可卸 / 可停」那两枚标记开着没有；开关就在右上角那个菜单里。 */
     capabilityBadgesOn: Boolean = false,
     onToggleCapabilityBadges: () -> Unit = {},
-    /** 「Google 服务」预设对话框的入口，由列表页把它挂到自己的状态上。 */
-    onOpenGoogleServices: () -> Unit = {},
-    /** 「冻结池」页面的入口：只列暂停着的包。 */
-    onOpenFrozenPool: () -> Unit = {},
 ) {
     var showMoreOptionsMenu by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
@@ -118,8 +114,6 @@ fun CantaTopBar(
                 onDismiss = { showMoreOptionsMenu = false },
                 capabilityBadgesOn = capabilityBadgesOn,
                 onToggleCapabilityBadges = onToggleCapabilityBadges,
-                onOpenGoogleServices = onOpenGoogleServices,
-                onOpenFrozenPool = onOpenFrozenPool,
             )
         },
     )
