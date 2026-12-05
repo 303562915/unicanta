@@ -446,6 +446,18 @@
  {
   "agrees": 0,
   "applied": false,
+  "author": "荣耀Magic9-11.0.0.117",
+  "author_id": "13430",
+  "body": "卸载冻结，无法使用 AI 键功能",
+  "created_at": "2026-12-05T18:12:05.210396+00:00",
+  "disagrees": 0,
+  "id": 45,
+  "note": "",
+  "pkg": "com.hihonor.magickey"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
   "author": "听风说你",
   "author_id": "10049",
   "body": "卸载之后可能会导致部分APP开屏时间延长，卡几秒白屏。",

@@ -482,8 +482,8 @@
    {
     "pkg": "com.android.providers.userdictionary",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-05T08:06:50.899736+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-05T18:11:46.313588+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6943,8 +6943,8 @@
    {
     "pkg": "com.android.providers.userdictionary",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-02T09:32:54.094226+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-05T18:11:46.313588+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
