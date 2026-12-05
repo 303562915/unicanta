@@ -273,7 +273,7 @@
     <string name="settings_group_interface">界面</string>
     <string name="settings_show_tweaks">在底栏显示「工具」</string>
     <string name="settings_show_tweaks_description">系统调整那一页。</string>
-    <string name="settings_show_recommend">在底栏显示「推荐」</string>
+    <string name="settings_show_recommend">在底栏显示「应用」</string>
     <string name="settings_show_recommend_description">开源应用推荐那一页。</string>
     <string name="profile_default_name">用户</string>
     <string name="profile_name_title">你的名字</string>
@@ -413,11 +413,11 @@
     <string name="rules_device_title">本机</string>
     <string name="rules_scope_note">%2$d 条规则里有 %1$d 条适用于这台手机，其余属于别的机型或系统版本。</string>
     <string name="rules_empty">本机还没有对应规则。</string>
-    <string name="tab_apps">应用</string>
+    <string name="tab_apps">方案</string>
     <string name="tab_tweaks">工具</string>
     <string name="tab_rules">安全</string>
     <string name="tab_presets">预设</string>
-    <string name="tab_recommend">推荐</string>
+    <string name="tab_recommend">应用</string>
     <string name="unsafe_device_prefix">本机规则：%1$s</string>
     <string name="unsafe_blocked_title">这些在你的机型上会导致开不了机，已拦下：</string>
     <string name="unsafe_risky_title">这些在你的机型上已知会破坏功能：</string>

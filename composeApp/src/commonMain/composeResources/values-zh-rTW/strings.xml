@@ -247,7 +247,7 @@
     <string name="settings_group_interface">介面</string>
     <string name="settings_show_tweaks">在底欄顯示「工具」</string>
     <string name="settings_show_tweaks_description">系統調整那一頁。</string>
-    <string name="settings_show_recommend">在底欄顯示「推薦」</string>
+    <string name="settings_show_recommend">在底欄顯示「應用」</string>
     <string name="settings_show_recommend_description">開源應用推薦那一頁。</string>
     <string name="profile_default_name">使用者</string>
     <string name="profile_name_title">你的名字</string>
@@ -378,11 +378,11 @@
     <string name="rules_device_title">本機</string>
     <string name="rules_scope_note">%2$d 條規則裡有 %1$d 條適用於這臺手機，其餘屬於別的機型或系統版本。</string>
     <string name="rules_empty">本機還沒有對應規則。</string>
-    <string name="tab_apps">應用</string>
+    <string name="tab_apps">方案</string>
     <string name="tab_tweaks">工具</string>
     <string name="tab_rules">安全</string>
     <string name="tab_presets">預設</string>
-    <string name="tab_recommend">推薦</string>
+    <string name="tab_recommend">應用</string>
     <string name="unsafe_device_prefix">本機規則：%1$s</string>
     <string name="unsafe_blocked_title">這些在你的機型上會導致開不了機，已攔下：</string>
     <string name="unsafe_risky_title">這些在你的機型上已知會破壞功能：</string>
