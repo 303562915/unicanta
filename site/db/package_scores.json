@@ -15691,7 +15691,7 @@
     "pkg": "com.qualcomm.qti.workloadclassifier",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-04T06:55:16.566698+00:00",
+    "updated_at": "2026-12-05T03:31:16.854833+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -21173,7 +21173,7 @@
     "pkg": "com.qualcomm.qti.workloadclassifier",
     "small_batch": false,
     "uninstalls": 1,
-    "updated_at": "2026-12-01T07:39:26.284084+00:00",
+    "updated_at": "2026-12-05T03:31:16.854833+00:00",
     "verdict": "INSUFFICIENT"
    },
    {

@@ -30488,7 +30488,6 @@
    "com.android.stk",
    "com.android.statementservice",
    "com.vivo.aiengine",
-   "com.qualcomm.qti.workloadclassifier",
    "com.android.VideoPlayer",
    "com.vivo.car.networking",
    "com.android.traceur",
@@ -30510,7 +30509,7 @@
    "com.android.vending"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-05T03:29:36.15231+00:00",
+  "rebooted_at": "2026-12-05T03:31:24.804815+00:00",
   "rom": "funtouch",
   "rom_build": "14.1",
   "rom_version": 14,
