@@ -27412,8 +27412,8 @@
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": false,
-    "uninstalls": 443,
-    "updated_at": "2026-12-05T03:16:59.944186+00:00",
+    "uninstalls": 444,
+    "updated_at": "2026-12-05T03:33:53.857634+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29078,8 +29078,8 @@
    {
     "pkg": "com.miui.thirdappassistant",
     "small_batch": false,
-    "uninstalls": 411,
-    "updated_at": "2026-12-05T03:13:02.415769+00:00",
+    "uninstalls": 412,
+    "updated_at": "2026-12-05T03:33:09.61301+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36305,8 +36305,8 @@
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": false,
-    "uninstalls": 347,
-    "updated_at": "2026-12-05T03:16:59.944186+00:00",
+    "uninstalls": 348,
+    "updated_at": "2026-12-05T03:33:53.857634+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37467,8 +37467,8 @@
    {
     "pkg": "com.miui.thirdappassistant",
     "small_batch": false,
-    "uninstalls": 309,
-    "updated_at": "2026-12-05T03:13:02.415769+00:00",
+    "uninstalls": 310,
+    "updated_at": "2026-12-05T03:33:09.61301+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -69144,6 +69144,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "cn.nubia.gamehighlights",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-05T03:32:58.132061+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "cn.nubia.gamelab",
     "small_batch": true,
     "uninstalls": 1,
@@ -81514,6 +81521,13 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-12-01T08:32:55.348378+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gamehighlights",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-05T03:32:58.132061+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
