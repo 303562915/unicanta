@@ -2736,6 +2736,18 @@
   "target": "com.android.adservices.api"
  },
  {
+  "author": "山西布政司",
+  "author_id": "16411",
+  "body": "k70e卸载了，没发现有什么异常[6]",
+  "created_at": "2026-12-05T10:16:51.122453+00:00",
+  "device_model": "Redmi K70E",
+  "id": 1242,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.305",
+  "target": "com.android.packageinstaller"
+ },
+ {
   "author": "#11502",
   "author_id": "11502",
   "body": "k80pro 澎湃3冻结这个会导致重启卡桌面，前天刚因为这个双清数据[城墙落泪]",
