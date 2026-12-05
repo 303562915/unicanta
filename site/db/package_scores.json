@@ -27601,8 +27601,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 529,
-    "updated_at": "2026-12-05T08:09:41.004229+00:00",
+    "uninstalls": 530,
+    "updated_at": "2026-12-05T10:09:54.727731+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30618,9 +30618,9 @@
    {
     "pkg": "com.xiaomi.phone",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-05T06:05:48.919054+00:00",
-    "verdict": "BREAKS"
+    "uninstalls": 10,
+    "updated_at": "2026-12-05T10:11:11.37922+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.xiaomi.phone.overlay",
@@ -36655,8 +36655,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 358,
-    "updated_at": "2026-12-05T08:09:41.004229+00:00",
+    "uninstalls": 359,
+    "updated_at": "2026-12-05T10:09:54.727731+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38909,8 +38909,8 @@
    {
     "pkg": "com.xiaomi.phone",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-05T06:05:48.919054+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-05T10:11:11.37922+00:00",
     "verdict": "BREAKS"
    },
    {
