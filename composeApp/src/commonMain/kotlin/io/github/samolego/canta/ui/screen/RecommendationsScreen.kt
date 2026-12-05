@@ -1130,14 +1130,14 @@ private fun AppGridCell(
 }
 
 /**
- * The catalogue's category rail: one horizontally scrolling row of chips above the list, with an
- * "展开" control pinned at its right end that flips it into a wrapping grid so every category is
- * visible at once.
+ * The catalogue's category rail: one horizontally scrolling row of chips above the list, with a
+ * small round chevron pinned at its right end that flips it into a wrapping grid so every category
+ * is visible at once.
  *
  * 分类现在是筛选项（点一下只看那一类），横着放比竖着排的标题更像"筛子"。但 13 个分类一行
- * 装不下，得划来划去才看得到后面的「科学上网」；所以在**右端**放一个「展开」控件——它不是分类
- * chip，长得也不一样，而且不跟着那一行划走——点一下把整条铺成多行，所有分类一眼看全，
- * 再点收起回到一行。
+ * 装不下，得划来划去才看得到后面的「科学上网」；所以收起时在**右端**钉一颗小箭头——它不是分类
+ * chip，也不跟着那一行划走——点一下把整条铺成多行，所有分类一眼看全；展开后这颗箭头跟在最后
+ * 一块分类后面，把整行宽度让给分类（见下面 `expanded` 分支里的说明）。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1149,40 +1149,36 @@ private fun CategoryRail(
     val total = remember(counts) { counts.values.sum() }
     var expanded by rememberSaveable { mutableStateOf(false) }
 
-    // 「展开 / 收起」固定在**最右边**（用户 2026-12-05 要求）：收起时钉在横条右端、不跟着那一行
-    // 划走；展开时钉在右侧顶端，分类铺成多行只占它左边。两种状态都在同一头，不用重新找。
+    // 收起状态：横条占满左边，「▾」钉在右端不跟着划走。
+    // 展开状态：分类铺成多行，**占满整行宽度**——不再给箭头留一整列（留了那一列，箭头底下就是
+    // 一条空白，分类全被挤到左边，看着像没对齐）。这时「▴」跟在最后一块分类后面，跟分类一起流。
     val railPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 2.dp)
     if (expanded) {
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(railPadding),
-            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            FlowRow(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                for (key in Recommendations.CATEGORIES) {
-                    val count = counts[key] ?: 0
-                    if (count > 0) {
-                        CategoryChip(
-                            label = categoryLabel(key),
-                            count = count,
-                            selected = selected == key,
-                            onClick = { onSelect(key) },
-                        )
-                    }
+            for (key in Recommendations.CATEGORIES) {
+                val count = counts[key] ?: 0
+                if (count > 0) {
+                    CategoryChip(
+                        label = categoryLabel(key),
+                        count = count,
+                        selected = selected == key,
+                        onClick = { onSelect(key) },
+                    )
                 }
-                CategoryChip(
-                    label = stringResource(Res.string.rec_all),
-                    count = total,
-                    selected = selected.isEmpty(),
-                    onClick = { onSelect("") },
-                )
             }
-            Spacer(modifier = Modifier.width(6.dp))
+            CategoryChip(
+                label = stringResource(Res.string.rec_all),
+                count = total,
+                selected = selected.isEmpty(),
+                onClick = { onSelect("") },
+            )
+            // 收起箭头排在最后一块之后：它只占自己那一小块，不占列，所以多行分类能用满宽度。
             CategoryToggle(expanded = true, onClick = { expanded = false })
         }
     } else {
@@ -1224,7 +1220,11 @@ private fun CategoryRail(
 }
 
 /**
- * 分类栏**右端**的「展开 / 收起」：一颗小圆图标，不是带字的 chip。
+ * 「展开 / 收起」的小圆图标，不是带字的 chip。
+ *
+ * 收起时它钉在横条**右端**（外面那一层 Row 用 `weight` 把横滑那行推到左边）；展开铺成多行时
+ * 它跟在最后一块分类后面——这样分类能用满整行宽度，不会因为给它留一整列而在箭头底下空出
+ * 一条白（用户 2026-12-05 指出的问题）。
  *
  * 以前是一颗写着「展开 ▾」的胶囊：宽度跟一个分类名差不多，挤掉了横条里的一格，而且"展开"两个
  * 字本身比它要展开的内容还显眼。现在只留一个箭头——收起时朝下、展开时转 180° 朝上，
