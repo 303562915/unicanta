@@ -28364,8 +28364,8 @@
    {
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
     "small_batch": false,
-    "uninstalls": 311,
-    "updated_at": "2026-12-05T07:28:22.025604+00:00",
+    "uninstalls": 312,
+    "updated_at": "2026-12-05T09:47:33.765739+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29254,7 +29254,7 @@
     "pkg": "com.miui.bugreport",
     "small_batch": false,
     "uninstalls": 494,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29380,7 +29380,7 @@
     "pkg": "com.miui.greenguard",
     "small_batch": false,
     "uninstalls": 661,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29401,7 +29401,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 1016,
-    "updated_at": "2026-12-05T09:44:31.541108+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30304,7 +30304,7 @@
     "pkg": "com.xiaomi.ab",
     "small_batch": false,
     "uninstalls": 625,
-    "updated_at": "2026-12-05T09:42:50.370333+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30338,8 +30338,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 713,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "uninstalls": 714,
+    "updated_at": "2026-12-05T09:46:40.753012+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30451,7 +30451,7 @@
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
     "uninstalls": 886,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30507,7 +30507,7 @@
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
     "uninstalls": 819,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30549,14 +30549,14 @@
     "pkg": "com.xiaomi.migameservice",
     "small_batch": true,
     "uninstalls": 528,
-    "updated_at": "2026-12-05T09:26:08.766615+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
     "uninstalls": 717,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37278,8 +37278,8 @@
    {
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
     "small_batch": false,
-    "uninstalls": 238,
-    "updated_at": "2026-12-05T07:00:07.74874+00:00",
+    "uninstalls": 239,
+    "updated_at": "2026-12-05T09:47:33.765739+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37881,7 +37881,7 @@
     "pkg": "com.miui.bugreport",
     "small_batch": false,
     "uninstalls": 364,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37965,7 +37965,7 @@
     "pkg": "com.miui.greenguard",
     "small_batch": false,
     "uninstalls": 453,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37979,7 +37979,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 693,
-    "updated_at": "2026-12-05T09:44:31.541108+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38623,7 +38623,7 @@
     "pkg": "com.xiaomi.ab",
     "small_batch": false,
     "uninstalls": 458,
-    "updated_at": "2026-12-05T09:26:08.766615+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38657,8 +38657,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 559,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "uninstalls": 560,
+    "updated_at": "2026-12-05T09:46:40.753012+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38756,7 +38756,7 @@
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": false,
     "uninstalls": 622,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38805,7 +38805,7 @@
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
     "uninstalls": 578,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38840,14 +38840,14 @@
     "pkg": "com.xiaomi.migameservice",
     "small_batch": true,
     "uninstalls": 392,
-    "updated_at": "2026-12-05T09:26:08.766615+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
     "uninstalls": 554,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "updated_at": "2026-12-05T09:46:44.471463+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -66561,6 +66561,20 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.oplus.colorx",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-05T09:46:28.289423+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.oplus.cosa",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-05T09:46:28.289423+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.oplus.cota",
     "small_batch": true,
     "uninstalls": 7,
@@ -69366,6 +69380,20 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-11-26T15:56:49.515403+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.oplus.colorx",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-05T09:46:28.289423+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.oplus.cosa",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-05T09:46:28.289423+00:00",
     "verdict": "INSUFFICIENT"
    },
    {

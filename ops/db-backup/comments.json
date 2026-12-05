@@ -2640,6 +2640,18 @@
   "target": "com.mobiletools.systemhelper"
  },
  {
+  "author": "山西布政司",
+  "author_id": "16411",
+  "body": "系统和黑阈都卸载不了，这个软件居然轻轻松松就卸载了，从来只用讯飞标准版，这些年预装的定制版反复试用都功能不全不好用。[6]",
+  "created_at": "2026-12-05T09:47:10.499765+00:00",
+  "device_model": "Redmi K70E",
+  "id": 1235,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.305",
+  "target": "com.sohu.inputmethod.sogou.xiaomi"
+ },
+ {
   "author": "否极泰来",
   "author_id": "10161",
   "body": "队，卸载之前最好把小组件弄好，再卸载[爱慕]",
