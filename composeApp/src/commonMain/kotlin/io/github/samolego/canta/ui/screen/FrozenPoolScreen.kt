@@ -26,10 +26,11 @@ import androidx.compose.material.icons.filled.Android
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -273,7 +274,7 @@ fun FrozenPoolScreen(
             } else {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(4),
+                        columns = GridCells.Fixed(5),
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
@@ -366,49 +367,58 @@ fun FrozenPoolScreen(
                         }
                     }
 
-                    // 底部一排：FAB「冻结可见」+ Google 冻结/解冻两个快捷按钮。
-                    Row(
+                    // 底部一排三个按钮：冻结可见 + Google 冻结 / 解冻。
+                    Surface(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .padding(16.dp),
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        tonalElevation = 3.dp,
                     ) {
-                        ExtendedFloatingActionButton(
-                            onClick = {
-                                // 通道不支持 suspend 时点了也不动（Hail 此时也是先引导去选工作模式）。
-                                if (handler.supportsSuspending) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            FilledTonalButton(
+                                onClick = {
+                                    // 通道不支持 suspend 时点了也不动（Hail 此时也是先引导去选工作模式）。
+                                    if (handler.supportsSuspending) {
+                                        toggle(
+                                            shown.filter { !it.isSuspended && it.packageName !in whitelist }
+                                                .map { it.packageName },
+                                            freeze = true,
+                                        )
+                                    }
+                                },
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(stringResource(Res.string.frozen_pool_freeze_current))
+                            }
+                            Spacer(modifier = Modifier.width(4.dp))
+                            TextButton(
+                                onClick = {
                                     toggle(
-                                        shown.filter { !it.isSuspended && it.packageName !in whitelist }
-                                            .map { it.packageName },
+                                        shown.filter { it.packageName in googlePackages }.map { it.packageName },
                                         freeze = true,
                                     )
-                                }
-                            },
-                            icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                            text = { Text(stringResource(Res.string.frozen_pool_freeze_current)) },
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        TextButton(
-                            onClick = {
-                                toggle(
-                                    shown.filter { it.packageName in googlePackages }.map { it.packageName },
-                                    freeze = true,
-                                )
-                            },
-                            enabled = handler.supportsSuspending && shown.any { it.packageName in googlePackages },
-                        ) {
-                            Text(stringResource(Res.string.frozen_pool_google_freeze))
-                        }
-                        TextButton(
-                            onClick = {
-                                toggle(
-                                    shown.filter { it.packageName in googlePackages }.map { it.packageName },
-                                    freeze = false,
-                                )
-                            },
-                            enabled = shown.any { it.packageName in googlePackages },
-                        ) {
-                            Text(stringResource(Res.string.frozen_pool_google_thaw))
+                                },
+                                enabled = handler.supportsSuspending && shown.any { it.packageName in googlePackages },
+                            ) {
+                                Text(stringResource(Res.string.frozen_pool_google_freeze))
+                            }
+                            TextButton(
+                                onClick = {
+                                    toggle(
+                                        shown.filter { it.packageName in googlePackages }.map { it.packageName },
+                                        freeze = false,
+                                    )
+                                },
+                                enabled = shown.any { it.packageName in googlePackages },
+                            ) {
+                                Text(stringResource(Res.string.frozen_pool_google_thaw))
+                            }
                         }
                     }
                 }
@@ -554,14 +564,14 @@ private fun FrozenTile(
                     bitmap = app.icon,
                     contentDescription = app.name,
                     alpha = if (app.isSuspended) 0.45f else 1f,
-                    modifier = Modifier.size(64.dp),
+                    modifier = Modifier.size(48.dp),
                 )
             } else {
                 Icon(
                     Icons.Default.Android,
                     contentDescription = app.name,
                     tint = scheme.onSurfaceVariant.copy(alpha = if (app.isSuspended) 0.45f else 1f),
-                    modifier = Modifier.size(64.dp),
+                    modifier = Modifier.size(48.dp),
                 )
             }
             Spacer(modifier = Modifier.height(6.dp))
