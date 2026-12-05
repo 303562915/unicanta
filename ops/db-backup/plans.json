@@ -31065,7 +31065,6 @@
    "com.coloros.accessibilityassistant",
    "com.coloros.activation",
    "com.coloros.baseocrscanner",
-   "com.coloros.colordirectservice",
    "com.coloros.childrenspace",
    "com.coloros.digitalwellbeing",
    "com.coloros.floatassistant",
@@ -31144,10 +31143,12 @@
    "com.oplus.cosa",
    "com.oplus.statistics.rom",
    "com.opos.ads",
-   "com.oplus.beaconlink"
+   "com.oplus.beaconlink",
+   "com.coloros.smartsidebar",
+   "com.heytap.speechassist"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-05T15:22:12.174363+00:00",
+  "rebooted_at": "2026-12-05T15:43:07.725145+00:00",
   "rom": "coloros",
   "rom_build": "V17.0.0",
   "rom_version": 17,
