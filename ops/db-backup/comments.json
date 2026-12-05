@@ -2904,6 +2904,18 @@
   "target": "com.xiaomi.type"
  },
  {
+  "author": "特斯拉马",
+  "author_id": "20674",
+  "body": "不建议删除，建议冻结，删了双卡功能可能会出问题",
+  "created_at": "2026-12-05T15:12:17.247853+00:00",
+  "device_model": "NX809J",
+  "id": 1284,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MyOS 11",
+  "target": "com.qualcomm.qti.services.systemhelper"
+ },
+ {
   "author": "Akiri15",
   "author_id": "11111",
   "body": "卸载会导致 钱包 玩家视界 少了下载软件奖励天数[城墙落泪]",
