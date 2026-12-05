@@ -53,6 +53,7 @@ import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.app.PoolTag
 import io.github.samolego.canta.data.app.decodePoolTags
 import io.github.samolego.canta.data.app.encodePoolTags
+import io.github.samolego.canta.data.app.googleServiceApps
 import io.github.samolego.canta.data.app.labelsOf
 import io.github.samolego.canta.data.app.withPackage
 import io.github.samolego.canta.data.app.withoutPackage
@@ -69,6 +70,8 @@ import io.github.samolego.canta.generated.resources.frozen_pool_freeze
 import io.github.samolego.canta.generated.resources.frozen_pool_freeze_all
 import io.github.samolego.canta.generated.resources.frozen_pool_freeze_current
 import io.github.samolego.canta.generated.resources.frozen_pool_frozen
+import io.github.samolego.canta.generated.resources.frozen_pool_google_freeze
+import io.github.samolego.canta.generated.resources.frozen_pool_google_thaw
 import io.github.samolego.canta.generated.resources.frozen_pool_remove
 import io.github.samolego.canta.generated.resources.frozen_pool_select
 import io.github.samolego.canta.generated.resources.frozen_pool_select_done
@@ -92,9 +95,6 @@ import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-
-/** 一格冻结应用：图标 48dp，下面一行名字，和 Hail 的 `item_home` 一个形状。 */
-private val TILE_MIN_WIDTH = 96.dp
 
 /**
  * 冻结池：照 Hail（雹）的前两个页面来——「首页」和「应用」。
@@ -136,6 +136,8 @@ fun FrozenPoolScreen(
     val whitelist = remember(whitelistRaw) {
         whitelistRaw.split(',').filter { it.isNotBlank() }.toSet()
     }
+    // Google 服务那一组：快捷冻结/解冻的预设包。
+    val googlePackages = remember { googleServiceApps.mapTo(HashSet()) { it.packageName } }
     var tagTarget by remember { mutableStateOf<String?>(null) }
 
     val shown by remember(pool) {
@@ -236,7 +238,7 @@ fun FrozenPoolScreen(
             } else {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(TILE_MIN_WIDTH),
+                        columns = GridCells.Fixed(4),
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
@@ -329,24 +331,51 @@ fun FrozenPoolScreen(
                         }
                     }
 
-                    // 照 Hail 首页的 FAB：点一下把当前可见、非白名单的应用全冻上。
-                    ExtendedFloatingActionButton(
-                        onClick = {
-                            // 通道不支持 suspend 时点了也不动（Hail 此时也是先引导去选工作模式）。
-                            if (handler.supportsSuspending) {
-                                toggle(
-                                    shown.filter { !it.isSuspended && it.packageName !in whitelist }
-                                        .map { it.packageName },
-                                    freeze = true,
-                                )
-                            }
-                        },
+                    // 底部一排：FAB「冻结可见」+ Google 冻结/解冻两个快捷按钮。
+                    Row(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(16.dp),
-                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                        text = { Text(stringResource(Res.string.frozen_pool_freeze_current)) },
-                    )
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ExtendedFloatingActionButton(
+                            onClick = {
+                                // 通道不支持 suspend 时点了也不动（Hail 此时也是先引导去选工作模式）。
+                                if (handler.supportsSuspending) {
+                                    toggle(
+                                        shown.filter { !it.isSuspended && it.packageName !in whitelist }
+                                            .map { it.packageName },
+                                        freeze = true,
+                                    )
+                                }
+                            },
+                            icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                            text = { Text(stringResource(Res.string.frozen_pool_freeze_current)) },
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        TextButton(
+                            onClick = {
+                                toggle(
+                                    shown.filter { it.packageName in googlePackages }.map { it.packageName },
+                                    freeze = true,
+                                )
+                            },
+                            enabled = handler.supportsSuspending && shown.any { it.packageName in googlePackages },
+                        ) {
+                            Text(stringResource(Res.string.frozen_pool_google_freeze))
+                        }
+                        TextButton(
+                            onClick = {
+                                toggle(
+                                    shown.filter { it.packageName in googlePackages }.map { it.packageName },
+                                    freeze = false,
+                                )
+                            },
+                            enabled = shown.any { it.packageName in googlePackages },
+                        ) {
+                            Text(stringResource(Res.string.frozen_pool_google_thaw))
+                        }
+                    }
                 }
             }
         } else {
