@@ -45,6 +45,7 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.mine_about
 import io.github.samolego.canta.generated.resources.mine_favorites
 import io.github.samolego.canta.generated.resources.mine_plan_count
+import io.github.samolego.canta.generated.resources.mine_other_frozen
 import io.github.samolego.canta.generated.resources.mine_plans
 import io.github.samolego.canta.generated.resources.mine_settings
 import io.github.samolego.canta.generated.resources.mine_setup_no_avatar
