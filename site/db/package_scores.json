@@ -16223,8 +16223,8 @@
     "pkg": "com.tencent.soter.soterserver",
     "small_batch": false,
     "uninstalls": 13,
-    "updated_at": "2026-12-05T09:44:26.306144+00:00",
-    "verdict": "BREAKS"
+    "updated_at": "2026-12-05T09:50:17.822401+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.touchscreen.vtstouchscreencheck",
@@ -20068,8 +20068,8 @@
     "pkg": "com.tencent.soter.soterserver",
     "small_batch": false,
     "uninstalls": 5,
-    "updated_at": "2026-12-05T09:44:26.306144+00:00",
-    "verdict": "SAFE"
+    "updated_at": "2026-12-05T09:50:17.822401+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.vivo.abe",
@@ -28413,8 +28413,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 608,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "uninstalls": 609,
+    "updated_at": "2026-12-05T09:49:35.71057+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30576,15 +30576,15 @@
    {
     "pkg": "com.xiaomi.mirror",
     "small_batch": false,
-    "uninstalls": 483,
-    "updated_at": "2026-12-05T07:04:36.753126+00:00",
+    "uninstalls": 484,
+    "updated_at": "2026-12-05T09:50:11.695619+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
-    "uninstalls": 697,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "uninstalls": 698,
+    "updated_at": "2026-12-05T09:49:22.007404+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30611,8 +30611,8 @@
    {
     "pkg": "com.xiaomi.payment",
     "small_batch": false,
-    "uninstalls": 662,
-    "updated_at": "2026-12-05T07:49:31.484298+00:00",
+    "uninstalls": 664,
+    "updated_at": "2026-12-05T09:49:35.71057+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37327,8 +37327,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": false,
-    "uninstalls": 458,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "uninstalls": 459,
+    "updated_at": "2026-12-05T09:49:35.71057+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38867,15 +38867,15 @@
    {
     "pkg": "com.xiaomi.mirror",
     "small_batch": false,
-    "uninstalls": 328,
-    "updated_at": "2026-12-05T07:00:07.74874+00:00",
+    "uninstalls": 329,
+    "updated_at": "2026-12-05T09:50:11.695619+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
-    "uninstalls": 530,
-    "updated_at": "2026-12-05T09:42:23.583331+00:00",
+    "uninstalls": 531,
+    "updated_at": "2026-12-05T09:49:22.007404+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38902,8 +38902,8 @@
    {
     "pkg": "com.xiaomi.payment",
     "small_batch": true,
-    "uninstalls": 448,
-    "updated_at": "2026-12-05T07:49:31.484298+00:00",
+    "uninstalls": 450,
+    "updated_at": "2026-12-05T09:49:35.71057+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -56666,7 +56666,7 @@
     "pkg": "com.netflix.partner.activation",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-02T02:29:48.351553+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56743,7 +56743,7 @@
     "pkg": "com.samsung.android.accessibility.talkback",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-04T02:03:23.451893+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -57219,7 +57219,7 @@
     "pkg": "com.samsung.android.emergency",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-04T10:51:28.9552+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -57359,7 +57359,7 @@
     "pkg": "com.samsung.android.ipsgeofence",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-04T02:03:23.451893+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -57506,7 +57506,7 @@
     "pkg": "com.samsung.android.mdecservice",
     "small_batch": false,
     "uninstalls": 8,
-    "updated_at": "2026-12-04T11:43:02.460637+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -57967,8 +57967,8 @@
    {
     "pkg": "com.samsung.android.themestore",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-02T02:25:01.948812+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-05T09:51:16.797425+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58486,7 +58486,7 @@
     "pkg": "com.sec.android.app.safetyassurance",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-04T10:51:28.9552+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58605,7 +58605,7 @@
     "pkg": "com.sec.android.easyMover.Agent",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-05T05:34:51.663102+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58857,7 +58857,7 @@
     "pkg": "com.sec.unifiedwfc",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-04T02:03:23.451893+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59492,7 +59492,7 @@
     "pkg": "com.netflix.partner.activation",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-02T02:29:48.351553+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59527,7 +59527,7 @@
     "pkg": "com.samsung.android.accessibility.talkback",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-04T02:03:23.451893+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59814,7 +59814,7 @@
     "pkg": "com.samsung.android.emergency",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-04T02:03:23.451893+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59863,7 +59863,7 @@
     "pkg": "com.samsung.android.ipsgeofence",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-04T02:03:23.451893+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59940,7 +59940,7 @@
     "pkg": "com.samsung.android.mdecservice",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-04T02:03:23.451893+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -60156,8 +60156,8 @@
    {
     "pkg": "com.samsung.android.themestore",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-02T02:25:01.948812+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-05T09:51:16.797425+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -60409,7 +60409,7 @@
     "pkg": "com.sec.android.app.safetyassurance",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-04T02:03:23.451893+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -60500,7 +60500,7 @@
     "pkg": "com.sec.android.easyMover.Agent",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-04T02:03:23.451893+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -60682,7 +60682,7 @@
     "pkg": "com.sec.unifiedwfc",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-04T02:03:23.451893+00:00",
+    "updated_at": "2026-12-05T09:49:48.669079+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
