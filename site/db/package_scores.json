@@ -26951,7 +26951,7 @@
     "pkg": "com.android.adservices.api",
     "small_batch": false,
     "uninstalls": 742,
-    "updated_at": "2026-12-05T02:39:53.202949+00:00",
+    "updated_at": "2026-12-05T02:43:35.249447+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27224,7 +27224,7 @@
     "pkg": "com.android.federatedcompute.services",
     "small_batch": false,
     "uninstalls": 376,
-    "updated_at": "2026-12-05T01:28:01.724764+00:00",
+    "updated_at": "2026-12-05T02:43:29.228775+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27448,7 +27448,7 @@
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": false,
     "uninstalls": 402,
-    "updated_at": "2026-12-05T02:33:19.161147+00:00",
+    "updated_at": "2026-12-05T02:43:29.228775+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27763,7 +27763,7 @@
     "pkg": "com.android.systemui.overlay.miui",
     "small_batch": false,
     "uninstalls": 419,
-    "updated_at": "2026-12-05T02:33:19.161147+00:00",
+    "updated_at": "2026-12-05T02:43:29.228775+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33598,7 +33598,7 @@
     "pkg": "com.android.federatedcompute.services",
     "small_batch": false,
     "uninstalls": 73,
-    "updated_at": "2026-12-04T20:51:39.196819+00:00",
+    "updated_at": "2026-12-05T02:43:29.228775+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -33787,7 +33787,7 @@
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": true,
     "uninstalls": 80,
-    "updated_at": "2026-12-04T17:49:58.421635+00:00",
+    "updated_at": "2026-12-05T02:43:29.228775+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -34060,7 +34060,7 @@
     "pkg": "com.android.systemui.overlay.miui",
     "small_batch": false,
     "uninstalls": 74,
-    "updated_at": "2026-12-04T17:09:45.397369+00:00",
+    "updated_at": "2026-12-05T02:43:29.228775+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -35921,7 +35921,7 @@
     "pkg": "com.android.adservices.api",
     "small_batch": false,
     "uninstalls": 564,
-    "updated_at": "2026-12-05T02:39:53.202949+00:00",
+    "updated_at": "2026-12-05T02:43:35.249447+00:00",
     "verdict": "BREAKS"
    },
    {
