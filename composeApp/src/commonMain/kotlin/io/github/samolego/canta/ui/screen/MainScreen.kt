@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -168,6 +169,13 @@ fun MainScreen(
                 showDisabledTabNotice = true
             }
         }
+    }
+
+    // 离开列表页（进应用详情等）时清掉搜索词。搜索框的可见状态是本地 remember，
+    // 回来时它已复位成收起，但 searchQuery 还留在 ViewModel 里，列表仍走「搜索」分支——
+    // 而搜索会绕过「只看系统应用」筛选，于是勾着「仅显示系统应用」却还有用户应用冒出来。
+    DisposableEffect(Unit) {
+        onDispose { appListViewModel.searchQuery = "" }
     }
 
     Scaffold(

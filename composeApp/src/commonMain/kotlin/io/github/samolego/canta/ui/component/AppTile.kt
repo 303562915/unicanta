@@ -291,9 +291,9 @@ fun SelectedAppTile(
         onCheckChanged = onCheckChanged,
         onOpen = onOpen,
         onCopyPackage = onCopyPackage,
-        // 已选清单只是那一份选择的一份画法，它自己不是用来改选择的：点这里行会开应用详情，
-        // 勾选框不画成可点（见 [selectable]）。要取消某个包，用清单上方那个「清除」按钮。
-        selectable = false,
+        // 已选清单里的勾选框要能点：勾上之后想反悔，直接在这里取消这一个的勾，
+        // 不必把整份选择清空重来。点行本身仍开应用详情，勾选框是独立的点击区。
+        selectable = true,
         neverInstalled = neverInstalled,
         checkedColor = MaterialTheme.colorScheme.error,
         checkedBackgroundColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f),
