@@ -96,6 +96,7 @@ import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.isDark
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.exp
@@ -168,8 +169,11 @@ private val LiftSpring = spring<Float>(dampingRatio = 1f, stiffness = 632f)
 private val PressSpring = spring<Float>(dampingRatio = 0.593f, stiffness = 311f)
 // FlClash 的果冻弹簧：很软、明显回弹，lens 停下后抖两下才定住。
 private val JellySpring = spring<Float>(dampingRatio = 0.4f, stiffness = 100f)
-// 拖动中镜头追手指用的弹簧（prism_ui 的 `_followSpring = 1024 / 0.9`）。
-private val FollowSpring = spring<Float>(dampingRatio = 0.9f, stiffness = 1024f)
+// 拖动中镜头的跟随不再是弹簧：prism_ui 的 `_followSpring = 1024 / 0.9` 在 Flutter 里
+// 是逐帧推进的仿真，照搬到 `Animatable` 上就变成了"每个 move 事件取消并重开一次弹簧"——
+// 手指一动就是每秒几十次重启，速度被反复带进新动画，镜头在手指附近冲过头再被拉回，
+// 就是按住左右滑动时抽风的那一半原因。这里改成 `snapTo`（一帧到位），松手才交给
+// TravelSpring 落位；1024 的刚度本来也是这个时间尺度，观感上没有损失。
 // 触摸光晕的进出（`_glowInSpring` 100 ms / `_glowOutSpring` 500 ms，都没有回弹）。
 private val GlowIn = tween<Float>(durationMillis = 100)
 private val GlowOut = tween<Float>(durationMillis = 500)
@@ -360,6 +364,9 @@ fun FloatingPillBar(
     val swell = remember { Animatable(0f) }
     val jelly = remember { Animatable(0f) }
     var pressedIndex by remember { mutableStateOf<Int?>(null) }
+    // 手指是否正压着底栏并开始拖动。只给下面那个采样循环读，故意不进组合状态：
+    // 它每帧都在变，没必要为它重组整条底栏。
+    val dragFlag = remember { booleanArrayOf(false) }
     // 手指拖出两端之后多出来的那几像素：FlClash 用它把整条按方向拉长并跟着走
     // （`_PressTransform` 里 `scaleX = swell * (1 + |pull| / width * 0.5)`，平移就是 pull 本身）。
     var pullX by remember { mutableStateOf(0f) }
@@ -392,24 +399,50 @@ fun FloatingPillBar(
     }
 
     // 果冻：lens 移动时按速度拉伸、减速压扁（即时 snap），停稳后用软弹簧回弹抖两下。
+    // 两处不能每帧硬算：
+    //  · 拖动中镜头由手指直接 snap 过去，位置的跳变不是"速度"，再拿它做差分就是把噪声
+    //    放大成块的高宽抖动（那一档果冻保持 0，松手后的 TravelSpring 照常有果冻）；
+    //  · 镜头不动时这个循环不该继续向 FrameClock 要帧——底栏一直挂在屏上，常转等于整机
+    //    永远跑满帧。静止时就 delay 一下，等动画真的开始再来。
     LaunchedEffect(lens) {
         var prevVelocity = 0f
         var prevNanos = 0L
         var wasMoving = false
         while (true) {
+            if (dragFlag[0]) {
+                if (jelly.value != 0f) jelly.snapTo(0f)
+                wasMoving = false
+                prevVelocity = 0f
+                prevNanos = 0L
+                delay(16)
+                continue
+            }
+            if (!lens.isRunning) {
+                if (wasMoving) {
+                    wasMoving = false
+                    jelly.animateTo(0f, JellySpring)
+                }
+                prevVelocity = 0f
+                prevNanos = 0L
+                delay(16)
+                continue
+            }
             val nanos = withFrameNanos { it }
             val velocity = lens.velocity
             val dt = if (prevNanos == 0L) 0f else (nanos - prevNanos) / 1e9f
-            val acceleration = if (dt > 0f) (velocity - prevVelocity) / dt else 0f
+            // 限幅：动画被取消/重启的瞬间差分会出现噪声量级的大数，不夹住就会把果冻
+            // 一帧顶到饱和（±20% 拉伸 / ±15% 压扁）。
+            val acceleration = if (dt > 0f) {
+                ((velocity - prevVelocity) / dt).coerceIn(-JellyBrake * 8f, JellyBrake * 8f)
+            } else {
+                0f
+            }
             prevVelocity = velocity
             prevNanos = nanos
             val target = jellyTarget(velocity, acceleration)
             if (abs(target) > 0.0005f) {
                 jelly.snapTo(target)
                 wasMoving = true
-            } else if (wasMoving) {
-                wasMoving = false
-                jelly.animateTo(0f, JellySpring)
             }
         }
     }
@@ -570,6 +603,7 @@ fun FloatingPillBar(
                                         abs(change.position.x - down.position.x) >= viewConfiguration.touchSlop
                                     ) {
                                         dragging = true
+                                        dragFlag[0] = true
                                     }
                                     if (dragging) {
                                         // The lens rides the finger, so the slot it
@@ -578,8 +612,9 @@ fun FloatingPillBar(
                                         val rawX = change.position.x - inner
                                         val position =
                                             dockPositionAt(rawX, layout, lastIndex)
-                                        // 镜头用 `_followSpring` 追手指（1024 / 0.9），不是硬贴上去。
-                                        scope.launch { lens.animateTo(position, FollowSpring) }
+                                        // 镜头直接贴到手指的位置：一帧到位，不会因为被下一次
+                                        // move 取消而反复重启弹簧（见文件头 FollowSpring 那段注释）。
+                                        lens.snapTo(position)
                                         // 光晕跟着手指走（prism_ui 每次 move 都更新 `_glowAt`）。
                                         glowAt = change.position - Offset(inner, inner)
                                         // 越出两端多出来的那几像素：整条跟着走一点，
@@ -598,6 +633,8 @@ fun FloatingPillBar(
                                     }
                                 }
 
+                                // 松手（或指针被系统收走）之后果冻才重新接管。
+                                dragFlag[0] = false
                                 // UIKit keeps the lens lifted until it has arrived.
                                 pullX = 0f
                                 // 松手：光淡掉、同时往外散一圈（`_glowOutSpring`）。
