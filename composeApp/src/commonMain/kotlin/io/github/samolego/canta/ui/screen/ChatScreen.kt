@@ -473,14 +473,16 @@ private const val ChatNewLimit = 50
 /**
  * 首屏落底补几次。
  *
- * 一进群要看见最新那条，而第一次 `scrollToItem` 往往落在半截：列表还没量完高度。补三轮
- * （立刻 + 两帧之后 + 再 60ms）足够盖住「首屏 + 紧随其后的一页增量 + 输入栏/导航区把视口
- * 压矮」这几种情况，又不至于在用户已经开始往上翻时还拽回来。
+ * 一进群要看见最新那条，而第一次 `scrollToItem` 往往落在半截：列表还没量完高度。补五轮
+ * （每轮先等一帧、落一次，间隔 80ms，总共约 400ms）才盖得住「首屏 + 紧随其后的一页增量 +
+ * 图片解码把行高撑开 + 输入栏/导航区把视口压矮」这几种情况。三轮 / 120ms 时，图片多一点的群
+ * 常常在补完之后才长高，视图就停在离底几行的位置——看起来就是「新消息在下面」。
+ * 再长也没有意义：人在这个窗口里已经开始往上翻时，`firstPaintDone` 之后就不再拽回来了。
  */
-private const val FirstPaintScrollPasses = 3
+private const val FirstPaintScrollPasses = 5
 
 /** 首屏每一轮落底之间等多久（毫秒）。 */
-private const val FirstPaintScrollPassMs: Long = 60L
+private const val FirstPaintScrollPassMs: Long = 80L
 
 /**
  * 首屏补差一页问多少条。
@@ -1028,6 +1030,24 @@ fun ChatScreen(
      */
     var lastFullAt by remember(conversationId) { mutableStateOf(0L) }
     val listState = rememberLazyListState()
+    // 滚到底了没有：reverseLayout 下压在视口下沿的是索引 0，那就是最新一条。
+    //
+    // 声明放在 [listState] 后面、首屏那段之前：首屏补消息时要先用它记住"进来那一刻在不在底部"
+    // （合并新消息会把可见项的索引顶开，事后再读就不是同一个答案了）。
+    val atBottom by remember {
+        derivedStateOf {
+            listState.layoutInfo.totalItemsCount > 0 && listState.firstVisibleItemIndex == 0
+        }
+    }
+    /**
+     * 基线：这一条及更早的都已经看过了。首屏落底时钉住，之后只前进不后退。
+     *
+     * 胶囊上的数字**不**看滚动位置。以前那个数是直接取 `firstVisibleItemIndex` 的，于是往上翻
+     * 历史时索引越涨数字越大（滑得越多，「新消息」越多）——那是把「翻到了第几条历史」当成了未读。
+     */
+    var seenTailId by remember(conversationId) { mutableStateOf<Long?>(null) }
+    /** 不在底部时新到的消息 id：去重后的大小就是胶囊上的数字，滚到底清空。 */
+    var unseenNew by remember(conversationId) { mutableStateOf<Set<Long>>(emptySet()) }
     /** 正在全屏看哪张图（消息体里那个图片地址）；null 表示查看器没开。 */
     var viewingImage by remember { mutableStateOf<String?>(null) }
     // 全屏查看时可以左右滑的那一串：同一会话里所有还能看的图片，按时间从旧到新。
@@ -1089,6 +1109,14 @@ fun ChatScreen(
         // 先进来就先落底：缓存里那一屏立刻贴在最新一条，用户不用等网络回来才「跳到新消息」。
         // 首屏之后还会补几轮（见下面「首屏落底」），这里先给一个初值，避免中间那几帧停在历史位置。
         if (messages.isNotEmpty()) listState.scrollToItem(0)
+        // 进来那一刻人是不是贴在底部。**必须在改 [messages] 之前读**：
+        //
+        // LazyColumn 合并新消息时会按 key 保住当前可见项，新项插在 index 0 那一侧（底部），
+        // 可见项的索引整体后移——`firstVisibleItemIndex` 当场就不是 0，读完再问`atBottom`
+        // 得到的永远是「人已经翻上去了」。于是新消息明明到了，视图却钉在原处，人在屏幕上看到的
+        // 就是「新消息在下面」，要手动往下滑一次。这正是点进聊天页最常见的那个观感。
+        val wasAtBottom = atBottom
+        val entryTailId = messages.lastOrNull()?.id
         if (messages.isNotEmpty() && localCursor > 0L) {
             // 冷启动 / 从消息页切回来：本地那一屏已经在屏幕上了，只问它之后的部分，正常就是一个 `[]`。
             //
@@ -1124,6 +1152,16 @@ fun ChatScreen(
                 messages
             }
             messages = mergeMessages(page, kept)
+        }
+        // 这一趟补进来的消息落到视图上：人进来时是贴着底的，就把视图重新钉回最新一条。
+        // 冷启动（缓存为空）时 [wasAtBottom] 是 false——那一刻列表还没内容，贴底由下面那段
+        // 「首屏落底」负责，不在这里抢。尾巴没变就什么都别动：进来之后人可能已经开始往上翻了。
+        if (wasAtBottom && messages.lastOrNull()?.id != entryTailId) {
+            listState.scrollToItem(0)
+            // 补进来的这些当场就算看过：不这样的话紧跟着的 `LaunchedEffect(messages.lastOrNull()?.id)`
+            // 会把它们记成「未读」，右下角先亮一下「新消息 N」再被贴底的判定抹掉。
+            seenTailId = messages.lastOrNull()?.id
+            unseenNew = emptySet()
         }
         loadError = chatErrorOf(repository.lastError, repository.lastFailureWasNetwork, chatNetworkError, chatReasonTemplate)
         // 把尾巴记到盘上（只前进不后退）：下一次冷启动从这里往后补，不再整页拉。单独记一遍是因为
@@ -1195,7 +1233,13 @@ fun ChatScreen(
             mergeMessages(fresh, messages)
         }
         if (merged != messages) {
+            val wasAtBottom = atBottom
             messages = merged
+            if (wasAtBottom) {
+                listState.scrollToItem(0)
+                seenTailId = messages.lastOrNull()?.id
+                unseenNew = emptySet()
+            }
             markReadNow()
         }
         // 真消息已经回来了：还在转圈的乐观气泡（同 sender + 同正文）该让位，否则同一条话
@@ -1219,7 +1263,14 @@ fun ChatScreen(
         if (fresh.isEmpty()) return
         val merged = mergeMessages(fresh, messages)
         if (merged != messages) {
+            // 同 [refreshTailFull]：先读位置、再改列表、最后把贴底的人钉回最新一条。
+            val wasAtBottom = atBottom
             messages = merged
+            if (wasAtBottom) {
+                listState.scrollToItem(0)
+                seenTailId = messages.lastOrNull()?.id
+                unseenNew = emptySet()
+            }
             markReadNow()
         }
         reconcilePendingSends(fresh)
@@ -1337,21 +1388,6 @@ fun ChatScreen(
         }
     }
 
-    // 滚到底了没有：reverseLayout 下压在视口下沿的是索引 0，那就是最新一条。
-    val atBottom by remember {
-        derivedStateOf {
-            listState.layoutInfo.totalItemsCount > 0 && listState.firstVisibleItemIndex == 0
-        }
-    }
-    /**
-     * 基线：这一条及更早的都已经看过了。首屏落底时钉住，之后只前进不后退。
-     *
-     * 胶囊上的数字**不**看滚动位置。以前那个数是直接取 `firstVisibleItemIndex` 的，于是往上翻
-     * 历史时索引越涨数字越大（滑得越多，「新消息」越多）——那是把「翻到了第几条历史」当成了未读。
-     */
-    var seenTailId by remember(conversationId) { mutableStateOf<Long?>(null) }
-    /** 不在底部时新到的消息 id：去重后的大小就是胶囊上的数字，滚到底清空。 */
-    var unseenNew by remember(conversationId) { mutableStateOf<Set<Long>>(emptySet()) }
     /**
      * 「这些都已经看过了」：滚到底或者点了胶囊之后调用一次。
      *
@@ -1410,12 +1446,12 @@ fun ChatScreen(
     LaunchedEffect(conversationId, messages.isNotEmpty()) {
         if (firstPaintDone || messages.isEmpty()) return@LaunchedEffect
         repeat(FirstPaintScrollPasses) { pass ->
+            // 先让一帧排完版再落：首屏那几十条的高度（图片、引用块折行）往往要两帧才定下来，
+            // 贴着上一帧的高度落下去，等布局长开就会"离开底部"——人看到的就是新消息在下面。
+            withFrameNanos { }
             // reverseLayout 下 index 0 就是最新那条，也就是底部。
             listState.scrollToItem(0)
-            if (pass < FirstPaintScrollPasses - 1) {
-                withFrameNanos { }
-                delay(FirstPaintScrollPassMs)
-            }
+            if (pass < FirstPaintScrollPasses - 1) delay(FirstPaintScrollPassMs)
         }
         firstPaintDone = true
         // 首屏即底：那时屏幕上的所有消息都已经看过了，未读基线从这里开始算。
