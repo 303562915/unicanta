@@ -247,12 +247,15 @@ jobs:
           )
 
           echo "--- querying ---"
-          # Management API 偶尔会被 Cloudflare 挡一次 502（2026-12-05 06:18 实测：HTTP 502 的
-          # HTML 错误页，随后每一轮都正常）。备份每小时一轮、内容没变就不提交，所以单次 5xx
-          # 不该让整轮失败：同一个请求重试三次，仍失败才算真出事。
+          # Management API 偶尔不可用，且**两种形状都会出现**：
+          #   * 502 + Cloudflare 的 HTML 错误页（2026-12-05 06:18）；
+          #   * 400 + `{"message":"Database is possibly not accessible at the moment"}`
+          #     （2026-12-05 08:16，连续三次、约 40 秒都没恢复，而下一轮 08:18 就正常）。
+          # 两种都是"这一轮先别急"，不是 SQL 写错了。备份每小时一轮、内容没变就不提交，
+          # 所以用一个更长的退避窗口（20/40/60/90 秒，总共约 3.5 分钟）再判定失败。
           RESP=""
           CODE=1
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             set +e
             RESP=$(printf '%s' "$SQL" | jq -Rs '{query: .}' | curl -sS --fail-with-body -X POST \
               "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
@@ -264,9 +267,11 @@ jobs:
             if [ "$CODE" -eq 0 ] && printf '%s' "$RESP" | jq -e '.[0].dump' > /dev/null 2>&1; then
               break
             fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "::warning::导出第 $attempt 次没成（code=$CODE），20s 后重试"
-              sleep 20
+            if [ "$attempt" -lt 5 ]; then
+              wait=$((attempt * 20))
+              echo "::warning::导出第 $attempt 次没成（code=$CODE）：$(printf '%s' "$RESP" | head -c 160)"
+              echo "  ${wait}s 后重试"
+              sleep "$wait"
             fi
           done
           if [ "$CODE" -ne 0 ]; then
