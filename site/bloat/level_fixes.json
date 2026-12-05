@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 12,
+  "version": 13,
   "updated": "2026-12-05",
   "packages": {
     "com.qualcomm.location": {
@@ -190,6 +190,24 @@
       "notes": {
         "zh": "com.oplus.framework.network.drs：oppo自己的数据采集服务，经常发送请求，不退进程（OPPO Find X9s Pro · ColorOS 17.0.0 · Android 17；社区上报 by Dameko）",
         "en": "com.oplus.framework.network.drs：oppo自己的数据采集服务，经常发送请求，不退进程（OPPO Find X9s Pro · ColorOS 17.0.0 · Android 17；社区上报 by Dameko）"
+      }
+    },
+    "com.oplus.logtrial": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "OS 众测：这个是什么（一加 Ace 5 · ColorOS 17.0.0 · Android 17；社区上报 by #19229）",
+        "en": "OS 众测：这个是什么（一加 Ace 5 · ColorOS 17.0.0 · Android 17；社区上报 by #19229）"
+      }
+    },
+    "com.oplus.acc.gac": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "智慧云加速：不知道是啥，反正能卸载（一加 Ace 6 · ColorOS 16.0.0 · Android 16；社区上报 by #15346）",
+        "en": "智慧云加速：不知道是啥，反正能卸载（一加 Ace 6 · ColorOS 16.0.0 · Android 16；社区上报 by #15346）"
       }
     }
   }
