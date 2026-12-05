@@ -27782,8 +27782,8 @@
    {
     "pkg": "com.android.calllogbackup",
     "small_batch": false,
-    "uninstalls": 35,
-    "updated_at": "2026-12-05T13:33:00.253879+00:00",
+    "uninstalls": 36,
+    "updated_at": "2026-12-05T16:03:28.719628+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29358,7 +29358,7 @@
     "pkg": "com.milink.service",
     "small_batch": false,
     "uninstalls": 220,
-    "updated_at": "2026-12-05T12:50:57.676501+00:00",
+    "updated_at": "2026-12-05T16:03:35.801771+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -29470,7 +29470,7 @@
     "pkg": "com.miui.cloudservice",
     "small_batch": false,
     "uninstalls": 266,
-    "updated_at": "2026-12-05T15:14:17.357825+00:00",
+    "updated_at": "2026-12-05T16:03:35.801771+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30008,8 +30008,8 @@
    {
     "pkg": "com.newcall",
     "small_batch": true,
-    "uninstalls": 41,
-    "updated_at": "2026-12-05T08:06:02.973703+00:00",
+    "uninstalls": 42,
+    "updated_at": "2026-12-05T16:03:28.719628+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36829,8 +36829,8 @@
    {
     "pkg": "com.android.calllogbackup",
     "small_batch": false,
-    "uninstalls": 30,
-    "updated_at": "2026-12-05T13:33:00.253879+00:00",
+    "uninstalls": 31,
+    "updated_at": "2026-12-05T16:03:28.719628+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38006,7 +38006,7 @@
     "pkg": "com.milink.service",
     "small_batch": false,
     "uninstalls": 136,
-    "updated_at": "2026-12-05T12:50:57.676501+00:00",
+    "updated_at": "2026-12-05T16:03:35.801771+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -38083,7 +38083,7 @@
     "pkg": "com.miui.cloudservice",
     "small_batch": false,
     "uninstalls": 175,
-    "updated_at": "2026-12-05T15:14:17.357825+00:00",
+    "updated_at": "2026-12-05T16:03:35.801771+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38453,8 +38453,8 @@
    {
     "pkg": "com.newcall",
     "small_batch": true,
-    "uninstalls": 34,
-    "updated_at": "2026-12-05T08:06:02.973703+00:00",
+    "uninstalls": 35,
+    "updated_at": "2026-12-05T16:03:28.719628+00:00",
     "verdict": "BOOTLOOP"
    },
    {
