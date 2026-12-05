@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 11,
-  "updated": "2026-12-04",
+  "version": 12,
+  "updated": "2026-12-05",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -181,6 +181,15 @@
       "notes": {
         "zh": "是中国定制版 Google 移动服务（GMS）的电信功能覆盖层。它本身没有用户界面，属于后台系统组件，用于适配或调整与通信相关的谷歌服务资源。：系统内存在该包但公共库缺失，为帮助 Redmi Note 12 Turbo (HyperOS) 用户准确识别此 RRO 覆盖层性质。”（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）",
         "en": "是中国定制版 Google 移动服务（GMS）的电信功能覆盖层。它本身没有用户界面，属于后台系统组件，用于适配或调整与通信相关的谷歌服务资源。：系统内存在该包但公共库缺失，为帮助 Redmi Note 12 Turbo (HyperOS) 用户准确识别此 RRO 覆盖层性质。”（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）"
+      }
+    },
+    "com.oplus.framework.network.drs": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.oplus.framework.network.drs：oppo自己的数据采集服务，经常发送请求，不退进程（OPPO Find X9s Pro · ColorOS 17.0.0 · Android 17；社区上报 by Dameko）",
+        "en": "com.oplus.framework.network.drs：oppo自己的数据采集服务，经常发送请求，不退进程（OPPO Find X9s Pro · ColorOS 17.0.0 · Android 17；社区上报 by Dameko）"
       }
     }
   }
