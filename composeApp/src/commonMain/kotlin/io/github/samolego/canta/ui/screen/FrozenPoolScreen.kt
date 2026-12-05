@@ -24,16 +24,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Android
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,9 +59,7 @@ import io.github.samolego.canta.data.app.withPackage
 import io.github.samolego.canta.data.app.withoutPackage
 import io.github.samolego.canta.data.app.withoutPackageEverywhere
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.frozen_pool_add
-import io.github.samolego.canta.generated.resources.frozen_pool_all
 import io.github.samolego.canta.generated.resources.frozen_pool_copy
 import io.github.samolego.canta.generated.resources.frozen_pool_defer_failed
 import io.github.samolego.canta.generated.resources.frozen_pool_defer_minutes
@@ -76,7 +70,6 @@ import io.github.samolego.canta.generated.resources.frozen_pool_freeze
 import io.github.samolego.canta.generated.resources.frozen_pool_freeze_all
 import io.github.samolego.canta.generated.resources.frozen_pool_freeze_current
 import io.github.samolego.canta.generated.resources.frozen_pool_frozen
-import io.github.samolego.canta.generated.resources.frozen_pool_new_tag
 import io.github.samolego.canta.generated.resources.frozen_pool_remove
 import io.github.samolego.canta.generated.resources.frozen_pool_select
 import io.github.samolego.canta.generated.resources.frozen_pool_select_done
@@ -86,7 +79,6 @@ import io.github.samolego.canta.generated.resources.frozen_pool_thaw_all
 import io.github.samolego.canta.generated.resources.frozen_pool_thawed
 import io.github.samolego.canta.generated.resources.frozen_pool_whitelist_add
 import io.github.samolego.canta.generated.resources.frozen_pool_whitelist_remove
-import io.github.samolego.canta.generated.resources.ok
 import io.github.samolego.canta.generated.resources.tab_apps
 import io.github.samolego.canta.generated.resources.tab_frozen
 import io.github.samolego.canta.generated.resources.tab_home
@@ -107,7 +99,7 @@ private val TILE_MIN_WIDTH = 96.dp
 /**
  * 冻结池：照 Hail（雹）的前两个页面来——「首页」和「应用」。
  *
- *  - **首页**：顶部标签栏 + 图标网格。点一下启动（冻着的先解冻再启动），长按弹菜单
+ *  - **首页**：一张干净图标网格。点一下启动（冻着的先解冻再启动），长按弹菜单
  *    （冻结/解冻、加入/移出池子、标签、白名单、延迟冻结、应用详情、复制包名），底部一颗
  *    「冻结可见」按钮把当前这一页没冻着的（非白名单）一次性冻上。
  *  - **应用**：单列列表，每行一个勾选框，勾上 = 收进冻结池（Hail 的 Apps 页也是勾选加入）。
@@ -144,18 +136,12 @@ fun FrozenPoolScreen(
     val whitelist = remember(whitelistRaw) {
         whitelistRaw.split(',').filter { it.isNotBlank() }.toSet()
     }
-    var activeTag by remember { mutableStateOf<String?>(null) }
     var tagTarget by remember { mutableStateOf<String?>(null) }
-    var newTagDialog by remember { mutableStateOf(false) }
 
-    val shown by remember(pool, activeTag, tags) {
+    val shown by remember(pool) {
         derivedStateOf {
-            val tagPackages = activeTag?.let { name ->
-                tags.firstOrNull { it.name == name }?.packages?.toSet()
-            }
             appListViewModel.apps
                 .filter { !it.isUninstalled && (it.packageName in pool || it.isSuspended) }
-                .filter { tagPackages == null || it.packageName in tagPackages }
                 .sortedBy { it.name.lowercase() }
         }
     }
@@ -247,30 +233,7 @@ fun FrozenPoolScreen(
         )
 
         if (tab == 0) {
-            // —— 首页：标签 + 图标网格，点一下启动、长按出菜单，底部 FAB「冻结可见」 ——
-            ScrollableTabRow(
-                selectedTabIndex = tags.indexOfFirst { it.name == activeTag } + 1,
-                edgePadding = 12.dp,
-            ) {
-                Tab(
-                    selected = activeTag == null,
-                    onClick = { activeTag = null },
-                    text = { Text(stringResource(Res.string.frozen_pool_all)) },
-                )
-                tags.forEach { tag ->
-                    Tab(
-                        selected = activeTag == tag.name,
-                        onClick = { activeTag = tag.name },
-                        text = { Text(tag.name) },
-                    )
-                }
-                Tab(
-                    selected = false,
-                    onClick = { newTagDialog = true },
-                    text = { Text("＋") },
-                )
-            }
-
+            // —— 首页：一张干净图标网格，点一下启动、长按出菜单，底部 FAB「冻结可见」 ——
             if (shown.isEmpty()) {
                 Text(
                     text = stringResource(Res.string.frozen_pool_empty),
@@ -442,40 +405,6 @@ fun FrozenPoolScreen(
                 settingsViewModel.savePoolTags(encodePoolTags(tags + PoolTag(name, listOf(tagPkg))))
             },
             onDismiss = { tagTarget = null },
-        )
-    }
-
-    // 新建一个空标签（顶栏那个「＋」）：先建出来，再给包挂上去。
-    if (newTagDialog) {
-        var name by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { newTagDialog = false },
-            title = { Text(stringResource(Res.string.frozen_pool_new_tag)) },
-            text = {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(Res.string.frozen_pool_new_tag)) },
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val trimmed = name.trim()
-                        // 重名不新建：标签名是唯一键，重复会让 chip 与分组都对不上。
-                        if (trimmed.isNotEmpty() && tags.none { it.name == trimmed }) {
-                            settingsViewModel.savePoolTags(encodePoolTags(tags + PoolTag(trimmed)))
-                            newTagDialog = false
-                        }
-                    },
-                ) { Text(stringResource(Res.string.ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { newTagDialog = false }) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            },
         )
     }
 }
