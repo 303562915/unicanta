@@ -96,6 +96,7 @@ import io.github.samolego.canta.generated.resources.about_auto_install_paused
 import io.github.samolego.canta.generated.resources.settings
 import io.github.samolego.canta.generated.resources.tab_airport
 import io.github.samolego.canta.generated.resources.tab_apps
+import io.github.samolego.canta.generated.resources.tab_home
 import io.github.samolego.canta.generated.resources.tab_messages
 import io.github.samolego.canta.generated.resources.tab_mine
 import io.github.samolego.canta.generated.resources.tab_posts
@@ -1916,15 +1917,15 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 TelemetryGuideScreen(onNavigateBack = { navController.navigateUp() })
             }
             composable(route = Screen.FrozenPool.route) {
-                // 冻结池：网格 + 标签页，点一下启动、长按出菜单。它不再是底栏的一格，
-                // 而是应用页右上角菜单进的二级页，所以顶栏画返回箭头、底栏让位。
+                // 首页（冻结池）：网格 + 标签页，点一下启动、长按出菜单。它是底栏的第一格，
+                // 所以顶栏不画返回箭头；应用页右上角菜单也能进来，那一条走返回栈。
                 FrozenPoolScreen(
                     handler = handler,
                     platform = platform,
                     appListViewModel = appListViewModel,
                     settingsViewModel = settingsViewModel,
                     onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
-                    onNavigateBack = { navController.navigateUp() },
+                    onNavigateBack = null,
                 )
             }
             composable(route = Screen.OtherFrozen.route) {
@@ -3135,8 +3136,8 @@ private val DOCKED_BAR_HEIGHT = 62.dp
 /** Routes that show the floating bar. Onboarding deliberately has none. */
 // Every destination the bar itself leads to, so tapping an entry never lands on a page without it.
 private val BOTTOM_BAR_ROUTES = setOf(
-    // 冻结池不再是底栏的一格：它是应用页右上角菜单进的二级页（顶栏带返回箭头），
-    // 所以不在这里收——进来时底栏让位、页面铺满。
+    // 首页（冻结池）：底栏第一格，和 Hail 的首页一个位置。
+    Screen.FrozenPool.route,
     Screen.Main.route,
     Screen.Rules.route,
     Screen.Tweaks.route,
@@ -3154,6 +3155,7 @@ private val BOTTOM_BAR_ROUTES = setOf(
 
 /** Stable keys of the bar entries. */
 private object BarKey {
+    const val HOME = "home"
     const val APPS = "apps"
     const val RULES = "rules"
     const val POSTS = "posts"
@@ -3189,7 +3191,8 @@ private fun bottomBarItems(
 ): List<BottomBarItem> = buildList {
     // The same glyphs FlClash's own bar leads with — the grid of apps, the rules list,
     // the toolbox, the gear — plus one for the recommendations page.
-    // 第一格就是应用列表：冻结池不占底栏，它从这一页右上角菜单进（见 [Screen.FrozenPool]）。
+    // 首页第一格（Hail 的首页位置）：冻结池那页网格。第二格才是应用列表（现在叫「方案」）。
+    add(BottomBarItem(BarKey.HOME, FlGlyphs.dashboard, stringResource(Res.string.tab_home), route == Screen.FrozenPool.route))
     add(BottomBarItem(BarKey.APPS, FlGlyphs.appsList, stringResource(Res.string.tab_apps), route == Screen.Main.route))
     add(BottomBarItem(BarKey.RULES, FlGlyphs.rules, stringResource(Res.string.tab_rules), route == Screen.Rules.route))
     if (showRecommend) {
@@ -3264,6 +3267,7 @@ private fun onBottomBarSelect(
     navController: NavHostController,
 ) {
     when (key) {
+        BarKey.HOME -> navController.navigateSingleTop(Screen.FrozenPool.route)
         BarKey.APPS -> navController.navigateSingleTop(Screen.Main.route)
         BarKey.RULES -> navController.navigateSingleTop(Screen.Rules.route)
         BarKey.TWEAKS -> navController.navigateSingleTop(Screen.Tweaks.route)

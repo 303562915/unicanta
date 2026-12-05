@@ -30,6 +30,7 @@ import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.tab_airport
 import io.github.samolego.canta.generated.resources.tab_apps
+import io.github.samolego.canta.generated.resources.tab_home
 import io.github.samolego.canta.generated.resources.tab_messages
 import io.github.samolego.canta.generated.resources.tab_mine
 import io.github.samolego.canta.generated.resources.tab_posts
@@ -419,7 +420,7 @@ private data class BarSlot(
 /**
  * 底栏槽位：上面一行是**预览**（底栏最终长什么样，按真实顺序排），下面一行是四个可选开关。
  *
- * 预览按真实底栏顺序：应用、规则、[工具]、[推荐]、[机场]、[帖子]、消息、我的——可选的
+ * 预览按真实底栏顺序：首页、方案（原「应用」）、规则、[工具]、应用（原「推荐」）、[机场]、[帖子]、消息、我的——可选的
  * 四格只有在点亮后才"跑到"预览行里，一眼看出点亮后底栏多哪几格、在什么位置。
  */
 @Composable
@@ -435,7 +436,8 @@ fun AppBarSlotsCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val preview = buildList {
-        add(BarSlot(FlGlyphs.dashboard, stringResource(Res.string.tab_apps), lit = true, onToggle = null))
+        add(BarSlot(FlGlyphs.dashboard, stringResource(Res.string.tab_home), lit = true, onToggle = null))
+        add(BarSlot(FlGlyphs.appsList, stringResource(Res.string.tab_apps), lit = true, onToggle = null))
         add(BarSlot(FlGlyphs.rules, stringResource(Res.string.tab_rules), lit = true, onToggle = null))
         if (showRecommend) add(BarSlot(FlGlyphs.appsList, stringResource(Res.string.tab_recommend), lit = true, onToggle = null))
         if (showAirports) add(BarSlot(FlGlyphs.connections, stringResource(Res.string.tab_airport), lit = true, onToggle = null))
