@@ -1480,6 +1480,7 @@
     <string name="app_state_unknown">State unknown</string>
     <string name="app_state_uninstalled">Uninstalled</string>
     <string name="app_state_installed">Installed</string>
+    <string name="app_state_disabled">Disabled</string>
     <string name="app_restore">Restore</string>
     <string name="app_uninstall">Uninstall</string>
     <string name="app_recommend_swap">Suggested swaps</string>

@@ -194,6 +194,7 @@ import io.github.samolego.canta.generated.resources.app_section_level_fix
 import io.github.samolego.canta.generated.resources.app_share_a11y
 import io.github.samolego.canta.generated.resources.app_share_link
 import io.github.samolego.canta.generated.resources.app_shared
+import io.github.samolego.canta.generated.resources.app_state_disabled
 import io.github.samolego.canta.generated.resources.app_state_installed
 import io.github.samolego.canta.generated.resources.app_state_uninstalled
 import io.github.samolego.canta.generated.resources.app_state_unknown
@@ -1401,6 +1402,13 @@ private fun AppHero(
                 if (app != null) {
                     Spacer(Modifier.height(5.dp))
                     UninstallStatus(app)
+                    // 「在不在」说完了还要说「开没开着」：停用/暂停的包照样在这台手机里，只看
+                    // 那一枚「未卸载」会让人以为它正常开着。只在停着的时候多画这一枚，撤掉的
+                    // 包不画——那时说什么停用都没有意义。
+                    if (!app.isUninstalled && (app.isDisabled || app.isSuspended)) {
+                        Spacer(Modifier.height(4.dp))
+                        DisabledStatus()
+                    }
                 }
             }
             Spacer(Modifier.width(14.dp))
@@ -1939,6 +1947,26 @@ private fun UninstallStatus(app: AppInfo?) {
         uninstalled -> stringResource(Res.string.app_state_uninstalled)
         else -> stringResource(Res.string.app_state_installed)
     }
+    StateCapsule(color = color, label = label)
+}
+
+/**
+ * 「已停用」：包还在手机上，但被关掉了（系统里停用，或者 suspend 暂停）。
+ *
+ * 与 [UninstallStatus] 同一副样子，所以两枚摆在一起读起来是「还在这台机器上」+「但没开着」，
+ * 而不是两个互不相干的标签。颜色用 tertiary，与列表里那枚「DISABLED」徽标一致。
+ */
+@Composable
+private fun DisabledStatus() {
+    StateCapsule(
+        color = MaterialTheme.colorScheme.tertiary,
+        label = stringResource(Res.string.app_state_disabled),
+    )
+}
+
+/** 状态胶囊：一个圆点加一句话，颜色说明这一档是好是坏。 */
+@Composable
+private fun StateCapsule(color: Color, label: String) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(percent = 50))

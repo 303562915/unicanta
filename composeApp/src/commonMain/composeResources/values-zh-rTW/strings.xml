@@ -1409,6 +1409,7 @@
     <string name="app_state_unknown">狀態未知</string>
     <string name="app_state_uninstalled">已解除安裝</string>
     <string name="app_state_installed">未解除安裝</string>
+    <string name="app_state_disabled">已停用</string>
     <string name="app_restore">恢復</string>
     <string name="app_uninstall">解除安裝</string>
     <string name="app_recommend_swap">推薦替換</string>
