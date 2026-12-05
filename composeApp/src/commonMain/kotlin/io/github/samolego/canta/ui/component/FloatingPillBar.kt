@@ -154,6 +154,11 @@ private const val JellyAspect = 1.4f
 private const val LensMagnify = 0.16f
 // 拖出两端时整条按拖动方向拉伸的比例（prism_ui 的 `_pullStretch`）。
 private const val PullStretch = 0.5f
+// 整条能跟着指针走多远：prism_ui 的 `_pullLimit = 7 / 32`，乘条高约 13 dp。
+private const val PullLimit = 7f / 32f
+// 整条被拉出去的那一段的跟随弹簧：prism_ui 的 `_trackSpring`（120 ms，无回弹）。
+// 直接用指针值画的话，手指的每一次微抖都会 1:1 变成整条底栏的平移。
+private val PullTrackSpring = spring<Float>(dampingRatio = 1f, stiffness = 632f)
 // 触摸光晕：按下时在手指出开一圈柔光（`_glowReach` / `_glowGrowth` / `_glowPeak`）。
 private const val GlowReach = 28f
 private const val GlowGrowth = 3f
@@ -372,9 +377,15 @@ fun FloatingPillBar(
     // 调不了 `Animatable.snapTo`，只能交给外面这个 scope；每次只留最新一个任务，松手前取消，
     // 免得残留任务在落位动画开始之后又把镜头拽回手指最后压着的位置。
     val followJob = remember { arrayOfNulls<Job>(1) }
-    // 手指拖出两端之后多出来的那几像素：FlClash 用它把整条按方向拉长并跟着走
+    // 手指拖出底栏矩形之后多出来的那几像素：FlClash 用它把整条按方向拉长并跟着走
     // （`_PressTransform` 里 `scaleX = swell * (1 + |pull| / width * 0.5)`，平移就是 pull 本身）。
-    var pullX by remember { mutableStateOf(0f) }
+    // 目标值来自指针，绘制值走 [PullTrackSpring]：直接画指针值的话，手指的每一次微抖都会
+    // 1:1 变成整条底栏的平移；prism_ui 的 `_stretch` 也是走 `_trackSpring` 的。
+    var pullTarget by remember { mutableStateOf(0f) }
+    val pullMotion = remember { Animatable(0f) }
+    LaunchedEffect(pullTarget) {
+        pullMotion.animateTo(pullTarget, PullTrackSpring)
+    }
     // 触摸光晕：按下时在手指出扩散一圈柔光（prism_ui 的 `_glow` / `_glowSpread`）。
     // 0..1 两层各用一个 Animatable：一层管亮度（平方后当强度），一层管扩散半径。
     val glow = remember { Animatable(0f) }
@@ -466,7 +477,7 @@ fun FloatingPillBar(
             (MaxItemExtent * items.size + BarPadding.value * 4f).dp
         }
         // 在组合阶段读一次：`graphicsLayer` 的 block 里读 State 不会让图层更新。
-        val pull = pullX
+        val pull = pullMotion.value
         Box(
             modifier = Modifier
                 .padding(
@@ -573,7 +584,7 @@ fun FloatingPillBar(
                                     lastIndex,
                                 )
                                 pressedIndex = index
-                                pullX = 0f
+                                pullTarget = 0f
                                 // 光晕落在手指处（坐标要减去条内的 4dp 内边距）。
                                 glowAt = down.position - Offset(inner, inner)
                                 scope.launch {
@@ -625,10 +636,18 @@ fun FloatingPillBar(
                                         glowAt = change.position - Offset(inner, inner)
                                         // 越出两端多出来的那几像素：整条跟着走一点，
                                         // 松手后归零（FlClash 的 `_stretch`）。
-                                        val firstCentre = layout.inset + layout.pitch / 2f
-                                        val lastCentre =
-                                            layout.inset + (items.size - 0.5f) * layout.pitch
-                                        pullX = rawX - rawX.coerceIn(firstCentre, lastCentre)
+                                        //
+                                        // 与 prism_ui 一致：只有指针**越过底栏矩形**才算拉出去
+                                        // （`dx - dx.clamp(0, width)`），并以橡皮筋封顶在条高的
+                                        // 7/32（`_pullLimit`，约 13 dp）。以前用首尾槽的中心当边界、
+                                        // 又不封顶，拖到两侧再往外走时整条会被无限拉出去并随手指微抖
+                                        // 来回跳——这就是那段抽动的来源。
+                                        val barWidth = (size.width - inner * 2).coerceAtLeast(1f)
+                                        val overshoot = rawX - rawX.coerceIn(0f, barWidth)
+                                        pullTarget = rubberBand(
+                                            overshoot,
+                                            (size.height * PullLimit).coerceAtLeast(1f),
+                                        )
                                         val moved = dockIndexAt(position, lastIndex)
                                         if (moved != index) {
                                             index = moved
@@ -645,7 +664,7 @@ fun FloatingPillBar(
                                 followJob[0]?.cancel()
                                 followJob[0] = null
                                 // UIKit keeps the lens lifted until it has arrived.
-                                pullX = 0f
+                                pullTarget = 0f
                                 // 松手：光淡掉、同时往外散一圈（`_glowOutSpring`）。
                                 scope.launch { glow.animateTo(0f, GlowOut) }
                                 scope.launch { glowSpread.animateTo(1f, GlowOut) }
@@ -653,19 +672,23 @@ fun FloatingPillBar(
                                 pressedIndex = null
                                 // 快速滑动松手：lens 带着惯性落到相邻项（最多一个），
                                 // 而不是停在手指最后压住的那一格。
-                                val released: Int? = if (dragging && pressed != null) {
-                                    val lead = velocityTracker.calculateVelocity().x / layout.pitch * FlingProjection
-                                    (pressed + lead).roundToInt()
-                                        .coerceIn(pressed - 1, pressed + 1)
-                                        .coerceIn(0, lastIndex)
-                                } else {
-                                    pressed
+                                // 指针被系统收走时（`committed = false`，例如手指滑到屏幕边缘触发了
+                                // 返回手势）不算松手：prism_ui 的 `_release(commit: false)` 会把镜头
+                                // 送回当前选中项，也不提交选择。
+                                val released: Int? = when {
+                                    !committed -> null
+                                    dragging && pressed != null -> {
+                                        val lead = velocityTracker.calculateVelocity().x / layout.pitch * FlingProjection
+                                        (pressed + lead).roundToInt()
+                                            .coerceIn(pressed - 1, pressed + 1)
+                                            .coerceIn(0, lastIndex)
+                                    }
+                                    else -> pressed
                                 }
                                 if (!plainSelection) scope.launch { swell.animateTo(0f, PressSpring) }
                                 scope.launch {
-                                    if (released != null) {
-                                        moveLens(released.toFloat())
-                                    }
+                                    // 取消时回当前选中项，与 prism_ui 的 `_selectedIndex` 一致。
+                                    moveLens((released ?: currentSelected).toFloat())
                                     // FLClash 的 _liftSnap：快速点击也得先抬到顶点再落下，不能半途缩回。
                                     // 普通选中没有"抬起来"这件事，整段跳过。
                                     if (!plainSelection) {
@@ -832,8 +855,11 @@ private fun DockContents(
         val lensWidth = ((layout.lens + grow) * (1f + stretch)).coerceAtMost(areaWidth)
         val lensHeight = ((areaHeight + grow) * (1f - stretch * JellyAspect))
             .coerceAtMost(areaHeight)
-        val lensLeft = (layout.inset + (lensPosition + 0.5f) * layout.pitch - lensWidth / 2f)
-            .coerceIn(0f, (areaWidth - lensWidth).coerceAtLeast(0f))
+        // 位置不再夹在绘制区内：prism_ui 的 `lensRect` 只按 `centerAt(position)` 算，
+        // 到两端（以及抬起膨胀 8dp）时允许露出条外，由下面那层 `clipToBounds` 裁掉。
+        // 以前这里 coerceIn 住，镜头在两端会先钉住不动而整条还在被拉——两截速度不一样，
+        // 看起来就是"抖"。
+        val lensLeft = layout.inset + (lensPosition + 0.5f) * layout.pitch - lensWidth / 2f
         val lensTop = ((areaHeight - lensHeight) / 2f).coerceAtLeast(0f)
         val lensCorner = if (floating) {
             minOf(lensWidth, lensHeight) / 2f
@@ -876,8 +902,8 @@ private fun DockContents(
                         .coerceAtMost(size.width)
                     val height = ((size.height + grow) * (1f - stretch * JellyAspect))
                         .coerceAtMost(size.height)
-                    val left = (layout.inset + (lens.value + 0.5f) * layout.pitch - width / 2f)
-                        .coerceIn(0f, (size.width - width).coerceAtLeast(0f))
+                    // 同上面 lensLeft：位置不夹，出界交给 clipToBounds。
+                    val left = layout.inset + (lens.value + 0.5f) * layout.pitch - width / 2f
                     val top = ((size.height - height) / 2f).coerceAtLeast(0f)
                     // 停靠时底纹是圆角方块而不是胶囊：贴满的一条底栏上再放一颗胶囊，看着像两个控件。
                     val radius = if (floating) minOf(width, height) / 2f else minOf(width, height) / 3f
