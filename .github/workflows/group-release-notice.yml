@@ -218,6 +218,10 @@ jobs:
         run: |
           set -euo pipefail
           # 目标群：给了号码就用号码，没给就按群名匹配（内测 / 灰度 / 内部），取最近活跃的那个。
+          #
+          # 群名会被改：2026-12-05 官方交流群被改成「unicanta使用交流群」，名字一改，公告就
+          # 一条也发不出去（08:08 那次 `[]`，重试一次仍是 `[]`）。号码不会变，所以 12 号直接写进
+          # 条件并优先选它；标题匹配留着当后备（另有内测/灰度群时照旧能命中）。
           if [ -n "$CONVERSATION_ID" ]; then
             case "$CONVERSATION_ID" in
               *[!0-9]*) echo "conversation_id must be a number" >&2; exit 1 ;;
@@ -226,8 +230,9 @@ jobs:
           else
             PICK="select c.id from public.conversations c
                    where c.kind = 'group'
-                     and (c.title ilike '%内测%' or c.title ilike '%灰度%' or c.title ilike '%内部%')
-                   order by c.last_message_at desc
+                     and (c.id = 12
+                          or c.title ilike '%内测%' or c.title ilike '%灰度%' or c.title ilike '%内部%')
+                   order by (c.id = 12) desc, c.last_message_at desc
                    limit 1"
           fi
           # 正文用 dollar-quoting 原样塞进 SQL：body.txt 是上面刚生成的那一份，不含 $body$。
@@ -263,6 +268,6 @@ jobs:
             echo "$RESP"
           fi
           echo "$RESP" | jq -e 'length >= 1 and .[0].message_id != null' > /dev/null || {
-            echo "no group matched (内测/灰度/内部) — nothing was posted" >&2
+            echo "no group matched (12 / 内测 / 灰度 / 内部) — nothing was posted" >&2
             exit 1
           }
