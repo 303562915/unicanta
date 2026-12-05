@@ -2652,6 +2652,18 @@
   "target": "com.sohu.inputmethod.sogou.xiaomi"
  },
  {
+  "author": "自由飞翔",
+  "author_id": "18976",
+  "body": "不会啊…",
+  "created_at": "2026-12-05T09:57:42.446906+00:00",
+  "device_model": "OPPO A2 5G",
+  "id": 1236,
+  "kind": "app",
+  "parent_id": 768,
+  "system_name": "ColorOS 14.0.0",
+  "target": "com.coloros.sceneservice"
+ },
+ {
   "author": "否极泰来",
   "author_id": "10161",
   "body": "队，卸载之前最好把小组件弄好，再卸载[爱慕]",

@@ -57967,8 +57967,8 @@
    {
     "pkg": "com.samsung.android.themestore",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-05T09:51:16.797425+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-05T09:56:19.324473+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -60156,8 +60156,8 @@
    {
     "pkg": "com.samsung.android.themestore",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-05T09:51:16.797425+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-05T09:56:19.324473+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
