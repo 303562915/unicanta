@@ -27943,8 +27943,8 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": false,
-    "uninstalls": 317,
-    "updated_at": "2026-12-05T12:25:18.879057+00:00",
+    "uninstalls": 318,
+    "updated_at": "2026-12-05T13:45:14.078729+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28132,8 +28132,8 @@
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": false,
-    "uninstalls": 453,
-    "updated_at": "2026-12-05T13:13:06.319584+00:00",
+    "uninstalls": 454,
+    "updated_at": "2026-12-05T13:45:14.078729+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30463,15 +30463,15 @@
    {
     "pkg": "com.xiaomi.aicr",
     "small_batch": false,
-    "uninstalls": 400,
-    "updated_at": "2026-12-05T13:33:00.253879+00:00",
+    "uninstalls": 401,
+    "updated_at": "2026-12-05T13:45:00.334748+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 722,
-    "updated_at": "2026-12-05T13:25:11.882107+00:00",
+    "uninstalls": 723,
+    "updated_at": "2026-12-05T13:48:17.785069+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30743,8 +30743,8 @@
    {
     "pkg": "com.xiaomi.payment",
     "small_batch": false,
-    "uninstalls": 674,
-    "updated_at": "2026-12-05T13:37:05.537121+00:00",
+    "uninstalls": 675,
+    "updated_at": "2026-12-05T13:48:17.785069+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36284,15 +36284,15 @@
    {
     "pkg": "com.xiaomi.aicr",
     "small_batch": false,
-    "uninstalls": 114,
-    "updated_at": "2026-12-05T10:28:30.377617+00:00",
+    "uninstalls": 115,
+    "updated_at": "2026-12-05T13:45:00.334748+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": true,
-    "uninstalls": 121,
-    "updated_at": "2026-12-05T10:44:45.963384+00:00",
+    "uninstalls": 122,
+    "updated_at": "2026-12-05T13:48:17.785069+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36501,8 +36501,8 @@
    {
     "pkg": "com.xiaomi.payment",
     "small_batch": false,
-    "uninstalls": 164,
-    "updated_at": "2026-12-05T10:24:57.421313+00:00",
+    "uninstalls": 165,
+    "updated_at": "2026-12-05T13:48:17.785069+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36941,8 +36941,8 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": false,
-    "uninstalls": 238,
-    "updated_at": "2026-12-05T12:25:18.879057+00:00",
+    "uninstalls": 239,
+    "updated_at": "2026-12-05T13:45:14.078729+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37116,8 +37116,8 @@
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": false,
-    "uninstalls": 356,
-    "updated_at": "2026-12-05T13:13:06.319584+00:00",
+    "uninstalls": 357,
+    "updated_at": "2026-12-05T13:45:14.078729+00:00",
     "verdict": "BREAKS"
    },
    {
