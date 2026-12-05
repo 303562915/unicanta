@@ -440,7 +440,7 @@ private fun commentThreadsCacheKey(target: String): String? =
     if (target.isEmpty()) null else "screen:comments:$target"
 
 /**
- * 一条评论的卡片外壳：圆角 14dp、一层很浅的阴影。
+ * 一条评论的卡片外壳：圆角 14dp，**不带阴影**（推荐详情页要求"卡片不要阴影"，只靠一层容器色分开）。
  *
  * [on] 为 false 时**原样调用**内容，连一层 Surface 都不套——方案 / 应用 / 机场三页的评论
  * 布局因此一个像素都不变，卡片只出现在要求它的那一页（推荐详情页）。
@@ -454,7 +454,6 @@ private fun CommentCardShell(on: Boolean, content: @Composable () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shadowElevation = 1.dp,
         ) {
             content()
         }

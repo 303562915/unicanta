@@ -2,7 +2,6 @@ package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -32,16 +30,11 @@ import io.github.samolego.canta.data.recommend.GithubRelease
 import io.github.samolego.canta.ui.component.CommentStarRow
 import io.github.samolego.canta.ui.component.shortStamp
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.rr_filter_all
-import io.github.samolego.canta.generated.resources.rr_filter_bad
-import io.github.samolego.canta.generated.resources.rr_filter_good
-import io.github.samolego.canta.generated.resources.rr_filter_issue
+import io.github.samolego.canta.generated.resources.recommend_apk_versions_history
 import io.github.samolego.canta.generated.resources.rr_logs_empty
 import io.github.samolego.canta.generated.resources.rr_logs_failed
 import io.github.samolego.canta.generated.resources.rr_logs_loading
 import io.github.samolego.canta.generated.resources.rr_logs_none
-import io.github.samolego.canta.generated.resources.rr_note_issue
-import io.github.samolego.canta.generated.resources.rr_note_rating
 import io.github.samolego.canta.generated.resources.rr_open_release
 import io.github.samolego.canta.generated.resources.rr_prerelease
 import io.github.samolego.canta.generated.resources.rr_rate_note
@@ -57,13 +50,17 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * 推荐条目详情页下半部分的三格：更新日志 / 评论 / 应用信息。
+ * 推荐条目详情页下半部分：历史版本 / 更新日志 / 评论 / 应用信息。
  *
- * 为什么要分 tab：这一页本来就长（图标、介绍、版本、下载），三个系统的内容全摊在一条列表里，
- * 想看一眼评论要滚过整块下载区。三个 tab 是同一页里的三段，**不跳路由**：切 tab 只换 `when` 的
+ * 为什么要分 tab：这一页本来就长（图标、介绍、版本、下载），几个系统的内容全摊在一条列表里，
+ * 想看一眼评论要滚过整块下载区。这几个 tab 是同一页里的几段，**不跳路由**：切 tab 只换 `when` 的
  * 那个分支，下载 / 版本 / 收藏那些状态一个都不重建。
+ *
+ * 「历史版本」也做成一格：它摊开的是版本列表 + 安装包选择，与「更新日志」内容不同、却同样要
+ * 翻页看，放在同一行 tab 上点一下展开、再点一下收起，比挂在下载区下面少一行。
  */
 internal enum class DetailTab(val labelRes: StringResource) {
+    VERSIONS(Res.string.recommend_apk_versions_history),
     LOGS(Res.string.rr_tab_logs),
     COMMENTS(Res.string.rr_tab_comments),
     INFO(Res.string.rr_tab_info),
@@ -103,73 +100,31 @@ internal fun List<CommentThread>.sortedFor(sort: RecommendCommentSort): List<Com
 }
 
 /**
- * 评论筛选：全部 / 好评 / 差评 / 问题反馈。
- *
- * TODO(comment-filter)：这三栏现在**只有「全部」是真的在筛**。
- *  - 好评 / 差评要 `PlanComment.rating`（后端 `comments_for` 还没有这一列）；
- *  - 问题反馈要一个单独的分类标记（`comments_for` 需要 `issue` 或 `tag`），后端也还没有。
- * 缺字段时这一栏按「全部」显示，并在筛选条下面写明原因（[ReviewFilterNote]）——不拿正文猜，
- * 也不拿点赞数冒充评分。
- */
-internal enum class RecommendCommentFilter(val labelRes: StringResource) {
-    ALL(Res.string.rr_filter_all),
-    GOOD(Res.string.rr_filter_good),
-    BAD(Res.string.rr_filter_bad),
-    ISSUE(Res.string.rr_filter_issue),
-}
-
-/** 这一栏要靠星级才分得出来（问题反馈靠的是另一套标记，见 [RecommendCommentFilter]）。 */
-internal val RecommendCommentFilter.needsRating: Boolean
-    get() = this == RecommendCommentFilter.GOOD || this == RecommendCommentFilter.BAD
-
-/**
- * 这一栏后端已经能回答。问题反馈还没有字段，先如实说"分不出来"。
- */
-internal val RecommendCommentFilter.hasBackendField: Boolean
-    get() = this != RecommendCommentFilter.ISSUE
-
-/**
- * [threads] 按 [filter] 筛；[rated] 是"这批评论里至少有一条带星级"。
- *
- * 没有星级时好评 / 差评**不返回空表**——空表读起来像"这个应用一条好评都没有"，那是假话。
- * 返回全部，再由页面写一行"评分接口还没接"。
- */
-internal fun List<CommentThread>.filteredFor(
-    choice: RecommendCommentFilter,
-    rated: Boolean,
-): List<CommentThread> = when {
-    choice == RecommendCommentFilter.ALL -> this
-    !choice.hasBackendField -> this
-    !choice.needsRating -> this
-    !rated -> this
-    choice == RecommendCommentFilter.GOOD -> filter { it.comment.rating >= 4 }
-    else -> filter { it.comment.rating in 1..2 }
-}
-
-/** 手上这批评论里有没有任何一条带 1..5 星。 */
-internal fun List<CommentThread>.anyRated(): Boolean = any { it.comment.rating in 1..5 }
-
-/**
  * 三格 tab 本身：一行等分的标签，选中的那个用强调色 + 一条 2dp 的下划线。
  *
  * 不用 [io.github.samolego.canta.ui.fl.FlSegmentedControl]：那是"切换两份列表"的胶囊控件，
  * 这里是应用商店详情页那种"同一页的三段内容"，下划线比一颗会滑动的胶囊更轻。
  */
 @Composable
-internal fun DetailTabRow(selected: DetailTab, onSelect: (DetailTab) -> Unit) {
+internal fun DetailTabRow(
+    selected: DetailTab,
+    onSelect: (DetailTab) -> Unit,
+    /** 这一页能画出来的格。闭源条目没有「历史版本」，那一格不画。 */
+    available: List<DetailTab> = DetailTab.entries,
+) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DetailTab.entries.forEach { tab ->
+            available.forEach { tab ->
                 val active = tab == selected
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { if (!active) onSelect(tab) }
+                        .clickable { onSelect(tab) }
                         .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -192,95 +147,6 @@ internal fun DetailTabRow(selected: DetailTab, onSelect: (DetailTab) -> Unit) {
         }
         HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.4f))
     }
-}
-
-/**
- * 一排小胶囊（排序 / 筛选用）：选中的那颗是主题色底。
- *
- * 抽成一个是因为这一页有两排同样形状的东西（排序三颗、筛选四颗），各写一遍迟早会长得不一样。
- */
-@Composable
-private fun ReviewChips(
-    labels: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        labels.forEachIndexed { index, label ->
-            val active = index == selectedIndex
-            Text(
-                text = label,
-                fontSize = 11.sp,
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (active) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(if (active) scheme.primaryContainer else scheme.surfaceContainerHighest)
-                    .clickable { if (!active) onSelect(index) }
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-        }
-    }
-}
-
-/** 排序那一排：最新发布 / 最新回复 / 最热评论。 */
-@Composable
-internal fun ReviewSortRow(
-    sort: RecommendCommentSort,
-    onSortChange: (RecommendCommentSort) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ReviewChips(
-        labels = RecommendCommentSort.entries.map { stringResource(it.labelRes) },
-        selectedIndex = RecommendCommentSort.entries.indexOf(sort),
-        onSelect = { onSortChange(RecommendCommentSort.entries[it]) },
-        modifier = modifier,
-    )
-}
-
-/** 筛选那一排。 */
-@Composable
-internal fun ReviewFilterRow(
-    filter: RecommendCommentFilter,
-    onFilterChange: (RecommendCommentFilter) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ReviewChips(
-        labels = RecommendCommentFilter.entries.map { stringResource(it.labelRes) },
-        selectedIndex = RecommendCommentFilter.entries.indexOf(filter),
-        onSelect = { onFilterChange(RecommendCommentFilter.entries[it]) },
-        modifier = modifier,
-    )
-}
-
-/**
- * 筛选条下面那行小字：为什么这一栏现在筛不出来。
- *
- * 什么都不该说的时候（选了「全部」，或者评级字段已经有了）返回空，界面上不留一条多余的空行。
- */
-@Composable
-internal fun ReviewFilterNote(filter: RecommendCommentFilter, rated: Boolean) {
-    val note = when {
-        !filter.hasBackendField ->
-            stringResource(Res.string.rr_note_issue)
-        filter.needsRating && !rated ->
-            stringResource(Res.string.rr_note_rating)
-        else -> ""
-    }
-    if (note.isEmpty()) return
-    Text(
-        text = note,
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
-        color = MaterialTheme.colorScheme.outline,
-        modifier = Modifier.padding(top = 4.dp),
-    )
 }
 
 /**
@@ -335,7 +201,6 @@ internal fun ReleaseLogsSection(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     color = scheme.surfaceContainerLow,
-                    shadowElevation = 1.dp,
                 ) {
                     Column(
                         modifier = Modifier
@@ -415,7 +280,6 @@ internal fun AppInfoSection(lines: List<InfoLine>) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         color = scheme.surfaceContainerLow,
-        shadowElevation = 1.dp,
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
             lines.forEachIndexed { index, line ->

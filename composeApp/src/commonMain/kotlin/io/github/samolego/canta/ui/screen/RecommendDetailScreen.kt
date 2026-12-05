@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -152,7 +154,6 @@ import io.github.samolego.canta.generated.resources.recommend_apk_updated_at
 import io.github.samolego.canta.generated.resources.recommend_apk_version_assets
 import io.github.samolego.canta.generated.resources.recommend_apk_version_prerelease
 import io.github.samolego.canta.generated.resources.recommend_apk_version_stable
-import io.github.samolego.canta.generated.resources.recommend_apk_versions_collapse
 import io.github.samolego.canta.generated.resources.recommend_apk_versions_history
 import io.github.samolego.canta.generated.resources.recommend_apk_versions_title
 import io.github.samolego.canta.generated.resources.recommend_by
@@ -160,7 +161,6 @@ import io.github.samolego.canta.generated.resources.recommend_close
 import io.github.samolego.canta.generated.resources.recommend_closed_hint
 import io.github.samolego.canta.generated.resources.recommend_comment_empty
 import io.github.samolego.canta.generated.resources.recommend_detail_back
-import io.github.samolego.canta.generated.resources.recommend_detail_hint
 import io.github.samolego.canta.generated.resources.recommend_detail_loading
 import io.github.samolego.canta.generated.resources.recommend_detail_missing
 import io.github.samolego.canta.generated.resources.recommend_detail_title
@@ -460,13 +460,13 @@ fun RecommendDetailScreen(
     var reloadKey by remember(source, key) { mutableIntStateOf(0) }
     /**
      * 下半部分停在哪个 tab：进页面先看评论（用户的要求是这一页先"能交流"，更新日志和应用信息
-     * 是补充），三格都在同一页里切，不跳路由。
+     * 是补充），几格都在同一页里切，不跳路由。「历史版本」也在这条 tab 行里，点开即摊开版本列表。
      */
     var tab by remember(source, key) { mutableStateOf(DetailTab.COMMENTS) }
     /** 评论排序：最新发布 / 最新回复 / 最热评论（见 [RecommendCommentSort]）。 */
     var sort by remember(source, key) { mutableStateOf(RecommendCommentSort.NEWEST) }
-    /** 评论筛选：全部 / 好评 / 差评 / 问题反馈（见 [RecommendCommentFilter]）。 */
-    var filter by remember(source, key) { mutableStateOf(RecommendCommentFilter.ALL) }
+    /** 排序下拉开着没有：评论头右侧那一颗「最新回复 ▾」。 */
+    var sortMenuOpen by remember(source, key) { mutableStateOf(false) }
     /**
      * 这一次要给几星（0 = 没打分）。
      *
@@ -782,14 +782,8 @@ fun RecommendDetailScreen(
                     pickerOpen = pickerOpen,
                     onPickerOpenChange = { pickerOpen = it },
                     gateHint = setupGate.prompt,
-                    // 星级评分：输入栏上面那一行（见 [RatingInput]）。点同一颗星就是取消打分。
-                    leading = {
-                        RatingInput(
-                            rating = rating,
-                            onRate = { stars -> rating = if (rating == stars) 0 else stars },
-                            modifier = Modifier.padding(start = 2.dp, bottom = 4.dp),
-                        )
-                    },
+                    // 不再画输入栏上面那一行星级：参考图的输入栏就是一句话 + 发送键，
+                    // 而且后端 `comment_add` 还没有 `p_rating`，这颗星本来就送不上去。
                 )
             }
         },
@@ -833,13 +827,16 @@ fun RecommendDetailScreen(
                     LaunchedEffect(loaded.url, loaded.name, loaded.packageName) {
                         apk.refresh(platform, repository, loaded, resolvePackageByName)
                     }
-                    // 评论三步：分线程 → 排序 → 筛选。三步都只改"哪些线程、按什么顺序"，
-                    // 线程里的回复永远是时间正序（一段对话从上往下读）。
+                    // 「历史版本」那一格要的几句失败文案：点开时由 [launchVersionPick] 用；回调里调不了
+                    // `stringResource`，所以先在组合里取好。
+                    val noneLabel = stringResource(Res.string.recommend_apk_none)
+                    val noVersionsLabel = stringResource(Res.string.recommend_apk_no_versions)
+                    val offlineLabel = stringResource(Res.string.rd_apk_offline)
+                    // 评论两步：分线程 → 排序。线程里的回复永远是时间正序（一段对话从上往下读）。
+                    // 不再做"好评 / 差评 / 问题反馈"筛选：后端没有评分与分类字段，筛了也是假的。
                     val allThreads = remember(comments) { comments.threads() }
-                    /** 手上这批里有没有任何一条带星级：没有的话好评 / 差评分不出来（见 [ReviewFilterNote]）。 */
-                    val rated = remember(allThreads) { allThreads.anyRated() }
-                    val threads = remember(allThreads, sort, filter, rated, focusCommentId) {
-                        allThreads.sortedFor(sort).filteredFor(filter, rated).withAnchorFirst(focusCommentId)
+                    val threads = remember(allThreads, sort, focusCommentId) {
+                        allThreads.sortedFor(sort).withAnchorFirst(focusCommentId)
                     }
                     // 「从评论列表点进来」的落点：滚到锚点那一行并闪两下。
                     val listState = rememberLazyListState()
@@ -862,8 +859,8 @@ fun RecommendDetailScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         state = listState,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         item(key = "hero") {
                             RecommendHero(
@@ -882,45 +879,101 @@ fun RecommendDetailScreen(
                             )
                         }
 
-                        // 下载区下面那三格：更新日志 / 评论 / 应用信息。同一页内切换，不跳路由，
+                        // 下载区下面那几格：历史版本 / 更新日志 / 评论 / 应用信息。同一页内切换，不跳路由，
                         // 也不重建上面那块下载 / 版本的状态（它们都在页面这一层，见 [ApkSlot]）。
                         item(key = "tabs") {
+                            val pickingVersions = apk.flow is ApkFlow.VersionPick
                             DetailTabRow(
-                                selected = tab,
-                                onSelect = {
-                                    tabTouched = true
-                                    tab = it
+                                // 版本列表摊开时，高亮的是「历史版本」那一格，而不是原来那个内容 tab。
+                                selected = if (pickingVersions) DetailTab.VERSIONS else tab,
+                                available = if (loaded.openSource && githubProjectUrl(loaded.url) != null) {
+                                    DetailTab.entries
+                                } else {
+                                    // 闭源条目没有可下载的版本列表：那一格不画，免得点了弹一句「没有版本」。
+                                    listOf(DetailTab.LOGS, DetailTab.COMMENTS, DetailTab.INFO)
+                                },
+                                onSelect = { pickedTab ->
+                                    if (pickedTab == DetailTab.VERSIONS) {
+                                        launchVersionPick(
+                                            apk = apk,
+                                            repository = repository,
+                                            entry = loaded,
+                                            platform = platform,
+                                            noneLabel = noneLabel,
+                                            noVersionsLabel = noVersionsLabel,
+                                            offlineLabel = offlineLabel,
+                                        )
+                                        // 版本列表画在下载卡下面（item 0），tab 行在它下面：点完把列表拉上去，
+                                        // 别让人以为点了没反应。
+                                        if (apk.flow is ApkFlow.Looking || apk.flow is ApkFlow.VersionPick) {
+                                            scope.launch { listState.animateScrollToItem(0) }
+                                        }
+                                    } else {
+                                        tabTouched = true
+                                        tab = pickedTab
+                                    }
                                 },
                             )
                         }
 
                         if (tab == DetailTab.COMMENTS) {
-                            // 评论头：全部数量 + 排序 + 筛选，三件事都在回答"我正在看什么"。
+                            // 评论头：左边「全部评论 (N)」，右边一个「最新回复 ▾」下拉。
+                            // 照参考图：不再摆一排排序 / 筛选 chips，那两排把评论区往下推了半屏。
                             item(key = "comment-head") {
-                                Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        // 条数是**全部已读到的行**（含回复）：回复也是一条评论，
+                                        // 只数起始评论会让人以为"怎么才三条"。括号写法与卡片那版一致。
+                                        text = stringResource(Res.string.rd_all_comments, comments.size),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = scheme.primary,
+                                    )
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    if (commentsLoading) {
                                         Text(
-                                            // 条数是**全部已读到的行**（含回复）：回复也是一条评论，
-                                            // 只数起始评论会让人以为"怎么才三条"。括号写法与卡片那版一致。
-                                            text = stringResource(Res.string.rd_all_comments, comments.size),
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = scheme.primary,
+                                            text = stringResource(Res.string.rd_loading),
+                                            fontSize = 11.sp,
+                                            color = scheme.onSurfaceVariant,
                                         )
-                                        Spacer(modifier = Modifier.weight(1f))
-                                        if (commentsLoading) {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                    }
+                                    Box {
+                                        TextButton(
+                                            onClick = { sortMenuOpen = true },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                        ) {
                                             Text(
-                                                text = stringResource(Res.string.rd_loading),
-                                                fontSize = 11.sp,
+                                                text = stringResource(sort.labelRes),
+                                                fontSize = 12.sp,
                                                 color = scheme.onSurfaceVariant,
                                             )
+                                            Spacer(modifier = Modifier.width(2.dp))
+                                            Text("▾", fontSize = 11.sp, color = scheme.onSurfaceVariant)
+                                        }
+                                        DropdownMenu(
+                                            expanded = sortMenuOpen,
+                                            onDismissRequest = { sortMenuOpen = false },
+                                        ) {
+                                            RecommendCommentSort.entries.forEach { option ->
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            text = stringResource(option.labelRes),
+                                                            fontSize = 13.sp,
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        sort = option
+                                                        sortMenuOpen = false
+                                                    },
+                                                )
+                                            }
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    ReviewSortRow(sort = sort, onSortChange = { sort = it })
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    ReviewFilterRow(filter = filter, onFilterChange = { filter = it })
-                                    ReviewFilterNote(filter = filter, rated = rated)
                                 }
                             }
 
@@ -928,7 +981,6 @@ fun RecommendDetailScreen(
                                 item(key = "comment-empty") {
                                     Column {
                                         Text(
-                                            // 筛空和"一条都没有"是两句话：前者换个筛选就能看见。
                                             text = if (comments.isEmpty()) {
                                                 stringResource(Res.string.recommend_comment_empty)
                                             } else {
@@ -1265,16 +1317,16 @@ private fun RecommendHero(
             }
         }
 
-        Text(
-            text = if (entry.openSource) {
-                stringResource(Res.string.recommend_detail_hint)
-            } else {
-                stringResource(Res.string.recommend_closed_hint)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 12.dp),
-        )
+        // 开源条目不再写「下面的下载按钮会…」那一段提示：上面两张卡已经把"从 GitHub 取最新包"说清了，
+        // 多一段小字只是把下载区往下推。闭源条目仍然留一句说明，否则页面上没有任何"为什么不能下载"。
+        if (!entry.openSource) {
+            Text(
+                text = stringResource(Res.string.recommend_closed_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
 
         // 「从 GitHub 下载并安装」：
         //
@@ -1282,10 +1334,11 @@ private fun RecommendHero(
         // 只留顶栏那条去浏览器的链接；目录里那两个不是 GitHub 的条目（F-Droid 的包页）对它们说
         // "这个仓库没有可直装的 APK"也是把话说到别处去了——那一块干脆不出现。
         if (entry.openSource && githubProjectUrl(entry.url) != null) {
-            // 横线：把上面的"介绍"和下面的"版本 / 下载"隔开。
+            // 横线：把上面的"介绍"和下面的"版本 / 下载"隔开。长度就是内容宽（和上下两段对齐），
+            // 不铺到屏幕边——参考图的段间线也没有出血。
             HorizontalDivider(
                 color = scheme.outlineVariant.copy(alpha = 0.5f),
-                modifier = Modifier.padding(top = 14.dp),
+                modifier = Modifier.padding(top = 10.dp),
             )
             RecommendApkBox(entry = entry, platform = platform, repository = repository, apk = apk, telemetry = telemetry)
         }
@@ -1467,8 +1520,8 @@ private class ApkSlot(scope: CoroutineScope) {
      * 这条项目**最新正式版**的 release tag；null = 没查（没记录）或没查到。
      *
      * 两个来路：进页面时只在"本机装着这个包"时问一次（`githubApk`，额度靠它内置的 64 秒缓存挡
-     * 重复）；点了「下载并安装」查到版本列表之后，用列表里最新的那个正式版改写（见
-     * [RecommendApkBox] 里 `start` 那一段）。有了它，版本横幅才能回答"本机是不是最新"。
+     * 重复）；点了「历史版本」查到版本列表之后，用列表里最新的那个正式版改写（见
+     * [launchVersionPick]）。有了它，版本横幅才能回答"本机是不是最新"。
      */
     var latest by mutableStateOf<String?>(null)
 
@@ -1494,10 +1547,10 @@ private class ApkSlot(scope: CoroutineScope) {
      *
      * 只在进入 [ApkFlow.VersionPick]、换版本、切到另一条资产时才重算一次（`cachedApkPath` 会
      * `File.exists`，是 IO，不能放在组合里每次重组都跑）。算的时候用的是"当前选中的版本 tag +
-     * 选中资产"，也就是 [cachedPathOf] 的两样参数。查出来非空就说明按「确认下载」不用再下一次——
+     * 选中资产"，也就是 [cachedPathOfFor] 的两样参数。查出来非空就说明按「确认下载」不用再下一次——
      * 见 [RecommendApkBox] 里 `confirm` 与 [downloadAndInstall] 的 `cachedPath` 参数。
      *
-     * 清空的时机：[refresh]（换条目 / 重进页面）、[RecommendApkBox] 的 `start` 开头（重新查询）、
+     * 清空的时机：[refresh]（换条目 / 重进页面）、[launchVersionPick] 开头（重新查询）、
      * 换版本（那对 (tag, 资产) 换了，缓存说的是上一版的包）、装成功之后（平台层把包删了）。
      */
     var cachedPath by mutableStateOf<String?>(null)
@@ -1618,6 +1671,99 @@ private fun apkFileName(tag: String, assetName: String, downloadUrl: String): St
         downloadUrl.substringAfterLast('/').substringBefore('?')
     }.ifBlank { "app.apk" }
     return "$safeTag-$name"
+}
+
+/**
+ * 一条资产上次下完留在更新目录里的路径；没下过（或还没查）是 null。
+ *
+ * 名字由 [apkFileName] 算，和真正落盘用的那一个**同源**，所以"命中"说的就是同一份包。
+ * `File.exists` 是 IO，只该在点开 / 换版本 / 换资产时调，不能放在组合里每次重组都跑。
+ */
+private fun cachedPathOfFor(platform: CantaPlatform, tag: String, asset: GithubAsset): String? =
+    platform.cachedApkPath(apkFileName(tag, asset.name, asset.downloadUrl))
+
+/**
+ * 「历史版本」那一格：点开时去拉版本列表（[ApkFlow.Looking] → [ApkFlow.VersionPick]），
+ * 已经摊开时再点一次同一个 tab 就收起（[ApkFlow.Idle]），两张通道卡重新出现。
+ *
+ * 为什么放在页面这一层而不是下载卡里面：这一格现在是 tab 行里的一格，和「更新日志 / 评论 /
+ * 应用信息」同一排点；列表摊开后仍然画在下载卡下面（[RecommendApkBox] 里那段 `picking`），
+ * 只是入口搬到了下面。
+ *
+ * 查询才花 GitHub 额度，所以只在点开时发这一次请求；默认落在稳定版、选最新那个正式版。
+ */
+private fun launchVersionPick(
+    apk: ApkSlot,
+    repository: PlanRepository?,
+    entry: DetailEntry,
+    platform: CantaPlatform,
+    noneLabel: String,
+    noVersionsLabel: String,
+    offlineLabel: String,
+) {
+    when (apk.flow) {
+        is ApkFlow.VersionPick -> {
+            // 再点一次同一个 tab：收起列表，回到两张通道卡。
+            apk.flow = ApkFlow.Idle
+            return
+        }
+        // 正在跑 / 正在查：这一下不接，免得把一趟查询或下载掐掉。
+        is ApkFlow.Looking, is ApkFlow.Downloading, is ApkFlow.Installing -> return
+        else -> Unit
+    }
+    // 上一轮留下的说法 / 判定 / 缓存说的都是别的版本：这一轮从干净的开始。
+    apk.sameVersionNotice = null
+    apk.foundAbi = ""
+    apk.plan = null
+    apk.cachedPath = null
+    apk.showAllAssets = false
+    apk.flow = ApkFlow.Looking
+    apk.scope.launch {
+        if (repository == null) {
+            apk.flow = ApkFlow.Failed(offlineLabel)
+            return@launch
+        }
+        // 版本列表：abi 一起交给数据层，让它标出哪些资产适配这台机器（空表 = 认不出，不挑）。
+        // null 与空表是两件事：null = 这次没查到（网络 / 限流），空表 = 查到了但一个版本都没有。
+        val releases = repository.githubReleases(entry.url, platform.supportedAbis())
+        if (releases == null) {
+            apk.flow = ApkFlow.Failed(repository.lastError ?: noneLabel)
+            return@launch
+        }
+        if (releases.isEmpty()) {
+            apk.flow = ApkFlow.Failed(repository.lastError ?: noVersionsLabel)
+            return@launch
+        }
+        // 默认落在稳定版那一格、选最新那个正式版；整仓只有预发布时才落到开发版那一格。
+        val channel = if (releases.any { !isDevRelease(it) }) {
+            ApkChannel.STABLE
+        } else {
+            ApkChannel.DEVELOPMENT
+        }
+        val pick = ApkFlow.VersionPick(
+            releases = releases,
+            channel = channel,
+            selectedAsset = 0,
+        )
+        val release = pick.release
+        val asset = release?.assets?.getOrNull(0)
+        // 资产认得出是给哪个架构的：在下载区那行小字里说出来，人才能判断"这台机器能不能用"。
+        apk.foundAbi = asset?.abi.orEmpty()
+        apk.cachedPath = if (release != null && asset != null) {
+            cachedPathOfFor(platform, release.tag, asset)
+        } else {
+            null
+        }
+        apk.showAllAssets = false
+        // 「本机是不是最新」的基准换成列表里最新的那个正式版：进页面那次 `githubApk` 只在本机
+        // 装着时才有，这次查到的更准。发布时间一起记下来，版本横幅第二行要写「更新于 …」。
+        val latestRelease = releases.firstOrNull { !isDevRelease(it) } ?: releases.firstOrNull()
+        latestRelease?.let {
+            apk.latest = it.tag
+            apk.latestPublished = it.publishedAt
+        }
+        apk.flow = pick.copy(selectedTag = release?.tag.orEmpty())
+    }
 }
 
 /**
@@ -1870,86 +2016,10 @@ private fun RecommendApkBox(
     }
 
     /**
-     * 这条资产如果上次已经下完留在更新目录里，返回它的路径；否则 null。
-     *
-     * 名字由 [apkFileName] 算，和 [downloadAndInstall] 里真正落盘用的那一个**同源**，所以"命中"
-     * 说的就是同一份包。只在进 [ApkFlow.VersionPick]、换版本、换选中项时才调（`File.exists` 是 IO）。
-     */
-    fun cachedPathOf(tag: String, asset: GithubAsset): String? =
-        platform.cachedApkPath(apkFileName(tag, asset.name, asset.downloadUrl))
-
-    /**
-     * 第一次点「下载并安装」：**这时才**去拉版本列表。
-     *
-     * 为什么不在进页面时拉：`githubReleases` 花的是另一笔 GitHub 额度（匿名每小时 60 次），而这一页
-     * 大多数人只是看看简介和评论，不装东西。所以进页面只读本机状态（[ApkSlot.refresh]），版本列表
-     * 等到真有人要装的时候再查这一次。
-     *
-     * 查到之后**先不下**：进 [ApkFlow.VersionPick]，由用户挑版本、挑包，按「确认下载」才动手。
-     */
-    val start: () -> Unit = start@{
-        if (busy) return@start
-        val repo = repository
-        // 上一轮留下的说法 / 判定 / 缓存说的都是别的版本：这一轮从干净的开始。
-        apk.sameVersionNotice = null
-        apk.foundAbi = ""
-        apk.plan = null
-        apk.cachedPath = null
-        apk.showAllAssets = false
-        apk.flow = ApkFlow.Looking
-        apk.scope.launch {
-            if (repo == null) {
-                apk.flow = ApkFlow.Failed(txtApkOffline)
-                return@launch
-            }
-            // 版本列表：abi 一起交给数据层，让它标出哪些资产适配这台机器（空表 = 认不出，不挑）。
-            // null 与空表是两件事：null = 这次没查到（网络 / 限流），空表 = 查到了但一个版本都没有。
-            val releases = repo.githubReleases(entry.url, platform.supportedAbis())
-            if (releases == null) {
-                apk.flow = ApkFlow.Failed(repo.lastError ?: noneLabel)
-                return@launch
-            }
-            if (releases.isEmpty()) {
-                apk.flow = ApkFlow.Failed(repo.lastError ?: noVersionsLabel)
-                return@launch
-            }
-            // 默认落在稳定版那一格、选最新那个正式版；整仓只有预发布时才落到开发版那一格。
-            // 大多数人按下去就不用再点什么，而"这台机器装的是不是稳定版"永远有人在意。
-            val channel = if (releases.any { !isDevRelease(it) }) {
-                ApkChannel.STABLE
-            } else {
-                ApkChannel.DEVELOPMENT
-            }
-            val pick = ApkFlow.VersionPick(
-                releases = releases,
-                channel = channel,
-                selectedAsset = 0,
-            )
-            val release = pick.release
-            val asset = release?.assets?.getOrNull(0)
-            // 资产认得出是给哪个架构的：在下载区那行小字里说出来，人才能判断"这台机器能不能用"。
-            apk.foundAbi = asset?.abi.orEmpty()
-            // 默认选中那一版的第一条包上次是不是已经下完：只查这一次（`File.exists` 是 IO，
-            // 不能放在组合里每次重组都跑），结果存进 [ApkSlot.cachedPath]，按钮据此改说法。
-            apk.cachedPath = if (release != null && asset != null) cachedPathOf(release.tag, asset) else null
-            apk.showAllAssets = false
-            // 「本机是不是最新」的基准换成列表里最新的那个正式版：进页面那次 `githubApk` 只在本机
-            // 装着时才有，这次查到的更准，也顺带把没装过的人那份补上。发布时间一起记下来，
-            // 版本横幅第二行要写「更新于 …」。
-            val latestRelease = releases.firstOrNull { !isDevRelease(it) } ?: releases.firstOrNull()
-            latestRelease?.let {
-                apk.latest = it.tag
-                apk.latestPublished = it.publishedAt
-            }
-            apk.flow = pick.copy(selectedTag = release?.tag.orEmpty())
-        }
-    }
-
-    /**
      * 「下载」按钮那一下：不弹版本列表，直接拿最新稳定版、自动挑本机适配的包，下完就装。
      *
      * 这是"点一下就装"的主路径——小白不知道什么是版本、什么是架构，也不该知道，他们只想要
-     * 这个应用的最新版。想挑旧版 / 换架构的人才去点下面的「历史版本」（走 [start] 那份列表流程）。
+     * 这个应用的最新版。想挑旧版 / 换架构的人才去点下面那一格「历史版本」（走 [launchVersionPick]）。
      *
      * 数据走 [PlanRepository.githubApk]（`/releases/latest`，只回最新正式版），不是 [githubReleases]
      * 那份 20 条的列表：一次只挑一个包，额度也省一半。
@@ -2179,7 +2249,7 @@ private fun RecommendApkBox(
                 latestTag == null || newerThan(latestTag, mine) != true
             }
 
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
         // 版本横幅：左边一枚状态圆标（确实是最新才亮绿），中间两行（状态 / 最新版号 + 发布时间），
         // 右边「检查更新」。它只回答"本机是不是最新"，不动下载——下载在下面两张通道卡上。
         VersionBanner(
@@ -2194,7 +2264,7 @@ private fun RecommendApkBox(
         // 不用先点一颗「下载并安装」再猜里面藏着什么。版本列表摊开时收起，让位给列表。
         if (picking == null) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 // 稳定版：主路径。本机装着而且就是最新版时，这一格改说「打开」。
@@ -2231,8 +2301,8 @@ private fun RecommendApkBox(
             }
         }
 
-        // 版本：上面两格（稳定版 / 开发版）切通道，下面列这一格的版本。进页面就查一次（见 `start` 与
-        // 上面那条 `LaunchedEffect`），查完就摊在这里——什么时候发的、几个包、适不适配本机，一行说清。
+        // 版本：上面两格（稳定版 / 开发版）切通道，下面列这一格的版本。点下面「历史版本」那一格时才查
+        // （见 [launchVersionPick]），查完就摊在这里——什么时候发的、几个包、适不适配本机，一行说清。
         // 选中哪一版，下面的资产列表就跟着换。
         picking?.let { picked ->
             ReleasePicker(
@@ -2249,7 +2319,7 @@ private fun RecommendApkBox(
                     apk.plan = null
                     apk.foundAbi = asset?.abi.orEmpty()
                     apk.cachedPath = if (chosen != null && asset != null) {
-                        cachedPathOf(chosen.tag, asset)
+                        cachedPathOfFor(platform, chosen.tag, asset)
                     } else {
                         null
                     }
@@ -2267,7 +2337,7 @@ private fun RecommendApkBox(
                     apk.foundAbi = asset?.abi.orEmpty()
                     // **每一版、每条资产的缓存命中与否都不一样**（文件名里带 tag + 资产名）：
                     // 换一版就重算一次。这也是唯一该在这里做 IO 的时刻——点一下换一版，不是每次重组。
-                    apk.cachedPath = asset?.let { cachedPathOf(release.tag, it) }
+                    apk.cachedPath = asset?.let { cachedPathOfFor(platform, release.tag, it) }
                     // 「全部摊开」说的是上一版那几条之外的展开状态：换版本先收起。
                     apk.showAllAssets = false
                 },
@@ -2329,7 +2399,7 @@ private fun RecommendApkBox(
                                 apk.foundAbi = asset.abi
                                 // **每条资产的缓存命中与否都不一样**（文件名里带资产名）：换一条就重算
                                 // 一次。这也是唯一该在这里做 IO 的时刻——点一下换一条，不是每次重组。
-                                apk.cachedPath = cachedPathOf(release.tag, asset)
+                                apk.cachedPath = cachedPathOfFor(platform, release.tag, asset)
                             }
                         },
                     )
@@ -2364,35 +2434,8 @@ private fun RecommendApkBox(
             }
         }
 
-        // 「历史版本」：想挑旧版 / 换架构的人才点它。主路径（[quickDownload]）不经过这里，小白
-        // 不点它，页面上就只有"两张卡 → 进度 → 打开"。摊开之后同一位置换成「收起版本列表」：
-        // 两张通道卡此刻是收起的，没有这一句就没有回头的路。
-        if (picking == null) {
-            TextButton(
-                onClick = start,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                modifier = Modifier.padding(top = 2.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.recommend_apk_versions_history),
-                    fontSize = 12.sp,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
-        } else {
-            TextButton(
-                onClick = { if (!busy) apk.flow = ApkFlow.Idle },
-                enabled = !busy,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                modifier = Modifier.padding(top = 2.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.recommend_apk_versions_collapse),
-                    fontSize = 12.sp,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
-        }
+        // 「历史版本」不再是这里的一行按钮：它和「更新日志 / 评论 / 应用信息」并排在下面
+        // 那一行 tab 里（见 `DetailTabRow`），点开摊出版本列表、再点一次收起。
 
         // 走图床时只挂一个小标签（`图床 · 12.3 MiB`），没有镜像就什么都不写——"国内源暂无"那类
         // 提示对使用者没有动作价值。真正选源的判断在 [downloadUrlFor] 里，日志页「路线」能查。
@@ -2488,7 +2531,7 @@ private fun VersionBanner(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 已是最新：绿底白勾的圆标；还没查到 / 比不出来：容器色底上的信息点。
@@ -2574,7 +2617,7 @@ private fun DownloadCard(
         shape = RoundedCornerShape(16.dp),
         color = scheme.primaryContainer,
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 icon()
                 Spacer(modifier = Modifier.width(7.dp))
