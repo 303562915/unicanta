@@ -13,10 +13,11 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     data object Logs : Screen("logs")
 
     /**
-     * 冻结池：只收被 suspend（暂停）的包，一页里勾选解冻，和「已停用」那一格分工不同。
+     * 首页（冻结池）：和 Hail 的首页一样——一页图标网格，点一下启动应用（冻着的先解冻再启动），
+     * 长按弹菜单（冻结/解冻、标签、白名单、延迟冻结、从池子移除），顶部按标签分页。
      *
-     * 那一格收「停用 + 冻结」，因为对用户来说都是"停着"；这一页只收冻结——图标还在桌面、
-     * 点开提示暂停的那种，恢复动作是 unsuspend。从应用页右上角菜单进。
+     * 池子收的是用户自己选进来的应用（`AppSettingsProto.poolPackages`），不是"系统里当前冻结的"
+     * 那一批；后者只是池子里的状态。它是底栏的第一格。
      */
     data object FrozenPool : Screen("frozen-pool")
 

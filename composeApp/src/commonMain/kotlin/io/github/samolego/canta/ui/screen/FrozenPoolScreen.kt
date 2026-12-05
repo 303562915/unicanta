@@ -124,7 +124,8 @@ fun FrozenPoolScreen(
     appListViewModel: AppListViewModel,
     settingsViewModel: SettingsViewModel,
     onOpenApp: (String) -> Unit = {},
-    onNavigateBack: () -> Unit,
+    /** null = 这一页是底栏自己的一格，顶栏不画返回箭头（见 [ScreenTopBar]）。 */
+    onNavigateBack: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
 

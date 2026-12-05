@@ -48,6 +48,7 @@
     <string name="frozen_pool_pick_add">Add</string>
     <string name="frozen_pool_tags">Tags</string>
     <string name="frozen_pool_all">All</string>
+    <string name="tab_home">Home</string>
     <string name="frozen_pool_tags_title">Pick tags</string>
     <string name="frozen_pool_tags_empty">No tags yet — create one below.</string>
     <string name="frozen_pool_new_tag">New tag</string>

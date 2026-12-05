@@ -44,6 +44,7 @@
     <string name="frozen_pool_pick_add">加入</string>
     <string name="frozen_pool_tags">标签</string>
     <string name="frozen_pool_all">全部</string>
+    <string name="tab_home">首页</string>
     <string name="frozen_pool_tags_title">选择标签</string>
     <string name="frozen_pool_tags_empty">还没有标签，下面可以新建一个。</string>
     <string name="frozen_pool_new_tag">新标签</string>
