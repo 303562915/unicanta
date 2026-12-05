@@ -21,9 +21,9 @@ import io.github.samolego.canta.ui.navigation.Screen
 /**
  * 应用页右上角那个「更多」。
  *
- * 三样：标记说明、日志、「可卸/可停」标记的开关。**设置与预设都已撤掉**——它们各自有正经入口
- * （设置从底栏「我的」进，预设从设置页进），放在这个下拉里等于同一页两处门。之前的「我的」也是
- * 同一个理由撤的。
+ * 五样：标记说明、「可卸/可停」标记的开关、冻结池、Google 服务、日志。**设置与预设都已撤掉**——
+ * 它们各自有正经入口（设置从底栏「我的」进，预设从设置页进），放在这个下拉里等于同一页两处门。
+ * 之前的「我的」也是同一个理由撤的。
  *
  * 那个开关留在这一格，是因为它管的就是这一页的列表：谁在列表上想看清"这台机器拿这个包有没有
  * 办法"，手就在这一格，不必为此跳去设置。出厂关着——见 [io.github.samolego.canta.data.proto.AppSettingsProto.showCapabilityBadges]。
@@ -39,7 +39,7 @@ fun MoreOptionsMenu(
         onToggleCapabilityBadges: () -> Unit = {},
         /** 「Google 服务」预设：一页里把那一组包冻掉或停掉。 */
         onOpenGoogleServices: () -> Unit = {},
-        /** 「冻结池」：只列暂停着的包，在那里解冻。 */
+        /** 「冻结池」：池子成员与设备上冻着的包都在那一页，点一下冻结/解冻。 */
         onOpenFrozenPool: () -> Unit = {},
 ) {
 
@@ -73,12 +73,21 @@ fun MoreOptionsMenu(
                 }
         )
 
-        // 「冻结池」是本页的二级页（顶栏带返回箭头）：原先占着底栏第一格「首页」，
-        // 那不是它该在的位置，现在从这一格进。Google 服务仍在「我的 → 其他冻结」。
+        // 「冻结池」：池子成员与设备上冻着的应用都在那一页（和 Hail 首页一样点一下冻结/解冻），
+        // 原先的「其他冻结」页已并入它，不再有第二个入口。
         DropdownMenuItem(
                 text = { Text(stringResource(Res.string.tab_frozen)) },
                 onClick = {
                     onOpenFrozenPool()
+                    onDismiss()
+                }
+        )
+
+        // 「Google 服务」预设：一次冻结或停用 Google 那一组包；对话框挂在列表页的状态上。
+        DropdownMenuItem(
+                text = { Text(stringResource(Res.string.google_services)) },
+                onClick = {
+                    onOpenGoogleServices()
                     onDismiss()
                 }
         )
