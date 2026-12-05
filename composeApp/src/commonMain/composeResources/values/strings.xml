@@ -50,7 +50,7 @@
     <string name="frozen_pool_all">All</string>
     <string name="tab_home">Home</string>
     <string name="other_frozen_title">Other frozen</string>
-    <string name="other_frozen_desc">Frozen apps that aren\'t on Home yet. Thaw them, or add them to Home to manage there.</string>
+    <string name="other_frozen_desc">Frozen apps that are not on Home yet. Thaw them, or add them to Home to manage there.</string>
     <string name="other_frozen_empty">No other frozen apps</string>
     <string name="other_frozen_thaw">Thaw</string>
     <string name="other_frozen_thaw_all">Thaw all</string>
@@ -64,7 +64,7 @@
     <string name="frozen_pool_defer_minutes">Freeze in %1$d min</string>
     <string name="frozen_pool_deferred">Freeze scheduled in %1$d min</string>
     <string name="frozen_pool_create_tag">Create</string>
-    <string name="frozen_pool_defer_failed">Deferred freeze isn't available on this channel</string>
+    <string name="frozen_pool_defer_failed">Deferred freeze is not available on this channel</string>
     <string name="frozen_pool_thawed">Thawed %1$d app(s)</string>
     <string name="sort_name">By name</string>
     <string name="sort_package">By package name</string>
