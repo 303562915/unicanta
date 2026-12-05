@@ -2784,6 +2784,18 @@
   "target": "com.sohu.inputmethod.sogou.xiaomi"
  },
  {
+  "author": "8964",
+  "author_id": "18860",
+  "body": "这是公认的反诈进程，带脑子留言吗？",
+  "created_at": "2026-12-05T13:02:17.993053+00:00",
+  "device_model": "Redmi Note 9",
+  "id": 1246,
+  "kind": "app",
+  "parent_id": 1184,
+  "system_name": "MIUI 125",
+  "target": "com.mobiletools.systemhelper"
+ },
+ {
   "author": "#11502",
   "author_id": "11502",
   "body": "k80pro 澎湃3冻结这个会导致重启卡桌面，前天刚因为这个双清数据[城墙落泪]",
