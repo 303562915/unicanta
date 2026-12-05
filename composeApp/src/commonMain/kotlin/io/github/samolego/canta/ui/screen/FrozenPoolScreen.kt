@@ -4,8 +4,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,11 +25,12 @@ import androidx.compose.material.icons.filled.Android
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -241,30 +240,28 @@ fun FrozenPoolScreen(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
 
-        // 标签分组：全部 / 各标签 / ＋。点标签只看那一组，再点一次回到全部。
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        // 标签分页：和 Hail 一样是顶部 Tab（全部 / 各标签），点一个只看那一组。
+        ScrollableTabRow(
+            selectedTabIndex = tags.indexOfFirst { it.name == activeTag } + 1,
+            edgePadding = 12.dp,
         ) {
-            FilterChip(
+            Tab(
                 selected = activeTag == null,
                 onClick = { activeTag = null },
-                label = { Text(stringResource(Res.string.frozen_pool_all)) },
+                text = { Text(stringResource(Res.string.frozen_pool_all)) },
             )
             tags.forEach { tag ->
-                FilterChip(
+                Tab(
                     selected = activeTag == tag.name,
-                    onClick = { activeTag = if (activeTag == tag.name) null else tag.name },
-                    label = { Text(tag.name) },
+                    onClick = { activeTag = tag.name },
+                    text = { Text(tag.name) },
                 )
             }
-            TextButton(onClick = { newTagDialog = true }) {
-                Text("＋")
-            }
+            Tab(
+                selected = false,
+                onClick = { newTagDialog = true },
+                text = { Text("＋") },
+            )
         }
 
         if (shown.isEmpty()) {
@@ -296,7 +293,16 @@ fun FrozenPoolScreen(
                                             selected.add(app.packageName)
                                         }
                                     } else {
-                                        toggle(listOf(app.packageName), !app.isSuspended)
+                                        // Hail 的首页：点一下 = 启动应用；冻着的先解冻再启动。
+                                        scope.launch {
+                                            if (app.isSuspended) {
+                                                appListViewModel.applySuspended(
+                                                    listOf(app.packageName),
+                                                    suspended = false,
+                                                )
+                                            }
+                                            platform.launchApp(app.packageName)
+                                        }
                                     }
                                 },
                                 onLongClick = {
