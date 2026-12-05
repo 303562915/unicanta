@@ -1498,7 +1498,7 @@
     "pkg": "com.nearme.instant.platform",
     "small_batch": true,
     "uninstalls": 32,
-    "updated_at": "2026-12-05T05:58:05.34699+00:00",
+    "updated_at": "2026-12-05T06:05:11.192201+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9477,7 +9477,7 @@
     "pkg": "com.nearme.instant.platform",
     "small_batch": true,
     "uninstalls": 17,
-    "updated_at": "2026-12-05T05:58:05.34699+00:00",
+    "updated_at": "2026-12-05T06:05:11.192201+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -28658,8 +28658,8 @@
    {
     "pkg": "com.miui.audiomonitor",
     "small_batch": false,
-    "uninstalls": 49,
-    "updated_at": "2026-12-04T16:54:04.742196+00:00",
+    "uninstalls": 50,
+    "updated_at": "2026-12-05T06:06:16.276179+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28826,8 +28826,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 1008,
-    "updated_at": "2026-12-05T05:56:25.649426+00:00",
+    "uninstalls": 1009,
+    "updated_at": "2026-12-05T06:05:22.748034+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29246,8 +29246,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 1052,
-    "updated_at": "2026-12-05T05:59:48.743704+00:00",
+    "uninstalls": 1053,
+    "updated_at": "2026-12-05T06:01:07.160944+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30044,8 +30044,8 @@
    {
     "pkg": "com.xiaomi.phone",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-05T06:00:30.353831+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-05T06:05:48.919054+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34724,8 +34724,8 @@
    {
     "pkg": "com.miui.audiomonitor",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-01T13:15:22.413333+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-05T06:06:16.276179+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -37376,8 +37376,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 686,
-    "updated_at": "2026-12-05T05:56:25.649426+00:00",
+    "uninstalls": 687,
+    "updated_at": "2026-12-05T06:05:22.748034+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37663,8 +37663,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 751,
-    "updated_at": "2026-12-05T05:59:48.743704+00:00",
+    "uninstalls": 752,
+    "updated_at": "2026-12-05T06:01:07.160944+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38307,9 +38307,9 @@
    {
     "pkg": "com.xiaomi.phone",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-05T06:00:30.353831+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-05T06:05:48.919054+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.registration",
