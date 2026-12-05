@@ -2616,6 +2616,18 @@
   "target": "48"
  },
  {
+  "author": "1138776625",
+  "author_id": "20054",
+  "body": "右上角",
+  "created_at": "2026-12-05T08:03:43.160296+00:00",
+  "device_model": "vivo X300s",
+  "id": 1233,
+  "kind": "airport",
+  "parent_id": 1210,
+  "system_name": "Funtouch OS 17.0",
+  "target": "10"
+ },
+ {
   "author": "否极泰来",
   "author_id": "10161",
   "body": "队，卸载之前最好把小组件弄好，再卸载[爱慕]",
