@@ -35,6 +35,7 @@
     <string name="frozen_pool_google_thaw">Google 解凍</string>
     <string name="frozen_pool_google_freeze">Google 凍結</string>
     <string name="frozen_pool_frozen">已凍結 %1$d 個</string>
+    <string name="frozen_pool_freeze_current">凍結可見</string>
     <string name="frozen_pool_thawed">已解凍 %1$d 個</string>
     <string name="sort_name">按名稱</string>
     <string name="sort_package">按包名</string>
@@ -379,6 +380,7 @@
     <string name="rules_scope_note">%2$d 條規則裡有 %1$d 條適用於這臺手機，其餘屬於別的機型或系統版本。</string>
     <string name="rules_empty">本機還沒有對應規則。</string>
     <string name="tab_apps">應用</string>
+    <string name="tab_home">首頁</string>
     <string name="tab_tweaks">工具</string>
     <string name="tab_rules">方案</string>
     <string name="tab_presets">預設</string>

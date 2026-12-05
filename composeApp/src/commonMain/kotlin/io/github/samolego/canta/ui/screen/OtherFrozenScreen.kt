@@ -48,13 +48,11 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * 「其他冻结」：这台设备上冻着、但**不在首页池子里**的包，加上 Google 服务那一组。
+ * 【已并入冻结池】「其他冻结」：这台设备上冻着、但**不在首页池子里**的包，加上 Google 服务那一组。
  *
- * 首页（底栏第一格）管的是用户自己选进去的应用；可冻结的来源不止那一个——别的工具冻的、
- * 锁屏自动冻的、Google 预设冻的，都会落在系统里而这个页面把它们收进来。每行两个动作：
- * 解冻，或者「加入首页」把它收进池子（之后就在首页管了）。
- *
- * 入口在「我的」页（`Screen.OtherFrozen`），不占底栏。
+ * 冻结池页（`FrozenPoolScreen`）本来就把池子成员与设备上冻着的包一起显示，所以这一页被合并进去，
+ * **不再有入口、也没有调用点**；文件保留以备对照，清理时可直接删除。Google 服务预设入口已回到
+ * 应用页右上角菜单（`MoreOptionsMenu`）。
  */
 @Composable
 fun OtherFrozenScreen(
