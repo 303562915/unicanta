@@ -28658,7 +28658,7 @@
     "pkg": "com.android.vending",
     "small_batch": false,
     "uninstalls": 67,
-    "updated_at": "2026-12-05T12:22:41.567289+00:00",
+    "updated_at": "2026-12-05T18:38:41.08132+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -30030,7 +30030,7 @@
     "pkg": "com.miui.yellowpage",
     "small_batch": false,
     "uninstalls": 436,
-    "updated_at": "2026-12-05T17:19:55.281949+00:00",
+    "updated_at": "2026-12-05T18:38:41.08132+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37565,7 +37565,7 @@
     "pkg": "com.android.vending",
     "small_batch": false,
     "uninstalls": 58,
-    "updated_at": "2026-12-05T12:22:41.567289+00:00",
+    "updated_at": "2026-12-05T18:38:41.08132+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -38482,7 +38482,7 @@
     "pkg": "com.miui.yellowpage",
     "small_batch": false,
     "uninstalls": 273,
-    "updated_at": "2026-12-05T17:19:55.281949+00:00",
+    "updated_at": "2026-12-05T18:38:41.08132+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -65729,7 +65729,7 @@
     "pkg": "com.android.carrierdefaultapp",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-05T17:00:32.285867+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -65778,7 +65778,7 @@
     "pkg": "com.android.dreams.basic",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-05T16:54:50.919621+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -65827,7 +65827,7 @@
     "pkg": "com.android.healthconnect.controller",
     "small_batch": true,
     "uninstalls": 7,
-    "updated_at": "2026-12-05T16:48:25.345124+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "SAFE"
    },
    {
@@ -65855,7 +65855,7 @@
     "pkg": "com.android.managedprovisioning",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-05T16:56:42.508777+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -65995,7 +65995,7 @@
     "pkg": "com.android.traceur",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-03T22:48:10.602881+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -66030,7 +66030,7 @@
     "pkg": "com.android.wallpaper.livepicker",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-05T16:54:50.919621+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -66520,7 +66520,7 @@
     "pkg": "com.google.android.printservice.recommendation",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-05T16:51:04.433871+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -67304,7 +67304,7 @@
     "pkg": "com.oplus.viewtalk",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-05T16:54:50.919621+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -67318,7 +67318,7 @@
     "pkg": "com.oplus.wifibackuprestore",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-05T16:53:36.611811+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -67416,7 +67416,7 @@
     "pkg": "com.qualcomm.qti.devicestatisticsservice",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-05T16:47:29.405935+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -67472,14 +67472,14 @@
     "pkg": "com.qualcomm.uimremoteclient",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-05T15:14:34.711045+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.qualcomm.uimremoteserver",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-05T15:14:34.711045+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -67986,14 +67986,14 @@
     "pkg": "com.android.carrierdefaultapp",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-05T17:00:32.285867+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.dreams.basic",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-05T16:54:50.919621+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -68021,14 +68021,14 @@
     "pkg": "com.android.healthconnect.controller",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-05T16:48:25.345124+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.managedprovisioning",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-05T16:56:42.508777+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -68133,7 +68133,7 @@
     "pkg": "com.android.traceur",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-03T22:48:10.602881+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -68147,7 +68147,7 @@
     "pkg": "com.android.wallpaper.livepicker",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-05T16:54:50.919621+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -68371,7 +68371,7 @@
     "pkg": "com.google.android.printservice.recommendation",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-05T16:51:04.433871+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -68728,14 +68728,14 @@
     "pkg": "com.oplus.viewtalk",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-05T16:54:50.919621+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.oplus.wifibackuprestore",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-05T16:53:36.611811+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -68784,7 +68784,7 @@
     "pkg": "com.qualcomm.qti.devicestatisticsservice",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-05T16:47:29.405935+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -68833,14 +68833,14 @@
     "pkg": "com.qualcomm.uimremoteclient",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-05T15:14:34.711045+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.qualcomm.uimremoteserver",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-05T15:14:34.711045+00:00",
+    "updated_at": "2026-12-05T18:39:53.353494+00:00",
     "verdict": "INSUFFICIENT"
    },
    {

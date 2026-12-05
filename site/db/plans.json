@@ -8676,7 +8676,7 @@
   "is_test": false,
   "market_name": "一加 13",
   "model": "PJZ110",
-  "note": "ColorOS16系统通用，可用谷歌，出问题可恢复，通话、短信、相册、浏览器我用的第三方。",
+  "note": "ColorOS16系统通用，可用谷歌，出问题可恢复，通话、短信、相册、浏览器等，我用的第三方应用。",
   "owner": "11626",
   "owner_name": "",
   "packages": [
@@ -8870,7 +8870,7 @@
    "com.oplus.engineernetwork",
    "com.oplus.ovoicemanager"
   ],
-  "rebooted_at": "2026-12-05T18:38:03.567367+00:00",
+  "rebooted_at": "2026-12-05T18:40:26.280866+00:00",
   "rom": "coloros",
   "rom_build": "V16.1.0",
   "rom_version": 16,
