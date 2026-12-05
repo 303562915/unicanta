@@ -82,6 +82,10 @@
       "accent": "#F97316",
       "url": "https://github.com/aistra0528/Hail",
       "icon": "files/recommend_icons/hail.png",
+      "aliases": [
+        "雹",
+        "冰雹"
+      ],
       "summary": "冻结 / 挂起 / 隐藏应用，比直接卸载温和得多：后台不再常驻，随时解冻，数据都还在。"
     },
     {

@@ -43,6 +43,13 @@ data class RecommendedApp(
      */
     val packageName: String = "",
     /**
+     * 这个条目在中文社区里的**叫法**（例：Hail 口语里叫「雹」「冰雹」，Nightly 叫「夜版」）。
+     *
+     * 只参与搜索匹配（见 [matches]），不显示在卡片上：名字仍然是官方那个，搜「雹」能找到
+     * 「Hail」——这是用户实际会输入的词，光靠英文名搜不到就等于这一条不存在。
+     */
+    val aliases: List<String> = emptyList(),
+    /**
      * 这个条目是不是开源项目。
      *
      * 目录里绝大多数是 GitHub 上的开源项目；也有几款**闭源但好用**（Via 浏览器那种）——它们照样
@@ -59,12 +66,14 @@ data class RecommendedApp(
      * Whether [needle] (already trimmed, not lower-cased) is found in anything this entry says
      * about itself. Package names are searched as well as prose: pasting a package from a debloat
      * list is a common way to arrive at this page.
+     *
+     * [aliases] 也算：中文社区里的叫法（「雹」= Hail）不是官方名，但用户就是按那个词来搜的。
      */
     fun matches(needle: String): Boolean {
         val lower = needle.lowercase()
         fun has(value: String) = value.lowercase().contains(lower)
         return has(name) || has(author) || has(summary) || has(license) ||
-            replacesPackages.any(::has) || has(category)
+            replacesPackages.any(::has) || aliases.any(::has) || has(category)
     }
 
     /**

@@ -84,6 +84,26 @@ class RecommendationsSearchTest {
     }
 
     @Test
+    fun aChineseNicknameFindsTheApp() {
+        // 「雹」是中文社区对 Hail 的叫法：官方名里没有这个字，但用户就是按它来搜的。
+        val withNickname = Recommendations(
+            RecommendedAppSet(
+                apps = listOf(
+                    RecommendedApp(
+                        id = "hail",
+                        name = "Hail",
+                        category = "system",
+                        url = "https://github.com/aistra0528/Hail",
+                        aliases = listOf("雹", "冰雹"),
+                    )
+                )
+            )
+        )
+        assertEquals(listOf("hail"), withNickname.search("雹").map { it.id })
+        assertEquals(listOf("hail"), withNickname.search("冰雹").map { it.id })
+    }
+
+    @Test
     fun anImaginaryQueryMatchesNothing() {
         assertTrue(ids("这东西不存在").isEmpty())
     }

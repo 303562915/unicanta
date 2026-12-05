@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -258,8 +259,8 @@ private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
 private class RailItem(val label: String, val selected: Boolean, val onClick: () -> Unit)
 
 /**
- * 机场的条件条：与「应用推荐」页那一条**同一副样子**——平时一行（横滑），最前面一颗「展开」，
- * 点开铺成多行把全部条件一次看全，再点收起。
+ * 机场的条件条：与「应用推荐」页那一条**同一副样子**——平时一行（横滑），右端钉一颗「展开」，
+ * 点开铺成多行把全部条件一次看全，再点收起；两种状态那个开关都在右边。
  *
  * 分类（超便宜 / 大流量 / 年付 / 按量）排在前面，后面接排序、月价、周期；都是同一个
  * `CategoryChip`，所以看起来就是一套筛子，而不是"两排各说各的"。
@@ -297,42 +298,56 @@ internal fun AirportFilterRail(
         }
     }
 
+    // 「展开 / 收起」钉在**最右边**（用户 2026-12-05 要求，与「应用推荐」页一致）：收起时在横条
+    // 右端、不跟着划走；展开时在右侧顶端，条件铺成多行只占它左边。
+    val railPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 2.dp)
     if (expanded) {
-        FlowRow(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(railPadding),
+            verticalAlignment = Alignment.Top,
         ) {
-            CategoryToggle(expanded = true, onClick = { expanded = false })
-            railItems.forEach { item ->
-                CategoryChip(
-                    label = item.label,
-                    count = 0,
-                    selected = item.selected,
-                    onClick = item.onClick,
-                )
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                railItems.forEach { item ->
+                    CategoryChip(
+                        label = item.label,
+                        count = 0,
+                        selected = item.selected,
+                        onClick = item.onClick,
+                    )
+                }
             }
+            Spacer(modifier = Modifier.width(6.dp))
+            CategoryToggle(expanded = true, onClick = { expanded = false })
         }
     } else {
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(railPadding),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            item(key = "toggle") {
-                CategoryToggle(expanded = false, onClick = { expanded = true })
+            LazyRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items(railItems.size) { index ->
+                    val item = railItems[index]
+                    CategoryChip(
+                        label = item.label,
+                        count = 0,
+                        selected = item.selected,
+                        onClick = item.onClick,
+                    )
+                }
             }
-            items(railItems.size) { index ->
-                val item = railItems[index]
-                CategoryChip(
-                    label = item.label,
-                    count = 0,
-                    selected = item.selected,
-                    onClick = item.onClick,
-                )
-            }
+            Spacer(modifier = Modifier.width(6.dp))
+            CategoryToggle(expanded = false, onClick = { expanded = true })
         }
     }
 }

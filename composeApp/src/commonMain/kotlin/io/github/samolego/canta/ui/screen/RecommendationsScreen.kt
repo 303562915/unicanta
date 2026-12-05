@@ -1125,11 +1125,13 @@ private fun AppGridCell(
 
 /**
  * The catalogue's category rail: one horizontally scrolling row of chips above the list, with an
- * "展开" control in front that flips it into a wrapping grid so every category is visible at once.
+ * "展开" control pinned at its right end that flips it into a wrapping grid so every category is
+ * visible at once.
  *
  * 分类现在是筛选项（点一下只看那一类），横着放比竖着排的标题更像"筛子"。但 13 个分类一行
- * 装不下，得划来划去才看得到后面的「科学上网」；所以最前面放一个「展开」控件——它不是分类
- * chip，长得也不一样——点一下把整条铺成多行，所有分类一眼看全，再点收起回到一行。
+ * 装不下，得划来划去才看得到后面的「科学上网」；所以在**右端**放一个「展开」控件——它不是分类
+ * chip，长得也不一样，而且不跟着那一行划走——点一下把整条铺成多行，所有分类一眼看全，
+ * 再点收起回到一行。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1141,55 +1143,32 @@ private fun CategoryRail(
     val total = remember(counts) { counts.values.sum() }
     var expanded by rememberSaveable { mutableStateOf(false) }
 
+    // 「展开 / 收起」固定在**最右边**（用户 2026-12-05 要求）：收起时钉在横条右端、不跟着那一行
+    // 划走；展开时钉在右侧顶端，分类铺成多行只占它左边。两种状态都在同一头，不用重新找。
+    val railPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 2.dp)
     if (expanded) {
-        FlowRow(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(railPadding),
+            verticalAlignment = Alignment.Top,
         ) {
-            CategoryToggle(expanded = true, onClick = { expanded = false })
-            for (key in Recommendations.CATEGORIES) {
-                val count = counts[key] ?: 0
-                if (count > 0) {
-                    CategoryChip(
-                        label = categoryLabel(key),
-                        count = count,
-                        selected = selected == key,
-                        onClick = { onSelect(key) },
-                    )
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (key in Recommendations.CATEGORIES) {
+                    val count = counts[key] ?: 0
+                    if (count > 0) {
+                        CategoryChip(
+                            label = categoryLabel(key),
+                            count = count,
+                            selected = selected == key,
+                            onClick = { onSelect(key) },
+                        )
+                    }
                 }
-            }
-            CategoryChip(
-                label = stringResource(Res.string.rec_all),
-                count = total,
-                selected = selected.isEmpty(),
-                onClick = { onSelect("") },
-            )
-        }
-    } else {
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            item(key = "expand") {
-                CategoryToggle(expanded = false, onClick = { expanded = true })
-            }
-            items(Recommendations.CATEGORIES, key = { "cat-$it" }) { key ->
-                val count = counts[key] ?: 0
-                if (count > 0) {
-                    CategoryChip(
-                        label = categoryLabel(key),
-                        count = count,
-                        selected = selected == key,
-                        onClick = { onSelect(key) },
-                    )
-                }
-            }
-            // 「全部」排在最后：页面默认落在第一个分类上，想一次扫完整个目录才点它。
-            item(key = "cat-all") {
                 CategoryChip(
                     label = stringResource(Res.string.rec_all),
                     count = total,
@@ -1197,12 +1176,49 @@ private fun CategoryRail(
                     onClick = { onSelect("") },
                 )
             }
+            Spacer(modifier = Modifier.width(6.dp))
+            CategoryToggle(expanded = true, onClick = { expanded = false })
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(railPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LazyRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items(Recommendations.CATEGORIES, key = { "cat-$it" }) { key ->
+                    val count = counts[key] ?: 0
+                    if (count > 0) {
+                        CategoryChip(
+                            label = categoryLabel(key),
+                            count = count,
+                            selected = selected == key,
+                            onClick = { onSelect(key) },
+                        )
+                    }
+                }
+                // 「全部」排在最后：页面默认落在第一个分类上，想一次扫完整个目录才点它。
+                item(key = "cat-all") {
+                    CategoryChip(
+                        label = stringResource(Res.string.rec_all),
+                        count = total,
+                        selected = selected.isEmpty(),
+                        onClick = { onSelect("") },
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            CategoryToggle(expanded = false, onClick = { expanded = true })
         }
     }
 }
 
 /**
- * 分类栏最前面的「展开 / 收起」控件：和后面的分类 chip 不是一回事，所以用另一种配色和一个小
+ * 分类栏**右端**的「展开 / 收起」控件：和后面的分类 chip 不是一回事，所以用另一种配色和一个小
  * 箭头，一眼能看出它是"开关"而不是"又一个分类"。
  */
 @Composable

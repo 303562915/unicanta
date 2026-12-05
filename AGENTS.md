@@ -254,6 +254,8 @@ gh run download <run-id> -n app-debug -D artifacts
 
 | `V3` / `v3ray 改名叫 V3` | 推荐页那条 `https://github.com/303562915/v3ray` 的**显示名**就叫 `V3`：`recommended_apps.json` 的 `name` 与 `mark` 都写 `V3`，`v3ray` 只留在 `id`/URL/仓库名里 | 2026-12-04 | 用户原话：「不是让你改名叫 V3 吗」。第一次交付填的是 `v3ray`，被纠正 |
 
+| `雹` / `冰雹` | 冻结工具 **Hail**（`com.aistra.hail`，推荐目录 `id=hail`、分类 `system`）：用户按中文昵称叫它「雹」。「是不是没有雹这个软件的推荐」= 查 Hail 在不在推荐目录里 | 2026-12-05 | 用户原话：「帮我查一下是不是没有雹这个软件的推荐帮我加一下」。旁证：`ops/db-backup/comments.json` 里有用户写「我雹冻结」= 用 Hail 冻结。条目本来就在（系统分类第 4 条），缺的是**搜得到**：已给条目加 `aliases: ["雹","冰雹"]`，并让 `RecommendedApp.matches` 一并匹配 `aliases` |
+
 > `ga` 默认指 GitHub Actions；上下文明显在谈别的（统计分析、灰度发布）时以当轮为准，判断依据写进备注。
 
 ---
