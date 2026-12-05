@@ -24,7 +24,7 @@
     <string name="tab_disabled">已停用</string>
     <string name="tab_frozen">冻结池</string>
     <string name="frozen_pool_description">冻结只是暂停：图标还在桌面，点开提示已暂停；数据和登录都保留，解冻即恢复。</string>
-    <string name="frozen_pool_empty">现在没有冻结的应用：在应用列表里勾选后点「冻结」，或用右上角菜单的「Google 服务」。</string>
+    <string name="frozen_pool_empty">现在没有冻结的应用：在应用列表里勾选后点「冻结」即可。</string>
     <string name="frozen_pool_thaw_selected">解冻选中</string>
     <string name="frozen_pool_thaw_all">全部解冻</string>
     <string name="frozen_pool_thaw">解冻</string>
@@ -46,11 +46,11 @@
     <string name="frozen_pool_all">全部</string>
     <string name="tab_home">首页</string>
     <string name="other_frozen_title">其他冻结</string>
-    <string name="other_frozen_desc">这里是被冻着、但还没收进首页的应用。可以解冻，或者加进首页统一管。</string>
+    <string name="other_frozen_desc">这里是被冻着、但还没收进冻结池的应用。可以解冻，或者加进冻结池统一管。</string>
     <string name="other_frozen_empty">没有其他冻结的应用</string>
     <string name="other_frozen_thaw">解冻</string>
     <string name="other_frozen_thaw_all">全部解冻</string>
-    <string name="other_frozen_add_home">加入首页</string>
+    <string name="other_frozen_add_home">加入冻结池</string>
     <string name="mine_other_frozen">其他冻结</string>
     <string name="frozen_pool_tags_title">选择标签</string>
     <string name="frozen_pool_tags_empty">还没有标签，下面可以新建一个。</string>
@@ -413,7 +413,7 @@
     <string name="rules_device_title">本机</string>
     <string name="rules_scope_note">%2$d 条规则里有 %1$d 条适用于这台手机，其余属于别的机型或系统版本。</string>
     <string name="rules_empty">本机还没有对应规则。</string>
-    <string name="tab_apps">方案</string>
+    <string name="tab_apps">应用</string>
     <string name="tab_tweaks">工具</string>
     <string name="tab_rules">安全</string>
     <string name="tab_presets">预设</string>

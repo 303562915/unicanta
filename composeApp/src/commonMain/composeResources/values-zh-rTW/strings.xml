@@ -378,7 +378,7 @@
     <string name="rules_device_title">本機</string>
     <string name="rules_scope_note">%2$d 條規則裡有 %1$d 條適用於這臺手機，其餘屬於別的機型或系統版本。</string>
     <string name="rules_empty">本機還沒有對應規則。</string>
-    <string name="tab_apps">方案</string>
+    <string name="tab_apps">應用</string>
     <string name="tab_tweaks">工具</string>
     <string name="tab_rules">安全</string>
     <string name="tab_presets">預設</string>

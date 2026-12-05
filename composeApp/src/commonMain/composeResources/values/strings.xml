@@ -28,7 +28,7 @@
     <string name="tab_disabled">Disabled apps</string>
     <string name="tab_frozen">Frozen pool</string>
     <string name="frozen_pool_description">Freezing only pauses an app: its icon stays on the home screen, tapping it says it is paused, and its data and login are kept. Thawing brings it back.</string>
-    <string name="frozen_pool_empty">Nothing is frozen. Pick apps in the list and freeze them, or use “Google services” from the top-right menu.</string>
+    <string name="frozen_pool_empty">Nothing is frozen. Pick apps in the list and freeze them.</string>
     <string name="frozen_pool_thaw_selected">Thaw selected</string>
     <string name="frozen_pool_thaw_all">Thaw all</string>
     <string name="frozen_pool_thaw">Thaw</string>
@@ -50,11 +50,11 @@
     <string name="frozen_pool_all">All</string>
     <string name="tab_home">Home</string>
     <string name="other_frozen_title">Other frozen</string>
-    <string name="other_frozen_desc">Frozen apps that are not on Home yet. Thaw them, or add them to Home to manage there.</string>
+    <string name="other_frozen_desc">Frozen apps that are not in the pool yet. Thaw them, or add them to the pool to manage there.</string>
     <string name="other_frozen_empty">No other frozen apps</string>
     <string name="other_frozen_thaw">Thaw</string>
     <string name="other_frozen_thaw_all">Thaw all</string>
-    <string name="other_frozen_add_home">Add to Home</string>
+    <string name="other_frozen_add_home">Add to pool</string>
     <string name="mine_other_frozen">Other frozen</string>
     <string name="frozen_pool_tags_title">Pick tags</string>
     <string name="frozen_pool_tags_empty">No tags yet — create one below.</string>

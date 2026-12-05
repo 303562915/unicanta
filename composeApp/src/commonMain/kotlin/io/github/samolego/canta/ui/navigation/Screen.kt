@@ -13,11 +13,11 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     data object Logs : Screen("logs")
 
     /**
-     * 首页（冻结池）：和 Hail 的首页一样——一页图标网格，点一下启动应用（冻着的先解冻再启动），
+     * 冻结池：和 Hail 的首页一样——一页图标网格，点一下启动应用（冻着的先解冻再启动），
      * 长按弹菜单（冻结/解冻、标签、白名单、延迟冻结、从池子移除），顶部按标签分页。
      *
      * 池子收的是用户自己选进来的应用（`AppSettingsProto.poolPackages`），不是"系统里当前冻结的"
-     * 那一批；后者只是池子里的状态。它是底栏的第一格。
+     * 那一批；后者只是池子里的状态。它是应用页右上角菜单进的二级页，**不占底栏**。
      */
     data object FrozenPool : Screen("frozen-pool")
 

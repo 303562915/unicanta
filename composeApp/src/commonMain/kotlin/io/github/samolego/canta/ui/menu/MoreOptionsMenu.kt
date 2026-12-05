@@ -73,8 +73,15 @@ fun MoreOptionsMenu(
                 }
         )
 
-        // 「Google 服务」与「冻结池」不再挂在这个菜单里：前者挪进「我的 → 其他冻结」子页，
-        // 后者就是底栏第一格「首页」。菜单留给本页的显示开关和日志。
+        // 「冻结池」是本页的二级页（顶栏带返回箭头）：原先占着底栏第一格「首页」，
+        // 那不是它该在的位置，现在从这一格进。Google 服务仍在「我的 → 其他冻结」。
+        DropdownMenuItem(
+                text = { Text(stringResource(Res.string.tab_frozen)) },
+                onClick = {
+                    onOpenFrozenPool()
+                    onDismiss()
+                }
+        )
 
         // Logs page
         DropdownMenuItem(
