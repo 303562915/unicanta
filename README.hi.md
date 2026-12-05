@@ -4,7 +4,7 @@
 
 **रूट के बिना पहले से इंस्टॉल किए गए ऐप्स को अनइंस्टॉल करें**
 
-[简体中文](README.md) | [English](README.en.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Русский](README.ru.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português (BR)](README.pt-BR.md) | [Tiếng Việt](README.vi.md) | [Türkçe](README.tr.md) | **हिन्दी** | [العربية](README.ar.md)
+[简体中文](README.zh-CN.md) | [English](README.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Русский](README.ru.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português (BR)](README.pt-BR.md) | [Tiếng Việt](README.vi.md) | [Türkçe](README.tr.md) | **हिन्दी** | [العربية](README.ar.md)
 
 अपस्ट्रीम Canta प्रोजेक्ट पर आधारित, [Shizuku](https://shizuku.rikka.app/) से अधिकृत;
 पैकेज नाम `io.github.a303562915.unicanta`, आंतरिक कोड नाम **unicanta**।

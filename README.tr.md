@@ -4,7 +4,7 @@
 
 **Root olmadan önceden yüklenmiş uygulamaları kaldırın**
 
-[简体中文](README.md) | [English](README.en.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Русский](README.ru.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português (BR)](README.pt-BR.md) | [Tiếng Việt](README.vi.md) | **Türkçe** | [हिन्दी](README.hi.md) | [العربية](README.ar.md)
+[简体中文](README.zh-CN.md) | [English](README.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Русский](README.ru.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português (BR)](README.pt-BR.md) | [Tiếng Việt](README.vi.md) | **Türkçe** | [हिन्दी](README.hi.md) | [العربية](README.ar.md)
 
 Upstream Canta projesine dayanır, [Shizuku](https://shizuku.rikka.app/) tarafından yetkilendirilir;
 paket adı `io.github.a303562915.unicanta`, dahili kod adı **unicanta**.
