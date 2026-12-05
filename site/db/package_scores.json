@@ -2303,7 +2303,7 @@
     "pkg": "com.oplus.powermonitor",
     "small_batch": true,
     "uninstalls": 41,
-    "updated_at": "2026-12-05T11:36:59.735612+00:00",
+    "updated_at": "2026-12-05T12:20:43.53957+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2352,7 +2352,7 @@
     "pkg": "com.oplus.securitykeyboard",
     "small_batch": true,
     "uninstalls": 26,
-    "updated_at": "2026-12-05T07:06:17.019763+00:00",
+    "updated_at": "2026-12-05T12:21:52.888907+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10247,7 +10247,7 @@
     "pkg": "com.oplus.powermonitor",
     "small_batch": true,
     "uninstalls": 19,
-    "updated_at": "2026-12-05T11:36:59.735612+00:00",
+    "updated_at": "2026-12-05T12:20:43.53957+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10289,8 +10289,8 @@
     "pkg": "com.oplus.securitykeyboard",
     "small_batch": true,
     "uninstalls": 12,
-    "updated_at": "2026-12-05T07:06:17.019763+00:00",
-    "verdict": "SAFE"
+    "updated_at": "2026-12-05T12:21:52.888907+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.oplus.sense.netprediction",
@@ -29939,7 +29939,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 1063,
-    "updated_at": "2026-12-05T12:14:43.917104+00:00",
+    "updated_at": "2026-12-05T12:21:39.401839+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38391,7 +38391,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 760,
-    "updated_at": "2026-12-05T12:14:43.917104+00:00",
+    "updated_at": "2026-12-05T12:21:39.401839+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -47664,8 +47664,8 @@
    {
     "pkg": "com.miui.miservice",
     "small_batch": true,
-    "uninstalls": 39,
-    "updated_at": "2026-12-05T02:57:05.283149+00:00",
+    "uninstalls": 40,
+    "updated_at": "2026-12-05T12:21:10.17005+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -52971,8 +52971,8 @@
    {
     "pkg": "com.miui.miservice",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-03T14:21:46.08629+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-05T12:21:10.17005+00:00",
     "verdict": "BREAKS"
    },
    {
