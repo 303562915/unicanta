@@ -28414,7 +28414,7 @@
     "pkg": "com.android.traceur",
     "small_batch": false,
     "uninstalls": 610,
-    "updated_at": "2026-12-05T10:14:05.214296+00:00",
+    "updated_at": "2026-12-05T10:19:55.980873+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29267,8 +29267,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": true,
-    "uninstalls": 639,
-    "updated_at": "2026-12-05T09:35:04.247578+00:00",
+    "uninstalls": 640,
+    "updated_at": "2026-12-05T10:18:25.041673+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30016,8 +30016,8 @@
    {
     "pkg": "com.qualcomm.qti.devicestatisticsservice",
     "small_batch": false,
-    "uninstalls": 28,
-    "updated_at": "2026-12-04T01:20:31.777338+00:00",
+    "uninstalls": 29,
+    "updated_at": "2026-12-05T10:19:06.956345+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35333,8 +35333,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": true,
-    "uninstalls": 140,
-    "updated_at": "2026-12-05T09:35:04.247578+00:00",
+    "uninstalls": 141,
+    "updated_at": "2026-12-05T10:18:25.041673+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35914,8 +35914,8 @@
    {
     "pkg": "com.qualcomm.qti.devicestatisticsservice",
     "small_batch": true,
-    "uninstalls": 14,
-    "updated_at": "2026-12-03T00:25:37.42439+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-05T10:19:06.956345+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37328,7 +37328,7 @@
     "pkg": "com.android.traceur",
     "small_batch": false,
     "uninstalls": 460,
-    "updated_at": "2026-12-05T10:14:05.214296+00:00",
+    "updated_at": "2026-12-05T10:19:55.980873+00:00",
     "verdict": "BREAKS"
    },
    {
