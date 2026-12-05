@@ -17475,8 +17475,8 @@
    {
     "pkg": "com.vivo.vms",
     "small_batch": true,
-    "uninstalls": 12,
-    "updated_at": "2026-12-05T13:09:57.447957+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-05T13:20:30.101322+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26328,8 +26328,8 @@
    {
     "pkg": "com.vivo.vms",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-05T13:09:57.447957+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-05T13:20:30.101322+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30190,8 +30190,8 @@
    {
     "pkg": "com.qualcomm.qti.powersavemode",
     "small_batch": false,
-    "uninstalls": 141,
-    "updated_at": "2026-12-05T12:22:41.567289+00:00",
+    "uninstalls": 142,
+    "updated_at": "2026-12-05T13:23:44.84124+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38551,9 +38551,9 @@
    {
     "pkg": "com.qualcomm.qti.powersavemode",
     "small_batch": false,
-    "uninstalls": 113,
-    "updated_at": "2026-12-05T12:22:41.567289+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 114,
+    "updated_at": "2026-12-05T13:23:44.84124+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.qualcomm.qti.qcolor",

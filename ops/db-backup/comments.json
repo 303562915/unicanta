@@ -2856,6 +2856,18 @@
   "target": "com.android.emergency"
  },
  {
+  "author": "蓝莓",
+  "author_id": "16203",
+  "body": "gamewatch酌情删除",
+  "created_at": "2026-12-05T13:22:49.255134+00:00",
+  "device_model": "iQOO Neo7 竞速版",
+  "id": 1280,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "653"
+ },
+ {
   "author": "Akiri15",
   "author_id": "11111",
   "body": "卸载会导致 钱包 玩家视界 少了下载软件奖励天数[城墙落泪]",
