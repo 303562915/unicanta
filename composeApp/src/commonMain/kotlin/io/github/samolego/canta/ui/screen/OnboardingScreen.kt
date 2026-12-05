@@ -1,17 +1,5 @@
 package io.github.samolego.canta.ui.screen
 
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import io.github.samolego.canta.generated.resources.app_icon
-import org.jetbrains.compose.resources.painterResource
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.Image
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
@@ -20,28 +8,31 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
@@ -50,7 +41,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -64,34 +54,43 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.PrivilegeKind
 import io.github.samolego.canta.core.PrivilegeStatus
+import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.accept
+import io.github.samolego.canta.generated.resources.app_icon
 import io.github.samolego.canta.generated.resources.contribute
 import io.github.samolego.canta.generated.resources.exit
-import io.github.samolego.canta.generated.resources.onboarding_about_chip_issue
-import io.github.samolego.canta.generated.resources.onboarding_about_chip_pr
-import io.github.samolego.canta.generated.resources.onboarding_about_chip_rules
-import io.github.samolego.canta.generated.resources.onboarding_about_chip_translation
-import io.github.samolego.canta.generated.resources.onboarding_about_join_body
-import io.github.samolego.canta.generated.resources.onboarding_about_join_title
-import io.github.samolego.canta.generated.resources.onboarding_about_original_sub
-import io.github.samolego.canta.generated.resources.onboarding_about_original_title
+import io.github.samolego.canta.generated.resources.ob_root_body
+import io.github.samolego.canta.generated.resources.ob_root_yes
 import io.github.samolego.canta.generated.resources.onboarding_about_repo_title
-import io.github.samolego.canta.generated.resources.onboarding_about_subtitle
 import io.github.samolego.canta.generated.resources.onboarding_about_tile_chinese_body
 import io.github.samolego.canta.generated.resources.onboarding_about_tile_chinese_title
 import io.github.samolego.canta.generated.resources.onboarding_about_tile_rescue_body
@@ -100,7 +99,6 @@ import io.github.samolego.canta.generated.resources.onboarding_about_tile_root_b
 import io.github.samolego.canta.generated.resources.onboarding_about_tile_root_title
 import io.github.samolego.canta.generated.resources.onboarding_about_tile_rules_body
 import io.github.samolego.canta.generated.resources.onboarding_about_tile_rules_title
-import io.github.samolego.canta.generated.resources.onboarding_about_title
 import io.github.samolego.canta.generated.resources.onboarding_back
 import io.github.samolego.canta.generated.resources.onboarding_badges_title
 import io.github.samolego.canta.generated.resources.onboarding_change_later
@@ -114,110 +112,115 @@ import io.github.samolego.canta.generated.resources.onboarding_never_sent
 import io.github.samolego.canta.generated.resources.onboarding_never_sent_title
 import io.github.samolego.canta.generated.resources.onboarding_next
 import io.github.samolego.canta.generated.resources.onboarding_network_enable
-import io.github.samolego.canta.generated.resources.onboarding_network_note
-import io.github.samolego.canta.generated.resources.onboarding_network_recheck
-import io.github.samolego.canta.generated.resources.onboarding_network_requirement
-import io.github.samolego.canta.generated.resources.onboarding_network_title
-import io.github.samolego.canta.generated.resources.onboarding_network_vpn_off
 import io.github.samolego.canta.generated.resources.onboarding_network_vpn_on
-import io.github.samolego.canta.generated.resources.onboarding_privilege_detect
-import io.github.samolego.canta.generated.resources.onboarding_privilege_dhizuku_body
-import io.github.samolego.canta.generated.resources.onboarding_privilege_grant
-import io.github.samolego.canta.generated.resources.onboarding_privilege_note
-import io.github.samolego.canta.generated.resources.onboarding_privilege_recommended
-import io.github.samolego.canta.generated.resources.onboarding_privilege_shizuku_action
-import io.github.samolego.canta.generated.resources.onboarding_privilege_shizuku_body
-import io.github.samolego.canta.generated.resources.onboarding_privilege_state_active
-import io.github.samolego.canta.generated.resources.onboarding_privilege_state_root_active
-import io.github.samolego.canta.generated.resources.onboarding_privilege_state_root_pending
-import io.github.samolego.canta.generated.resources.onboarding_privilege_state_not_authorized
-import io.github.samolego.canta.generated.resources.onboarding_privilege_state_not_available
-import io.github.samolego.canta.generated.resources.onboarding_privilege_state_not_running
-import io.github.samolego.canta.generated.resources.onboarding_privilege_stellar_action
-import io.github.samolego.canta.generated.resources.onboarding_privilege_stellar_body
-import io.github.samolego.canta.generated.resources.onboarding_privilege_step_grant
-import io.github.samolego.canta.generated.resources.onboarding_privilege_step_install
-import io.github.samolego.canta.generated.resources.onboarding_privilege_step_start
-import io.github.samolego.canta.generated.resources.onboarding_privilege_subtitle
-import io.github.samolego.canta.generated.resources.onboarding_privilege_title
 import io.github.samolego.canta.generated.resources.onboarding_opt_out_note
-import io.github.samolego.canta.generated.resources.onboarding_origin_chip_ci
-import io.github.samolego.canta.generated.resources.onboarding_origin_chip_client
-import io.github.samolego.canta.generated.resources.onboarding_origin_chip_migration
-import io.github.samolego.canta.generated.resources.onboarding_origin_chip_server
-import io.github.samolego.canta.generated.resources.onboarding_origin_code_body
-import io.github.samolego.canta.generated.resources.onboarding_origin_code_title
-import io.github.samolego.canta.generated.resources.onboarding_origin_selfhost_body
-import io.github.samolego.canta.generated.resources.onboarding_origin_selfhost_title
 import io.github.samolego.canta.generated.resources.onboarding_origin_step1_body
 import io.github.samolego.canta.generated.resources.onboarding_origin_step1_title
 import io.github.samolego.canta.generated.resources.onboarding_origin_step2_body
 import io.github.samolego.canta.generated.resources.onboarding_origin_step2_title
 import io.github.samolego.canta.generated.resources.onboarding_origin_step3_body
 import io.github.samolego.canta.generated.resources.onboarding_origin_step3_title
-import io.github.samolego.canta.generated.resources.onboarding_origin_subtitle
-import io.github.samolego.canta.generated.resources.onboarding_origin_title
+import io.github.samolego.canta.generated.resources.onboarding_privilege_detect
+import io.github.samolego.canta.generated.resources.onboarding_privilege_grant
+import io.github.samolego.canta.generated.resources.onboarding_privilege_recommended
+import io.github.samolego.canta.generated.resources.onboarding_privilege_state_active
+import io.github.samolego.canta.generated.resources.onboarding_privilege_state_not_authorized
+import io.github.samolego.canta.generated.resources.onboarding_privilege_state_not_available
+import io.github.samolego.canta.generated.resources.onboarding_privilege_state_not_running
+import io.github.samolego.canta.generated.resources.onboarding_privilege_state_root_active
+import io.github.samolego.canta.generated.resources.onboarding_privilege_state_root_pending
 import io.github.samolego.canta.generated.resources.onboarding_read_readme
+import io.github.samolego.canta.generated.resources.onboarding_setup_dhizuku_body
+import io.github.samolego.canta.generated.resources.onboarding_setup_dhizuku_title
+import io.github.samolego.canta.generated.resources.onboarding_setup_download
+import io.github.samolego.canta.generated.resources.onboarding_setup_download_shizuku
+import io.github.samolego.canta.generated.resources.onboarding_setup_download_stellar
+import io.github.samolego.canta.generated.resources.onboarding_setup_installed
+import io.github.samolego.canta.generated.resources.onboarding_setup_japan
+import io.github.samolego.canta.generated.resources.onboarding_setup_japan_note
+import io.github.samolego.canta.generated.resources.onboarding_setup_legend_info
+import io.github.samolego.canta.generated.resources.onboarding_setup_legend_missing
+import io.github.samolego.canta.generated.resources.onboarding_setup_legend_ok
+import io.github.samolego.canta.generated.resources.onboarding_setup_network
+import io.github.samolego.canta.generated.resources.onboarding_setup_note
+import io.github.samolego.canta.generated.resources.onboarding_setup_phone
+import io.github.samolego.canta.generated.resources.onboarding_setup_privilege
+import io.github.samolego.canta.generated.resources.onboarding_setup_proxy
+import io.github.samolego.canta.generated.resources.onboarding_setup_runtime_body
+import io.github.samolego.canta.generated.resources.onboarding_setup_runtime_title
+import io.github.samolego.canta.generated.resources.onboarding_setup_subtitle
+import io.github.samolego.canta.generated.resources.onboarding_setup_title
+import io.github.samolego.canta.generated.resources.onboarding_setup_uninstall
+import io.github.samolego.canta.generated.resources.onboarding_setup_vpn_hint
 import io.github.samolego.canta.generated.resources.onboarding_shared
 import io.github.samolego.canta.generated.resources.onboarding_shared_title
 import io.github.samolego.canta.generated.resources.onboarding_start
+import io.github.samolego.canta.generated.resources.onboarding_story_subtitle
+import io.github.samolego.canta.generated.resources.onboarding_story_title
 import io.github.samolego.canta.generated.resources.onboarding_welcome_subtitle
 import io.github.samolego.canta.generated.resources.onboarding_welcome_title
 import io.github.samolego.canta.generated.resources.privacy_policy
 import io.github.samolego.canta.generated.resources.settings_privilege_dhizuku_active
 import io.github.samolego.canta.generated.resources.show_whats_sent
 import io.github.samolego.canta.generated.resources.vpn_notice_switch_network
-import io.github.samolego.canta.generated.resources.ob_root_yes
-import io.github.samolego.canta.generated.resources.ob_root_body
-import io.github.samolego.canta.ui.dialog.NoWarrantyContent
 import io.github.samolego.canta.ui.component.SettingsChevron
+import io.github.samolego.canta.ui.dialog.NoWarrantyContent
 import io.github.samolego.canta.ui.dialog.TelemetryPreviewDialog
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.theme.GreenOk
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private const val REPO_URL = "https://github.com/303562915/unicanta"
 private const val README_URL = "$REPO_URL/blob/master/README.md"
 private const val PRIVACY_POLICY_URL = "$REPO_URL/blob/master/privacy_policy.md"
-private const val ORIGINAL_URL = "https://github.com/samolego/Canta"
 
-/** The privileged runtime page points at both; Stellar is the one we steer people to. */
-private const val STELLAR_URL = "https://github.com/roro2239/Stellar/releases"
-private const val SHIZUKU_URL = "https://github.com/RikkaApps/Shizuku/releases"
+/**
+ * 图床上同一份安装包的直链：`unicanta/apps/<owner>__<repo>/latest.apk`
+ * （由 `.github/workflows/app-mirror.yml` → `tools/mirror-apps.py` 覆盖式写）。
+ *
+ * 这一页不给 GitHub 项目页：国内网络下那条链路太慢，用户要的是"点一下就能装"，
+ * 而不是先学会从 release 列表里挑一个 APK。
+ */
+private fun mirrorApk(ownerRepo: String): String =
+    ImageBed.BASE_URL + "/file/" + ImageBed.ROOT + "/apps/" + ownerRepo + "/latest.apk"
+
+private val STELLAR_APK = mirrorApk("roro2239__Stellar")
+private val SHIZUKU_APK = mirrorApk("RikkaApps__Shizuku")
+private val DHIZUKU_APK = mirrorApk("iamr0s__Dhizuku")
+
+/** Shizuku's own package: the one whose in-app button starts the service. */
+private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
 
 /** Widest the onboarding content gets, so it stays readable in a desktop window. */
 private val MAX_CONTENT_WIDTH = 560.dp
 
 private const val PAGE_WARRANTY = 0
 private const val PAGE_CONTRIBUTE = 1
-private const val PAGE_ORIGIN = 2
-private const val PAGE_ABOUT = 3
-private const val PAGE_PRIVILEGE = 4
-private const val PAGE_NETWORK = 5
-private const val PAGE_COUNT = 6
-
+private const val PAGE_STORY = 2
+private const val PAGE_SETUP = 3
+private const val PAGE_COUNT = 4
 
 /**
- * First-run flow: the no-warranty disclaimer, the analytics opt-in, two read-only pages that say
- * where the project came from and what it does, then the two pages that decide whether the app can
- * do anything: the privileged runtime, and the network the community data lives behind. The disclaimer
- * can't be skipped: only Accept leads past it, and system back on this start destination just
- * leaves the app.
+ * First-run flow: the no-warranty disclaimer, the analytics opt-in, one page that says where the
+ * project comes from and what this fork added, then the checklist page.
  *
- * The analytics answer is taken on page two but only written when the last page is done, so the
- * pages after it can still be walked back from without losing the choice.
+ * The disclaimer can't be skipped: only Accept leads past it, and system back on this start
+ * destination just leaves the app. The analytics answer is taken on page two but only written when
+ * the last page is done, so the pages after it stay walkable.
  *
- * Page five is the one that matters for actually doing something: without Shizuku (or Stellar, the
- * Shizuku-compatible fork we point people at) nothing can be removed at all, so the page checks the
- * runtime live, offers both downloads, and lets the user go on either way — the app is still useful
- * as a list, and the setup dialog is reachable from the main screen.
+ * Page three merges what used to be two read-only pages: "where this project comes from" and "what
+ * we built". Only the parts that change a decision stay — the upstream gap, the four things this
+ * fork adds, and the repository link.
  *
- * Page six covers the other half: the community backend is Supabase in Tokyo, so with no proxy the
- * community scores, plans and reports all read as if the server were down. It says so plainly and
- * opens the proxy when there is one; the last button is "start", which is what ends the flow.
+ * Page four is the checklist: privilege (Stellar / Shizuku, or Dhizuku) and the network (the
+ * backend sits in Tokyo), drawn as one connected graph. **It never gates anything** — every node is
+ * a hint, the missing packages are downloaded straight from the image bed (no GitHub detour), and
+ * "start" is always enabled: local rules, the app list and removal work without either.
  *
  * @param handler the platform's package handler, asked for [PrivilegeStatus].
  * @param onFinish called with whether the user chose to contribute.
@@ -252,28 +255,18 @@ fun OnboardingScreen(
                     platform = platform,
                     onChoose = { choice ->
                         contribute = choice
-                        page = PAGE_ORIGIN
+                        page = PAGE_STORY
                     },
                 )
-                PAGE_ORIGIN -> OriginPage(
+                PAGE_STORY -> StoryPage(
                     platform = platform,
                     onBack = { page = PAGE_CONTRIBUTE },
-                    onNext = { page = PAGE_ABOUT },
+                    onNext = { page = PAGE_SETUP },
                 )
-                PAGE_ABOUT -> AboutPage(
-                    platform = platform,
-                    onBack = { page = PAGE_ORIGIN },
-                    onNext = { page = PAGE_PRIVILEGE },
-                )
-                PAGE_PRIVILEGE -> PrivilegePage(
+                else -> SetupPage(
                     platform = platform,
                     handler = handler,
-                    onBack = { page = PAGE_ABOUT },
-                    onNext = { page = PAGE_NETWORK },
-                )
-                else -> NetworkPage(
-                    platform = platform,
-                    onBack = { page = PAGE_PRIVILEGE },
+                    onBack = { page = PAGE_STORY },
                     onDone = { onFinish(contribute) },
                 )
             }
@@ -416,7 +409,7 @@ private fun WarrantyPage(closeApp: () -> Unit, onAccept: () -> Unit) {
 
 /**
  * Page two: the analytics opt-in. Both buttons record the answer and move on; the choice is only
- * written to settings by the last page, so the two pages after this one stay walkable.
+ * written to settings by the last page, so the page after this one stays walkable.
  */
 @Composable
 private fun ContributePage(platform: CantaPlatform, onChoose: (Boolean) -> Unit) {
@@ -473,14 +466,19 @@ private class TimelineStep(
     val last: Boolean = false,
 )
 
-/** Page three: where the project comes from. A timeline, then what anyone can check for themselves. */
+/**
+ * Page three, the merge of the old "where it comes from" and "what we built" pages: the upstream
+ * gap in three short steps, the four things this fork adds, and the repository link. Everything
+ * else (the verify-yourself card, the join card, the chips) is gone — it was read once and never
+ * acted on.
+ */
 @Composable
-private fun OriginPage(platform: CantaPlatform, onBack: () -> Unit, onNext: () -> Unit) {
+private fun StoryPage(platform: CantaPlatform, onBack: () -> Unit, onNext: () -> Unit) {
     OnboardingPage(
-        pageIndex = PAGE_ORIGIN,
+        pageIndex = PAGE_STORY,
         badge = { IconBadge(Icons.Default.Build) },
-        title = Res.string.onboarding_origin_title,
-        subtitle = Res.string.onboarding_origin_subtitle,
+        title = Res.string.onboarding_story_title,
+        subtitle = Res.string.onboarding_story_subtitle,
         negative = {
             OnboardingButton(
                 onClick = onBack,
@@ -516,20 +514,47 @@ private fun OriginPage(platform: CantaPlatform, onBack: () -> Unit, onNext: () -
                 ),
             ),
         )
-        Spacer(Modifier.height(18.dp))
-        VerifyCard(
-            chips = listOf(
-                stringResource(Res.string.onboarding_origin_chip_client),
-                stringResource(Res.string.onboarding_origin_chip_server),
-                stringResource(Res.string.onboarding_origin_chip_migration),
-                stringResource(Res.string.onboarding_origin_chip_ci),
-            ),
+        Spacer(Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            FeatureTile(
+                Icons.Default.Build,
+                Res.string.onboarding_about_tile_root_title,
+                Res.string.onboarding_about_tile_root_body,
+            )
+            FeatureTile(
+                Icons.Default.Star,
+                Res.string.onboarding_about_tile_rules_title,
+                Res.string.onboarding_about_tile_rules_body,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            FeatureTile(
+                Icons.Default.CheckCircle,
+                Res.string.onboarding_about_tile_rescue_title,
+                Res.string.onboarding_about_tile_rescue_body,
+            )
+            FeatureTile(
+                Icons.Default.Favorite,
+                Res.string.onboarding_about_tile_chinese_title,
+                Res.string.onboarding_about_tile_chinese_body,
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        LinkCard(
+            icon = Icons.Default.Share,
+            title = Res.string.onboarding_about_repo_title,
+            subtitle = REPO_URL.removePrefix("https://"),
+            onClick = { platform.openUrl(REPO_URL) },
         )
         Spacer(Modifier.height(6.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             TextButton(onClick = { platform.openUrl(README_URL) }) {
                 Text(stringResource(Res.string.onboarding_read_readme))
             }
@@ -595,86 +620,111 @@ private fun Timeline(steps: List<TimelineStep>) {
     }
 }
 
-/** The "check it yourself" card: what is in the repository, the chips that name it, and the backend note. */
-@Composable
-private fun VerifyCard(chips: List<String>) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(FlSurfaceLevel.Card.colorOf(scheme))
-            .padding(16.dp),
-    ) {
-        Text(
-            text = stringResource(Res.string.onboarding_origin_code_title),
-            style = FlText.subheadline,
-            fontWeight = FontWeight.SemiBold,
-            color = scheme.onSurface,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = stringResource(Res.string.onboarding_origin_code_body),
-            style = FlText.footnote,
-            color = scheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(10.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            chips.forEach { Chip(text = it, container = scheme.primary.copy(alpha = 0.10f), content = scheme.primary) }
-        }
-        Spacer(Modifier.height(13.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(scheme.outlineVariant.copy(alpha = 0.5f)),
-        )
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(
-                imageVector = Icons.Default.Lock,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = scheme.primary,
-            )
-            Column {
-                Text(
-                    text = stringResource(Res.string.onboarding_origin_selfhost_title),
-                    style = FlText.subheadline,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.onSurface,
-                )
-                Text(
-                    text = stringResource(Res.string.onboarding_origin_selfhost_body),
-                    style = FlText.caption1,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
+/** How a node in the checklist graph looks: satisfied, still missing, or merely informative. */
+private enum class GraphState { OK, MISSING, INFO }
+
+/** One box in the graph: centre and width in fractions of the canvas, so it scales with the page. */
+private class SetupNode(
+    val label: String,
+    val cx: Float,
+    val cy: Float,
+    val w: Float,
+    val state: GraphState,
+)
+
+private val GRAPH_HEIGHT = 190.dp
+private val NODE_HEIGHT = 30.dp
 
 /**
- * Page six, the last one: the network the community features depend on. The backend is Supabase in
- * Tokyo, so without a proxy every community read fails and the app looks broken while it is only
- * unreachable.
- * The page states the situation, gives the shortest path to a working proxy, and lets the user walk
- * on either way — local rules and removal never touch the network.
+ * Page four, the checklist. Two things have to be true before the app can do its job, and neither
+ * is required to get in:
  *
- * 这一页**不检测** VPN。网卡在不在和连不连得上不是一回事：分流规则、公司网络、节点失效都会让两者
- * 相反，硬判就会对用得好好的人说"你没开代理"。真正回答这个问题的是请求本身——主界面在数据拉不
- * 到时才提示；这一页只把两条出路（开代理 / 换网络）放在手边。
+ *  * a privileged route — Stellar **or** Shizuku (same API, pick either), or Dhizuku (freeze only);
+ *  * a working route to the backend — the database is in Tokyo, so without a proxy the community
+ *    data reads as if the server were down.
+ *
+ * The graph draws those as connected nodes rather than prose, so "either one" and "this one only
+ * freezes" are visible at a glance. Missing runtimes are downloaded from the image bed directly:
+ * no GitHub page, no hunting for the right APK in a release list.
  */
 @Composable
-private fun NetworkPage(platform: CantaPlatform, onBack: () -> Unit, onDone: () -> Unit) {
+private fun SetupPage(
+    platform: CantaPlatform,
+    handler: CantaHandler,
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+) {
+    // Re-read on resume: every step happens in another app, and the user comes straight back.
+    var status by remember { mutableStateOf(handler.privilegeStatus) }
+    var authorized by remember { mutableStateOf(handler.isAuthorized) }
+    var vpn by remember { mutableStateOf(platform.isVpnActive()) }
+    val kind = handler.privilegeKind
+    val canDetectVpn = platform.supportsVpnDetection()
+    val scope = rememberCoroutineScope()
+
+    fun refresh() {
+        status = handler.privilegeStatus
+        authorized = handler.isAuthorized
+        vpn = platform.isVpnActive()
+    }
+
+    LifecycleResumeEffect(handler) {
+        refresh()
+        onPauseOrDispose {}
+    }
+
+    // "Ready" means an operation can actually run: authorized, or the runtime says ACTIVE.
+    val ready = authorized || status == PrivilegeStatus.ACTIVE
+    // Root needs no runtime app: the whole install/download half is the wrong instruction for it.
+    val rooted = kind == PrivilegeKind.ROOT
+    // A rooted phone already has its route, so the two runtime boxes are not "missing" there.
+    // Dhizuku is the one exception: it reports ACTIVE without either runtime being installed, and
+    // it cannot put a removed app back, so it must not light up the Stellar / Shizuku boxes.
+    val runtimeThere = rooted ||
+        (kind == PrivilegeKind.SHIZUKU && status != PrivilegeStatus.NOT_AVAILABLE)
+    val dhizukuThere = kind == PrivilegeKind.DHIZUKU
+    // "No VPN transport" is not "offline": a plain HTTP proxy, a split-tunnel client or a corporate
+    // network all reach the backend without a VPN interface. So the graph only ever *confirms*
+    // (green when a VPN is up) and otherwise stays informational — whether the data really loads is
+    // answered by the first request, not by a network capability check.
+    val networkState = if (canDetectVpn && vpn) GraphState.OK else GraphState.INFO
+
+    val message = when {
+        // Dhizuku grants a narrower thing than a shell, so "this phone is ready" would overpromise:
+        // freezing works, and putting an app back is what the Stellar / Shizuku card is for.
+        ready && dhizukuThere -> Res.string.settings_privilege_dhizuku_active
+        ready -> if (rooted) {
+            Res.string.onboarding_privilege_state_root_active
+        } else {
+            Res.string.onboarding_privilege_state_active
+        }
+        rooted -> Res.string.onboarding_privilege_state_root_pending
+        status == PrivilegeStatus.NOT_AUTHORIZED -> Res.string.onboarding_privilege_state_not_authorized
+        status == PrivilegeStatus.NOT_RUNNING -> Res.string.onboarding_privilege_state_not_running
+        else -> Res.string.onboarding_privilege_state_not_available
+    }
+
+    fun requestGrant() {
+        // Root and "granted but not yet allowed" both go through the runtime's own prompt.
+        if (status == PrivilegeStatus.NOT_AUTHORIZED || rooted) {
+            scope.launch {
+                handler.requestAuthorization()
+                refresh()
+            }
+            return
+        }
+        // Installed but its service is not up: the fix is a button inside that app, so bring it to
+        // the front instead of sending the user off to install a second runtime.
+        if (status == PrivilegeStatus.NOT_RUNNING && platform.openApp(SHIZUKU_PACKAGE)) return
+        // Nothing installed at all: the fix is an APK, and the image bed is the shortest way there.
+        platform.openUrl(STELLAR_APK)
+    }
+
     OnboardingPage(
-        pageIndex = PAGE_NETWORK,
-        badge = { IconBadge(Icons.Default.Info) },
-        title = Res.string.onboarding_network_title,
-        subtitle = Res.string.onboarding_network_requirement,
+        pageIndex = PAGE_SETUP,
+        badge = { IconBadge(if (ready) Icons.Default.CheckCircle else Icons.Default.Lock) },
+        title = Res.string.onboarding_setup_title,
+        subtitle = Res.string.onboarding_setup_subtitle,
         negative = {
             OnboardingButton(
                 onClick = onBack,
@@ -690,115 +740,92 @@ private fun NetworkPage(platform: CantaPlatform, onBack: () -> Unit, onDone: () 
             )
         },
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            OnboardingButton(
-                onClick = { platform.openProxySettings() },
-                primary = true,
-                label = stringResource(Res.string.onboarding_network_enable),
-            )
-            OnboardingButton(
-                onClick = { platform.openNetworkSettings() },
-                primary = false,
-                label = stringResource(Res.string.vpn_notice_switch_network),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = stringResource(Res.string.onboarding_network_note),
-            style = FlText.caption1,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        SetupGraph(
+            nodes = listOf(
+                SetupNode(stringResource(Res.string.onboarding_setup_phone), 0.50f, 0.10f, 0.30f, GraphState.INFO),
+                SetupNode(
+                    stringResource(Res.string.onboarding_setup_privilege),
+                    0.26f,
+                    0.34f,
+                    0.26f,
+                    if (ready) GraphState.OK else GraphState.MISSING,
+                ),
+                SetupNode(
+                    stringResource(Res.string.onboarding_setup_network),
+                    0.75f,
+                    0.34f,
+                    0.26f,
+                    networkState,
+                ),
+                SetupNode(
+                    "Stellar",
+                    0.10f,
+                    0.62f,
+                    0.20f,
+                    if (runtimeThere) GraphState.OK else GraphState.MISSING,
+                ),
+                SetupNode(
+                    "Shizuku",
+                    0.31f,
+                    0.62f,
+                    0.20f,
+                    if (runtimeThere) GraphState.OK else GraphState.MISSING,
+                ),
+                SetupNode(
+                    "Dhizuku",
+                    0.51f,
+                    0.62f,
+                    0.20f,
+                    // An alternative route, not a requirement: uninstalled reads as "info", not
+                    // "missing", or every Shizuku user would see a red box they never need.
+                    if (dhizukuThere) GraphState.OK else GraphState.INFO,
+                ),
+                SetupNode(
+                    stringResource(Res.string.onboarding_setup_uninstall),
+                    0.26f,
+                    0.88f,
+                    0.30f,
+                    if (ready) GraphState.OK else GraphState.MISSING,
+                ),
+                SetupNode(
+                    stringResource(Res.string.onboarding_setup_proxy),
+                    0.75f,
+                    0.62f,
+                    0.26f,
+                    networkState,
+                ),
+                SetupNode(
+                    stringResource(Res.string.onboarding_setup_japan),
+                    0.75f,
+                    0.88f,
+                    0.28f,
+                    GraphState.INFO,
+                ),
+            ),
+            edges = listOf(
+                0 to 1, 0 to 2,
+                1 to 3, 1 to 4, 1 to 5,
+                3 to 6, 4 to 6, 5 to 6,
+                2 to 7, 7 to 8,
+            ),
         )
-    }
-}
+        Spacer(Modifier.height(6.dp))
+        GraphLegend()
+        Spacer(Modifier.height(14.dp))
 
-/**
- * Page five: the privileged runtime. Everything the app does after this page needs one, so this is
- * the page that has to get the user somewhere — Stellar first (a tuned Shizuku fork that speaks the
- * same API), plain Shizuku as the equally valid second option, and a live status line that turns
- * into "you're set" the moment either one authorizes Canta.
- *
- * Nothing here is a gate: someone who only wants to browse the list can press next, and the main
- * screen's setup dialog can pick the setup up later.
- */
-@Composable
-private fun PrivilegePage(
-    platform: CantaPlatform,
-    handler: CantaHandler,
-    onBack: () -> Unit,
-    onNext: () -> Unit,
-) {
-    // Re-read on resume: every step happens in another app, and the user comes straight back.
-    var status by remember { mutableStateOf(handler.privilegeStatus) }
-    var isAuthorized by remember { mutableStateOf(handler.isAuthorized) }
-    // Which privilege is in play: a rooted phone needs no runtime app at all, so the whole page
-    // about installing Shizuku is the wrong instruction for it.
-    val kind = handler.privilegeKind
-    val scope = rememberCoroutineScope()
-
-    fun refresh() {
-        status = handler.privilegeStatus
-        isAuthorized = handler.isAuthorized
-    }
-
-    LifecycleResumeEffect(handler) {
-        refresh()
-        onPauseOrDispose {}
-    }
-
-    val ready = status == PrivilegeStatus.ACTIVE || isAuthorized
-
-    OnboardingPage(
-        pageIndex = PAGE_PRIVILEGE,
-        badge = { IconBadge(if (ready) Icons.Default.CheckCircle else Icons.Default.Lock) },
-        title = Res.string.onboarding_privilege_title,
-        subtitle = Res.string.onboarding_privilege_subtitle,
-        negative = {
-            OnboardingButton(
-                onClick = onBack,
-                primary = false,
-                label = stringResource(Res.string.onboarding_back),
-            )
-        },
-        positive = {
-            OnboardingButton(
-                onClick = onNext,
-                primary = true,
-                label = stringResource(Res.string.onboarding_next),
-            )
-        },
-    ) {
-        StatusCard(
+        // The live state of the privileged route: one sentence, then the one button that moves the
+        // user forward from wherever they are.
+        SetupStatusCard(
             ready = ready,
-            status = status,
-            kind = kind,
+            message = message,
+            onGrant = { requestGrant() },
             onDetect = { refresh() },
-            onGrant = {
-                if (status == PrivilegeStatus.NOT_AUTHORIZED) {
-                    scope.launch {
-                        handler.requestAuthorization()
-                        refresh()
-                    }
-                } else if (kind == PrivilegeKind.ROOT) {
-                    // Root is the one case with nothing to install: the grant lives in the root
-                    // manager's own prompt, which `requestAuthorization` is what raises.
-                    scope.launch {
-                        handler.requestAuthorization()
-                        refresh()
-                    }
-                } else {
-                    // Nothing installed, or the service is down: the fix lives in the runtime app,
-                    // and the two download cards right below are the way there.
-                    platform.openUrl(STELLAR_URL)
-                }
-            },
         )
-        if (kind == PrivilegeKind.ROOT) {
-            // A rooted phone is done here: no runtime app, no three steps. Saying so plainly is the
-            // whole point — the cards below would otherwise tell a rooted user to install Shizuku.
-            Spacer(Modifier.height(14.dp))
+
+        Spacer(Modifier.height(14.dp))
+        if (rooted) {
+            // A rooted phone is done here: no runtime app, no download. Saying so plainly is the
+            // point — the cards below would otherwise tell a rooted user to install Shizuku.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -819,45 +846,70 @@ private fun PrivilegePage(
                 )
             }
         } else {
-            Spacer(Modifier.height(14.dp))
-            // A phone already running Dhizuku is not told to install a fifth app for nothing: the
-            // note says what it can already do, and the cards below are the route to the removal
-            // half it does not have.
-            if (kind == PrivilegeKind.DHIZUKU) {
-                Text(
-                    text = stringResource(Res.string.onboarding_privilege_dhizuku_body),
-                    style = FlText.caption1,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(14.dp))
-            }
+            // Declared with the expected type: inside `listOf(a to { ... })` the lambda would infer
+            // `() -> Boolean` and the list would stop matching RuntimeCard's parameter.
+            val downloadStellar: () -> Unit = { platform.openUrl(STELLAR_APK) }
+            val downloadShizuku: () -> Unit = { platform.openUrl(SHIZUKU_APK) }
+            val downloadDhizuku: () -> Unit = { platform.openUrl(DHIZUKU_APK) }
             RuntimeCard(
+                mark = "Sh",
+                title = stringResource(Res.string.onboarding_setup_runtime_title),
+                body = Res.string.onboarding_setup_runtime_body,
+                installed = runtimeThere,
                 recommended = true,
-                mark = "St",
-                title = "Stellar",
-                body = Res.string.onboarding_privilege_stellar_body,
-                action = Res.string.onboarding_privilege_stellar_action,
-                onOpen = { platform.openUrl(STELLAR_URL) },
+                actions = listOf(
+                    stringResource(Res.string.onboarding_setup_download_stellar) to downloadStellar,
+                    stringResource(Res.string.onboarding_setup_download_shizuku) to downloadShizuku,
+                ),
             )
             Spacer(Modifier.height(10.dp))
             RuntimeCard(
+                mark = "Dh",
+                title = stringResource(Res.string.onboarding_setup_dhizuku_title),
+                body = Res.string.onboarding_setup_dhizuku_body,
+                installed = dhizukuThere,
                 recommended = false,
-                mark = "Sh",
-                title = "Shizuku",
-                body = Res.string.onboarding_privilege_shizuku_body,
-                action = Res.string.onboarding_privilege_shizuku_action,
-                onOpen = { platform.openUrl(SHIZUKU_URL) },
+                actions = listOf(
+                    stringResource(Res.string.onboarding_setup_download) to downloadDhizuku,
+                ),
             )
-            Spacer(Modifier.height(14.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                StepLine("1", Res.string.onboarding_privilege_step_install, done = status != PrivilegeStatus.NOT_AVAILABLE)
-                StepLine("2", Res.string.onboarding_privilege_step_start, done = status == PrivilegeStatus.NOT_AUTHORIZED || ready)
-                StepLine("3", Res.string.onboarding_privilege_step_grant, done = ready)
-            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = stringResource(
+                if (canDetectVpn && vpn) {
+                    Res.string.onboarding_network_vpn_on
+                } else {
+                    // Not "you are offline": that sentence is only true after a request failed.
+                    Res.string.onboarding_setup_vpn_hint
+                },
+            ),
+            style = FlText.footnote,
+            color = if (canDetectVpn && vpn) GreenOk else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OnboardingButton(
+                onClick = { platform.openProxySettings() },
+                primary = true,
+                label = stringResource(Res.string.onboarding_network_enable),
+            )
+            OnboardingButton(
+                onClick = { platform.openNetworkSettings() },
+                primary = false,
+                label = stringResource(Res.string.vpn_notice_switch_network),
+            )
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            text = stringResource(Res.string.onboarding_privilege_note),
+            text = stringResource(Res.string.onboarding_setup_japan_note),
+            style = FlText.caption1,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = stringResource(Res.string.onboarding_setup_note),
             style = FlText.caption1,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -865,38 +917,122 @@ private fun PrivilegePage(
 }
 
 /**
- * The live state of the runtime: one coloured dot, one sentence in plain words, and the one button
- * that moves the user forward from wherever they are.
+ * The condition graph: boxes joined by lines, drawn with [Canvas] so "either one" reads as a fork
+ * instead of a paragraph. Node centres and widths are fractions of the canvas, so the same layout
+ * holds from a 320 dp phone to a 560 dp desktop window.
  */
 @Composable
-private fun StatusCard(
-    ready: Boolean,
-    status: PrivilegeStatus,
-    kind: PrivilegeKind,
-    onDetect: () -> Unit,
-    onGrant: () -> Unit,
-) {
+private fun SetupGraph(nodes: List<SetupNode>, edges: List<Pair<Int, Int>>) {
     val scheme = MaterialTheme.colorScheme
-    // A rooted phone has no runtime to install or start, so the two failure sentences mean something
-    // else there: "no root grant yet" and "root was refused". Telling a rooted user to install
-    // Shizuku is exactly the wrong instruction, and it is what this branch exists to avoid.
-    val message = if (kind == PrivilegeKind.ROOT) {
-        if (ready) {
-            Res.string.onboarding_privilege_state_root_active
-        } else {
-            Res.string.onboarding_privilege_state_root_pending
+    val measurer = rememberTextMeasurer()
+    // Node colours: green means satisfied, a plain outline means still missing, and the quiet
+    // variant is "informational" — the legend right below draws exactly these three.
+    val okColor = GreenOk
+    val lineColor = scheme.outlineVariant
+    val cardColor = FlSurfaceLevel.Card.colorOf(scheme)
+    val textColor = scheme.onSurface
+    val mutedColor = scheme.onSurfaceVariant
+    val labelStyle = remember {
+        TextStyle(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold)
+    }
+
+    Canvas(modifier = Modifier.fillMaxWidth().height(GRAPH_HEIGHT)) {
+        val w = size.width
+        val h = size.height
+        val nh = NODE_HEIGHT.toPx()
+        val wire = 1.5.dp.toPx()
+
+        edges.forEach { (fromIndex, toIndex) ->
+            val from = nodes[fromIndex]
+            val to = nodes[toIndex]
+            drawLine(
+                color = lineColor,
+                start = Offset(from.cx * w, from.cy * h + nh / 2),
+                end = Offset(to.cx * w, to.cy * h - nh / 2),
+                strokeWidth = wire,
+            )
         }
-    } else {
-        when {
-            // Dhizuku grants a narrower thing than a shell, so "you're ready" would overpromise:
-            // freezing works, and the removal half is what the cards right below are for.
-            kind == PrivilegeKind.DHIZUKU && ready -> Res.string.settings_privilege_dhizuku_active
-            ready -> Res.string.onboarding_privilege_state_active
-            status == PrivilegeStatus.NOT_AUTHORIZED -> Res.string.onboarding_privilege_state_not_authorized
-            status == PrivilegeStatus.NOT_RUNNING -> Res.string.onboarding_privilege_state_not_running
-            else -> Res.string.onboarding_privilege_state_not_available
+
+        nodes.forEach { node ->
+            val nw = node.w * w
+            val boxTopLeft = Offset(node.cx * w - nw / 2, node.cy * h - nh / 2)
+            val boxSize = Size(nw, nh)
+            val radius = CornerRadius(9.dp.toPx(), 9.dp.toPx())
+            drawRoundRect(
+                color = if (node.state == GraphState.OK) okColor.copy(alpha = 0.12f) else cardColor,
+                topLeft = boxTopLeft,
+                size = boxSize,
+                cornerRadius = radius,
+            )
+            drawRoundRect(
+                color = when (node.state) {
+                    GraphState.OK -> okColor.copy(alpha = 0.55f)
+                    GraphState.MISSING -> scheme.outline
+                    GraphState.INFO -> lineColor
+                },
+                topLeft = boxTopLeft,
+                size = boxSize,
+                cornerRadius = radius,
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            val layout = measurer.measure(
+                text = AnnotatedString(node.label),
+                style = labelStyle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                constraints = Constraints(maxWidth = (nw - 8.dp.toPx()).toInt().coerceAtLeast(1)),
+            )
+            drawText(
+                layout,
+                color = if (node.state == GraphState.MISSING) mutedColor else textColor,
+                topLeft = Offset(
+                    node.cx * w - layout.size.width / 2f,
+                    node.cy * h - layout.size.height / 2f,
+                ),
+            )
         }
     }
+}
+
+/** What the three node colours mean, in one row right under the graph. */
+@Composable
+private fun GraphLegend() {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LegendItem(GreenOk, stringResource(Res.string.onboarding_setup_legend_ok))
+        LegendItem(scheme.outline, stringResource(Res.string.onboarding_setup_legend_missing))
+        LegendItem(scheme.outlineVariant, stringResource(Res.string.onboarding_setup_legend_info))
+    }
+}
+
+@Composable
+private fun LegendItem(color: Color, label: String) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.size(8.dp).background(color, CircleShape))
+        Text(
+            text = label,
+            style = FlText.caption2,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The live state of the privileged route: a coloured dot, one sentence, the one button that helps. */
+@Composable
+private fun SetupStatusCard(
+    ready: Boolean,
+    message: StringResource,
+    onGrant: () -> Unit,
+    onDetect: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -919,7 +1055,7 @@ private fun StatusCard(
             )
         }
         if (!ready) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OnboardingButton(
                     onClick = onGrant,
@@ -936,190 +1072,87 @@ private fun StatusCard(
     }
 }
 
-/** One of the two runtimes: a mark, a name with the "recommended" pill, one line, one download. */
+/**
+ * One runtime block: a mark, a name with its state, one line of prose, and the download buttons.
+ * The buttons open the image-bed APK directly — the user is installing something, not browsing a
+ * project page.
+ */
 @Composable
 private fun RuntimeCard(
-    recommended: Boolean,
     mark: String,
     title: String,
     body: StringResource,
-    action: StringResource,
-    onOpen: () -> Unit,
+    installed: Boolean,
+    recommended: Boolean,
+    actions: List<Pair<String, () -> Unit>>,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(
                 if (recommended) scheme.primary.copy(alpha = 0.06f) else FlSurfaceLevel.Card.colorOf(scheme)
             )
-            .clickable(onClick = onOpen)
             .padding(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier = Modifier.size(30.dp).background(scheme.primary, RoundedCornerShape(9.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = mark,
-                style = FlText.subheadline,
-                fontWeight = FontWeight.Bold,
-                color = scheme.onPrimary,
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                modifier = Modifier.size(30.dp).background(scheme.primary, RoundedCornerShape(9.dp)),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = title,
+                    text = mark,
                     style = FlText.subheadline,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onPrimary,
                 )
-                if (recommended) {
-                    Chip(
-                        text = stringResource(Res.string.onboarding_privilege_recommended),
-                        container = scheme.primary.copy(alpha = 0.14f),
-                        content = scheme.primary,
-                    )
+            }
+            Text(
+                text = title,
+                style = FlText.subheadline,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurface,
+            )
+            if (installed) {
+                Chip(
+                    text = stringResource(Res.string.onboarding_setup_installed),
+                    container = GreenOk.copy(alpha = 0.14f),
+                    content = GreenOk,
+                )
+            } else if (recommended) {
+                Chip(
+                    text = stringResource(Res.string.onboarding_privilege_recommended),
+                    container = scheme.primary.copy(alpha = 0.14f),
+                    content = scheme.primary,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = stringResource(body),
+            style = FlText.caption1,
+            color = scheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            actions.forEach { (label, onClick) ->
+                OutlinedButton(
+                    onClick = onClick,
+                    shape = MaterialTheme.shapes.small,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Text(text = label, style = FlText.caption1, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = stringResource(body),
-                style = FlText.caption1,
-                color = scheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(action),
-                style = FlText.caption1,
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.primary,
-            )
         }
     }
 }
 
-/** A numbered line that strikes through once the runtime reports that step done. */
-@Composable
-private fun StepLine(index: String, text: StringResource, done: Boolean) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(20.dp)
-                .background(if (done) GreenOk else scheme.outlineVariant, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (done) {
-                Icon(
-                    imageVector = Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = scheme.onPrimary,
-                )
-            } else {
-                Text(text = index, style = FlText.caption2, fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant)
-            }
-        }
-        Text(
-            text = stringResource(text),
-            style = FlText.footnote,
-            color = if (done) scheme.onSurfaceVariant else scheme.onSurface,
-        )
-    }
-}
-
-/** Page four: the four things this fork is, where it lives, who it stands on, and who is welcome. */
-@Composable
-private fun AboutPage(platform: CantaPlatform, onBack: () -> Unit, onNext: () -> Unit) {
-    OnboardingPage(
-        pageIndex = PAGE_ABOUT,
-        badge = { IconBadge(Icons.Default.Star) },
-        title = Res.string.onboarding_about_title,
-        subtitle = Res.string.onboarding_about_subtitle,
-        negative = {
-            OnboardingButton(
-                onClick = onBack,
-                primary = false,
-                label = stringResource(Res.string.onboarding_back),
-            )
-        },
-        positive = {
-            OnboardingButton(
-                onClick = onNext,
-                primary = true,
-                label = stringResource(Res.string.onboarding_next),
-            )
-        },
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            FeatureTile(
-                Icons.Default.Build,
-                Res.string.onboarding_about_tile_root_title,
-                Res.string.onboarding_about_tile_root_body,
-            )
-            FeatureTile(
-                Icons.Default.Star,
-                Res.string.onboarding_about_tile_chinese_title,
-                Res.string.onboarding_about_tile_chinese_body,
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            FeatureTile(
-                Icons.Default.CheckCircle,
-                Res.string.onboarding_about_tile_rules_title,
-                Res.string.onboarding_about_tile_rules_body,
-            )
-            FeatureTile(
-                Icons.Default.Favorite,
-                Res.string.onboarding_about_tile_rescue_title,
-                Res.string.onboarding_about_tile_rescue_body,
-            )
-        }
-        Spacer(Modifier.height(14.dp))
-        LinkCard(
-            icon = Icons.Default.Share,
-            title = Res.string.onboarding_about_repo_title,
-            subtitle = REPO_URL.removePrefix("https://"),
-            onClick = { platform.openUrl(REPO_URL) },
-        )
-        Spacer(Modifier.height(8.dp))
-        LinkCard(
-            icon = Icons.Default.Person,
-            title = Res.string.onboarding_about_original_title,
-            subtitle = stringResource(Res.string.onboarding_about_original_sub),
-            onClick = { platform.openUrl(ORIGINAL_URL) },
-        )
-        Spacer(Modifier.height(14.dp))
-        JoinCard(
-            chips = listOf(
-                stringResource(Res.string.onboarding_about_chip_issue),
-                stringResource(Res.string.onboarding_about_chip_translation),
-                stringResource(Res.string.onboarding_about_chip_rules),
-                stringResource(Res.string.onboarding_about_chip_pr),
-            ),
-        )
-    }
-}
-
-/** One of the four squares on page four: a tinted glyph, a two-word title, one line under it. */
+/** One of the four squares on the story page: a tinted glyph, a two-word title, one line under it. */
 @Composable
 private fun RowScope.FeatureTile(icon: ImageVector, title: StringResource, body: StringResource) {
     val scheme = MaterialTheme.colorScheme
@@ -1144,14 +1177,14 @@ private fun RowScope.FeatureTile(icon: ImageVector, title: StringResource, body:
                 tint = scheme.primary,
             )
         }
-        Spacer(Modifier.height(9.dp))
+        Spacer(modifier = Modifier.height(9.dp))
         Text(
             text = stringResource(title),
             style = FlText.subheadline,
             fontWeight = FontWeight.SemiBold,
             color = scheme.onSurface,
         )
-        Spacer(Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = stringResource(body),
             style = FlText.caption1,
@@ -1186,7 +1219,7 @@ private fun LinkCard(icon: ImageVector, title: StringResource, subtitle: String,
                 tint = scheme.primary,
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(title),
@@ -1203,45 +1236,6 @@ private fun LinkCard(icon: ImageVector, title: StringResource, subtitle: String,
             )
         }
         SettingsChevron()
-    }
-}
-
-/** The closing card, in the primary colour: what the project wants from the people using it. */
-@Composable
-private fun JoinCard(chips: List<String>) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(scheme.primaryContainer)
-            .padding(16.dp),
-    ) {
-        Text(
-            text = stringResource(Res.string.onboarding_about_join_title),
-            style = FlText.subheadline,
-            fontWeight = FontWeight.Bold,
-            color = scheme.onPrimaryContainer,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = stringResource(Res.string.onboarding_about_join_body),
-            style = FlText.caption1,
-            color = scheme.onPrimaryContainer.copy(alpha = 0.78f),
-        )
-        Spacer(Modifier.height(10.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            chips.forEach {
-                Chip(
-                    text = it,
-                    container = scheme.onPrimaryContainer.copy(alpha = 0.10f),
-                    content = scheme.onPrimaryContainer,
-                )
-            }
-        }
     }
 }
 

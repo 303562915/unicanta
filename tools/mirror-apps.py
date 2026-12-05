@@ -37,6 +37,16 @@ LIMIT_BYTES = 100 * 1024 * 1024  # 100 MiB
 BED_NAME = "app_mirror.json"
 BED_FOLDER = "db"  # 拼成 <ROOT>/db/app_mirror.json
 
+# 不进推荐榜单、但客户端会直接下载的安装包。
+#
+# 引导页最后一页（`OnboardingScreen` 的 SetupPage）把 Stellar / Shizuku / Dhizuku 的下载按钮
+# 直接指向图床（`unicanta/apps/<owner>__<repo>/latest.apk`），不跳 GitHub 项目页——那条链路
+# 国内太慢，而用户要的是「点一下就能装」。Shizuku 和 Dhizuku 本来就在推荐榜单里，Stellar 不在，
+# 所以这里补一条：少了它，那个按钮就是 404。
+REQUIRED = [
+    {"name": "Stellar", "url": "https://github.com/roro2239/Stellar"},
+]
+
 
 def log(msg):
     print(msg, flush=True)
@@ -205,6 +215,13 @@ def main():
 
     # 只要「上榜」的：applied=true。其余还在投票阶段，镜像它们等于替用户决定。
     entries = [r for r in recs if r.get("applied") and r.get("url")]
+    # 引导页会直接下载的那几个也必须在清单里（见 REQUIRED），榜单里已有的不重复处理。
+    known = {repo_of(e.get("url")) for e in entries}
+    for required in REQUIRED:
+        pair = repo_of(required.get("url"))
+        if pair not in known:
+            entries.append(required)
+            known.add(pair)
     apps, skipped = [], []
     log(f"上榜条目 {len(entries)} 条，上限 {args.limit_bytes} 字节")
 
