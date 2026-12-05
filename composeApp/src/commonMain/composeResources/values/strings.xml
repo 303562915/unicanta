@@ -39,6 +39,13 @@
     <string name="frozen_pool_google_thaw">Thaw Google</string>
     <string name="frozen_pool_google_freeze">Freeze Google</string>
     <string name="frozen_pool_frozen">Froze %1$d app(s)</string>
+    <string name="frozen_pool_add">Add</string>
+    <string name="frozen_pool_freeze">Freeze</string>
+    <string name="frozen_pool_freeze_all">Freeze all</string>
+    <string name="frozen_pool_remove">Remove from pool</string>
+    <string name="frozen_pool_pick_title">Pick apps to manage</string>
+    <string name="frozen_pool_pick_search">Search apps</string>
+    <string name="frozen_pool_pick_add">Add</string>
     <string name="frozen_pool_thawed">Thawed %1$d app(s)</string>
     <string name="sort_name">By name</string>
     <string name="sort_package">By package name</string>

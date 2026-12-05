@@ -73,6 +73,8 @@ class SettingsViewModel(
     val hideSuccessDialog = settingsStore.hideSuccessDialogFlow.state(false)
     /** 锁屏后自动冻结 Google 服务组；见 [CantaSettings.autoFreezeGoogleFlow]。 */
     val autoFreezeGoogle = settingsStore.autoFreezeGoogleFlow.state(false)
+    /** 冻结池成员（逗号分隔的包名）；见 [CantaSettings.poolPackagesFlow]。 */
+    val poolPackages = settingsStore.poolPackagesFlow.state("")
     val authEnabled = settingsStore.authEnabledFlow.state(false)
 
     val analyticsEnabled = settingsStore.analyticsEnabledFlow.state(false)
@@ -449,7 +451,9 @@ class SettingsViewModel(
     /** 「已停用」那一页要不要也列出系统自动停用的包；出厂关，开关在设置页。 */
     fun saveShowDisabledApps(show: Boolean) = save { setShowDisabledApps(show) }
     /** 锁屏自动冻结 Google 服务组；服务本身的起停在设置页调 [io.github.samolego.canta.core.CantaPlatform.setGoogleAutoFreeze]。 */
-    fun saveAutoFreezeGoogle(auto: Boolean) = save { setAutoFreezeGoogle(auto) }    /** 「已停用」页的说明弹窗点掉了：以后不再弹。 */
+    fun saveAutoFreezeGoogle(auto: Boolean) = save { setAutoFreezeGoogle(auto) }
+    /** 冻结池成员；见 [CantaSettings.setPoolPackages]。 */
+    fun savePoolPackages(packages: List<String>) = save { setPoolPackages(packages) }    /** 「已停用」页的说明弹窗点掉了：以后不再弹。 */
     fun saveDisabledTabNoticeSeen(seen: Boolean) = save { setDisabledTabNoticeSeen(seen) }
     /** 记录页里点一行：进详情页（`true`）或直接恢复 / 卸载（`false`，出厂）。 */
     fun saveRecordTapOpensDetail(detail: Boolean) = save { setRecordTapOpensDetail(detail) }

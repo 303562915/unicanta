@@ -44,18 +44,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.app.googleServiceApps
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.frozen_pool_add
 import io.github.samolego.canta.generated.resources.frozen_pool_copy
 import io.github.samolego.canta.generated.resources.frozen_pool_description
 import io.github.samolego.canta.generated.resources.frozen_pool_details
 import io.github.samolego.canta.generated.resources.frozen_pool_empty
+import io.github.samolego.canta.generated.resources.frozen_pool_freeze
+import io.github.samolego.canta.generated.resources.frozen_pool_freeze_all
 import io.github.samolego.canta.generated.resources.frozen_pool_frozen
 import io.github.samolego.canta.generated.resources.frozen_pool_google_freeze
 import io.github.samolego.canta.generated.resources.frozen_pool_google_thaw
+import io.github.samolego.canta.generated.resources.frozen_pool_remove
 import io.github.samolego.canta.generated.resources.frozen_pool_select
 import io.github.samolego.canta.generated.resources.frozen_pool_select_done
 import io.github.samolego.canta.generated.resources.frozen_pool_thaw
@@ -66,6 +71,7 @@ import io.github.samolego.canta.generated.resources.tab_frozen
 import io.github.samolego.canta.ui.AppSort
 import io.github.samolego.canta.ui.comparator
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.dialog.FrozenPoolPickerDialog
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
@@ -76,14 +82,17 @@ import org.jetbrains.compose.resources.stringResource
 private val TILE_MIN_WIDTH = 96.dp
 
 /**
- * 冻结池：只收被 suspend（暂停）的包，按 Hail 的首页那套操作来：
+ * 冻结池：池子里是**用户自己选来管理的应用**（与 Hail 的首页同一套模型），不是"系统里当前
+ * suspend 的"那一堆——后者只是结果，会随锁屏自动冻结、别的工具、系统策略自己变。
  *
- *  - **点一下** = 解冻这个包（不是进详情页）；
- *  - **长按** = 一页小菜单（解冻 / 应用详情 / 复制包名）；
- *  - **多选**：顶栏「多选」打开后，点格子是选中而不是解冻；长按已选格子 = 解冻选中；
- *  - **右下角按钮**：平时 = 全部解冻，多选时 = 解冻选中。
+ *  - **点一下** = 切换：冻着的解冻，没冻的冻结；
+ *  - **长按** = 菜单（冻结/解冻、加入/移出池子、应用详情、复制包名）；
+ *  - **顶栏「添加」** = 从这台设备装着的应用里挑几个摆进池子；
+ *  - **多选**：点格子选中，长按已选 = 批量切换；
+ *  - **底部**：全部冻结 / 全部解冻 / Google 冻结 / Google 解冻。
  *
- * 和 Hail 的差别只在没有标签/白名单/延迟冻结这些它自己的产品线；解冻、多选、全选的行为是对齐的。
+ * 现有的 suspend 状态也会显示进来（别的工具冻上的、锁屏自动冻的），点一下就能解冻；但它们不
+ * 自动成为池子成员，直到用户用「添加」把它们收进来。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -101,39 +110,47 @@ fun FrozenPoolScreen(
     var sortMenu by remember { mutableStateOf(false) }
     var multiSelect by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<String?>(null) }
+    var showPicker by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
 
-    val frozen by remember {
+    val poolRaw by settingsViewModel.poolPackages.collectAsStateWithLifecycle()
+    val pool = remember(poolRaw) {
+        poolRaw.split(',').filter { it.isNotBlank() }.toSet()
+    }
+    val shown by remember(pool, sort) {
         derivedStateOf {
             appListViewModel.apps
-                .filter { it.isSuspended && !it.isUninstalled }
+                .filter { !it.isUninstalled && (it.packageName in pool || it.isSuspended) }
                 .sortedWith(sort.comparator())
         }
     }
     val googlePackages = remember { googleServiceApps.mapTo(HashSet()) { it.packageName } }
 
-    fun thaw(packages: List<String>) {
+    fun toggle(packages: List<String>, freeze: Boolean) {
         if (packages.isEmpty()) return
         scope.launch {
-            val done = appListViewModel.applySuspended(packages, suspended = false)
-            if (done > 0) platform.showMessage(getString(Res.string.frozen_pool_thawed, done))
+            val done = appListViewModel.applySuspended(packages, suspended = freeze)
+            if (done > 0) {
+                platform.showMessage(
+                    getString(
+                        if (freeze) Res.string.frozen_pool_frozen else Res.string.frozen_pool_thawed,
+                        done,
+                    )
+                )
+            }
             selected.clear()
         }
     }
 
-    /** 把设备上还装着的 Google 组整组冻上；冻结后它们会出现在下面这个池子里。 */
-    fun freezeGoogleGroup() {
-        val google = appListViewModel.apps
-            .filter { !it.isUninstalled && it.packageName in googlePackages }
-            .map { it.packageName }
-        scope.launch {
-            if (google.isEmpty()) {
-                platform.showMessage(getString(Res.string.frozen_pool_empty))
-                return@launch
-            }
-            val done = appListViewModel.applySuspended(google, suspended = true)
-            if (done > 0) platform.showMessage(getString(Res.string.frozen_pool_frozen, done))
-        }
+    fun addToPool(packages: List<String>) {
+        if (packages.isEmpty()) return
+        settingsViewModel.savePoolPackages((pool + packages).toList())
+        showPicker = false
+    }
+
+    fun removeFromPool(packageName: String) {
+        settingsViewModel.savePoolPackages((pool - packageName).toList())
+        if (packageName in selected) selected.remove(packageName)
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -141,6 +158,9 @@ fun FrozenPoolScreen(
             onNavigateBack = onNavigateBack,
             title = stringResource(Res.string.tab_frozen),
             actions = {
+                TextButton(onClick = { showPicker = true }) {
+                    Text(stringResource(Res.string.frozen_pool_add))
+                }
                 Box {
                     TextButton(onClick = { sortMenu = true }) {
                         Text(stringResource(sort.label))
@@ -179,7 +199,7 @@ fun FrozenPoolScreen(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
 
-        if (frozen.isEmpty()) {
+        if (shown.isEmpty()) {
             Text(
                 text = stringResource(Res.string.frozen_pool_empty),
                 style = MaterialTheme.typography.bodyMedium,
@@ -194,11 +214,12 @@ fun FrozenPoolScreen(
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    items(frozen, key = { it.packageName }) { app ->
+                    items(shown, key = { it.packageName }) { app ->
                         Box(Modifier.animateItem()) {
                             FrozenTile(
                                 app = app,
                                 checked = app.packageName in selected,
+                                inPool = app.packageName in pool,
                                 onClick = {
                                     if (multiSelect) {
                                         if (app.packageName in selected) {
@@ -207,21 +228,30 @@ fun FrozenPoolScreen(
                                             selected.add(app.packageName)
                                         }
                                     } else {
-                                        thaw(listOf(app.packageName))
+                                        toggle(listOf(app.packageName), !app.isSuspended)
                                     }
                                 },
                                 onLongClick = {
                                     if (multiSelect && app.packageName in selected) {
-                                        thaw(selected.toList())
+                                        // 多选时按当前状态决定方向：有冻着的一律先解冻，否则全部冻结。
+                                        val pick = selected.toList()
+                                        val anyFrozen = pick.any { pkg ->
+                                            appListViewModel.apps.firstOrNull { it.packageName == pkg }?.isSuspended == true
+                                        }
+                                        toggle(pick, !anyFrozen)
                                     } else {
                                         menuFor = app.packageName
                                     }
                                 },
                                 menuExpanded = menuFor == app.packageName,
                                 onMenuDismiss = { menuFor = null },
-                                onThaw = {
+                                onToggle = {
                                     menuFor = null
-                                    thaw(listOf(app.packageName))
+                                    toggle(listOf(app.packageName), !app.isSuspended)
+                                },
+                                onPoolToggle = {
+                                    menuFor = null
+                                    if (app.packageName in pool) removeFromPool(app.packageName) else addToPool(listOf(app.packageName))
                                 },
                                 onDetails = {
                                     menuFor = null
@@ -246,44 +276,81 @@ fun FrozenPoolScreen(
                     tonalElevation = 3.dp,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(0.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // 全部解冻 / 多选时解冻选中；后面两颗是 Google 组自己的批量开关。
+                        val label = MaterialTheme.typography.labelMedium
                         TextButton(
                             onClick = {
-                                if (multiSelect) thaw(selected.toList()) else thaw(frozen.map { it.packageName })
+                                if (multiSelect) {
+                                    toggle(selected.toList(), freeze = true)
+                                } else {
+                                    toggle(shown.filter { !it.isSuspended }.map { it.packageName }, freeze = true)
+                                }
                             },
+                            enabled = handler.supportsSuspending &&
+                                if (multiSelect) selected.isNotEmpty() else shown.any { !it.isSuspended },
                         ) {
                             Text(
-                                if (multiSelect) {
-                                    stringResource(Res.string.frozen_pool_thaw_selected) + " (${selected.size})"
-                                } else {
-                                    stringResource(Res.string.frozen_pool_thaw_all)
-                                }
+                                stringResource(
+                                    if (multiSelect) Res.string.frozen_pool_freeze
+                                    else Res.string.frozen_pool_freeze_all
+                                ),
+                                style = label,
                             )
                         }
                         TextButton(
                             onClick = {
-                                thaw(
-                                    frozen.filter { it.packageName in googlePackages }.map { it.packageName }
-                                )
+                                if (multiSelect) {
+                                    toggle(selected.toList(), freeze = false)
+                                } else {
+                                    toggle(shown.filter { it.isSuspended }.map { it.packageName }, freeze = false)
+                                }
                             },
-                            enabled = frozen.any { it.packageName in googlePackages },
+                            enabled = if (multiSelect) selected.isNotEmpty() else shown.any { it.isSuspended },
                         ) {
-                            Text(stringResource(Res.string.frozen_pool_google_thaw))
+                            Text(
+                                stringResource(
+                                    if (multiSelect) Res.string.frozen_pool_thaw_selected else Res.string.frozen_pool_thaw_all
+                                ),
+                                style = label,
+                            )
                         }
                         TextButton(
-                            onClick = { freezeGoogleGroup() },
-                            enabled = handler.supportsSuspending,
+                            onClick = {
+                                toggle(
+                                    shown.filter { it.packageName in googlePackages }.map { it.packageName },
+                                    freeze = true,
+                                )
+                            },
+                            enabled = handler.supportsSuspending && shown.any { it.packageName in googlePackages },
                         ) {
-                            Text(stringResource(Res.string.frozen_pool_google_freeze))
+                            Text(stringResource(Res.string.frozen_pool_google_freeze), style = label)
+                        }
+                        TextButton(
+                            onClick = {
+                                toggle(
+                                    shown.filter { it.packageName in googlePackages }.map { it.packageName },
+                                    freeze = false,
+                                )
+                            },
+                            enabled = shown.any { it.packageName in googlePackages },
+                        ) {
+                            Text(stringResource(Res.string.frozen_pool_google_thaw), style = label)
                         }
                     }
                 }
             }
         }
+    }
+
+    if (showPicker) {
+        FrozenPoolPickerDialog(
+            apps = appListViewModel.apps.filter { !it.isUninstalled && it.packageName !in pool },
+            onAdd = ::addToPool,
+            onDismiss = { showPicker = false },
+        )
     }
 }
 
@@ -293,11 +360,13 @@ fun FrozenPoolScreen(
 private fun FrozenTile(
     app: AppInfo,
     checked: Boolean,
+    inPool: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     menuExpanded: Boolean,
     onMenuDismiss: () -> Unit,
-    onThaw: () -> Unit,
+    onToggle: () -> Unit,
+    onPoolToggle: () -> Unit,
     onDetails: () -> Unit,
     onCopy: () -> Unit,
 ) {
@@ -316,14 +385,14 @@ private fun FrozenTile(
                 Image(
                     bitmap = app.icon,
                     contentDescription = app.name,
-                    alpha = 0.45f,
+                    alpha = if (app.isSuspended) 0.45f else 1f,
                     modifier = Modifier.size(48.dp),
                 )
             } else {
                 Icon(
                     Icons.Default.Android,
                     contentDescription = app.name,
-                    tint = scheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    tint = scheme.onSurfaceVariant.copy(alpha = if (app.isSuspended) 0.45f else 1f),
                     modifier = Modifier.size(48.dp),
                 )
             }
@@ -338,8 +407,24 @@ private fun FrozenTile(
         }
         DropdownMenu(expanded = menuExpanded, onDismissRequest = onMenuDismiss) {
             DropdownMenuItem(
-                text = { Text(stringResource(Res.string.frozen_pool_thaw)) },
-                onClick = onThaw,
+                text = {
+                    Text(
+                        stringResource(
+                            if (app.isSuspended) Res.string.frozen_pool_thaw else Res.string.frozen_pool_freeze
+                        )
+                    )
+                },
+                onClick = onToggle,
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(
+                            if (inPool) Res.string.frozen_pool_remove else Res.string.frozen_pool_add
+                        )
+                    )
+                },
+                onClick = onPoolToggle,
             )
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.frozen_pool_details)) },

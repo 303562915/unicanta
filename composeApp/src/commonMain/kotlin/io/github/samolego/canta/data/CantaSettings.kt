@@ -361,6 +361,9 @@ class CantaSettings(storage: AppBlobStorage) {
 
     /** 锁屏后自动冻结 Google 服务组；见 [AppSettingsProto.autoFreezeGoogle]。 */
     val autoFreezeGoogleFlow = field { it.autoFreezeGoogle }
+
+    /** 冻结池成员（逗号分隔的包名）；见 [AppSettingsProto.poolPackages]。 */
+    val poolPackagesFlow = field { it.poolPackages }
     /** 「已停用」页的说明弹窗看过没有；点过一次就不再弹，见 [AppSettingsProto.disabledTabNoticeSeen]。 */
     val disabledTabNoticeSeenFlow: Flow<Boolean> = field { it.disabledTabNoticeSeen }
     /** The vote queue as this install last saw it; see [AppSettingsProto.votesSeen]. */
@@ -657,6 +660,10 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setShowDisabledApps(show: Boolean) = update { it.copy(showDisabledApps = show) }
     /** 锁屏后自动冻结 Google 服务组；见 [AppSettingsProto.autoFreezeGoogle]。 */
     suspend fun setAutoFreezeGoogle(auto: Boolean) = update { it.copy(autoFreezeGoogle = auto) }
+
+    /** 冻结池成员；见 [AppSettingsProto.poolPackages]。空列表 = 清空池子。 */
+    suspend fun setPoolPackages(packages: List<String>) =
+        update { it.copy(poolPackages = packages.distinct().sorted().joinToString(",")) }
     /** 「已停用」页的说明弹窗点过了：以后不再弹；见 [AppSettingsProto.disabledTabNoticeSeen]。 */
     suspend fun setDisabledTabNoticeSeen(seen: Boolean) = update { it.copy(disabledTabNoticeSeen = seen) }
 

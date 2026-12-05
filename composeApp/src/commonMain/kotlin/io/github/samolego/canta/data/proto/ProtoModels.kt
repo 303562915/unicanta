@@ -517,6 +517,14 @@ data class AppSettingsProto(
      * 也不改冻结池。
      */
     @ProtoNumber(80) val showDisabledApps: Boolean = false,
+    /**
+     * 冻结池成员：逗号分隔的包名。
+     *
+     * 池子放的是**用户自己选来管理的那一批应用**，不是"系统里当前 suspend 的"——那是结果，不是
+     * 名单。有了这份名单，池子里才能双向切换（点一下冻结、再点一下解冻），也才能把没冻着的应用
+     * 先摆进来备用。跟 Hail 的 checkedList 是同一个东西。
+     */
+    @ProtoNumber(81) val poolPackages: String = "",
 )
 
 /**
