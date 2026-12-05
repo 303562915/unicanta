@@ -1,7 +1,7 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-01T21:31:42.012Z",
- "count": 61,
+ "updatedAt": "2026-12-05T12:16:05.052Z",
+ "count": 62,
  "entries": [
   {
    "name": "69yun",
@@ -1125,6 +1125,29 @@
      "devices": "",
      "price": 350,
      "period": "once"
+    }
+   ],
+   "promo": null
+  },
+  {
+   "name": "kittynetwork",
+   "slug": "kittynetwork",
+   "plans": [
+    {
+     "name": "AIR",
+     "trafficGb": 128,
+     "speed": "",
+     "devices": "",
+     "price": 24,
+     "period": "year"
+    },
+    {
+     "name": "STANDARD",
+     "trafficGb": 512,
+     "speed": "",
+     "devices": "",
+     "price": 15,
+     "period": "quarter"
     }
    ],
    "promo": null
