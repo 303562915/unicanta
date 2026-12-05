@@ -1,5 +1,6 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
@@ -66,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -82,7 +84,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -175,6 +179,8 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.fl.colorOf
+import io.github.samolego.canta.ui.fl.FlGlyphIcon
+import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -1218,34 +1224,37 @@ private fun CategoryRail(
 }
 
 /**
- * 分类栏**右端**的「展开 / 收起」控件：和后面的分类 chip 不是一回事，所以用另一种配色和一个小
- * 箭头，一眼能看出它是"开关"而不是"又一个分类"。
+ * 分类栏**右端**的「展开 / 收起」：一颗小圆图标，不是带字的 chip。
+ *
+ * 以前是一颗写着「展开 ▾」的胶囊：宽度跟一个分类名差不多，挤掉了横条里的一格，而且"展开"两个
+ * 字本身比它要展开的内容还显眼。现在只留一个箭头——收起时朝下、展开时转 180° 朝上，
+ * 用同一颗按钮的旋转表达两种状态（[animateFloatAsState]，不是换图标），手指不用重新找位置。
+ *
+ * 圆底用的是未选中 chip 的 `surfaceContainerHigh`：它读起来还是这一排的一部分，但不是筛选项。
+ * 文字只留给读屏（[contentDescription]），界面上不再占宽。
  */
 @Composable
 internal fun CategoryToggle(expanded: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Row(
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "category-toggle",
+    )
+    val label = stringResource(if (expanded) Res.string.rec_collapse else Res.string.rec_expand)
+    Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(scheme.secondaryContainer)
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(scheme.surfaceContainerHigh)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = stringResource(
-                if (expanded) Res.string.rec_collapse else Res.string.rec_expand,
-            ),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = scheme.onSecondaryContainer,
-            maxLines = 1,
-        )
-        Spacer(modifier = Modifier.width(2.dp))
-        Text(
-            text = if (expanded) "▴" else "▾",
-            fontSize = 9.sp,
-            color = scheme.onSecondaryContainer,
+        FlGlyphIcon(
+            glyph = FlGlyphs.chevronDown,
+            size = 16.dp,
+            tint = scheme.onSurfaceVariant,
+            modifier = Modifier.rotate(rotation),
         )
     }
 }
