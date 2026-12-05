@@ -1,0 +1,285 @@
+{
+  "_about": "已上榜推荐应用的最新版 APK 镜像清单：图床一份（unicanta/apps/<owner>__<repo>/latest.apk）。超过上限的条目记在 skipped 里，客户端据此显示「国内源暂不可用」。由 .github/workflows/app-mirror.yml 生成。",
+  "apps": [
+    {
+      "asset": "CyIME-1.15.110-arm64-v8a.apk",
+      "name": "CyIME输入法",
+      "package": "com.cyletix.cyime",
+      "repo": "Cyletix/CyIME",
+      "sha256": "0b9f7a8eb91f05830d6d0ad696f3d7ac3c8546e73ae9d7669090a7283360d7aa",
+      "size": 78275686,
+      "source": "https://github.com/Cyletix/CyIME/releases/download/1.15.110/CyIME-1.15.110-arm64-v8a.apk",
+      "tag": "1.15.110",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Cyletix__CyIME/latest.apk"
+    },
+    {
+      "asset": "Hail-v1.11.0.apk",
+      "name": "Hail",
+      "package": "com.aistra.hail",
+      "repo": "aistra0528/Hail",
+      "sha256": "3be0c4a210b0472198ea3b675fcbd5720fa16288dcff119557644ea947003236",
+      "size": 5760575,
+      "source": "https://github.com/aistra0528/Hail/releases/download/v1.11.0/Hail-v1.11.0.apk",
+      "tag": "v1.11.0",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/aistra0528__Hail/latest.apk"
+    },
+    {
+      "asset": "Dhizuku_v2.13.1.apk",
+      "name": "Dhizuku",
+      "package": "com.rosan.dhizuku",
+      "repo": "iamr0s/Dhizuku",
+      "sha256": "e7195be62a1ff3de26ed61acf448c7ab62c9718da2f9c6a065294ad2537cc3eb",
+      "size": 3241511,
+      "source": "https://github.com/iamr0s/Dhizuku/releases/download/v2.13.1/Dhizuku_v2.13.1.apk",
+      "tag": "v2.13.1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/iamr0s__Dhizuku/latest.apk"
+    },
+    {
+      "asset": "LibChecker-2.5.5.1.2a0850a-2955-foss-release.apk",
+      "name": "LibChecker",
+      "package": "com.absinthe.libchecker",
+      "repo": "LibChecker/LibChecker",
+      "sha256": "a553dbda2195246fc2a606270df62b19a934ab03e309497c5d6c4a65050d9f28",
+      "size": 4302969,
+      "source": "https://github.com/LibChecker/LibChecker/releases/download/2.5.5.1/LibChecker-2.5.5.1.2a0850a-2955-foss-release.apk",
+      "tag": "2.5.5.1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/LibChecker__LibChecker/latest.apk"
+    },
+    {
+      "asset": "AppOpsNext-v1.6.8.apk",
+      "name": "AppOpsNext",
+      "package": "dev.izumi.appopsnext",
+      "repo": "1zumiii/AppOpsNext",
+      "sha256": "929ec5d54d33bb7657fbe131a0d110d836657ea868d853e9b5c4fbad88f82278",
+      "size": 27639207,
+      "source": "https://github.com/1zumiii/AppOpsNext/releases/download/v1.6.8/AppOpsNext-v1.6.8.apk",
+      "tag": "v1.6.8",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/1zumiii__AppOpsNext/latest.apk"
+    },
+    {
+      "asset": "jiumi-0.8.1.apk",
+      "name": "啾米",
+      "package": "com.ybblab.jiumi",
+      "repo": "ybblab/Jiumi",
+      "sha256": "a38b6f4397619f6ff1b6952f9f6ab0fd7fdf3fd6188a536149e3c4ac38c2b4fd",
+      "size": 5785196,
+      "source": "https://github.com/ybblab/Jiumi/releases/download/v0.8.1/jiumi-0.8.1.apk",
+      "tag": "v0.8.1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/ybblab__Jiumi/latest.apk"
+    },
+    {
+      "asset": "AdAway-6.1.4-20241027.apk",
+      "name": "AdAway",
+      "package": "org.adaway",
+      "repo": "AdAway/AdAway",
+      "sha256": "09f8e1528a53e5ffad59e57a174e90d4e10c5092bf4f6a60ab6594f046614417",
+      "size": 13955875,
+      "source": "https://github.com/AdAway/AdAway/releases/download/v6.1.4/AdAway-6.1.4-20241027.apk",
+      "tag": "v6.1.4",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/AdAway__AdAway/latest.apk"
+    },
+    {
+      "asset": "app-release.apk",
+      "name": "Syncthing",
+      "package": "com.nutomic.syncthingandroid",
+      "repo": "syncthing/syncthing-android",
+      "sha256": "742984454612f382fb6ba7f7f6fc5f309161cc05a1f4692945d70644cf0a9324",
+      "size": 51078777,
+      "source": "https://github.com/syncthing/syncthing-android/releases/download/1.28.1/app-release.apk",
+      "tag": "1.28.1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/syncthing__syncthing-android/latest.apk"
+    },
+    {
+      "asset": "mihon-arm64-v8a-v0.21.3.apk",
+      "name": "Mihon",
+      "package": "app.mihon",
+      "repo": "mihonapp/mihon",
+      "sha256": "0026bd25ce5b1c6bdc5bd2c9589a08a811ddc4fa7c994cf937729d5b7010619d",
+      "size": 27755052,
+      "source": "https://github.com/mihonapp/mihon/releases/download/v0.21.3/mihon-arm64-v8a-v0.21.3.apk",
+      "tag": "v0.21.3",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/mihonapp__mihon/latest.apk"
+    },
+    {
+      "asset": "TrackerControl-githubRelease-latest.apk",
+      "name": "TrackerControl",
+      "package": "net.kollnig.missioncontrol",
+      "repo": "TrackerControl/tracker-control-android",
+      "sha256": "e12262fb1a60c5658ea8c39ca71fa8969a94768e44e981a76b65312fe636a239",
+      "size": 15588465,
+      "source": "https://github.com/TrackerControl/tracker-control-android/releases/download/2026110101/TrackerControl-githubRelease-latest.apk",
+      "tag": "2026110101",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/TrackerControl__tracker-control-android/latest.apk"
+    },
+    {
+      "asset": "com.x8bit.bitwarden-fdroid.apk",
+      "name": "Bitwarden",
+      "package": "com.x8bit.bitwarden",
+      "repo": "bitwarden/android",
+      "sha256": "9f4e2dc177af3a6dd1ec45aea49eb2aa5929bca5ab7f0b3d33b3db8d5790c2b4",
+      "size": 98233523,
+      "source": "https://github.com/bitwarden/android/releases/download/v2026.11.1-bwpm/com.x8bit.bitwarden-fdroid.apk",
+      "tag": "v2026.11.1-bwpm",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bitwarden__android/latest.apk"
+    },
+    {
+      "asset": "aegis-v3.4.3.apk",
+      "name": "Aegis",
+      "package": "com.beemdevelopment.aegis",
+      "repo": "beemdevelopment/Aegis",
+      "sha256": "fa091c91912c0d56ec3553394fac4158f9a9d178e93bcbb35419601d788cb528",
+      "size": 6881897,
+      "source": "https://github.com/beemdevelopment/Aegis/releases/download/v3.4.3/aegis-v3.4.3.apk",
+      "tag": "v3.4.3",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/beemdevelopment__Aegis/latest.apk"
+    },
+    {
+      "asset": "gallery-52-foss-arm64-v8a-release.apk",
+      "name": "Fossify Gallery",
+      "package": "org.fossify.gallery",
+      "repo": "FossifyOrg/Gallery",
+      "sha256": "9fd3e3ba6843825728872cc9e7ca236450fb207c69fe7423b7aeb83dca42da67",
+      "size": 17488062,
+      "source": "https://github.com/FossifyOrg/Gallery/releases/download/1.14.3/gallery-52-foss-arm64-v8a-release.apk",
+      "tag": "1.14.3",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/FossifyOrg__Gallery/latest.apk"
+    },
+    {
+      "asset": "androidApp-release.apk",
+      "name": "unicanta",
+      "package": "io.github.a303562915.unicanta",
+      "repo": "303562915/unicanta",
+      "sha256": "63ea4009d228deaf623f5a048cbd67c7bd66970725fdb24ee87d8566f9a3c010",
+      "size": 14316528,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.23/androidApp-release.apk",
+      "tag": "v4.3.23",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
+    },
+    {
+      "asset": "TVPlayer-v1.2.3-arm64-v8a.apk",
+      "name": "影视星球",
+      "package": "com.tv.ball",
+      "repo": "303562915/tv",
+      "sha256": "bc2d84c208b8734eb0b7b823658f04e232da76d697e62834e580bfddd137d63c",
+      "size": 12736274,
+      "source": "https://github.com/303562915/tv/releases/download/v1.2.3/TVPlayer-v1.2.3-arm64-v8a.apk",
+      "tag": "v1.2.3",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__tv/latest.apk"
+    },
+    {
+      "asset": "Magisk-v31.1.apk",
+      "name": "Magisk",
+      "package": "com.topjohnwu.magisk",
+      "repo": "topjohnwu/Magisk",
+      "sha256": "89cefac0a318afa39fb3880c45c87b036c05bc1ebf02a7a715b7f8d7c26ac6e7",
+      "size": 10679283,
+      "source": "https://github.com/topjohnwu/Magisk/releases/download/v31.1/Magisk-v31.1.apk",
+      "tag": "v31.1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/topjohnwu__Magisk/latest.apk"
+    },
+    {
+      "asset": "gkd-v1.13.2.apk",
+      "name": "GKD",
+      "package": "li.songe.gkd",
+      "repo": "gkd-kit/gkd",
+      "sha256": "1f66ec8f832dafcb32f97c501aad964398a335862691752fa29a15fa91d724e2",
+      "size": 4519928,
+      "source": "https://github.com/gkd-kit/gkd/releases/download/v1.13.2/gkd-v1.13.2.apk",
+      "tag": "v1.13.2",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/gkd-kit__gkd/latest.apk"
+    },
+    {
+      "asset": "InstallerX-Revived-online-26.09.apk",
+      "name": "InstallerX-Revived",
+      "package": "com.rosan.installer.x.revived",
+      "repo": "wxxsfxyzm/InstallerX-Revived",
+      "sha256": "fe7ac4737885a0426042222e27ed0a637e481e72c742ebe09142fd51448ae85b",
+      "size": 6058248,
+      "source": "https://github.com/wxxsfxyzm/InstallerX-Revived/releases/download/26.09/InstallerX-Revived-online-26.09.apk",
+      "tag": "26.09",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/wxxsfxyzm__InstallerX-Revived/latest.apk"
+    },
+    {
+      "asset": "Neo_Backup_8.4.0-1_release.apk",
+      "name": "Neo Backup",
+      "package": "com.machiav3lli.backup",
+      "repo": "NeoApplications/Neo-Backup",
+      "sha256": "5a1430525cf89f10e0b081d2992678aa19d32d88abdbede4f38a840e839a78e4",
+      "size": 10376177,
+      "source": "https://github.com/NeoApplications/Neo-Backup/releases/download/8.4.0-1/Neo_Backup_8.4.0-1_release.apk",
+      "tag": "8.4.0-1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/NeoApplications__Neo-Backup/latest.apk"
+    },
+    {
+      "asset": "app-default-arm64-v8a-release.apk",
+      "name": "mpv-android",
+      "package": "is.xyz.mpv",
+      "repo": "mpv-android/mpv-android",
+      "sha256": "0b0e0a534dd6b8d2b117f06952e0600064ad97702e48bff02543e3e32107803d",
+      "size": 34290346,
+      "source": "https://github.com/mpv-android/mpv-android/releases/download/2026-09-17/app-default-arm64-v8a-release.apk",
+      "tag": "2026-09-17",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/mpv-android__mpv-android/latest.apk"
+    },
+    {
+      "asset": "KernelSU_v3.3.1_32680-release.apk",
+      "name": "KernelSU",
+      "package": "me.weishu.kernelsu",
+      "repo": "tiann/KernelSU",
+      "sha256": "b4a059ace71de2fa65cc7f12b1c58d55fc23ab25e057ee4230ce779742abe450",
+      "size": 13637206,
+      "source": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/KernelSU_v3.3.1_32680-release.apk",
+      "tag": "v3.3.1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/tiann__KernelSU/latest.apk"
+    },
+    {
+      "asset": "shizuku-v13.6.0.r1086.2650830c-release.apk",
+      "name": "Shizuku",
+      "package": "moe.shizuku.privileged.api",
+      "repo": "RikkaApps/Shizuku",
+      "sha256": "6e273ab0e991c4e79bc8b1bbb9b9dd739ccac1a8712a541a214078886b7b790f",
+      "size": 2571773,
+      "source": "https://github.com/RikkaApps/Shizuku/releases/download/v13.6.0/shizuku-v13.6.0.r1086.2650830c-release.apk",
+      "tag": "v13.6.0",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/RikkaApps__Shizuku/latest.apk"
+    },
+    {
+      "asset": "v3ray_2.4.4.179_arm64-v8a.apk",
+      "name": "V3",
+      "package": "com.v2ray.ang",
+      "repo": "303562915/v3ray",
+      "sha256": "9d8205ed22a2ac3b1162844f25ac5a512818f525f22a630e092d5e2bea8a3cf1",
+      "size": 35197959,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.179_arm64-v8a.apk",
+      "tag": "dev",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
+    },
+    {
+      "asset": "stellar-v1.1-release.apk",
+      "name": "Stellar",
+      "package": "roro.stellar.manager",
+      "repo": "roro2239/Stellar",
+      "sha256": "47276b8b9296553cde1e29bd67f925d993b33a4e52bc8e6c78f283691f670856",
+      "size": 4828744,
+      "source": "https://github.com/roro2239/Stellar/releases/download/v1.1%28101000%29/stellar-v1.1-release.apk",
+      "tag": "v1.1(101000)",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/roro2239__Stellar/latest.apk"
+    }
+  ],
+  "limit_bytes": 104857600,
+  "skipped": [
+    {
+      "reason": "bad_url",
+      "repo": "https://gitlab.com/fdroid/fdroidclient"
+    },
+    {
+      "reason": "no_release",
+      "repo": "LSPosed/LSPosed"
+    },
+    {
+      "reason": "no_release",
+      "repo": "whyorean/AuroraStore"
+    }
+  ],
+  "updated_at": "2026-12-05T07:46:29Z"
+}
