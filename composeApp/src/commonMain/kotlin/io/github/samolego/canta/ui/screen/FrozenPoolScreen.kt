@@ -519,14 +519,14 @@ private fun FrozenTile(
                     bitmap = app.icon,
                     contentDescription = app.name,
                     alpha = if (app.isSuspended) 0.45f else 1f,
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(64.dp),
                 )
             } else {
                 Icon(
                     Icons.Default.Android,
                     contentDescription = app.name,
                     tint = scheme.onSurfaceVariant.copy(alpha = if (app.isSuspended) 0.45f else 1f),
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(64.dp),
                 )
             }
             Spacer(modifier = Modifier.height(6.dp))
