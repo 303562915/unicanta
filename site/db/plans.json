@@ -31514,7 +31514,6 @@
    "com.coloros.accessibilityassistant",
    "com.coloros.activation",
    "com.coloros.baseocrscanner",
-   "com.coloros.colordirectservice",
    "com.coloros.childrenspace",
    "com.coloros.digitalwellbeing",
    "com.coloros.floatassistant",
@@ -31595,7 +31594,7 @@
    "com.opos.ads",
    "com.oplus.beaconlink"
   ],
-  "rebooted_at": "2026-12-05T15:22:12.174363+00:00",
+  "rebooted_at": "2026-12-05T15:40:19.708185+00:00",
   "rom": "coloros",
   "rom_build": "V17.0.0",
   "rom_version": 17,
