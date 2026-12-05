@@ -30044,7 +30044,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 1084,
-    "updated_at": "2026-12-05T19:37:41.417217+00:00",
+    "updated_at": "2026-12-05T23:49:26.865422+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30464,7 +30464,7 @@
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
     "uninstalls": 624,
-    "updated_at": "2026-12-05T23:20:26.431717+00:00",
+    "updated_at": "2026-12-05T23:49:26.865422+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35998,7 +35998,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 233,
-    "updated_at": "2026-12-05T17:04:42.338856+00:00",
+    "updated_at": "2026-12-05T23:49:26.865422+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36313,7 +36313,7 @@
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
     "uninstalls": 111,
-    "updated_at": "2026-12-05T07:28:22.025604+00:00",
+    "updated_at": "2026-12-05T23:49:26.865422+00:00",
     "verdict": "BREAKS"
    },
    {
