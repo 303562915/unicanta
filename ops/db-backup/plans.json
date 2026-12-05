@@ -17313,7 +17313,7 @@
   "is_test": false,
   "market_name": "Xiaomi 14",
   "model": "23127PN0CC",
-  "note": "",
+  "note": "更新了一个小米自带监控软件",
   "owner": "17614",
   "packages": [
    "com.xiaomi.gamecenter.sdk.service",
@@ -17339,7 +17339,7 @@
    "com.miui.dmregservice"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-11-30T21:06:53.608914+00:00",
+  "rebooted_at": "2026-12-05T07:32:24.020495+00:00",
   "rom": "hyperos",
   "rom_build": "OS1.0.45.0.UNCCNXM",
   "rom_version": 1,
