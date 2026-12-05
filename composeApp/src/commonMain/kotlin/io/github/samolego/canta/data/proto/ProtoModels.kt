@@ -525,6 +525,16 @@ data class AppSettingsProto(
      * 先摆进来备用。跟 Hail 的 checkedList 是同一个东西。
      */
     @ProtoNumber(81) val poolPackages: String = "",
+    /**
+     * 冻结池的标签分组：JSON 数组 `[{"name":"常用","packages":["com.x"]}]`，见 `data/app/PoolTags.kt`。
+     *
+     * 一个包可以同时属于多个标签；标签只影响「在池子里怎么分组看」，不改变它冻没冻。
+     */
+    @ProtoNumber(82) val poolTags: String = "",
+    /**
+     * 白名单：逗号分隔的包名。冻「全部」时跳过这些包——有人要留几个常用的不冻。
+     */
+    @ProtoNumber(83) val poolWhitelist: String = "",
 )
 
 /**

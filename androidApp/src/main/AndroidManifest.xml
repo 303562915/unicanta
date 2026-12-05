@@ -110,6 +110,10 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- 延迟冻结：AlarmManager 到点发一条显式广播，这里醒来执行 suspend。 -->
+        <receiver
+            android:name=".DeferredFreezeReceiver"
+            android:exported="false" />
         <!-- 锁屏自动冻结 Google 服务组：设置里打开才会启动，关掉即停。 -->
         <service
             android:name="io.github.samolego.canta.core.GoogleAutoFreezeService"

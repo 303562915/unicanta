@@ -364,6 +364,12 @@ class CantaSettings(storage: AppBlobStorage) {
 
     /** 冻结池成员（逗号分隔的包名）；见 [AppSettingsProto.poolPackages]。 */
     val poolPackagesFlow = field { it.poolPackages }
+
+    /** 冻结池标签（JSON）；见 [AppSettingsProto.poolTags]。 */
+    val poolTagsFlow = field { it.poolTags }
+
+    /** 冻结池白名单（逗号分隔的包名）；见 [AppSettingsProto.poolWhitelist]。 */
+    val poolWhitelistFlow = field { it.poolWhitelist }
     /** 「已停用」页的说明弹窗看过没有；点过一次就不再弹，见 [AppSettingsProto.disabledTabNoticeSeen]。 */
     val disabledTabNoticeSeenFlow: Flow<Boolean> = field { it.disabledTabNoticeSeen }
     /** The vote queue as this install last saw it; see [AppSettingsProto.votesSeen]. */
@@ -664,6 +670,13 @@ class CantaSettings(storage: AppBlobStorage) {
     /** 冻结池成员；见 [AppSettingsProto.poolPackages]。空列表 = 清空池子。 */
     suspend fun setPoolPackages(packages: List<String>) =
         update { it.copy(poolPackages = packages.distinct().sorted().joinToString(",")) }
+
+    /** 冻结池标签；见 [AppSettingsProto.poolTags]。传编码好的 JSON。 */
+    suspend fun setPoolTagsJson(json: String) = update { it.copy(poolTags = json) }
+
+    /** 冻结池白名单；见 [AppSettingsProto.poolWhitelist]。 */
+    suspend fun setPoolWhitelist(packages: List<String>) =
+        update { it.copy(poolWhitelist = packages.distinct().sorted().joinToString(",")) }
     /** 「已停用」页的说明弹窗点过了：以后不再弹；见 [AppSettingsProto.disabledTabNoticeSeen]。 */
     suspend fun setDisabledTabNoticeSeen(seen: Boolean) = update { it.copy(disabledTabNoticeSeen = seen) }
 

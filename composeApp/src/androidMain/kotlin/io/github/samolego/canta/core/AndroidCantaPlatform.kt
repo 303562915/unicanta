@@ -1148,6 +1148,11 @@ class AndroidCantaPlatform(
         }
     }
 
+    /** 延迟冻结：交给 AlarmManager 发一条广播，见 `DeferredFreezeScheduler`。 */
+    override fun scheduleDeferredFreeze(packageName: String, minutes: Int) {
+        DeferredFreezeScheduler.schedule(context, packageName, minutes)
+    }
+
     /**
      * 剪贴板内容的时间戳：每次 `setPrimaryClip` 都会变，分享码识别用它区分「同一段文字又被复制了
      * 一次」（该再打开）与「同一份内容被重复读到」（什么都不做）。

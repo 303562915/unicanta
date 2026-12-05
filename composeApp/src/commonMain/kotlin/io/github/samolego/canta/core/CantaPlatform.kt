@@ -206,6 +206,12 @@ interface CantaPlatform {
     fun setGoogleAutoFreeze(enabled: Boolean) {}
 
     /**
+     * 安排 [minutes] 分钟后把 [packageName] 冻结（Hail 的延迟冻结）。Android 用 AlarmManager
+     * 发一条广播，接收器醒来后 suspend；桌面、网页没有这一套，默认什么都不做。
+     */
+    fun scheduleDeferredFreeze(packageName: String, minutes: Int) {}
+
+    /**
      * 让用户从文件管理器里挑一个文本文件，返回它的内容（UTF-8）。取消、超时、打不开都回答 null。
      *
      * 用在「导入名单」这类回到设备上的文件：导出的 JSON 由用户自己保管、自己再挑回来。

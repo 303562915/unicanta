@@ -75,6 +75,10 @@ class SettingsViewModel(
     val autoFreezeGoogle = settingsStore.autoFreezeGoogleFlow.state(false)
     /** 冻结池成员（逗号分隔的包名）；见 [CantaSettings.poolPackagesFlow]。 */
     val poolPackages = settingsStore.poolPackagesFlow.state("")
+    /** 冻结池标签（JSON）；见 [CantaSettings.poolTagsFlow]。 */
+    val poolTags = settingsStore.poolTagsFlow.state("")
+    /** 冻结池白名单（逗号分隔）；见 [CantaSettings.poolWhitelistFlow]。 */
+    val poolWhitelist = settingsStore.poolWhitelistFlow.state("")
     val authEnabled = settingsStore.authEnabledFlow.state(false)
 
     val analyticsEnabled = settingsStore.analyticsEnabledFlow.state(false)
@@ -453,7 +457,11 @@ class SettingsViewModel(
     /** 锁屏自动冻结 Google 服务组；服务本身的起停在设置页调 [io.github.samolego.canta.core.CantaPlatform.setGoogleAutoFreeze]。 */
     fun saveAutoFreezeGoogle(auto: Boolean) = save { setAutoFreezeGoogle(auto) }
     /** 冻结池成员；见 [CantaSettings.setPoolPackages]。 */
-    fun savePoolPackages(packages: List<String>) = save { setPoolPackages(packages) }    /** 「已停用」页的说明弹窗点掉了：以后不再弹。 */
+    fun savePoolPackages(packages: List<String>) = save { setPoolPackages(packages) }
+    /** 冻结池标签；见 [CantaSettings.setPoolTagsJson]。 */
+    fun savePoolTags(json: String) = save { setPoolTagsJson(json) }
+    /** 冻结池白名单；见 [CantaSettings.setPoolWhitelist]。 */
+    fun savePoolWhitelist(packages: List<String>) = save { setPoolWhitelist(packages) }    /** 「已停用」页的说明弹窗点掉了：以后不再弹。 */
     fun saveDisabledTabNoticeSeen(seen: Boolean) = save { setDisabledTabNoticeSeen(seen) }
     /** 记录页里点一行：进详情页（`true`）或直接恢复 / 卸载（`false`，出厂）。 */
     fun saveRecordTapOpensDetail(detail: Boolean) = save { setRecordTapOpensDetail(detail) }

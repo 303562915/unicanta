@@ -4,6 +4,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,10 +24,13 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,7 +53,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.app.PoolTag
+import io.github.samolego.canta.data.app.decodePoolTags
+import io.github.samolego.canta.data.app.encodePoolTags
 import io.github.samolego.canta.data.app.googleServiceApps
+import io.github.samolego.canta.data.app.labelsOf
+import io.github.samolego.canta.data.app.withPackage
+import io.github.samolego.canta.data.app.withoutPackage
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.frozen_pool_add
 import io.github.samolego.canta.generated.resources.frozen_pool_copy
@@ -61,6 +72,17 @@ import io.github.samolego.canta.generated.resources.frozen_pool_frozen
 import io.github.samolego.canta.generated.resources.frozen_pool_google_freeze
 import io.github.samolego.canta.generated.resources.frozen_pool_google_thaw
 import io.github.samolego.canta.generated.resources.frozen_pool_remove
+import io.github.samolego.canta.generated.resources.frozen_pool_defer_minutes
+import io.github.samolego.canta.generated.resources.frozen_pool_deferred
+import io.github.samolego.canta.generated.resources.frozen_pool_new_tag
+import io.github.samolego.canta.generated.resources.frozen_pool_tags
+import io.github.samolego.canta.generated.resources.frozen_pool_all
+import io.github.samolego.canta.generated.resources.frozen_pool_tags_title
+import io.github.samolego.canta.generated.resources.frozen_pool_tags_empty
+import io.github.samolego.canta.generated.resources.frozen_pool_whitelist_add
+import io.github.samolego.canta.generated.resources.frozen_pool_whitelist_remove
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.ok
 import io.github.samolego.canta.generated.resources.frozen_pool_select
 import io.github.samolego.canta.generated.resources.frozen_pool_select_done
 import io.github.samolego.canta.generated.resources.frozen_pool_thaw
@@ -72,6 +94,7 @@ import io.github.samolego.canta.ui.AppSort
 import io.github.samolego.canta.ui.comparator
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.dialog.FrozenPoolPickerDialog
+import io.github.samolego.canta.ui.dialog.TagPickerDialog
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
@@ -117,10 +140,24 @@ fun FrozenPoolScreen(
     val pool = remember(poolRaw) {
         poolRaw.split(',').filter { it.isNotBlank() }.toSet()
     }
-    val shown by remember(pool, sort) {
+    val tagsRaw by settingsViewModel.poolTags.collectAsStateWithLifecycle()
+    val tags = remember(tagsRaw) { decodePoolTags(tagsRaw) }
+    val whitelistRaw by settingsViewModel.poolWhitelist.collectAsStateWithLifecycle()
+    val whitelist = remember(whitelistRaw) {
+        whitelistRaw.split(',').filter { it.isNotBlank() }.toSet()
+    }
+    var activeTag by remember { mutableStateOf<String?>(null) }
+    var tagTarget by remember { mutableStateOf<String?>(null) }
+    var newTagDialog by remember { mutableStateOf(false) }
+
+    val shown by remember(pool, sort, activeTag, tags) {
         derivedStateOf {
+            val tagPackages = activeTag?.let { name ->
+                tags.firstOrNull { it.name == name }?.packages?.toSet()
+            }
             appListViewModel.apps
                 .filter { !it.isUninstalled && (it.packageName in pool || it.isSuspended) }
+                .filter { tagPackages == null || it.packageName in tagPackages }
                 .sortedWith(sort.comparator())
         }
     }
@@ -199,6 +236,32 @@ fun FrozenPoolScreen(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
 
+        // 标签分组：全部 / 各标签 / ＋。点标签只看那一组，再点一次回到全部。
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilterChip(
+                selected = activeTag == null,
+                onClick = { activeTag = null },
+                label = { Text(stringResource(Res.string.frozen_pool_all)) },
+            )
+            tags.forEach { tag ->
+                FilterChip(
+                    selected = activeTag == tag.name,
+                    onClick = { activeTag = if (activeTag == tag.name) null else tag.name },
+                    label = { Text(tag.name) },
+                )
+            }
+            TextButton(onClick = { newTagDialog = true }) {
+                Text("＋")
+            }
+        }
+
         if (shown.isEmpty()) {
             Text(
                 text = stringResource(Res.string.frozen_pool_empty),
@@ -253,6 +316,30 @@ fun FrozenPoolScreen(
                                     menuFor = null
                                     if (app.packageName in pool) removeFromPool(app.packageName) else addToPool(listOf(app.packageName))
                                 },
+                                inWhitelist = app.packageName in whitelist,
+                                onWhitelistToggle = {
+                                    menuFor = null
+                                    settingsViewModel.savePoolWhitelist(
+                                        if (app.packageName in whitelist) {
+                                            (whitelist - app.packageName).toList()
+                                        } else {
+                                            (whitelist + app.packageName).toList()
+                                        }
+                                    )
+                                },
+                                onTags = {
+                                    menuFor = null
+                                    tagTarget = app.packageName
+                                },
+                                onDefer = { minutes ->
+                                    menuFor = null
+                                    platform.scheduleDeferredFreeze(app.packageName, minutes)
+                                    scope.launch {
+                                        platform.showMessage(
+                                            getString(Res.string.frozen_pool_deferred, minutes)
+                                        )
+                                    }
+                                },
                                 onDetails = {
                                     menuFor = null
                                     onOpenApp(app.packageName)
@@ -286,7 +373,11 @@ fun FrozenPoolScreen(
                                 if (multiSelect) {
                                     toggle(selected.toList(), freeze = true)
                                 } else {
-                                    toggle(shown.filter { !it.isSuspended }.map { it.packageName }, freeze = true)
+                                    toggle(
+                                        shown.filter { !it.isSuspended && it.packageName !in whitelist }
+                                            .map { it.packageName },
+                                        freeze = true,
+                                    )
                                 }
                             },
                             enabled = handler.supportsSuspending &&
@@ -352,6 +443,63 @@ fun FrozenPoolScreen(
             onDismiss = { showPicker = false },
         )
     }
+
+    // 给某个包挑标签：确定时按勾选结果重写它在各标签里的归属；新建的标签同时挂到这个包上。
+    val tagPkg = tagTarget
+    if (tagPkg != null) {
+        TagPickerDialog(
+            allTags = tags.map { it.name },
+            selected = tags.labelsOf(tagPkg).toSet(),
+            onConfirm = { picked ->
+                var next = tags
+                tags.forEach { tag ->
+                    next = if (tag.name in picked) {
+                        next.withPackage(tag.name, tagPkg)
+                    } else {
+                        next.withoutPackage(tag.name, tagPkg)
+                    }
+                }
+                settingsViewModel.savePoolTags(encodePoolTags(next))
+            },
+            onCreateTag = { name ->
+                settingsViewModel.savePoolTags(encodePoolTags(tags + PoolTag(name, listOf(tagPkg))))
+            },
+            onDismiss = { tagTarget = null },
+        )
+    }
+
+    // 新建一个空标签（顶栏那个「＋」）：先建出来，再给包挂上去。
+    if (newTagDialog) {
+        var name by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { newTagDialog = false },
+            title = { Text(stringResource(Res.string.frozen_pool_new_tag)) },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(Res.string.frozen_pool_new_tag)) },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val trimmed = name.trim()
+                        if (trimmed.isNotEmpty()) {
+                            settingsViewModel.savePoolTags(encodePoolTags(tags + PoolTag(trimmed)))
+                            newTagDialog = false
+                        }
+                    },
+                ) { Text(stringResource(Res.string.ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { newTagDialog = false }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
+        )
+    }
 }
 
 /** 一格：图标 + 名称；长按弹小菜单。选中时底色高亮（多选模式）。 */
@@ -361,12 +509,16 @@ private fun FrozenTile(
     app: AppInfo,
     checked: Boolean,
     inPool: Boolean,
+    inWhitelist: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     menuExpanded: Boolean,
     onMenuDismiss: () -> Unit,
     onToggle: () -> Unit,
     onPoolToggle: () -> Unit,
+    onWhitelistToggle: () -> Unit,
+    onTags: () -> Unit,
+    onDefer: (Int) -> Unit,
     onDetails: () -> Unit,
     onCopy: () -> Unit,
 ) {
@@ -426,6 +578,28 @@ private fun FrozenTile(
                 },
                 onClick = onPoolToggle,
             )
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.frozen_pool_tags)) },
+                onClick = onTags,
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(
+                            if (inWhitelist) Res.string.frozen_pool_whitelist_remove
+                            else Res.string.frozen_pool_whitelist_add
+                        )
+                    )
+                },
+                onClick = onWhitelistToggle,
+            )
+            // 延迟冻结：到点由 AlarmManager 的广播醒来执行 suspend。
+            listOf(5, 15, 30, 60).forEach { minutes ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.frozen_pool_defer_minutes, minutes)) },
+                    onClick = { onDefer(minutes) },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.frozen_pool_details)) },
                 onClick = onDetails,
