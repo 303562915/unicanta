@@ -2556,6 +2556,18 @@
   "target": "com.miui.audiomonitor"
  },
  {
+  "author": "奇瑞",
+  "author_id": "12777",
+  "body": "澎湃3.0可以删除吗？",
+  "created_at": "2026-12-05T07:03:07.56605+00:00",
+  "device_model": "Redmi Note 13 Pro",
+  "id": 1229,
+  "kind": "app",
+  "parent_id": 241,
+  "system_name": "HyperOS 3.0.307",
+  "target": "com.xiaomi.market"
+ },
+ {
   "author": "否极泰来",
   "author_id": "10161",
   "body": "删除之前记得现下载个第三方的安装器",
