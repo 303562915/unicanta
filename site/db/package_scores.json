@@ -1371,8 +1371,8 @@
    {
     "pkg": "com.heytap.browser",
     "small_batch": true,
-    "uninstalls": 55,
-    "updated_at": "2026-12-05T11:38:54.586225+00:00",
+    "uninstalls": 56,
+    "updated_at": "2026-12-05T13:09:12.624634+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -5908,8 +5908,8 @@
    {
     "pkg": "com.heytap.browser",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-04T17:51:57.689806+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-05T13:09:12.624634+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -17476,8 +17476,8 @@
     "pkg": "com.vivo.vms",
     "small_batch": true,
     "uninstalls": 12,
-    "updated_at": "2026-12-04T07:26:30.126663+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-05T13:09:57.447957+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.vivo.voicerecognition",
@@ -26329,8 +26329,8 @@
     "pkg": "com.vivo.vms",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-04T07:12:08.7483+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-05T13:09:57.447957+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.vivo.voicerecognition",
@@ -27929,8 +27929,8 @@
    {
     "pkg": "com.android.egg",
     "small_batch": false,
-    "uninstalls": 675,
-    "updated_at": "2026-12-05T12:25:18.879057+00:00",
+    "uninstalls": 676,
+    "updated_at": "2026-12-05T13:10:27.347567+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29231,8 +29231,8 @@
    {
     "pkg": "com.mediatek.voicecommand",
     "small_batch": false,
-    "uninstalls": 40,
-    "updated_at": "2026-12-04T06:02:31.205902+00:00",
+    "uninstalls": 41,
+    "updated_at": "2026-12-05T13:10:27.347567+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29847,8 +29847,8 @@
    {
     "pkg": "com.miui.tsmclient",
     "small_batch": false,
-    "uninstalls": 248,
-    "updated_at": "2026-12-05T12:24:43.308891+00:00",
+    "uninstalls": 249,
+    "updated_at": "2026-12-05T13:10:08.895883+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -29896,8 +29896,8 @@
    {
     "pkg": "com.miui.voicetrigger",
     "small_batch": false,
-    "uninstalls": 332,
-    "updated_at": "2026-12-05T12:22:41.567289+00:00",
+    "uninstalls": 333,
+    "updated_at": "2026-12-05T13:10:27.347567+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30638,8 +30638,8 @@
    {
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
-    "uninstalls": 824,
-    "updated_at": "2026-12-05T12:22:41.567289+00:00",
+    "uninstalls": 825,
+    "updated_at": "2026-12-05T13:12:17.469571+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33464,8 +33464,8 @@
    {
     "pkg": "com.miui.tsmclient",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-03T13:04:59.685142+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-05T13:10:08.895883+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -36934,8 +36934,8 @@
    {
     "pkg": "com.android.egg",
     "small_batch": false,
-    "uninstalls": 527,
-    "updated_at": "2026-12-05T12:25:18.879057+00:00",
+    "uninstalls": 528,
+    "updated_at": "2026-12-05T13:10:27.347567+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37928,8 +37928,8 @@
    {
     "pkg": "com.mediatek.voicecommand",
     "small_batch": false,
-    "uninstalls": 20,
-    "updated_at": "2026-12-04T06:02:31.205902+00:00",
+    "uninstalls": 21,
+    "updated_at": "2026-12-05T13:10:27.347567+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38362,8 +38362,8 @@
    {
     "pkg": "com.miui.voicetrigger",
     "small_batch": false,
-    "uninstalls": 244,
-    "updated_at": "2026-12-05T12:22:41.567289+00:00",
+    "uninstalls": 245,
+    "updated_at": "2026-12-05T13:10:27.347567+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38943,8 +38943,8 @@
    {
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
-    "uninstalls": 582,
-    "updated_at": "2026-12-05T12:22:41.567289+00:00",
+    "uninstalls": 583,
+    "updated_at": "2026-12-05T13:12:17.469571+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40559,8 +40559,8 @@
    {
     "pkg": "com.hihonor.iconnect",
     "small_batch": false,
-    "uninstalls": 23,
-    "updated_at": "2026-12-05T12:06:06.956511+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-05T13:11:40.743399+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -44711,8 +44711,8 @@
    {
     "pkg": "com.hihonor.iconnect",
     "small_batch": false,
-    "uninstalls": 22,
-    "updated_at": "2026-12-05T12:06:06.956511+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-05T13:11:40.743399+00:00",
     "verdict": "BOOTLOOP"
    },
    {

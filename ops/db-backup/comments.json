@@ -2796,6 +2796,18 @@
   "target": "com.mobiletools.systemhelper"
  },
  {
+  "author": "平凡之路",
+  "author_id": "11181",
+  "body": "还有没有更激进的方案？",
+  "created_at": "2026-12-05T13:11:27.159287+00:00",
+  "device_model": "REDMI K90 Ultra",
+  "id": 1247,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 4",
+  "target": "617"
+ },
+ {
   "author": "#11502",
   "author_id": "11502",
   "body": "k80pro 澎湃3冻结这个会导致重启卡桌面，前天刚因为这个双清数据[城墙落泪]",
