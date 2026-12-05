@@ -3048,6 +3048,18 @@
   "target": "com.miui.contentextension"
  },
  {
+  "author": "安克",
+  "author_id": "20827",
+  "body": "我们小米用户不需要反诈 被诈骗只能说明你脑子有问题",
+  "created_at": "2026-12-05T23:53:10.256993+00:00",
+  "device_model": "REDMI K90",
+  "id": 1324,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.7",
+  "target": "com.mobiletools.systemhelper"
+ },
+ {
   "author": "kon",
   "author_id": "11966",
   "body": "这个和 NFC 刷公交卡之类有关的，卸载了就没法用了",
