@@ -15865,8 +15865,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 139,
-    "updated_at": "2026-12-05T10:14:22.356085+00:00",
+    "uninstalls": 140,
+    "updated_at": "2026-12-05T11:32:56.97394+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25215,8 +25215,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 55,
-    "updated_at": "2026-12-05T02:11:30.137428+00:00",
+    "uninstalls": 56,
+    "updated_at": "2026-12-05T11:32:56.97394+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27943,8 +27943,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": false,
-    "uninstalls": 419,
-    "updated_at": "2026-12-05T10:29:57.7565+00:00",
+    "uninstalls": 420,
+    "updated_at": "2026-12-05T11:33:57.011852+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28440,8 +28440,8 @@
    {
     "pkg": "com.android.stk",
     "small_batch": false,
-    "uninstalls": 103,
-    "updated_at": "2026-12-05T10:41:34.686059+00:00",
+    "uninstalls": 104,
+    "updated_at": "2026-12-05T11:33:57.011852+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29456,7 +29456,7 @@
     "pkg": "com.miui.extraphoto",
     "small_batch": false,
     "uninstalls": 265,
-    "updated_at": "2026-12-05T08:32:18.581321+00:00",
+    "updated_at": "2026-12-05T11:31:05.488622+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29784,8 +29784,8 @@
    {
     "pkg": "com.miui.touchassistant",
     "small_batch": false,
-    "uninstalls": 413,
-    "updated_at": "2026-12-05T10:44:22.285314+00:00",
+    "uninstalls": 414,
+    "updated_at": "2026-12-05T11:33:57.011852+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30429,7 +30429,7 @@
     "pkg": "com.xiaomi.aicr",
     "small_batch": false,
     "uninstalls": 398,
-    "updated_at": "2026-12-05T10:55:21.825676+00:00",
+    "updated_at": "2026-12-05T11:31:05.488622+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30568,8 +30568,8 @@
    {
     "pkg": "com.xiaomi.healthkit",
     "small_batch": false,
-    "uninstalls": 221,
-    "updated_at": "2026-12-05T10:44:22.285314+00:00",
+    "uninstalls": 222,
+    "updated_at": "2026-12-05T11:33:57.011852+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30708,8 +30708,8 @@
    {
     "pkg": "com.xiaomi.payment",
     "small_batch": false,
-    "uninstalls": 667,
-    "updated_at": "2026-12-05T10:51:16.925382+00:00",
+    "uninstalls": 668,
+    "updated_at": "2026-12-05T11:33:57.011852+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30771,8 +30771,8 @@
    {
     "pkg": "com.xiaomi.type",
     "small_batch": true,
-    "uninstalls": 342,
-    "updated_at": "2026-12-05T10:39:22.109979+00:00",
+    "uninstalls": 343,
+    "updated_at": "2026-12-05T11:33:57.011852+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36941,8 +36941,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": false,
-    "uninstalls": 321,
-    "updated_at": "2026-12-05T10:29:57.7565+00:00",
+    "uninstalls": 322,
+    "updated_at": "2026-12-05T11:33:57.011852+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37354,8 +37354,8 @@
    {
     "pkg": "com.android.stk",
     "small_batch": false,
-    "uninstalls": 78,
-    "updated_at": "2026-12-05T10:41:34.686059+00:00",
+    "uninstalls": 79,
+    "updated_at": "2026-12-05T11:33:57.011852+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38048,7 +38048,7 @@
     "pkg": "com.miui.extraphoto",
     "small_batch": false,
     "uninstalls": 194,
-    "updated_at": "2026-12-05T08:32:18.581321+00:00",
+    "updated_at": "2026-12-05T11:31:05.488622+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38278,8 +38278,8 @@
    {
     "pkg": "com.miui.touchassistant",
     "small_batch": false,
-    "uninstalls": 278,
-    "updated_at": "2026-12-05T10:44:22.285314+00:00",
+    "uninstalls": 279,
+    "updated_at": "2026-12-05T11:33:57.011852+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38748,7 +38748,7 @@
     "pkg": "com.xiaomi.aicr",
     "small_batch": false,
     "uninstalls": 262,
-    "updated_at": "2026-12-05T10:55:21.825676+00:00",
+    "updated_at": "2026-12-05T11:31:05.488622+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -38873,8 +38873,8 @@
    {
     "pkg": "com.xiaomi.healthkit",
     "small_batch": false,
-    "uninstalls": 221,
-    "updated_at": "2026-12-05T10:44:22.285314+00:00",
+    "uninstalls": 222,
+    "updated_at": "2026-12-05T11:33:57.011852+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38999,8 +38999,8 @@
    {
     "pkg": "com.xiaomi.payment",
     "small_batch": true,
-    "uninstalls": 452,
-    "updated_at": "2026-12-05T10:51:16.925382+00:00",
+    "uninstalls": 453,
+    "updated_at": "2026-12-05T11:33:57.011852+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39048,8 +39048,8 @@
    {
     "pkg": "com.xiaomi.type",
     "small_batch": true,
-    "uninstalls": 342,
-    "updated_at": "2026-12-05T10:39:22.109979+00:00",
+    "uninstalls": 343,
+    "updated_at": "2026-12-05T11:33:57.011852+00:00",
     "verdict": "BREAKS"
    },
    {

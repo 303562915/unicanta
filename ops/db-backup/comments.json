@@ -2760,6 +2760,18 @@
   "target": "com.xiaomi.digitalkey"
  },
  {
+  "author": "哈哈",
+  "author_id": "13167",
+  "body": "不如直接挂掉。搁这儿费手机电呢。",
+  "created_at": "2026-12-05T11:33:54.241004+00:00",
+  "device_model": "REDMI K90 Ultra",
+  "id": 1244,
+  "kind": "app",
+  "parent_id": 121,
+  "system_name": "HyperOS 4.0.11",
+  "target": "com.xiaomi.aiasst.service"
+ },
+ {
   "author": "#11502",
   "author_id": "11502",
   "body": "k80pro 澎湃3冻结这个会导致重启卡桌面，前天刚因为这个双清数据[城墙落泪]",
