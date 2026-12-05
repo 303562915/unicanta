@@ -25308,7 +25308,7 @@
   "is_test": false,
   "market_name": "一加 Ace 6",
   "model": "PLQ110",
-  "note": "会丢流体云介意勿用",
+  "note": "会丢流体云，体感手势我不用我删了",
   "owner": "13976",
   "packages": [
    "com.oppo.ctautoregist",
@@ -25437,7 +25437,7 @@
    "com.oplus.ovoicemanager"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-05T05:53:13.912127+00:00",
+  "rebooted_at": "2026-12-05T06:18:59.221543+00:00",
   "rom": "coloros",
   "rom_build": "V17.0.0",
   "rom_version": 17,
