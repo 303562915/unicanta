@@ -27672,7 +27672,7 @@
     "pkg": "com.android.providers.userdictionary",
     "small_batch": false,
     "uninstalls": 29,
-    "updated_at": "2026-12-04T18:29:27.746662+00:00",
+    "updated_at": "2026-12-05T05:48:40.159068+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29744,7 +29744,7 @@
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
     "uninstalls": 588,
-    "updated_at": "2026-12-05T05:43:40.324194+00:00",
+    "updated_at": "2026-12-05T05:49:15.72468+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36593,7 +36593,7 @@
     "pkg": "com.android.providers.userdictionary",
     "small_batch": false,
     "uninstalls": 20,
-    "updated_at": "2026-12-04T18:29:27.746662+00:00",
+    "updated_at": "2026-12-05T05:48:40.159068+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38035,7 +38035,7 @@
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
     "uninstalls": 392,
-    "updated_at": "2026-12-05T05:43:40.324194+00:00",
+    "updated_at": "2026-12-05T05:49:15.72468+00:00",
     "verdict": "BREAKS"
    },
    {

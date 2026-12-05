@@ -8610,7 +8610,7 @@
   "is_test": false,
   "market_name": "Redmi Note 12 Turbo",
   "model": "23049RAD8C",
-  "note": "极简稳定省电不卡米,适合养老。删除了系统更新和部分系统预装应用（推荐同类需求使用第三方开源平替），清理了 AI 类应用、系统监控应用、高通厂商调试用的服务及诊断组件等。会损失一部分功能,有相关需求恢复即可",
+  "note": "极简稳定省电不卡米,适合养老。删除了系统更新和部分系统预装应用（推荐使用第三方开源平替）、AI 类应用、系统监控应用、厂商调试等。会损失一部分功能,有相关需求恢复即可",
   "owner": "17405",
   "owner_name": "",
   "packages": [
@@ -8728,12 +8728,12 @@
    "com.xiaomi.aiasst.service",
    "com.xiaomi.digitalkey"
   ],
-  "rebooted_at": "2026-12-05T05:45:59.373343+00:00",
+  "rebooted_at": "2026-12-05T05:48:48.947049+00:00",
   "rom": "hyperos",
   "rom_build": "OS3.0.5.0.VMRCNXM",
   "rom_version": 3,
   "sdk": 35,
-  "title": "Redmi Note 12 Turbo",
+  "title": "极简 · Redmi Note 12 Turbo",
   "votes": 46
  },
  {
