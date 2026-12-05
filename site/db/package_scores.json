@@ -30470,8 +30470,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 721,
-    "updated_at": "2026-12-05T12:25:18.879057+00:00",
+    "uninstalls": 722,
+    "updated_at": "2026-12-05T13:25:11.882107+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38796,8 +38796,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 566,
-    "updated_at": "2026-12-05T12:25:18.879057+00:00",
+    "uninstalls": 567,
+    "updated_at": "2026-12-05T13:25:11.882107+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -57342,8 +57342,8 @@
    {
     "pkg": "com.samsung.android.da.daagent",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-04T02:29:06.825327+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-05T13:26:06.485936+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -64300,9 +64300,9 @@
    },
    {
     "pkg": "com.samsung.android.da.daagent",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-12-01T16:16:59.055785+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-05T13:26:06.485936+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
