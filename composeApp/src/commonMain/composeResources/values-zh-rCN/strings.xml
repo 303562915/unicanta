@@ -686,7 +686,7 @@
     <string name="recommend_details">查看 %1$s 的详情</string>
     <string name="recommend_close">关闭</string>
     <string name="recommend_open_browser">在浏览器打开</string>
-    <string name="recommend_detail_hint">下面的下载按钮会从这个项目的 GitHub 取最新 APK 直接装到这台手机上；右上角那个按钮只打开项目主页。</string>
+    <string name="recommend_detail_hint">下面的「下载稳定版 / 下载开发版」会从这个项目的 GitHub 取最新 APK 直接装到这台手机上；右上角那个按钮只打开项目主页。</string>
     <string name="recommend_closed_hint">这个没开源，应用里不提供下载和更新；右上角的按钮会打开它自己的页面。</string>
     <string name="recommend_switch_grid">切换成网格排列</string>
     <string name="recommend_switch_list">切换成列表排列</string>
@@ -741,6 +741,14 @@
     <string name="recommend_apk_show_all_assets">显示全部 %1$d 个资源</string>
     <string name="recommend_apk_hide_all_assets">收起</string>
     <string name="recommend_apk_versions_history">历史版本</string>
+    <string name="recommend_apk_versions_collapse">收起版本列表</string>
+    <string name="recommend_apk_stable_note">推荐大多数用户使用</string>
+    <string name="recommend_apk_dev_note">体验最新功能</string>
+    <string name="recommend_apk_download_stable">下载稳定版</string>
+    <string name="recommend_apk_download_dev">下载开发版</string>
+    <string name="recommend_apk_updated_at">更新于 %1$s</string>
+    <string name="recommend_apk_no_latest_check">还没检查过最新版</string>
+    <string name="recommend_apk_check_hint">点「检查更新」看看有没有新版</string>
     <string name="recommend_apk_versions_title">版本</string>
     <string name="recommend_apk_channel_stable">稳定版</string>
     <string name="recommend_apk_channel_dev">开发版</string>

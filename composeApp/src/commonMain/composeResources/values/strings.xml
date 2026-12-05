@@ -747,7 +747,7 @@
     <string name="recommend_details">Details for %1$s</string>
     <string name="recommend_close">Close</string>
     <string name="recommend_open_browser">Open in browser</string>
-    <string name="recommend_detail_hint">The download button below pulls this project&#39;s newest APK from GitHub and installs it on this phone; the button at the top right only opens the project page.</string>
+    <string name="recommend_detail_hint">The “Download stable” / “Download dev build” buttons below pull this project&#39;s newest APK from GitHub and install it on this phone; the button at the top right only opens the project page.</string>
     <string name="recommend_closed_hint">This app is not open source, so there is no in-app download or update here: the button at the top right opens its own page.</string>
     <string name="recommend_switch_grid">Switch to grid layout</string>
     <string name="recommend_switch_list">Switch to list layout</string>
@@ -802,6 +802,14 @@
     <string name="recommend_apk_show_all_assets">Show all %1$d assets</string>
     <string name="recommend_apk_hide_all_assets">Show less</string>
     <string name="recommend_apk_versions_history">Version history</string>
+    <string name="recommend_apk_versions_collapse">Hide version list</string>
+    <string name="recommend_apk_stable_note">Recommended for most users</string>
+    <string name="recommend_apk_dev_note">Try the newest features</string>
+    <string name="recommend_apk_download_stable">Download stable</string>
+    <string name="recommend_apk_download_dev">Download dev build</string>
+    <string name="recommend_apk_updated_at">Updated %1$s</string>
+    <string name="recommend_apk_no_latest_check">No version checked yet</string>
+    <string name="recommend_apk_check_hint">Tap "Check for updates" to look for a new version</string>
     <string name="recommend_apk_versions_title">Versions</string>
     <string name="recommend_apk_channel_stable">Stable</string>
     <string name="recommend_apk_channel_dev">Dev</string>

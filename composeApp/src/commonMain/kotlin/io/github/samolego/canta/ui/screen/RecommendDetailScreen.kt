@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -87,6 +88,8 @@ import io.github.samolego.canta.data.recommend.githubProjectUrl
 import io.github.samolego.canta.data.recommend.githubRepoOf
 import io.github.samolego.canta.data.recommend.mirrorSizeLabel
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.about_check_update
+import io.github.samolego.canta.generated.resources.about_up_to_date
 import io.github.samolego.canta.generated.resources.delete
 import io.github.samolego.canta.generated.resources.about_download_failed
 import io.github.samolego.canta.generated.resources.about_download_failed_network
@@ -101,7 +104,6 @@ import io.github.samolego.canta.generated.resources.recommend_apk_assets_hint
 import io.github.samolego.canta.generated.resources.recommend_apk_cached_hint
 import io.github.samolego.canta.generated.resources.recommend_apk_confirm_download
 import io.github.samolego.canta.generated.resources.recommend_apk_device_abi
-import io.github.samolego.canta.generated.resources.recommend_apk_download
 import io.github.samolego.canta.generated.resources.recommend_apk_for_abi
 import io.github.samolego.canta.generated.resources.recommend_apk_here_installed
 import io.github.samolego.canta.generated.resources.recommend_apk_hide_all_assets
@@ -109,10 +111,6 @@ import io.github.samolego.canta.generated.resources.recommend_apk_hide_all_versi
 import io.github.samolego.canta.generated.resources.recommend_apk_install_cached
 import io.github.samolego.canta.generated.resources.recommend_apk_installed
 import io.github.samolego.canta.generated.resources.recommend_apk_latest
-import io.github.samolego.canta.generated.resources.recommend_apk_local_latest
-import io.github.samolego.canta.generated.resources.recommend_apk_local_none
-import io.github.samolego.canta.generated.resources.recommend_apk_local_outdated
-import io.github.samolego.canta.generated.resources.recommend_apk_looking
 import io.github.samolego.canta.generated.resources.recommend_apk_minutes
 import io.github.samolego.canta.generated.resources.recommend_apk_no_versions
 import io.github.samolego.canta.generated.resources.recommend_apk_none
@@ -124,7 +122,6 @@ import io.github.samolego.canta.generated.resources.recommend_apk_plan_install
 import io.github.samolego.canta.generated.resources.recommend_apk_plan_reinstall
 import io.github.samolego.canta.generated.resources.recommend_apk_plan_update
 import io.github.samolego.canta.generated.resources.recommend_apk_remaining
-import io.github.samolego.canta.generated.resources.recommend_apk_removed
 import io.github.samolego.canta.generated.resources.recommend_apk_same_version
 import io.github.samolego.canta.generated.resources.recommend_apk_seconds
 import io.github.samolego.canta.generated.resources.recommend_apk_show_all_assets
@@ -139,9 +136,17 @@ import io.github.samolego.canta.generated.resources.recommend_apk_update_to
 import io.github.samolego.canta.generated.resources.recommend_apk_channel_dev
 import io.github.samolego.canta.generated.resources.recommend_apk_channel_empty
 import io.github.samolego.canta.generated.resources.recommend_apk_channel_stable
+import io.github.samolego.canta.generated.resources.recommend_apk_check_hint
+import io.github.samolego.canta.generated.resources.recommend_apk_dev_note
+import io.github.samolego.canta.generated.resources.recommend_apk_download_dev
+import io.github.samolego.canta.generated.resources.recommend_apk_download_stable
+import io.github.samolego.canta.generated.resources.recommend_apk_no_latest_check
+import io.github.samolego.canta.generated.resources.recommend_apk_stable_note
+import io.github.samolego.canta.generated.resources.recommend_apk_updated_at
 import io.github.samolego.canta.generated.resources.recommend_apk_version_assets
 import io.github.samolego.canta.generated.resources.recommend_apk_version_prerelease
 import io.github.samolego.canta.generated.resources.recommend_apk_version_stable
+import io.github.samolego.canta.generated.resources.recommend_apk_versions_collapse
 import io.github.samolego.canta.generated.resources.recommend_apk_versions_history
 import io.github.samolego.canta.generated.resources.recommend_apk_versions_title
 import io.github.samolego.canta.generated.resources.recommend_by
@@ -221,11 +226,16 @@ import io.github.samolego.canta.ui.component.ShareSheet
 import io.github.samolego.canta.ui.component.ShareSheetChannel
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.shortStamp
 import io.github.samolego.canta.ui.component.commentThreads
 import io.github.samolego.canta.ui.component.rememberCommentAnchorHighlight
 import io.github.samolego.canta.ui.component.dismissInputOnTap
 import io.github.samolego.canta.ui.component.threadKey
 import io.github.samolego.canta.ui.fl.FlProgressBar
+import io.github.samolego.canta.ui.fl.FlGlyph
+import io.github.samolego.canta.ui.fl.FlGlyphIcon
+import io.github.samolego.canta.ui.fl.FlGlyphs
+import io.github.samolego.canta.ui.fl.successColor
 import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.IdentitySetup
@@ -1146,7 +1156,8 @@ private fun RecommendHero(
                 Text(
                     text = entry.name,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    // 标题是整页的主视觉：粗一档，和下面两行说明拉开层级（应用商店详情页的写法）。
+                    fontWeight = FontWeight.Bold,
                 )
                 if (meta.isNotBlank()) {
                     Text(
@@ -1449,9 +1460,17 @@ private class ApkSlot(scope: CoroutineScope) {
      *
      * 两个来路：进页面时只在"本机装着这个包"时问一次（`githubApk`，额度靠它内置的 64 秒缓存挡
      * 重复）；点了「下载并安装」查到版本列表之后，用列表里最新的那个正式版改写（见
-     * [latestStableTagOf]）。有了它，状态那一行才能回答"本机是不是最新"。
+     * [RecommendApkBox] 里 `start` 那一段）。有了它，版本横幅才能回答"本机是不是最新"。
      */
     var latest by mutableStateOf<String?>(null)
+
+    /**
+     * 那条「最新正式版」的发布时间（`published_at`，ISO 8601 或空串）。
+     *
+     * 只给版本横幅那一行小字用（「更新于 11-28 16:00」），与 [latest] 同源：查一次 [GithubApk]
+     * 带回来的两个数，不单独再发一次请求。
+     */
+    var latestPublished by mutableStateOf("")
 
     /**
      * 这一次点下去是"新装 / 更新 / 重装 / 降级"；null = 还没比过（[ApkFlow.Idle]）或读不出包信息。
@@ -1548,10 +1567,27 @@ private class ApkSlot(scope: CoroutineScope) {
         // 进页面**不查版本列表**（那是另一笔更大的额度）：列表只在第一次点「下载并安装」时拉，
         // 那时再拿列表里最新的正式版改写这一栏。
         latest = if (installed != null && repository != null) {
-            repository.githubApk(url, ApkChannel.STABLE, platform.supportedAbis())?.tag
+            repository.githubApk(url, ApkChannel.STABLE, platform.supportedAbis())?.let { found ->
+                // 发布时间与版本号同源，一起换：横幅第二行要写「更新于 …」。
+                latestPublished = found.publishedAt
+                found.tag
+            }
         } else {
+            latestPublished = ""
             null
         }
+    }
+
+    /**
+     * 「检查更新」：只问一次「这个仓库最新正式版是多少」，**不看本机装没装**。
+     *
+     * 与 [refresh] 的区别：[refresh] 只在本机装着时问，省一笔额度；这一格是人**明确点**的，
+     * 没装过的人也想知道"这个项目现在更新到哪了"，所以不设那道门。
+     */
+    suspend fun checkLatest(platform: CantaPlatform, repository: PlanRepository?, entry: DetailEntry) {
+        val found = repository?.githubApk(entry.url, ApkChannel.STABLE, platform.supportedAbis())
+        latest = found?.tag
+        latestPublished = found?.publishedAt.orEmpty()
     }
 }
 
@@ -1577,17 +1613,20 @@ private fun apkFileName(tag: String, assetName: String, downloadUrl: String): St
 }
 
 /**
- * 「从 GitHub 下载这个项目的 APK 并装上」那一块：本机状态行、版本列表、一个主按钮，下面一行进度/结果。
+ * 「从 GitHub 下载这个项目的 APK 并装上」那一块，按应用商店详情页的排版分三层：
  *
- * 查到版本列表之后**不直接开下**：先把版本摊在按钮**上方**（[ReleasePicker]），默认选最新的那个正式版；
- * 选中哪一版，按钮**下方**就列那一版的安装包（[ApkAssetPicker]），默认选第一条，按「确认下载」才真的
- * 下载（[ApkFlow.VersionPick]）。选定版本之后 release notes 里的图也画在资产列表下面
- * （[ReleaseNotesImages]）。
+ * 1. **版本横幅**（[VersionBanner]）：本机是不是最新（绿勾 / 可更新到 X）+ 最新版号与发布时间，
+ *    右边一个「检查更新」。它只说状态，不下东西。
+ * 2. **两张通道卡**（[DownloadCard]）：稳定版 / 开发版并排，各带一句说明和一颗整宽的下载按钮。
+ *    点之前就看得到"还有没有别的通道"，不用先点一颗「下载并安装」再猜里面藏着什么。
+ * 3. **版本列表**（点「历史版本」才展开）：[ReleasePicker] 选版本 → [ApkAssetPicker] 选包 →
+ *    「确认下载」（[ApkFlow.VersionPick]）；选定版本之后 release notes 里的图也画在资产列表下面
+ *    （[ReleaseNotesImages]）。
  *
  * 为什么放在详情页里而不是又开一个弹窗：这一页本来就是"要不要装它"的答案页，装的动作贴在它下面，
  * 人不用从弹窗里记住"我要装哪个"，也少了关掉弹窗之后不知道刚才装没装上的那一步。
  *
- * **一次只跑一条**：跑着的时候按钮和版本列表全灰。理由不是防手抖——下载目录是所有下载共用的
+ * **一次只跑一条**：跑着的时候卡片按钮和版本列表全灰。理由不是防手抖——下载目录是所有下载共用的
  * 那一个，两条并发会互相把对方的包删掉（`downloadUpdate` 会清同名旧包），最后两条都装不上。
  *
  * 状态与协程域都在页面那一层（[ApkSlot]），不在这块 UI 里：滚到评论区时这里会离开组合。
@@ -1639,8 +1678,6 @@ private fun RecommendApkBox(
     val picking = flow as? ApkFlow.VersionPick
 
     // 下面这几句在组合里先读出来：下载 / 安装的回调都不在组合里，那里调不了 `stringResource`。
-    val downloadLabel = stringResource(Res.string.recommend_apk_download)
-    val lookingLabel = stringResource(Res.string.recommend_apk_looking)
     /** 资源列表摊开之后，同一个按钮上写的是这一句；点它就是"下载我选中的那一条"。 */
     val confirmLabel = stringResource(Res.string.recommend_apk_confirm_download)
     /** 选中的那条上次已经下完留在磁盘上：按钮改说这一句，点下去只装、不再下。 */
@@ -1889,8 +1926,13 @@ private fun RecommendApkBox(
             apk.cachedPath = if (release != null && asset != null) cachedPathOf(release.tag, asset) else null
             apk.showAllAssets = false
             // 「本机是不是最新」的基准换成列表里最新的那个正式版：进页面那次 `githubApk` 只在本机
-            // 装着时才有，这次查到的更准，也顺带把没装过的人那份补上。
-            latestStableTagOf(releases)?.let { apk.latest = it }
+            // 装着时才有，这次查到的更准，也顺带把没装过的人那份补上。发布时间一起记下来，
+            // 版本横幅第二行要写「更新于 …」。
+            val latestRelease = releases.firstOrNull { !isDevRelease(it) } ?: releases.firstOrNull()
+            latestRelease?.let {
+                apk.latest = it.tag
+                apk.latestPublished = it.publishedAt
+            }
             apk.flow = pick.copy(selectedTag = release?.tag.orEmpty())
         }
     }
@@ -1904,7 +1946,7 @@ private fun RecommendApkBox(
      * 数据走 [PlanRepository.githubApk]（`/releases/latest`，只回最新正式版），不是 [githubReleases]
      * 那份 20 条的列表：一次只挑一个包，额度也省一半。
      */
-    val quickDownload: () -> Unit = quick@{
+    val quickDownload: (ApkChannel) -> Unit = quick@{ channel ->
         if (busy) return@quick
         val repo = repository
         if (repo == null) {
@@ -1919,14 +1961,19 @@ private fun RecommendApkBox(
         apk.showAllAssets = false
         apk.flow = ApkFlow.Looking
         apk.scope.launch {
-            val found = repo.githubApk(entry.url, ApkChannel.STABLE, platform.supportedAbis())
+            val found = repo.githubApk(entry.url, channel, platform.supportedAbis())
             if (found == null) {
                 apk.flow = ApkFlow.Failed(repo.lastError ?: noneLabel)
                 return@launch
             }
             // 挑中的那个就是本机优先的第一条（见 [GithubApk.assets]）：架构 / 大小 / 地址都齐了。
             apk.foundAbi = found.abi
-            apk.latest = found.tag
+            // 只有稳定版那一格代表"最新正式版"：开发版下回来的是预发布，不该拿去改写
+            // 「本机是不是最新」的基准，否则装完开发版会显示"已是最新"。
+            if (channel == ApkChannel.STABLE) {
+                apk.latest = found.tag
+                apk.latestPublished = found.publishedAt
+            }
             // 上次下过同名包就直接装，不重下 30 MB。
             val cached = platform.cachedApkPath(apkFileName(found.tag, found.assetName, found.downloadUrl))
             apk.cachedPath = cached
@@ -2025,47 +2072,85 @@ private fun RecommendApkBox(
         }
     }
 
-    // 本机状态那一行（11sp）：进页面时读一次，装完 / 查到版本列表时再刷。
-    // 分支顺序是"现在还在吗"优先于"上次装过"——两句话说的是两件事，混在一起说就等于什么都没说。
-    // 装着的这一支要回答"本机是不是最新"，三态见下面 `verdict`。
+    // 版本横幅：标题回答"本机是不是最新"，副标题摆最新版号与发布时间。
+    // 与下面两张下载卡分开：这一块只说状态 + 一个「检查更新」，下不下载由卡片决定——
+    // 这正是应用商店详情页的写法：状态在上、动作（下载）在下。
     val localInstalled = apk.installed
     val localRemembered = apk.remembered
     val latestTag = apk.latest
-    val localLine: String? = when {
-        localInstalled != null -> {
-            // 版本说法走 [versionText]：本机那一份的 `versionName` 也可能是空串，那时写
-            // "本机已装 " 后面跟一片空白，等于什么都没说。
-            val mine = versionText(localInstalled.versionName, localInstalled.versionCode)
-            // 有 tag 才补"这里装过 X"：没有 tag（老记录）就只剩版本，多说一句是编出来的。
-            val tag = localRemembered?.tag.orEmpty()
-            val here = if (tag.isBlank()) {
-                ""
-            } else {
-                " · " + stringResource(Res.string.recommend_apk_here_installed, tag)
-            }
-            // 三态：比得出来就说"已是最新"或"可更新到 X"，比不出来（任一边取不到数字版本）就只把
-            // 两个版本并列摆出来，不下结论。最新版本没查到（没记录 / 网络 / 限流）时什么都不说，
-            // 不猜"应该是最新"。
-            val verdict = when {
-                latestTag == null -> stringResource(Res.string.recommend_apk_installed, mine)
-                newerThan(latestTag, localInstalled.versionName) == true ->
-                    stringResource(Res.string.recommend_apk_local_outdated, mine, latestTag)
-                newerThan(latestTag, localInstalled.versionName) == false ->
-                    stringResource(Res.string.recommend_apk_local_latest, mine)
-                else -> stringResource(Res.string.recommend_apk_installed, mine) +
-                    " · " + stringResource(Res.string.recommend_apk_latest, latestTag)
-            }
-            verdict + here
+    val latestPublished = apk.latestPublished
+    var checking by remember { mutableStateOf(false) }
+    /** 本机那一份的版本说法；null = 本机没装（或不知道装的是谁）。 */
+    val mine = localInstalled?.let { versionText(it.versionName, it.versionCode) }
+    /** 比得出来：本机装的就是这个最新版（任一边取不到数字版本时返回 null，不下结论）。 */
+    val upToDate: Boolean? = if (localInstalled != null && latestTag != null) {
+        newerThan(latestTag, localInstalled.versionName)
+    } else {
+        null
+    }
+    /** 最新版那一行：`v2.10.5 · 更新于 11-28 16:00`；还没查过就直说没查过。 */
+    // 这几句先在组合里取出来：`buildString` / `buildList` 的 lambda 不是组合上下文，里面调不了
+    // `stringResource`（Compose 资源的那几个读取函数都是 @Composable）。
+    val updatedLabel = if (latestTag != null && latestPublished.isNotBlank()) {
+        stringResource(Res.string.recommend_apk_updated_at, shortStamp(latestPublished))
+    } else {
+        ""
+    }
+    val latestLine = when {
+        latestTag == null -> stringResource(Res.string.recommend_apk_no_latest_check)
+        updatedLabel.isBlank() -> "v$latestTag"
+        else -> "v$latestTag · $updatedLabel"
+    }
+    val bannerTitle = when {
+        localInstalled != null && latestTag != null -> when (upToDate) {
+            true -> stringResource(Res.string.about_up_to_date)
+            false -> stringResource(Res.string.recommend_apk_update_to, latestTag)
+            else -> stringResource(Res.string.recommend_apk_installed, mine.orEmpty())
         }
-        // 记住的那条读不出包名 / 版本（`apkFileInfo` 当时返回 null）：只剩 tag 能说。这时既不能说
-        // "本机已装"（不知道装的是谁、也查不到在不在），也不能说"已经卸载"（那是猜的）。
-        localRemembered != null && localRemembered.versionName.isBlank() ->
-            stringResource(Res.string.recommend_apk_here_installed, localRemembered.tag)
-        localRemembered != null -> stringResource(Res.string.recommend_apk_removed, localRemembered.tag)
-        // 知道包名、本机又查不到它：这才敢说"未安装"（不知道包名的人说了就是猜的）。
-        entry.packageName.isNotBlank() -> stringResource(Res.string.recommend_apk_local_none)
-        // 什么都不知道：这一行整个不画（"未检测"这种噪音不如不写）。
-        else -> null
+        localInstalled != null -> stringResource(Res.string.recommend_apk_installed, mine.orEmpty())
+        latestTag != null -> stringResource(Res.string.recommend_apk_latest, latestTag)
+        else -> stringResource(Res.string.recommend_apk_no_latest_check)
+    }
+    /** 副标题的两段补充：上次在这里装过什么 / 本机现在装的是哪一版。 */
+    val rememberedLine = if (localInstalled == null && localRemembered != null) {
+        stringResource(Res.string.recommend_apk_here_installed, localRemembered.tag)
+    } else {
+        null
+    }
+    // 已是最新时标题与副标题说的是同一版：不再重复一遍「本机已装 vX」。
+    val installedLine = if (mine != null && upToDate != true) {
+        stringResource(Res.string.recommend_apk_installed, mine)
+    } else {
+        null
+    }
+    /** 副标题第一段：本机装着时把「vX · 更新于 …」整句摆出来；没装时标题已经写了 vX，只留日期。 */
+    val latestSubLine = when {
+        latestTag == null -> stringResource(Res.string.recommend_apk_check_hint)
+        localInstalled == null -> updatedLabel.ifBlank { stringResource(Res.string.recommend_apk_check_hint) }
+        else -> latestLine
+    }
+    val bannerSubtitle = listOfNotNull(
+        latestSubLine.ifBlank { null },
+        rememberedLine,
+        installedLine,
+    ).joinToString(" · ")
+    /** 绿勾只在"确实比过、而且就是最新"时亮；没查过 / 比不出来都保持中性灰。 */
+    val bannerOk = upToDate == true
+    /** 「检查更新」：人明确点的时候，没装过也去问一次这个项目现在的最新正式版。 */
+    val checkLatestUpdate: () -> Unit = check@{
+        if (checking) return@check
+        if (repository == null) {
+            apk.flow = ApkFlow.Failed(txtApkOffline)
+            return@check
+        }
+        checking = true
+        apk.scope.launch {
+            try {
+                apk.checkLatest(platform, repository, entry)
+            } finally {
+                checking = false
+            }
+        }
     }
 
     /**
@@ -2087,17 +2172,55 @@ private fun RecommendApkBox(
             }
 
     Column(modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
-        // 本机状态那一行 + 右侧的常驻「打开」：装着就能开。
-        // 这一行原来是一句 `Text`，加按钮后要并排，所以整行换成 `Row`（文本占满剩余宽度、按钮贴右）。
-        if (localLine != null) {
-            // 只写一句"本机现在是什么状态"。动作**不**在这里另起一个按钮：整块下载区只有一个
-            // 主按钮，它的文案随状态在「安装 / 更新到 X / 打开」之间切换（见下面的 `Button`）。
-            Text(
-                text = localLine,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-            )
+        // 版本横幅：左边一枚状态圆标（确实是最新才亮绿），中间两行（状态 / 最新版号 + 发布时间），
+        // 右边「检查更新」。它只回答"本机是不是最新"，不动下载——下载在下面两张通道卡上。
+        VersionBanner(
+            title = bannerTitle,
+            subtitle = bannerSubtitle,
+            ok = bannerOk,
+            checking = checking,
+            onCheck = checkLatestUpdate,
+        )
+
+        // 两张并排的通道卡：稳定版 / 开发版。点之前就看得到"还有没有别的通道"，
+        // 不用先点一颗「下载并安装」再猜里面藏着什么。版本列表摊开时收起，让位给列表。
+        if (picking == null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                // 稳定版：主路径。本机装着而且就是最新版时，这一格改说「打开」。
+                DownloadCard(
+                    modifier = Modifier.weight(1f),
+                    glyph = FlGlyphs.checkCircle,
+                    title = stringResource(Res.string.recommend_apk_channel_stable),
+                    note = stringResource(Res.string.recommend_apk_stable_note),
+                    buttonLabel = when {
+                        openInstead -> stringResource(Res.string.recommend_apk_open)
+                        upToDate == false -> stringResource(Res.string.recommend_apk_update_to, latestTag.orEmpty())
+                        else -> stringResource(Res.string.recommend_apk_download_stable)
+                    },
+                    enabled = !busy,
+                    onClick = {
+                        val pkg = localInstalled?.packageName
+                        if (openInstead && pkg != null) {
+                            if (!platform.launchApp(pkg)) platform.showMessage(openFailedLabel)
+                        } else {
+                            quickDownload(ApkChannel.STABLE)
+                        }
+                    },
+                )
+                // 开发版：整仓只有预发布时也能从这里直接拿到最新那一版。
+                DownloadCard(
+                    modifier = Modifier.weight(1f),
+                    glyph = FlGlyphs.wrench,
+                    title = stringResource(Res.string.recommend_apk_channel_dev),
+                    note = stringResource(Res.string.recommend_apk_dev_note),
+                    buttonLabel = stringResource(Res.string.recommend_apk_download_dev),
+                    enabled = !busy,
+                    onClick = { quickDownload(ApkChannel.DEVELOPMENT) },
+                )
+            }
         }
 
         // 版本：上面两格（稳定版 / 开发版）切通道，下面列这一格的版本。进页面就查一次（见 `start` 与
@@ -2146,11 +2269,9 @@ private fun RecommendApkBox(
             )
         }
 
-        // 「本机架构」单独一行：它是"这些包里哪个能装"的上下文，不是某一条资产的属性，
-        // 所以位置固定在版本列表下面、按钮上面——换版本 / 换选中项 / 换状态都不会让它跳位。
-        // 认不出（桌面 / 网页取不到 abi）就不画这一行；已经选中了某条资产时后面拼一句"将下载 X 包"，
-        // 那和下面那句 `recommend_apk_for_abi` 说的是两件事：这里配的是"本机 + 选中"，那里只说选中。
-        if (deviceAbi != null) {
+        // 「本机架构」只在版本列表摊开时画：它是"这些包里哪个能装"的上下文，
+        // 收起状态下页面上没有包可选，这一行就只是噪音。
+        if (picking != null && deviceAbi != null) {
             val selectedAbi = apk.foundAbi
             val deviceLine = if (selectedAbi.isBlank()) {
                 stringResource(Res.string.recommend_apk_device_abi, deviceAbi)
@@ -2215,52 +2336,30 @@ private fun RecommendApkBox(
             }
         }
 
-        Button(
-            // 一个按钮、三种动作，按状态自动切换（页面上不再有第二个"打开"按钮）：
-            //   已装且就是最新版 → 打开；版本列表摊开 → 装选中的那一版；其余 → 直接下最新稳定版。
-            onClick = {
-                val pkg = localInstalled?.packageName
-                when {
-                    openInstead && pkg != null -> {
-                        if (!platform.launchApp(pkg)) platform.showMessage(openFailedLabel)
-                    }
-                    apk.flow is ApkFlow.VersionPick -> confirm()
-                    else -> quickDownload()
-                }
-            },
-            enabled = !busy,
-            modifier = Modifier.padding(top = 8.dp),
-        ) {
-            Icon(
-                imageVector = if (openInstead) Icons.Default.OpenInNew else Icons.Default.Download,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = when (flow) {
-                    is ApkFlow.Looking -> lookingLabel
-                    // 命中缓存（[ApkSlot.cachedPath] 非空）时这一份包已经在磁盘上了：按钮别再说"下载"。
-                    is ApkFlow.VersionPick -> if (apk.cachedPath != null) cachedLabel else confirmLabel
-                    // 本机装着、而且查到了更新的正式版：按钮直接说「更新到 X」。这一页最常见的一步
-                    // 就是"把它换成新版本"，让按钮说出目标版本比"下载并安装"更好懂。
-                    else -> {
-                        val outdated = localInstalled?.versionName?.let { mine ->
-                            latestTag?.takeIf { newerThan(it, mine) == true }
-                        }
-                        when {
-                            outdated != null -> stringResource(Res.string.recommend_apk_update_to, outdated)
-                            openInstead -> stringResource(Res.string.recommend_apk_open)
-                            else -> downloadLabel
-                        }
-                    }
-                },
-                modifier = Modifier.padding(start = 8.dp),
-            )
+        // 版本列表摊开时的那一颗按钮：装的是列表里选中的那一版 / 那一条包。
+        // （通道卡在 picking 时收起，所以这里不会和它们打架。）
+        if (picking != null) {
+            Button(
+                onClick = { confirm() },
+                enabled = !busy,
+                modifier = Modifier.padding(top = 10.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = if (apk.cachedPath != null) cachedLabel else confirmLabel,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
         }
 
         // 「历史版本」：想挑旧版 / 换架构的人才点它。主路径（[quickDownload]）不经过这里，小白
-        // 不点它，页面上就只有"下载 → 进度 → 打开"。
-        if (apk.flow !is ApkFlow.VersionPick) {
+        // 不点它，页面上就只有"两张卡 → 进度 → 打开"。摊开之后同一位置换成「收起版本列表」：
+        // 两张通道卡此刻是收起的，没有这一句就没有回头的路。
+        if (picking == null) {
             TextButton(
                 onClick = start,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
@@ -2268,6 +2367,19 @@ private fun RecommendApkBox(
             ) {
                 Text(
                     text = stringResource(Res.string.recommend_apk_versions_history),
+                    fontSize = 12.sp,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            TextButton(
+                onClick = { if (!busy) apk.flow = ApkFlow.Idle },
+                enabled = !busy,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                modifier = Modifier.padding(top = 2.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.recommend_apk_versions_collapse),
                     fontSize = 12.sp,
                     color = scheme.onSurfaceVariant,
                 )
@@ -2336,6 +2448,154 @@ private fun RecommendApkBox(
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
+        }
+    }
+}
+
+/**
+ * 版本横幅：一枚状态圆标 + 两行字 + 一颗「检查更新」。
+ *
+ * 为什么单独成一块：它只回答"本机是不是最新"，动作只有一个"再查一次"；下载/安装属于下面两张
+ * 通道卡。把"查状态"和"下东西"分开，是应用商店详情页最核心的一条排版规则。
+ *
+ * [ok] 为 true 时圆标是绿的、勾也亮；其余情况保持中性灰——"没查过"不该长得像"已是最新"。
+ */
+@Composable
+private fun VersionBanner(
+    title: String,
+    subtitle: String,
+    ok: Boolean,
+    checking: Boolean,
+    onCheck: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val okColor = successColor()
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = scheme.surfaceContainerLow,
+        shadowElevation = 1.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(if (ok) okColor.copy(alpha = 0.14f) else scheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                FlGlyphIcon(
+                    glyph = if (ok) FlGlyphs.checkCircle else FlGlyphs.info,
+                    size = 18.dp,
+                    tint = if (ok) okColor else scheme.onSurfaceVariant,
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        fontSize = 11.sp,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 1.dp),
+                    )
+                }
+            }
+            TextButton(onClick = onCheck, enabled = !checking) {
+                Text(
+                    text = if (checking) {
+                        stringResource(Res.string.rd_loading_short)
+                    } else {
+                        stringResource(Res.string.about_check_update)
+                    },
+                    fontSize = 12.sp,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 一张通道下载卡：图标 + 名称 + 一句说明 + 一颗整宽的下载按钮。
+ *
+ * 两张并排（稳定版 / 开发版）而不是一颗「下载并安装」：点之前就看得到"还有没有别的通道"，
+ * "选哪一条"是这一块唯一要回答的问题。版本身份（哪个版本、哪条包）在下方摊开时再说。
+ */
+@Composable
+private fun DownloadCard(
+    modifier: Modifier,
+    glyph: FlGlyph,
+    title: String,
+    note: String,
+    buttonLabel: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = scheme.surfaceContainerLow,
+        shadowElevation = 1.dp,
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FlGlyphIcon(glyph = glyph, size = 18.dp, tint = scheme.primary)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+            Text(
+                text = note,
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                color = scheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                // 两张卡高度对齐：说明只占一行时也留出两行的位置，按钮不会被顶得高低不齐。
+                modifier = Modifier
+                    .padding(top = 3.dp)
+                    .heightIn(min = 26.dp),
+            )
+            Button(
+                onClick = onClick,
+                enabled = enabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = buttonLabel,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -3070,15 +3330,6 @@ private fun newerThan(latestTag: String, localVersion: String): Boolean? {
     }
     return false
 }
-
-/**
- * 版本列表里"最新正式版"的 tag；一个正式版都没有时取最新那一版的 tag；空表是 null。
- *
- * 「本机是不是最新」拿它当基准（见 [RecommendApkBox] 里 `localLine` 的三态）：页面进来时那次
- * `githubApk` 只在本机装着时才有，查过列表之后用这一份更准。
- */
-private fun latestStableTagOf(releases: List<GithubRelease>): String? =
-    releases.firstOrNull { !isDevRelease(it) }?.tag ?: releases.firstOrNull()?.tag
 
 /**
  * 一条 release 是多久以前发的：`刚刚` / `12 分钟前` / `3 小时前` / `2 天前` / `3 个月前` / `2 年前`。
