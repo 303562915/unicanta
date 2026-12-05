@@ -49,6 +49,13 @@
     <string name="frozen_pool_tags">Tags</string>
     <string name="frozen_pool_all">All</string>
     <string name="tab_home">Home</string>
+    <string name="other_frozen_title">Other frozen</string>
+    <string name="other_frozen_desc">Frozen apps that aren\'t on Home yet. Thaw them, or add them to Home to manage there.</string>
+    <string name="other_frozen_empty">No other frozen apps</string>
+    <string name="other_frozen_thaw">Thaw</string>
+    <string name="other_frozen_thaw_all">Thaw all</string>
+    <string name="other_frozen_add_home">Add to Home</string>
+    <string name="mine_other_frozen">Other frozen</string>
     <string name="frozen_pool_tags_title">Pick tags</string>
     <string name="frozen_pool_tags_empty">No tags yet — create one below.</string>
     <string name="frozen_pool_new_tag">New tag</string>

@@ -164,6 +164,7 @@ import io.github.samolego.canta.ui.screen.InteractionsScreen
 import io.github.samolego.canta.ui.screen.MessagesScreen
 import io.github.samolego.canta.ui.screen.FavoritesScreen
 import io.github.samolego.canta.ui.screen.FrozenPoolScreen
+import io.github.samolego.canta.ui.screen.OtherFrozenScreen
 import io.github.samolego.canta.ui.screen.MyPlansScreen
 import io.github.samolego.canta.ui.screen.UserProfileScreen
 import io.github.samolego.canta.ui.screen.OnboardingScreen
@@ -1927,6 +1928,17 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = null,
                 )
             }
+            composable(route = Screen.OtherFrozen.route) {
+                // 「我的 → 其他冻结」：冻着但不在首页池子里的包，加上 Google 服务组。
+                OtherFrozenScreen(
+                    handler = handler,
+                    platform = platform,
+                    appListViewModel = appListViewModel,
+                    settingsViewModel = settingsViewModel,
+                    onNavigateBack = { navController.navigateUp() },
+                    onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
+                )
+            }
             composable(route = Screen.Theme.route) {
                 ThemeScreen(
                     settingsViewModel = settingsViewModel,
@@ -2024,6 +2036,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     owner = mineIdentity.owner.ifEmpty { mineIdentity.token },
                     // 收藏页：方案与帖子两栏，都只在本机（见 PlanSavedStore / PostReadStore）。
                     onOpenFavorites = { navController.navigate(Screen.Favorites.route) },
+                    // 其他冻结：冻着但不在首页池子里的包，外加 Google 服务组。原来菜单里的
+                    // 「冻结池」「Google 服务」两个入口收到这里。
+                    onOpenOtherFrozen = { navController.navigate(Screen.OtherFrozen.route) },
                     // 称号页：所有称号与条件；带自己的身份号进，页面直接画自己的进度。
                     onOpenTitles = {
                         navController.navigate(Screen.Titles.routeFor(mineIdentity.owner)) {

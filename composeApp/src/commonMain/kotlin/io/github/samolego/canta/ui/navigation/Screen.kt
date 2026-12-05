@@ -22,6 +22,13 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     data object FrozenPool : Screen("frozen-pool")
 
     /**
+     * 「其他冻结」子页：设备上冻着、但不在首页池子里的包，加上 Google 服务组。
+     *
+     * 入口在 [Mine]，不占底栏。从菜单里撤掉了「冻结池」「Google 服务」两个入口，统一收到这里。
+     */
+    data object OtherFrozen : Screen("other-frozen")
+
+    /**
      * 新设置页：外观、通用开关、权限、底栏槽位、启动密码与高级项，布局照关于页的卡片流。
      *
      * 从 [Mine] 进；底栏不再直接进这里。

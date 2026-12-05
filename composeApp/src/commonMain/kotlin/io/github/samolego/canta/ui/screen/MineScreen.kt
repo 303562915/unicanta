@@ -142,6 +142,9 @@ fun MineScreen(
     avatarUrl: String = "",
     /** 打开收藏页：方案与帖子两栏，都只在本机（见 `FavoritesScreen`）。 */
     onOpenFavorites: () -> Unit = {},
+
+    /** 其他冻结：设备上冻着但不在首页池子里的包（含 Google 服务组）。 */
+    onOpenOtherFrozen: () -> Unit = {},
     /** 打开称号页：全部称号、获得条件，以及自己的进度（见 `TitlesScreen`）。 */
     onOpenTitles: () -> Unit = {},
     /** 还没打开过的回复数；大于 0 时「我的方案」那行点一个红点，提醒去消息页看。 */
@@ -233,6 +236,11 @@ fun MineScreen(
 
             // 上半截：我的方案、收藏、商城 —— 都是"我有什么"这类内容入口，并进一张卡、用发丝线隔开。
             AppLinkGroup {
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.appsList,
+                    title = stringResource(Res.string.mine_other_frozen),
+                    onClick = onOpenOtherFrozen,
+                )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.requests,
                     title = stringResource(Res.string.mine_plans),

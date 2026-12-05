@@ -45,6 +45,13 @@
     <string name="frozen_pool_tags">标签</string>
     <string name="frozen_pool_all">全部</string>
     <string name="tab_home">首页</string>
+    <string name="other_frozen_title">其他冻结</string>
+    <string name="other_frozen_desc">这里是被冻着、但还没收进首页的应用。可以解冻，或者加进首页统一管。</string>
+    <string name="other_frozen_empty">没有其他冻结的应用</string>
+    <string name="other_frozen_thaw">解冻</string>
+    <string name="other_frozen_thaw_all">全部解冻</string>
+    <string name="other_frozen_add_home">加入首页</string>
+    <string name="mine_other_frozen">其他冻结</string>
     <string name="frozen_pool_tags_title">选择标签</string>
     <string name="frozen_pool_tags_empty">还没有标签，下面可以新建一个。</string>
     <string name="frozen_pool_new_tag">新标签</string>
