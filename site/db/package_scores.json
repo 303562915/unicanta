@@ -482,8 +482,8 @@
    {
     "pkg": "com.android.providers.userdictionary",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-05T18:19:25.209017+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-05T18:58:44.663703+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1329,9 +1329,9 @@
    {
     "pkg": "com.google.android.projection.gearhead",
     "small_batch": true,
-    "uninstalls": 25,
-    "updated_at": "2026-12-05T18:53:36.803979+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 28,
+    "updated_at": "2026-12-05T18:58:44.663703+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.google.android.videos",
@@ -6943,9 +6943,9 @@
    {
     "pkg": "com.android.providers.userdictionary",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-05T18:19:25.209017+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 7,
+    "updated_at": "2026-12-05T18:58:44.663703+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.proxyhandler",
@@ -7461,8 +7461,8 @@
    {
     "pkg": "com.google.android.projection.gearhead",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-05T18:53:36.803979+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-05T18:58:44.663703+00:00",
     "verdict": "BREAKS"
    },
    {
