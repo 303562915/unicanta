@@ -1005,7 +1005,9 @@ private fun DockContents(
         }
         // 图标与文字。抬起时拆成两份画，和 FlClash 的 `_LensContent` 一样：镜头外那份原尺寸，
         // 镜头里那份放大 `_lensMagnify`——内容本来就在同一行上，按镜头轮廓裁一刀就分开了。
-        val entries: @Composable (Float) -> Unit = { boost ->
+        // [inLens] 是 FlClash `_RenderLensTint` 的 `inside` 副本：放大与染色都属于"落在镜头里的
+        // 内容"，不是"按住的那一格"——镜头边压到的邻格同样放大、同样染成主题色，边缘才会鼓起来。
+        val entries: @Composable (Float, Boolean) -> Unit = { boost, inLens ->
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = horizontalInset),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1014,7 +1016,7 @@ private fun DockContents(
                     BarEntry(
                         item = item,
                         selected = index == selectedIndex,
-                        tinted = index == tintedIndex,
+                        tinted = inLens || index == tintedIndex,
                         liftValue = boost,
                         textStyle = textStyle,
                         onClick = { onSelect(index) },
@@ -1033,7 +1035,7 @@ private fun DockContents(
                     clipPath(lensPath, ClipOp.Difference) { lensDraw() }
                 },
             ) {
-                entries(0f)
+                entries(0f, false)
             }
             Box(
                 modifier = Modifier
@@ -1047,10 +1049,10 @@ private fun DockContents(
                         clipPath(lensPath) { lensDraw() }
                     },
             ) {
-                entries(liftValue)
+                entries(liftValue, true)
             }
         } else {
-            entries(0f)
+            entries(0f, false)
         }
 
         // 手指出那一圈柔光：压在内容之上，但峰值只有 0.06，不挡字。
@@ -1080,22 +1082,23 @@ private fun BarEntry(
     item: BottomBarItem,
     selected: Boolean,
     tinted: Boolean,
-    /** 抬起值：FlClash 的 `_motion(1 + _lensMagnify * lift)` 就是拿它放大这一格的内容。 */
+    /** 抬起值：FlClash 的 `_motion(1 + _lensMagnify * lift)` 就是拿它放大镜头里每一格的内容。 */
     liftValue: Float,
     textStyle: TextStyle,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Only the destination under the lens is tinted; the rest stay muted, as
-    // FlClash paints them.
+    // 镜头里那一份整片都染主题色（FlClash 在 `_paintTinted` 里用 `srcIn` 把整格内容染成
+    // `colorScheme.primary`）；镜头外仍是淡色，只有当前这一格亮着。
     val color = if (tinted) {
         MaterialTheme.colorScheme.primary
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    // 照 `_lensMagnify = 0.16`：长按时这一格的图标+文字整体放大 16%，松手回到原尺寸。
-    // 放大的是整格内容而不是只放图标，和 FlClash 的 `_LensTint` 一致。
-    val contentScale = if (tinted) 1f + LensMagnify * liftValue.coerceIn(0f, 1f) else 1f
+    // 照 `_lensMagnify = 0.16`：落在镜头里的每一格都按 `1 + 0.16 * lift` 放大，松手回到原尺寸。
+    // FlClash 的 `_RenderLensTint` 对每个 destination 都挂这层变换，所以镜头边缘压到的邻格
+    // 也是放大的；只放大按住那一格的话，镜头边上是原尺寸的灰字，看着就像"图标自己被放大"。
+    val contentScale = 1f + LensMagnify * liftValue.coerceIn(0f, 1f)
     Column(
         modifier = modifier
             .graphicsLayer {
