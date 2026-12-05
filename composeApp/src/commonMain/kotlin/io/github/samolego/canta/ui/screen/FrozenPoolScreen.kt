@@ -29,6 +29,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -81,6 +82,8 @@ import io.github.samolego.canta.generated.resources.frozen_pool_thaw_all
 import io.github.samolego.canta.generated.resources.frozen_pool_thawed
 import io.github.samolego.canta.generated.resources.frozen_pool_whitelist_add
 import io.github.samolego.canta.generated.resources.frozen_pool_whitelist_remove
+import io.github.samolego.canta.generated.resources.more_options
+import io.github.samolego.canta.generated.resources.search
 import io.github.samolego.canta.generated.resources.tab_apps
 import io.github.samolego.canta.generated.resources.tab_frozen
 import io.github.samolego.canta.generated.resources.tab_home
@@ -88,6 +91,7 @@ import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.FloatingPillBar
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.dialog.TagPickerDialog
+import io.github.samolego.canta.ui.fl.FlBarButton
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
@@ -123,6 +127,8 @@ fun FrozenPoolScreen(
     var tab by remember { mutableStateOf(0) }
     var menu by remember { mutableStateOf(false) }
     var multiSelect by remember { mutableStateOf(false) }
+    var searchActive by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     var menuFor by remember { mutableStateOf<String?>(null) }
     val selected = remember { mutableStateListOf<String>() }
 
@@ -140,10 +146,15 @@ fun FrozenPoolScreen(
     val googlePackages = remember { googleServiceApps.mapTo(HashSet()) { it.packageName } }
     var tagTarget by remember { mutableStateOf<String?>(null) }
 
-    val shown by remember(pool) {
+    val shown by remember(pool, searchQuery) {
         derivedStateOf {
+            val q = searchQuery.trim()
             appListViewModel.apps
                 .filter { !it.isUninstalled && (it.packageName in pool || it.isSuspended) }
+                .filter {
+                    q.isEmpty() || it.name.contains(q, ignoreCase = true) ||
+                        it.packageName.contains(q, ignoreCase = true)
+                }
                 .sortedBy { it.name.lowercase() }
         }
     }
@@ -184,22 +195,36 @@ fun FrozenPoolScreen(
             onNavigateBack = onNavigateBack,
             title = stringResource(Res.string.tab_frozen),
             actions = {
+                // 搜索：点图标展开/收起搜索框。
+                FlBarButton(
+                    glyph = if (searchActive) FlGlyphs.close else FlGlyphs.search,
+                    contentDescription = stringResource(Res.string.search),
+                    selected = searchActive,
+                    onClick = {
+                        searchActive = !searchActive
+                        if (!searchActive) searchQuery = ""
+                    },
+                )
                 if (tab == 0) {
-                    TextButton(
+                    FlBarButton(
+                        glyph = FlGlyphs.check,
+                        contentDescription = stringResource(
+                            if (multiSelect) Res.string.frozen_pool_select_done else Res.string.frozen_pool_select
+                        ),
+                        selected = multiSelect,
                         onClick = {
                             multiSelect = !multiSelect
                             if (!multiSelect) selected.clear()
                         },
-                    ) {
-                        Text(
-                            stringResource(
-                                if (multiSelect) Res.string.frozen_pool_select_done else Res.string.frozen_pool_select
-                            )
-                        )
-                    }
+                    )
                 }
                 Box {
-                    TextButton(onClick = { menu = true }) { Text("⋮") }
+                    FlBarButton(
+                        glyph = FlGlyphs.more,
+                        contentDescription = stringResource(Res.string.more_options),
+                        selected = menu,
+                        onClick = { menu = !menu },
+                    )
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(Res.string.frozen_pool_freeze_all)) },
@@ -223,6 +248,16 @@ fun FrozenPoolScreen(
                 }
             },
         )
+
+        if (searchActive) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text(stringResource(Res.string.search)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
 
         // 「首页 / 应用」两页由底部底栏切换（见下面的 FloatingPillBar）。
         if (tab == 0) {
