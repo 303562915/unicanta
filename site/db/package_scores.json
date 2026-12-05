@@ -524,9 +524,9 @@
    {
     "pkg": "com.android.sharedstoragebackup",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-05T08:06:50.899736+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-05T17:33:04.217164+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.android.simappdialog",
@@ -559,8 +559,8 @@
    {
     "pkg": "com.android.systemui.overlay.common",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-05T08:06:50.899736+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-05T17:33:04.217164+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -1420,8 +1420,8 @@
    {
     "pkg": "com.heytap.market",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-03T13:47:04.426195+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-05T17:34:21.098107+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2238,9 +2238,9 @@
    },
    {
     "pkg": "com.oplus.onetrace",
-    "small_batch": false,
-    "uninstalls": 85,
-    "updated_at": "2026-12-05T15:06:15.610048+00:00",
+    "small_batch": true,
+    "uninstalls": 86,
+    "updated_at": "2026-12-05T17:32:29.802312+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2330,8 +2330,8 @@
    {
     "pkg": "com.oplus.qualityprotect",
     "small_batch": false,
-    "uninstalls": 78,
-    "updated_at": "2026-12-05T15:06:15.610048+00:00",
+    "uninstalls": 79,
+    "updated_at": "2026-12-05T17:33:27.984634+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6978,8 +6978,8 @@
    {
     "pkg": "com.android.sharedstoragebackup",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-03T13:45:31.884333+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-05T17:33:04.217164+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7006,9 +7006,9 @@
    {
     "pkg": "com.android.systemui.overlay.common",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-02T12:24:43.739558+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-05T17:33:04.217164+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.systemui.overlay.fingerprint.anim.ccyh",
@@ -9595,8 +9595,8 @@
    {
     "pkg": "com.heytap.market",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-03T03:31:30.015089+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-05T17:34:21.098107+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -10232,8 +10232,8 @@
    {
     "pkg": "com.oplus.onetrace",
     "small_batch": false,
-    "uninstalls": 51,
-    "updated_at": "2026-12-05T15:06:15.610048+00:00",
+    "uninstalls": 52,
+    "updated_at": "2026-12-05T17:32:29.802312+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10316,8 +10316,8 @@
    {
     "pkg": "com.oplus.qualityprotect",
     "small_batch": false,
-    "uninstalls": 48,
-    "updated_at": "2026-12-05T15:06:15.610048+00:00",
+    "uninstalls": 49,
+    "updated_at": "2026-12-05T17:33:27.984634+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30443,7 +30443,7 @@
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
     "uninstalls": 618,
-    "updated_at": "2026-12-05T17:19:55.281949+00:00",
+    "updated_at": "2026-12-05T17:32:54.256537+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38783,7 +38783,7 @@
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
     "uninstalls": 475,
-    "updated_at": "2026-12-05T17:19:55.281949+00:00",
+    "updated_at": "2026-12-05T17:32:54.256537+00:00",
     "verdict": "BREAKS"
    },
    {
