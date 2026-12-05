@@ -95,7 +95,6 @@ import io.github.samolego.canta.generated.resources.privilege_root_opened
 import io.github.samolego.canta.generated.resources.about_auto_install_paused
 import io.github.samolego.canta.generated.resources.settings
 import io.github.samolego.canta.generated.resources.tab_airport
-import io.github.samolego.canta.generated.resources.tab_apps
 import io.github.samolego.canta.generated.resources.tab_home
 import io.github.samolego.canta.generated.resources.tab_messages
 import io.github.samolego.canta.generated.resources.tab_mine
@@ -1917,15 +1916,15 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 TelemetryGuideScreen(onNavigateBack = { navController.navigateUp() })
             }
             composable(route = Screen.FrozenPool.route) {
-                // 首页（冻结池）：网格 + 标签页，点一下启动、长按出菜单。它是底栏的第一格，
-                // 所以顶栏不画返回箭头；应用页右上角菜单也能进来，那一条走返回栈。
+                // 冻结池：网格 + 标签页，点一下启动、长按出菜单。它不占底栏，
+                // 从首页右上角菜单进，所以顶栏画返回箭头。
                 FrozenPoolScreen(
                     handler = handler,
                     platform = platform,
                     appListViewModel = appListViewModel,
                     settingsViewModel = settingsViewModel,
                     onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
-                    onNavigateBack = null,
+                    onNavigateBack = { navController.navigateUp() },
                 )
             }
             composable(route = Screen.OtherFrozen.route) {
@@ -3136,9 +3135,9 @@ private val DOCKED_BAR_HEIGHT = 62.dp
 /** Routes that show the floating bar. Onboarding deliberately has none. */
 // Every destination the bar itself leads to, so tapping an entry never lands on a page without it.
 private val BOTTOM_BAR_ROUTES = setOf(
-    // 首页（冻结池）：底栏第一格，和 Hail 的首页一个位置。
-    Screen.FrozenPool.route,
+    // 首页 = 应用列表，是底栏第一格。
     Screen.Main.route,
+    // 「方案」（推荐方案 / 卸载排行）是底栏第二格。
     Screen.Rules.route,
     Screen.Tweaks.route,
     Screen.Recommendations.route,
@@ -3156,8 +3155,7 @@ private val BOTTOM_BAR_ROUTES = setOf(
 /** Stable keys of the bar entries. */
 private object BarKey {
     const val HOME = "home"
-    const val APPS = "apps"
-    const val RULES = "rules"
+    const val PLANS = "plans"
     const val POSTS = "posts"
     const val TWEAKS = "tweaks"
     const val RECOMMEND = "recommend"
@@ -3191,10 +3189,10 @@ private fun bottomBarItems(
 ): List<BottomBarItem> = buildList {
     // The same glyphs FlClash's own bar leads with — the grid of apps, the rules list,
     // the toolbox, the gear — plus one for the recommendations page.
-    // 首页第一格（Hail 的首页位置）：冻结池那页网格。第二格才是应用列表（现在叫「方案」）。
-    add(BottomBarItem(BarKey.HOME, FlGlyphs.dashboard, stringResource(Res.string.tab_home), route == Screen.FrozenPool.route))
-    add(BottomBarItem(BarKey.APPS, FlGlyphs.appsList, stringResource(Res.string.tab_apps), route == Screen.Main.route))
-    add(BottomBarItem(BarKey.RULES, FlGlyphs.rules, stringResource(Res.string.tab_rules), route == Screen.Rules.route))
+    // 第一格「首页」= 应用列表（就是打开 App 的第一屏）；第二格「方案」= 推荐方案 / 卸载排行那一页；
+    // 推荐那一格叫「应用」。冻结池不占底栏，它从首页右上角菜单进（见 [Screen.FrozenPool]）。
+    add(BottomBarItem(BarKey.HOME, FlGlyphs.dashboard, stringResource(Res.string.tab_home), route == Screen.Main.route))
+    add(BottomBarItem(BarKey.PLANS, FlGlyphs.rules, stringResource(Res.string.tab_rules), route == Screen.Rules.route))
     if (showRecommend) {
         // 标记只代表「有东西进精选了」，不是「有票在动」：别人给一条没上榜的东西投票，和这一页
         // 的读者没有关系。看过投票那一格后点就熄灭；数字是新增上榜的条数，只在离开这一页时画。
@@ -3267,9 +3265,8 @@ private fun onBottomBarSelect(
     navController: NavHostController,
 ) {
     when (key) {
-        BarKey.HOME -> navController.navigateSingleTop(Screen.FrozenPool.route)
-        BarKey.APPS -> navController.navigateSingleTop(Screen.Main.route)
-        BarKey.RULES -> navController.navigateSingleTop(Screen.Rules.route)
+        BarKey.HOME -> navController.navigateSingleTop(Screen.Main.route)
+        BarKey.PLANS -> navController.navigateSingleTop(Screen.Rules.route)
         BarKey.TWEAKS -> navController.navigateSingleTop(Screen.Tweaks.route)
         BarKey.RECOMMEND -> navController.navigateSingleTop(Screen.Recommendations.route)
         BarKey.AIRPORT -> navController.navigateSingleTop(Screen.Airports.route)
