@@ -31592,9 +31592,11 @@
    "com.oplus.cosa",
    "com.oplus.statistics.rom",
    "com.opos.ads",
-   "com.oplus.beaconlink"
+   "com.oplus.beaconlink",
+   "com.coloros.smartsidebar",
+   "com.heytap.speechassist"
   ],
-  "rebooted_at": "2026-12-05T15:40:19.708185+00:00",
+  "rebooted_at": "2026-12-05T15:43:07.725145+00:00",
   "rom": "coloros",
   "rom_build": "V17.0.0",
   "rom_version": 17,

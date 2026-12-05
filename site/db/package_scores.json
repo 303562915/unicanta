@@ -27978,8 +27978,8 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": false,
-    "uninstalls": 318,
-    "updated_at": "2026-12-05T14:11:57.141038+00:00",
+    "uninstalls": 319,
+    "updated_at": "2026-12-05T15:42:43.964189+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36976,8 +36976,8 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": false,
-    "uninstalls": 239,
-    "updated_at": "2026-12-05T13:45:14.078729+00:00",
+    "uninstalls": 240,
+    "updated_at": "2026-12-05T15:42:43.964189+00:00",
     "verdict": "BREAKS"
    },
    {
