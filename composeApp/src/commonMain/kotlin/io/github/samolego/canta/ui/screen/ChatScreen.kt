@@ -353,8 +353,10 @@ private val ChatHeaderDividerThickness = 0.5.dp
  * 「快捷表情直接发出去」那一条在本机的类型。
  *
  * 后端只存 `body`，`kind` 一律是 `text`（`message_send` 甚至不写这一列），所以这个标记**只活在
- * 本机**：发送时打上、写进消息缓存，刷新合并时保住。它的意义只有一个——决定这条消息画成
- * 大贴纸还是普通气泡；从表情面板选进草稿再发的，仍旧是后者。
+ * 本机**：发送时打上、写进消息缓存，刷新合并时保住。画成大贴纸不靠它——那一条由**正文**决定
+ * （恰好一颗表情、又没有引用，见 [ChatBubble] 里的 `soloSticker`），所以面板点进草稿再发的
+ * 也一样是裸图。它现在的用处是让「这一条不是普通文字」那几条判断（复制、收藏）认得出快捷发的
+ * 表情：后端回来时 kind 是 `text`，不补上就会把它们当成一句话。
  */
 private const val StickerKind = "sticker"
 
@@ -1883,7 +1885,13 @@ fun ChatScreen(
      * 复制过去也没法用，所以给空串。
      */
     val copyMessage: (ChatMessage) -> Unit = { message ->
-        clipboard.setText(AnnotatedString(if (message.kind == "text") message.body else ""))
+        // 贴纸那条的正文是一颗表情的 token（"[偷笑]"），复制出来贴回输入框仍旧画成表情，照抄；
+        // 图片/名片/分享那几种的正文是地址或 JSON，复制过去没法用，所以给空串。
+        clipboard.setText(
+            AnnotatedString(
+                if (message.kind == "text" || message.kind == StickerKind) message.body else "",
+            ),
+        )
         copiedId = message.id
     }
 
@@ -2537,7 +2545,11 @@ fun ChatScreen(
                                         pinned = pinnedMessages.any { it.id == message.id },
                                         // 收藏：只在本机，只给文字消息（图片和卡片收进列表里也没法看，
                                         // 真正要留的是那句话）。已经在收藏里就说「取消收藏」。
-                                        onSave = if (message.kind == "text" && onToggleSaved != null) {
+                                        // 纯表情那条的正文是 token，收进列表里还能画成表情，所以也算。
+                                        onSave = if (
+                                            (message.kind == "text" || message.kind == StickerKind) &&
+                                            onToggleSaved != null
+                                        ) {
                                             {
                                                 val keep = savedMessages.none { it.id == message.id }
                                                 // 用 `?.` 而不是靠智能转换：这个回调是外面递进来的可空参数，
@@ -2567,7 +2579,10 @@ fun ChatScreen(
                                         onOpenShare = onOpenShare,
                                         onOpenCard = onOpenCard,
                                         // 翻译只给文字消息：图片和卡片的 body 不是给人读的句子。
-                                        onTranslate = if (message.kind == "text") {
+                                        // 单发一颗表情的那条也不算——它画的是一张图，翻出来只会是一行 token。
+                                        onTranslate = if (
+                                            message.kind == "text" && chatStickerCount(message.body) == 0
+                                        ) {
                                             { scope.launch { translateMessage(message) } }
                                         } else {
                                             null
@@ -3896,11 +3911,15 @@ private fun ChatBubble(
     // 解析失败也按卡片画一句"打不开"，别把 body 里那段 JSON 当聊天内容摆出来。
     val isCard = shareCard != null || personCard != null ||
         message.kind == "share" || message.kind == "card"
-    // 只有「点输入框上面那排快捷表情直接发出去」的那一条才算贴纸（本地 kind 标记，后端不认也不校验）。
-    // 从表情面板选进草稿再发的，仍旧是普通消息：一颗表情老老实实待在气泡里，和以前一样。
-    val soloSticker = if (message.kind == StickerKind && message.replyTo == null) {
+    // 单发一颗表情的那一条画成大贴纸：没有气泡底色、没有内边距。判据是**正文**——解析出来
+    // 恰好只有一颗表情、又没有引用时，不管是从表情面板点进草稿发的，还是从快捷条直接发的，
+    // 都走这条路（和微信/抖音一致：纯表情消息就是一张大图）。
+    // 后端只存正文，所以这里不看 kind；[StickerKind] 留在消息上另有用处（挡住翻译那几条
+    // 「把它当文字」的判断），不参与画法。
+    val soloSticker = if (message.replyTo == null) {
         remember(message.body) {
-            parseEmotionBody(message.body).singleOrNull() as? EmotionSpan.Sticker
+            // 两头的空白不算内容：点完表情再敲一个空格就走了普通气泡，那不是谁想要的。
+            parseEmotionBody(message.body.trim()).singleOrNull() as? EmotionSpan.Sticker
         }
     } else {
         null
@@ -4120,14 +4139,42 @@ private fun ChatBubble(
                     }
                 }
             } else if (soloSticker != null) {
-                // 贴纸那一路：没有底色、没有内边距，长按照样能撤回/复制/引用。
-                Image(
-                    painter = painterResource(soloSticker.emotion.resource),
-                    contentDescription = stringResource(soloSticker.emotion.displayRes),
-                    modifier = Modifier
-                        .size(ChatStickerSize)
-                        .then(holdModifier),
-                )
+                // 贴纸那一路：没有底色、没有内边距——单发一颗表情就是一张大图，不套气泡。
+                // 长按同样出菜单（复制 token / 撤回 / 引用 / 转发 / 置顶 / 收藏），和气泡那一路一致；
+                // 菜单锚在这张图上，位置和气泡右上角那套一样。
+                Box {
+                    Image(
+                        painter = painterResource(soloSticker.emotion.resource),
+                        contentDescription = stringResource(soloSticker.emotion.displayRes),
+                        modifier = Modifier
+                            .size(ChatStickerSize)
+                            .then(holdModifier),
+                    )
+                    if (menuable) {
+                        ChatBubbleMenu(
+                            modifier = Modifier.align(Alignment.TopEnd),
+                            open = menuOpen,
+                            // 正文就是那颗表情的 token：复制出去贴回输入框，仍旧画成同一颗表情。
+                            canCopy = true,
+                            canRetract = onDelete != null,
+                            canReply = onReply != null,
+                            canForward = onForward != null,
+                            canPin = onPin != null,
+                            canHide = onHide != null,
+                            onDismiss = { menuOpen = false },
+                            onCopy = { onLongPress?.invoke() },
+                            onDelete = onDelete,
+                            onReply = onReply,
+                            onForward = onForward,
+                            pinned = pinned,
+                            onPin = onPin,
+                            canSave = onSave != null,
+                            saved = saved,
+                            onSave = onSave,
+                            onHide = onHide,
+                        )
+                    }
+                }
             } else {
                 Box(
                     modifier = Modifier
