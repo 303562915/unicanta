@@ -57,10 +57,12 @@ import io.github.samolego.canta.generated.resources.mine_titles
 import io.github.samolego.canta.generated.resources.page_mine
 import io.github.samolego.canta.generated.resources.profile_default_name
 import io.github.samolego.canta.generated.resources.recommend_title
+import io.github.samolego.canta.ui.component.AppCardPair
 import io.github.samolego.canta.ui.component.AppCardRowGap
 import io.github.samolego.canta.ui.component.AppCardRowInset
 import io.github.samolego.canta.ui.component.AppLinkGroup
 import io.github.samolego.canta.ui.component.AppLinkGroupRow
+import io.github.samolego.canta.ui.component.AppLinkTile
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingsGroup
@@ -144,8 +146,8 @@ fun MineScreen(
     /**
      * 打开「应用推荐」整页（[RecommendationsScreen]）。
      *
-     * 这一页原来占底栏的一格，2026-12-06 从底栏撤掉；入口和商城同一类——**都在这一页**，
-     * 是"我要去哪儿逛"，不是设置项。点进去是二级页，顶栏带返回箭头。
+     * 这一页原来占底栏的一格，2026-12-06 从底栏撤掉；入口是**头像卡下面并排的两格**之一，
+     * 一眼看得见，不用在下面的列表里找。点进去是二级页，顶栏带返回箭头。
      */
     onOpenRecommendations: () -> Unit = {},
     /**
@@ -250,8 +252,23 @@ fun MineScreen(
                 )
             }
 
-            // 上半截：我的方案、收藏、商城、应用推荐、机场 —— 都是"我要去哪儿看"这类内容入口，
-            // 并进一张卡、用发丝线隔开。
+            // 身份卡下面并排两格：应用推荐、机场。两页原来各占底栏一格，2026-12-06 撤出底栏，
+            // 入口放在这里——都在头像卡与下面那张内容卡之间，一眼看得见，不用在列表里找。
+            // 两格都只写一行标题，正好一边一半。
+            AppCardPair {
+                AppLinkTile(
+                    glyph = FlGlyphs.appsList,
+                    title = stringResource(Res.string.recommend_title),
+                    onClick = onOpenRecommendations,
+                )
+                AppLinkTile(
+                    glyph = FlGlyphs.connections,
+                    title = stringResource(Res.string.ah_title),
+                    onClick = onOpenAirports,
+                )
+            }
+
+            // 上半截：我的方案、收藏、商城 —— 都是"我有什么"这类内容入口，并进一张卡、用发丝线隔开。
             AppLinkGroup {
                 AppLinkGroupRow(
                     glyph = FlGlyphs.appsList,
@@ -273,17 +290,6 @@ fun MineScreen(
                     glyph = FlGlyphs.profiles,
                     title = stringResource(Res.string.mine_store),
                     onClick = onOpenStore,
-                )
-                // 应用推荐与机场：两页都整页搬出底栏，入口在这一页（2026-12-06）。
-                AppLinkGroupRow(
-                    glyph = FlGlyphs.appsList,
-                    title = stringResource(Res.string.recommend_title),
-                    onClick = onOpenRecommendations,
-                )
-                AppLinkGroupRow(
-                    glyph = FlGlyphs.connections,
-                    title = stringResource(Res.string.ah_title),
-                    onClick = onOpenAirports,
                 )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.checkCircle,
