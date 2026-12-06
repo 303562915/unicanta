@@ -3240,6 +3240,18 @@
   "target": "com.qualcomm.qti.xrcb"
  },
  {
+  "author": "哈基米",
+  "author_id": "19845",
+  "body": "卸载小米AI服务这个组件会影响相册提取文字，已尝试过了",
+  "created_at": "2026-12-06T06:26:01.45848+00:00",
+  "device_model": "Xiaomi 14",
+  "id": 1368,
+  "kind": "app",
+  "parent_id": 103,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.aicr"
+ },
+ {
   "author": "L",
   "author_id": "11273",
   "body": "这个用了耗电会不会有所减缓啊[爱来了]",
