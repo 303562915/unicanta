@@ -30036,8 +30036,8 @@
    {
     "pkg": "com.miui.dmregservice",
     "small_batch": true,
-    "uninstalls": 314,
-    "updated_at": "2026-12-06T09:13:43.314292+00:00",
+    "uninstalls": 315,
+    "updated_at": "2026-12-06T10:25:09.861933+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38642,8 +38642,8 @@
    {
     "pkg": "com.miui.dmregservice",
     "small_batch": true,
-    "uninstalls": 198,
-    "updated_at": "2026-12-06T08:47:06.678741+00:00",
+    "uninstalls": 199,
+    "updated_at": "2026-12-06T10:25:09.861933+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41561,7 +41561,7 @@
     "pkg": "com.hihonor.systemserver",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-06T10:23:34.630827+00:00",
+    "updated_at": "2026-12-06T10:26:43.674599+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -46259,7 +46259,7 @@
     "pkg": "com.hihonor.systemserver",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-06T10:23:34.630827+00:00",
+    "updated_at": "2026-12-06T10:26:43.674599+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -57112,7 +57112,7 @@
     "pkg": "com.android.bips",
     "small_batch": true,
     "uninstalls": 10,
-    "updated_at": "2026-12-06T09:27:04.046892+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -57329,7 +57329,7 @@
     "pkg": "com.android.internal.systemui.navbar.threebutton",
     "small_batch": true,
     "uninstalls": 10,
-    "updated_at": "2026-12-06T09:27:04.046892+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -57840,7 +57840,7 @@
     "pkg": "com.google.android.healthconnect.controller",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-04T02:29:06.825327+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58218,7 +58218,7 @@
     "pkg": "com.samsung.android.activation",
     "small_batch": true,
     "uninstalls": 9,
-    "updated_at": "2026-12-06T09:27:04.046892+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -58302,7 +58302,7 @@
     "pkg": "com.samsung.android.app.moments",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-04T10:51:28.9552+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58365,7 +58365,7 @@
     "pkg": "com.samsung.android.app.soundpicker",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-06T09:28:15.040426+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58743,7 +58743,7 @@
     "pkg": "com.samsung.android.gimbaltrackingkit",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-04T02:29:06.825327+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59156,14 +59156,14 @@
     "pkg": "com.samsung.android.samsungpass",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-06T09:28:15.040426+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.samsungpassautofill",
     "small_batch": false,
     "uninstalls": 5,
-    "updated_at": "2026-12-06T09:28:15.040426+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "SAFE"
    },
    {
@@ -59268,7 +59268,7 @@
     "pkg": "com.samsung.android.setting.multisound",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-06T09:28:15.040426+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -59289,7 +59289,7 @@
     "pkg": "com.samsung.android.singletake.service",
     "small_batch": true,
     "uninstalls": 10,
-    "updated_at": "2026-12-06T09:27:04.046892+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -59352,7 +59352,7 @@
     "pkg": "com.samsung.android.smartprovider",
     "small_batch": false,
     "uninstalls": 6,
-    "updated_at": "2026-12-06T09:28:15.040426+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -59408,7 +59408,7 @@
     "pkg": "com.samsung.android.subtitles",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-04T11:43:02.460637+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -64456,7 +64456,7 @@
     "pkg": "com.android.bips",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-06T09:27:04.046892+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -64652,7 +64652,7 @@
     "pkg": "com.android.internal.systemui.navbar.threebutton",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-06T09:27:04.046892+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -65041,6 +65041,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.google.android.healthconnect.controller",
+    "small_batch": true,
+    "uninstalls": 0,
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.google.android.marvin.talkback",
     "small_batch": true,
     "uninstalls": 2,
@@ -65296,7 +65303,7 @@
     "pkg": "com.samsung.android.activation",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-06T09:27:04.046892+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -65359,7 +65366,7 @@
     "pkg": "com.samsung.android.app.moments",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-04T10:51:28.9552+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -65401,7 +65408,7 @@
     "pkg": "com.samsung.android.app.soundpicker",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-06T09:28:15.040426+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -65647,6 +65654,13 @@
     "small_batch": true,
     "uninstalls": 3,
     "updated_at": "2026-12-05T05:34:51.663102+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.samsung.android.gimbaltrackingkit",
+    "small_batch": true,
+    "uninstalls": 0,
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -65954,14 +65968,14 @@
     "pkg": "com.samsung.android.samsungpass",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-06T09:28:15.040426+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.samsung.android.samsungpassautofill",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-06T09:28:15.040426+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -66031,7 +66045,7 @@
     "pkg": "com.samsung.android.setting.multisound",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-06T09:28:15.040426+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -66052,7 +66066,7 @@
     "pkg": "com.samsung.android.singletake.service",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-06T09:27:04.046892+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -66094,7 +66108,7 @@
     "pkg": "com.samsung.android.smartprovider",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-06T09:28:15.040426+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -66136,7 +66150,7 @@
     "pkg": "com.samsung.android.subtitles",
     "small_batch": true,
     "uninstalls": 0,
-    "updated_at": "2026-12-04T10:51:28.9552+00:00",
+    "updated_at": "2026-12-06T10:26:17.433338+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
