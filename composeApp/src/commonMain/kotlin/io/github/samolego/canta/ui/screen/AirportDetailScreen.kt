@@ -111,6 +111,7 @@ import io.github.samolego.canta.generated.resources.ad_ratings
 import io.github.samolego.canta.generated.resources.ad_reading
 import io.github.samolego.canta.generated.resources.ad_send_failed
 import io.github.samolego.canta.generated.resources.ad_send_failed_hint
+import io.github.samolego.canta.generated.resources.ad_signup_entry
 import io.github.samolego.canta.generated.resources.ad_speed
 import io.github.samolego.canta.generated.resources.ad_tag_big
 import io.github.samolego.canta.generated.resources.ad_tag_cheap
@@ -751,6 +752,23 @@ fun AirportDetailScreen(
             stringResource(Res.string.ad_devices),
             pricedRow.devices.ifBlank { stringResource(Res.string.ad_unmarked) },
         )
+                                    if (pricedRow.signupUrl.isNotBlank()) {
+                                        // 运营方的注册入口：带推荐码的完整链接，点开就是注册页。
+                                        // 这一格不来自抓取（见 CatalogAirport.signupUrl），只在目录条目里写。
+                                        Text(
+                                            text = stringResource(Res.string.ad_signup_entry),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = scheme.primary,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(percent = 50))
+                                                .background(scheme.primary.copy(alpha = 0.10f))
+                                                .clickable(role = Role.Button) {
+                                                    platform.openUrl(pricedRow.signupUrl)
+                                                }
+                                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        )
+                                    }
                                 }
                             }
                         }

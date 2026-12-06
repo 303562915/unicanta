@@ -51,7 +51,8 @@ import org.jetbrains.compose.resources.stringResource
  * 机场详情页（[io.github.samolego.canta.ui.screen.AirportRankTab]），不再单独一页；要看这家的官网，
  * 走社区里用户贴的那一条（`CommunityAirport.url`）。
  *
- * 价格是参考金额，不是本应用售卖的价格；最终以各家官网为准。邀请码 / 推广参数一律不收录。
+ * 价格是参考金额，不是本应用售卖的价格；最终以各家官网为准。第三方邀请码 / 推广参数一律不收录；
+ * 本应用运营方自己的注册入口单独一格（[CatalogAirport.signupUrl]），只在详情页价目块里画一行入口。
  */
 @Serializable
 data class CatalogAirport(
@@ -86,6 +87,13 @@ data class CatalogAirport(
      * 空表 = 还没抓过这家，页面就只显示上面那几格。
      */
     val plans: List<CatalogPlan> = emptyList(),
+    /**
+     * 运营方自己的注册入口：带推荐码的完整链接，空串 = 没有。
+     *
+     * 目录不抓第三方邀请码；这一格是**本应用运营方**给自己目录里的机场放的注册入口，
+     * 详情页「参考价目」里画一行可点的入口。旧版客户端不认识这个字段，忽略即可。
+     */
+    val signupUrl: String = "",
 ) {
     /** 周期怎么说：`月付` / `季付` / `按量`……认不出的写「价格未标」。 */
     @Composable

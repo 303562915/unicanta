@@ -1,7 +1,7 @@
 {
  "source": "catalog",
  "fetchedAt": "2026-11-29T11:45:00+08:00",
- "note": "机场参考价目：名字、月流量、速度上限、设备数与参考金额。只收这些参数，不收邀请码、推广链接或任何外链；点一条进的是本应用自己的详情页。价格会变，以各家官网为准。",
+ "note": "机场参考价目：名字、月流量、速度上限、设备数与参考金额。不收第三方邀请码、推广链接或任何外链；运营方自己的注册入口单独放在条目的 signupUrl 里。点一条进的是本应用自己的详情页。价格会变，以各家官网为准。",
  "entries": [
   {
    "name": "Nexitally 奶昔",
@@ -2064,6 +2064,7 @@
   {
    "name": "极速机场",
    "slug": "jisujichang",
+   "signupUrl": "https://xn--mes358acgm99l.com/#/register?code=i8TaG24Q",
    "trafficGb": 200,
    "speed": "20000Mbps",
    "devices": "10 台",

@@ -2263,6 +2263,7 @@
     <string name="ad_offline_send">社区后端没连上，评论没发出去。</string>
     <string name="ad_send_failed">发送失败：%1$s</string>
     <string name="ad_send_failed_hint">发送失败，检查一下网络再试</string>
+    <string name="ad_signup_entry">注册入口</string>
     <string name="ad_delete_comment">删除评论</string>
     <string name="ad_delete_body">「%1$s」会被删除，它下面的回复一起去掉。</string>
     <string name="ad_open_url">打开网址</string>

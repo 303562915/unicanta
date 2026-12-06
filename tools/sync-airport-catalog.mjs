@@ -18,7 +18,8 @@
  *
  * ── 存什么 ─────────────────────────────────────────────────────────────────
  * 名字、slug、套餐（名字/流量/速度/设备/价格/周期）、活动（几折 / 截止日 / 一句摘要）。
- * **不落优惠码、不落任何第三方网址**：这些不该出现在我们的 App 里。
+ * **不落第三方优惠码、不落任何第三方网址**：这些不该出现在我们的 App 里。
+ * 运营方自己的注册入口（`signupUrl`）不来自抓取：从随包目录带过来，并在每次写回时保留。
  *
  * 用法：
  *   node tools/sync-airport-catalog.mjs              # 全量
@@ -168,19 +169,27 @@ async function main() {
   }
   const known = new Map((previous.entries || []).map((e) => [e.slug, e]))
 
-  // 1.5) 第一次跑没有上一份：拿随包那份目录的 slug 当种子（它已经有 45 家 + 套餐）。
+  // 1.5) 随包那份目录：没有上一份时当 slug 种子；同时它也是**运营方注册入口**（signupUrl）
+  //      的唯一来源——抓取只认识"名字 / 套餐 / 活动"，这一格不在源站，必须从这里带下来，
+  //      否则每天同步会把这一格刷掉。
+  let bundled = { entries: [] }
+  try {
+    bundled = JSON.parse(
+      await readFile('composeApp/src/commonMain/composeResources/files/airports_catalog.json', 'utf8'),
+    )
+  } catch (e) {
+    console.log('[seed] bundled catalog unavailable:', e.message)
+  }
+  const bundledSignup = new Map(
+    (bundled.entries || [])
+      .filter((e) => e.slug && e.signupUrl)
+      .map((e) => [e.slug, e.signupUrl]),
+  )
   if (known.size === 0) {
-    try {
-      const bundled = JSON.parse(
-        await readFile('composeApp/src/commonMain/composeResources/files/airports_catalog.json', 'utf8'),
-      )
-      for (const e of bundled.entries || []) {
-        if (e.slug) known.set(e.slug, { name: e.name, slug: e.slug, plans: [], promo: null })
-      }
-      console.log(`[seed] ${known.size} slugs from the bundled catalog`)
-    } catch (e) {
-      console.log('[seed] bundled catalog unavailable:', e.message)
+    for (const e of bundled.entries || []) {
+      if (e.slug) known.set(e.slug, { name: e.name, slug: e.slug, plans: [], promo: null })
     }
+    console.log(`[seed] ${known.size} slugs from the bundled catalog`)
   }
 
   // 2) 列表页：首屏那几十家 + 名单里新冒出来的。
@@ -228,10 +237,11 @@ async function main() {
           slug,
           plans: plans.length > 0 ? plans : prev?.plans || [],
           promo: promo || prev?.promo || null,
+          signupUrl: prev?.signupUrl || bundledSignup.get(slug) || '',
         })
       } catch (e) {
         const prev = known.get(slug)
-        if (prev) entries.push(prev)
+        if (prev) entries.push({ ...prev, signupUrl: prev.signupUrl || bundledSignup.get(slug) || '' })
         failed.push({ slug, error: String(e && e.message ? e.message : e) })
       }
       if (entries.length % 10 === 0) console.log(`[page] ${entries.length}/${targets.length}`)

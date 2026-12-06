@@ -2327,6 +2327,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ad_offline_send">Community backend unreachable — the comment wasn't sent.</string>
     <string name="ad_send_failed">Send failed: %1$s</string>
     <string name="ad_send_failed_hint">Send failed — check the network and retry</string>
+    <string name="ad_signup_entry">Sign up</string>
     <string name="ad_delete_comment">Delete comment</string>
     <string name="ad_delete_body">「%1$s」 will be deleted, along with the replies under it.</string>
     <string name="ad_open_url">Open site</string>
