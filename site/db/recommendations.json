@@ -420,7 +420,7 @@
   "url": "https://github.com/NeoApplications/Neo-Store"
  },
  {
-  "agrees": 34,
+  "agrees": 35,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -630,6 +630,21 @@
   "url": "https://github.com/SukiSU-Nova/SukiSU-Nova"
  },
  {
+  "agrees": 7,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "dev",
+  "created_at": "2026-12-01T08:08:22.03955+00:00",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/installerx.png",
+  "id": 52,
+  "license": "",
+  "name": "InstallerX-Revived",
+  "summary": "InstallerX Revived 是一款现代 Android 软件包安装器，也是原 InstallerX 项目的社区维护续作。\n\n它旨在替代功能受限的原生或 OEM 安装器，提供更完整的包格式支持、更清晰的安装界面、可按来源定制的配置文件，以及基于 Shizuku、Root、Dhizuku 或系统包管理器模式的特权工作流。",
+  "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
+ },
+ {
   "agrees": 6,
   "applied": false,
   "author": "我是你爹",
@@ -664,15 +679,15 @@
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
-  "category": "dev",
-  "created_at": "2026-12-01T08:08:22.03955+00:00",
+  "category": "input",
+  "created_at": "2026-12-01T07:27:10.599108+00:00",
   "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/installerx.png",
-  "id": 52,
+  "icon": "https://303562915.github.io/unicanta/icons/cyime.png",
+  "id": 50,
   "license": "",
-  "name": "InstallerX-Revived",
-  "summary": "InstallerX Revived 是一款现代 Android 软件包安装器，也是原 InstallerX 项目的社区维护续作。\n\n它旨在替代功能受限的原生或 OEM 安装器，提供更完整的包格式支持、更清晰的安装界面、可按来源定制的配置文件，以及基于 Shizuku、Root、Dhizuku 或系统包管理器模式的特权工作流。",
-  "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
+  "name": "CyIME",
+  "summary": "这是一个优秀的开源输入法，功能多可拓展且自定义选项也不少，从搜狗输入法过来花了点时间调整一下后就完全适应了。",
+  "url": "https://github.com/Cyletix/CyIME"
  },
  {
   "agrees": 5,
@@ -688,21 +703,6 @@
   "name": "FlClash",
   "summary": "基于 ClashMeta 的多平台代理客户端，简单易用，开源且无广告。",
   "url": "https://github.com/concord-net/FlClash"
- },
- {
-  "agrees": 5,
-  "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
-  "category": "input",
-  "created_at": "2026-12-01T07:27:10.599108+00:00",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/cyime.png",
-  "id": 50,
-  "license": "",
-  "name": "CyIME",
-  "summary": "这是一个优秀的开源输入法，功能多可拓展且自定义选项也不少，从搜狗输入法过来花了点时间调整一下后就完全适应了。",
-  "url": "https://github.com/Cyletix/CyIME"
  },
  {
   "agrees": 3,
