@@ -28455,7 +28455,7 @@
     "pkg": "com.android.packageinstaller",
     "small_batch": true,
     "uninstalls": 72,
-    "updated_at": "2026-12-06T04:40:37.952097+00:00",
+    "updated_at": "2026-12-06T06:26:58.007946+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -29631,7 +29631,7 @@
     "pkg": "com.miui.cloudservice",
     "small_batch": false,
     "uninstalls": 269,
-    "updated_at": "2026-12-06T05:30:46.097368+00:00",
+    "updated_at": "2026-12-06T06:28:20.632161+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29729,7 +29729,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 1049,
-    "updated_at": "2026-12-06T05:40:22.310124+00:00",
+    "updated_at": "2026-12-06T06:26:58.007946+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30015,8 +30015,8 @@
    {
     "pkg": "com.miui.touchassistant",
     "small_batch": false,
-    "uninstalls": 425,
-    "updated_at": "2026-12-06T04:50:57.838548+00:00",
+    "uninstalls": 426,
+    "updated_at": "2026-12-06T06:26:57.200507+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30149,7 +30149,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 1094,
-    "updated_at": "2026-12-06T05:40:22.310124+00:00",
+    "updated_at": "2026-12-06T06:26:58.007946+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30569,7 +30569,7 @@
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
     "uninstalls": 635,
-    "updated_at": "2026-12-06T05:54:47.009947+00:00",
+    "updated_at": "2026-12-06T06:26:58.007946+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37425,7 +37425,7 @@
     "pkg": "com.android.packageinstaller",
     "small_batch": true,
     "uninstalls": 42,
-    "updated_at": "2026-12-06T04:40:37.952097+00:00",
+    "updated_at": "2026-12-06T06:26:58.007946+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -38244,7 +38244,7 @@
     "pkg": "com.miui.cloudservice",
     "small_batch": false,
     "uninstalls": 176,
-    "updated_at": "2026-12-06T02:32:29.910482+00:00",
+    "updated_at": "2026-12-06T06:28:20.632161+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38314,7 +38314,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 717,
-    "updated_at": "2026-12-06T05:37:17.884919+00:00",
+    "updated_at": "2026-12-06T06:26:58.007946+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38523,8 +38523,8 @@
    {
     "pkg": "com.miui.touchassistant",
     "small_batch": false,
-    "uninstalls": 288,
-    "updated_at": "2026-12-06T03:18:10.691931+00:00",
+    "uninstalls": 289,
+    "updated_at": "2026-12-06T06:26:57.200507+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38608,7 +38608,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 781,
-    "updated_at": "2026-12-06T05:36:43.591835+00:00",
+    "updated_at": "2026-12-06T06:26:58.007946+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38916,7 +38916,7 @@
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
     "uninstalls": 489,
-    "updated_at": "2026-12-06T05:54:47.009947+00:00",
+    "updated_at": "2026-12-06T06:26:58.007946+00:00",
     "verdict": "BREAKS"
    },
    {
