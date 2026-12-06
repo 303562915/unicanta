@@ -398,6 +398,9 @@ fun AppList(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(appList, key = { it.packageName }) { appInfo ->
+                        // 这里的勾选框 = 选中待卸载（`selectedApps`，右下角 FAB 按它亮）。
+                        // 「勾上 = 收进冻结池」是另一套语义，归 FrozenPoolScreen 的「应用」tab 管，
+                        // 别再把两处勾选混进同一个框（15e4aac3 的教训）。
                         AppTile(
                             modifier = Modifier.padding(vertical = 2.dp),
                             appInfo = appInfo,

@@ -67,7 +67,9 @@ fun CantaTopBar(
     onToggleCapabilityBadges: () -> Unit = {},
 ) {
     var showMoreOptionsMenu by remember { mutableStateOf(false) }
-    var searchActive by remember { mutableStateOf(false) }
+    // 初始展开态跟「有没有搜索词」走：离开列表页再回来时，searchQuery 还在（搜索不主动清空），
+    // 有词就把搜索框展开显示，别让列表静默走搜索分支、看起来像筛选坏了。
+    var searchActive by remember { mutableStateOf(appListViewModel.searchQuery.isNotEmpty()) }
     val searchFocusRequester = remember { FocusRequester() }
     FlTopBar(
         title = APP_NAME,
