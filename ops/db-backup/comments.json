@@ -3324,6 +3324,30 @@
   "target": "https://github.com/d4rken-org/sdmaid-se"
  },
  {
+  "author": "哈哈哈好",
+  "author_id": "15514",
+  "body": "能删吗",
+  "created_at": "2026-12-06T13:10:23.783572+00:00",
+  "device_model": "Xiaomi 13",
+  "id": 1374,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.307",
+  "target": "com.android.stk"
+ },
+ {
+  "author": "哈哈哈好",
+  "author_id": "15514",
+  "body": "可以删吗",
+  "created_at": "2026-12-06T13:14:29.657874+00:00",
+  "device_model": "Xiaomi 13",
+  "id": 1375,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.307",
+  "target": "com.xiaomi.location.fused"
+ },
+ {
   "author": "#12006",
   "author_id": "12006",
   "body": "不太好用。是负一屏",
@@ -3360,6 +3384,42 @@
   "target": "92"
  },
  {
+  "author": "nie",
+  "author_id": "18388",
+  "body": "一点用没有，不用停用，直接删除即可",
+  "created_at": "2026-12-06T13:27:57.653927+00:00",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1407,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.9",
+  "target": "com.xiaomi.gamecenter.sdk.service"
+ },
+ {
+  "author": "nie",
+  "author_id": "18388",
+  "body": "不买电车，买电车不买小米的删除",
+  "created_at": "2026-12-06T13:28:34.275706+00:00",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1408,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.9",
+  "target": "com.xiaomi.mis"
+ },
+ {
+  "author": "茉莉花茶",
+  "author_id": "21361",
+  "body": "我删了没感觉设备变慢啊",
+  "created_at": "2026-12-06T13:30:33.655916+00:00",
+  "device_model": "Redmi K70 Pro",
+  "id": 1409,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.9",
+  "target": "com.android.bips"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "会啊，之前经常发烫",
@@ -3370,6 +3430,78 @@
   "parent_id": 95,
   "system_name": "HyperOS 3",
   "target": "7"
+ },
+ {
+  "author": "12.6",
+  "author_id": "13436",
+  "body": "我也很好奇，掃出來顯示stalkerware",
+  "created_at": "2026-12-06T13:55:07.880484+00:00",
+  "device_model": "Xiaomi 17 Ultra",
+  "id": 1410,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.cts.priv.ctsshim"
+ },
+ {
+  "author": "12.6",
+  "author_id": "13436",
+  "body": "我也很好奇，掃出來顯示stalkerware",
+  "created_at": "2026-12-06T13:56:14.984231+00:00",
+  "device_model": "Xiaomi 17 Ultra",
+  "id": 1411,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.cts.ctsshim"
+ },
+ {
+  "author": "茉莉花茶",
+  "author_id": "21361",
+  "body": "小米的删了会导致网络有问题，好像还会卡米  以前删过",
+  "created_at": "2026-12-06T14:08:09.892707+00:00",
+  "device_model": "Redmi K70 Pro",
+  "id": 1412,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.9",
+  "target": "com.android.cellbroadcastreceiver"
+ },
+ {
+  "author": "茉莉花茶",
+  "author_id": "21361",
+  "body": "这APP也不准，米系删过 不会卡开机，但你更新系统会下载不了， 第三方下载软件也下载不了，会下载失败",
+  "created_at": "2026-12-06T14:11:18.356951+00:00",
+  "device_model": "Redmi K70 Pro",
+  "id": 1413,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.9",
+  "target": "com.android.providers.downloads"
+ },
+ {
+  "author": "茉莉花茶",
+  "author_id": "21361",
+  "body": "OPPO也删过同样的问题，下载失败",
+  "created_at": "2026-12-06T14:15:10.39807+00:00",
+  "device_model": "Redmi K70 Pro",
+  "id": 1414,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.9",
+  "target": "com.android.providers.downloads"
+ },
+ {
+  "author": "菲律宾打滚的针尾鱼",
+  "author_id": "21459",
+  "body": "负一屏",
+  "created_at": "2026-12-06T14:28:37.605206+00:00",
+  "device_model": "MEIZU 20",
+  "id": 1415,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Flyme 12",
+  "target": "com.meizu.assistant"
  },
  {
   "author": "开发者",
@@ -3396,6 +3528,30 @@
   "target": "com.miui.analytics"
  },
  {
+  "author": "茉莉花茶",
+  "author_id": "21361",
+  "body": "我删了卡桌面  就是进不去桌面，需恢复出厂设置",
+  "created_at": "2026-12-06T14:35:46.739069+00:00",
+  "device_model": "Redmi K70 Pro",
+  "id": 1448,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.9",
+  "target": "com.miui.misightservice"
+ },
+ {
+  "author": "茉莉花茶",
+  "author_id": "21361",
+  "body": "米系不会卡开机",
+  "created_at": "2026-12-06T14:44:22.433193+00:00",
+  "device_model": "Redmi K70 Pro",
+  "id": 1449,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.9",
+  "target": "com.android.keychain"
+ },
+ {
   "author": "#12031",
   "author_id": "12031",
   "body": "这个东西不要删，就用文件替换的方式让它没有广告就行了，删了它，应用商店和浏览器会硬控你3秒，而且手机会变得越来越不流畅",
@@ -3406,6 +3562,18 @@
   "parent_id": null,
   "system_name": "HyperOS 4",
   "target": "com.miui.systemAdSolution"
+ },
+ {
+  "author": "NUIl",
+  "author_id": "21340",
+  "body": "方案作者辛苦了，C17.0.1.202无脑全卸载依然可用。",
+  "created_at": "2026-12-06T15:06:09.000658+00:00",
+  "device_model": "一加 13",
+  "id": 1450,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "ColorOS 17.0.0",
+  "target": "857"
  },
  {
   "author": "#12031",
