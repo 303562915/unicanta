@@ -1,6 +1,6 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-05T12:16:05.052Z",
+ "updatedAt": "2026-12-06T05:33:35.937Z",
  "count": 62,
  "entries": [
   {
@@ -72,7 +72,8 @@
      "period": "month"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "9527vpn",
@@ -127,7 +128,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "amytelecom",
@@ -166,7 +168,8 @@
      "period": "half"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "ash",
@@ -221,13 +224,15 @@
      "period": "month"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "baibianxiaoying",
    "slug": "baibianxiaoying",
    "plans": [],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "baiyueguang",
@@ -237,7 +242,8 @@
     "discount": 8,
     "until": null,
     "note": "🌙 白月光周年庆 × 国庆特惠 又一年相伴，感谢一路支持！连续五天节日优惠： 🎂 10.1 8 折 🇨🇳 10.2 8.5 折 🏖 10.3–10.5 9 折"
-   }
+   },
+   "signupUrl": ""
   },
   {
    "name": "bajiejichang",
@@ -360,7 +366,8 @@
     "discount": 9,
     "until": "2026/11/18",
     "note": "双十一活动开启 不限时套餐 9折 月付套餐 8 折 结束时间 2026/11/18 23:59 请注意最新续费规则"
-   }
+   },
+   "signupUrl": ""
   },
   {
    "name": "bestvpn",
@@ -415,7 +422,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "bigairport",
@@ -446,7 +454,8 @@
      "period": "month"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "bitznet",
@@ -477,13 +486,15 @@
      "period": "quarter"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "bywave",
    "slug": "bywave",
    "plans": [],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "chaoshihuijichang",
@@ -554,7 +565,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "chuixueyun",
@@ -564,7 +576,8 @@
     "discount": 5,
     "until": "2026.11.8",
     "note": "📢 双十一活动Go📢 🎟️ 优惠券：双十一 💥活动内容：全场 75 折 ⏰ 活动时间：2026.11.8 00:00 — 2026.11.14 23:59 ━━━━━━━━━━━━━━ ⚠️ 套餐叠加规则，再说第 N 遍： • 月付"
-   }
+   },
+   "signupUrl": ""
   },
   {
    "name": "cloudfisher",
@@ -619,13 +632,15 @@
      "period": "month"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "dingjijichang",
    "slug": "dingjijichang",
    "plans": [],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "duolaameng",
@@ -708,7 +723,8 @@
     "discount": 6,
     "until": "2026.11.01",
     "note": "🎉 哆啦 A 梦 VPN｜2026 双 11 抽奖活动 双 11 狂欢，好运加倍！🎁 💰 累计充值每满 ¥100，即得 1 次抽奖机会 + 积分 🎯 100% 中奖，多充多抽，次数不限 🎁 最高可得 ¥111.11 余额 / V5"
-   }
+   },
+   "signupUrl": ""
   },
   {
    "name": "duzhizhu",
@@ -763,7 +779,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "feiniao",
@@ -830,7 +847,8 @@
     "discount": 5,
     "until": "2026年9月30日",
     "note": "我们开活动啦！飞鸟庆中秋活动开启！！！提前祝大家中秋快乐！阖家团圆！ 1: 月/季/半年付 85折 , 可重复使用5次 2: 年付8折（站内折上折，高达64折 ） 可重复使用5次 活动时间：即日至2026年9月30日23点59分 防止失联，"
-   }
+   },
+   "signupUrl": ""
   },
   {
    "name": "flowercloud",
@@ -869,7 +887,8 @@
      "period": "month"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "fscloud",
@@ -908,7 +927,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "hongxingyun",
@@ -979,7 +999,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "ikuuuvpn",
@@ -1002,7 +1023,8 @@
      "period": "month"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "immtelecom",
@@ -1025,12 +1047,12 @@
      "period": "quarter"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "jisujichang",
    "slug": "jisujichang",
-   "signupUrl": "https://xn--mes358acgm99l.com/#/register?code=i8TaG24Q",
    "plans": [
     {
      "name": "年付每月200G",
@@ -1081,7 +1103,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": "https://xn--mes358acgm99l.com/#/register?code=i8TaG24Q"
   },
   {
    "name": "jmycos",
@@ -1128,7 +1151,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "kittynetwork",
@@ -1151,7 +1175,8 @@
      "period": "quarter"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "ktmcloud",
@@ -1210,7 +1235,8 @@
     "discount": 8,
     "until": null,
     "note": "🔥 KTM双十一限时特惠！ 一年一度双十一优惠来袭，感谢大家一直以来的支持！ 🎁 专属 💰 IEPL 套餐专享 8 折优惠！ 下单时输入 20% 优惠！ 📌 活动详情 • 优惠内容：8 折优惠 • 适用范围：仅限 IEPL 套餐 •"
-   }
+   },
+   "signupUrl": ""
   },
   {
    "name": "kuromis",
@@ -1305,7 +1331,8 @@
      "period": "month"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "liangxinyun",
@@ -1416,7 +1443,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "linkcube",
@@ -1447,7 +1475,8 @@
      "period": "half"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "maoxiongwangluojiasuqi",
@@ -1470,7 +1499,8 @@
      "period": "month"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "meiyingjisu",
@@ -1509,7 +1539,8 @@
      "period": "year"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "mesl",
@@ -1596,7 +1627,8 @@
      "period": "month"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "miaolianyun",
@@ -1679,13 +1711,15 @@
     "discount": 8,
     "until": null,
     "note": "🛍 活动：使用优惠券 2026MLY68 ，全场套餐享68折！ 优惠不容错过，立即行动！ 🎉 购买官网： mly518.com ⏰ 不要等到错过！抓住机会，享受年度最大优惠！"
-   }
+   },
+   "signupUrl": ""
   },
   {
    "name": "mitce",
    "slug": "mitce",
    "plans": [],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "mojie",
@@ -1764,7 +1798,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "naixi",
@@ -1835,7 +1870,8 @@
      "period": "month"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "naiyou",
@@ -1922,13 +1958,15 @@
      "period": "year"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "nanoport",
    "slug": "nanoport",
    "plans": [],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "niva",
@@ -2007,7 +2045,8 @@
      "period": "month"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "ouonetwork",
@@ -2066,13 +2105,15 @@
     "discount": 5,
     "until": null,
     "note": "OuO Network 预祝您 11.11 快乐！ 85折 活动时间： UTC+0800 11/05/2026 00:00 - 11/11/2026 23:59 ⚠️ 仅限月/季/半年付"
-   }
+   },
+   "signupUrl": ""
   },
   {
    "name": "page",
    "slug": "page",
    "plans": [],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "paopaogou",
@@ -2087,7 +2128,8 @@
      "period": "year"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "peiqianjichang",
@@ -2146,7 +2188,8 @@
     "discount": 1,
     "until": "2026年11月15日",
     "note": "【优惠活动】无人在意的角落，1111光棍节不知何时变成了购物节，甚至还把1212也挑出来再开一遍购物节，连个名头都没有，就叫双十二。不过也无可奈何，大势所趋是这样，大家可能也喜闻乐见了，既然如此，我们的优惠购买活动也就这样即刻响起了发令枪，"
-   }
+   },
+   "signupUrl": ""
   },
   {
    "name": "renzheyun",
@@ -2177,7 +2220,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "runway",
@@ -2232,7 +2276,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "sanfenjichang",
@@ -2279,7 +2324,8 @@
      "period": "year"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "shouhouwangluo",
@@ -2330,7 +2376,8 @@
     "discount": 8,
     "until": null,
     "note": "守候网络 | ‘’钜惠双十一‘’ 一年一度双 11 火热来袭！为此，我们特别为广大用户准备了以下优惠活动！ 一：“充值赠金火热回归” 余额充值可获得 10% 赠金！ 时间：2026/11/01--2026/11/21 二：“双十一狂欢购” "
-   }
+   },
+   "signupUrl": ""
   },
   {
    "name": "singlink",
@@ -2353,7 +2400,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "superbiu",
@@ -2440,7 +2488,8 @@
      "period": "month"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "tag",
@@ -2487,7 +2536,8 @@
      "period": "month"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "taishannet",
@@ -2542,7 +2592,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "wandayun",
@@ -2613,7 +2664,8 @@
      "period": "month"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "weiyunyun",
@@ -2716,19 +2768,22 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "westdata",
    "slug": "westdata",
    "plans": [],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "xinglianjichang",
    "slug": "xinglianjichang",
    "plans": [],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "xsus",
@@ -2815,7 +2870,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "xueshanjichang",
@@ -2926,7 +2982,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "yeshayun",
@@ -2973,7 +3030,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "yifenjichang",
@@ -3036,7 +3094,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "yiyuanjichang",
@@ -3067,7 +3126,8 @@
      "period": "month"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "zuimengdeyun",
@@ -3138,7 +3198,8 @@
      "period": "once"
     }
    ],
-   "promo": null
+   "promo": null,
+   "signupUrl": ""
   }
  ]
 }
