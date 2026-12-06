@@ -3276,6 +3276,18 @@
   "target": "7"
  },
  {
+  "author": "1",
+  "author_id": "12450",
+  "body": "负责设备证书与密钥的管理和上报\n移除后需重点检查指纹、面部解锁以及支付类应用是否仍能正常工作\n部分银行、消费金融类APP接入了小米的设备可信校验接口，卸载后可能触发风控，提示“设备环境异常”\n小米钱包/Mi Pay 支付：它的设备安全评估、绑卡校验会依赖该服务，卸载后可能出现绑卡失败、NFC支付校验异常的问题",
+  "created_at": "2026-12-06T08:43:57.638188+00:00",
+  "device_model": "Xiaomi 17",
+  "id": 1370,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "com.xiaomi.trustservice"
+ },
+ {
   "author": "#12006",
   "author_id": "12006",
   "body": "不太好用。是负一屏",
