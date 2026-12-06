@@ -22667,7 +22667,9 @@
    "com.samsung.android.carlink",
    "com.samsung.android.activation",
    "com.sec.bcservice",
+   "com.android.printspooler",
    "com.samsung.android.app.sketchbook",
+   "com.android.bips",
    "com.samsung.android.game.gametools",
    "com.samsung.android.highqualityrecordingkit",
    "com.samsung.android.service.peoplestripe",
@@ -22680,6 +22682,7 @@
    "com.samsung.hidden.china",
    "com.samsung.android.aremojieditor",
    "com.samsung.chn.apps.devicemanagement",
+   "com.google.android.printservice.recommendation",
    "com.samsung.android.wallpaper.live",
    "com.android.dreams.phototable",
    "com.samsung.android.carkey",
@@ -22709,12 +22712,12 @@
    "com.samsung.android.sskds"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-04T09:22:16.036304+00:00",
+  "rebooted_at": "2026-12-06T05:24:15.543369+00:00",
   "rom": "oneui",
   "rom_build": "80500",
   "rom_version": 8,
   "sdk": 36,
-  "title": "三星S24+国行8.5"
+  "title": "三星S24+国行8.5 · 稳定12.06"
  },
  {
   "brand": "Xiaomi",
