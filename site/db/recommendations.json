@@ -647,21 +647,6 @@
  {
   "agrees": 6,
   "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
-  "category": "dev",
-  "created_at": "2026-12-01T08:08:22.03955+00:00",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/installerx.png",
-  "id": 52,
-  "license": "",
-  "name": "InstallerX-Revived",
-  "summary": "InstallerX Revived 是一款现代 Android 软件包安装器，也是原 InstallerX 项目的社区维护续作。\n\n它旨在替代功能受限的原生或 OEM 安装器，提供更完整的包格式支持、更清晰的安装界面、可按来源定制的配置文件，以及基于 Shizuku、Root、Dhizuku 或系统包管理器模式的特权工作流。",
-  "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
- },
- {
-  "agrees": 5,
-  "applied": false,
   "author": "Algernon",
   "author_id": "14979",
   "category": "dev",
@@ -673,6 +658,21 @@
   "name": "Sky ADB",
   "summary": "Android 上的 adb 助手，可以很方便的管理安卓手机、平板、电视和盒子。支持AI控制。\n(替代甲壳虫ADB)",
   "url": "https://github.com/sky22333/skyadb"
+ },
+ {
+  "agrees": 6,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "dev",
+  "created_at": "2026-12-01T08:08:22.03955+00:00",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/installerx.png",
+  "id": 52,
+  "license": "",
+  "name": "InstallerX-Revived",
+  "summary": "InstallerX Revived 是一款现代 Android 软件包安装器，也是原 InstallerX 项目的社区维护续作。\n\n它旨在替代功能受限的原生或 OEM 安装器，提供更完整的包格式支持、更清晰的安装界面、可按来源定制的配置文件，以及基于 Shizuku、Root、Dhizuku 或系统包管理器模式的特权工作流。",
+  "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
   "agrees": 5,

@@ -30659,8 +30659,8 @@
    {
     "pkg": "com.miui.vsimcore",
     "small_batch": false,
-    "uninstalls": 320,
-    "updated_at": "2026-12-06T15:50:31.406326+00:00",
+    "uninstalls": 321,
+    "updated_at": "2026-12-06T16:02:00.090252+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36634,8 +36634,8 @@
    {
     "pkg": "com.miui.vsimcore",
     "small_batch": false,
-    "uninstalls": 65,
-    "updated_at": "2026-12-06T13:58:04.509379+00:00",
+    "uninstalls": 66,
+    "updated_at": "2026-12-06T16:02:00.090252+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40663,9 +40663,9 @@
    },
    {
     "pkg": "com.hihonor.aimage.agent",
-    "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "small_batch": true,
+    "uninstalls": 6,
+    "updated_at": "2026-12-06T16:01:10.243831+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -45487,9 +45487,9 @@
    },
    {
     "pkg": "com.hihonor.aimage.agent",
-    "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "small_batch": true,
+    "uninstalls": 6,
+    "updated_at": "2026-12-06T16:01:10.243831+00:00",
     "verdict": "BOOTLOOP"
    },
    {
