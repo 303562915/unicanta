@@ -30219,7 +30219,7 @@
     "pkg": "com.miui.bugreport",
     "small_batch": false,
     "uninstalls": 509,
-    "updated_at": "2026-12-06T18:12:53.410972+00:00",
+    "updated_at": "2026-12-06T20:04:30.019786+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30498,8 +30498,8 @@
    {
     "pkg": "com.miui.personalassistant",
     "small_batch": false,
-    "uninstalls": 389,
-    "updated_at": "2026-12-06T19:34:39.373981+00:00",
+    "uninstalls": 390,
+    "updated_at": "2026-12-06T20:14:54.652589+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -31213,7 +31213,7 @@
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
     "uninstalls": 648,
-    "updated_at": "2026-12-06T19:31:53.031561+00:00",
+    "updated_at": "2026-12-06T20:18:46.45273+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36299,7 +36299,7 @@
     "pkg": "com.miui.bugreport",
     "small_batch": false,
     "uninstalls": 107,
-    "updated_at": "2026-12-06T12:10:55.478642+00:00",
+    "updated_at": "2026-12-06T20:04:30.019786+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39062,8 +39062,8 @@
    {
     "pkg": "com.miui.personalassistant",
     "small_batch": false,
-    "uninstalls": 293,
-    "updated_at": "2026-12-06T19:34:39.373981+00:00",
+    "uninstalls": 294,
+    "updated_at": "2026-12-06T20:14:54.652589+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39581,7 +39581,7 @@
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
     "uninstalls": 500,
-    "updated_at": "2026-12-06T17:59:08.558277+00:00",
+    "updated_at": "2026-12-06T20:18:46.45273+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -67954,9 +67954,9 @@
    {
     "pkg": "com.android.stk",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-04T13:13:00.175982+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-06T20:23:22.511276+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
@@ -71889,9 +71889,9 @@
    {
     "pkg": "com.android.stk",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-04T13:13:00.175982+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-06T20:23:22.511276+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
