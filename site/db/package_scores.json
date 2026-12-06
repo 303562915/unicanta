@@ -30701,8 +30701,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 1114,
-    "updated_at": "2026-12-06T15:50:31.406326+00:00",
+    "uninstalls": 1115,
+    "updated_at": "2026-12-06T16:09:14.638403+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31598,7 +31598,7 @@
     "pkg": "com.xiaomi.xmsfkeeper",
     "small_batch": false,
     "uninstalls": 358,
-    "updated_at": "2026-12-06T14:41:18.416323+00:00",
+    "updated_at": "2026-12-06T16:08:48.564775+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39181,8 +39181,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 801,
-    "updated_at": "2026-12-06T15:50:31.406326+00:00",
+    "uninstalls": 802,
+    "updated_at": "2026-12-06T16:09:14.638403+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39910,7 +39910,7 @@
     "pkg": "com.xiaomi.xmsfkeeper",
     "small_batch": false,
     "uninstalls": 269,
-    "updated_at": "2026-12-06T14:41:18.416323+00:00",
+    "updated_at": "2026-12-06T16:08:48.564775+00:00",
     "verdict": "BREAKS"
    },
    {
