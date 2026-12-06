@@ -2673,8 +2673,8 @@
    {
     "pkg": "com.oppo.instant.local.service",
     "small_batch": true,
-    "uninstalls": 75,
-    "updated_at": "2026-12-06T14:11:59.087536+00:00",
+    "uninstalls": 76,
+    "updated_at": "2026-12-06T15:37:55.919587+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10855,8 +10855,8 @@
    {
     "pkg": "com.oppo.instant.local.service",
     "small_batch": false,
-    "uninstalls": 47,
-    "updated_at": "2026-12-06T14:11:59.087536+00:00",
+    "uninstalls": 48,
+    "updated_at": "2026-12-06T15:37:55.919587+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -15872,8 +15872,8 @@
    {
     "pkg": "com.facemoji.lite.vivo",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-01T21:35:33.07229+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -15928,15 +15928,22 @@
    {
     "pkg": "com.google.android.apps.photos",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-05T16:47:23.269117+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.google.android.apps.tachyon",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-01T21:35:33.07229+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.google.android.cellbroadcastreceiver",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -15956,8 +15963,8 @@
    {
     "pkg": "com.google.android.feedback",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-01T21:35:33.07229+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -15991,8 +15998,8 @@
    {
     "pkg": "com.google.android.healthconnect.controller",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-01T21:35:33.07229+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -16075,8 +16082,8 @@
    {
     "pkg": "com.google.android.youtube",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-01T21:35:33.07229+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -17258,8 +17265,8 @@
    {
     "pkg": "com.vivo.game",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-05T09:37:24.400026+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -17335,8 +17342,8 @@
    {
     "pkg": "com.vivo.healthwidget",
     "small_batch": true,
-    "uninstalls": 14,
-    "updated_at": "2026-12-06T12:11:19.152542+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -17825,8 +17832,8 @@
    {
     "pkg": "com.vivo.stepcount",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-01T21:35:33.07229+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-06T15:37:44.686923+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -18291,29 +18298,36 @@
    {
     "pkg": "com.facemoji.lite.vivo",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-01T21:35:33.07229+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.google.android.apps.photos",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-05T16:47:23.269117+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.google.android.apps.tachyon",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-01T21:35:33.07229+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.google.android.cellbroadcastreceiver",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.google.android.feedback",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-01T21:35:33.07229+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -18326,15 +18340,15 @@
    {
     "pkg": "com.google.android.healthconnect.controller",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-01T21:35:33.07229+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.google.android.youtube",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-01T21:35:33.07229+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -18361,15 +18375,15 @@
    {
     "pkg": "com.vivo.game",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-01T21:35:33.07229+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.vivo.healthwidget",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-01T21:35:33.07229+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-06T15:37:14.244121+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -18396,8 +18410,8 @@
    {
     "pkg": "com.vivo.stepcount",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-01T21:35:33.07229+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-06T15:37:44.686923+00:00",
     "verdict": "INSUFFICIENT"
    }
   ]
@@ -46901,8 +46915,8 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": false,
-    "uninstalls": 34,
-    "updated_at": "2026-12-06T03:41:28.94371+00:00",
+    "uninstalls": 35,
+    "updated_at": "2026-12-06T15:36:36.589783+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -47335,8 +47349,8 @@
    {
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": false,
-    "uninstalls": 32,
-    "updated_at": "2026-12-06T09:39:38.171841+00:00",
+    "uninstalls": 33,
+    "updated_at": "2026-12-06T15:38:22.919263+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -48868,8 +48882,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": true,
-    "uninstalls": 39,
-    "updated_at": "2026-12-06T09:39:38.171841+00:00",
+    "uninstalls": 40,
+    "updated_at": "2026-12-06T15:37:45.462409+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -49421,8 +49435,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 72,
-    "updated_at": "2026-12-06T03:41:28.94371+00:00",
+    "uninstalls": 73,
+    "updated_at": "2026-12-06T15:36:36.589783+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -55357,8 +55371,8 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": false,
-    "uninstalls": 32,
-    "updated_at": "2026-12-06T03:41:28.94371+00:00",
+    "uninstalls": 33,
+    "updated_at": "2026-12-06T15:36:36.589783+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -55756,8 +55770,8 @@
    {
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": false,
-    "uninstalls": 30,
-    "updated_at": "2026-12-06T09:39:38.171841+00:00",
+    "uninstalls": 31,
+    "updated_at": "2026-12-06T15:38:22.919263+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -56547,8 +56561,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": true,
-    "uninstalls": 36,
-    "updated_at": "2026-12-06T09:39:38.171841+00:00",
+    "uninstalls": 37,
+    "updated_at": "2026-12-06T15:37:45.462409+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -57002,8 +57016,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 46,
-    "updated_at": "2026-12-06T03:41:28.94371+00:00",
+    "uninstalls": 47,
+    "updated_at": "2026-12-06T15:36:36.589783+00:00",
     "verdict": "BREAKS"
    },
    {
