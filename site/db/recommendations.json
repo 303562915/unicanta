@@ -405,7 +405,7 @@
   "url": "https://github.com/NeoApplications/Neo-Store"
  },
  {
-  "agrees": 35,
+  "agrees": 36,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -439,21 +439,6 @@
   "applied": false,
   "author": "开发者",
   "author_id": "official",
-  "category": "files",
-  "created_at": "2026-11-23T12:33:40.366141+00:00",
-  "disagrees": 4,
-  "icon": "https://303562915.github.io/unicanta/icons/materialfiles.png",
-  "id": 20,
-  "license": "Apache-2.0",
-  "name": "Material Files",
-  "summary": "开源文件管理器，支持 root 与 SMB/FTP，界面干净。",
-  "url": "https://github.com/zhanghai/MaterialFiles"
- },
- {
-  "agrees": 28,
-  "applied": false,
-  "author": "开发者",
-  "author_id": "official",
   "category": "dev",
   "created_at": "2026-11-23T12:33:40.366141+00:00",
   "disagrees": 3,
@@ -463,6 +448,21 @@
   "name": "Termux",
   "summary": "手机上的 Linux 终端，脚本、adb、rsync 都能跑。",
   "url": "https://github.com/termux/termux-app"
+ },
+ {
+  "agrees": 30,
+  "applied": false,
+  "author": "开发者",
+  "author_id": "official",
+  "category": "files",
+  "created_at": "2026-11-23T12:33:40.366141+00:00",
+  "disagrees": 4,
+  "icon": "https://303562915.github.io/unicanta/icons/materialfiles.png",
+  "id": 20,
+  "license": "Apache-2.0",
+  "name": "Material Files",
+  "summary": "开源文件管理器，支持 root 与 SMB/FTP，界面干净。",
+  "url": "https://github.com/zhanghai/MaterialFiles"
  },
  {
   "agrees": 28,
@@ -600,7 +600,7 @@
   "url": "https://github.com/84593320z/GKD-XA"
  },
  {
-  "agrees": 6,
+  "agrees": 7,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -613,6 +613,36 @@
   "name": "BiliPai",
   "summary": "原生、纯净、可扩展 —— 重新定义你的 B 站体验",
   "url": "https://github.com/jay3-yy/BiliPai"
+ },
+ {
+  "agrees": 6,
+  "applied": false,
+  "author": "我是你爹",
+  "author_id": "10362",
+  "category": "store",
+  "created_at": "2026-11-26T17:34:13.636879+00:00",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/obtainx.png",
+  "id": 29,
+  "license": "",
+  "name": "ObtainX",
+  "summary": "Obtainium的分支版本，直接从 GitHub、GitLab、F-Droid 这些源头跟踪更新。\n实用性比Obtainium好一点，可以对追踪的软件进行分组，使用起来更加方便。",
+  "url": "https://github.com/bikram-agarwal/ObtainX"
+ },
+ {
+  "agrees": 6,
+  "applied": false,
+  "author": "陈琛琛",
+  "author_id": "17704",
+  "category": "vpn",
+  "created_at": "2026-12-01T03:01:47.977059+00:00",
+  "disagrees": 2,
+  "icon": "https://303562915.github.io/unicanta/icons/sukisu-nova.png",
+  "id": 49,
+  "license": "GPL-3.0",
+  "name": "SukiSU Nova",
+  "summary": "相较于原版KernelSU，这个分支内置了Zygisk，更清晰的root授权列表，SukiSU Nova 额外增加了 KPM 内核模块、内置 susfs 隐藏工具及更丰富的主题定制",
+  "url": "https://github.com/SukiSU-Nova/SukiSU-Nova"
  },
  {
   "agrees": 6,
@@ -632,32 +662,17 @@
  {
   "agrees": 5,
   "applied": false,
-  "author": "我是你爹",
-  "author_id": "10362",
-  "category": "store",
-  "created_at": "2026-11-26T17:34:13.636879+00:00",
+  "author": "Algernon",
+  "author_id": "14979",
+  "category": "dev",
+  "created_at": "2026-11-27T08:32:10.529299+00:00",
   "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/obtainx.png",
-  "id": 29,
-  "license": "",
-  "name": "ObtainX",
-  "summary": "Obtainium的分支版本，直接从 GitHub、GitLab、F-Droid 这些源头跟踪更新。\n实用性比Obtainium好一点，可以对追踪的软件进行分组，使用起来更加方便。",
-  "url": "https://github.com/bikram-agarwal/ObtainX"
- },
- {
-  "agrees": 5,
-  "applied": false,
-  "author": "陈琛琛",
-  "author_id": "17704",
-  "category": "vpn",
-  "created_at": "2026-12-01T03:01:47.977059+00:00",
-  "disagrees": 2,
-  "icon": "https://303562915.github.io/unicanta/icons/sukisu-nova.png",
-  "id": 49,
-  "license": "GPL-3.0",
-  "name": "SukiSU Nova",
-  "summary": "相较于原版KernelSU，这个分支内置了Zygisk，更清晰的root授权列表，SukiSU Nova 额外增加了 KPM 内核模块、内置 susfs 隐藏工具及更丰富的主题定制",
-  "url": "https://github.com/SukiSU-Nova/SukiSU-Nova"
+  "icon": "https://303562915.github.io/unicanta/icons/skyadb.png",
+  "id": 32,
+  "license": "GPL-3.0 license",
+  "name": "Sky ADB",
+  "summary": "Android 上的 adb 助手，可以很方便的管理安卓手机、平板、电视和盒子。支持AI控制。\n(替代甲壳虫ADB)",
+  "url": "https://github.com/sky22333/skyadb"
  },
  {
   "agrees": 5,
@@ -673,21 +688,6 @@
   "name": "CyIME",
   "summary": "这是一个优秀的开源输入法，功能多可拓展且自定义选项也不少，从搜狗输入法过来花了点时间调整一下后就完全适应了。",
   "url": "https://github.com/Cyletix/CyIME"
- },
- {
-  "agrees": 4,
-  "applied": false,
-  "author": "Algernon",
-  "author_id": "14979",
-  "category": "dev",
-  "created_at": "2026-11-27T08:32:10.529299+00:00",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/skyadb.png",
-  "id": 32,
-  "license": "GPL-3.0 license",
-  "name": "Sky ADB",
-  "summary": "Android 上的 adb 助手，可以很方便的管理安卓手机、平板、电视和盒子。支持AI控制。\n(替代甲壳虫ADB)",
-  "url": "https://github.com/sky22333/skyadb"
  },
  {
   "agrees": 4,
