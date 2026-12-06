@@ -40,6 +40,13 @@ class ConversationStore(private val storage: AppBlobStorage) {
         val pinned: Boolean = false,
         val muted: Boolean = false,
         val folded: Boolean = false,
+        /**
+         * 未读里「有人 @ 我」的条数。以前没存，冷启动读回来一律是 0：消息页那一行
+         * 明明挂着未读数，摘要前却没有「[有人@我]」，同一行自相矛盾。
+         */
+        val unreadMentions: Int = 0,
+        /** 最后一条是不是别人 @ 我：后台通知标题靠它区分「某某 @了你」和「有新消息」。 */
+        val lastMentionsMe: Boolean = false,
     ) {
         fun toModel(): Conversation = Conversation(
             id = id,
@@ -55,6 +62,8 @@ class ConversationStore(private val storage: AppBlobStorage) {
             pinned = pinned,
             muted = muted,
             folded = folded,
+            unreadMentions = unreadMentions,
+            lastMentionsMe = lastMentionsMe,
         )
 
         companion object {
@@ -72,6 +81,8 @@ class ConversationStore(private val storage: AppBlobStorage) {
                 pinned = conversation.pinned,
                 muted = conversation.muted,
                 folded = conversation.folded,
+                unreadMentions = conversation.unreadMentions,
+                lastMentionsMe = conversation.lastMentionsMe,
             )
         }
     }

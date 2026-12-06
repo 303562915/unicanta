@@ -562,10 +562,11 @@ fun MessagesScreen(
             // 已经读完的群还挂着未读数等这一趟请求回来。
             ConversationCache.get(owner)?.conversations?.takeIf { it.isNotEmpty() }?.let { rows ->
                 conversations = sortedConversations(rows)
-                // 这一份是本机快照（读过的行已经清零），只该把数字往下带；不能因为快照比底栏
-                // 刚拉回来的那份旧，就把一个更准的数字顶高。
-                val snapshotTotal = rows.sumOf { it.unread }
-                if (snapshotTotal <= ChatUnread.total) ChatUnread.set(snapshotTotal)
+                // 只按快照把「刚读完那一行」的红点当场灭掉，**不要**拿这一份重算底栏数字。
+                // 快照可能比底栏刚拉回来的那份旧：别的会话在这期间又来了消息、快照里还没带到，
+                // 拿它重算等于把这些未读一起抹掉——正是「消息来了，角标却没了」。
+                // 读完某一行的扣减已经由 [ConversationCache.markRead] 按那一行自己的未读做过，
+                // 这里再来一次只会把别人更准的数字顶低。
             }
             if (!loadBusy) reloads++
         } else {

@@ -1203,7 +1203,10 @@ fun ChatScreen(
             ChatMessageStore.latest?.putCursor(conversationId, id)
         }
         loading = false
-        markReadNow()
+        // 只有这一页真的把消息摆上屏幕（或者这个会话本来就是空的）才算「进来就看过」。
+        // 拉失败时屏幕上一条都没有，此时把 last_read_at 推到现在，等于替用户把**没看见**的消息
+        // 标成已读：退回消息页时那一格的角标就没了，正是「消息来了，角标却没有」。
+        if (loadError == null) markReadNow()
         repository.conversationDetail(owner, conversationId)?.let { fresh ->
             detail = fresh
             if (owner.isNotBlank()) ScreenCache.put(detailKey, fresh)
@@ -1272,8 +1275,10 @@ fun ChatScreen(
                 listState.scrollToItem(0)
                 seenTailId = messages.lastOrNull()?.id
                 unseenNew = emptySet()
+                // 人贴在底部，这几条才真的看见了：这时候才推已读位置。翻着历史时新消息还没
+                // 露面，推过去就是把没读的标成已读——退回消息页角标会消失。
+                markReadNow()
             }
-            markReadNow()
         }
         // 真消息已经回来了：还在转圈的乐观气泡（同 sender + 同正文）该让位，否则同一条话
         // 在列表里画两遍（一条带圈、一条落定）。见 [reconcilePendingSends]。
@@ -1303,8 +1308,9 @@ fun ChatScreen(
                 listState.scrollToItem(0)
                 seenTailId = messages.lastOrNull()?.id
                 unseenNew = emptySet()
+                // 同 [refreshTailFull]：只有贴在底部才推已读；翻历史时一律留给用户滚回来再算。
+                markReadNow()
             }
-            markReadNow()
         }
         reconcilePendingSends(fresh)
     }
@@ -1516,8 +1522,16 @@ fun ChatScreen(
     val scrollToBottom: () -> Unit = {
         if (messages.isNotEmpty()) {
             // 点了就是「这些都算看过」：先清数字再滚，动画那一帧不会先亮一个旧计数。
+            // 清之前记一下有没有新东西：`settleSeen` 把 [unseenNew] 清空之后，下面那个
+            // `LaunchedEffect(atBottom, …)` 看到的是「没有新东西」，不会再补一次已读
+            // ——点胶囊 / 点向下箭头这条路径就漏掉了 markRead，退回去角标还挂着。
+            val hadUnseen = unseenNew.isNotEmpty()
             settleSeen()
-            scope.launch { listState.animateScrollToItem(0) }
+            scope.launch {
+                listState.animateScrollToItem(0)
+                // 动画结束、人已经落到底：和「自己滚到底」同一条规则，这时候才推已读位置。
+                if (hadUnseen) markReadNow()
+            }
         }
     }
 
@@ -1570,7 +1584,13 @@ fun ChatScreen(
      * 拿它当未读数就是「越翻越多」那个 bug。这里只在真的沉到底时才动这两个状态。
      */
     LaunchedEffect(atBottom, messages.lastOrNull()?.id) {
-        if (atBottom && messages.isNotEmpty()) settleSeen()
+        if (atBottom && messages.isNotEmpty()) {
+            val hadUnseen = unseenNew.isNotEmpty()
+            settleSeen()
+            // 刚才翻着历史时没做那一次 markRead（见 [refreshTailDelta]）：现在人滚回底部，
+            // 那几条才真的露过面，这时候才把已读位置推上去。没有新东西就不去戳后端。
+            if (hadUnseen) markReadNow()
+        }
     }
 
     /**
