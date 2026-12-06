@@ -45,6 +45,10 @@
     <string name="frozen_pool_freeze">Freeze</string>
     <string name="frozen_pool_freeze_all">Freeze all</string>
     <string name="frozen_pool_freeze_current">Freeze visible</string>
+    <string name="frozen_pool_search_empty">No installed app matches that name or package.</string>
+    <string name="frozen_pool_apps_empty">No app matches the current filter.</string>
+    <string name="frozen_pool_selected_freeze">Freeze %1$d selected</string>
+    <string name="frozen_pool_selected_thaw">Thaw %1$d selected</string>
     <string name="frozen_pool_fab_open">Freeze actions</string>
     <string name="frozen_pool_fab_close">Close</string>
     <string name="frozen_pool_remove">Remove from pool</string>

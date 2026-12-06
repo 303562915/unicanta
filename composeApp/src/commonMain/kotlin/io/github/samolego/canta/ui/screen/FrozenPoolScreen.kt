@@ -78,6 +78,7 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.frozen_pool_add
 import io.github.samolego.canta.generated.resources.frozen_pool_add_home
 import io.github.samolego.canta.generated.resources.frozen_pool_all
+import io.github.samolego.canta.generated.resources.frozen_pool_apps_empty
 import io.github.samolego.canta.generated.resources.frozen_pool_copy
 import io.github.samolego.canta.generated.resources.frozen_pool_defer_failed
 import io.github.samolego.canta.generated.resources.frozen_pool_defer_minutes
@@ -97,8 +98,11 @@ import io.github.samolego.canta.generated.resources.frozen_pool_google_thaw
 import io.github.samolego.canta.generated.resources.frozen_pool_import
 import io.github.samolego.canta.generated.resources.frozen_pool_pin
 import io.github.samolego.canta.generated.resources.frozen_pool_remove
+import io.github.samolego.canta.generated.resources.frozen_pool_search_empty
 import io.github.samolego.canta.generated.resources.frozen_pool_select
 import io.github.samolego.canta.generated.resources.frozen_pool_select_done
+import io.github.samolego.canta.generated.resources.frozen_pool_selected_freeze
+import io.github.samolego.canta.generated.resources.frozen_pool_selected_thaw
 import io.github.samolego.canta.generated.resources.frozen_pool_tags
 import io.github.samolego.canta.generated.resources.frozen_pool_thaw
 import io.github.samolego.canta.generated.resources.frozen_pool_thaw_all
@@ -196,19 +200,33 @@ fun FrozenPoolScreen(
     val navBarOpacity by settingsViewModel.navBarOpacity.collectAsStateWithLifecycle()
     var tagTarget by remember { mutableStateOf<String?>(null) }
 
+    /**
+     * 首页网格要画的东西。
+     *
+     * 搜索**跨整台设备**，不是只在池子里翻：原来这里先按「池成员或已冻结」过滤再匹配关键字，
+     * 于是搜一个没进池子的应用永远零结果，看着就是「搜索没效果」。现在有关键字时先在全设备已安装里
+     * 匹配，池成员 / 冻着的排在前面；没有关键字时才是原来的「池成员 + 设备上冻着的」。
+     */
     val shown by remember(pool, pinned, searchQuery) {
         derivedStateOf {
             val q = searchQuery.trim()
-            appListViewModel.apps
-                .filter { !it.isUninstalled && (it.packageName in pool || it.isSuspended) }
-                .filter {
-                    q.isEmpty() || it.name.contains(q, ignoreCase = true) ||
-                        it.packageName.contains(q, ignoreCase = true)
-                }
-                .sortedWith(
-                    compareByDescending<AppInfo> { it.packageName in pinned }
-                        .thenBy { it.name.lowercase() }
-                )
+            val installed = appListViewModel.apps.filter { !it.isUninstalled }
+            if (q.isEmpty()) {
+                installed
+                    .filter { it.packageName in pool || it.isSuspended }
+                    .sortedWith(
+                        compareByDescending<AppInfo> { it.packageName in pinned }
+                            .thenBy { it.name.lowercase() }
+                    )
+            } else {
+                installed
+                    .filter { it.name.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
+                    .sortedWith(
+                        compareByDescending<AppInfo> { it.packageName in pool || it.isSuspended }
+                            .thenByDescending { it.packageName in pinned }
+                            .thenBy { it.name.lowercase() }
+                    )
+            }
         }
     }
 
@@ -403,10 +421,15 @@ fun FrozenPoolScreen(
 
         // 「首页 / 应用」两页由底部底栏切换（见下面的 FloatingPillBar）。
         if (tab == 0) {
-            // —— 首页：一张干净图标网格，点一下启动、长按出菜单，底部 FAB「冻结可见」 ——
+            // —— 首页：一张干净图标网格，点一下启动、长按出菜单，右下角折叠 FAB ——
             if (shown.isEmpty()) {
                 Text(
-                    text = stringResource(Res.string.frozen_pool_empty),
+                    // 搜索没命中要说"没搜到"，不能再摆「现在没有冻结的应用」——
+                    // 那句话在搜索时是假话（池子里可能有一堆，只是关键字对不上）。
+                    text = stringResource(
+                        if (searchQuery.isNotBlank()) Res.string.frozen_pool_search_empty
+                        else Res.string.frozen_pool_empty
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -527,40 +550,78 @@ fun FrozenPoolScreen(
                         }
                     }
 
-                    // 右下角折叠 FAB：一颗加号，点开向上弹出三个动作
-                    //（冻结可见 / Google 冻结 / Google 解冻），照帖子页的折叠入口。
+                    // 右下角折叠 FAB：一颗加号，点开向上弹出动作，照帖子页的折叠入口。
+                    //
+                    // 多选时**只**给一条「冻结选中 / 解冻选中」：之前多选之后必须再长按某个已选中的
+                    // 格子才执行，等于让人猜；现在选完直接点 FAB 就动手。方向与长按一致——
+                    // 选中的里只要还有冻着的，就整批先解冻，否则整批冻结。
+                    val picked = if (multiSelect && selected.isNotEmpty()) selected.toList() else emptyList()
+                    val pickedAnyFrozen = picked.any { pkg ->
+                        appListViewModel.apps.firstOrNull { it.packageName == pkg }?.isSuspended == true
+                    }
+                    val fabItems = if (picked.isNotEmpty()) {
+                        listOf(
+                            PoolFabItem(
+                                label = if (pickedAnyFrozen) {
+                                    stringResource(Res.string.frozen_pool_selected_thaw, picked.size)
+                                } else {
+                                    stringResource(Res.string.frozen_pool_selected_freeze, picked.size)
+                                },
+                                icon = if (pickedAnyFrozen) Icons.Rounded.WbSunny else Icons.Rounded.AcUnit,
+                                enabled = if (pickedAnyFrozen) true else handler.supportsSuspending,
+                                onClick = {
+                                    fabOpen = false
+                                    toggle(picked, !pickedAnyFrozen, keepOnThaw = true)
+                                },
+                            )
+                        )
+                    } else {
+                        listOf(
+                            PoolFabItem(
+                                label = stringResource(Res.string.frozen_pool_freeze_current),
+                                icon = Icons.Rounded.Add,
+                                // 通道不支持 suspend 时点了也不动（Hail 此时也是先引导去选工作模式）。
+                                enabled = handler.supportsSuspending,
+                                onClick = {
+                                    fabOpen = false
+                                    toggle(
+                                        shown.filter { !it.isSuspended && it.packageName !in whitelist }
+                                            .map { it.packageName },
+                                        freeze = true,
+                                    )
+                                },
+                            ),
+                            PoolFabItem(
+                                label = stringResource(Res.string.frozen_pool_google_freeze),
+                                icon = Icons.Rounded.AcUnit,
+                                enabled = handler.supportsSuspending &&
+                                    shown.any { it.packageName in googlePackages },
+                                onClick = {
+                                    fabOpen = false
+                                    toggle(
+                                        shown.filter { it.packageName in googlePackages }.map { it.packageName },
+                                        freeze = true,
+                                    )
+                                },
+                            ),
+                            PoolFabItem(
+                                label = stringResource(Res.string.frozen_pool_google_thaw),
+                                icon = Icons.Rounded.WbSunny,
+                                enabled = shown.any { it.packageName in googlePackages },
+                                onClick = {
+                                    fabOpen = false
+                                    toggle(
+                                        shown.filter { it.packageName in googlePackages }.map { it.packageName },
+                                        freeze = false,
+                                    )
+                                },
+                            ),
+                        )
+                    }
                     PoolFab(
                         open = fabOpen,
                         onToggle = { fabOpen = !fabOpen },
-                        onFreezeCurrent = {
-                            fabOpen = false
-                            // 通道不支持 suspend 时点了也不动（Hail 此时也是先引导去选工作模式）。
-                            if (handler.supportsSuspending) {
-                                toggle(
-                                    shown.filter { !it.isSuspended && it.packageName !in whitelist }
-                                        .map { it.packageName },
-                                    freeze = true,
-                                )
-                            }
-                        },
-                        freezeCurrentEnabled = handler.supportsSuspending,
-                        onGoogleFreeze = {
-                            fabOpen = false
-                            toggle(
-                                shown.filter { it.packageName in googlePackages }.map { it.packageName },
-                                freeze = true,
-                            )
-                        },
-                        googleFreezeEnabled = handler.supportsSuspending &&
-                            shown.any { it.packageName in googlePackages },
-                        onGoogleThaw = {
-                            fabOpen = false
-                            toggle(
-                                shown.filter { it.packageName in googlePackages }.map { it.packageName },
-                                freeze = false,
-                            )
-                        },
-                        googleThawEnabled = shown.any { it.packageName in googlePackages },
+                        items = fabItems,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(16.dp),
@@ -568,9 +629,15 @@ fun FrozenPoolScreen(
                 }
             }
         } else {
-            // —— 应用：单列勾选列表，勾上 = 收进冻结池；支持筛选 / 排序 / 长按菜单（照 Hail 的 Apps 页） ——
+            // —— 应用：单列勾选列表，勾上 = 收进冻结池；支持搜索 / 筛选 / 排序 / 长按菜单（照 Hail 的 Apps 页） ——
+            // 搜索以前只作用在首页那一格，这一页的列表一点都不动，用户就是在这里说"搜索没有用的"。
+            val q = searchQuery.trim()
             val apps = appListViewModel.apps
                 .filter { !it.isUninstalled }
+                .filter {
+                    q.isEmpty() || it.name.contains(q, ignoreCase = true) ||
+                        it.packageName.contains(q, ignoreCase = true)
+                }
                 .filter {
                     when (appsFilter) {
                         1 -> !it.isSystemApp
@@ -584,41 +651,55 @@ fun FrozenPoolScreen(
                         else -> compareBy { it.name.lowercase() }
                     }
                 )
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(1),
-                    contentPadding = PaddingValues(bottom = 16.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(apps, key = { it.packageName }) { app ->
-                        AppsRow(
-                            app = app,
-                            checked = app.packageName in pool,
-                            onClick = {
-                                if (app.packageName in pool) removeFromPool(app.packageName) else addToPool(listOf(app.packageName))
-                            },
-                            onLongClick = { appsMenuFor = app.packageName },
-                            menuExpanded = appsMenuFor == app.packageName,
-                            onMenuDismiss = { appsMenuFor = null },
-                            onDetails = { onOpenApp(app.packageName) },
-                            onCopy = { platform.copyToClipboard(app.packageName) },
-                            onUninstall = {
-                                appsMenuFor = null
-                                scope.launch {
-                                    appListViewModel.applyPackages(listOf(app.packageName), OperationKind.UNINSTALL)
-                                }
-                            },
-                            onReinstall = {
-                                appsMenuFor = null
-                                scope.launch {
-                                    appListViewModel.applyPackages(listOf(app.packageName), OperationKind.REINSTALL)
-                                }
-                            },
-                            onExtractApk = {
-                                appsMenuFor = null
-                                platform.extractApk(app.packageName)
-                            },
-                        )
+            if (apps.isEmpty()) {
+                // 搜索 / 筛选之后列表空掉时给一句，别让人对着白屏以为卡住了。
+                Text(
+                    text = stringResource(
+                        if (q.isNotBlank()) Res.string.frozen_pool_search_empty
+                        else Res.string.frozen_pool_apps_empty
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
+                )
+            } else {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(1),
+                        contentPadding = PaddingValues(bottom = 16.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(apps, key = { it.packageName }) { app ->
+                            AppsRow(
+                                app = app,
+                                checked = app.packageName in pool,
+                                onClick = {
+                                    if (app.packageName in pool) removeFromPool(app.packageName) else addToPool(listOf(app.packageName))
+                                },
+                                onLongClick = { appsMenuFor = app.packageName },
+                                menuExpanded = appsMenuFor == app.packageName,
+                                onMenuDismiss = { appsMenuFor = null },
+                                onDetails = { onOpenApp(app.packageName) },
+                                onCopy = { platform.copyToClipboard(app.packageName) },
+                                onUninstall = {
+                                    appsMenuFor = null
+                                    scope.launch {
+                                        appListViewModel.applyPackages(listOf(app.packageName), OperationKind.UNINSTALL)
+                                    }
+                                },
+                                onReinstall = {
+                                    appsMenuFor = null
+                                    scope.launch {
+                                        appListViewModel.applyPackages(listOf(app.packageName), OperationKind.REINSTALL)
+                                    }
+                                },
+                                onExtractApk = {
+                                    appsMenuFor = null
+                                    platform.extractApk(app.packageName)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -810,6 +891,9 @@ private fun FrozenTile(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
+                // 搜索会把整台设备的应用一起摆出来，所以「在池子里」和「只是搜到的」要能一眼分开：
+                // 池成员用正常前景色，池外的名字压淡（长按菜单里第一条才是「加入池子」）。
+                color = if (inPool) Color.Unspecified else scheme.onSurfaceVariant,
             )
         }
         DropdownMenu(expanded = menuExpanded, onDismissRequest = onMenuDismiss) {
@@ -882,20 +966,29 @@ private fun FrozenTile(
 }
 
 /**
- * 冻结池首页右下角的折叠入口：一颗 ＋，点开向上弹出三个动作
- * （冻结可见 / Google 冻结 / Google 解冻），再点收起（图标变 ×）。
- * 与帖子页的折叠 FAB 同一套形态：收起是圆角方块 + primaryContainer，展开渐变成 primary。
+ * 折叠入口里的一项：文字 + 图标 + 能不能点 + 点了干什么。
+ *
+ * 做成数据而不是一串固定参数，是因为**多选时这个入口只剩一项**
+ * （「冻结选中 N 个 / 解冻选中 N 个」），条目数会变；固定参数那种写法会逼出一个
+ * `if (多选)` 包住整颗 FAB 的分支。
+ */
+private class PoolFabItem(
+    val label: String,
+    val icon: ImageVector,
+    val enabled: Boolean,
+    val onClick: () -> Unit,
+)
+
+/**
+ * 冻结池首页右下角的折叠入口：一颗 ＋，点开向上弹出动作
+ * （平时三项：冻结可见 / Google 冻结 / Google 解冻；多选时一项：冻结或解冻选中），
+ * 再点收起（图标变 ×）。与帖子页的折叠 FAB 同一套形态。
  */
 @Composable
 private fun PoolFab(
     open: Boolean,
     onToggle: () -> Unit,
-    onFreezeCurrent: () -> Unit,
-    freezeCurrentEnabled: Boolean,
-    onGoogleFreeze: () -> Unit,
-    googleFreezeEnabled: Boolean,
-    onGoogleThaw: () -> Unit,
-    googleThawEnabled: Boolean,
+    items: List<PoolFabItem>,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -918,27 +1011,17 @@ private fun PoolFab(
         verticalArrangement = if (open) Arrangement.spacedBy(4.dp) else Arrangement.Top,
         modifier = modifier,
     ) {
-        PoolFabAction(
-            visible = open,
-            icon = Icons.Rounded.Add,
-            label = stringResource(Res.string.frozen_pool_freeze_current),
-            enabled = freezeCurrentEnabled,
-            onClick = onFreezeCurrent,
-        )
-        PoolFabAction(
-            visible = open,
-            icon = Icons.Rounded.AcUnit,
-            label = stringResource(Res.string.frozen_pool_google_freeze),
-            enabled = googleFreezeEnabled,
-            onClick = onGoogleFreeze,
-        )
-        PoolFabAction(
-            visible = open,
-            icon = Icons.Rounded.WbSunny,
-            label = stringResource(Res.string.frozen_pool_google_thaw),
-            enabled = googleThawEnabled,
-            onClick = onGoogleThaw,
-        )
+        // 条目数随多选变化（三项 / 一项），所以这里按列表铺开，而不是写死三次调用。
+        // key 用 label：同一时刻 label 不会重复（冻结选中 N / 解冻选中 N 互斥）。
+        items.forEach { item ->
+            PoolFabAction(
+                visible = open,
+                icon = item.icon,
+                label = item.label,
+                enabled = item.enabled,
+                onClick = item.onClick,
+            )
+        }
         Box(
             modifier = Modifier
                 .size(56.dp)

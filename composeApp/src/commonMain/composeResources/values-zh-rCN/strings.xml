@@ -41,6 +41,10 @@
     <string name="frozen_pool_freeze">冻结</string>
     <string name="frozen_pool_freeze_all">全部冻结</string>
     <string name="frozen_pool_freeze_current">冻结可见</string>
+    <string name="frozen_pool_search_empty">没有装着的应用对得上这个名字或包名。</string>
+    <string name="frozen_pool_apps_empty">当前筛选条件下没有应用。</string>
+    <string name="frozen_pool_selected_freeze">冻结选中 %1$d 个</string>
+    <string name="frozen_pool_selected_thaw">解冻选中 %1$d 个</string>
     <string name="frozen_pool_fab_open">冻结操作</string>
     <string name="frozen_pool_fab_close">收起</string>
     <string name="frozen_pool_remove">移出池子</string>
