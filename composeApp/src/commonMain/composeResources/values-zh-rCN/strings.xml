@@ -1747,6 +1747,8 @@
     <string name="sr_search_hint">搜索包名、应用名或介绍</string>
     <string name="sr_close_search">关闭搜索</string>
     <string name="sr_no_pkg_match">这个机型下没有包名、应用名或介绍里含「%1$s」的包。</string>
+    <string name="sr_tab_apps_local">卸载排行·本机</string>
+    <string name="sr_ranking_local_empty">本机没有这些包；再点一下「卸载排行」看全部。</string>
     <string name="sr_no_plan_match">这个范围内没有包含「%1$s」的方案。</string>
     <string name="sr_all_models_note">这是全部机型共用的方案，按社区点赞排序；上传的一直是本机这一份。</string>
     <string name="sr_plans_label">方案</string>

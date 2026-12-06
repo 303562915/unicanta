@@ -1812,6 +1812,8 @@
     <string name="sr_search_hint">Search package, app name or description</string>
     <string name="sr_close_search">Close search</string>
     <string name="sr_no_pkg_match">No package in this model has 「%1$s」 in its name or description.</string>
+    <string name="sr_tab_apps_local">Top removed · this phone</string>
+    <string name="sr_ranking_local_empty">None of these packages are on this phone; tap the ranking tab again to show all.</string>
     <string name="sr_no_plan_match">No plan in this scope contains 「%1$s」.</string>
     <string name="sr_all_models_note">These plans are shared by all devices and sorted by community likes; what you upload stays this device's own.</string>
     <string name="sr_plans_label">Plans</string>

@@ -58,6 +58,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -124,10 +125,12 @@ import io.github.samolego.canta.generated.resources.sr_other_device
 import io.github.samolego.canta.generated.resources.sr_other_plan
 import io.github.samolego.canta.generated.resources.sr_plan_meta
 import io.github.samolego.canta.generated.resources.sr_plans_label
+import io.github.samolego.canta.generated.resources.sr_ranking_local_empty
 import io.github.samolego.canta.generated.resources.sr_save_a11y
 import io.github.samolego.canta.generated.resources.sr_search_hint
 import io.github.samolego.canta.generated.resources.sr_sync_time
 import io.github.samolego.canta.generated.resources.sr_syncing
+import io.github.samolego.canta.generated.resources.sr_tab_apps_local
 import io.github.samolego.canta.generated.resources.sr_this_device
 import io.github.samolego.canta.generated.resources.sr_unsave_a11y
 import io.github.samolego.canta.generated.resources.sr_verified
@@ -327,6 +330,13 @@ fun SafetyRulesScreen(
     onNavigateBack: () -> Unit,
 ) {
     var tab by remember { mutableIntStateOf(0) }
+    /**
+     * 「卸载排行」已经选中时再点它一下：只列本机有的包，再点一下切回全部。
+     *
+     * 本机没有的包对「删包」没有操作价值，但它们是社区排行的一部分（同机型别人删过），
+     * 所以不默认砍掉，做成这个开关；状态跨重建保留，用户不需要每次回来都再点。
+     */
+    var localOnly by rememberSaveable { mutableStateOf(false) }
 
     // 两格也能左右滑：点标签换一格，手指左右滑也换。`tabs` 只管手势，`tab` 仍然是"现在看的是哪一格"——
     // 上面那些 `tab == 0/1` 与「上传本机方案」那个按钮的判断都还读它，滑动只负责把它改掉。
@@ -898,11 +908,23 @@ fun SafetyRulesScreen(
                     ) {
                         FlSegmentedControl(
                             segments = listOf(
-                                FlSegment("apps", "${stringResource(Res.string.safety_tab_apps)} ${apps.size}"),
+                                // 「卸载排行」再点一下只显示本机有的包：标签跟着状态变，
+                                // 否则点了没有任何反馈，用户不知道现在看的是哪一份。
+                                FlSegment(
+                                    "apps",
+                                    if (localOnly) {
+                                        stringResource(Res.string.sr_tab_apps_local)
+                                    } else {
+                                        "${stringResource(Res.string.safety_tab_apps)} ${apps.size}"
+                                    },
+                                ),
                                 FlSegment("plans", "${stringResource(Res.string.safety_tab_plans)} ${plans.size}"),
                             ),
                             selectedIndex = tab,
-                            onSelect = { tab = it },
+                            // 点的是已经选中的「卸载排行」：这一下不换页，切换「只看本机」。
+                            onSelect = { index ->
+                                if (index == 0 && tab == 0) localOnly = !localOnly else tab = index
+                            },
                             // The switch is on the page band now, not on the photo: it takes the
                             // ordinary groove colours and the ordinary side inset.
                             insetHorizontal = 16.dp,
@@ -983,6 +1005,8 @@ fun SafetyRulesScreen(
                         // 位置记忆按「哪个范围」分开存：本机、全部机型、某一台他机，三者的列表不是同一份，
                         // 共用一个键会让从应用详情返回时落到另一份列表的第 N 行。
                         page = "ranking:" + resolvedScope.memoryKey(),
+                        // 「卸载排行」再点一下切出来的本机过滤（见页面顶部那个 localOnly）。
+                        localOnly = localOnly,
                         onOpenApp = onOpenApp,
                         onRetry = { reloads++ },
                     )
@@ -1277,6 +1301,12 @@ private fun RankingTab(
     descriptions: Boolean = true,
     /** 位置记忆的键：这一份列表是哪个范围的（见 [rememberRememberedListState]）。 */
     page: String = "ranking",
+    /**
+     * True 时只列本机手机里有的包（含已卸载记录）：本机没有的包在这个列表里没有操作价值。
+     *
+     * 开关在页面顶部：「卸载排行」已经选中时再点它一下切换，再点一下切回全部。
+     */
+    localOnly: Boolean = false,
     onOpenApp: (String) -> Unit,
     onRetry: () -> Unit,
 ) {
@@ -1287,8 +1317,11 @@ private fun RankingTab(
     // are still here — and that verdict belongs to this phone, not to the model the list is about.
     val removed = remember(apps) { apps.filter { it.isUninstalled }.mapTo(mutableSetOf()) { it.packageName } }
     val needle = query.trim()
+    // 「只看本机」：已安装与已卸载都算本机有，从没装过的包不进这一页。
+    // 过滤放在搜索之前：搜索是在这一份列表上再抽，不是换一份列表。
+    val localRanking = if (localOnly) ranking.filter { it.pkg in byPackage } else ranking
     val rows = if (needle.isEmpty()) {
-        ranking
+        localRanking
     } else {
         // A filter over the ranking keeps the vote order it was ranked in: a search narrows the
         // list, it does not re-rank it.
@@ -1296,7 +1329,7 @@ private fun RankingTab(
         // 命中四样：包名、应用名、名单里那段介绍（详情页显示的就是它）、规则里那段 why。
         // 后两样受顶上那颗「全」管（出厂开着）：按"介绍里说它能删广告"去搜是这一页最常用的
         // 用法，不该先点开一个开关；想只要名字的时候再把它关掉。
-        ranking.filter { row ->
+        localRanking.filter { row ->
             val app = byPackage[row.pkg]
             row.pkg.contains(needle, ignoreCase = true) ||
                 app?.name.orEmpty().contains(needle, ignoreCase = true) ||
@@ -1331,7 +1364,13 @@ private fun RankingTab(
             retryHint = offline,
         )
         rows.isEmpty() -> Text(
-            text = stringResource(Res.string.sr_no_pkg_match, needle),
+            // 「只看本机」是这一页唯一能自己把列表抽空的开关：这时候空态要说为什么，
+            // 而不是继续拿搜索没命中那句话说事。
+            text = if (localOnly) {
+                stringResource(Res.string.sr_ranking_local_empty)
+            } else {
+                stringResource(Res.string.sr_no_pkg_match, needle)
+            },
             fontSize = 11.sp,
             lineHeight = 15.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
