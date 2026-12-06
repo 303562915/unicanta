@@ -357,10 +357,10 @@ fun RecommendationsScreen(
     /** What the search box holds; empty shows the whole catalog, categories and all. */
     var query by rememberSaveable { mutableStateOf("") }
     /**
-     * 选中的分类。默认就是第一个分类（不是「全部」）：一进来先看一类，比一屏塞下全部更好挑；
-     * 「全部」留在横条最后，想一次扫完再点它，那时 [categoryPick] 是空串，按分组显示。
+     * 选中的分类。默认是「全部」（空串）：一进来就看整个目录，想只看一类再点那颗 chip。
+     * 「全部」在横条**第一个**，与下面按分类分的组标题对得上。
      */
-    var categoryPick by rememberSaveable { mutableStateOf(Recommendations.CATEGORIES.first()) }
+    var categoryPick by rememberSaveable { mutableStateOf("") }
     /** Which half is showing. The list is what the bar leads here for, so it opens first. */
     var tab by rememberSaveable { mutableIntStateOf(TAB_LIST) }
 
@@ -1168,6 +1168,13 @@ private fun CategoryRail(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            // 「全部」排第一：它是默认那一档，后面才是各分类。
+            CategoryChip(
+                label = stringResource(Res.string.rec_all),
+                count = total,
+                selected = selected.isEmpty(),
+                onClick = { onSelect("") },
+            )
             for (key in Recommendations.CATEGORIES) {
                 val count = counts[key] ?: 0
                 if (count > 0) {
@@ -1179,12 +1186,6 @@ private fun CategoryRail(
                     )
                 }
             }
-            CategoryChip(
-                label = stringResource(Res.string.rec_all),
-                count = total,
-                selected = selected.isEmpty(),
-                onClick = { onSelect("") },
-            )
             // 收起箭头排在最后一块之后：它只占自己那一小块，不占列，所以多行分类能用满宽度。
             CategoryToggle(expanded = true, onClick = { expanded = false })
         }
@@ -1199,6 +1200,15 @@ private fun CategoryRail(
                 modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                // 「全部」排在最前：它是默认那一档（页面一进来就停在这里），各分类跟在后面。
+                item(key = "cat-all") {
+                    CategoryChip(
+                        label = stringResource(Res.string.rec_all),
+                        count = total,
+                        selected = selected.isEmpty(),
+                        onClick = { onSelect("") },
+                    )
+                }
                 items(Recommendations.CATEGORIES, key = { "cat-$it" }) { key ->
                     val count = counts[key] ?: 0
                     if (count > 0) {
@@ -1209,15 +1219,6 @@ private fun CategoryRail(
                             onClick = { onSelect(key) },
                         )
                     }
-                }
-                // 「全部」排在最后：页面默认落在第一个分类上，想一次扫完整个目录才点它。
-                item(key = "cat-all") {
-                    CategoryChip(
-                        label = stringResource(Res.string.rec_all),
-                        count = total,
-                        selected = selected.isEmpty(),
-                        onClick = { onSelect("") },
-                    )
                 }
             }
             Spacer(modifier = Modifier.width(6.dp))
