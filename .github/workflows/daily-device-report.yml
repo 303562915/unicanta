@@ -295,7 +295,7 @@ jobs:
                        daily($days) +
                        "- 总人数：" + $total + "\n" +
                        "- 有型号：" + $model + "\n\n" +
-                       "rr")
+                       "uni")
               }
             }')
           ANSWER=$(curl -sS --fail-with-body -X POST "$DINGTALK_WEBHOOK" \

@@ -228,7 +228,7 @@ jobs:
             line="- 处理：自动重启后 8 分钟内仍未恢复 —— **这次真的要你看一眼**"
           fi
           payload=$(jq -n --arg t "$title" --arg s "$stamp" --arg r "$REF" --arg l "$line" --arg w "${WORST:-?}" \
-            '{msgtype:"markdown",markdown:{title:$t,text:("### "+$t+"\n\n- 时间："+$s+"\n- 项目："+$r+"\n- 触发原因：checkpoint 写盘 "+$w+"s（已进入必挂区间）\n"+$l+"\n\nrr")}}')
+            '{msgtype:"markdown",markdown:{title:$t,text:("### "+$t+"\n\n- 时间："+$s+"\n- 项目："+$r+"\n- 触发原因：checkpoint 写盘 "+$w+"s（已进入必挂区间）\n"+$l+"\n\nuni")}}')
           resp=$(curl -sS -m 20 -X POST "$DING" -H 'Content-Type: application/json' -d "$payload" || echo '{"errcode":"curl-failed"}')
           echo "钉钉返回：$resp"
           echo "$resp" | grep -q '"errcode":0' || echo "::warning::钉钉没有接受这条消息（检查机器人关键词/签名）"
@@ -249,7 +249,7 @@ jobs:
             line="- 处理：自动重启后 8 分钟内仍未恢复"
           fi
           payload=$(jq -n --arg t "$title" --arg s "$stamp" --arg r "$REF" --arg l "$line" \
-            '{msgtype:"markdown",markdown:{title:$t,text:("### "+$t+"\n\n- 时间："+$s+"\n- 项目："+$r+"\n"+$l+"\n- 现象：数据库连续 4 次探测失败，或单条 select 1 已慢到 10 秒以上（App 会看到所有社区页面空着）\n\nrr")}}')
+            '{msgtype:"markdown",markdown:{title:$t,text:("### "+$t+"\n\n- 时间："+$s+"\n- 项目："+$r+"\n"+$l+"\n- 现象：数据库连续 4 次探测失败，或单条 select 1 已慢到 10 秒以上（App 会看到所有社区页面空着）\n\nuni")}}')
           resp=$(curl -sS -m 20 -X POST "$DING" -H 'Content-Type: application/json' -d "$payload" || echo '{"errcode":"curl-failed"}')
           echo "钉钉返回：$resp"
           echo "$resp" | grep -q '"errcode":0' || echo "::warning::钉钉没有接受这条消息（检查机器人关键词/签名）"

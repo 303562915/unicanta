@@ -753,7 +753,8 @@ burst balance reached 0%, I/O wait peaked at 118.6%
 ### 15.5 看门狗：留，但别指望它
 
 `backend-watchdog.yml` 保留（断路器：挂了自动重启，把「4 小时白屏」压到「几分钟」）。
-钉钉正文**必须**带关键词 `rr`，否则 `errcode 310000` 丢弃。
+钉钉正文**必须**带关键词 `uni`（2026-12-06 起，机器人安全设置从 `rr` 改为 `uni`，webhook 也换了新的），
+否则 `errcode 310000` 丢弃。`backend-watchdog.yml` 两条消息末尾、`daily-device-report.yml` 正文末尾各带一处。
 
 但 GitHub 的 `schedule` 会**静默丢弃**——两次事故分别 5 小时和 20 小时零触发，而 `state` 一直 `active`。
 真实触发靠**外部 cron 每 10–15 分钟**打 dispatch（`POST .../actions/workflows/backend-watchdog.yml/dispatches`，
