@@ -2172,18 +2172,6 @@
   "target": "com.android.privatespace"
  },
  {
-  "author": "hi",
-  "author_id": "18933",
-  "body": "是个监控体系系统特权组件，空闲可删",
-  "created_at": "2026-12-04T17:06:57.43025+00:00",
-  "device_model": "Redmi Note 12R",
-  "id": 1199,
-  "kind": "app",
-  "parent_id": null,
-  "system_name": "HyperOS 2.0.205",
-  "target": "com.miui.guardprovider"
- },
- {
   "author": "#11432",
   "author_id": "11432",
   "body": "我觉得值得卸载的，就是定向推送应用，删除掉浏览器 应用商店会卡两三秒。受影响应用不多，浏览器可以其他应用替代",
@@ -2194,18 +2182,6 @@
   "parent_id": null,
   "system_name": "HyperOS 4",
   "target": "com.miui.systemAdSolution"
- },
- {
-  "author": "hi",
-  "author_id": "18933",
-  "body": "记录小米服务框架日志，维持它后台运行，删了可能影响小米账号，云服务",
-  "created_at": "2026-12-04T17:15:34.783594+00:00",
-  "device_model": "Redmi Note 12R",
-  "id": 1201,
-  "kind": "app",
-  "parent_id": null,
-  "system_name": "HyperOS 2.0.205",
-  "target": "com.xiaomi.xmsfkeeper"
  },
  {
   "author": "孤家寡人",
