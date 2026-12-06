@@ -3111,6 +3111,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="emo_n_aixinshou">比心</string>
     <string name="emo_n_anpai">安排</string>
     <string name="emo_n_anqila">安琪拉</string>
+    <string name="emo_n_anxiaoniao">安小鸟</string>
     <string name="emo_n_anzhongguancha">暗中观察</string>
     <string name="emo_n_baibai">拜拜</string>
     <string name="emo_n_baiyan">白眼</string>
@@ -3161,6 +3162,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="emo_n_dangao">蛋糕</string>
     <string name="emo_n_dangji">当即</string>
     <string name="emo_n_dao">刀</string>
+    <string name="emo_n_dapangju">大胖橘</string>
     <string name="emo_n_dashengchitao">大声吃桃</string>
     <string name="emo_n_dashengxiaomiao">大声笑喵</string>
     <string name="emo_n_dawa_emoji">大蛙</string>
@@ -3206,6 +3208,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="emo_n_gongxifacai_emoji">恭喜发财</string>
     <string name="emo_n_goutouhuaixiao">狗头坏笑</string>
     <string name="emo_n_gouyin">狗音</string>
+    <string name="emo_n_gualiu">瓜六</string>
     <string name="emo_n_guangtouqiang_emoji">光头强</string>
     <string name="emo_n_guonianniu">过年牛</string>
     <string name="emo_n_guonianshu">过年鼠</string>
@@ -3234,12 +3237,14 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="emo_n_hongtoujin">红头巾</string>
     <string name="emo_n_hongxiongqieqie">红熊怯怯</string>
     <string name="emo_n_houwangshuagun_emoji">猴王耍棍</string>
+    <string name="emo_n_huafei">华妃</string>
     <string name="emo_n_huaixiao">坏笑</string>
     <string name="emo_n_huangchaiquan">黄柴犬</string>
     <string name="emo_n_huangfa">黄发</string>
     <string name="emo_n_huanglianganbei">黄脸干杯</string>
     <string name="emo_n_huanglianqidao">黄脸祈祷</string>
     <string name="emo_n_huanglianqiujiwei">黄脸球救我</string>
+    <string name="emo_n_huanhuan">嬛嬛</string>
     <string name="emo_n_hufen">护肤</string>
     <string name="emo_n_hugua">胡瓜</string>
     <string name="emo_n_huitailang">灰太狼</string>
@@ -3339,6 +3344,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="emo_n_masichundeweixiao">马思纯的微笑</string>
     <string name="emo_n_mazhu">马住</string>
     <string name="emo_n_meigui">玫瑰</string>
+    <string name="emo_n_meijiejie">眉姐姐</string>
     <string name="emo_n_meiyangyang">美羊羊</string>
     <string name="emo_n_memeda">么么哒</string>
     <string name="emo_n_meng">萌</string>
@@ -3485,6 +3491,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="emo_n_xiongda">熊大</string>
     <string name="emo_n_xionger">熊二</string>
     <string name="emo_n_xiongji">熊吉</string>
+    <string name="emo_n_xixiu">宜修</string>
     <string name="emo_n_xiyangyang">喜羊羊</string>
     <string name="emo_n_xu">嘘</string>
     <string name="emo_n_xueguohuanmeng">雪国幻梦</string>

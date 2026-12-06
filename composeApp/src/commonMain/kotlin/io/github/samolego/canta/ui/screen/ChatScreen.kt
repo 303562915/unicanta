@@ -121,6 +121,7 @@ import io.github.samolego.canta.data.community.OfficialGroups
 import io.github.samolego.canta.data.community.PersonCard
 import io.github.samolego.canta.data.community.ShareCard
 import io.github.samolego.canta.data.community.SocialRepository
+import io.github.samolego.canta.data.stickerfx.StickerFx
 import io.github.samolego.canta.core.RecentChatPhoto
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.ui.component.AuthorLabel
@@ -133,6 +134,7 @@ import io.github.samolego.canta.ui.component.EmotionSpan
 import io.github.samolego.canta.ui.component.EmotionText
 import io.github.samolego.canta.ui.component.GroupAvatarView
 import io.github.samolego.canta.ui.component.PersonAvatar
+import io.github.samolego.canta.ui.component.StickerEffectOverlay
 import io.github.samolego.canta.ui.component.TitleChip
 import io.github.samolego.canta.ui.component.UserAvatar
 import io.github.samolego.canta.ui.component.personAvatarUrl
@@ -852,6 +854,13 @@ fun ChatScreen(
     /** @ 面板开没开：只有群聊才给这个入口，私聊 @ 谁都没有意义。 */
     var showMentions by remember { mutableStateOf(false) }
     /**
+     * 正在播的那一段发送动效（图床上的 id，见 [StickerFx]）；null = 没在播。
+     *
+     * 只由「自己发出去一颗表情」点亮：发送成功之后播一遍，播完/点掉/换会话就收回 null。
+     * 别人的表情不播——那是发送方自己看的那一下。
+     */
+    var playingFx by remember { mutableStateOf<String?>(null) }
+    /**
      * 输入框有没有焦点。
      *
      * 它决定占位文案（有焦点才说「按住说话」），也决定面板要不要让位：面板开着的时候
@@ -1115,6 +1124,8 @@ fun ChatScreen(
         showEmotions = false
         showMentions = false
         composerFocused = false
+        // 动效也一起收：它是上一个会话发出去的那一下，跟过来只会盖住这一页的开头。
+        playingFx = null
         // 有缓存就直接画缓存，不点 loading：那几行刚才还在屏幕上。
         loading = messages.isEmpty()
         loadError = null
@@ -1590,6 +1601,12 @@ fun ChatScreen(
                     replySenderName = local.replySenderName,
                 )
                 messages = chatAppend(messages, if (local.kind == StickerKind) confirmed.copy(kind = StickerKind) else confirmed)
+                // 发出去的是一颗表情：按那张表播一段动效（见 [StickerFx]）。放在「确认发出去了」
+                // 之后：乐观发送那几秒不播，免得没发成也演一遍。
+                val sentSticker = parseEmotionBody(local.body.trim()).singleOrNull() as? EmotionSpan.Sticker
+                if (sentSticker != null) {
+                    playingFx = StickerFx.idFor(sentSticker.emotion.key)
+                }
                 // 这条点到了 @群聊AI：自己催几次，别等 cron 那一分钟。
                 if (isGroup && ChatAiTrigger.containsMatchIn(local.body)) {
                     scope.launch { waitForAiReply() }
@@ -2638,6 +2655,11 @@ fun ChatScreen(
                             iconSize = 16.dp,
                         )
                     }
+                }
+                // 发送动效：盖在消息区上面播一遍（黑底 + 居中那段 mp4），播完/点一下自己收。
+                // 放在这个 Box 的最后：它是浮层，不参与消息列表的排版。
+                playingFx?.let { fx ->
+                    StickerEffectOverlay(fxId = fx, onFinished = { playingFx = null })
                 }
             }
             if (!blocked && setupGate.ready) {
