@@ -3684,6 +3684,18 @@
   "target": "com.vivo.epm"
  },
  {
+  "author": "iq",
+  "author_id": "15826",
+  "body": "建议删了这就是个空壳，就是安卓开发式的测试软件根本没用",
+  "created_at": "2026-12-06T16:20:31.076937+00:00",
+  "device_model": "iQOO Z9 Turbo+",
+  "id": 1461,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.android.microdroid.empty_payload"
+ },
+ {
   "author": "#11034",
   "author_id": "11034",
   "body": "不能删这个",
