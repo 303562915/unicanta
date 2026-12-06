@@ -10883,7 +10883,7 @@
     "pkg": "com.android.emergency",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -10974,7 +10974,7 @@
     "pkg": "com.bjbyhd.screenreader_huawei",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11058,7 +11058,7 @@
     "pkg": "com.huawei.android.chr",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-06T08:06:49.206308+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11086,7 +11086,7 @@
     "pkg": "com.huawei.android.hwupgradeguide",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11163,14 +11163,14 @@
     "pkg": "com.huawei.arengine.service",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-06T08:05:28.3255+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.huawei.assetsync",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11205,7 +11205,7 @@
     "pkg": "com.huawei.browser",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-06T09:18:06.975794+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11254,7 +11254,7 @@
     "pkg": "com.huawei.contentsensor",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11289,14 +11289,14 @@
     "pkg": "com.huawei.easygo",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.huawei.fastapp",
     "small_batch": true,
     "uninstalls": 8,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -11366,8 +11366,8 @@
     "pkg": "com.huawei.hicloud",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-06T09:18:06.975794+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.huawei.hidisk",
@@ -11401,15 +11401,15 @@
     "pkg": "com.huawei.himovie.partner1",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.huawei.himovie.partner2",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.huawei.hitouch",
@@ -11492,7 +11492,7 @@
     "pkg": "com.huawei.hwpanpayservice",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -11506,7 +11506,7 @@
     "pkg": "com.huawei.hwvoipservice",
     "small_batch": false,
     "uninstalls": 6,
-    "updated_at": "2026-12-06T08:13:35.584658+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -11527,7 +11527,7 @@
     "pkg": "com.huawei.intelligent",
     "small_batch": true,
     "uninstalls": 9,
-    "updated_at": "2026-12-06T09:18:06.975794+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -11555,7 +11555,7 @@
     "pkg": "com.huawei.magazine",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -11786,7 +11786,7 @@
     "pkg": "com.huawei.securitypluginbase",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -11814,7 +11814,7 @@
     "pkg": "com.huawei.synergy",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11842,7 +11842,7 @@
     "pkg": "com.huawei.trustspace",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11891,14 +11891,14 @@
     "pkg": "com.qualcomm.qti.qccauthmgr",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.qualcomm.qti.qdma",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -11912,15 +11912,15 @@
     "pkg": "com.sohu.sohuvideo.emplayer",
     "small_batch": true,
     "uninstalls": 8,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.tencent.qqlivehuawei",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.unionpay.tsmservice",
@@ -11933,7 +11933,7 @@
     "pkg": "ohos.media.medialibrary",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    }
   ]
@@ -12539,7 +12539,7 @@
     "pkg": "com.android.emergency",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -12588,7 +12588,7 @@
     "pkg": "com.bjbyhd.screenreader_huawei",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -12609,7 +12609,7 @@
     "pkg": "com.huawei.android.chr",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-06T08:06:49.206308+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -12630,7 +12630,7 @@
     "pkg": "com.huawei.android.hwupgradeguide",
     "small_batch": false,
     "uninstalls": 3,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -12693,14 +12693,14 @@
     "pkg": "com.huawei.arengine.service",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-06T08:05:28.3255+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.huawei.assetsync",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -12735,7 +12735,7 @@
     "pkg": "com.huawei.browser",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-06T09:18:06.975794+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -12777,7 +12777,7 @@
     "pkg": "com.huawei.contentsensor",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -12805,14 +12805,14 @@
     "pkg": "com.huawei.easygo",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.huawei.fastapp",
     "small_batch": true,
     "uninstalls": 7,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -12854,7 +12854,7 @@
     "pkg": "com.huawei.hicloud",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-06T09:18:06.975794+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -12882,15 +12882,15 @@
     "pkg": "com.huawei.himovie.partner1",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.huawei.himovie.partner2",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.huawei.hitouch",
@@ -12938,7 +12938,7 @@
     "pkg": "com.huawei.hwpanpayservice",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -12952,7 +12952,7 @@
     "pkg": "com.huawei.hwvoipservice",
     "small_batch": false,
     "uninstalls": 5,
-    "updated_at": "2026-12-06T08:13:35.584658+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -12973,7 +12973,7 @@
     "pkg": "com.huawei.intelligent",
     "small_batch": true,
     "uninstalls": 8,
-    "updated_at": "2026-12-06T09:18:06.975794+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -13001,7 +13001,7 @@
     "pkg": "com.huawei.magazine",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -13190,7 +13190,7 @@
     "pkg": "com.huawei.securitypluginbase",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -13218,7 +13218,7 @@
     "pkg": "com.huawei.synergy",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -13246,7 +13246,7 @@
     "pkg": "com.huawei.trustspace",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -13281,14 +13281,14 @@
     "pkg": "com.qualcomm.qti.qccauthmgr",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.qualcomm.qti.qdma",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -13302,21 +13302,21 @@
     "pkg": "com.sohu.sohuvideo.emplayer",
     "small_batch": true,
     "uninstalls": 7,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.tencent.qqlivehuawei",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-06T09:19:53.949661+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "ohos.media.medialibrary",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-06T08:10:54.828765+00:00",
+    "updated_at": "2026-12-06T09:34:21.885143+00:00",
     "verdict": "INSUFFICIENT"
    }
   ]

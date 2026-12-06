@@ -3288,6 +3288,18 @@
   "target": "com.xiaomi.trustservice"
  },
  {
+  "author": "昂昂",
+  "author_id": "11822",
+  "body": "是哪个性能优化箱可以？",
+  "created_at": "2026-12-06T09:32:42.371642+00:00",
+  "device_model": "REDMI K90",
+  "id": 1371,
+  "kind": "app",
+  "parent_id": 1216,
+  "system_name": "HyperOS 4.0.7",
+  "target": "com.xiaomi.joyose"
+ },
+ {
   "author": "#12006",
   "author_id": "12006",
   "body": "不太好用。是负一屏",
