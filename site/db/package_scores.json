@@ -29672,8 +29672,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 1043,
-    "updated_at": "2026-12-06T02:23:43.613801+00:00",
+    "uninstalls": 1044,
+    "updated_at": "2026-12-06T02:50:42.813883+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38257,8 +38257,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 714,
-    "updated_at": "2026-12-06T02:23:43.613801+00:00",
+    "uninstalls": 715,
+    "updated_at": "2026-12-06T02:50:42.813883+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -49009,7 +49009,7 @@
     "pkg": "com.xiaomi.market",
     "small_batch": true,
     "uninstalls": 12,
-    "updated_at": "2026-12-04T02:25:57.382332+00:00",
+    "updated_at": "2026-12-06T02:49:33.226503+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -55792,7 +55792,7 @@
     "pkg": "com.xiaomi.market",
     "small_batch": true,
     "uninstalls": 10,
-    "updated_at": "2026-12-04T02:25:57.382332+00:00",
+    "updated_at": "2026-12-06T02:49:33.226503+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -66316,8 +66316,8 @@
    {
     "pkg": "com.coloros.remoteguardservice",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-05T18:45:52.893098+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-06T02:50:49.756059+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -69810,8 +69810,8 @@
    {
     "pkg": "com.coloros.remoteguardservice",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-03T16:13:52.480244+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-06T02:50:49.756059+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -71251,8 +71251,8 @@
    {
     "pkg": "com.android.egg",
     "small_batch": true,
-    "uninstalls": 65,
-    "updated_at": "2026-12-04T17:28:31.73292+00:00",
+    "uninstalls": 66,
+    "updated_at": "2026-12-06T02:49:59.264811+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -75506,9 +75506,9 @@
    },
    {
     "pkg": "com.spreadtrum.proxy.nfwlocation",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-29T09:09:52.406094+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-06T02:49:09.143189+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -76815,8 +76815,8 @@
    {
     "pkg": "com.android.egg",
     "small_batch": true,
-    "uninstalls": 54,
-    "updated_at": "2026-12-04T14:09:21.282983+00:00",
+    "uninstalls": 55,
+    "updated_at": "2026-12-06T02:49:59.264811+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -80098,8 +80098,8 @@
    {
     "pkg": "com.spreadtrum.proxy.nfwlocation",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-11-28T21:03:19.847021+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T02:49:09.143189+00:00",
     "verdict": "INSUFFICIENT"
    },
    {

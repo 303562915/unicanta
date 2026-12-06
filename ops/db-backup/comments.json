@@ -3084,6 +3084,42 @@
   "target": "com.vivo.base.agent"
  },
  {
+  "author": "数字",
+  "author_id": "17858",
+  "body": "删这个之前把安全键盘给关掉 不然部分场景会闪退",
+  "created_at": "2026-12-06T02:50:54.486782+00:00",
+  "device_model": "iQOO Z8",
+  "id": 1327,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 13.5",
+  "target": "com.vivo.secime.service"
+ },
+ {
+  "author": "数字",
+  "author_id": "17858",
+  "body": "有一些应用。在删之前要把系统里面的相应活动关掉",
+  "created_at": "2026-12-06T02:51:29.09226+00:00",
+  "device_model": "iQOO Z8",
+  "id": 1328,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "Funtouch OS 13.5",
+  "target": "779"
+ },
+ {
+  "author": "数字",
+  "author_id": "17858",
+  "body": "比如说安全键盘和 Jovi 语音",
+  "created_at": "2026-12-06T02:51:42.649991+00:00",
+  "device_model": "iQOO Z8",
+  "id": 1329,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "Funtouch OS 13.5",
+  "target": "779"
+ },
+ {
   "author": "kon",
   "author_id": "11966",
   "body": "这个和 NFC 刷公交卡之类有关的，卸载了就没法用了",
