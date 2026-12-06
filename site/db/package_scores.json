@@ -1917,8 +1917,8 @@
    {
     "pkg": "com.oplus.customize.coreapp",
     "small_batch": true,
-    "uninstalls": 73,
-    "updated_at": "2026-12-06T15:03:37.430823+00:00",
+    "uninstalls": 74,
+    "updated_at": "2026-12-06T15:34:06.313005+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2120,8 +2120,8 @@
    {
     "pkg": "com.oplus.locationproxy",
     "small_batch": false,
-    "uninstalls": 78,
-    "updated_at": "2026-12-06T06:18:09.708986+00:00",
+    "uninstalls": 79,
+    "updated_at": "2026-12-06T15:34:06.313005+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10246,8 +10246,8 @@
    {
     "pkg": "com.oplus.customize.coreapp",
     "small_batch": false,
-    "uninstalls": 48,
-    "updated_at": "2026-12-06T14:11:59.087536+00:00",
+    "uninstalls": 49,
+    "updated_at": "2026-12-06T15:34:06.313005+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10393,8 +10393,8 @@
    {
     "pkg": "com.oplus.locationproxy",
     "small_batch": false,
-    "uninstalls": 54,
-    "updated_at": "2026-12-06T02:07:29.836469+00:00",
+    "uninstalls": 55,
+    "updated_at": "2026-12-06T15:34:06.313005+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31639,8 +31639,8 @@
    {
     "pkg": "mark.via",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-06T02:03:11.605618+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-06T15:33:12.974717+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39937,8 +39937,8 @@
    {
     "pkg": "mark.via",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-11-30T14:11:31.10776+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-06T15:33:12.974717+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
