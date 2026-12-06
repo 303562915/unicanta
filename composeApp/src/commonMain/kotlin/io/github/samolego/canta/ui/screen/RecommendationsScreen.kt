@@ -318,6 +318,11 @@ private fun recommendationsCacheKey(owner: String): String = "screen:recommendat
 fun RecommendationsScreen(
     platform: CantaPlatform,
     repository: PlanRepository? = null,
+    /**
+     * 返回箭头：这一页现在是被人从设置页打开的第二页，不再占底栏，所以要能退回去。
+     * null（默认）时不画箭头，留给将来把它挂回某个一级页面的情形。
+     */
+    onNavigateBack: (() -> Unit)? = null,
     /** 兑换中心（码池）：机场那一块里的「发布一批码 / 兑换 / 我的码」。 */
     author: String = "",
     authorId: String = "",
@@ -409,7 +414,8 @@ fun RecommendationsScreen(
     val listGridState = rememberRememberedGridState("recommend:grid")
     val listColumnState = rememberRememberedListState("recommend:list")
     val voteQueueState = rememberRememberedListState("recommend:votes")
-    // 双击底栏「推荐」那一格：两半各自回顶部——只有那份不在顶上的才会真滚。
+    // 底栏双击当前那一格时整页回顶部：这一页已经不在底栏里，但这个信号对所有页面都一样，
+    // 从别的地方发出来（比如首页双击）时也照样生效。
     ScrollToTopEffect(listGridState)
     ScrollToTopEffect(listColumnState)
     ScrollToTopEffect(voteQueueState)
@@ -548,9 +554,10 @@ fun RecommendationsScreen(
     Scaffold(
         topBar = {
             Column {
-                // A page the bottom bar leads to: no chevron. The layout button belongs to the
-                // list half: the queue is a list of rows, nothing to rearrange there.
+                // 从设置页进来，是第二页：顶栏带返回箭头。版式那颗按钮属于列表那一格，
+                // 投票队列是一列行、没有可重排的东西。
                 ScreenTopBar(
+                    onNavigateBack = onNavigateBack,
                     title = stringResource(Res.string.recommend_title),
                     actions = {
                         if (tab == TAB_LIST) {

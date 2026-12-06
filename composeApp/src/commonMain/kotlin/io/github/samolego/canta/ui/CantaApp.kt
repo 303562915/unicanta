@@ -87,19 +87,16 @@ import io.github.samolego.canta.data.SavedChat
 import io.github.samolego.canta.data.history.OperationKind
 import io.github.samolego.canta.data.history.RestoreMode
 import io.github.samolego.canta.data.imagebed.ImageBed
-import io.github.samolego.canta.data.recommend.hasNewApplied
 import io.github.samolego.canta.data.recommend.newAppliedSince
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.privilege_root_refused
 import io.github.samolego.canta.generated.resources.privilege_root_opened
 import io.github.samolego.canta.generated.resources.about_auto_install_paused
 import io.github.samolego.canta.generated.resources.settings
-import io.github.samolego.canta.generated.resources.tab_airport
 import io.github.samolego.canta.generated.resources.tab_home
 import io.github.samolego.canta.generated.resources.tab_messages
 import io.github.samolego.canta.generated.resources.tab_mine
 import io.github.samolego.canta.generated.resources.tab_posts
-import io.github.samolego.canta.generated.resources.tab_recommend
 import io.github.samolego.canta.generated.resources.tab_rules
 import io.github.samolego.canta.generated.resources.tab_tweaks
 import io.github.samolego.canta.generated.resources.vpn_notice_never
@@ -953,12 +950,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         }
     }
 
-    // The two optional pages: off by default, so the bar only leads to what everyone needs.
+    // The optional pages: off by default, so the bar only leads to what everyone needs.
     val showTweaksTab by settingsViewModel.showTweaksTab.collectAsStateWithLifecycle()
-    val showRecommendTab by settingsViewModel.showRecommendTab.collectAsStateWithLifecycle()
     val showPostsTab by settingsViewModel.showPostsTab.collectAsStateWithLifecycle()
-    // 机场那一格：出厂关着，在设置 → 底栏槽位里点亮才上底栏（推荐 / 投票 / 众筹一整页）。
-    val showAirportTab by settingsViewModel.showAirportTab.collectAsStateWithLifecycle()
+    // 「应用推荐」与「机场」不再读 `showRecommendTab` / `showAirportTab`：两页已经整页搬出底栏，
+    // 入口在设置页那两张并排的格子上（见 [SettingsScreen] 的 onOpenRecommendations / onOpenAirports）。
+    // 存着的两个字段留着——老安装的设置文件里那两个值不必迁移。
     // 商城那一格不再读：它已经从底栏挪到设置页里（见 [SettingsScreen] 的 onOpenStore），
     // 存着的 `showStoreTab` 因此没有读者，但字段留着——老安装的设置文件里那个值不必迁移。
 
@@ -1185,15 +1182,14 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // 队列在这里也拉一次，是因为点必须在页面打开之前就在：要先进去看才知道有东西可看的提示，
     // 不算提示。一次 resume 一趟调用，拉失败就保持原样。
     //
-    // [newVotes] 是"有没有"，[newVoteCount] 是"几条"，后者就是标记上那个数字。
-    var newVotes by remember { mutableStateOf(false) }
+    // 只留"几条"：那一枚点现在画在推荐页自己的「投票」格上（见 [RecommendationsScreen] 的
+    // `newApplied`）。底栏不再有推荐那一格，所以原来那个"有没有"的布尔值没有读者了。
     var newVoteCount by remember { mutableIntStateOf(0) }
     LaunchedEffect(countTick) {
         val identity = DeviceIdentity.current(deps.settings)
         val voter = identity.owner.ifEmpty { identity.token }
         val queue = communityRepository.suggestedApps(voter) ?: return@LaunchedEffect
         val seen = deps.settings.votesSeenFlow.first()
-        newVotes = hasNewApplied(seen, queue, voter)
         newVoteCount = newAppliedSince(seen, queue, voter)
     }
 
@@ -1435,6 +1431,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 RecommendationsScreen(
                     platform = platform,
                     repository = communityRepository,
+                    // 这一页从设置页那张格子进来，是二级页：顶栏带返回箭头。
+                    onNavigateBack = { navController.navigateUp() },
                     author = recommendAuthor,
                     authorId = recommendIdentity,
                     asGrid = !listMode,
@@ -1449,15 +1447,14 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     // 机场那一整块（推荐 / 投票 / 众筹）已经搬到设置页进去的独立页，
                     // 这一页不再画它，所以这里也没有 onOpenAirport。
-                    // 新上榜的条数：那一个点画在投票那一格上（页内），底栏那格只在离开这一页时
-                    // 还留着，两处说的是同一件事，不是两份消息。
+                    // 新上榜的条数：那一个点画在投票那一格上（页内）。底栏不再有推荐那一格，
+                    // 所以这个计数只有一个读者。
                     newApplied = newVoteCount,
                     // 投票那一格看完：把此刻上榜的 id 列表存下来，点熄灭。
                     // 存进设置而不只是内存清零，重启之后没有新上榜也保持安静。
                     onVoteQueueSeen = { fingerprint ->
                         coroutineScope.launch {
                             deps.settings.setVotesSeen(fingerprint)
-                            newVotes = false
                             newVoteCount = 0
                         }
                     },
@@ -1676,7 +1673,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 )
             }
             composable(route = Screen.Airports.route) {
-                // 机场独立页（排行 / 众筹）：底栏那一格进来。
+                // 机场独立页（排行 / 众筹）：从设置页那一行进来，不再占底栏，所以顶栏带返回箭头。
                 // 快照与机场详情页共用同一个实例，详情里投的票 / 取到的订阅回来直接是新的。
                 var hubAuthor by remember { mutableStateOf("") }
                 var hubIdentity by remember { mutableStateOf(Identity("")) }
@@ -1692,6 +1689,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 AirportHubScreen(
                     platform = platform,
                     repository = communityRepository,
+                    onNavigateBack = { navController.navigateUp() },
                     author = hubAuthor,
                     authorId = hubIdentity.owner.ifEmpty { hubIdentity.token },
                     state = airportTabState,
@@ -2227,9 +2225,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     onOpenTheme = { navController.navigate(Screen.Theme.route) },
                     onOpenDeletionList = { navController.navigate(Screen.DeletionList.route) },
-                    // 机场页只在底栏那一格（设置 → 底栏槽位）；这里保留的是"点亮没点亮"这一位。
-                    showAirports = showAirportTab,
-                    onToggleAirports = settingsViewModel::saveShowAirportTab,
+                    // 应用推荐 / 机场：两页都不再占底栏，从设置页这两张格子进（二级页，顶栏带返回箭头）。
+                    onOpenRecommendations = {
+                        navController.navigate(Screen.Recommendations.route) { launchSingleTop = true }
+                    },
+                    onOpenAirports = {
+                        navController.navigate(Screen.Airports.route) { launchSingleTop = true }
+                    },
                 )
             }
             composable(route = Screen.PlanComment.route) { entry ->
@@ -2994,14 +2996,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     items = bottomBarItems(
                         route = currentRoute,
                         showTweaks = showTweaksTab,
-                        showRecommend = showRecommendTab,
                         showPosts = showPostsTab,
-                        showAirport = showAirportTab,
-                        // 商城不再占底栏的一格：它挪到设置页里那一行（见 [SettingsScreen] 的 onOpenStore），
+                        // 商城、应用推荐、机场都不占底栏的一格：商城在「我的」页，后两页在设置页
+                        // （见 [SettingsScreen] 的 onOpenStore / onOpenRecommendations / onOpenAirports），
                         // 底栏留给每天都要点的几页。
-                        // Nothing to point at while the queue itself is open: that page is the dot.
-                        showVoteDot = newVotes && currentRoute != Screen.Recommendations.route,
-                        showVoteCount = newVoteCount,
                         // The way to a newer build: 底栏「设置」→ 关于 → 检查更新, marked at its first step.
                         showUpdateDot = updateAvailable,
                         // What the bell in the top bar counts, on the entry that now leads to the
@@ -3128,16 +3126,13 @@ private val DOCKED_BAR_HEIGHT = 62.dp
 
 /** Routes that show the floating bar. Onboarding deliberately has none. */
 // Every destination the bar itself leads to, so tapping an entry never lands on a page without it.
+// 「应用推荐」与「机场」不在表里：两页都整页搬出底栏，从设置页进去（设置页本身也不是底栏一格）。
 private val BOTTOM_BAR_ROUTES = setOf(
     // 首页 = 应用列表，是底栏第一格。
     Screen.Main.route,
     // 「方案」（推荐方案 / 卸载排行）是底栏第二格。
     Screen.Rules.route,
     Screen.Tweaks.route,
-    Screen.Recommendations.route,
-    // 机场页（推荐 / 投票 / 众筹）：底栏槽位点亮后就是底栏的一格，所以它和别的底栏页一样
-    // 常驻，点进来顶栏不画返回箭头。
-    Screen.Airports.route,
     // 帖子是底栏上的一格，跟上面几页一样：点进来底栏还在，顶栏也不画返回箭头。
     Screen.Posts.route,
     // 商城**不在**这里：它从设置页那一行进，是二级页，顶栏带返回箭头。
@@ -3152,73 +3147,40 @@ private object BarKey {
     const val PLANS = "plans"
     const val POSTS = "posts"
     const val TWEAKS = "tweaks"
-    const val RECOMMEND = "recommend"
-    const val AIRPORT = "airport"
     const val MESSAGES = "messages"
     const val SETTINGS = "settings"
 }
 
 /**
  * The bar's entries: the app list (installed/uninstalled are an in-page switch) and the device
- * safety page always, the ROM tweaks and the recommended apps only when the settings keep them
+ * safety page always, the ROM tweaks and the posts page only when the settings keep them
  * on, and the settings last. The dock centres itself below five entries, so hiding a page just
  * makes the bar narrower.
+ *
+ * 应用推荐、机场两页不在这一排里：它们从设置页那两张格子进（见 [SettingsScreen]）。
  */
 @Composable
 private fun bottomBarItems(
     route: String?,
     showTweaks: Boolean,
-    showRecommend: Boolean,
     /** 帖子页要不要占一格：出厂就在（见 [showPostsTab][io.github.samolego.canta.data.proto.AppSettingsProto]），设置里可以关掉。 */
     showPosts: Boolean = true,
-    /** 机场页（推荐 / 投票 / 众筹）要不要占一格：出厂关着，设置里点亮才出现。 */
-    showAirport: Boolean = false,
-    showVoteDot: Boolean = false,
-    /** How many votes are new: shown as the number in the marker, when there is one to show. */
-    showVoteCount: Int = 0,
     /** A newer build than this one is published: the Settings entry carries the dot to it. */
     showUpdateDot: Boolean = false,
     /** How much news and how many unread chats wait behind the messages entry. */
     showMessageCount: Int = 0,
 ): List<BottomBarItem> = buildList {
     // The same glyphs FlClash's own bar leads with — the grid of apps, the rules list,
-    // the toolbox, the gear — plus one for the recommendations page.
-    // 第一格「首页」= 应用列表（就是打开 App 的第一屏）；第二格「方案」= 推荐方案 / 卸载排行那一页；
-    // 推荐那一格叫「应用」。冻结池不占底栏，它从首页右上角菜单进（见 [Screen.FrozenPool]）。
+    // the toolbox, the gear.
+    // 第一格「首页」= 应用列表（就是打开 App 的第一屏）；第二格「方案」= 推荐方案 / 卸载排行那一页。
+    // 冻结池不占底栏，它从首页右上角菜单进（见 [Screen.FrozenPool]）。
     add(BottomBarItem(BarKey.HOME, FlGlyphs.dashboard, stringResource(Res.string.tab_home), route == Screen.Main.route))
     add(BottomBarItem(BarKey.PLANS, FlGlyphs.rules, stringResource(Res.string.tab_rules), route == Screen.Rules.route))
-    if (showRecommend) {
-        // 标记只代表「有东西进精选了」，不是「有票在动」：别人给一条没上榜的东西投票，和这一页
-        // 的读者没有关系。看过投票那一格后点就熄灭；数字是新增上榜的条数，只在离开这一页时画。
-        val votesOpen = route == Screen.Recommendations.route
-        add(
-            BottomBarItem(
-                BarKey.RECOMMEND,
-                FlGlyphs.appsList,
-                stringResource(Res.string.tab_recommend),
-                votesOpen,
-                dot = showVoteDot,
-                badge = if (votesOpen) 0 else showVoteCount,
-            ),
-        )
-    }
-    if (showAirport) {
-        // 机场那一整页（推荐 / 投票 / 众筹）。出厂关着：它在设置 → 底栏槽位里点亮才出现，
-        // 与工具、推荐、帖子同一条规则。
-        add(
-            BottomBarItem(
-                BarKey.AIRPORT,
-                FlGlyphs.connections,
-                stringResource(Res.string.tab_airport),
-                route == Screen.Airports.route,
-            ),
-        )
-    }
     if (showTweaks) {
         add(BottomBarItem(BarKey.TWEAKS, FlGlyphs.tools, stringResource(Res.string.tab_tweaks), route == Screen.Tweaks.route))
     }
     if (showPosts) {
-        // 帖子：自己的列表和自己的编辑器，和上面三页不是一类，所以默认不上底栏，
+        // 帖子：自己的列表和自己的编辑器，和上面几页不是一类，所以默认不上底栏，
         // 设置里点亮那一格才出现（见 AppBarSlotsCard 的第二行）。
         add(
             BottomBarItem(
@@ -3262,8 +3224,6 @@ private fun onBottomBarSelect(
         BarKey.HOME -> navController.navigateSingleTop(Screen.Main.route)
         BarKey.PLANS -> navController.navigateSingleTop(Screen.Rules.route)
         BarKey.TWEAKS -> navController.navigateSingleTop(Screen.Tweaks.route)
-        BarKey.RECOMMEND -> navController.navigateSingleTop(Screen.Recommendations.route)
-        BarKey.AIRPORT -> navController.navigateSingleTop(Screen.Airports.route)
         BarKey.POSTS -> navController.navigateSingleTop(Screen.Posts.route)
         BarKey.MESSAGES -> navController.navigateSingleTop(Screen.Messages.route)
         BarKey.SETTINGS -> navController.navigateSingleTop(Screen.Mine.route)

@@ -46,6 +46,7 @@ import io.github.samolego.canta.core.PrivilegeKind
 import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.advanced_settings
+import io.github.samolego.canta.generated.resources.ah_title
 import io.github.samolego.canta.generated.resources.allow_unsafe_selections
 import io.github.samolego.canta.generated.resources.auto_freeze_google
 import io.github.samolego.canta.generated.resources.auto_update_bloat_list
@@ -63,6 +64,7 @@ import io.github.samolego.canta.generated.resources.privilege_state_not_running
 import io.github.samolego.canta.generated.resources.privilege_state_pending
 import io.github.samolego.canta.generated.resources.require_auth_setting
 import io.github.samolego.canta.generated.resources.require_auth_setting_desc
+import io.github.samolego.canta.generated.resources.recommend_title
 import io.github.samolego.canta.generated.resources.settings
 import io.github.samolego.canta.generated.resources.settings_group_theme
 import io.github.samolego.canta.generated.resources.settings_group_language
@@ -117,8 +119,8 @@ import io.github.samolego.canta.generated.resources.st_show_disabled_sub
  * 布局沿用关于页的卡片流——一张卡一个决定，比一张长表读得快；权限、多用户、主题、
  * 底栏槽位和启动锁这些原本散在设置页与关于页两头的东西，在这里合成一页。
  *
- * 这里也是「机场」那一整页的开关（推荐 / 投票 / 众筹，见 [AirportHubScreen]）：它在底栏槽位卡
- * 第二行里点亮，点亮后底栏多一格；设置页本身不再单独摆一行「机场」入口。
+ * 这里也是「应用推荐」与「机场」两整页的入口（[RecommendationsScreen] / [AirportHubScreen]）：
+ * 它们原来各占底栏一格，现在底栏不再有这两格，改从这一页并排的两张格子点进去。
  */
 @Suppress("UNUSED_PARAMETER")
 @Composable
@@ -131,13 +133,19 @@ fun SettingsScreen(
     /** 打开卸载记录页：一份份方案，导出 JSON、导入、整份装回来（见 [DeletionListScreen]）。 */
     onOpenDeletionList: () -> Unit = {},
     /**
-     * 底栏要不要给机场页（推荐 / 投票 / 众筹，见 [AirportHubScreen]）留一格。
+     * 打开「应用推荐」整页（[RecommendationsScreen]）。
      *
-     * 入口只在底栏槽位卡里：设置页不再单独摆一行「机场」——同一件事两个入口，点哪个都行，
-     * 反而让人以为那是两个页面。出厂关着，点亮那一格底栏才多一个入口。
+     * 这一页原来在底栏占一格（设置 → 底栏槽位点亮后），现在底栏不再给它位置：入口只剩设置页
+     * 这两张并排的格子。
      */
-    showAirports: Boolean = false,
-    onToggleAirports: (Boolean) -> Unit = {},
+    onOpenRecommendations: () -> Unit = {},
+    /**
+     * 打开「机场」整页（推荐 / 投票 / 众筹，见 [AirportHubScreen]）。
+     *
+     * 与 [onOpenRecommendations] 同一个来历：不再占底栏，从设置页这一行进；点进去是二级页，
+     * 顶栏带返回箭头。
+     */
+    onOpenAirports: () -> Unit = {},
     /**
      * 现在实际生效的是哪一种特权运行时，以及走到哪一步。读 handler 而不是记着：
      * 昨天能 root、今天丢了的手机，得在这一页说清楚。
@@ -169,7 +177,6 @@ fun SettingsScreen(
     val bloatListUrl by settingsViewModel.bloatListUrl.collectAsStateWithLifecycle()
     val commitsUrl by settingsViewModel.commitsUrl.collectAsStateWithLifecycle()
     val showTweaksTab by settingsViewModel.showTweaksTab.collectAsStateWithLifecycle()
-    val showRecommendTab by settingsViewModel.showRecommendTab.collectAsStateWithLifecycle()
     val showPostsTab by settingsViewModel.showPostsTab.collectAsStateWithLifecycle()
     // 商城那一格不再有开关：它从底栏挪到了这一页（见下面的「商城」那一行），
     // 存着的 `showStoreTab` 因此没有读者，字段留着不动。
@@ -313,18 +320,31 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(AppCardRowGap))
 
-            // 底栏本身：第一行四个常亮，第二行四个可选项（工具/推荐/帖子/机场），点了才上底栏。
-            // 商城不在这张卡里：它的入口在「我的」页。
+            // 底栏本身：第一行常亮的几格，第二行两个可选项（工具 / 帖子），点了才上底栏。
+            // 「应用推荐」「机场」不在这张卡里：它们已经整页搬出底栏，入口是下面那一行。
+            // 商城也不在这张卡里：它的入口在「我的」页。
             AppBarSlotsCard(
                 showTweaks = showTweaksTab,
-                showRecommend = showRecommendTab,
                 showPosts = showPostsTab,
-                showAirports = showAirports,
                 onToggleTweaks = settingsViewModel::saveShowTweaksTab,
-                onToggleRecommend = settingsViewModel::saveShowRecommendTab,
                 onTogglePosts = settingsViewModel::saveShowPostsTab,
-                onToggleAirports = onToggleAirports,
             )
+            Spacer(Modifier.height(AppCardRowGap))
+
+            // 应用推荐与机场：两页都从这一行进，各占一半（都只写一行标题，独占一行太费高度）。
+            // 它们是二级页，顶栏带返回箭头，点回来还是这一页。
+            AppCardPair {
+                AppLinkTile(
+                    glyph = FlGlyphs.appsList,
+                    title = stringResource(Res.string.recommend_title),
+                    onClick = onOpenRecommendations,
+                )
+                AppLinkTile(
+                    glyph = FlGlyphs.connections,
+                    title = stringResource(Res.string.ah_title),
+                    onClick = onOpenAirports,
+                )
+            }
             Spacer(Modifier.height(AppCardRowGap))
 
             // 商城不在这张卡里，也不在这一页：它的入口在「我的」页（和「我的方案」挨着），

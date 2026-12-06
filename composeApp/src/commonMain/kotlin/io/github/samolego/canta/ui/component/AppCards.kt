@@ -28,12 +28,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.tab_airport
 import io.github.samolego.canta.generated.resources.tab_home
 import io.github.samolego.canta.generated.resources.tab_messages
 import io.github.samolego.canta.generated.resources.tab_mine
 import io.github.samolego.canta.generated.resources.tab_posts
-import io.github.samolego.canta.generated.resources.tab_recommend
 import io.github.samolego.canta.generated.resources.tab_rules
 import io.github.samolego.canta.generated.resources.tab_tweaks
 import io.github.samolego.canta.ui.fl.FlGlyph
@@ -417,48 +415,31 @@ private data class BarSlot(
 )
 
 /**
- * 底栏槽位：上面一行是**预览**（底栏最终长什么样，按真实顺序排），下面一行是四个可选开关。
+ * 底栏槽位：上面一行是**预览**（底栏最终长什么样，按真实顺序排），下面一行是两个可选开关。
  *
- * 预览按真实底栏顺序：首页、方案（原「安全」）、[工具]、应用（原「推荐」）、[机场]、[帖子]、消息、我的——可选的
- * 四格只有在点亮后才"跑到"预览行里，一眼看出点亮后底栏多哪几格、在什么位置。
+ * 预览按真实底栏顺序：首页、方案（原「安全」）、[工具]、[帖子]、消息、我的——可选的
+ * 两格只有在点亮后才"跑到"预览行里，一眼看出点亮后底栏多哪几格、在什么位置。
+ *
+ * 「应用推荐」与「机场」**不在这张卡里**：它们已经从底栏挪走，入口在设置页那两张并排的格子上
+ * （见 `SettingsScreen` 的 `onOpenRecommendations` / `onOpenAirports`）。
  */
 @Composable
 fun AppBarSlotsCard(
     showTweaks: Boolean,
-    showRecommend: Boolean,
     showPosts: Boolean,
-    showAirports: Boolean = false,
     onToggleTweaks: (Boolean) -> Unit,
-    onToggleRecommend: (Boolean) -> Unit,
     onTogglePosts: (Boolean) -> Unit,
-    onToggleAirports: (Boolean) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val preview = buildList {
         add(BarSlot(FlGlyphs.dashboard, stringResource(Res.string.tab_home), lit = true, onToggle = null))
         add(BarSlot(FlGlyphs.rules, stringResource(Res.string.tab_rules), lit = true, onToggle = null))
-        if (showRecommend) add(BarSlot(FlGlyphs.appsList, stringResource(Res.string.tab_recommend), lit = true, onToggle = null))
-        if (showAirports) add(BarSlot(FlGlyphs.connections, stringResource(Res.string.tab_airport), lit = true, onToggle = null))
         if (showTweaks) add(BarSlot(FlGlyphs.tools, stringResource(Res.string.tab_tweaks), lit = true, onToggle = null))
         if (showPosts) add(BarSlot(FlGlyphs.resources, stringResource(Res.string.tab_posts), lit = true, onToggle = null))
         add(BarSlot(FlGlyphs.requests, stringResource(Res.string.tab_messages), lit = true, onToggle = null))
         add(BarSlot(FlGlyphs.settings, stringResource(Res.string.tab_mine), lit = true, onToggle = null))
     }
     val optional = listOf(
-        BarSlot(
-            FlGlyphs.appsList,
-            stringResource(Res.string.tab_recommend),
-            lit = showRecommend,
-            onToggle = { onToggleRecommend(!showRecommend) },
-        ),
-        // 机场：推荐 / 投票 / 众筹三格整页。与上面三页同类——底栏留一格、点亮才出现；
-        // 设置页不再单独摆一行「机场」入口，入口只有这里。
-        BarSlot(
-            FlGlyphs.connections,
-            stringResource(Res.string.tab_airport),
-            lit = showAirports,
-            onToggle = { onToggleAirports(!showAirports) },
-        ),
         BarSlot(
             FlGlyphs.tools,
             stringResource(Res.string.tab_tweaks),
@@ -480,7 +461,7 @@ fun AppBarSlotsCard(
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .padding(horizontal = 10.dp, vertical = 11.dp),
     ) {
-        // 预览行：这就是底栏最终的样子，可选的四格点亮后跑到这里。
+        // 预览行：这就是底栏最终的样子，可选的两格点亮后跑到这里。
         Row(modifier = Modifier.fillMaxWidth()) {
             preview.forEach { slot -> BarSlotChip(slot, Modifier.weight(1f)) }
         }

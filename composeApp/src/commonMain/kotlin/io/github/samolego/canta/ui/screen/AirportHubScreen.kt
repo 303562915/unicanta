@@ -72,10 +72,8 @@ fun AirportHubScreen(
     authorId: String,
     state: AirportTabState,
     /**
-     * 返回箭头：只在"这一页是被人从别处打开的"时才给。
-     *
-     * 现在它是底栏的一格（设置 → 底栏槽位点亮后），与别的底栏页一样**不画箭头**，
-     * 所以调用方不传；留这个参数是为了将来从别处深链进来时还能返回。
+     * 返回箭头：这一页从设置页那一行进来，是第二页，不再占底栏，所以调用方会传它。
+     * 留成可空是为了让"把它挂回某个一级页面"的那种用法还能不画箭头。
      */
     onNavigateBack: (() -> Unit)? = null,
     onOpenAirport: (CommunityAirport) -> Unit = {},
