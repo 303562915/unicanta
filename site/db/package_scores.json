@@ -30554,8 +30554,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 503,
-    "updated_at": "2026-12-06T13:10:23.540687+00:00",
+    "uninstalls": 504,
+    "updated_at": "2026-12-06T13:28:59.259118+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31485,8 +31485,8 @@
    {
     "pkg": "com.xiaomi.type",
     "small_batch": true,
-    "uninstalls": 360,
-    "updated_at": "2026-12-06T13:10:23.540687+00:00",
+    "uninstalls": 361,
+    "updated_at": "2026-12-06T13:29:01.507791+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39041,8 +39041,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 322,
-    "updated_at": "2026-12-06T13:10:23.540687+00:00",
+    "uninstalls": 323,
+    "updated_at": "2026-12-06T13:28:59.259118+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39790,8 +39790,8 @@
    {
     "pkg": "com.xiaomi.type",
     "small_batch": true,
-    "uninstalls": 360,
-    "updated_at": "2026-12-06T13:10:23.540687+00:00",
+    "uninstalls": 361,
+    "updated_at": "2026-12-06T13:29:01.507791+00:00",
     "verdict": "BREAKS"
    },
    {

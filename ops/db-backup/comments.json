@@ -3396,6 +3396,30 @@
   "target": "com.xiaomi.gamecenter.sdk.service"
  },
  {
+  "author": "nie",
+  "author_id": "18388",
+  "body": "不买电车，买电车不买小米的删除",
+  "created_at": "2026-12-06T13:28:34.275706+00:00",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1408,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.9",
+  "target": "com.xiaomi.mis"
+ },
+ {
+  "author": "茉莉花茶",
+  "author_id": "21361",
+  "body": "我删了没感觉设备变慢啊",
+  "created_at": "2026-12-06T13:30:33.655916+00:00",
+  "device_model": "Redmi K70 Pro",
+  "id": 1409,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.9",
+  "target": "com.android.bips"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "会啊，之前经常发烫",
