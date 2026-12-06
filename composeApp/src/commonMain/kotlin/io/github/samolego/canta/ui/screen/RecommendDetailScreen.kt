@@ -2599,7 +2599,7 @@ private fun RecommendVersionsBox(
             // 查询中 / 查询失败：给一行状态，别让人对着空 tab 发呆。
             Text(
                 text = when (flow) {
-                    is ApkFlow.Failed -> flow.message
+                    is ApkFlow.Failed -> flow.text
                     else -> loadingLabel
                 },
                 fontSize = 12.sp,
