@@ -938,7 +938,7 @@
     "pkg": "com.coloros.operationManual",
     "small_batch": true,
     "uninstalls": 64,
-    "updated_at": "2026-12-06T09:46:48.755702+00:00",
+    "updated_at": "2026-12-06T09:53:08.622132+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9407,8 +9407,8 @@
     "pkg": "com.coloros.operationManual",
     "small_batch": true,
     "uninstalls": 33,
-    "updated_at": "2026-12-06T09:46:48.755702+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-06T09:53:08.622132+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.oshare",
