@@ -1912,7 +1912,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 )
             }
             composable(route = Screen.TelemetryGuide.route) {
-                TelemetryGuideScreen(onNavigateBack = { navController.navigateUp() })
+                TelemetryGuideScreen(
+                    platform = platform,
+                    onNavigateBack = { navController.navigateUp() },
+                )
             }
             composable(route = Screen.FrozenPool.route) {
                 // 冻结池：网格 + 标签页，点一下启动、长按出菜单。它不占底栏，

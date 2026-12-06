@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.telemetry_guide_title
 import io.github.samolego.canta.generated.resources.tg_c10_name
@@ -129,6 +131,28 @@ import io.github.samolego.canta.generated.resources.tg_c9_name
 import io.github.samolego.canta.generated.resources.tg_c9_note
 import io.github.samolego.canta.generated.resources.tg_c9_perms
 import io.github.samolego.canta.generated.resources.tg_c9_what
+import io.github.samolego.canta.generated.resources.tg_cmp_cost
+import io.github.samolego.canta.generated.resources.tg_cmp_dhizuku_cost
+import io.github.samolego.canta.generated.resources.tg_cmp_dhizuku_disable
+import io.github.samolego.canta.generated.resources.tg_cmp_dhizuku_identity
+import io.github.samolego.canta.generated.resources.tg_cmp_dhizuku_protected
+import io.github.samolego.canta.generated.resources.tg_cmp_dhizuku_restart
+import io.github.samolego.canta.generated.resources.tg_cmp_dhizuku_scope
+import io.github.samolego.canta.generated.resources.tg_cmp_dhizuku_what
+import io.github.samolego.canta.generated.resources.tg_cmp_disable
+import io.github.samolego.canta.generated.resources.tg_cmp_footnote
+import io.github.samolego.canta.generated.resources.tg_cmp_identity
+import io.github.samolego.canta.generated.resources.tg_cmp_protected
+import io.github.samolego.canta.generated.resources.tg_cmp_restart
+import io.github.samolego.canta.generated.resources.tg_cmp_scope
+import io.github.samolego.canta.generated.resources.tg_cmp_shizuku_cost
+import io.github.samolego.canta.generated.resources.tg_cmp_shizuku_disable
+import io.github.samolego.canta.generated.resources.tg_cmp_shizuku_identity
+import io.github.samolego.canta.generated.resources.tg_cmp_shizuku_protected
+import io.github.samolego.canta.generated.resources.tg_cmp_shizuku_restart
+import io.github.samolego.canta.generated.resources.tg_cmp_shizuku_scope
+import io.github.samolego.canta.generated.resources.tg_cmp_shizuku_what
+import io.github.samolego.canta.generated.resources.tg_cmp_what
 import io.github.samolego.canta.generated.resources.tg_perms_line
 import io.github.samolego.canta.generated.resources.tg_route_avoid
 import io.github.samolego.canta.generated.resources.tg_route_blocked
@@ -146,15 +170,17 @@ import io.github.samolego.canta.generated.resources.tg_v5_sub
 import io.github.samolego.canta.generated.resources.tg_v5_title
 import io.github.samolego.canta.generated.resources.tg_v6_sub
 import io.github.samolego.canta.generated.resources.tg_v6_title
+import io.github.samolego.canta.generated.resources.tg_download_sub
+import io.github.samolego.canta.generated.resources.tg_download_title
 import io.github.samolego.canta.generated.resources.tg_fallback_body
 import io.github.samolego.canta.generated.resources.tg_fallback_title
 import io.github.samolego.canta.generated.resources.tg_freeze_note
-import io.github.samolego.canta.generated.resources.tg_route_dhizuku
 import io.github.samolego.canta.generated.resources.tg_route_root
-import io.github.samolego.canta.generated.resources.tg_route_shizuku
 import io.github.samolego.canta.generated.resources.tg_routes_title
 import io.github.samolego.canta.generated.resources.tg_source
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.fl.FlGlyphIcon
+import io.github.samolego.canta.ui.fl.FlGlyphs
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.StringResource
 
@@ -171,7 +197,10 @@ import org.jetbrains.compose.resources.StringResource
  * 加上本应用总库（UAD 名单 + `bloat_extra.json`）里这些包的说明。
  */
 @Composable
-internal fun TelemetryGuideScreen(onNavigateBack: () -> Unit) {
+internal fun TelemetryGuideScreen(
+    platform: CantaPlatform,
+    onNavigateBack: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     Scaffold(
         topBar = {
@@ -188,6 +217,9 @@ internal fun TelemetryGuideScreen(onNavigateBack: () -> Unit) {
             item(key = "routes") { RoutesCard() }
             items(TelemetryVendors, key = { it.titleRes.key }) { vendor -> VendorCard(vendor) }
             item(key = "dns") { NetworkFallbackCard() }
+            item(key = "download") {
+                DownloadCard(onOpen = { platform.openUrl(DOWNLOAD_PAGE_URL) })
+            }
             item(key = "source") {
                 Text(
                     text = stringResource(Res.string.tg_source),
@@ -216,6 +248,56 @@ private enum class Route(val labelRes: StringResource) {
     UNTESTED(Res.string.tg_route_untested),
     AVOID(Res.string.tg_route_avoid),
 }
+
+/**
+ * 对比表的一行：左边一个问题，右边两条通道各自的答案。
+ *
+ * 行数与文案都写死在 [RouteCompareRows] 里，不按包生成：这张表讲的是两条通道的身份差异，
+ * 与具体哪个遥测包无关，所以它不是数据驱动的。
+ */
+private data class CompareRow(
+    val labelRes: StringResource,
+    val shizukuRes: StringResource,
+    val dhizukuRes: StringResource,
+)
+
+private val RouteCompareRows = listOf(
+    CompareRow(
+        labelRes = Res.string.tg_cmp_identity,
+        shizukuRes = Res.string.tg_cmp_shizuku_identity,
+        dhizukuRes = Res.string.tg_cmp_dhizuku_identity,
+    ),
+    CompareRow(
+        labelRes = Res.string.tg_cmp_what,
+        shizukuRes = Res.string.tg_cmp_shizuku_what,
+        dhizukuRes = Res.string.tg_cmp_dhizuku_what,
+    ),
+    CompareRow(
+        labelRes = Res.string.tg_cmp_protected,
+        shizukuRes = Res.string.tg_cmp_shizuku_protected,
+        dhizukuRes = Res.string.tg_cmp_dhizuku_protected,
+    ),
+    CompareRow(
+        labelRes = Res.string.tg_cmp_disable,
+        shizukuRes = Res.string.tg_cmp_shizuku_disable,
+        dhizukuRes = Res.string.tg_cmp_dhizuku_disable,
+    ),
+    CompareRow(
+        labelRes = Res.string.tg_cmp_scope,
+        shizukuRes = Res.string.tg_cmp_shizuku_scope,
+        dhizukuRes = Res.string.tg_cmp_dhizuku_scope,
+    ),
+    CompareRow(
+        labelRes = Res.string.tg_cmp_restart,
+        shizukuRes = Res.string.tg_cmp_shizuku_restart,
+        dhizukuRes = Res.string.tg_cmp_dhizuku_restart,
+    ),
+    CompareRow(
+        labelRes = Res.string.tg_cmp_cost,
+        shizukuRes = Res.string.tg_cmp_shizuku_cost,
+        dhizukuRes = Res.string.tg_cmp_dhizuku_cost,
+    ),
+)
 
 /**
  * 一个包。
@@ -547,15 +629,7 @@ private fun RoutesCard() {
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
         )
-        Spacer(Modifier.height(8.dp))
-        RouteLine(
-            badge = "Shizuku",
-            body = stringResource(Res.string.tg_route_shizuku),
-        )
-        RouteLine(
-            badge = "Dhizuku",
-            body = stringResource(Res.string.tg_route_dhizuku),
-        )
+        RouteCompareTable()
         RouteLine(
             badge = "Root",
             body = stringResource(Res.string.tg_route_root),
@@ -564,10 +638,107 @@ private fun RoutesCard() {
         HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
         Spacer(Modifier.height(10.dp))
         Text(
+            text = stringResource(Res.string.tg_cmp_footnote),
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
             text = stringResource(Res.string.tg_freeze_note),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * Shizuku / Dhizuku 两张表：左列是问题，右边两列各给一条通道的答案。
+ *
+ * 只讲这两条通道：它们是同一个包「能卸 / 被拦」的分水岭，Root 单独一行放在下面。
+ * 每条格子都写到身份或方法名，不写「权限更高」这种结论句——结论在表下面的脚注里。
+ */
+@Composable
+private fun RouteCompareTable() {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(bottom = 3.dp)) {
+            Spacer(Modifier.width(64.dp))
+            Text(
+                text = "Shizuku",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.primary,
+                modifier = Modifier.weight(1f).padding(end = 6.dp),
+            )
+            Text(
+                text = "Dhizuku",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
+        RouteCompareRows.forEachIndexed { index, row ->
+            if (index > 0) {
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.3f))
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Text(
+                    text = stringResource(row.labelRes),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.width(64.dp).padding(end = 4.dp),
+                )
+                Text(
+                    text = stringResource(row.shizukuRes),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurface,
+                    modifier = Modifier.weight(1f).padding(end = 6.dp),
+                )
+                Text(
+                    text = stringResource(row.dhizukuRes),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadCard(onOpen: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(scheme.primary.copy(alpha = 0.10f))
+            .clickable(onClick = onOpen)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FlGlyphIcon(glyph = FlGlyphs.cloudDownload, size = 20.dp, tint = scheme.primary, fill = 0.2f)
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(Res.string.tg_download_title),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                text = stringResource(Res.string.tg_download_sub, DOWNLOAD_PAGE_URL),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
     }
 }
 
