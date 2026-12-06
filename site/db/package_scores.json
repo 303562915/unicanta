@@ -48152,6 +48152,13 @@
     "verdict": "BREAKS"
    },
    {
+    "pkg": "com.caf.fmradio",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T23:03:45.343246+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.coloros.accessibilityassistant",
     "small_batch": false,
     "uninstalls": 2,
@@ -48915,6 +48922,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.mi.globalbrowser",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T23:05:13.686909+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.mi.health",
     "small_batch": true,
     "uninstalls": 5,
@@ -48955,6 +48969,13 @@
     "uninstalls": 19,
     "updated_at": "2026-12-06T12:54:30.649042+00:00",
     "verdict": "BOOTLOOP"
+   },
+   {
+    "pkg": "com.mipay.wallet.in",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T23:04:31.692696+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.miui.accessibility",
@@ -49066,6 +49087,13 @@
     "small_batch": true,
     "uninstalls": 4,
     "updated_at": "2026-12-02T15:49:09.674891+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.miui.compass",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T23:08:33.792728+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -50357,6 +50385,13 @@
     "verdict": "BREAKS"
    },
    {
+    "pkg": "com.xiaomi.glgm",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T23:09:20.96067+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.xiaomi.gnss.polaris",
     "small_batch": false,
     "uninstalls": 9,
@@ -50495,6 +50530,13 @@
     "uninstalls": 5,
     "updated_at": "2026-12-03T04:46:23.413873+00:00",
     "verdict": "SAFE"
+   },
+   {
+    "pkg": "com.xiaomi.scanner",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T23:03:45.343246+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.xiaomi.security.onetrack",
@@ -53635,6 +53677,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.caf.fmradio",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T23:03:45.343246+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.goodix.fingerprint.setting",
     "small_batch": false,
     "uninstalls": 1,
@@ -53698,10 +53747,24 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.mi.globalbrowser",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T23:05:13.686909+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.mipay.wallet",
     "small_batch": false,
     "uninstalls": 3,
     "updated_at": "2026-12-02T15:49:09.674891+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.mipay.wallet.in",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T23:04:31.692696+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -53772,6 +53835,13 @@
     "small_batch": false,
     "uninstalls": 1,
     "updated_at": "2026-12-02T15:49:09.674891+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.miui.compass",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T23:08:33.792728+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -54258,6 +54328,13 @@
     "verdict": "SAFE"
    },
    {
+    "pkg": "com.xiaomi.glgm",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T23:09:20.96067+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.xiaomi.location.fused",
     "small_batch": false,
     "uninstalls": 4,
@@ -54319,6 +54396,13 @@
     "uninstalls": 11,
     "updated_at": "2026-12-05T13:05:22.504341+00:00",
     "verdict": "SAFE"
+   },
+   {
+    "pkg": "com.xiaomi.scanner",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T23:03:45.343246+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.xiaomi.simactivate.service",
