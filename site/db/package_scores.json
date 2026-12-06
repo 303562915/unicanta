@@ -31157,7 +31157,7 @@
     "pkg": "com.qualcomm.qti.xrvd.service",
     "small_batch": false,
     "uninstalls": 259,
-    "updated_at": "2026-12-06T17:59:08.558277+00:00",
+    "updated_at": "2026-12-06T23:25:45.186094+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39539,7 +39539,7 @@
     "pkg": "com.qualcomm.qti.xrvd.service",
     "small_batch": false,
     "uninstalls": 220,
-    "updated_at": "2026-12-06T17:59:08.558277+00:00",
+    "updated_at": "2026-12-06T23:25:45.186094+00:00",
     "verdict": "BREAKS"
    },
    {
