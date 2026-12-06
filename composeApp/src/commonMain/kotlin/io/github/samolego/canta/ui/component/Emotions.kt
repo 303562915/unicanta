@@ -9,6 +9,7 @@ import io.github.samolego.canta.generated.resources.emo_aimu
 import io.github.samolego.canta.generated.resources.emo_aixinshou
 import io.github.samolego.canta.generated.resources.emo_anpai
 import io.github.samolego.canta.generated.resources.emo_anqila
+import io.github.samolego.canta.generated.resources.emo_anxiaoniao
 import io.github.samolego.canta.generated.resources.emo_anzhongguancha
 import io.github.samolego.canta.generated.resources.emo_baibai
 import io.github.samolego.canta.generated.resources.emo_baiyan
@@ -59,6 +60,7 @@ import io.github.samolego.canta.generated.resources.emo_damie
 import io.github.samolego.canta.generated.resources.emo_dangao
 import io.github.samolego.canta.generated.resources.emo_dangji
 import io.github.samolego.canta.generated.resources.emo_dao
+import io.github.samolego.canta.generated.resources.emo_dapangju
 import io.github.samolego.canta.generated.resources.emo_dashengchitao
 import io.github.samolego.canta.generated.resources.emo_dashengxiaomiao
 import io.github.samolego.canta.generated.resources.emo_dawa_emoji
@@ -104,6 +106,7 @@ import io.github.samolego.canta.generated.resources.emo_geili
 import io.github.samolego.canta.generated.resources.emo_gongxifacai_emoji
 import io.github.samolego.canta.generated.resources.emo_goutouhuaixiao
 import io.github.samolego.canta.generated.resources.emo_gouyin
+import io.github.samolego.canta.generated.resources.emo_gualiu
 import io.github.samolego.canta.generated.resources.emo_guangtouqiang_emoji
 import io.github.samolego.canta.generated.resources.emo_guonianniu
 import io.github.samolego.canta.generated.resources.emo_guonianshu
@@ -132,12 +135,14 @@ import io.github.samolego.canta.generated.resources.emo_hongtailang
 import io.github.samolego.canta.generated.resources.emo_hongtoujin
 import io.github.samolego.canta.generated.resources.emo_hongxiongqieqie
 import io.github.samolego.canta.generated.resources.emo_houwangshuagun_emoji
+import io.github.samolego.canta.generated.resources.emo_huafei
 import io.github.samolego.canta.generated.resources.emo_huaixiao
 import io.github.samolego.canta.generated.resources.emo_huangchaiquan
 import io.github.samolego.canta.generated.resources.emo_huangfa
 import io.github.samolego.canta.generated.resources.emo_huanglianganbei
 import io.github.samolego.canta.generated.resources.emo_huanglianqidao
 import io.github.samolego.canta.generated.resources.emo_huanglianqiujiwei
+import io.github.samolego.canta.generated.resources.emo_huanhuan
 import io.github.samolego.canta.generated.resources.emo_hufen
 import io.github.samolego.canta.generated.resources.emo_hugua
 import io.github.samolego.canta.generated.resources.emo_huitailang
@@ -237,6 +242,7 @@ import io.github.samolego.canta.generated.resources.emo_mashizhang
 import io.github.samolego.canta.generated.resources.emo_masichundeweixiao
 import io.github.samolego.canta.generated.resources.emo_mazhu
 import io.github.samolego.canta.generated.resources.emo_meigui
+import io.github.samolego.canta.generated.resources.emo_meijiejie
 import io.github.samolego.canta.generated.resources.emo_meiyangyang
 import io.github.samolego.canta.generated.resources.emo_memeda
 import io.github.samolego.canta.generated.resources.emo_meng
@@ -383,6 +389,7 @@ import io.github.samolego.canta.generated.resources.emo_xingyuncao
 import io.github.samolego.canta.generated.resources.emo_xiongda
 import io.github.samolego.canta.generated.resources.emo_xionger
 import io.github.samolego.canta.generated.resources.emo_xiongji
+import io.github.samolego.canta.generated.resources.emo_xixiu
 import io.github.samolego.canta.generated.resources.emo_xiyangyang
 import io.github.samolego.canta.generated.resources.emo_xu
 import io.github.samolego.canta.generated.resources.emo_xueguohuanmeng
@@ -446,6 +453,7 @@ import io.github.samolego.canta.generated.resources.emo_n_aimu
 import io.github.samolego.canta.generated.resources.emo_n_aixinshou
 import io.github.samolego.canta.generated.resources.emo_n_anpai
 import io.github.samolego.canta.generated.resources.emo_n_anqila
+import io.github.samolego.canta.generated.resources.emo_n_anxiaoniao
 import io.github.samolego.canta.generated.resources.emo_n_anzhongguancha
 import io.github.samolego.canta.generated.resources.emo_n_baibai
 import io.github.samolego.canta.generated.resources.emo_n_baiyan
@@ -496,6 +504,7 @@ import io.github.samolego.canta.generated.resources.emo_n_damie
 import io.github.samolego.canta.generated.resources.emo_n_dangao
 import io.github.samolego.canta.generated.resources.emo_n_dangji
 import io.github.samolego.canta.generated.resources.emo_n_dao
+import io.github.samolego.canta.generated.resources.emo_n_dapangju
 import io.github.samolego.canta.generated.resources.emo_n_dashengchitao
 import io.github.samolego.canta.generated.resources.emo_n_dashengxiaomiao
 import io.github.samolego.canta.generated.resources.emo_n_dawa_emoji
@@ -541,6 +550,7 @@ import io.github.samolego.canta.generated.resources.emo_n_geili
 import io.github.samolego.canta.generated.resources.emo_n_gongxifacai_emoji
 import io.github.samolego.canta.generated.resources.emo_n_goutouhuaixiao
 import io.github.samolego.canta.generated.resources.emo_n_gouyin
+import io.github.samolego.canta.generated.resources.emo_n_gualiu
 import io.github.samolego.canta.generated.resources.emo_n_guangtouqiang_emoji
 import io.github.samolego.canta.generated.resources.emo_n_guonianniu
 import io.github.samolego.canta.generated.resources.emo_n_guonianshu
@@ -569,12 +579,14 @@ import io.github.samolego.canta.generated.resources.emo_n_hongtailang
 import io.github.samolego.canta.generated.resources.emo_n_hongtoujin
 import io.github.samolego.canta.generated.resources.emo_n_hongxiongqieqie
 import io.github.samolego.canta.generated.resources.emo_n_houwangshuagun_emoji
+import io.github.samolego.canta.generated.resources.emo_n_huafei
 import io.github.samolego.canta.generated.resources.emo_n_huaixiao
 import io.github.samolego.canta.generated.resources.emo_n_huangchaiquan
 import io.github.samolego.canta.generated.resources.emo_n_huangfa
 import io.github.samolego.canta.generated.resources.emo_n_huanglianganbei
 import io.github.samolego.canta.generated.resources.emo_n_huanglianqidao
 import io.github.samolego.canta.generated.resources.emo_n_huanglianqiujiwei
+import io.github.samolego.canta.generated.resources.emo_n_huanhuan
 import io.github.samolego.canta.generated.resources.emo_n_hufen
 import io.github.samolego.canta.generated.resources.emo_n_hugua
 import io.github.samolego.canta.generated.resources.emo_n_huitailang
@@ -674,6 +686,7 @@ import io.github.samolego.canta.generated.resources.emo_n_mashizhang
 import io.github.samolego.canta.generated.resources.emo_n_masichundeweixiao
 import io.github.samolego.canta.generated.resources.emo_n_mazhu
 import io.github.samolego.canta.generated.resources.emo_n_meigui
+import io.github.samolego.canta.generated.resources.emo_n_meijiejie
 import io.github.samolego.canta.generated.resources.emo_n_meiyangyang
 import io.github.samolego.canta.generated.resources.emo_n_memeda
 import io.github.samolego.canta.generated.resources.emo_n_meng
@@ -820,6 +833,7 @@ import io.github.samolego.canta.generated.resources.emo_n_xingyuncao
 import io.github.samolego.canta.generated.resources.emo_n_xiongda
 import io.github.samolego.canta.generated.resources.emo_n_xionger
 import io.github.samolego.canta.generated.resources.emo_n_xiongji
+import io.github.samolego.canta.generated.resources.emo_n_xixiu
 import io.github.samolego.canta.generated.resources.emo_n_xiyangyang
 import io.github.samolego.canta.generated.resources.emo_n_xu
 import io.github.samolego.canta.generated.resources.emo_n_xueguohuanmeng
