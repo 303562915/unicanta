@@ -3672,6 +3672,18 @@
   "target": "com.miui.voiceassist"
  },
  {
+  "author": "iq",
+  "author_id": "15826",
+  "body": "不推荐删，删了之后手机出现问题不好排查，厂商那边也收集不到异常数据，留着没太大影响",
+  "created_at": "2026-12-06T16:07:20.585905+00:00",
+  "device_model": "iQOO Z9 Turbo+",
+  "id": 1460,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.vivo.epm"
+ },
+ {
   "author": "#11034",
   "author_id": "11034",
   "body": "不能删这个",
