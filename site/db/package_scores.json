@@ -31226,8 +31226,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 748,
-    "updated_at": "2026-12-06T15:50:31.406326+00:00",
+    "uninstalls": 749,
+    "updated_at": "2026-12-06T15:56:57.498159+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39580,8 +39580,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 587,
-    "updated_at": "2026-12-06T15:50:31.406326+00:00",
+    "uninstalls": 588,
+    "updated_at": "2026-12-06T15:56:57.498159+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40742,7 +40742,7 @@
     "pkg": "com.hihonor.android.launcher",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-06T15:51:20.281484+00:00",
+    "updated_at": "2026-12-06T15:56:46.678152+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43217,7 +43217,7 @@
     "pkg": "com.hihonor.android.launcher",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-06T15:51:20.281484+00:00",
+    "updated_at": "2026-12-06T15:56:46.678152+00:00",
     "verdict": "INSUFFICIENT"
    },
    {

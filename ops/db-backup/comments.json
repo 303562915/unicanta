@@ -3636,6 +3636,18 @@
   "target": "com.android.adservices.api"
  },
  {
+  "author": "iq",
+  "author_id": "15826",
+  "body": "安卓系统版本彩蛋删不删都没影响",
+  "created_at": "2026-12-06T15:56:25.992178+00:00",
+  "device_model": "iQOO Z9 Turbo+",
+  "id": 1458,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.android.egg"
+ },
+ {
   "author": "#12031",
   "author_id": "12031",
   "body": "智障AI第一个删的就是小爱和小爱输入法，纯粹就是占我运行内存的",
