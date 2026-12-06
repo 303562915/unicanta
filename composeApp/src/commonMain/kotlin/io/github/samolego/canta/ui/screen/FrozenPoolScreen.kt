@@ -212,8 +212,25 @@ fun FrozenPoolScreen(
         }
     }
 
-    fun toggle(packages: List<String>, freeze: Boolean) {
+    fun addToPool(packages: List<String>) {
         if (packages.isEmpty()) return
+        settingsViewModel.savePoolPackages((pool + packages).toList())
+    }
+
+    /**
+     * 冻结 / 解冻。解冻时 [keepOnThaw] 让包**留在这一页**：
+     *
+     * 首页显示的是「池子成员 + 设备上冻着的包」，所以一个只是"设备上冻着、还没进池子"的包，
+     * 一解冻就满足不了任何一个条件，会当场从网格里消失。用户要的是"解冻了也别走，就摆在这儿，
+     * 下次还要接着冻"——所以解冻前先把它收进池子（池子就是这份"记得"的名单）。
+     * 真要清掉它，长按菜单里那条「移出池子」还在，那才是明确的移除。
+     */
+    fun toggle(packages: List<String>, freeze: Boolean, keepOnThaw: Boolean = false) {
+        if (packages.isEmpty()) return
+        if (!freeze && keepOnThaw) {
+            val missing = packages.filter { it !in pool }
+            if (missing.isNotEmpty()) addToPool(missing)
+        }
         // 解冻/冻结先撤掉还没触发的延迟冻结：用户手动改主意了，闹钟就不该再把它冻上。
         packages.forEach { platform.cancelDeferredFreeze(it) }
         scope.launch {
@@ -228,11 +245,6 @@ fun FrozenPoolScreen(
             }
             selected.clear()
         }
-    }
-
-    fun addToPool(packages: List<String>) {
-        if (packages.isEmpty()) return
-        settingsViewModel.savePoolPackages((pool + packages).toList())
     }
 
     fun removeFromPool(packageName: String) {
@@ -293,7 +305,11 @@ fun FrozenPoolScreen(
                                 text = { Text(stringResource(Res.string.frozen_pool_thaw_all)) },
                                 onClick = {
                                     menu = false
-                                    toggle(shown.filter { it.isSuspended }.map { it.packageName }, freeze = false)
+                                    toggle(
+                                        shown.filter { it.isSuspended }.map { it.packageName },
+                                        freeze = false,
+                                        keepOnThaw = true,
+                                    )
                                 },
                             )
                             DropdownMenuItem(
@@ -418,6 +434,10 @@ fun FrozenPoolScreen(
                                             }
                                         } else {
                                             // Hail 的首页：点一下 = 启动应用；冻着的先解冻再启动。
+                                            // 解冻后照样留在这一页（见上面 toggle 的 keepOnThaw 说明）。
+                                            if (app.isSuspended && app.packageName !in pool) {
+                                                addToPool(listOf(app.packageName))
+                                            }
                                             scope.launch {
                                                 if (app.isSuspended) {
                                                     appListViewModel.applySuspended(
@@ -436,7 +456,7 @@ fun FrozenPoolScreen(
                                             val anyFrozen = pick.any { pkg ->
                                                 appListViewModel.apps.firstOrNull { it.packageName == pkg }?.isSuspended == true
                                             }
-                                            toggle(pick, !anyFrozen)
+                                            toggle(pick, !anyFrozen, keepOnThaw = true)
                                         } else {
                                             menuFor = app.packageName
                                         }
@@ -445,7 +465,7 @@ fun FrozenPoolScreen(
                                     onMenuDismiss = { menuFor = null },
                                     onToggle = {
                                         menuFor = null
-                                        toggle(listOf(app.packageName), !app.isSuspended)
+                                        toggle(listOf(app.packageName), !app.isSuspended, keepOnThaw = true)
                                     },
                                     onPoolToggle = {
                                         menuFor = null
