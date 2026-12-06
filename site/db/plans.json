@@ -32450,5 +32450,42 @@
   "sdk": 37,
   "title": "去遥测去AI · 荣耀Magic9 超能版",
   "votes": 0
+ },
+ {
+  "brand": "Vivo",
+  "comments": 0,
+  "created_at": "2026-12-06T07:32:34.946262+00:00",
+  "id": 985,
+  "is_test": false,
+  "market_name": "vivo X200 Ultra",
+  "model": "V2454A",
+  "note": "",
+  "owner": "17225",
+  "owner_name": "",
+  "packages": [
+   "com.mobiletools.systemhelper",
+   "com.vivo.nps",
+   "com.vivo.sos",
+   "com.vivo.floatingball",
+   "com.vivo.vivokaraoke",
+   "com.baidu.input_vivo",
+   "com.bbk.iqoo.logsystem",
+   "com.vivo.magazine",
+   "com.vivo.globalsearch",
+   "com.vivo.gametrain",
+   "com.vivo.favorite",
+   "com.android.captiveportallogin",
+   "com.android.emergency",
+   "com.android.healthconnect.controller",
+   "com.vivo.ai.ime.nex",
+   "com.android.bbklog"
+  ],
+  "rebooted_at": "2026-12-06T07:32:34.338705+00:00",
+  "rom": "funtouch",
+  "rom_build": "17.0",
+  "rom_version": 17,
+  "sdk": 37,
+  "title": "vivo X200 Ultra",
+  "votes": 0
  }
 ]
