@@ -30568,8 +30568,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 635,
-    "updated_at": "2026-12-06T06:26:58.007946+00:00",
+    "uninstalls": 636,
+    "updated_at": "2026-12-06T06:49:17.190199+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36417,8 +36417,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 113,
-    "updated_at": "2026-12-06T05:32:58.516651+00:00",
+    "uninstalls": 114,
+    "updated_at": "2026-12-06T06:49:17.190199+00:00",
     "verdict": "BREAKS"
    },
    {
