@@ -2174,18 +2174,6 @@
  {
   "author": "hi",
   "author_id": "18933",
-  "body": "这个是Google的Switch Access它给不方便触屏操作手机的人用，可以不用手指点屏幕，靠别的方式操作手机",
-  "created_at": "2026-12-04T16:59:36.338694+00:00",
-  "device_model": "Redmi Note 12R",
-  "id": 1193,
-  "kind": "app",
-  "parent_id": null,
-  "system_name": "HyperOS 2.0.205",
-  "target": "com.google.android.accessibility.switchaccess"
- },
- {
-  "author": "hi",
-  "author_id": "18933",
   "body": "是个监控体系系统特权组件，空闲可删",
   "created_at": "2026-12-04T17:06:57.43025+00:00",
   "device_model": "Redmi Note 12R",
@@ -2220,18 +2208,6 @@
   "target": "com.xiaomi.xmsfkeeper"
  },
  {
-  "author": "hi",
-  "author_id": "18933",
-  "body": "给手机提供两款英文字体的资源包，用来换字体样式",
-  "created_at": "2026-12-04T17:17:36.564988+00:00",
-  "device_model": "Redmi Note 12R",
-  "id": 1202,
-  "kind": "app",
-  "parent_id": null,
-  "system_name": "HyperOS 2.0.205",
-  "target": "com.android.theme.font.notoserifsource"
- },
- {
   "author": "孤家寡人",
   "author_id": "20050",
   "body": "这软件太好用了👍",
@@ -2242,18 +2218,6 @@
   "parent_id": null,
   "system_name": "HyperOS 4.0.6",
   "target": "com.xiaomi.aiasst.service"
- },
- {
-  "author": "hi",
-  "author_id": "18933",
-  "body": "删掉可能变卡，游戏不稳，耗电变高，不建议删",
-  "created_at": "2026-12-04T17:38:07.459872+00:00",
-  "device_model": "Redmi Note 12R",
-  "id": 1204,
-  "kind": "app",
-  "parent_id": null,
-  "system_name": "HyperOS 2.0.205",
-  "target": "com.xiaomi.mtb"
  },
  {
   "author": "孤家寡人",
