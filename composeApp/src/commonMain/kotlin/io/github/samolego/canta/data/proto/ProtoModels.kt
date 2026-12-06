@@ -498,6 +498,11 @@ data class AppSettingsProto(
      */
     @ProtoNumber(78) val navBarOpacity: Int = 0,
     /**
+     * 选中胶囊（镜头）能不能「看穿」到背后的页面：开着时镜头采样背后的页面做折射（放大镜），
+     * 关着（出厂）时退成一块跟着 [navBarOpacity] 走的实色，不采样背后。
+     */
+    @ProtoNumber(88) val lensSeeThrough: Boolean = false,
+    /**
      * 锁屏后自动冻结「Google 服务」那一组。出厂关。
      *
      * 开着时 `GoogleAutoFreezeService` 以前台服务挂着，收到 `ACTION_SCREEN_OFF` 就把

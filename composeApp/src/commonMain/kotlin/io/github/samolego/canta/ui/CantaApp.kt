@@ -966,6 +966,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val dockedNavBar by settingsViewModel.dockedNavBar.collectAsStateWithLifecycle()
     val liquidGlass by settingsViewModel.liquidGlass.collectAsStateWithLifecycle()
     val navBarOpacity by settingsViewModel.navBarOpacity.collectAsStateWithLifecycle()
+    val lensSeeThrough by settingsViewModel.lensSeeThrough.collectAsStateWithLifecycle()
     val tabAnimation by settingsViewModel.tabAnimation.collectAsStateWithLifecycle()
 
     // Null until the stored settings have loaded, so the wrong screen never flashes.
@@ -3015,6 +3016,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     glass = FlGlass.ofStored(liquidGlass),
                     // 0 = 没调过，交给玻璃那一档自己定；调过就按这个百分比来。
                     barAlpha = if (navBarOpacity > 0) navBarOpacity / 100f else null,
+                    // 选中胶囊「看穿」：出厂关，关着时镜头退成跟随 barAlpha 的实色块。
+                    lensSeeThrough = lensSeeThrough,
                     // 底下的页面层，玻璃就是靠它才真的"透"出模糊的内容。
                     backdrop = dockBackdrop,
                 )

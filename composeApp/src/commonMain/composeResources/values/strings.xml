@@ -949,6 +949,8 @@
     <string name="theme_nav_opacity">Bar opacity</string>
     <string name="theme_nav_opacity_auto">Follow liquid glass</string>
     <string name="theme_nav_opacity_hint">Overrides the three glass levels for the bar only; the selected block stays solid.</string>
+    <string name="theme_lens_see_through">See through</string>
+    <string name="theme_lens_see_through_desc">The selected lens samples the page behind it with a refracting edge. Off by default; when off it stays a solid block that follows the bar opacity.</string>
     <string name="tab_airport">Airport</string>
     <string name="tab_posts">Posts</string>
     <string name="tab_messages">Messages</string>

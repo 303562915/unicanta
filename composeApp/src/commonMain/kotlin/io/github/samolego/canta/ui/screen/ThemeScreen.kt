@@ -64,6 +64,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.generated.resources.theme_nav_opacity_hint
 import io.github.samolego.canta.generated.resources.theme_nav_opacity_auto
 import io.github.samolego.canta.generated.resources.theme_nav_opacity
+import io.github.samolego.canta.generated.resources.theme_lens_see_through
+import io.github.samolego.canta.generated.resources.theme_lens_see_through_desc
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.settings_group_theme
 import io.github.samolego.canta.generated.resources.theme_accent_system
@@ -193,6 +195,7 @@ fun ThemeScreen(
     val customAccent by settingsViewModel.customAccent.collectAsStateWithLifecycle()
     val followSystemAccent by settingsViewModel.followSystemAccent.collectAsStateWithLifecycle()
     val navBarOpacity by settingsViewModel.navBarOpacity.collectAsStateWithLifecycle()
+    val lensSeeThrough by settingsViewModel.lensSeeThrough.collectAsStateWithLifecycle()
     val likeSoundOn by settingsViewModel.likeSound.collectAsStateWithLifecycle()
     // 主题色现在有三种来源（预设 / 自定义 / 跟随系统），这里按当前设置解出"是哪一类、哪一支"；
     // 系统色读不到时 `resolveAccent` 已经退回默认蓝，这里不必再判一次。
@@ -380,6 +383,19 @@ fun ThemeScreen(
                 NavBarOpacityChoices(
                     percent = navBarOpacity,
                     onChange = { settingsViewModel.saveNavBarOpacity(it) },
+                )
+            }
+
+            // 选中胶囊「看穿」：出厂关。开着才采样背后的页面做折射；关着退成跟着上面那根
+            // 不透明度走的实色块（见 AppSettingsProto.lensSeeThrough）。
+            Spacer(modifier = Modifier.height(ThemeGroupGap))
+            SettingsGroup {
+                SwitchSettingsItem(
+                    title = stringResource(Res.string.theme_lens_see_through),
+                    description = stringResource(Res.string.theme_lens_see_through_desc),
+                    checked = lensSeeThrough,
+                    onCheckedChange = { settingsViewModel.saveLensSeeThrough(it) },
+                    divider = false,
                 )
             }
             Spacer(modifier = Modifier.height(ThemeGroupGap))

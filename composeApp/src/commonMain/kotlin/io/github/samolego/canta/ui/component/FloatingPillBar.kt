@@ -297,9 +297,15 @@ fun FloatingPillBar(
     /**
      * 底栏自己的不透明度（0.20–1.0）；`null` 就是跟 [glass] 那一档走。
      *
-     * 只影响悬浮 / 停靠两种形态的**底**，不影响选中块：那块要压得住图标，不该跟着一起变透。
+     * 影响悬浮 / 停靠两种形态的**底**；选中块在「看穿」关着（出厂）时也跟着它走，
+     * 「看穿」开着时选中块是一片真玻璃、不跟它走。
      */
     barAlpha: Float? = null,
+    /**
+     * 选中胶囊（镜头）能不能「看穿」到背后的页面。开着（主题页开关）时镜头采样背后的页面做
+     * 折射；关着（出厂）时退成一块跟着 [barAlpha] 走的实色，不采样背后、也不做镜头折射。
+     */
+    lensSeeThrough: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) {
@@ -736,6 +742,8 @@ fun FloatingPillBar(
                         jelly = jelly,
                         glass = glass,
                         backdrop = backdrop,
+                        lensSeeThrough = lensSeeThrough,
+                        barAlpha = barAlpha,
                         glow = glowValue,
                         glowSpread = glowSpreadValue,
                         glowAt = glowAt,
@@ -769,6 +777,10 @@ private fun DockContents(
     glass: FlGlass,
     /** 背后那一层的句柄：选中块自己也是一片玻璃，要有它才能在边缘做折射（见下面的玻璃层）。 */
     backdrop: LayerBackdrop?,
+    /** 看穿开关：开着才让镜头采样背后并折射；关着退成跟随 [barAlpha] 的实色块。 */
+    lensSeeThrough: Boolean,
+    /** 底栏自己的不透明度；镜头在「看穿」关着时跟随它。 */
+    barAlpha: Float?,
     /** 触摸光晕的亮度（0..1，平方后当强度）、扩散（0..1）和落点。 */
     glow: Float,
     glowSpread: Float,
@@ -841,11 +853,14 @@ private fun DockContents(
     val liftValue = lift.value
     val lensPosition = lens.value
     val jellyValue = jelly.value
-    val liftFade = 1f - liftValue.coerceIn(0f, 1f)
+    // 看穿关着时镜头退成一块实色：alpha 跟底栏不透明度走、不随抬起淡出；看穿开着时保持
+    // 原样——静止是淡色 platter，抬起淡掉、交给下面那片真玻璃。
+    val lensAlpha = if (lensSeeThrough) lensGlass.alpha else (barAlpha ?: lensGlass.alpha)
+    val liftFade = if (lensSeeThrough) 1f - liftValue.coerceIn(0f, 1f) else 1f
     // 静止时就是那块淡色 platter；抬起来之后它淡掉，交给下面那一片玻璃。
-    val lensFill = lensGlass.copy(alpha = lensGlass.alpha * liftFade)
-    // 玻璃档位、而且背后那层拿得到：抬起时补一片真玻璃（只画折射，底色几乎不留）。
-    val glassLensLayer = glass != FlGlass.None && backdrop != null
+    val lensFill = lensGlass.copy(alpha = lensAlpha * liftFade)
+    // 玻璃档位、看穿开着、而且背后那层拿得到：抬起时补一片真玻璃（只画折射，底色几乎不留）。
+    val glassLensLayer = glass != FlGlass.None && backdrop != null && lensSeeThrough
     val lensRadiusPercent = if (floating) 50 else 34
     // FlClash 的 `lensed = glass && _lifted`：抬起时内容要拆成两遍画——镜头外那一份原尺寸、
     // 镜头里那一份放大 `_lensMagnify` 且单独折射（`_LensContent`）。

@@ -812,6 +812,8 @@
     <string name="theme_nav_opacity">底欄不透明度</string>
     <string name="theme_nav_opacity_auto">跟隨液態玻璃</string>
     <string name="theme_nav_opacity_hint">只改底欄本身，覆蓋液態玻璃那三檔的固定值；選中的那一塊仍是實色。</string>
+    <string name="theme_lens_see_through">看穿</string>
+    <string name="theme_lens_see_through_desc">選中膠囊採樣背後的頁面內容、邊緣折射放大。預設關閉；關閉時退成一塊跟隨底欄不透明度的實色。</string>
     <string name="tab_airport">機場</string>
     <string name="tab_posts">貼文</string>
     <string name="tab_messages">訊息</string>
