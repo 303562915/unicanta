@@ -45,6 +45,8 @@
     <string name="frozen_pool_freeze">Freeze</string>
     <string name="frozen_pool_freeze_all">Freeze all</string>
     <string name="frozen_pool_freeze_current">Freeze visible</string>
+    <string name="frozen_pool_fab_open">Freeze actions</string>
+    <string name="frozen_pool_fab_close">Close</string>
     <string name="frozen_pool_remove">Remove from pool</string>
     <string name="frozen_pool_pick_title">Pick apps to manage</string>
     <string name="frozen_pool_pick_search">Search apps</string>

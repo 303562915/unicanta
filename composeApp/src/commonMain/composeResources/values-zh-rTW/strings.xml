@@ -38,6 +38,8 @@
     <string name="frozen_pool_google_freeze">Google 凍結</string>
     <string name="frozen_pool_frozen">已凍結 %1$d 個</string>
     <string name="frozen_pool_freeze_current">凍結可見</string>
+    <string name="frozen_pool_fab_open">凍結操作</string>
+    <string name="frozen_pool_fab_close">收起</string>
     <string name="frozen_pool_thawed">已解凍 %1$d 個</string>
     <string name="sort_by">排序</string>
     <string name="sort_install">按安裝時間</string>

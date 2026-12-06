@@ -1,9 +1,18 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,18 +30,18 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -42,8 +52,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,6 +86,8 @@ import io.github.samolego.canta.generated.resources.frozen_pool_details
 import io.github.samolego.canta.generated.resources.frozen_pool_empty
 import io.github.samolego.canta.generated.resources.frozen_pool_export
 import io.github.samolego.canta.generated.resources.frozen_pool_extract_apk
+import io.github.samolego.canta.generated.resources.frozen_pool_fab_close
+import io.github.samolego.canta.generated.resources.frozen_pool_fab_open
 import io.github.samolego.canta.generated.resources.frozen_pool_freeze
 import io.github.samolego.canta.generated.resources.frozen_pool_freeze_all
 import io.github.samolego.canta.generated.resources.frozen_pool_freeze_current
@@ -147,6 +163,8 @@ fun FrozenPoolScreen(
     var searchActive by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var menuFor by remember { mutableStateOf<String?>(null) }
+    // 首页右下角折叠入口的展开状态（照帖子页的折叠 FAB）。
+    var fabOpen by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
 
     // 应用页（第二个页面）的筛选 / 排序 / 长按菜单，照 Hail 的 Apps 页。
@@ -486,60 +504,44 @@ fun FrozenPoolScreen(
                         }
                     }
 
-                    // 底部一排三个按钮：冻结可见 + Google 冻结 / 解冻。
-                    Surface(
+                    // 右下角折叠 FAB：一颗加号，点开向上弹出三个动作
+                    //（冻结可见 / Google 冻结 / Google 解冻），照帖子页的折叠入口。
+                    PoolFab(
+                        open = fabOpen,
+                        onToggle = { fabOpen = !fabOpen },
+                        onFreezeCurrent = {
+                            fabOpen = false
+                            // 通道不支持 suspend 时点了也不动（Hail 此时也是先引导去选工作模式）。
+                            if (handler.supportsSuspending) {
+                                toggle(
+                                    shown.filter { !it.isSuspended && it.packageName !in whitelist }
+                                        .map { it.packageName },
+                                    freeze = true,
+                                )
+                            }
+                        },
+                        freezeCurrentEnabled = handler.supportsSuspending,
+                        onGoogleFreeze = {
+                            fabOpen = false
+                            toggle(
+                                shown.filter { it.packageName in googlePackages }.map { it.packageName },
+                                freeze = true,
+                            )
+                        },
+                        googleFreezeEnabled = handler.supportsSuspending &&
+                            shown.any { it.packageName in googlePackages },
+                        onGoogleThaw = {
+                            fabOpen = false
+                            toggle(
+                                shown.filter { it.packageName in googlePackages }.map { it.packageName },
+                                freeze = false,
+                            )
+                        },
+                        googleThawEnabled = shown.any { it.packageName in googlePackages },
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
+                            .align(Alignment.BottomEnd)
                             .padding(16.dp),
-                        shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        tonalElevation = 3.dp,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            FilledTonalButton(
-                                onClick = {
-                                    // 通道不支持 suspend 时点了也不动（Hail 此时也是先引导去选工作模式）。
-                                    if (handler.supportsSuspending) {
-                                        toggle(
-                                            shown.filter { !it.isSuspended && it.packageName !in whitelist }
-                                                .map { it.packageName },
-                                            freeze = true,
-                                        )
-                                    }
-                                },
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(stringResource(Res.string.frozen_pool_freeze_current))
-                            }
-                            Spacer(modifier = Modifier.width(4.dp))
-                            TextButton(
-                                onClick = {
-                                    toggle(
-                                        shown.filter { it.packageName in googlePackages }.map { it.packageName },
-                                        freeze = true,
-                                    )
-                                },
-                                enabled = handler.supportsSuspending && shown.any { it.packageName in googlePackages },
-                            ) {
-                                Text(stringResource(Res.string.frozen_pool_google_freeze))
-                            }
-                            TextButton(
-                                onClick = {
-                                    toggle(
-                                        shown.filter { it.packageName in googlePackages }.map { it.packageName },
-                                        freeze = false,
-                                    )
-                                },
-                                enabled = shown.any { it.packageName in googlePackages },
-                            ) {
-                                Text(stringResource(Res.string.frozen_pool_google_thaw))
-                            }
-                        }
-                    }
+                    )
                 }
             }
         } else {
@@ -852,6 +854,145 @@ private fun FrozenTile(
                 text = { Text(stringResource(Res.string.frozen_pool_copy)) },
                 onClick = onCopy,
             )
+        }
+    }
+}
+
+/**
+ * 冻结池首页右下角的折叠入口：一颗 ＋，点开向上弹出三个动作
+ * （冻结可见 / Google 冻结 / Google 解冻），再点收起（图标变 ×）。
+ * 与帖子页的折叠 FAB 同一套形态：收起是圆角方块 + primaryContainer，展开渐变成 primary。
+ */
+@Composable
+private fun PoolFab(
+    open: Boolean,
+    onToggle: () -> Unit,
+    onFreezeCurrent: () -> Unit,
+    freezeCurrentEnabled: Boolean,
+    onGoogleFreeze: () -> Unit,
+    googleFreezeEnabled: Boolean,
+    onGoogleThaw: () -> Unit,
+    googleThawEnabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    // 展开进度：0 = 收起，1 = 展开；圆角、底色、图标尺寸都跟着插值。
+    val spatial = spring<Float>(dampingRatio = 0.6f, stiffness = 800f)
+    val expand = animateFloatAsState(
+        targetValue = if (open) 1f else 0f,
+        animationSpec = spatial,
+        label = "pool-fab-expand",
+    )
+    val tint = expand.value
+    val fill = androidx.compose.ui.graphics.lerp(scheme.primaryContainer, scheme.primary, tint)
+    val ink = androidx.compose.ui.graphics.lerp(scheme.onPrimaryContainer, scheme.onPrimary, tint)
+    val corner = RoundedCornerShape((16f + (28f - 16f) * tint).dp)
+
+    Column(
+        horizontalAlignment = Alignment.End,
+        // 收起态不能留间距：三个菜单项收起后高度归零，但 spacedBy 算的是"孩子之间"，
+        // 于是 FAB 上方永远空出两格缝。展开时才上间距。
+        verticalArrangement = if (open) Arrangement.spacedBy(4.dp) else Arrangement.Top,
+        modifier = modifier,
+    ) {
+        PoolFabAction(
+            visible = open,
+            icon = Icons.Rounded.Add,
+            label = stringResource(Res.string.frozen_pool_freeze_current),
+            enabled = freezeCurrentEnabled,
+            onClick = onFreezeCurrent,
+        )
+        PoolFabAction(
+            visible = open,
+            icon = Icons.Rounded.AcUnit,
+            label = stringResource(Res.string.frozen_pool_google_freeze),
+            enabled = googleFreezeEnabled,
+            onClick = onGoogleFreeze,
+        )
+        PoolFabAction(
+            visible = open,
+            icon = Icons.Rounded.WbSunny,
+            label = stringResource(Res.string.frozen_pool_google_thaw),
+            enabled = googleThawEnabled,
+            onClick = onGoogleThaw,
+        )
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(corner)
+                .background(fill)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(
+                        if (open) Res.string.frozen_pool_fab_close else Res.string.frozen_pool_fab_open,
+                    ),
+                    onClick = onToggle,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.Close.takeIf { open } ?: Icons.Rounded.Add,
+                contentDescription = null,
+                modifier = Modifier.size((24f - 4f * tint).dp),
+                tint = ink,
+            )
+        }
+    }
+}
+
+/** FAB 弹出来的一项：图标 + 一行字。禁用时压暗并吞掉点击，和原来底部那排按钮的语义一致。 */
+@Composable
+private fun PoolFabAction(
+    visible: Boolean,
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(
+            animationSpec = spring(dampingRatio = 1f, stiffness = 3800f),
+        ) + scaleIn(
+            initialScale = 0.2f,
+            animationSpec = spring(dampingRatio = 0.6f, stiffness = 800f),
+        ),
+        exit = fadeOut(
+            animationSpec = spring(dampingRatio = 1f, stiffness = 3800f),
+        ) + scaleOut(
+            targetScale = 0.2f,
+            animationSpec = spring(dampingRatio = 0.6f, stiffness = 800f),
+        ),
+    ) {
+        val scheme = MaterialTheme.colorScheme
+        Row(
+            modifier = Modifier
+                .heightIn(min = 56.dp)
+                .clip(RoundedCornerShape(50))
+                .background(scheme.primaryContainer)
+                .alpha(if (enabled) 1f else 0.38f)
+                .clickable(role = Role.Button, onClickLabel = label, enabled = enabled, onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // 菜单项：primaryContainer 胶囊、图标在右、文字在左，与那颗展开成 primary 的 FAB 同一族。
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.onPrimaryContainer,
+                    maxLines = 1,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = scheme.onPrimaryContainer,
+                )
+            }
         }
     }
 }
