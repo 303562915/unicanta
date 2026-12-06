@@ -1679,8 +1679,8 @@
    {
     "pkg": "com.oplus.aiwriter",
     "small_batch": true,
-    "uninstalls": 35,
-    "updated_at": "2026-12-06T02:07:29.836469+00:00",
+    "uninstalls": 36,
+    "updated_at": "2026-12-06T03:01:47.662987+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9840,8 +9840,8 @@
    {
     "pkg": "com.oplus.aiwriter",
     "small_batch": true,
-    "uninstalls": 22,
-    "updated_at": "2026-12-06T02:07:29.836469+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-06T03:01:47.662987+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -16677,8 +16677,8 @@
    {
     "pkg": "com.vivo.cota",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-05T10:26:46.487592+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-06T03:03:03.73606+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -22298,8 +22298,8 @@
    {
     "pkg": "com.vivo.cota",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-05T10:26:46.487592+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-06T03:03:03.73606+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -47706,8 +47706,8 @@
    {
     "pkg": "com.miui.contentextension",
     "small_batch": false,
-    "uninstalls": 29,
-    "updated_at": "2026-12-05T02:57:05.283149+00:00",
+    "uninstalls": 30,
+    "updated_at": "2026-12-06T03:04:16.290606+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -52005,9 +52005,9 @@
    },
    {
     "pkg": "com.miui.contentextension",
-    "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-05T02:57:05.283149+00:00",
+    "small_batch": true,
+    "uninstalls": 4,
+    "updated_at": "2026-12-06T03:04:16.290606+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -67177,8 +67177,8 @@
    {
     "pkg": "com.oplus.locationproxy",
     "small_batch": true,
-    "uninstalls": 10,
-    "updated_at": "2026-12-03T16:13:52.480244+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-12-06T03:03:28.177711+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -67395,7 +67395,7 @@
     "pkg": "com.oplus.statistics.rom",
     "small_batch": true,
     "uninstalls": 16,
-    "updated_at": "2026-12-05T18:45:52.893098+00:00",
+    "updated_at": "2026-12-06T03:02:49.485806+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -70356,8 +70356,8 @@
    {
     "pkg": "com.oplus.locationproxy",
     "small_batch": true,
-    "uninstalls": 10,
-    "updated_at": "2026-12-03T16:13:52.480244+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-12-06T03:03:28.177711+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -70525,7 +70525,7 @@
     "pkg": "com.oplus.statistics.rom",
     "small_batch": true,
     "uninstalls": 16,
-    "updated_at": "2026-12-03T16:13:52.480244+00:00",
+    "updated_at": "2026-12-06T03:02:49.485806+00:00",
     "verdict": "BOOTLOOP"
    },
    {

@@ -30691,6 +30691,7 @@
    "com.google.android.overlay.gmsconfig.nosafetycenter",
    "com.oplus.bttestmode",
    "com.oplus.customize.coreapp",
+   "com.oplus.aiwriter",
    "com.oplus.statistics.rom",
    "com.coloros.baseocrscanner",
    "com.coloros.smartlock",
@@ -30755,7 +30756,7 @@
    "com.oplus.engineernetwork",
    "com.oplus.ovoicemanager"
   ],
-  "rebooted_at": "2026-12-05T16:02:54.472376+00:00",
+  "rebooted_at": "2026-12-06T03:02:39.455339+00:00",
   "rom": "coloros",
   "rom_build": "V17.0.0",
   "rom_version": 17,
