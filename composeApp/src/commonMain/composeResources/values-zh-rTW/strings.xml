@@ -988,6 +988,7 @@
     <string name="chat_features_collapse">收起群組功能</string>
     <string name="chat_mention_him">在輸入框裡 @ 他</string>
     <string name="chat_mention_ai">群聊AI</string>
+    <string name="chat_mention_all">全體成員</string>
     <string name="chat_this_message">這則訊息</string>
     <string name="chat_message_menu">開啟這則訊息的選單</string>
     <string name="chat_mentioned_you"> @你</string>

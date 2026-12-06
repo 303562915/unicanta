@@ -232,6 +232,7 @@ import io.github.samolego.canta.generated.resources.chat_group_no_others
 import io.github.samolego.canta.generated.resources.chat_image
 import io.github.samolego.canta.generated.resources.chat_jump_to_original
 import io.github.samolego.canta.generated.resources.chat_mention_ai
+import io.github.samolego.canta.generated.resources.chat_mention_all
 import io.github.samolego.canta.generated.resources.chat_mention_him
 import io.github.samolego.canta.generated.resources.chat_mention_who
 import io.github.samolego.canta.generated.resources.chat_mentioned_you
@@ -349,6 +350,18 @@ private val ChatHeaderDividerThickness = 0.5.dp
  * 大贴纸还是普通气泡；从表情面板选进草稿再发的，仍旧是后者。
  */
 private const val StickerKind = "sticker"
+
+/**
+ * 「@全体成员」在后端名单里的写法。
+ *
+ * 后端 `message_send` 的 `p_mentions` 只收**身份号码**，而「全体」没有号码：一条消息最多记 20 个人
+ * （见 `20261123120000_chat_mentions.sql` 里那句 `heads[1:20]`），两千多人的群里把成员逐个塞进去
+ * 会被截成前 20 个。所以全体单独用一个哨兵存进 `messages.mentions`，读的一侧
+ * （`conversations_for` 的 `unread_mentions` / `last_mentions_me`）把 `*` 也算成「点了你」。
+ *
+ * 这个值必须和迁移 `20261206140000_mention_all.sql` 里那句 `'*'` 字面对齐，改一处就要改两处。
+ */
+private const val MentionEveryone = "*"
 
 /**
  * 合并两批消息，并保住本机的贴纸标记。
@@ -1820,6 +1833,23 @@ fun ChatScreen(
         insert(tag)
     }
 
+    // 正文里那句 `@全体成员` 要本地化，而 mentionEveryone 不是可组合上下文，先在这里取好。
+    val mentionEveryoneLabel = stringResource(Res.string.chat_mention_all)
+
+    /**
+     * 把「全体成员」点进草稿：正文写一句 `@全体成员`，名单里只放一个哨兵 [MentionEveryone]。
+     *
+     * 不展开成成员号码：一是后端一条消息最多收 20 个名字，二是逐条塞进去会把群主自己的号码也算上，
+     * 还得再筛一遍。哨兵由后端解释成「这个会话里所有人」，见 `message_send` 里的那一段。
+     */
+    val mentionEveryone: () -> Unit = {
+        if (pendingMentions.none { it == MentionEveryone }) {
+            pendingMentions = pendingMentions + MentionEveryone
+        }
+        insertMentionTag("@$mentionEveryoneLabel ")
+        showMentions = false
+    }
+
     /**
      * 把一个人点进草稿：正文里加 `@名字`，名单里加他的号码。
      *
@@ -2555,8 +2585,10 @@ fun ChatScreen(
                                             null
                                         },
                                         // 有人在这条里点了我的名：名字后面挂「@你」，不用翻正文找。
+                                        // 全体成员那条对每个人都成立，所以哨兵和本人号码一样算数。
                                         mentionsMe = message.sender != owner &&
-                                            message.mentions.contains(owner),
+                                            (message.mentions.contains(owner) ||
+                                                message.mentions.contains(MentionEveryone)),
                                     )
                                 }
                             }
@@ -2636,6 +2668,8 @@ fun ChatScreen(
                     } else {
                         null
                     },
+                    // 全体成员只有群里有：私聊就两个人，@全体等于直接把对面点名，不需要这一格。
+                    onPickAll = if (grouped) mentionEveryone else null,
                 )
             }
             // 正在回复的那一条：贴在输入栏正上方，一边打字一边看得见在回谁。
@@ -5268,6 +5302,13 @@ private fun MentionPanel(
      * （私聊不传），面板只剩真人。
      */
     onPickAi: (() -> Unit)? = null,
+    /**
+     * 点「@全体成员」：给所有人发一条提醒。
+     *
+     * 只有群聊传，私聊没有「全体」。它不是成员表里的一行，所以单独一格、单独配色：
+     * 一按就是全群弹提醒，长得和普通头像一样容易被顺手点到。
+     */
+    onPickAll: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
@@ -5299,7 +5340,7 @@ private fun MentionPanel(
             )
         }
         Spacer(Modifier.height(8.dp))
-        if (members.isEmpty() && onPickAi == null) {
+        if (members.isEmpty() && onPickAi == null && onPickAll == null) {
             Text(
                 text = stringResource(Res.string.chat_group_no_others),
                 fontSize = 11.sp,
@@ -5309,6 +5350,7 @@ private fun MentionPanel(
         } else {
             // 提到局部 val：面板的 lambda 里要非空引用，参数直接用会有 smart cast 的顾虑。
             val pickAi = onPickAi
+            val pickAll = onPickAll
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -5322,6 +5364,18 @@ private fun MentionPanel(
                             background = scheme.primary.copy(alpha = 0.12f),
                             letterColor = scheme.primary,
                             onClick = pickAi,
+                        )
+                    }
+                }
+                // 全体成员紧跟在 AI 后面：发公告才用它，排在人名前面一按就到；配色刻意和人不一样。
+                if (pickAll != null) {
+                    item(key = "all") {
+                        MentionFace(
+                            label = stringResource(Res.string.chat_mention_all),
+                            glyph = "全",
+                            background = scheme.tertiary.copy(alpha = 0.16f),
+                            letterColor = scheme.tertiary,
+                            onClick = pickAll,
                         )
                     }
                 }
@@ -5339,14 +5393,20 @@ private fun MentionPanel(
     }
 }
 
-/** @ 面板里的一格：头像 + 名字，点一下就是「@ 这个人」。 */
+/**
+ * @ 面板里的一格：头像 + 名字，点一下就是「@ 这个人」。
+ *
+ * [glyph] 非空就画一个纯文字圆，不碰 [PersonAvatar]：「全体成员」没有身份号，拿哨兵去拼头像地址
+ * 只会发出一个注定 404 的请求，还会在离线时多挂一条失败日志。
+ */
 @Composable
 private fun MentionFace(
     label: String,
-    owner: String,
     background: Color,
     letterColor: Color,
     onClick: () -> Unit,
+    owner: String = "",
+    glyph: String? = null,
 ) {
     Column(
         modifier = Modifier
@@ -5355,13 +5415,30 @@ private fun MentionFace(
             .padding(2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        PersonAvatar(
-            name = label,
-            owner = owner,
-            size = 44.dp,
-            background = background,
-            letterColor = letterColor,
-        )
+        if (glyph != null) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(background),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = glyph,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = letterColor,
+                )
+            }
+        } else {
+            PersonAvatar(
+                name = label,
+                owner = owner,
+                size = 44.dp,
+                background = background,
+                letterColor = letterColor,
+            )
+        }
         Spacer(Modifier.height(4.dp))
         Text(
             text = label,

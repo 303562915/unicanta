@@ -1060,6 +1060,7 @@
     <string name="chat_features_collapse">收起群功能</string>
     <string name="chat_mention_him">在输入框里 @ 他</string>
     <string name="chat_mention_ai">群聊AI</string>
+    <string name="chat_mention_all">全体成员</string>
     <string name="chat_this_message">这条消息</string>
     <string name="chat_message_menu">打开这条消息的菜单</string>
     <string name="chat_mentioned_you"> @你</string>
