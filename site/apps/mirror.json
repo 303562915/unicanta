@@ -57,14 +57,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/1zumiii__AppOpsNext/latest.apk"
     },
     {
-      "asset": "jiumi-0.8.1.apk",
+      "asset": "jiumi-0.8.2.apk",
       "name": "啾米",
       "package": "com.ybblab.jiumi",
       "repo": "ybblab/Jiumi",
-      "sha256": "a38b6f4397619f6ff1b6952f9f6ab0fd7fdf3fd6188a536149e3c4ac38c2b4fd",
-      "size": 5785196,
-      "source": "https://github.com/ybblab/Jiumi/releases/download/v0.8.1/jiumi-0.8.1.apk",
-      "tag": "v0.8.1",
+      "sha256": "cb4763a4cf8cd1813e3bc83dec34062db1075a71dbda58722658ce881efda888",
+      "size": 5801580,
+      "source": "https://github.com/ybblab/Jiumi/releases/download/v0.8.2/jiumi-0.8.2.apk",
+      "tag": "v0.8.2",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/ybblab__Jiumi/latest.apk"
     },
     {
@@ -233,6 +233,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/tiann__KernelSU/latest.apk"
     },
     {
+      "asset": "eu.darken.sdmse-v2.2.3-rc0-20203000-FOSS-RELEASE.apk",
+      "name": "SD Maid SE",
+      "package": "eu.darken.sdmse",
+      "repo": "d4rken-org/sdmaid-se",
+      "sha256": "29a98e6160cab1e0fe137e7b19210651122c6ea43791cddc66924ca12e103ac2",
+      "size": 18190619,
+      "source": "https://github.com/d4rken-org/sdmaid-se/releases/download/v2.2.3-rc0/eu.darken.sdmse-v2.2.3-rc0-20203000-FOSS-RELEASE.apk",
+      "tag": "v2.2.3-rc0",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/d4rken-org__sdmaid-se/latest.apk"
+    },
+    {
       "asset": "shizuku-v13.6.0.r1086.2650830c-release.apk",
       "name": "Shizuku",
       "package": "moe.shizuku.privileged.api",
@@ -244,13 +255,13 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/RikkaApps__Shizuku/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.233_arm64-v8a.apk",
+      "asset": "v3ray_2.4.4.253_arm64-v8a.apk",
       "name": "V3",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "6c2343334ca9b7d8f140f9ebe439ffe7c410bec5316db0964c17359f245b7205",
-      "size": 35375321,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.233_arm64-v8a.apk",
+      "sha256": "1c0e55f72b871b1f41e97536f54183e4a351290e6ed3462d5c507f4e736897a5",
+      "size": 25566472,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.253_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
     },
@@ -281,5 +292,5 @@
       "repo": "whyorean/AuroraStore"
     }
   ],
-  "updated_at": "2026-12-06T07:31:45Z"
+  "updated_at": "2026-12-06T20:31:54Z"
 }
