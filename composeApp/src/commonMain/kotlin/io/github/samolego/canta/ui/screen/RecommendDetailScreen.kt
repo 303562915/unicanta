@@ -119,6 +119,7 @@ import io.github.samolego.canta.generated.resources.recommend_apk_hide_all_versi
 import io.github.samolego.canta.generated.resources.recommend_apk_install_cached
 import io.github.samolego.canta.generated.resources.recommend_apk_installed
 import io.github.samolego.canta.generated.resources.recommend_apk_latest
+import io.github.samolego.canta.generated.resources.recommend_apk_looking
 import io.github.samolego.canta.generated.resources.recommend_apk_minutes
 import io.github.samolego.canta.generated.resources.recommend_apk_no_versions
 import io.github.samolego.canta.generated.resources.recommend_apk_none
@@ -154,6 +155,7 @@ import io.github.samolego.canta.generated.resources.recommend_apk_updated_at
 import io.github.samolego.canta.generated.resources.recommend_apk_version_assets
 import io.github.samolego.canta.generated.resources.recommend_apk_version_prerelease
 import io.github.samolego.canta.generated.resources.recommend_apk_version_stable
+import io.github.samolego.canta.generated.resources.recommend_apk_versions_collapse
 import io.github.samolego.canta.generated.resources.recommend_apk_versions_history
 import io.github.samolego.canta.generated.resources.recommend_apk_versions_title
 import io.github.samolego.canta.generated.resources.recommend_by
@@ -832,6 +834,347 @@ fun RecommendDetailScreen(
                     val noneLabel = stringResource(Res.string.recommend_apk_none)
                     val noVersionsLabel = stringResource(Res.string.recommend_apk_no_versions)
                     val offlineLabel = stringResource(Res.string.rd_apk_offline)
+
+                    // 「下载流程」：版本列表（在 tab 行下面）与下载卡（在上边）共用这一套，不各写一遍。
+                    // 镜像、下载 / 安装、确认下载都放在这里，两块 UI 只接回调——所以版本列表能放在
+                    // tab 行下面，而下载卡留在顶部，两者共用同一份状态与协程域（[ApkSlot]）。
+                    val busy =
+                        apk.flow is ApkFlow.Looking ||
+                            apk.flow is ApkFlow.Downloading ||
+                            apk.flow is ApkFlow.Installing
+                    /**
+                     * `owner/repo`：国内镜像清单按它索引（见 [AppMirror]）。
+                     *
+                     * 认不出就是空串——那时整块镜像提示不画，下载仍走 GitHub。
+                     */
+                    val mirrorRepo = remember(loaded.url) {
+                        val owner = githubOwnerOf(loaded.url)
+                        val repo = githubRepoOf(loaded.url)
+                        if (owner.isEmpty() || repo.isEmpty()) "" else "$owner/$repo"
+                    }
+                    /** 这一条应用的国内镜像；null = 清单里没有，或者还没读到。 */
+                    var mirror by remember(mirrorRepo) { mutableStateOf<MirrorApp?>(null) }
+                    LaunchedEffect(mirrorRepo) {
+                        if (mirrorRepo.isEmpty()) return@LaunchedEffect
+                        // 5 分钟缓存：翻回去再进来不会又拉一遍清单。
+                        AppMirror.load()
+                        mirror = AppMirror.find(mirrorRepo)
+                    }
+                    /**
+                     * 这一份资产该从哪下：清单里同 repo、**同 tag** 的镜像在就走图床（国内快得多），
+                     * 否则用 GitHub 原地址。只看 tag 不看资产名——镜像固定传 `latest.apk`，两边名字本来就不一样。
+                     */
+                    fun downloadUrlFor(tag: String, githubUrl: String): String {
+                        val hit = mirror ?: return githubUrl
+                        return if (hit.tag == tag && hit.url.isNotBlank()) hit.url else githubUrl
+                    }
+                    /** 下载 / 安装的文案：协程 / suspend 函数里读不了 `stringResource`，先在组合里取好。 */
+                    val stageLabels = mapOf(
+                        InstallStage.PREPARING to stringResource(Res.string.recommend_apk_stage_preparing),
+                        InstallStage.STAGING to stringResource(Res.string.recommend_apk_stage_staging),
+                        InstallStage.INSTALLING to stringResource(Res.string.recommend_apk_stage_installing),
+                        InstallStage.ROOT to stringResource(Res.string.recommend_apk_stage_root),
+                        // 分块推送到 /data/local/tmp 那一段：它是唯一带真实百分比的一步，不能落到 `stage.name`
+                        // 去显示成英文 "PUSHING · 37%"。
+                        InstallStage.PUSHING to stringResource(Res.string.recommend_apk_stage_pushing),
+                    )
+                    /** 下载失败是枚举，句子和关于页共用同一批（`about_download_failed_*`），这里不另造一套说法。 */
+                    val downloadFailures = mapOf(
+                        UpdateDownloadFailure.NETWORK to stringResource(Res.string.about_download_failed_network),
+                        UpdateDownloadFailure.TIMEOUT to stringResource(Res.string.about_download_failed_timeout),
+                        UpdateDownloadFailure.STORAGE to stringResource(Res.string.about_download_failed_storage),
+                        UpdateDownloadFailure.UNSUPPORTED to stringResource(Res.string.about_download_failed_unsupported),
+                        UpdateDownloadFailure.UNKNOWN to stringResource(Res.string.about_download_failed),
+                    )
+                    val otherDownloadLabel = stringResource(Res.string.about_download_failed)
+                    /** 「打开」没打开时那一句：先在这里读出来，回调（不在组合里）调不了 `stringResource`。 */
+                    val openFailedLabel = stringResource(Res.string.recommend_apk_open_failed)
+                    val txtInstallUnknown = stringResource(Res.string.rd_install_failed_unknown)
+                    val txtInstallIncompatible = stringResource(Res.string.rd_install_incompatible)
+                    val txtInstalledNamed = stringResource(Res.string.rd_installed_named)
+                    val txtInstallBlockedShort = stringResource(Res.string.rd_install_blocked_short)
+                    val txtInstallBlocked = stringResource(Res.string.rd_install_blocked)
+                    val txtInstallAbi = stringResource(Res.string.rd_install_abi)
+                    val txtHandedOff = stringResource(Res.string.rd_handed_off)
+                    val txtApkNoVersion = stringResource(Res.string.rd_apk_no_version)
+                    val txtApkNoPackage = stringResource(Res.string.rd_apk_no_package)
+
+                    /**
+                     * 真正开始下载并安装**一个**资产：下载进度、测速、装前判定、`installApk`、「打开」全在这一段。
+                     *
+                     * 为什么拆成函数而不是留在下面那个 `confirm` 里：版本列表里点哪一版、选哪条包，都走同一段；
+                     * 复制一遍迟早两边说法不一样。所以"这一份是哪个 tag、哪个资产名、哪个下载地址、哪个架构"
+                     * 一律由调用方传进来，这里不再从版本列表上取。
+                     *
+                     * 要在协程里调（`downloadUpdate` / `installApk` 都是 suspend）；状态写进 [ApkSlot]，调用方
+                     * 只负责先把 [ApkFlow] 摆成"正在跑"。
+                     *
+                     * @param cachedPath 上次已经下载完、还留在更新目录里的那份包（见 [ApkSlot.cachedPath]）：非空就
+                     *   **一个字节都不重下**，直接拿它当"下载完的路径"往下走。装前判定、进度、结束态、记住安装、
+                     *   「打开」全都和真下载那条路共用同一段代码——缓存只是把"拿到路径"这一步换掉，不是另一条流程。
+                     */
+                    suspend fun downloadAndInstall(
+                        tag: String,
+                        assetName: String,
+                        downloadUrl: String,
+                        abi: String,
+                        cachedPath: String? = null,
+                    ) {
+                        // 选中的这一份是给哪个架构的：下载区那行小字照它说，换了资产就跟着换（空串 = 认不出，不画）。
+                        apk.foundAbi = abi
+                        // 文件名走 [apkFileName]：缓存命中判定用的也是它，两处必须是同一个名字（见那个函数的注释）。
+                        val fileName = apkFileName(tag, assetName, downloadUrl)
+                        // 测速：相邻两次回调的「字节差 / 时间差」是瞬时速度，再按 α 做指数平滑（EMA），
+                        // 免得数字在 2 MB/s 和 9 MB/s 之间乱跳。间隔太短的采样直接跳过——除出来的全是噪声。
+                        var lastAt = 0L
+                        var lastBytes = -1L
+                        var speed = 0.0
+                        val path: String = if (cachedPath != null) {
+                            // 已经下好了：跳过整段下载，直接把它当成"下载完成返回的那个路径"。
+                            cachedPath
+                        } else {
+                            val download = platform.downloadUpdate(downloadUrl, fileName) { received, total ->
+                                val now = currentTimeMillis()
+                                if (lastBytes < 0L) {
+                                    // 第一次回调只记起点：这一下没有"上一次"，算不出速度。
+                                    lastAt = now
+                                    lastBytes = received
+                                } else if (now - lastAt >= SPEED_SAMPLE_MS) {
+                                    val delta = received - lastBytes
+                                    if (delta >= 0L) {
+                                        val instant = delta * 1000.0 / (now - lastAt)
+                                        // 第一份有效采样直接当真值，后面的往它上面滑。
+                                        speed = if (speed <= 0.0) {
+                                            instant
+                                        } else {
+                                            speed * (1 - SPEED_ALPHA) + instant * SPEED_ALPHA
+                                        }
+                                    }
+                                    lastAt = now
+                                    lastBytes = received
+                                }
+                                // 总长 <= 0 就是服务器没报长度：这时百分比是 null，画不确定进度条 + 已收字节数。
+                                apk.flow = ApkFlow.Downloading(
+                                    percent = if (total > 0) ((received * 100) / total).toInt().coerceIn(0, 100) else null,
+                                    received = received,
+                                    total = total,
+                                    speedBytesPerSecond = speed,
+                                )
+                            }
+                            when (download) {
+                                is UpdateDownload.Done -> download.path
+                                is UpdateDownload.Failed -> {
+                                    apk.flow = ApkFlow.Failed(downloadFailures[download.failure] ?: otherDownloadLabel)
+                                    return
+                                }
+                            }
+                        }
+                        // 装之前先读包信息：装成功之后平台层会把包删掉（下载 `Done`、还没调 `installApk` 就是
+                        // 最后能读它的时刻）。读不出来就是 null，绝不编版本号——那会让下一次的"是不是同一版"
+                        // 判断踩在一个假数字上。
+                        val info = platform.apkFileInfo(path)
+                        // 装上之前比一次本机：新装 / 更新 / 重装 / 降级。位置就是这里——**必须在
+                        // `installApk` 之前**，因为那一步成功会把包删掉，再读 `apkFileInfo` 只剩 null。
+                        // 算完的结果存进 [ApkSlot.plan]，所以装完 / 装失败时按钮下面那一行还在。
+                        val before = info?.packageName?.takeIf { it.isNotEmpty() }
+                            ?.let { platform.installedApp(it) }
+                        apk.plan = planOf(info, before)
+                        val attempt = platform.installApk(path) { stage, percent ->
+                            // `percent` 是这一步内部的进度：只有 PUSHING 有真实百分比，其余是 INSTALL_PROGRESS_UNKNOWN。
+                            val inner = percent.takeIf { it != INSTALL_PROGRESS_UNKNOWN }
+                            apk.flow = ApkFlow.Installing(
+                                stageLabel = stageLabels[stage] ?: stage.name,
+                                percent = inner,
+                                overall = overallProgress(stage, inner),
+                            )
+                        }
+                        if (attempt.succeeded) {
+                            // 平台层装完就把包删了：那个"上次已经下好"的路径这一刻起是空地址，留着会让下一次
+                            // 直接拿一个不存在的文件去装。失败时不清——包还在，重试该命中缓存（真下载那条路也一样）。
+                            apk.cachedPath = null
+                            // 包名一起带进结束态：装完之后那个「打开」按钮就要它（见 [ApkFlow.Done]）。
+                            apk.flow = ApkFlow.Done(tag, info?.packageName.orEmpty())
+                            val last = RememberedApk(
+                                packageName = info?.packageName.orEmpty(),
+                                versionName = info?.versionName.orEmpty(),
+                                tag = tag,
+                            )
+                            platform.rememberApkInstall(loaded.url, last)
+                            // 本机状态那两行当场换掉：不用重进页面也知道"本机已装 X"。
+                            apk.remembered = last
+                            apk.installed = last.packageName.takeIf { it.isNotEmpty() }?.let { platform.installedApp(it) }
+                            platform.showMessage(txtInstalledNamed.replace("%1\$s", loaded.name))
+                        } else {
+                            val reason = attempt.failure.orEmpty()
+                            val hint = installHintOf(reason, txtInstallBlockedShort, txtInstallAbi)
+                            // 页面里的状态文字跟着这一块走，人一滚到评论区就看不见了：能照着做的下一步也弹一次。
+                            hint?.let { platform.showMessage(it) }
+                            // 策略类的失败（`USER_RESTRICTED`）在我们这几条 shell 通道上都过不去，但系统安装器是
+                            // 用户自己在装：把包交给它，至少留下一条能走完的路，而不是让人对着红字反复重试。
+                            val policyBlocked = "USER_RESTRICTED" in reason.uppercase()
+                            val handedOver = policyBlocked && platform.requestInstall(path)
+                            apk.flow = ApkFlow.Failed(
+                                installFailureText(reason, txtInstallUnknown, txtInstallIncompatible, txtInstallBlocked) + if (handedOver) {
+                                    txtHandedOff
+                                } else {
+                                    ""
+                                },
+                            )
+                            // 异步上报失败日志：一个渠道一条，原始报错（`Shizuku·临时目录：…`、`avc: denied …` 那些）
+                            // 进 detail，release tag 进 version，统一 code=FOREIGN_APK 复用自更新的 update_report 通道。
+                            // 下次 `where code='FOREIGN_APK'` 就能按机型 + 渠道把这一批安装失败捞出来分析，不用再问用户要截图。
+                            val pageText = installFailureText(reason, txtInstallUnknown, txtInstallIncompatible, txtInstallBlocked)
+                            reason.lineSequence()
+                                .map { it.trim() }
+                                .filter { it.isNotEmpty() }
+                                .forEach { line ->
+                                    telemetry?.recordUpdate(
+                                        stage = UpdateReport.STAGE_INSTALL,
+                                        outcome = UpdateReport.OUTCOME_FAILED,
+                                        version = tag,
+                                        code = "FOREIGN_APK",
+                                        reason = pageText,
+                                        detail = line,
+                                    )
+                                }
+                        }
+                    }
+
+                    /**
+                     * 「下载」按钮那一下：不弹版本列表，直接拿最新稳定版、自动挑本机适配的包，下完就装。
+                     *
+                     * 这是"点一下就装"的主路径——小白不知道什么是版本、什么是架构，也不该知道，他们只想要
+                     * 这个应用的最新版。想挑旧版 / 换架构的人才去点下面那一格「历史版本」（走 [launchVersionPick]）。
+                     *
+                     * 数据走 [PlanRepository.githubApk]（`/releases/latest`，只回最新正式版），不是 [githubReleases]
+                     * 那份 20 条的列表：一次只挑一个包，额度也省一半。
+                     */
+                    val quickDownload: (ApkChannel) -> Unit = quick@{ channel ->
+                        if (busy) return@quick
+                        val repo = repository
+                        if (repo == null) {
+                            apk.flow = ApkFlow.Failed(offlineLabel)
+                            return@quick
+                        }
+                        // 上一轮留下的说法 / 判定 / 缓存说的都是别的版本：这一轮从干净的开始。
+                        apk.sameVersionNotice = null
+                        apk.foundAbi = ""
+                        apk.plan = null
+                        apk.cachedPath = null
+                        apk.showAllAssets = false
+                        apk.flow = ApkFlow.Looking
+                        apk.scope.launch {
+                            val found = repo.githubApk(loaded.url, channel, platform.supportedAbis())
+                            if (found == null) {
+                                apk.flow = ApkFlow.Failed(repo.lastError ?: noneLabel)
+                                return@launch
+                            }
+                            // 挑中的那个就是本机优先的第一条（见 [GithubApk.assets]）：架构 / 大小 / 地址都齐了。
+                            apk.foundAbi = found.abi
+                            // 只有稳定版那一格代表"最新正式版"：开发版下回来的是预发布，不该拿去改写
+                            // 「本机是不是最新」的基准，否则装完开发版会显示"已是最新"。
+                            if (channel == ApkChannel.STABLE) {
+                                apk.latest = found.tag
+                                apk.latestPublished = found.publishedAt
+                            }
+                            // 上次下过同名包就直接装，不重下 30 MB。
+                            val cached = platform.cachedApkPath(apkFileName(found.tag, found.assetName, found.downloadUrl))
+                            apk.cachedPath = cached
+                            apk.flow = if (cached != null) {
+                                ApkFlow.Installing(
+                                    stageLabel = stageLabels[InstallStage.PREPARING] ?: InstallStage.PREPARING.name,
+                                    percent = null,
+                                    overall = overallProgress(InstallStage.PREPARING, null),
+                                )
+                            } else {
+                                ApkFlow.Downloading(
+                                    percent = null,
+                                    received = 0L,
+                                    total = found.size,
+                                    speedBytesPerSecond = 0.0,
+                                )
+                            }
+                            downloadAndInstall(
+                                tag = found.tag,
+                                assetName = found.assetName,
+                                downloadUrl = downloadUrlFor(found.tag, found.downloadUrl),
+                                abi = found.abi,
+                                cachedPath = cached,
+                            )
+                        }
+                    }
+
+                    /**
+                     * 版本列表摊开着时，确认按钮按下的就是这个：把"选中的版本 + 选中的资产"交给 [downloadAndInstall]。
+                     *
+                     * 选中项读不出来（列表变了 / 下标越界）就照实说一句失败，不静默什么都不做——按了没反应比
+                     * 报一句错更糟。
+                     *
+                     * 本机已经是所选版本时**先不下**：只在按钮下面摆一句"再点一次是重装"（[ApkSlot.sameVersionNotice]），
+                     * 判据是 [sameVersionAs]；第二次点击跳过这一步真的装（`reinstalling`），不会被这个分支拦住第二遍。
+                     */
+                    val confirm: () -> Unit = confirm@{
+                        val picked = apk.flow as? ApkFlow.VersionPick ?: return@confirm
+                        if (busy) return@confirm
+                        val release = picked.release
+                        if (release == null) {
+                            apk.flow = ApkFlow.Failed(txtApkNoVersion)
+                            return@confirm
+                        }
+                        val asset = release.assets.getOrNull(picked.selectedAsset)
+                        if (asset == null) {
+                            apk.flow = ApkFlow.Failed(txtApkNoPackage)
+                            return@confirm
+                        }
+                        // 上一次点击只留了一句"本机已经是这个版本"：这一轮跳过比对，真的装。重装是允许的，
+                        // 提示只需要让人知道"这次多下 30 MB 是为了重装"。
+                        val reinstalling = apk.sameVersionNotice != null
+                        apk.sameVersionNotice = null
+                        // 上一轮那行"这次是更新 X → Y"说的是另一份包：这一轮从空的开始，等读到包信息再算。
+                        apk.plan = null
+                        val local = apk.installed
+                        if (!reinstalling && local != null && sameVersionAs(local.versionName, release.tag)) {
+                            apk.sameVersionNotice = local.versionName
+                            return@confirm
+                        }
+                        // 上次已经下完的那一份：这一轮一个字节都不下（见 [downloadAndInstall] 的 `cachedPath`）。
+                        // 缓存本来就是按"选中的版本 + 选中的资产"算的，这里再用**同一个** [apkFileName] 核对一次
+                        // 路径尾名：万一以后有哪条分支漏了重置 `cachedPath`，这个比对会把"拿上一份包装上去"挡掉，
+                        // 而不是安静地装错版本。
+                        val expectedName = apkFileName(release.tag, asset.name, asset.downloadUrl)
+                        val cached = apk.cachedPath?.takeIf { path ->
+                            path.substringAfterLast('/').substringAfterLast('\\') == expectedName
+                        }
+                        // 选中的这一条是给哪个架构的：下载区那行小字照它说（换版本 / 换资产都会跟着换）。
+                        apk.foundAbi = asset.abi
+                        // 先把状态摆成"正在跑"：按钮和版本列表在这一帧就灰掉，不必等第一次进度回调才动。
+                        // 命中缓存时没有下载那一段，不能写"0 / 0 B"——直接摆成安装的第一阶段（准备）。
+                        apk.flow = if (cached != null) {
+                            ApkFlow.Installing(
+                                stageLabel = stageLabels[InstallStage.PREPARING] ?: InstallStage.PREPARING.name,
+                                percent = null,
+                                overall = overallProgress(InstallStage.PREPARING, null),
+                            )
+                        } else {
+                            ApkFlow.Downloading(
+                                percent = null,
+                                received = 0L,
+                                total = asset.size,
+                                speedBytesPerSecond = 0.0,
+                            )
+                        }
+                        // 下载源就是这一条资产：tag 用所选版本的，文件名 / 地址 / 架构用资产自己的。
+                        apk.scope.launch {
+                            downloadAndInstall(
+                                tag = release.tag,
+                                assetName = asset.name,
+                                downloadUrl = downloadUrlFor(release.tag, asset.downloadUrl),
+                                abi = asset.abi,
+                                cachedPath = cached,
+                            )
+                        }
+                    }
+
                     // 评论两步：分线程 → 排序。线程里的回复永远是时间正序（一段对话从上往下读）。
                     // 不再做"好评 / 差评 / 问题反馈"筛选：后端没有评分与分类字段，筛了也是假的。
                     val allThreads = remember(comments) { comments.threads() }
@@ -877,6 +1220,24 @@ fun RecommendDetailScreen(
                                 voting = voting,
                                 onVote = voted,
                             )
+                            // 下载区：版本横幅 + 稳定版 / 开发版两张卡。版本列表**不在这里**——
+                            // 它在下面 tab 行那格「历史版本」里，和更新日志 / 评论 / 应用信息同一层。
+                            if (loaded.openSource && githubProjectUrl(loaded.url) != null) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.padding(top = 10.dp),
+                                )
+                                RecommendApkBox(
+                                    entry = loaded,
+                                    platform = platform,
+                                    repository = repository,
+                                    apk = apk,
+                                    quickDownload = quickDownload,
+                                    mirror = mirror,
+                                    latestTag = apk.latest,
+                                    openFailedLabel = openFailedLabel,
+                                )
+                            }
                         }
 
                         // 下载区下面那几格：历史版本 / 更新日志 / 评论 / 应用信息。同一页内切换，不跳路由，
@@ -894,19 +1255,22 @@ fun RecommendDetailScreen(
                                 },
                                 onSelect = { pickedTab ->
                                     if (pickedTab == DetailTab.VERSIONS) {
-                                        launchVersionPick(
-                                            apk = apk,
-                                            repository = repository,
-                                            entry = loaded,
-                                            platform = platform,
-                                            noneLabel = noneLabel,
-                                            noVersionsLabel = noVersionsLabel,
-                                            offlineLabel = offlineLabel,
-                                        )
-                                        // 版本列表画在下载卡下面（item 0），tab 行在它下面：点完把列表拉上去，
-                                        // 别让人以为点了没反应。
-                                        if (apk.flow is ApkFlow.Looking || apk.flow is ApkFlow.VersionPick) {
-                                            scope.launch { listState.animateScrollToItem(0) }
+                                        tabTouched = true
+                                        if (apk.flow is ApkFlow.VersionPick) {
+                                            // 再点一次：收起版本列表，回评论那一格。
+                                            apk.flow = ApkFlow.Idle
+                                            tab = DetailTab.COMMENTS
+                                        } else {
+                                            tab = DetailTab.VERSIONS
+                                            launchVersionPick(
+                                                apk = apk,
+                                                repository = repository,
+                                                entry = loaded,
+                                                platform = platform,
+                                                noneLabel = noneLabel,
+                                                noVersionsLabel = noVersionsLabel,
+                                                offlineLabel = offlineLabel,
+                                            )
                                         }
                                     } else {
                                         tabTouched = true
@@ -914,6 +1278,25 @@ fun RecommendDetailScreen(
                                     }
                                 },
                             )
+                        }
+
+                        // 「历史版本」的内容：版本列表 → 安装包选择 → 确认下载。
+                        // 和更新日志 / 评论 / 应用信息一样，画在 tab 行**下面**，不在下载卡那边。
+                        if (tab == DetailTab.VERSIONS) {
+                            item(key = "versions") {
+                                RecommendVersionsBox(
+                                    entry = loaded,
+                                    platform = platform,
+                                    apk = apk,
+                                    onConfirm = confirm,
+                                    onClose = {
+                                        // 收起版本列表：flow 归位，tab 回评论那一格。
+                                        if (apk.flow is ApkFlow.VersionPick) apk.flow = ApkFlow.Idle
+                                        tabTouched = true
+                                        tab = DetailTab.COMMENTS
+                                    },
+                                )
+                            }
                         }
 
                         if (tab == DetailTab.COMMENTS) {
@@ -1328,20 +1711,8 @@ private fun RecommendHero(
             )
         }
 
-        // 「从 GitHub 下载并安装」：
-        //
-        // 只在**开源**条目、且 `owner/repo` 这种项目页上画：闭源的（Via 那种）在应用里不提供下载，
-        // 只留顶栏那条去浏览器的链接；目录里那两个不是 GitHub 的条目（F-Droid 的包页）对它们说
-        // "这个仓库没有可直装的 APK"也是把话说到别处去了——那一块干脆不出现。
-        if (entry.openSource && githubProjectUrl(entry.url) != null) {
-            // 横线：把上面的"介绍"和下面的"版本 / 下载"隔开。长度就是内容宽（和上下两段对齐），
-            // 不铺到屏幕边——参考图的段间线也没有出血。
-            HorizontalDivider(
-                color = scheme.outlineVariant.copy(alpha = 0.5f),
-                modifier = Modifier.padding(top = 10.dp),
-            )
-            RecommendApkBox(entry = entry, platform = platform, repository = repository, apk = apk, telemetry = telemetry)
-        }
+        // 「下载卡 / 版本横幅」不在这里：它挪到页面那一层的 hero item 里（推荐卡下面），
+        // 版本列表再往下到 tab 行那格，三块互不挤占。这一块只画条目本身。
     }
 }
 
@@ -1686,9 +2057,8 @@ private fun cachedPathOfFor(platform: CantaPlatform, tag: String, asset: GithubA
  * 「历史版本」那一格：点开时去拉版本列表（[ApkFlow.Looking] → [ApkFlow.VersionPick]），
  * 已经摊开时再点一次同一个 tab 就收起（[ApkFlow.Idle]），两张通道卡重新出现。
  *
- * 为什么放在页面这一层而不是下载卡里面：这一格现在是 tab 行里的一格，和「更新日志 / 评论 /
- * 应用信息」同一排点；列表摊开后仍然画在下载卡下面（[RecommendApkBox] 里那段 `picking`），
- * 只是入口搬到了下面。
+ * 为什么放在页面这一层：这一格现在是 tab 行里的一格，和「更新日志 / 评论 / 应用信息」同一排点；
+ * 列表内容画在 tab 行下面那格 [RecommendVersionsBox]，入口与内容同层。
  *
  * 查询才花 GitHub 额度，所以只在点开时发这一次请求；默认落在稳定版、选最新那个正式版。
  */
@@ -1767,15 +2137,15 @@ private fun launchVersionPick(
 }
 
 /**
- * 「从 GitHub 下载这个项目的 APK 并装上」那一块，按应用商店详情页的排版分三层：
+ * 「从 GitHub 下载这个项目的 APK 并装上」那一块，只画两层：
  *
  * 1. **版本横幅**（[VersionBanner]）：本机是不是最新（绿勾 / 可更新到 X）+ 最新版号与发布时间，
  *    右边一个「检查更新」。它只说状态，不下东西。
  * 2. **两张通道卡**（[DownloadCard]）：稳定版 / 开发版并排，各带一句说明和一颗整宽的下载按钮。
  *    点之前就看得到"还有没有别的通道"，不用先点一颗「下载并安装」再猜里面藏着什么。
- * 3. **版本列表**（点「历史版本」才展开）：[ReleasePicker] 选版本 → [ApkAssetPicker] 选包 →
- *    「确认下载」（[ApkFlow.VersionPick]）；选定版本之后 release notes 里的图也画在资产列表下面
- *    （[ReleaseNotesImages]）。
+ *
+ * 3. **版本列表**不在这里：它和「更新日志 / 评论 / 应用信息」一样画在下面 tab 行那格
+ *    「历史版本」（[RecommendVersionsBox]）——一页里只留一套"下载动作"，上下不再各摆一遍。
  *
  * 为什么放在详情页里而不是又开一个弹窗：这一页本来就是"要不要装它"的答案页，装的动作贴在它下面，
  * 人不用从弹窗里记住"我要装哪个"，也少了关掉弹窗之后不知道刚才装没装上的那一步。
@@ -1791,229 +2161,21 @@ private fun RecommendApkBox(
     platform: CantaPlatform,
     repository: PlanRepository?,
     apk: ApkSlot,
-    telemetry: PackageTelemetry? = null,
+    /** 下载卡那两颗按钮按下的「点一下装最新」主路径（稳定版 / 开发版各一个）。 */
+    quickDownload: (ApkChannel) -> Unit,
+    /** 这一条应用的国内镜像；null = 清单里没有或还没读到（镜像在页面那一层加载）。 */
+    mirror: MirrorApp?,
+    /** 这条项目最新正式版的 tag，走图床时按它比。 */
+    latestTag: String?,
+    /** 「打开」没打开时那一句（回调不在组合里，调不了 `stringResource`）。 */
+    openFailedLabel: String,
 ) {
     val scheme = MaterialTheme.colorScheme
     val flow = apk.flow
-    /**
-     * `owner/repo`：国内镜像清单按它索引（见 [AppMirror]）。
-     *
-     * 认不出就是空串——那时整块镜像提示不画，下载仍走 GitHub。
-     */
-    val mirrorRepo = remember(entry.url) {
-        val owner = githubOwnerOf(entry.url)
-        val repo = githubRepoOf(entry.url)
-        if (owner.isEmpty() || repo.isEmpty()) "" else "$owner/$repo"
-    }
-    /** 这一条应用的国内镜像；null = 清单里没有，或者还没读到。 */
-    var mirror by remember(mirrorRepo) { mutableStateOf<MirrorApp?>(null) }
-    LaunchedEffect(mirrorRepo) {
-        if (mirrorRepo.isEmpty()) return@LaunchedEffect
-        // 5 分钟缓存：翻回去再进来不会又拉一遍清单。
-        AppMirror.load()
-        mirror = AppMirror.find(mirrorRepo)
-    }
-    /**
-     * 这一份资产该从哪下：清单里同 repo、**同 tag** 的镜像在就走图床（国内快得多），
-     * 否则用 GitHub 原地址。只看 tag 不看资产名——镜像固定传 `latest.apk`，两边名字本来就不一样。
-     */
-    fun downloadUrlFor(tag: String, githubUrl: String): String {
-        val hit = mirror ?: return githubUrl
-        return if (hit.tag == tag && hit.url.isNotBlank()) hit.url else githubUrl
-    }
-    /** 有东西在跑：按钮和版本列表一起禁用。 */
+    /** 有东西在跑：下载卡与下面版本列表一起禁用。 */
     val busy = flow is ApkFlow.Looking || flow is ApkFlow.Downloading || flow is ApkFlow.Installing
-    /**
-     * 版本列表正摊开着（[ApkFlow.VersionPick]）；null = 还没查。
-     *
-     * 它**不算**"有东西在跑"：一个字节都还没下，也没占住下载目录，所以不进 [busy]。区别只在一处——
-     * 主按钮在这一态换一句话（「确认下载」），见下面 `Button` 里那行 `when`。
-     */
-    val picking = flow as? ApkFlow.VersionPick
-
-    // 下面这几句在组合里先读出来：下载 / 安装的回调都不在组合里，那里调不了 `stringResource`。
-    /** 资源列表摊开之后，同一个按钮上写的是这一句；点它就是"下载我选中的那一条"。 */
-    val confirmLabel = stringResource(Res.string.recommend_apk_confirm_download)
-    /** 选中的那条上次已经下完留在磁盘上：按钮改说这一句，点下去只装、不再下。 */
-    val cachedLabel = stringResource(Res.string.recommend_apk_install_cached)
-    /** 上面那个按钮为什么变成「安装（已下载）」：不说清楚，人会以为这次的包是坏的。 */
-    val cachedHint = stringResource(Res.string.recommend_apk_cached_hint)
-    val noneLabel = stringResource(Res.string.recommend_apk_none)
-    /** 查到了版本列表，但一个版本都没有：和"没查到"是两件事，说法也不同。 */
-    val noVersionsLabel = stringResource(Res.string.recommend_apk_no_versions)
-    /** 安装阶段的短标签：关于页那套长句子在这里一行放不下，也不该复用（那边说的是自更新）。 */
-    val stageLabels = mapOf(
-        InstallStage.PREPARING to stringResource(Res.string.recommend_apk_stage_preparing),
-        InstallStage.STAGING to stringResource(Res.string.recommend_apk_stage_staging),
-        InstallStage.INSTALLING to stringResource(Res.string.recommend_apk_stage_installing),
-        InstallStage.ROOT to stringResource(Res.string.recommend_apk_stage_root),
-        // 分块推送到 /data/local/tmp 那一段：它是唯一带真实百分比的一步，不能落到 `stage.name`
-        // 去显示成英文 "PUSHING · 37%"。
-        InstallStage.PUSHING to stringResource(Res.string.recommend_apk_stage_pushing),
-    )
-    /** 下载失败是枚举，句子和关于页共用同一批（`about_download_failed_*`），这里不另造一套说法。 */
-    val downloadFailures = mapOf(
-        UpdateDownloadFailure.NETWORK to stringResource(Res.string.about_download_failed_network),
-        UpdateDownloadFailure.TIMEOUT to stringResource(Res.string.about_download_failed_timeout),
-        UpdateDownloadFailure.STORAGE to stringResource(Res.string.about_download_failed_storage),
-        UpdateDownloadFailure.UNSUPPORTED to stringResource(Res.string.about_download_failed_unsupported),
-        UpdateDownloadFailure.UNKNOWN to stringResource(Res.string.about_download_failed),
-    )
-    val otherDownloadLabel = stringResource(Res.string.about_download_failed)
-    /** 「打开」没打开时那一句：先在这里读出来，回调（不在组合里）调不了 `stringResource`。 */
-    val openFailedLabel = stringResource(Res.string.recommend_apk_open_failed)
-
-    /**
-     * 真正开始下载并安装**一个**资产：下载进度、测速、装前判定、`installApk`、「打开」全在这一段。
-     *
-     * 为什么拆成函数而不是留在下面那个 `confirm` 里：版本列表里点哪一版、选哪条包，都走同一段；
-     * 复制一遍迟早两边说法不一样。所以"这一份是哪个 tag、哪个资产名、哪个下载地址、哪个架构"
-     * 一律由调用方传进来，这里不再从版本列表上取。
-     *
-     * 要在协程里调（`downloadUpdate` / `installApk` 都是 suspend）；状态写进 [ApkSlot]，调用方
-     * 只负责先把 [ApkFlow] 摆成"正在跑"。
-     *
-     * @param cachedPath 上次已经下载完、还留在更新目录里的那份包（见 [ApkSlot.cachedPath]）：非空就
-     *   **一个字节都不重下**，直接拿它当"下载完的路径"往下走。装前判定、进度、结束态、记住安装、
-     *   「打开」全都和真下载那条路共用同一段代码——缓存只是把"拿到路径"这一步换掉，不是另一条流程。
-     */
-    // 这十条文案在协程 / suspend 函数里用，那里读不了 stringResource，先在组合里取好。
-    val txtInstallUnknown = stringResource(Res.string.rd_install_failed_unknown)
-    val txtInstallIncompatible = stringResource(Res.string.rd_install_incompatible)
-    val txtInstalledNamed = stringResource(Res.string.rd_installed_named)
-    val txtInstallBlockedShort = stringResource(Res.string.rd_install_blocked_short)
-    val txtInstallBlocked = stringResource(Res.string.rd_install_blocked)
-    val txtInstallAbi = stringResource(Res.string.rd_install_abi)
-    val txtHandedOff = stringResource(Res.string.rd_handed_off)
-    val txtApkOffline = stringResource(Res.string.rd_apk_offline)
-    val txtApkNoVersion = stringResource(Res.string.rd_apk_no_version)
-    val txtApkNoPackage = stringResource(Res.string.rd_apk_no_package)
-    suspend fun downloadAndInstall(
-        tag: String,
-        assetName: String,
-        downloadUrl: String,
-        abi: String,
-        cachedPath: String? = null,
-    ) {
-        // 选中的这一份是给哪个架构的：下载区那行小字照它说，换了资产就跟着换（空串 = 认不出，不画）。
-        apk.foundAbi = abi
-        // 文件名走 [apkFileName]：缓存命中判定用的也是它，两处必须是同一个名字（见那个函数的注释）。
-        val fileName = apkFileName(tag, assetName, downloadUrl)
-        // 测速：相邻两次回调的「字节差 / 时间差」是瞬时速度，再按 α 做指数平滑（EMA），
-        // 免得数字在 2 MB/s 和 9 MB/s 之间乱跳。间隔太短的采样直接跳过——除出来的全是噪声。
-        var lastAt = 0L
-        var lastBytes = -1L
-        var speed = 0.0
-        val path: String = if (cachedPath != null) {
-            // 已经下好了：跳过整段下载，直接把它当成"下载完成返回的那个路径"。
-            cachedPath
-        } else {
-            val download = platform.downloadUpdate(downloadUrl, fileName) { received, total ->
-                val now = currentTimeMillis()
-                if (lastBytes < 0L) {
-                    // 第一次回调只记起点：这一下没有"上一次"，算不出速度。
-                    lastAt = now
-                    lastBytes = received
-                } else if (now - lastAt >= SPEED_SAMPLE_MS) {
-                    val delta = received - lastBytes
-                    if (delta >= 0L) {
-                        val instant = delta * 1000.0 / (now - lastAt)
-                        // 第一份有效采样直接当真值，后面的往它上面滑。
-                        speed = if (speed <= 0.0) {
-                            instant
-                        } else {
-                            speed * (1 - SPEED_ALPHA) + instant * SPEED_ALPHA
-                        }
-                    }
-                    lastAt = now
-                    lastBytes = received
-                }
-                // 总长 <= 0 就是服务器没报长度：这时百分比是 null，画不确定进度条 + 已收字节数。
-                apk.flow = ApkFlow.Downloading(
-                    percent = if (total > 0) ((received * 100) / total).toInt().coerceIn(0, 100) else null,
-                    received = received,
-                    total = total,
-                    speedBytesPerSecond = speed,
-                )
-            }
-            when (download) {
-                is UpdateDownload.Done -> download.path
-                is UpdateDownload.Failed -> {
-                    apk.flow = ApkFlow.Failed(downloadFailures[download.failure] ?: otherDownloadLabel)
-                    return
-                }
-            }
-        }
-        // 装之前先读包信息：装成功之后平台层会把包删掉（下载 `Done`、还没调 `installApk` 就是
-        // 最后能读它的时刻）。读不出来就是 null，绝不编版本号——那会让下一次的"是不是同一版"
-        // 判断踩在一个假数字上。
-        val info = platform.apkFileInfo(path)
-        // 装上之前比一次本机：新装 / 更新 / 重装 / 降级。位置就是这里——**必须在
-        // `installApk` 之前**，因为那一步成功会把包删掉，再读 `apkFileInfo` 只剩 null。
-        // 算完的结果存进 [ApkSlot.plan]，所以装完 / 装失败时按钮下面那一行还在。
-        val before = info?.packageName?.takeIf { it.isNotEmpty() }
-            ?.let { platform.installedApp(it) }
-        apk.plan = planOf(info, before)
-        val attempt = platform.installApk(path) { stage, percent ->
-            // `percent` 是这一步内部的进度：只有 PUSHING 有真实百分比，其余是 INSTALL_PROGRESS_UNKNOWN。
-            val inner = percent.takeIf { it != INSTALL_PROGRESS_UNKNOWN }
-            apk.flow = ApkFlow.Installing(
-                stageLabel = stageLabels[stage] ?: stage.name,
-                percent = inner,
-                overall = overallProgress(stage, inner),
-            )
-        }
-        if (attempt.succeeded) {
-            // 平台层装完就把包删了：那个"上次已经下好"的路径这一刻起是空地址，留着会让下一次
-            // 直接拿一个不存在的文件去装。失败时不清——包还在，重试该命中缓存（真下载那条路也一样）。
-            apk.cachedPath = null
-            // 包名一起带进结束态：装完之后那个「打开」按钮就要它（见 [ApkFlow.Done]）。
-            apk.flow = ApkFlow.Done(tag, info?.packageName.orEmpty())
-            val last = RememberedApk(
-                packageName = info?.packageName.orEmpty(),
-                versionName = info?.versionName.orEmpty(),
-                tag = tag,
-            )
-            platform.rememberApkInstall(entry.url, last)
-            // 本机状态那两行当场换掉：不用重进页面也知道"本机已装 X"。
-            apk.remembered = last
-            apk.installed = last.packageName.takeIf { it.isNotEmpty() }?.let { platform.installedApp(it) }
-            platform.showMessage(txtInstalledNamed.replace("%1\$s", entry.name))
-        } else {
-            val reason = attempt.failure.orEmpty()
-            val hint = installHintOf(reason, txtInstallBlockedShort, txtInstallAbi)
-            // 页面里的状态文字跟着这一块走，人一滚到评论区就看不见了：能照着做的下一步也弹一次。
-            hint?.let { platform.showMessage(it) }
-            // 策略类的失败（`USER_RESTRICTED`）在我们这几条 shell 通道上都过不去，但系统安装器是
-            // 用户自己在装：把包交给它，至少留下一条能走完的路，而不是让人对着红字反复重试。
-            val policyBlocked = "USER_RESTRICTED" in reason.uppercase()
-            val handedOver = policyBlocked && platform.requestInstall(path)
-            apk.flow = ApkFlow.Failed(
-                installFailureText(reason, txtInstallUnknown, txtInstallIncompatible, txtInstallBlocked) + if (handedOver) {
-                    txtHandedOff
-                } else {
-                    ""
-                },
-            )
-            // 异步上报失败日志：一个渠道一条，原始报错（`Shizuku·临时目录：…`、`avc: denied …` 那些）
-            // 进 detail，release tag 进 version，统一 code=FOREIGN_APK 复用自更新的 update_report 通道。
-            // 下次 `where code='FOREIGN_APK'` 就能按机型 + 渠道把这一批安装失败捞出来分析，不用再问用户要截图。
-            val pageText = installFailureText(reason, txtInstallUnknown, txtInstallIncompatible, txtInstallBlocked)
-            reason.lineSequence()
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .forEach { line ->
-                    telemetry?.recordUpdate(
-                        stage = UpdateReport.STAGE_INSTALL,
-                        outcome = UpdateReport.OUTCOME_FAILED,
-                        version = tag,
-                        code = "FOREIGN_APK",
-                        reason = pageText,
-                        detail = line,
-                    )
-                }
-        }
-    }
+    /** 没连上后端时「检查更新」那一句。 */
+    val offlineLabel = stringResource(Res.string.rd_apk_offline)
 
     /**
      * 「下载」按钮那一下：不弹版本列表，直接拿最新稳定版、自动挑本机适配的包，下完就装。
@@ -2024,61 +2186,6 @@ private fun RecommendApkBox(
      * 数据走 [PlanRepository.githubApk]（`/releases/latest`，只回最新正式版），不是 [githubReleases]
      * 那份 20 条的列表：一次只挑一个包，额度也省一半。
      */
-    val quickDownload: (ApkChannel) -> Unit = quick@{ channel ->
-        if (busy) return@quick
-        val repo = repository
-        if (repo == null) {
-            apk.flow = ApkFlow.Failed(txtApkOffline)
-            return@quick
-        }
-        // 上一轮留下的说法 / 判定 / 缓存说的都是别的版本：这一轮从干净的开始。
-        apk.sameVersionNotice = null
-        apk.foundAbi = ""
-        apk.plan = null
-        apk.cachedPath = null
-        apk.showAllAssets = false
-        apk.flow = ApkFlow.Looking
-        apk.scope.launch {
-            val found = repo.githubApk(entry.url, channel, platform.supportedAbis())
-            if (found == null) {
-                apk.flow = ApkFlow.Failed(repo.lastError ?: noneLabel)
-                return@launch
-            }
-            // 挑中的那个就是本机优先的第一条（见 [GithubApk.assets]）：架构 / 大小 / 地址都齐了。
-            apk.foundAbi = found.abi
-            // 只有稳定版那一格代表"最新正式版"：开发版下回来的是预发布，不该拿去改写
-            // 「本机是不是最新」的基准，否则装完开发版会显示"已是最新"。
-            if (channel == ApkChannel.STABLE) {
-                apk.latest = found.tag
-                apk.latestPublished = found.publishedAt
-            }
-            // 上次下过同名包就直接装，不重下 30 MB。
-            val cached = platform.cachedApkPath(apkFileName(found.tag, found.assetName, found.downloadUrl))
-            apk.cachedPath = cached
-            apk.flow = if (cached != null) {
-                ApkFlow.Installing(
-                    stageLabel = stageLabels[InstallStage.PREPARING] ?: InstallStage.PREPARING.name,
-                    percent = null,
-                    overall = overallProgress(InstallStage.PREPARING, null),
-                )
-            } else {
-                ApkFlow.Downloading(
-                    percent = null,
-                    received = 0L,
-                    total = found.size,
-                    speedBytesPerSecond = 0.0,
-                )
-            }
-            downloadAndInstall(
-                tag = found.tag,
-                assetName = found.assetName,
-                downloadUrl = downloadUrlFor(found.tag, found.downloadUrl),
-                abi = found.abi,
-                cachedPath = cached,
-            )
-        }
-    }
-
     /**
      * 版本列表摊开着时，主按钮按下的就是这个：把"选中的版本 + 选中的资产"交给 [downloadAndInstall]。
      *
@@ -2088,68 +2195,6 @@ private fun RecommendApkBox(
      * 本机已经是所选版本时**先不下**：只在按钮下面摆一句"再点一次是重装"（[ApkSlot.sameVersionNotice]），
      * 判据是 [sameVersionAs]；第二次点击跳过这一步真的装（`reinstalling`），不会被这个分支拦住第二遍。
      */
-    val confirm: () -> Unit = confirm@{
-        val picked = apk.flow as? ApkFlow.VersionPick ?: return@confirm
-        if (busy) return@confirm
-        val release = picked.release
-        if (release == null) {
-            apk.flow = ApkFlow.Failed(txtApkNoVersion)
-            return@confirm
-        }
-        val asset = release.assets.getOrNull(picked.selectedAsset)
-        if (asset == null) {
-            apk.flow = ApkFlow.Failed(txtApkNoPackage)
-            return@confirm
-        }
-        // 上一次点击只留了一句"本机已经是这个版本"：这一轮跳过比对，真的装。重装是允许的，
-        // 提示只需要让人知道"这次多下 30 MB 是为了重装"。
-        val reinstalling = apk.sameVersionNotice != null
-        apk.sameVersionNotice = null
-        // 上一轮那行"这次是更新 X → Y"说的是另一份包：这一轮从空的开始，等读到包信息再算。
-        apk.plan = null
-        val local = apk.installed
-        if (!reinstalling && local != null && sameVersionAs(local.versionName, release.tag)) {
-            apk.sameVersionNotice = local.versionName
-            return@confirm
-        }
-        // 上次已经下完的那一份：这一轮一个字节都不下（见 [downloadAndInstall] 的 `cachedPath`）。
-        // 缓存本来就是按"选中的版本 + 选中的资产"算的，这里再用**同一个** [apkFileName] 核对一次
-        // 路径尾名：万一以后有哪条分支漏了重置 `cachedPath`，这个比对会把"拿上一份包装上去"挡掉，
-        // 而不是安静地装错版本。
-        val expectedName = apkFileName(release.tag, asset.name, asset.downloadUrl)
-        val cached = apk.cachedPath?.takeIf { path ->
-            path.substringAfterLast('/').substringAfterLast('\\') == expectedName
-        }
-        // 选中的这一条是给哪个架构的：下载区那行小字照它说（换版本 / 换资产都会跟着换）。
-        apk.foundAbi = asset.abi
-        // 先把状态摆成"正在跑"：按钮和版本列表在这一帧就灰掉，不必等第一次进度回调才动。
-        // 命中缓存时没有下载那一段，不能写"0 / 0 B"——直接摆成安装的第一阶段（准备）。
-        apk.flow = if (cached != null) {
-            ApkFlow.Installing(
-                stageLabel = stageLabels[InstallStage.PREPARING] ?: InstallStage.PREPARING.name,
-                percent = null,
-                overall = overallProgress(InstallStage.PREPARING, null),
-            )
-        } else {
-            ApkFlow.Downloading(
-                percent = null,
-                received = 0L,
-                total = asset.size,
-                speedBytesPerSecond = 0.0,
-            )
-        }
-        // 下载源就是这一条资产：tag 用所选版本的，文件名 / 地址 / 架构用资产自己的。
-        apk.scope.launch {
-            downloadAndInstall(
-                tag = release.tag,
-                assetName = asset.name,
-                downloadUrl = downloadUrlFor(release.tag, asset.downloadUrl),
-                abi = asset.abi,
-                cachedPath = cached,
-            )
-        }
-    }
-
     // 版本横幅：标题回答"本机是不是最新"，副标题摆最新版号与发布时间。
     // 与下面两张下载卡分开：这一块只说状态 + 一个「检查更新」，下不下载由卡片决定——
     // 这正是应用商店详情页的写法：状态在上、动作（下载）在下。
@@ -2218,7 +2263,7 @@ private fun RecommendApkBox(
     val checkLatestUpdate: () -> Unit = check@{
         if (checking) return@check
         if (repository == null) {
-            apk.flow = ApkFlow.Failed(txtApkOffline)
+            apk.flow = ApkFlow.Failed(offlineLabel)
             return@check
         }
         checking = true
@@ -2230,13 +2275,6 @@ private fun RecommendApkBox(
             }
         }
     }
-
-    /**
-     * 这台机器自己是什么架构（`arm64-v8a` 这种）；null = 认不出（桌面 / 网页）。
-     *
-     * `remember` 是刻意的：`supportedAbis()` 问的是这台设备，组合期间不会变，每次重组都问一遍没有意义。
-     */
-    val deviceAbi = remember(platform) { platform.supportedAbis().firstOrNull() }
 
     /**
      * 本机装着这个包、而且就是最新版：主按钮这时说的是「打开」，不再让人重下一遍 30 MB。
@@ -2261,12 +2299,11 @@ private fun RecommendApkBox(
         )
 
         // 两张并排的通道卡：稳定版 / 开发版。点之前就看得到"还有没有别的通道"，
-        // 不用先点一颗「下载并安装」再猜里面藏着什么。版本列表摊开时收起，让位给列表。
-        if (picking == null) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+        // 不用先点一颗「下载并安装」再猜里面藏着什么。版本列表在下面 tab 行那格，两块互不挤占。
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
                 // 稳定版：主路径。本机装着而且就是最新版时，这一格改说「打开」。
                 DownloadCard(
                     modifier = Modifier.weight(1f),
@@ -2299,143 +2336,9 @@ private fun RecommendApkBox(
                     onClick = { quickDownload(ApkChannel.DEVELOPMENT) },
                 )
             }
-        }
 
-        // 版本：上面两格（稳定版 / 开发版）切通道，下面列这一格的版本。点下面「历史版本」那一格时才查
-        // （见 [launchVersionPick]），查完就摊在这里——什么时候发的、几个包、适不适配本机，一行说清。
-        // 选中哪一版，下面的资产列表就跟着换。
-        picking?.let { picked ->
-            ReleasePicker(
-                picked = picked,
-                enabled = !busy,
-                onChannelChange = { channel ->
-                    // 换通道等于换一批版本：选中项退回那一格最新的版本（tag 一起写进去，否则列表里
-                    // 没有任何一行显示成选中的），上一轮的说法与判定一起作废。
-                    val switched = picked.copy(channel = channel, selectedAsset = 0, showAllReleases = false)
-                    val chosen = switched.release
-                    val asset = chosen?.assets?.firstOrNull()
-                    apk.flow = switched.copy(selectedTag = chosen?.tag.orEmpty())
-                    apk.sameVersionNotice = null
-                    apk.plan = null
-                    apk.foundAbi = asset?.abi.orEmpty()
-                    apk.cachedPath = if (chosen != null && asset != null) {
-                        cachedPathOfFor(platform, chosen.tag, asset)
-                    } else {
-                        null
-                    }
-                    apk.showAllAssets = false
-                },
-                onSelect = { release ->
-                    // 选中项存 tag 而不是下标：上面两格一换，下标就换了意思（见 [ApkFlow.VersionPick]）。
-                    apk.flow = picked.copy(selectedTag = release.tag, selectedAsset = 0)
-                    // 换版本等于换一个包：上一轮那句"本机已经是这个版本"、上一轮的判定说的都是
-                    // 别的版本，一起作废。
-                    apk.sameVersionNotice = null
-                    apk.plan = null
-                    // 资产默认选这一版的第一条（数据层按本机优先排好）：架构那行与缓存都跟它重算。
-                    val asset = release.assets.firstOrNull()
-                    apk.foundAbi = asset?.abi.orEmpty()
-                    // **每一版、每条资产的缓存命中与否都不一样**（文件名里带 tag + 资产名）：
-                    // 换一版就重算一次。这也是唯一该在这里做 IO 的时刻——点一下换一版，不是每次重组。
-                    apk.cachedPath = asset?.let { cachedPathOfFor(platform, release.tag, it) }
-                    // 「全部摊开」说的是上一版那几条之外的展开状态：换版本先收起。
-                    apk.showAllAssets = false
-                },
-                onToggleShowAll = {
-                    apk.flow = picked.copy(showAllReleases = !picked.showAllReleases)
-                },
-            )
-        }
-
-        // 「本机架构」只在版本列表摊开时画：它是"这些包里哪个能装"的上下文，
-        // 收起状态下页面上没有包可选，这一行就只是噪音。
-        if (picking != null && deviceAbi != null) {
-            val selectedAbi = apk.foundAbi
-            val deviceLine = if (selectedAbi.isBlank()) {
-                stringResource(Res.string.recommend_apk_device_abi, deviceAbi)
-            } else {
-                stringResource(Res.string.recommend_apk_device_abi, deviceAbi) +
-                    " · " + stringResource(Res.string.recommend_apk_asset_selected, selectedAbi)
-            }
-            Text(
-                text = deviceLine,
-                fontSize = 11.sp,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
-
-        // 选中那一版的安装包先摆出来、再按按钮：先看清装着哪一版、哪一个包，再决定按。
-
-        // 选中那一版的资产摊在这里（不是弹窗）：默认选中第一条，点整行换选中的那一条，
-        // 按上面的「确认下载」才真的开始下载。它和进度条不共存——一确认就进 [ApkFlow.Downloading]。
-        picking?.let { picked ->
-            val release = picked.release
-            if (release != null) {
-                if (release.assets.isEmpty()) {
-                    // 这一版一个 APK 都没挂（只发了源码包 / 符号表）：别让人对着空列表点确认。
-                    Text(
-                        text = noneLabel,
-                        fontSize = 11.sp,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 10.dp),
-                    )
-                } else {
-                    ApkAssetPicker(
-                        tag = release.tag,
-                        prerelease = isDevRelease(release),
-                        assets = release.assets,
-                        selected = picked.selectedAsset,
-                        // 展开状态存在 [ApkSlot] 里（滚走不丢），这里只传进去和回写。
-                        showAll = apk.showAllAssets,
-                        onToggleShowAll = { apk.showAllAssets = !apk.showAllAssets },
-                        onSelect = { index ->
-                            val asset = release.assets.getOrNull(index)
-                            if (asset != null) {
-                                // 选中项存在状态里而不是这块 UI 的 `remember`：滚到评论区时这里会
-                                // 离开组合，回来还得看到刚才选的是哪一条（与 [ApkSlot] 同一个理由）。
-                                apk.flow = picked.copy(selectedAsset = index)
-                                // 上面那行"本机架构 · 将下载 X 包"跟着选中的资产走：选错了架构要当场看得出来。
-                                apk.foundAbi = asset.abi
-                                // **每条资产的缓存命中与否都不一样**（文件名里带资产名）：换一条就重算
-                                // 一次。这也是唯一该在这里做 IO 的时刻——点一下换一条，不是每次重组。
-                                apk.cachedPath = cachedPathOfFor(platform, release.tag, asset)
-                            }
-                        },
-                    )
-                }
-                // release notes 里的图：资产列表**下面**最多 3 张缩略图，点开去浏览器看原图。
-                if (release.imageUrls.isNotEmpty()) {
-                    ReleaseNotesImages(
-                        urls = release.imageUrls,
-                        onOpen = { url -> platform.openUrl(url) },
-                    )
-                }
-            }
-        }
-
-        // 版本列表摊开时的那一颗按钮：装的是列表里选中的那一版 / 那一条包。
-        // （通道卡在 picking 时收起，所以这里不会和它们打架。）
-        if (picking != null) {
-            Button(
-                onClick = { confirm() },
-                enabled = !busy,
-                modifier = Modifier.padding(top = 10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Download,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = if (apk.cachedPath != null) cachedLabel else confirmLabel,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        }
-
-        // 「历史版本」不再是这里的一行按钮：它和「更新日志 / 评论 / 应用信息」并排在下面
-        // 那一行 tab 里（见 `DetailTabRow`），点开摊出版本列表、再点一次收起。
+        // 版本列表（ReleasePicker / 安装包选择 / 确认下载）已整体移到下面 tab 行那格「历史版本」里，
+        // 见 [RecommendVersionsBox]：下载卡这一块只留横幅、两张卡和进度状态。
 
         // 走图床时只挂一个小标签（`图床 · 12.3 MiB`），没有镜像就什么都不写——"国内源暂无"那类
         // 提示对使用者没有动作价值。真正选源的判断在 [downloadUrlFor] 里，日志页「路线」能查。
@@ -2447,17 +2350,6 @@ private fun RecommendApkBox(
                 fontSize = 10.sp,
                 color = scheme.primary,
                 modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-
-        // 命中缓存时按钮下面补一句：为什么这次不用等下 30 MB。只在选择态说——一按下去就进
-        // [ApkFlow.Installing]，进度那一行接管说法。
-        if (flow is ApkFlow.VersionPick && apk.cachedPath != null) {
-            Text(
-                text = cachedHint,
-                fontSize = 11.sp,
-                color = scheme.primary,
-                modifier = Modifier.padding(top = 6.dp),
             )
         }
 
@@ -2663,6 +2555,203 @@ private fun DownloadCard(
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 「历史版本」那一格的内容：版本列表 → 安装包选择 → 确认下载。
+ *
+ * 它和「更新日志 / 评论 / 应用信息」一样画在 tab 行**下面**。之前版本列表摊在下载卡下面，
+ * 一页里出现两套"下载动作"且都在上半屏；现在入口在 tab 行，内容就在 tab 下面，上下不再打架。
+ *
+ * 状态全在页面那一层（[ApkSlot]）：换通道 / 换版本 / 换资产都只改 `apk.flow`，滚走再回来
+ * 还是刚才选的那一条。
+ *
+ * @param onConfirm 「确认下载」：由页面那一层接（它要 [downloadAndInstall]）。
+ * @param onClose   收起：回到评论那一格（等价于点一下「历史版本」tab）。
+ */
+@Composable
+private fun RecommendVersionsBox(
+    entry: DetailEntry,
+    platform: CantaPlatform,
+    apk: ApkSlot,
+    onConfirm: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val flow = apk.flow
+    val picking = flow as? ApkFlow.VersionPick
+    val busy = flow is ApkFlow.Looking || flow is ApkFlow.Downloading || flow is ApkFlow.Installing
+    /** 这台机器自己是什么架构（`arm64-v8a` 这种）；null = 认不出（桌面 / 网页）。 */
+    val deviceAbi = remember(platform) { platform.supportedAbis().firstOrNull() }
+    val confirmLabel = stringResource(Res.string.recommend_apk_confirm_download)
+    val cachedLabel = stringResource(Res.string.recommend_apk_install_cached)
+    val noneLabel = stringResource(Res.string.recommend_apk_none)
+    val cachedHint = stringResource(Res.string.recommend_apk_cached_hint)
+    val loadingLabel = stringResource(Res.string.recommend_apk_looking)
+    val collapseLabel = stringResource(Res.string.recommend_apk_versions_collapse)
+
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
+        if (picking == null) {
+            // 查询中 / 查询失败：给一行状态，别让人对着空 tab 发呆。
+            Text(
+                text = when (flow) {
+                    is ApkFlow.Failed -> flow.message
+                    else -> loadingLabel
+                },
+                fontSize = 12.sp,
+                color = if (flow is ApkFlow.Failed) scheme.error else scheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            TextButton(
+                onClick = onClose,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+            ) {
+                Text(text = collapseLabel, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+            }
+        } else {
+            ReleasePicker(
+                picked = picking,
+                enabled = !busy,
+                onChannelChange = { channel ->
+                    // 换通道等于换一批版本：选中项退回那一格最新的版本（tag 一起写进去，否则列表里
+                    // 没有任何一行显示成选中的），上一轮的说法与判定一起作废。
+                    val switched = picking.copy(channel = channel, selectedAsset = 0, showAllReleases = false)
+                    val chosen = switched.release
+                    val asset = chosen?.assets?.firstOrNull()
+                    apk.flow = switched.copy(selectedTag = chosen?.tag.orEmpty())
+                    apk.sameVersionNotice = null
+                    apk.plan = null
+                    apk.foundAbi = asset?.abi.orEmpty()
+                    apk.cachedPath = if (chosen != null && asset != null) {
+                        cachedPathOfFor(platform, chosen.tag, asset)
+                    } else {
+                        null
+                    }
+                    apk.showAllAssets = false
+                },
+                onSelect = { release ->
+                    // 选中项存 tag 而不是下标：上面两格一换，下标就换了意思（见 [ApkFlow.VersionPick]）。
+                    apk.flow = picking.copy(selectedTag = release.tag, selectedAsset = 0)
+                    // 换版本等于换一个包：上一轮那句"本机已经是这个版本"、上一轮的判定说的都是
+                    // 别的版本，一起作废。
+                    apk.sameVersionNotice = null
+                    apk.plan = null
+                    // 资产默认选这一版的第一条（数据层按本机优先排好）：架构那行与缓存都跟它重算。
+                    val asset = release.assets.firstOrNull()
+                    apk.foundAbi = asset?.abi.orEmpty()
+                    // **每一版、每条资产的缓存命中与否都不一样**（文件名里带 tag + 资产名）：
+                    // 换一版就重算一次。这也是唯一该在这里做 IO 的时刻——点一下换一版，不是每次重组。
+                    apk.cachedPath = asset?.let { cachedPathOfFor(platform, release.tag, it) }
+                    // 「全部摊开」说的是上一版那几条之外的展开状态：换版本先收起。
+                    apk.showAllAssets = false
+                },
+                onToggleShowAll = {
+                    apk.flow = picking.copy(showAllReleases = !picking.showAllReleases)
+                },
+            )
+
+            // 「本机架构」单独一行：它是"这些包里哪个能装"的上下文，不是某一条资产的属性。
+            // 认不出（桌面 / 网页取不到 abi）就不画这一行。
+            if (deviceAbi != null) {
+                val selectedAbi = apk.foundAbi
+                val deviceLine = if (selectedAbi.isBlank()) {
+                    stringResource(Res.string.recommend_apk_device_abi, deviceAbi)
+                } else {
+                    stringResource(Res.string.recommend_apk_device_abi, deviceAbi) +
+                        " · " + stringResource(Res.string.recommend_apk_asset_selected, selectedAbi)
+                }
+                Text(
+                    text = deviceLine,
+                    fontSize = 11.sp,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+
+            // 选中那一版的资产摊在这里（不是弹窗）：默认选中第一条，点整行换选中的那一条，
+            // 按「确认下载」才真的开始下载。
+            val release = picking.release
+            if (release != null) {
+                if (release.assets.isEmpty()) {
+                    // 这一版一个 APK 都没挂（只发了源码包 / 符号表）：别让人对着空列表点确认。
+                    Text(
+                        text = noneLabel,
+                        fontSize = 11.sp,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                } else {
+                    ApkAssetPicker(
+                        tag = release.tag,
+                        prerelease = isDevRelease(release),
+                        assets = release.assets,
+                        selected = picking.selectedAsset,
+                        // 展开状态存在 [ApkSlot] 里（滚走不丢），这里只传进去和回写。
+                        showAll = apk.showAllAssets,
+                        onToggleShowAll = { apk.showAllAssets = !apk.showAllAssets },
+                        onSelect = { index ->
+                            val asset = release.assets.getOrNull(index)
+                            if (asset != null) {
+                                // 选中项存在状态里而不是这块 UI 的 `remember`：滚到评论区时这里会
+                                // 离开组合，回来还得看到刚才选的是哪一条（与 [ApkSlot] 同一个理由）。
+                                apk.flow = picking.copy(selectedAsset = index)
+                                // 上面那行"本机架构 · 将下载 X 包"跟着选中的资产走：选错了架构要当场看得出来。
+                                apk.foundAbi = asset.abi
+                                // **每条资产的缓存命中与否都不一样**（文件名里带资产名）：换一条就重算
+                                // 一次。这也是唯一该在这里做 IO 的时刻——点一下换一条，不是每次重组。
+                                apk.cachedPath = cachedPathOfFor(platform, release.tag, asset)
+                            }
+                        },
+                    )
+                }
+                // release notes 里的图：资产列表**下面**最多 3 张缩略图，点开去浏览器看原图。
+                if (release.imageUrls.isNotEmpty()) {
+                    ReleaseNotesImages(
+                        urls = release.imageUrls,
+                        onOpen = { url -> platform.openUrl(url) },
+                    )
+                }
+            }
+
+            // 确认下载 + 收起：两颗动作并排，点「收起」就回评论那一格。
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(
+                    onClick = onConfirm,
+                    enabled = !busy,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Download,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = if (apk.cachedPath != null) cachedLabel else confirmLabel,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                TextButton(
+                    onClick = onClose,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) {
+                    Text(text = collapseLabel, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                }
+            }
+
+            // 命中缓存时补一句：为什么这次不用等下 30 MB。
+            if (apk.cachedPath != null) {
+                Text(
+                    text = cachedHint,
+                    fontSize = 11.sp,
+                    color = scheme.primary,
+                    modifier = Modifier.padding(top = 6.dp),
                 )
             }
         }
