@@ -249,6 +249,8 @@ fun InteractionsScreen(
     val txtDeleteFailed = stringResource(Res.string.inter_delete_failed)
     val txtNoPage = stringResource(Res.string.inter_no_page)
     val txtNoPageComment = stringResource(Res.string.inter_no_page_comment)
+    val networkError = stringResource(Res.string.inter_err_network)
+    val reasonTemplate = stringResource(Res.string.inter_err_reason)
 
     // 顶栏的两段；消息段里再选分类。两个状态分开记，是因为「切到关注再切回来」要回到原来的分类。
     var section by remember { mutableStateOf(InteractionSection.MESSAGES) }
@@ -356,15 +358,21 @@ fun InteractionsScreen(
         if (cached == null) loading = true
         loadError = null
         val freshInbox = repository.inboxPage(owner, token, offset = 0, perSource = INTERACTION_PER_SOURCE)
-        // 两次调用共用一个 `lastError`，所以页这一句的结果**当场**记下来：计数那一句成功会把
-        // 它清成 null，等两次都跑完再看，一次失败的取页就被当成了"后端回了空页"。
-        val pageFailure = repository.lastError
+        // 两次调用共用一个 `lastError` / `lastFailureWasNetwork`，所以页这一句的成败**当场**记下来：
+        // 计数那一句成功会把两个字段都清掉，等两次都跑完再看，一次失败的取页就被当成了"后端回了空页"。
+        // 网络那一种失败只置 `lastFailureWasNetwork`（`lastError` 是 null），所以两个字段都要看。
+        val pageFailed = repository.lastError != null || repository.lastFailureWasNetwork
+        val pageError = repository.lastError
         val freshSummary = repository.inboxSummary(owner, token, seenAt) ?: InboxSummary.EMPTY
         // 后端没这个函数、或者手机没连上，都不能读成「没人理你」：把原因摆出来。
         //
         // 而且失败时**不覆盖**屏幕上那一份：`inboxPage` 拉挂了给的也是空页，照着它画就等于因为
         // 一次断网把刚才还在的消息清空，人还得再进一次页面才可能看到它们回来。
-        val failure = pageFailure ?: repository.lastError
+        val failure = when {
+            !pageFailed -> repository.lastError
+            pageError != null -> pageError
+            else -> networkError
+        }
         if (failure == null) {
             summary = freshSummary
             inbox = freshInbox
@@ -390,7 +398,12 @@ fun InteractionsScreen(
                     offset = inboxOffset,
                     perSource = INTERACTION_PER_SOURCE,
                 )
-                val failure = repository.lastError
+                val failure = interactionErrorOf(
+                    repository.lastError,
+                    repository.lastFailureWasNetwork,
+                    networkError,
+                    reasonTemplate,
+                )
                 // 翻页失败不并进列表：空页会把 hasMore 改成 false，从此这一栏再不会往下问。
                 if (failure == null) {
                     inbox = Page(
@@ -441,9 +454,6 @@ fun InteractionsScreen(
     }
 
     // 关注列表：每次切到这一栏都重新问一次，别人刚关注你那一眼就该在。
-    // 两句失败提示：赋值的都在协程里，那里读不了 stringResource。
-    val networkError = stringResource(Res.string.inter_err_network)
-    val reasonTemplate = stringResource(Res.string.inter_err_reason)
     LaunchedEffect(section, owner) {
         if (section == InteractionSection.FOLLOWERS) {
             followersLoading = true
@@ -473,7 +483,12 @@ fun InteractionsScreen(
         mineError = null
         try {
             val fresh = repository.myCommentsPage(owner, token, offset = 0)
-            val failure = interactionErrorOf(repository.lastError, false, networkError, reasonTemplate)
+            val failure = interactionErrorOf(
+                repository.lastError,
+                repository.lastFailureWasNetwork,
+                networkError,
+                reasonTemplate,
+            )
             // 失败不覆盖屏幕上那一份（可能是上一次进来留下的缓存），只把原因摆在顶上。
             if (failure == null) {
                 mine = fresh
@@ -492,7 +507,12 @@ fun InteractionsScreen(
             scope.launch {
                 mineLoadingMore = true
                 val next = repository.myCommentsPage(owner, token, offset = mine.items.size)
-                val failure = interactionErrorOf(repository.lastError, false, networkError, reasonTemplate)
+                val failure = interactionErrorOf(
+                    repository.lastError,
+                    repository.lastFailureWasNetwork,
+                    networkError,
+                    reasonTemplate,
+                )
                 if (failure == null) {
                     mine = Page(
                         items = (mine.items + next.items).distinctBy { it.id },
