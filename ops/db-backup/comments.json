@@ -3312,6 +3312,18 @@
   "target": "com.mediatek.lbs.em2.ui"
  },
  {
+  "author": "nie",
+  "author_id": "18388",
+  "body": "收到 谢谢",
+  "created_at": "2026-12-06T11:37:11.04397+00:00",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1373,
+  "kind": "recommend",
+  "parent_id": 1180,
+  "system_name": "HyperOS 4.0.9",
+  "target": "https://github.com/d4rken-org/sdmaid-se"
+ },
+ {
   "author": "#12006",
   "author_id": "12006",
   "body": "不太好用。是负一屏",
