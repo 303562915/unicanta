@@ -17940,6 +17940,13 @@
     "uninstalls": 5,
     "updated_at": "2026-12-01T07:39:26.284084+00:00",
     "verdict": "BREAKS"
+   },
+   {
+    "pkg": "vivo.app.adaptiveui.plugin",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T08:40:23.999127+00:00",
+    "verdict": "INSUFFICIENT"
    }
   ]
  },
@@ -24813,6 +24820,13 @@
     "uninstalls": 0,
     "updated_at": "2026-11-24T01:31:45.232393+00:00",
     "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "vivo.app.adaptiveui.plugin",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T08:40:23.999127+00:00",
+    "verdict": "INSUFFICIENT"
    }
   ]
  },
@@ -28363,8 +28377,8 @@
    {
     "pkg": "com.android.hotwordenrollment.xgoogle",
     "small_batch": true,
-    "uninstalls": 50,
-    "updated_at": "2026-12-06T06:52:14.971094+00:00",
+    "uninstalls": 51,
+    "updated_at": "2026-12-06T08:39:03.528503+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29245,8 +29259,8 @@
    {
     "pkg": "com.google.android.gms.location.history",
     "small_batch": false,
-    "uninstalls": 482,
-    "updated_at": "2026-12-06T07:19:55.984149+00:00",
+    "uninstalls": 483,
+    "updated_at": "2026-12-06T08:39:03.528503+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29287,8 +29301,8 @@
    {
     "pkg": "com.google.android.onetimeinitializer",
     "small_batch": false,
-    "uninstalls": 46,
-    "updated_at": "2026-12-06T02:03:43.907786+00:00",
+    "uninstalls": 47,
+    "updated_at": "2026-12-06T08:39:03.528503+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30036,8 +30050,8 @@
    {
     "pkg": "com.miui.phrase",
     "small_batch": false,
-    "uninstalls": 195,
-    "updated_at": "2026-12-06T06:52:14.971094+00:00",
+    "uninstalls": 196,
+    "updated_at": "2026-12-06T08:40:15.067019+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30120,8 +30134,8 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": false,
-    "uninstalls": 310,
-    "updated_at": "2026-12-06T06:44:24.358584+00:00",
+    "uninstalls": 311,
+    "updated_at": "2026-12-06T08:40:15.067019+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34785,9 +34799,9 @@
    },
    {
     "pkg": "com.android.hotwordenrollment.xgoogle",
-    "small_batch": false,
-    "uninstalls": 21,
-    "updated_at": "2026-12-05T07:28:22.025604+00:00",
+    "small_batch": true,
+    "uninstalls": 22,
+    "updated_at": "2026-12-06T08:39:03.528503+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -35472,8 +35486,8 @@
    {
     "pkg": "com.google.android.gms.location.history",
     "small_batch": false,
-    "uninstalls": 79,
-    "updated_at": "2026-12-06T05:30:46.097368+00:00",
+    "uninstalls": 80,
+    "updated_at": "2026-12-06T08:39:03.528503+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35492,9 +35506,9 @@
    },
    {
     "pkg": "com.google.android.onetimeinitializer",
-    "small_batch": false,
-    "uninstalls": 37,
-    "updated_at": "2026-12-06T02:03:43.907786+00:00",
+    "small_batch": true,
+    "uninstalls": 38,
+    "updated_at": "2026-12-06T08:39:03.528503+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36046,8 +36060,8 @@
    {
     "pkg": "com.miui.phrase",
     "small_batch": false,
-    "uninstalls": 49,
-    "updated_at": "2026-12-05T16:45:38.672169+00:00",
+    "uninstalls": 50,
+    "updated_at": "2026-12-06T08:40:15.067019+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36116,8 +36130,8 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": false,
-    "uninstalls": 67,
-    "updated_at": "2026-12-05T16:45:48.573203+00:00",
+    "uninstalls": 68,
+    "updated_at": "2026-12-06T08:40:15.067019+00:00",
     "verdict": "BREAKS"
    },
    {
