@@ -67,6 +67,7 @@ import io.github.samolego.canta.core.DeviceUser
 import io.github.samolego.canta.core.PrivilegeChoice
 import io.github.samolego.canta.core.PrivilegeKind
 import io.github.samolego.canta.data.community.BackendHealth
+import io.github.samolego.canta.data.community.BannedUsers
 import io.github.samolego.canta.data.community.CdkStore
 import io.github.samolego.canta.data.community.ChatLiveSource
 import io.github.samolego.canta.data.community.ChatMessage
@@ -522,6 +523,12 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
             // 后端说没封：解封了。清掉档案，下一次启动就正常进页面。
             deps.settings.setBanRecord("")
         }
+    }
+
+    // 社区里被别人封掉的那几个号（[BannedUsers]）：只用来给他们的头像盖戳、把评论与方案码住。
+    // 与上面那份"本机被封"的档案是两回事，也不影响任何请求——没拉到就只是先不盖戳。
+    LaunchedEffect(Unit) {
+        BannedUsers.refresh(communityRepository)
     }
 
     val systemDark = isSystemInDarkTheme()

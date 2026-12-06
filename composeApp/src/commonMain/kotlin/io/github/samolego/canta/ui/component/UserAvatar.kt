@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +28,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import io.github.samolego.canta.data.community.AiSender
 import io.github.samolego.canta.data.community.AvatarMissStore
+import io.github.samolego.canta.data.community.BannedUsers
 import io.github.samolego.canta.data.community.ImageStore
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.util.LogUtils
@@ -443,6 +445,13 @@ fun UserAvatar(
      * 默认 null：评论列表、聊天气泡这些地方的头像保持原来的不可点。
      */
     onPhotoClick: ((ImageBitmap) -> Unit)? = null,
+    /**
+     * 这个人的账号被封了：头像上盖一枚「封」的印戳（见 [BannedStampOverlay]）。
+     *
+     * 调用方不用自己判——[PersonAvatar] 会去 [io.github.samolego.canta.data.community.BannedUsers]
+     * 那份公开名单里查。这里留一个显式开关，是给"名单还没到货、但调用方已经知道"的少数位置用的。
+     */
+    banned: Boolean = false,
 ) {
     val key = url.trim()
     // 这个地址被写过几次。有人把新图塞进缓存（换头像）时它 +1，只有**看着同一个地址**的头像会重读
@@ -528,6 +537,8 @@ fun UserAvatar(
                     .alpha(pictureAlpha),
             )
         }
+        // 印戳画在最上面，照片在不在都盖得住：封了的人连首字圆也要看得出是被作废的。
+        if (banned) BannedStampOverlay(size = size, shape = shape)
     }
 }
 
@@ -553,7 +564,16 @@ fun PersonAvatar(
     shape: Shape = CircleShape,
     /** 点照片的出口，见 [UserAvatar.onPhotoClick]；主页那两处传它打开 [AvatarViewerDialog]。 */
     onPhotoClick: ((ImageBitmap) -> Unit)? = null,
+    /**
+     * 要不要盖封禁印戳：null（默认）= 去公开封禁名单里查这个人；true / false 是调用方自己拍板。
+     *
+     * 默认自动查，就是为了"全 app 的头像一次改完"——评论区、主页、私聊、成员名单都走这里，
+     * 封了一个人之后不必每处各判一遍。
+     */
+    banned: Boolean? = null,
 ) {
+    val bannedIds by BannedUsers.flow.collectAsState()
+    val marked = banned ?: (owner.isNotBlank() && owner.trim() in bannedIds)
     UserAvatar(
         name = name,
         url = personAvatarUrl(owner),
@@ -564,5 +584,6 @@ fun PersonAvatar(
         letterStyle = letterStyle,
         shape = shape,
         onPhotoClick = onPhotoClick,
+        banned = marked,
     )
 }

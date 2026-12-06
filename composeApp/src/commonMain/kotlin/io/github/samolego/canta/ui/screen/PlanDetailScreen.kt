@@ -56,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -88,6 +89,7 @@ import io.github.samolego.canta.data.community.Conversation
 import io.github.samolego.canta.data.community.SocialRepository
 import io.github.samolego.canta.data.community.PackageRank
 import io.github.samolego.canta.data.community.AppNoteStore
+import io.github.samolego.canta.data.community.BannedUsers
 import io.github.samolego.canta.data.community.CommentOrder
 import io.github.samolego.canta.data.community.CommentThread
 import io.github.samolego.canta.data.community.DeviceCoverage
@@ -108,6 +110,8 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.plan_size_warning
 import io.github.samolego.canta.generated.resources.delete
 import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.banned_hidden_body
+import io.github.samolego.canta.generated.resources.banned_plan_title
 import io.github.samolego.canta.generated.resources.plan_comment_send
 import io.github.samolego.canta.generated.resources.plan_detail_missing
 import io.github.samolego.canta.generated.resources.plan_detail_no_comments
@@ -181,6 +185,7 @@ import io.github.samolego.canta.generated.resources.plan_wrong_device_msg
 import io.github.samolego.canta.generated.resources.plan_wrong_device_title
 import io.github.samolego.canta.generated.resources.save
 import io.github.samolego.canta.ui.component.AppIconImage
+import io.github.samolego.canta.ui.component.BannedNotice
 import io.github.samolego.canta.ui.component.CommentOrderRow
 import io.github.samolego.canta.ui.component.CommentComposer
 import io.github.samolego.canta.ui.component.dismissInputOnTap
@@ -1259,6 +1264,10 @@ private fun PlanDetailContent(
     // The uploader's current name (or the identity number before names were synced), in the form the
     // rest of the app shows: the plan card and this header must read the same.
     val uploaderName = plan.authorName
+    // 上传者被封：这一页不显示方案内容，只留一句说明。列表里已经码住，从这里点进来（旧链接、
+    // 收藏、消息里的跳转）也不能是唯一的例外。
+    val bannedIds by BannedUsers.flow.collectAsState()
+    val uploaderBanned = plan.owner.isNotBlank() && plan.owner.trim() in bannedIds
     // The content starts below the floating title bar but scrolls under it: this is where the bar
     // ends, not a wall it draws on.
     // The slim floating bar's height is exactly the content's top edge: the card starts where the
@@ -1270,6 +1279,18 @@ private fun PlanDetailContent(
     // is halfway down the page would otherwise tap the glyph and see nothing happen.
     LaunchedEffect(searchOpen) {
         if (searchOpen) listState.animateScrollToItem(PACKAGE_FILTER_INDEX)
+    }
+
+    // 上传者已封：整页内容（方案、包清单、评论、投票）一起收起来，只留这一块说明。
+    if (uploaderBanned) {
+        BannedNotice(
+            modifier = Modifier
+                .padding(top = topSpace, start = 12.dp, end = 12.dp)
+                .fillMaxWidth(),
+            title = stringResource(Res.string.banned_plan_title),
+            body = stringResource(Res.string.banned_hidden_body),
+        )
+        return
     }
 
     LazyColumn(

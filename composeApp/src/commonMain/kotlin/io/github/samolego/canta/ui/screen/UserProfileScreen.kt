@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.data.cache.ScreenCache
 import kotlinx.serialization.Serializable
+import io.github.samolego.canta.data.community.BannedUsers
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.DeletionRecord
 import io.github.samolego.canta.data.community.MyComment
@@ -71,6 +73,7 @@ import io.github.samolego.canta.data.community.UserTitle
 import io.github.samolego.canta.ui.component.TitleChip
 import io.github.samolego.canta.ui.component.AuthorLabel
 import io.github.samolego.canta.ui.component.AvatarViewerDialog
+import io.github.samolego.canta.ui.component.BannedNotice
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.MyCommentRow
 import io.github.samolego.canta.ui.component.PersonAvatar
@@ -84,6 +87,7 @@ import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlText
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.banned_profile_title
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.save
 import io.github.samolego.canta.generated.resources.up_action_failed
@@ -278,6 +282,9 @@ fun UserProfileScreen(
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
+    // 这个人的账号被封了没有：头像上的章由 `PersonAvatar` 自己判，这里只管页头那条说明。
+    val bannedIds by BannedUsers.flow.collectAsState()
+    val ownerBanned = owner.isNotBlank() && owner.trim() in bannedIds
 
     // 上一屏留在进程里的快照：有它就直接铺上，`loading` 从 false 开始，不再闪骨架。
     val cacheKey = profileCacheKey(owner)
@@ -601,6 +608,13 @@ fun UserProfileScreen(
                                 null
                             },
                         )
+                        // 封了的人：头像已经在盖戳，页头再写一句为什么他的方案与评论都看不见。
+                        if (ownerBanned) {
+                            BannedNotice(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                title = stringResource(Res.string.banned_profile_title),
+                            )
+                        }
                         ProfileTabs(
                             planCount = planCount,
                             savedCount = savedPlanIds.size,

@@ -2213,6 +2213,11 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="wr_hours">%1$d hours ago</string>
     <string name="wr_days">%1$d days ago</string>
     <string name="ct_author">Author</string>
+    <string name="banned_tag">Banned</string>
+    <string name="banned_seal">B</string>
+    <string name="banned_hidden_body">This account is banned. Its comments and plans are hidden.</string>
+    <string name="banned_profile_title">This account is banned</string>
+    <string name="banned_plan_title">Uploader banned</string>
     <string name="ct_expand_replies">Show %1$d replies</string>
     <string name="ct_expand_more">Show the other %1$d</string>
     <string name="ct_collapse">Collapse</string>

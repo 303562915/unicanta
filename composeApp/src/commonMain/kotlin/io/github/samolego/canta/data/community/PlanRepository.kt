@@ -1915,6 +1915,24 @@ class PlanRepository(
     }
 
     /**
+     * 社区里被封的身份号（`public.banned_identities()`）。
+     *
+     * 只回答"谁的社区内容该被码住"，与 [banStatus] 那份本机封禁档案是两回事：那份拦的是写入与
+     * 登录，这份只让别人的界面不显示他写的东西。名单里没有名字、没有 token、没有设备指纹。
+     *
+     * null = 没问到（断网、老后端没有这个函数）：调用方必须当作"名单没变"，别把满屏的封禁标记
+     * 撤掉再挂回来。
+     */
+    suspend fun bannedIdentities(): Set<String>? {
+        val text = rpc("banned_identities", "{}") ?: return null
+        return runCatching {
+            json.parseToJsonElement(text).jsonArray.mapNotNull { row ->
+                row.jsonObject["id"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+            }.toSet()
+        }.getOrNull()
+    }
+
+    /**
      * This install's number and display name, creating the row on first use. The name is the one
      * the user picked in Settings; it is empty until they do, and the install code shows instead.
      * Null when the backend cannot be reached.

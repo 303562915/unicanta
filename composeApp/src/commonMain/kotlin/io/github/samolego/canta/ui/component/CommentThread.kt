@@ -56,6 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +94,7 @@ import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.util.rememberLikeSound
 import kotlinx.serialization.Serializable
+import io.github.samolego.canta.data.community.BannedUsers
 import io.github.samolego.canta.data.community.COMMENT_KIND_APP
 import io.github.samolego.canta.data.community.COMMENT_KIND_AIRPORT
 import io.github.samolego.canta.data.community.COMMENT_KIND_RECOMMEND
@@ -114,6 +116,7 @@ import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.banned_hidden_body
 import io.github.samolego.canta.generated.resources.ct_anon
 import io.github.samolego.canta.generated.resources.ct_author
 import io.github.samolego.canta.generated.resources.ct_cancel_reply
@@ -912,6 +915,9 @@ fun CommentRow(
     val colors = MaterialTheme.colorScheme
     val mine = me.isNotEmpty() &&
         (comment.author == me || comment.author == "#$me" || comment.authorId == me)
+    // 这个人被封了没有（见 `BannedUsers`）：名单只带身份号，没有身份号的老评论一律当没封。
+    val bannedIds by BannedUsers.flow.collectAsState()
+    val authorBanned = comment.authorId.isNotBlank() && comment.authorId.trim() in bannedIds
     var sheet by remember(comment.id, comment.author, comment.body) { mutableStateOf(false) }
     val openSheet = { sheet = true }
     // 长按菜单里的「复制」：剪贴板在组件里直接写，页面那边没有 platform 也能用。
@@ -1007,6 +1013,11 @@ fun CommentRow(
                         content = colors.onPrimary,
                     )
                 }
+                // 被封的章摆在名字后面：正文已经码住，这一枚说明"为什么这行只有骨架"。
+                if (authorBanned) {
+                    Spacer(Modifier.width(4.dp))
+                    BannedBadge()
+                }
                 // 这个人自己到底卸没卸这个包（只在应用页有）：正文说「可以删」是一句话，
                 // 名字后面这枚章才是他方案清单里有没有它。
                 VerdictTag(comment.authorRemoved)
@@ -1054,6 +1065,14 @@ fun CommentRow(
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut(),
             ) {
+                // 被封的人：正文一个字都不显示，位置留给骨架——这就是"码住"，不是加载中。
+                if (authorBanned) {
+                    BannedBodySkeleton(
+                        modifier = Modifier.padding(top = 6.dp),
+                        rows = 2,
+                        label = stringResource(Res.string.banned_hidden_body),
+                    )
+                } else {
                 Column {
                     Row(modifier = Modifier.padding(top = 3.dp), verticalAlignment = Alignment.Top) {
                         if (replyToName.isNotEmpty()) {
@@ -1130,7 +1149,10 @@ fun CommentRow(
                         )
                     }
                 }
+                }
             }
+            // 封禁的行没有"展开"可言：本来就没有内容，给一颗展开键只会点出一片空白。
+            if (!authorBanned) {
             AnimatedVisibility(
                 visible = folded,
                 enter = expandVertically() + fadeIn(),
@@ -1159,6 +1181,7 @@ fun CommentRow(
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
+            }
             }
         }
         // The two reactions on the far right, side by side the way this list ends every row: the
@@ -1877,6 +1900,9 @@ fun MyCommentRow(
     showAvatar: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
+    // 这一行的人的账号被封了：正文照样码住（主页、我的评论页都会走到这里）。
+    val bannedIds by BannedUsers.flow.collectAsState()
+    val authorBanned = owner.isNotBlank() && owner.trim() in bannedIds
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -1938,7 +1964,11 @@ fun MyCommentRow(
         Spacer(Modifier.height(7.dp))
         // The same renderer the thread uses: a comment full of stickers has to look the same on the
         // page that lists what this install wrote as it does under the plan.
-        EmotionText(body = body, fontSize = 13, lineHeight = 19, maxLines = 4, color = colors.onSurface)
+        if (authorBanned) {
+            BannedBodySkeleton(rows = 2, label = stringResource(Res.string.banned_hidden_body))
+        } else {
+            EmotionText(body = body, fontSize = 13, lineHeight = 19, maxLines = 4, color = colors.onSurface)
+        }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The two numbers a comment collects, said the way the thread says them. A heart on

@@ -51,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -80,6 +81,7 @@ import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.community.BannedUsers
 import io.github.samolego.canta.data.community.CatalogModel
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.PackageRank
@@ -124,6 +126,7 @@ import io.github.samolego.canta.generated.resources.sr_no_profile
 import io.github.samolego.canta.generated.resources.sr_other_device
 import io.github.samolego.canta.generated.resources.sr_other_plan
 import io.github.samolego.canta.generated.resources.sr_plan_meta
+import io.github.samolego.canta.generated.resources.banned_hidden_body
 import io.github.samolego.canta.generated.resources.sr_plans_label
 import io.github.samolego.canta.generated.resources.sr_ranking_local_empty
 import io.github.samolego.canta.generated.resources.sr_save_a11y
@@ -136,6 +139,8 @@ import io.github.samolego.canta.generated.resources.sr_unsave_a11y
 import io.github.samolego.canta.generated.resources.sr_verified
 import io.github.samolego.canta.ui.component.AppBadge
 import io.github.samolego.canta.ui.component.AppIconImage
+import io.github.samolego.canta.ui.component.BannedBadge
+import io.github.samolego.canta.ui.component.BannedBodySkeleton
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.dataAgeLabel
 import io.github.samolego.canta.ui.component.dismissInputOnTap
@@ -1644,6 +1649,13 @@ internal fun PlanCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    // 上传者被封了：这一条方案整个不显示（标题、正文、包数、票数全码住）。
+    val bannedIds by BannedUsers.flow.collectAsState()
+    val uploaderBanned = plan.owner.isNotBlank() && plan.owner.trim() in bannedIds
+    if (uploaderBanned) {
+        BannedPlanCard(rank = rank, modifier = modifier)
+        return
+    }
     val author = plan.authorName
     // 礼花的状态挂在卡片这一层而不是按钮里：画布要画到卡片**外面**去（见下面那个 Box），
     // 而卡片自己会裁切圆角，画在卡片里就等于只放一半。
@@ -1790,6 +1802,51 @@ internal fun PlanCard(
             ) {
                 LikeBurstOverlay(burst, PLAN_CARD_BURST)
             }
+        }
+    }
+}
+
+/**
+ * 上传者已被封禁的方案：位置、一枚「已封」、几条灰条，**没有标题、没有正文、没有票数**。
+ *
+ * 为什么不整条从列表里删掉：列表是排名的，"第 3 名"的位置忽然空一格，读的人会以为加载漏了一条。
+ * 留一张只有灰条的卡，和第 [rank] 一起说明"这一条在这里，但内容不显示"——与评论区的码住是同一套语言。
+ *
+ * 不可点：点开也没有内容可看。
+ */
+@Composable
+private fun BannedPlanCard(
+    rank: Int?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (rank != null) {
+                    RankBadge(position = rank)
+                    Spacer(Modifier.width(8.dp))
+                }
+                NameTag(
+                    label = stringResource(Res.string.sr_plans_label),
+                    container = colors.primary.copy(alpha = 0.14f),
+                    content = colors.primary,
+                )
+                Spacer(Modifier.width(8.dp))
+                BannedBadge()
+                Spacer(Modifier.width(8.dp))
+                BannedBodySkeleton(rows = 1, modifier = Modifier.weight(1f))
+            }
+            BannedBodySkeleton(
+                modifier = Modifier.padding(top = 8.dp),
+                rows = 1,
+                label = stringResource(Res.string.banned_hidden_body),
+            )
         }
     }
 }

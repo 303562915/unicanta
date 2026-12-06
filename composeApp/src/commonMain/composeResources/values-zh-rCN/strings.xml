@@ -2149,6 +2149,11 @@
     <string name="wr_hours">%1$d 小时前</string>
     <string name="wr_days">%1$d 天前</string>
     <string name="ct_author">作者</string>
+    <string name="banned_tag">已封</string>
+    <string name="banned_seal">封</string>
+    <string name="banned_hidden_body">该账号已被封禁，评论与方案都不再显示。</string>
+    <string name="banned_profile_title">该账号已被封禁</string>
+    <string name="banned_plan_title">上传者已被封禁</string>
     <string name="ct_expand_replies">展开 %1$d 条回复</string>
     <string name="ct_expand_more">展开更多 %1$d 条</string>
     <string name="ct_collapse">收起</string>
