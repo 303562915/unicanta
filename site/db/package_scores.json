@@ -11134,8 +11134,8 @@
    {
     "pkg": "com.huawei.arengine.service",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-26T14:50:28.458766+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-06T08:05:28.3255+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -12629,8 +12629,8 @@
    {
     "pkg": "com.huawei.arengine.service",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-26T14:50:28.458766+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-06T08:05:28.3255+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -14808,8 +14808,8 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": true,
-    "uninstalls": 25,
-    "updated_at": "2026-12-05T12:41:54.414656+00:00",
+    "uninstalls": 26,
+    "updated_at": "2026-12-06T08:05:28.897063+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -14962,8 +14962,8 @@
    {
     "pkg": "com.android.managedprovisioning",
     "small_batch": true,
-    "uninstalls": 13,
-    "updated_at": "2026-12-05T12:41:54.414656+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-06T08:05:28.897063+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -15669,8 +15669,8 @@
    {
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": true,
-    "uninstalls": 18,
-    "updated_at": "2026-12-05T12:41:54.414656+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-06T08:05:28.897063+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -15746,8 +15746,8 @@
    {
     "pkg": "com.google.android.marvin.talkback",
     "small_batch": true,
-    "uninstalls": 26,
-    "updated_at": "2026-12-05T12:41:54.414656+00:00",
+    "uninstalls": 27,
+    "updated_at": "2026-12-06T08:05:28.897063+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -23375,8 +23375,8 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-02T02:50:31.885394+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-06T08:05:28.897063+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -23405,6 +23405,13 @@
     "small_batch": true,
     "uninstalls": 0,
     "updated_at": "2026-12-05T02:47:23.095033+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.android.managedprovisioning",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T08:05:28.897063+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -23592,15 +23599,15 @@
    {
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-02T02:50:31.885394+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-06T08:05:28.897063+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.google.android.marvin.talkback",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-11-29T07:19:04.270178+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-06T08:05:28.897063+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -29582,7 +29589,7 @@
     "pkg": "com.milink.service",
     "small_batch": false,
     "uninstalls": 225,
-    "updated_at": "2026-12-06T07:19:55.984149+00:00",
+    "updated_at": "2026-12-06T08:05:19.815816+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -29750,7 +29757,7 @@
     "pkg": "com.miui.extraphoto",
     "small_batch": false,
     "uninstalls": 273,
-    "updated_at": "2026-12-06T07:19:55.984149+00:00",
+    "updated_at": "2026-12-06T08:05:19.815816+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31066,7 +31073,7 @@
     "pkg": "com.xiaomi.type",
     "small_batch": true,
     "uninstalls": 358,
-    "updated_at": "2026-12-06T07:59:44.413886+00:00",
+    "updated_at": "2026-12-06T08:05:19.815816+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38230,7 +38237,7 @@
     "pkg": "com.milink.service",
     "small_batch": false,
     "uninstalls": 141,
-    "updated_at": "2026-12-06T07:19:55.984149+00:00",
+    "updated_at": "2026-12-06T08:05:19.815816+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -38349,7 +38356,7 @@
     "pkg": "com.miui.extraphoto",
     "small_batch": false,
     "uninstalls": 198,
-    "updated_at": "2026-12-06T07:19:55.984149+00:00",
+    "updated_at": "2026-12-06T08:05:19.815816+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39357,7 +39364,7 @@
     "pkg": "com.xiaomi.type",
     "small_batch": true,
     "uninstalls": 358,
-    "updated_at": "2026-12-06T07:59:44.413886+00:00",
+    "updated_at": "2026-12-06T08:05:19.815816+00:00",
     "verdict": "BREAKS"
    },
    {

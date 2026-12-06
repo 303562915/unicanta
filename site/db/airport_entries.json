@@ -460,6 +460,29 @@
   "url": "https://www.linkcube.org/"
  },
  {
+  "agrees": 1,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292+00:00",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "¥45 / 季付",
+   "protocols": "",
+   "speed": "",
+   "traffic": "30GB/月"
+  },
+  "disagrees": 0,
+  "id": 44,
+  "kind": "airport",
+  "name": "Superbiu",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "",
+  "url": "https://biubiux.online/"
+ },
+ {
   "agrees": 0,
   "approved": true,
   "author": "",
@@ -941,29 +964,6 @@
   "stars": 0,
   "summary": "",
   "url": "https://fbvip.io/"
- },
- {
-  "agrees": 0,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292+00:00",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "¥45 / 季付",
-   "protocols": "",
-   "speed": "",
-   "traffic": "30GB/月"
-  },
-  "disagrees": 0,
-  "id": 44,
-  "kind": "airport",
-  "name": "Superbiu",
-  "rating_count": 0,
-  "stars": 0,
-  "summary": "",
-  "url": "https://biubiux.online/"
  },
  {
   "agrees": 0,
