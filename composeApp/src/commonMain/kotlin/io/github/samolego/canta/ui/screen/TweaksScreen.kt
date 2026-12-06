@@ -135,10 +135,10 @@ private sealed interface RunStep {
  * 行上没有执行按钮——点条目就是弹详情，弹窗里再执行；只有音频白名单那一行是直接进页面，
  * 因为它后面是几十行名单，不是一个动作。
  *
- * Only vendors that actually ship a tool get a group — an OPPO owner sees no Xiaomi entry and no
- * empty "OPPO" section either; a vendor is added by adding its tweak to `rom_tweaks.json`. The one
- * tool every ROM has, restoring the apps uninstalled for this user, rides as one more chip in the
- * phone's own group, and only falls back to a full-width row on the page when that group is absent.
+ * Only vendors that actually ship a tool get a group; a vendor with no tool leaves no empty heading.
+ * 分组是分类，不是按机型筛：不管这台手机是什么牌子，每一家的分组都在页面上，只是默认全部折叠，
+ * 想看哪一家的工具自己点开——本机那一组排在第一个并用主题色标出来。本机那一组还额外带
+ * 「恢复所有已卸载的应用」；认不出 ROM 或那一家没工具时，这个动作退回页底独占一行。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

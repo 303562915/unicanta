@@ -75,18 +75,16 @@ class RomTweaks(private val set: RomTweakSet) {
     /**
      * The tools to show for [profile], grouped by vendor.
      *
-     * A tool is written for one vendor's ROM, so a phone whose ROM is recognised only gets its own
-     * group: a Xiaomi owner is not offered a ColorOS script, and a vendor without tools is simply
-     * absent instead of appearing as an empty section. An unrecognised ROM keeps every group,
-     * because nothing can be ruled out for it; the group of the phone's own ROM, when there is
-     * one, comes first.
+     * 分组只是分类，不是筛选：每一家只要有工具就都列出来，和这台手机是什么牌子无关——
+     * 三星用户也能看到米系那一组，只是默认全部折叠、要用自己点开。本机那一组排最前
+     * （[profile] 只为这个排序和界面上的高亮服务），本机认不出 ROM 时按 [FAMILIES] 的原顺序。
+     * 一家都没有工具的分组不出现，不留空标题。
      */
     fun groupedFor(profile: DeviceProfile?): List<Pair<String, List<RomTweak>>> {
         val mine = profile?.let { familyKeyOf(it.rom) }
         val groups = set.tweaks.groupBy { familyKeyOf(it.rom) }
         return FAMILIES
             .mapNotNull { family -> groups[family]?.let { family to it } }
-            .filter { (family, _) -> mine == null || family == mine }
             .sortedBy { (family, _) -> if (family == mine) 0 else 1 }
     }
 
