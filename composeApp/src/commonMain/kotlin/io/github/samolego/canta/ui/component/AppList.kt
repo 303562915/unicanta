@@ -127,14 +127,6 @@ fun AppList(
     showCapabilityBadges: Boolean = false,
     /** 这一页的排列方式；默认按名称（与原版 Canta 一致）。 */
     sort: AppSort = AppSort.NAME,
-    /**
-     * 勾选框改用「在首页」语义（照 Hail 的应用页）：勾上 = 加入首页池子，取消 = 移出。
-     *
-     * 非 null 时忽略多选（`selectedApps`）：应用页的勾选是"这个包归不归首页管"，
-     * 不是"这次批量要动哪些"，两套语义不能共用一个框。
-     */
-    poolPackages: Set<String>? = null,
-    onTogglePool: ((packageName: String, checked: Boolean) -> Unit)? = null,
 ) {
     var showAppDialog by remember { mutableStateOf<AppInfo?>(null) }
 
@@ -410,19 +402,12 @@ fun AppList(
                             modifier = Modifier.padding(vertical = 2.dp),
                             appInfo = appInfo,
                             score = scores[appInfo.packageName],
-                            isSelected =
-                                if (poolPackages != null) {
-                                    appInfo.packageName in poolPackages
-                                } else {
-                                    appListModel.selectedApps.contains(appInfo.packageName)
-                                },
+                            isSelected = appListModel.selectedApps.contains(appInfo.packageName),
                             neverInstalled = neverInstalled(appInfo),
                             enabled = appInfo.badgeInfo != AppBadgeInfo.UNSAFE || allowUnsafeUninstalls,
                             onCopyPackage = { copyPackage(appInfo.packageName) },
                             onCheckChanged = { checked ->
-                                if (poolPackages != null && onTogglePool != null) {
-                                    onTogglePool(appInfo.packageName, checked)
-                                } else if (checked) {
+                                if (checked) {
                                     appListModel.selectedApps.add(appInfo.packageName)
                                 } else {
                                     appListModel.selectedApps.remove(appInfo.packageName)

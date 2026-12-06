@@ -133,12 +133,6 @@ fun MainScreen(
     val disabledTabNoticeSeen by settingsViewModel.disabledTabNoticeSeen.collectAsStateWithLifecycle()
     var showDisabledTabNotice by rememberSaveable { mutableStateOf(false) }
 
-    // Hail 的应用页：每行那个勾选框是「在首页」——勾上把这个包收进首页池子，取消就移出。
-    val poolRaw by settingsViewModel.poolPackages.collectAsStateWithLifecycle()
-    val poolPackages = remember(poolRaw) {
-        poolRaw.split(',').filter { it.isNotBlank() }.toSet()
-    }
-
     // Pager state is hoisted to CantaNavigation so a page opened elsewhere knows the tab.
     val currentTab = AppsTab.entries[pagerState.currentPage]
     val selectedAppsType = currentTab.appsType
@@ -319,22 +313,6 @@ fun MainScreen(
                             authorId = authorId,
                             // 「可卸 / 可停」标记：出厂不画，菜单里打开才画。
                             showCapabilityBadges = showCapabilityBadges,
-                            // 只在「已安装」那一格显示「在首页」勾选：另外两格做的是恢复/启用，
-                            // 往那里贴一个"归不归首页管"的框只会说错话。
-                            poolPackages = if (selectedAppsType == null || selectedAppsType == AppsType.INSTALLED) {
-                                poolPackages
-                            } else {
-                                null
-                            },
-                            onTogglePool = { packageName, checked ->
-                                settingsViewModel.savePoolPackages(
-                                    if (checked) {
-                                        (poolPackages + packageName).toList()
-                                    } else {
-                                        (poolPackages - packageName).toList()
-                                    }
-                                )
-                            },
                         )
                     }
                 }
