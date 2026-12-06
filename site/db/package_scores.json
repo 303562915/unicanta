@@ -14885,8 +14885,8 @@
    {
     "pkg": "com.android.carrierdefaultapp",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-06T08:46:22.698124+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-06T12:31:12.264054+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -16887,8 +16887,8 @@
    {
     "pkg": "com.vivo.carlauncher",
     "small_batch": false,
-    "uninstalls": 8,
-    "updated_at": "2026-12-05T09:44:26.306144+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-06T12:31:12.264054+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -17370,8 +17370,8 @@
    {
     "pkg": "com.vivo.magazine",
     "small_batch": true,
-    "uninstalls": 38,
-    "updated_at": "2026-12-06T09:06:56.86379+00:00",
+    "uninstalls": 39,
+    "updated_at": "2026-12-06T12:31:12.264054+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -25222,8 +25222,8 @@
    {
     "pkg": "com.android.carrierdefaultapp",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-30T12:27:47.977155+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-06T12:31:12.264054+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -26307,8 +26307,8 @@
    {
     "pkg": "com.vivo.carlauncher",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-11-30T12:27:47.977155+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-06T12:31:12.264054+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -26622,8 +26622,8 @@
    {
     "pkg": "com.vivo.magazine",
     "small_batch": true,
-    "uninstalls": 13,
-    "updated_at": "2026-12-04T14:45:37.259359+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-06T12:31:12.264054+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -31212,8 +31212,8 @@
    {
     "pkg": "com.xiaomi.digitalkey",
     "small_batch": false,
-    "uninstalls": 575,
-    "updated_at": "2026-12-06T09:19:08.79776+00:00",
+    "uninstalls": 576,
+    "updated_at": "2026-12-06T12:31:39.438339+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37012,8 +37012,8 @@
    {
     "pkg": "com.xiaomi.digitalkey",
     "small_batch": false,
-    "uninstalls": 112,
-    "updated_at": "2026-12-06T04:50:57.838548+00:00",
+    "uninstalls": 113,
+    "updated_at": "2026-12-06T12:31:39.438339+00:00",
     "verdict": "BREAKS"
    },
    {
