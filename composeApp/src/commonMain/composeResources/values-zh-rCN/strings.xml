@@ -885,7 +885,7 @@
     <string name="theme_nav_opacity_auto">跟随液态玻璃</string>
     <string name="theme_nav_opacity_hint">只改底栏本身，覆盖液态玻璃那三档的固定值；选中的那一块仍然是实色。</string>
     <string name="theme_lens_see_through">看穿</string>
-    <string name="theme_lens_see_through_desc">选中胶囊采样背后的页面内容、边缘折射放大。默认关闭；关闭时退成一块跟随底栏不透明度的实色。</string>
+    <string name="theme_lens_see_through_desc">选中胶囊采样背后的页面内容、边缘折射放大。默认开启；关闭时退成一块跟随底栏不透明度的实色。</string>
     <string name="tab_airport">机场</string>
     <string name="tab_posts">帖子</string>
     <string name="tab_messages">消息</string>

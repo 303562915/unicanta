@@ -214,8 +214,8 @@ class SettingsViewModel(
     val followSystemAccent = settingsStore.followSystemAccentFlow.state(false)
     /** 底栏不透明度百分比（20–100）；0 = 跟液态玻璃那一档走。 */
     val navBarOpacity = settingsStore.navBarOpacityFlow.state(0)
-    /** 选中胶囊「看穿」开关；出厂关，开关在主题页。 */
-    val lensSeeThrough = settingsStore.lensSeeThroughFlow.state(false)
+    /** 选中胶囊「看穿」开关；出厂开，开关在主题页。 */
+    val lensSeeThrough = settingsStore.lensSeeThroughFlow.state(true)
     /** 点赞提示音开着没有；出厂关，开关在主题页。 */
     val likeSound = settingsStore.likeSoundFlow.state(false)
 

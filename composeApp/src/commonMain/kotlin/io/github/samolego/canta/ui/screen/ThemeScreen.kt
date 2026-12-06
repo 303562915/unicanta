@@ -386,7 +386,7 @@ fun ThemeScreen(
                 )
             }
 
-            // 选中胶囊「看穿」：出厂关。开着才采样背后的页面做折射；关着退成跟着上面那根
+            // 选中胶囊「看穿」：出厂开。开着采样背后的页面做折射；关着退成跟着上面那根
             // 不透明度走的实色块（见 AppSettingsProto.lensSeeThrough）。
             Spacer(modifier = Modifier.height(ThemeGroupGap))
             SettingsGroup {
