@@ -11034,6 +11034,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.huawei.android.chr",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T08:06:49.206308+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.huawei.android.FloatTasks",
     "small_batch": false,
     "uninstalls": 2,
@@ -12547,6 +12554,13 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-12-05T14:34:21.425814+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.huawei.android.chr",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T08:06:49.206308+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -48603,7 +48617,7 @@
     "pkg": "com.miui.newhome",
     "small_batch": true,
     "uninstalls": 11,
-    "updated_at": "2026-12-06T04:36:58.531094+00:00",
+    "updated_at": "2026-12-06T08:07:51.41305+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -52330,7 +52344,7 @@
     "pkg": "com.miui.newhome",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-01T06:39:42.531666+00:00",
+    "updated_at": "2026-12-06T08:07:51.41305+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
