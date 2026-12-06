@@ -28426,8 +28426,8 @@
    {
     "pkg": "com.android.printspooler",
     "small_batch": false,
-    "uninstalls": 289,
-    "updated_at": "2026-12-05T16:49:50.396858+00:00",
+    "uninstalls": 290,
+    "updated_at": "2026-12-06T02:41:59.354917+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29896,8 +29896,8 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": false,
-    "uninstalls": 308,
-    "updated_at": "2026-12-06T02:03:23.490761+00:00",
+    "uninstalls": 309,
+    "updated_at": "2026-12-06T02:40:53.374661+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30092,8 +30092,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 1086,
-    "updated_at": "2026-12-06T02:23:43.613801+00:00",
+    "uninstalls": 1087,
+    "updated_at": "2026-12-06T02:45:05.590112+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37389,8 +37389,8 @@
    {
     "pkg": "com.android.printspooler",
     "small_batch": false,
-    "uninstalls": 203,
-    "updated_at": "2026-12-05T16:49:50.396858+00:00",
+    "uninstalls": 204,
+    "updated_at": "2026-12-06T02:41:59.354917+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38411,8 +38411,8 @@
    {
     "pkg": "com.miui.securityinputmethod",
     "small_batch": false,
-    "uninstalls": 221,
-    "updated_at": "2026-12-06T02:03:23.490761+00:00",
+    "uninstalls": 222,
+    "updated_at": "2026-12-06T02:40:53.374661+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38551,8 +38551,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 777,
-    "updated_at": "2026-12-06T02:23:43.613801+00:00",
+    "uninstalls": 778,
+    "updated_at": "2026-12-06T02:45:05.590112+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -66001,8 +66001,8 @@
    {
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-05T18:45:52.893098+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-06T02:43:42.819769+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -66120,8 +66120,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-05T18:39:53.353494+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-06T02:40:40.081966+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -66295,9 +66295,9 @@
    {
     "pkg": "com.coloros.operationManual",
     "small_batch": true,
-    "uninstalls": 11,
-    "updated_at": "2026-12-05T18:45:52.893098+00:00",
-    "verdict": "SAFE"
+    "uninstalls": 12,
+    "updated_at": "2026-12-06T02:44:55.355902+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.coloros.oshare",
@@ -67611,8 +67611,8 @@
    {
     "pkg": "com.qualcomm.qti.xrvd.service",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-04T21:31:38.635099+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-06T02:44:55.355902+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -69593,9 +69593,9 @@
    {
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-03T16:13:52.480244+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-06T02:43:42.819769+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.printspooler",
@@ -69663,9 +69663,9 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-03T16:13:52.480244+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-06T02:40:40.081966+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.vending",
@@ -69789,9 +69789,9 @@
    {
     "pkg": "com.coloros.operationManual",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-03T16:13:52.480244+00:00",
-    "verdict": "SAFE"
+    "uninstalls": 9,
+    "updated_at": "2026-12-06T02:44:55.355902+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.oshare",
@@ -70657,8 +70657,8 @@
    {
     "pkg": "com.qualcomm.qti.xrvd.service",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-03T16:13:52.480244+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-06T02:44:55.355902+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
