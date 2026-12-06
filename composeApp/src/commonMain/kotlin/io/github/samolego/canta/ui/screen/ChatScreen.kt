@@ -326,7 +326,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 /** 单颗表情那条消息画多大：比气泡里内联的表情大得多，又没有大到占半屏。 */
-private val ChatStickerSize = 112.dp
+private val ChatStickerSize = 84.dp
 
 // ---------------------------------------------------------------- 顶部那块（标题栏 + 入口行）的布局尺
 //
