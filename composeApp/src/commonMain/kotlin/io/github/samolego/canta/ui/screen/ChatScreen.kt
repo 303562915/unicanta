@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -82,6 +83,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.geometry.Offset
@@ -121,7 +123,6 @@ import io.github.samolego.canta.data.community.OfficialGroups
 import io.github.samolego.canta.data.community.PersonCard
 import io.github.samolego.canta.data.community.ShareCard
 import io.github.samolego.canta.data.community.SocialRepository
-import io.github.samolego.canta.data.stickerfx.StickerFx
 import io.github.samolego.canta.core.RecentChatPhoto
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.ui.component.AuthorLabel
@@ -134,7 +135,6 @@ import io.github.samolego.canta.ui.component.EmotionSpan
 import io.github.samolego.canta.ui.component.EmotionText
 import io.github.samolego.canta.ui.component.GroupAvatarView
 import io.github.samolego.canta.ui.component.PersonAvatar
-import io.github.samolego.canta.ui.component.StickerEffectOverlay
 import io.github.samolego.canta.ui.component.TitleChip
 import io.github.samolego.canta.ui.component.UserAvatar
 import io.github.samolego.canta.ui.component.personAvatarUrl
@@ -325,8 +325,8 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-/** 单颗表情那条消息画多大：比气泡里内联的表情大得多，又没有大到占半屏。 */
-private val ChatStickerSize = 84.dp
+/** 单颗表情那条消息画多大：比气泡里内联的表情大一些，但别大到占掉半屏。 */
+private val ChatStickerSize = 72.dp
 
 // ---------------------------------------------------------------- 顶部那块（标题栏 + 入口行）的布局尺
 //
@@ -854,12 +854,12 @@ fun ChatScreen(
     /** @ 面板开没开：只有群聊才给这个入口，私聊 @ 谁都没有意义。 */
     var showMentions by remember { mutableStateOf(false) }
     /**
-     * 正在播的那一段发送动效（图床上的 id，见 [StickerFx]）；null = 没在播。
+     * 刚发出去、正在「动那几下」的那条单颗表情的消息号；null = 没有。
      *
-     * 只由「自己发出去一颗表情」点亮：发送成功之后播一遍，播完/点掉/换会话就收回 null。
-     * 别人的表情不播——那是发送方自己看的那一下。
+     * 动画做在**这条消息自己身上**（弹一下再落定，见 [ChatBubble] 的 [ChatBubble.animateSticker]），
+     * 不是另开一层窗口。只认自己发出去的：别人的表情不弹，那是发送方自己看的那一下。
      */
-    var playingFx by remember { mutableStateOf<String?>(null) }
+    var animateStickerId by remember { mutableStateOf<Long?>(null) }
     /**
      * 输入框有没有焦点。
      *
@@ -1124,8 +1124,8 @@ fun ChatScreen(
         showEmotions = false
         showMentions = false
         composerFocused = false
-        // 动效也一起收：它是上一个会话发出去的那一下，跟过来只会盖住这一页的开头。
-        playingFx = null
+        // 动效也一起收：它是上一个会话发出去的那条，跟过来只会让新会话第一条先弹一下。
+        animateStickerId = null
         // 有缓存就直接画缓存，不点 loading：那几行刚才还在屏幕上。
         loading = messages.isEmpty()
         loadError = null
@@ -1601,11 +1601,11 @@ fun ChatScreen(
                     replySenderName = local.replySenderName,
                 )
                 messages = chatAppend(messages, if (local.kind == StickerKind) confirmed.copy(kind = StickerKind) else confirmed)
-                // 发出去的是一颗表情：按那张表播一段动效（见 [StickerFx]）。放在「确认发出去了」
-                // 之后：乐观发送那几秒不播，免得没发成也演一遍。
+                // 发出去的是一颗表情：让这条消息自己弹一下那几动（见 [ChatBubble]）。放在「确认发出去了」
+                // 之后：乐观发送那几秒不演，免得没发成也动一遍。
                 val sentSticker = parseEmotionBody(local.body.trim()).singleOrNull() as? EmotionSpan.Sticker
                 if (sentSticker != null) {
-                    playingFx = StickerFx.idFor(sentSticker.emotion.key)
+                    animateStickerId = confirmed.id
                 }
                 // 这条点到了 @群聊AI：自己催几次，别等 cron 那一分钟。
                 if (isGroup && ChatAiTrigger.containsMatchIn(local.body)) {
@@ -2506,6 +2506,8 @@ fun ChatScreen(
                                             .ifBlank { senderDevices[message.sender].orEmpty() },
                                         onMentionClick = onMentionClick,
                                         onOpenPackage = onOpenPackage,
+                                        // 刚发出去的那颗：让它自己弹一下（动画在这条消息上，见 ChatBubble）。
+                                        animateSticker = message.id == animateStickerId,
                                         // 长按正文里的链接：复制那一截地址（轻点仍是打开链接）。
                                         onCopyLink = { copyLink(it) },
 
@@ -2655,11 +2657,6 @@ fun ChatScreen(
                             iconSize = 16.dp,
                         )
                     }
-                }
-                // 发送动效：盖在消息区上面播一遍（黑底 + 居中那段 mp4），播完/点一下自己收。
-                // 放在这个 Box 的最后：它是浮层，不参与消息列表的排版。
-                playingFx?.let { fx ->
-                    StickerEffectOverlay(fxId = fx, onFinished = { playingFx = null })
                 }
             }
             if (!blocked && setupGate.ready) {
@@ -3918,6 +3915,12 @@ private fun ChatBubble(
     /** 失败时点这一条重发；[status] 不是 FAILED 时不用给。 */
     onRetry: (() -> Unit)? = null,
     onDiscard: (() -> Unit)? = null,
+    /**
+     * 这条消息是**刚发出去的单颗表情**：让它自己弹一下再落定（见 [ChatScreen] 里的
+     * `animateStickerId`）。动画做在这条消息自己身上，不另开窗口——发出去之后"动那几下"，
+     * 动完它就是这条消息，不用再收掉什么。
+     */
+    animateSticker: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val menuable = onLongPress != null || onReply != null || onForward != null ||
@@ -3945,6 +3948,15 @@ private fun ChatBubble(
         }
     } else {
         null
+    }
+    // 发送之后那几动：从 1.18 弹回 1，带一点回弹——就是"动那几下"，动完它就是这条消息本身。
+    // 只在 [animateSticker] 为真的那一次跑：参数不变、消息号不变，重组合不会重跑。
+    val stickerAnim = remember(message.id) { Animatable(1f) }
+    LaunchedEffect(animateSticker, message.id) {
+        if (animateSticker) {
+            stickerAnim.snapTo(1.18f)
+            stickerAnim.animateTo(1f, spring(stiffness = 480f, dampingRatio = 0.62f))
+        }
     }
     // 卡片点了去哪儿，由上层决定；这一层只负责把"点了哪张卡"传出去。
     val cardClick: (() -> Unit)? = when {
@@ -4170,6 +4182,12 @@ private fun ChatBubble(
                         contentDescription = stringResource(soloSticker.emotion.displayRes),
                         modifier = Modifier
                             .size(ChatStickerSize)
+                            // 发送之后那几动：缩放从 1.18 弹回 1，原点居中，动完停在 1f = 原样。
+                            .graphicsLayer {
+                                scaleX = stickerAnim.value
+                                scaleY = stickerAnim.value
+                                transformOrigin = TransformOrigin(0.5f, 0.5f)
+                            }
                             .then(holdModifier),
                     )
                     if (menuable) {
