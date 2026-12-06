@@ -1187,6 +1187,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.google.android.apps.messaging",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T14:13:44.401102+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.google.android.apps.restore",
     "small_batch": false,
     "uninstalls": 1,
@@ -6121,6 +6128,13 @@
     "uninstalls": 6,
     "updated_at": "2026-12-06T14:05:50.526149+00:00",
     "verdict": "UNCLEAR"
+   },
+   {
+    "pkg": "com.google.android.apps.messaging",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T14:13:44.401102+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.google.android.marvin.talkback",
@@ -30274,8 +30288,8 @@
    {
     "pkg": "com.miui.misightservice",
     "small_batch": true,
-    "uninstalls": 796,
-    "updated_at": "2026-12-06T13:58:04.509379+00:00",
+    "uninstalls": 797,
+    "updated_at": "2026-12-06T14:14:17.945156+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30485,7 +30499,7 @@
     "pkg": "com.miui.systemAdSolution",
     "small_batch": true,
     "uninstalls": 561,
-    "updated_at": "2026-12-06T13:58:16.069313+00:00",
+    "updated_at": "2026-12-06T14:13:06.850869+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -38873,8 +38887,8 @@
    {
     "pkg": "com.miui.misightservice",
     "small_batch": true,
-    "uninstalls": 592,
-    "updated_at": "2026-12-06T13:45:19.412681+00:00",
+    "uninstalls": 593,
+    "updated_at": "2026-12-06T14:14:17.945156+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39021,7 +39035,7 @@
     "pkg": "com.miui.systemAdSolution",
     "small_batch": true,
     "uninstalls": 436,
-    "updated_at": "2026-12-06T13:58:16.069313+00:00",
+    "updated_at": "2026-12-06T14:13:06.850869+00:00",
     "verdict": "BOOTLOOP"
    },
    {
