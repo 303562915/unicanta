@@ -3,7 +3,6 @@ package io.github.samolego.canta.ui.screen
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +61,7 @@ import io.github.samolego.canta.data.app.withoutPackage
 import io.github.samolego.canta.data.app.withoutPackageEverywhere
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.frozen_pool_add
+import io.github.samolego.canta.generated.resources.frozen_pool_all
 import io.github.samolego.canta.generated.resources.frozen_pool_copy
 import io.github.samolego.canta.generated.resources.frozen_pool_defer_failed
 import io.github.samolego.canta.generated.resources.frozen_pool_defer_minutes
@@ -83,8 +83,14 @@ import io.github.samolego.canta.generated.resources.frozen_pool_thaw_all
 import io.github.samolego.canta.generated.resources.frozen_pool_thawed
 import io.github.samolego.canta.generated.resources.frozen_pool_whitelist_add
 import io.github.samolego.canta.generated.resources.frozen_pool_whitelist_remove
+import io.github.samolego.canta.generated.resources.filter
+import io.github.samolego.canta.generated.resources.filter_system_apps
+import io.github.samolego.canta.generated.resources.filter_user_apps
 import io.github.samolego.canta.generated.resources.more_options
 import io.github.samolego.canta.generated.resources.search
+import io.github.samolego.canta.generated.resources.sort_by
+import io.github.samolego.canta.generated.resources.sort_install
+import io.github.samolego.canta.generated.resources.sort_name
 import io.github.samolego.canta.generated.resources.tab_apps
 import io.github.samolego.canta.generated.resources.tab_frozen
 import io.github.samolego.canta.generated.resources.tab_home
@@ -93,6 +99,7 @@ import io.github.samolego.canta.ui.component.FloatingPillBar
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.dialog.TagPickerDialog
 import io.github.samolego.canta.ui.fl.FlBarButton
+import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
@@ -133,6 +140,13 @@ fun FrozenPoolScreen(
     var menuFor by remember { mutableStateOf<String?>(null) }
     val selected = remember { mutableStateListOf<String>() }
 
+    // 应用页（第二个页面）的筛选 / 排序 / 长按菜单，照 Hail 的 Apps 页。
+    var appsMenuFor by remember { mutableStateOf<String?>(null) }
+    var appsFilter by remember { mutableStateOf(0) } // 0=全部, 1=用户, 2=系统
+    var appsSort by remember { mutableStateOf(0) } // 0=名称, 1=安装时间
+    var filterMenu by remember { mutableStateOf(false) }
+    var sortMenu by remember { mutableStateOf(false) }
+
     val poolRaw by settingsViewModel.poolPackages.collectAsStateWithLifecycle()
     val pool = remember(poolRaw) {
         poolRaw.split(',').filter { it.isNotBlank() }.toSet()
@@ -145,6 +159,10 @@ fun FrozenPoolScreen(
     }
     // Google 服务那一组：快捷冻结/解冻的预设包。
     val googlePackages = remember { googleServiceApps.mapTo(HashSet()) { it.packageName } }
+    // 底部底栏跟主底栏同一套外观：停靠/悬浮、液态玻璃、不透明度都从设置读。
+    val dockedNavBar by settingsViewModel.dockedNavBar.collectAsStateWithLifecycle()
+    val liquidGlass by settingsViewModel.liquidGlass.collectAsStateWithLifecycle()
+    val navBarOpacity by settingsViewModel.navBarOpacity.collectAsStateWithLifecycle()
     var tagTarget by remember { mutableStateOf<String?>(null) }
 
     val shown by remember(pool, searchQuery) {
@@ -218,33 +236,75 @@ fun FrozenPoolScreen(
                             if (!multiSelect) selected.clear()
                         },
                     )
-                }
-                Box {
-                    FlBarButton(
-                        glyph = FlGlyphs.more,
-                        contentDescription = stringResource(Res.string.more_options),
-                        selected = menu,
-                        onClick = { menu = !menu },
-                    )
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.frozen_pool_freeze_all)) },
-                            onClick = {
-                                menu = false
-                                toggle(
-                                    shown.filter { !it.isSuspended && it.packageName !in whitelist }
-                                        .map { it.packageName },
-                                    freeze = true,
-                                )
-                            },
+                    Box {
+                        FlBarButton(
+                            glyph = FlGlyphs.more,
+                            contentDescription = stringResource(Res.string.more_options),
+                            selected = menu,
+                            onClick = { menu = !menu },
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.frozen_pool_thaw_all)) },
-                            onClick = {
-                                menu = false
-                                toggle(shown.filter { it.isSuspended }.map { it.packageName }, freeze = false)
-                            },
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.frozen_pool_freeze_all)) },
+                                onClick = {
+                                    menu = false
+                                    toggle(
+                                        shown.filter { !it.isSuspended && it.packageName !in whitelist }
+                                            .map { it.packageName },
+                                        freeze = true,
+                                    )
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.frozen_pool_thaw_all)) },
+                                onClick = {
+                                    menu = false
+                                    toggle(shown.filter { it.isSuspended }.map { it.packageName }, freeze = false)
+                                },
+                            )
+                        }
+                    }
+                } else {
+                    // 应用页：筛选 + 排序，照 Hail 的 Apps 页顶栏。
+                    Box {
+                        FlBarButton(
+                            glyph = FlGlyphs.filter,
+                            contentDescription = stringResource(Res.string.filter),
+                            selected = filterMenu,
+                            onClick = { filterMenu = !filterMenu },
                         )
+                        DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.frozen_pool_all)) },
+                                onClick = { filterMenu = false; appsFilter = 0 },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.filter_user_apps)) },
+                                onClick = { filterMenu = false; appsFilter = 1 },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.filter_system_apps)) },
+                                onClick = { filterMenu = false; appsFilter = 2 },
+                            )
+                        }
+                    }
+                    Box {
+                        FlBarButton(
+                            glyph = FlGlyphs.sort,
+                            contentDescription = stringResource(Res.string.sort_by),
+                            selected = sortMenu,
+                            onClick = { sortMenu = !sortMenu },
+                        )
+                        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.sort_name)) },
+                                onClick = { sortMenu = false; appsSort = 0 },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.sort_install)) },
+                                onClick = { sortMenu = false; appsSort = 1 },
+                            )
+                        }
                     }
                 }
             },
@@ -424,10 +484,22 @@ fun FrozenPoolScreen(
                 }
             }
         } else {
-            // —— 应用：单列勾选列表，勾上 = 收进冻结池（Hail 的 Apps 页） ——
+            // —— 应用：单列勾选列表，勾上 = 收进冻结池；支持筛选 / 排序 / 长按菜单（照 Hail 的 Apps 页） ——
             val apps = appListViewModel.apps
                 .filter { !it.isUninstalled }
-                .sortedBy { it.name.lowercase() }
+                .filter {
+                    when (appsFilter) {
+                        1 -> !it.isSystemApp
+                        2 -> it.isSystemApp
+                        else -> true
+                    }
+                }
+                .sortedWith(
+                    when (appsSort) {
+                        1 -> compareByDescending<AppInfo> { it.firstInstallTime ?: 0L }
+                        else -> compareBy { it.name.lowercase() }
+                    }
+                )
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(1),
@@ -441,6 +513,11 @@ fun FrozenPoolScreen(
                             onClick = {
                                 if (app.packageName in pool) removeFromPool(app.packageName) else addToPool(listOf(app.packageName))
                             },
+                            onLongClick = { appsMenuFor = app.packageName },
+                            menuExpanded = appsMenuFor == app.packageName,
+                            onMenuDismiss = { appsMenuFor = null },
+                            onDetails = { onOpenApp(app.packageName) },
+                            onCopy = { platform.copyToClipboard(app.packageName) },
                         )
                     }
                 }
@@ -454,7 +531,9 @@ fun FrozenPoolScreen(
                 BottomBarItem("apps", FlGlyphs.appsList, stringResource(Res.string.tab_apps), tab == 1),
             ),
             onSelect = { key -> tab = if (key == "apps") 1 else 0 },
-            style = FlNavBarStyle.Docked,
+            style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
+            glass = FlGlass.ofStored(liquidGlass),
+            barAlpha = if (navBarOpacity > 0) navBarOpacity / 100f else null,
         )
     }
 
@@ -483,48 +562,71 @@ fun FrozenPoolScreen(
     }
 }
 
-/** 应用页里的一行：图标 + 名字/包名 + 右侧勾选框，整行可点切换「是否收进冻结池」。 */
+/** 应用页里的一行：图标 + 名字/包名 + 右侧勾选框，整行可点切换「是否收进冻结池」，长按出菜单。 */
 @Composable
 private fun AppsRow(
     app: AppInfo,
     checked: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    menuExpanded: Boolean,
+    onMenuDismiss: () -> Unit,
+    onDetails: () -> Unit,
+    onCopy: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (app.icon != null) {
-            Image(
-                bitmap = app.icon,
-                contentDescription = app.name,
-                modifier = Modifier.size(40.dp),
+    Box {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (app.icon != null) {
+                Image(
+                    bitmap = app.icon,
+                    contentDescription = app.name,
+                    modifier = Modifier.size(40.dp),
+                )
+            } else {
+                Icon(
+                    Icons.Default.Android,
+                    contentDescription = app.name,
+                    modifier = Modifier.size(40.dp),
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = app.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                )
+                Text(
+                    text = app.packageName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            Checkbox(checked = checked, onCheckedChange = null)
+        }
+        DropdownMenu(expanded = menuExpanded, onDismissRequest = onMenuDismiss) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.frozen_pool_details)) },
+                onClick = {
+                    onMenuDismiss()
+                    onDetails()
+                },
             )
-        } else {
-            Icon(
-                Icons.Default.Android,
-                contentDescription = app.name,
-                modifier = Modifier.size(40.dp),
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.frozen_pool_copy)) },
+                onClick = {
+                    onMenuDismiss()
+                    onCopy()
+                },
             )
         }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = app.name,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-            )
-            Text(
-                text = app.packageName,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-        Checkbox(checked = checked, onCheckedChange = null)
     }
 }
 

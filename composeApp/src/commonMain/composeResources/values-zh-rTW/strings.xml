@@ -11,6 +11,8 @@
     <string name="search">搜尋</string>
     <string name="clear_search">清除搜尋</string>
     <string name="filter">篩選</string>
+    <string name="filter_system_apps">系統應用</string>
+    <string name="filter_user_apps">使用者應用</string>
     <string name="expand">展開</string>
     <string name="collapse">收合</string>
     <string name="badge_disabled">已停用</string>
@@ -37,6 +39,8 @@
     <string name="frozen_pool_frozen">已凍結 %1$d 個</string>
     <string name="frozen_pool_freeze_current">凍結可見</string>
     <string name="frozen_pool_thawed">已解凍 %1$d 個</string>
+    <string name="sort_by">排序</string>
+    <string name="sort_install">按安裝時間</string>
     <string name="sort_name">按名稱</string>
     <string name="sort_package">按包名</string>
     <string name="sort_google_first">Google 優先</string>

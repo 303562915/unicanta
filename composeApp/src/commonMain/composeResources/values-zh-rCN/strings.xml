@@ -11,6 +11,8 @@
     <string name="search">搜索</string>
     <string name="clear_search">清除搜索</string>
     <string name="filter">筛选</string>
+    <string name="filter_system_apps">系统应用</string>
+    <string name="filter_user_apps">用户应用</string>
     <string name="expand">展开</string>
     <string name="collapse">收起</string>
     <string name="badge_disabled">已停用</string>
@@ -63,6 +65,8 @@
     <string name="frozen_pool_create_tag">新建</string>
     <string name="frozen_pool_defer_failed">这个通道不支持延迟冻结</string>
     <string name="frozen_pool_thawed">已解冻 %1$d 个</string>
+    <string name="sort_by">排序</string>
+    <string name="sort_install">按安装时间</string>
     <string name="sort_name">按名称</string>
     <string name="sort_package">按包名</string>
     <string name="sort_google_first">Google 优先</string>
