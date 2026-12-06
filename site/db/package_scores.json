@@ -28377,8 +28377,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 558,
-    "updated_at": "2026-12-06T08:01:24.058005+00:00",
+    "uninstalls": 559,
+    "updated_at": "2026-12-06T12:32:49.582787+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29995,7 +29995,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 730,
-    "updated_at": "2026-12-06T11:37:28.97819+00:00",
+    "updated_at": "2026-12-06T12:32:52.012696+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30050,8 +30050,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": true,
-    "uninstalls": 658,
-    "updated_at": "2026-12-06T11:37:28.97819+00:00",
+    "uninstalls": 659,
+    "updated_at": "2026-12-06T12:33:35.142086+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30135,7 +30135,7 @@
     "pkg": "com.miui.dmregservice",
     "small_batch": true,
     "uninstalls": 317,
-    "updated_at": "2026-12-06T11:45:44.54713+00:00",
+    "updated_at": "2026-12-06T12:32:52.012696+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30163,7 +30163,7 @@
     "pkg": "com.miui.greenguard",
     "small_batch": false,
     "uninstalls": 681,
-    "updated_at": "2026-12-06T12:30:27.897285+00:00",
+    "updated_at": "2026-12-06T12:32:52.012696+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31339,7 +31339,7 @@
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
     "uninstalls": 741,
-    "updated_at": "2026-12-06T09:31:59.827635+00:00",
+    "updated_at": "2026-12-06T12:32:52.012696+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31416,7 +31416,7 @@
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
     "uninstalls": 743,
-    "updated_at": "2026-12-06T12:09:10.50194+00:00",
+    "updated_at": "2026-12-06T12:32:52.012696+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -34849,8 +34849,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 148,
-    "updated_at": "2026-12-05T13:27:53.127907+00:00",
+    "uninstalls": 149,
+    "updated_at": "2026-12-06T12:32:49.582787+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38643,7 +38643,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 496,
-    "updated_at": "2026-12-06T11:37:28.97819+00:00",
+    "updated_at": "2026-12-06T12:32:52.012696+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38684,8 +38684,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": false,
-    "uninstalls": 477,
-    "updated_at": "2026-12-06T11:37:28.97819+00:00",
+    "uninstalls": 478,
+    "updated_at": "2026-12-06T12:33:35.142086+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38741,7 +38741,7 @@
     "pkg": "com.miui.dmregservice",
     "small_batch": true,
     "uninstalls": 201,
-    "updated_at": "2026-12-06T11:45:44.54713+00:00",
+    "updated_at": "2026-12-06T12:32:52.012696+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38762,7 +38762,7 @@
     "pkg": "com.miui.greenguard",
     "small_batch": false,
     "uninstalls": 468,
-    "updated_at": "2026-12-06T09:19:08.79776+00:00",
+    "updated_at": "2026-12-06T12:32:52.012696+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39651,7 +39651,7 @@
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
     "uninstalls": 576,
-    "updated_at": "2026-12-06T09:31:59.827635+00:00",
+    "updated_at": "2026-12-06T12:32:52.012696+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39721,7 +39721,7 @@
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
     "uninstalls": 543,
-    "updated_at": "2026-12-06T12:09:10.50194+00:00",
+    "updated_at": "2026-12-06T12:32:52.012696+00:00",
     "verdict": "BREAKS"
    },
    {
