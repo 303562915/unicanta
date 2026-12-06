@@ -29000,8 +29000,8 @@
    {
     "pkg": "com.android.packageinstaller",
     "small_batch": true,
-    "uninstalls": 72,
-    "updated_at": "2026-12-06T14:37:30.900446+00:00",
+    "uninstalls": 73,
+    "updated_at": "2026-12-06T15:39:28.706899+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -37998,8 +37998,8 @@
    {
     "pkg": "com.android.packageinstaller",
     "small_batch": true,
-    "uninstalls": 42,
-    "updated_at": "2026-12-06T14:37:30.900446+00:00",
+    "uninstalls": 43,
+    "updated_at": "2026-12-06T15:39:28.706899+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -46916,7 +46916,7 @@
     "pkg": "com.android.adservices.api",
     "small_batch": false,
     "uninstalls": 35,
-    "updated_at": "2026-12-06T15:36:36.589783+00:00",
+    "updated_at": "2026-12-06T15:40:06.679418+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -47350,7 +47350,7 @@
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": false,
     "uninstalls": 33,
-    "updated_at": "2026-12-06T15:38:22.919263+00:00",
+    "updated_at": "2026-12-06T15:39:10.655322+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -48883,7 +48883,7 @@
     "pkg": "com.miui.carlink",
     "small_batch": true,
     "uninstalls": 40,
-    "updated_at": "2026-12-06T15:37:45.462409+00:00",
+    "updated_at": "2026-12-06T15:40:06.679418+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -49436,7 +49436,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 73,
-    "updated_at": "2026-12-06T15:36:36.589783+00:00",
+    "updated_at": "2026-12-06T15:40:06.679418+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -55372,7 +55372,7 @@
     "pkg": "com.android.adservices.api",
     "small_batch": false,
     "uninstalls": 33,
-    "updated_at": "2026-12-06T15:36:36.589783+00:00",
+    "updated_at": "2026-12-06T15:40:06.679418+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -55771,7 +55771,7 @@
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": false,
     "uninstalls": 31,
-    "updated_at": "2026-12-06T15:38:22.919263+00:00",
+    "updated_at": "2026-12-06T15:39:10.655322+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -56562,7 +56562,7 @@
     "pkg": "com.miui.carlink",
     "small_batch": true,
     "uninstalls": 37,
-    "updated_at": "2026-12-06T15:37:45.462409+00:00",
+    "updated_at": "2026-12-06T15:40:06.679418+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -57017,7 +57017,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 47,
-    "updated_at": "2026-12-06T15:36:36.589783+00:00",
+    "updated_at": "2026-12-06T15:40:06.679418+00:00",
     "verdict": "BREAKS"
    },
    {

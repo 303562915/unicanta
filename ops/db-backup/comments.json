@@ -3600,6 +3600,18 @@
   "target": "com.nearme.instant.platform"
  },
  {
+  "author": "iq",
+  "author_id": "15826",
+  "body": "可以删，但删不掉",
+  "created_at": "2026-12-06T15:38:35.199677+00:00",
+  "device_model": "iQOO Z9 Turbo+",
+  "id": 1454,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.bbk.updater"
+ },
+ {
   "author": "#12031",
   "author_id": "12031",
   "body": "智障AI第一个删的就是小爱和小爱输入法，纯粹就是占我运行内存的",
