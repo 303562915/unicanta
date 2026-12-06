@@ -199,10 +199,24 @@ class AppListViewModel(
     val selectedApps = mutableStateSetOf<String>()
 
     var searchQuery by mutableStateOf("")
-    /** 只看系统应用。筛选菜单最上面那个勾选框，装上默认就勾着（与原版 Canta 一致）。 */
-    var onlySystem by mutableStateOf(true)
+
+    private val _onlySystem = mutableStateOf(true)
+    /** 只看系统应用。筛选菜单最上面那个勾选框，出厂默认勾着；上次退出时的值会记住。 */
+    var onlySystem: Boolean
+        get() = _onlySystem.value
+        set(value) {
+            _onlySystem.value = value
+            persistFilters()
+        }
+
+    private val _onlyUser = mutableStateOf(false)
     /** 只看用户应用。筛选菜单第二个勾选框，与 [onlySystem] 互斥；两个都不勾 = 显示全部。 */
-    var onlyUser by mutableStateOf(false)
+    var onlyUser: Boolean
+        get() = _onlyUser.value
+        set(value) {
+            _onlyUser.value = value
+            persistFilters()
+        }
     var isLoading by mutableStateOf(false)
         private set
 
@@ -250,9 +264,52 @@ class AppListViewModel(
      *
      * 和 [onlySystem] / [onlyUser] 是两个**正交**维度：前者按类别挑，后者按"是不是系统/用户应用"挑，
      * 两个同时生效（勾「只看用户应用」+ 选「推荐卸载」= 用户应用里推荐卸载的）。
-     * 筛选菜单（`ui/menu/FiltersMenu.kt`）不再因为选了这边就清掉那边。
+     * 筛选菜单（`ui/menu/FiltersMenu.kt`）不再因为选了这边就清掉那边。上次退出时的值会记住。
      */
-    var selectedFilter by mutableStateOf(Filter.any)
+    private val _selectedFilter = mutableStateOf(Filter.any)
+    var selectedFilter: Filter
+        get() = _selectedFilter.value
+        set(value) {
+            _selectedFilter.value = value
+            persistFilters()
+        }
+
+    /** 分类筛选 → 存储键：全部存空串、未分类存 `unclassified`、其余存徽标名（如 `RECOMMENDED`）。 */
+    private fun filterStorageKey(filter: Filter): String =
+        filter.badgeInfo?.name ?: if (filter === Filter.unclassified) "unclassified" else ""
+
+    /** 存储键 → 分类筛选；不认识的键退回「全部」。 */
+    private fun filterFromKey(key: String): Filter = when (key) {
+        "unclassified" -> Filter.unclassified
+        "" -> Filter.any
+        else -> Filter.availableFilters.firstOrNull { it.badgeInfo?.name == key } ?: Filter.any
+    }
+
+    /** 三个筛选状态有没有从设置里恢复过；一个 ViewModel 实例只恢复一次。 */
+    private var filtersRestored = false
+
+    /** 把三个筛选状态写回设置，跨启动记住。 */
+    private fun persistFilters() {
+        val s = settings ?: return
+        viewModelScope.launch {
+            s.setOnlySystem(onlySystem)
+            s.setOnlyUser(onlyUser)
+            s.setSelectedFilter(filterStorageKey(selectedFilter))
+        }
+    }
+
+    /**
+     * 从设置恢复上次的筛选状态。直接写三个 backing state 而不走 setter，避免逐项 set 时
+     * 把还没恢复的另外两项用默认值覆盖回设置（[persistFilters] 会把三项一起写）。
+     */
+    suspend fun restoreFilters() {
+        val s = settings ?: return
+        if (filtersRestored) return
+        filtersRestored = true
+        _onlySystem.value = s.onlySystemFlow.first()
+        _onlyUser.value = s.onlyUserFlow.first()
+        _selectedFilter.value = filterFromKey(s.selectedFilterFlow.first())
+    }
 
     /**
      * 勾选的那些应用，按名字排。
@@ -343,6 +400,7 @@ class AppListViewModel(
     private var badgeRefreshJob: Job? = null
 
     private suspend fun load() = coroutineScope {
+        restoreFilters()
         isLoading = true
         // Whether the badges on screen came from the local copy; the finally block reads it to decide
         // if the "loading badges" bar still has anything to say.

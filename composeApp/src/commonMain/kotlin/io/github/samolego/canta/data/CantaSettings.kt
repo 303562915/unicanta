@@ -373,6 +373,12 @@ class CantaSettings(storage: AppBlobStorage) {
 
     /** 冻结池置顶（逗号分隔的包名）；见 [AppSettingsProto.poolPinned]。 */
     val poolPinnedFlow = field { it.poolPinned }
+    /** 应用列表「仅显示系统应用」勾选；见 [AppSettingsProto.onlySystem]。 */
+    val onlySystemFlow = field { it.onlySystem }
+    /** 应用列表「仅显示用户应用」勾选；见 [AppSettingsProto.onlyUser]。 */
+    val onlyUserFlow = field { it.onlyUser }
+    /** 应用列表当前分类筛选的存储键；见 [AppSettingsProto.selectedFilter]。 */
+    val selectedFilterFlow = field { it.selectedFilter }
     /** 「已停用」页的说明弹窗看过没有；点过一次就不再弹，见 [AppSettingsProto.disabledTabNoticeSeen]。 */
     val disabledTabNoticeSeenFlow: Flow<Boolean> = field { it.disabledTabNoticeSeen }
     /** The vote queue as this install last saw it; see [AppSettingsProto.votesSeen]. */
@@ -684,6 +690,12 @@ class CantaSettings(storage: AppBlobStorage) {
     /** 冻结池置顶；见 [AppSettingsProto.poolPinned]。 */
     suspend fun setPoolPinned(packages: List<String>) =
         update { it.copy(poolPinned = packages.distinct().sorted().joinToString(",")) }
+    /** 应用列表「仅显示系统应用」；见 [AppSettingsProto.onlySystem]。 */
+    suspend fun setOnlySystem(only: Boolean) = update { it.copy(onlySystem = only) }
+    /** 应用列表「仅显示用户应用」；见 [AppSettingsProto.onlyUser]。 */
+    suspend fun setOnlyUser(only: Boolean) = update { it.copy(onlyUser = only) }
+    /** 应用列表当前分类筛选；见 [AppSettingsProto.selectedFilter]。 */
+    suspend fun setSelectedFilter(key: String) = update { it.copy(selectedFilter = key) }
     /** 「已停用」页的说明弹窗点过了：以后不再弹；见 [AppSettingsProto.disabledTabNoticeSeen]。 */
     suspend fun setDisabledTabNoticeSeen(seen: Boolean) = update { it.copy(disabledTabNoticeSeen = seen) }
 

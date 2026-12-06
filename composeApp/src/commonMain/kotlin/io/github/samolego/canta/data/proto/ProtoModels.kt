@@ -539,6 +539,20 @@ data class AppSettingsProto(
      * 置顶：逗号分隔的包名。首页网格里这些包排在最前面（照 Hail 的「置顶」）。
      */
     @ProtoNumber(84) val poolPinned: String = "",
+    /**
+     * 应用列表「仅显示系统应用」勾选；出厂 true（与原版 Canta 一致）。上次退出时的值落在这里。
+     */
+    @ProtoNumber(85) val onlySystem: Boolean = true,
+    /**
+     * 应用列表「仅显示用户应用」勾选；出厂 false。与 [onlySystem] 互斥。
+     */
+    @ProtoNumber(86) val onlyUser: Boolean = false,
+    /**
+     * 应用列表当前分类筛选的存储键：空串 = 全部，`unclassified` = 未分类，其余为
+     * [io.github.samolego.canta.data.app.AppBadgeInfo.name]（如 `RECOMMENDED`）。
+     * 出厂空串。
+     */
+    @ProtoNumber(87) val selectedFilter: String = "",
 )
 
 /**
