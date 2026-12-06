@@ -32436,5 +32436,31 @@
   "rom_version": 9,
   "sdk": 37,
   "title": "flip8"
+ },
+ {
+  "brand": "Xiaomi",
+  "codename": "zorn",
+  "created_at": "2026-12-06T11:48:33.483941+00:00",
+  "id": 990,
+  "is_test": false,
+  "market_name": "REDMI K80",
+  "model": "24117RK2CC",
+  "note": "",
+  "owner": "21293",
+  "packages": [
+   "com.miui.thirdappassistant",
+   "com.miui.dmregservice",
+   "com.mobiletools.systemhelper",
+   "com.android.updater",
+   "com.miui.hybrid",
+   "com.xiaomi.registration"
+  ],
+  "reboot_verified": true,
+  "rebooted_at": "2026-12-06T11:48:32.285849+00:00",
+  "rom": "hyperos",
+  "rom_build": "OS2.0.202.0.VOKCNXM",
+  "rom_version": 2,
+  "sdk": 35,
+  "title": "REDMI K80删除遥测。快应用。系统更新。"
  }
 ]
