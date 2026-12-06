@@ -179,9 +179,12 @@ private fun BannedSkeletonBar(
 fun BannedNotice(
     modifier: Modifier = Modifier,
     title: String,
-    body: String = stringResource(Res.string.banned_hidden_body),
+    body: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
+    // 默认那句在函数体里取，而不是写在参数默认值上：默认值里调用 composable 是允许的，
+    // 但这个组件的调用点全是"已经有一句更具体的话要写"，留一个 null 更好读。
+    val text = body ?: stringResource(Res.string.banned_hidden_body)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -198,7 +201,7 @@ fun BannedNotice(
             color = colors.error,
         )
         Text(
-            text = body,
+            text = text,
             fontSize = 11.sp,
             lineHeight = 15.sp,
             color = colors.onSurfaceVariant,
