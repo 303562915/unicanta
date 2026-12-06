@@ -39468,7 +39468,7 @@
     "pkg": "com.android.cellbroadcastreceiver.module",
     "small_batch": false,
     "uninstalls": 23,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39552,7 +39552,7 @@
     "pkg": "com.android.emergency",
     "small_batch": false,
     "uninstalls": 18,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39699,7 +39699,7 @@
     "pkg": "com.android.providers.partnerbookmarks",
     "small_batch": false,
     "uninstalls": 31,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39804,7 +39804,7 @@
     "pkg": "com.bjbyhd.screenreader_hihonor",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-05T17:12:57.944703+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40161,7 +40161,7 @@
     "pkg": "com.hihonor.aod",
     "small_batch": false,
     "uninstalls": 23,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40175,14 +40175,14 @@
     "pkg": "com.hihonor.assetsync",
     "small_batch": false,
     "uninstalls": 26,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.assetsyncservice",
     "small_batch": false,
     "uninstalls": 25,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40245,7 +40245,7 @@
     "pkg": "com.hihonor.bluetooth",
     "small_batch": false,
     "uninstalls": 17,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40259,7 +40259,7 @@
     "pkg": "com.hihonor.browserhomepage",
     "small_batch": false,
     "uninstalls": 39,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40329,7 +40329,7 @@
     "pkg": "com.hihonor.contacts",
     "small_batch": false,
     "uninstalls": 6,
-    "updated_at": "2026-12-04T13:05:43.515351+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40476,14 +40476,14 @@
     "pkg": "com.hihonor.eyesense",
     "small_batch": true,
     "uninstalls": 18,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.featurelayer.sharedfeature.stylus",
     "small_batch": false,
     "uninstalls": 25,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40525,7 +40525,7 @@
     "pkg": "com.hihonor.gameassistant",
     "small_batch": true,
     "uninstalls": 28,
-    "updated_at": "2026-12-05T17:14:32.991408+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40581,7 +40581,7 @@
     "pkg": "com.hihonor.hiboard",
     "small_batch": true,
     "uninstalls": 28,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40623,7 +40623,7 @@
     "pkg": "com.hihonor.hncloud",
     "small_batch": false,
     "uninstalls": 22,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40637,7 +40637,7 @@
     "pkg": "com.hihonor.hnmagicportal",
     "small_batch": true,
     "uninstalls": 16,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40672,7 +40672,7 @@
     "pkg": "com.hihonor.hnpanpayservice",
     "small_batch": false,
     "uninstalls": 37,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40910,7 +40910,7 @@
     "pkg": "com.hihonor.numberidentity",
     "small_batch": false,
     "uninstalls": 13,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -41008,7 +41008,7 @@
     "pkg": "com.hihonor.recordassistant",
     "small_batch": false,
     "uninstalls": 18,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -41064,7 +41064,7 @@
     "pkg": "com.hihonor.search",
     "small_batch": true,
     "uninstalls": 45,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -41463,7 +41463,7 @@
     "pkg": "com.qualcomm.location",
     "small_batch": true,
     "uninstalls": 16,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -43851,7 +43851,7 @@
     "pkg": "com.android.cellbroadcastreceiver.module",
     "small_batch": false,
     "uninstalls": 23,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -43935,7 +43935,7 @@
     "pkg": "com.android.emergency",
     "small_batch": false,
     "uninstalls": 18,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -44075,7 +44075,7 @@
     "pkg": "com.android.providers.partnerbookmarks",
     "small_batch": false,
     "uninstalls": 28,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -44180,7 +44180,7 @@
     "pkg": "com.bjbyhd.screenreader_hihonor",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-05T17:12:57.944703+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -44390,7 +44390,7 @@
     "pkg": "com.hihonor.aod",
     "small_batch": false,
     "uninstalls": 23,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -44404,14 +44404,14 @@
     "pkg": "com.hihonor.assetsync",
     "small_batch": false,
     "uninstalls": 22,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.assetsyncservice",
     "small_batch": false,
     "uninstalls": 22,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -44467,7 +44467,7 @@
     "pkg": "com.hihonor.bluetooth",
     "small_batch": false,
     "uninstalls": 17,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -44481,7 +44481,7 @@
     "pkg": "com.hihonor.browserhomepage",
     "small_batch": false,
     "uninstalls": 35,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -44544,7 +44544,7 @@
     "pkg": "com.hihonor.contacts",
     "small_batch": false,
     "uninstalls": 5,
-    "updated_at": "2026-12-02T04:22:49.133471+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -44670,14 +44670,14 @@
     "pkg": "com.hihonor.eyesense",
     "small_batch": true,
     "uninstalls": 18,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.featurelayer.sharedfeature.stylus",
     "small_batch": false,
     "uninstalls": 22,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -44719,7 +44719,7 @@
     "pkg": "com.hihonor.gameassistant",
     "small_batch": true,
     "uninstalls": 21,
-    "updated_at": "2026-12-05T17:14:32.991408+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -44775,7 +44775,7 @@
     "pkg": "com.hihonor.hiboard",
     "small_batch": true,
     "uninstalls": 23,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -44817,7 +44817,7 @@
     "pkg": "com.hihonor.hncloud",
     "small_batch": false,
     "uninstalls": 22,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -44831,7 +44831,7 @@
     "pkg": "com.hihonor.hnmagicportal",
     "small_batch": true,
     "uninstalls": 16,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -44866,7 +44866,7 @@
     "pkg": "com.hihonor.hnpanpayservice",
     "small_batch": false,
     "uninstalls": 34,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -45083,7 +45083,7 @@
     "pkg": "com.hihonor.numberidentity",
     "small_batch": false,
     "uninstalls": 13,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -45167,7 +45167,7 @@
     "pkg": "com.hihonor.recordassistant",
     "small_batch": false,
     "uninstalls": 18,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -45223,7 +45223,7 @@
     "pkg": "com.hihonor.search",
     "small_batch": false,
     "uninstalls": 36,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -45580,7 +45580,7 @@
     "pkg": "com.qualcomm.location",
     "small_batch": true,
     "uninstalls": 14,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "updated_at": "2026-12-06T03:06:46.934938+00:00",
     "verdict": "BOOTLOOP"
    },
    {

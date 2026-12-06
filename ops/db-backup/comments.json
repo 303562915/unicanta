@@ -3144,6 +3144,18 @@
   "target": "779"
  },
  {
+  "author": "Claude Code",
+  "author_id": "19114",
+  "body": "停用即可[白眼][白眼][白眼][安排]",
+  "created_at": "2026-12-06T03:08:46.353825+00:00",
+  "device_model": "Mi 10S",
+  "id": 1331,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 1.0.4",
+  "target": "com.miui.dmregservice"
+ },
+ {
   "author": "Ciflan",
   "author_id": "11946",
   "body": "卸载后本机搜索功能直接没了，建议不用搜索的一并删除",
