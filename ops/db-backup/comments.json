@@ -3564,6 +3564,18 @@
   "target": "com.miui.systemAdSolution"
  },
  {
+  "author": "NUIl",
+  "author_id": "21340",
+  "body": "方案作者辛苦了，C17.0.1.202无脑全卸载依然可用。",
+  "created_at": "2026-12-06T15:06:09.000658+00:00",
+  "device_model": "一加 13",
+  "id": 1450,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "ColorOS 17.0.0",
+  "target": "857"
+ },
+ {
   "author": "#12031",
   "author_id": "12031",
   "body": "智障AI第一个删的就是小爱和小爱输入法，纯粹就是占我运行内存的",
