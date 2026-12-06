@@ -244,13 +244,13 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/RikkaApps__Shizuku/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.221_arm64-v8a.apk",
+      "asset": "v3ray_2.4.4.233_arm64-v8a.apk",
       "name": "V3",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "c5220c430591c3044a9a9f60b5633f6ff50cd3d328c459872c0b4f860d1a1922",
-      "size": 35378213,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.221_arm64-v8a.apk",
+      "sha256": "6c2343334ca9b7d8f140f9ebe439ffe7c410bec5316db0964c17359f245b7205",
+      "size": 35375321,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.233_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
     },
@@ -281,5 +281,5 @@
       "repo": "whyorean/AuroraStore"
     }
   ],
-  "updated_at": "2026-12-05T20:30:18Z"
+  "updated_at": "2026-12-06T07:31:45Z"
 }
