@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 13,
-  "updated": "2026-12-05",
+  "version": 14,
+  "updated": "2026-12-06",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -208,6 +208,42 @@
       "notes": {
         "zh": "智慧云加速：不知道是啥，反正能卸载（一加 Ace 6 · ColorOS 16.0.0 · Android 16；社区上报 by #15346）",
         "en": "智慧云加速：不知道是啥，反正能卸载（一加 Ace 6 · ColorOS 16.0.0 · Android 16；社区上报 by #15346）"
+      }
+    },
+    "com.vivo.pay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "多场景安全支付服务：不知道有什么用\n删掉了不会卡机开什么的（iQOO Z8 · Funtouch OS 13.5 · Android 13；社区上报 by 数字）",
+        "en": "多场景安全支付服务：不知道有什么用\n删掉了不会卡机开什么的（iQOO Z8 · Funtouch OS 13.5 · Android 13；社区上报 by 数字）"
+      }
+    },
+    "com.miui.powerinsight": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "powerinsight：Power = 耗电、Insight = 洞察，属于澎湃 OS 电量/功耗采集、耗电分析相关系统组件，用来统计 APP、硬件耗电数据，给耗电详情、电池分析页面提供数据。（Redmi K70 Pro · HyperOS 3.0.9 · Android 16；社区上报 by 茉莉花茶）",
+        "en": "powerinsight：Power = 耗电、Insight = 洞察，属于澎湃 OS 电量/功耗采集、耗电分析相关系统组件，用来统计 APP、硬件耗电数据，给耗电详情、电池分析页面提供数据。（Redmi K70 Pro · HyperOS 3.0.9 · Android 16；社区上报 by 茉莉花茶）"
+      }
+    },
+    "com.android.virtualization.terminal": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Linux 终端：是一个用来跑命令的，root用户执行文件用的，普通用户不用管（Redmi K70 Pro · HyperOS 3.0.9 · Android 16；社区上报 by 茉莉花茶）",
+        "en": "Linux 终端：是一个用来跑命令的，root用户执行文件用的，普通用户不用管（Redmi K70 Pro · HyperOS 3.0.9 · Android 16；社区上报 by 茉莉花茶）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.halo.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Halo：是什么软件（一加 Ace 7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by #12596）",
+        "en": "Halo：是什么软件（一加 Ace 7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by #12596）"
       }
     }
   }
