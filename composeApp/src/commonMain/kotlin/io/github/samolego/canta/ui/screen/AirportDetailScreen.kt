@@ -502,7 +502,9 @@ fun AirportDetailScreen(
                 onNavigateBack = onNavigateBack,
                 actions = {
                     // 网址就在右上角：想看官网不用先翻到页面底部去找一颗按钮。
-                    val siteUrl = entry?.url.orEmpty()
+                    // 价目里带了注册入口（signupUrl）就优先用它：社区条目的 url 可能是裸官网，
+                    // 点进去注册落不到推荐码上；数据库那行被改回去也不影响这里。
+                    val siteUrl = priceEntry?.signupUrl?.takeIf { it.isNotBlank() } ?: entry?.url.orEmpty()
                     if (siteUrl.isNotBlank()) {
                         IconButton(onClick = { platform.openUrl(siteUrl) }) {
                             Icon(
