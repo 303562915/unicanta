@@ -3492,6 +3492,18 @@
   "target": "com.android.providers.downloads"
  },
  {
+  "author": "菲律宾打滚的针尾鱼",
+  "author_id": "21459",
+  "body": "负一屏",
+  "created_at": "2026-12-06T14:28:37.605206+00:00",
+  "device_model": "MEIZU 20",
+  "id": 1415,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Flyme 12",
+  "target": "com.meizu.assistant"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "试试功能那个？是那个造成的吧",

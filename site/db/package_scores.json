@@ -153,8 +153,8 @@
    {
     "pkg": "com.android.cellbroadcastreceiver.overlay.common",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-06T02:22:56.804527+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-06T14:28:28.466975+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -818,8 +818,8 @@
    {
     "pkg": "com.coloros.colordirectservice",
     "small_batch": true,
-    "uninstalls": 29,
-    "updated_at": "2026-12-05T15:46:27.124077+00:00",
+    "uninstalls": 30,
+    "updated_at": "2026-12-06T14:28:28.466975+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -979,8 +979,8 @@
    {
     "pkg": "com.coloros.remoteguardservice",
     "small_batch": true,
-    "uninstalls": 90,
-    "updated_at": "2026-12-06T14:05:50.526149+00:00",
+    "uninstalls": 91,
+    "updated_at": "2026-12-06T14:28:28.466975+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2498,8 +2498,8 @@
    {
     "pkg": "com.oplus.subsys",
     "small_batch": false,
-    "uninstalls": 18,
-    "updated_at": "2026-12-06T09:46:48.755702+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-06T14:28:28.466975+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8993,9 +8993,9 @@
    {
     "pkg": "com.android.cellbroadcastreceiver.overlay.common",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-06T02:22:56.804527+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-06T14:28:28.466975+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.cellbroadcastservice",
@@ -9490,8 +9490,8 @@
    {
     "pkg": "com.coloros.colordirectservice",
     "small_batch": true,
-    "uninstalls": 16,
-    "updated_at": "2026-12-05T15:46:27.124077+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-06T14:28:28.466975+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9574,8 +9574,8 @@
    {
     "pkg": "com.coloros.remoteguardservice",
     "small_batch": false,
-    "uninstalls": 60,
-    "updated_at": "2026-12-06T13:28:04.112797+00:00",
+    "uninstalls": 61,
+    "updated_at": "2026-12-06T14:28:28.466975+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10673,8 +10673,8 @@
    {
     "pkg": "com.oplus.subsys",
     "small_batch": false,
-    "uninstalls": 10,
-    "updated_at": "2026-12-06T09:46:48.755702+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-12-06T14:28:28.466975+00:00",
     "verdict": "SAFE"
    },
    {
@@ -28832,15 +28832,15 @@
    {
     "pkg": "com.android.managedprovisioning.overlay",
     "small_batch": false,
-    "uninstalls": 434,
-    "updated_at": "2026-12-06T14:00:37.693998+00:00",
+    "uninstalls": 435,
+    "updated_at": "2026-12-06T14:28:38.614417+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": false,
-    "uninstalls": 468,
-    "updated_at": "2026-12-06T14:00:37.693998+00:00",
+    "uninstalls": 469,
+    "updated_at": "2026-12-06T14:28:38.614417+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37844,15 +37844,15 @@
    {
     "pkg": "com.android.managedprovisioning.overlay",
     "small_batch": false,
-    "uninstalls": 331,
-    "updated_at": "2026-12-06T14:00:37.693998+00:00",
+    "uninstalls": 332,
+    "updated_at": "2026-12-06T14:28:38.614417+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": false,
-    "uninstalls": 370,
-    "updated_at": "2026-12-06T14:00:37.693998+00:00",
+    "uninstalls": 371,
+    "updated_at": "2026-12-06T14:28:38.614417+00:00",
     "verdict": "BREAKS"
    },
    {
