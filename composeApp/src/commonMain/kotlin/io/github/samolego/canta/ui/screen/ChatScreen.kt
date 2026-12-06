@@ -621,7 +621,7 @@ private val ChatQuickStickers = listOf("zan", "wulian", "meigui", "weixiao", "da
  *  * 滚动：不在最底的时候右下角有一个「新消息(N)」胶囊和一个向下箭头，点了滚到最新一条；
  *    滚到最顶时自动往回翻一页历史（[SocialRepository.messagesBefore]）。
  *  * 底部：一排快捷短语胶囊 + 输入栏（九宫格 / 输入框 / 语音或发送 / 表情 / 加号），
- *    表情拉开输入栏上方的表情面板（[EmotionPicker]），九宫格和加号拉开「更多」面板；
+ *    表情拉开输入栏下方的表情面板（[EmotionPicker]），九宫格和加号拉开「更多」面板；
  *    面板里只有「图片」能用（[pickImage] 选图 → 超 6MB 才压 → 上图床 → 登记），视频/位置/文件点一下只给一句
  *    「只支持发图片」；两个面板互斥，拉开一个收起另一个。
  *
@@ -2630,29 +2630,6 @@ fun ChatScreen(
                     }) else null)
                 }
             }
-            if (showEmotions) {
-                // 表情面板：贴在输入栏上方。点一颗只是把 token（如 [偷笑]）放进草稿，
-                // 不会立刻发出去——要发就按右下角那颗「发送」，走的是同一个 send。
-                EmotionPicker(
-                    onPick = { emotion ->
-                        rememberEmotionPick(emotion.name)
-                        // 和别的插入走同一条路：前面有字又没空格时先补一个空格。
-                        insert(emotion.token)
-                    },
-                    // × 删的是草稿里最后一整颗 token，不是半个 "[偷"。
-                    onDelete = { draft = dropLastSticker(draft) },
-                    onKeyboard = {
-                        showEmotions = false
-                        openComposerKeyboard()
-                    },
-                    onSend = send,
-                    canSend = draft.isNotBlank() && !sending && setupGate.ready,
-                    // 半透明底色：面板下面是消息，一整块实底看着像"又开了一页"。
-                    // 深色主题多给一点不透明度，否则底下的字会透出来压住表情。
-                    background = composerBarColor(MaterialTheme.colorScheme)
-                        .copy(alpha = if (MaterialTheme.colorScheme.isDark) 0.86f else 0.72f),
-                )
-            }
             if (showMentions) {
                 // @ 面板：只列别人，自己 @ 自己不会有任何人收到反应。和另外两个面板互斥。
                 MentionPanel(
@@ -2757,6 +2734,32 @@ fun ChatScreen(
                 // 没设名字/头像：输入栏整条换成一行说明，和拉黑同一个形状。
                 gateHint = setupGate.prompt,
             )
+            if (showEmotions) {
+                // 表情面板：挂在输入栏**下面**，和「更多」面板同一侧——输入栏留在原位，
+                // 面板从底下长出来（评论 / 方案详情页也是这么摆的；挂在上面时输入栏被顶到
+                // 屏幕最底、面板反而浮在消息区里，看着像多开了一页）。
+                // 点一颗只是把 token（如 [偷笑]）放进草稿，不会立刻发出去——
+                // 要发就按右下角那颗「发送」，走的是同一个 send。
+                EmotionPicker(
+                    onPick = { emotion ->
+                        rememberEmotionPick(emotion.name)
+                        // 和别的插入走同一条路：前面有字又没空格时先补一个空格。
+                        insert(emotion.token)
+                    },
+                    // × 删的是草稿里最后一整颗 token，不是半个 "[偷"。
+                    onDelete = { draft = dropLastSticker(draft) },
+                    onKeyboard = {
+                        showEmotions = false
+                        openComposerKeyboard()
+                    },
+                    onSend = send,
+                    canSend = draft.isNotBlank() && !sending && setupGate.ready,
+                    // 半透明底色：面板下面是消息，一整块实底看着像"又开了一页"。
+                    // 深色主题多给一点不透明度，否则底下的字会透出来压住表情。
+                    background = composerBarColor(MaterialTheme.colorScheme)
+                        .copy(alpha = if (MaterialTheme.colorScheme.isDark) 0.86f else 0.72f),
+                )
+            }
             if (showMore && !blocked && setupGate.ready) {
                 ChatMorePanel(
                     onPickImage = {
@@ -5460,7 +5463,7 @@ private fun MentionFace(
  * 输入框的占位三态：面板开着只说「发消息」，点进去（键盘起来）才说「发消息或按住说话...」。
  * 输入框本身从 40dp 起，最多长到 120dp（约五行）之后自己滚，不再把消息区挤没。
  *
- * 表情钮拉开输入栏上方的表情面板（再点一次收起），加号和左边的四宫格一样拉开更多面板。
+ * 表情钮拉开输入栏下方的表情面板（再点一次收起），加号和左边的四宫格一样拉开更多面板。
  * 输入栏左边不再有 @ 键（用户要求去掉）；群成员面板 [MentionPanel] 与插入逻辑原样保留。
  */
 @Composable
