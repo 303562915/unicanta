@@ -3466,8 +3466,8 @@
     <string name="ps_hint_idle">输入关键词搜索帖子</string>
     <string name="ps_hint_empty">没有命中</string>
     <string name="ps_placeholder">搜索正文、作者或楼层号</string>
-    <string name="sim_entry">SIM 卡国家码</string>
-    <string name="sim_title">SIM 卡国家码</string>
+    <string name="sim_entry">Nrfr</string>
+    <string name="sim_title">Nrfr</string>
     <string name="sim_intro">改 SIM 被当成哪个国家、以及运营商名称怎么显示，让漫游卡表现得像本地卡。免 root，但 Shizuku 必须正在运行并已授权给本应用。</string>
     <string name="sim_slot">SIM 卡</string>
     <string name="sim_slot_plain">SIM %1$d</string>

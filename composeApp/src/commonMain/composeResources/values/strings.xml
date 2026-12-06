@@ -3064,8 +3064,8 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="ab_anon_mark">A</string>
     <string name="ob_root_yes">This phone has root, so Canta works with root directly</string>
     <string name="ob_root_body">No Shizuku or Stellar needed. The first uninstall asks for root once; after you allow it, it never asks again. If you denied it in your root manager, come back here and tap Check again, or reinstall Canta and allow it once more.</string>
-    <string name="sim_entry">SIM country code</string>
-    <string name="sim_title">SIM country code</string>
+    <string name="sim_entry">Nrfr</string>
+    <string name="sim_title">Nrfr</string>
     <string name="sim_intro">Changes which country the SIM is treated as and what carrier name is shown, so a roaming SIM behaves like a local one. No root needed; Shizuku has to be running and this app authorized.</string>
     <string name="sim_slot">SIM slot</string>
     <string name="sim_slot_plain">SIM %1$d</string>

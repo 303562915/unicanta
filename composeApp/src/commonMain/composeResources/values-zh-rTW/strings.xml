@@ -3367,8 +3367,8 @@
     <string name="cap_cannot_disable">停不了</string>
     <string name="ms_restored_batch">已還原 %1$d 個</string>
     <string name="ms_records_cleared">紀錄已清空</string>
-    <string name="sim_entry">SIM 卡國家碼</string>
-    <string name="sim_title">SIM 卡國家碼</string>
+    <string name="sim_entry">Nrfr</string>
+    <string name="sim_title">Nrfr</string>
     <string name="sim_intro">改 SIM 被當成哪個國家、以及電信商名稱怎麼顯示，讓漫遊卡表現得像本地卡。免 root，但 Shizuku 必須正在執行並已授權給本應用。</string>
     <string name="sim_slot">SIM 卡</string>
     <string name="sim_slot_plain">SIM %1$d</string>
