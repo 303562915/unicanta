@@ -435,21 +435,24 @@ fun FrozenPoolScreen(
         // 「首页 / 应用」两页由底部底栏切换（见下面的 FloatingPillBar）。
         if (tab == 0) {
             // —— 首页：一张干净图标网格，点一下启动、长按出菜单，右下角折叠 FAB ——
-            if (shown.isEmpty()) {
-                Text(
-                    // 搜索没命中要说"没搜到"，不能再摆「现在没有冻结的应用」——
-                    // 那句话在搜索时是假话（池子里可能有一堆，只是关键字对不上）。
-                    text = stringResource(
-                        if (searchQuery.isNotBlank()) Res.string.frozen_pool_search_empty
-                        else Res.string.frozen_pool_empty
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
-                )
-            } else {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            //
+            // 空态也套在**同一个 Box** 里：那颗 ＋ 必须和空态文案同时存在，否则文案里说的
+            // 「右下角的 ＋」指的是一颗根本没画出来的按钮（空态其实是它唯一被读到的时机）。
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                if (shown.isEmpty()) {
+                    Text(
+                        // 搜索没命中要说"没搜到"，不能再摆「现在没有冻结的应用」——
+                        // 那句话在搜索时是假话（池子里可能有一堆，只是关键字对不上）。
+                        text = stringResource(
+                            if (searchQuery.isNotBlank()) Res.string.frozen_pool_search_empty
+                            else Res.string.frozen_pool_empty
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
+                    )
+                } else {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(5),
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
@@ -562,8 +565,9 @@ fun FrozenPoolScreen(
                             }
                         }
                     }
+                }
 
-                    // 右下角折叠 FAB：一颗加号，点开向上弹出动作，照帖子页的折叠入口。
+                // 右下角折叠 FAB：一颗加号，点开向上弹出动作，照帖子页的折叠入口。
                     //
                     // 多选时**只**给一条「冻结选中 / 解冻选中」：之前多选之后必须再长按某个已选中的
                     // 格子才执行，等于让人猜；现在选完直接点 FAB 就动手。方向与长按一致——
@@ -653,7 +657,6 @@ fun FrozenPoolScreen(
                             .padding(16.dp),
                     )
                 }
-            }
         } else {
             // —— 应用：单列勾选列表，勾上 = 收进冻结池；支持搜索 / 筛选 / 排序 / 长按菜单（照 Hail 的 Apps 页） ——
             // 搜索以前只作用在首页那一格，这一页的列表一点都不动，用户就是在这里说"搜索没有用的"。
