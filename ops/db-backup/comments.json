@@ -3528,6 +3528,18 @@
   "target": "com.miui.analytics"
  },
  {
+  "author": "茉莉花茶",
+  "author_id": "21361",
+  "body": "我删了卡桌面  就是进不去桌面，需恢复出厂设置",
+  "created_at": "2026-12-06T14:35:46.739069+00:00",
+  "device_model": "Redmi K70 Pro",
+  "id": 1448,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.9",
+  "target": "com.miui.misightservice"
+ },
+ {
   "author": "#12031",
   "author_id": "12031",
   "body": "这个东西不要删，就用文件替换的方式让它没有广告就行了，删了它，应用商店和浏览器会硬控你3秒，而且手机会变得越来越不流畅",
