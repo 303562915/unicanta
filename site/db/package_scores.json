@@ -29658,8 +29658,8 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 675,
-    "updated_at": "2026-12-06T04:40:37.952097+00:00",
+    "uninstalls": 676,
+    "updated_at": "2026-12-06T04:44:36.708372+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38250,8 +38250,8 @@
    {
     "pkg": "com.miui.greenguard",
     "small_batch": false,
-    "uninstalls": 464,
-    "updated_at": "2026-12-06T04:40:37.952097+00:00",
+    "uninstalls": 465,
+    "updated_at": "2026-12-06T04:44:36.708372+00:00",
     "verdict": "BREAKS"
    },
    {
