@@ -27929,8 +27929,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 553,
-    "updated_at": "2026-12-06T06:22:22.642147+00:00",
+    "uninstalls": 554,
+    "updated_at": "2026-12-06T06:32:29.245866+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30148,8 +30148,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 1094,
-    "updated_at": "2026-12-06T06:26:58.007946+00:00",
+    "uninstalls": 1096,
+    "updated_at": "2026-12-06T06:32:38.687651+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30457,7 +30457,7 @@
     "pkg": "com.qualcomm.qti.smq",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-03T09:07:36.317012+00:00",
+    "updated_at": "2026-12-06T06:33:14.35573+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -31002,8 +31002,8 @@
    {
     "pkg": "com.xiaomi.type",
     "small_batch": true,
-    "uninstalls": 355,
-    "updated_at": "2026-12-06T05:45:46.099974+00:00",
+    "uninstalls": 356,
+    "updated_at": "2026-12-06T06:30:55.330538+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36983,8 +36983,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 379,
-    "updated_at": "2026-12-06T06:22:22.642147+00:00",
+    "uninstalls": 380,
+    "updated_at": "2026-12-06T06:32:29.245866+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38607,8 +38607,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 781,
-    "updated_at": "2026-12-06T06:26:58.007946+00:00",
+    "uninstalls": 783,
+    "updated_at": "2026-12-06T06:32:38.687651+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38818,7 +38818,7 @@
     "pkg": "com.qualcomm.qti.smq",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-03T09:07:36.317012+00:00",
+    "updated_at": "2026-12-06T06:33:14.35573+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -39293,8 +39293,8 @@
    {
     "pkg": "com.xiaomi.type",
     "small_batch": true,
-    "uninstalls": 355,
-    "updated_at": "2026-12-06T05:45:46.099974+00:00",
+    "uninstalls": 356,
+    "updated_at": "2026-12-06T06:30:55.330538+00:00",
     "verdict": "BREAKS"
    },
    {
