@@ -736,6 +736,7 @@ fun FloatingPillBar(
                     DockContents(
                         items = items,
                         selectedIndex = selectedIndex,
+                        tintedIndex = pressedIndex ?: selectedIndex,
                         layout = layout,
                         lens = lens,
                         lift = lift,
@@ -770,6 +771,8 @@ fun FloatingPillBar(
 private fun DockContents(
     items: List<BottomBarItem>,
     selectedIndex: Int,
+    /** 镜头外要染成主题色的那一格：按下时是手指压着的那格，否则是当前选中格。 */
+    tintedIndex: Int,
     layout: DockLayout,
     lens: Animatable<Float, AnimationVector1D>,
     lift: Animatable<Float, AnimationVector1D>,
@@ -928,7 +931,7 @@ private fun DockContents(
                     val radius = if (floating) minOf(width, height) / 2f else minOf(width, height) / 3f
                     val corner = CornerRadius(radius)
                     // 投影让选中胶囊从底栏上浮起来，玻璃才有立体感；玻璃关掉时不画。
-                    if (glass != FlGlass.None) {
+                    if (glass != FlGlass.None && lensSeeThrough) {
                         val shadowOffset = 2.dp.toPx()
                         drawRoundRect(
                             color = lensShadow,
@@ -946,7 +949,7 @@ private fun DockContents(
                     )
                     // 顶部高光更锐利，压在最上 40% 内，浅色下几乎纯白。玻璃关掉时不画；
                     // 抬起那一段由玻璃层自己画（它在上面，画在这里会被盖掉）。
-                    if (!lensed && lensHighlight != Color.Transparent) {
+                    if (!lensed && lensSeeThrough && lensHighlight != Color.Transparent) {
                         drawRoundRect(
                             brush = Brush.verticalGradient(0f to lensHighlight, 1f to Color.Transparent),
                             topLeft = Offset(left, top),
@@ -956,7 +959,7 @@ private fun DockContents(
                     }
                     // 描边用对比色，白底上也能看清轮廓。玻璃关掉时这一圈不画（见 lensEdge）；
                     // 抬起时同理，那一圈由玻璃层压在它自己上面。
-                    if (!lensed && lensEdge != Color.Transparent) {
+                    if (!lensed && lensSeeThrough && lensEdge != Color.Transparent) {
                         drawRoundRect(
                             color = lensEdge,
                             topLeft = Offset(left, top),
@@ -1040,7 +1043,7 @@ private fun DockContents(
                     BarEntry(
                         item = item,
                         selected = index == selectedIndex,
-                        tinted = inLens,
+                        tinted = inLens || index == tintedIndex,
                         liftValue = boost,
                         textStyle = textStyle,
                         onClick = { onSelect(index) },
@@ -1113,8 +1116,7 @@ private fun BarEntry(
     modifier: Modifier = Modifier,
 ) {
     // 镜头里那一份整片都染主题色（FlClash 在 `_paintTinted` 里用 `srcIn` 把整格内容染成
-    // `colorScheme.primary`）；镜头外一律淡色，选中那一格也保持淡色、只靠底板指示，
-    // primary 只在镜头里出现 —— 和 FlClash 一致。
+    // `colorScheme.primary`）；镜头外只有当前这一格（选中/按下）亮主题色，其余淡色。
     val color = if (tinted) {
         MaterialTheme.colorScheme.primary
     } else {
