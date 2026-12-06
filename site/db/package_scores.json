@@ -2134,8 +2134,8 @@
    {
     "pkg": "com.oplus.logtrial",
     "small_batch": false,
-    "uninstalls": 30,
-    "updated_at": "2026-12-06T14:34:41.572725+00:00",
+    "uninstalls": 31,
+    "updated_at": "2026-12-06T15:41:05.736282+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10400,8 +10400,8 @@
    {
     "pkg": "com.oplus.logtrial",
     "small_batch": false,
-    "uninstalls": 24,
-    "updated_at": "2026-12-06T14:34:41.572725+00:00",
+    "uninstalls": 25,
+    "updated_at": "2026-12-06T15:41:05.736282+00:00",
     "verdict": "BREAKS"
    },
    {
