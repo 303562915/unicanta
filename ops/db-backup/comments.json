@@ -3468,6 +3468,18 @@
   "target": "com.android.cellbroadcastreceiver"
  },
  {
+  "author": "茉莉花茶",
+  "author_id": "21361",
+  "body": "这APP也不准，米系删过 不会卡开机，但你更新系统会下载不了， 第三方下载软件也下载不了，会下载失败",
+  "created_at": "2026-12-06T14:11:18.356951+00:00",
+  "device_model": "Redmi K70 Pro",
+  "id": 1413,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.9",
+  "target": "com.android.providers.downloads"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "试试功能那个？是那个造成的吧",
