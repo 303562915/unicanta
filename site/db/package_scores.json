@@ -1491,7 +1491,7 @@
     "pkg": "com.heytap.openid",
     "small_batch": true,
     "uninstalls": 15,
-    "updated_at": "2026-12-06T04:14:14.08761+00:00",
+    "updated_at": "2026-12-06T14:15:46.768673+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2100,7 +2100,7 @@
     "pkg": "com.oplus.lfeh",
     "small_batch": false,
     "uninstalls": 71,
-    "updated_at": "2026-12-06T02:07:29.836469+00:00",
+    "updated_at": "2026-12-06T14:15:46.768673+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2429,7 +2429,7 @@
     "pkg": "com.oplus.sauhelper",
     "small_batch": true,
     "uninstalls": 12,
-    "updated_at": "2026-12-05T01:22:54.882492+00:00",
+    "updated_at": "2026-12-06T14:15:46.768673+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -9869,7 +9869,7 @@
     "pkg": "com.heytap.openid",
     "small_batch": true,
     "uninstalls": 8,
-    "updated_at": "2026-12-06T04:14:14.08761+00:00",
+    "updated_at": "2026-12-06T14:15:46.768673+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10352,7 +10352,7 @@
     "pkg": "com.oplus.lfeh",
     "small_batch": false,
     "uninstalls": 44,
-    "updated_at": "2026-12-06T02:07:29.836469+00:00",
+    "updated_at": "2026-12-06T14:15:46.768673+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10611,7 +10611,7 @@
     "pkg": "com.oplus.sauhelper",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-05T01:22:54.882492+00:00",
+    "updated_at": "2026-12-06T14:15:46.768673+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -30499,7 +30499,7 @@
     "pkg": "com.miui.systemAdSolution",
     "small_batch": true,
     "uninstalls": 561,
-    "updated_at": "2026-12-06T14:13:06.850869+00:00",
+    "updated_at": "2026-12-06T14:15:44.891865+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -31191,8 +31191,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 744,
-    "updated_at": "2026-12-06T13:58:16.069313+00:00",
+    "uninstalls": 745,
+    "updated_at": "2026-12-06T14:16:02.527976+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39035,7 +39035,7 @@
     "pkg": "com.miui.systemAdSolution",
     "small_batch": true,
     "uninstalls": 436,
-    "updated_at": "2026-12-06T14:13:06.850869+00:00",
+    "updated_at": "2026-12-06T14:15:44.891865+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39545,8 +39545,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 584,
-    "updated_at": "2026-12-06T13:58:16.069313+00:00",
+    "uninstalls": 585,
+    "updated_at": "2026-12-06T14:16:02.527976+00:00",
     "verdict": "BREAKS"
    },
    {

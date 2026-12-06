@@ -3480,6 +3480,18 @@
   "target": "com.android.providers.downloads"
  },
  {
+  "author": "茉莉花茶",
+  "author_id": "21361",
+  "body": "OPPO也删过同样的问题，下载失败",
+  "created_at": "2026-12-06T14:15:10.39807+00:00",
+  "device_model": "Redmi K70 Pro",
+  "id": 1414,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.9",
+  "target": "com.android.providers.downloads"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "试试功能那个？是那个造成的吧",
