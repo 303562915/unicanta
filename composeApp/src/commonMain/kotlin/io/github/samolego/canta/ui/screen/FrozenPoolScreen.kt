@@ -304,7 +304,10 @@ fun FrozenPoolScreen(
                                         prefix = "[", postfix = "]", separator = ","
                                     ) { "\"${it.packageName}\"" }
                                     platform.copyToClipboard(json)
-                                    platform.showMessage(getString(Res.string.frozen_pool_export))
+                                    // getString 是 suspend：点一下就要念资源，得进协程。
+                                    scope.launch {
+                                        platform.showMessage(getString(Res.string.frozen_pool_export))
+                                    }
                                 },
                             )
                             DropdownMenuItem(
