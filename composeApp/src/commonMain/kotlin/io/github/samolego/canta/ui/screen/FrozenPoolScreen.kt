@@ -62,6 +62,7 @@ import io.github.samolego.canta.data.app.withoutPackageEverywhere
 import io.github.samolego.canta.data.history.OperationKind
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.frozen_pool_add
+import io.github.samolego.canta.generated.resources.frozen_pool_add_home
 import io.github.samolego.canta.generated.resources.frozen_pool_all
 import io.github.samolego.canta.generated.resources.frozen_pool_copy
 import io.github.samolego.canta.generated.resources.frozen_pool_defer_failed
@@ -70,6 +71,7 @@ import io.github.samolego.canta.generated.resources.frozen_pool_deferred
 import io.github.samolego.canta.generated.resources.frozen_pool_details
 import io.github.samolego.canta.generated.resources.frozen_pool_empty
 import io.github.samolego.canta.generated.resources.frozen_pool_export
+import io.github.samolego.canta.generated.resources.frozen_pool_extract_apk
 import io.github.samolego.canta.generated.resources.frozen_pool_freeze
 import io.github.samolego.canta.generated.resources.frozen_pool_freeze_all
 import io.github.samolego.canta.generated.resources.frozen_pool_freeze_current
@@ -450,6 +452,10 @@ fun FrozenPoolScreen(
                                             }
                                         )
                                     },
+                                    onPinShortcut = {
+                                        menuFor = null
+                                        platform.addPinShortcut(app.packageName, app.name)
+                                    },
                                     onTags = {
                                         menuFor = null
                                         tagTarget = app.packageName
@@ -583,6 +589,10 @@ fun FrozenPoolScreen(
                                     appListViewModel.applyPackages(listOf(app.packageName), OperationKind.REINSTALL)
                                 }
                             },
+                            onExtractApk = {
+                                appsMenuFor = null
+                                platform.extractApk(app.packageName)
+                            },
                         )
                     }
                 }
@@ -640,6 +650,7 @@ private fun AppsRow(
     onCopy: () -> Unit,
     onUninstall: () -> Unit,
     onReinstall: () -> Unit,
+    onExtractApk: () -> Unit,
 ) {
     Box {
         Row(
@@ -707,6 +718,13 @@ private fun AppsRow(
                     onReinstall()
                 },
             )
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.frozen_pool_extract_apk)) },
+                onClick = {
+                    onMenuDismiss()
+                    onExtractApk()
+                },
+            )
         }
     }
 }
@@ -728,6 +746,7 @@ private fun FrozenTile(
     onPoolToggle: () -> Unit,
     onWhitelistToggle: () -> Unit,
     onPinToggle: () -> Unit,
+    onPinShortcut: () -> Unit,
     onTags: () -> Unit,
     onDefer: (Int) -> Unit,
     onDetails: () -> Unit,
@@ -813,6 +832,10 @@ private fun FrozenTile(
                     )
                 },
                 onClick = onPinToggle,
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.frozen_pool_add_home)) },
+                onClick = onPinShortcut,
             )
             // 延迟冻结：到点由 AlarmManager 的广播醒来执行 suspend。
             listOf(5, 15, 30, 60).forEach { minutes ->

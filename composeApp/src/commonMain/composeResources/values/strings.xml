@@ -68,6 +68,8 @@
     <string name="frozen_pool_unpin">Unpin</string>
     <string name="frozen_pool_export">Export to clipboard</string>
     <string name="frozen_pool_import">Import from clipboard</string>
+    <string name="frozen_pool_add_home">Add to home screen</string>
+    <string name="frozen_pool_extract_apk">Extract APK</string>
     <string name="frozen_pool_defer_minutes">Freeze in %1$d min</string>
     <string name="frozen_pool_deferred">Freeze scheduled in %1$d min</string>
     <string name="frozen_pool_create_tag">Create</string>

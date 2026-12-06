@@ -64,6 +64,8 @@
     <string name="frozen_pool_unpin">取消置顶</string>
     <string name="frozen_pool_export">导出到剪贴板</string>
     <string name="frozen_pool_import">从剪贴板导入</string>
+    <string name="frozen_pool_add_home">添加到主屏幕</string>
+    <string name="frozen_pool_extract_apk">提取安装包</string>
     <string name="frozen_pool_defer_minutes">%1$d 分钟后冻结</string>
     <string name="frozen_pool_deferred">已安排 %1$d 分钟后冻结</string>
     <string name="frozen_pool_create_tag">新建</string>

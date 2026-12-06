@@ -31,6 +31,8 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.net.toUri
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentActivity
@@ -52,8 +54,10 @@ import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emitAll
@@ -245,8 +249,14 @@ class AndroidCantaPlatform(
     /** 「保存到」挑选器（导出到用户选的位置用）：同样只能在 [attachActivity] 里注册。 */
     private var saveFileLauncher: ActivityResultLauncher<String>? = null
 
+    /** 导出 APK 的「保存到」挑选器。 */
+    private var apkExportLauncher: ActivityResultLauncher<String>? = null
+
     /** 正在等哪一次保存的结果；同一时刻只会有一个。 */
     private var pendingSaveFile: CompletableDeferred<String?>? = null
+
+    /** 正在导出的 APK 包名。 */
+    private var pendingApkPkg: String? = null
 
     /** 正在等哪一次权限申请的结果；同一时刻只会有一个。 */
     private var pendingNotifyPermission: CompletableDeferred<Boolean>? = null
@@ -339,6 +349,21 @@ class AndroidCantaPlatform(
                 }.getOrNull()
                 pendingSaveContent = ""
                 waiting?.complete(where)
+            }
+        }
+        // 导出 APK：SAF「保存到」，选好位置后把 APK 文件复制过去。
+        apkExportLauncher = activity.registerForActivityResult(
+            ActivityResultContracts.CreateDocument("application/vnd.android.package-archive"),
+        ) { uri ->
+            val pkg = pendingApkPkg ?: return@registerForActivityResult
+            pendingApkPkg = null
+            if (uri != null) {
+                runCatching {
+                    val info = context.packageManager.getApplicationInfo(pkg, 0)
+                    java.io.File(info.sourceDir).inputStream().use { src ->
+                        activity.contentResolver.openOutputStream(uri)?.use { out -> src.copyTo(out) }
+                    }
+                }.onFailure { LogUtils.e(TAG, "Could not extract $pkg", it) }
             }
         }
     }
@@ -1132,6 +1157,29 @@ class AndroidCantaPlatform(
         val clip = clipboard.primaryClip ?: return null
         if (clip.itemCount == 0) return null
         return clip.getItemAt(0).text?.toString()
+    }
+
+    /** 把应用图标钉到桌面（系统「添加到主屏幕」）。 */
+    override fun addPinShortcut(packageName: String, label: String) {
+        try {
+            val launch = context.packageManager.getLaunchIntentForPackage(packageName) ?: return
+            val shortcut = ShortcutInfoCompat.Builder(context, packageName)
+                .setShortLabel(label)
+                .setIntent(launch)
+                .build()
+            ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
+        } catch (e: Exception) {
+            LogUtils.e(TAG, "Could not pin $packageName", e)
+        }
+    }
+
+    /** 把应用的 APK 导出到用户选的位置。 */
+    override fun extractApk(packageName: String) {
+        val launcher = apkExportLauncher ?: return
+        pendingApkPkg = packageName
+        MainScope().launch {
+            launcher.launch("$packageName.apk")
+        }
     }
 
     /** 起停锁屏自动冻结 Google 服务的前台服务；设置页那个开关调它。 */

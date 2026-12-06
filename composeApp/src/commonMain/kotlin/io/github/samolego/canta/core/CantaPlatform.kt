@@ -173,6 +173,12 @@ interface CantaPlatform {
     fun copyToClipboard(text: String)
     fun readClipboard(): String?
 
+    /** 把应用图标钉到桌面（Android 的「添加到主屏幕」）；非 Android 平台空实现。 */
+    fun addPinShortcut(packageName: String, label: String) {}
+
+    /** 把某个应用的 APK 导出到用户选的位置（Android 走 SAF）；非 Android 平台空实现。 */
+    fun extractApk(packageName: String) {}
+
     /**
      * 剪贴板当前内容的时间戳（毫秒），每次有人复制都会变；拿不到的平台回答 0。
      *
