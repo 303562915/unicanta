@@ -986,8 +986,8 @@
    {
     "pkg": "com.coloros.scenemode",
     "small_batch": true,
-    "uninstalls": 35,
-    "updated_at": "2026-12-06T14:05:50.526149+00:00",
+    "uninstalls": 36,
+    "updated_at": "2026-12-06T14:07:19.522421+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2156,7 +2156,7 @@
     "pkg": "com.oplus.metis",
     "small_batch": true,
     "uninstalls": 42,
-    "updated_at": "2026-12-06T14:05:50.526149+00:00",
+    "updated_at": "2026-12-06T14:07:51.109564+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6476,7 +6476,7 @@
     "pkg": "com.oplus.metis",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-06T14:05:50.526149+00:00",
+    "updated_at": "2026-12-06T14:07:51.109564+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -9560,9 +9560,9 @@
    {
     "pkg": "com.coloros.scenemode",
     "small_batch": true,
-    "uninstalls": 23,
-    "updated_at": "2026-12-06T13:50:28.598452+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 24,
+    "updated_at": "2026-12-06T14:07:19.522421+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.sceneservice",
@@ -28609,7 +28609,7 @@
     "pkg": "com.android.egg",
     "small_batch": false,
     "uninstalls": 699,
-    "updated_at": "2026-12-06T14:00:37.693998+00:00",
+    "updated_at": "2026-12-06T14:08:04.22411+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28938,7 +28938,7 @@
     "pkg": "com.android.packageinstaller",
     "small_batch": true,
     "uninstalls": 72,
-    "updated_at": "2026-12-06T13:58:04.509379+00:00",
+    "updated_at": "2026-12-06T14:08:18.996408+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -30218,8 +30218,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 1060,
-    "updated_at": "2026-12-06T13:58:04.509379+00:00",
+    "uninstalls": 1061,
+    "updated_at": "2026-12-06T14:07:07.467902+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37642,7 +37642,7 @@
     "pkg": "com.android.egg",
     "small_batch": false,
     "uninstalls": 545,
-    "updated_at": "2026-12-06T14:00:37.693998+00:00",
+    "updated_at": "2026-12-06T14:08:04.22411+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37936,7 +37936,7 @@
     "pkg": "com.android.packageinstaller",
     "small_batch": true,
     "uninstalls": 42,
-    "updated_at": "2026-12-06T12:59:17.344349+00:00",
+    "updated_at": "2026-12-06T14:08:18.996408+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -38824,8 +38824,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 726,
-    "updated_at": "2026-12-06T13:50:22.409279+00:00",
+    "uninstalls": 727,
+    "updated_at": "2026-12-06T14:07:07.467902+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -58665,8 +58665,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 48,
-    "updated_at": "2026-12-06T10:19:48.30697+00:00",
+    "uninstalls": 49,
+    "updated_at": "2026-12-06T14:08:15.977013+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -63616,8 +63616,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 35,
-    "updated_at": "2026-12-06T09:51:32.132644+00:00",
+    "uninstalls": 36,
+    "updated_at": "2026-12-06T14:08:15.977013+00:00",
     "verdict": "BREAKS"
    },
    {

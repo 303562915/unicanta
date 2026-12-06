@@ -3456,6 +3456,18 @@
   "target": "com.android.cts.ctsshim"
  },
  {
+  "author": "茉莉花茶",
+  "author_id": "21361",
+  "body": "小米的删了会导致网络有问题，好像还会卡米  以前删过",
+  "created_at": "2026-12-06T14:08:09.892707+00:00",
+  "device_model": "Redmi K70 Pro",
+  "id": 1412,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.9",
+  "target": "com.android.cellbroadcastreceiver"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "试试功能那个？是那个造成的吧",
