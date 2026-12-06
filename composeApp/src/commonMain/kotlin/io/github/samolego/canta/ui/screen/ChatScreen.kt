@@ -73,6 +73,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -82,7 +83,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -90,6 +93,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -123,6 +127,7 @@ import io.github.samolego.canta.ui.component.AuthorLabel
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.dismissInputOnTap
 import io.github.samolego.canta.ui.component.Emotion
+import io.github.samolego.canta.ui.component.EmotionFieldTransformation
 import io.github.samolego.canta.ui.component.EmotionPicker
 import io.github.samolego.canta.ui.component.EmotionSpan
 import io.github.samolego.canta.ui.component.EmotionText
@@ -133,6 +138,8 @@ import io.github.samolego.canta.ui.component.UserAvatar
 import io.github.samolego.canta.ui.component.personAvatarUrl
 import io.github.samolego.canta.ui.component.dropLastSticker
 import io.github.samolego.canta.ui.component.emotionOf
+import io.github.samolego.canta.ui.component.backspaceEmotionAware
+import io.github.samolego.canta.ui.component.emotionFieldDisplayOf
 import io.github.samolego.canta.ui.component.parseEmotionBody
 import io.github.samolego.canta.ui.component.rememberEmotionPick
 import io.github.samolego.canta.ui.fl.FlBarButton
@@ -5542,6 +5549,18 @@ private fun ChatComposer(
         onDispose { voice.release() }
     }
     val typing = draft.isNotBlank()
+    // 草稿里的表情 token（"[偷笑]"）在框里要画成图，不是画成字：从表情面板点一颗进来，
+    // 框里出现的应当是那张脸，而不是一串方括号拼音。
+    //
+    // 输入框自己画不了图片，所以字段按「每颗表情换成一个全角空格」排版，图再画在那个格子里
+    // ——顺序、占位、光标都按这个格子算，换行也按一个字宽。和评论区用的是同一个
+    // [EmotionFieldDisplay]，两处的光标行为必须一致。
+    //
+    // 已知边界：字段超过五行（120dp）后由字段自己滚，滚出去那几行的图仍按未滚动的坐标画，
+    // 会跟那一行错开。消息草稿一般到不了五行，评论页那种长文才需要外层滚动，这里不引。
+    val display = remember(draft) { emotionFieldDisplayOf(draft) }
+    val stickers = display.cells.map { painterResource(it.emotion.resource) }
+    var lineLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Column(Modifier.fillMaxWidth().background(composerBarColor(colors))) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp)
@@ -5625,15 +5644,50 @@ private fun ChatComposer(
                             next.selection.collapsed &&
                             next.selection.end in 1..next.text.length &&
                             next.text[next.selection.end - 1] == '@'
-                        field = next
-                        onDraftChange(next.text)
+                        // 退格落在一颗表情上时整颗删掉，不留半个 "[偷"：框里那处显示的是一张图，
+                        // 读者没有打过方括号，也不该看到半个。
+                        val body = backspaceEmotionAware(field.text, next.text)
+                        val value = if (body == next.text) {
+                            next
+                        } else {
+                            TextFieldValue(body, TextRange(body.length))
+                        }
+                        field = value
+                        onDraftChange(value.text)
                         if (atTyped) onMentionAtTyped?.invoke()
                     },
                     modifier = Modifier.weight(1f).heightIn(min = 40.dp, max = 120.dp)
                         .focusRequester(fieldFocus).onFocusChanged { onFocusedChange(it.isFocused) }
-                        .padding(start = 5.dp, end = 3.dp, top = 9.dp, bottom = 9.dp),
+                        // 内边距先吃掉，量测的原点才和文字排版的原点重合——表情图是按
+                        // 文字的 boundingBox 摆的，差 5dp/9dp 就会整排偏。
+                        .padding(start = 5.dp, end = 3.dp, top = 9.dp, bottom = 9.dp)
+                        .drawBehind {
+                            // 图画在字底下：那颗表情的位置是个全角空格，本来就没有字形，
+                            // 所以既不会盖住任何字，光标停在图前面时也还看得见。
+                            val laid = lineLayout ?: return@drawBehind
+                            val shownLength = laid.layoutInput.text.length
+                            display.cells.forEachIndexed { cellIndex, cell ->
+                                val painter = stickers.getOrNull(cellIndex) ?: return@forEachIndexed
+                                if (cell.index >= shownLength) return@forEachIndexed
+                                val box = laid.getBoundingBox(cell.index)
+                                val side = minOf(box.width, box.height)
+                                if (side <= 0f) return@forEachIndexed
+                                translate(
+                                    left = box.left + (box.width - side) / 2f,
+                                    top = box.top + (box.height - side) / 2f,
+                                ) {
+                                    with(painter) {
+                                        draw(size = Size(side, side))
+                                    }
+                                }
+                            }
+                        },
                     textStyle = TextStyle(fontSize = 16.sp, color = colors.onSurface),
                     cursorBrush = SolidColor(ChatSendPink),
+                    // 字段编辑的仍是草稿本身（token 原样），只有画出来的那一行是替换过的格子；
+                    // 光标/选区靠映射回到 token 的偏移上。
+                    visualTransformation = remember(display) { EmotionFieldTransformation(display) },
+                    onTextLayout = { lineLayout = it },
                     maxLines = 5,
                     decorationBox = { inner ->
                         Box(contentAlignment = Alignment.CenterStart) {
