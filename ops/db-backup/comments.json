@@ -3624,6 +3624,18 @@
   "target": "com.mediatek.magtapp"
  },
  {
+  "author": "iq",
+  "author_id": "15826",
+  "body": "不要删，这是安卓自带的隐私进程，删了之后可能功耗会增高导致广告商获得用户信息",
+  "created_at": "2026-12-06T15:54:25.670067+00:00",
+  "device_model": "iQOO Z9 Turbo+",
+  "id": 1457,
+  "kind": "app",
+  "parent_id": 243,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.android.adservices.api"
+ },
+ {
   "author": "#12031",
   "author_id": "12031",
   "body": "智障AI第一个删的就是小爱和小爱输入法，纯粹就是占我运行内存的",
