@@ -69,7 +69,7 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 | `group-release-notice.yml` 📣 Group release notice | 仅 `workflow_call`（**只被 `pages.yml` 调**） | 下载页部署完成后用 `sender='ai'`（群聊AI）在内测灰度群插一条公告：版本、提交、本次更新、下载页、APK 直链、校验和；同时推 `last_message_at` | — |
 | `bug-inbox.yml` 🐞 Bug inbox | `workflow_dispatch`（`conversation_id` / `limit` / `since_id`） | 读 Bug 反馈群的消息（JSON 打日志 + run summary），供 AI 整理问题；见第 13 节 | — |
 | `bootstrap-bug-group.yml` 🐞 | `workflow_dispatch` | 一次性/幂等：建「UniCanta Bug 反馈」群并生成邀请码（已跑过，重复跑只会把群号与邀请码再打一遍） | — |
-| `db-backup.yml` 🗃️ Community DB backup | 每小时 17 分（UTC，兜底）+ `workflow_dispatch`；真实节奏由外部 cron 打 dispatch（2026-12-02 实测 `gh run list`：**每 2 分钟一次**，`ops/cron-job-org-db-backup.json` 里那份“每天 05:00”已过期） | 把**用户贡献的社区内容**导出成 JSON 提交进仓库、给客户端发一份快照，**并镜像到图床**；**内容没变不提交、不镜像**；见**第 16 节** | `db-backup`（14 天）+ 仓库里的 `ops/db-backup/`、`site/db/*.json` + 图床 `unicanta/db/` |
+| `db-backup.yml` 🗃️ Community DB backup | 每小时 17 分（UTC，兜底）+ `workflow_dispatch`；真实节奏由外部 cron 打 dispatch（2026-12-02 实测 `gh run list`：**每 2 分钟一次**，`ops/cron-job-org-db-backup.json` 里那份“每天 05:00”已过期） | 把**用户贡献的社区内容**（**八张表**：方案/票/评论/推荐条目/两项修正/**机场列表与众筹**）导出成 JSON 提交进仓库、给客户端发一份快照，**并镜像到图床**；**内容没变不提交、不镜像**；见**第 16 节**，机场两张的隐私口径见 16.3 | `db-backup`（14 天）+ 仓库里的 `ops/db-backup/`、`site/db/*.json` + 图床 `unicanta/db/` |
 | `airport-catalog-sync.yml` ✈️ Airport catalog sync | 每天 UTC 03:23（北京 11:23）+ `workflow_dispatch` | 抓机场价目目录写 `site/airports/catalog.json`，**内容变了才提交**，但**每天都传一次图床**；客户端读序见 16.5 | — |
 | `crowdin_escapes.yml` 🧹 | `push` 到 `l10n_master` | 清 Crowdin 转义后自动提交推送 | — |
 
@@ -780,7 +780,7 @@ body `{"ref":"master"}`，成功返回 204）。它**不解决根因**。
 
 ### 16.0 内容没变就不提交（2026-11-26 改）
 
-判断只看**数据本身**：六张表各自的 sha256 指纹（对排序后的 JSON 算）拼成一串，和上一版 `_meta.json` 里记的那串比。
+判断只看**数据本身**：每张表各自的 sha256 指纹（对排序后的 JSON 算）拼成一串，和上一版 `_meta.json` 里记的那串比。
 一样 → 这一步直接退出，**连 `_meta.json` 和 `LATEST.md` 都不写**，后面的客户端快照步骤也整个跳过（`if:` 挂在
 `steps.content.outputs.changed`），提交步骤再挡一次。所以：
 
@@ -804,6 +804,8 @@ body `{"ref":"master"}`，成功返回 204）。它**不解决根因**。
 | `ops/db-backup/recommendations.json` | `recommend_suggestions` | 推荐条 + 赞成/反对数 |
 | `ops/db-backup/description_fixes.json` | `description_fixes` | 描述修正 + 赞成/反对数 |
 | `ops/db-backup/level_fixes.json` | `level_fixes` | 档位修正提案 + 票数 |
+| `ops/db-backup/airport_entries.json` | `airport_entries` | 社区机场条目：名字、类型、官网/订阅入口、介绍、作者编号、票数、评价、`approved`、详情六格；**订阅链接不导出** |
+| `ops/db-backup/crowd_airports.json` | `crowd_airports` | 众筹机场条目：名字、人均价、目标人数、已凑人数、状态、周期、发车细节、群 id、作者编号 |
 
 另有两份汇总：`ops/db-backup/_meta.json`（导出时间、project ref、各表条数、sha256 前 16 位指纹、上一版条数）、
 `ops/db-backup/LATEST.md`（人看的清单：时间、条数、比上次多了多少）。
@@ -825,6 +827,11 @@ GitHub 两个源 15 秒）、读到一次就缓存 30 秒；都读不到才走�
 **兜底不改写 `lastError` / `lastFailureWasNetwork`**：后端挂了仍旧如实报"没通"，快照只负责"还有内容可看"。
 写操作（上传/投票/评论）没有兜底，那本来就得连库。
 
+**机场列表快照同一条路（2026-12-06 起）**：`site/db/airport_entries.json` / `crowd_airports.json`，客户端
+`airports()` / `crowdAirports()` 后端没答时读：图床 → Pages → raw → 盘上那份（`AirportListCache`）→
+随包 `files/airports_snapshot.json` / `crowd_airports_snapshot.json`。快照里不含订阅链接与「我投过什么」，
+这两格按身份现发 / 客户端自己回答。**机场条目（社区分享）与机场价目（抓取目录）是两套数据**，别混。
+
 ### 16.3 隐私红线（改这个工作流前必读）
 
 仓库是 **public**，所以：
@@ -835,6 +842,8 @@ GitHub 两个源 15 秒）、读到一次就缓存 30 秒；都读不到才走�
    由于名字表不导出，离线快照里 `owner_name` 是空串，卡片只显示 `#10000` 这种编号——这是有意的取舍。
 3. 新增一张表先想清楚"它能不能公开"，再决定要不要加进白名单。
 4. 恢复是**手工**的（把 JSON 读回对应表），别在 CI 里写自动恢复。
+5. `airport_entries.subscribe_url` 是用户订阅凭证，**永不导出**：快照里只带公开内容（票数、评价、
+   详情六格），订阅原文走 `airport_subscription` 按身份现发。`author_id` 同样是身份编号，与 `owner` 同口径。
 
 ### 16.4 排查
 
@@ -854,7 +863,7 @@ gh run view <id> --log-failed                         # 失败就看这条
 
 | 顺位 | 渠道 | 有什么 | 谁写 |
 |---|---|---|---|
-| ① | 图床 `unicanta/db` | 客户端快照 + 完整存档 + 机场目录 | `db-backup.yml` / `airport-catalog-sync.yml` 的 🪞 步骤 |
+| ① | 图床 `unicanta/db` | 客户端快照（方案/推荐/包分数/机场列表与众筹）+ 完整存档 + 机场目录 | `db-backup.yml` / `airport-catalog-sync.yml` 的 🪞 步骤 |
 | ② | GitHub | `site/db/*.json`、`ops/db-backup/*`、`site/airports/catalog.json` | 同两条工作流的提交步骤 |
 | ③ | 本地 | 磁盘落盘那份 + APK 内置快照（`composeResources/files/*_snapshot.json`） | 客户端自己 |
 
