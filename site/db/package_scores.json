@@ -2632,7 +2632,7 @@
     "pkg": "com.oppo.ctautoregist",
     "small_batch": true,
     "uninstalls": 92,
-    "updated_at": "2026-12-06T09:46:48.755702+00:00",
+    "updated_at": "2026-12-06T11:03:50.548472+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -10681,7 +10681,7 @@
     "pkg": "com.oppo.ctautoregist",
     "small_batch": true,
     "uninstalls": 58,
-    "updated_at": "2026-12-06T09:46:48.755702+00:00",
+    "updated_at": "2026-12-06T11:03:50.548472+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -14885,8 +14885,8 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": true,
-    "uninstalls": 27,
-    "updated_at": "2026-12-06T08:46:22.698124+00:00",
+    "uninstalls": 28,
+    "updated_at": "2026-12-06T11:03:26.473775+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -19772,8 +19772,8 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-29T11:07:01.255982+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-06T11:03:26.473775+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -30029,8 +30029,8 @@
    {
     "pkg": "com.miui.daemon",
     "small_batch": false,
-    "uninstalls": 63,
-    "updated_at": "2026-12-06T05:30:46.097368+00:00",
+    "uninstalls": 64,
+    "updated_at": "2026-12-06T11:01:35.062363+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36095,8 +36095,8 @@
    {
     "pkg": "com.miui.daemon",
     "small_batch": false,
-    "uninstalls": 53,
-    "updated_at": "2026-12-06T05:30:46.097368+00:00",
+    "uninstalls": 54,
+    "updated_at": "2026-12-06T11:01:35.062363+00:00",
     "verdict": "BREAKS"
    },
    {
