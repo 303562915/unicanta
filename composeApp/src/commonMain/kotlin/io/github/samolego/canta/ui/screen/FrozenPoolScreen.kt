@@ -40,9 +40,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -133,6 +134,7 @@ import io.github.samolego.canta.ui.fl.FlBarButton
 import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlNavBarStyle
+import io.github.samolego.canta.ui.fl.FlSearchField
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
@@ -168,6 +170,8 @@ fun FrozenPoolScreen(
     var multiSelect by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    // 点开搜索就聚焦：首页顶栏那条是这么做的，这一页跟同一套（否则还得再点一下输入框）。
+    val searchFocus = remember { FocusRequester() }
     var menuFor by remember { mutableStateOf<String?>(null) }
     // 首页右下角折叠入口的展开状态（照帖子页的折叠 FAB）。
     var fabOpen by remember { mutableStateOf(false) }
@@ -284,6 +288,11 @@ fun FrozenPoolScreen(
         settingsViewModel.savePoolTags(encodePoolTags(tags.withoutPackageEverywhere(packageName)))
         platform.cancelDeferredFreeze(packageName)
         if (packageName in selected) selected.remove(packageName)
+    }
+
+    // 搜索框一露出来就把焦点交过去（见上面 searchFocus 的说明）。
+    LaunchedEffect(searchActive) {
+        if (searchActive) searchFocus.requestFocus()
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -423,11 +432,14 @@ fun FrozenPoolScreen(
         )
 
         if (searchActive) {
-            OutlinedTextField(
+            // 和首页应用列表同一个胶囊搜索框（`FlSearchField`）：同一套圆角、同一层底色、无描边。
+            // 这里原来是个 Material 的 OutlinedTextField，方角描边 + 浮动 label，放在这一页上就是
+            // 「这套外观没做完」的样子。
+            FlSearchField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text(stringResource(Res.string.search)) },
-                singleLine = true,
+                placeholder = stringResource(Res.string.search),
+                focusRequester = searchFocus,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             )
         }
