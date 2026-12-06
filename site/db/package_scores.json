@@ -29714,8 +29714,8 @@
    {
     "pkg": "com.miui.misightservice",
     "small_batch": true,
-    "uninstalls": 780,
-    "updated_at": "2026-12-06T01:39:55.772756+00:00",
+    "uninstalls": 781,
+    "updated_at": "2026-12-06T02:14:43.372846+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30001,8 +30001,8 @@
    {
     "pkg": "com.miui.video",
     "small_batch": true,
-    "uninstalls": 22,
-    "updated_at": "2026-12-05T14:42:04.558468+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-06T02:15:18.749269+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -30814,7 +30814,7 @@
     "pkg": "com.xiaomi.micloud.sdk",
     "small_batch": false,
     "uninstalls": 36,
-    "updated_at": "2026-12-05T11:55:48.043724+00:00",
+    "updated_at": "2026-12-06T02:17:26.600707+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -32079,8 +32079,8 @@
    {
     "pkg": "com.miui.video",
     "small_batch": false,
-    "uninstalls": 12,
-    "updated_at": "2026-12-03T13:33:18.338389+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-06T02:15:18.749269+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38292,8 +38292,8 @@
    {
     "pkg": "com.miui.misightservice",
     "small_batch": true,
-    "uninstalls": 578,
-    "updated_at": "2026-12-06T01:39:55.772756+00:00",
+    "uninstalls": 579,
+    "updated_at": "2026-12-06T02:14:43.372846+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39119,7 +39119,7 @@
     "pkg": "com.xiaomi.micloud.sdk",
     "small_batch": false,
     "uninstalls": 32,
-    "updated_at": "2026-12-05T11:55:48.043724+00:00",
+    "updated_at": "2026-12-06T02:17:26.600707+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -74877,8 +74877,8 @@
    {
     "pkg": "com.oplus.sos",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-11-27T01:33:38.260506+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-06T02:15:29.228961+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -79643,8 +79643,8 @@
    {
     "pkg": "com.oplus.sos",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-11-27T01:33:38.260506+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-06T02:15:29.228961+00:00",
     "verdict": "BOOTLOOP"
    },
    {

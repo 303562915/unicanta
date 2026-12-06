@@ -42,7 +42,7 @@
   "rom_version": 0,
   "sdk": 0,
   "title": "遥测组件",
-  "votes": 170
+  "votes": 171
  },
  {
   "brand": "Xiaomi",
@@ -209,7 +209,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "再一次精简",
-  "votes": 98
+  "votes": 99
  },
  {
   "brand": "Xiaomi",
@@ -373,7 +373,7 @@
   "rom_version": 14,
   "sdk": 31,
   "title": "初步精简",
-  "votes": 77
+  "votes": 78
  },
  {
   "brand": "Xiaomi",
@@ -417,7 +417,7 @@
   "rom_version": 14,
   "sdk": 33,
   "title": "正常重启note10p方案",
-  "votes": 74
+  "votes": 75
  },
  {
   "brand": "Xiaomi",
@@ -519,7 +519,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "Coloros17 功能全正常但省电",
-  "votes": 59
+  "votes": 60
  },
  {
   "brand": "Xiaomi",
@@ -591,7 +591,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常使用便利",
-  "votes": 59
+  "votes": 60
  },
  {
   "brand": "Vivo",
@@ -617,7 +617,7 @@
   "rom_version": 14,
   "sdk": 34,
   "title": "隐私提升",
-  "votes": 57
+  "votes": 58
  },
  {
   "brand": "OnePlus",
@@ -677,7 +677,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "C17省电",
-  "votes": 57
+  "votes": 58
  },
  {
   "brand": "Xiaomi",
@@ -733,7 +733,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "没毛病，不卡米",
-  "votes": 55
+  "votes": 56
  },
  {
   "brand": "Xiaomi",
@@ -876,7 +876,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "红米k100promax重启不卡米",
-  "votes": 55
+  "votes": 56
  },
  {
   "brand": "Xiaomi",
@@ -1000,7 +1000,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "k90 max",
-  "votes": 53
+  "votes": 54
  },
  {
   "brand": "Redmi",
@@ -1137,7 +1137,7 @@
   "rom_version": 14,
   "sdk": 33,
   "title": "k60p省电",
-  "votes": 53
+  "votes": 54
  },
  {
   "brand": "Xiaomi",
@@ -1179,7 +1179,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净安全",
-  "votes": 53
+  "votes": 54
  },
  {
   "brand": "HONOR",
@@ -1227,7 +1227,7 @@
   "rom_version": 10,
   "sdk": 36,
   "title": "荣耀magicos10日常",
-  "votes": 53
+  "votes": 54
  },
  {
   "brand": "Xiaomi",
@@ -1257,7 +1257,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "基础测试",
-  "votes": 52
+  "votes": 53
  },
  {
   "brand": "OnePlus",
@@ -1316,7 +1316,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "安全",
-  "votes": 52
+  "votes": 53
  },
  {
   "brand": "Vivo",
@@ -1386,7 +1386,7 @@
   "rom_version": 15,
   "sdk": 35,
   "title": "vivo X Fold3 Pro",
-  "votes": 52
+  "votes": 53
  },
  {
   "brand": "Xiaomi",
@@ -1513,7 +1513,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "更新一下，上次把指纹支付搞掉了，现在重新搞回来",
-  "votes": 52
+  "votes": 53
  },
  {
   "brand": "Xiaomi",
@@ -1645,7 +1645,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日用无影响，os4系统",
-  "votes": 52
+  "votes": 53
  },
  {
   "brand": "Xiaomi",
@@ -1766,49 +1766,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "江南 4.03 正式版",
-  "votes": 52
- },
- {
-  "brand": "Xiaomi",
-  "comments": 0,
-  "created_at": "2026-11-20T11:57:07.865201+00:00",
-  "id": 14,
-  "is_test": false,
-  "market_name": "Xiaomi 15",
-  "model": "24129PN74C",
-  "note": "注意 智能助理删了会导致负一屏没有，不想要负一屏的可以删除",
-  "owner": "10086",
-  "owner_name": "",
-  "packages": [
-   "com.android.adservices.api",
-   "com.android.healthconnect.controller",
-   "com.miui.securityadd",
-   "com.android.quicksearchbox",
-   "com.xiaomi.payment",
-   "com.android.browser",
-   "com.xiaomi.migameservice",
-   "com.miui.hybrid",
-   "com.miui.personalassistant",
-   "com.android.privatespace",
-   "com.xiaomi.macro",
-   "com.xiaomi.aiservice",
-   "com.xiaomi.minigame",
-   "com.xiaomi.aicr",
-   "com.android.packageinstaller",
-   "com.sohu.inputmethod.sogou.xiaomi",
-   "com.miui.voiceassist",
-   "com.miui.greenguard",
-   "com.xiaomi.aiasst.service",
-   "com.miui.analytics",
-   "com.android.egg"
-  ],
-  "rebooted_at": "2026-11-20T11:57:07.376959+00:00",
-  "rom": "hyperos",
-  "rom_build": "OS4.0.4.0.XOCCNXM",
-  "rom_version": 4,
-  "sdk": 37,
-  "title": "小米15精简 不卡开机",
-  "votes": 51
+  "votes": 53
  },
  {
   "brand": "Samsung",
@@ -1865,6 +1823,119 @@
   "rom_version": 9,
   "sdk": 37,
   "title": "fold8",
+  "votes": 52
+ },
+ {
+  "brand": "Vivo",
+  "comments": 3,
+  "created_at": "2026-11-22T02:18:06.820861+00:00",
+  "id": 58,
+  "is_test": false,
+  "market_name": "iQOO Z9 Turbo+",
+  "model": "V2417A",
+  "note": "",
+  "owner": "10177",
+  "owner_name": "",
+  "packages": [
+   "com.mediatek.mdmconfig",
+   "com.mediatek.mdmlsample",
+   "com.amap.android.location",
+   "com.vivo.voicewakeup",
+   "com.vivo.magazine",
+   "com.vivo.devicereg",
+   "com.android.browser",
+   "com.vivo.secime.service",
+   "com.vivo.hybrid",
+   "com.vivo.browser",
+   "com.vivo.safecenter",
+   "com.vivo.hiboard",
+   "com.vivo.familycare.local",
+   "com.vivo.xspace",
+   "com.vivo.privacylauncher",
+   "com.vivo.smartLife",
+   "com.vivo.gamespace",
+   "com.vivo.smartanswer",
+   "com.vivo.ai.copilot.shortcut.component",
+   "com.baidu.input_vivo",
+   "com.vivo.screenagent",
+   "com.vivo.screenreader",
+   "com.android.traceur",
+   "com.mediatek.ygps",
+   "com.vivo.gamewatch",
+   "com.vivo.favorite",
+   "com.bbk.SuperPowerSave",
+   "org.ifaa.aidl.manager",
+   "com.vivo.alphacamera",
+   "android.overlay.vivoresrro",
+   "com.android.federatedcompute.services",
+   "com.android.microdroid.empty_payload",
+   "com.android.ondevicepersonalization.services",
+   "com.vivo.fingerprintvit",
+   "com.rongcard.eid",
+   "com.vivo.epm",
+   "com.google.android.onetimeinitializer",
+   "com.goodix",
+   "com.goodix.deltadiff",
+   "com.android.theme.font.notoserifsource",
+   "com.mobiletools.systemhelper",
+   "com.vivo.vhomeguide",
+   "com.vivo.nps",
+   "com.vivo.e2ee",
+   "com.android.safetycenter.resources",
+   "com.android.adservices.api",
+   "com.android.bbklog",
+   "com.android.dynsystem",
+   "com.vivo.networkimprove",
+   "com.vivo.networkstate"
+  ],
+  "rebooted_at": "2026-11-22T02:18:06.16505+00:00",
+  "rom": "funtouch",
+  "rom_build": "16.0",
+  "rom_version": 16,
+  "sdk": 36,
+  "title": "极简",
+  "votes": 52
+ },
+ {
+  "brand": "Xiaomi",
+  "comments": 0,
+  "created_at": "2026-11-20T11:57:07.865201+00:00",
+  "id": 14,
+  "is_test": false,
+  "market_name": "Xiaomi 15",
+  "model": "24129PN74C",
+  "note": "注意 智能助理删了会导致负一屏没有，不想要负一屏的可以删除",
+  "owner": "10086",
+  "owner_name": "",
+  "packages": [
+   "com.android.adservices.api",
+   "com.android.healthconnect.controller",
+   "com.miui.securityadd",
+   "com.android.quicksearchbox",
+   "com.xiaomi.payment",
+   "com.android.browser",
+   "com.xiaomi.migameservice",
+   "com.miui.hybrid",
+   "com.miui.personalassistant",
+   "com.android.privatespace",
+   "com.xiaomi.macro",
+   "com.xiaomi.aiservice",
+   "com.xiaomi.minigame",
+   "com.xiaomi.aicr",
+   "com.android.packageinstaller",
+   "com.sohu.inputmethod.sogou.xiaomi",
+   "com.miui.voiceassist",
+   "com.miui.greenguard",
+   "com.xiaomi.aiasst.service",
+   "com.miui.analytics",
+   "com.android.egg"
+  ],
+  "rebooted_at": "2026-11-20T11:57:07.376959+00:00",
+  "rom": "hyperos",
+  "rom_build": "OS4.0.4.0.XOCCNXM",
+  "rom_version": 4,
+  "sdk": 37,
+  "title": "小米15精简 不卡开机",
   "votes": 51
  },
  {
@@ -2009,77 +2080,6 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常",
-  "votes": 51
- },
- {
-  "brand": "Vivo",
-  "comments": 3,
-  "created_at": "2026-11-22T02:18:06.820861+00:00",
-  "id": 58,
-  "is_test": false,
-  "market_name": "iQOO Z9 Turbo+",
-  "model": "V2417A",
-  "note": "",
-  "owner": "10177",
-  "owner_name": "",
-  "packages": [
-   "com.mediatek.mdmconfig",
-   "com.mediatek.mdmlsample",
-   "com.amap.android.location",
-   "com.vivo.voicewakeup",
-   "com.vivo.magazine",
-   "com.vivo.devicereg",
-   "com.android.browser",
-   "com.vivo.secime.service",
-   "com.vivo.hybrid",
-   "com.vivo.browser",
-   "com.vivo.safecenter",
-   "com.vivo.hiboard",
-   "com.vivo.familycare.local",
-   "com.vivo.xspace",
-   "com.vivo.privacylauncher",
-   "com.vivo.smartLife",
-   "com.vivo.gamespace",
-   "com.vivo.smartanswer",
-   "com.vivo.ai.copilot.shortcut.component",
-   "com.baidu.input_vivo",
-   "com.vivo.screenagent",
-   "com.vivo.screenreader",
-   "com.android.traceur",
-   "com.mediatek.ygps",
-   "com.vivo.gamewatch",
-   "com.vivo.favorite",
-   "com.bbk.SuperPowerSave",
-   "org.ifaa.aidl.manager",
-   "com.vivo.alphacamera",
-   "android.overlay.vivoresrro",
-   "com.android.federatedcompute.services",
-   "com.android.microdroid.empty_payload",
-   "com.android.ondevicepersonalization.services",
-   "com.vivo.fingerprintvit",
-   "com.rongcard.eid",
-   "com.vivo.epm",
-   "com.google.android.onetimeinitializer",
-   "com.goodix",
-   "com.goodix.deltadiff",
-   "com.android.theme.font.notoserifsource",
-   "com.mobiletools.systemhelper",
-   "com.vivo.vhomeguide",
-   "com.vivo.nps",
-   "com.vivo.e2ee",
-   "com.android.safetycenter.resources",
-   "com.android.adservices.api",
-   "com.android.bbklog",
-   "com.android.dynsystem",
-   "com.vivo.networkimprove",
-   "com.vivo.networkstate"
-  ],
-  "rebooted_at": "2026-11-22T02:18:06.16505+00:00",
-  "rom": "funtouch",
-  "rom_build": "16.0",
-  "rom_version": 16,
-  "sdk": 36,
-  "title": "极简",
   "votes": 51
  },
  {
