@@ -66190,8 +66190,8 @@
    {
     "pkg": "com.coloros.childrenspace",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-05T18:45:52.893098+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-06T02:46:48.387043+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -69719,8 +69719,8 @@
    {
     "pkg": "com.coloros.childrenspace",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-03T16:13:52.480244+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-06T02:46:48.387043+00:00",
     "verdict": "INSUFFICIENT"
    },
    {

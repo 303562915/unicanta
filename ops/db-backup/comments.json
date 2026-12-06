@@ -3072,6 +3072,18 @@
   "target": "com.vivo.abe"
  },
  {
+  "author": "数字",
+  "author_id": "17858",
+  "body": "不用 AI 的可以删",
+  "created_at": "2026-12-06T02:48:15.390721+00:00",
+  "device_model": "iQOO Z8",
+  "id": 1326,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 13.5",
+  "target": "com.vivo.base.agent"
+ },
+ {
   "author": "kon",
   "author_id": "11966",
   "body": "这个和 NFC 刷公交卡之类有关的，卸载了就没法用了",
