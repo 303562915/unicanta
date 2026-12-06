@@ -194,6 +194,12 @@ private val GlassLensStandard = 30.dp
 private val GlassBlurUltra = 34.dp
 private val GlassLensUltra = 44.dp
 
+// 镜头玻璃边缘的折射，照 FlClash 的 `LiquidGlassStyle.lens`（refraction=-4.3、bevel=5.5、
+// dispersion=6.5）。kyant 的 lens(refractionHeight, refractionAmount, chromaticAberration)
+// 是同一类折射 shader：bevel≈折射带宽度、|refraction|≈折射量、dispersion≈色散。
+private val LensRefractionHeight = 5.5.dp
+private val LensRefractionAmount = 4.3.dp
+
 /** 有模糊层时，底色最多占这么多：再高就把底下的模糊盖死了。 */
 private const val GlassTintCeiling = 0.80f
 
@@ -724,7 +730,6 @@ fun FloatingPillBar(
                     DockContents(
                         items = items,
                         selectedIndex = selectedIndex,
-                        tintedIndex = pressedIndex ?: selectedIndex,
                         layout = layout,
                         lens = lens,
                         lift = lift,
@@ -757,7 +762,6 @@ fun FloatingPillBar(
 private fun DockContents(
     items: List<BottomBarItem>,
     selectedIndex: Int,
-    tintedIndex: Int,
     layout: DockLayout,
     lens: Animatable<Float, AnimationVector1D>,
     lift: Animatable<Float, AnimationVector1D>,
@@ -965,8 +969,13 @@ private fun DockContents(
                         shape = { RoundedCornerShape(percent = lensRadiusPercent) },
                         effects = {
                             vibrancy()
-                            // 弯折半径跟着块高走：边缘那一圈像放大镜，把底下的页面推一下。
-                            lens(size.height / 3f, size.height / 3f)
+                            // 边缘折射照 FlClash 的 LiquidGlassStyle.lens：窄折射带 + 小折射量 +
+                            // 色散，才是它那颗"边缘把页面推一下"的镜头，而不是整片糊掉。
+                            lens(
+                                refractionHeight = LensRefractionHeight.toPx(),
+                                refractionAmount = LensRefractionAmount.toPx(),
+                                chromaticAberration = true,
+                            )
                         },
                         highlight = null,
                         shadow = null,
@@ -1016,7 +1025,7 @@ private fun DockContents(
                     BarEntry(
                         item = item,
                         selected = index == selectedIndex,
-                        tinted = inLens || index == tintedIndex,
+                        tinted = inLens,
                         liftValue = boost,
                         textStyle = textStyle,
                         onClick = { onSelect(index) },
@@ -1089,7 +1098,8 @@ private fun BarEntry(
     modifier: Modifier = Modifier,
 ) {
     // 镜头里那一份整片都染主题色（FlClash 在 `_paintTinted` 里用 `srcIn` 把整格内容染成
-    // `colorScheme.primary`）；镜头外仍是淡色，只有当前这一格亮着。
+    // `colorScheme.primary`）；镜头外一律淡色，选中那一格也保持淡色、只靠底板指示，
+    // primary 只在镜头里出现 —— 和 FlClash 一致。
     val color = if (tinted) {
         MaterialTheme.colorScheme.primary
     } else {
