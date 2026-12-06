@@ -5,6 +5,7 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.data.recommend.AirportDetail
+import io.github.samolego.canta.data.recommend.AirportListCache
 import io.github.samolego.canta.data.recommend.AirportRatingResult
 import io.github.samolego.canta.data.recommend.AirportSubscription
 import io.github.samolego.canta.data.recommend.AirportVoteResult
@@ -204,6 +205,24 @@ const val BED_APP_MIRROR_URL = "$BED_DB_BASE_URL/app_mirror.json"
 
 /** 同一份清单的 Pages 地址（`site/apps/mirror.json`，随全站发到 gh-pages）。 */
 const val PAGES_APP_MIRROR_URL = "https://303562915.github.io/unicanta/apps/mirror.json"
+
+/**
+ * 社区机场列表快照的地址（`db-backup.yml` 传的 `site/db/airport_entries.json`）。
+ *
+ * 机场列表原来只走 `airport_entries` RPC：后端一挂、或者一个只开了内网的人，机场页就是
+ * 「还没拉到」。快照让它和方案一样有 图床 → Pages → raw → 本地 这条兜底。
+ * **不含订阅链接**：订阅只由 `airport_subscription` 按身份现发，快照里没有也不该有。
+ */
+const val BED_AIRPORT_ENTRIES_URL = "$BED_DB_BASE_URL/airport_entries.json"
+const val PAGES_AIRPORT_ENTRIES_URL = "https://303562915.github.io/unicanta/db/airport_entries.json"
+const val GITHUB_AIRPORT_ENTRIES_URL =
+    "https://raw.githubusercontent.com/303562915/unicanta/master/site/db/airport_entries.json"
+
+/** 众筹机场快照的地址（`db-backup.yml` 传的 `site/db/crowd_airports.json`），渠道同上。 */
+const val BED_CROWD_AIRPORTS_URL = "$BED_DB_BASE_URL/crowd_airports.json"
+const val PAGES_CROWD_AIRPORTS_URL = "https://303562915.github.io/unicanta/db/crowd_airports.json"
+const val GITHUB_CROWD_AIRPORTS_URL =
+    "https://raw.githubusercontent.com/303562915/unicanta/master/site/db/crowd_airports.json"
 
 /** 快照最多等这么久；它是兜底，不该比一次正常请求还慢。 */
 private const val SNAPSHOT_TIMEOUT_MS = 15_000L
@@ -861,6 +880,100 @@ class PlanRepository(
         }
         return rows
     }
+
+    /**
+     * 机场列表的快照兜底：图床 → Pages → raw → 盘上那份 → 随包那份。
+     *
+     * 与 [offlinePlans] 同一套顺序，但**不进内存缓存**：机场票数变得快，快照只该在后端没答时
+     * 兜底，下一次刷新仍先问后端。读到就用 [AirportListCache.write] 落盘，冷启动的盘上那份
+     * 因此也会换成新的。
+     */
+    private suspend fun airportSnapshot(who: String): List<CommunityAirport> {
+        val sources = listOf(
+            Triple(BED_AIRPORT_ENTRIES_URL, SNAPSHOT_BED_TIMEOUT_MS, "图床"),
+            Triple(PAGES_AIRPORT_ENTRIES_URL, SNAPSHOT_TIMEOUT_MS, "Pages"),
+            Triple(GITHUB_AIRPORT_ENTRIES_URL, SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
+        )
+        readJsonRows(sources, ::parseAirport, "机场列表快照")?.let { rows ->
+            AirportListCache.write(who, rows)
+            return rows
+        }
+        val disk = AirportListCache.read(who)
+        if (disk.isNotEmpty()) {
+            LogUtils.w(LogUtils.ROUTE_TAG, "机场列表快照 · 三源都不通 → 盘上那份（${disk.size} 家）")
+            return disk
+        }
+        return bundledAirportEntries()
+    }
+
+    /** 众筹列表的快照兜底；规则与 [airportSnapshot] 一致。 */
+    private suspend fun crowdAirportSnapshot(who: String): List<CrowdAirport> {
+        val sources = listOf(
+            Triple(BED_CROWD_AIRPORTS_URL, SNAPSHOT_BED_TIMEOUT_MS, "图床"),
+            Triple(PAGES_CROWD_AIRPORTS_URL, SNAPSHOT_TIMEOUT_MS, "Pages"),
+            Triple(GITHUB_CROWD_AIRPORTS_URL, SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
+        )
+        readJsonRows(sources, ::parseCrowdAirport, "众筹机场快照")?.let { rows ->
+            AirportListCache.writeCrowd(who, rows)
+            return rows
+        }
+        val disk = AirportListCache.readCrowd(who)
+        if (disk.isNotEmpty()) {
+            LogUtils.w(LogUtils.ROUTE_TAG, "众筹机场快照 · 三源都不通 → 盘上那份（${disk.size} 条）")
+            return disk
+        }
+        return bundledCrowdAirports()
+    }
+
+    /** 三个源里读第一份能解析出非空列表的；都读不到返回 null（失败原因进「路线」日志）。 */
+    private suspend fun <T> readJsonRows(
+        sources: List<Triple<String, Long, String>>,
+        parse: (kotlinx.serialization.json.JsonElement) -> T,
+        label: String,
+    ): List<T>? {
+        val failures = mutableListOf<String>()
+        for ((url, timeoutMs, route) in sources) {
+            if (url.isBlank()) continue
+            val text = try {
+                withTimeoutOrNull(timeoutMs) {
+                    val response = client.get(url)
+                    if (response.status.isSuccess()) response.bodyAsText() else null
+                }
+            } catch (e: CancellationException) {
+                // 切页面把这一趟取消 ≠ 源不可用：不记失败，原样抛出去。
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
+            if (text == null) {
+                failures += "$route=超时或连不上"
+                continue
+            }
+            val rows = runCatching {
+                json.parseToJsonElement(text).jsonArray.map(parse)
+            }.getOrNull()
+            if (rows.isNullOrEmpty()) {
+                failures += "$route=内容为空"
+                continue
+            }
+            LogUtils.i(LogUtils.ROUTE_TAG, "$label · $route（${rows.size} 条）")
+            return rows
+        }
+        LogUtils.w(LogUtils.ROUTE_TAG, "$label · ${routeFailures(failures)}")
+        return null
+    }
+
+    /** 随包的机场列表快照（`files/airports_snapshot.json`）；读不到就是空表。 */
+    private suspend fun bundledAirportEntries(): List<CommunityAirport> = runCatching {
+        json.parseToJsonElement(Res.readBytes("files/airports_snapshot.json").decodeToString())
+            .jsonArray.map(::parseAirport)
+    }.getOrDefault(emptyList())
+
+    /** 随包的众筹列表快照（`files/crowd_airports_snapshot.json`）；读不到就是空表。 */
+    private suspend fun bundledCrowdAirports(): List<CrowdAirport> = runCatching {
+        json.parseToJsonElement(Res.readBytes("files/crowd_airports_snapshot.json").decodeToString())
+            .jsonArray.map(::parseCrowdAirport)
+    }.getOrDefault(emptyList())
 
     /**
      * 这一次写调用要带上的凭据；取不到就是空串。
@@ -3159,10 +3272,15 @@ class PlanRepository(
             put("p_voter", viewer)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc("airport_entries", body) ?: return null
-        return runCatching {
-            json.parseToJsonElement(text).jsonArray.map(::parseAirport)
-        }.getOrNull()
+        val text = rpc("airport_entries", body)
+        if (text != null) {
+            return runCatching {
+                json.parseToJsonElement(text).jsonArray.map(::parseAirport)
+            }.getOrNull()
+        }
+        // 后端没答（断网 / 老后端）：与方案快照同一条兜底链 —— 图床 → Pages → raw → 盘上 → 随包。
+        // 快照里没有「我投过什么」：那几格由客户端按自己的本地状态回答，不影响列表内容。
+        return airportSnapshot(viewer)
     }
 
     /**
@@ -3279,10 +3397,13 @@ class PlanRepository(
             put("p_viewer", viewer)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc("crowd_airports", body) ?: return null
-        return runCatching {
-            json.parseToJsonElement(text).jsonArray.map { element -> parseCrowdAirport(element) }
-        }.getOrNull()
+        val text = rpc("crowd_airports", body)
+        if (text != null) {
+            return runCatching {
+                json.parseToJsonElement(text).jsonArray.map { element -> parseCrowdAirport(element) }
+            }.getOrNull()
+        }
+        return crowdAirportSnapshot(viewer)
     }
 
     /**

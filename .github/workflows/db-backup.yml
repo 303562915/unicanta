@@ -15,7 +15,11 @@ name: 🗃️ Community DB backup
 #
 # 落点 ops/db-backup/（不是 backups/：那个是本地目录，被 gitignore 了）：
 #   plans.json / plan_votes.json / comments.json / recommendations.json /
-#   description_fixes.json / level_fixes.json
+#   description_fixes.json / level_fixes.json / airport_entries.json / crowd_airports.json
+#
+# 机场那两张（airport_entries / crowd_airports）2026-12-06 加：列表内容对所有人一样，与推荐条目
+# 同一条路子——数据库导出一份快照，客户端先读快照、读不到再问库。订阅链接
+# （airport_entries.subscribe_url）**不导出**：它只该按身份现发，列表接口本来也不带它。
 #   _meta.json —— 导出的时间、库的 ref、各表条数与指纹（sha256 前 16 位）、和上一版比的变化
 #   LATEST.md  —— 一眼能看懂的清单：导出时间、条数、比上次增了多少
 #
@@ -201,6 +205,61 @@ jobs:
                          ) as x
                     from level_fixes l
                 ) s), '[]'::jsonb),
+            'airport_entries', coalesce((
+              select jsonb_agg(x order by x->>'id')
+                from (
+                  select jsonb_build_object(
+                           'id', e.id,
+                           'name', e.name,
+                           'kind', e.kind,
+                           'url', e.url,
+                           'summary', e.summary,
+                           'author', e.author,
+                           'author_id', e.author_id,
+                           'created_at', e.created_at,
+                           'approved', e.approved,
+                           'agrees', (select count(*) from airport_votes v
+                                       where v.entry_id = e.id and v.agree),
+                           'disagrees', (select count(*) from airport_votes v
+                                          where v.entry_id = e.id and not v.agree),
+                           'stars', (select round(avg(r.stars)::numeric, 2) from airport_ratings r
+                                      where r.entry_id = e.id),
+                           'rating_count', (select count(*) from airport_ratings r
+                                             where r.entry_id = e.id),
+                           'detail', jsonb_build_object(
+                               'price', e.detail_price,
+                               'traffic', e.detail_traffic,
+                               'speed', e.detail_speed,
+                               'devices', e.detail_devices,
+                               'protocols', e.detail_protocols,
+                               'note', e.detail_note
+                           )
+                         ) as x
+                    from airport_entries e
+                ) s), '[]'::jsonb),
+            'crowd_airports', coalesce((
+              select jsonb_agg(x order by x->>'id')
+                from (
+                  select jsonb_build_object(
+                           'id', e.id,
+                           'name', e.name,
+                           'url', e.url,
+                           'share', e.share,
+                           'summary', e.summary,
+                           'author', e.author,
+                           'author_id', e.author_id,
+                           'target', e.target,
+                           'joined', (select count(*) from crowd_airport_pledges p
+                                       where p.crowd_id = e.id),
+                           'status', e.status,
+                           'period', e.period,
+                           'total_price', e.total_price,
+                           'details', e.details,
+                           'group_id', e.group_id,
+                           'created_at', e.created_at
+                         ) as x
+                    from crowd_airports e
+                ) s), '[]'::jsonb),
             'package_scores', coalesce((
               select jsonb_agg(x order by x->>'rom', (x->>'rom_version')::int)
                 from (
@@ -289,7 +348,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$OUT_DIR"
-          for name in plans plan_votes comments recommendations description_fixes level_fixes; do
+          for name in plans plan_votes comments recommendations description_fixes level_fixes airport_entries crowd_airports; do
             jq --arg n "$name" '.[$n]' /tmp/dump.json > "$OUT_DIR/$name.json.tmp"
             python3 - "$OUT_DIR/$name.json.tmp" "$OUT_DIR/$name.json" <<'PY'
           import json, sys
@@ -314,7 +373,7 @@ jobs:
 
           out = os.environ['OUT_DIR']
           tables = ['plans', 'plan_votes', 'comments', 'recommendations',
-                    'description_fixes', 'level_fixes']
+                    'description_fixes', 'level_fixes', 'airport_entries', 'crowd_airports']
 
           def load(path):
               try:
@@ -449,6 +508,8 @@ jobs:
               'recommendations': '推荐条 recommend_suggestions',
               'description_fixes': '描述修正 description_fixes',
               'level_fixes': '档位修正 level_fixes',
+              'airport_entries': '机场 airport_entries',
+              'crowd_airports': '众筹机场 crowd_airports',
           }
           lines = [
               '# 社区数据库备份',
@@ -621,6 +682,79 @@ jobs:
               f.write('\n')
           print(f'site/db/package_scores.json: {len(groups)} rom groups, {len(flat)} rows')
           print(f'{scores_bundled}: {len(flat)} rows')
+
+          # ---- 机场列表（airport_entries）----
+          #
+          # 与 `airport_entries()` RPC 的返回同形状；`mine` / `my_stars` 不进来——那是
+          # "这台手机投过没"，客户端自己回答。订阅链接（subscribe_url）也不进来：
+          # 列表接口本来就不带它，要按身份调 airport_subscription 才发。
+          airports = []
+          for e in src.get('airport_entries', []):
+              airports.append({
+                  'id': e.get('id'),
+                  'name': e.get('name') or '',
+                  'kind': e.get('kind') or 'airport',
+                  'url': e.get('url') or '',
+                  'summary': e.get('summary') or '',
+                  'author': e.get('author') or '',
+                  'author_id': str(e.get('author_id') or ''),
+                  'created_at': e.get('created_at'),
+                  'agrees': e.get('agrees') or 0,
+                  'disagrees': e.get('disagrees') or 0,
+                  'stars': e.get('stars') or 0,
+                  'rating_count': e.get('rating_count') or 0,
+                  'approved': bool(e.get('approved')),
+                  'detail': e.get('detail') or {},
+              })
+          # 与后端同一排序：净认同 desc、星 desc、创建时间 desc（见 airport_entries()）。
+          airports.sort(key=lambda x: (-(x['agrees'] - x['disagrees']),
+                                       -x['stars'], x['created_at'] or ''))
+
+          with open('site/db/airport_entries.json', 'w', encoding='utf-8') as f:
+              json.dump(airports, f, ensure_ascii=False, indent=1, sort_keys=True)
+              f.write('\n')
+          print(f'site/db/airport_entries.json: {len(airports)} entries')
+
+          bundled_airports = 'composeApp/src/commonMain/composeResources/files/airports_snapshot.json'
+          with open(bundled_airports, 'w', encoding='utf-8') as f:
+              json.dump(airports, f, ensure_ascii=False, separators=(',', ':'))
+              f.write('\n')
+          print(f'{bundled_airports}: {len(airports)} entries')
+
+          # ---- 众筹机场（crowd_airports）----
+          crowds = []
+          for e in src.get('crowd_airports', []):
+              crowds.append({
+                  'id': e.get('id'),
+                  'name': e.get('name') or '',
+                  'url': e.get('url') or '',
+                  'share': e.get('share') or '',
+                  'summary': e.get('summary') or '',
+                  'author': e.get('author') or '',
+                  'author_id': str(e.get('author_id') or ''),
+                  'target': e.get('target') or 0,
+                  'joined': e.get('joined') or 0,
+                  'status': e.get('status') or 'open',
+                  'period': e.get('period') or '',
+                  'total_price': e.get('total_price'),
+                  'details': e.get('details') or '',
+                  'group_id': e.get('group_id'),
+                  'created_at': e.get('created_at'),
+              })
+          # 与后端同一排序：状态（open → funded → closed）、凑够比例 desc、创建时间 desc。
+          crowds.sort(key=lambda x: ({'open': 0, 'funded': 1}.get(x['status'], 2),
+                                     -(x['joined'] / max(x['target'], 1)),
+                                     x['created_at'] or ''))
+          with open('site/db/crowd_airports.json', 'w', encoding='utf-8') as f:
+              json.dump(crowds, f, ensure_ascii=False, indent=1, sort_keys=True)
+              f.write('\n')
+          print(f'site/db/crowd_airports.json: {len(crowds)} crowds')
+
+          bundled_crowds = 'composeApp/src/commonMain/composeResources/files/crowd_airports_snapshot.json'
+          with open(bundled_crowds, 'w', encoding='utf-8') as f:
+              json.dump(crowds, f, ensure_ascii=False, separators=(',', ':'))
+              f.write('\n')
+          print(f'{bundled_crowds}: {len(crowds)} crowds')
           PY
 
       - name: 🚀 Commit & push
