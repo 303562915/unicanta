@@ -954,9 +954,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val showTweaksTab by settingsViewModel.showTweaksTab.collectAsStateWithLifecycle()
     val showPostsTab by settingsViewModel.showPostsTab.collectAsStateWithLifecycle()
     // 「应用推荐」与「机场」不再读 `showRecommendTab` / `showAirportTab`：两页已经整页搬出底栏，
-    // 入口在设置页那两张并排的格子上（见 [SettingsScreen] 的 onOpenRecommendations / onOpenAirports）。
+    // 入口在「我的」页（见 [MineScreen] 的 onOpenRecommendations / onOpenAirports）。
     // 存着的两个字段留着——老安装的设置文件里那两个值不必迁移。
-    // 商城那一格不再读：它已经从底栏挪到设置页里（见 [SettingsScreen] 的 onOpenStore），
+    // 商城那一格不再读：它已经从底栏挪到「我的」页（见 [MineScreen] 的 onOpenStore），
     // 存着的 `showStoreTab` 因此没有读者，但字段留着——老安装的设置文件里那个值不必迁移。
 
     // 主题页那三格的当下值：底栏形态、液态玻璃、底栏切页动画。整页重画只发生在这三格变了的时候。
@@ -2016,6 +2016,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     // 商城入口在这一页（底栏那一格已经撤掉）：积分、积分商城、兑换中心都在那一页。
                     onOpenStore = { navController.navigate(Screen.Store.route) { launchSingleTop = true } },
+                    // 应用推荐 / 机场：两页都整页搬出底栏，入口和商城一样在这一页（二级页，顶栏带返回箭头）。
+                    onOpenRecommendations = {
+                        navController.navigate(Screen.Recommendations.route) { launchSingleTop = true }
+                    },
+                    onOpenAirports = {
+                        navController.navigate(Screen.Airports.route) { launchSingleTop = true }
+                    },
                     // 兜底过的地址（存着为空就按身份号推），清完应用数据这张卡也不会退回首字。
                     avatarUrl = shownAvatarUrl,
                     unreadReplies = unreadReplies,
@@ -2225,13 +2232,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     onOpenTheme = { navController.navigate(Screen.Theme.route) },
                     onOpenDeletionList = { navController.navigate(Screen.DeletionList.route) },
-                    // 应用推荐 / 机场：两页都不再占底栏，从设置页这两张格子进（二级页，顶栏带返回箭头）。
-                    onOpenRecommendations = {
-                        navController.navigate(Screen.Recommendations.route) { launchSingleTop = true }
-                    },
-                    onOpenAirports = {
-                        navController.navigate(Screen.Airports.route) { launchSingleTop = true }
-                    },
+                    // 应用推荐 / 机场不从这里进：它们在「我的」页（见上面的 MineScreen 那一段）。
                 )
             }
             composable(route = Screen.PlanComment.route) { entry ->
@@ -2997,8 +2998,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         route = currentRoute,
                         showTweaks = showTweaksTab,
                         showPosts = showPostsTab,
-                        // 商城、应用推荐、机场都不占底栏的一格：商城在「我的」页，后两页在设置页
-                        // （见 [SettingsScreen] 的 onOpenStore / onOpenRecommendations / onOpenAirports），
+                        // 商城、应用推荐、机场都不占底栏的一格：三页的入口都在「我的」页
+                        // （见 [MineScreen] 的 onOpenStore / onOpenRecommendations / onOpenAirports），
                         // 底栏留给每天都要点的几页。
                         // The way to a newer build: 底栏「设置」→ 关于 → 检查更新, marked at its first step.
                         showUpdateDot = updateAvailable,

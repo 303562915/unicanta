@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.ah_title
 import io.github.samolego.canta.generated.resources.mine_about
 import io.github.samolego.canta.generated.resources.mine_favorites
 import io.github.samolego.canta.generated.resources.mine_plan_count
@@ -55,6 +56,7 @@ import io.github.samolego.canta.generated.resources.mine_store
 import io.github.samolego.canta.generated.resources.mine_titles
 import io.github.samolego.canta.generated.resources.page_mine
 import io.github.samolego.canta.generated.resources.profile_default_name
+import io.github.samolego.canta.generated.resources.recommend_title
 import io.github.samolego.canta.ui.component.AppCardRowGap
 import io.github.samolego.canta.ui.component.AppCardRowInset
 import io.github.samolego.canta.ui.component.AppLinkGroup
@@ -139,6 +141,19 @@ fun MineScreen(
      * 的一件（积分、我的码、我挂的东西），不是"怎么改应用"的设置项。
      */
     onOpenStore: () -> Unit = {},
+    /**
+     * 打开「应用推荐」整页（[RecommendationsScreen]）。
+     *
+     * 这一页原来占底栏的一格，2026-12-06 从底栏撤掉；入口和商城同一类——**都在这一页**，
+     * 是"我要去哪儿逛"，不是设置项。点进去是二级页，顶栏带返回箭头。
+     */
+    onOpenRecommendations: () -> Unit = {},
+    /**
+     * 打开「机场」整页（推荐 / 投票 / 众筹，见 [AirportHubScreen]）。
+     *
+     * 与 [onOpenRecommendations] 同一个来历：同样不占底栏了，入口在这一页。
+     */
+    onOpenAirports: () -> Unit = {},
     /** 自己设的头像直链；空串就是没设过（卡片画首字母圆，见 `UserAvatar`）。 */
     avatarUrl: String = "",
     /** 打开收藏页：方案与帖子两栏，都只在本机（见 `FavoritesScreen`）。 */
@@ -235,7 +250,8 @@ fun MineScreen(
                 )
             }
 
-            // 上半截：我的方案、收藏、商城 —— 都是"我有什么"这类内容入口，并进一张卡、用发丝线隔开。
+            // 上半截：我的方案、收藏、商城、应用推荐、机场 —— 都是"我要去哪儿看"这类内容入口，
+            // 并进一张卡、用发丝线隔开。
             AppLinkGroup {
                 AppLinkGroupRow(
                     glyph = FlGlyphs.appsList,
@@ -257,6 +273,17 @@ fun MineScreen(
                     glyph = FlGlyphs.profiles,
                     title = stringResource(Res.string.mine_store),
                     onClick = onOpenStore,
+                )
+                // 应用推荐与机场：两页都整页搬出底栏，入口在这一页（2026-12-06）。
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.appsList,
+                    title = stringResource(Res.string.recommend_title),
+                    onClick = onOpenRecommendations,
+                )
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.connections,
+                    title = stringResource(Res.string.ah_title),
+                    onClick = onOpenAirports,
                 )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.checkCircle,

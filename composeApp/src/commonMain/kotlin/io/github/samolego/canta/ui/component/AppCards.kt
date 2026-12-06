@@ -420,8 +420,8 @@ private data class BarSlot(
  * 预览按真实底栏顺序：首页、方案（原「安全」）、[工具]、[帖子]、消息、我的——可选的
  * 两格只有在点亮后才"跑到"预览行里，一眼看出点亮后底栏多哪几格、在什么位置。
  *
- * 「应用推荐」与「机场」**不在这张卡里**：它们已经从底栏挪走，入口在设置页那两张并排的格子上
- * （见 `SettingsScreen` 的 `onOpenRecommendations` / `onOpenAirports`）。
+ * 「应用推荐」与「机场」**不在这张卡里**：它们已经从底栏挪走，入口在「我的」页那张内容卡里
+ * （见 `MineScreen` 的 `onOpenRecommendations` / `onOpenAirports`）。
  */
 @Composable
 fun AppBarSlotsCard(
