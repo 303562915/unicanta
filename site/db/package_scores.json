@@ -31261,8 +31261,8 @@
    {
     "pkg": "com.xiaomi.ab",
     "small_batch": false,
-    "uninstalls": 656,
-    "updated_at": "2026-12-06T18:12:53.410972+00:00",
+    "uninstalls": 658,
+    "updated_at": "2026-12-06T18:47:55.274411+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39615,8 +39615,8 @@
    {
     "pkg": "com.xiaomi.ab",
     "small_batch": false,
-    "uninstalls": 483,
-    "updated_at": "2026-12-06T18:12:53.410972+00:00",
+    "uninstalls": 485,
+    "updated_at": "2026-12-06T18:47:55.274411+00:00",
     "verdict": "BREAKS"
    },
    {
