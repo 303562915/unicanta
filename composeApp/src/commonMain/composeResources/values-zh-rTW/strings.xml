@@ -26,7 +26,7 @@
     <string name="tab_disabled">已停用</string>
     <string name="tab_frozen">凍結池</string>
     <string name="frozen_pool_description">凍結只是暫停：圖示還在桌面，點開提示已暫停；資料和登入都保留，解凍即恢復。</string>
-    <string name="frozen_pool_empty">現在沒有凍結的應用：在應用列表裡勾選後點「凍結」，或用右上角選單的「Google 服務」。</string>
+    <string name="frozen_pool_empty">現在沒有凍結的應用：在「應用」分頁勾選收進池子，或搜尋後長按加入；右下角的 ＋ 可以一次凍結這一頁。</string>
     <string name="frozen_pool_thaw_selected">解凍選中</string>
     <string name="frozen_pool_thaw_all">全部解凍</string>
     <string name="frozen_pool_thaw">解凍</string>
@@ -39,6 +39,7 @@
     <string name="frozen_pool_frozen">已凍結 %1$d 個</string>
     <string name="frozen_pool_freeze_current">凍結可見</string>
     <string name="frozen_pool_search_empty">沒有安裝的應用對得上這個名稱或套件名。</string>
+    <string name="frozen_pool_pick_first">先在格狀清單裡選幾個應用</string>
     <string name="frozen_pool_apps_empty">目前篩選條件下沒有應用。</string>
     <string name="frozen_pool_selected_freeze">凍結選中 %1$d 個</string>
     <string name="frozen_pool_selected_thaw">解凍選中 %1$d 個</string>

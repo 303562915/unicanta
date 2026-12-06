@@ -95,3 +95,17 @@ data class AppInfo(
     fun withSuspended(suspended: Boolean): AppInfo =
         copy(details = details.copy(suspended = suspended))
 }
+
+/**
+ * 搜索命中：应用名、包名，或详情页那段介绍里出现的那几个字。
+ *
+ * 名字和包名是"我知道我要哪个包"，介绍是"我记得它干过什么"——只认前两样时，用户拿着介绍里的字
+ * 去搜，得到的是一张空列表，读起来就是"搜不到"。
+ *
+ * 放在 [AppInfo] 旁边而不是某个 ViewModel 里：应用列表和冻结池两处都要用同一把尺子，
+ * 各写一份就会出现"这一页搜得到、那一页搜不到"。
+ */
+internal fun AppInfo.matchesSearch(needle: String): Boolean =
+    name.contains(needle, ignoreCase = true) ||
+        packageName.contains(needle, ignoreCase = true) ||
+        description?.contains(needle, ignoreCase = true) == true

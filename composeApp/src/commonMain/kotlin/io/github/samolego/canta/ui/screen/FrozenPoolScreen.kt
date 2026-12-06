@@ -70,6 +70,7 @@ import io.github.samolego.canta.data.app.decodePoolTags
 import io.github.samolego.canta.data.app.encodePoolTags
 import io.github.samolego.canta.data.app.googleServiceApps
 import io.github.samolego.canta.data.app.labelsOf
+import io.github.samolego.canta.data.app.matchesSearch
 import io.github.samolego.canta.data.app.withPackage
 import io.github.samolego.canta.data.app.withoutPackage
 import io.github.samolego.canta.data.app.withoutPackageEverywhere
@@ -96,6 +97,7 @@ import io.github.samolego.canta.generated.resources.frozen_pool_frozen
 import io.github.samolego.canta.generated.resources.frozen_pool_google_freeze
 import io.github.samolego.canta.generated.resources.frozen_pool_google_thaw
 import io.github.samolego.canta.generated.resources.frozen_pool_import
+import io.github.samolego.canta.generated.resources.frozen_pool_pick_first
 import io.github.samolego.canta.generated.resources.frozen_pool_pin
 import io.github.samolego.canta.generated.resources.frozen_pool_remove
 import io.github.samolego.canta.generated.resources.frozen_pool_search_empty
@@ -220,7 +222,7 @@ fun FrozenPoolScreen(
                     )
             } else {
                 installed
-                    .filter { it.name.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
+                    .filter { it.matchesSearch(q) }
                     .sortedWith(
                         compareByDescending<AppInfo> { it.packageName in pool || it.isSuspended }
                             .thenByDescending { it.packageName in pinned }
@@ -232,7 +234,11 @@ fun FrozenPoolScreen(
 
     fun addToPool(packages: List<String>) {
         if (packages.isEmpty()) return
-        settingsViewModel.savePoolPackages((pool + packages).toList())
+        // 用「组合里那份 + flow 当前值」的并集来算新名单：连着点两行加池子时，第二下不该基于
+        // 上一帧的旧快照把第一下刚加进去的包冲掉；并集也保证 flow 还没发出首个值时不会把池子写空。
+        val latest = settingsViewModel.poolPackages.value
+            .split(',').filter { it.isNotBlank() }.toSet()
+        settingsViewModel.savePoolPackages((pool + latest + packages).toList())
     }
 
     /**
@@ -246,7 +252,12 @@ fun FrozenPoolScreen(
     fun toggle(packages: List<String>, freeze: Boolean, keepOnThaw: Boolean = false) {
         if (packages.isEmpty()) return
         if (!freeze && keepOnThaw) {
-            val missing = packages.filter { it !in pool }
+            // 只收**真的冻着、会被这次解冻动到**的包：多选里只要有一个冻着就整批走解冻，
+            // 那些从没冻过、也没进过池的包不该被顺手永久写进冻结池。
+            val thawed = packages.filter { pkg ->
+                appListViewModel.apps.firstOrNull { it.packageName == pkg }?.isSuspended == true
+            }
+            val missing = thawed.filter { it !in pool }
             if (missing.isNotEmpty()) addToPool(missing)
         }
         // 解冻/冻结先撤掉还没触发的延迟冻结：用户手动改主意了，闹钟就不该再把它冻上。
@@ -266,7 +277,9 @@ fun FrozenPoolScreen(
     }
 
     fun removeFromPool(packageName: String) {
-        settingsViewModel.savePoolPackages((pool - packageName).toList())
+        val latest = settingsViewModel.poolPackages.value
+            .split(',').filter { it.isNotBlank() }.toSet()
+        settingsViewModel.savePoolPackages(((pool + latest) - packageName).toList())
         // 移出池子就一并摘掉它在所有标签里的归属，不然重新加回来会静默继承旧标签。
         settingsViewModel.savePoolTags(encodePoolTags(tags.withoutPackageEverywhere(packageName)))
         platform.cancelDeferredFreeze(packageName)
@@ -575,6 +588,17 @@ fun FrozenPoolScreen(
                                 },
                             )
                         )
+                    } else if (multiSelect) {
+                        // 多选开着但一个都没选：三项一条都不许给——不然「冻结可见」会在多选里
+                        // 一次冻掉整页，和"多选只给一条"的规矩正好打架。这里摆一条提示并禁掉。
+                        listOf(
+                            PoolFabItem(
+                                label = stringResource(Res.string.frozen_pool_pick_first),
+                                icon = Icons.Rounded.Add,
+                                enabled = false,
+                                onClick = {},
+                            )
+                        )
                     } else {
                         listOf(
                             PoolFabItem(
@@ -610,9 +634,11 @@ fun FrozenPoolScreen(
                                 enabled = shown.any { it.packageName in googlePackages },
                                 onClick = {
                                     fabOpen = false
+                                    // 和其它解冻路径同一条规矩：解冻完别从这一页消失。
                                     toggle(
                                         shown.filter { it.packageName in googlePackages }.map { it.packageName },
                                         freeze = false,
+                                        keepOnThaw = true,
                                     )
                                 },
                             ),
@@ -631,15 +657,16 @@ fun FrozenPoolScreen(
         } else {
             // —— 应用：单列勾选列表，勾上 = 收进冻结池；支持搜索 / 筛选 / 排序 / 长按菜单（照 Hail 的 Apps 页） ——
             // 搜索以前只作用在首页那一格，这一页的列表一点都不动，用户就是在这里说"搜索没有用的"。
+            //
+            // 有搜索词时**跳过筛选**：全部/用户/系统是浏览时的筛法，搜索是找一个具体的东西。
+            // 叠加起来的话，搜一个正好被筛选挡住的包，界面只会说"没有装着的应用"，而它其实就在本机
+            //（同 `AppListViewModel.appList` 的既定规则）。
             val q = searchQuery.trim()
             val apps = appListViewModel.apps
                 .filter { !it.isUninstalled }
+                .filter { q.isEmpty() || it.matchesSearch(q) }
                 .filter {
-                    q.isEmpty() || it.name.contains(q, ignoreCase = true) ||
-                        it.packageName.contains(q, ignoreCase = true)
-                }
-                .filter {
-                    when (appsFilter) {
+                    q.isNotEmpty() || when (appsFilter) {
                         1 -> !it.isSystemApp
                         2 -> it.isSystemApp
                         else -> true

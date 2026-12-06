@@ -18,6 +18,7 @@ import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.app.AppListSnapshotStore
 import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.data.app.PackageSnapshot
+import io.github.samolego.canta.data.app.matchesSearch
 import io.github.samolego.canta.data.bloat.BloatData
 import io.github.samolego.canta.data.bloat.BloatRepository
 import io.github.samolego.canta.data.history.BatchRollback
@@ -370,12 +371,6 @@ class AppListViewModel(
                 .sortedWith(compareBy { it.name.lowercase() })
         }
     }
-
-    /** 搜索命中：应用名、包名，或这段介绍里出现的那几个字。 */
-    private fun AppInfo.matchesSearch(needle: String): Boolean =
-        name.contains(needle, ignoreCase = true) ||
-            packageName.contains(needle, ignoreCase = true) ||
-            description?.contains(needle, ignoreCase = true) == true
 
     private var loadJob: Job? = null
 

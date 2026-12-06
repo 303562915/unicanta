@@ -30,7 +30,7 @@
     <string name="tab_disabled">Disabled apps</string>
     <string name="tab_frozen">Frozen pool</string>
     <string name="frozen_pool_description">Freezing only pauses an app: its icon stays on the home screen, tapping it says it is paused, and its data and login are kept. Thawing brings it back.</string>
-    <string name="frozen_pool_empty">Nothing is frozen. Pick apps in the list and freeze them.</string>
+    <string name="frozen_pool_empty">Nothing is frozen yet. Add apps on the Apps tab (or search and long-press), then use the + button at the bottom right.</string>
     <string name="frozen_pool_thaw_selected">Thaw selected</string>
     <string name="frozen_pool_thaw_all">Thaw all</string>
     <string name="frozen_pool_thaw">Thaw</string>
@@ -46,6 +46,7 @@
     <string name="frozen_pool_freeze_all">Freeze all</string>
     <string name="frozen_pool_freeze_current">Freeze visible</string>
     <string name="frozen_pool_search_empty">No installed app matches that name or package.</string>
+    <string name="frozen_pool_pick_first">Pick apps in the grid first</string>
     <string name="frozen_pool_apps_empty">No app matches the current filter.</string>
     <string name="frozen_pool_selected_freeze">Freeze %1$d selected</string>
     <string name="frozen_pool_selected_thaw">Thaw %1$d selected</string>
