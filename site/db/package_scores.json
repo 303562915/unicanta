@@ -790,8 +790,8 @@
    {
     "pkg": "com.coloros.childrenspace",
     "small_batch": true,
-    "uninstalls": 97,
-    "updated_at": "2026-12-05T19:34:09.212979+00:00",
+    "uninstalls": 98,
+    "updated_at": "2026-12-06T05:53:55.187253+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -930,8 +930,8 @@
    {
     "pkg": "com.coloros.operationManual",
     "small_batch": true,
-    "uninstalls": 63,
-    "updated_at": "2026-12-05T15:06:15.610048+00:00",
+    "uninstalls": 64,
+    "updated_at": "2026-12-06T05:53:55.187253+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -986,8 +986,8 @@
    {
     "pkg": "com.coloros.securityguard",
     "small_batch": false,
-    "uninstalls": 79,
-    "updated_at": "2026-12-05T15:06:15.610048+00:00",
+    "uninstalls": 80,
+    "updated_at": "2026-12-06T05:53:55.187253+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1994,8 +1994,8 @@
    {
     "pkg": "com.oplus.healthservice",
     "small_batch": false,
-    "uninstalls": 60,
-    "updated_at": "2026-12-05T15:34:13.95562+00:00",
+    "uninstalls": 61,
+    "updated_at": "2026-12-06T05:53:55.187253+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2078,8 +2078,8 @@
    {
     "pkg": "com.oplus.logkit",
     "small_batch": true,
-    "uninstalls": 14,
-    "updated_at": "2026-12-05T13:30:30.957072+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-06T05:53:55.187253+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -2316,8 +2316,8 @@
    {
     "pkg": "com.oplus.portrait",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-11-29T16:59:07.938129+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-06T05:53:55.187253+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -5768,8 +5768,8 @@
    {
     "pkg": "com.coloros.childrenspace",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-01T10:31:29.82205+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-06T05:53:55.187253+00:00",
     "verdict": "SAFE"
    },
    {
@@ -5831,8 +5831,8 @@
    {
     "pkg": "com.coloros.operationManual",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-11-30T11:02:02.966453+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-06T05:53:55.187253+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -5873,8 +5873,8 @@
    {
     "pkg": "com.coloros.securityguard",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-05T13:30:30.957072+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-06T05:53:55.187253+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -6216,8 +6216,8 @@
    {
     "pkg": "com.oplus.healthservice",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-01T01:34:32.155324+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-06T05:53:55.187253+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -6279,8 +6279,8 @@
    {
     "pkg": "com.oplus.logkit",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-05T13:30:30.957072+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-06T05:53:55.187253+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -6391,8 +6391,8 @@
    {
     "pkg": "com.oplus.portrait",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-11-27T14:48:10.446198+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-06T05:53:55.187253+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -40160,8 +40160,8 @@
    {
     "pkg": "com.hihonor.android.wfdft",
     "small_batch": false,
-    "uninstalls": 12,
-    "updated_at": "2026-12-06T01:04:46.904957+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-06T05:52:54.793664+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -40993,8 +40993,8 @@
    {
     "pkg": "com.hihonor.quickengine",
     "small_batch": true,
-    "uninstalls": 44,
-    "updated_at": "2026-12-06T05:35:39.180697+00:00",
+    "uninstalls": 45,
+    "updated_at": "2026-12-06T05:53:42.424921+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -41301,8 +41301,8 @@
    {
     "pkg": "com.honor.yoyocards",
     "small_batch": true,
-    "uninstalls": 10,
-    "updated_at": "2026-12-05T21:37:01.235188+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-12-06T05:52:54.793664+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -44676,8 +44676,8 @@
    {
     "pkg": "com.hihonor.android.wfdft",
     "small_batch": false,
-    "uninstalls": 12,
-    "updated_at": "2026-12-06T01:04:46.904957+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-06T05:52:54.793664+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -45439,8 +45439,8 @@
    {
     "pkg": "com.hihonor.quickengine",
     "small_batch": true,
-    "uninstalls": 34,
-    "updated_at": "2026-12-06T01:10:14.007154+00:00",
+    "uninstalls": 35,
+    "updated_at": "2026-12-06T05:53:42.424921+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -45726,8 +45726,8 @@
    {
     "pkg": "com.honor.yoyocards",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-02T06:44:01.766894+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-06T05:52:54.793664+00:00",
     "verdict": "BREAKS"
    },
    {
