@@ -3432,6 +3432,30 @@
   "target": "7"
  },
  {
+  "author": "12.6",
+  "author_id": "13436",
+  "body": "我也很好奇，掃出來顯示stalkerware",
+  "created_at": "2026-12-06T13:55:07.880484+00:00",
+  "device_model": "Xiaomi 17 Ultra",
+  "id": 1410,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.cts.priv.ctsshim"
+ },
+ {
+  "author": "12.6",
+  "author_id": "13436",
+  "body": "我也很好奇，掃出來顯示stalkerware",
+  "created_at": "2026-12-06T13:56:14.984231+00:00",
+  "device_model": "Xiaomi 17 Ultra",
+  "id": 1411,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.android.cts.ctsshim"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "试试功能那个？是那个造成的吧",
