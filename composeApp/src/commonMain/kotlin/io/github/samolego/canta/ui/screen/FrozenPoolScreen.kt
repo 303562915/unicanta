@@ -59,6 +59,7 @@ import io.github.samolego.canta.data.app.labelsOf
 import io.github.samolego.canta.data.app.withPackage
 import io.github.samolego.canta.data.app.withoutPackage
 import io.github.samolego.canta.data.app.withoutPackageEverywhere
+import io.github.samolego.canta.data.history.OperationKind
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.frozen_pool_add
 import io.github.samolego.canta.generated.resources.frozen_pool_all
@@ -68,12 +69,15 @@ import io.github.samolego.canta.generated.resources.frozen_pool_defer_minutes
 import io.github.samolego.canta.generated.resources.frozen_pool_deferred
 import io.github.samolego.canta.generated.resources.frozen_pool_details
 import io.github.samolego.canta.generated.resources.frozen_pool_empty
+import io.github.samolego.canta.generated.resources.frozen_pool_export
 import io.github.samolego.canta.generated.resources.frozen_pool_freeze
 import io.github.samolego.canta.generated.resources.frozen_pool_freeze_all
 import io.github.samolego.canta.generated.resources.frozen_pool_freeze_current
 import io.github.samolego.canta.generated.resources.frozen_pool_frozen
 import io.github.samolego.canta.generated.resources.frozen_pool_google_freeze
 import io.github.samolego.canta.generated.resources.frozen_pool_google_thaw
+import io.github.samolego.canta.generated.resources.frozen_pool_import
+import io.github.samolego.canta.generated.resources.frozen_pool_pin
 import io.github.samolego.canta.generated.resources.frozen_pool_remove
 import io.github.samolego.canta.generated.resources.frozen_pool_select
 import io.github.samolego.canta.generated.resources.frozen_pool_select_done
@@ -81,12 +85,15 @@ import io.github.samolego.canta.generated.resources.frozen_pool_tags
 import io.github.samolego.canta.generated.resources.frozen_pool_thaw
 import io.github.samolego.canta.generated.resources.frozen_pool_thaw_all
 import io.github.samolego.canta.generated.resources.frozen_pool_thawed
+import io.github.samolego.canta.generated.resources.frozen_pool_unpin
 import io.github.samolego.canta.generated.resources.frozen_pool_whitelist_add
 import io.github.samolego.canta.generated.resources.frozen_pool_whitelist_remove
 import io.github.samolego.canta.generated.resources.filter
 import io.github.samolego.canta.generated.resources.filter_system_apps
 import io.github.samolego.canta.generated.resources.filter_user_apps
 import io.github.samolego.canta.generated.resources.more_options
+import io.github.samolego.canta.generated.resources.records_action_reinstall
+import io.github.samolego.canta.generated.resources.records_action_uninstall
 import io.github.samolego.canta.generated.resources.search
 import io.github.samolego.canta.generated.resources.sort_by
 import io.github.samolego.canta.generated.resources.sort_install
@@ -157,6 +164,10 @@ fun FrozenPoolScreen(
     val whitelist = remember(whitelistRaw) {
         whitelistRaw.split(',').filter { it.isNotBlank() }.toSet()
     }
+    val pinnedRaw by settingsViewModel.poolPinned.collectAsStateWithLifecycle()
+    val pinned = remember(pinnedRaw) {
+        pinnedRaw.split(',').filter { it.isNotBlank() }.toSet()
+    }
     // Google 服务那一组：快捷冻结/解冻的预设包。
     val googlePackages = remember { googleServiceApps.mapTo(HashSet()) { it.packageName } }
     // 底部底栏跟主底栏同一套外观：停靠/悬浮、液态玻璃、不透明度都从设置读。
@@ -165,7 +176,7 @@ fun FrozenPoolScreen(
     val navBarOpacity by settingsViewModel.navBarOpacity.collectAsStateWithLifecycle()
     var tagTarget by remember { mutableStateOf<String?>(null) }
 
-    val shown by remember(pool, searchQuery) {
+    val shown by remember(pool, pinned, searchQuery) {
         derivedStateOf {
             val q = searchQuery.trim()
             appListViewModel.apps
@@ -174,7 +185,10 @@ fun FrozenPoolScreen(
                     q.isEmpty() || it.name.contains(q, ignoreCase = true) ||
                         it.packageName.contains(q, ignoreCase = true)
                 }
-                .sortedBy { it.name.lowercase() }
+                .sortedWith(
+                    compareByDescending<AppInfo> { it.packageName in pinned }
+                        .thenBy { it.name.lowercase() }
+                )
         }
     }
 
@@ -260,6 +274,34 @@ fun FrozenPoolScreen(
                                 onClick = {
                                     menu = false
                                     toggle(shown.filter { it.isSuspended }.map { it.packageName }, freeze = false)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.frozen_pool_export)) },
+                                onClick = {
+                                    menu = false
+                                    val json = shown.joinToString(
+                                        prefix = "[", postfix = "]", separator = ","
+                                    ) { "\"${it.packageName}\"" }
+                                    platform.copyToClipboard(json)
+                                    platform.showMessage(getString(Res.string.frozen_pool_export))
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.frozen_pool_import)) },
+                                onClick = {
+                                    menu = false
+                                    val text = platform.readClipboard()
+                                    if (text != null) {
+                                        val packages = text
+                                            .split(',', '[', ']', '"', ' ', '\n', '\t')
+                                            .map { it.trim() }
+                                            .filter { it.isNotBlank() }
+                                        val valid = packages.filter { pkg ->
+                                            appListViewModel.apps.any { it.packageName == pkg && !it.isUninstalled }
+                                        }
+                                        if (valid.isNotEmpty()) addToPool(valid)
+                                    }
                                 },
                             )
                         }
@@ -397,6 +439,17 @@ fun FrozenPoolScreen(
                                             }
                                         )
                                     },
+                                    inPinned = app.packageName in pinned,
+                                    onPinToggle = {
+                                        menuFor = null
+                                        settingsViewModel.savePoolPinned(
+                                            if (app.packageName in pinned) {
+                                                (pinned - app.packageName).toList()
+                                            } else {
+                                                (pinned + app.packageName).toList()
+                                            }
+                                        )
+                                    },
                                     onTags = {
                                         menuFor = null
                                         tagTarget = app.packageName
@@ -518,6 +571,18 @@ fun FrozenPoolScreen(
                             onMenuDismiss = { appsMenuFor = null },
                             onDetails = { onOpenApp(app.packageName) },
                             onCopy = { platform.copyToClipboard(app.packageName) },
+                            onUninstall = {
+                                appsMenuFor = null
+                                scope.launch {
+                                    appListViewModel.applyPackages(listOf(app.packageName), OperationKind.UNINSTALL)
+                                }
+                            },
+                            onReinstall = {
+                                appsMenuFor = null
+                                scope.launch {
+                                    appListViewModel.applyPackages(listOf(app.packageName), OperationKind.REINSTALL)
+                                }
+                            },
                         )
                     }
                 }
@@ -573,6 +638,8 @@ private fun AppsRow(
     onMenuDismiss: () -> Unit,
     onDetails: () -> Unit,
     onCopy: () -> Unit,
+    onUninstall: () -> Unit,
+    onReinstall: () -> Unit,
 ) {
     Box {
         Row(
@@ -626,6 +693,20 @@ private fun AppsRow(
                     onCopy()
                 },
             )
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.records_action_uninstall)) },
+                onClick = {
+                    onMenuDismiss()
+                    onUninstall()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.records_action_reinstall)) },
+                onClick = {
+                    onMenuDismiss()
+                    onReinstall()
+                },
+            )
         }
     }
 }
@@ -638,6 +719,7 @@ private fun FrozenTile(
     checked: Boolean,
     inPool: Boolean,
     inWhitelist: Boolean,
+    inPinned: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     menuExpanded: Boolean,
@@ -645,6 +727,7 @@ private fun FrozenTile(
     onToggle: () -> Unit,
     onPoolToggle: () -> Unit,
     onWhitelistToggle: () -> Unit,
+    onPinToggle: () -> Unit,
     onTags: () -> Unit,
     onDefer: (Int) -> Unit,
     onDetails: () -> Unit,
@@ -720,6 +803,16 @@ private fun FrozenTile(
                     )
                 },
                 onClick = onWhitelistToggle,
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(
+                            if (inPinned) Res.string.frozen_pool_unpin else Res.string.frozen_pool_pin
+                        )
+                    )
+                },
+                onClick = onPinToggle,
             )
             // 延迟冻结：到点由 AlarmManager 的广播醒来执行 suspend。
             listOf(5, 15, 30, 60).forEach { minutes ->

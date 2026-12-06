@@ -535,6 +535,10 @@ data class AppSettingsProto(
      * 白名单：逗号分隔的包名。冻「全部」时跳过这些包——有人要留几个常用的不冻。
      */
     @ProtoNumber(83) val poolWhitelist: String = "",
+    /**
+     * 置顶：逗号分隔的包名。首页网格里这些包排在最前面（照 Hail 的「置顶」）。
+     */
+    @ProtoNumber(84) val poolPinned: String = "",
 )
 
 /**

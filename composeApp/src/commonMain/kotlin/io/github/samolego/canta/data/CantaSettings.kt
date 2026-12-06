@@ -370,6 +370,9 @@ class CantaSettings(storage: AppBlobStorage) {
 
     /** 冻结池白名单（逗号分隔的包名）；见 [AppSettingsProto.poolWhitelist]。 */
     val poolWhitelistFlow = field { it.poolWhitelist }
+
+    /** 冻结池置顶（逗号分隔的包名）；见 [AppSettingsProto.poolPinned]。 */
+    val poolPinnedFlow = field { it.poolPinned }
     /** 「已停用」页的说明弹窗看过没有；点过一次就不再弹，见 [AppSettingsProto.disabledTabNoticeSeen]。 */
     val disabledTabNoticeSeenFlow: Flow<Boolean> = field { it.disabledTabNoticeSeen }
     /** The vote queue as this install last saw it; see [AppSettingsProto.votesSeen]. */
@@ -677,6 +680,10 @@ class CantaSettings(storage: AppBlobStorage) {
     /** 冻结池白名单；见 [AppSettingsProto.poolWhitelist]。 */
     suspend fun setPoolWhitelist(packages: List<String>) =
         update { it.copy(poolWhitelist = packages.distinct().sorted().joinToString(",")) }
+
+    /** 冻结池置顶；见 [AppSettingsProto.poolPinned]。 */
+    suspend fun setPoolPinned(packages: List<String>) =
+        update { it.copy(poolPinned = packages.distinct().sorted().joinToString(",")) }
     /** 「已停用」页的说明弹窗点过了：以后不再弹；见 [AppSettingsProto.disabledTabNoticeSeen]。 */
     suspend fun setDisabledTabNoticeSeen(seen: Boolean) = update { it.copy(disabledTabNoticeSeen = seen) }
 

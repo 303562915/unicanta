@@ -79,6 +79,8 @@ class SettingsViewModel(
     val poolTags = settingsStore.poolTagsFlow.state("")
     /** 冻结池白名单（逗号分隔）；见 [CantaSettings.poolWhitelistFlow]。 */
     val poolWhitelist = settingsStore.poolWhitelistFlow.state("")
+    /** 冻结池置顶（逗号分隔）；见 [CantaSettings.poolPinnedFlow]。 */
+    val poolPinned = settingsStore.poolPinnedFlow.state("")
     val authEnabled = settingsStore.authEnabledFlow.state(false)
 
     val analyticsEnabled = settingsStore.analyticsEnabledFlow.state(false)
@@ -461,7 +463,9 @@ class SettingsViewModel(
     /** 冻结池标签；见 [CantaSettings.setPoolTagsJson]。 */
     fun savePoolTags(json: String) = save { setPoolTagsJson(json) }
     /** 冻结池白名单；见 [CantaSettings.setPoolWhitelist]。 */
-    fun savePoolWhitelist(packages: List<String>) = save { setPoolWhitelist(packages) }    /** 「已停用」页的说明弹窗点掉了：以后不再弹。 */
+    fun savePoolWhitelist(packages: List<String>) = save { setPoolWhitelist(packages) }
+    /** 冻结池置顶；见 [CantaSettings.setPoolPinned]。 */
+    fun savePoolPinned(packages: List<String>) = save { setPoolPinned(packages) }    /** 「已停用」页的说明弹窗点掉了：以后不再弹。 */
     fun saveDisabledTabNoticeSeen(seen: Boolean) = save { setDisabledTabNoticeSeen(seen) }
     /** 记录页里点一行：进详情页（`true`）或直接恢复 / 卸载（`false`，出厂）。 */
     fun saveRecordTapOpensDetail(detail: Boolean) = save { setRecordTapOpensDetail(detail) }
