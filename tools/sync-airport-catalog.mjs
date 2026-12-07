@@ -185,6 +185,13 @@ async function main() {
       .filter((e) => e.slug && e.signupUrl)
       .map((e) => [e.slug, e.signupUrl]),
   )
+  // 名字同理：parseName 抓不到 `## 标题` 时会退回 slug，整份目录就会变成一排拼音
+  // （`liangxinyun` / `dingjijichang`）。随包那份是人工维护的中文名，优先用它。
+  const bundledNames = new Map(
+    (bundled.entries || [])
+      .filter((e) => e.slug && e.name && e.name !== e.slug)
+      .map((e) => [e.slug, e.name]),
+  )
   if (known.size === 0) {
     for (const e of bundled.entries || []) {
       if (e.slug) known.set(e.slug, { name: e.name, slug: e.slug, plans: [], promo: null })
@@ -225,13 +232,20 @@ async function main() {
         const text = await readViaReader(`/jichang/${slug}`)
         const plans = parsePlans(text)
         const promo = parsePromo(text)
-        const name = parseName(text, slug) || listed.get(slug) || slug
+        const prev = known.get(slug)
+        // 抓到的名字等于 slug = 标题那一步没解析出来，别拿拼音覆盖中文名。
+        const parsed = parseName(text, slug)
+        const name =
+          (parsed && parsed !== slug ? parsed : '') ||
+          (prev?.name && prev.name !== slug ? prev.name : '') ||
+          bundledNames.get(slug) ||
+          listed.get(slug) ||
+          slug
         if (plans.length === 0 && debugLeft > 0) {
           debugLeft--
           console.log(`[debug] ${slug}: 0 plans, head:\n${text.slice(0, 900)}\n---`)
         }
         // 抓不到套餐就沿用上一次的数据，别把好数据刷成空。
-        const prev = known.get(slug)
         entries.push({
           name,
           slug,

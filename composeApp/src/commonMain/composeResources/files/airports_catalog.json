@@ -2886,6 +2886,16 @@
     }
    ],
    "icon": "https://303562915.github.io/unicanta/airports/icons/dingjijichang.png"
+  },
+  {
+   "name": "良心云",
+   "slug": "liangxinyun",
+   "signupUrl": "https://xn--9kqz23b19z.com/#/register?code=cf3kbbma",
+   "trafficGb": 100,
+   "speed": "1Gbps",
+   "devices": "8 台",
+   "price": 2,
+   "period": "month"
   }
  ]
 }
