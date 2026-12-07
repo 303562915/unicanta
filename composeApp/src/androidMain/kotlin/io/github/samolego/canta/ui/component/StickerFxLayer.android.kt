@@ -13,34 +13,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.stickerfx.StickerFx
 import io.github.samolego.canta.util.LogUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.ExperimentalResourceApi
+import org.jetbrains.compose.resources.Res
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 private const val TAG = "StickerFx"
 
 /**
- * 缓存目录带版本号：素材换了就升一版，老缓存不拿来用——否则手机上的旧文件还在原地，
- * 改了多少遍都看不出来。
+ * 缓存目录带版本号：素材换了就升一版，老缓存不拿来用。
  */
-private const val CACHE_DIR = "sticker-fx-v5"
+private const val CACHE_DIR = "sticker-fx-v6"
 
 /**
- * Android 侧：把图床上那一段 mp4 **直接播出来**，不抽帧、不转码、不做任何逐帧处理。
+ * Android 侧：把这一段 mp4 **直接播出来**，不抽帧、不抠像、不铺遮罩。
+ *
+ * 素材**随包发**（`composeResources/files/fx/<id>.mp4`，18 段一共 3.0MB）：用户实测「请求不到」
+ * ——图床那条路要看网络、要看代理，发完表情什么都没有还不如不做。随包之后是把资源拷到 cache
+ * 再交给播放器，**零网络**，任何环境下都能播。
  *
  * 用系统自带的 [VideoView]：一个依赖都不用加（这个仓库不能在本地构建，新增依赖只能靠 CI 试错），
- * 而图床上那 18 段是 H.264 + yuv420p + 无音轨，任何一台 Android 都硬解得了。
+ * 而素材是 H.264 + yuv420p + 无音轨，任何一台 Android 都硬解得了。
  *
- * 调用方给的是**整块聊天界面**的大小（见 ChatScreen 里那个全屏层）：视频按 Fit 居中铺进去，
- * 素材本身是黑底光效，四边留出来的黑和视频自己的黑连成一片，看起来就是"整页暗下去、光效在中间动"。
- *
- * 失败一律按「这段没配」处理：直接 [onFinished]，不弹红字——动效是锦上添花，不值得为它挡一条
- * 消息的发送提示。
+ * 失败一律按「这段没配」处理：直接 [onFinished]，不弹红字——动效是锦上添花。
  */
 @Composable
 actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Unit) {
@@ -51,7 +49,7 @@ actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Un
     LaunchedEffect(fxId) {
         val file = withContext(Dispatchers.IO) { ensureVideo(context, fxId) }
         if (file == null) {
-            LogUtils.w(TAG, "动效视频没拿到：$fxId")
+            LogUtils.w(TAG, "动效素材没就绪：$fxId")
             onFinished()
         } else {
             clip = file
@@ -93,35 +91,24 @@ actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Un
 }
 
 /**
- * 这一段要播的文件：cacheDir 里有就直接用，没有就去图床下一份。
+ * 这一段要播的文件：cacheDir 里有就直接用，没有就把**包内那一份**拷出来。
  *
- * 只留一条纪律：写到一半断了就把那份删掉，下次重下——半截 mp4 会让播放器每回都在同一个位置
- * 报错，而且永远不自己好。
+ * 不碰网络：素材随包发，所以这里只有「解包 → 落盘」两步，链路里没有任何一次请求可以失败。
+ * 写到一半断了就把那份删掉，下次重拷——半截 mp4 会让播放器每回都在同一个位置报错。
  */
-private fun ensureVideo(context: Context, fxId: String): File? {
+@OptIn(ExperimentalResourceApi::class)
+private suspend fun ensureVideo(context: Context, fxId: String): File? {
     val dir = File(context.cacheDir, CACHE_DIR).apply { mkdirs() }
     val target = File(dir, "$fxId.mp4")
     if (target.isFile && target.length() > 0L) return target
 
-    val url = StickerFx.videoUrl(fxId)
-    val bytes = runCatching {
-        val connection = URL(url).openConnection()
-        (connection as? HttpURLConnection)?.apply {
-            connectTimeout = 8_000
-            readTimeout = 20_000
-            setRequestProperty("Referer", ImageBed.REFERER)
-        }
-        connection.getInputStream().use { it.readBytes() }
-    }.onFailure { LogUtils.w(TAG, "动效下载失败：$url") }.getOrNull()
-
-    if (bytes == null || bytes.isEmpty()) {
-        target.delete()
-        return null
-    }
+    val bytes = runCatching { Res.readBytes(StickerFx.assetPath(fxId)) }
+        .onFailure { LogUtils.w(TAG, "动效素材读不到：${it.message}") }
+        .getOrNull() ?: return null
+    if (bytes.isEmpty()) return null
     runCatching { target.writeBytes(bytes) }.onFailure {
         target.delete()
         return null
     }
-    LogUtils.i(TAG, "动效已下载：$fxId ${bytes.size / 1024} KB")
     return target
 }

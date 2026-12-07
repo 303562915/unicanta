@@ -1,22 +1,17 @@
 package io.github.samolego.canta.data.stickerfx
 
-import io.github.samolego.canta.data.imagebed.ImageBed
-
 /**
  * 发送一颗表情之后那一下动效：那 18 段视频放哪、哪颗表情对应哪一段。
  *
- * 素材**不进包**：18 段原片是 HEVC 2K、一共 14MB，打进 APK 每个人都要下、而绝大多数人只用得到
- * 其中一两段。所以按用户的要求放在图床上（`unicanta/fx/<id>.mp4`），发送之后才按需下载，
- * 下过的留在 cacheDir。读是公开免鉴权的直链，客户端只带 `Referer`。
+ * 素材**随包发**：18 段已经压成 720×720 的 H.264、一共 3.0MB，放在 `composeResources/files/fx/`
+ * 里。原先放在图床上按需下载，实测「发完什么都没有」——那条路要看网络、看代理，动效又是
+ * 一两秒的东西，等下载完那一刻早过了。随包之后是「解包 → 落盘 → 播」，零网络。
  *
- * 播放是**直接播这段 mp4**（见 `StickerFxLayer`）：发送成功之后盖住整个聊天界面播一遍。
+ * 播放是**直接播这段 mp4**（见 `StickerFxLayer`）：发送成功之后浮在消息区上层播一遍。
  */
 object StickerFx {
-    /** 图床上放视频的目录。 */
-    const val FOLDER = "${ImageBed.ROOT}/fx"
-
-    /** 播放帧率：抽帧和播放两处共用这一个数，改一处就要改两处。 */
-    const val FPS = 10
+    /** 包内放视频的目录（`composeResources/files/fx`）。 */
+    const val FOLDER = "fx"
 
     /**
      * 没有专属动效的表情播这一段：续火花。
@@ -79,6 +74,6 @@ object StickerFx {
     /** 这颗表情发出去之后播哪一段。只认 key：名字会变（改名、繁简），key 是文件名。 */
     fun idFor(emotionKey: String): String = byEmotion[emotionKey] ?: DEFAULT
 
-    /** 这一段在图床上的直链。 */
-    fun videoUrl(id: String): String = ImageBed.fileUrl("$FOLDER/$id.mp4")
+    /** 这一段在包内的路径（`Res.readBytes` 用；解包之后交给播放器）。 */
+    fun assetPath(id: String): String = "files/$FOLDER/$id.mp4"
 }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -2286,47 +2287,6 @@ fun ChatScreen(
     val typingLine = presence?.typingLine.orEmpty()
         .ifEmpty { if (aiThinking) aiThinkingText else "" }
 
-    // 发送之后那一段动效：**盖住整个聊天界面**播一遍（图床上那一段 mp4，直接播，不抽帧）。
-    // 放在 Scaffold 之前是挺刻意的：Dialog 是独立窗口，不受这一页的排版和裁剪影响，
-    // 顶栏、消息、输入栏一起被它盖住——用户要的就是"发出去之后整页动一下"。
-    // 播完 / 点一下 / 换会话都会把 animateFxId 清空，这个窗口自己收掉。
-    animateFxId?.let { fx ->
-        Dialog(
-            onDismissRequest = {
-                animateFxId = null
-                animateStickerId = null
-            },
-            properties = DialogProperties(
-                // 默认的 Dialog 只占一小块：关掉之后才是整屏。
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-                    // 点一下就跳过：动效再短，也总有人不想等这两秒。
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        animateFxId = null
-                        animateStickerId = null
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                StickerFxLayer(
-                    fxId = fx,
-                    modifier = Modifier.fillMaxSize(),
-                    onFinished = {
-                        animateFxId = null
-                        animateStickerId = null
-                    },
-                )
-            }
-        }
-    }
     Scaffold(
         topBar = {
             ChatTopBar(
@@ -2745,6 +2705,35 @@ fun ChatScreen(
                             onClick = scrollToBottom,
                             size = 34.dp,
                             iconSize = 16.dp,
+                        )
+                    }
+                }
+                // 发送之后那一段动效：**浮在消息区上层**播一遍，不是把整页刷黑。
+                // 底下的聊天照旧看得见，视频只占中间一块（72%）——素材自己是黑底光效，
+                // 那一块黑就是视频，播完 / 点一下自己收掉，回到原来的界面。
+                animateFxId?.let { fx ->
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(Color.Black.copy(alpha = 0.35f))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) {
+                                animateFxId = null
+                                animateStickerId = null
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        StickerFxLayer(
+                            fxId = fx,
+                            modifier = Modifier
+                                .fillMaxWidth(0.72f)
+                                .aspectRatio(1f),
+                            onFinished = {
+                                animateFxId = null
+                                animateStickerId = null
+                            },
                         )
                     }
                 }
