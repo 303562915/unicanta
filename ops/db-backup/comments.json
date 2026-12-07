@@ -3936,6 +3936,30 @@
   "target": "653"
  },
  {
+  "author": "8964",
+  "author_id": "18860",
+  "body": "国内所有安卓的云存储都别用，上传自己的隐私文件，最后打包卖给未知第三方，诈骗推销电话就来了",
+  "created_at": "2026-12-07T07:50:55.658591+00:00",
+  "device_model": "Redmi Note 9",
+  "id": 1486,
+  "kind": "app",
+  "parent_id": 994,
+  "system_name": "MIUI 125",
+  "target": "com.miui.cloudservice"
+ },
+ {
+  "author": "8964",
+  "author_id": "18860",
+  "body": "国内所有安卓的云存储都别用，上传自己的隐私文件，最后打包卖给未知第三方，诈骗推销电话就来了…………",
+  "created_at": "2026-12-07T07:54:09.773643+00:00",
+  "device_model": "Redmi Note 9",
+  "id": 1487,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MIUI 125",
+  "target": "com.miui.cloudservice"
+ },
+ {
   "author": "爽到飞起",
   "author_id": "11923",
   "body": "我也觉得，副作用聊胜于无",
