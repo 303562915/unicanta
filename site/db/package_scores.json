@@ -30393,8 +30393,8 @@
    {
     "pkg": "com.miui.mediaviewer",
     "small_batch": false,
-    "uninstalls": 159,
-    "updated_at": "2026-12-07T01:36:55.577107+00:00",
+    "uninstalls": 160,
+    "updated_at": "2026-12-07T05:13:04.303047+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30575,8 +30575,8 @@
    {
     "pkg": "com.miui.securityadd",
     "small_batch": false,
-    "uninstalls": 82,
-    "updated_at": "2026-12-07T03:04:36.837991+00:00",
+    "uninstalls": 83,
+    "updated_at": "2026-12-07T05:11:32.198409+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -30883,8 +30883,8 @@
    {
     "pkg": "com.qti.qcc",
     "small_batch": false,
-    "uninstalls": 200,
-    "updated_at": "2026-12-06T17:59:08.558277+00:00",
+    "uninstalls": 201,
+    "updated_at": "2026-12-07T05:11:11.070122+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31226,8 +31226,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 657,
-    "updated_at": "2026-12-07T04:51:51.028959+00:00",
+    "uninstalls": 658,
+    "updated_at": "2026-12-07T05:11:30.900641+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31668,7 +31668,7 @@
     "pkg": "com.xiaomi.type",
     "small_batch": true,
     "uninstalls": 370,
-    "updated_at": "2026-12-07T04:50:07.184741+00:00",
+    "updated_at": "2026-12-07T05:15:00.923395+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32611,8 +32611,8 @@
    {
     "pkg": "com.miui.mediaviewer",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-03T11:34:15.435003+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-07T05:13:04.303047+00:00",
     "verdict": "SAFE"
    },
    {
@@ -32716,8 +32716,8 @@
    {
     "pkg": "com.miui.securityadd",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-04T08:53:05.694596+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-07T05:11:32.198409+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -32898,8 +32898,8 @@
    {
     "pkg": "com.qti.qcc",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-04T01:20:31.777338+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-07T05:11:11.070122+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37103,8 +37103,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 118,
-    "updated_at": "2026-12-07T04:51:51.028959+00:00",
+    "uninstalls": 119,
+    "updated_at": "2026-12-07T05:11:30.900641+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40008,7 +40008,7 @@
     "pkg": "com.xiaomi.type",
     "small_batch": true,
     "uninstalls": 370,
-    "updated_at": "2026-12-07T04:50:07.184741+00:00",
+    "updated_at": "2026-12-07T05:15:00.923395+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41364,8 +41364,8 @@
    {
     "pkg": "com.hihonor.hiview",
     "small_batch": true,
-    "uninstalls": 53,
-    "updated_at": "2026-12-07T05:06:13.030315+00:00",
+    "uninstalls": 54,
+    "updated_at": "2026-12-07T05:15:48.246424+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -46153,8 +46153,8 @@
    {
     "pkg": "com.hihonor.hiview",
     "small_batch": true,
-    "uninstalls": 42,
-    "updated_at": "2026-12-07T05:06:13.030315+00:00",
+    "uninstalls": 43,
+    "updated_at": "2026-12-07T05:15:48.246424+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -59121,7 +59121,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 50,
-    "updated_at": "2026-12-07T05:00:25.675721+00:00",
+    "updated_at": "2026-12-07T05:10:46.409766+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -59204,9 +59204,9 @@
    {
     "pkg": "com.qualcomm.qti.services.systemhelper",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-07T04:56:57.007876+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-07T05:11:01.53955+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.samsung.aasaservice",
@@ -64149,7 +64149,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 37,
-    "updated_at": "2026-12-07T05:00:25.675721+00:00",
+    "updated_at": "2026-12-07T05:10:46.409766+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -64197,8 +64197,8 @@
    {
     "pkg": "com.qualcomm.qti.services.systemhelper",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-07T04:56:57.007876+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-07T05:11:01.53955+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
