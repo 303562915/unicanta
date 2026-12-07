@@ -3,34 +3,35 @@ package io.github.samolego.canta.data.stickerfx
 import io.github.samolego.canta.data.imagebed.ImageBed
 
 /**
- * 发送一颗表情之后那一下动效：图床上的素材放在哪、哪颗表情对应哪一套帧。
+ * 发送一颗表情之后那一下动效：那 18 段视频放哪、哪颗表情对应哪一段。
  *
- * 素材**不进包**：18 段原视频是 HEVC 2K、一共 14MB，打完包每个人都要下、而绝大多数人只用得到
- * 其中一两段。所以离线把它们转成**带透明通道的 PNG 帧**（160×160、10fps），放图床
- * `unicanta/fx/<id>/`，发送之后才按需下载，下过的留在 cacheDir。
+ * 素材**不进包**：18 段原片是 HEVC 2K、一共 14MB，打进 APK 每个人都要下、而绝大多数人只用得到
+ * 其中一两段。所以按用户的要求放在图床上（`unicanta/fx/<id>.mp4`），发送之后才按需下载，
+ * 下过的留在 cacheDir。读是公开免鉴权的直链，客户端只带 `Referer`。
  *
- * 为什么是帧而不是 mp4：原素材是**黑底光效**（yuv420p、没有 alpha），在手机上播只有两种结局
- * ——铺黑底（整页变黑，用户实测就是"发个表情屏幕全黑"）或者带 alpha 的解码器（各家支持参差）。
- * 转成 PNG 帧之后黑底在转码时就抠成了透明，客户端只是把一串图按 10fps 贴在消息上，
- * 不需要播放器、不需要混合模式，任何平台都一样。
+ * 播放走 `MediaMetadataRetriever` 抽帧 + 把黑色当透明的 `ColorMatrix`（见 `StickerFxLayer`）：
+ * 原片是**黑底光效**，直接铺会变成一块黑，抠掉黑之后才是"光在消息上亮一下"。
  */
 object StickerFx {
-    /** 图床上放素材的目录。 */
+    /** 图床上放视频的目录。 */
     const val FOLDER = "${ImageBed.ROOT}/fx"
 
-    /** 帧率：和转码时那条 `fps=10` 对齐，改一处就要改两处。 */
+    /** 播放帧率：抽帧和播放两处共用这一个数，改一处就要改两处。 */
     const val FPS = 10
 
+    /** 抽出来的帧画多大（像素）：够贴在那颗 72dp 的表情上清楚，又不至于占内存。 */
+    const val FRAME_PX = 240
+
     /**
-     * 没有专属动效的表情播这一套：续火花。
+     * 没有专属动效的表情播这一段：续火花。
      *
-     * 选它当默认的理由：热闹、不指向某个具体表情；而且它只有 25 帧（298KB），是 18 套里偏小的
-     * 一档，绝大多数人第一次点表情就要下它。
+     * 选它当默认的理由：热闹、不指向某个具体表情；而且它在 18 段里属于偏小的一档（97KB），
+     * 绝大多数人第一次点表情就要下它。
      */
     const val DEFAULT = "fire"
 
     /**
-     * 哪颗表情播哪一套。键是 `Emotion.key`（`Emotions.kt` 里那张表的第一列）。
+     * 哪颗表情播哪一段。键是 `Emotion.key`（`Emotions.kt` 里那张表的第一列）。
      *
      * 只收**名字也对得上**的：18 段里能对上表情名的只有 5 段（戳一戳、嗨起来、灰太狼、喜羊羊、
      * 杀马特），另外太阳/月亮两颗对上早晚问候。其余 11 段是节日与糖画主题，现有表情里没有
@@ -43,12 +44,12 @@ object StickerFx {
         "xiyangyang" to "tanghua_xiyangyang",
         "huitailang" to "tanghua_huitailang",
         "shamate" to "tanghua_shamate",
-        // 太阳 / 月亮：这两颗在表情表里就是"早安""晚安"的意思，和 sun / moon 两套对得上。
+        // 太阳 / 月亮：这两颗在表情表里就是"早安""晚安"的意思，和 sun / moon 两段对得上。
         "taiyang" to "zaoshang",
         "yueliang" to "wanan",
     )
 
-    /** 图床上那 18 套，按名字排。没被 [byEmotion] 用到的也在里面，方便以后接主题。 */
+    /** 图床上那 18 段，按名字排。没被 [byEmotion] 用到的也在里面，方便以后接主题。 */
     val ALL: List<String> = listOf(
         "chuochuo",
         "fire",
@@ -70,13 +71,9 @@ object StickerFx {
         "zhiyuan",
     )
 
-    /** 这颗表情发出去之后播哪一套。只认 key：名字会变（改名、繁简），key 是文件名。 */
+    /** 这颗表情发出去之后播哪一段。只认 key：名字会变（改名、繁简），key 是文件名。 */
     fun idFor(emotionKey: String): String = byEmotion[emotionKey] ?: DEFAULT
 
-    /** 这一套的清单（`{"fps":10,"frames":25}`）。先读它才知道要下几帧。 */
-    fun manifestUrl(id: String): String = ImageBed.fileUrl("$FOLDER/$id/manifest.json")
-
-    /** 第 [index] 帧（从 0 开始）。文件名和离线转码时那条 `f%03d.png` 对齐。 */
-    fun frameUrl(id: String, index: Int): String =
-        ImageBed.fileUrl("$FOLDER/$id/f" + index.toString().padStart(3, '0') + ".png")
+    /** 这一段在图床上的直链。 */
+    fun videoUrl(id: String): String = ImageBed.fileUrl("$FOLDER/$id.mp4")
 }

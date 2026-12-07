@@ -1,6 +1,8 @@
 package io.github.samolego.canta.ui.component
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,8 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import io.github.samolego.canta.data.imagebed.ImageBed
@@ -20,10 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import org.jetbrains.compose.resources.decodeToImageBitmap
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -31,24 +31,40 @@ import java.net.URL
 private const val TAG = "StickerFx"
 
 /**
- * 缓存目录带版本号：素材换了（比如这次从黑底视频改成透明帧）就升一版，老缓存不拿来用——
- * 否则手机上的旧文件还在原地，改了多少遍都看不出来。
+ * 缓存目录带版本号：素材换了就升一版，老缓存不拿来用——否则手机上的旧文件还在原地，
+ * 改了多少遍都看不出来。
  */
-private const val CACHE_DIR = "sticker-fx-v3"
+private const val CACHE_DIR = "sticker-fx-v4"
 
 /**
- * 光效画多大：贴着 72dp 的贴纸放大 1.95 倍（约 140dp）。
+ * 把黑色当透明的滤镜：**alpha = 1.15 × (r + g + b)**。
  *
- * 再小光晕就被压在贴纸里看不出是"外面在亮"，再大就会盖住上下两条消息。
+ * 这就是这 18 段素材唯一的处理。原片是**黑底光效**（四角纯黑），直接叠在消息上就是一块黑；
+ * 把亮度当 alpha 之后，纯黑变成全透明，光效按自己有多亮出现在页面上——底下的表情和消息都还在，
+ * 看起来就是"光在那颗表情上亮了一下"。系数 1.15 是试出来的：小于 1 暗部会糊成灰雾，
+ * 大于 1.4 光效边缘会硬。
  */
-private const val FX_SCALE = 1.95f
+private val BlackToAlpha = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            1f, 0f, 0f, 0f, 0f,
+            0f, 1f, 0f, 0f, 0f,
+            0f, 0f, 1f, 0f, 0f,
+            1.15f, 1.15f, 1.15f, 0f, 0f,
+        ),
+    ),
+)
 
 /**
- * Android 侧：按需下这一套透明帧，按 10fps 叠在消息上播一遍。
+ * Android 侧：下这一段 mp4，抽成帧，按 10fps 叠在消息上播一遍。
  *
- * 为什么不做成"下完再播"：一套 25～44 帧，一帧一帧下要好几秒，发送之后那几秒什么都看不见。
- * 这里**边下边播**：第一帧到了就开始，后面的帧在播放过程中补上；某一帧实在没下到就停在上一帧，
- * 整套播完（或一帧都没拿到）就 [onFinished]。
+ * 为什么不是 `VideoView`：它画出来的是**不透明的黑底视频**，而那 18 段素材正是黑底光效——
+ * 播出来就是一块黑盖住聊天页（用户实测："发一个表情整页全黑"）。要抠掉黑底就得逐帧处理，
+ * `MediaMetadataRetriever` + [BlackToAlpha] 正好把两件事一次做完：帧是视频自己的帧，
+ * 黑色的地方是透明的。不需要播放器、不需要透明编码，任何机器上表现都一样。
+ *
+ * 边抽边播：第一帧抽出来就开始（约 200ms），后面的帧在播放过程中补齐。整套播完、或者一个
+ * 可用的帧都没抽到，就 [onFinished] 让调用方把自己收掉。
  */
 @Composable
 actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Unit) {
@@ -57,17 +73,16 @@ actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Un
     var index by remember(fxId) { mutableStateOf(0) }
 
     LaunchedEffect(fxId) {
-        val count = withContext(Dispatchers.IO) { ensureFrameCount(context, fxId) }
-        if (count <= 0) {
-            LogUtils.w(TAG, "动效帧清单没拿到：$fxId")
+        val (video, count) = withContext(Dispatchers.IO) { prepare(context, fxId) }
+        if (video == null || count <= 0) {
+            LogUtils.w(TAG, "动效视频没拿到：$fxId")
             onFinished()
             return@LaunchedEffect
         }
-        // 后台按顺序下：下到一帧就追加一帧，播放那一路只认已经到手的。
-        val fetching = launch(Dispatchers.IO) {
-            for (i in 0 until count) {
-                val bitmap = ensureFrame(context, fxId, i) ?: continue
-                withContext(Dispatchers.Main) { frames = frames + bitmap }
+        val extracting = launch(Dispatchers.IO) {
+            extractFrames(video, count) { bitmap ->
+                // 抽到一帧就追加一帧；播放那一路只认已经到手的。
+                frames = frames + bitmap
             }
         }
         var shown = 0
@@ -76,7 +91,7 @@ actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Un
                 index = shown
                 delay(1000L / StickerFx.FPS)
                 shown++
-            } else if (fetching.isCompleted && frames.size <= shown) {
+            } else if (extracting.isCompleted && frames.size <= shown) {
                 break
             } else {
                 delay(40)
@@ -89,50 +104,63 @@ actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Un
     Image(
         bitmap = frame,
         contentDescription = null,
-        // 这一层和贴纸一样大（调用方给的是 matchParentSize），光晕靠放大画到贴纸外面去：
-        // graphicsLayer 只改绘制、不改布局，所以播放那几秒整行不会先变宽再缩回来。
-        modifier = modifier.graphicsLayer {
-            scaleX = FX_SCALE
-            scaleY = FX_SCALE
-        },
-        // 帧是 160×160 的方图，视图也是方的；Fit 只是保证比例不会因为布局被压扁。
+        modifier = modifier,
+        // 每一帧都是黑底光效：这张滤镜把黑变成透明，只剩光。
+        colorFilter = BlackToAlpha,
+        // 帧是方的、视图也是方的；Fit 只是保证比例不会因为布局被压扁。
         contentScale = ContentScale.Fit,
     )
 }
 
-/** 这一套一共几帧。清单先落盘，第二回不走网络。 */
-private fun ensureFrameCount(context: Context, fxId: String): Int {
-    val dir = frameDir(context, fxId)
-    val manifest = File(dir, "manifest.json")
-    val cached = runCatching { manifest.readText() }.getOrNull()
-    val count = cached?.let(::parseFrameCount) ?: 0
-    if (count > 0) return count
-
-    val bytes = download(StickerFx.manifestUrl(fxId)) ?: return 0
-    manifest.writeBytes(bytes)
-    return parseFrameCount(String(bytes))
-}
-
-/** `{"fps":10,"frames":25}` 里只关心帧数。 */
-private fun parseFrameCount(json: String): Int = runCatching {
-    Json.parseToJsonElement(json).jsonObject["frames"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
-}.getOrDefault(0)
-
-/** 第 [index] 帧：盘上有就用盘上的（第二回发同一颗是本地读），没有就下一份。 */
-private fun ensureFrame(context: Context, fxId: String, index: Int): ImageBitmap? {
-    val file = File(frameDir(context, fxId), "f" + index.toString().padStart(3, '0') + ".png")
-    val bytes = if (file.isFile && file.length() > 0L) {
-        runCatching { file.readBytes() }.getOrNull()
-    } else {
-        download(StickerFx.frameUrl(fxId, index))?.also { bytes ->
-            runCatching { file.writeBytes(bytes) }
-        }
+/**
+ * 下视频、读时长，返回（文件，帧数）。
+ *
+ * 帧数按 [StickerFx.FPS] 从时长算，不需要另存清单：视频本身就是唯一真相。
+ */
+private fun prepare(context: Context, fxId: String): Pair<File?, Int> {
+    val dir = File(context.cacheDir, CACHE_DIR).apply { mkdirs() }
+    val target = File(dir, "$fxId.mp4")
+    if (!target.isFile || target.length() <= 0L) {
+        val bytes = download(StickerFx.videoUrl(fxId)) ?: return null to 0
+        runCatching { target.writeBytes(bytes) }.onFailure { return null to 0 }
     }
-    return runCatching { bytes?.decodeToImageBitmap() }.getOrNull()
+    val retriever = runCatching { MediaMetadataRetriever().apply { setDataSource(target.absolutePath) } }
+        .getOrNull() ?: return null to 0
+    val durationMs = runCatching {
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()
+    }.getOrNull() ?: 0L
+    retriever.release()
+    if (durationMs <= 0L) return null to 0
+    val count = (durationMs * StickerFx.FPS / 1000L).toInt().coerceIn(1, 120)
+    return target to count
 }
 
-private fun frameDir(context: Context, fxId: String): File =
-    File(context.cacheDir, "$CACHE_DIR/$fxId").apply { mkdirs() }
+/**
+ * 把整段视频按 [StickerFx.FPS] 抽成帧，抽到一个交一个。
+ *
+ * 用 `getScaledFrameAtTime` 直接要 [StickerFx.FRAME_PX] 的成品：原片是 2K，整帧解码一次就是
+ * 十几 MB，抽 30 帧足够把中端机拖垮；这个重载在解码时就缩放，省掉那一整份内存。
+ */
+private fun extractFrames(video: File, count: Int, onFrame: (ImageBitmap) -> Unit) {
+    val retriever = runCatching { MediaMetadataRetriever().apply { setDataSource(video.absolutePath) } }
+        .getOrNull() ?: return
+    try {
+        for (i in 0 until count) {
+            val us = i * 1_000_000L / StickerFx.FPS
+            val bitmap: Bitmap? = runCatching {
+                retriever.getScaledFrameAtTime(
+                    us,
+                    MediaMetadataRetriever.OPTION_CLOSEST,
+                    StickerFx.FRAME_PX,
+                    StickerFx.FRAME_PX,
+                )
+            }.getOrNull()
+            if (bitmap != null) onFrame(bitmap.asImageBitmap())
+        }
+    } finally {
+        runCatching { retriever.release() }
+    }
+}
 
 /** 下一份字节。失败返回 null：动效是锦上添花，不值得为它弹错误。 */
 private fun download(url: String): ByteArray? = runCatching {
@@ -143,4 +171,4 @@ private fun download(url: String): ByteArray? = runCatching {
         setRequestProperty("Referer", ImageBed.REFERER)
     }
     connection.getInputStream().use { it.readBytes() }
-}.onFailure { LogUtils.w(TAG, "动效素材下载失败：$url") }.getOrNull()
+}.onFailure { LogUtils.w(TAG, "动效视频下载失败：$url") }.getOrNull()

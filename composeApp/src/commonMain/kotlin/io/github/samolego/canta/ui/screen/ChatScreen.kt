@@ -858,8 +858,8 @@ fun ChatScreen(
     /**
      * 刚发出去、正在「动那几下」的那条单颗表情的消息号；null = 没有。
      *
-     * 动画做在**这条消息自己身上**（见 [ChatBubble] 的 [ChatBubble.animateSticker]）：贴纸自己弹
-     * 一下，同时把图床上那套透明帧叠在它上面播一遍（[StickerFxLayer]）。不另开一层窗口——
+     * 动画做在**这条消息自己身上**（见 [ChatBubble] 的 [ChatBubble.animateSticker]）：图床上那一段
+     * 视频抠掉黑底之后叠在它上面播一遍（[StickerFxLayer]），贴纸自己也弹一下。不另开一层窗口——
      * 发出去之后"动那几下"，动完它就是这条消息。只认自己发的：别人的表情不动。
      */
     var animateStickerId by remember { mutableStateOf<Long?>(null) }
@@ -3977,13 +3977,13 @@ private fun ChatBubble(
      */
     animateSticker: Boolean = false,
     /**
-     * 要叠在贴纸上播的那一套动效（[StickerFx] 里的 id）；null = 没有。
+     * 要叠在贴纸上播的那一段视频（[StickerFx] 里的 id）；null = 没有。
      *
-     * 帧按需从图床下（[StickerFxLayer]），下过的是本地读；播完调 [onStickerFxFinished]，
+     * 视频按需从图床下（[StickerFxLayer]），下过的是本地读；播完调 [onStickerFxFinished]，
      * 由页面把 [animateSticker] 那两格状态清空。
      */
     fxId: String? = null,
-    /** 那套帧播完了：页面据此把"刚发出去"的标记收掉，消息回到静态。 */
+    /** 那一段播完了：页面据此把"刚发出去"的标记收掉，消息回到静态。 */
     onStickerFxFinished: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
@@ -4254,7 +4254,7 @@ private fun ChatBubble(
                             }
                             .then(holdModifier),
                     )
-                    // 发送之后那几下：图床上那套透明帧叠在这颗表情**上面**播一遍（播完自己收）。
+                    // 发送之后那几下：图床上那一段视频抠掉黑底后叠在这颗表情**上面**播一遍（播完自己收）。
                     // 画在贴纸之后，光效才盖得住整颗表情；它不接手势，长按仍然落在下面那张图上。
                     // 用 matchParentSize：这一层只跟贴纸一样大，光晕靠它自己放大画出去，不参与排版
                     // ——否则播放那几秒整行会先变宽再缩回来。
