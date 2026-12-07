@@ -1,6 +1,6 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-07T02:16:52.745Z",
+ "updatedAt": "2026-12-07T06:00:37.640Z",
  "count": 67,
  "entries": [
   {
@@ -233,6 +233,13 @@
    "plans": [],
    "promo": null,
    "signupUrl": "https://www.bbxy01.net/v2/register?code=ekh8wvjY"
+  },
+  {
+   "name": "白嫖机场",
+   "slug": "baipiaojichang",
+   "plans": [],
+   "promo": null,
+   "signupUrl": "https://yes.xn--mesv7f5toqlp.xyz/register?code=gVwAtq4g"
   },
   {
    "name": "白月光机场",
@@ -1962,6 +1969,13 @@
    "signupUrl": ""
   },
   {
+   "name": "奶云机场",
+   "slug": "naiyunjichang",
+   "plans": [],
+   "promo": null,
+   "signupUrl": "https://www.naiyun.vip/i/ri6BKD0Z"
+  },
+  {
    "name": "NanoPort",
    "slug": "nanoport",
    "plans": [],
@@ -2380,6 +2394,13 @@
    "signupUrl": ""
   },
   {
+   "name": "水车",
+   "slug": "shuiche",
+   "plans": [],
+   "promo": null,
+   "signupUrl": "https://waterwheel.cloud/#/register?code=PB140Dxg"
+  },
+  {
    "name": "SingLink 星连",
    "slug": "singlink",
    "plans": [
@@ -2601,6 +2622,13 @@
    "plans": [],
    "promo": null,
    "signupUrl": ""
+  },
+  {
+   "name": "TTCLOUD",
+   "slug": "ttcloud",
+   "plans": [],
+   "promo": null,
+   "signupUrl": "https://x1.ttcttc.net/#/register?code=dP6CnrQP"
   },
   {
    "name": "wandayun",
@@ -3207,34 +3235,6 @@
    ],
    "promo": null,
    "signupUrl": ""
-  },
-  {
-   "name": "白嫖机场",
-   "slug": "baipiaojichang",
-   "plans": [],
-   "promo": null,
-   "signupUrl": "https://yes.xn--mesv7f5toqlp.xyz/register?code=gVwAtq4g"
-  },
-  {
-   "name": "水车",
-   "slug": "shuiche",
-   "plans": [],
-   "promo": null,
-   "signupUrl": "https://waterwheel.cloud/#/register?code=PB140Dxg"
-  },
-  {
-   "name": "奶云机场",
-   "slug": "naiyunjichang",
-   "plans": [],
-   "promo": null,
-   "signupUrl": "https://www.naiyun.vip/i/ri6BKD0Z"
-  },
-  {
-   "name": "TTCLOUD",
-   "slug": "ttcloud",
-   "plans": [],
-   "promo": null,
-   "signupUrl": "https://x1.ttcttc.net/#/register?code=dP6CnrQP"
   }
  ]
 }
