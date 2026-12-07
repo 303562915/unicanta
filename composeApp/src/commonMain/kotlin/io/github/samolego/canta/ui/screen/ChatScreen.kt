@@ -1450,7 +1450,11 @@ fun ChatScreen(
     LaunchedEffect(messages.lastOrNull()?.id, pendingSends.size) {
         // 乐观发送的那一条也算"来了新消息"：它在列表最底部（自己那一格），人不滚下去就看不见，
         // 那正是这条改动要解决的"按了发送像没反应"。所以本机泡泡一出现就落一次底。
-        if (pendingSends.isNotEmpty() && atBottom) listState.scrollToItem(0)
+        //
+        // **不看 atBottom**：发送是人的主动动作，发出去的那条必须立刻顶上来看得见。以前这里带着
+        // `atBottom`，键盘/表情面板把视口挤矮的那一下 firstVisibleItemIndex 已经不是 0，于是
+        // 新发的那颗表情留在输入栏底下——用户看到的就是"发了但没发出去"。
+        if (pendingSends.isNotEmpty()) listState.scrollToItem(0)
         val last = messages.lastOrNull() ?: return@LaunchedEffect
         if (last.id != tailId) {
             tailId = last.id
@@ -1515,6 +1519,20 @@ fun ChatScreen(
             }
             previousHeight = height
             previousBottomIndex = bottomIndex
+        }
+    }
+
+    /**
+     * 自己刚发出去的那颗表情：不管刚才视口停在哪，都把它顶回可见区。
+     *
+     * 和上面那段「来新消息」分开：那一段认的是"列表变了"，这里认的是**发送这个动作**——
+     * 发完要立刻看见自己发的东西，哪怕刚才正翻着历史、哪怕键盘/表情面板正把视口挤矮。
+     * 等一帧再落：这条刚插进列表，高度还没量出来，当场 `scrollToItem` 会落在半截上。
+     */
+    LaunchedEffect(animateStickerId) {
+        if (animateStickerId != null) {
+            withFrameNanos { }
+            listState.scrollToItem(0)
         }
     }
 
