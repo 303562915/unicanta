@@ -31500,7 +31500,7 @@
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
     "uninstalls": 867,
-    "updated_at": "2026-12-07T04:55:47.448655+00:00",
+    "updated_at": "2026-12-07T04:56:49.362074+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37286,7 +37286,7 @@
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
     "uninstalls": 196,
-    "updated_at": "2026-12-07T04:55:47.448655+00:00",
+    "updated_at": "2026-12-07T04:56:49.362074+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -59113,8 +59113,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 49,
-    "updated_at": "2026-12-06T14:08:15.977013+00:00",
+    "uninstalls": 50,
+    "updated_at": "2026-12-07T05:00:25.675721+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -59198,7 +59198,7 @@
     "pkg": "com.qualcomm.qti.services.systemhelper",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-06T13:35:28.020763+00:00",
+    "updated_at": "2026-12-07T04:56:57.007876+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -64141,8 +64141,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 36,
-    "updated_at": "2026-12-06T14:08:15.977013+00:00",
+    "uninstalls": 37,
+    "updated_at": "2026-12-07T05:00:25.675721+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -64191,7 +64191,7 @@
     "pkg": "com.qualcomm.qti.services.systemhelper",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-05T12:05:55.617042+00:00",
+    "updated_at": "2026-12-07T04:56:57.007876+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -78936,9 +78936,9 @@
    },
    {
     "pkg": "org.lineageos.recorder",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-12-04T17:28:31.73292+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-07T04:57:15.295013+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -87318,9 +87318,9 @@
    },
    {
     "pkg": "org.lineageos.recorder",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-12-04T17:28:31.73292+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-07T04:57:15.295013+00:00",
     "verdict": "INSUFFICIENT"
    },
    {

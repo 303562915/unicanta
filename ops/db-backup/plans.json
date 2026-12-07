@@ -25710,7 +25710,7 @@
   "is_test": false,
   "market_name": "一加 Ace 6",
   "model": "PLQ110",
-  "note": "会丢流体云，体感手势我不用我删了",
+  "note": "会丢流体云",
   "owner": "13976",
   "packages": [
    "com.oppo.ctautoregist",
@@ -25845,12 +25845,12 @@
    "com.oplus.ovoicemanager"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-06T03:57:34.900037+00:00",
+  "rebooted_at": "2026-12-07T05:00:13.704197+00:00",
   "rom": "coloros",
   "rom_build": "V17.0.0",
   "rom_version": 17,
   "sdk": 37,
-  "title": "日常 · 一加 Ace 6"
+  "title": "省电 · 一加 Ace 6"
  },
  {
   "brand": "Redmi",
