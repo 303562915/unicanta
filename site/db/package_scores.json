@@ -280,7 +280,7 @@
     "pkg": "com.android.federatedcompute.services",
     "small_batch": true,
     "uninstalls": 59,
-    "updated_at": "2026-12-07T11:50:29.416426+00:00",
+    "updated_at": "2026-12-07T17:18:39.429963+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9190,7 +9190,7 @@
     "pkg": "com.android.federatedcompute.services",
     "small_batch": true,
     "uninstalls": 41,
-    "updated_at": "2026-12-07T10:25:56.493648+00:00",
+    "updated_at": "2026-12-07T17:18:39.429963+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28727,8 +28727,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 578,
-    "updated_at": "2026-12-07T16:52:18.664089+00:00",
+    "uninstalls": 580,
+    "updated_at": "2026-12-07T17:17:35.681383+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30359,7 +30359,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 753,
-    "updated_at": "2026-12-07T17:07:19.367997+00:00",
+    "updated_at": "2026-12-07T17:12:52.390604+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30401,7 +30401,7 @@
     "pkg": "com.miui.bugreport",
     "small_batch": false,
     "uninstalls": 519,
-    "updated_at": "2026-12-07T16:45:16.473972+00:00",
+    "updated_at": "2026-12-07T17:15:56.056813+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31394,8 +31394,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 674,
-    "updated_at": "2026-12-07T16:52:18.664089+00:00",
+    "uninstalls": 675,
+    "updated_at": "2026-12-07T17:15:53.329265+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37851,8 +37851,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 397,
-    "updated_at": "2026-12-07T16:52:18.664089+00:00",
+    "uninstalls": 399,
+    "updated_at": "2026-12-07T17:17:35.681383+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39063,7 +39063,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 515,
-    "updated_at": "2026-12-07T17:07:19.367997+00:00",
+    "updated_at": "2026-12-07T17:12:52.390604+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39098,7 +39098,7 @@
     "pkg": "com.miui.bugreport",
     "small_batch": false,
     "uninstalls": 386,
-    "updated_at": "2026-12-07T16:45:16.473972+00:00",
+    "updated_at": "2026-12-07T17:15:56.056813+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39804,8 +39804,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 519,
-    "updated_at": "2026-12-07T16:52:18.664089+00:00",
+    "uninstalls": 520,
+    "updated_at": "2026-12-07T17:15:53.329265+00:00",
     "verdict": "BREAKS"
    },
    {

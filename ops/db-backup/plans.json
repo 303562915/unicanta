@@ -27824,12 +27824,12 @@
   "is_test": false,
   "market_name": "REDMI K100 Pro Max",
   "model": "M098FE",
-  "note": "1.0根据需求卸载自带应用，用户可根据个人使用习惯选择卸载。\n2.0增加设备互联，因设备互联影响投屏入口，推荐使用bj 投屏替代。同时小米云服务影响查找手机入口，不得不说还是小米恶心\n3.0继续添加卸载",
+  "note": "1.根据需求卸载自带应用，用户可根据个人使用习惯选择卸载。\n2.16g版本手机后台只锁微信可用内存10g以上。\n3.设备互联影响投屏入口，可使用设置-更多连接-无线显示投屏。同时小米云服务影响查找手机入口，不得不说还是小米恶心。",
   "owner": "18388",
   "packages": [
    "com.miui.contentextension",
-   "com.android.adservices.api",
    "com.unionpay.tsmservice.mi",
+   "com.android.healthconnect.controller",
    "com.miui.qr",
    "com.miui.contentcatcher",
    "com.milink.service",
@@ -27863,6 +27863,7 @@
    "com.miuix.editor",
    "com.qualcomm.qti.xrvd.service",
    "com.miui.bugreport",
+   "com.android.bips",
    "com.android.privatespace",
    "com.miui.voicetrigger",
    "com.xiaomi.macro",
@@ -27896,15 +27897,17 @@
    "com.android.ondevicepersonalization.services",
    "com.qualcomm.qti.server.wigig.tethering.rro",
    "com.xiaomi.aiasst.service",
-   "com.xiaomi.digitalkey"
+   "com.xiaomi.digitalkey",
+   "com.android.adservices.api",
+   "com.miui.analytics"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-06T11:59:29.665611+00:00",
+  "rebooted_at": "2026-12-07T17:12:03.709447+00:00",
   "rom": "hyperos",
   "rom_build": "OS4.0.9.0.XGNCNXM",
   "rom_version": 4,
   "sdk": 37,
-  "title": "米系直接删3.0"
+  "title": "米系直接删"
  },
  {
   "brand": "Xiaomi",

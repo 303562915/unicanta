@@ -4344,6 +4344,30 @@
   "target": "com.sohu.inputmethod.sogou.xiaomi"
  },
  {
+  "author": "996干一一一一一一一一一周         。",
+  "author_id": "21605",
+  "body": "安卓机监控软件必删",
+  "created_at": "2026-12-07T17:16:06.722277+00:00",
+  "device_model": "Redmi Note 12R",
+  "id": 1518,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 2.0.205",
+  "target": "com.oppo.ctautoregist"
+ },
+ {
+  "author": "996干一一一一一一一一一周         。",
+  "author_id": "21605",
+  "body": "安卓机监控软件必删",
+  "created_at": "2026-12-07T17:16:26.30013+00:00",
+  "device_model": "Redmi Note 12R",
+  "id": 1519,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 2.0.205",
+  "target": "com.coloros.regservice"
+ },
+ {
   "author": "#12155",
   "author_id": "12155",
   "body": "别一次卸载这么多，我循环开机了，只能刷机",
@@ -4354,6 +4378,18 @@
   "parent_id": null,
   "system_name": "HyperOS 4",
   "target": "52"
+ },
+ {
+  "author": "996干一一一一一一一一一周         。",
+  "author_id": "21605",
+  "body": "安卓机监控软件可删",
+  "created_at": "2026-12-07T17:18:10.963607+00:00",
+  "device_model": "Redmi Note 12R",
+  "id": 1520,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 2.0.205",
+  "target": "com.miui.guardprovider"
  },
  {
   "author": "#12146",
