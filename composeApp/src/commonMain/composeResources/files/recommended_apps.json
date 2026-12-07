@@ -1,6 +1,6 @@
 {
-  "version": 12,
-  "updated": "2026-12-04",
+  "version": 13,
+  "updated": "2026-12-07",
   "apps": [
     {
       "id": "via",
@@ -100,6 +100,25 @@
       "url": "https://github.com/MuntashirAkon/AppManager",
       "icon": "files/recommend_icons/app-manager.png",
       "summary": "全功能包管理器：权限、组件、跟踪器、联网行为一览无余，还能备份 APK、杀进程、翻日志。"
+    },
+    {
+      "id": "installerx",
+      "packageName": "com.rosan.installer.x.revived",
+      "name": "InstallerX",
+      "author": "wxxsfxyzm",
+      "category": "system",
+      "license": "GPL-3.0",
+      "mark": "IX",
+      "accent": "#7C3AED",
+      "url": "https://github.com/wxxsfxyzm/InstallerX-Revived",
+      "replacesPackages": [
+        "com.android.packageinstaller",
+        "com.google.android.packageinstaller",
+        "com.miui.packageinstaller",
+        "com.samsung.android.packageinstaller",
+        "com.huawei.android.packageinstaller"
+      ],
+      "summary": "换掉系统自带的安装器：静默安装、声明安装者、装到所有用户空间、允许降级、装完自动删包，各家 ROM 那串「继续安装 / 风险提示」不用再点一遍。原版 2023 年后停更，这一支是继续维护的分支。"
     },
     {
       "id": "obtainium",

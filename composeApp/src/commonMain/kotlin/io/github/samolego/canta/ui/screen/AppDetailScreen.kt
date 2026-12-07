@@ -442,6 +442,13 @@ fun AppDetailScreen(
     notes: AppNoteStore,
     author: String,
     onOpenUrl: (String) -> Unit,
+    /**
+     * 点「推荐替换」那一行：目录里有这一条就在应用内打开它的详情页（`Screen.RecommendDetail`）。
+     *
+     * 返回 true 表示这一跳自己接住了；null / false 时照老样子把条目地址交给浏览器——调用点没接
+     * 这条路由、或者目录里根本没有这一条时，点下去不能什么都不发生。
+     */
+    onOpenRecommendDetail: ((RecommendedApp) -> Boolean)? = null,
     onNavigateBack: () -> Unit,
     /** The community backend; null keeps the vote and the reviews local. */
     repository: PlanRepository? = null,
@@ -1097,7 +1104,11 @@ fun AppDetailScreen(
                     app = app,
                     packageName = packageName,
                     recommendations = recommendations,
-                    onOpenRecommendation = { onOpenUrl(it.url) },
+                    // 目录里有这一条 → 进我们自己的条目页（图标、介绍、下载安装、评论都在那儿）；
+                    // 没有或接不住 → 保持老做法，直接开浏览器。
+                    onOpenRecommendation = { app ->
+                        if (onOpenRecommendDetail?.invoke(app) != true) onOpenUrl(app.url)
+                    },
                     selectedSystem = selectedSystem,
                     onSystemChange = onSystemChange,
                     systemsExpanded = systemsExpanded,

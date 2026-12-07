@@ -3401,6 +3401,15 @@ private fun AppDetailRoute(
         notes = deps.notes,
         author = appAuthor,
         onOpenUrl = { platform.openUrl(it) },
+        // 「推荐替换」那一行：条目本来就从我们自己的目录里取的，先在应用内打开它的详情页
+        // （介绍 / 下载安装 / 评论都在那儿）；路由没接上或条目不在目录里，才照老样子开浏览器。
+        onOpenRecommendDetail = { app ->
+            runCatching {
+                navController.navigate(Screen.RecommendDetail.routeFor("app", app.id)) {
+                    launchSingleTop = true
+                }
+            }.isSuccess
+        },
         onNavigateBack = { navController.navigateUp() },
         repository = communityRepository,
         social = socialRepository,
