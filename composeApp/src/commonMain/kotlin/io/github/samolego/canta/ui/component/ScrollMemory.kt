@@ -72,9 +72,17 @@ fun rememberRememberedListState(page: String, restore: Boolean = true): LazyList
     // 这一屏刚打开：旧位置作废。留着它，从详情页返回时又会被那条几天前的行号顶到中间
     // ——用户刚进来看到的是第一条，回去时却落在列表中间。
     LaunchedEffect(key, restore) { if (!restore) ScreenCache.remove(key) }
-    // 盘上那份只管冷启动的第一次落位；手上那个只要真的被滚过，就以它为准（它永远是最新的）。
-    val initial = live.position() ?: saved
-    val state = rememberSavedListState(initial, live)
+    // 初值**只在首次组合取一次**，`state` 也**只建一次**。
+    //
+    // 以前这两行是 `val initial = live.position() ?: saved` + `remember(initial) { ... }`：
+    // `live.position()` 每次重组都重新读，用户一动起来它就**从 null 变成 (0, 7) 这种值**，
+    // 于是 `remember` 的键变了 —— 每次重组都新建一个 `LazyListState`，手势当场断掉、位移归零。
+    // 数据到达、缓存写入、`opened` 翻转都会触发重组，所以「进页面第一下滑」几乎必然撞上，
+    // 现场表现就是「划不动，只动一点点」。现在把初值钉在首次组合上，状态从头到尾是同一个。
+    val initial = remember(page) { live.position() ?: saved }
+    val state = remember(page) {
+        if (initial == null) live else LazyListState(initial.index, initial.offset)
+    }
     guardIndex(initial, onCorrect = { last -> state.correctWhenIdle(last) }) {
         state.layoutInfo.totalItemsCount
     }
@@ -99,8 +107,11 @@ fun rememberRememberedGridState(page: String, restore: Boolean = true): LazyGrid
     val key = remember(page) { scrollCacheKey(page) }
     val saved = remember(key) { if (restore) ScreenCache.get<ScrollMemory>(key) else null }
     LaunchedEffect(key, restore) { if (!restore) ScreenCache.remove(key) }
-    val initial = live.position() ?: saved
-    val state = rememberSavedGridState(initial, live)
+    // 同 [rememberRememberedListState]：初值与状态只建一次，别在滑动中被重建。
+    val initial = remember(page) { live.position() ?: saved }
+    val state = remember(page) {
+        if (initial == null) live else LazyGridState(initial.index, initial.offset)
+    }
     guardIndex(initial, onCorrect = { last -> state.correctWhenIdle(last) }) {
         state.layoutInfo.totalItemsCount
     }
@@ -165,30 +176,6 @@ private fun LazyGridState.position(): ScrollMemory? =
     } else {
         ScrollMemory(firstVisibleItemIndex, firstVisibleItemScrollOffset)
     }
-
-/**
- * 列表状态：能落位就落位，落不了就从顶部来。
- *
- * `remember` 键用 [saved] 本身（不是它的字段）：一屏有多份列表（不同范围、不同 tab）时，换的那一份
- * 往往带同一个位置值，用值当键会把两份列表的状态混成一个。
- */
-@Composable
-private fun rememberSavedListState(saved: ScrollMemory?, live: LazyListState): LazyListState = remember(saved) {
-    if (saved == null) {
-        live
-    } else {
-        LazyListState(saved.index, saved.offset)
-    }
-}
-
-@Composable
-private fun rememberSavedGridState(saved: ScrollMemory?, live: LazyGridState): LazyGridState = remember(saved) {
-    if (saved == null) {
-        live
-    } else {
-        LazyGridState(saved.index, saved.offset)
-    }
-}
 
 /**
  * 越界修正落位时**等手停下来**。
