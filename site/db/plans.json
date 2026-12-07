@@ -6559,14 +6559,14 @@
    "com.miui.misightservice",
    "com.android.traceur",
    "com.miui.voicetrigger",
-   "com.xiaomi.security.onetrack",
-   "com.xiaomi.market"
+   "com.xiaomi.market",
+   "com.android.healthconnect.controller"
   ],
-  "rebooted_at": "2026-12-03T03:05:25.286043+00:00",
+  "rebooted_at": "2026-12-07T06:15:19.557006+00:00",
   "rom": "stock",
-  "rom_build": "OS3.0.307.0.WNCCNXM",
+  "rom_build": "OS4.0.2.0.XNCCNXM",
   "rom_version": 6,
-  "sdk": 36,
+  "sdk": 37,
   "title": "Xiaomi 14",
   "votes": 48
  },
