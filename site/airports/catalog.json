@@ -1,10 +1,10 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-06T12:12:49.120Z",
+ "updatedAt": "2026-12-07T02:16:52.745Z",
  "count": 63,
  "entries": [
   {
-   "name": "69yun",
+   "name": "69云",
    "slug": "69yun",
    "plans": [
     {
@@ -76,7 +76,7 @@
    "signupUrl": ""
   },
   {
-   "name": "9527vpn",
+   "name": "9527yun",
    "slug": "9527vpn",
    "plans": [
     {
@@ -132,7 +132,7 @@
    "signupUrl": ""
   },
   {
-   "name": "amytelecom",
+   "name": "AmyTelecom",
    "slug": "amytelecom",
    "plans": [
     {
@@ -235,7 +235,7 @@
    "signupUrl": ""
   },
   {
-   "name": "baiyueguang",
+   "name": "白月光机场",
    "slug": "baiyueguang",
    "plans": [],
    "promo": {
@@ -246,7 +246,7 @@
    "signupUrl": ""
   },
   {
-   "name": "bajiejichang",
+   "name": "八戒机场",
    "slug": "bajiejichang",
    "plans": [
     {
@@ -370,7 +370,7 @@
    "signupUrl": ""
   },
   {
-   "name": "bestvpn",
+   "name": "Best",
    "slug": "bestvpn",
    "plans": [
     {
@@ -426,7 +426,7 @@
    "signupUrl": ""
   },
   {
-   "name": "bigairport",
+   "name": "大机场 Big Airport",
    "slug": "bigairport",
    "plans": [
     {
@@ -458,7 +458,7 @@
    "signupUrl": ""
   },
   {
-   "name": "bitznet",
+   "name": "Bitz Net",
    "slug": "bitznet",
    "plans": [
     {
@@ -569,7 +569,7 @@
    "signupUrl": ""
   },
   {
-   "name": "chuixueyun",
+   "name": "吹雪云",
    "slug": "chuixueyun",
    "plans": [],
    "promo": {
@@ -580,7 +580,7 @@
    "signupUrl": ""
   },
   {
-   "name": "cloudfisher",
+   "name": "渔云机场",
    "slug": "cloudfisher",
    "plans": [
     {
@@ -636,14 +636,14 @@
    "signupUrl": ""
   },
   {
-   "name": "dingjijichang",
+   "name": "顶级机场",
    "slug": "dingjijichang",
    "plans": [],
    "promo": null,
    "signupUrl": ""
   },
   {
-   "name": "duolaameng",
+   "name": "哆啦A梦",
    "slug": "duolaameng",
    "plans": [
     {
@@ -727,7 +727,7 @@
    "signupUrl": ""
   },
   {
-   "name": "duzhizhu",
+   "name": "毒蜘蛛",
    "slug": "duzhizhu",
    "plans": [
     {
@@ -783,7 +783,7 @@
    "signupUrl": ""
   },
   {
-   "name": "feiniao",
+   "name": "FlyingBird 飞鸟机场",
    "slug": "feiniao",
    "plans": [
     {
@@ -851,7 +851,7 @@
    "signupUrl": ""
   },
   {
-   "name": "flowercloud",
+   "name": "FlowerCloud 花云",
    "slug": "flowercloud",
    "plans": [
     {
@@ -891,7 +891,7 @@
    "signupUrl": ""
   },
   {
-   "name": "fscloud",
+   "name": "FSCloud",
    "slug": "fscloud",
    "plans": [
     {
@@ -931,7 +931,7 @@
    "signupUrl": ""
   },
   {
-   "name": "hongxingyun",
+   "name": "红杏云机场",
    "slug": "hongxingyun",
    "plans": [
     {
@@ -1003,7 +1003,7 @@
    "signupUrl": ""
   },
   {
-   "name": "ikuuuvpn",
+   "name": "iKuuu",
    "slug": "ikuuuvpn",
    "plans": [
     {
@@ -1027,7 +1027,7 @@
    "signupUrl": ""
   },
   {
-   "name": "immtelecom",
+   "name": "Imm Telecom",
    "slug": "immtelecom",
    "plans": [
     {
@@ -1051,7 +1051,7 @@
    "signupUrl": ""
   },
   {
-   "name": "jisujichang",
+   "name": "极速机场",
    "slug": "jisujichang",
    "plans": [
     {
@@ -1239,7 +1239,7 @@
    "signupUrl": ""
   },
   {
-   "name": "kuromis",
+   "name": "Kuromis 库洛米机场",
    "slug": "kuromis",
    "plans": [
     {
@@ -1447,7 +1447,7 @@
    "signupUrl": "https://xn--9kqz23b19z.com/#/register?code=cf3kbbma"
   },
   {
-   "name": "linkcube",
+   "name": "linkcube 绿叶",
    "slug": "linkcube",
    "plans": [
     {
@@ -1479,7 +1479,7 @@
    "signupUrl": ""
   },
   {
-   "name": "maoxiongwangluojiasuqi",
+   "name": "猫熊网络加速器",
    "slug": "maoxiongwangluojiasuqi",
    "plans": [
     {
@@ -1503,7 +1503,7 @@
    "signupUrl": ""
   },
   {
-   "name": "meiyingjisu",
+   "name": "魅影极速",
    "slug": "meiyingjisu",
    "plans": [
     {
@@ -1543,7 +1543,7 @@
    "signupUrl": ""
   },
   {
-   "name": "mesl",
+   "name": "MESL Cloud",
    "slug": "mesl",
    "plans": [
     {
@@ -1715,14 +1715,14 @@
    "signupUrl": ""
   },
   {
-   "name": "mitce",
+   "name": "Mitce",
    "slug": "mitce",
    "plans": [],
    "promo": null,
    "signupUrl": ""
   },
   {
-   "name": "mojie",
+   "name": "魔戒机场",
    "slug": "mojie",
    "plans": [
     {
@@ -1802,7 +1802,7 @@
    "signupUrl": ""
   },
   {
-   "name": "naixi",
+   "name": "Nexitally 奶昔",
    "slug": "naixi",
    "plans": [
     {
@@ -1874,7 +1874,7 @@
    "signupUrl": ""
   },
   {
-   "name": "naiyou",
+   "name": "CreamData 奶油",
    "slug": "naiyou",
    "plans": [
     {
@@ -1962,14 +1962,14 @@
    "signupUrl": ""
   },
   {
-   "name": "nanoport",
+   "name": "NanoPort",
    "slug": "nanoport",
    "plans": [],
    "promo": null,
    "signupUrl": ""
   },
   {
-   "name": "niva",
+   "name": "NIVA Network",
    "slug": "niva",
    "plans": [
     {
@@ -2116,7 +2116,7 @@
    "signupUrl": ""
   },
   {
-   "name": "paopaogou",
+   "name": "泡泡狗",
    "slug": "paopaogou",
    "plans": [
     {
@@ -2132,7 +2132,7 @@
    "signupUrl": ""
   },
   {
-   "name": "peiqianjichang",
+   "name": "赔钱机场",
    "slug": "peiqianjichang",
    "plans": [
     {
@@ -2280,7 +2280,7 @@
    "signupUrl": ""
   },
   {
-   "name": "sanfenjichang",
+   "name": "三分机场",
    "slug": "sanfenjichang",
    "plans": [
     {
@@ -2328,7 +2328,7 @@
    "signupUrl": ""
   },
   {
-   "name": "shouhouwangluo",
+   "name": "守候网络",
    "slug": "shouhouwangluo",
    "plans": [
     {
@@ -2380,7 +2380,7 @@
    "signupUrl": ""
   },
   {
-   "name": "singlink",
+   "name": "SingLink 星连",
    "slug": "singlink",
    "plans": [
     {
@@ -2404,7 +2404,7 @@
    "signupUrl": ""
   },
   {
-   "name": "superbiu",
+   "name": "Superbiu",
    "slug": "superbiu",
    "plans": [
     {
@@ -2779,7 +2779,7 @@
    "signupUrl": ""
   },
   {
-   "name": "westdata",
+   "name": "WestData 西部数据",
    "slug": "westdata",
    "plans": [],
    "promo": null,
@@ -2793,7 +2793,7 @@
    "signupUrl": ""
   },
   {
-   "name": "xsus",
+   "name": "XSUS",
    "slug": "xsus",
    "plans": [
     {
@@ -2993,7 +2993,7 @@
    "signupUrl": ""
   },
   {
-   "name": "yeshayun",
+   "name": "夜煞云",
    "slug": "yeshayun",
    "plans": [
     {
@@ -3041,7 +3041,7 @@
    "signupUrl": ""
   },
   {
-   "name": "yifenjichang",
+   "name": "一分机场",
    "slug": "yifenjichang",
    "plans": [
     {
@@ -3105,7 +3105,7 @@
    "signupUrl": ""
   },
   {
-   "name": "yiyuanjichang",
+   "name": "一元机场",
    "slug": "yiyuanjichang",
    "plans": [
     {
@@ -3137,7 +3137,7 @@
    "signupUrl": ""
   },
   {
-   "name": "zuimengdeyun",
+   "name": "最萌的云",
    "slug": "zuimengdeyun",
    "plans": [
     {
