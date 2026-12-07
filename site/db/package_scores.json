@@ -580,8 +580,8 @@
    {
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
     "small_batch": true,
-    "uninstalls": 41,
-    "updated_at": "2026-12-07T15:28:57.82411+00:00",
+    "uninstalls": 42,
+    "updated_at": "2026-12-07T21:57:26.810379+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -846,8 +846,8 @@
    {
     "pkg": "com.coloros.digitalwellbeing",
     "small_batch": false,
-    "uninstalls": 39,
-    "updated_at": "2026-12-07T21:49:10.564794+00:00",
+    "uninstalls": 40,
+    "updated_at": "2026-12-07T21:53:38.81064+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -4692,8 +4692,8 @@
    {
     "pkg": "com.coloros.digitalwellbeing",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-07T21:49:10.564794+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-07T21:53:38.81064+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7335,8 +7335,8 @@
    {
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
     "small_batch": true,
-    "uninstalls": 15,
-    "updated_at": "2026-12-07T15:28:57.82411+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-07T21:57:26.810379+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -15410,8 +15410,8 @@
    {
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": true,
-    "uninstalls": 46,
-    "updated_at": "2026-12-07T07:01:05.802596+00:00",
+    "uninstalls": 47,
+    "updated_at": "2026-12-07T21:53:36.38686+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -15928,8 +15928,8 @@
    {
     "pkg": "com.bbk.iqoo.logsystem",
     "small_batch": true,
-    "uninstalls": 53,
-    "updated_at": "2026-12-07T14:55:55.994541+00:00",
+    "uninstalls": 54,
+    "updated_at": "2026-12-07T21:53:36.38686+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -16068,8 +16068,8 @@
    {
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": true,
-    "uninstalls": 23,
-    "updated_at": "2026-12-07T07:32:58.613801+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-07T21:52:40.591968+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -16810,8 +16810,8 @@
    {
     "pkg": "com.qualcomm.qti.xrvd.service",
     "small_batch": false,
-    "uninstalls": 23,
-    "updated_at": "2026-12-07T08:04:32.364703+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-07T21:52:40.591968+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -17608,8 +17608,8 @@
    {
     "pkg": "com.vivo.magazine",
     "small_batch": true,
-    "uninstalls": 42,
-    "updated_at": "2026-12-07T15:27:03.833159+00:00",
+    "uninstalls": 43,
+    "updated_at": "2026-12-07T21:52:40.591968+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -25726,8 +25726,8 @@
    {
     "pkg": "com.android.ondevicepersonalization.services",
     "small_batch": true,
-    "uninstalls": 18,
-    "updated_at": "2026-12-07T07:01:05.802596+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-07T21:53:36.38686+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25971,8 +25971,8 @@
    {
     "pkg": "com.bbk.iqoo.logsystem",
     "small_batch": true,
-    "uninstalls": 11,
-    "updated_at": "2026-12-04T14:45:37.259359+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-07T21:53:36.38686+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26048,8 +26048,8 @@
    {
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-07T07:32:58.613801+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-07T21:52:40.591968+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -26384,8 +26384,8 @@
    {
     "pkg": "com.qualcomm.qti.xrvd.service",
     "small_batch": true,
-    "uninstalls": 9,
-    "updated_at": "2026-12-07T08:04:32.364703+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-07T21:52:40.591968+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26958,8 +26958,8 @@
    {
     "pkg": "com.vivo.magazine",
     "small_batch": true,
-    "uninstalls": 15,
-    "updated_at": "2026-12-07T08:11:10.767669+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-07T21:52:40.591968+00:00",
     "verdict": "BOOTLOOP"
    },
    {
