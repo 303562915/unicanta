@@ -29561,7 +29561,7 @@
     "pkg": "com.android.updater",
     "small_batch": true,
     "uninstalls": 117,
-    "updated_at": "2026-12-07T18:23:48.321582+00:00",
+    "updated_at": "2026-12-07T20:09:45.24073+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -29917,8 +29917,8 @@
    {
     "pkg": "com.google.android.marvin.talkback",
     "small_batch": false,
-    "uninstalls": 236,
-    "updated_at": "2026-12-07T19:19:33.339184+00:00",
+    "uninstalls": 237,
+    "updated_at": "2026-12-07T20:04:47.115579+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30911,8 +30911,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 525,
-    "updated_at": "2026-12-07T19:19:33.339184+00:00",
+    "uninstalls": 526,
+    "updated_at": "2026-12-07T20:09:39.824898+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30925,8 +30925,8 @@
    {
     "pkg": "com.miui.voicetrigger",
     "small_batch": false,
-    "uninstalls": 356,
-    "updated_at": "2026-12-07T19:19:33.339184+00:00",
+    "uninstalls": 357,
+    "updated_at": "2026-12-07T20:09:39.824898+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31485,15 +31485,15 @@
    {
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
-    "uninstalls": 637,
-    "updated_at": "2026-12-07T19:26:02.796707+00:00",
+    "uninstalls": 638,
+    "updated_at": "2026-12-07T20:04:05.294941+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.aiasst.vision",
     "small_batch": false,
-    "uninstalls": 357,
-    "updated_at": "2026-12-07T18:50:04.793452+00:00",
+    "uninstalls": 358,
+    "updated_at": "2026-12-07T20:08:29.912331+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31506,8 +31506,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 775,
-    "updated_at": "2026-12-07T19:44:59.630954+00:00",
+    "uninstalls": 776,
+    "updated_at": "2026-12-07T20:10:20.080502+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38629,7 +38629,7 @@
     "pkg": "com.android.updater",
     "small_batch": true,
     "uninstalls": 68,
-    "updated_at": "2026-12-07T17:36:16.932899+00:00",
+    "updated_at": "2026-12-07T20:09:45.24073+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -38887,8 +38887,8 @@
    {
     "pkg": "com.google.android.marvin.talkback",
     "small_batch": false,
-    "uninstalls": 167,
-    "updated_at": "2026-12-07T18:53:49.769477+00:00",
+    "uninstalls": 168,
+    "updated_at": "2026-12-07T20:04:47.115579+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39524,8 +39524,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 338,
-    "updated_at": "2026-12-07T18:50:04.793452+00:00",
+    "uninstalls": 339,
+    "updated_at": "2026-12-07T20:09:39.824898+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39538,8 +39538,8 @@
    {
     "pkg": "com.miui.voicetrigger",
     "small_batch": false,
-    "uninstalls": 262,
-    "updated_at": "2026-12-07T18:19:24.341023+00:00",
+    "uninstalls": 263,
+    "updated_at": "2026-12-07T20:09:39.824898+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39958,15 +39958,15 @@
    {
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
-    "uninstalls": 431,
-    "updated_at": "2026-12-07T19:05:16.004651+00:00",
+    "uninstalls": 432,
+    "updated_at": "2026-12-07T20:04:05.294941+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.aiasst.vision",
     "small_batch": false,
-    "uninstalls": 263,
-    "updated_at": "2026-12-07T18:50:04.793452+00:00",
+    "uninstalls": 264,
+    "updated_at": "2026-12-07T20:08:29.912331+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39979,8 +39979,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 610,
-    "updated_at": "2026-12-07T19:44:59.630954+00:00",
+    "uninstalls": 611,
+    "updated_at": "2026-12-07T20:10:20.080502+00:00",
     "verdict": "BREAKS"
    },
    {
