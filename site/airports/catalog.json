@@ -1,7 +1,7 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-07T06:00:37.640Z",
- "count": 65,
+ "updatedAt": "2026-12-07T11:18:07.801Z",
+ "count": 67,
  "entries": [
   {
    "name": "69云",
@@ -2123,6 +2123,13 @@
    "signupUrl": ""
   },
   {
+   "name": "page",
+   "slug": "page",
+   "plans": [],
+   "promo": null,
+   "signupUrl": ""
+  },
+  {
    "name": "泡泡狗",
    "slug": "paopaogou",
    "plans": [
@@ -2499,6 +2506,54 @@
      "speed": "",
      "devices": "",
      "price": 99,
+     "period": "month"
+    }
+   ],
+   "promo": null,
+   "signupUrl": ""
+  },
+  {
+   "name": "tag",
+   "slug": "tag",
+   "plans": [
+    {
+     "name": "Bronze计划",
+     "trafficGb": 250,
+     "speed": "500 Mbps",
+     "devices": "10 台",
+     "price": 185,
+     "period": "quarter"
+    },
+    {
+     "name": "Silver计划",
+     "trafficGb": 500,
+     "speed": "500 Mbps",
+     "devices": "10 台",
+     "price": 114,
+     "period": "month"
+    },
+    {
+     "name": "Gold计划",
+     "trafficGb": 999,
+     "speed": "500 Mbps",
+     "devices": "10 台",
+     "price": 219,
+     "period": "month"
+    },
+    {
+     "name": "Special计划",
+     "trafficGb": 200,
+     "speed": "300 Mbps",
+     "devices": "5 台",
+     "price": 162,
+     "period": "year"
+    },
+    {
+     "name": "Team计划",
+     "trafficGb": 3000,
+     "speed": "500 Mbps",
+     "devices": "30 台",
+     "price": 658,
      "period": "month"
     }
    ],
