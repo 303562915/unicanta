@@ -479,6 +479,7 @@
   {
    "name": "八戒机场",
    "slug": "bajiejichang",
+   "signupUrl": "https://bajie.la/register?aff=nfoJuCis",
    "trafficGb": 1,
    "speed": "",
    "devices": "",
@@ -608,6 +609,7 @@
   {
    "name": "毒蜘蛛",
    "slug": "duzhizhu",
+   "signupUrl": "https://spiderapp.cc/#/register?code=mSQEyDaP",
    "trafficGb": 60,
    "speed": "",
    "devices": "3 台",
@@ -980,6 +982,7 @@
   {
    "name": "大机场 Big Airport",
    "slug": "bigairport",
+   "signupUrl": "https://xn--mesr8b36x.net/#/register?code=KqHDXHGU",
    "trafficGb": 1024,
    "speed": "",
    "devices": "",
@@ -1016,6 +1019,7 @@
   {
    "name": "哆啦A梦",
    "slug": "duolaameng",
+   "signupUrl": "https://web1.yyds2-doraemon.site/login/register?invite_code=RFd4ZWTT",
    "trafficGb": 135,
    "speed": "不限速",
    "devices": "2 台",
@@ -1257,6 +1261,7 @@
   {
    "name": "白月光机场",
    "slug": "baiyueguang",
+   "signupUrl": "https://www.sibker.com/register?invite_code=sfu8yN3N",
    "trafficGb": 100,
    "speed": "",
    "devices": "5 台",
@@ -1727,6 +1732,7 @@
   {
    "name": "吹雪云",
    "slug": "chuixueyun",
+   "signupUrl": "https://xn--9kqs1lo79d.com/#/register?code=CwChUeoB",
    "trafficGb": 512,
    "speed": "",
    "devices": "10 台",
@@ -1928,6 +1934,7 @@
   {
    "name": "69云",
    "slug": "69yun",
+   "signupUrl": "https://china.69yun69.net/auth/register?code=Q94R8X",
    "trafficGb": 100,
    "speed": "不限速",
    "devices": "10 台",
@@ -2004,6 +2011,7 @@
   {
    "name": "9527yun",
    "slug": "9527vpn",
+   "signupUrl": "https://www.9527.bot/?code=BTvXgktY",
    "trafficGb": 50,
    "speed": "",
    "devices": "",
@@ -2830,6 +2838,7 @@
   {
    "name": "顶级机场",
    "slug": "dingjijichang",
+   "signupUrl": "https://xn--mes358a9urctx.com/#/register?code=JIhDoAJH",
    "trafficGb": 200,
    "speed": "",
    "devices": "10 台",
@@ -2896,6 +2905,36 @@
    "devices": "8 台",
    "price": 2,
    "period": "month"
+  },
+  {
+   "name": "超实惠机场",
+   "slug": "chaoshihuijichang",
+   "signupUrl": "https://cshjc.net/register?code=KjKWSGUY"
+  },
+  {
+   "name": "百变小樱",
+   "slug": "baibianxiaoying",
+   "signupUrl": "https://www.bbxy01.net/v2/register?code=ekh8wvjY"
+  },
+  {
+   "name": "白嫖机场",
+   "slug": "baipiaojichang",
+   "signupUrl": "https://yes.xn--mesv7f5toqlp.xyz/register?code=gVwAtq4g"
+  },
+  {
+   "name": "水车",
+   "slug": "shuiche",
+   "signupUrl": "https://waterwheel.cloud/#/register?code=PB140Dxg"
+  },
+  {
+   "name": "奶云机场",
+   "slug": "naiyunjichang",
+   "signupUrl": "https://www.naiyun.vip/i/ri6BKD0Z"
+  },
+  {
+   "name": "TTCLOUD",
+   "slug": "ttcloud",
+   "signupUrl": "https://x1.ttcttc.net/#/register?code=dP6CnrQP"
   }
  ]
 }

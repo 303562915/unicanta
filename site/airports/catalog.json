@@ -1,7 +1,7 @@
 {
  "source": "catalog",
  "updatedAt": "2026-12-07T02:16:52.745Z",
- "count": 63,
+ "count": 67,
  "entries": [
   {
    "name": "69云",
@@ -73,7 +73,7 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "https://china.69yun69.net/auth/register?code=Q94R8X"
   },
   {
    "name": "9527yun",
@@ -129,7 +129,7 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "https://www.9527.bot/?code=BTvXgktY"
   },
   {
    "name": "AmyTelecom",
@@ -228,11 +228,11 @@
    "signupUrl": ""
   },
   {
-   "name": "baibianxiaoying",
+   "name": "百变小樱",
    "slug": "baibianxiaoying",
    "plans": [],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "https://www.bbxy01.net/v2/register?code=ekh8wvjY"
   },
   {
    "name": "白月光机场",
@@ -243,7 +243,7 @@
     "until": null,
     "note": "🌙 白月光周年庆 × 国庆特惠 又一年相伴，感谢一路支持！连续五天节日优惠： 🎂 10.1 8 折 🇨🇳 10.2 8.5 折 🏖 10.3–10.5 9 折"
    },
-   "signupUrl": ""
+   "signupUrl": "https://www.sibker.com/register?invite_code=sfu8yN3N"
   },
   {
    "name": "八戒机场",
@@ -367,7 +367,7 @@
     "until": "2026/11/18",
     "note": "双十一活动开启 不限时套餐 9折 月付套餐 8 折 结束时间 2026/11/18 23:59 请注意最新续费规则"
    },
-   "signupUrl": ""
+   "signupUrl": "https://bajie.la/register?aff=nfoJuCis"
   },
   {
    "name": "Best",
@@ -455,7 +455,7 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "https://xn--mesr8b36x.net/#/register?code=KqHDXHGU"
   },
   {
    "name": "Bitz Net",
@@ -497,7 +497,7 @@
    "signupUrl": ""
   },
   {
-   "name": "chaoshihuijichang",
+   "name": "超实惠机场",
    "slug": "chaoshihuijichang",
    "plans": [
     {
@@ -566,7 +566,7 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "https://cshjc.net/register?code=KjKWSGUY"
   },
   {
    "name": "吹雪云",
@@ -577,7 +577,7 @@
     "until": "2026.11.8",
     "note": "📢 双十一活动Go📢 🎟️ 优惠券：双十一 💥活动内容：全场 75 折 ⏰ 活动时间：2026.11.8 00:00 — 2026.11.14 23:59 ━━━━━━━━━━━━━━ ⚠️ 套餐叠加规则，再说第 N 遍： • 月付"
    },
-   "signupUrl": ""
+   "signupUrl": "https://xn--9kqs1lo79d.com/#/register?code=CwChUeoB"
   },
   {
    "name": "渔云机场",
@@ -640,7 +640,7 @@
    "slug": "dingjijichang",
    "plans": [],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "https://xn--mes358a9urctx.com/#/register?code=JIhDoAJH"
   },
   {
    "name": "哆啦A梦",
@@ -724,7 +724,7 @@
     "until": "2026.11.01",
     "note": "🎉 哆啦 A 梦 VPN｜2026 双 11 抽奖活动 双 11 狂欢，好运加倍！🎁 💰 累计充值每满 ¥100，即得 1 次抽奖机会 + 积分 🎯 100% 中奖，多充多抽，次数不限 🎁 最高可得 ¥111.11 余额 / V5"
    },
-   "signupUrl": ""
+   "signupUrl": "https://web1.yyds2-doraemon.site/login/register?invite_code=RFd4ZWTT"
   },
   {
    "name": "毒蜘蛛",
@@ -780,7 +780,7 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "https://spiderapp.cc/#/register?code=mSQEyDaP"
   },
   {
    "name": "FlyingBird 飞鸟机场",
@@ -3207,6 +3207,34 @@
    ],
    "promo": null,
    "signupUrl": ""
+  },
+  {
+   "name": "白嫖机场",
+   "slug": "baipiaojichang",
+   "plans": [],
+   "promo": null,
+   "signupUrl": "https://yes.xn--mesv7f5toqlp.xyz/register?code=gVwAtq4g"
+  },
+  {
+   "name": "水车",
+   "slug": "shuiche",
+   "plans": [],
+   "promo": null,
+   "signupUrl": "https://waterwheel.cloud/#/register?code=PB140Dxg"
+  },
+  {
+   "name": "奶云机场",
+   "slug": "naiyunjichang",
+   "plans": [],
+   "promo": null,
+   "signupUrl": "https://www.naiyun.vip/i/ri6BKD0Z"
+  },
+  {
+   "name": "TTCLOUD",
+   "slug": "ttcloud",
+   "plans": [],
+   "promo": null,
+   "signupUrl": "https://x1.ttcttc.net/#/register?code=dP6CnrQP"
   }
  ]
 }
