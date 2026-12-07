@@ -31219,8 +31219,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 650,
-    "updated_at": "2026-12-07T01:38:11.381563+00:00",
+    "uninstalls": 651,
+    "updated_at": "2026-12-07T01:43:06.53976+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39594,8 +39594,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 501,
-    "updated_at": "2026-12-07T01:38:11.381563+00:00",
+    "uninstalls": 502,
+    "updated_at": "2026-12-07T01:43:06.53976+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41231,8 +41231,8 @@
    {
     "pkg": "com.hihonor.eyesense",
     "small_batch": false,
-    "uninstalls": 20,
-    "updated_at": "2026-12-07T01:41:32.874236+00:00",
+    "uninstalls": 21,
+    "updated_at": "2026-12-07T01:44:12.865837+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -46020,8 +46020,8 @@
    {
     "pkg": "com.hihonor.eyesense",
     "small_batch": false,
-    "uninstalls": 20,
-    "updated_at": "2026-12-07T01:41:32.874236+00:00",
+    "uninstalls": 21,
+    "updated_at": "2026-12-07T01:44:12.865837+00:00",
     "verdict": "BOOTLOOP"
    },
    {
