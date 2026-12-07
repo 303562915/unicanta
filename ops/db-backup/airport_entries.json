@@ -1600,7 +1600,7 @@
    "speed": "1Gbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 0,
+  "disagrees": 1,
   "id": 83,
   "kind": "airport",
   "name": "良心云",

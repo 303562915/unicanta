@@ -49253,8 +49253,8 @@
    {
     "pkg": "com.miui.guardprovider",
     "small_batch": true,
-    "uninstalls": 34,
-    "updated_at": "2026-12-07T02:16:32.45455+00:00",
+    "uninstalls": 35,
+    "updated_at": "2026-12-07T05:10:00.218247+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -57093,8 +57093,8 @@
    {
     "pkg": "com.miui.guardprovider",
     "small_batch": true,
-    "uninstalls": 19,
-    "updated_at": "2026-12-06T19:01:15.697626+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-07T05:10:00.218247+00:00",
     "verdict": "BREAKS"
    },
    {
