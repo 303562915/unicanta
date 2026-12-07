@@ -2386,9 +2386,9 @@
    {
     "pkg": "com.oplus.portrait",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-06T05:53:55.187253+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-07T21:08:22.264231+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.oplus.postmanservice",
@@ -4846,8 +4846,8 @@
    {
     "pkg": "com.oplus.portrait",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-11-27T07:27:23.918636+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-07T21:08:22.264231+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -29512,7 +29512,7 @@
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
     "small_batch": false,
     "uninstalls": 334,
-    "updated_at": "2026-12-07T20:43:33.016632+00:00",
+    "updated_at": "2026-12-07T21:05:23.364077+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29757,7 +29757,7 @@
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": false,
     "uninstalls": 337,
-    "updated_at": "2026-12-07T20:43:33.016632+00:00",
+    "updated_at": "2026-12-07T21:05:23.364077+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30856,7 +30856,7 @@
     "pkg": "com.miui.touchassistant",
     "small_batch": false,
     "uninstalls": 449,
-    "updated_at": "2026-12-07T20:43:33.016632+00:00",
+    "updated_at": "2026-12-07T21:05:23.364077+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31514,7 +31514,7 @@
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
     "uninstalls": 778,
-    "updated_at": "2026-12-07T20:43:33.016632+00:00",
+    "updated_at": "2026-12-07T21:05:23.364077+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38587,7 +38587,7 @@
     "pkg": "com.android.systemui.accessibility.accessibilitymenu",
     "small_batch": false,
     "uninstalls": 259,
-    "updated_at": "2026-12-07T20:43:33.016632+00:00",
+    "updated_at": "2026-12-07T21:05:23.364077+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38790,7 +38790,7 @@
     "pkg": "com.google.android.accessibility.switchaccess",
     "small_batch": false,
     "uninstalls": 257,
-    "updated_at": "2026-12-07T20:43:33.016632+00:00",
+    "updated_at": "2026-12-07T21:05:23.364077+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39511,7 +39511,7 @@
     "pkg": "com.miui.touchassistant",
     "small_batch": false,
     "uninstalls": 306,
-    "updated_at": "2026-12-07T20:43:33.016632+00:00",
+    "updated_at": "2026-12-07T21:05:23.364077+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39994,7 +39994,7 @@
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
     "uninstalls": 613,
-    "updated_at": "2026-12-07T20:43:33.016632+00:00",
+    "updated_at": "2026-12-07T21:05:23.364077+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41848,7 +41848,7 @@
     "pkg": "com.hihonor.magazine",
     "small_batch": true,
     "uninstalls": 68,
-    "updated_at": "2026-12-07T13:50:53.394775+00:00",
+    "updated_at": "2026-12-07T21:01:04.621978+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41862,7 +41862,7 @@
     "pkg": "com.hihonor.magicavatar",
     "small_batch": true,
     "uninstalls": 52,
-    "updated_at": "2026-12-07T17:00:14.004062+00:00",
+    "updated_at": "2026-12-07T21:01:04.621978+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -46706,7 +46706,7 @@
     "pkg": "com.hihonor.magazine",
     "small_batch": true,
     "uninstalls": 57,
-    "updated_at": "2026-12-07T13:50:53.394775+00:00",
+    "updated_at": "2026-12-07T21:01:04.621978+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -46720,7 +46720,7 @@
     "pkg": "com.hihonor.magicavatar",
     "small_batch": true,
     "uninstalls": 49,
-    "updated_at": "2026-12-07T17:00:14.004062+00:00",
+    "updated_at": "2026-12-07T21:01:04.621978+00:00",
     "verdict": "BOOTLOOP"
    },
    {
