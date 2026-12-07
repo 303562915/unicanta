@@ -51,6 +51,7 @@ import io.github.samolego.canta.data.recommend.AirportListCache
 import io.github.samolego.canta.data.recommend.CatalogAirport
 import io.github.samolego.canta.data.recommend.CommunityAirport
 import io.github.samolego.canta.data.recommend.normalizeAirportName
+import io.github.samolego.canta.ui.component.rememberOpenedFresh
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
@@ -132,7 +133,9 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
 
     val scope = rememberCoroutineScope()
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
-    val listState = rememberRememberedListState("airport-rank")
+    // 新打开这一屏（设置页点进来 / 冷启动后第一次进来）从榜上第一条开始；只有从机场详情返回时
+    // 才落回原来那一行（辨别见 [rememberOpenedFresh]）。
+    val listState = rememberRememberedListState("airport-rank", restore = !rememberOpenedFresh("airport-rank"))
 
     /** 参考价目：先图床 / Pages 上的最新那份，读不到回随包那份（见 `AirportCatalog.load`）。 */
     // 首帧直接取手上那份（盘上的 / 上次读到的），别等 `LaunchedEffect` 里那趟网络：

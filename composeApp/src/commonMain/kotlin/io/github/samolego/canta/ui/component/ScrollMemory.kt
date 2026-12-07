@@ -4,7 +4,11 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import io.github.samolego.canta.data.cache.ScreenCache
 import kotlinx.coroutines.delay
@@ -56,12 +60,18 @@ fun scrollCacheKey(page: String): String = "scroll:$page"
  * 而「返回时落在原处」是唯一要保证的事。
  *
  * @param page 这一屏的名字（`"apps"` / `"posts"` / `"messages"`…），落盘键由它生成。
+ * @param restore 要不要读回上次那一行。默认读（返回时落回原处）；浏览型的目录页传 `false`
+ *   ——那些页面要求"进来从第一个开始"，位置只在离开再回来时才有意义（见 [rememberOpenedFresh]）。
+ *   只在**首次组合**取一次值，之后再变不会把已经落好的列表挪走。
  */
 @Composable
-fun rememberRememberedListState(page: String): LazyListState {
+fun rememberRememberedListState(page: String, restore: Boolean = true): LazyListState {
     val live = remember(page) { LazyListState() }
     val key = remember(page) { scrollCacheKey(page) }
-    val saved = remember(key) { ScreenCache.get<ScrollMemory>(key) }
+    val saved = remember(key) { if (restore) ScreenCache.get<ScrollMemory>(key) else null }
+    // 这一屏刚打开：旧位置作废。留着它，从详情页返回时又会被那条几天前的行号顶到中间
+    // ——用户刚进来看到的是第一条，回去时却落在列表中间。
+    LaunchedEffect(key, restore) { if (!restore) ScreenCache.remove(key) }
     // 盘上那份只管冷启动的第一次落位；手上那个只要真的被滚过，就以它为准（它永远是最新的）。
     val initial = live.position() ?: saved
     val state = rememberSavedListState(initial, live)
@@ -84,10 +94,11 @@ fun rememberRememberedListState(page: String): LazyListState {
 
 /** 网格版（应用列表那种自适应列）：同一套记忆，只是换成 [LazyGridState]。 */
 @Composable
-fun rememberRememberedGridState(page: String): LazyGridState {
+fun rememberRememberedGridState(page: String, restore: Boolean = true): LazyGridState {
     val live = remember(page) { LazyGridState() }
     val key = remember(page) { scrollCacheKey(page) }
-    val saved = remember(key) { ScreenCache.get<ScrollMemory>(key) }
+    val saved = remember(key) { if (restore) ScreenCache.get<ScrollMemory>(key) else null }
+    LaunchedEffect(key, restore) { if (!restore) ScreenCache.remove(key) }
     val initial = live.position() ?: saved
     val state = rememberSavedGridState(initial, live)
     guardIndex(initial, onCorrect = { last -> state.scrollToItem(last) }) {
@@ -104,6 +115,34 @@ fun rememberRememberedGridState(page: String): LazyGridState {
             }
     }
     return state
+}
+
+/**
+ * 本进程里已经打开过的屏。进程重建（冷启动）自然清空——这正是要覆盖的那一种"刚打开"：
+ * 系统的状态恢复会把 `rememberSaveable` 一起还回来，只看它分不清「重启后重新进来」与「从详情返回」。
+ */
+private val openedInThisProcess = mutableSetOf<String>()
+
+/**
+ * 这一屏是不是「刚打开的」：新进入它（设置页点进来、冷启动后第一次进来）为 `true`；
+ * 从下一级页面返回、或在同一屏里重组为 `false`。
+ *
+ * 为什么要这个：浏览型的目录页（推荐、机场榜）要求"进来就从第一个开始"。但"新打开"和"从详情
+ * 返回"在组合上长得一模一样——都是重新组合一次，`remember` 分不开，唯一的区别是 Navigation
+ * 会把返回那一屏保存下来的状态还回来。`rememberSaveable` 正好只看这件差别：新 entry 从初值
+ * （`false`）起，返回时拿到上一份（`true`）。
+ *
+ * 再加一层进程内名单，是因为系统恢复也会把 saveable 还回来：用户杀掉再点开 App、系统重建进程，
+ * 那一屏照样是 `true`，于是"刚打开"又落回中间。进程级名单先问一句"这一屏本次运行出现过没有"。
+ *
+ * 读法固定是 `restore = !rememberOpenedFresh(page)`：新打开不读回记忆，返回才读。
+ */
+@Composable
+fun rememberOpenedFresh(page: String): Boolean {
+    val firstInProcess = remember(page) { openedInThisProcess.add(page) }
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { opened = true }
+    return firstInProcess || !opened
 }
 
 /**

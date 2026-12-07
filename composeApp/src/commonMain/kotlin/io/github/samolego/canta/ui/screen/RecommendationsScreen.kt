@@ -173,6 +173,7 @@ import io.github.samolego.canta.generated.resources.rec_vote_failed
 import io.github.samolego.canta.generated.resources.rec_vote_offline
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.PostImageCache
+import io.github.samolego.canta.ui.component.rememberOpenedFresh
 import io.github.samolego.canta.ui.component.rememberRememberedGridState
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.component.ScreenTopBar
@@ -409,11 +410,15 @@ fun RecommendationsScreen(
     // One scroll position per half, kept here rather than inside the tab: rebuilt on every switch,
     // a list would come back to its top and lose the row the reader was on.
     //
-    // 位置还落盘（见 [rememberRememberedGridState] / [rememberRememberedListState]）：冷启动再进来
+    // 位置还落盘（见 [rememberRememberedGridState] / [rememberRememberedListState]）：从详情页返回
     // 也停在原来那一行，不是从顶部重新看一遍。
-    val listGridState = rememberRememberedGridState("recommend:grid")
-    val listColumnState = rememberRememberedListState("recommend:list")
-    val voteQueueState = rememberRememberedListState("recommend:votes")
+    //
+    // 但**这一屏是新打开的时候不读回来**：进来先看到第一个分类的第一条，而不是上一次停在哪就落在哪
+    // （哪怕是几天前、甚至搜索过滤时留下的行号）。辨别见 [rememberOpenedFresh]。
+    val freshOpen = rememberOpenedFresh("recommend")
+    val listGridState = rememberRememberedGridState("recommend:grid", restore = !freshOpen)
+    val listColumnState = rememberRememberedListState("recommend:list", restore = !freshOpen)
+    val voteQueueState = rememberRememberedListState("recommend:votes", restore = !freshOpen)
     // 底栏双击当前那一格时整页回顶部：这一页已经不在底栏里，但这个信号对所有页面都一样，
     // 从别的地方发出来（比如首页双击）时也照样生效。
     ScrollToTopEffect(listGridState)
