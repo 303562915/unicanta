@@ -702,6 +702,35 @@
   "title": "Coolxwide"
  },
  {
+  "brand": "Xiaomi",
+  "codename": "zorn",
+  "created_at": "2026-12-07T10:03:12.031534+00:00",
+  "id": 1033,
+  "is_test": false,
+  "market_name": "REDMI K80",
+  "model": "24117RK2CC",
+  "note": "",
+  "owner": "21775",
+  "packages": [
+   "com.android.browser",
+   "com.miui.systemAdSolution",
+   "com.android.privatespace",
+   "com.android.packageinstaller",
+   "com.xiaomi.market",
+   "com.miui.analytics",
+   "com.mobiletools.systemhelper",
+   "com.miui.hybrid",
+   "com.miui.dmregservice"
+  ],
+  "reboot_verified": true,
+  "rebooted_at": "2026-12-07T10:03:11.456671+00:00",
+  "rom": "hyperos",
+  "rom_build": "OS4.0.5.0.XOKCNXM",
+  "rom_version": 4,
+  "sdk": 37,
+  "title": "1"
+ },
+ {
   "brand": "Vivo",
   "codename": "PD2419",
   "created_at": "2026-11-24T04:20:21.013482+00:00",
