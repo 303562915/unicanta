@@ -29407,7 +29407,7 @@
     "pkg": "com.android.vending",
     "small_batch": false,
     "uninstalls": 71,
-    "updated_at": "2026-12-07T01:49:59.256849+00:00",
+    "updated_at": "2026-12-07T01:55:23.971076+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -29715,14 +29715,14 @@
     "pkg": "com.google.android.gms",
     "small_batch": false,
     "uninstalls": 66,
-    "updated_at": "2026-12-07T01:51:43.756079+00:00",
+    "updated_at": "2026-12-07T01:55:23.971076+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.google.android.gms.location.history",
     "small_batch": false,
     "uninstalls": 492,
-    "updated_at": "2026-12-07T01:50:45.089737+00:00",
+    "updated_at": "2026-12-07T01:55:23.971076+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30792,8 +30792,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 1125,
-    "updated_at": "2026-12-07T01:45:47.115707+00:00",
+    "uninstalls": 1126,
+    "updated_at": "2026-12-07T01:56:06.722241+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38342,7 +38342,7 @@
     "pkg": "com.android.vending",
     "small_batch": false,
     "uninstalls": 62,
-    "updated_at": "2026-12-07T01:49:59.256849+00:00",
+    "updated_at": "2026-12-07T01:55:23.971076+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -38559,14 +38559,14 @@
     "pkg": "com.google.android.gms",
     "small_batch": false,
     "uninstalls": 57,
-    "updated_at": "2026-12-07T01:51:43.756079+00:00",
+    "updated_at": "2026-12-07T01:55:23.971076+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.google.android.gms.location.history",
     "small_batch": false,
     "uninstalls": 385,
-    "updated_at": "2026-12-07T01:50:45.089737+00:00",
+    "updated_at": "2026-12-07T01:55:23.971076+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39279,8 +39279,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 810,
-    "updated_at": "2026-12-07T01:45:47.115707+00:00",
+    "uninstalls": 811,
+    "updated_at": "2026-12-07T01:56:06.722241+00:00",
     "verdict": "BREAKS"
    },
    {
