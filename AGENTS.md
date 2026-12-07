@@ -402,6 +402,42 @@ simple query protocol 下把它们当**一个隐式事务**执行——中途任
 - **还没做"强制"**：现在认不出仍退回自报。要收紧得等所有在线客户端都升级完之后单独一轮。
 - 回滚材料：`backups/db-local-only/functions-before-identity-token/functions_before_20261123.sql`（17 个函数原文）。
 
+### 10.6 封号 + 社区内容码住（2026-12-07 上线）
+
+**一张表管两件事**：`private.canta_bans` 一行封一个目标，`token` / `device_key` / `user_id` 至少一个非空。
+
+- 有 `token` / `device_key` → `identity_of` 抛 `account banned`、`identity_bind` 拒绝，那台机器停在 `BannedScreen`（离线生效）；
+- 有 `user_id` → 社区侧把这个人写的评论与方案码住（只影响别人的界面，不删数据）。
+
+**公开名单**：`public.banned_identities()`（anon 可调，`20261207010000_public_banned_identities.sql`）
+只输出 `id / reason / at`，**不带 token 与 device_key**。客户端 `data/community/BannedUsers.kt` 启动拉一次、
+缓存 10 分钟，`flow` 驱动重组；没拉到就继续用手上那份，不清空。
+
+**客户端三处表现**（封了谁自动生效，不用逐页接线）：
+
+| 位置 | 文件 | 表现 |
+|---|---|---|
+| 头像 | `ui/component/UserAvatar.kt` + `BannedMark.kt` | `PersonAvatar` 自己查名单 → 红圈 + 斜杠 + 角上「封」字章，全站头像一致 |
+| 评论 | `ui/component/CommentThread.kt` | `CommentRow` / `MyCommentRow` 正文换灰条骨架 + 名字旁「已封」章，不给「展开」 |
+| 方案 | `ui/screen/SafetyRulesScreen.kt`（`PlanCard`）、`PlanDetailScreen.kt` | 列表换骨架卡（不可点）；详情页整页只留封禁说明 |
+
+**封一个人**（连库见 10.1；`device_key` 按 token 从 `canta_device_keys` 取，换 token 也绕不过）：
+
+```sql
+insert into private.canta_bans (token, device_key, user_id, name, reason)
+select left(u.token,120), k.device_key, u.id, coalesce(u.name,''), '社区违规：…'
+  from public.canta_users u
+  left join public.canta_device_keys k on k.token = u.token
+ where u.id = <ID>
+   and not exists (select 1 from private.canta_bans b where b.user_id = <ID>);
+notify pgrst, 'reload schema';
+```
+
+**解封**：`delete from private.canta_bans where user_id = <ID>;` → 客户端下次启动清掉本机档案，名单里也不再码住。
+
+坑：`canta_bans_user_idx` 是**普通**索引，不能建唯一索引——线上已有同一 `user_id` 的两行（换过 token 记了两次），
+名单那边用 `distinct on (user_id)` 去重。
+
 ---
 
 ## 11. dependabot 告警：先分级，再动手
