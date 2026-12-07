@@ -124,6 +124,8 @@ jobs:
           echo "skip=false" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        # 守卫跳过的那一轮不必克隆（fetch-depth: 0 是完整历史，克隆本身也要几十秒）。
+        if: ${{ steps.guard.outputs.skip != 'true' }}
         with:
           ref: master
           # 完整历史：用 git 里上一版 JSON 算"比上次多了多少"，浅克隆会拿不到。
