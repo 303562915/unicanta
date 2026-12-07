@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,6 +91,8 @@ import io.github.samolego.canta.generated.resources.pf_name_label
 import io.github.samolego.canta.generated.resources.pf_plans
 import io.github.samolego.canta.generated.resources.pf_plans_desc
 import io.github.samolego.canta.generated.resources.pf_recovery_desc
+import io.github.samolego.canta.generated.resources.pf_recovery_device_id
+import io.github.samolego.canta.generated.resources.pf_recovery_device_id_none
 import io.github.samolego.canta.generated.resources.pf_recovery_failed
 import io.github.samolego.canta.generated.resources.pf_recovery_hint
 import io.github.samolego.canta.generated.resources.pf_recovery_label
@@ -165,6 +168,8 @@ fun ProfileScreen(
      * 稳定的机器不打扰——它重装本来就能自己认回身份，硬塞一个密码入口只是噪音。
      */
     deviceKeyStable: Boolean = true,
+    /** 这台机器的 `ANDROID_ID` 原值，摆进密码弹窗给用户看一眼；空串 = 读不到。 */
+    androidId: String = "",
     /** 设一个恢复码；true = 后端收下了（口令太短/被占用/断网都是 false）。 */
     onSetRecoveryCode: suspend (String) -> Boolean = { false },
     /** 用恢复码认回原来的身份；true = 认回来了。 */
@@ -226,6 +231,7 @@ fun ProfileScreen(
     if (showRecovery) {
         RecoveryCodeDialog(
             hasCode = recoveryCodeSet,
+            androidId = androidId,
             onDismiss = { showRecovery = false },
             onSet = onSetRecoveryCode,
             onRestore = onRestoreWithCode,
@@ -575,6 +581,7 @@ private fun AvatarWithBadge(
 @Composable
 private fun RecoveryCodeDialog(
     hasCode: Boolean,
+    androidId: String,
     onDismiss: () -> Unit,
     onSet: suspend (String) -> Boolean,
     onRestore: suspend (String) -> Boolean,
@@ -619,6 +626,18 @@ private fun RecoveryCodeDialog(
         },
     ) {
         Column {
+            // 设备标识：这台机器要设密码的原因就写在上面——读不到它，设备键只能靠一份文件。
+            Text(
+                text = if (androidId.isBlank()) {
+                    stringResource(Res.string.pf_recovery_device_id_none)
+                } else {
+                    stringResource(Res.string.pf_recovery_device_id, androidId)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
             OutlinedTextField(
                 value = value,
                 onValueChange = { value = it },

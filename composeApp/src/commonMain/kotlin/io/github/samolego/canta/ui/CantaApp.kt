@@ -2099,6 +2099,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     recoveryCodeSet = recoveryCodeSet,
                     // 设备键靠一份能被删掉的文件撑着（ANDROID_ID 读不到）才劝人设密码。
                     deviceKeyStable = deps.platform.deviceKeyIsStable(),
+                    // 弹窗里给用户看一眼原值：读不读得到，就是他这台机器要不要密码的原因。
+                    androidId = deps.platform.androidId(),
                     // 头像上传走图床，那条路在 SocialRepository 上（PlanRepository 没有上传口）。
                     repository = socialRepository,
                     owner = profileIdentity.owner,

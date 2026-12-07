@@ -2589,6 +2589,8 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_recovery_on">Set</string>
     <string name="pf_recovery_off">Not set</string>
     <string name="pf_recovery_need">This phone has no stable device identifier. Once the device file is gone the identity cannot be recovered — set a password now</string>
+    <string name="pf_recovery_device_id">Device ANDROID_ID: %1$s</string>
+    <string name="pf_recovery_device_id_none">Device ANDROID_ID: not readable on this phone — that is why a password matters here</string>
     <string name="pf_recovery_restore">Restore with password</string>
     <string name="pf_recovery_too_short">At least 8 characters</string>
     <string name="pf_recovery_failed">Backend did not accept it (wrong code, code already used, or offline)</string>

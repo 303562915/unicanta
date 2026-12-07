@@ -1152,6 +1152,9 @@ class AndroidCantaPlatform(
      */
     override fun deviceKeyIsStable(): Boolean = androidIdOrEmpty().isNotEmpty()
 
+    /** 给「身份密码」弹窗看的那一眼原值；读不到就是空串（弹窗自己会说「取不到」）。 */
+    override fun androidId(): String = androidIdOrEmpty()
+
     private fun androidIdOrEmpty(): String = runCatching {
         Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
     }.getOrNull().orEmpty()

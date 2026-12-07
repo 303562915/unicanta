@@ -2448,6 +2448,8 @@
     <string name="pf_recovery_on">已設定</string>
     <string name="pf_recovery_off">未設定</string>
     <string name="pf_recovery_need">這台手機取不到穩定的裝置識別，裝置檔案一旦被刪就找不回身分了；建議現在設一個密碼</string>
+    <string name="pf_recovery_device_id">裝置 ANDROID_ID：%1$s</string>
+    <string name="pf_recovery_device_id_none">裝置 ANDROID_ID：取不到（這台機器讀不出，所以只能靠密碼）</string>
     <string name="pf_recovery_restore">用密碼找回</string>
     <string name="pf_recovery_too_short">至少 8 位</string>
     <string name="pf_recovery_failed">後端沒接受（密碼錯、已被別人用了、或沒網路）</string>

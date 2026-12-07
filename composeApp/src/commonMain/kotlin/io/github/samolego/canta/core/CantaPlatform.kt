@@ -267,6 +267,15 @@ interface CantaPlatform {
     fun deviceKeyIsStable(): Boolean = true
 
     /**
+     * 这台机器的 `ANDROID_ID` 原值，只用来在「身份密码」弹窗里给用户看一眼。
+     *
+     * 为什么值得显示：设备键稳不稳定全看它读不读得到，而用户看到的后果是「我的号会不会丢」。
+     * 把原值摆在弹窗里（读不到时就是空），「为什么这台机器要我设密码」当场就有答案，不必解释
+     * 一堆哈希算法。它只显示在用户自己的屏幕上，不上传、不进日志。
+     */
+    fun androidId(): String = ""
+
+    /**
      * This install's recovery code, as a copy kept outside the app's private data
      * (`Download/Canta/canta-recovery.txt` on Android); empty when none was saved or the copy is
      * unreadable.
