@@ -4056,6 +4056,42 @@
   "target": "com.miui.qr"
  },
  {
+  "author": "camuyou",
+  "author_id": "21869",
+  "body": "这个组件可以删除，风险相对较低。它是用于适配设备形态（如区分手机和平板）的配置覆盖层，本身不包含可执行程序，删除后一般不会导致系统崩溃。\n\n🧐 它到底是什么？\n\ncom.miui.settings.rro.device.type.overlay 是 MIUI/HyperOS 的运行时资源覆盖层（RRO），专门向“设置”应用提供设备类型范例配置。它的作用是根据设备是平板还是手机等形态，动态调整系统设置的某些默认参数，让设置界面更适配当前硬件。你截图里提到的“仅中国版”PNG文件，很可能就是用于区分设备形态的界面素材。\n\n✅ 为什么可以删？\n\n· 社区实践安全：在 XDA 论坛的 MIUI 可精简列表中，它被明确归类为“所有可卸载或可禁用项都是安全的”。也有用户反馈，删除后未发现明显异常。\n· 功能影响可控：删除后，系统设置会回退到 Android 或 MIUI 的通用默认配置。对于平板来说，最坏的情况可能是设置界面中某些与“设备形态”相关的显示逻辑或选项变得不那么精准，但核心的设置功能不会丢失。\n· 收益明确：它占用 4.1 MB，删除后能释放这部分空间，并减少一个后台系统组件。\n\n🛠️ 推荐操作：ADB 禁用或卸载\n\n最稳妥的方式依然是通过 ADB 操作，以便随时恢复。\n\n方案一：禁用（最安全，随时可恢复）\n\n```bash\nadb shell pm disable-user --user 0 com.miui.settings.rro.device.type.overlay\n```\n\n恢复命令：\n\n```bash\nadb shell pm enable com.miui.settings.rro.device.type.overlay\n```\n\n方案二：卸载但保留数据\n\n```bash\nadb shell pm uninstall -k --user 0 com.miui.settings.rro.device.type.overlay\n```\n\n恢复命令：\n\n```bash\nadb shell pm install-existing com.miui.settings.rro.device.type.overlay\n```\n\n（以上 ADB 命令来自系统应用数据库的推荐操作方式）\n\n操作前请照例备份好平板数据。如果删除后确实遇到了设置界面显示异常，执行对应的恢复命令即可。",
+  "created_at": "2026-12-07T12:21:18.879947+00:00",
+  "device_model": "REDMI K Pad",
+  "id": 1496,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.miui.settings.rro.device.type.overlay"
+ },
+ {
+  "author": "camuyou",
+  "author_id": "21869",
+  "body": "不建议删除，这个组件直接关联到平板的消息加密安全，虽然屏幕投票显示“1人不能删”，但它和之前那些单纯占用空间的组件性质完全不同。\n\n🧐 它到底是什么？\n\ncom.android.providers.contactkeys（ContactsKeys Storage）是 Android 系统的端到端加密（E2EE）联系人密钥存储库，属于 Android 开源项目（AOSP）的核心系统组件。它本身没有用户界面，只在后台为支持端到端加密的消息应用（如 Google Messages 的 RCS 聊天等）提供密钥的存储、读取和验证服务。\n\n⚠️ 为什么不能删？\n\n这个组件的主要风险在于功能性破坏，而非简单的系统崩溃：\n\n· 破坏加密验证：移除或禁用它，可能会导致依赖该平台 API 的消息应用无法验证对方身份，从而影响加密聊天的安全性。\n· 潜在系统级影响：有系统应用数据库警告，作为核心平台包，禁用或卸载它可能破坏系统启动、系统界面、电话功能或应用安装，因此甚至隐藏了卸载命令，只提供恢复命令。\n· 安全谨慎原则：多个来源都建议对这类涉及系统安全底层的组件保持谨慎，不要将其列入常规的精简清单。\n\n🛠️ 如果仍想处理\n\n如果你确定平板从不使用任何端到端加密的消息功能，并且愿意承担风险，最稳妥的方式依然是通过 ADB 禁用，以便随时恢复。\n\n禁用命令（仅对当前用户）：\n\n```bash\nadb shell pm disable-user --user 0 com.android.providers.contactkeys\n```\n\n恢复命令：\n\n```bash\nadb shell pm enable com.android.providers.contactkeys\n```\n\n（以上命令来自系统包数据库的推荐操作方式）\n\n考虑到它体积很小（约 28KB），且关乎通信安全，保持现状是更明智的选择。",
+  "created_at": "2026-12-07T12:28:30.13658+00:00",
+  "device_model": "REDMI K Pad",
+  "id": 1497,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.android.providers.contactkeys"
+ },
+ {
+  "author": "camuyou",
+  "author_id": "21869",
+  "body": "简单来说：不依赖。你提到的 TIM、微信和 Discord，它们的内置加密体系都不依赖 com.android.providers.contactkeys 这个系统组件。\n\n🧐 这个组件到底为谁服务？\n\n它是一个底层“密钥仓库”，专门为使用 Android 15 引入的新版“平台端到端加密联系人密钥 API” 的应用服务。\n\n它的典型服务对象是 Google Messages 的 RCS 聊天。你在安卓上看到的“验证密钥”界面，大多是由 Google 的配套服务（com.google.android.contactkeys）提供的，而不是这个 AOSP 原生组件。\n\n📱 三个应用的具体情况\n\n· 微信 & TIM：它们使用完全自建的加密体系，密钥管理和身份验证都在 App 内部闭环完成，从不经过系统级的 contactkeys 存储。\n· Discord：它依赖的是应用层的端到端加密协议，密钥交换和验证由 Discord 自身服务器和客户端处理，同样不需要系统级的联系人密钥库来介入。",
+  "created_at": "2026-12-07T12:28:44.137242+00:00",
+  "device_model": "REDMI K Pad",
+  "id": 1498,
+  "kind": "app",
+  "parent_id": 1497,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.android.providers.contactkeys"
+ },
+ {
   "author": "爽到飞起",
   "author_id": "11923",
   "body": "用处不大，可以替代",
