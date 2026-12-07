@@ -30366,7 +30366,7 @@
     "pkg": "com.miui.guardprovider",
     "small_batch": false,
     "uninstalls": 331,
-    "updated_at": "2026-12-07T04:12:20.345982+00:00",
+    "updated_at": "2026-12-07T04:42:51.979297+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36446,7 +36446,7 @@
     "pkg": "com.miui.guardprovider",
     "small_batch": false,
     "uninstalls": 56,
-    "updated_at": "2026-12-06T22:28:25.292002+00:00",
+    "updated_at": "2026-12-07T04:42:51.979297+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -49610,8 +49610,8 @@
    {
     "pkg": "com.miui.vpnsdkmanager",
     "small_batch": false,
-    "uninstalls": 19,
-    "updated_at": "2026-12-06T09:30:49.920378+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-07T04:44:05.769458+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -50702,8 +50702,8 @@
    {
     "pkg": "org.mipay.android.manager",
     "small_batch": false,
-    "uninstalls": 28,
-    "updated_at": "2026-12-06T19:01:15.697626+00:00",
+    "uninstalls": 29,
+    "updated_at": "2026-12-07T04:43:25.487474+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -57359,8 +57359,8 @@
    {
     "pkg": "com.miui.vpnsdkmanager",
     "small_batch": false,
-    "uninstalls": 17,
-    "updated_at": "2026-12-06T09:30:49.920378+00:00",
+    "uninstalls": 18,
+    "updated_at": "2026-12-07T04:44:05.769458+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -57996,8 +57996,8 @@
    {
     "pkg": "org.mipay.android.manager",
     "small_batch": false,
-    "uninstalls": 23,
-    "updated_at": "2026-12-06T19:01:15.697626+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-07T04:43:25.487474+00:00",
     "verdict": "BREAKS"
    },
    {
