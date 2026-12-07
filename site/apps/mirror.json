@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "e2339b0531d24ef1f1e8e772eac64793d8262dd949282de30a61314384e27761",
-      "size": 17906773,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.25/androidApp-release.apk",
-      "tag": "v4.3.25",
+      "sha256": "9ffa5900afbcdfbff748d74f2d99bf9e3d387fd107c0ac40d0ed1ac279edd464",
+      "size": 18168209,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.27/androidApp-release.apk",
+      "tag": "v4.3.27",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -255,13 +255,13 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/RikkaApps__Shizuku/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.253_arm64-v8a.apk",
+      "asset": "v3ray_2.4.4.270_arm64-v8a.apk",
       "name": "V3",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "1c0e55f72b871b1f41e97536f54183e4a351290e6ed3462d5c507f4e736897a5",
-      "size": 25566472,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.253_arm64-v8a.apk",
+      "sha256": "87df3847b5a325444c164c984bb41bff30816d566044fca3b12ec4a6b351b6d2",
+      "size": 25626315,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.270_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
     },
@@ -292,5 +292,5 @@
       "repo": "whyorean/AuroraStore"
     }
   ],
-  "updated_at": "2026-12-06T20:31:54Z"
+  "updated_at": "2026-12-07T08:07:36Z"
 }
