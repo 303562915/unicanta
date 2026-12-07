@@ -230,7 +230,6 @@ fun ProfileScreen(
 
     if (showRecovery) {
         RecoveryCodeDialog(
-            hasCode = recoveryCodeSet,
             androidId = androidId,
             onDismiss = { showRecovery = false },
             onSet = onSetRecoveryCode,
@@ -580,7 +579,6 @@ private fun AvatarWithBadge(
  */
 @Composable
 private fun RecoveryCodeDialog(
-    hasCode: Boolean,
     androidId: String,
     onDismiss: () -> Unit,
     onSet: suspend (String) -> Boolean,
@@ -668,14 +666,6 @@ private fun RecoveryCodeDialog(
                     } else {
                         MaterialTheme.colorScheme.error
                     },
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            if (hasCode) {
-                Text(
-                    text = hintText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }

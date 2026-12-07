@@ -2518,13 +2518,13 @@
     <string name="pf_name_hint">别人看到的署名，随时能改</string>
     <string name="pf_id_label">身份号</string>
     <string name="pf_id_desc">后端给的号码，改不了；别人用它找到我</string>
-    <string name="pf_recovery_label">身份密码</string>
+    <string name="pf_recovery_label">密码</string>
     <string name="pf_recovery_desc">自己设一个密码；重装软件、设备文件也没了的时候，用它把身份找回来</string>
     <string name="pf_recovery_hint">至少 8 位；会在 Download/Canta/canta-recovery.txt 留一份副本</string>
     <string name="pf_recovery_set">设为密码</string>
     <string name="pf_recovery_on">已设置</string>
     <string name="pf_recovery_off">未设置</string>
-    <string name="pf_recovery_need">这台手机取不到稳定的设备标识，设备文件一旦被删就找不回身份了；建议现在设一个密码</string>
+    <string name="pf_recovery_need">ANDROID_ID 为空时需要设置密码</string>
     <string name="pf_recovery_device_id">设备 ANDROID_ID：%1$s</string>
     <string name="pf_recovery_device_id_none">设备 ANDROID_ID：取不到（这台机器读不出，所以只能靠密码）</string>
     <string name="pf_recovery_restore">用密码找回</string>
