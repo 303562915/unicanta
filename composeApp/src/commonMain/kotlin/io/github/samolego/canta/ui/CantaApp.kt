@@ -2120,8 +2120,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = { navController.navigateUp() },
                     // 没设名字/头像就发不了言，这一页是设它们的地方。
                     setupGate = setupGate,
-                    // 恢复码：token 与设备锚点都丢了之后，唯一还能把身份认回来的东西。
-                    recoveryCodeSet = recoveryCodeSet,
                     onSetRecoveryCode = { code -> settingsViewModel.setRecoveryCode(code) },
                     onRestoreWithCode = { code -> settingsViewModel.restoreWithRecoveryCode(code) },
                 )
