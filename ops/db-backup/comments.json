@@ -4212,6 +4212,18 @@
   "target": "37"
  },
  {
+  "author": "菲律宾打滚的针尾鱼",
+  "author_id": "21458",
+  "body": "干啥用的",
+  "created_at": "2026-12-07T15:27:02.26956+00:00",
+  "device_model": "MEIZU 20",
+  "id": 1508,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Flyme 12",
+  "target": "com.meizu.ems"
+ },
+ {
   "author": "#12129",
   "author_id": "12129",
   "body": "我记得我没删除过这个应用，但是卸载列表里确实有他，应该是小米自己删的",
