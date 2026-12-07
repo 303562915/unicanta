@@ -1128,29 +1128,97 @@ class AndroidCantaPlatform(
      * A factory reset changes it, which is the intended limit: a new phone, or a wiped one, is a
      * new person. The raw values never leave the device; only this hash is ever sent.
      *
-     * An empty or unreadable `ANDROID_ID` leaves no value that separates this phone from every
-     * other unit of the same model: the build fields are identical across a model's units, so a
-     * hash of them alone would be shared by all of them and the backend would hand every such phone
-     * the same identity. No other per-device value a normal app may read exists, so the key is
-     * empty and the backend binds the install by its own random token (one fresh person per
-     * install) — the branch it already takes for a blank key.
+     * 读不到 `ANDROID_ID` 时不能只拿型号算（同型号机器型号字段完全相同，会让整批机器共用一个
+     * 身份），也不能干脆不给键（那台机器卸载重装就丢了原来的号）。这时改用 [deviceAnchor]：
+     * 一份本机私有、能活过卸载的随机值。
      */
-    override fun deviceKey(): String {
+    private val DEVICE_ANCHOR_FILE = "canta-device-id"
+    private val DEVICE_ANCHOR_LENGTH = 32
+
+    override fun deviceKey(): String = cachedDeviceKey ?: computeDeviceKey().also { cachedDeviceKey = it }
+
+    /** 算一次就够：这台机器的键在一次进程里不会变，而 [deviceAnchor] 要碰存储。 */
+    private var cachedDeviceKey: String? = null
+
+    private fun computeDeviceKey(): String {
         val androidId = runCatching {
             Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
         }.getOrNull().orEmpty()
-        // ANDROID_ID 读不到：没有能跟同型号其它手机区分的值，继续算哈希只会让整批同型号机
-        // 共用一个身份。返回空串，交给后端只按本地随机 token 建身份。
-        if (androidId.isEmpty()) return ""
-        val raw = listOf(
-            androidId,
-            Build.FINGERPRINT,
-            Build.MANUFACTURER,
-            Build.MODEL,
-            context.packageName,
-        ).joinToString("|")
-        return sha256Hex(raw)
+        val raw = if (androidId.isNotEmpty()) {
+            // 读得到：**老算法一个字都不改**，线上已经绑好的 device_key 全部继续有效。
+            listOf(androidId, Build.FINGERPRINT, Build.MANUFACTURER, Build.MODEL, context.packageName)
+        } else {
+            // 读不到：型号字段在同型号机器上全都一样，拿它们算哈希会让整批同型号机共用一个身份
+            // （详见 [deviceAnchor]）。改用本机独有的随机锚点：既不和别人撞，也活得过卸载。
+            val anchor = deviceAnchor() ?: return ""
+            listOf("anchor", anchor, Build.FINGERPRINT, context.packageName)
+        }
+        return sha256Hex(raw.joinToString("|"))
     }
+
+    /**
+     * 这台机器自己的随机锚点，卸载重装之后还在。
+     *
+     * 为什么需要它：`ANDROID_ID` 读不到时（贴牌机、克隆固件、部分刷机包），App 能读到的
+     * 每台机器都不同的值一个都没有了，而型号字段在同型号机器上是完全相同的字符串。于是
+     * [computeDeviceKey] 只剩两条路：用型号算 → 同型号机共用一个身份（一台顶掉另一台）；
+     * 或者不给设备键 → 卸载重装就变成新人（原用户丢掉自己的号）。两条都伤到人。
+     *
+     * 所以这里补第三条：一份随机值，写在公共目录 `Download/Canta/canta-device-id`，走
+     * MediaStore 且行归本包所有（`OWNER_PACKAGE_NAME`）。卸载只清应用私有数据，MediaStore
+     * 的行和文件都还在，重装后本包照样读得回自己的那一行——同一台手机认回同一个身份，别的
+     * 手机读不到、也不会算出同一个键。
+     *
+     * 拿不到时（Q 之前没有 `MediaStore.Downloads`、存储不可写、用户删了这个文件）返回 null，
+     * 调用方退回「只按本地随机 token」，也就是这台机器重装算新人：宁可丢一次身份，也不让
+     * 两台手机共用一个号。
+     */
+    private fun deviceAnchor(): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        return runCatching {
+            val resolver = context.contentResolver
+            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
+
+            // 只认本包自己的那一行：公共下载目录里别人的同名文件既选不中，系统也不许我们读写。
+            val existing = resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?" +
+                    " AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
+                arrayOf(DEVICE_ANCHOR_FILE, folder, context.packageName),
+                null,
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+
+            if (existing != null) {
+                val uri = ContentUris.withAppendedId(collection, existing)
+                val stored = resolver.openInputStream(uri)?.use { it.readBytes().decodeToString().trim() }
+                if (stored != null && stored.length == DEVICE_ANCHOR_LENGTH && stored.all { it.isLetterOrDigit() }) {
+                    return stored
+                }
+            }
+
+            val fresh = buildString(DEVICE_ANCHOR_LENGTH) {
+                while (length < DEVICE_ANCHOR_LENGTH) {
+                    append(secureRandom.nextInt().toUInt().toString(16).padStart(8, '0'))
+                }
+            }
+            val uri = if (existing != null) {
+                ContentUris.withAppendedId(collection, existing)
+            } else {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, DEVICE_ANCHOR_FILE)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+                }
+                resolver.insert(collection, values) ?: return null
+            }
+            resolver.openOutputStream(uri, "wt")?.use { it.write(fresh.toByteArray()) } ?: return null
+            fresh
+        }.getOrNull()
+    }
+
+    private val secureRandom: java.security.SecureRandom by lazy { java.security.SecureRandom() }
 
     private fun sha256Hex(text: String): String =
         MessageDigest.getInstance("SHA-256")
