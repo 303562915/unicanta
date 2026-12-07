@@ -67,6 +67,7 @@ import io.github.samolego.canta.ui.component.SettingsItem
 import io.github.samolego.canta.ui.component.UserAvatar
 import io.github.samolego.canta.ui.component.cacheAvatarBytes
 import io.github.samolego.canta.ui.component.personAvatarUrl
+import io.github.samolego.canta.util.DeviceIdentity
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -88,6 +89,17 @@ import io.github.samolego.canta.generated.resources.pf_name_hint_new
 import io.github.samolego.canta.generated.resources.pf_name_label
 import io.github.samolego.canta.generated.resources.pf_plans
 import io.github.samolego.canta.generated.resources.pf_plans_desc
+import io.github.samolego.canta.generated.resources.pf_recovery_desc
+import io.github.samolego.canta.generated.resources.pf_recovery_failed
+import io.github.samolego.canta.generated.resources.pf_recovery_hint
+import io.github.samolego.canta.generated.resources.pf_recovery_label
+import io.github.samolego.canta.generated.resources.pf_recovery_off
+import io.github.samolego.canta.generated.resources.pf_recovery_on
+import io.github.samolego.canta.generated.resources.pf_recovery_restore
+import io.github.samolego.canta.generated.resources.pf_recovery_restored
+import io.github.samolego.canta.generated.resources.pf_recovery_saved
+import io.github.samolego.canta.generated.resources.pf_recovery_set
+import io.github.samolego.canta.generated.resources.pf_recovery_too_short
 import io.github.samolego.canta.generated.resources.pf_title
 
 /** 名字最长到这儿（和原来「我的」页那个对话框同一个数）：再长列表里那一行就该换行了。 */
@@ -143,6 +155,12 @@ fun ProfileScreen(
      * 这一页就是设它们的地方，所以缺口直接写成一行提示摆在名字那一行上面，改完即刻消失。
      */
     setupGate: IdentitySetup = IdentitySetup.UNSET,
+    /** 恢复码设过了没有（本机那份副本在不在）；没设过就该劝人设一个。 */
+    recoveryCodeSet: Boolean = false,
+    /** 设一个恢复码；true = 后端收下了（口令太短/被占用/断网都是 false）。 */
+    onSetRecoveryCode: suspend (String) -> Boolean = { false },
+    /** 用恢复码认回原来的身份；true = 认回来了。 */
+    onRestoreWithCode: suspend (String) -> Boolean = { false },
     onNavigateBack: () -> Unit,
 ) {
     val txtAvatarFailed = stringResource(Res.string.pf_avatar_failed)
@@ -152,6 +170,12 @@ fun ProfileScreen(
     var uploading by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
     var showRename by rememberSaveable { mutableStateOf(false) }
+    var showRecovery by rememberSaveable { mutableStateOf(false) }
+    // 恢复码那一行的状态字：设过/没设过（口令本身这一页从不显示）。
+    val recoveryOn = stringResource(Res.string.pf_recovery_on)
+    val recoveryOff = stringResource(Res.string.pf_recovery_off)
+    val recoverySetText = recoveryOn
+    val recoveryUnsetText = recoveryOff
     // 换完头像要当场看见新的那张：上层把直链写进设置、再从 flow 传回来要绕一圈，
     // 这里先拿上传的结果画，等新值到了 `remember(avatarUrl)` 自然对齐。
     // 清完应用数据后这里收到的是空串，靠下面那条 `LaunchedEffect` 按身份号补。
@@ -188,6 +212,15 @@ fun ProfileScreen(
                 onSaveName(name)
                 showRename = false
             },
+        )
+    }
+
+    if (showRecovery) {
+        RecoveryCodeDialog(
+            hasCode = recoveryCodeSet,
+            onDismiss = { showRecovery = false },
+            onSet = onSetRecoveryCode,
+            onRestore = onRestoreWithCode,
         )
     }
 
@@ -373,13 +406,38 @@ fun ProfileScreen(
                 SettingsItem(
                     title = stringResource(Res.string.pf_id_label),
                     description = stringResource(Res.string.pf_id_desc),
-                    divider = false,
+                    divider = true,
                     trailing = {
                         Text(
                             text = identityTag.ifEmpty { "—" },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    },
+                )
+                // 恢复码：token 跟设备文件一起丢时唯一还能认回这个号的东西，所以摆在身份号正下方。
+                SettingsItem(
+                    title = stringResource(Res.string.pf_recovery_label),
+                    description = stringResource(Res.string.pf_recovery_desc),
+                    divider = false,
+                    onClick = { showRecovery = true },
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = if (recoveryCodeSet) recoverySetText else recoveryUnsetText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (recoveryCodeSet) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 120.dp),
+                            )
+                            Spacer(Modifier.width(2.dp))
+                            SettingsChevron()
+                        }
                     },
                 )
             }
@@ -480,6 +538,105 @@ private fun AvatarWithBadge(
                     contentDescription = stringResource(Res.string.pf_change_avatar),
                     tint = Color.White,
                     modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 恢复码：一个输入框，两种动作。
+ *
+ * 「设为恢复码」把当前身份绑到这个口令上；「用恢复码找回」反过来，凭口令把原来那个身份收回来。
+ * 两个动作都要等后端答话，所以按下去先锁按钮，答完给一句实话（成功/失败各一句），**不关窗**：
+ * 失败的常见原因（口令被占用、断网）需要用户改一个再试，关掉就得重进这一页。
+ */
+@Composable
+private fun RecoveryCodeDialog(
+    hasCode: Boolean,
+    onDismiss: () -> Unit,
+    onSet: suspend (String) -> Boolean,
+    onRestore: suspend (String) -> Boolean,
+) {
+    var value by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    val tooShort = stringResource(Res.string.pf_recovery_too_short)
+    val failed = stringResource(Res.string.pf_recovery_failed)
+    val saved = stringResource(Res.string.pf_recovery_saved)
+    val restored = stringResource(Res.string.pf_recovery_restored)
+    val hintText = stringResource(Res.string.pf_recovery_hint)
+    val setLabel = stringResource(Res.string.pf_recovery_set)
+    val restoreLabel = stringResource(Res.string.pf_recovery_restore)
+
+    val trimmed = value.trim()
+    val longEnough = trimmed.length >= DeviceIdentity.RECOVERY_CODE_MIN
+
+    fun submit(block: suspend (String) -> Boolean, okText: String) {
+        if (!longEnough || busy) {
+            message = tooShort
+            return
+        }
+        scope.launch {
+            busy = true
+            message = null
+            val ok = runCatching { block(trimmed) }.getOrDefault(false)
+            busy = false
+            message = if (ok) okText else failed
+        }
+    }
+
+    CantaDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = stringResource(Res.string.pf_recovery_label),
+        buttons = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = { submit(onRestore, restored) }, enabled = !busy) { Text(restoreLabel) }
+            TextButton(onClick = { submit(onSet, saved) }, enabled = !busy) { Text(setLabel) }
+        },
+    ) {
+        Column {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it },
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = MaterialTheme.typography.bodyMedium,
+                shape = RoundedCornerShape(10.dp),
+                singleLine = true,
+                placeholder = {
+                    Text(text = hintText, style = MaterialTheme.typography.bodySmall)
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit(onSet, saved) }),
+            )
+            if (!longEnough && trimmed.isNotEmpty()) {
+                Text(
+                    text = tooShort,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            message?.let { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (line == saved || line == restored) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            if (hasCode) {
+                Text(
+                    text = hintText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
                 )
             }
         }

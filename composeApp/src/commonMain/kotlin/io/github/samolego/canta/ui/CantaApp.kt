@@ -459,6 +459,9 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
             deps.platform.deviceKey(),
             { deps.handler.deviceProfile() },
             { deps.handler.privilegeKind.wire },
+            // 恢复码的那份公共目录副本：读它只为了显示「已设置 / 未设置」，写它是给用户留一份抄得回来的。
+            { deps.platform.recoveryCode() },
+            { code -> deps.platform.saveRecoveryCode(code) },
         )
     }
     val themeAccent by settingsViewModel.themeAccent.collectAsStateWithLifecycle()
@@ -2074,6 +2077,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 var profilePlanCount by remember { mutableStateOf<Int?>(null) }
                 var profileCommentCount by remember { mutableStateOf<Int?>(null) }
                 val myName by settingsViewModel.userName.collectAsStateWithLifecycle()
+                val recoveryCodeSet by settingsViewModel.recoveryCodeSet.collectAsStateWithLifecycle()
                 LaunchedEffect(Unit) {
                     val identity = DeviceIdentity.current(deps.settings)
                     profileIdentity = identity
@@ -2091,6 +2095,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     }
                 }
                 ProfileScreen(
+                    // 恢复码那一行要显示「已设置 / 未设置」：读的是本机那份副本在不在。
+                    recoveryCodeSet = recoveryCodeSet,
                     // 头像上传走图床，那条路在 SocialRepository 上（PlanRepository 没有上传口）。
                     repository = socialRepository,
                     owner = profileIdentity.owner,
@@ -2114,6 +2120,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = { navController.navigateUp() },
                     // 没设名字/头像就发不了言，这一页是设它们的地方。
                     setupGate = setupGate,
+                    // 恢复码：token 与设备锚点都丢了之后，唯一还能把身份认回来的东西。
+                    recoveryCodeSet = recoveryCodeSet,
+                    onSetRecoveryCode = { code -> settingsViewModel.setRecoveryCode(code) },
+                    onRestoreWithCode = { code -> settingsViewModel.restoreWithRecoveryCode(code) },
                 )
             }
             composable(route = Screen.Settings.route) {

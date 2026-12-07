@@ -24,6 +24,14 @@ object DeviceIdentity {
     /** Length of [newToken]; 32 hex characters, i.e. 128 random bits. */
     const val TOKEN_LENGTH: Int = 32
 
+    /**
+     * 恢复码最短多少位。
+     *
+     * 恢复码是唯一一条「不靠本机文件也能找回身份」的路（见 `identity_code_set`），猜中就等于
+     * 接管别人的号，所以不允许太短；后端同样卡 8 位。
+     */
+    const val RECOVERY_CODE_MIN: Int = 8
+
     /** Enough of the token to be recognisable, not enough to be the whole key. */
     private const val CODE_CHARS: Int = 10
 

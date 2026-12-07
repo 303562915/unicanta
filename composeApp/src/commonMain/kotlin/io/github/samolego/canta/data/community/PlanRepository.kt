@@ -37,6 +37,7 @@ import io.github.samolego.canta.data.recommend.parseReleases
 import io.github.samolego.canta.data.recommend.releasePickFromAssets
 import io.github.samolego.canta.data.recommend.sortGithubAssets
 import io.github.samolego.canta.util.DeviceProfile
+import io.github.samolego.canta.util.DeviceIdentity
 import io.github.samolego.canta.util.TelemetryConfig
 import io.github.samolego.canta.util.androidReleaseOf
 import io.github.samolego.canta.util.romLabelOf
@@ -1965,6 +1966,39 @@ class PlanRepository(
             hasAvatar = o["has_avatar"]?.jsonPrimitive?.booleanOrNull ?: false,
         )
     }.getOrNull()
+
+    /**
+     * 把这台手机的身份绑到一个恢复码上（`identity_code_set`）。
+     *
+     * 恢复码是「不靠本机文件也能找回身份」的那条路：token 随卸载消失、公共目录里的设备锚点
+     * 被删掉之后，认这个口令就能认回原来的号。后端只存口令的 bcrypt 哈希，口令本身不落库。
+     *
+     * null = 没设成（口令太短、口令已被别的身份占用、断网）；调用方不要把恢复码写进本机。
+     */
+    suspend fun setRecoveryCode(code: String, token: String, deviceKey: String = ""): UserProfile? {
+        if (code.length < DeviceIdentity.RECOVERY_CODE_MIN || token.isEmpty()) return null
+        val body = buildJsonObject {
+            put("p_code", code)
+            put("p_token", token)
+            put("p_device_key", deviceKey)
+        }.toString()
+        return rpc("identity_code_set", body)?.let { parseProfile(it) }
+    }
+
+    /**
+     * 用恢复码认回身份（`identity_code_recover`）。
+     *
+     * 认出来之后后端会把当前设备的 device_key 重新指到这个身份上，所以那台手机下次启动
+     * 直接就是本人，不必每次输口令。null = 没认出来（口令错、口令还没设过、断网）。
+     */
+    suspend fun restoreWithCode(code: String, deviceKey: String = ""): UserProfile? {
+        if (code.length < DeviceIdentity.RECOVERY_CODE_MIN) return null
+        val body = buildJsonObject {
+            put("p_code", code)
+            put("p_device_key", deviceKey)
+        }.toString()
+        return rpc("identity_code_recover", body)?.let { parseProfile(it) }
+    }
 
     /**
      * The number this [token] owns, creating it on first use: 10000 for the first install, then

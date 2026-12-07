@@ -2441,6 +2441,17 @@
     <string name="pf_name_hint">別人看到的署名，隨時能改</string>
     <string name="pf_id_label">身份號</string>
     <string name="pf_id_desc">後端給的號碼，改不了；別人用它找到我</string>
+    <string name="pf_recovery_label">身分恢復碼</string>
+    <string name="pf_recovery_desc">自己設一個密碼；重裝軟體、目錄裡的裝置檔案也沒了的時候，用它把身分找回來</string>
+    <string name="pf_recovery_hint">至少 8 位；會在 Download/Canta/canta-recovery.txt 留一份副本</string>
+    <string name="pf_recovery_set">設為恢復碼</string>
+    <string name="pf_recovery_on">已設定</string>
+    <string name="pf_recovery_off">未設定</string>
+    <string name="pf_recovery_restore">用恢復碼找回</string>
+    <string name="pf_recovery_too_short">至少 8 位</string>
+    <string name="pf_recovery_failed">後端沒接受（口令錯、已被別人用了、或沒網路）</string>
+    <string name="pf_recovery_saved">恢復碼已設定</string>
+    <string name="pf_recovery_restored">身分已找回</string>
     <string name="pf_group_left">我留下的</string>
     <string name="pf_plans">方案</string>
     <string name="pf_plans_desc">我上傳過的方案</string>

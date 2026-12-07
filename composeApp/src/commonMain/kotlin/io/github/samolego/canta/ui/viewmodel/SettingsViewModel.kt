@@ -56,6 +56,10 @@ class SettingsViewModel(
      * many installs run on each route — the Dhizuku one is new and would otherwise be invisible.
      */
     private val privilege: () -> String = { "" },
+    /** 恢复码在公共目录里的那份副本；读不到就当作「没设过」。见 `CantaPlatform.recoveryCode`。 */
+    private val readRecoveryCode: () -> String = { "" },
+    /** 把恢复码写进那份副本（后端已经存了哈希，这里只是留一份用户抄得回来的）。 */
+    private val writeRecoveryCode: (String) -> Unit = {},
 ) : ViewModel() {
 
     private fun <T> Flow<T>.state(initial: T): StateFlow<T> =
@@ -104,6 +108,15 @@ class SettingsViewModel(
      * something better.
      */
     val identityUserId = settingsStore.identityUserIdFlow.state(0L)
+
+    /**
+     * 这台手机设过恢复码没有（公共目录里那份副本在不在）。
+     *
+     * 只是「有没有」，不是口令本身：口令不进界面、不进设置文件，只有后端那份哈希和用户手里
+     * 那一份（`Download/Canta/canta-recovery.txt`）知道它。
+     */
+    private val _recoveryCodeSet = MutableStateFlow(false)
+    val recoveryCodeSet: StateFlow<Boolean> = _recoveryCodeSet.asStateFlow()
 
     /**
      * 自己设的头像直链；空串 = 没设过，界面画首字母圆。
@@ -347,6 +360,7 @@ class SettingsViewModel(
     val onboardingVersion: StateFlow<Int?> = settingsStore.onboardingVersionFlow.state<Int?>(null)
 
     init {
+        _recoveryCodeSet.value = runCatching { readRecoveryCode().isNotEmpty() }.getOrDefault(false)
         viewModelScope.launch { syncName() }
     }
 
@@ -426,6 +440,49 @@ class SettingsViewModel(
                 ),
             ),
         )
+    }
+
+    /**
+     * 给这台手机设一个恢复码（口令）：后端只存哈希，公共目录里留一份明文副本供用户抄回。
+     *
+     * 这是「token 没了、设备锚点也被删了」时唯一还能认回原来那个号的路，所以只在一个前提下
+     * 才写本机副本——后端真的收下了（`identity_code_set` 成功）。写失败就什么也不留，别让人
+     * 以为自己有恢复码、真出事时才发现没有。
+     *
+     * @return 真的设上了没有；失败原因（口令太短、口令已被别的身份占用、断网）由调用方提示。
+     */
+    suspend fun setRecoveryCode(code: String): Boolean {
+        val trimmed = code.trim()
+        if (trimmed.length < DeviceIdentity.RECOVERY_CODE_MIN) return false
+        val repo = repository ?: return false
+        val token = DeviceIdentity.ensure(settingsStore)
+        val remote = repo.setRecoveryCode(trimmed, token, deviceKey) ?: return false
+        if (remote.token.isNotEmpty()) settingsStore.setIdentityToken(remote.token)
+        if (remote.userId > 0) settingsStore.setIdentityUserId(remote.userId)
+        runCatching { writeRecoveryCode(trimmed) }
+        _recoveryCodeSet.value = true
+        return true
+    }
+
+    /**
+     * 用恢复码认回原来的身份：把后端认出来的 token、号码、名字全部收回本机。
+     *
+     * 认回之后后端也会把这台设备的 device_key 指过去（见 `identity_code_recover`），所以
+     * 下一次启动直接就是本人，不必再输。
+     *
+     * @return 认出来了没有；口令错、还没设过、断网都是 false。
+     */
+    suspend fun restoreWithRecoveryCode(code: String): Boolean {
+        val trimmed = code.trim()
+        if (trimmed.length < DeviceIdentity.RECOVERY_CODE_MIN) return false
+        val repo = repository ?: return false
+        val remote = repo.restoreWithCode(trimmed, deviceKey) ?: return false
+        if (remote.token.isNotEmpty()) settingsStore.setIdentityToken(remote.token)
+        if (remote.userId > 0) settingsStore.setIdentityUserId(remote.userId)
+        if (remote.name.isNotEmpty()) settingsStore.setUserName(remote.name)
+        runCatching { writeRecoveryCode(trimmed) }
+        _recoveryCodeSet.value = true
+        return true
     }
 
     /** Records the onboarding choice; [contribute] is the analytics opt-in. */

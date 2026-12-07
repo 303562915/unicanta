@@ -1135,6 +1135,9 @@ class AndroidCantaPlatform(
     private val DEVICE_ANCHOR_FILE = "canta-device-id"
     private val DEVICE_ANCHOR_LENGTH = 32
 
+    /** 恢复码在公共目录里的文件名（明文副本，见 [recoveryCode]）。 */
+    private val RECOVERY_CODE_FILE = "canta-recovery.txt"
+
     override fun deviceKey(): String = cachedDeviceKey ?: computeDeviceKey().also { cachedDeviceKey = it }
 
     /** 算一次就够：这台机器的键在一次进程里不会变，而 [deviceAnchor] 要碰存储。 */
@@ -1219,6 +1222,65 @@ class AndroidCantaPlatform(
     }
 
     private val secureRandom: java.security.SecureRandom by lazy { java.security.SecureRandom() }
+
+    /**
+     * 恢复码在公共目录里的那份副本（`Download/Canta/canta-recovery.txt`）。
+     *
+     * 为什么要有这份「明文的」副本：恢复码是唯一一条不靠本机文件也能找回身份的路，而这条路的
+     * 前提是**用户记得住它**。写在公共目录里，用户换机、清数据、手滑删掉锚点之后，翻一下
+     * `Download/Canta/` 就能把口令抄回来；后端只存哈希，没有任何地方能把它显示给用户。
+     *
+     * 它不是身份凭据本身（凭据是 token），单独泄露这份文件也只等于泄露一个口令；口令本身
+     * 在后端有 IP 限速和 8 位下限。真正该保密的是 token，那份从来没有出过应用私有数据。
+     */
+    override fun recoveryCode(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return ""
+        return runCatching {
+            val resolver = context.contentResolver
+            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
+            val uri = resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?" +
+                    " AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
+                arrayOf(RECOVERY_CODE_FILE, folder, context.packageName),
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null
+            } ?: return ""
+            resolver.openInputStream(uri)?.use { it.readBytes().decodeToString().trim() }.orEmpty()
+        }.getOrDefault("")
+    }
+
+    override fun saveRecoveryCode(code: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        runCatching {
+            val resolver = context.contentResolver
+            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
+            val existing = resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?" +
+                    " AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
+                arrayOf(RECOVERY_CODE_FILE, folder, context.packageName),
+                null,
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+
+            val uri = if (existing != null) {
+                ContentUris.withAppendedId(collection, existing)
+            } else {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, RECOVERY_CODE_FILE)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+                }
+                resolver.insert(collection, values) ?: return
+            }
+            resolver.openOutputStream(uri, "wt")?.use { it.write(code.toByteArray()) }
+        }
+    }
 
     private fun sha256Hex(text: String): String =
         MessageDigest.getInstance("SHA-256")

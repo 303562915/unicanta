@@ -258,6 +258,22 @@ interface CantaPlatform {
     fun deviceKey(): String = ""
 
     /**
+     * This install's recovery code, as a copy kept outside the app's private data
+     * (`Download/Canta/canta-recovery.txt` on Android); empty when none was saved or the copy is
+     * unreadable.
+     *
+     * 它只是一份「看得见的副本」：身份真正靠口令认回是后端 `identity_code_recover` 做的。
+     * 副本丢了不影响口令本身还在后端生效——本机读不到只说明这份提示没了。
+     */
+    fun recoveryCode(): String = ""
+
+    /**
+     * Writes the recovery code to that same public copy; a platform that cannot do it stays silent
+     * (the backend copy still works).
+     */
+    fun saveRecoveryCode(code: String) {}
+
+    /**
      * Downloads [url] into a place the privileged helper can read, reporting the bytes that arrived
      * and the size the server announced.
      *
