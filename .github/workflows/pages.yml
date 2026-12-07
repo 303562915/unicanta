@@ -527,7 +527,8 @@ jobs:
   notify-group:
     name: 📣 Group notice
     needs: publish
-    if: needs.publish.outputs.notify_kind != ''
+    # 群里只发稳定版；开发版不在群里发（钉钉那边开发版照发）。
+    if: needs.publish.outputs.notify_kind == 'stable'
     uses: ./.github/workflows/group-release-notice.yml
     secrets:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
