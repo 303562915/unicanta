@@ -14,11 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.samolego.canta.data.stickerfx.StickerFx
+import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.util.LogUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.ExperimentalResourceApi
-import org.jetbrains.compose.resources.Res
 import java.io.File
 
 private const val TAG = "StickerFx"
@@ -96,7 +95,6 @@ actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Un
  * 不碰网络：素材随包发，所以这里只有「解包 → 落盘」两步，链路里没有任何一次请求可以失败。
  * 写到一半断了就把那份删掉，下次重拷——半截 mp4 会让播放器每回都在同一个位置报错。
  */
-@OptIn(ExperimentalResourceApi::class)
 private suspend fun ensureVideo(context: Context, fxId: String): File? {
     val dir = File(context.cacheDir, CACHE_DIR).apply { mkdirs() }
     val target = File(dir, "$fxId.mp4")
