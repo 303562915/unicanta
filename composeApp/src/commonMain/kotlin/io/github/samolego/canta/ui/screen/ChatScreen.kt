@@ -858,9 +858,9 @@ fun ChatScreen(
     /**
      * 刚发出去、正在「动那几下」的那条单颗表情的消息号；null = 没有。
      *
-     * 动画做在**这条消息自己身上**（见 [ChatBubble] 的 [ChatBubble.animateSticker]）：图床上那一段
-     * 视频抠掉黑底之后叠在它上面播一遍（[StickerFxLayer]），贴纸自己也弹一下。不另开一层窗口——
-     * 发出去之后"动那几下"，动完它就是这条消息。只认自己发的：别人的表情不动。
+     * 两件事同时发生：贴纸自己弹一下（见 [ChatBubble] 的 [ChatBubble.animateSticker]），
+     * 同时整页盖一层播图床上那一段 mp4（见下面 Scaffold 之前那个 Dialog）。只认自己发的：
+     * 别人的表情不动、也不播。
      */
     var animateStickerId by remember { mutableStateOf<Long?>(null) }
     /**
@@ -2286,6 +2286,47 @@ fun ChatScreen(
     val typingLine = presence?.typingLine.orEmpty()
         .ifEmpty { if (aiThinking) aiThinkingText else "" }
 
+    // 发送之后那一段动效：**盖住整个聊天界面**播一遍（图床上那一段 mp4，直接播，不抽帧）。
+    // 放在 Scaffold 之前是挺刻意的：Dialog 是独立窗口，不受这一页的排版和裁剪影响，
+    // 顶栏、消息、输入栏一起被它盖住——用户要的就是"发出去之后整页动一下"。
+    // 播完 / 点一下 / 换会话都会把 animateFxId 清空，这个窗口自己收掉。
+    animateFxId?.let { fx ->
+        Dialog(
+            onDismissRequest = {
+                animateFxId = null
+                animateStickerId = null
+            },
+            properties = DialogProperties(
+                // 默认的 Dialog 只占一小块：关掉之后才是整屏。
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    // 点一下就跳过：动效再短，也总有人不想等这两秒。
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        animateFxId = null
+                        animateStickerId = null
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                StickerFxLayer(
+                    fxId = fx,
+                    modifier = Modifier.fillMaxSize(),
+                    onFinished = {
+                        animateFxId = null
+                        animateStickerId = null
+                    },
+                )
+            }
+        }
+    }
     Scaffold(
         topBar = {
             ChatTopBar(
@@ -2557,12 +2598,6 @@ fun ChatScreen(
                                         onOpenPackage = onOpenPackage,
                                         // 刚发出去的那颗：让它自己动那几下（动画在这条消息上，见 ChatBubble）。
                                         animateSticker = message.id == animateStickerId,
-                                        // 动的是哪一套（图床上的帧），播完由 ChatBubble 回调清掉。
-                                        fxId = if (message.id == animateStickerId) animateFxId else null,
-                                        onStickerFxFinished = {
-                                            animateStickerId = null
-                                            animateFxId = null
-                                        },
                                         // 长按正文里的链接：复制那一截地址（轻点仍是打开链接）。
                                         onCopyLink = { copyLink(it) },
 
@@ -3976,15 +4011,6 @@ private fun ChatBubble(
      * 动完它就是这条消息，不用再收掉什么。
      */
     animateSticker: Boolean = false,
-    /**
-     * 要叠在贴纸上播的那一段视频（[StickerFx] 里的 id）；null = 没有。
-     *
-     * 视频按需从图床下（[StickerFxLayer]），下过的是本地读；播完调 [onStickerFxFinished]，
-     * 由页面把 [animateSticker] 那两格状态清空。
-     */
-    fxId: String? = null,
-    /** 那一段播完了：页面据此把"刚发出去"的标记收掉，消息回到静态。 */
-    onStickerFxFinished: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val menuable = onLongPress != null || onReply != null || onForward != null ||
@@ -4254,17 +4280,6 @@ private fun ChatBubble(
                             }
                             .then(holdModifier),
                     )
-                    // 发送之后那几下：图床上那一段视频抠掉黑底后叠在这颗表情**上面**播一遍（播完自己收）。
-                    // 画在贴纸之后，光效才盖得住整颗表情；它不接手势，长按仍然落在下面那张图上。
-                    // 用 matchParentSize：这一层只跟贴纸一样大，光晕靠它自己放大画出去，不参与排版
-                    // ——否则播放那几秒整行会先变宽再缩回来。
-                    if (animateSticker && fxId != null) {
-                        StickerFxLayer(
-                            fxId = fxId,
-                            modifier = Modifier.matchParentSize(),
-                            onFinished = onStickerFxFinished,
-                        )
-                    }
                     if (menuable) {
                         ChatBubbleMenu(
                             modifier = Modifier.align(Alignment.TopEnd),
