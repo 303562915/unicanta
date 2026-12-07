@@ -87,9 +87,14 @@ jobs:
       # 每 2 分钟来一趟 22 秒的重查询 = CPU 持续吃满，聊天写入排到队列里，用户看到的现象
       # 就是「发消息转半天」（2026-12-07 实测：inbox_summary_kinds 平均 205 ms、尖峰 2.9 s）。
       #
-      # cron 那边改不到（账号不在仓库里），所以在自己这一侧兜一道：距上一轮**成功**不到
-      # MIN_GAP_MINUTES 就整轮退出，连库都不碰。快照鲜度从 2 分钟变成 8 分钟——对
+      # cron 那边改不到（账号不在仓库里），所以在自己这一侧兜一道：距上一轮**真的导出过**的
+      # 轮次不到 MIN_GAP_MINUTES 就整轮退出，连库都不碰。快照鲜度从 2 分钟变成 8 分钟——对
       # 「方案列表 / 推荐 / 机场」这几份只读快照没有可见影响，它们本来就只在内容真变了才提交。
+      #
+      # ⚠️ 查「上一轮成功」时**不能**直接看 run 的 conclusion：被本守卫跳过的那一轮同样是
+      # success，于是 gap 永远是 2 分钟，守卫会把自己永久锁死（2026-12-07 06:38 实测踩到，
+      # 06:34 之后 4 轮全部空转）。所以要顺着 run 列表往前找「📤 Dump 那一步真的 success」
+      # 的那一轮，用它的 created_at 当天花板。
       #
       # 不挡的两种情况：上一轮失败（要补）、dry_run（手动跑就是想看形状）。
       - name: ⏱️ 最小间隔守卫
@@ -104,22 +109,36 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # 只认**成功**的上一轮：失败的那一轮本来就要补，不能因为「刚跑过红的」就跳过。
-          LAST=$(curl -sS -m 30 -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/db-backup.yml/runs?status=success&per_page=1" \
-          | jq -r '.workflow_runs[0].created_at // empty' 2>/dev/null || true)
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions"
+          AUTH=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json"
+                -H "X-GitHub-Api-Version: 2022-11-28")
+          # 每 2 分钟一个 run、每 8 分钟一次真导出 → 真实的那一轮就在最近 6 个里，足够了。
+          AGAIN=$(curl -sS -m 30 "${AUTH[@]}" \
+            "$API/workflows/db-backup.yml/runs?status=success&per_page=6" \
+          | jq -r '.workflow_runs[]? | "\(.id) \(.created_at)"' 2>/dev/null || true)
+          LAST=""
+          while read -r ID CREATED; do
+            [ -z "${ID:-}" ] && continue
+            # 只认这一步真的跑过、真的成功的那一轮。
+            DUMP=$(curl -sS -m 30 "${AUTH[@]}" "$API/runs/$ID/jobs" \
+              | jq -r '.jobs[0].steps[]? | select(.name | test("Dump the community")) | .conclusion' \
+              2>/dev/null || true)
+            if [ "$DUMP" = "success" ]; then
+              LAST=$CREATED
+              echo "最近一次真导出：run $ID @ $CREATED"
+              break
+            fi
+          done <<< "$AGAIN"
           if [ -n "$LAST" ]; then
             GAP=$(( ( $(date -u +%s) - $(date -u -d "$LAST" +%s) ) / 60 ))
             if [ "$GAP" -lt "$MIN_GAP_MINUTES" ]; then
-              echo "上一轮成功在 ${GAP} 分钟前（< ${MIN_GAP_MINUTES}），本轮整轮跳过，不碰库。"
+              echo "上次真导出在 ${GAP} 分钟前（< ${MIN_GAP_MINUTES}），本轮整轮跳过，不碰库。"
               echo "skip=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            echo "上一轮成功在 ${GAP} 分钟前，照常导出。"
+            echo "上次真导出在 ${GAP} 分钟前，照常导出。"
           else
-            echo "查不到上一轮成功记录（首次 / API 失败），照常导出。"
+            echo "查不到真导出记录（首次 / API 失败），照常导出。"
           fi
           echo "skip=false" >> "$GITHUB_OUTPUT"
 
