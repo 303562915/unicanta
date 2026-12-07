@@ -75,7 +75,7 @@ fun rememberRememberedListState(page: String, restore: Boolean = true): LazyList
     // 盘上那份只管冷启动的第一次落位；手上那个只要真的被滚过，就以它为准（它永远是最新的）。
     val initial = live.position() ?: saved
     val state = rememberSavedListState(initial, live)
-    guardIndex(initial, onCorrect = { last -> state.scrollToItem(last) }) {
+    guardIndex(initial, onCorrect = { last -> state.correctWhenIdle(last) }) {
         state.layoutInfo.totalItemsCount
     }
     LaunchedEffect(state, key) {
@@ -101,7 +101,7 @@ fun rememberRememberedGridState(page: String, restore: Boolean = true): LazyGrid
     LaunchedEffect(key, restore) { if (!restore) ScreenCache.remove(key) }
     val initial = live.position() ?: saved
     val state = rememberSavedGridState(initial, live)
-    guardIndex(initial, onCorrect = { last -> state.scrollToItem(last) }) {
+    guardIndex(initial, onCorrect = { last -> state.correctWhenIdle(last) }) {
         state.layoutInfo.totalItemsCount
     }
     LaunchedEffect(state, key) {
@@ -188,6 +188,23 @@ private fun rememberSavedGridState(saved: ScrollMemory?, live: LazyGridState): L
     } else {
         LazyGridState(saved.index, saved.offset)
     }
+}
+
+/**
+ * 越界修正落位时**等手停下来**。
+ *
+ * 用户在拖、或者惯性还在滑的时候被程序化地改位置，那一串手势就被吃掉——现场表现正是
+ * 「第一次划，划不动，只动一点点」。越界这一修只在"数据比记的短"时发生，晚到停手之后再修与立刻
+ * 修没有任何可感差别。
+ */
+private suspend fun LazyListState.correctWhenIdle(lastIndex: Int) {
+    snapshotFlow { isScrollInProgress }.first { !it }
+    scrollToItem(lastIndex)
+}
+
+private suspend fun LazyGridState.correctWhenIdle(lastIndex: Int) {
+    snapshotFlow { isScrollInProgress }.first { !it }
+    scrollToItem(lastIndex)
 }
 
 /**

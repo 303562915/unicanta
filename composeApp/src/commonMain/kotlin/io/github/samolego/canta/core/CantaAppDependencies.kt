@@ -13,6 +13,7 @@ import io.github.samolego.canta.data.bloat.DEFAULT_LEVEL_FIXES_URL
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.recommend.AirportCatalog
 import io.github.samolego.canta.data.recommend.AirportListCache
+import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.data.community.AppNoteStore
 import io.github.samolego.canta.data.community.AvatarMissStore
 import io.github.samolego.canta.data.community.ChatMessageCache
@@ -202,6 +203,9 @@ fun cantaAppDependencies(
     )
     // 各页面快照也落一份：不接这一步，冷启动时它们还是空的，进来又要等网络。
     ScreenCache.bind(storage(StoredData.SCREEN_CACHE))
+    // 推荐目录（随包那份）在后台先解出来：它是编译时就固定的一份，可页面首帧以前总是空的，
+    // 用户第一下滑的是一条空列表（只有一点点 overscroll）。见 `Recommendations.warmUp`。
+    Recommendations.warmUp()
     // 机场价目目录同理：先用盘上那份把价目画出来，新的目录在后台换（见 AirportCatalog.load）。
     AirportCatalog.bind(storage(StoredData.AIRPORT_CATALOG))
     // 机场榜单（社区条目：票数、评价、分享者）也落一份：它以前只有进程内那一份，

@@ -1,6 +1,11 @@
 package io.github.samolego.canta.data.recommend
 
 import io.github.samolego.canta.generated.resources.Res
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -150,9 +155,50 @@ class Recommendations(private val set: RecommendedAppSet) {
             "video", "audio", "reading",
         )
 
+        /**
+         * 解好的一份留在进程里。
+         *
+         * 这份目录是打包资源、编译时就固定，可它以前**每进一次页面**都要 `readBytes` + 解码一遍：
+         * 解码落在首帧之后那条路径上（`RecommendationsScreen` 的 `LaunchedEffect`），主线程被占住的
+         * 那一下正好是用户第一次滑动的时候——表现就是"第一下划不动，只动一点点"。
+         */
+        private var bundledCache: Recommendations? = null
+
+        /** 后台预热用；同一份不重复解。 */
+        private var warming = false
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
         /** The bundled catalog; an unreadable file leaves the page empty rather than crashing. */
-        suspend fun bundled(): Recommendations = runCatching {
-            Recommendations(Res.readBytes(RESOURCE_PATH).decodeToString())
-        }.getOrDefault(Recommendations(RecommendedAppSet()))
+        suspend fun bundled(): Recommendations {
+            bundledCache?.let { return it }
+            // 读文件 + 解析离开主线程（原因见 [bundledCache]）。
+            val loaded = withContext(Dispatchers.Default) {
+                runCatching {
+                    Recommendations(Res.readBytes(RESOURCE_PATH).decodeToString())
+                }.getOrDefault(Recommendations(RecommendedAppSet()))
+            }
+            if (loaded.apps.isNotEmpty()) bundledCache = loaded
+            return loaded
+        }
+
+        /**
+         * 首帧用：已经在进程里解出来的那份，没有就 `null`（调用方再走 [bundled]）。
+         *
+         * 页面首帧读它，第二次进这一页就不用先空一屏——见 `RecommendationsScreen` 的 `catalog` 初值。
+         */
+        fun peek(): Recommendations? = bundledCache
+
+        /** App 启动时调一次：目录在后台解好，玩家点进推荐页的那一刻首帧就有内容。 */
+        fun warmUp() {
+            if (bundledCache != null || warming) return
+            warming = true
+            scope.launch {
+                try {
+                    bundled()
+                } finally {
+                    warming = false
+                }
+            }
+        }
     }
 }

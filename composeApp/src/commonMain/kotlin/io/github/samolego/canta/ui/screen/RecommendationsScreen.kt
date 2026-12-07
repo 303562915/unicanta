@@ -354,7 +354,9 @@ fun RecommendationsScreen(
     val cacheKey = recommendationsCacheKey(cacheOwner)
     val cached = remember(cacheKey) { ScreenCache.get<RecommendationsSnapshot>(cacheKey) }
     // 打包目录是本地资源，不经过缓存：读一次就有，冷启动也不会慢。
-    var catalog by remember(cacheKey) { mutableStateOf<Recommendations?>(null) }
+    // 首帧先取**进程里已经解好的那份**（启动时预热，见 `Recommendations.warmUp`）：以前初值是 null，
+    // 每次都先空一屏，用户第一下滑的就是一条空列表——只有 overscroll 的"一点点"。
+    var catalog by remember(cacheKey) { mutableStateOf(Recommendations.peek()) }
     /** What the search box holds; empty shows the whole catalog, categories and all. */
     var query by rememberSaveable { mutableStateOf("") }
     /**

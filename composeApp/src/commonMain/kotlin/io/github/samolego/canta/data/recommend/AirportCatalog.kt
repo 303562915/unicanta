@@ -29,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -241,12 +242,16 @@ data class CatalogPlan(
          */
         suspend fun bundled(): AirportCatalog {
             bundledCache?.let { return it }
-            val loaded = runCatching {
-                val dto = json.decodeFromString<AirportCatalogDto>(
-                    Res.readBytes(RESOURCE_PATH).decodeToString(),
-                )
-                AirportCatalog(entries = dto.entries, fetchedAt = dto.fetchedAt)
-            }.getOrDefault(AirportCatalog())
+            // 读文件 + 解码离开主线程：这一趟落在首屏之后，卡在主线程就是用户"第一下滑动只动一点点"
+            // 的那一下（页面首帧空着，数据到了才开始画）。
+            val loaded = withContext(Dispatchers.Default) {
+                runCatching {
+                    val dto = json.decodeFromString<AirportCatalogDto>(
+                        Res.readBytes(RESOURCE_PATH).decodeToString(),
+                    )
+                    AirportCatalog(entries = dto.entries, fetchedAt = dto.fetchedAt)
+                }.getOrDefault(AirportCatalog())
+            }
             if (loaded.entries.isNotEmpty()) bundledCache = loaded
             return loaded
         }
