@@ -330,14 +330,6 @@ import org.jetbrains.compose.resources.stringResource
 /** 单颗表情那条消息画多大：比气泡里内联的表情大一些，但别大到占掉半屏。 */
 private val ChatStickerSize = 72.dp
 
-/**
- * 叠在那颗表情上播动效的区域多大。
- *
- * 比贴纸本身大一圈：素材是带光晕的（帧里只有一圈亮的部分是实心的），跟贴纸同宽的话光晕会被
- * 裁掉；再大就会盖住上下两条消息。
- */
-private val StickerFxSize = 140.dp
-
 // ---------------------------------------------------------------- 顶部那块（标题栏 + 入口行）的布局尺
 //
 // 一整块只用这几个数，不再逐个写 padding/Spacer：标题栏与入口行左右内边距相同、元素间距相同，
@@ -4264,12 +4256,12 @@ private fun ChatBubble(
                     )
                     // 发送之后那几下：图床上那套透明帧叠在这颗表情**上面**播一遍（播完自己收）。
                     // 画在贴纸之后，光效才盖得住整颗表情；它不接手势，长按仍然落在下面那张图上。
+                    // 用 matchParentSize：这一层只跟贴纸一样大，光晕靠它自己放大画出去，不参与排版
+                    // ——否则播放那几秒整行会先变宽再缩回来。
                     if (animateSticker && fxId != null) {
                         StickerFxLayer(
                             fxId = fxId,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .size(StickerFxSize),
+                            modifier = Modifier.matchParentSize(),
                             onFinished = onStickerFxFinished,
                         )
                     }

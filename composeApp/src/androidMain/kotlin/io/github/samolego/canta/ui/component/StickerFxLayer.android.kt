@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import io.github.samolego.canta.data.imagebed.ImageBed
@@ -34,6 +35,13 @@ private const val TAG = "StickerFx"
  * 否则手机上的旧文件还在原地，改了多少遍都看不出来。
  */
 private const val CACHE_DIR = "sticker-fx-v3"
+
+/**
+ * 光效画多大：贴着 72dp 的贴纸放大 1.95 倍（约 140dp）。
+ *
+ * 再小光晕就被压在贴纸里看不出是"外面在亮"，再大就会盖住上下两条消息。
+ */
+private const val FX_SCALE = 1.95f
 
 /**
  * Android 侧：按需下这一套透明帧，按 10fps 叠在消息上播一遍。
@@ -81,7 +89,12 @@ actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Un
     Image(
         bitmap = frame,
         contentDescription = null,
-        modifier = modifier,
+        // 这一层和贴纸一样大（调用方给的是 matchParentSize），光晕靠放大画到贴纸外面去：
+        // graphicsLayer 只改绘制、不改布局，所以播放那几秒整行不会先变宽再缩回来。
+        modifier = modifier.graphicsLayer {
+            scaleX = FX_SCALE
+            scaleY = FX_SCALE
+        },
         // 帧是 160×160 的方图，视图也是方的；Fit 只是保证比例不会因为布局被压扁。
         contentScale = ContentScale.Fit,
     )
