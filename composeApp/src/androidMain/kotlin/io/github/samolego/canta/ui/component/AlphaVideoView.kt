@@ -142,10 +142,10 @@ private class VideoFrameRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFram
     )
 
     private val texCoords: FloatBuffer = floatBufferOf(
-        0f, 1f,
-        1f, 1f,
         0f, 0f,
         1f, 0f,
+        0f, 1f,
+        1f, 1f,
     )
 
     private val texMatrix = FloatArray(16)

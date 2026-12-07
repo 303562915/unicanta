@@ -71,8 +71,45 @@ object StickerFx {
         "zhiyuan",
     )
 
-    /** 这颗表情发出去之后播哪一段。只认 key：名字会变（改名、繁简），key 是文件名。 */
-    fun idFor(emotionKey: String): String = byEmotion[emotionKey] ?: DEFAULT
+    /**
+     * 名字里带这些字的表情，播对应那一段；排在精确映射之后。
+     *
+     * 为什么要有这一层：`fx_` 那 18 颗是"一一对应"的，但面板里还有四百多颗老表情——
+     * 用户发一颗「月亮」「大火」「熊猫」却发现播的都是一样的默认段，看着就像"只有一个视频、
+     * 别的没映射"。这里按名字里的关键字兜一层，让大多数表情都能落到一段**意思对得上**的动效上。
+     */
+    private val byKeyword: List<Pair<List<String>, String>> = listOf(
+        listOf("晚安", "睡") to "wanan",
+        listOf("早", "晨", "太阳", "日出") to "zaoshang",
+        listOf("晚上", "夜里", "星") to "wanshang",
+        listOf("困", "月亮", "夜") to "zaodian",
+        listOf("元宵", "汤圆", "灯笼") to "yuanxiao",
+        listOf("劳动", "干活", "加油", "奋斗") to "laodong",
+        listOf("鸢", "风筝") to "zhiyuan",
+        listOf("风华", "绝代") to "juedai",
+        listOf("龙", "舟", "粽", "端午") to "longzhou",
+        listOf("喜", "羊") to "tanghua_xiyangyang",
+        listOf("杀马特", "酷", "帅") to "tanghua_shamate",
+        listOf("灰太狼", "狼") to "tanghua_huitailang",
+        listOf("熊猫", "熊") to "tanghua_xiongmao",
+        listOf("马") to "tanghua_xiaoma",
+        listOf("戳") to "chuochuo",
+        listOf("嗨", "笑", "开心", "乐", "鼓掌", "庆祝") to "sayhi",
+        listOf("火", "燃", "热", "爆", "激动") to "fire",
+    )
+
+    /**
+     * 这颗表情发出去之后播哪一段。
+     *
+     * 顺序：**精确映射**（`fx_` 那 18 颗，key 对 key）→ **名字关键字**（老表情尽量落到意思相近的
+     * 一段）→ [DEFAULT]。按 key 优先是因为名字会变（改名、繁简），key 是文件名，跟着资源走。
+     */
+    fun idFor(emotionKey: String, emotionName: String): String {
+        byEmotion[emotionKey]?.let { return it }
+        byKeyword.firstOrNull { (words, _) -> words.any { emotionName.contains(it) } }
+            ?.let { return it.second }
+        return DEFAULT
+    }
 
     /** 这一段在包内的路径（`Res.readBytes` 用；解包之后交给播放器）。 */
     fun assetPath(id: String): String = "files/$FOLDER/$id.mp4"

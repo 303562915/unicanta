@@ -1655,7 +1655,7 @@ fun ChatScreen(
                 val sentSticker = parseEmotionBody(local.body.trim()).singleOrNull() as? EmotionSpan.Sticker
                 if (sentSticker != null) {
                     animateStickerId = confirmed.id
-                    animateFxId = StickerFx.idFor(sentSticker.emotion.key)
+                    animateFxId = StickerFx.idFor(sentSticker.emotion.key, sentSticker.emotion.name)
                 }
                 // 这条点到了 @群聊AI：自己催几次，别等 cron 那一分钟。
                 if (isGroup && ChatAiTrigger.containsMatchIn(local.body)) {
