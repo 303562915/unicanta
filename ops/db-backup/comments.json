@@ -4116,6 +4116,18 @@
   "target": "com.miui.voiceassist"
  },
  {
+  "author": "到处看看",
+  "author_id": "21957",
+  "body": "影响app消息推送，机型系统差异可能存在偏差只供参考",
+  "created_at": "2026-12-07T12:51:12.489111+00:00",
+  "device_model": "Mi 11 Pro",
+  "id": 1500,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.0",
+  "target": "com.miui.analytics"
+ },
+ {
   "author": "#12129",
   "author_id": "12129",
   "body": "我记得我没删除过这个应用，但是卸载列表里确实有他，应该是小米自己删的",

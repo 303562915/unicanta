@@ -422,6 +422,29 @@
   "detail": {
    "devices": "",
    "note": "",
+   "price": "¥9.9 / 月付",
+   "protocols": "",
+   "speed": "",
+   "traffic": "50GB/月"
+  },
+  "disagrees": 0,
+  "id": 36,
+  "kind": "airport",
+  "name": "9527yun",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "",
+  "url": "https://9527jichang.top/"
+ },
+ {
+  "agrees": 1,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292+00:00",
+  "detail": {
+   "devices": "",
+   "note": "",
    "price": "¥45 / 季付",
    "protocols": "",
    "speed": "",
@@ -872,29 +895,6 @@
   "stars": 0,
   "summary": "",
   "url": "https://69yun69.com/"
- },
- {
-  "agrees": 0,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292+00:00",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "¥9.9 / 月付",
-   "protocols": "",
-   "speed": "",
-   "traffic": "50GB/月"
-  },
-  "disagrees": 0,
-  "id": 36,
-  "kind": "airport",
-  "name": "9527yun",
-  "rating_count": 0,
-  "stars": 0,
-  "summary": "",
-  "url": "https://9527jichang.top/"
  },
  {
   "agrees": 0,
