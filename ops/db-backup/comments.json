@@ -3912,6 +3912,18 @@
   "target": "com.miui.securityinputmethod"
  },
  {
+  "author": "8964",
+  "author_id": "18860",
+  "body": "哪家的云储存都别用，把自己重要的隐私数据都交给他们了，他们就能打包你的数据卖未知第三方，就是各种烦人的推销电话就来了，还有诈骗电话",
+  "created_at": "2026-12-07T06:36:08.340472+00:00",
+  "device_model": "Redmi Note 9",
+  "id": 1483,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MIUI 125",
+  "target": "com.miui.micloudsync"
+ },
+ {
   "author": "爽到飞起",
   "author_id": "11923",
   "body": "我也觉得，副作用聊胜于无",
