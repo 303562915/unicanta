@@ -28811,8 +28811,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": false,
-    "uninstalls": 451,
-    "updated_at": "2026-12-07T03:29:25.952011+00:00",
+    "uninstalls": 452,
+    "updated_at": "2026-12-07T04:02:39.908235+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31604,8 +31604,8 @@
    {
     "pkg": "com.xiaomi.payment",
     "small_batch": true,
-    "uninstalls": 701,
-    "updated_at": "2026-12-07T03:47:46.83532+00:00",
+    "uninstalls": 702,
+    "updated_at": "2026-12-07T04:09:38.915693+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37851,8 +37851,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": false,
-    "uninstalls": 347,
-    "updated_at": "2026-12-07T03:04:36.837991+00:00",
+    "uninstalls": 348,
+    "updated_at": "2026-12-07T04:02:39.908235+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39951,8 +39951,8 @@
    {
     "pkg": "com.xiaomi.payment",
     "small_batch": true,
-    "uninstalls": 476,
-    "updated_at": "2026-12-07T03:47:46.83532+00:00",
+    "uninstalls": 477,
+    "updated_at": "2026-12-07T04:09:38.915693+00:00",
     "verdict": "BREAKS"
    },
    {
