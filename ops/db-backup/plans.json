@@ -31515,10 +31515,11 @@
    "com.miui.accessibility",
    "com.miui.systemAdSolution",
    "com.xiaomi.healthkit",
-   "com.android.healthconnect.controller"
+   "com.android.healthconnect.controller",
+   "com.miui.touchassistant"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-05T17:50:53.919222+00:00",
+  "rebooted_at": "2026-12-07T05:19:36.444064+00:00",
   "rom": "hyperos",
   "rom_build": "OS4.0.5.0.XOCCNXM",
   "rom_version": 4,
