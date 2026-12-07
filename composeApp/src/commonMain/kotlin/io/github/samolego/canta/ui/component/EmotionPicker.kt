@@ -733,7 +733,7 @@ fun EmotionPicker(
                 // 行距给到 8dp，格子之间不再挤成一坨。
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(PickerRows * PickerCell + PickerRowGap * (PickerRows - 1))
+                    .height(PickerCell * PickerRows + PickerRowGap * (PickerRows - 1))
                     .align(Alignment.TopStart),
                 contentPadding = PaddingValues(start = 8.dp, end = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(PickerRowGap),
