@@ -920,29 +920,6 @@
   "url": "https://inside.vp1.best:8443/"
  },
  {
-  "agrees": 9,
-  "approved": true,
-  "author": "我心即宇宙",
-  "author_id": "13829",
-  "created_at": "2026-11-25T15:59:46.547028+00:00",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "",
-   "protocols": "",
-   "speed": "",
-   "traffic": ""
-  },
-  "disagrees": 1,
-  "id": 5,
-  "kind": "airport",
-  "name": "超级小火箭",
-  "rating_count": 7,
-  "stars": 3.57,
-  "summary": "每看一个广告给五百兆流量，看5个后当天免除所有广告",
-  "url": "https://xiao-huo-jian.web.app"
- },
- {
   "agrees": 2,
   "approved": true,
   "author": "",

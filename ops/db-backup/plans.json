@@ -543,7 +543,6 @@
    "com.coloros.floatassistant",
    "com.oplus.eid",
    "com.oplus.onetrace",
-   "com.android.adservices.api",
    "com.oplus.appdetail",
    "com.android.egg",
    "com.oplus.locationproxy",
@@ -595,7 +594,7 @@
    "com.heytap.tas"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-07T05:47:57.567076+00:00",
+  "rebooted_at": "2026-12-07T05:56:11.752268+00:00",
   "rom": "coloros",
   "rom_build": "V17.0.0",
   "rom_version": 17,
@@ -13188,12 +13187,16 @@
    "com.miui.voiceassist",
    "com.xiaomi.aiasst.vision",
    "com.qti.qualcomm.deviceinfo",
-   "com.xiaomi.aicr"
+   "com.xiaomi.aicr",
+   "com.milink.service",
+   "com.miui.thirdappassistant",
+   "com.miui.phrase",
+   "com.miui.personalassistant"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-11-29T05:06:08.288444+00:00",
+  "rebooted_at": "2026-12-07T05:52:35.607278+00:00",
   "rom": "hyperos",
-  "rom_build": "OS4.0.7.0.XGNCNXM",
+  "rom_build": "OS4.0.9.0.XGNCNXM",
   "rom_version": 4,
   "sdk": 37,
   "title": "日用省心"
