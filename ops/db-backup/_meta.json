@@ -1,7 +1,7 @@
 {
   "_about": "User-contributed community content, exported from the Supabase project by .github/workflows/db-backup.yml. Identity, device and telemetry tables are deliberately excluded — see the workflow header for the exact list.",
   "project_ref": "axuhfogeovtsbxokqccf",
-  "exported_at": "2026-12-07T09:01:36Z",
+  "exported_at": "2026-12-07T10:01:00Z",
   "tables": {
     "plans": 407,
     "plan_votes": 14877,
@@ -19,7 +19,7 @@
     "recommendations": "09ce0244afa50ded",
     "description_fixes": "9fecbac054cbb53b",
     "level_fixes": "566c74e35af191c6",
-    "airport_entries": "b840f74b8561cf5f",
+    "airport_entries": "62d4be1a0268e3db",
     "crowd_airports": "aeef816097b0ecbb"
   },
   "previous_counts": {

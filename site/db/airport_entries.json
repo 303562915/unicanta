@@ -146,6 +146,29 @@
   "detail": {
    "devices": "",
    "note": "",
+   "price": "¥1 / daily",
+   "protocols": "shadowsocks,vmess",
+   "speed": "",
+   "traffic": "30GB套餐"
+  },
+  "disagrees": 0,
+  "id": 39,
+  "kind": "airport",
+  "name": "iKuuu",
+  "rating_count": 1,
+  "stars": 2,
+  "summary": "",
+  "url": "https://ikuuu.org/"
+ },
+ {
+  "agrees": 4,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292+00:00",
+  "detail": {
+   "devices": "",
+   "note": "",
    "price": "¥105 / 季付",
    "protocols": "trojan",
    "speed": "",
@@ -205,29 +228,6 @@
   "stars": 3,
   "summary": "注册立即免费赠送5G流量",
   "url": "https://kky11.com/zh/"
- },
- {
-  "agrees": 3,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292+00:00",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "¥1 / daily",
-   "protocols": "shadowsocks,vmess",
-   "speed": "",
-   "traffic": "30GB套餐"
-  },
-  "disagrees": 0,
-  "id": 39,
-  "kind": "airport",
-  "name": "iKuuu",
-  "rating_count": 1,
-  "stars": 2,
-  "summary": "",
-  "url": "https://ikuuu.org/"
  },
  {
   "agrees": 3,
