@@ -78,6 +78,51 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # ---------------------------------------------------------------- 最小间隔守卫
+      # 外部 cron（cron-job.org）现在**每 2 分钟**打一次 workflow_dispatch。仓库里那份
+      # ops/cron-job-org-db-backup.json 写的还是「每天 05:00」，和线上不一致，以线上为准。
+      #
+      # 每一轮都要整趟导出：实测平均 22 秒、最长 64 秒的全量 SQL（九张表 + 一万两千多组
+      # jsonb_agg + 打包安全分数）。那台免费实例只有 426 MB 内存、磁盘突发余额 0%，
+      # 每 2 分钟来一趟 22 秒的重查询 = CPU 持续吃满，聊天写入排到队列里，用户看到的现象
+      # 就是「发消息转半天」（2026-12-07 实测：inbox_summary_kinds 平均 205 ms、尖峰 2.9 s）。
+      #
+      # cron 那边改不到（账号不在仓库里），所以在自己这一侧兜一道：距上一轮**成功**不到
+      # MIN_GAP_MINUTES 就整轮退出，连库都不碰。快照鲜度从 2 分钟变成 8 分钟——对
+      # 「方案列表 / 推荐 / 机场」这几份只读快照没有可见影响，它们本来就只在内容真变了才提交。
+      #
+      # 不挡的两种情况：上一轮失败（要补）、dry_run（手动跑就是想看形状）。
+      - name: ⏱️ 最小间隔守卫
+        id: guard
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          MIN_GAP_MINUTES=8
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "dry_run：守卫不挡。"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 只认**成功**的上一轮：失败的那一轮本来就要补，不能因为「刚跑过红的」就跳过。
+          LAST=$(curl -sS -m 30 -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/db-backup.yml/runs?status=success&per_page=1" \
+          | jq -r '.workflow_runs[0].created_at // empty' 2>/dev/null || true)
+          if [ -n "$LAST" ]; then
+            GAP=$(( ( $(date -u +%s) - $(date -u -d "$LAST" +%s) ) / 60 ))
+            if [ "$GAP" -lt "$MIN_GAP_MINUTES" ]; then
+              echo "上一轮成功在 ${GAP} 分钟前（< ${MIN_GAP_MINUTES}），本轮整轮跳过，不碰库。"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "上一轮成功在 ${GAP} 分钟前，照常导出。"
+          else
+            echo "查不到上一轮成功记录（首次 / API 失败），照常导出。"
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: master
@@ -89,6 +134,7 @@ jobs:
       # 仓库里只有 SUPABASE_ACCESS_TOKEN，没有 service key。
       # 一整段 SQL 一次发出去（simple query protocol 下是隐式事务），回的是一个 JSON 对象。
       - name: 📤 Dump the community tables
+        if: ${{ steps.guard.outputs.skip != 'true' }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_REF: axuhfogeovtsbxokqccf
@@ -345,6 +391,7 @@ jobs:
       # ---------------------------------------------------------------- 落地
       # 一张表一个文件：diff 才读得懂，出事故也只回滚得动那一份。
       - name: 📝 Split into files
+        if: ${{ steps.guard.outputs.skip != 'true' }}
         run: |
           set -euo pipefail
           mkdir -p "$OUT_DIR"
@@ -364,6 +411,7 @@ jobs:
 
       - name: 🧾 Write meta and the human list
         id: content
+        if: ${{ steps.guard.outputs.skip != 'true' }}
         env:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
@@ -540,7 +588,7 @@ jobs:
 
       - name: 📦 Also drop a client snapshot
         id: snapshot
-        if: ${{ steps.content.outputs.changed == 'true' || inputs.dry_run }}
+        if: ${{ steps.guard.outputs.skip != 'true' && (steps.content.outputs.changed == 'true' || inputs.dry_run) }}
         # 客户端也能直接读的那一份：和 plan_public_snapshot() 的返回**同形状**（列名一致），
         # 所以「后端连不上时先读 GitHub，再接后端」在客户端只需要一个 parser。
         # 放在 site/db/ 下，pages.yml 会一起发到 gh-pages：国内走 Pages 比 raw.githubusercontent 稳。
@@ -758,7 +806,7 @@ jobs:
           PY
 
       - name: 🚀 Commit & push
-        if: ${{ !inputs.dry_run }}
+        if: ${{ steps.guard.outputs.skip != 'true' && !inputs.dry_run }}
         run: |
           set -euo pipefail
           if [ "${{ steps.content.outputs.changed }}" != "true" ]; then
@@ -793,7 +841,7 @@ jobs:
       # 失败只记 warning：图床是镜像，仓库那份才是权威，不能因为镜像没传上就把备份变红。
       # 地址 / Token / 根目录从 ImageBed.kt 读，不在这里另抄一份。
       - name: 🪞 Mirror to the image bed
-        if: ${{ !inputs.dry_run }}
+        if: ${{ steps.guard.outputs.skip != 'true' && !inputs.dry_run }}
         run: |
           set -uo pipefail
           SRC=composeApp/src/commonMain/kotlin/io/github/samolego/canta/data/imagebed/ImageBed.kt
@@ -934,7 +982,7 @@ jobs:
         #
         # 所以这里主动补一发 `workflow_dispatch`：GitHub 丢了事件也能补上。
         # 重复部署是幂等的（pages.yml 每次都整份重新发布），代价只是多跑一次。
-        if: ${{ !inputs.dry_run && steps.content.outputs.changed == 'true' }}
+        if: ${{ steps.guard.outputs.skip != 'true' && !inputs.dry_run && steps.content.outputs.changed == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -955,7 +1003,8 @@ jobs:
           fi
 
       - name: 📦 Also keep it as an artifact
-        if: ${{ always() }}
+        # 守卫跳过的那一轮不传：`ops/db-backup` 里是上一版存档，传上去只占保留期。
+        if: ${{ always() && steps.guard.outputs.skip != 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: db-backup
