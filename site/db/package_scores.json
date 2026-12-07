@@ -30226,7 +30226,7 @@
     "pkg": "com.miui.bugreport",
     "small_batch": false,
     "uninstalls": 510,
-    "updated_at": "2026-12-07T01:37:44.637457+00:00",
+    "updated_at": "2026-12-07T01:45:47.115707+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30239,8 +30239,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": true,
-    "uninstalls": 664,
-    "updated_at": "2026-12-07T01:37:44.637457+00:00",
+    "uninstalls": 665,
+    "updated_at": "2026-12-07T01:44:31.791924+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30324,7 +30324,7 @@
     "pkg": "com.miui.dmregservice",
     "small_batch": true,
     "uninstalls": 322,
-    "updated_at": "2026-12-06T23:35:19.367209+00:00",
+    "updated_at": "2026-12-07T01:45:47.115707+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30373,7 +30373,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 1072,
-    "updated_at": "2026-12-07T01:37:44.637457+00:00",
+    "updated_at": "2026-12-07T01:44:50.428834+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30793,7 +30793,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 1125,
-    "updated_at": "2026-12-07T01:37:44.637457+00:00",
+    "updated_at": "2026-12-07T01:45:47.115707+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31220,7 +31220,7 @@
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
     "uninstalls": 651,
-    "updated_at": "2026-12-07T01:43:06.53976+00:00",
+    "updated_at": "2026-12-07T01:44:50.428834+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31296,8 +31296,8 @@
    {
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
-    "uninstalls": 614,
-    "updated_at": "2026-12-07T01:37:44.637457+00:00",
+    "uninstalls": 615,
+    "updated_at": "2026-12-07T01:44:31.791924+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31619,7 +31619,7 @@
     "pkg": "com.xiaomi.registration",
     "small_batch": true,
     "uninstalls": 756,
-    "updated_at": "2026-12-07T01:37:44.637457+00:00",
+    "updated_at": "2026-12-07T01:45:47.115707+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36326,8 +36326,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": true,
-    "uninstalls": 144,
-    "updated_at": "2026-12-06T17:20:34.819494+00:00",
+    "uninstalls": 145,
+    "updated_at": "2026-12-07T01:44:31.791924+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37138,8 +37138,8 @@
    {
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": false,
-    "uninstalls": 165,
-    "updated_at": "2026-12-06T16:53:16.628083+00:00",
+    "uninstalls": 166,
+    "updated_at": "2026-12-07T01:44:31.791924+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38888,7 +38888,7 @@
     "pkg": "com.miui.bugreport",
     "small_batch": false,
     "uninstalls": 378,
-    "updated_at": "2026-12-07T01:37:44.637457+00:00",
+    "updated_at": "2026-12-07T01:45:47.115707+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38951,7 +38951,7 @@
     "pkg": "com.miui.dmregservice",
     "small_batch": true,
     "uninstalls": 204,
-    "updated_at": "2026-12-06T22:27:17.268239+00:00",
+    "updated_at": "2026-12-07T01:45:47.115707+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38986,7 +38986,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 737,
-    "updated_at": "2026-12-07T01:37:44.637457+00:00",
+    "updated_at": "2026-12-07T01:44:50.428834+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39280,7 +39280,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 810,
-    "updated_at": "2026-12-07T01:37:44.637457+00:00",
+    "updated_at": "2026-12-07T01:45:47.115707+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39595,7 +39595,7 @@
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
     "uninstalls": 502,
-    "updated_at": "2026-12-07T01:43:06.53976+00:00",
+    "updated_at": "2026-12-07T01:44:50.428834+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39952,7 +39952,7 @@
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
     "uninstalls": 556,
-    "updated_at": "2026-12-07T01:37:44.637457+00:00",
+    "updated_at": "2026-12-07T01:45:47.115707+00:00",
     "verdict": "BREAKS"
    },
    {
