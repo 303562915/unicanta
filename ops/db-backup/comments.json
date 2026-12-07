@@ -4020,6 +4020,42 @@
   "target": "com.google.android.gms.policy_sidecar_aps"
  },
  {
+  "author": "camuyou",
+  "author_id": "21869",
+  "body": "这个应用不建议直接卸载。它和之前几个“破坏功能”的组件不同，主要风险不在于导致系统崩溃，而在于可能改变平板底层的默认设置行为，引发一些难以排查的小问题。\n\n🧐 它到底是什么？\n\ncom.mediatek.MtkSettingsResOverlay 是一个运行时资源覆盖层（RRO），专门为联发科（MediaTek）芯片的设备预装。它的作用是在不改动系统代码的前提下，动态调整“设置”存储（SettingsProvider）里的默认配置值，让系统设置更贴合这颗芯片的硬件特性。\n\n截图显示“没找到任何内容”是正常的，因为它本身不包含可执行代码，只是一组用来覆盖系统默认值的资源文件。\n\n⚠️ 直接卸载的风险\n\n它不像之前问的警报组件那样关键，但仍有不确定因素：\n\n· 行为改变难以预料：联发科并未公开它具体修改了哪些设置项。禁用或卸载后，系统会回退到 Android 的原生默认值，这可能改变特定于芯片和固件版本的平台行为。比如某些网络、显示或电源相关的默认策略可能会受影响。\n· 社区态度谨慎：在社区维护的精简列表里，它的移除建议通常被标记为 “Advanced”（高级） 或 “Expert”（专家） 级别，而非“推荐删除”。这意味着操作者需要具备一定的排查能力。\n· 已有成功先例，但非零风险：确实有用户在小米设备上通过 ADB 卸载或禁用后，设备运行稳定。但“有人成功”不等于“绝对安全”，个体差异始终存在。\n\n🛠️ 如果仍想处理，请用 ADB 禁用\n\n如果决定不用它，最稳妥的方式依然是 ADB 禁用，这样系统文件还在，随时可以恢复。\n\n禁用命令：\n\n```bash\nadb shell pm disable-user --user 0 com.mediatek.MtkSettingsResOverlay\n```\n\n恢复命令：\n\n```bash\nadb shell pm enable com.mediatek.MtkSettingsResOverlay\n```\n\n它只有 8KB，本身不耗电也不占资源。考虑到禁用后可能引发的、难以定位的设置行为变化，保持现状其实是收益最高、风险最低的选择。",
+  "created_at": "2026-12-07T12:15:00.063378+00:00",
+  "device_model": "REDMI K Pad",
+  "id": 1493,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.mediatek.MtkSettingsResOverlay"
+ },
+ {
+  "author": "camuyou",
+  "author_id": "21869",
+  "body": "这个应用可以删除，而且对于大多数用户来说，删除后几乎感觉不到任何影响。它不像之前那些紧急警报组件会带来系统崩溃的风险，算是一个可以安全精简的组件。\n\n🧐 它到底是什么？\n\ncom.mediatek.voiceunlock 是联发科（MediaTek）平台提供的一个系统级语音控制后台服务，本身并不直接面向用户。它主要在后台待命，用于支持一些高级语音操作，比如用语音指令控制音乐播放、闹钟或相机，甚至可能包含旧的“语音解锁屏幕”功能。它占用的空间不算小（约29MB），但如果你从没用过这些语音功能，它就是在后台闲置。\n\n✅ 为什么可以删？\n\n多个玩机社区的反馈都表明删除它是安全的：\n\n· 已被列入精简列表：在知名的系统应用精简数据库（如 GitHub 上的 android-debloat-list）中，它被明确标记为可以移除（removal: delete）。\n· 已有成功先例：有小米用户在精简系统时卸载了它，设备运行稳定；也有其他用户在删除后重启设备，未发现异常。\n\n删除的代价：你只是会失去上述那些本就很少使用的语音控制功能。如果你平时不用平板自带的语音助手来控制音乐或闹钟，那删除它没有任何坏处。\n\n🛠️ 如何安全处理？\n\n虽然直接卸载风险较低，但最稳妥的方式依然是通过 ADB 命令来操作，这样万一发现某个依赖功能失效，可以随时恢复。\n\n1. 推荐：仅对当前用户禁用（最安全）\n这会让应用在系统里“消失”，但 APK 文件本身还在，恢复起来最方便。\n\n```bash\nadb shell pm disable-user --user 0 com.mediatek.voiceunlock\n```\n\n恢复命令：\n\n```bash\nadb shell pm enable com.mediatek.voiceunlock\n```\n\n2. 进阶：卸载但保留数据\n这会真正卸载应用，但保留其数据文件夹，恢复时无需重新配置。\n\n```bash\nadb shell pm uninstall -k --user 0 com.mediatek.voiceunlock\n```\n\n恢复命令：\n\n```bash\nadb shell pm install-existing com.mediatek.voiceunlock\n```\n\n（以上 ADB 命令均来自系统应用管理数据库的推荐）\n\n操作前照例提醒，备份好平板里的重要数据，以防万一。",
+  "created_at": "2026-12-07T12:16:47.811533+00:00",
+  "device_model": "REDMI K Pad",
+  "id": 1494,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.mediatek.voiceunlock"
+ },
+ {
+  "author": "camuyou",
+  "author_id": "21869",
+  "body": "这个应用可以删除，而且由于它本身只是个 2MB 左右的辅助组件，删除的收益风险比很不错。不过为了稳妥起见，还是建议通过 ADB 来操作。\n\n🧐 它是什么？\n\ncom.miui.qr.InfoApplication 是小米二维码扫描功能的后台信息辅助组件。它并不直接为你提供扫码界面，而是可能在后台提供与扫码相关的数据信息或策略支持，属于系统里一个比较边缘的配角。\n\n✅ 为什么可以删？\n\n· 社区实践安全：在多个玩机社区的“安全精简列表”中，com.miui.qr 相关组件被明确标记为建议删除，且未出现导致系统“卡米”（卡开机）的负面反馈。\n· 功能影响可控：删除后你只会失去一些非常边缘的扫码信息辅助功能。日常使用相机或其他应用扫码时，调用的是小米的“扫一扫”主程序，核心扫码功能完全不受影响。\n· 收益实在：虽然 2MB 不大，但删除后能减少一个后台常驻的服务项，对平板的续航和内存算是微小的正面贡献。\n\n🛠️ 推荐操作：ADB 卸载（保留数据）\n\n和之前一样，最安全的方式是用 ADB 命令来卸载，这样随时可以恢复。\n\n卸载命令：\n\n```bash\nadb shell pm uninstall -k --user 0 com.miui.qr\n```\n\n恢复命令：\n\n```bash\nadb shell pm install-existing com.miui.qr\n```\n\n（以上命令来自系统应用管理数据库的推荐操作方式）\n\n操作前请照例备份好平板数据。卸载后如果发现任何与扫码相关的异常，执行上面的恢复命令即可。",
+  "created_at": "2026-12-07T12:19:28.98569+00:00",
+  "device_model": "REDMI K Pad",
+  "id": 1495,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.miui.qr"
+ },
+ {
   "author": "爽到飞起",
   "author_id": "11923",
   "body": "用处不大，可以替代",

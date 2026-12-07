@@ -30407,8 +30407,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": true,
-    "uninstalls": 671,
-    "updated_at": "2026-12-07T12:00:03.376067+00:00",
+    "uninstalls": 672,
+    "updated_at": "2026-12-07T12:11:15.170238+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39076,8 +39076,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": false,
-    "uninstalls": 486,
-    "updated_at": "2026-12-07T11:24:09.009933+00:00",
+    "uninstalls": 487,
+    "updated_at": "2026-12-07T12:11:15.170238+00:00",
     "verdict": "BREAKS"
    },
    {
