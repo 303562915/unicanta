@@ -29,20 +29,29 @@ object StickerFx {
     /**
      * 哪颗表情播哪一段。键是 `Emotion.key`（`Emotions.kt` 里那张表的第一列）。
      *
-     * 只收**名字也对得上**的：18 段里能对上表情名的只有 5 段（戳一戳、嗨起来、灰太狼、喜羊羊、
-     * 杀马特），另外太阳/月亮两颗对上早晚问候。其余 11 段是节日与糖画主题，现有表情里没有
-     * 对应的名字——硬套只会让人发出「玫瑰」却看见一条龙。它们留在 [ALL] 里，以后要按分类接上
-     * 时只改这张表。
+     * 一视频一表情，一一对应：每段视频都配了一颗自己的表情（`Emotions.kt` 里 `fx_` 开头那 18 颗，
+     * 图是从那段视频最亮的一帧抠出来的），发哪颗就播哪段。**不借用原来的表情**——原来的
+     * 「喜羊羊」「戳一戳」跟这些光效没有关系，硬套只会让人发一颗糖画却看见别的东西。
      */
     private val byEmotion: Map<String, String> = mapOf(
-        "chuoyichuo" to "chuochuo",
-        "haiqilai" to "sayhi",
-        "xiyangyang" to "tanghua_xiyangyang",
-        "huitailang" to "tanghua_huitailang",
-        "shamate" to "tanghua_shamate",
-        // 太阳 / 月亮：这两颗在表情表里就是"早安""晚安"的意思，和 sun / moon 两段对得上。
-        "taiyang" to "zaoshang",
-        "yueliang" to "wanan",
+        "fx_sayhi" to "sayhi",
+        "fx_chuochuo" to "chuochuo",
+        "fx_zaoshang" to "zaoshang",
+        "fx_wanshang" to "wanshang",
+        "fx_zaodian" to "zaodian",
+        "fx_wanan" to "wanan",
+        "fx_fire" to "fire",
+        "fx_yuanxiao" to "yuanxiao",
+        "fx_laodong" to "laodong",
+        "fx_zhiyuan" to "zhiyuan",
+        "fx_juedai" to "juedai",
+        "fx_longzhou" to "longzhou",
+        "fx_tanghua_xiyangyang" to "tanghua_xiyangyang",
+        "fx_tanghua_xiaoma" to "tanghua_xiaoma",
+        "fx_tanghua_shamate" to "tanghua_shamate",
+        "fx_tanghua_huitailang" to "tanghua_huitailang",
+        "fx_tanghua_xiongmao" to "tanghua_xiongmao",
+        "fx_tanghua_long" to "tanghua_long",
     )
 
     /** 图床上那 18 段，按名字排。没被 [byEmotion] 用到的也在里面，方便以后接主题。 */

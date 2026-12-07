@@ -93,6 +93,24 @@ import io.github.samolego.canta.generated.resources.emo_fengyi
 import io.github.samolego.canta.generated.resources.emo_fennu
 import io.github.samolego.canta.generated.resources.emo_fenseaixin
 import io.github.samolego.canta.generated.resources.emo_fu
+import io.github.samolego.canta.generated.resources.emo_fx_sayhi
+import io.github.samolego.canta.generated.resources.emo_fx_chuochuo
+import io.github.samolego.canta.generated.resources.emo_fx_zaoshang
+import io.github.samolego.canta.generated.resources.emo_fx_wanshang
+import io.github.samolego.canta.generated.resources.emo_fx_zaodian
+import io.github.samolego.canta.generated.resources.emo_fx_wanan
+import io.github.samolego.canta.generated.resources.emo_fx_fire
+import io.github.samolego.canta.generated.resources.emo_fx_yuanxiao
+import io.github.samolego.canta.generated.resources.emo_fx_laodong
+import io.github.samolego.canta.generated.resources.emo_fx_zhiyuan
+import io.github.samolego.canta.generated.resources.emo_fx_juedai
+import io.github.samolego.canta.generated.resources.emo_fx_longzhou
+import io.github.samolego.canta.generated.resources.emo_fx_tanghua_xiyangyang
+import io.github.samolego.canta.generated.resources.emo_fx_tanghua_xiaoma
+import io.github.samolego.canta.generated.resources.emo_fx_tanghua_shamate
+import io.github.samolego.canta.generated.resources.emo_fx_tanghua_huitailang
+import io.github.samolego.canta.generated.resources.emo_fx_tanghua_xiongmao
+import io.github.samolego.canta.generated.resources.emo_fx_tanghua_long
 import io.github.samolego.canta.generated.resources.emo_gairui
 import io.github.samolego.canta.generated.resources.emo_ganbei
 import io.github.samolego.canta.generated.resources.emo_ganfan_emoji
@@ -537,6 +555,24 @@ import io.github.samolego.canta.generated.resources.emo_n_fengyi
 import io.github.samolego.canta.generated.resources.emo_n_fennu
 import io.github.samolego.canta.generated.resources.emo_n_fenseaixin
 import io.github.samolego.canta.generated.resources.emo_n_fu
+import io.github.samolego.canta.generated.resources.emo_n_fx_sayhi
+import io.github.samolego.canta.generated.resources.emo_n_fx_chuochuo
+import io.github.samolego.canta.generated.resources.emo_n_fx_zaoshang
+import io.github.samolego.canta.generated.resources.emo_n_fx_wanshang
+import io.github.samolego.canta.generated.resources.emo_n_fx_zaodian
+import io.github.samolego.canta.generated.resources.emo_n_fx_wanan
+import io.github.samolego.canta.generated.resources.emo_n_fx_fire
+import io.github.samolego.canta.generated.resources.emo_n_fx_yuanxiao
+import io.github.samolego.canta.generated.resources.emo_n_fx_laodong
+import io.github.samolego.canta.generated.resources.emo_n_fx_zhiyuan
+import io.github.samolego.canta.generated.resources.emo_n_fx_juedai
+import io.github.samolego.canta.generated.resources.emo_n_fx_longzhou
+import io.github.samolego.canta.generated.resources.emo_n_fx_tanghua_xiyangyang
+import io.github.samolego.canta.generated.resources.emo_n_fx_tanghua_xiaoma
+import io.github.samolego.canta.generated.resources.emo_n_fx_tanghua_shamate
+import io.github.samolego.canta.generated.resources.emo_n_fx_tanghua_huitailang
+import io.github.samolego.canta.generated.resources.emo_n_fx_tanghua_xiongmao
+import io.github.samolego.canta.generated.resources.emo_n_fx_tanghua_long
 import io.github.samolego.canta.generated.resources.emo_n_gairui
 import io.github.samolego.canta.generated.resources.emo_n_ganbei
 import io.github.samolego.canta.generated.resources.emo_n_ganfan_emoji
@@ -1021,6 +1057,24 @@ val EMOTIONS: List<Emotion> = listOf(
     Emotion("fennu", "愤怒", Res.drawable.emo_fennu, Res.string.emo_n_fennu),
     Emotion("fenseaixin", "粉色爱心", Res.drawable.emo_fenseaixin, Res.string.emo_n_fenseaixin),
     Emotion("fu", "扶", Res.drawable.emo_fu, Res.string.emo_n_fu),
+    Emotion("fx_sayhi", "嗨", Res.drawable.emo_fx_sayhi, Res.string.emo_n_fx_sayhi),
+    Emotion("fx_chuochuo", "戳一戳", Res.drawable.emo_fx_chuochuo, Res.string.emo_n_fx_chuochuo),
+    Emotion("fx_zaoshang", "早上好", Res.drawable.emo_fx_zaoshang, Res.string.emo_n_fx_zaoshang),
+    Emotion("fx_wanshang", "晚上好", Res.drawable.emo_fx_wanshang, Res.string.emo_n_fx_wanshang),
+    Emotion("fx_zaodian", "早点睡", Res.drawable.emo_fx_zaodian, Res.string.emo_n_fx_zaodian),
+    Emotion("fx_wanan", "晚安", Res.drawable.emo_fx_wanan, Res.string.emo_n_fx_wanan),
+    Emotion("fx_fire", "续火花", Res.drawable.emo_fx_fire, Res.string.emo_n_fx_fire),
+    Emotion("fx_yuanxiao", "元宵吉庆", Res.drawable.emo_fx_yuanxiao, Res.string.emo_n_fx_yuanxiao),
+    Emotion("fx_laodong", "劳动威风", Res.drawable.emo_fx_laodong, Res.string.emo_n_fx_laodong),
+    Emotion("fx_zhiyuan", "纸鸢寄思", Res.drawable.emo_fx_zhiyuan, Res.string.emo_n_fx_zhiyuan),
+    Emotion("fx_juedai", "绝代风华", Res.drawable.emo_fx_juedai, Res.string.emo_n_fx_juedai),
+    Emotion("fx_longzhou", "龙舟载福", Res.drawable.emo_fx_longzhou, Res.string.emo_n_fx_longzhou),
+    Emotion("fx_tanghua_xiyangyang", "糖画喜羊羊", Res.drawable.emo_fx_tanghua_xiyangyang, Res.string.emo_n_fx_tanghua_xiyangyang),
+    Emotion("fx_tanghua_xiaoma", "糖画小马", Res.drawable.emo_fx_tanghua_xiaoma, Res.string.emo_n_fx_tanghua_xiaoma),
+    Emotion("fx_tanghua_shamate", "糖画杀马特", Res.drawable.emo_fx_tanghua_shamate, Res.string.emo_n_fx_tanghua_shamate),
+    Emotion("fx_tanghua_huitailang", "糖画灰太狼", Res.drawable.emo_fx_tanghua_huitailang, Res.string.emo_n_fx_tanghua_huitailang),
+    Emotion("fx_tanghua_xiongmao", "糖画熊猫", Res.drawable.emo_fx_tanghua_xiongmao, Res.string.emo_n_fx_tanghua_xiongmao),
+    Emotion("fx_tanghua_long", "糖画龙", Res.drawable.emo_fx_tanghua_long, Res.string.emo_n_fx_tanghua_long),
     Emotion("gairui", "盖瑞", Res.drawable.emo_gairui, Res.string.emo_n_gairui),
     Emotion("ganbei", "干杯", Res.drawable.emo_ganbei, Res.string.emo_n_ganbei),
     Emotion("ganfan_emoji", "干饭", Res.drawable.emo_ganfan_emoji, Res.string.emo_n_ganfan_emoji),
