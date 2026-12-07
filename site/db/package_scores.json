@@ -28567,7 +28567,7 @@
     "pkg": "com.android.browser",
     "small_batch": true,
     "uninstalls": 565,
-    "updated_at": "2026-12-07T01:37:44.637457+00:00",
+    "updated_at": "2026-12-07T01:53:40.685475+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29406,8 +29406,8 @@
    {
     "pkg": "com.android.vending",
     "small_batch": false,
-    "uninstalls": 70,
-    "updated_at": "2026-12-06T18:12:53.410972+00:00",
+    "uninstalls": 71,
+    "updated_at": "2026-12-07T01:49:59.256849+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -29714,15 +29714,15 @@
    {
     "pkg": "com.google.android.gms",
     "small_batch": false,
-    "uninstalls": 65,
-    "updated_at": "2026-12-06T18:12:53.410972+00:00",
+    "uninstalls": 66,
+    "updated_at": "2026-12-07T01:51:43.756079+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.google.android.gms.location.history",
     "small_batch": false,
-    "uninstalls": 491,
-    "updated_at": "2026-12-07T01:37:44.637457+00:00",
+    "uninstalls": 492,
+    "updated_at": "2026-12-07T01:50:45.089737+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31534,15 +31534,15 @@
    {
     "pkg": "com.xiaomi.migameservice",
     "small_batch": true,
-    "uninstalls": 554,
-    "updated_at": "2026-12-07T01:37:44.637457+00:00",
+    "uninstalls": 555,
+    "updated_at": "2026-12-07T01:50:28.116728+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
-    "uninstalls": 751,
-    "updated_at": "2026-12-07T01:41:37.398367+00:00",
+    "uninstalls": 752,
+    "updated_at": "2026-12-07T01:48:26.921367+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37313,15 +37313,15 @@
    {
     "pkg": "com.xiaomi.migameservice",
     "small_batch": true,
-    "uninstalls": 95,
-    "updated_at": "2026-12-06T16:53:16.628083+00:00",
+    "uninstalls": 96,
+    "updated_at": "2026-12-07T01:50:28.116728+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
-    "uninstalls": 166,
-    "updated_at": "2026-12-06T21:35:25.271515+00:00",
+    "uninstalls": 167,
+    "updated_at": "2026-12-07T01:48:26.921367+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37656,7 +37656,7 @@
     "pkg": "com.android.browser",
     "small_batch": true,
     "uninstalls": 389,
-    "updated_at": "2026-12-07T01:37:44.637457+00:00",
+    "updated_at": "2026-12-07T01:53:40.685475+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38341,8 +38341,8 @@
    {
     "pkg": "com.android.vending",
     "small_batch": false,
-    "uninstalls": 61,
-    "updated_at": "2026-12-06T18:12:53.410972+00:00",
+    "uninstalls": 62,
+    "updated_at": "2026-12-07T01:49:59.256849+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -38558,15 +38558,15 @@
    {
     "pkg": "com.google.android.gms",
     "small_batch": false,
-    "uninstalls": 56,
-    "updated_at": "2026-12-06T18:12:53.410972+00:00",
+    "uninstalls": 57,
+    "updated_at": "2026-12-07T01:51:43.756079+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.google.android.gms.location.history",
     "small_batch": false,
-    "uninstalls": 384,
-    "updated_at": "2026-12-07T01:37:44.637457+00:00",
+    "uninstalls": 385,
+    "updated_at": "2026-12-07T01:50:45.089737+00:00",
     "verdict": "BREAKS"
    },
    {

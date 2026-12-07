@@ -375,7 +375,7 @@
   "is_test": false,
   "market_name": "REDMI K80",
   "model": "24117RK2CC",
-  "note": "去除广告与遥测服务，澎湃OS4.0实测不会卡米",
+  "note": "仅去除广告与遥测服务，确保不影响正常功能使用",
   "owner": "21635",
   "packages": [
    "com.miui.dmregservice",
@@ -388,12 +388,12 @@
    "com.miui.misightservice"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-07T01:45:30.385539+00:00",
+  "rebooted_at": "2026-12-07T01:53:41.452159+00:00",
   "rom": "hyperos",
   "rom_build": "OS4.0.3.0.XOKCNXM",
   "rom_version": 4,
   "sdk": 37,
-  "title": "干净 · REDMI K80"
+  "title": "广告遥测清理 · REDMI K80"
  },
  {
   "brand": "Redmi",
