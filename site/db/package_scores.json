@@ -28994,14 +28994,14 @@
     "pkg": "com.android.hotwordenrollment.okgoogle",
     "small_batch": false,
     "uninstalls": 45,
-    "updated_at": "2026-12-07T11:27:52.104061+00:00",
+    "updated_at": "2026-12-07T16:21:45.207742+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.hotwordenrollment.xgoogle",
     "small_batch": true,
     "uninstalls": 54,
-    "updated_at": "2026-12-07T12:36:15.968858+00:00",
+    "updated_at": "2026-12-07T16:21:45.207742+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29911,7 +29911,7 @@
     "pkg": "com.google.android.gsf",
     "small_batch": false,
     "uninstalls": 57,
-    "updated_at": "2026-12-07T11:26:44.753265+00:00",
+    "updated_at": "2026-12-07T16:21:45.207742+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -30415,7 +30415,7 @@
     "pkg": "com.miui.carlink",
     "small_batch": true,
     "uninstalls": 681,
-    "updated_at": "2026-12-07T15:36:31.701312+00:00",
+    "updated_at": "2026-12-07T16:21:45.207742+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31745,7 +31745,7 @@
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
     "uninstalls": 759,
-    "updated_at": "2026-12-07T15:36:31.701312+00:00",
+    "updated_at": "2026-12-07T16:21:45.207742+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38062,14 +38062,14 @@
     "pkg": "com.android.hotwordenrollment.okgoogle",
     "small_batch": false,
     "uninstalls": 30,
-    "updated_at": "2026-12-07T11:27:52.104061+00:00",
+    "updated_at": "2026-12-07T16:21:45.207742+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.hotwordenrollment.xgoogle",
     "small_batch": true,
     "uninstalls": 32,
-    "updated_at": "2026-12-07T12:36:15.968858+00:00",
+    "updated_at": "2026-12-07T16:21:45.207742+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38790,7 +38790,7 @@
     "pkg": "com.google.android.gsf",
     "small_batch": false,
     "uninstalls": 50,
-    "updated_at": "2026-12-07T11:26:44.753265+00:00",
+    "updated_at": "2026-12-07T16:21:45.207742+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39105,7 +39105,7 @@
     "pkg": "com.miui.carlink",
     "small_batch": false,
     "uninstalls": 495,
-    "updated_at": "2026-12-07T15:36:31.701312+00:00",
+    "updated_at": "2026-12-07T16:21:45.207742+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40120,7 +40120,7 @@
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
     "uninstalls": 574,
-    "updated_at": "2026-12-07T15:36:31.701312+00:00",
+    "updated_at": "2026-12-07T16:21:45.207742+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -70272,7 +70272,7 @@
     "pkg": "com.oplus.engineernetwork",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-07T16:03:40.02611+00:00",
+    "updated_at": "2026-12-07T16:11:53.907239+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -72410,7 +72410,7 @@
     "pkg": "com.oplus.engineernetwork",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-07T16:03:40.02611+00:00",
+    "updated_at": "2026-12-07T16:11:53.907239+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -76446,7 +76446,7 @@
     "pkg": "com.google.android.marvin.talkback",
     "small_batch": true,
     "uninstalls": 19,
-    "updated_at": "2026-12-03T03:12:10.44062+00:00",
+    "updated_at": "2026-12-07T16:27:11.31649+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -81625,7 +81625,7 @@
     "pkg": "com.google.android.marvin.talkback",
     "small_batch": true,
     "uninstalls": 18,
-    "updated_at": "2026-12-03T03:12:10.44062+00:00",
+    "updated_at": "2026-12-07T16:27:11.31649+00:00",
     "verdict": "BOOTLOOP"
    },
    {
