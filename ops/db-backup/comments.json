@@ -4128,6 +4128,30 @@
   "target": "com.miui.analytics"
  },
  {
+  "author": "Duang.",
+  "author_id": "21991",
+  "body": "那如果停用可以不",
+  "created_at": "2026-12-07T14:15:21.408583+00:00",
+  "device_model": "Redmi Note 12T Pro",
+  "id": 1501,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.3",
+  "target": "com.miui.packageinstaller"
+ },
+ {
+  "author": "大大怪",
+  "author_id": "10970",
+  "body": "实测，删除后会反复重启，但删除的同时删除了HTML查看器，所以不确定是哪个的问题，或者两个同时卸载的问题。所以最好不玩卸载",
+  "created_at": "2026-12-07T14:16:10.716872+00:00",
+  "device_model": "Redmi K70E",
+  "id": 1502,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.305",
+  "target": "com.miui.misound"
+ },
+ {
   "author": "#12129",
   "author_id": "12129",
   "body": "我记得我没删除过这个应用，但是卸载列表里确实有他，应该是小米自己删的",
