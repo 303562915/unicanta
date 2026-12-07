@@ -962,7 +962,9 @@ fun RecommendDetailScreen(
                                         speedBytesPerSecond = 0.0,
                                     )
                                 }
-                                val download = platform.downloadUpdate(url, fileName) { received, total ->
+                                // 走 `downloadApk` 而不是 `downloadUpdate`：推荐榜里几十上百兆的包允许
+                                // 实现方分段并发（Android 上是 4 段 Range），自更新那条路保持单流不变。
+                                val download = platform.downloadApk(url, fileName) { received, total ->
                                     val now = currentTimeMillis()
                                     if (lastBytes < 0L) {
                                         // 第一次回调只记起点：这一下没有"上一次"，算不出速度。

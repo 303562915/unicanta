@@ -318,6 +318,22 @@ interface CantaPlatform {
     ): UpdateDownload = UpdateDownload.Failed(UpdateDownloadFailure.UNSUPPORTED)
 
     /**
+     * 下载一个**第三方应用**的安装包（社区推荐页直装用这条）。
+     *
+     * 与 [downloadUpdate] 是同一份契约，唯一的区别是实现方**可以**用分段并发把它下得更快：
+     * 推荐应用里有一批几十上百兆的包（Bitwarden 98 MB、CyIME 83 MB、syncthing 51 MB），单连接在
+     * 移动网络上常常跑不满带宽，拖着十几分钟。自更新那条路（[downloadUpdate]）故意保持不变——
+     * 那个包只有十几兆，多连接带来的收益抵不过多一条会失败的路径。
+     *
+     * 默认实现直接退回 [downloadUpdate]：桌面 / 网页没有这套东西，"单流"就是正确答案。
+     */
+    suspend fun downloadApk(
+        url: String,
+        fileName: String,
+        onProgress: (received: Long, total: Long) -> Unit,
+    ): UpdateDownload = downloadUpdate(url, fileName, onProgress)
+
+    /**
      * Installs the APK at [path] over this app through the privileged runtime, i.e. `pm install`
      * as Shizuku's identity. Answers [InstallAttempt.Success] when the APK replaced this app, or
      * the reason it did not — see [InstallAttempt] for why "没装成" is two different outcomes.

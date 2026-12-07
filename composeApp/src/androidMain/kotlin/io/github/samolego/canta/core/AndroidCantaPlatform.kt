@@ -55,6 +55,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -71,6 +74,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.atomic.AtomicLong
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 import kotlin.system.exitProcess
@@ -166,6 +170,18 @@ class AndroidCantaPlatform(
 
         /** Bytes per read, and the unit progress moves in when the server announces no size. */
         private const val DOWNLOAD_CHUNK_BYTES = 64 * 1024
+
+        /**
+         * 分段下载的下限：低于这个体积不值当分——一条连接几次往返就下完了，多开段只是多几次
+         * 握手。自更新包（约 18 MB）走的就是单流那一条，推荐应用里的大包才进分段。
+         */
+        private const val SEGMENT_MIN_BYTES = 8L * 1024 * 1024
+
+        /**
+         * 分几段。4 段是移动网络上"能跑满又不出事"的折中：再多只是多几条会失败的连接，
+         * 而图床（Cloudflare）对同一客户端的并发请求本来就有限速。
+         */
+        private const val SEGMENT_COUNT = 4
 
         /** Where a file handed to the share sheet is staged when the Download folder is out of reach. */
         private const val SHARE_DIRECTORY = "share"
@@ -1496,6 +1512,151 @@ class AndroidCantaPlatform(
         fileName: String,
         onProgress: (received: Long, total: Long) -> Unit,
     ): UpdateDownload = updateDownload.withLock { downloadUpdateLocked(url, fileName, onProgress) }
+
+    /**
+     * 推荐应用的安装包：先试分段并发（见 [downloadSegmented]），这条路不通就安静地退回单流
+     * [downloadUpdate]。
+     *
+     * 为什么要分开：推荐榜里有一批几十上百兆的包（Bitwarden 98 MB、CyIME 83 MB、syncthing
+     * 51 MB），单连接在移动网络上跑不满带宽；而自更新包只有十几兆，多连接带来的收益抵不过
+     * 多一条会失败的路径。所以分段只挂在这条路上，[downloadUpdate] 的行为一个字没动。
+     *
+     * 分段那一步失败**不重试**：单流那条路本来就有断点续传加 6 次重试，两边都重试会把一次
+     * 下载放大成二十几次请求。
+     */
+    override suspend fun downloadApk(
+        url: String,
+        fileName: String,
+        onProgress: (received: Long, total: Long) -> Unit,
+    ): UpdateDownload {
+        val segmented = downloadSegmented(url, fileName, onProgress)
+        if (segmented != null) {
+            LogUtils.i(LogUtils.UPDATE_TAG, "分段下载完成：$fileName")
+            return segmented
+        }
+        LogUtils.i(LogUtils.UPDATE_TAG, "分段下载不可用，退回单流：$url")
+        return downloadUpdate(url, fileName, onProgress)
+    }
+
+    /**
+     * 4 段并发把 [url] 拉进更新目录，成功回答 [UpdateDownload.Done]，任何一步不对就回答
+     * null（调用方退回单流）。**不抛异常、不重试**——这条路是加速器，不是唯一路径。
+     *
+     * 前置条件只有两条：服务端认 `Range`（探测请求要回 206 并给出总长），以及文件不小于
+     * [SEGMENT_MIN_BYTES]。剩下的按顺序做：每段写自己的 `.seg<i>`，全部到齐后按序拼成
+     * `.part`，验一眼是完整 APK 再落到正式文件名——中途失败留下的段文件全部删掉，绝不让
+     * 半个包进入 `pm install`。
+     */
+    private suspend fun downloadSegmented(
+        url: String,
+        fileName: String,
+        onProgress: (received: Long, total: Long) -> Unit,
+    ): UpdateDownload? = withContext(Dispatchers.IO) {
+        val directory = context.getExternalFilesDir("updates") ?: context.filesDir
+        if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) return@withContext null
+        val target = File(directory, fileName)
+        // 与单流那条路一致：磁盘上已经有一份完整的同名包，就不重下。
+        if (target.isFile) {
+            if (isCompleteApk(target) && verifyOrRecordHash(target)) {
+                val length = target.length()
+                onProgress(length, length)
+                return@withContext UpdateDownload.Done(target.absolutePath, length)
+            }
+            target.delete()
+            sidecarOf(target).delete()
+        }
+        val client = newDownloadClient()
+        var parts: List<File> = emptyList()
+        try {
+            // 探测：一条 1 字节的 Range 请求既问总长，也问"你认不认 Range"。
+            val total = client.prepareGet(url) {
+                header(HttpHeaders.UserAgent, "Canta-Android")
+                header(HttpHeaders.Range, "bytes=0-0")
+            }.execute { response ->
+                val range = response.headers[HttpHeaders.ContentRange]
+                if (response.status.value == HTTP_PARTIAL_CONTENT && range != null) {
+                    range.substringAfterLast('/').trim().toLongOrNull()
+                } else {
+                    null
+                }
+            } ?: return@withContext null
+            if (total < SEGMENT_MIN_BYTES) return@withContext null
+
+            val chunk = (total + SEGMENT_COUNT - 1) / SEGMENT_COUNT
+            parts = (0 until SEGMENT_COUNT).map { File(directory, "$fileName.seg$it") }
+            parts.forEach { it.delete() }
+            val received = AtomicLong(0L)
+            val reported = AtomicLong(-1L)
+            // 四个协程会同时回调：进度写的是界面状态，串起来再报，免得同一帧被写四次。
+            val reporter = Any()
+            fun report() = synchronized(reporter) {
+                val have = received.get()
+                val step = (have * 100) / total
+                if (reported.getAndSet(step) != step) onProgress(have, total)
+            }
+            onProgress(0L, total)
+            coroutineScope {
+                (0 until SEGMENT_COUNT).map { index ->
+                    async(Dispatchers.IO) {
+                        val start = index.toLong() * chunk
+                        val end = minOf(start + chunk - 1, total - 1)
+                        FileOutputStream(parts[index]).use { out ->
+                            client.prepareGet(url) {
+                                header(HttpHeaders.UserAgent, "Canta-Android")
+                                header(HttpHeaders.Range, "bytes=$start-$end")
+                            }.execute { response ->
+                                if (response.status.value != HTTP_PARTIAL_CONTENT) {
+                                    throw DownloadFailure(
+                                        UpdateDownloadFailure.NETWORK,
+                                        "第 $index 段没有得到 206（${response.status.value}）",
+                                    )
+                                }
+                                val body = response.bodyAsChannel()
+                                val buffer = ByteArray(DOWNLOAD_CHUNK_BYTES)
+                                while (true) {
+                                    val read = body.readAvailable(buffer, 0, buffer.size)
+                                    if (read == -1) break
+                                    if (read == 0) continue
+                                    out.write(buffer, 0, read)
+                                    received.addAndGet(read.toLong())
+                                    report()
+                                }
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+            // 段齐了：按序拼成一个 .part，交给下面那套"验完整 → 改名 → 记 hash"。
+            val partial = File(directory, "$fileName.part")
+            partial.delete()
+            FileOutputStream(partial).use { out ->
+                for (part in parts) {
+                    part.inputStream().use { input -> input.copyTo(out, DOWNLOAD_CHUNK_BYTES) }
+                }
+            }
+            parts.forEach { it.delete() }
+            parts = emptyList()
+            if (!isCompleteApk(partial)) {
+                partial.delete()
+                return@withContext null
+            }
+            val landed = settle(partial, uniqueUpdateFile(directory, fileName))
+            deleteStaleUpdateApks(directory, landed)
+            recordHash(landed)
+            val length = landed.length()
+            onProgress(length, length)
+            UpdateDownload.Done(landed.absolutePath, length)
+        } catch (e: CancellationException) {
+            parts.forEach { it.delete() }
+            throw e
+        } catch (e: Exception) {
+            LogUtils.w(LogUtils.UPDATE_TAG, "分段下载中途失败，退回单流：$url → $e")
+            parts.forEach { it.delete() }
+            null
+        } finally {
+            client.close()
+        }
+    }
 
     /** The body of [downloadUpdate]; only ever runs while [updateDownload] is held. */
     private suspend fun downloadUpdateLocked(
