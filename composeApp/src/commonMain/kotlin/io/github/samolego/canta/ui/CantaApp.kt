@@ -2097,6 +2097,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 ProfileScreen(
                     // 恢复码那一行要显示「已设置 / 未设置」：读的是本机那份副本在不在。
                     recoveryCodeSet = recoveryCodeSet,
+                    // 设备键靠一份能被删掉的文件撑着（ANDROID_ID 读不到）才劝人设密码。
+                    deviceKeyStable = deps.platform.deviceKeyIsStable(),
                     // 头像上传走图床，那条路在 SocialRepository 上（PlanRepository 没有上传口）。
                     repository = socialRepository,
                     owner = profileIdentity.owner,

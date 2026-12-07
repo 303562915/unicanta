@@ -258,6 +258,15 @@ interface CantaPlatform {
     fun deviceKey(): String = ""
 
     /**
+     * [deviceKey] 是不是「系统给的、卸载重装仍然不变」的那种键。
+     *
+     * Android 上只有 `ANDROID_ID` 读得到才算稳定。读不到时设备键退成公共目录里的随机锚点
+     * （见 `AndroidCantaPlatform.deviceAnchor`）：它仍然每机唯一，但**用户能删掉那个文件**，
+     * 删了这台机器就认不回自己的身份。这种机器才需要劝人设一个密码——其他机器不打扰。
+     */
+    fun deviceKeyIsStable(): Boolean = true
+
+    /**
      * This install's recovery code, as a copy kept outside the app's private data
      * (`Download/Canta/canta-recovery.txt` on Android); empty when none was saved or the copy is
      * unreadable.

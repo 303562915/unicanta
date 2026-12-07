@@ -1143,10 +1143,21 @@ class AndroidCantaPlatform(
     /** 算一次就够：这台机器的键在一次进程里不会变，而 [deviceAnchor] 要碰存储。 */
     private var cachedDeviceKey: String? = null
 
+    /**
+     * 只有 `ANDROID_ID` 读得到的机器才算稳定；读不到时设备键是公共目录里的那份锚点文件，
+     * 用户删掉它就认不回身份了——这种机器才该劝人设密码。
+     *
+     * 这里直接读一次，不走 [cachedDeviceKey]：那个缓存可能早就填好了（例如界面先调过
+     * [deviceKey]），再靠它反推会把「读不到」错报成「稳定」。
+     */
+    override fun deviceKeyIsStable(): Boolean = androidIdOrEmpty().isNotEmpty()
+
+    private fun androidIdOrEmpty(): String = runCatching {
+        Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+    }.getOrNull().orEmpty()
+
     private fun computeDeviceKey(): String {
-        val androidId = runCatching {
-            Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
-        }.getOrNull().orEmpty()
+        val androidId = androidIdOrEmpty()
         val raw = if (androidId.isNotEmpty()) {
             // 读得到：**老算法一个字都不改**，线上已经绑好的 device_key 全部继续有效。
             listOf(androidId, Build.FINGERPRINT, Build.MANUFACTURER, Build.MODEL, context.packageName)
