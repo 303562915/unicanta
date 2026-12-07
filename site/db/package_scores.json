@@ -49057,7 +49057,7 @@
     "pkg": "com.google.android.packageinstaller",
     "small_batch": true,
     "uninstalls": 0,
-    "updated_at": "2026-12-07T02:03:06.612705+00:00",
+    "updated_at": "2026-12-07T21:20:09.487433+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -49743,7 +49743,7 @@
     "pkg": "com.miui.greenguard",
     "small_batch": false,
     "uninstalls": 51,
-    "updated_at": "2026-12-07T11:45:30.342359+00:00",
+    "updated_at": "2026-12-07T21:16:33.776202+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -54897,7 +54897,7 @@
     "pkg": "com.google.android.packageinstaller",
     "small_batch": true,
     "uninstalls": 0,
-    "updated_at": "2026-12-07T02:03:06.612705+00:00",
+    "updated_at": "2026-12-07T21:20:09.487433+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -55072,7 +55072,7 @@
     "pkg": "com.miui.greenguard",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-07T02:07:06.527742+00:00",
+    "updated_at": "2026-12-07T21:16:33.776202+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
