@@ -818,8 +818,8 @@
    {
     "pkg": "com.coloros.childrenspace",
     "small_batch": true,
-    "uninstalls": 110,
-    "updated_at": "2026-12-07T19:42:34.06655+00:00",
+    "uninstalls": 111,
+    "updated_at": "2026-12-07T21:00:07.356633+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1623,8 +1623,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 44,
-    "updated_at": "2026-12-07T08:07:44.874928+00:00",
+    "uninstalls": 45,
+    "updated_at": "2026-12-07T20:53:03.858654+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2680,8 +2680,8 @@
    {
     "pkg": "com.oppo.ctautoregist",
     "small_batch": true,
-    "uninstalls": 95,
-    "updated_at": "2026-12-07T15:50:58.846091+00:00",
+    "uninstalls": 96,
+    "updated_at": "2026-12-07T20:53:03.858654+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -4678,8 +4678,8 @@
    {
     "pkg": "com.coloros.childrenspace",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-03T23:09:17.701919+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-07T21:00:07.356633+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -10071,8 +10071,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 32,
-    "updated_at": "2026-12-07T08:07:44.874928+00:00",
+    "uninstalls": 33,
+    "updated_at": "2026-12-07T20:53:03.858654+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10932,8 +10932,8 @@
    {
     "pkg": "com.oppo.ctautoregist",
     "small_batch": true,
-    "uninstalls": 61,
-    "updated_at": "2026-12-07T15:50:58.846091+00:00",
+    "uninstalls": 62,
+    "updated_at": "2026-12-07T20:53:03.858654+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30358,8 +30358,8 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 725,
-    "updated_at": "2026-12-07T20:35:40.510364+00:00",
+    "uninstalls": 726,
+    "updated_at": "2026-12-07T20:52:32.252795+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31737,8 +31737,8 @@
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
-    "uninstalls": 774,
-    "updated_at": "2026-12-07T19:54:38.173248+00:00",
+    "uninstalls": 775,
+    "updated_at": "2026-12-07T20:52:32.252795+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31891,8 +31891,8 @@
    {
     "pkg": "com.xiaomi.xmsfkeeper",
     "small_batch": false,
-    "uninstalls": 368,
-    "updated_at": "2026-12-07T19:19:33.339184+00:00",
+    "uninstalls": 369,
+    "updated_at": "2026-12-07T20:54:58.196451+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39160,8 +39160,8 @@
    {
     "pkg": "com.miui.accessibility",
     "small_batch": false,
-    "uninstalls": 501,
-    "updated_at": "2026-12-07T20:35:40.510364+00:00",
+    "uninstalls": 502,
+    "updated_at": "2026-12-07T20:52:32.252795+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40196,8 +40196,8 @@
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
-    "uninstalls": 606,
-    "updated_at": "2026-12-07T19:54:38.173248+00:00",
+    "uninstalls": 607,
+    "updated_at": "2026-12-07T20:52:32.252795+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40336,8 +40336,8 @@
    {
     "pkg": "com.xiaomi.xmsfkeeper",
     "small_batch": false,
-    "uninstalls": 276,
-    "updated_at": "2026-12-07T18:50:04.793452+00:00",
+    "uninstalls": 277,
+    "updated_at": "2026-12-07T20:54:58.196451+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -48608,8 +48608,8 @@
    {
     "pkg": "com.bsp.catchlog",
     "small_batch": false,
-    "uninstalls": 47,
-    "updated_at": "2026-12-07T13:58:59.332595+00:00",
+    "uninstalls": 48,
+    "updated_at": "2026-12-07T20:59:19.501074+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -57554,8 +57554,8 @@
    {
     "pkg": "com.bsp.catchlog",
     "small_batch": false,
-    "uninstalls": 34,
-    "updated_at": "2026-12-07T11:28:02.328466+00:00",
+    "uninstalls": 35,
+    "updated_at": "2026-12-07T20:59:19.501074+00:00",
     "verdict": "BREAKS"
    },
    {
