@@ -451,11 +451,9 @@ fun SafetyRulesScreen(
     // The device this phone's plans were asked for; retried explicitly when the answer was empty
     // or the request did not arrive.
     var reloads by remember { mutableIntStateOf(0) }
-    // 下拉刷新专用的转圈：下拉一触发就立起来，列表重新拉到之后才放下（不能用 loading——
-    // loading 在重载那一帧才变 true，指示器会先回弹一下，看着像「没反应」）。
+    // 下拉刷新专用的转圈：下拉一触发就立起来，这一轮请求收尾才放下（复位在下面
+    // `LaunchedEffect(profile, reloads, …)` 的 finally 里，**不能**盯 `loading`，理由见那处注释）。
     var refreshing by remember { mutableStateOf(false) }
-    // 列表重新拉到（loading 落回 false）就把下拉转圈放下。
-    LaunchedEffect(loading) { if (!loading) refreshing = false }
     // True when the last request did not arrive: the list may then be the cached one, not this
     // phone's plans.
     var offline by remember { mutableStateOf(false) }
@@ -594,130 +592,137 @@ fun SafetyRulesScreen(
     // 键用 `planScope`（记忆里的选择）：目录补齐 `resolvedScope` 的计数不该触发重新拉取，
     // 那会让列表重画一次。真正换机型时 `planScope` 一定变。
     LaunchedEffect(profile, reloads, planScope, identity) {
-        when (val scope = resolvedScope) {
-            PlanScope.All -> {
-                // 上一份先画出来再问后端：「全部机型」是默认范围，这一页永远用它打开，没缓存就等于
-                // 每次进来都要盯着加载符等一圈网络。排行和方案读的是同一份，所以两页一起受益。
-                if (plans.isEmpty()) {
-                    planCache?.readAll()?.takeIf { it.isNotEmpty() }?.let { cached ->
-                        plans = cached.withoutDuplicates()
+        // 这一轮请求无论从哪条分支出去（包括中途 `return@LaunchedEffect`）都要把下拉转圈落下。
+        // **不能**改成盯 `loading`：列表里已经有内容时 `loading = plans.isEmpty()` 始末都是 false，
+        // 值没变 → 这个 effect 不会重跑 → 转圈永远停不下来，用户看到的就是「下拉半天转没反应」。
+        try {
+            when (val scope = resolvedScope) {
+                PlanScope.All -> {
+                    // 上一份先画出来再问后端：「全部机型」是默认范围，这一页永远用它打开，没缓存就等于
+                    // 每次进来都要盯着加载符等一圈网络。排行和方案读的是同一份，所以两页一起受益。
+                    if (plans.isEmpty()) {
+                        planCache?.readAll()?.takeIf { it.isNotEmpty() }?.let { cached ->
+                            plans = cached.withoutDuplicates()
+                        }
                     }
-                }
-                loading = plans.isEmpty()
-                offline = false
-                var fetched: List<CommunityPlan>? = null
-                for (attempt in 0 until PLAN_ATTEMPTS) {
-                    val result = repo.plansAll()
-                    if (result != null) {
-                        fetched = result
-                        break
+                    loading = plans.isEmpty()
+                    offline = false
+                    var fetched: List<CommunityPlan>? = null
+                    for (attempt in 0 until PLAN_ATTEMPTS) {
+                        val result = repo.plansAll()
+                        if (result != null) {
+                            fetched = result
+                            break
+                        }
+                        if (attempt < PLAN_ATTEMPTS - 1) delay(PLAN_RETRY_DELAYS[attempt.coerceIn(0, PLAN_RETRY_DELAYS.lastIndex)])
                     }
-                    if (attempt < PLAN_ATTEMPTS - 1) delay(PLAN_RETRY_DELAYS[attempt.coerceIn(0, PLAN_RETRY_DELAYS.lastIndex)])
-                }
-                offline = fetched == null
-                // 拉不到就保持屏幕上那一份：清空等于因为一次断网把整页排行抹掉，而「后端没通」和
-                // 「社区里没有方案」在界面上长得一样，区别只剩下面那个重试提示。
-                if (fetched != null) {
-                    val clean = fetched.withoutDuplicates()
-                    // 内容没变就什么都不做：屏幕上已经是这一份，重写一遍只是白写一次磁盘。
-                    // 有变化才换掉画面、写回缓存——这就是「没更新用缓存，更新了就加载更新」。
-                    if (clean != plans) {
-                        plans = clean
-                        persistPlans(clean)
+                    offline = fetched == null
+                    // 拉不到就保持屏幕上那一份：清空等于因为一次断网把整页排行抹掉，而「后端没通」和
+                    // 「社区里没有方案」在界面上长得一样，区别只剩下面那个重试提示。
+                    if (fetched != null) {
+                        val clean = fetched.withoutDuplicates()
+                        // 内容没变就什么都不做：屏幕上已经是这一份，重写一遍只是白写一次磁盘。
+                        // 有变化才换掉画面、写回缓存——这就是「没更新用缓存，更新了就加载更新」。
+                        if (clean != plans) {
+                            plans = clean
+                            persistPlans(clean)
+                        }
                     }
-                }
-                loading = false
-            }
-
-            PlanScope.ThisPhone -> {
-                val target = profile
-                if (target == null) {
                     loading = false
-                    return@LaunchedEffect
                 }
-                // Whatever was cached shows immediately, so a page opened right after a reboot is
-                // not empty while the request is in flight.
-                if (plans.isEmpty()) {
-                    planCache?.read(target)?.takeIf { it.isNotEmpty() }?.let { cached ->
-                        plans = cached.withoutDuplicates()
-                    }
-                }
-                loading = plans.isEmpty()
-                var fetched: List<CommunityPlan>? = null
-                for (attempt in 0 until PLAN_ATTEMPTS) {
-                    val result = repo.plansFor(target)
-                    if (result.isNotEmpty()) {
-                        fetched = result
-                        break
-                    }
-                    if (attempt < PLAN_ATTEMPTS - 1) delay(PLAN_RETRY_DELAYS[attempt.coerceIn(0, PLAN_RETRY_DELAYS.lastIndex)])
-                }
-                offline = fetched == null
-                // Nothing fetched keeps what is on screen — the cache is the list in that case.
-                if (fetched != null) {
-                    val clean = fetched.withoutDuplicates()
-                    if (clean != plans) {
-                        plans = clean
-                        persistPlans(clean)
-                    }
-                }
-                loading = false
-            }
 
-            is PlanScope.Other -> {
-                // Another model's list is never cached: the cache belongs to this phone's own build,
-                // and a list from another model shown as "yours" after a reboot would be a lie.
-                //
-                // 只有手上是**另一台机器的旧行**时才清屏立加载中。返回时手上已经是这台机器上一份
-                // 对的列表（列表状态也正带着它的滚动位置），先清空再重画一遍正是"闪一下"。
-                if (plans.isNotEmpty() && plans.first().model != scope.model.model) {
-                    plans = emptyList()
-                }
-                loading = plans.isEmpty()
-                offline = false
-                var fetched: List<CommunityPlan>? = null
-                for (attempt in 0 until PLAN_ATTEMPTS) {
-                    val result = repo.plansForModel(
-                        brand = scope.model.brand,
-                        model = scope.model.model,
-                        rom = scope.build?.rom.orEmpty(),
-                        romVersion = scope.build?.romVersion ?: 0,
-                        romBuild = scope.build?.romBuild.orEmpty(),
-                    )
-                    if (result != null) {
-                        fetched = result
-                        break
+                PlanScope.ThisPhone -> {
+                    val target = profile
+                    if (target == null) {
+                        loading = false
+                        return@LaunchedEffect
                     }
-                    if (attempt < PLAN_ATTEMPTS - 1) delay(PLAN_RETRY_DELAYS[attempt.coerceIn(0, PLAN_RETRY_DELAYS.lastIndex)])
-                }
-                offline = fetched == null
-                // 拉不到（断网/后端忙）就留着手上那份，不拿空表把它顶掉：清空之后下面那段 map 也
-                // 一样跑，列表会先空一帧再回来，看着还是闪。
-                if (fetched == null && plans.isNotEmpty()) {
+                    // Whatever was cached shows immediately, so a page opened right after a reboot is
+                    // not empty while the request is in flight.
+                    if (plans.isEmpty()) {
+                        planCache?.read(target)?.takeIf { it.isNotEmpty() }?.let { cached ->
+                            plans = cached.withoutDuplicates()
+                        }
+                    }
+                    loading = plans.isEmpty()
+                    var fetched: List<CommunityPlan>? = null
+                    for (attempt in 0 until PLAN_ATTEMPTS) {
+                        val result = repo.plansFor(target)
+                        if (result.isNotEmpty()) {
+                            fetched = result
+                            break
+                        }
+                        if (attempt < PLAN_ATTEMPTS - 1) delay(PLAN_RETRY_DELAYS[attempt.coerceIn(0, PLAN_RETRY_DELAYS.lastIndex)])
+                    }
+                    offline = fetched == null
+                    // Nothing fetched keeps what is on screen — the cache is the list in that case.
+                    if (fetched != null) {
+                        val clean = fetched.withoutDuplicates()
+                        if (clean != plans) {
+                            plans = clean
+                            persistPlans(clean)
+                        }
+                    }
                     loading = false
-                    return@LaunchedEffect
                 }
-                // 内容没变就不换：返回时手上这份是从快照恢复的，后端答的还是那几条时重写一遍只是
-                // 让列表白重画（看着像又刷了一下）。变了才换，与另外两个范围同一套判断。
-                val next = fetched.orEmpty().withoutDuplicates().map { plan ->
-                    // A backend without the device columns sends no model: the scope already says
-                    // which phone these rows belong to, and the warning about using them needs it.
-                    if (plan.model.isNotBlank()) {
-                        plan
-                    } else {
-                        plan.copy(
+
+                is PlanScope.Other -> {
+                    // Another model's list is never cached: the cache belongs to this phone's own build,
+                    // and a list from another model shown as "yours" after a reboot would be a lie.
+                    //
+                    // 只有手上是**另一台机器的旧行**时才清屏立加载中。返回时手上已经是这台机器上一份
+                    // 对的列表（列表状态也正带着它的滚动位置），先清空再重画一遍正是"闪一下"。
+                    if (plans.isNotEmpty() && plans.first().model != scope.model.model) {
+                        plans = emptyList()
+                    }
+                    loading = plans.isEmpty()
+                    offline = false
+                    var fetched: List<CommunityPlan>? = null
+                    for (attempt in 0 until PLAN_ATTEMPTS) {
+                        val result = repo.plansForModel(
                             brand = scope.model.brand,
                             model = scope.model.model,
-                            marketName = scope.model.marketName,
-                            rom = scope.build?.rom ?: plan.rom,
-                            romVersion = scope.build?.romVersion ?: plan.romVersion,
-                            romBuild = scope.build?.romBuild ?: plan.romBuild,
+                            rom = scope.build?.rom.orEmpty(),
+                            romVersion = scope.build?.romVersion ?: 0,
+                            romBuild = scope.build?.romBuild.orEmpty(),
                         )
+                        if (result != null) {
+                            fetched = result
+                            break
+                        }
+                        if (attempt < PLAN_ATTEMPTS - 1) delay(PLAN_RETRY_DELAYS[attempt.coerceIn(0, PLAN_RETRY_DELAYS.lastIndex)])
                     }
+                    offline = fetched == null
+                    // 拉不到（断网/后端忙）就留着手上那份，不拿空表把它顶掉：清空之后下面那段 map 也
+                    // 一样跑，列表会先空一帧再回来，看着还是闪。
+                    if (fetched == null && plans.isNotEmpty()) {
+                        loading = false
+                        return@LaunchedEffect
+                    }
+                    // 内容没变就不换：返回时手上这份是从快照恢复的，后端答的还是那几条时重写一遍只是
+                    // 让列表白重画（看着像又刷了一下）。变了才换，与另外两个范围同一套判断。
+                    val next = fetched.orEmpty().withoutDuplicates().map { plan ->
+                        // A backend without the device columns sends no model: the scope already says
+                        // which phone these rows belong to, and the warning about using them needs it.
+                        if (plan.model.isNotBlank()) {
+                            plan
+                        } else {
+                            plan.copy(
+                                brand = scope.model.brand,
+                                model = scope.model.model,
+                                marketName = scope.model.marketName,
+                                rom = scope.build?.rom ?: plan.rom,
+                                romVersion = scope.build?.romVersion ?: plan.romVersion,
+                                romBuild = scope.build?.romBuild ?: plan.romBuild,
+                            )
+                        }
+                    }
+                    if (next != plans) plans = next
+                    loading = false
                 }
-                if (next != plans) plans = next
-                loading = false
             }
+        } finally {
+            refreshing = false
         }
     }
 
