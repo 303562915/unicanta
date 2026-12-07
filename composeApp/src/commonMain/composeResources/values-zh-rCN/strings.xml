@@ -1935,6 +1935,7 @@
     <string name="rd_installed_named">已安装 %1$s</string>
     <string name="rd_handed_off">
 已经把包交给系统安装器，照着屏幕上的提示允许安装即可。</string>
+    <string name="rd_handed_to_installer">已交给 %1$s，在那边点一下安装就行。</string>
     <string name="rd_apk_offline">社区后端没连上，这个仓库的 APK 查不了。</string>
     <string name="rd_apk_no_version">这个通道里没有版本，换上面那一格再选。</string>
     <string name="rd_apk_no_package">这一版没有可安装的包，换一个版本。</string>

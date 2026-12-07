@@ -46,6 +46,14 @@ const val INSTALL_PROGRESS_UNKNOWN = -1
 data class InstallAttempt(
     val failure: String? = null,
     val retryable: Boolean = false,
+    /**
+     * 已经把包交给本机的**第三方安装器**（InstallerX / InstallerX-Revived 这类），安装由它完成。
+     *
+     * 单独一位而不是复用 [succeeded]：[succeeded] 说"装上了"，这里既没有装上的证据，也不该
+     * 当成"装不上"——**不弹错误、不重试、不钉死这一版**，包原样留在磁盘上由那一边读完安装。
+     * 调用方（推荐详情页）据此画一句中性的「已交给 X」，而不是一行红字。
+     */
+    val handedOff: Boolean = false,
 ) {
     /** 装上了。 */
     val succeeded: Boolean get() = failure == null
@@ -59,6 +67,9 @@ data class InstallAttempt(
 
         /** Nothing about the package was wrong — the runtime simply was not ready. */
         fun notReady(failure: String) = InstallAttempt(failure, retryable = true)
+
+        /** 已经交给 [installer]（包名，仅用于显示一句"交给谁了"）。 */
+        fun handedTo(installer: String) = InstallAttempt(installer, handedOff = true)
     }
 }
 

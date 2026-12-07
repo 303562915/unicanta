@@ -1864,6 +1864,7 @@
     <string name="rd_installed_named">已安裝 %1$s</string>
     <string name="rd_handed_off">
 已經把套件交給系統安裝程式，照著螢幕上的提示允許安裝即可。</string>
+    <string name="rd_handed_to_installer">已交給 %1$s，在那邊點一下安裝就行。</string>
     <string name="rd_apk_offline">社群後端沒連上，這個倉庫的 APK 查不了。</string>
     <string name="rd_apk_no_version">這個通道裡沒有版本，換上面那一格再選。</string>
     <string name="rd_apk_no_package">這一版沒有可安裝的套件，換一個版本。</string>

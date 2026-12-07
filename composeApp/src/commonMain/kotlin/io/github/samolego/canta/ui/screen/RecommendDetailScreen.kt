@@ -197,6 +197,7 @@ import io.github.samolego.canta.generated.resources.rd_install_incompatible
 import io.github.samolego.canta.generated.resources.rd_installed
 import io.github.samolego.canta.generated.resources.rd_installed_named
 import io.github.samolego.canta.generated.resources.rd_latest
+import io.github.samolego.canta.generated.resources.rd_handed_to_installer
 import io.github.samolego.canta.generated.resources.rd_latest_unknown
 import io.github.samolego.canta.generated.resources.rd_link_copied
 import io.github.samolego.canta.generated.resources.rd_listed
@@ -1029,6 +1030,13 @@ fun RecommendDetailScreen(
                                 overall = overallProgress(stage, inner),
                             )
                         }
+                        if (attempt.handedOff) {
+                            // 平台层已经把包交给本机安装器（InstallerX 这类）：安装在那边的界面上
+                            // 完成，这里既不报错也不显示"已安装"。包留在更新目录里由它读，所以也
+                            // 不清 `cachedPath`——回来再点一次仍能直接重装。
+                            apk.flow = ApkFlow.HandedOff(attempt.failure.orEmpty())
+                            return
+                        }
                         if (attempt.succeeded) {
                             // 平台层装完就把包删了：那个"上次已经下好"的路径这一刻起是空地址，留着会让下一次
                             // 直接拿一个不存在的文件去装。失败时不清——包还在，重试该命中缓存（真下载那条路也一样）。
@@ -1852,6 +1860,14 @@ private sealed interface ApkFlow {
 
     /** 失败：[text] 是后端 / 平台 / `pm` 给的原文。 */
     data class Failed(val text: String) : ApkFlow
+
+    /**
+     * 已经把包交给本机的第三方安装器（InstallerX / InstallerX-Revived），安装由它完成。
+     *
+     * 单独一态而不是复用 [Failed]：这一步既没有失败、也没有"装上了"的证据——画成红字会把一次
+     * 正常的交接说成出错；复用 [Done] 又会让「打开」指向一个可能还没装上的包。
+     */
+    data class HandedOff(val installer: String) : ApkFlow
 
     /** 装上了：[tag] 是装上去的那个 release。 */
     data class Done(
@@ -3411,6 +3427,11 @@ private fun ApkFlowStatus(flow: ApkFlow, onOpen: (String) -> Unit = {}) {
         is ApkFlow.Failed -> {
             text = flow.text
             color = scheme.error
+        }
+        is ApkFlow.HandedOff -> {
+            // 中性色：这不是错误，也不是"装好了"，是一句"接下来去哪点"。
+            text = stringResource(Res.string.rd_handed_to_installer, flow.installer)
+            color = scheme.onSurfaceVariant
         }
         // 装上了这一态单独画：那行 ✓ tag 后面还要跟一个「打开」，它不是一句纯文本。
         is ApkFlow.Done -> Unit

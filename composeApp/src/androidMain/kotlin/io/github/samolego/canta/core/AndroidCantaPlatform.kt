@@ -206,6 +206,19 @@ class AndroidCantaPlatform(
         private const val HTTP_RANGE_NOT_SATISFIABLE = 416
 
         /**
+         * 能接管 `application/vnd.android.package-archive` 的第三方安装器，按优先级排。
+         *
+         * `com.rosan.installer.x.revived` 正是推荐榜里那条（wxxsfxyzm/InstallerX-Revived），
+         * 原版 InstallerX 是 `com.rosan.installer.x`。两者都注册了 `ACTION_VIEW` + APK 的 mime
+         * （`InstallerActivity`，exported），把包交给它，等于用用户自己配好的那一套
+         * （Shizuku / root / 自动确认）去装，比我们逐条试 `pm` 通道快，也不会先弹一串「装不上」。
+         */
+        private val INSTALLER_X_PACKAGES = listOf(
+            "com.rosan.installer.x.revived",
+            "com.rosan.installer.x",
+        )
+
+        /**
          * The installers whose builds cannot be replaced by this repo's APK: F-Droid and the
          * clients that talk to it, all of which re-sign what they install. The plain package name
          * of F-Droid itself is what most devices report; the rest are the clients people actually
@@ -2075,6 +2088,9 @@ class AndroidCantaPlatform(
             val attempt = installUpdateLocked(path, onStage, allowForeign = true)
             if (attempt.succeeded) {
                 removeInstalledApk(path)
+            } else if (attempt.handedOff) {
+                // 交给本机安装器了：包不能删，那边要读它；也不写"没装上"，因为还不知道结果。
+                LogUtils.i(LogUtils.UPDATE_TAG, "已交给本机安装器，包留在更新目录：$path")
             } else {
                 LogUtils.w(LogUtils.UPDATE_TAG, "第三方 APK 没装上，包留着可重试：${attempt.failure}")
             }
@@ -2391,6 +2407,24 @@ class AndroidCantaPlatform(
         // last privileged route. Each refusal keeps its own line: "装不上" is not actionable,
         // "Shizuku 读不到这个目录 / root 没授权" is — and the caller prints all of them.
         val attempts = linkedMapOf<String, String>()
+
+        // 优先交给本机的「安装器」App（InstallerX / InstallerX-Revived）。
+        //
+        // 为什么排在所有 shell 通道之前：它本来就是为接管 APK 而生的，用户已经把 Shizuku / root
+        // 权限给它配好了，一次 startActivity 就能装完；比我们挨个试「pm 读不读得到这个目录」快，
+        // 更重要的是屏幕上不会先堆一串「装不上」。这条路只在装**第三方**时走——自更新交给它，
+        // AboutScreen 那边等不到结果，会把「已经交出去了」显示成「装不上」。
+        if (allowForeign) {
+            val installer = installerPackage()
+            if (installer != null && handOffToInstaller(file, installer)) {
+                LogUtils.i(LogUtils.UPDATE_TAG, "已把包交给本机安装器 $installer：$path")
+                // 界面上写的是应用名（「InstallerX」），不是包名：一句话要让人认得出是哪个 App。
+                return@withContext InstallAttempt.handedTo(appLabelOf(installer))
+            }
+            if (installer != null) {
+                LogUtils.w(LogUtils.UPDATE_TAG, "本机有 $installer，但它没接住这个包，继续试 shell 通道")
+            }
+        }
 
         /** 从 IO 线程弹一句 toast：`showMessage` 经 `tryEmit` 进 snackbar 队列，线程安全，直接调即可。 */
         fun toast(message: String) {
@@ -2951,6 +2985,52 @@ class AndroidCantaPlatform(
 
     /** Single-quotes [value] for `sh -c`, the quoting `pm install` needs for a path with spaces. */
     private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+
+    /**
+     * 本机装着的那个「安装器」的包名；没有回答 null。
+     *
+     * 只查 [INSTALLER_X_PACKAGES] 这几条：`getPackageInfo` 在包不存在时抛
+     * `NameNotFoundException`，`runCatching` 把它收成 false，所以这里不会因为有第二个用户的
+     * 包、或查询被 ROM 限制而炸掉。
+     */
+    private fun installerPackage(): String? {
+        val pm = context.packageManager
+        return INSTALLER_X_PACKAGES.firstOrNull { pkg ->
+            runCatching { pm.getPackageInfo(pkg, 0) }.isSuccess
+        }
+    }
+
+    /** 一个包的应用名（`InstallerX`）；读不出来退回包名本身。 */
+    private fun appLabelOf(pkg: String): String = runCatching {
+        val pm = context.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: pkg
+
+    /**
+     * 把 [file] 交给 [installer] 装：一条它读得到的 `content://` URI + APK 的 mime，
+     * 再加 `FLAG_GRANT_READ_URI_PERMISSION`。
+     *
+     * 不读结果——那边是另一个进程，装没装成只有它知道。成功只表示"这条 intent 有人接住了"；
+     * 接不住（被冻结、被禁用、没有这个 Activity）就回答 false，调用方继续走自己的 shell 通道，
+     * 不弹红字：这只是"优先"那一步，用户没要求看见它失败。
+     */
+    private fun handOffToInstaller(file: File, installer: String): Boolean {
+        val uri = runCatching {
+            FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+        }.getOrNull() ?: return false
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setPackage(installer)
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            LogUtils.w(LogUtils.UPDATE_TAG, "交给 $installer 失败：$e")
+            false
+        }
+    }
 
     /**
      * Hands the APK to the system installer: a content:// URI the installer is granted read
