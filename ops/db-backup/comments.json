@@ -4392,6 +4392,18 @@
   "target": "com.miui.guardprovider"
  },
  {
+  "author": "VIPmod",
+  "author_id": "13936",
+  "body": "卸载会导致 OPPO A55 5G 及其他机型出现系统崩溃弹窗、卡开机，需要恢复出厂设置才能解决。",
+  "created_at": "2026-12-07T21:25:54.900544+00:00",
+  "device_model": "OPPO A55 5G",
+  "id": 1521,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 13.0.0",
+  "target": "com.android.server.telecom"
+ },
+ {
   "author": "#12146",
   "author_id": "12146",
   "body": "[安排]666安装系统都删，可以举报了[6]",
