@@ -28811,8 +28811,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": false,
-    "uninstalls": 449,
-    "updated_at": "2026-12-07T02:34:44.279304+00:00",
+    "uninstalls": 450,
+    "updated_at": "2026-12-07T02:49:29.623356+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30190,8 +30190,8 @@
    {
     "pkg": "com.miui.analytics",
     "small_batch": false,
-    "uninstalls": 739,
-    "updated_at": "2026-12-07T02:38:36.024979+00:00",
+    "uninstalls": 740,
+    "updated_at": "2026-12-07T02:48:01.180564+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31667,8 +31667,8 @@
    {
     "pkg": "com.xiaomi.type",
     "small_batch": true,
-    "uninstalls": 367,
-    "updated_at": "2026-12-07T02:32:56.846639+00:00",
+    "uninstalls": 368,
+    "updated_at": "2026-12-07T02:50:45.263441+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37851,8 +37851,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": false,
-    "uninstalls": 346,
-    "updated_at": "2026-12-07T02:34:44.279304+00:00",
+    "uninstalls": 347,
+    "updated_at": "2026-12-07T02:49:29.623356+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38866,8 +38866,8 @@
    {
     "pkg": "com.miui.analytics",
     "small_batch": false,
-    "uninstalls": 505,
-    "updated_at": "2026-12-07T02:38:36.024979+00:00",
+    "uninstalls": 506,
+    "updated_at": "2026-12-07T02:48:01.180564+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40000,8 +40000,8 @@
    {
     "pkg": "com.xiaomi.type",
     "small_batch": true,
-    "uninstalls": 367,
-    "updated_at": "2026-12-07T02:32:56.846639+00:00",
+    "uninstalls": 368,
+    "updated_at": "2026-12-07T02:50:45.263441+00:00",
     "verdict": "BREAKS"
    },
    {
