@@ -251,8 +251,8 @@
    {
     "pkg": "com.android.dynsystem",
     "small_batch": true,
-    "uninstalls": 13,
-    "updated_at": "2026-12-06T17:59:11.956414+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-07T12:36:34.834322+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -7069,8 +7069,8 @@
    {
     "pkg": "com.android.dynsystem",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-05T18:19:25.209017+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-07T12:36:34.834322+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28993,8 +28993,8 @@
    {
     "pkg": "com.android.hotwordenrollment.xgoogle",
     "small_batch": true,
-    "uninstalls": 53,
-    "updated_at": "2026-12-07T11:27:52.104061+00:00",
+    "uninstalls": 54,
+    "updated_at": "2026-12-07T12:36:15.968858+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31737,8 +31737,8 @@
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
-    "uninstalls": 744,
-    "updated_at": "2026-12-07T12:01:31.227047+00:00",
+    "uninstalls": 745,
+    "updated_at": "2026-12-07T12:32:02.563437+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31787,7 +31787,7 @@
     "pkg": "com.xiaomi.registration",
     "small_batch": true,
     "uninstalls": 768,
-    "updated_at": "2026-12-07T11:27:12.018802+00:00",
+    "updated_at": "2026-12-07T12:39:27.191197+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38040,8 +38040,8 @@
    {
     "pkg": "com.android.hotwordenrollment.xgoogle",
     "small_batch": true,
-    "uninstalls": 31,
-    "updated_at": "2026-12-07T11:27:52.104061+00:00",
+    "uninstalls": 32,
+    "updated_at": "2026-12-07T12:36:15.968858+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40091,8 +40091,8 @@
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": false,
-    "uninstalls": 564,
-    "updated_at": "2026-12-07T11:24:09.009933+00:00",
+    "uninstalls": 565,
+    "updated_at": "2026-12-07T12:32:02.563437+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40134,7 +40134,7 @@
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
     "uninstalls": 565,
-    "updated_at": "2026-12-07T11:15:12.982684+00:00",
+    "updated_at": "2026-12-07T12:39:27.191197+00:00",
     "verdict": "BREAKS"
    },
    {

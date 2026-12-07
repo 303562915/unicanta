@@ -4092,6 +4092,18 @@
   "target": "com.android.providers.contactkeys"
  },
  {
+  "author": "camuyou",
+  "author_id": "21869",
+  "body": "这个应用是 Google Assistant（谷歌助理）的“Hey Google”语音唤醒热词注册组件。它的作用是让你的设备能够识别“OK Google”或“Hey Google”这个语音指令，从而在不按任何按钮的情况下唤醒谷歌助理。\n\n🧐 它到底是什么？\n\ncom.android.hotwordenrollment.xgoogle 是一个系统级的热词注册（Hotword Enrollment）应用。它主要负责将特定语言的唤醒词音频模型注册到设备的数字信号处理器（DSP）中，让设备在低功耗状态下也能持续监听唤醒词。它本身不执行复杂的联网或助理逻辑，只负责“听”到关键词。\n\n✅ 对不用谷歌的你来说，可以删\n\n既然你明确不用谷歌服务，这个组件对你来说是完全多余的。\n\n· 不影响核心功能：删除它只会导致“Hey Google”语音唤醒功能失效，谷歌助理本身（如果通过点击图标等方式启动）并不受影响。你完全不用谷歌，这个副作用可以忽略。\n· 有成功先例：已有用户（包括小米设备用户）在社区反馈，通过 ADB 命令卸载该包后系统运行正常，没有出现功能问题。\n\n⚠️ 一个需要注意的风险\n\n虽然对多数用户安全，但有一个特例需要留意：在部分 MIUI 国内版手机的“不可删除应用”列表中，com.android.hotwordenrollment.xgoogle 曾被列入警告名单，提示删除可能导致无法正常开机。\n\n不过，你的设备是小米平板，并非手机，且系统版本和具体实现可能存在差异。这个风险提示主要是基于旧版手机系统的经验，但为了稳妥，依然建议采用可逆的 ADB 卸载方式，而不是在系统里直接强行删除。\n\n🛠️ 操作建议\n\n使用 ADB 进行用户级卸载（--user 0），系统原文件仍保留在分区中，随时可以恢复，这是最安全的方式。\n\n卸载命令：\n\n```bash\nadb shell pm uninstall -k --user 0 com.android.hotwordenrollment.xgoogle\n```\n\n恢复命令（如果日后需要）：\n\n```bash\nadb shell pm install-existing --user 0 com.android.hotwordenrollment.xgoogle\n```\n\n操作前建议照常备份好平板的重要数据。卸载后如果平板出现任何异常，执行恢复命令即可还原。",
+  "created_at": "2026-12-07T12:35:32.748973+00:00",
+  "device_model": "REDMI K Pad",
+  "id": 1499,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.android.hotwordenrollment.xgoogle"
+ },
+ {
   "author": "爽到飞起",
   "author_id": "11923",
   "body": "用处不大，可以替代",
