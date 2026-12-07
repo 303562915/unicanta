@@ -405,7 +405,7 @@
   "url": "https://github.com/303562915/v3ray"
  },
  {
-  "agrees": 41,
+  "agrees": 42,
   "applied": false,
   "author": "开发者",
   "author_id": "10003",
@@ -555,7 +555,7 @@
   "url": "https://github.com/PeterCxy/Shelter"
  },
  {
-  "agrees": 13,
+  "agrees": 14,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -585,6 +585,21 @@
   "url": "https://github.com/thejaustin/ShizukuPlus"
  },
  {
+  "agrees": 9,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "input",
+  "created_at": "2026-12-01T07:27:10.599108+00:00",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/cyime.png",
+  "id": 50,
+  "license": "",
+  "name": "CyIME",
+  "summary": "这是一个优秀的开源输入法，功能多可拓展且自定义选项也不少，从搜狗输入法过来花了点时间调整一下后就完全适应了。",
+  "url": "https://github.com/Cyletix/CyIME"
+ },
+ {
   "agrees": 8,
   "applied": false,
   "author": "muzu",
@@ -598,21 +613,6 @@
   "name": "BiliPai",
   "summary": "原生、纯净、可扩展 —— 重新定义你的 B 站体验",
   "url": "https://github.com/jay3-yy/BiliPai"
- },
- {
-  "agrees": 8,
-  "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
-  "category": "input",
-  "created_at": "2026-12-01T07:27:10.599108+00:00",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/cyime.png",
-  "id": 50,
-  "license": "",
-  "name": "CyIME",
-  "summary": "这是一个优秀的开源输入法，功能多可拓展且自定义选项也不少，从搜狗输入法过来花了点时间调整一下后就完全适应了。",
-  "url": "https://github.com/Cyletix/CyIME"
  },
  {
   "agrees": 7,
