@@ -18090,10 +18090,11 @@
    "com.miui.greenguard",
    "com.xiaomi.digitalkey",
    "com.mobiletools.systemhelper",
-   "com.miui.dmregservice"
+   "com.miui.dmregservice",
+   "com.xiaomi.registration"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-05T07:32:24.020495+00:00",
+  "rebooted_at": "2026-12-07T20:49:44.624159+00:00",
   "rom": "hyperos",
   "rom_build": "OS1.0.45.0.UNCCNXM",
   "rom_version": 1,
