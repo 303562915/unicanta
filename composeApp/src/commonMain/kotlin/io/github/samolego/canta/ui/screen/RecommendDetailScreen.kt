@@ -249,6 +249,7 @@ import io.github.samolego.canta.ui.fl.successColor
 import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.IdentitySetup
+import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.util.formatFileSize
 import io.github.samolego.canta.util.PackageTelemetry
@@ -861,12 +862,21 @@ fun RecommendDetailScreen(
                         mirror = AppMirror.find(mirrorRepo)
                     }
                     /**
-                     * 这一份资产该从哪下：清单里同 repo、**同 tag** 的镜像在就走图床（国内快得多），
-                     * 否则用 GitHub 原地址。只看 tag 不看资产名——镜像固定传 `latest.apk`，两边名字本来就不一样。
+                     * 这一份资产该从哪几个地址下，按优先级排好：清单里同 repo、**同 tag** 的镜像在最前
+                     * （图床国内快得多），GitHub 原址永远垫在最后当兜底。
+                     *
+                     * 为什么返回一串而不是一个地址：图床这条链路在个别运营商 / 边缘节点上会慢到几十
+                     * KB/s，或者传到一半被掐掉。只给一个地址时，用户能做的只有干等或反复点重试；
+                     * 多带一条 GitHub，下载器就能在第一个源失败之后自动换源。
+                     *
+                     * 只看 tag 不看资产名——镜像固定传 `latest.apk`，两边名字本来就不一样。
                      */
-                    fun downloadUrlFor(tag: String, githubUrl: String): String {
-                        val hit = mirror ?: return githubUrl
-                        return if (hit.tag == tag && hit.url.isNotBlank()) hit.url else githubUrl
+                    fun downloadUrlsFor(tag: String, githubUrl: String): List<String> {
+                        val hit = mirror ?: return listOf(githubUrl)
+                        if (hit.tag != tag || hit.url.isBlank()) return listOf(githubUrl)
+                        // 清单里 url 万一填的就是 GitHub 地址：别把同一个地址试两遍。
+                        if (hit.url == githubUrl) return listOf(githubUrl)
+                        return listOf(hit.url, githubUrl)
                     }
                     /** 下载 / 安装的文案：协程 / suspend 函数里读不了 `stringResource`，先在组合里取好。 */
                     val stageLabels = mapOf(
@@ -916,58 +926,87 @@ fun RecommendDetailScreen(
                     suspend fun downloadAndInstall(
                         tag: String,
                         assetName: String,
-                        downloadUrl: String,
+                        githubUrl: String,
+                        downloadUrls: List<String>,
                         abi: String,
                         cachedPath: String? = null,
                     ) {
                         // 选中的这一份是给哪个架构的：下载区那行小字照它说，换了资产就跟着换（空串 = 认不出，不画）。
                         apk.foundAbi = abi
                         // 文件名走 [apkFileName]：缓存命中判定用的也是它，两处必须是同一个名字（见那个函数的注释）。
-                        val fileName = apkFileName(tag, assetName, downloadUrl)
-                        // 测速：相邻两次回调的「字节差 / 时间差」是瞬时速度，再按 α 做指数平滑（EMA），
-                        // 免得数字在 2 MB/s 和 9 MB/s 之间乱跳。间隔太短的采样直接跳过——除出来的全是噪声。
-                        var lastAt = 0L
-                        var lastBytes = -1L
-                        var speed = 0.0
+                        // 这里**故意用 GitHub 原址**算名字（不是排在最前的镜像地址）：缓存查询一直按原址算，
+                        // 两边必须是同一个输入，否则同一个包会落成两个文件名、缓存永远命中不了。
+                        val fileName = apkFileName(tag, assetName, githubUrl)
                         val path: String = if (cachedPath != null) {
                             // 已经下好了：跳过整段下载，直接把它当成"下载完成返回的那个路径"。
                             cachedPath
                         } else {
-                            val download = platform.downloadUpdate(downloadUrl, fileName) { received, total ->
-                                val now = currentTimeMillis()
-                                if (lastBytes < 0L) {
-                                    // 第一次回调只记起点：这一下没有"上一次"，算不出速度。
-                                    lastAt = now
-                                    lastBytes = received
-                                } else if (now - lastAt >= SPEED_SAMPLE_MS) {
-                                    val delta = received - lastBytes
-                                    if (delta >= 0L) {
-                                        val instant = delta * 1000.0 / (now - lastAt)
-                                        // 第一份有效采样直接当真值，后面的往它上面滑。
-                                        speed = if (speed <= 0.0) {
-                                            instant
-                                        } else {
-                                            speed * (1 - SPEED_ALPHA) + instant * SPEED_ALPHA
+                            // 一条一条试：镜像（图床）在最前，GitHub 垫底。前一条失败就换下一条，
+                            // 全部失败才把最后那个原因摆出来——只给一个地址时，图床抽风就等于这个包下不了。
+                            var landed: String? = null
+                            var lastFailure: UpdateDownloadFailure? = null
+                            for ((index, url) in downloadUrls.withIndex()) {
+                                // 测速：相邻两次回调的「字节差 / 时间差」是瞬时速度，再按 α 做指数平滑（EMA），
+                                // 免得数字在 2 MB/s 和 9 MB/s 之间乱跳。间隔太短的采样直接跳过——除出来的全是噪声。
+                                // 每换一个源都要重置，否则速度会接着上一个源的采样往下滑。
+                                var lastAt = 0L
+                                var lastBytes = -1L
+                                var speed = 0.0
+                                if (index > 0) {
+                                    LogUtils.w(LogUtils.ROUTE_TAG, "推荐下载换源：$url")
+                                    // 换源时进度条回到 0：新源从字节 0 开始，停在上一源的百分比上看起来像卡住。
+                                    apk.flow = ApkFlow.Downloading(
+                                        percent = null,
+                                        received = 0L,
+                                        total = 0L,
+                                        speedBytesPerSecond = 0.0,
+                                    )
+                                }
+                                val download = platform.downloadUpdate(url, fileName) { received, total ->
+                                    val now = currentTimeMillis()
+                                    if (lastBytes < 0L) {
+                                        // 第一次回调只记起点：这一下没有"上一次"，算不出速度。
+                                        lastAt = now
+                                        lastBytes = received
+                                    } else if (now - lastAt >= SPEED_SAMPLE_MS) {
+                                        val delta = received - lastBytes
+                                        if (delta >= 0L) {
+                                            val instant = delta * 1000.0 / (now - lastAt)
+                                            // 第一份有效采样直接当真值，后面的往它上面滑。
+                                            speed = if (speed <= 0.0) {
+                                                instant
+                                            } else {
+                                                speed * (1 - SPEED_ALPHA) + instant * SPEED_ALPHA
+                                            }
                                         }
+                                        lastAt = now
+                                        lastBytes = received
                                     }
-                                    lastAt = now
-                                    lastBytes = received
+                                    // 总长 <= 0 就是服务器没报长度：这时百分比是 null，画不确定进度条 + 已收字节数。
+                                    apk.flow = ApkFlow.Downloading(
+                                        percent = if (total > 0) ((received * 100) / total).toInt().coerceIn(0, 100) else null,
+                                        received = received,
+                                        total = total,
+                                        speedBytesPerSecond = speed,
+                                    )
                                 }
-                                // 总长 <= 0 就是服务器没报长度：这时百分比是 null，画不确定进度条 + 已收字节数。
-                                apk.flow = ApkFlow.Downloading(
-                                    percent = if (total > 0) ((received * 100) / total).toInt().coerceIn(0, 100) else null,
-                                    received = received,
-                                    total = total,
-                                    speedBytesPerSecond = speed,
+                                when (download) {
+                                    is UpdateDownload.Done -> {
+                                        landed = download.path
+                                        break
+                                    }
+                                    is UpdateDownload.Failed -> lastFailure = download.failure
+                                }
+                            }
+                            val done = landed
+                            if (done == null) {
+                                apk.flow = ApkFlow.Failed(
+                                    downloadFailures[lastFailure ?: UpdateDownloadFailure.UNKNOWN]
+                                        ?: otherDownloadLabel,
                                 )
+                                return
                             }
-                            when (download) {
-                                is UpdateDownload.Done -> download.path
-                                is UpdateDownload.Failed -> {
-                                    apk.flow = ApkFlow.Failed(downloadFailures[download.failure] ?: otherDownloadLabel)
-                                    return
-                                }
-                            }
+                            done
                         }
                         // 装之前先读包信息：装成功之后平台层会把包删掉（下载 `Done`、还没调 `installApk` 就是
                         // 最后能读它的时刻）。读不出来就是 null，绝不编版本号——那会让下一次的"是不是同一版"
@@ -1097,7 +1136,8 @@ fun RecommendDetailScreen(
                             downloadAndInstall(
                                 tag = found.tag,
                                 assetName = found.assetName,
-                                downloadUrl = downloadUrlFor(found.tag, found.downloadUrl),
+                                githubUrl = found.downloadUrl,
+                                downloadUrls = downloadUrlsFor(found.tag, found.downloadUrl),
                                 abi = found.abi,
                                 cachedPath = cached,
                             )
@@ -1168,7 +1208,8 @@ fun RecommendDetailScreen(
                             downloadAndInstall(
                                 tag = release.tag,
                                 assetName = asset.name,
-                                downloadUrl = downloadUrlFor(release.tag, asset.downloadUrl),
+                                githubUrl = asset.downloadUrl,
+                                downloadUrls = downloadUrlsFor(release.tag, asset.downloadUrl),
                                 abi = asset.abi,
                                 cachedPath = cached,
                             )
@@ -2341,7 +2382,7 @@ private fun RecommendApkBox(
         // 见 [RecommendVersionsBox]：下载卡这一块只留横幅、两张卡和进度状态。
 
         // 走图床时只挂一个小标签（`图床 · 12.3 MiB`），没有镜像就什么都不写——"国内源暂无"那类
-        // 提示对使用者没有动作价值。真正选源的判断在 [downloadUrlFor] 里，日志页「路线」能查。
+        // 提示对使用者没有动作价值。真正选源的判断在 [downloadUrlsFor] 里，日志页「路线」能查。
         val mirrorTag = (flow as? ApkFlow.VersionPick)?.release?.tag ?: latestTag
         val mirrorHit = mirror?.takeIf { it.tag == mirrorTag && it.url.isNotBlank() }
         if (mirrorHit != null) {
