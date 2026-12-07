@@ -3032,6 +3032,8 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="sd_step_export">· Tap Export restore script below and send the .bat to the computer (WeChat File Transfer, QQ, anything)</string>
     <string name="sd_step_remember">· Remember which packages you removed: the records page has them any time, and the script lists them too</string>
     <string name="sd_warning">Working now doesn't mean it will after a reboot; rebooting before the script is out leaves reflashing as the usual way back.</string>
+    <string name="ep_tab_all">表情</string>
+    <string name="ep_tab_fx">特效</string>
     <string name="ep_recent">Recently used</string>
     <string name="ep_dress_up">Looks ></string>
     <string name="ep_all">All emoji</string>

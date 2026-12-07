@@ -24,14 +24,17 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +67,8 @@ import org.jetbrains.compose.resources.painterResource
 import io.github.samolego.canta.generated.resources.ep_all
 import io.github.samolego.canta.generated.resources.ep_delete_last
 import io.github.samolego.canta.generated.resources.ep_dress_up
+import io.github.samolego.canta.generated.resources.ep_tab_all
+import io.github.samolego.canta.generated.resources.ep_tab_fx
 import io.github.samolego.canta.generated.resources.ep_recent
 import io.github.samolego.canta.generated.resources.ep_send
 import org.jetbrains.compose.resources.stringResource
@@ -651,13 +656,42 @@ fun EmotionPicker(
 ) {
     val colors = MaterialTheme.colorScheme
     val recent = recentEmotions.toList()
+    // 两个页签：全部表情 / 只列那 18 颗带特效的（`fx_` 开头，一发就播对应那段视频）。
+    var fxOnly by remember { mutableStateOf(false) }
+    val listed = if (fxOnly) EMOTIONS.filter { it.key.startsWith("fx_") } else EMOTIONS
     Column(
         modifier = modifier
             .fillMaxWidth()
             .height(panelHeight)
             .background(background ?: colors.surfaceContainerLow),
     ) {
-        if (recent.isNotEmpty()) {
+        // 顶上那两个页签。选中态用主色字 + 底下一条短横线，未选中的是灰字。
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PickerTab(
+                text = stringResource(Res.string.ep_tab_all),
+                selected = !fxOnly,
+                onClick = { fxOnly = false },
+            )
+            PickerTab(
+                text = stringResource(Res.string.ep_tab_fx),
+                selected = fxOnly,
+                onClick = { fxOnly = true },
+            )
+        }
+        // 页签与下面内容之间那条分割线（用户要求「最近使用上面加个分割横线」）。
+        HorizontalDivider(
+            modifier = Modifier.padding(top = 8.dp),
+            thickness = 0.5.dp,
+            color = colors.outlineVariant.copy(alpha = 0.6f),
+        )
+        // 最近使用只在「表情」页签里出现：特效页签本来就是那 18 颗的固定清单。
+        if (!fxOnly && recent.isNotEmpty()) {
             SectionHeader(
                 title = stringResource(Res.string.ep_recent),
                 action = stringResource(Res.string.ep_dress_up),
@@ -689,19 +723,23 @@ fun EmotionPicker(
             }
         }
         SectionLabel(
-                stringResource(Res.string.ep_all),
-                top = if (recent.isEmpty()) 10.dp else 6.dp,
-            )
+            if (fxOnly) stringResource(Res.string.ep_tab_fx) else stringResource(Res.string.ep_all),
+            top = if (!fxOnly && recent.isNotEmpty()) 6.dp else 10.dp,
+        )
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(8),
-                modifier = Modifier.fillMaxSize(),
-                // 底部空出两个浮动钮的高度：最后一行不会被它们压住。
-                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 56.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                // **固定四行**：再多也只是滚动，不再把面板撑高（用户要求「只需要 4 行」）。
+                // 行距给到 8dp，格子之间不再挤成一坨。
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(PickerRows * PickerCell + PickerRowGap * (PickerRows - 1))
+                    .align(Alignment.TopStart),
+                contentPadding = PaddingValues(start = 8.dp, end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(PickerRowGap),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                gridItems(EMOTIONS, key = { it.key }) { emotion ->
+                gridItems(listed, key = { it.key }) { emotion ->
                     EmotionCell(emotion = emotion, onPick = { onPick(emotion) })
                 }
             }
@@ -751,6 +789,39 @@ fun EmotionPicker(
                 }
             }
         }
+    }
+}
+
+/** 表情面板里那一格多大、一次显示几行：两者一起决定面板高度，改一个就要看另一个。 */
+private val PickerCell = 40.dp
+private const val PickerRows = 4
+private val PickerRowGap = 8.dp
+
+/** 顶上那两个页签：选中的是主色 + 底下一条短横线，未选中是灰字。 */
+@Composable
+private fun PickerTab(text: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = text,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) colors.onSurface else colors.outline,
+        )
+        Box(
+            modifier = Modifier
+                .padding(top = 3.dp)
+                .width(16.dp)
+                .height(2.dp)
+                .clip(RoundedCornerShape(1.dp))
+                .background(if (selected) colors.primary else Color.Transparent),
+        )
     }
 }
 

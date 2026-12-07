@@ -2727,8 +2727,9 @@ fun ChatScreen(
                         StickerFxLayer(
                             fxId = fx,
                             modifier = Modifier
-                                .fillMaxWidth(0.72f)
-                                .aspectRatio(1f),
+                                // 素材只取右半，所以视图是 1:2 的竖条：宽 = 高的一半。
+                                .fillMaxHeight(0.55f)
+                                .aspectRatio(0.5f),
                             onFinished = {
                                 animateFxId = null
                                 animateStickerId = null

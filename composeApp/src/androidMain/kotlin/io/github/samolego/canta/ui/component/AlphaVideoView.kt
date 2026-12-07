@@ -141,10 +141,17 @@ private class VideoFrameRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFram
         1f, 1f,
     )
 
+    /**
+     * 只取素材的**右半**（u 从 0.5 到 1）。
+     *
+     * 这 18 段原片的左半边是**灰色参考区**（导出模板带的占位，不是内容），右半边才是光效本身。
+     * 全幅播出来左边那块灰就一直挂在画面上；只采右半，再把视图做成 1:2 的竖条，就是用户要的
+     * 「只要右边一半」。
+     */
     private val texCoords: FloatBuffer = floatBufferOf(
-        0f, 0f,
+        0.5f, 0f,
         1f, 0f,
-        0f, 1f,
+        0.5f, 1f,
         1f, 1f,
     )
 
@@ -212,8 +219,10 @@ private class VideoFrameRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFram
         GLES20.glEnableVertexAttribArray(aTexCoord)
         GLES20.glVertexAttribPointer(aTexCoord, 2, GLES20.GL_FLOAT, false, 0, texCoords)
 
+        // **加色**混合：`src × alpha + dst`。黑色（src = 0、alpha = 0）什么都不加，等于完全
+        // 透明；亮的地方把光叠在底下的聊天页上。这比 alpha 覆盖更彻底——不会再有一圈黑框。
         GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
 
         GLES20.glDisableVertexAttribArray(aPosition)
