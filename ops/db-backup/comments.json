@@ -3984,6 +3984,42 @@
   "target": "com.miui.systemAdSolution"
  },
  {
+  "author": "camuyou",
+  "author_id": "21869",
+  "body": "这个应用是安卓系统无线紧急警报功能（Cell Broadcast）的定制化配置组件，不建议卸载。虽然名字看起来像废弃的叠加层，但它是保障平板接收地震、气象灾害等紧急预警功能的重要组成部分。\n\n它的核心功能与处理建议如下：\n\n· 功能用途：它是一个系统级的运行时资源叠加层（RRO），专门用于定制底层紧急广播接收器（CellBroadcastReceiver）的界面显示与运行规则，例如警报弹窗的样式、提示音设置以及不同国家和运营商的预警规范。\n· 实际体验：你平时几乎感知不到它的存在，因为只有当地突发紧急事件，或者运营商下发防灾测试警报时，它才会配合主程序弹出警示；如果当地没有相关预警服务，平时自然见不到它。\n· 卸载风险：这个组件本身只占8 KB，留着不会耗电也不会拖慢系统。如果直接卸载，可能会导致系统无法正确呈现应急警报界面，甚至在特定的地区版本下触发系统级报错或被标注为“破坏功能”。\n\n如果确实希望减少系统组件，更稳妥的方式是保持原样，避免影响安全预警功能。",
+  "created_at": "2026-12-07T12:02:13.820334+00:00",
+  "device_model": "REDMI K Pad",
+  "id": 1490,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.google.android.cellbroadcastreceiver.overlay.miui"
+ },
+ {
+  "author": "camuyou",
+  "author_id": "21869",
+  "body": "这个应用同样不建议直接卸载。它和你之前问的那个紧急警报组件是“一家人”，直接删除的风险很高。\n\n🧐 它到底是什么？\n\n它的核心角色是安卓紧急广播服务（Cell Broadcast Service）的配置微调组件。它的作用是根据你的平板型号或运营商需求，修改底层紧急警报服务的一个特定行为：是否允许跨 SIM 卡检测重复警报（cross_sim_duplicate_detection）。截图里“禁用跨 SIM 卡重复检测”的描述，正是它在执行这个微调任务。\n\n⚠️ 为什么不能删？\n\n· 可能导致无限重启：多个玩机社区的“安全精简列表”都明确警告，直接卸载它（尤其是配套的 cellbroadcastservice 主程序）极有可能导致系统卡在开机画面（Bootloop）。\n· 影响紧急警报接收：它直接关系到无线紧急警报（WEA，如地震、极端天气预警）能否正常接收和显示。\n· 毫无收益：它只有 8KB，本身既不耗电也不占资源。禁用或删除它并不会让系统变快，反而可能引入风险。\n\n🛠️ 如果仍想“眼不见为净”\n\n和之前一样，绝对不要用软件直接卸载。如果实在想处理，建议通过 ADB 仅禁用，这样随时可以恢复。\n\n禁用命令：\n\n```bash\nadb shell pm disable-user --user 0 com.google.android.cellbroadcastservice.overlay.miui\n```\n\n恢复命令：\n\n```bash\nadb shell pm enable com.google.android.cellbroadcastservice.overlay.miui\n```\n\n⚠️ 操作前请务必备份好平板数据。一旦禁用后平板出现无法开机或网络/警报功能异常，请立即尝试执行恢复命令。",
+  "created_at": "2026-12-07T12:04:44.043187+00:00",
+  "device_model": "REDMI K Pad",
+  "id": 1491,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.google.android.cellbroadcastservice.overlay.miui"
+ },
+ {
+  "author": "camuyou",
+  "author_id": "21869",
+  "body": "这个应用可以删除，风险比之前几个低，但有一个关键前提：如果平板平时会用到“查找我的设备”，或者你依赖 Android Auto，那就要谨慎考虑。\n\n🧐 它到底是什么？\n\ncom.google.android.gms.policy_sidecar_aps 是 Google Play 服务的一个策略辅助模块，大约 28MB。它本身不直接运行，主要起辅助配置作用，和 Android Auto（车载） 功能关系比较密切。有用户反馈，更新这个组件后无线 Android Auto 才能正常工作。同时，它也关联着“查找我的设备”的部分策略。\n\n✅ 删除前必须知道的风险\n\n直接卸载本身一般不会导致系统崩溃，但会有两个副作用：\n\n1. 可能影响“查找我的设备”：卸载前，需要先在系统设置的“设备管理应用”中，取消勾选“查找我的设备”，否则可能无法卸载或残留异常。\n2. 可能影响 Android Auto：如果平板有连接车机使用的需求，删除后 Android Auto 可能无法正常工作或功能受限。\n\n好处是：有精简工具明确标注，删除这个包能显著提升续航表现，它可能是耗电来源之一。\n\n🛠️ 如果想删，推荐用 ADB 禁用\n\n和之前一样，最稳妥的方式是通过 ADB 禁用，而不是在系统里直接卸载，这样随时可以恢复。\n\n禁用命令：\n\n```bash\nadb shell pm disable-user --user 0 com.google.android.gms.policy_sidecar_aps\n```\n\n恢复命令：\n\n```bash\nadb shell pm enable com.google.android.gms.policy_sidecar_aps\n```\n\n如果决定不用 ADB，直接在系统里卸载，一定先记得：去设置 → 安全/生物识别与安全 → 设备管理应用，把“查找我的设备”的勾选取消掉。\n\n小米自带的“查找设备”功能并不依赖这个 Google 组件（com.google.android.gms.policy_sidecar_aps）。它俩是两套独立的系统，卸载这个 Google 组件不会影响小米核心的查找功能。\n\n🔍 两者的区别\n\n· 小米“查找设备”：依赖小米自家云服务，核心域名是 us.find.api.micloud.xiaomi.net，通过登录小米账号在 i.mi.com 使用定位、锁定等功能。\n· policy_sidecar_aps 组件：属于 Google Play 服务框架，用于支持 Google 自家的“查找我的设备”（通过 Google 账号操作）或其他依赖 GMS 的高级功能，与小米云无关。\n\n所以，如果你平时主要用小米账号在 i.mi.com 查找设备，删除或禁用这个 Google 组件是安全的，不会让你的平板“变砖”或失去定位能力。不过还是和之前一样，如果想处理它，建议通过 ADB 禁用而非直接卸载，这样万一有需要还能随时恢复。",
+  "created_at": "2026-12-07T12:09:32.133448+00:00",
+  "device_model": "REDMI K Pad",
+  "id": 1492,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.google.android.gms.policy_sidecar_aps"
+ },
+ {
   "author": "爽到飞起",
   "author_id": "11923",
   "body": "用处不大，可以替代",
