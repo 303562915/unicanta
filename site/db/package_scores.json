@@ -706,8 +706,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": true,
-    "uninstalls": 95,
-    "updated_at": "2026-12-07T01:24:48.210019+00:00",
+    "uninstalls": 96,
+    "updated_at": "2026-12-07T01:29:19.818895+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -986,8 +986,8 @@
    {
     "pkg": "com.coloros.phonemanager",
     "small_batch": true,
-    "uninstalls": 63,
-    "updated_at": "2026-12-07T01:23:08.189641+00:00",
+    "uninstalls": 64,
+    "updated_at": "2026-12-07T01:29:19.818895+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1693,8 +1693,8 @@
    {
     "pkg": "com.oplus.aimemory",
     "small_batch": true,
-    "uninstalls": 31,
-    "updated_at": "2026-12-06T23:42:40.130621+00:00",
+    "uninstalls": 32,
+    "updated_at": "2026-12-07T01:30:04.159081+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1770,8 +1770,8 @@
    {
     "pkg": "com.oplus.apprecover",
     "small_batch": true,
-    "uninstalls": 24,
-    "updated_at": "2026-12-06T17:59:11.956414+00:00",
+    "uninstalls": 25,
+    "updated_at": "2026-12-07T01:29:18.280398+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2134,8 +2134,8 @@
    {
     "pkg": "com.oplus.locationproxy",
     "small_batch": true,
-    "uninstalls": 82,
-    "updated_at": "2026-12-07T00:06:45.146939+00:00",
+    "uninstalls": 83,
+    "updated_at": "2026-12-07T01:29:18.280398+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2589,8 +2589,8 @@
    {
     "pkg": "com.oplus.upgradeguide",
     "small_batch": false,
-    "uninstalls": 26,
-    "updated_at": "2026-12-06T17:54:18.192673+00:00",
+    "uninstalls": 27,
+    "updated_at": "2026-12-07T01:29:18.280398+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9454,9 +9454,9 @@
    },
    {
     "pkg": "com.android.traceur",
-    "small_batch": false,
-    "uninstalls": 59,
-    "updated_at": "2026-12-07T01:24:48.210019+00:00",
+    "small_batch": true,
+    "uninstalls": 60,
+    "updated_at": "2026-12-07T01:29:19.818895+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9644,8 +9644,8 @@
    {
     "pkg": "com.coloros.phonemanager",
     "small_batch": true,
-    "uninstalls": 38,
-    "updated_at": "2026-12-07T01:23:08.189641+00:00",
+    "uninstalls": 39,
+    "updated_at": "2026-12-07T01:29:19.818895+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10092,8 +10092,8 @@
    {
     "pkg": "com.oplus.aimemory",
     "small_batch": false,
-    "uninstalls": 19,
-    "updated_at": "2026-12-06T23:42:40.130621+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-07T01:30:04.159081+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10162,8 +10162,8 @@
    {
     "pkg": "com.oplus.apprecover",
     "small_batch": true,
-    "uninstalls": 13,
-    "updated_at": "2026-12-06T17:59:11.956414+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-07T01:29:18.280398+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10449,8 +10449,8 @@
    {
     "pkg": "com.oplus.locationproxy",
     "small_batch": false,
-    "uninstalls": 57,
-    "updated_at": "2026-12-06T18:57:29.672828+00:00",
+    "uninstalls": 58,
+    "updated_at": "2026-12-07T01:29:18.280398+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10827,8 +10827,8 @@
    {
     "pkg": "com.oplus.upgradeguide",
     "small_batch": false,
-    "uninstalls": 16,
-    "updated_at": "2026-12-06T17:54:18.192673+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-07T01:29:18.280398+00:00",
     "verdict": "BREAKS"
    },
    {
