@@ -4224,6 +4224,18 @@
   "target": "com.meizu.ems"
  },
  {
+  "author": "福瑞",
+  "author_id": "22039",
+  "body": "如果把所有输入法删除 点进设置会闪退 建议删除之前最少保留一个输入法在启用状态",
+  "created_at": "2026-12-07T16:06:44.426966+00:00",
+  "device_model": "Redmi K60",
+  "id": 1509,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.8",
+  "target": "com.sohu.inputmethod.sogou.xiaomi"
+ },
+ {
   "author": "#12129",
   "author_id": "12129",
   "body": "我记得我没删除过这个应用，但是卸载列表里确实有他，应该是小米自己删的",
@@ -4234,6 +4246,18 @@
   "parent_id": null,
   "system_name": "HyperOS 4",
   "target": "com.android.packageinstaller"
+ },
+ {
+  "author": "福瑞",
+  "author_id": "22039",
+  "body": "这个APP已经停止维护了",
+  "created_at": "2026-12-07T16:10:14.444722+00:00",
+  "device_model": "Redmi K60",
+  "id": 1510,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.8",
+  "target": "com.xiaomi.aireco"
  },
  {
   "author": "#12155",

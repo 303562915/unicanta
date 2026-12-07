@@ -979,8 +979,8 @@
    {
     "pkg": "com.coloros.oshare",
     "small_batch": true,
-    "uninstalls": 12,
-    "updated_at": "2026-12-06T17:54:18.192673+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-07T16:01:56.681727+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -2372,8 +2372,8 @@
    {
     "pkg": "com.oplus.pay",
     "small_batch": true,
-    "uninstalls": 19,
-    "updated_at": "2026-12-06T17:54:18.192673+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-07T16:03:47.829171+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9658,8 +9658,8 @@
    {
     "pkg": "com.coloros.oshare",
     "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-06T17:54:18.192673+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-07T16:01:56.681727+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10652,8 +10652,8 @@
    {
     "pkg": "com.oplus.pay",
     "small_batch": true,
-    "uninstalls": 10,
-    "updated_at": "2026-12-06T17:54:18.192673+00:00",
+    "uninstalls": 11,
+    "updated_at": "2026-12-07T16:03:47.829171+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29295,7 +29295,7 @@
     "pkg": "com.android.privatespace",
     "small_batch": false,
     "uninstalls": 373,
-    "updated_at": "2026-12-07T14:46:29.197538+00:00",
+    "updated_at": "2026-12-07T16:04:13.682295+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -30800,7 +30800,7 @@
     "pkg": "com.miui.systemAdSolution",
     "small_batch": true,
     "uninstalls": 576,
-    "updated_at": "2026-12-07T15:41:04.466127+00:00",
+    "updated_at": "2026-12-07T16:04:13.682295+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -31394,8 +31394,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 672,
-    "updated_at": "2026-12-07T15:36:31.701312+00:00",
+    "uninstalls": 673,
+    "updated_at": "2026-12-07T16:04:39.514189+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37285,8 +37285,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 121,
-    "updated_at": "2026-12-07T14:49:24.92801+00:00",
+    "uninstalls": 122,
+    "updated_at": "2026-12-07T16:04:39.514189+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38328,7 +38328,7 @@
     "pkg": "com.android.privatespace",
     "small_batch": false,
     "uninstalls": 373,
-    "updated_at": "2026-12-07T14:46:29.197538+00:00",
+    "updated_at": "2026-12-07T16:04:13.682295+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39378,7 +39378,7 @@
     "pkg": "com.miui.systemAdSolution",
     "small_batch": true,
     "uninstalls": 449,
-    "updated_at": "2026-12-07T15:41:04.466127+00:00",
+    "updated_at": "2026-12-07T16:04:13.682295+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -70271,8 +70271,8 @@
    {
     "pkg": "com.oplus.engineernetwork",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-07T15:25:19.795555+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-07T16:03:40.02611+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -70440,7 +70440,7 @@
     "pkg": "com.oplus.olc",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-07T15:25:19.795555+00:00",
+    "updated_at": "2026-12-07T16:07:51.445556+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -72409,8 +72409,8 @@
    {
     "pkg": "com.oplus.engineernetwork",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-07T15:25:19.795555+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-07T16:03:40.02611+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -72529,7 +72529,7 @@
     "pkg": "com.oplus.olc",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-07T15:25:19.795555+00:00",
+    "updated_at": "2026-12-07T16:07:51.445556+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
