@@ -15,19 +15,19 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 /**
- * 一个播 mp4、并且**把黑色当透明**的播放视图：`MediaPlayer` 真在播，只是每一帧在 GPU 上过一次
- * 滤色——纯黑（`r=g=b=0`）算全透明，亮的地方保留。
+ * 一个播 mp4、并且**把黑色当透明**的播放视图：`MediaPlayer` 真在解码，只是每一帧在 GPU 上过一道
+ * 滤镜——纯黑（`r=g=b=0`）算全透明，亮的地方保留。
  *
- * 为什么要自己拿 GL 画：这 18 段素材是**黑底光效**，而 Android 的 `VideoView` / `SurfaceView`
- * 只会把视频原样贴上去，黑就是黑——那就是用户看到的"黑窗口"。手机上也没有"带透明通道的视频"
- * 这种现成解码方式（VP9-alpha / HEVC-alpha 各家支持参差），所以透明只能在**画的那一步**做：
+ * 为什么要自己拿 GL 画：这 18 段素材是**黑底光效**，而 `VideoView` / `SurfaceView` 只会把视频
+ * 原样贴上去，黑就是黑——那就是用户看到的"黑窗口"。手机上也没有"带 alpha 的视频"这种现成解码
+ * （VP9-alpha / HEVC-alpha 各家支持参差），所以透明只能在**画的那一步**做：
  *
  *  - `setEGLConfigChooser(8,8,8,8,...)` + `PixelFormat.TRANSLUCENT`：让这个 Surface 带 alpha；
  *  - `setZOrderOnTop(true)`：把它提到所有 View 之上，透明的地方露出底下的聊天页；
  *  - 片元着色器里 `alpha = (r+g+b) × 1.15`：黑底自然消失，光效按自己有多亮浮现。
  *
- * 位置和大小仍然由 Compose 那边的布局决定（`AndroidView` 的 modifier），所以它只是"浮在消息区
- * 上层的一块"，不是整页盖住。
+ * 位置和大小由 Compose 那边的布局决定（`AndroidView` 的 modifier），所以它只是"浮在消息区上层
+ * 的一块"，不是整页盖住。
  */
 internal class AlphaVideoView @JvmOverloads constructor(
     context: Context,
@@ -37,8 +37,17 @@ internal class AlphaVideoView @JvmOverloads constructor(
     /** 播完 / 出错都回调一次；由 Compose 那一侧收掉自己。 */
     var onFinished: (() -> Unit)? = null
 
-    private val renderer = VideoFrameRenderer { onFinished?.invoke() }
+    private val renderer = VideoFrameRenderer()
     private var player: MediaPlayer? = null
+
+    /**
+     * 想播的那一段；GL 上下文还没建好（`surfaceTexture` 是 `lateinit`）时先存在这儿。
+     *
+     * 早先的写法是 `factory` 里直接 `play()`，而那时 `onSurfaceCreated` 往往还没跑，
+     * 读 `renderer.surfaceTexture` 抛 `UninitializedPropertyAccessException`，被 runCatching
+     * 吞掉 → 立刻 `onFinished` → **什么都不播**。所以播放必须等 GL 那边就绪。
+     */
+    private var pendingPath: String? = null
 
     init {
         setEGLContextClientVersion(2)
@@ -48,11 +57,24 @@ internal class AlphaVideoView @JvmOverloads constructor(
         renderMode = RENDERMODE_WHEN_DIRTY
         setZOrderOnTop(true)
         holder.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
-        renderer.attach(this)
+        renderer.onFrame = { requestRender() }
+        renderer.onReady = {
+            // GL 线程 → 主线程：MediaPlayer 在主线程建、主线程放，删除也在这一侧。
+            post { startIfReady() }
+        }
+        renderer.onFailed = { onFinished?.invoke() }
     }
 
     /** 换一段视频。同一个 View 复用，不重建 GL 上下文。 */
     fun play(path: String) {
+        pendingPath = path
+        startIfReady()
+    }
+
+    private fun startIfReady() {
+        val path = pendingPath ?: return
+        if (!renderer.ready) return
+        pendingPath = null
         release()
         val media = MediaPlayer()
         player = media
@@ -67,7 +89,9 @@ internal class AlphaVideoView @JvmOverloads constructor(
                 true
             }
             media.prepareAsync()
-        }.onFailure { onFinished?.invoke() }
+        }.onFailure {
+            onFinished?.invoke()
+        }
         requestRender()
     }
 
@@ -83,13 +107,24 @@ internal class AlphaVideoView @JvmOverloads constructor(
  *
  * `RENDERMODE_WHEN_DIRTY` + `onFrameAvailable` 里 `requestRender()`：来一帧画一帧，不空转。
  */
-private class VideoFrameRenderer(
-    private val onFinished: () -> Unit,
-) : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableListener {
+private class VideoFrameRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableListener {
 
-    /** `MediaPlayer` 要往这张外部纹理上贴帧；Compose 那一侧在 [AlphaVideoView.play] 里用它。 */
+    /** `MediaPlayer` 要往这张外部纹理上贴帧；只有 [ready] 为真时才可用。 */
     lateinit var surfaceTexture: SurfaceTexture
         private set
+
+    /** GL 上下文与纹理都建好了：`surfaceTexture` 现在能用了。 */
+    var ready = false
+        private set
+
+    /** 来新帧了：让外面重画一帧。 */
+    var onFrame: (() -> Unit)? = null
+
+    /** 就绪了（在 **GL 线程**回调）：外面要切到主线程再建播放器。 */
+    var onReady: (() -> Unit)? = null
+
+    /** 画面起不来（着色器编译失败之类）：让它收掉自己。 */
+    var onFailed: (() -> Unit)? = null
 
     private var textureId = 0
     private var program = 0
@@ -114,48 +149,45 @@ private class VideoFrameRenderer(
     )
 
     private val texMatrix = FloatArray(16)
-    private var surfaceTextureReady = false
-    private var pendingRender: GLSurfaceView? = null
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        val ids = IntArray(1)
-        GLES20.glGenTextures(1, ids, 0)
-        textureId = ids[0]
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId)
-        GLES20.glTexParameteri(
-            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
-            GLES20.GL_TEXTURE_MIN_FILTER,
-            GLES20.GL_LINEAR,
-        )
-        GLES20.glTexParameteri(
-            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
-            GLES20.GL_TEXTURE_MAG_FILTER,
-            GLES20.GL_LINEAR,
-        )
-        GLES20.glTexParameteri(
-            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
-            GLES20.GL_TEXTURE_WRAP_S,
-            GLES20.GL_CLAMP_TO_EDGE,
-        )
-        GLES20.glTexParameteri(
-            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
-            GLES20.GL_TEXTURE_WRAP_T,
-            GLES20.GL_CLAMP_TO_EDGE,
-        )
+        runCatching {
+            val ids = IntArray(1)
+            GLES20.glGenTextures(1, ids, 0)
+            textureId = ids[0]
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId)
+            for (param in intArrayOf(GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_TEXTURE_MAG_FILTER)) {
+                GLES20.glTexParameteri(
+                    GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
+                    param,
+                    GLES20.GL_LINEAR,
+                )
+            }
+            for (param in intArrayOf(GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_TEXTURE_WRAP_T)) {
+                GLES20.glTexParameteri(
+                    GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
+                    param,
+                    GLES20.GL_CLAMP_TO_EDGE,
+                )
+            }
 
-        surfaceTexture = SurfaceTexture(textureId).apply {
-            setOnFrameAvailableListener(this@VideoFrameRenderer)
+            surfaceTexture = SurfaceTexture(textureId).apply {
+                setOnFrameAvailableListener(this@VideoFrameRenderer)
+            }
+
+            program = buildProgram()
+            aPosition = GLES20.glGetAttribLocation(program, "aPosition")
+            aTexCoord = GLES20.glGetAttribLocation(program, "aTexCoord")
+            uTexMatrix = GLES20.glGetUniformLocation(program, "uTexMatrix")
+            uTexture = GLES20.glGetUniformLocation(program, "uTexture")
+
+            // 透明底：清成 0，否则上一帧的残留会糊在光效后面。
+            GLES20.glClearColor(0f, 0f, 0f, 0f)
+            ready = true
+            onReady?.invoke()
+        }.onFailure {
+            onFailed?.invoke()
         }
-        surfaceTextureReady = true
-
-        program = buildProgram()
-        aPosition = GLES20.glGetAttribLocation(program, "aPosition")
-        aTexCoord = GLES20.glGetAttribLocation(program, "aTexCoord")
-        uTexMatrix = GLES20.glGetUniformLocation(program, "uTexMatrix")
-        uTexture = GLES20.glGetUniformLocation(program, "uTexture")
-
-        // 透明底：清成 0，否则上一帧的残留会糊在光效后面。
-        GLES20.glClearColor(0f, 0f, 0f, 0f)
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -164,7 +196,7 @@ private class VideoFrameRenderer(
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-        if (!surfaceTextureReady) return
+        if (!ready) return
         runCatching { surfaceTexture.updateTexImage() }
         surfaceTexture.getTransformMatrix(texMatrix)
 
@@ -180,7 +212,6 @@ private class VideoFrameRenderer(
         GLES20.glEnableVertexAttribArray(aTexCoord)
         GLES20.glVertexAttribPointer(aTexCoord, 2, GLES20.GL_FLOAT, false, 0, texCoords)
 
-        // 预乘 alpha：片元里给的是非预乘的颜色 + 亮度 alpha，这里交给混合器按 src-alpha 合成。
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
@@ -191,12 +222,7 @@ private class VideoFrameRenderer(
     }
 
     override fun onFrameAvailable(surfaceTexture: SurfaceTexture?) {
-        pendingRender?.requestRender()
-    }
-
-    /** 谁在用它：来新帧时让它重画一帧。 */
-    fun attach(view: GLSurfaceView) {
-        pendingRender = view
+        onFrame?.invoke()
     }
 
     private fun buildProgram(): Int {
