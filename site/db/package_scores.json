@@ -30421,8 +30421,8 @@
    {
     "pkg": "com.miui.misightservice",
     "small_batch": true,
-    "uninstalls": 804,
-    "updated_at": "2026-12-07T04:12:20.345982+00:00",
+    "uninstalls": 805,
+    "updated_at": "2026-12-07T04:23:43.186263+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39034,8 +39034,8 @@
    {
     "pkg": "com.miui.misightservice",
     "small_batch": true,
-    "uninstalls": 600,
-    "updated_at": "2026-12-07T04:12:20.345982+00:00",
+    "uninstalls": 601,
+    "updated_at": "2026-12-07T04:23:43.186263+00:00",
     "verdict": "BREAKS"
    },
    {

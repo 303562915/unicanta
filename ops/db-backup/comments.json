@@ -3804,6 +3804,30 @@
   "target": "com.sohu.inputmethod.sogou.xiaomi"
  },
  {
+  "author": "8964",
+  "author_id": "18860",
+  "body": "国内输入法都不安全，搜集信息又投放到购物平台",
+  "created_at": "2026-12-07T04:22:28.266895+00:00",
+  "device_model": "Redmi Note 9",
+  "id": 1475,
+  "kind": "app",
+  "parent_id": 70,
+  "system_name": "MIUI 125",
+  "target": "com.sohu.inputmethod.sogou.xiaomi"
+ },
+ {
+  "author": "8964",
+  "author_id": "18860",
+  "body": "谷歌输入法和必应输入法",
+  "created_at": "2026-12-07T04:23:08.720195+00:00",
+  "device_model": "Redmi Note 9",
+  "id": 1476,
+  "kind": "app",
+  "parent_id": 40,
+  "system_name": "MIUI 125",
+  "target": "com.sohu.inputmethod.sogou.xiaomi"
+ },
+ {
   "author": "#12089",
   "author_id": "12089",
   "body": "Red",
