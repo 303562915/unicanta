@@ -16153,7 +16153,7 @@
     "pkg": "com.google.android.overlay.gmsconfig.common",
     "small_batch": true,
     "uninstalls": 8,
-    "updated_at": "2026-12-07T10:34:44.850138+00:00",
+    "updated_at": "2026-12-07T10:58:53.867612+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -16223,7 +16223,7 @@
     "pkg": "com.google.ar.core",
     "small_batch": true,
     "uninstalls": 18,
-    "updated_at": "2026-12-07T10:26:39.429321+00:00",
+    "updated_at": "2026-12-07T11:00:36.940347+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26070,7 +26070,7 @@
     "pkg": "com.google.android.overlay.gmsconfig.common",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-07T10:34:44.850138+00:00",
+    "updated_at": "2026-12-07T10:58:53.867612+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -26112,8 +26112,8 @@
     "pkg": "com.google.ar.core",
     "small_batch": true,
     "uninstalls": 9,
-    "updated_at": "2026-12-07T06:58:21.130651+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-07T11:00:36.940347+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.iqoo.secure",
@@ -30883,8 +30883,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 513,
-    "updated_at": "2026-12-07T10:14:44.533292+00:00",
+    "uninstalls": 514,
+    "updated_at": "2026-12-07T11:00:49.172021+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30939,8 +30939,8 @@
    {
     "pkg": "com.miui.yellowpage",
     "small_batch": false,
-    "uninstalls": 443,
-    "updated_at": "2026-12-07T08:56:18.55993+00:00",
+    "uninstalls": 444,
+    "updated_at": "2026-12-07T10:59:27.301439+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31380,8 +31380,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 664,
-    "updated_at": "2026-12-07T09:45:23.127797+00:00",
+    "uninstalls": 665,
+    "updated_at": "2026-12-07T10:57:28.618708+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31597,8 +31597,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": true,
-    "uninstalls": 940,
-    "updated_at": "2026-12-07T09:46:01.518877+00:00",
+    "uninstalls": 941,
+    "updated_at": "2026-12-07T10:57:28.618708+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39398,8 +39398,8 @@
    {
     "pkg": "com.miui.voiceassist",
     "small_batch": false,
-    "uninstalls": 328,
-    "updated_at": "2026-12-07T10:14:44.533292+00:00",
+    "uninstalls": 329,
+    "updated_at": "2026-12-07T11:00:49.172021+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -39440,8 +39440,8 @@
    {
     "pkg": "com.miui.yellowpage",
     "small_batch": false,
-    "uninstalls": 278,
-    "updated_at": "2026-12-07T08:56:18.55993+00:00",
+    "uninstalls": 279,
+    "updated_at": "2026-12-07T10:59:27.301439+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39769,8 +39769,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 511,
-    "updated_at": "2026-12-07T09:45:23.127797+00:00",
+    "uninstalls": 512,
+    "updated_at": "2026-12-07T10:57:28.618708+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39965,8 +39965,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": true,
-    "uninstalls": 657,
-    "updated_at": "2026-12-07T09:46:01.518877+00:00",
+    "uninstalls": 658,
+    "updated_at": "2026-12-07T10:57:28.618708+00:00",
     "verdict": "BREAKS"
    },
    {
