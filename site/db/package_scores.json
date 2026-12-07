@@ -28566,8 +28566,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 563,
-    "updated_at": "2026-12-06T17:58:44.506536+00:00",
+    "uninstalls": 564,
+    "updated_at": "2026-12-07T01:06:28.707042+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28811,8 +28811,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": false,
-    "uninstalls": 445,
-    "updated_at": "2026-12-06T17:59:08.558277+00:00",
+    "uninstalls": 446,
+    "updated_at": "2026-12-07T01:06:28.707042+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31219,8 +31219,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 648,
-    "updated_at": "2026-12-06T23:57:00.723425+00:00",
+    "uninstalls": 649,
+    "updated_at": "2026-12-07T01:07:27.369094+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31619,7 +31619,7 @@
     "pkg": "com.xiaomi.registration",
     "small_batch": true,
     "uninstalls": 755,
-    "updated_at": "2026-12-07T01:00:01.432148+00:00",
+    "updated_at": "2026-12-07T01:07:28.654175+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35052,8 +35052,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 149,
-    "updated_at": "2026-12-06T13:58:04.509379+00:00",
+    "uninstalls": 150,
+    "updated_at": "2026-12-07T01:06:28.707042+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35255,8 +35255,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": true,
-    "uninstalls": 85,
-    "updated_at": "2026-12-06T13:58:04.509379+00:00",
+    "uninstalls": 86,
+    "updated_at": "2026-12-07T01:06:28.707042+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37089,8 +37089,8 @@
    {
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
-    "uninstalls": 115,
-    "updated_at": "2026-12-06T19:31:53.031561+00:00",
+    "uninstalls": 116,
+    "updated_at": "2026-12-07T01:07:27.369094+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39952,7 +39952,7 @@
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
     "uninstalls": 555,
-    "updated_at": "2026-12-07T01:00:01.432148+00:00",
+    "updated_at": "2026-12-07T01:07:28.654175+00:00",
     "verdict": "BREAKS"
    },
    {
