@@ -56,7 +56,7 @@
     "pkg": "com.android.apps.tag",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-07T22:03:16.133935+00:00",
+    "updated_at": "2026-12-07T23:02:11.578175+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -420,7 +420,7 @@
     "pkg": "com.android.nfc",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-07T22:03:16.133935+00:00",
+    "updated_at": "2026-12-07T23:02:11.578175+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -1505,7 +1505,7 @@
     "pkg": "com.heytap.openid",
     "small_batch": true,
     "uninstalls": 16,
-    "updated_at": "2026-12-07T22:07:16.499159+00:00",
+    "updated_at": "2026-12-07T23:02:11.578175+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2226,7 +2226,7 @@
     "pkg": "com.oplus.nfcengineertest",
     "small_batch": false,
     "uninstalls": 7,
-    "updated_at": "2026-12-07T22:03:16.133935+00:00",
+    "updated_at": "2026-12-07T23:02:11.578175+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6937,7 +6937,7 @@
     "pkg": "com.android.apps.tag",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-07T22:03:16.133935+00:00",
+    "updated_at": "2026-12-07T23:02:11.578175+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7210,7 +7210,7 @@
     "pkg": "com.android.nfc",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-07T22:03:16.133935+00:00",
+    "updated_at": "2026-12-07T23:02:11.578175+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7868,7 +7868,7 @@
     "pkg": "com.heytap.openid",
     "small_batch": true,
     "uninstalls": 7,
-    "updated_at": "2026-12-07T22:07:16.499159+00:00",
+    "updated_at": "2026-12-07T23:02:11.578175+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8456,7 +8456,7 @@
     "pkg": "com.oplus.nfcengineertest",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-07T22:03:16.133935+00:00",
+    "updated_at": "2026-12-07T23:02:11.578175+00:00",
     "verdict": "INSUFFICIENT"
    },
    {

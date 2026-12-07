@@ -4428,6 +4428,18 @@
   "target": "https://github.com/Eynnzerr/TelemetryCleaner"
  },
  {
+  "author": "陈总",
+  "author_id": "18848",
+  "body": "是哪个",
+  "created_at": "2026-12-07T23:02:25.833483+00:00",
+  "device_model": "Xiaomi 18 Pro Max",
+  "id": 1524,
+  "kind": "app",
+  "parent_id": 1216,
+  "system_name": "HyperOS 4.0.36",
+  "target": "com.xiaomi.joyose"
+ },
+ {
   "author": "#12146",
   "author_id": "12146",
   "body": "[安排]666安装系统都删，可以举报了[6]",
