@@ -110,7 +110,7 @@ actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Un
 }
 
 /** 帧的个数：按固定帧率从包内 mp4 的时长算，不需要额外清单。 */
-private fun frameCount(context: Context, fxId: String): Int {
+private suspend fun frameCount(context: Context, fxId: String): Int {
     val video = copyAsset(context, fxId) ?: return 0
     val retriever = runCatching { MediaMetadataRetriever().apply { setDataSource(video.absolutePath) } }
         .getOrNull() ?: return 0
@@ -147,7 +147,7 @@ private fun extractFrames(context: Context, fxId: String, count: Int, onFrame: (
     try {
         for (i in 0 until count) {
             val us = i * 1_000_000L / FPS
-            val bitmap: Bitmap? = runCatching {
+            val bitmap = runCatching {
                 retriever.getScaledFrameAtTime(
                     us,
                     MediaMetadataRetriever.OPTION_CLOSEST,
