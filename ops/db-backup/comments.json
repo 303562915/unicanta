@@ -3648,6 +3648,18 @@
   "target": "37"
  },
  {
+  "author": "家用",
+  "author_id": "21633",
+  "body": "不知道",
+  "created_at": "2026-12-07T00:59:18.839986+00:00",
+  "device_model": "Redmi K30 Pro",
+  "id": 1463,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.11",
+  "target": "com.miui.autoui.ext"
+ },
+ {
   "author": "#11034",
   "author_id": "11034",
   "body": "不能删这个",
