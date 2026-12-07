@@ -634,12 +634,12 @@
    "speed": "1000 Mbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 0,
+  "disagrees": 1,
   "id": 38,
   "kind": "airport",
   "name": "linkcube 绿叶",
-  "rating_count": 0,
-  "stars": null,
+  "rating_count": 1,
+  "stars": 1,
   "summary": "",
   "url": "https://www.linkcube.org/"
  },
