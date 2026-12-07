@@ -1127,11 +1127,21 @@ class AndroidCantaPlatform(
      *
      * A factory reset changes it, which is the intended limit: a new phone, or a wiped one, is a
      * new person. The raw values never leave the device; only this hash is ever sent.
+     *
+     * An empty or unreadable `ANDROID_ID` leaves no value that separates this phone from every
+     * other unit of the same model: the build fields are identical across a model's units, so a
+     * hash of them alone would be shared by all of them and the backend would hand every such phone
+     * the same identity. No other per-device value a normal app may read exists, so the key is
+     * empty and the backend binds the install by its own random token (one fresh person per
+     * install) — the branch it already takes for a blank key.
      */
     override fun deviceKey(): String {
         val androidId = runCatching {
             Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
         }.getOrNull().orEmpty()
+        // ANDROID_ID 读不到：没有能跟同型号其它手机区分的值，继续算哈希只会让整批同型号机
+        // 共用一个身份。返回空串，交给后端只按本地随机 token 建身份。
+        if (androidId.isEmpty()) return ""
         val raw = listOf(
             androidId,
             Build.FINGERPRINT,
