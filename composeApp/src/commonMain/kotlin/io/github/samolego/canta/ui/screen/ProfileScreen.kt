@@ -96,7 +96,6 @@ import io.github.samolego.canta.generated.resources.pf_recovery_device_id_none
 import io.github.samolego.canta.generated.resources.pf_recovery_failed
 import io.github.samolego.canta.generated.resources.pf_recovery_hint
 import io.github.samolego.canta.generated.resources.pf_recovery_label
-import io.github.samolego.canta.generated.resources.pf_recovery_need
 import io.github.samolego.canta.generated.resources.pf_recovery_off
 import io.github.samolego.canta.generated.resources.pf_recovery_on
 import io.github.samolego.canta.generated.resources.pf_recovery_restore
@@ -161,13 +160,6 @@ fun ProfileScreen(
     setupGate: IdentitySetup = IdentitySetup.UNSET,
     /** 恢复码设过了没有（本机那份副本在不在）；没设过就该劝人设一个。 */
     recoveryCodeSet: Boolean = false,
-    /**
-     * 这台手机的设备键是不是「系统给的、卸载重装还在」的那种。
-     *
-     * 为 false 的机器（`ANDROID_ID` 读不到，设备键只是一份能被删掉的文件）才提示设密码；
-     * 稳定的机器不打扰——它重装本来就能自己认回身份，硬塞一个密码入口只是噪音。
-     */
-    deviceKeyStable: Boolean = true,
     /** 这台机器的 `ANDROID_ID` 原值，摆进密码弹窗给用户看一眼；空串 = 读不到。 */
     androidId: String = "",
     /** 设一个恢复码；true = 后端收下了（口令太短/被占用/断网都是 false）。 */
@@ -375,20 +367,6 @@ fun ProfileScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp, vertical = 6.dp),
-                )
-            }
-
-            // 这台手机的设备键靠一份能被删掉的文件撑着：不设密码，删了文件就再也认不回这个号。
-            // 只在「不稳定 + 还没设」时出现，稳定的机器与已经设过的人都不打扰。
-            if (!deviceKeyStable && !recoveryCodeSet) {
-                Text(
-                    text = stringResource(Res.string.pf_recovery_need),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 6.dp)
-                        .clickable { showRecovery = true },
                 )
             }
 

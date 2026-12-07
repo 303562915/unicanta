@@ -2442,7 +2442,7 @@
     <string name="pf_id_label">身份號</string>
     <string name="pf_id_desc">後端給的號碼，改不了；別人用它找到我</string>
     <string name="pf_recovery_label">密碼</string>
-    <string name="pf_recovery_desc">自己設一個密碼；重裝軟體、目錄裡的裝置檔案也沒了的時候，用它把身分找回來</string>
+    <string name="pf_recovery_desc">ANDROID_ID 為空時需要設定</string>
     <string name="pf_recovery_hint">至少 8 位；會在 Download/Canta/canta-recovery.txt 留一份副本</string>
     <string name="pf_recovery_set">設為密碼</string>
     <string name="pf_recovery_on">已設定</string>

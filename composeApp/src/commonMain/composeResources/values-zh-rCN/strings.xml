@@ -2519,7 +2519,7 @@
     <string name="pf_id_label">身份号</string>
     <string name="pf_id_desc">后端给的号码，改不了；别人用它找到我</string>
     <string name="pf_recovery_label">密码</string>
-    <string name="pf_recovery_desc">自己设一个密码；重装软件、设备文件也没了的时候，用它把身份找回来</string>
+    <string name="pf_recovery_desc">ANDROID_ID 为空时需要设置</string>
     <string name="pf_recovery_hint">至少 8 位；会在 Download/Canta/canta-recovery.txt 留一份副本</string>
     <string name="pf_recovery_set">设为密码</string>
     <string name="pf_recovery_on">已设置</string>
