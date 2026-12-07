@@ -3840,6 +3840,18 @@
   "target": "com.sohu.inputmethod.sogou.xiaomi"
  },
  {
+  "author": "基米氖",
+  "author_id": "17198",
+  "body": "对于想用第三方安装工具如InstallerX Revived的，且不想被那个10s内允许的弹窗烦的建议以以下操作来：\n1.开发者选项里连续点重置默认值，就会出现“启用系统优化”把它关闭。\n2.打开“USB安装管理”，里面有个齿轮点进去把“usb安装管理”的开关关掉。\n3.现在可以开启系统优化，此时去安装软件就不会弹提示了要在10s内允许",
+  "created_at": "2026-12-07T04:30:30.137604+00:00",
+  "device_model": "Xiaomi 14 Ultra",
+  "id": 1478,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.miui.packageinstaller"
+ },
+ {
   "author": "#12089",
   "author_id": "12089",
   "body": "Red",

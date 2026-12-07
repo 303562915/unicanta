@@ -28776,8 +28776,8 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": false,
-    "uninstalls": 337,
-    "updated_at": "2026-12-07T02:30:23.370309+00:00",
+    "uninstalls": 338,
+    "updated_at": "2026-12-07T04:28:23.55407+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28958,8 +28958,8 @@
    {
     "pkg": "com.android.managedprovisioning.overlay",
     "small_batch": false,
-    "uninstalls": 440,
-    "updated_at": "2026-12-07T04:12:20.345982+00:00",
+    "uninstalls": 441,
+    "updated_at": "2026-12-07T04:28:23.55407+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31443,8 +31443,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": true,
-    "uninstalls": 932,
-    "updated_at": "2026-12-07T04:12:20.345982+00:00",
+    "uninstalls": 933,
+    "updated_at": "2026-12-07T04:28:32.043975+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31499,8 +31499,8 @@
    {
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
-    "uninstalls": 866,
-    "updated_at": "2026-12-07T03:59:42.160372+00:00",
+    "uninstalls": 867,
+    "updated_at": "2026-12-07T04:28:32.043975+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31625,8 +31625,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": true,
-    "uninstalls": 761,
-    "updated_at": "2026-12-07T04:12:20.345982+00:00",
+    "uninstalls": 762,
+    "updated_at": "2026-12-07T04:28:32.043975+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31960,8 +31960,8 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-12-07T02:30:23.370309+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-07T04:28:23.55407+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32044,8 +32044,8 @@
    {
     "pkg": "com.android.managedprovisioning.overlay",
     "small_batch": false,
-    "uninstalls": 15,
-    "updated_at": "2026-12-04T01:20:31.777338+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-07T04:28:23.55407+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39804,8 +39804,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": true,
-    "uninstalls": 652,
-    "updated_at": "2026-12-07T04:12:20.345982+00:00",
+    "uninstalls": 653,
+    "updated_at": "2026-12-07T04:28:32.043975+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39853,8 +39853,8 @@
    {
     "pkg": "com.xiaomi.macro",
     "small_batch": false,
-    "uninstalls": 612,
-    "updated_at": "2026-12-07T02:28:20.623772+00:00",
+    "uninstalls": 613,
+    "updated_at": "2026-12-07T04:28:32.043975+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39965,8 +39965,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": false,
-    "uninstalls": 560,
-    "updated_at": "2026-12-07T04:12:20.345982+00:00",
+    "uninstalls": 561,
+    "updated_at": "2026-12-07T04:28:32.043975+00:00",
     "verdict": "BREAKS"
    },
    {
