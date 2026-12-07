@@ -1,7 +1,7 @@
 {
  "source": "catalog",
  "updatedAt": "2026-12-07T06:00:37.640Z",
- "count": 67,
+ "count": 65,
  "entries": [
   {
    "name": "69云",
@@ -172,7 +172,7 @@
    "signupUrl": ""
   },
   {
-   "name": "ash",
+   "name": "ASH 微斯人",
    "slug": "ash",
    "plans": [
     {
@@ -497,7 +497,7 @@
    "signupUrl": ""
   },
   {
-   "name": "bywave",
+   "name": "ByWave",
    "slug": "bywave",
    "plans": [],
    "promo": null,
@@ -1114,7 +1114,7 @@
    "signupUrl": "https://xn--mes358acgm99l.com/#/register?code=i8TaG24Q"
   },
   {
-   "name": "jmycos",
+   "name": "聚盟云",
    "slug": "jmycos",
    "plans": [
     {
@@ -1186,7 +1186,7 @@
    "signupUrl": ""
   },
   {
-   "name": "ktmcloud",
+   "name": "KTM Cloud",
    "slug": "ktmcloud",
    "plans": [
     {
@@ -1638,7 +1638,7 @@
    "signupUrl": ""
   },
   {
-   "name": "miaolianyun",
+   "name": "秒连云",
    "slug": "miaolianyun",
    "plans": [
     {
@@ -2063,7 +2063,7 @@
    "signupUrl": "https://niva.sh/r/3at5"
   },
   {
-   "name": "ouonetwork",
+   "name": "OuO Network",
    "slug": "ouonetwork",
    "plans": [
     {
@@ -2120,13 +2120,6 @@
     "until": null,
     "note": "OuO Network 预祝您 11.11 快乐！ 85折 活动时间： UTC+0800 11/05/2026 00:00 - 11/11/2026 23:59 ⚠️ 仅限月/季/半年付"
    },
-   "signupUrl": ""
-  },
-  {
-   "name": "page",
-   "slug": "page",
-   "plans": [],
-   "promo": null,
    "signupUrl": ""
   },
   {
@@ -2206,7 +2199,7 @@
    "signupUrl": ""
   },
   {
-   "name": "renzheyun",
+   "name": "忍者云",
    "slug": "renzheyun",
    "plans": [
     {
@@ -2238,7 +2231,7 @@
    "signupUrl": ""
   },
   {
-   "name": "runway",
+   "name": "拼好连",
    "slug": "runway",
    "plans": [
     {
@@ -2513,55 +2506,7 @@
    "signupUrl": ""
   },
   {
-   "name": "tag",
-   "slug": "tag",
-   "plans": [
-    {
-     "name": "Bronze计划",
-     "trafficGb": 250,
-     "speed": "500 Mbps",
-     "devices": "10 台",
-     "price": 185,
-     "period": "quarter"
-    },
-    {
-     "name": "Silver计划",
-     "trafficGb": 500,
-     "speed": "500 Mbps",
-     "devices": "10 台",
-     "price": 114,
-     "period": "month"
-    },
-    {
-     "name": "Gold计划",
-     "trafficGb": 999,
-     "speed": "500 Mbps",
-     "devices": "10 台",
-     "price": 219,
-     "period": "month"
-    },
-    {
-     "name": "Special计划",
-     "trafficGb": 200,
-     "speed": "300 Mbps",
-     "devices": "5 台",
-     "price": 162,
-     "period": "year"
-    },
-    {
-     "name": "Team计划",
-     "trafficGb": 3000,
-     "speed": "500 Mbps",
-     "devices": "30 台",
-     "price": 658,
-     "period": "month"
-    }
-   ],
-   "promo": null,
-   "signupUrl": ""
-  },
-  {
-   "name": "taishannet",
+   "name": "TaiShan Net",
    "slug": "taishannet",
    "plans": [
     {
@@ -2631,7 +2576,7 @@
    "signupUrl": "https://x1.ttcttc.net/#/register?code=dP6CnrQP"
   },
   {
-   "name": "wandayun",
+   "name": "万达云",
    "slug": "wandayun",
    "plans": [
     {
@@ -2703,7 +2648,7 @@
    "signupUrl": ""
   },
   {
-   "name": "weiyunyun",
+   "name": "维云云",
    "slug": "weiyunyun",
    "plans": [
     {
@@ -2814,7 +2759,7 @@
    "signupUrl": "https://st2.hosbb.com/#/register?code=4M6hOujT"
   },
   {
-   "name": "xinglianjichang",
+   "name": "星链机场",
    "slug": "xinglianjichang",
    "plans": [],
    "promo": null,
@@ -2909,7 +2854,7 @@
    "signupUrl": ""
   },
   {
-   "name": "xueshanjichang",
+   "name": "雪山机场",
    "slug": "xueshanjichang",
    "plans": [
     {

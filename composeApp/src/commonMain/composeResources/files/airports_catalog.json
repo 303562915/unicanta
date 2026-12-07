@@ -1111,58 +1111,6 @@
    "icon": "https://303562915.github.io/unicanta/airports/icons/duolaameng.png"
   },
   {
-   "name": "tag",
-   "slug": "tag",
-   "trafficGb": 250,
-   "speed": "最高 500Mbps",
-   "devices": "最多 10 台设备",
-   "price": 185,
-   "period": "quarter",
-   "plans": [
-    {
-     "name": "Bronze 计划",
-     "trafficGb": 250,
-     "speed": "500Mbps",
-     "devices": "10 台",
-     "price": 185,
-     "period": "quarter"
-    },
-    {
-     "name": "Silver 计划",
-     "trafficGb": 500,
-     "speed": "500Mbps",
-     "devices": "10 台",
-     "price": 114,
-     "period": "month"
-    },
-    {
-     "name": "Gold 计划",
-     "trafficGb": 999,
-     "speed": "500Mbps",
-     "devices": "10 台",
-     "price": 219,
-     "period": "month"
-    },
-    {
-     "name": "Special 计划",
-     "trafficGb": 200,
-     "speed": "300Mbps",
-     "devices": "5 台",
-     "price": 162,
-     "period": "year"
-    },
-    {
-     "name": "Team 计划",
-     "trafficGb": 3000,
-     "speed": "500Mbps",
-     "devices": "30 台",
-     "price": 658,
-     "period": "month"
-    }
-   ],
-   "icon": "https://303562915.github.io/unicanta/airports/icons/tag.png"
-  },
-  {
    "name": "猫熊网络加速器",
    "slug": "maoxiongwangluojiasuqi",
    "trafficGb": 2,
@@ -2943,6 +2891,58 @@
    "name": "TTCLOUD",
    "slug": "ttcloud",
    "signupUrl": "https://x1.ttcttc.net/#/register?code=dP6CnrQP"
+  },
+  {
+   "name": "ASH 微斯人",
+   "slug": "ash"
+  },
+  {
+   "name": "ByWave",
+   "slug": "bywave"
+  },
+  {
+   "name": "聚盟云",
+   "slug": "jmycos"
+  },
+  {
+   "name": "KTM Cloud",
+   "slug": "ktmcloud"
+  },
+  {
+   "name": "秒连云",
+   "slug": "miaolianyun"
+  },
+  {
+   "name": "OuO Network",
+   "slug": "ouonetwork"
+  },
+  {
+   "name": "忍者云",
+   "slug": "renzheyun"
+  },
+  {
+   "name": "拼好连",
+   "slug": "runway"
+  },
+  {
+   "name": "TaiShan Net",
+   "slug": "taishannet"
+  },
+  {
+   "name": "万达云",
+   "slug": "wandayun"
+  },
+  {
+   "name": "维云云",
+   "slug": "weiyunyun"
+  },
+  {
+   "name": "星链机场",
+   "slug": "xinglianjichang"
+  },
+  {
+   "name": "雪山机场",
+   "slug": "xueshanjichang"
   }
  ]
 }
