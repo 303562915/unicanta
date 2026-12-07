@@ -587,6 +587,21 @@
  {
   "agrees": 9,
   "applied": false,
+  "author": "muzu",
+  "author_id": "17228",
+  "category": "video",
+  "created_at": "2026-11-30T06:56:03.57429+00:00",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/bilipai.png",
+  "id": 45,
+  "license": "",
+  "name": "BiliPai",
+  "summary": "原生、纯净、可扩展 —— 重新定义你的 B 站体验",
+  "url": "https://github.com/jay3-yy/BiliPai"
+ },
+ {
+  "agrees": 9,
+  "applied": false,
   "author": "基米氖",
   "author_id": "17198",
   "category": "input",
@@ -602,17 +617,17 @@
  {
   "agrees": 8,
   "applied": false,
-  "author": "muzu",
-  "author_id": "17228",
-  "category": "video",
-  "created_at": "2026-11-30T06:56:03.57429+00:00",
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "dev",
+  "created_at": "2026-12-01T08:08:22.03955+00:00",
   "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/bilipai.png",
-  "id": 45,
+  "icon": "https://303562915.github.io/unicanta/icons/installerx.png",
+  "id": 52,
   "license": "",
-  "name": "BiliPai",
-  "summary": "原生、纯净、可扩展 —— 重新定义你的 B 站体验",
-  "url": "https://github.com/jay3-yy/BiliPai"
+  "name": "InstallerX-Revived",
+  "summary": "InstallerX Revived 是一款现代 Android 软件包安装器，也是原 InstallerX 项目的社区维护续作。\n\n它旨在替代功能受限的原生或 OEM 安装器，提供更完整的包格式支持、更清晰的安装界面、可按来源定制的配置文件，以及基于 Shizuku、Root、Dhizuku 或系统包管理器模式的特权工作流。",
+  "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
   "agrees": 7,
@@ -658,21 +673,6 @@
   "name": "SukiSU Nova",
   "summary": "相较于原版KernelSU，这个分支内置了Zygisk，更清晰的root授权列表，SukiSU Nova 额外增加了 KPM 内核模块、内置 susfs 隐藏工具及更丰富的主题定制",
   "url": "https://github.com/SukiSU-Nova/SukiSU-Nova"
- },
- {
-  "agrees": 7,
-  "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
-  "category": "dev",
-  "created_at": "2026-12-01T08:08:22.03955+00:00",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/installerx.png",
-  "id": 52,
-  "license": "",
-  "name": "InstallerX-Revived",
-  "summary": "InstallerX Revived 是一款现代 Android 软件包安装器，也是原 InstallerX 项目的社区维护续作。\n\n它旨在替代功能受限的原生或 OEM 安装器，提供更完整的包格式支持、更清晰的安装界面、可按来源定制的配置文件，以及基于 Shizuku、Root、Dhizuku 或系统包管理器模式的特权工作流。",
-  "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
   "agrees": 6,
