@@ -9,8 +9,7 @@ import io.github.samolego.canta.data.imagebed.ImageBed
  * 其中一两段。所以按用户的要求放在图床上（`unicanta/fx/<id>.mp4`），发送之后才按需下载，
  * 下过的留在 cacheDir。读是公开免鉴权的直链，客户端只带 `Referer`。
  *
- * 播放走 `MediaMetadataRetriever` 抽帧 + 把黑色当透明的 `ColorMatrix`（见 `StickerFxLayer`）：
- * 原片是**黑底光效**，直接铺会变成一块黑，抠掉黑之后才是"光在消息上亮一下"。
+ * 播放是**直接播这段 mp4**（见 `StickerFxLayer`）：发送成功之后盖住整个聊天界面播一遍。
  */
 object StickerFx {
     /** 图床上放视频的目录。 */
@@ -18,9 +17,6 @@ object StickerFx {
 
     /** 播放帧率：抽帧和播放两处共用这一个数，改一处就要改两处。 */
     const val FPS = 10
-
-    /** 抽出来的帧画多大（像素）：够贴在那颗 72dp 的表情上清楚，又不至于占内存。 */
-    const val FRAME_PX = 240
 
     /**
      * 没有专属动效的表情播这一段：续火花。
