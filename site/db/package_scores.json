@@ -713,8 +713,8 @@
    {
     "pkg": "com.android.vending",
     "small_batch": true,
-    "uninstalls": 19,
-    "updated_at": "2026-12-06T16:53:16.853752+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-07T01:31:23.069197+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -832,8 +832,8 @@
    {
     "pkg": "com.coloros.colordirectservice",
     "small_batch": true,
-    "uninstalls": 32,
-    "updated_at": "2026-12-06T23:42:40.130621+00:00",
+    "uninstalls": 33,
+    "updated_at": "2026-12-07T01:30:53.243277+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -888,8 +888,8 @@
    {
     "pkg": "com.coloros.gamesettings",
     "small_batch": false,
-    "uninstalls": 24,
-    "updated_at": "2026-12-06T17:54:18.192673+00:00",
+    "uninstalls": 25,
+    "updated_at": "2026-12-07T01:35:40.145152+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1091,9 +1091,9 @@
    {
     "pkg": "com.coloros.weather.service",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-05T08:06:50.899736+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-07T01:32:00.753625+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.daemon.shelper",
@@ -1532,8 +1532,8 @@
    {
     "pkg": "com.heytap.speechassist",
     "small_batch": true,
-    "uninstalls": 44,
-    "updated_at": "2026-12-06T23:42:40.130621+00:00",
+    "uninstalls": 45,
+    "updated_at": "2026-12-07T01:30:53.243277+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2547,8 +2547,8 @@
    {
     "pkg": "com.oplus.thirdkit",
     "small_batch": false,
-    "uninstalls": 64,
-    "updated_at": "2026-12-06T17:54:18.192673+00:00",
+    "uninstalls": 65,
+    "updated_at": "2026-12-07T01:34:32.492667+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2673,8 +2673,8 @@
    {
     "pkg": "com.opos.ads",
     "small_batch": true,
-    "uninstalls": 39,
-    "updated_at": "2026-12-06T18:55:55.706925+00:00",
+    "uninstalls": 40,
+    "updated_at": "2026-12-07T01:34:32.492667+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9462,8 +9462,8 @@
    {
     "pkg": "com.android.vending",
     "small_batch": true,
-    "uninstalls": 13,
-    "updated_at": "2026-12-06T16:53:16.853752+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-07T01:31:23.069197+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -9560,8 +9560,8 @@
    {
     "pkg": "com.coloros.colordirectservice",
     "small_batch": true,
-    "uninstalls": 19,
-    "updated_at": "2026-12-06T23:42:40.130621+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-07T01:30:53.243277+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9595,8 +9595,8 @@
    {
     "pkg": "com.coloros.gamesettings",
     "small_batch": false,
-    "uninstalls": 23,
-    "updated_at": "2026-12-06T17:54:18.192673+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-07T01:35:40.145152+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9721,8 +9721,8 @@
    {
     "pkg": "com.coloros.weather.service",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-05T08:06:50.899736+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-07T01:32:00.753625+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -9973,8 +9973,8 @@
    {
     "pkg": "com.heytap.speechassist",
     "small_batch": true,
-    "uninstalls": 21,
-    "updated_at": "2026-12-06T23:42:40.130621+00:00",
+    "uninstalls": 22,
+    "updated_at": "2026-12-07T01:30:53.243277+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -10785,8 +10785,8 @@
    {
     "pkg": "com.oplus.thirdkit",
     "small_batch": false,
-    "uninstalls": 38,
-    "updated_at": "2026-12-06T17:54:18.192673+00:00",
+    "uninstalls": 39,
+    "updated_at": "2026-12-07T01:34:32.492667+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10897,8 +10897,8 @@
    {
     "pkg": "com.opos.ads",
     "small_batch": true,
-    "uninstalls": 22,
-    "updated_at": "2026-12-06T18:55:55.706925+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-07T01:34:32.492667+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41756,8 +41756,8 @@
    {
     "pkg": "com.hihonor.quickengine",
     "small_batch": true,
-    "uninstalls": 49,
-    "updated_at": "2026-12-06T14:04:33.912963+00:00",
+    "uninstalls": 50,
+    "updated_at": "2026-12-07T01:31:11.698695+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -46510,8 +46510,8 @@
    {
     "pkg": "com.hihonor.quickengine",
     "small_batch": true,
-    "uninstalls": 39,
-    "updated_at": "2026-12-06T14:04:33.912963+00:00",
+    "uninstalls": 40,
+    "updated_at": "2026-12-07T01:31:11.698695+00:00",
     "verdict": "BOOTLOOP"
    },
    {
