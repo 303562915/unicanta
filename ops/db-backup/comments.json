@@ -3900,6 +3900,18 @@
   "target": "com.mobiletools.systemhelper"
  },
  {
+  "author": "8964",
+  "author_id": "18860",
+  "body": "安全个der ，窃取你的私人密码",
+  "created_at": "2026-12-07T06:27:50.665867+00:00",
+  "device_model": "Redmi Note 9",
+  "id": 1482,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MIUI 125",
+  "target": "com.miui.securityinputmethod"
+ },
+ {
   "author": "爽到飞起",
   "author_id": "11923",
   "body": "我也觉得，副作用聊胜于无",
