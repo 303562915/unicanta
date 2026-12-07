@@ -2708,14 +2708,13 @@ fun ChatScreen(
                         )
                     }
                 }
-                // 发送之后那一段动效：**浮在消息区上层**播一遍，不是把整页刷黑。
-                // 底下的聊天照旧看得见，视频只占中间一块（72%）——素材自己是黑底光效，
-                // 那一块黑就是视频，播完 / 点一下自己收掉，回到原来的界面。
+                // 发送之后那一段动效：**浮在消息区上层**播一遍，透明底、只占中间一块（72%）。
+                // 帧在播放前就把黑抠成了透明（见 StickerFxLayer 的 blackToAlpha），所以这里
+                // 不铺任何底色：底下的聊天照旧看得见，只是光效在那块地方动。播完 / 点一下自己收掉。
                 animateFxId?.let { fx ->
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .background(Color.Black.copy(alpha = 0.35f))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
