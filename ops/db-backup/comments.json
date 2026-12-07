@@ -3888,6 +3888,18 @@
   "target": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
+  "author": "longAOtian",
+  "author_id": "21099",
+  "body": "mi14+os4亲测可删，重启后无任何问题",
+  "created_at": "2026-12-07T05:52:22.652018+00:00",
+  "device_model": "Xiaomi 14",
+  "id": 1481,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.mobiletools.systemhelper"
+ },
+ {
   "author": "爽到飞起",
   "author_id": "11923",
   "body": "我也觉得，副作用聊胜于无",
