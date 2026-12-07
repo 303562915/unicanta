@@ -125,6 +125,7 @@ import io.github.samolego.canta.data.community.ShareCard
 import io.github.samolego.canta.data.community.SocialRepository
 import io.github.samolego.canta.core.RecentChatPhoto
 import io.github.samolego.canta.data.imagebed.ImageBed
+import io.github.samolego.canta.data.stickerfx.StickerFx
 import io.github.samolego.canta.ui.component.AuthorLabel
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.dismissInputOnTap
@@ -135,6 +136,7 @@ import io.github.samolego.canta.ui.component.EmotionSpan
 import io.github.samolego.canta.ui.component.EmotionText
 import io.github.samolego.canta.ui.component.GroupAvatarView
 import io.github.samolego.canta.ui.component.PersonAvatar
+import io.github.samolego.canta.ui.component.StickerFxLayer
 import io.github.samolego.canta.ui.component.TitleChip
 import io.github.samolego.canta.ui.component.UserAvatar
 import io.github.samolego.canta.ui.component.personAvatarUrl
@@ -327,6 +329,14 @@ import org.jetbrains.compose.resources.stringResource
 
 /** 单颗表情那条消息画多大：比气泡里内联的表情大一些，但别大到占掉半屏。 */
 private val ChatStickerSize = 72.dp
+
+/**
+ * 叠在那颗表情上播动效的区域多大。
+ *
+ * 比贴纸本身大一圈：素材是带光晕的（帧里只有一圈亮的部分是实心的），跟贴纸同宽的话光晕会被
+ * 裁掉；再大就会盖住上下两条消息。
+ */
+private val StickerFxSize = 140.dp
 
 // ---------------------------------------------------------------- 顶部那块（标题栏 + 入口行）的布局尺
 //
@@ -856,10 +866,17 @@ fun ChatScreen(
     /**
      * 刚发出去、正在「动那几下」的那条单颗表情的消息号；null = 没有。
      *
-     * 动画做在**这条消息自己身上**（弹一下再落定，见 [ChatBubble] 的 [ChatBubble.animateSticker]），
-     * 不是另开一层窗口。只认自己发出去的：别人的表情不弹，那是发送方自己看的那一下。
+     * 动画做在**这条消息自己身上**（见 [ChatBubble] 的 [ChatBubble.animateSticker]）：贴纸自己弹
+     * 一下，同时把图床上那套透明帧叠在它上面播一遍（[StickerFxLayer]）。不另开一层窗口——
+     * 发出去之后"动那几下"，动完它就是这条消息。只认自己发的：别人的表情不动。
      */
     var animateStickerId by remember { mutableStateOf<Long?>(null) }
+    /**
+     * 上面那条要播哪一套动效（[StickerFx] 里的 id）。
+     *
+     * 和消息号分开存：号决定"哪一条在动"，这一格决定"动的是哪一套"。播完由这一层回调清空。
+     */
+    var animateFxId by remember { mutableStateOf<String?>(null) }
     /**
      * 输入框有没有焦点。
      *
@@ -1126,6 +1143,7 @@ fun ChatScreen(
         composerFocused = false
         // 动效也一起收：它是上一个会话发出去的那条，跟过来只会让新会话第一条先弹一下。
         animateStickerId = null
+        animateFxId = null
         // 有缓存就直接画缓存，不点 loading：那几行刚才还在屏幕上。
         loading = messages.isEmpty()
         loadError = null
@@ -1639,11 +1657,12 @@ fun ChatScreen(
                     replySenderName = local.replySenderName,
                 )
                 messages = chatAppend(messages, if (local.kind == StickerKind) confirmed.copy(kind = StickerKind) else confirmed)
-                // 发出去的是一颗表情：让这条消息自己弹一下那几动（见 [ChatBubble]）。放在「确认发出去了」
+                // 发出去的是一颗表情：让这条消息自己动那几下（见 [ChatBubble]）。放在「确认发出去了」
                 // 之后：乐观发送那几秒不演，免得没发成也动一遍。
                 val sentSticker = parseEmotionBody(local.body.trim()).singleOrNull() as? EmotionSpan.Sticker
                 if (sentSticker != null) {
                     animateStickerId = confirmed.id
+                    animateFxId = StickerFx.idFor(sentSticker.emotion.key)
                 }
                 // 这条点到了 @群聊AI：自己催几次，别等 cron 那一分钟。
                 if (isGroup && ChatAiTrigger.containsMatchIn(local.body)) {
@@ -2544,8 +2563,14 @@ fun ChatScreen(
                                             .ifBlank { senderDevices[message.sender].orEmpty() },
                                         onMentionClick = onMentionClick,
                                         onOpenPackage = onOpenPackage,
-                                        // 刚发出去的那颗：让它自己弹一下（动画在这条消息上，见 ChatBubble）。
+                                        // 刚发出去的那颗：让它自己动那几下（动画在这条消息上，见 ChatBubble）。
                                         animateSticker = message.id == animateStickerId,
+                                        // 动的是哪一套（图床上的帧），播完由 ChatBubble 回调清掉。
+                                        fxId = if (message.id == animateStickerId) animateFxId else null,
+                                        onStickerFxFinished = {
+                                            animateStickerId = null
+                                            animateFxId = null
+                                        },
                                         // 长按正文里的链接：复制那一截地址（轻点仍是打开链接）。
                                         onCopyLink = { copyLink(it) },
 
@@ -3954,11 +3979,20 @@ private fun ChatBubble(
     onRetry: (() -> Unit)? = null,
     onDiscard: (() -> Unit)? = null,
     /**
-     * 这条消息是**刚发出去的单颗表情**：让它自己弹一下再落定（见 [ChatScreen] 里的
+     * 这条消息是**刚发出去的单颗表情**：让它自己动那几下再落定（见 [ChatScreen] 里的
      * `animateStickerId`）。动画做在这条消息自己身上，不另开窗口——发出去之后"动那几下"，
      * 动完它就是这条消息，不用再收掉什么。
      */
     animateSticker: Boolean = false,
+    /**
+     * 要叠在贴纸上播的那一套动效（[StickerFx] 里的 id）；null = 没有。
+     *
+     * 帧按需从图床下（[StickerFxLayer]），下过的是本地读；播完调 [onStickerFxFinished]，
+     * 由页面把 [animateSticker] 那两格状态清空。
+     */
+    fxId: String? = null,
+    /** 那套帧播完了：页面据此把"刚发出去"的标记收掉，消息回到静态。 */
+    onStickerFxFinished: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val menuable = onLongPress != null || onReply != null || onForward != null ||
@@ -4228,6 +4262,17 @@ private fun ChatBubble(
                             }
                             .then(holdModifier),
                     )
+                    // 发送之后那几下：图床上那套透明帧叠在这颗表情**上面**播一遍（播完自己收）。
+                    // 画在贴纸之后，光效才盖得住整颗表情；它不接手势，长按仍然落在下面那张图上。
+                    if (animateSticker && fxId != null) {
+                        StickerFxLayer(
+                            fxId = fxId,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(StickerFxSize),
+                            onFinished = onStickerFxFinished,
+                        )
+                    }
                     if (menuable) {
                         ChatBubbleMenu(
                             modifier = Modifier.align(Alignment.TopEnd),
