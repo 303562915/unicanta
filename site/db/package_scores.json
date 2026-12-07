@@ -29915,6 +29915,13 @@
     "verdict": "BOOTLOOP"
    },
    {
+    "pkg": "com.jn.hyper.settings.overlay",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-07T02:15:35.582505+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.longcheertel.AutoTest",
     "small_batch": false,
     "uninstalls": 3,
@@ -30274,8 +30281,8 @@
    {
     "pkg": "com.miui.cloudservice",
     "small_batch": false,
-    "uninstalls": 273,
-    "updated_at": "2026-12-07T01:36:55.577107+00:00",
+    "uninstalls": 274,
+    "updated_at": "2026-12-07T02:14:43.603909+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -36354,8 +36361,8 @@
    {
     "pkg": "com.miui.cloudservice",
     "small_batch": false,
-    "uninstalls": 67,
-    "updated_at": "2026-12-06T07:48:08.61324+00:00",
+    "uninstalls": 68,
+    "updated_at": "2026-12-07T02:14:43.603909+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -38679,6 +38686,13 @@
     "small_batch": true,
     "uninstalls": 4,
     "updated_at": "2026-12-06T17:59:08.558277+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.jn.hyper.settings.overlay",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-07T02:15:35.582505+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -47062,8 +47076,8 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": false,
-    "uninstalls": 35,
-    "updated_at": "2026-12-06T15:40:06.679418+00:00",
+    "uninstalls": 36,
+    "updated_at": "2026-12-07T02:14:36.258983+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -49231,9 +49245,9 @@
    },
    {
     "pkg": "com.miui.guardprovider",
-    "small_batch": false,
-    "uninstalls": 33,
-    "updated_at": "2026-12-07T02:10:44.612581+00:00",
+    "small_batch": true,
+    "uninstalls": 34,
+    "updated_at": "2026-12-07T02:16:32.45455+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -49477,8 +49491,8 @@
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": true,
-    "uninstalls": 41,
-    "updated_at": "2026-12-07T02:10:44.612581+00:00",
+    "uninstalls": 42,
+    "updated_at": "2026-12-07T02:13:39.806966+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -54050,8 +54064,8 @@
    {
     "pkg": "com.miui.guardprovider",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-07T02:10:44.612581+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-07T02:16:32.45455+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -54141,8 +54155,8 @@
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-07T02:10:44.612581+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-07T02:13:39.806966+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -55742,8 +55756,8 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": false,
-    "uninstalls": 33,
-    "updated_at": "2026-12-06T15:40:06.679418+00:00",
+    "uninstalls": 34,
+    "updated_at": "2026-12-07T02:14:36.258983+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -58003,7 +58017,7 @@
     "pkg": "cn.nubia.neostore",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-03T20:18:30.341329+00:00",
+    "updated_at": "2026-12-07T02:17:57.089105+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58016,8 +58030,8 @@
    {
     "pkg": "com.zte.beautifyadapter",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-06T09:50:15.606321+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-07T02:17:26.150935+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58037,7 +58051,7 @@
     "pkg": "cn.nubia.neostore",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-03T20:18:30.341329+00:00",
+    "updated_at": "2026-12-07T02:17:57.089105+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -58050,8 +58064,8 @@
    {
     "pkg": "com.zte.beautifyadapter",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-06T09:50:15.606321+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-07T02:17:26.150935+00:00",
     "verdict": "INSUFFICIENT"
    },
    {

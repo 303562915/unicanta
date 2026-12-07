@@ -3720,6 +3720,18 @@
   "target": "com.xiaomi.finddevice"
  },
  {
+  "author": "pmkarl",
+  "author_id": "12703",
+  "body": "这个在miui上好像不能卸载，否则安装程序时会提示和系统不匹配，k20pro，miui12",
+  "created_at": "2026-12-07T02:17:55.14645+00:00",
+  "device_model": "REDMI K80 Pro",
+  "id": 1469,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.305",
+  "target": "com.miui.guardprovider"
+ },
+ {
   "author": "#11034",
   "author_id": "11034",
   "body": "不能删这个",
