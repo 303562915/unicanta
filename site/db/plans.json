@@ -4234,36 +4234,6 @@
   "votes": 50
  },
  {
-  "brand": "Vivo",
-  "comments": 0,
-  "created_at": "2026-11-30T10:00:57.386348+00:00",
-  "id": 640,
-  "is_test": false,
-  "market_name": "vivo X90 Pro+",
-  "model": "V2227A",
-  "note": "OS3 25.4",
-  "owner": "12127",
-  "owner_name": "",
-  "packages": [
-   "com.mobiletools.systemhelper",
-   "com.vivo.nps",
-   "com.vivo.visionaid.builtin",
-   "com.bbk.iqoo.logsystem",
-   "com.vivo.hybrid",
-   "com.android.VideoPlayer",
-   "com.vivo.ai.ime.nex",
-   "com.vivo.gamewatch",
-   "com.vivo.browser"
-  ],
-  "rebooted_at": "2026-11-30T10:00:56.581116+00:00",
-  "rom": "funtouch",
-  "rom_build": "13.5",
-  "rom_version": 13,
-  "sdk": 33,
-  "title": "vivo X90 Pro+",
-  "votes": 50
- },
- {
   "brand": "Xiaomi",
   "comments": 0,
   "created_at": "2026-12-02T17:23:55.227785+00:00",

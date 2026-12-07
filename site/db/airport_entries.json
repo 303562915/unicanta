@@ -75,6 +75,29 @@
   "author_id": "10003",
   "created_at": "2026-11-26T09:24:40.825292+00:00",
   "detail": {
+   "devices": "10 台",
+   "note": "",
+   "price": "¥2 / 月付",
+   "protocols": "hysteria2,vless",
+   "speed": "20Gbps",
+   "traffic": "100GB/月"
+  },
+  "disagrees": 0,
+  "id": 10,
+  "kind": "airport",
+  "name": "一分机场",
+  "rating_count": 1,
+  "stars": 4,
+  "summary": "",
+  "url": "https://xn--4gqx1hgtfdmt.com/"
+ },
+ {
+  "agrees": 5,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292+00:00",
+  "detail": {
    "devices": "",
    "note": "",
    "price": "¥1.5 / 月付",
@@ -113,29 +136,6 @@
   "stars": 5,
   "summary": "首页直接续费9.9元每年，每月100G，全球超多高速线路！",
   "url": "https://www.naiyun.vip/i/WeH7KnHa"
- },
- {
-  "agrees": 4,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292+00:00",
-  "detail": {
-   "devices": "10 台",
-   "note": "",
-   "price": "¥2 / 月付",
-   "protocols": "hysteria2,vless",
-   "speed": "20Gbps",
-   "traffic": "100GB/月"
-  },
-  "disagrees": 0,
-  "id": 10,
-  "kind": "airport",
-  "name": "一分机场",
-  "rating_count": 1,
-  "stars": 4,
-  "summary": "",
-  "url": "https://xn--4gqx1hgtfdmt.com/"
  },
  {
   "agrees": 4,
@@ -224,8 +224,8 @@
   "id": 39,
   "kind": "airport",
   "name": "iKuuu",
-  "rating_count": 0,
-  "stars": 0,
+  "rating_count": 1,
+  "stars": 2,
   "summary": "",
   "url": "https://ikuuu.org/"
  },

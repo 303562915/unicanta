@@ -1,6 +1,6 @@
 [
  {
-  "agrees": 4,
+  "agrees": 5,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -661,8 +661,8 @@
   "id": 39,
   "kind": "airport",
   "name": "iKuuu",
-  "rating_count": 0,
-  "stars": null,
+  "rating_count": 1,
+  "stars": 2,
   "summary": "",
   "url": "https://ikuuu.org/"
  },
