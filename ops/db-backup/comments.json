@@ -4440,6 +4440,18 @@
   "target": "com.xiaomi.joyose"
  },
  {
+  "author": "金银滩刘大官人",
+  "author_id": "20857",
+  "body": "建议不要删除，会导致天气等程序不能自动根据位置刷新数据，会反复出现需要权限的通知",
+  "created_at": "2026-12-07T23:36:54.398108+00:00",
+  "device_model": "SM-S9380",
+  "id": 1525,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "One UI 8.5",
+  "target": "com.sec.clocationservice"
+ },
+ {
   "author": "#12146",
   "author_id": "12146",
   "body": "[安排]666安装系统都删，可以举报了[6]",
