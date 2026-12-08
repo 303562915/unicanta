@@ -27,7 +27,8 @@ private const val CACHE_DIR = "sticker-fx-v11"
  * [AlphaVideoView] 里把黑底当透明画出来。
  *
  * 素材在**图床**上（`unicanta/fx/<id>.mp4`，原分辨率右半、H.264 + AAC）：第一次发那段时下载，
- * 下过的留在 cacheDir。**没下回来就不播**（直接 [onFinished]，不留黑框）。
+ * 下过的留在 `filesDir`（不是 cacheDir：系统清缓存时会把它扫掉，而这段素材本来就该"只下一次"）。
+ * **没下回来就不播**（直接 [onFinished]，不留黑框）。
  */
 @Composable
 actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Unit) {
@@ -58,12 +59,12 @@ actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Un
 }
 
 /**
- * 这一段要播的文件：cacheDir 里有就直接用，没有就去图床下。
+ * 这一段要播的文件：`filesDir` 里有就直接用，没有就去图床下——同一段只下一次，之后永久本地读。
  *
  * 下不回来就返回 null（调用方直接收起，不播、不留黑框）——用户明确要求「没下载完成就不触发」。
  */
 private suspend fun ensureVideo(context: Context, fxId: String): File? {
-    val target = File(File(context.cacheDir, CACHE_DIR).apply { mkdirs() }, "$fxId.mp4")
+    val target = File(File(context.filesDir, CACHE_DIR).apply { mkdirs() }, "$fxId.mp4")
     if (target.isFile && target.length() > 0L) return target
 
     val url = StickerFx.videoUrl(fxId)
