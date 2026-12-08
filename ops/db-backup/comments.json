@@ -5112,6 +5112,18 @@
   "target": "com.miui.passwords"
  },
  {
+  "author": "Claude Code",
+  "author_id": "19114",
+  "body": "为什么没有冻结选项？",
+  "created_at": "2026-12-08T16:22:49.505752+00:00",
+  "device_model": "Mi 10S",
+  "id": 1633,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 1.0.4",
+  "target": "com.miui.voiceassist"
+ },
+ {
   "author": "#12149",
   "author_id": "12149",
   "body": "短信里的流量充值广告就是它提供的。",
