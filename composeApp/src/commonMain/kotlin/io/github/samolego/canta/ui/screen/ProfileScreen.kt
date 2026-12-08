@@ -79,6 +79,9 @@ import io.github.samolego.canta.generated.resources.pf_avatar_failed
 import io.github.samolego.canta.generated.resources.pf_change_avatar
 import io.github.samolego.canta.generated.resources.pf_comments
 import io.github.samolego.canta.generated.resources.pf_comments_desc
+import io.github.samolego.canta.generated.resources.pf_device_desc
+import io.github.samolego.canta.generated.resources.pf_device_label
+import io.github.samolego.canta.generated.resources.pf_device_none
 import io.github.samolego.canta.generated.resources.pf_group_left
 import io.github.samolego.canta.generated.resources.pf_id_desc
 import io.github.samolego.canta.generated.resources.pf_id_label
@@ -181,6 +184,8 @@ fun ProfileScreen(
     val recoveryOff = stringResource(Res.string.pf_recovery_off)
     val recoverySetText = recoveryOn
     val recoveryUnsetText = recoveryOff
+    // 设备那一行的值：读不到 ANDROID_ID 时说一句人话，别显示空白。
+    val deviceIdNone = stringResource(Res.string.pf_device_none)
     // 换完头像要当场看见新的那张：上层把直链写进设置、再从 flow 传回来要绕一圈，
     // 这里先拿上传的结果画，等新值到了 `remember(avatarUrl)` 自然对齐。
     // 清完应用数据后这里收到的是空串，靠下面那条 `LaunchedEffect` 按身份号补。
@@ -442,6 +447,23 @@ fun ProfileScreen(
                             Spacer(Modifier.width(2.dp))
                             SettingsChevron()
                         }
+                    },
+                )
+                // 设备：把 ANDROID_ID 直接摆在页面上，不用开弹窗也能看（它就是设备键的来源）。
+                SettingsItem(
+                    title = stringResource(Res.string.pf_device_label),
+                    description = stringResource(Res.string.pf_device_desc),
+                    divider = false,
+                    trailing = {
+                        Text(
+                            text = androidId.ifBlank { deviceIdNone },
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 170.dp),
+                        )
                     },
                 )
             }

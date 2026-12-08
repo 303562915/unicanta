@@ -2519,6 +2519,9 @@
     <string name="pf_name_hint">别人看到的署名，随时能改</string>
     <string name="pf_id_label">身份号</string>
     <string name="pf_id_desc">后端给的号码，改不了；别人用它找到我</string>
+    <string name="pf_device_label">设备</string>
+    <string name="pf_device_desc">ANDROID_ID，设备键就是按它算的</string>
+    <string name="pf_device_none">取不到</string>
     <string name="pf_recovery_label">密码</string>
     <string name="pf_recovery_desc">ANDROID_ID 为空时需要设置</string>
     <string name="pf_recovery_hint">至少 8 位；会在 Download/Canta/canta-recovery.txt 留一份副本</string>
