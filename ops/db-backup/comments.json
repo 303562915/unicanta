@@ -4860,6 +4860,54 @@
   "target": "37"
  },
  {
+  "author": "alidn",
+  "author_id": "22575",
+  "body": "🤣",
+  "created_at": "2026-12-08T12:31:18.067086+00:00",
+  "device_model": "REDMI K90 Max",
+  "id": 1586,
+  "kind": "app",
+  "parent_id": 147,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.miui.systemAdSolution"
+ },
+ {
+  "author": "alidn",
+  "author_id": "22575",
+  "body": "删",
+  "created_at": "2026-12-08T12:32:22.529252+00:00",
+  "device_model": "REDMI K90 Max",
+  "id": 1587,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.miui.guardprovider"
+ },
+ {
+  "author": "alidn",
+  "author_id": "22575",
+  "body": "可",
+  "created_at": "2026-12-08T12:34:34.533876+00:00",
+  "device_model": "REDMI K90 Max",
+  "id": 1588,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.mediatek.mdmconfig"
+ },
+ {
+  "author": "alidn",
+  "author_id": "22575",
+  "body": "可",
+  "created_at": "2026-12-08T12:35:07.650049+00:00",
+  "device_model": "REDMI K90 Max",
+  "id": 1589,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.miui.backup"
+ },
+ {
   "author": "#12149",
   "author_id": "12149",
   "body": "这个是售后要用到的软件",
@@ -4870,6 +4918,18 @@
   "parent_id": null,
   "system_name": "HyperOS 1",
   "target": "com.miui.cit"
+ },
+ {
+  "author": "alidn",
+  "author_id": "22575",
+  "body": "可",
+  "created_at": "2026-12-08T12:35:29.906294+00:00",
+  "device_model": "REDMI K90 Max",
+  "id": 1590,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.miui.mishare.connectivity"
  },
  {
   "author": "#12149",
