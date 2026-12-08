@@ -2710,9 +2710,9 @@ fun ChatScreen(
                         )
                     }
                 }
-                // 发送之后那一段动效：**浮在消息区上层**播一遍，透明底、只占中间一块（72%）。
-                // 素材是带动画的透明 WebP（黑底在转码时就抠掉了），所以这里不铺任何底色：
-                // 底下的聊天照旧看得见，只是光效在那块地方动。播完 / 点一下自己收掉。
+                // 发送之后那一段动效：**铺满消息区**播一遍。黑底在 GL 里被当成透明（见
+                // AlphaVideoView），所以这里不铺任何底色：底下的聊天照旧看得见，只是光效在动。
+                // 播完 / 点一下自己收掉。
                 animateFxId?.let { fx ->
                     Box(
                         modifier = Modifier
@@ -2729,10 +2729,8 @@ fun ChatScreen(
                         StickerFxLayer(
                             fxId = fx,
                             modifier = Modifier
-                                // 宽度就是一条消息的宽度（`ChatBubbleMaxWidth`），高度按素材
-                                // 自己的 9:16 走——所以那块动效跟聊天内容一样宽，不再是窄窄一条。
-                                .width(ChatBubbleMaxWidth)
-                                .aspectRatio(9f / 16f),
+                                // 铺满消息区：宽度就是屏幕宽度。
+                                .fillMaxSize(),
                             onFinished = {
                                 animateFxId = null
                                 animateStickerId = null

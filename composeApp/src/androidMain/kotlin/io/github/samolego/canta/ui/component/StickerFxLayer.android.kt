@@ -1,7 +1,6 @@
 package io.github.samolego.canta.ui.component
 
 import android.content.Context
-import android.widget.VideoView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,13 +20,14 @@ import java.io.File
 private const val TAG = "StickerFx"
 
 /** 缓存目录带版本号：素材换了就升一版。 */
-private const val CACHE_DIR = "sticker-fx-v9"
+private const val CACHE_DIR = "sticker-fx-v10"
 
 /**
- * Android 侧：**直接播 mp4**——`VideoView` + 系统解码器，播完就收起。
+ * Android 侧：播 mp4——`MediaPlayer` 解码（**声音是素材自带的，照常出**），画面在
+ * [AlphaVideoView] 里把黑底当透明画出来。
  *
- * 素材随包（`composeResources/files/fx/<id>.mp4`，18 段共 2.2MB），解包到 cache 再交给播放器，
- * 零网络。视频已经转过：只取原片的**右半**（左半是导出模板的灰色参考块）、9:16、H.264、无音轨。
+ * 素材随包（`composeResources/files/fx/<id>.mp4`，18 段共 4.4MB），解包到 cache 再交给播放器，
+ * 零网络。视频已经转过：只取原片右半、9:16、720×1280、H.264 + AAC。
  */
 @Composable
 actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Unit) {
@@ -48,19 +48,12 @@ actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Un
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
-            VideoView(ctx).apply {
-                setOnPreparedListener { it.start() }
-                setOnCompletionListener { onFinished() }
-                setOnErrorListener { _, _, _ ->
-                    LogUtils.w(TAG, "动效播不了：$fxId")
-                    onFinished()
-                    true
-                }
-                runCatching { setVideoPath(ready.absolutePath) }
-                    .onFailure { onFinished() }
+            AlphaVideoView(ctx).apply {
+                this.onFinished = onFinished
+                play(ready.absolutePath)
             }
         },
-        onRelease = { view -> runCatching { view.stopPlayback() } },
+        onRelease = { it.release() },
     )
 }
 
