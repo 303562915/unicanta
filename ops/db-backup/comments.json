@@ -4728,6 +4728,18 @@
   "target": "org.lineageos.twelve"
  },
  {
+  "author": "D-Cap",
+  "author_id": "11604",
+  "body": "浏览器和应用商城会卡一下，影响不大",
+  "created_at": "2026-12-08T09:03:53.752242+00:00",
+  "device_model": "Xiaomi 13",
+  "id": 1576,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.310",
+  "target": "com.miui.systemAdSolution"
+ },
+ {
   "author": "#10108",
   "author_id": "10108",
   "body": "可以，看最后一次的",
