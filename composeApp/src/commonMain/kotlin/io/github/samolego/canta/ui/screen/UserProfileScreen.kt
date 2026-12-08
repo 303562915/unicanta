@@ -937,11 +937,12 @@ private fun ProfileCover(
             Image(
                 bitmap = bitmap,
                 contentDescription = name,
-                contentScale = ContentScale.Crop,
+                // 只限宽度、高度按图片自身比例：机型 logo 有方有竖，写死高度会把图裁变形。
+                contentScale = ContentScale.FitWidth,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 48.dp, end = 12.dp)
-                    .size(width = AvatarSize * 2, height = 140.dp)
+                    .width(AvatarSize * 2)
                     .clip(RoundedCornerShape(16.dp)),
             )
         }
