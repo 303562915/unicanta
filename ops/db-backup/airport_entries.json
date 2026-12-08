@@ -335,7 +335,7 @@
    "speed": "",
    "traffic": "100GB/月"
   },
-  "disagrees": 0,
+  "disagrees": 1,
   "id": 25,
   "kind": "airport",
   "name": "白月光机场",
@@ -460,7 +460,7 @@
   "url": "https://newsite.sntp.uk/"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "approved": true,
   "author": "",
   "author_id": "10003",
