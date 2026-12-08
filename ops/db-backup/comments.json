@@ -4752,6 +4752,18 @@
   "target": "com.android.keychain"
  },
  {
+  "author": "hoofcushion",
+  "author_id": "17342",
+  "body": "我买了420G的套餐才52块钱，用了一年多了还没用完。其他机场包年要两三百了。",
+  "created_at": "2026-12-08T10:59:39.524621+00:00",
+  "device_model": "Redmi Turbo 3",
+  "id": 1578,
+  "kind": "airport",
+  "parent_id": 937,
+  "system_name": "HyperOS 3.0.304",
+  "target": "4"
+ },
+ {
   "author": "#10108",
   "author_id": "10108",
   "body": "可以，看最后一次的",
