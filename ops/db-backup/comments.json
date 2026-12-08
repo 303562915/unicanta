@@ -4716,6 +4716,18 @@
   "target": "com.oplus.games"
  },
  {
+  "author": "Claude User",
+  "author_id": "19199",
+  "body": "lineage music player",
+  "created_at": "2026-12-08T08:21:06.997141+00:00",
+  "device_model": "Andarium Virtual Device",
+  "id": 1575,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Android",
+  "target": "org.lineageos.twelve"
+ },
+ {
   "author": "#10108",
   "author_id": "10108",
   "body": "可以，看最后一次的",
