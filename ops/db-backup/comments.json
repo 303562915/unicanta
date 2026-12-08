@@ -4812,6 +4812,18 @@
   "target": "com.miui.misound"
  },
  {
+  "author": "SouquraTomado",
+  "author_id": "14334",
+  "body": "是用 K70e 的澎湃3卸載的嗎？有沒有試著重啟，重啟過後是什麼情況呢",
+  "created_at": "2026-12-08T12:09:02.719361+00:00",
+  "device_model": "Redmi K60",
+  "id": 1582,
+  "kind": "app",
+  "parent_id": 1502,
+  "system_name": "HyperOS 3.0.5",
+  "target": "com.miui.misound"
+ },
+ {
   "author": "#12149",
   "author_id": "12149",
   "body": "这个是售后要用到的软件",
