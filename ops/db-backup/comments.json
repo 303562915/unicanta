@@ -4656,6 +4656,66 @@
   "target": "87"
  },
  {
+  "author": "IT折腾党",
+  "author_id": "22468",
+  "body": "ColorOS16可以删除后果是ai服务引擎入口找不到不会自动清理后台，但是可以换来省电续航增加，最初删除是使用github上的telemetrycleaner这个遥测组件工具搭配dhizuku卸掉的，自己取舍吧",
+  "created_at": "2026-12-08T08:02:27.843712+00:00",
+  "device_model": "真我GT Neo6",
+  "id": 1570,
+  "kind": "app",
+  "parent_id": 820,
+  "system_name": "realme UI 7.0",
+  "target": "com.oplus.olc"
+ },
+ {
+  "author": "IT折腾党",
+  "author_id": "22468",
+  "body": "补充所谓的不会自动清理后台指ai预缓存和提前清理释放机制没了，但是安卓自带的内存满了自动挤压释放模式还在",
+  "created_at": "2026-12-08T08:03:46.596547+00:00",
+  "device_model": "真我GT Neo6",
+  "id": 1571,
+  "kind": "app",
+  "parent_id": 820,
+  "system_name": "realme UI 7.0",
+  "target": "com.oplus.olc"
+ },
+ {
+  "author": "IT折腾党",
+  "author_id": "22468",
+  "body": "联通用户表示删除后无法使用运营商视频通话了，当你网络信号带宽不够微信打视频时候你就知道运营商的视频通话保障是什么级别用途了",
+  "created_at": "2026-12-08T08:05:24.132147+00:00",
+  "device_model": "真我GT Neo6",
+  "id": 1572,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "realme UI 7.0",
+  "target": "com.mobiletools.systemhelper"
+ },
+ {
+  "author": "IT折腾党",
+  "author_id": "22468",
+  "body": "还有定向免流统计可能出错，自己看着办吧",
+  "created_at": "2026-12-08T08:06:27.735222+00:00",
+  "device_model": "真我GT Neo6",
+  "id": 1573,
+  "kind": "app",
+  "parent_id": 1572,
+  "system_name": "realme UI 7.0",
+  "target": "com.mobiletools.systemhelper"
+ },
+ {
+  "author": "IT折腾党",
+  "author_id": "22468",
+  "body": "看你要插帧超分不，没有这个功能的机型也不需要游戏时候开额外快捷回复消息弹幕只是为了游戏稳帧的可以删除，不过真我这边你大概率会丢失极客面板自定义功能",
+  "created_at": "2026-12-08T08:09:53.758366+00:00",
+  "device_model": "真我GT Neo6",
+  "id": 1574,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "realme UI 7.0",
+  "target": "com.oplus.games"
+ },
+ {
   "author": "#10108",
   "author_id": "10108",
   "body": "可以，看最后一次的",
