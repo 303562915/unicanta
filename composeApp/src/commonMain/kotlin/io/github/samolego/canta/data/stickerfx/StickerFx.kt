@@ -41,6 +41,36 @@ object StickerFx {
         "fx_tanghua_long" to "tanghua_long",
     )
 
+    /**
+     * 每段有多长（毫秒）。转码时按原片时长记下来的。
+     *
+     * 为什么要自己记：`AnimatedImageDrawable` 没有公开的"总时长"接口，而"播完把自己收掉"
+     * 需要一个时限——见 `StickerFxLayer` 里那段说明（用系统回调会崩）。
+     */
+    private val durationsMs: Map<String, Long> = mapOf(
+        "sayhi" to 1451L,
+        "chuochuo" to 1600L,
+        "zaoshang" to 2500L,
+        "wanshang" to 2000L,
+        "zaodian" to 2500L,
+        "wanan" to 3017L,
+        "fire" to 2500L,
+        "yuanxiao" to 3541L,
+        "laodong" to 3008L,
+        "zhiyuan" to 4416L,
+        "juedai" to 4011L,
+        "longzhou" to 3349L,
+        "tanghua_xiyangyang" to 3349L,
+        "tanghua_xiaoma" to 3349L,
+        "tanghua_shamate" to 3349L,
+        "tanghua_huitailang" to 3349L,
+        "tanghua_xiongmao" to 3349L,
+        "tanghua_long" to 3349L,
+    )
+
+    /** 这一段播多久；不认识的 id 给一个够长的兜底，别让窗口永远挂着。 */
+    fun durationMsOf(id: String): Long = durationsMs[id] ?: 4000L
+
     /** 那 18 段，按名字排（对照转码脚本用）。 */
     val ALL: List<String> = listOf(
         "chuochuo",

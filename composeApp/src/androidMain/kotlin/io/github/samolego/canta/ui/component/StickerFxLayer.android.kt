@@ -1,8 +1,6 @@
 package io.github.samolego.canta.ui.component
 
 import android.graphics.drawable.AnimatedImageDrawable
-import android.graphics.drawable.Animatable2
-import android.graphics.drawable.Drawable
 import android.widget.ImageView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,20 +57,16 @@ actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Un
                 setImageDrawable(clip)
                 // 1 = 播一次（0 是无限循环）。
                 clip.repeatCount = 1
-                clip.registerAnimationCallback(
-                    object : Animatable2.AnimationCallback() {
-                        override fun onAnimationEnd(drawable: Drawable) {
-                            onFinished()
-                        }
-                    },
-                )
                 clip.start()
+                // **不用** AnimatedImageDrawable 的 AnimationCallback：它在
+                // `clearAnimationCallbacks()` 之后动画结束时会对一个 null 的列表调
+                // `iterator()`，直接把进程崩掉（用户实测的 NPE，AnimatedImageDrawable.java:576，
+                // 部分特效才触发——正是那些播完时回调已被清掉的）。按时长自己收，最稳。
+                postDelayed({ onFinished() }, StickerFx.durationMsOf(fxId) + 120L)
             }
         },
-        onRelease = {
-            runCatching { clip.stop() }
-            runCatching { clip.clearAnimationCallbacks() }
-        },
+        // 只停，不清回调：清回调正是上面那个 NPE 的触发条件。
+        onRelease = { runCatching { clip.stop() } },
     )
 }
 

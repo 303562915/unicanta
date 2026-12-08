@@ -2729,9 +2729,10 @@ fun ChatScreen(
                         StickerFxLayer(
                             fxId = fx,
                             modifier = Modifier
-                                // 素材只取右半，所以视图是 1:2 的竖条：宽 = 高的一半。
-                                .fillMaxHeight(0.55f)
-                                .aspectRatio(0.5f),
+                                // 宽度就是一条消息的宽度（`ChatBubbleMaxWidth`），高度按素材
+                                // 自己的 9:16 走——所以那块动效跟聊天内容一样宽，不再是窄窄一条。
+                                .width(ChatBubbleMaxWidth)
+                                .aspectRatio(9f / 16f),
                             onFinished = {
                                 animateFxId = null
                                 animateStickerId = null
