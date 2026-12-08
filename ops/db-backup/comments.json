@@ -4452,6 +4452,18 @@
   "target": "com.sec.clocationservice"
  },
  {
+  "author": "福瑞",
+  "author_id": "22039",
+  "body": "我已经卸载了 广告开始走应用商店了 我不敢删应用商店 怕卡米[拜拜]",
+  "created_at": "2026-12-08T03:23:19.240991+00:00",
+  "device_model": "Redmi K60",
+  "id": 1526,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.8",
+  "target": "com.miui.hybrid"
+ },
+ {
   "author": "#12146",
   "author_id": "12146",
   "body": "[安排]666安装系统都删，可以举报了[6]",
