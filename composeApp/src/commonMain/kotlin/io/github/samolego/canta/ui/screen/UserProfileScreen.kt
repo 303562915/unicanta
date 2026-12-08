@@ -100,6 +100,7 @@ import io.github.samolego.canta.generated.resources.up_comments_backend
 import io.github.samolego.canta.generated.resources.up_comments_failed
 import io.github.samolego.canta.generated.resources.up_comments_loading
 import io.github.samolego.canta.generated.resources.up_deletion_record
+import io.github.samolego.canta.generated.resources.up_android_id
 import io.github.samolego.canta.generated.resources.up_device
 import io.github.samolego.canta.generated.resources.up_edit_bio
 import io.github.samolego.canta.generated.resources.up_edit_bio_a11y
@@ -560,6 +561,8 @@ fun UserProfileScreen(
                             },
                             // 用 [shown] 而不是 [profile]：改简介时本地那份会先变，属地跟着它一起走就好。
                             ipRegion = shown?.ipRegion.orEmpty(),
+                            // 他那台手机的 ANDROID_ID：两台机共用一个身份时，对着这一行就能看出来。
+                            androidId = shown?.androidId.orEmpty(),
                         )
                         Spacer(Modifier.height(2.dp))
                         ProfileActionRow(
@@ -1209,8 +1212,12 @@ private fun ProfileBio(
      * 拿不到真实出口 IP 的网络里装的，或者刚装上还没轮到 cron 那一分钟。
      */
     ipRegion: String = "",
+    /** 他那台手机的 `ANDROID_ID`；空串 = 没上报过，这一行写「未知」。 */
+    androidId: String = "",
 ) {
     val scheme = MaterialTheme.colorScheme
+    // 「未知」取一次，两条灰字都用它：`ifBlank {}` 里不适合再调 stringResource。
+    val unknownText = stringResource(Res.string.up_unknown)
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             if (bio.isNotBlank()) {
@@ -1260,6 +1267,13 @@ private fun ProfileBio(
                 color = scheme.onSurfaceVariant,
             )
         }
+        // 他那台手机的 ANDROID_ID：和设备键同源，共用身份的两个人对一对就知道了。
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(Res.string.up_android_id, androidId.ifBlank { unknownText }),
+            style = FlText.caption2,
+            color = scheme.onSurfaceVariant,
+        )
         if (problem != null) {
             Spacer(Modifier.height(6.dp))
             Text(

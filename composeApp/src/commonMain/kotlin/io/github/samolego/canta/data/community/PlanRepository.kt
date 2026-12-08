@@ -1929,11 +1929,15 @@ class PlanRepository(
         deviceKey: String = "",
         profile: DeviceProfile? = null,
         privilege: String = "",
+        androidId: String = "",
     ): UserProfile? {
         if (token.isEmpty()) return null
         val body = buildJsonObject {
             put("p_token", token)
             put("p_device_key", deviceKey)
+            // 这台机器的 ANDROID_ID：别人的主页要显示它，用来判断两台手机是不是算出了同一个
+            // 设备键（那正是"登成别人的号"的唯一来源）。空串在老机型上是常态，后端会忽略。
+            put("p_android_id", androidId)
             // The phone travels with the identity, not only with the community page's sign-in: an
             // install that never opens that page still says which model it is, which is what the
             // catalog's people counts are built from.

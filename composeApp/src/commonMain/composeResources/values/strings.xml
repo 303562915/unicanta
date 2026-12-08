@@ -1715,6 +1715,7 @@
     <string name="up_edit_bio_a11y">Edit bio</string>
     <string name="up_ip">IP: %1$s</string>
     <string name="up_unknown">Unknown</string>
+    <string name="up_android_id">ANDROID_ID: %1$s</string>
     <string name="up_device">Device: %1$s</string>
     <string name="up_edit_profile">Edit profile</string>
     <string name="up_processing">Working…</string>

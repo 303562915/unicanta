@@ -478,6 +478,13 @@ data class SocialUserProfile(
     val romVersion: Int = 0,
     val romBuild: String = "",
     /**
+     * 他那台手机的 `ANDROID_ID`（`private.identity_android`，登录时上报）。
+     *
+     * 摆出来是为了对照「两台手机是不是算了同一个设备键」——共用身份的根因就在那儿。
+     * 老客户端没上报过、或这台机型读不到时是空串，页面显示「未知」。
+     */
+    val androidId: String = "",
+    /**
      * 主页那一行称号，同一次 `user_profile` 请求一起回来（省一次往返）。
      *
      * 老后端没有 `titles` 键时是空表，主页那一行就不画。
@@ -668,6 +675,7 @@ class SocialRepository(
             rom = row.textOf("rom"),
             romVersion = row.intOf("rom_version"),
             romBuild = row.textOf("rom_build"),
+            androidId = row.textOf("android_id"),
             titles = row.titlesOf("titles"),
         )
     }

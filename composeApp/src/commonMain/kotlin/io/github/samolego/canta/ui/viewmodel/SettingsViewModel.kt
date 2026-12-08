@@ -56,6 +56,8 @@ class SettingsViewModel(
      * many installs run on each route — the Dhizuku one is new and would otherwise be invisible.
      */
     private val privilege: () -> String = { "" },
+    /** 这台机器的 ANDROID_ID：随登录一起上报，别人的主页才看得见（见 `identity_bind`）。 */
+    private val androidId: String = "",
     /** 恢复码在公共目录里的那份副本；读不到就当作「没设过」。见 `CantaPlatform.recoveryCode`。 */
     private val readRecoveryCode: () -> String = { "" },
     /** 把恢复码写进那份副本（后端已经存了哈希，这里只是留一份用户抄得回来的）。 */
@@ -377,7 +379,7 @@ class SettingsViewModel(
         // Best effort: a read that fails (no helper, no root) leaves the model empty here and the
         // backend keeps whatever an earlier call knew.
         val phone = runCatching { deviceProfile() }.getOrNull()
-        val remote = repo.identify(localToken, deviceKey, phone, privilege())
+        val remote = repo.identify(localToken, deviceKey, phone, privilege(), androidId)
         if (remote == null) {
             // 登录被拒最常见的原因就是封号：认出来就记进本机档案（见 `util/BanRecord.kt`），
             // 之后断网启动也会停在封禁页。别的原因（断网、老后端）一律不写——

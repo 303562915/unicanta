@@ -1650,6 +1650,7 @@
     <string name="up_edit_bio_a11y">编辑简介</string>
     <string name="up_ip">IP：%1$s</string>
     <string name="up_unknown">未知</string>
+    <string name="up_android_id">ANDROID_ID：%1$s</string>
     <string name="up_device">设备：%1$s</string>
     <string name="up_edit_profile">编辑资料</string>
     <string name="up_processing">处理中</string>

@@ -459,6 +459,8 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
             deps.platform.deviceKey(),
             { deps.handler.deviceProfile() },
             { deps.handler.privilegeKind.wire },
+            // ANDROID_ID 随登录上报：别人的主页要能看见它，才能判断两台手机是不是共了设备键。
+            deps.platform.androidId(),
             // 恢复码的那份公共目录副本：读它只为了显示「已设置 / 未设置」，写它是给用户留一份抄得回来的。
             { deps.platform.recoveryCode() },
             { code -> deps.platform.saveRecoveryCode(code) },
