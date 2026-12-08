@@ -529,6 +529,7 @@ fun UserProfileScreen(
                             onBack = onNavigateBack,
                             onSearch = { onMessage(txtSearchSoon) },
                             onMore = { onMessage(txtMoreSoon) },
+                            devicePhoto = devicePhoto,
                         )
                         Spacer(Modifier.height(CoverGap))
                         ProfileStats(
@@ -555,7 +556,6 @@ fun UserProfileScreen(
                                 ?: plans.firstNotNullOfOrNull { plan ->
                                     plan.deviceLabel.takeIf { it.isNotBlank() }
                                 }.orEmpty(),
-                            devicePhoto = devicePhoto,
                             problem = problem,
                             // 用 [shown] 而不是 [profile]：属地跟着它一起走就好。
                             ipRegion = shown?.ipRegion.orEmpty(),
@@ -900,6 +900,10 @@ private fun ProfileCover(
     onBack: () -> Unit,
     onSearch: () -> Unit,
     onMore: () -> Unit,
+    /**
+     * 这台手机的机型照片（图床位图）；null = 没有图，封面只画渐变。摆右上角、约两个头像那么宽。
+     */
+    devicePhoto: ImageBitmap? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     // 点了封面上的头像照片：整块照片丢给全屏预览（见 [AvatarViewerDialog]）。没设过头像的人不会
@@ -927,6 +931,20 @@ private fun ProfileCover(
                     ),
                 ),
         )
+        // 机型照片：封面右上角、约两个头像宽。盖在渐变上、按钮与头像行之下，纯装饰——
+        // 没有图就不画，封面照旧是渐变，不占位、不报错。
+        devicePhoto?.let { bitmap ->
+            Image(
+                bitmap = bitmap,
+                contentDescription = name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 48.dp, end = 12.dp)
+                    .size(width = AvatarSize * 2, height = 140.dp)
+                    .clip(RoundedCornerShape(16.dp)),
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1148,11 +1166,6 @@ private fun ProfileTitlesRow(
 private fun ProfileBio(
     bio: String,
     deviceLabel: String,
-    /**
-     * 这台手机的机型照片（已经从图床下好的位图）；null = 没有图或还没下下来，那一行只写字。
-     * 纯装饰，不因它改变任何一行文字的取舍。
-     */
-    devicePhoto: ImageBitmap? = null,
     problem: String?,
     /**
      * 上一次从哪来，后端算好的省/州名。空串表示后端还没查出来——那台机器可能是在一个
@@ -1198,24 +1211,11 @@ private fun ProfileBio(
         )
         if (deviceLabel.isNotBlank()) {
             Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                devicePhoto?.let { bitmap ->
-                    Image(
-                        bitmap = bitmap,
-                        contentDescription = deviceLabel,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(16.dp)
-                            .clip(RoundedCornerShape(4.dp)),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
-                Text(
-                    text = stringResource(Res.string.up_device, deviceLabel),
-                    style = FlText.caption2,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                text = stringResource(Res.string.up_device, deviceLabel),
+                style = FlText.caption2,
+                color = scheme.onSurfaceVariant,
+            )
         }
         // 他那台手机的 ANDROID_ID：和设备键同源，共用身份的两个人对一对就知道了。
         Spacer(Modifier.height(6.dp))
