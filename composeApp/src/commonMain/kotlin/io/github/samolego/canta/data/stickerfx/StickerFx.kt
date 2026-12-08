@@ -63,27 +63,6 @@ object StickerFx {
         "zhiyuan",
     )
 
-    /** 那 18 段，按名字排（对照转码脚本用）。 */
-    val ALL: List<String> = listOf(
-        "chuochuo",
-        "fire",
-        "juedai",
-        "laodong",
-        "longzhou",
-        "sayhi",
-        "tanghua_huitailang",
-        "tanghua_long",
-        "tanghua_shamate",
-        "tanghua_xiaoma",
-        "tanghua_xiongmao",
-        "tanghua_xiyangyang",
-        "wanan",
-        "wanshang",
-        "yuanxiao",
-        "zaodian",
-        "zaoshang",
-        "zhiyuan",
-    )
 
     /**
      * 名字里带这些字的表情，播对应那一段；排在精确映射之后。

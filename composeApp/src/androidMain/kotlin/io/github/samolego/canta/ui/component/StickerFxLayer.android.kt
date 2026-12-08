@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.component
 
 import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Animatable2
 import android.graphics.drawable.Drawable
 import android.widget.ImageView
 import androidx.compose.runtime.Composable
@@ -59,7 +60,7 @@ actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Un
                 // 1 = 播一次（0 是无限循环）。
                 clip.repeatCount = 1
                 clip.registerAnimationCallback(
-                    object : AnimatedImageDrawable.AnimationCallback() {
+                    object : Animatable2.AnimationCallback() {
                         override fun onAnimationEnd(drawable: Drawable) {
                             onFinished()
                         }
