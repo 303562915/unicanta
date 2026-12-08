@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "4ae95495f20dfa64ab978bfa1e73ff9c868c740cca10f4e1ffa3506d36a5931c",
-      "size": 21665803,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.32/androidApp-release.apk",
-      "tag": "v4.3.32",
+      "sha256": "1c9ca28cb2b8f69f9716e138715f28b3f3ef416306e9ef530f55f1bca5e07741",
+      "size": 20692630,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.42/androidApp-release.apk",
+      "tag": "v4.3.42",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -200,6 +200,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/wxxsfxyzm__InstallerX-Revived/latest.apk"
     },
     {
+      "asset": "Neo_Store_1.3.3_release.apk",
+      "name": "Neo Store",
+      "package": "com.machiav3lli.fdroid",
+      "repo": "NeoApplications/Neo-Store",
+      "sha256": "4bcdf96667fdc89c357ab4a3a3aea6fb22181e69783427982a2be0707dd347bf",
+      "size": 5971935,
+      "source": "https://github.com/NeoApplications/Neo-Store/releases/download/1.3.3/Neo_Store_1.3.3_release.apk",
+      "tag": "1.3.3",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/NeoApplications__Neo-Store/latest.apk"
+    },
+    {
       "asset": "Neo_Backup_8.4.0-1_release.apk",
       "name": "Neo Backup",
       "package": "com.machiav3lli.backup",
@@ -220,6 +231,17 @@
       "source": "https://github.com/mpv-android/mpv-android/releases/download/2026-09-17/app-default-arm64-v8a-release.apk",
       "tag": "2026-09-17",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/mpv-android__mpv-android/latest.apk"
+    },
+    {
+      "asset": "LocalSend-1.19.0-android-arm64v8.apk",
+      "name": "LocalSend",
+      "package": "org.localsend.localsend_app",
+      "repo": "localsend/localsend",
+      "sha256": "bdc69f794ef493dbcf437f2ba8d959ece1712eff50f3f6274970f11c5bdb1bce",
+      "size": 46760593,
+      "source": "https://github.com/localsend/localsend/releases/download/v1.19.0/LocalSend-1.19.0-android-arm64v8.apk",
+      "tag": "v1.19.0",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/localsend__localsend/latest.apk"
     },
     {
       "asset": "KernelSU_v3.3.1_32680-release.apk",
@@ -255,13 +277,13 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/RikkaApps__Shizuku/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.289_arm64-v8a.apk",
+      "asset": "v3ray_2.4.4.313_arm64-v8a.apk",
       "name": "V3",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "2e04d13ca1e1405779df5b092661e74695f100fab24e41433c6ce011cdf828cd",
-      "size": 25629967,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.289_arm64-v8a.apk",
+      "sha256": "9020d4220324a01b262b331ec0e41ece6a5bddd331f13ca87b62f8dd0b3fbdcb",
+      "size": 25748543,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.313_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
     },
@@ -292,5 +314,5 @@
       "repo": "whyorean/AuroraStore"
     }
   ],
-  "updated_at": "2026-12-08T02:01:53Z"
+  "updated_at": "2026-12-08T18:23:52Z"
 }
