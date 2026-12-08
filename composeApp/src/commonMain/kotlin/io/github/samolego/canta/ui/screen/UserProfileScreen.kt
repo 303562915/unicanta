@@ -4,6 +4,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -69,6 +71,7 @@ import io.github.samolego.canta.data.community.TitleStore
 import io.github.samolego.canta.data.community.UserTitle
 import io.github.samolego.canta.ui.component.TitleChip
 import io.github.samolego.canta.ui.component.AuthorLabel
+import io.github.samolego.canta.ui.component.AvatarLoader
 import io.github.samolego.canta.ui.component.AvatarViewerDialog
 import io.github.samolego.canta.ui.component.BannedNotice
 import io.github.samolego.canta.ui.component.CantaDialog
@@ -481,6 +484,16 @@ fun UserProfileScreen(
     }
 
     val shown = profile
+    // 这台手机的机型照片：按零售编号查 device_images.json（图床 → Pages → raw），再下图床那张。
+    // 纯装饰：查不到 / 下不下来就是 null，设备那一行照旧只写字，不闪骨架也不报错。
+    val deviceModel = shown?.model.orEmpty()
+    var devicePhoto by remember(owner, deviceModel) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(deviceModel) {
+        devicePhoto = if (deviceModel.isNotBlank()) {
+            repository.deviceImage(deviceModel)?.image?.takeIf { it.isNotBlank() }
+                ?.let { AvatarLoader.load(it) }
+        } else null
+    }
     val displayName = (shown?.name ?: "").ifBlank { owner }.ifBlank { stringResource(Res.string.up_unknown_user) }
     // 列表拉失败时退回头像那一行给的数目：后端说他有几个方案，页签就写几个。
     val planCount = if (plans.isNotEmpty()) plans.size else (shown?.plans ?: 0)
@@ -542,6 +555,7 @@ fun UserProfileScreen(
                                 ?: plans.firstNotNullOfOrNull { plan ->
                                     plan.deviceLabel.takeIf { it.isNotBlank() }
                                 }.orEmpty(),
+                            devicePhoto = devicePhoto,
                             problem = problem,
                             // 用 [shown] 而不是 [profile]：属地跟着它一起走就好。
                             ipRegion = shown?.ipRegion.orEmpty(),
@@ -1134,6 +1148,11 @@ private fun ProfileTitlesRow(
 private fun ProfileBio(
     bio: String,
     deviceLabel: String,
+    /**
+     * 这台手机的机型照片（已经从图床下好的位图）；null = 没有图或还没下下来，那一行只写字。
+     * 纯装饰，不因它改变任何一行文字的取舍。
+     */
+    devicePhoto: ImageBitmap? = null,
     problem: String?,
     /**
      * 上一次从哪来，后端算好的省/州名。空串表示后端还没查出来——那台机器可能是在一个
@@ -1179,11 +1198,24 @@ private fun ProfileBio(
         )
         if (deviceLabel.isNotBlank()) {
             Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(Res.string.up_device, deviceLabel),
-                style = FlText.caption2,
-                color = scheme.onSurfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                devicePhoto?.let { bitmap ->
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = deviceLabel,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    text = stringResource(Res.string.up_device, deviceLabel),
+                    style = FlText.caption2,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
         }
         // 他那台手机的 ANDROID_ID：和设备键同源，共用身份的两个人对一对就知道了。
         Spacer(Modifier.height(6.dp))

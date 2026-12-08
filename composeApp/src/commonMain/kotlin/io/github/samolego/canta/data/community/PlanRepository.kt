@@ -208,6 +208,35 @@ const val BED_APP_MIRROR_URL = "$BED_DB_BASE_URL/app_mirror.json"
 const val PAGES_APP_MIRROR_URL = "https://303562915.github.io/unicanta/apps/mirror.json"
 
 /**
+ * 机型图片清单的图床地址（`tools/device_images/crawl.py` 生成，传 `unicanta/db/device_images.json`）。
+ *
+ * 这是「别人主页 / 方案卡上那台手机长什么样」的图源：按零售编号（`model`）查一张图。
+ * 与方案快照同一套 图床 → Pages → raw 顺序（见 [BED_DEVICE_IMAGES_URL] 的读法 [deviceImage]）。
+ */
+const val BED_DEVICE_IMAGES_URL = "$BED_DB_BASE_URL/device_images.json"
+const val PAGES_DEVICE_IMAGES_URL = "https://303562915.github.io/unicanta/db/device_images.json"
+const val GITHUB_DEVICE_IMAGES_URL =
+    "https://raw.githubusercontent.com/303562915/unicanta/master/site/db/device_images.json"
+
+/** 一台机型的一张图：酷安原始图 + 图床镜像。键是 [model]（零售编号）。 */
+@Serializable
+data class DeviceImage(
+    val model: String,
+    val marketName: String = "",
+    /**
+     * 酷安原始 https 图。`image.coolapk.com` 的 https 对 png/jpg 会被腾讯 EdgeOne 拦成 567 错误页
+     * （webp 不受影响），所以客户端实际加载走 [image]，这里只留作溯源。
+     */
+    val coolapkLogo: String = "",
+    /** 图床直链（`unicanta/机型/<model>.<ext>`），客户端实际加载的图。 */
+    val image: String = "",
+)
+
+/** `site/db/device_images.json` 的顶层结构。 */
+@Serializable
+private data class DeviceImagesPayload(val images: List<DeviceImage> = emptyList())
+
+/**
  * 社区机场列表快照的地址（`db-backup.yml` 传的 `site/db/airport_entries.json`）。
  *
  * 机场列表原来只走 `airport_entries` RPC：后端一挂、或者一个只开了内网的人，机场页就是
@@ -773,6 +802,19 @@ class PlanRepository(
     private val plansSnapshotLock = Mutex()
     private val suggestionsSnapshotLock = Mutex()
 
+    /** 机型图片清单读成功一次的缓存；与 [snapshotCache] 同理（一份十几 KB，别反复拉）。 */
+    @Volatile
+    private var deviceImagesCache: Map<String, DeviceImage>? = null
+
+    /** [deviceImagesCache] 的填充时间，配合 [SNAPSHOT_CACHE_TTL_MS] 判过期。 */
+    private var deviceImagesCachedAt: Long = 0L
+
+    /** 上一次三个源都不通的时间；与 [snapshotFailedAt] 同一条退避规矩。 */
+    private var deviceImagesFailedAt: Long = 0L
+
+    /** 机型图片清单的离线链锁；与 [plansSnapshotLock] 同一理由。 */
+    private val deviceImagesLock = Mutex()
+
     /**
      * 让两份快照缓存立刻过期：自己刚写过库，下一次读必须拿新的。
      *
@@ -887,6 +929,60 @@ class PlanRepository(
             }
             LogUtils.w(LogUtils.ROUTE_TAG, "方案快照 · ${routeFailures(failures)} → 随包内置")
             bundledSnapshot()
+        }
+    }
+
+    /**
+     * 按零售编号查一台机型的图：先图床，再 Pages，再 raw；读不到返回 null。
+     *
+     * 失败不出声（不写 [lastError] / [lastFailureWasNetwork]）：这是一条「装饰」来源，
+     * 没有图就退回纯文字，不该被当成一次业务错误。
+     */
+    suspend fun deviceImage(model: String): DeviceImage? {
+        val key = model.trim().lowercase()
+        if (key.isBlank()) return null
+        deviceImagesCache?.let {
+            if (currentTimeMillis() - deviceImagesCachedAt < SNAPSHOT_CACHE_TTL_MS) return it[key]
+        }
+        return deviceImagesLock.withLock {
+            deviceImagesCache?.let {
+                if (currentTimeMillis() - deviceImagesCachedAt < SNAPSHOT_CACHE_TTL_MS) return@withLock it[key]
+            }
+            // 刚失败过就别再去网上试（退避窗口内退回上一份缓存，没有就是 null）。
+            if (deviceImagesFailedAt != 0L && currentTimeMillis() - deviceImagesFailedAt < SNAPSHOT_RETRY_BACKOFF_MS) {
+                return@withLock deviceImagesCache?.get(key)
+            }
+            val sources = listOf(
+                Triple(BED_DEVICE_IMAGES_URL, SNAPSHOT_BED_TIMEOUT_MS, "图床"),
+                Triple(PAGES_DEVICE_IMAGES_URL, SNAPSHOT_TIMEOUT_MS, "Pages"),
+                Triple(GITHUB_DEVICE_IMAGES_URL, SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
+            )
+            var map: Map<String, DeviceImage>? = null
+            for ((url, timeoutMs, route) in sources) {
+                if (url.isBlank()) continue
+                val text = try {
+                    withTimeoutOrNull(timeoutMs) {
+                        val response = client.get(url)
+                        if (response.status.isSuccess()) response.bodyAsText() else null
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    null
+                }
+                if (text.isNullOrBlank()) continue
+                val images = runCatching { json.decodeFromString<DeviceImagesPayload>(text) }
+                    .getOrNull()?.images.orEmpty()
+                if (images.isEmpty()) continue
+                map = images.associateBy { it.model.trim().lowercase() }
+                LogUtils.i(LogUtils.ROUTE_TAG, "机型图片 · $route（${images.size} 台）")
+                deviceImagesCache = map
+                deviceImagesCachedAt = currentTimeMillis()
+                deviceImagesFailedAt = 0L
+                return@withLock map[key]
+            }
+            deviceImagesFailedAt = currentTimeMillis()
+            deviceImagesCache?.get(key)
         }
     }
 
