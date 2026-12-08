@@ -4824,6 +4824,30 @@
   "target": "com.miui.misound"
  },
  {
+  "author": "9527",
+  "author_id": "17492",
+  "body": "注意：卸载会导致小爱同学失去白噪音功能，有需求慎重",
+  "created_at": "2026-12-08T12:18:40.532973+00:00",
+  "device_model": "REDMI K80",
+  "id": 1583,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.miui.hybrid"
+ },
+ {
+  "author": "9527",
+  "author_id": "17492",
+  "body": "还有小爱的白噪音也会失效",
+  "created_at": "2026-12-08T12:19:32.937111+00:00",
+  "device_model": "REDMI K80",
+  "id": 1584,
+  "kind": "app",
+  "parent_id": 130,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.miui.hybrid"
+ },
+ {
   "author": "#12149",
   "author_id": "12149",
   "body": "这个是售后要用到的软件",
