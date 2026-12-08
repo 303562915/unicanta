@@ -1,17 +1,19 @@
 package io.github.samolego.canta.data.stickerfx
 
+import io.github.samolego.canta.data.imagebed.ImageBed
+
 /**
- * 发送一颗「特效」表情之后那一下动效：素材放哪、哪颗表情对应哪一段。
+ * 发送一颗「特效」表情之后那一下动效：视频放哪、哪颗表情对应哪一段。
  *
- * 素材**随包发**（`composeResources/files/fx/<id>.mp4`，18 段共 2.2MB），是转好的 H.264 短视频：
- * 只取原片右半（左半是导出模板的灰色参考块）、9:16、30fps、无音轨。客户端用 `VideoView`
- * **直接播 mp4**，播完收起。
+ * 素材在**图床**上（`unicanta/fx/<id>.mp4`，18 段原分辨率右半、H.264 + AAC，共 18.8MB）：
+ * 随包要多十几兆，而绝大多数人只用得到一两段。发送之后按需下载，下过的留在 cacheDir，
+ * 同一段第二次是本地读。
  *
  * 只有 [byEmotion] 里那 18 颗（表情面板「特效」页签）会播；普通表情发出去就是普通消息。
  */
 object StickerFx {
     /** 包内放视频的目录（`composeResources/files/fx`）。 */
-    const val FOLDER = "fx"
+    const val FOLDER = "${ImageBed.ROOT}/fx"
 
     /**
      * 哪颗表情播哪一段。键是 `Emotion.key`（`Emotions.kt` 里那张表的第一列）。
@@ -100,5 +102,5 @@ object StickerFx {
     fun idFor(emotionKey: String): String? = byEmotion[emotionKey]
 
     /** 这一段在包内的路径（`Res.readBytes` 用；解包之后交给播放器）。 */
-    fun assetPath(id: String): String = "files/$FOLDER/$id.mp4"
+    fun videoUrl(id: String): String = ImageBed.fileUrl("$FOLDER/$id.mp4")
 }
