@@ -2092,8 +2092,8 @@
    {
     "pkg": "com.oplus.games",
     "small_batch": true,
-    "uninstalls": 42,
-    "updated_at": "2026-12-08T05:30:41.503263+00:00",
+    "uninstalls": 43,
+    "updated_at": "2026-12-08T05:55:05.127591+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -10918,8 +10918,8 @@
    {
     "pkg": "com.oplus.games",
     "small_batch": true,
-    "uninstalls": 27,
-    "updated_at": "2026-12-08T05:30:41.503263+00:00",
+    "uninstalls": 28,
+    "updated_at": "2026-12-08T05:55:05.127591+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31429,8 +31429,8 @@
    {
     "pkg": "com.miui.video",
     "small_batch": true,
-    "uninstalls": 27,
-    "updated_at": "2026-12-07T18:23:48.321582+00:00",
+    "uninstalls": 28,
+    "updated_at": "2026-12-08T06:00:29.697451+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -31520,8 +31520,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 1172,
-    "updated_at": "2026-12-08T05:43:37.096319+00:00",
+    "uninstalls": 1173,
+    "updated_at": "2026-12-08T05:58:55.449309+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33611,9 +33611,9 @@
    },
    {
     "pkg": "com.miui.video",
-    "small_batch": false,
-    "uninstalls": 15,
-    "updated_at": "2026-12-07T18:23:48.321582+00:00",
+    "small_batch": true,
+    "uninstalls": 16,
+    "updated_at": "2026-12-08T06:00:29.697451+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -40147,8 +40147,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 846,
-    "updated_at": "2026-12-08T05:43:37.096319+00:00",
+    "uninstalls": 847,
+    "updated_at": "2026-12-08T05:58:55.449309+00:00",
     "verdict": "BREAKS"
    },
    {
