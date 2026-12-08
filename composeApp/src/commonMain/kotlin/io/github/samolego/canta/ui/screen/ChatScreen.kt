@@ -5250,10 +5250,12 @@ private fun timeBasedStickerSet(): List<Emotion> {
 
     val festival = now?.let { festivalFx(it.month.ordinal + 1, it.day) }
 
-    return (listOf(lead) + listOfNotNull(festival) + daily)
-        .mapNotNull { key -> EMOTIONS.firstOrNull { it.key == key } }
+    // **原来的默认那几颗照旧在最前面**，新的只接在后面——用户明确说「默认不要删除」。
+    // 群聊 AI 那颗不在这个列表里，它由 strip 末尾的 onAi 单独画。
+    val defaults = listOf("weixiao", "bixin", "zan", "wulian")
+    return (defaults + lead + listOfNotNull(festival) + daily)
+        .mapNotNull { key -> emotionOf(key) }
         .distinctBy { it.key }
-        .take(4)
 }
 
 /**
