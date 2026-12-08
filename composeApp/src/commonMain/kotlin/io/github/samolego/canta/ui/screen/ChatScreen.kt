@@ -140,6 +140,7 @@ import io.github.samolego.canta.ui.component.GroupAvatarView
 import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.StickerFxLayer
 import io.github.samolego.canta.ui.component.StickerFxPrefetch
+import io.github.samolego.canta.ui.component.EMOTIONS
 import io.github.samolego.canta.ui.component.TitleChip
 import io.github.samolego.canta.ui.component.UserAvatar
 import io.github.samolego.canta.ui.component.personAvatarUrl
@@ -5247,7 +5248,7 @@ private fun timeBasedStickerSet(): List<Emotion> {
     // 日常那两段：跟时间无关，什么时候都在。
     val daily = listOf("fx_fire", "fx_tanghua_xiyangyang")
 
-    val festival = now?.let { festivalFx(it.month.number, it.day) }
+    val festival = now?.let { festivalFx(it.month.ordinal + 1, it.day) }
 
     return (listOf(lead) + listOfNotNull(festival) + daily)
         .mapNotNull { key -> EMOTIONS.firstOrNull { it.key == key } }
