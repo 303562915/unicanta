@@ -61981,9 +61981,9 @@
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-08T14:14:44.089573+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-08T19:02:16.784948+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.nfc",
@@ -67513,8 +67513,8 @@
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-08T14:14:44.089573+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-08T19:02:16.784948+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
