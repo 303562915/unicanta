@@ -1,6 +1,6 @@
 [
  {
-  "agrees": 5,
+  "agrees": 4,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -13,7 +13,7 @@
    "speed": "20Gbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 0,
+  "disagrees": 1,
   "id": 10,
   "kind": "airport",
   "name": "一分机场",

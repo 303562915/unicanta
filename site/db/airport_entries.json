@@ -92,29 +92,6 @@
   "url": "https://mojie.app/"
  },
  {
-  "agrees": 5,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292+00:00",
-  "detail": {
-   "devices": "10 台",
-   "note": "",
-   "price": "¥2 / 月付",
-   "protocols": "hysteria2,vless",
-   "speed": "20Gbps",
-   "traffic": "100GB/月"
-  },
-  "disagrees": 0,
-  "id": 10,
-  "kind": "airport",
-  "name": "一分机场",
-  "rating_count": 2,
-  "stars": 2.5,
-  "summary": "",
-  "url": "https://xn--4gqx1hgtfdmt.com/"
- },
- {
   "agrees": 4,
   "approved": false,
   "author": "林清源",
@@ -228,6 +205,29 @@
   "stars": 3,
   "summary": "注册立即免费赠送5G流量",
   "url": "https://kky11.com/zh/"
+ },
+ {
+  "agrees": 4,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292+00:00",
+  "detail": {
+   "devices": "10 台",
+   "note": "",
+   "price": "¥2 / 月付",
+   "protocols": "hysteria2,vless",
+   "speed": "20Gbps",
+   "traffic": "100GB/月"
+  },
+  "disagrees": 1,
+  "id": 10,
+  "kind": "airport",
+  "name": "一分机场",
+  "rating_count": 2,
+  "stars": 2.5,
+  "summary": "",
+  "url": "https://xn--4gqx1hgtfdmt.com/"
  },
  {
   "agrees": 3,

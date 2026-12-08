@@ -4764,6 +4764,18 @@
   "target": "4"
  },
  {
+  "author": "RedmiK40",
+  "author_id": "10108",
+  "body": "速度太慢了",
+  "created_at": "2026-12-08T11:36:09.672038+00:00",
+  "device_model": "Redmi K40",
+  "id": 1579,
+  "kind": "airport",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "10"
+ },
+ {
   "author": "#10108",
   "author_id": "10108",
   "body": "可以，看最后一次的",

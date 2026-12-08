@@ -210,8 +210,8 @@
   "url": "https://github.com/d4rken-org/sdmaid-se"
  },
  {
-  "agree": 41,
-  "applied": false,
+  "agree": 42,
+  "applied": true,
   "author": "开发者",
   "author_id": "official",
   "category": "files",
@@ -390,7 +390,7 @@
   "url": "https://github.com/sky22333/skyadb"
  },
  {
-  "agree": 2,
+  "agree": 3,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -735,7 +735,7 @@
   "url": "https://github.com/303562915/v3ray"
  },
  {
-  "agree": 3,
+  "agree": 4,
   "applied": false,
   "author": "kk",
   "author_id": "14458",
