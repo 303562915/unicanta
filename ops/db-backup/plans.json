@@ -14140,15 +14140,28 @@
    "com.xiaomi.security.onetrack",
    "com.android.ondevicepersonalization.services",
    "com.xiaomi.aiasst.service",
-   "com.xiaomi.digitalkey"
+   "com.xiaomi.digitalkey",
+   "android.miui.home.launcher.res",
+   "com.mediatek.ygps",
+   "com.mediatek.engineermode",
+   "com.google.android.marvin.talkback",
+   "com.debug.loggerui",
+   "android.auto_generated_characteristics_rro",
+   "com.mediatek.atmwifimeta",
+   "com.mediatek.atci.service",
+   "com.fingerprints.sensortesttool",
+   "com.mediatek.voicecommand",
+   "com.mediatek.voiceunlock",
+   "com.miui.fmservice",
+   "com.mediatek.gbaservice"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-08T01:49:52.043201+00:00",
+  "rebooted_at": "2026-12-08T01:52:45.201694+00:00",
   "rom": "hyperos",
   "rom_build": "OS3.0.3.0.VLHCNXM",
   "rom_version": 3,
   "sdk": 35,
-  "title": "001"
+  "title": "长辈机 · Redmi Note 12T Pro"
  },
  {
   "brand": "Vivo",
@@ -23829,7 +23842,7 @@
    "com.samsung.android.sskds"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-06T05:24:15.543369+00:00",
+  "rebooted_at": "2026-12-08T01:55:47.323377+00:00",
   "rom": "oneui",
   "rom_build": "80500",
   "rom_version": 8,
