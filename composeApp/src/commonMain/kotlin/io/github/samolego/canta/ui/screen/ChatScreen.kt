@@ -1652,10 +1652,12 @@ fun ChatScreen(
                 messages = chatAppend(messages, if (local.kind == StickerKind) confirmed.copy(kind = StickerKind) else confirmed)
                 // 发出去的是一颗表情：让这条消息自己动那几下（见 [ChatBubble]）。放在「确认发出去了」
                 // 之后：乐观发送那几秒不演，免得没发成也动一遍。
+                // 只有「特效」页签里那 18 颗会播：普通表情发出去就是普通消息，不演动效。
                 val sentSticker = parseEmotionBody(local.body.trim()).singleOrNull() as? EmotionSpan.Sticker
-                if (sentSticker != null) {
+                val fx = sentSticker?.let { StickerFx.idFor(it.emotion.key) }
+                if (fx != null) {
                     animateStickerId = confirmed.id
-                    animateFxId = StickerFx.idFor(sentSticker.emotion.key, sentSticker.emotion.name)
+                    animateFxId = fx
                 }
                 // 这条点到了 @群聊AI：自己催几次，别等 cron 那一分钟。
                 if (isGroup && ChatAiTrigger.containsMatchIn(local.body)) {

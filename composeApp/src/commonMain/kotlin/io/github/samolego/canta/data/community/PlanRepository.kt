@@ -268,6 +268,19 @@ private const val SNAPSHOT_RETRY_BACKOFF_MS = 60_000L
 private const val SNAPSHOT_CACHE_TTL_MS = 300_000L
 
 /**
+ * 自己刚写过方案之后，多久之内读列表**直接问后端、不碰快照**。
+ *
+ * [dropSnapshotCaches] 只能作废内存里那份，重新从网上拿到的仍然是**上一份**快照 —— 快照由
+ * `db-backup.yml` 生成，实测约 8 分钟一轮（2026-12-07：`⏱️ 最小间隔守卫`）。所以「写完立刻
+ * 能看到」不能只靠它。
+ *
+ * 90 秒是个折中：够覆盖「提交 → 回到列表 → 切范围 → 再下拉一次」这一串，又不会让一次写入把
+ * 后面十几分钟的列表请求全变成后端查询。只有**方案本身**的写入（提交 / 改备注 / 删除）置位，
+ * 投票不算 —— 投一票的代价和「看见自己刚传的那条」不是一回事。
+ */
+private const val PLAN_WRITE_FRESH_MS = 90_000L
+
+/**
  * 随包带的那一份方案快照（composeResources/files/plans_snapshot.json）。
  *
  * 由 db-backup.yml 在每次生成 site/db/plans.json 之后一并写进来，所以它和线上那份同源。
@@ -701,6 +714,24 @@ class PlanRepository(
 
     /** [snapshotCache] 是什么时候填的；配合 [SNAPSHOT_CACHE_TTL_MS] 判过期。 */
     private var snapshotCachedAt: Long = 0L
+
+    /**
+     * 最近一次**方案写入**（提交 / 改备注 / 删除）的时间，0 = 这次运行还没写过。
+     *
+     * 见 [PLAN_WRITE_FRESH_MS]：窗口内 [plansFor] / [plansAll] 跳过快照直接查后端。
+     * 不加锁：这个值只当「近似判据」用，并发下读到旧值最坏的后果是多读一次快照，
+     * 不会给出错误答案 —— 为它去抢 [plansSnapshotLock] 反而会把列表读串行化。
+     */
+    private var planWrittenAt: Long = 0L
+
+    /** 记下「刚写过方案」，让接下来那一小段时间的列表读绕过快照。 */
+    private fun markPlanWritten() {
+        planWrittenAt = currentTimeMillis()
+    }
+
+    /** [PLAN_WRITE_FRESH_MS] 之内写过方案：这次读列表要跳过快照。 */
+    private val planWrittenRecently: Boolean
+        get() = planWrittenAt != 0L && currentTimeMillis() - planWrittenAt < PLAN_WRITE_FRESH_MS
 
     /** 推荐条目快照读成功一次的缓存；与 [snapshotCache] 同样的理由（一份几十 KB，别反复拉）。 */
     @Volatile
@@ -1217,8 +1248,11 @@ class PlanRepository(
     /** Verified plans for [profile], most liked first; empty on any failure.
      *
      *  [fresh] = true 跳过 GitHub 快照，直接问后端：上传 / 编辑 / 删除之后的那一次重读要
-     *  立刻反映自己刚做的改动，而快照是 `db-backup.yml` 15–60 分钟才更新一份，等它等于
+     *  立刻反映自己刚做的改动，而快照是 `db-backup.yml` 约 8 分钟一轮才更新一份，等它等于
      *  用户刚传的方案半天不出现、刚删的半天还挂着。
+     *
+     *  除了调用方显式传 [fresh]，刚写过方案的那 [PLAN_WRITE_FRESH_MS] 里也自动跳过快照：
+     *  提交成功后界面会切一次范围、重建一次列表，那些重读都走默认参数，靠这里兜住。
      */
     suspend fun plansFor(profile: DeviceProfile?, fresh: Boolean = false): List<CommunityPlan> {
         profile ?: return emptyList()
@@ -1231,7 +1265,7 @@ class PlanRepository(
         // 尺子与后端那句 `where model = ... and rom = ... and rom_version = ...` 对齐：
         // 型号、ROM、主版本三项相同即算。**不能**加上 romBuild 做硬过滤 ——
         // 那会让刚打了一个点更新的人看到空页面（后端也只是把它排前面，不排除）。
-        val snapshot = if (fresh) emptyList() else offlinePlans()
+        val snapshot = if (fresh || planWrittenRecently) emptyList() else offlinePlans()
         if (snapshot.isNotEmpty()) {
             val mine = snapshot.filter { plan ->
                 // 型号必须相符：这是唯一真实的「这台机器」标识。
@@ -1374,9 +1408,11 @@ class PlanRepository(
         // 快照由 `db-backup.yml` 定时生成（`site/db/plans.json`，字段与 `plans_all` 返回逐列对齐，
         // 点赞与评论数都已算好），Pages 的流量额度对它来说远远够用。
         //
-        // 代价只有一个：别人刚发的方案最多晚一轮（15–60 分钟）才出现在这里。这是**可以接受**的
+        // 代价只有一个：别人刚发的方案最多晚一轮（约 8 分钟）才出现在这里。这是**可以接受**的
         // ——这一趟只负责"有哪些方案、各多少票"，自己的投票在本地先更新、后台再同步。
-        val snapshot = offlinePlans()
+        // **自己刚写的那一条不算「别人」**：写完之后 [PLAN_WRITE_FRESH_MS] 内这一趟跳过快照直接
+        // 查库，否则「提交完切到全部机型看不见自己」会一直等到下一轮快照。
+        val snapshot = if (planWrittenRecently) emptyList() else offlinePlans()
         if (snapshot.isNotEmpty()) {
             // 与 [plansFor] 同一条规矩：快照命中也要清掉错误状态，否则上一次任何一次失败
             // 都会让调用方把这份列表判成「没读到」。
@@ -1441,7 +1477,9 @@ class PlanRepository(
         // 后端那句 `limit greatest(1, least(coalesce(p_limit, 5), 20))`，本地照抄同一个尺子。
         val capped = limit.coerceIn(1, 20)
 
-        val snapshot = offlinePlans()
+        // 刚写过方案时也躲开快照：否则「我传的方案证明了这些包能卸」在自己手机上的
+        // 应用详情页要等下一轮快照才出现（见 [PLAN_WRITE_FRESH_MS]）。
+        val snapshot = if (planWrittenRecently) emptyList() else offlinePlans()
         if (snapshot.isNotEmpty()) return coverageFrom(snapshot, packages, capped)
 
         val body = buildJsonObject {
@@ -1727,7 +1765,11 @@ class PlanRepository(
         )
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.longOrNull }.getOrNull() }
         // 自己刚写进去的这条，下一份快照里才有；不清缓存的话列表要等 TTL 才认得它。
-        if (id != null) dropSnapshotCaches()
+        // 再记一次"刚写过"，让这一小段时间里的列表读直接问后端（见 [PLAN_WRITE_FRESH_MS]）。
+        if (id != null) {
+            dropSnapshotCaches()
+            markPlanWritten()
+        }
         return id
     }
 
@@ -1746,7 +1788,10 @@ class PlanRepository(
         val deleted = rpc("plan_delete", body)
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
         // 删掉的那条还在快照里，下一次读别再把它拿回来。
-        if (deleted) dropSnapshotCaches()
+        if (deleted) {
+            dropSnapshotCaches()
+            markPlanWritten()
+        }
         return deleted
     }
 
@@ -1768,7 +1813,10 @@ class PlanRepository(
         val written = rpc("plan_set_note", body)
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
         // 备注也写在快照里，改完要让缓存作废。
-        if (written) dropSnapshotCaches()
+        if (written) {
+            dropSnapshotCaches()
+            markPlanWritten()
+        }
         return written
     }
 

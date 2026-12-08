@@ -1,8 +1,9 @@
 package io.github.samolego.canta.ui.component
 
-import android.content.Context
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
+import android.widget.ImageView
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,68 +17,74 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.util.LogUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
+import java.nio.ByteBuffer
 
 private const val TAG = "StickerFx"
 
-/** 缓存目录带版本号：素材/播放方式换了就升一版。 */
-private const val CACHE_DIR = "sticker-fx-v8"
-
 /**
- * Android 侧：把包内那一段 mp4 **直接播出来**（`MediaPlayer` 真在解码），只是每一帧在 GPU 上
- * 把黑色当透明——见 [AlphaVideoView]。
+ * Android 侧：把包内那一段**带动画的 WebP**播一遍。
  *
- * 不是抽帧、不是图片序列：视频按自己的帧率走，`MediaPlayer` 负责解码，GL 只负责"黑的地方别画"。
- * 这样既有视频本身的动效（那 18 段光效），又没有黑底盖住聊天页。
+ * 为什么是 WebP 动画而不是 mp4：这 18 段素材是**黑底光效**，mp4 没有 alpha 通道，播出来就是
+ * 一块黑（用户实测三次：「整页全黑」「还是黑色窗口」「还有一层灰黑色」）。手机上唯一**原生支持
+ * 透明动画**的格式是 WebP 动画（`AnimatedImageDrawable`，API 28 起），而本仓库 minSdk 正好 28。
+ * 所以离线把每段转成"黑底抠成透明"的 WebP 动画：它一帧帧自带 alpha，播放器不用做任何处理，
+ * 也不会有黑框——因为透明的地方**根本没有像素**。
  *
- * 素材随包（3.0MB，零网络）：解包失败就**什么都不播**，直接 [onFinished]，不留半截黑框——
- * 用户明确要求"没就绪不触发"。
+ * 素材随包（`composeResources/files/fx/<id>.webp`），零网络。读不到就直接 [onFinished]，
+ * 不播、不留任何遮挡（用户要求「没就绪不触发」）。
  */
 @Composable
 actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Unit) {
     val context = LocalContext.current
-    var clip by remember(fxId) { mutableStateOf<File?>(null) }
+    var animation by remember(fxId) { mutableStateOf<AnimatedImageDrawable?>(null) }
 
     LaunchedEffect(fxId) {
-        val file = withContext(Dispatchers.IO) { ensureVideo(context, fxId) }
-        if (file == null) {
+        val loaded = withContext(Dispatchers.IO) { loadAnimation(fxId) }
+        if (loaded == null) {
             LogUtils.w(TAG, "动效素材没就绪，这次不播：$fxId")
             onFinished()
         } else {
-            clip = file
+            animation = loaded
         }
     }
 
-    val ready = clip ?: return
+    val clip = animation ?: return
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
-            AlphaVideoView(ctx).apply {
-                this.onFinished = onFinished
-                play(ready.absolutePath)
+            ImageView(ctx).apply {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setImageDrawable(clip)
+                // 1 = 播一次（0 是无限循环）。
+                clip.repeatCount = 1
+                clip.registerAnimationCallback(
+                    object : AnimatedImageDrawable.AnimationCallback() {
+                        override fun onAnimationEnd(drawable: Drawable) {
+                            onFinished()
+                        }
+                    },
+                )
+                clip.start()
             }
         },
-        onRelease = { it.release() },
+        onRelease = {
+            runCatching { clip.stop() }
+            runCatching { clip.clearAnimationCallbacks() }
+        },
     )
 }
 
-/**
- * 这一段要播的文件：cacheDir 里有就直接用，没有就把**包内那一份**拷出来。
- *
- * 不碰网络：素材随包发，所以这里只有「解包 → 落盘」两步，链路里没有任何一次请求可以失败。
- */
-private suspend fun ensureVideo(context: Context, fxId: String): File? {
-    val dir = File(context.cacheDir, CACHE_DIR).apply { mkdirs() }
-    val target = File(dir, "$fxId.mp4")
-    if (target.isFile && target.length() > 0L) return target
-
+/** 这一段动画：从包里读字节，交给 [android.graphics.ImageDecoder]。 */
+private suspend fun loadAnimation(fxId: String): AnimatedImageDrawable? {
     val bytes = runCatching { Res.readBytes(StickerFx.assetPath(fxId)) }
         .onFailure { LogUtils.w(TAG, "动效素材读不到：${it.message}") }
         .getOrNull() ?: return null
     if (bytes.isEmpty()) return null
-    runCatching { target.writeBytes(bytes) }.onFailure {
-        target.delete()
-        return null
-    }
-    return target
+    return runCatching {
+        val source = android.graphics.ImageDecoder.createSource(ByteBuffer.wrap(bytes))
+        android.graphics.ImageDecoder.decodeDrawable(source) as? AnimatedImageDrawable
+    }.onFailure {
+        LogUtils.w(TAG, "动效解不开：${it.message}")
+    }.getOrNull()
 }

@@ -1,25 +1,17 @@
 package io.github.samolego.canta.data.stickerfx
 
 /**
- * 发送一颗表情之后那一下动效：那 18 段视频放哪、哪颗表情对应哪一段。
+ * 发送一颗「特效」表情之后那一下动效：素材放哪、哪颗表情对应哪一段。
  *
- * 素材**随包发**：18 段已经压成 720×720 的 H.264、一共 3.0MB，放在 `composeResources/files/fx/`
- * 里。原先放在图床上按需下载，实测「发完什么都没有」——那条路要看网络、看代理，动效又是
- * 一两秒的东西，等下载完那一刻早过了。随包之后是「解包 → 落盘 → 播」，零网络。
+ * 素材**随包发**（`composeResources/files/fx/<id>.webp`，18 段共 5.5MB），是**带动画的 WebP**：
+ * 每段都已经把黑底抠成透明，客户端只要交给 `AnimatedImageDrawable` 播一遍——不需要播放器、
+ * 不需要 GL、也不会有一层黑框。
  *
- * 播放是**直接播这段 mp4**（见 `StickerFxLayer`）：发送成功之后浮在消息区上层播一遍。
+ * 只有 [byEmotion] 里那 18 颗（表情面板「特效」页签）会播；普通表情发出去就是普通消息。
  */
 object StickerFx {
     /** 包内放视频的目录（`composeResources/files/fx`）。 */
     const val FOLDER = "fx"
-
-    /**
-     * 没有专属动效的表情播这一段：续火花。
-     *
-     * 选它当默认的理由：热闹、不指向某个具体表情；而且它在 18 段里属于偏小的一档（97KB），
-     * 绝大多数人第一次点表情就要下它。
-     */
-    const val DEFAULT = "fire"
 
     /**
      * 哪颗表情播哪一段。键是 `Emotion.key`（`Emotions.kt` 里那张表的第一列）。
@@ -49,7 +41,29 @@ object StickerFx {
         "fx_tanghua_long" to "tanghua_long",
     )
 
-    /** 图床上那 18 段，按名字排。没被 [byEmotion] 用到的也在里面，方便以后接主题。 */
+    /** 那 18 段，按名字排（对照转码脚本用）。 */
+    val ALL: List<String> = listOf(
+        "chuochuo",
+        "fire",
+        "juedai",
+        "laodong",
+        "longzhou",
+        "sayhi",
+        "tanghua_huitailang",
+        "tanghua_long",
+        "tanghua_shamate",
+        "tanghua_xiaoma",
+        "tanghua_xiongmao",
+        "tanghua_xiyangyang",
+        "wanan",
+        "wanshang",
+        "yuanxiao",
+        "zaodian",
+        "zaoshang",
+        "zhiyuan",
+    )
+
+    /** 那 18 段，按名字排（对照转码脚本用）。 */
     val ALL: List<String> = listOf(
         "chuochuo",
         "fire",
@@ -99,18 +113,13 @@ object StickerFx {
     )
 
     /**
-     * 这颗表情发出去之后播哪一段。
+     * 这颗表情发出去之后播哪一段；**null = 不播**。
      *
-     * 顺序：**精确映射**（`fx_` 那 18 颗，key 对 key）→ **名字关键字**（老表情尽量落到意思相近的
-     * 一段）→ [DEFAULT]。按 key 优先是因为名字会变（改名、繁简），key 是文件名，跟着资源走。
+     * 只认 `fx_` 那 18 颗（表情面板里「特效」那一页）。普通表情发出去就是一条普通消息——
+     * 用户明确要求「普通表情包发送没有这些特效」：动效要有，但不能哪句话都演一遍。
      */
-    fun idFor(emotionKey: String, emotionName: String): String {
-        byEmotion[emotionKey]?.let { return it }
-        byKeyword.firstOrNull { (words, _) -> words.any { emotionName.contains(it) } }
-            ?.let { return it.second }
-        return DEFAULT
-    }
+    fun idFor(emotionKey: String): String? = byEmotion[emotionKey]
 
     /** 这一段在包内的路径（`Res.readBytes` 用；解包之后交给播放器）。 */
-    fun assetPath(id: String): String = "files/$FOLDER/$id.mp4"
+    fun assetPath(id: String): String = "files/$FOLDER/$id.webp"
 }
