@@ -16,6 +16,7 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 
 import requests
 
@@ -61,6 +62,8 @@ OVERRIDES = {
     "SM-F9560": ("3704", "三星GalaxyZFold6", "https://image.coolapk.com/product_logo/2024/0710/22/0_0701_3943_151@512x512.png"),
     "M2012K10C": ("2339", "RedmiK40游戏增强版", "https://image.coolapk.com/product_logo/2021/0428/09/0_3587_779@350x350.jpg"),
     "25102RK69C": ("5065", "REDMIK90ProMax", "https://image.coolapk.com/product_logo/2025/1023/21/0_5605_4395_149@512x512.png"),
+    "NX809J": ("5072", "红魔11PRO+", "https://image.coolapk.com/product_logo/2025/1017/16/0_9221_0251_632@512x512.png"),
+    "NX741J": ("4186", "努比亚Z70Ultra", "https://image.coolapk.com/product_logo/2024/1121/15/0_3511_7086_414@1634x1634.png"),
 }
 
 # 酷安没有对应产品，或「通用」这类虚拟机型，从匹配结果里摘掉。
@@ -312,19 +315,29 @@ def upload_bytes(bytes_, folder, name):
 def run_upload():
     mapping = json.load(open(MAPPING_JSON, encoding="utf-8"))
     images, skipped = [], []
+    # 酷安没有产品的机型（fix 阶段筛掉的），原样记进最终 skipped
+    not_in_coolapk = [
+        {**s, "reason": s.get("reason", "not_in_coolapk")}
+        for s in mapping.get("skipped", [])
+    ]
     for i, rec in enumerate(mapping["mapping"]):
         logo = rec["logo"]
         if not logo:
             skipped.append({**rec, "reason": "no_logo"})
             continue
-        if logo.startswith("http://"):
-            logo = "https://" + logo[len("http://"):]
+        # image.coolapk.com 的 https 被腾讯 EdgeOne 拦截（返回 567 错误页），http 才是真图；
+        # 所以下载走 http，但 JSON 里存 https（客户端优先显示时 https 不可用会退回图床）。
+        https_logo = logo if logo.startswith("https://") else ("https://" + logo[len("http://"):] if logo.startswith("http://") else logo)
+        download_url = logo if logo.startswith("http://") else (("http://" + logo[len("https://"):]) if logo.startswith("https://") else logo)
+        ext = os.path.splitext(urllib.parse.urlparse(download_url).path)[1].lower()
+        if ext not in (".jpg", ".jpeg", ".png", ".webp", ".gif"):
+            ext = ".jpg"
         try:
-            r = requests.get(logo, timeout=120, headers={"User-Agent": UA})
+            r = requests.get(download_url, timeout=120, headers={"User-Agent": UA})
             if r.status_code != 200 or not r.content:
                 skipped.append({**rec, "reason": f"download HTTP {r.status_code}"})
                 continue
-            name = safe_name(rec["model"]) + ".jpg"
+            name = safe_name(rec["model"]) + ext
             url = upload_bytes(r.content, BED_FOLDER, name)
             if not url:
                 skipped.append({**rec, "reason": "upload_failed"})
@@ -333,8 +346,8 @@ def run_upload():
                 "model": rec["model"], "brand": rec["brand"],
                 "market_name": rec["market_name"],
                 "coolapk_id": rec["coolapk_id"],
-                "coolapk_logo": logo,   # 酷安原始链接（https），客户端优先显示
-                "image": url,           # 图床直链，酷安挂掉时的保底
+                "coolapk_logo": https_logo,   # 酷安原始链接（https），客户端优先显示
+                "image": url,                 # 图床直链，酷安不可用时的保底
                 "matched_alias": rec["alias"],
             })
             log(f"  [{i+1}/{len(mapping['mapping'])}] {rec['model']} → {url}")
@@ -347,7 +360,7 @@ def run_upload():
                   "由 tools/device_images/crawl.py 生成。",
         "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "images": images,
-        "skipped": skipped,
+        "skipped": skipped + not_in_coolapk,
     }
     json.dump(payload, open(FINAL_JSON, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     # 镜像 JSON 到图床

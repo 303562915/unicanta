@@ -2297,8 +2297,22 @@ fun ChatScreen(
     // 点的时候是本地读，不用等。
     // 别人发过来的特效表情：消息一到就播他那一段。**只播最新的一条**——连续来几条时，
     // 后面的直接覆盖 `animateFxId`，不会排队把前面几条一个个演完。
-    LaunchedEffect(messages.lastOrNull()?.id) {
+    //
+    // 去重：一条消息只演一次。进页面时先把**已经在这儿的**全部记成看过（所以翻历史、切回聊天页
+    // 都不会重播），之后只有真正新到的那一条才触发。集合只放内存，重进页面重建时又会把当前
+    // 会话的存量记成看过，效果就是"看过的下次不再触发"。
+    val playedFxIds = remember { mutableSetOf<Long>() }
+    var fxBaselineReady by remember { mutableStateOf(false) }
+    LaunchedEffect(messages.lastOrNull()?.id, messages.size) {
         val last = messages.lastOrNull() ?: return@LaunchedEffect
+        if (!fxBaselineReady) {
+            // 第一次拿到列表：存量一律算看过，一条都不播。
+            messages.forEach { playedFxIds += it.id }
+            fxBaselineReady = true
+            return@LaunchedEffect
+        }
+        if (last.id in playedFxIds) return@LaunchedEffect
+        playedFxIds += last.id
         if (last.sender == owner) return@LaunchedEffect
         val sticker = parseEmotionBody(last.body.trim()).singleOrNull() as? EmotionSpan.Sticker
             ?: return@LaunchedEffect

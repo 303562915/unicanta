@@ -1539,6 +1539,28 @@
       "coolapk_id": "2447",
       "alias": "小米平板5Pro",
       "logo": "https://image.coolapk.com/product_logo/2021/0810/22/0_4166_248@800x800.png"
+    },
+    {
+      "model": "NX741J",
+      "brand": "Nubia",
+      "market_name": "",
+      "query": "NX741J",
+      "used_query": "NX741J",
+      "score": 100,
+      "coolapk_id": "4186",
+      "alias": "努比亚Z70Ultra",
+      "logo": "https://image.coolapk.com/product_logo/2024/1121/15/0_3511_7086_414@1634x1634.png"
+    },
+    {
+      "model": "NX809J",
+      "brand": "REDMAGIC",
+      "market_name": "",
+      "query": "NX809J",
+      "used_query": "NX809J",
+      "score": 100,
+      "coolapk_id": "5072",
+      "alias": "红魔11PRO+",
+      "logo": "https://image.coolapk.com/product_logo/2025/1017/16/0_9221_0251_632@512x512.png"
     }
   ],
   "skipped": [
@@ -1559,28 +1581,6 @@
       "market_name": "HONOR Pad View7 Pro",
       "query": "HONOR Pad View7 Pro",
       "used_query": "HONOR Pad View7 Pro",
-      "score": 0,
-      "coolapk_id": "",
-      "alias": "",
-      "logo": ""
-    },
-    {
-      "model": "NX741J",
-      "brand": "Nubia",
-      "market_name": "",
-      "query": "NX741J",
-      "used_query": "NX741J",
-      "score": 0,
-      "coolapk_id": "",
-      "alias": "",
-      "logo": ""
-    },
-    {
-      "model": "NX809J",
-      "brand": "REDMAGIC",
-      "market_name": "",
-      "query": "NX809J",
-      "used_query": "NX809J",
       "score": 0,
       "coolapk_id": "",
       "alias": "",
