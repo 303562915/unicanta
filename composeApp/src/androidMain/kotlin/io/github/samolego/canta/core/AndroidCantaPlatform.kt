@@ -1173,13 +1173,32 @@ class AndroidCantaPlatform(
     private var cachedDeviceKey: String? = null
 
     /**
-     * 只有 `ANDROID_ID` 读得到的机器才算稳定；读不到时设备键是公共目录里的那份锚点文件，
-     * 用户删掉它就认不回身份了——这种机器才该劝人设密码。
+     * 只有 `ANDROID_ID` 读得到、而且是个**能区分机器**的值时，设备键才算稳定。
+     *
+     * 空串、全零、全 F、以及 `9774d56d682e549c`（早期 Android 2.2 的著名 bug 值）都属于「读到了
+     * 但没用」：同型号的机器会算出同一个设备键，于是共用同一个身份。这种机器设备键改用
+     * [deviceAnchor]（每机一份随机值），并且界面要劝人设密码——见 `ProfileScreen` 那条提示。
      *
      * 这里直接读一次，不走 [cachedDeviceKey]：那个缓存可能早就填好了（例如界面先调过
      * [deviceKey]），再靠它反推会把「读不到」错报成「稳定」。
      */
-    override fun deviceKeyIsStable(): Boolean = androidIdOrEmpty().isNotEmpty()
+    override fun deviceKeyIsStable(): Boolean = isAndroidIdUsable(androidIdOrEmpty())
+
+    /**
+     * 这个 `ANDROID_ID` 能不能拿来区分机器。
+     *
+     * 判定只看"明显没信息量"的形状：空、全同一个字符（全零、全 F）、或者那个历史 bug 值。
+     * 不做更聪明的判断（比如"看起来太短"），因为正常的 ANDROID_ID 是 16 位十六进制，
+     * 长度已经包含在上面几条里了；多判一条就多一次误伤正常机器的机会。
+     */
+    private fun isAndroidIdUsable(value: String): Boolean {
+        val id = value.trim()
+        if (id.length < 8) return false
+        val lower = id.lowercase()
+        if (lower.all { it == '0' } || lower.all { it == 'f' }) return false
+        if (lower == "9774d56d682e549c") return false
+        return id.all { it.isLetterOrDigit() }
+    }
 
     /** 给「身份密码」弹窗看的那一眼原值；读不到就是空串（弹窗自己会说「取不到」）。 */
     override fun androidId(): String = androidIdOrEmpty()
@@ -1190,12 +1209,13 @@ class AndroidCantaPlatform(
 
     private fun computeDeviceKey(): String {
         val androidId = androidIdOrEmpty()
-        val raw = if (androidId.isNotEmpty()) {
-            // 读得到：**老算法一个字都不改**，线上已经绑好的 device_key 全部继续有效。
+        val raw = if (isAndroidIdUsable(androidId)) {
+            // 读得到、而且能区分机器：**老算法一个字都不改**，线上已经绑好的 device_key 全部继续有效。
             listOf(androidId, Build.FINGERPRINT, Build.MANUFACTURER, Build.MODEL, context.packageName)
         } else {
-            // 读不到：型号字段在同型号机器上全都一样，拿它们算哈希会让整批同型号机共用一个身份
-            // （详见 [deviceAnchor]）。改用本机独有的随机锚点：既不和别人撞，也活得过卸载。
+            // 读不到、或者是全零/全 F 这种「读到了但没信息量」的值：型号字段在同型号机器上全都一样，
+            // 拿它们算哈希会让整批同型号机共用一个身份（详见 [deviceAnchor]）。改用本机独有的随机
+            // 锚点：既不和别人撞，也活得过卸载。
             val anchor = deviceAnchor() ?: return ""
             listOf("anchor", anchor, Build.FINGERPRINT, context.packageName)
         }

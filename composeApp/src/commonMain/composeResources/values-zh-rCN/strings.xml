@@ -2531,7 +2531,7 @@
     <string name="pf_recovery_set">设为密码</string>
     <string name="pf_recovery_on">已设置</string>
     <string name="pf_recovery_off">未设置</string>
-    <string name="pf_recovery_need">ANDROID_ID 为空时需要设置密码</string>
+    <string name="pf_recovery_need">ANDROID_ID 为空或无效时需要设置密码</string>
     <string name="pf_recovery_device_id">设备 ANDROID_ID：%1$s</string>
     <string name="pf_recovery_device_id_none">设备 ANDROID_ID：取不到（这台机器读不出，所以只能靠密码）</string>
     <string name="pf_recovery_restore">用密码找回</string>

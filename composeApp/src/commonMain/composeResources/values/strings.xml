@@ -2595,7 +2595,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_recovery_set">Save password</string>
     <string name="pf_recovery_on">Set</string>
     <string name="pf_recovery_off">Not set</string>
-    <string name="pf_recovery_need">ANDROID_ID is empty on this phone — set a password</string>
+    <string name="pf_recovery_need">ANDROID_ID is empty or invalid on this phone — set a password</string>
     <string name="pf_recovery_device_id">Device ANDROID_ID: %1$s</string>
     <string name="pf_recovery_device_id_none">Device ANDROID_ID: not readable on this phone — that is why a password matters here</string>
     <string name="pf_recovery_restore">Restore with password</string>

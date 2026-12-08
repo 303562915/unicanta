@@ -90,6 +90,7 @@ import io.github.samolego.canta.data.history.RestoreMode
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.recommend.newAppliedSince
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.pf_recovery_need
 import io.github.samolego.canta.generated.resources.privilege_root_refused
 import io.github.samolego.canta.generated.resources.privilege_root_opened
 import io.github.samolego.canta.generated.resources.about_auto_install_paused
@@ -447,9 +448,14 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     // `writtenIdentity` 是这份预热的**结果**：下面那张"我的头像"要用它兜底（见 `shownAvatarUrl`），
     // 而 `LaunchedEffect` 的块里读不到外面要用的值，所以这里存进 state 而不是丢掉。
     var writtenIdentity by remember { mutableStateOf(Identity("")) }
+    // 设备标识不可用（空/全零/全 F）且还没设密码：启动时提醒一次，页面那条红字是常驻的提醒。
+    val passwordNeededHint = stringResource(Res.string.pf_recovery_need)
     LaunchedEffect(deps) {
         writtenIdentity = runCatching { DeviceIdentity.current(deps.settings) }
             .getOrDefault(Identity(""))
+        if (!deps.platform.deviceKeyIsStable() && deps.platform.recoveryCode().isBlank()) {
+            deps.platform.showMessage(passwordNeededHint)
+        }
     }
     val settingsViewModel: SettingsViewModel = viewModel {
         SettingsViewModel(
@@ -2104,6 +2110,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 ProfileScreen(
                     // 恢复码那一行要显示「已设置 / 未设置」：读的是本机那份副本在不在。
                     recoveryCodeSet = recoveryCodeSet,
+                    // 设备标识不可用（空/全零/全 F）才劝人设密码：那种机器的身份只靠一份能被删掉的文件。
+                    deviceKeyStable = platform.deviceKeyIsStable(),
                     // 弹窗里给用户看一眼原值：读不读得到，就是他这台机器要不要密码的原因。
                     androidId = deps.platform.androidId(),
                     // 头像上传走图床，那条路在 SocialRepository 上（PlanRepository 没有上传口）。
