@@ -2289,6 +2289,12 @@ fun ChatScreen(
     val typingLine = presence?.typingLine.orEmpty()
         .ifEmpty { if (aiThinking) aiThinkingText else "" }
 
+    // 输入框上面那排快捷表情：**跟着时间走**——早上给「早上好」，晚上给「晚安」，
+    // 再加两段通用的（续火花、糖画喜羊羊）和群聊 AI。这几段进页面就开始预下载，
+    // 点的时候是本地读，不用等。
+    val timeBasedStickers = remember { timeBasedStickerSet() }
+    StickerFxPrefetch(timeBasedStickers.mapNotNull { StickerFx.idFor(it.key) })
+
     Scaffold(
         topBar = {
             ChatTopBar(
@@ -2756,10 +2762,14 @@ fun ChatScreen(
                         if (!sendingImage) selectedRecentPhoto = id
                     }
                 } else if (!panelOpen && !composerFocused && draft.isEmpty()) {
-                    ChatStickerStrip(onPick = sendSticker, onAi = if (grouped) ({
-                        insert("@群聊AI ")
-                        openComposerKeyboard()
-                    }) else null)
+                    ChatStickerStrip(
+                        emotions = timeBasedStickers,
+                        onPick = sendSticker,
+                        onAi = if (grouped) ({
+                            insert("@群聊AI ")
+                            openComposerKeyboard()
+                        }) else null,
+                    )
                 }
             }
             if (showMentions) {
@@ -5166,34 +5176,96 @@ private fun ChatNewMessagesPill(count: Int, onClick: () -> Unit) {
  * 只留五颗图 + 点击区域；[background] 留着给以后真要铺底的地方显式传。
  */
 @Composable
-private fun ChatStickerStrip(onPick: (Emotion) -> Unit, onAi: (() -> Unit)?) {
+private fun ChatStickerStrip(
+    emotions: List<Emotion>,
+    onPick: (Emotion) -> Unit,
+    onAi: (() -> Unit)?,
+) {
     val colors = MaterialTheme.colorScheme
-    val stickers = listOf("weixiao" to "打招呼", "bixin" to "比心", "ai" to "群聊AI", "zan" to "赞", "wulian" to "捂脸")
     LazyRow(
-        Modifier.fillMaxWidth().background(composerBarColor(colors)),
+        // **不要底色**：这一条本来就贴在输入栏上，再铺一层（哪怕半透明）就成了一条色带。
+        Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(stickers, key = { it.first }) { (key, label) ->
-            val emotion = emotionOf(key)
-            val click = if (key == "ai") onAi else emotion?.let { sticker -> { onPick(sticker) } }
-            if (click != null) {
+        items(emotions, key = { it.key }) { emotion ->
+            Row(
+                Modifier.height(32.dp).clip(RoundedCornerShape(9.dp))
+                    .background(chatComposerSurface(colors).copy(alpha = 0.35f))
+                    .clickable(onClickLabel = emotion.name, onClick = { onPick(emotion) })
+                    .padding(horizontal = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Image(painterResource(emotion.resource), null, Modifier.size(18.dp))
+                Text(emotion.name, fontSize = 13.sp, color = colors.onSurface)
+            }
+        }
+        if (onAi != null) {
+            item(key = "ai") {
                 Row(
                     Modifier.height(32.dp).clip(RoundedCornerShape(9.dp))
-                        .background(chatComposerSurface(colors)).clickable(onClickLabel = label, onClick = click)
+                        .background(chatComposerSurface(colors).copy(alpha = 0.35f))
+                        .clickable(onClickLabel = "群聊AI", onClick = onAi)
                         .padding(horizontal = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (emotion != null) {
-                        Image(painterResource(emotion.resource), null, Modifier.size(18.dp))
-                    } else {
-                        Text("@", color = Color(0xFF2089ED), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Text(label, fontSize = 13.sp, color = colors.onSurface)
+                    Text("@", color = Color(0xFF2089ED), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("群聊AI", fontSize = 13.sp, color = colors.onSurface)
                 }
             }
         }
+    }
+}
+
+/**
+ * 这个时段该摆哪几颗。
+ *
+ * 两段是**日常**的（续火花、糖画喜羊羊，任何时候都在）；再按时间加一颗对得上的：
+ * 早上「早上好」、白天「嗨」、傍晚「晚上好」、深夜「晚安」。
+ *
+ * **节日的不常驻**：元宵、清明、劳动、端午那几段只在节日前后两天出现——用户的原话是
+ * 「三八妇女节端午节没在那天就不下」，所以它们既不出现在这一条里，也不进预下载。
+ */
+private fun timeBasedStickerSet(): List<Emotion> {
+    val now = runCatching {
+        kotlinx.datetime.Clock.System.now()
+            .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
+    }.getOrNull()
+    val hour = now?.hour ?: 12
+
+    val lead = when (hour) {
+        in 5..9 -> "fx_zaoshang"
+        in 10..17 -> "fx_sayhi"
+        in 18..22 -> "fx_wanshang"
+        else -> "fx_wanan"
+    }
+    // 日常那两段：跟时间无关，什么时候都在。
+    val daily = listOf("fx_fire", "fx_tanghua_xiyangyang")
+
+    val festival = now?.let { festivalFx(it.month.number, it.day) }
+
+    return (listOf(lead) + listOfNotNull(festival) + daily)
+        .mapNotNull { key -> EMOTIONS.firstOrNull { it.key == key } }
+        .distinctBy { it.key }
+        .take(4)
+}
+
+/**
+ * 今天是哪个节日（前后两天算），没有就是 null。
+ *
+ * 日期按公历写死：农历那几个（元宵、端午）用 2026 年的公历日子，来年要往前挪的时候只改这里。
+ * 目的是"**只有那天才下、才显示**"，所以宁可写死也不要为了自动换算去引一套农历库。
+ */
+private fun festivalFx(month: Int, day: Int): String? {
+    fun near(m: Int, d: Int): Boolean = month == m && kotlin.math.abs(day - d) <= 2
+    return when {
+        near(3, 3) -> "fx_yuanxiao"    // 元宵（农历正月十五）
+        near(4, 5) -> "fx_zhiyuan"     // 清明 · 纸鸢
+        near(5, 1) -> "fx_laodong"     // 劳动节
+        near(6, 19) -> "fx_longzhou"   // 端午（农历五月初五）
+        else -> null
     }
 }
 
