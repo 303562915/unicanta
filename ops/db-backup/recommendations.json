@@ -90,7 +90,7 @@
   "url": "https://github.com/LibChecker/LibChecker"
  },
  {
-  "agree": 26,
+  "agree": 27,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -186,7 +186,7 @@
   "author_id": "official",
   "category": "files",
   "created_at": "2026-11-23T12:33:40.366141+00:00",
-  "disagree": 4,
+  "disagree": 5,
   "icon": "https://303562915.github.io/unicanta/icons/materialfiles.png",
   "id": 20,
   "license": "Apache-2.0",
@@ -330,8 +330,8 @@
   "url": "https://github.com/bikram-agarwal/ObtainX"
  },
  {
-  "agree": 43,
-  "applied": false,
+  "agree": 44,
+  "applied": true,
   "author": "开发者",
   "author_id": "10003",
   "category": "store",
