@@ -655,7 +655,10 @@ fun EmotionPicker(
     background: Color? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val recent = recentEmotions.toList()
+    // 特效表情不进「最近使用」：它们只属于「特效」页签，混进最近那一行会跟普通表情混着用。
+    val recent = recentEmotions
+        .toList()
+        .filter { key -> emotionOf(key)?.key?.startsWith("fx_") != true }
     // 两个页签：全部表情 / 只列那 18 颗带特效的（`fx_` 开头，一发就播对应那段视频）。
     var fxOnly by remember { mutableStateOf(false) }
     val listed = if (fxOnly) EMOTIONS.filter { it.key.startsWith("fx_") } else EMOTIONS
@@ -727,20 +730,24 @@ fun EmotionPicker(
             top = if (!fxOnly && recent.isNotEmpty()) 6.dp else 10.dp,
         )
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            // 特效那一页格子更大（56dp、一排五颗）：那 18 张图是整段光效截出来的，
+            // 小格子里看不清画的是什么；普通表情仍是 40dp 一排八颗。
+            val cell = if (fxOnly) FxCell else PickerCell
+            val columns = if (fxOnly) 5 else 8
             LazyVerticalGrid(
-                columns = GridCells.Fixed(8),
+                columns = GridCells.Fixed(columns),
                 // **固定四行**：再多也只是滚动，不再把面板撑高（用户要求「只需要 4 行」）。
                 // 行距给到 8dp，格子之间不再挤成一坨。
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(PickerCell * PickerRows + PickerRowGap * (PickerRows - 1))
+                    .height(cell * PickerRows + PickerRowGap * (PickerRows - 1))
                     .align(Alignment.TopStart),
                 contentPadding = PaddingValues(start = 8.dp, end = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(PickerRowGap),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 gridItems(listed, key = { it.key }) { emotion ->
-                    EmotionCell(emotion = emotion, onPick = { onPick(emotion) })
+                    EmotionCell(emotion = emotion, onPick = { onPick(emotion) }, size = cell)
                 }
             }
             // 右下角那两个浮动钮：一个是删掉最后一颗，一个是把草稿发出去。
@@ -794,6 +801,9 @@ fun EmotionPicker(
 
 /** 表情面板里那一格多大、一次显示几行：两者一起决定面板高度，改一个就要看另一个。 */
 private val PickerCell = 40.dp
+
+/** 「特效」那一页的格子：比普通表情大一圈，图里的光效才看得出是什么。 */
+private val FxCell = 56.dp
 private const val PickerRows = 4
 private val PickerRowGap = 8.dp
 
@@ -858,12 +868,20 @@ private fun SectionLabel(text: String, top: androidx.compose.ui.unit.Dp) {
     )
 }
 
-/** One sticker in a grid: the picture, and nothing else — a name under it would double the row. */
+/**
+ * One sticker in a grid: the picture, and nothing else — a name under it would double the row.
+ *
+ * [size] 是格子边长：普通表情 40dp，特效那一页给到 56dp（图大一圈才看得出是哪一段光效）。
+ */
 @Composable
-private fun EmotionCell(emotion: Emotion, onPick: () -> Unit) {
+private fun EmotionCell(
+    emotion: Emotion,
+    onPick: () -> Unit,
+    size: androidx.compose.ui.unit.Dp = 40.dp,
+) {
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .size(size)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onPick),
         contentAlignment = Alignment.Center,
