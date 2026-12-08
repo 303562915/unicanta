@@ -1267,24 +1267,6 @@ class PlanRepository(
         // 那会让刚打了一个点更新的人看到空页面（后端也只是把它排前面，不排除）。
         val snapshot = if (fresh || planWrittenRecently) emptyList() else offlinePlans()
         if (snapshot.isNotEmpty()) {
-            val mine = snapshot.filter { plan ->
-                // 型号必须相符：这是唯一真实的「这台机器」标识。
-                if (!plan.model.equals(profile.model, ignoreCase = true)) return@filter false
-                // ROM 系列**同族**即算，不要求字面相等。理由见 [sameRomFamily]：
-                // 同一台真我 Neo8 昨天报 `realmeui 7`、今天报 `coloros 17`（同一个人）。
-                // 原因是 OPPO/realme 系那几个系统属性有时读得到、有时读不到，读不到就落到下一个键。
-                if (!sameRomFamily(plan.rom, profile.rom)) return@filter false
-                // **同族但不同名时，不比版本号**。这是上面那台机器的第二个坑：
-                // realme UI 的 7 和它 ColorOS 底座的 17 是同一代系统的**两个编号体系**，
-                // 数字天然对不上（realme UI N ↔ ColorOS N+10 的说法在港台论坛也是这么写的）。
-                // 同名时才比版本：那时数字是同一套体系，跨代该区分开。
-                if (plan.rom.equals(profile.rom, ignoreCase = true)) {
-                    if (plan.romVersion != profile.romVersion && plan.romVersion != 0 && profile.romVersion != 0) {
-                        return@filter false
-                    }
-                }
-                true
-            }
             // **必须清掉错误状态**：调用方（`PlanDetailScreen` 等）靠
             // `lastError == null && !lastFailureWasNetwork` 判断「这一次的答案可不可信」。
             // 快照命中时不发任何请求，这两个字段会**保留上一次调用的残留值** ——
@@ -1292,18 +1274,7 @@ class PlanRepository(
             // 屏幕上就停着旧内容。这正是 2026-11-27「别人给我点了赞、点进去却看不到那个方案」
             // 的形状：列表其实查到了，只是被判成失败。
             markAnswered()
-            // 排序照后端：**同一个 build 的排前面**（`p_rom_build` 的作用就是这个），
-            // 然后才是票数多的在前。不能反过来——先按票数排的话，同一 build 的那几条
-            // 会被票数更高的别的 build 挤到后面，"这台机器实测过"就看不出来了。
-            //
-            // 上面放宽了 ROM 系列，这里补一道：**ROM 字面相符的排在同族前面**。
-            // 那台真我 Neo8 的 5 条方案里，`realmeui` 那条才是他昨天在这台机器上实测的，
-            // `coloros` 那几条是今天属性读不到时记下的同族数据 —— 先给他看真正属于他的。
-            return mine.sortedWith(
-                compareByDescending<CommunityPlan> { it.rom.equals(profile.rom, ignoreCase = true) }
-                    .thenByDescending { it.romBuild.equals(profile.romBuild, ignoreCase = true) }
-                    .thenByDescending { it.votes },
-            )
+            return mineFor(snapshot, profile)
         }
 
         val build = profile.romBuild
@@ -1330,7 +1301,53 @@ class PlanRepository(
             }.toString()
             rpc("plans_for", legacy)?.let { return parsePlans(it) }
         }
+        // 为了「写完立刻看见」而跳过快照的那一趟，后端没答上时仍然退回快照：
+        // 一份旧的列表好过一片空白，下一次刷新会把刚写的那条补进来。
+        if (planWrittenRecently) {
+            val fallback = offlinePlans()
+            if (fallback.isNotEmpty()) return mineFor(fallback, profile)
+        }
         return emptyList()
+    }
+
+    /**
+     * 「这台机器的方案」：从一份全量列表里筛出来，按后端的排序交出去。
+     *
+     * 尺子与后端那句 `where model = ... and rom = ... and rom_version = ...` 对齐：
+     * 型号、ROM、主版本三项相同即算。**不能**加上 romBuild 做硬过滤 ——
+     * 那会让刚打了一个点更新的人看到空页面（后端也只是把它排前面，不排除）。
+     */
+    private fun mineFor(plans: List<CommunityPlan>, profile: DeviceProfile): List<CommunityPlan> {
+        val mine = plans.filter { plan ->
+            // 型号必须相符：这是唯一真实的「这台机器」标识。
+            if (!plan.model.equals(profile.model, ignoreCase = true)) return@filter false
+            // ROM 系列**同族**即算，不要求字面相等。理由见 [sameRomFamily]：
+            // 同一台真我 Neo8 昨天报 `realmeui 7`、今天报 `coloros 17`（同一个人）。
+            // 原因是 OPPO/realme 系那几个系统属性有时读得到、有时读不到，读不到就落到下一个键。
+            if (!sameRomFamily(plan.rom, profile.rom)) return@filter false
+            // **同族但不同名时，不比版本号**。这是上面那台机器的第二个坑：
+            // realme UI 的 7 和它 ColorOS 底座的 17 是同一代系统的**两个编号体系**，
+            // 数字天然对不上（realme UI N ↔ ColorOS N+10 的说法在港台论坛也是这么写的）。
+            // 同名时才比版本：那时数字是同一套体系，跨代该区分开。
+            if (plan.rom.equals(profile.rom, ignoreCase = true)) {
+                if (plan.romVersion != profile.romVersion && plan.romVersion != 0 && profile.romVersion != 0) {
+                    return@filter false
+                }
+            }
+            true
+        }
+        // 排序照后端：**同一个 build 的排前面**（`p_rom_build` 的作用就是这个），
+        // 然后才是票数多的在前。不能反过来——先按票数排的话，同一 build 的那几条
+        // 会被票数更高的别的 build 挤到后面，"这台机器实测过"就看不出来了。
+        //
+        // 上面放宽了 ROM 系列，这里补一道：**ROM 字面相符的排在同族前面**。
+        // 那台真我 Neo8 的 5 条方案里，`realmeui` 那条才是他昨天在这台机器上实测的，
+        // `coloros` 那几条是今天属性读不到时记下的同族数据 —— 先给他看真正属于他的。
+        return mine.sortedWith(
+            compareByDescending<CommunityPlan> { it.rom.equals(profile.rom, ignoreCase = true) }
+                .thenByDescending { it.romBuild.equals(profile.romBuild, ignoreCase = true) }
+                .thenByDescending { it.votes },
+        )
     }
 
     /** Every plan row in [text]; an answer the parser cannot read is an empty list, not a crash. */
@@ -1423,6 +1440,15 @@ class PlanRepository(
         // 快照读不到（没发布过 / 两个源都断）：退回后端，然后再退回"没有"。
         val body = buildJsonObject { put("p_limit", limit) }.toString()
         rpc("plans_all", body)?.let { return parsePlans(it) }
+        // 为了「写完立刻看见」而跳过快照的那一趟，后端没答上时仍然退回快照：
+        // 一份旧的列表好过一片空白（`null` 会让调用方画成「没读到」）。
+        if (planWrittenRecently) {
+            val fallback = offlinePlans()
+            if (fallback.isNotEmpty()) {
+                markAnswered()
+                return fallback.take(limit)
+            }
+        }
         return null
     }
 
