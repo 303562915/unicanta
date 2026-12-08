@@ -1512,7 +1512,12 @@ class PlanRepository(
             putJsonArray("p_packages") { packages.forEach { add(JsonPrimitive(it)) } }
             put("p_limit", limit)
         }.toString()
-        val text = rpc("plan_device_coverage", body) ?: return emptyList()
+        val text = rpc("plan_device_coverage", body) ?: run {
+            // 绕过快照的那一趟后端没答上：退回快照算一遍，别把「刚传过的那几条」从页面上抹掉。
+            val fallback = if (planWrittenRecently) offlinePlans() else emptyList()
+            if (fallback.isNotEmpty()) return coverageFrom(fallback, packages, capped)
+            return emptyList()
+        }
         return runCatching {
             json.parseToJsonElement(text).jsonArray.mapNotNull { element ->
                 val o = element.jsonObject
