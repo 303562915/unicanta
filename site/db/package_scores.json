@@ -32101,7 +32101,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 790,
-    "updated_at": "2026-12-08T16:20:59.986904+00:00",
+    "updated_at": "2026-12-08T16:59:54.293085+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33514,8 +33514,8 @@
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
-    "uninstalls": 820,
-    "updated_at": "2026-12-08T16:18:36.194451+00:00",
+    "uninstalls": 821,
+    "updated_at": "2026-12-08T17:00:48.370762+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41260,7 +41260,7 @@
     "pkg": "com.miui.analytics",
     "small_batch": false,
     "uninstalls": 544,
-    "updated_at": "2026-12-08T16:20:59.986904+00:00",
+    "updated_at": "2026-12-08T16:59:54.293085+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -42302,8 +42302,8 @@
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
-    "uninstalls": 647,
-    "updated_at": "2026-12-08T16:18:36.194451+00:00",
+    "uninstalls": 648,
+    "updated_at": "2026-12-08T17:00:48.370762+00:00",
     "verdict": "BREAKS"
    },
    {
