@@ -107,6 +107,13 @@ import io.github.samolego.canta.generated.resources.pf_recovery_saved
 import io.github.samolego.canta.generated.resources.pf_recovery_set
 import io.github.samolego.canta.generated.resources.pf_recovery_too_short
 import io.github.samolego.canta.generated.resources.pf_title
+import io.github.samolego.canta.generated.resources.pf_bio_label
+import io.github.samolego.canta.generated.resources.save
+import io.github.samolego.canta.generated.resources.up_bio_failed
+import io.github.samolego.canta.generated.resources.up_bio_hint
+import io.github.samolego.canta.generated.resources.up_edit_bio
+import io.github.samolego.canta.generated.resources.up_empty_bio
+import io.github.samolego.canta.generated.resources.up_saving
 
 /** 名字最长到这儿（和原来「我的」页那个对话框同一个数）：再长列表里那一行就该换行了。 */
 private const val MAX_NAME_LENGTH = 24
@@ -144,6 +151,8 @@ fun ProfileScreen(
     owner: String,
     userName: String,
     avatarUrl: String,
+    /** 我的个人介绍（简介）；空串 = 还没写过。这一页现在就是改它的地方。 */
+    bio: String = "",
     /** 我上传过的方案数；null 表示"这一趟没拿到"，页面不画这一行。 */
     planCount: Int? = null,
     /** 我写过的评论数（第一页）；null 同上。 */
@@ -179,6 +188,9 @@ fun ProfileScreen(
     var hint by remember { mutableStateOf<String?>(null) }
     var showRename by rememberSaveable { mutableStateOf(false) }
     var showRecovery by rememberSaveable { mutableStateOf(false) }
+    var showBio by rememberSaveable { mutableStateOf(false) }
+    // 简介从后端读进来（进页时异步拿到）；保存后这里先本地更新，避免再等一次网络。
+    var shownBio by remember(bio) { mutableStateOf(bio) }
     // 恢复码那一行的状态字：设过/没设过（口令本身这一页从不显示）。
     val recoveryOn = stringResource(Res.string.pf_recovery_on)
     val recoveryOff = stringResource(Res.string.pf_recovery_off)
@@ -231,6 +243,18 @@ fun ProfileScreen(
             onDismiss = { showRecovery = false },
             onSet = onSetRecoveryCode,
             onRestore = onRestoreWithCode,
+        )
+    }
+
+    if (showBio) {
+        BioDialog(
+            current = shownBio,
+            onDismiss = { showBio = false },
+            onSave = { newBio ->
+                val ok = repository?.setBio(owner.trim(), newBio) ?: false
+                if (ok) shownBio = newBio
+                ok
+            },
         )
     }
 
@@ -411,6 +435,13 @@ fun ProfileScreen(
                             SettingsChevron()
                         }
                     },
+                )
+                SettingsItem(
+                    title = stringResource(Res.string.pf_bio_label),
+                    description = shownBio.ifBlank { stringResource(Res.string.up_empty_bio) },
+                    divider = true,
+                    onClick = { showBio = true },
+                    trailing = { SettingsChevron() },
                 )
                 SettingsItem(
                     title = stringResource(Res.string.pf_id_label),
@@ -706,5 +737,68 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onSave: (String
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { save() }),
         )
+    }
+}
+
+/**
+ * 改简介：一个多行输入框，预填当前简介，保存走 [SocialRepository.setBio]。
+ * 成功就关窗（列表里的简介立刻换掉）；失败把原因留在框里、不关窗——常见是没网，让人重试。
+ */
+@Composable
+private fun BioDialog(current: String, onDismiss: () -> Unit, onSave: suspend (String) -> Boolean) {
+    var value by remember { mutableStateOf(current) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    val failed = stringResource(Res.string.up_bio_failed)
+    val saving = stringResource(Res.string.up_saving)
+
+    fun submit() {
+        if (busy) return
+        scope.launch {
+            busy = true
+            message = null
+            val ok = runCatching { onSave(value.trim()) }.getOrDefault(false)
+            busy = false
+            if (ok) onDismiss() else message = failed
+        }
+    }
+
+    CantaDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = stringResource(Res.string.up_edit_bio),
+        buttons = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = { submit() }, enabled = !busy) {
+                Text(if (busy) saving else stringResource(Res.string.save))
+            }
+        },
+    ) {
+        Column {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { if (it.length <= 200) value = it },
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = MaterialTheme.typography.bodyMedium,
+                shape = RoundedCornerShape(10.dp),
+                minLines = 3,
+                maxLines = 6,
+                placeholder = {
+                    Text(
+                        text = stringResource(Res.string.up_bio_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                },
+            )
+            message?.let { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
     }
 }

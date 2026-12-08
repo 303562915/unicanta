@@ -1709,6 +1709,7 @@
     <string name="up_stat_votes">Likes</string>
     <string name="up_stat_following">Following</string>
     <string name="up_stat_followers">Followers</string>
+    <string name="up_stat_uninstalled">Uninstalled</string>
     <string name="up_view_titles">View titles</string>
     <string name="up_see_all">See all</string>
     <string name="up_empty_bio">Nothing written here</string>
@@ -2580,6 +2581,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_avatar_failed">Avatar didn't upload — check the proxy and retry</string>
     <string name="pf_title">My profile</string>
     <string name="pf_name_label">Name</string>
+    <string name="pf_bio_label">Bio</string>
     <string name="pf_name_hint_new">Tap here to pick a name instead of %1$s</string>
     <string name="pf_name_hint">The signature others see; changeable any time</string>
     <string name="pf_id_label">Identity number</string>

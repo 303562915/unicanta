@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,8 +49,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -80,7 +77,6 @@ import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.PickConversationDialog
 import io.github.samolego.canta.ui.component.UnreadRed
 import io.github.samolego.canta.ui.component.commentTargetLabel
-import io.github.samolego.canta.ui.fl.FlBarButton
 import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
@@ -88,13 +84,8 @@ import io.github.samolego.canta.ui.fl.FlText
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.banned_profile_title
-import io.github.samolego.canta.generated.resources.cancel
-import io.github.samolego.canta.generated.resources.save
 import io.github.samolego.canta.generated.resources.up_action_failed
 import io.github.samolego.canta.generated.resources.up_back
-import io.github.samolego.canta.generated.resources.up_bio_failed
-import io.github.samolego.canta.generated.resources.up_bio_hint
-import io.github.samolego.canta.generated.resources.up_bio_updated
 import io.github.samolego.canta.generated.resources.up_close
 import io.github.samolego.canta.generated.resources.up_comments_backend
 import io.github.samolego.canta.generated.resources.up_comments_failed
@@ -102,8 +93,6 @@ import io.github.samolego.canta.generated.resources.up_comments_loading
 import io.github.samolego.canta.generated.resources.up_deletion_record
 import io.github.samolego.canta.generated.resources.up_android_id
 import io.github.samolego.canta.generated.resources.up_device
-import io.github.samolego.canta.generated.resources.up_edit_bio
-import io.github.samolego.canta.generated.resources.up_edit_bio_a11y
 import io.github.samolego.canta.generated.resources.up_edit_profile
 import io.github.samolego.canta.generated.resources.up_empty_bio
 import io.github.samolego.canta.generated.resources.up_follow
@@ -127,7 +116,6 @@ import io.github.samolego.canta.generated.resources.up_record_local
 import io.github.samolego.canta.generated.resources.up_record_synced
 import io.github.samolego.canta.generated.resources.up_saved_failed
 import io.github.samolego.canta.generated.resources.up_saved_loading
-import io.github.samolego.canta.generated.resources.up_saving
 import io.github.samolego.canta.generated.resources.up_search
 import io.github.samolego.canta.generated.resources.up_search_soon
 import io.github.samolego.canta.generated.resources.up_see_all
@@ -143,6 +131,7 @@ import io.github.samolego.canta.generated.resources.up_sponsor_unavailable
 import io.github.samolego.canta.generated.resources.up_sponsors
 import io.github.samolego.canta.generated.resources.up_stat_followers
 import io.github.samolego.canta.generated.resources.up_stat_following
+import io.github.samolego.canta.generated.resources.up_stat_uninstalled
 import io.github.samolego.canta.generated.resources.up_stat_votes
 import io.github.samolego.canta.generated.resources.up_tab_comments
 import io.github.samolego.canta.generated.resources.up_tab_comments_plain
@@ -300,10 +289,6 @@ fun UserProfileScreen(
     // 名片分享：点开时弹会话选择，选完由对话框自己调接口。
     var sharing by remember(owner, viewer) { mutableStateOf(false) }
     var tab by remember(owner, viewer) { mutableStateOf(ProfileTab.Plans) }
-    // 改简介的对话框三位一体：开没开、框里的草稿、保存请求在不在路上。
-    var showBioEditor by remember(owner, viewer) { mutableStateOf(false) }
-    var bioDraft by remember(owner, viewer) { mutableStateOf("") }
-    var savingBio by remember(owner, viewer) { mutableStateOf(false) }
     var problem by remember(owner, viewer) { mutableStateOf<String?>(null) }
     // 「赞助者」称号点开后的明细：一次请求，失败只留一句话（不弹第二个框）。
     var sponsorDetail by remember(owner, viewer) { mutableStateOf<SponsorOwnerDetail?>(null) }
@@ -322,8 +307,6 @@ fun UserProfileScreen(
     val txtMoreSoon = stringResource(Res.string.up_more_soon)
     val txtNeedIdentity = stringResource(Res.string.up_need_identity)
     val txtActionFailed = stringResource(Res.string.up_action_failed)
-    val txtBioUpdated = stringResource(Res.string.up_bio_updated)
-    val txtBioFailed = stringResource(Res.string.up_bio_failed)
     val openSponsor: (String) -> Unit = { who ->
         if (titleStore == null) {
             sponsorProblem = txtSponsorUnavailable
@@ -490,7 +473,10 @@ fun UserProfileScreen(
     }
 
     // 同步到云端的卸载记录：`deletionGet` 内部带本机凭据，本人读得到自己的私密，别人只读到公开。
-    LaunchedEffect(owner) {
+    // 键上也要带 [viewer]：身份是异步读进来的，刚进页那一帧 viewer 还是空串，之后才变成号码。
+    // 若只键 owner，身份一到 `remember(owner, viewer)` 就把 deletion 重置回 null，而这次 effect
+    // 不会重跑，主页就永远停在「未同步」。带上 viewer，身份一到就重读一次。
+    LaunchedEffect(owner, viewer) {
         deletion = repository.deletionGet(owner)
     }
 
@@ -536,8 +522,11 @@ fun UserProfileScreen(
                             votes = shown?.votes ?: 0,
                             following = shown?.following ?: 0,
                             followers = shown?.followers ?: 0,
+                            // 同步到云端那份名单里的卸载数：别人看到的是他同步上来的，不代表最终。
+                            uninstalled = deletion?.uninstall.size ?: 0,
                             onOpenFollowing = { onOpenFollows(false) },
                             onOpenFollowers = { onOpenFollows(true) },
+                            onOpenUninstalled = { onOpenDeletion(owner) },
                         )
                         Spacer(Modifier.height(10.dp))
                         ProfileTitlesRow(
@@ -553,13 +542,8 @@ fun UserProfileScreen(
                                 ?: plans.firstNotNullOfOrNull { plan ->
                                     plan.deviceLabel.takeIf { it.isNotBlank() }
                                 }.orEmpty(),
-                            editable = viewer == owner && viewer.isNotEmpty(),
                             problem = problem,
-                            onEdit = {
-                                bioDraft = profile?.bio.orEmpty()
-                                showBioEditor = true
-                            },
-                            // 用 [shown] 而不是 [profile]：改简介时本地那份会先变，属地跟着它一起走就好。
+                            // 用 [shown] 而不是 [profile]：属地跟着它一起走就好。
                             ipRegion = shown?.ipRegion.orEmpty(),
                             // 他那台手机的 ANDROID_ID：两台机共用一个身份时，对着这一行就能看出来。
                             androidId = shown?.androidId.orEmpty(),
@@ -823,68 +807,6 @@ fun UserProfileScreen(
         }
     }
 
-    // 改简介的对话框：笔一点开它，草稿预填当前简介，保存走 social.setBio。
-    // 保存中的按钮置灰、字换成「保存中」，防一只手连点出两笔请求。
-    if (showBioEditor) {
-        CantaDialog(
-            onDismissRequest = { if (!savingBio) showBioEditor = false },
-            title = stringResource(Res.string.up_edit_bio),
-            buttons = {
-                TextButton(onClick = { showBioEditor = false }) { Text(stringResource(Res.string.cancel)) }
-                TextButton(
-                    enabled = !savingBio,
-                    onClick = {
-                        val next = bioDraft.trim()
-                        scope.launch {
-                            savingBio = true
-                            val ok = social.setBio(owner, next)
-                            savingBio = false
-                            if (ok) {
-                                profile = profile?.copy(bio = next)
-                                showBioEditor = false
-                                // 简介改了也要进快照：否则从方案页退回来，先画出来的是改之前那句。
-                                cacheKey?.let { key ->
-                                    ScreenCache.put(
-                                        key,
-                                        UserProfileSnapshot(profile, plans, following),
-                                    )
-                                }
-                                onMessage(txtBioUpdated)
-                            } else {
-                                onMessage(txtBioFailed)
-                            }
-                        }
-                    },
-                ) {
-                    Text(stringResource(if (savingBio) Res.string.up_saving else Res.string.save))
-                }
-            },
-        ) {
-            BasicTextField(
-                value = bioDraft,
-                onValueChange = { bioDraft = it.take(200) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(scheme.surfaceContainerHigh)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                textStyle = TextStyle(fontSize = 14.sp, color = scheme.onSurface),
-                cursorBrush = SolidColor(scheme.primary),
-                minLines = 3,
-                decorationBox = { inner ->
-                    if (bioDraft.isEmpty()) {
-                        Text(
-                            text = stringResource(Res.string.up_bio_hint),
-                            fontSize = 14.sp,
-                            color = scheme.onSurfaceVariant,
-                        )
-                    }
-                    inner()
-                },
-            )
-        }
-    }
-
     // 赞助明细：点「赞助者」那枚称号，看金额 / token、时间与当时写的那句话。
     // 与简介对话框用同一个 CantaDialog；内容超出 340dp 就在框里滚，不把整页顶高。
     if (sponsorLoading || sponsorDetail != null || sponsorProblem != null) {
@@ -1032,7 +954,8 @@ private fun ProfileCover(
                 )
             }
             Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            // 名字和 ID 之前被垂直居中在整行里，看着比头像还高；往下挪一段，对到头像的中间偏上。
+            Column(modifier = Modifier.weight(1f).offset(y = 18.dp)) {
                 // 没改过名的人：名字显示成占位条 + 红点（见 AuthorLabel），而不是 `#1000x`。
                 AuthorLabel(
                     name = name,
@@ -1103,14 +1026,16 @@ private fun HeroAvatar(
     }
 }
 
-/** 一行三个数字：等宽三列，数字在上、灰标签在下；后两格能点，进那一栏的名单。 */
+/** 一行四个数字：等宽四列，数字在上、灰标签在下；后三格能点（关注 / 粉丝 / 卸载）。 */
 @Composable
 private fun ProfileStats(
     votes: Int,
     following: Int,
     followers: Int,
+    uninstalled: Int,
     onOpenFollowing: () -> Unit,
     onOpenFollowers: () -> Unit,
+    onOpenUninstalled: () -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         ProfileStat(value = votes, label = stringResource(Res.string.up_stat_votes), modifier = Modifier.weight(1f))
@@ -1123,6 +1048,11 @@ private fun ProfileStats(
             value = followers,
             label = stringResource(Res.string.up_stat_followers),
             modifier = Modifier.weight(1f).clickable(onClick = onOpenFollowers),
+        )
+        ProfileStat(
+            value = uninstalled,
+            label = stringResource(Res.string.up_stat_uninstalled),
+            modifier = Modifier.weight(1f).clickable(onClick = onOpenUninstalled),
         )
     }
 }
@@ -1195,7 +1125,7 @@ private fun ProfileTitlesRow(
  * 简介区：本人写过的那句话，或「这个人很懒」的灰字占位，下面跟着「IP：某省」小灰标。
  *
  * bio 与占位二选一：有简介就放开多行写，颜色用 onSurface；没有时保持原来的灰字。
- * [editable] 表示看主页的人就是本人：那一行右侧放一支笔，点开改简介；别人看时只有字。
+ * 改简介的入口已经搬到「编辑资料」页（见 [ProfileScreen]），这一行只读，不再放笔。
  *
  * [ipRegion] 是后端算好的省/州名，还没查出来就是空串，那时照旧显示「未知」——这一行从来不空着，
  * 空着会让人以为界面坏了。
@@ -1204,9 +1134,7 @@ private fun ProfileTitlesRow(
 private fun ProfileBio(
     bio: String,
     deviceLabel: String,
-    editable: Boolean,
     problem: String?,
-    onEdit: () -> Unit,
     /**
      * 上一次从哪来，后端算好的省/州名。空串表示后端还没查出来——那台机器可能是在一个
      * 拿不到真实出口 IP 的网络里装的，或者刚装上还没轮到 cron 那一分钟。
@@ -1233,16 +1161,6 @@ private fun ProfileBio(
                     style = FlText.footnote,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
-                )
-            }
-            if (editable) {
-                Spacer(Modifier.width(4.dp))
-                FlBarButton(
-                    glyph = FlGlyphs.edit,
-                    contentDescription = stringResource(Res.string.up_edit_bio_a11y),
-                    onClick = onEdit,
-                    iconSize = 18.dp,
-                    filled = false,
                 )
             }
         }

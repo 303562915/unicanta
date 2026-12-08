@@ -1644,6 +1644,7 @@
     <string name="up_stat_votes">获赞</string>
     <string name="up_stat_following">关注</string>
     <string name="up_stat_followers">粉丝</string>
+    <string name="up_stat_uninstalled">卸载</string>
     <string name="up_view_titles">查看称号</string>
     <string name="up_see_all">查看全部</string>
     <string name="up_empty_bio">这个人很懒，什么都没写</string>
@@ -2516,6 +2517,7 @@
     <string name="pf_avatar_failed">头像没上传成，检查代理后再试</string>
     <string name="pf_title">个人主页</string>
     <string name="pf_name_label">名字</string>
+    <string name="pf_bio_label">个人介绍</string>
     <string name="pf_name_hint_new">点这里起个名字，别拿 %1$s 当名字</string>
     <string name="pf_name_hint">别人看到的署名，随时能改</string>
     <string name="pf_id_label">身份号</string>

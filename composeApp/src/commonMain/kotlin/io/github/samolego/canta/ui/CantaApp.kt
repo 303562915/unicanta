@@ -2078,6 +2078,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 var profileIdentity by remember { mutableStateOf(Identity("")) }
                 var profilePlanCount by remember { mutableStateOf<Int?>(null) }
                 var profileCommentCount by remember { mutableStateOf<Int?>(null) }
+                var profileBio by remember { mutableStateOf("") }
                 val myName by settingsViewModel.userName.collectAsStateWithLifecycle()
                 val recoveryCodeSet by settingsViewModel.recoveryCodeSet.collectAsStateWithLifecycle()
                 LaunchedEffect(Unit) {
@@ -2085,6 +2086,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     profileIdentity = identity
                     val owner = identity.owner
                     if (owner.isNotEmpty()) {
+                        // 简介从主页接口读：进「编辑资料」页时预填当前简介。
+                        profileBio = runCatching {
+                            socialRepository.userProfile(owner)?.bio.orEmpty()
+                        }.getOrDefault("")
                         // 两次读各自成败：一次失败不该把另一个数字也变成 null。
                         profilePlanCount = runCatching {
                             communityRepository.plansByOwner(owner).size
@@ -2110,6 +2115,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     avatarUrl = shownAvatarUrl,
                     planCount = profilePlanCount,
                     commentCount = profileCommentCount,
+                    bio = profileBio,
                     onSaveName = { name -> settingsViewModel.saveUserName(name) },
                     // 上传成功就在这儿落盘：头像直链存进设置，两处头像一起换成新的。
                     onAvatarSaved = { url -> settingsViewModel.saveAvatarUrl(url) },
