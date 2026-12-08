@@ -21419,7 +21419,7 @@
   "reboot_verified": true,
   "rebooted_at": "2026-11-22T20:43:23.91589+00:00",
   "rom": "oneui",
-  "rom_build": "",
+  "rom_build": "80500",
   "rom_version": 8,
   "sdk": 36,
   "title": "干净"
