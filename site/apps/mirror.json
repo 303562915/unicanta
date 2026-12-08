@@ -46,14 +46,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/LibChecker__LibChecker/latest.apk"
     },
     {
-      "asset": "AppOpsNext-v1.6.8.apk",
+      "asset": "AppOpsNext-v1.7.0.apk",
       "name": "AppOpsNext",
       "package": "dev.izumi.appopsnext",
       "repo": "1zumiii/AppOpsNext",
-      "sha256": "929ec5d54d33bb7657fbe131a0d110d836657ea868d853e9b5c4fbad88f82278",
-      "size": 27639207,
-      "source": "https://github.com/1zumiii/AppOpsNext/releases/download/v1.6.8/AppOpsNext-v1.6.8.apk",
-      "tag": "v1.6.8",
+      "sha256": "254070c9da952ff42cf530e07853dd0231efc2b86029abe02b87959bdeca2a46",
+      "size": 27958192,
+      "source": "https://github.com/1zumiii/AppOpsNext/releases/download/v1.7.0/AppOpsNext-v1.7.0.apk",
+      "tag": "v1.7.0",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/1zumiii__AppOpsNext/latest.apk"
     },
     {
@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "9ffa5900afbcdfbff748d74f2d99bf9e3d387fd107c0ac40d0ed1ac279edd464",
-      "size": 18168209,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.27/androidApp-release.apk",
-      "tag": "v4.3.27",
+      "sha256": "4ae95495f20dfa64ab978bfa1e73ff9c868c740cca10f4e1ffa3506d36a5931c",
+      "size": 21665803,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.32/androidApp-release.apk",
+      "tag": "v4.3.32",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -255,13 +255,13 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/RikkaApps__Shizuku/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.270_arm64-v8a.apk",
+      "asset": "v3ray_2.4.4.289_arm64-v8a.apk",
       "name": "V3",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "87df3847b5a325444c164c984bb41bff30816d566044fca3b12ec4a6b351b6d2",
-      "size": 25626315,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.270_arm64-v8a.apk",
+      "sha256": "2e04d13ca1e1405779df5b092661e74695f100fab24e41433c6ce011cdf828cd",
+      "size": 25629967,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.289_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
     },
@@ -292,5 +292,5 @@
       "repo": "whyorean/AuroraStore"
     }
   ],
-  "updated_at": "2026-12-07T08:07:36Z"
+  "updated_at": "2026-12-08T02:01:53Z"
 }
