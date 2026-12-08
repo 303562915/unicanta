@@ -179,14 +179,38 @@ private class VideoFrameRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFram
      * `min(视口宽/视频宽, 视口高/视频高)` 等比缩放，两边留出来的地方是透明的，
      * 所以宽度仍然是屏幕宽度，只是不会再变形。
      */
+    /**
+     * 视口铺满整个画面，纹理按 **center-crop** 取——视频填满屏幕又不失真。
+     *
+     * 用户要的是"整屏显示原视频"：视口就是全屏，把素材按自己的比例放大到刚好盖住，
+     * 多出来的那一条边裁掉。所以既不会留黑边，也不会横向拉伸。
+     */
     private fun applyViewport() {
         if (viewWidth <= 0 || viewHeight <= 0) return
-        // **宽度优先**：用户要的是"右边那一半和手机宽度一样"，所以宽度永远撑满，
-        // 高度按素材自己的 9:16 算；算出来比视口高就上下溢出（居中裁掉），不缩宽度。
-        val scale = viewWidth.toFloat() / StickerFxVideo.WIDTH
-        val w = viewWidth
-        val h = (StickerFxVideo.HEIGHT * scale).toInt().coerceAtLeast(1)
-        GLES20.glViewport(0, (viewHeight - h) / 2, w, h)
+        GLES20.glViewport(0, 0, viewWidth, viewHeight)
+
+        val viewAspect = viewWidth.toFloat() / viewHeight
+        val videoAspect = StickerFxVideo.WIDTH / StickerFxVideo.HEIGHT
+        var u0 = 0f
+        var v0 = 0f
+        var u1 = 1f
+        var v1 = 1f
+        if (viewAspect < videoAspect) {
+            // 屏幕比素材更"竖"：裁掉左右。
+            val k = viewAspect / videoAspect
+            u0 = (1f - k) / 2f
+            u1 = 1f - u0
+        } else {
+            // 屏幕比素材更"横"：裁掉上下。
+            val k = videoAspect / viewAspect
+            v0 = (1f - k) / 2f
+            v1 = 1f - v0
+        }
+        texCoords.put(0, u0).put(1, v0)
+        texCoords.put(2, u1).put(3, v0)
+        texCoords.put(4, u0).put(5, v1)
+        texCoords.put(6, u1).put(7, v1)
+        texCoords.position(0)
     }
 
     override fun onDrawFrame(gl: GL10?) {

@@ -2713,29 +2713,40 @@ fun ChatScreen(
                 // 发送之后那一段动效：**铺满消息区**播一遍。黑底在 GL 里被当成透明（见
                 // AlphaVideoView），所以这里不铺任何底色：底下的聊天照旧看得见，只是光效在动。
                 // 播完 / 点一下自己收掉。
+                // 动效层：**整屏播一遍**。用 Dialog 是因为它是独立窗口，不受这一页任何布局
+                // （消息区的内边距、滚动、裁剪）拘束——用户要的就是"最上面一层、全屏"。
                 animateFxId?.let { fx ->
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) {
-                                animateFxId = null
-                                animateStickerId = null
-                            },
-                        contentAlignment = Alignment.Center,
+                    Dialog(
+                        onDismissRequest = {
+                            animateFxId = null
+                            animateStickerId = null
+                        },
+                        properties = DialogProperties(
+                            usePlatformDefaultWidth = false,
+                            decorFitsSystemWindows = false,
+                        ),
                     ) {
-                        StickerFxLayer(
-                            fxId = fx,
+                        Box(
                             modifier = Modifier
-                                // 铺满消息区：宽度就是屏幕宽度。
-                                .fillMaxSize(),
-                            onFinished = {
-                                animateFxId = null
-                                animateStickerId = null
-                            },
-                        )
+                                .fillMaxSize()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) {
+                                    animateFxId = null
+                                    animateStickerId = null
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            StickerFxLayer(
+                                fxId = fx,
+                                modifier = Modifier.fillMaxSize(),
+                                onFinished = {
+                                    animateFxId = null
+                                    animateStickerId = null
+                                },
+                            )
+                        }
                     }
                 }
             }
