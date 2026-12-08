@@ -1058,10 +1058,9 @@ fun RecommendDetailScreen(
                             val hint = installHintOf(reason, txtInstallBlockedShort, txtInstallAbi)
                             // 页面里的状态文字跟着这一块走，人一滚到评论区就看不见了：能照着做的下一步也弹一次。
                             hint?.let { platform.showMessage(it) }
-                            // 策略类的失败（`USER_RESTRICTED`）在我们这几条 shell 通道上都过不去，但系统安装器是
-                            // 用户自己在装：把包交给它，至少留下一条能走完的路，而不是让人对着红字反复重试。
-                            val policyBlocked = "USER_RESTRICTED" in reason.uppercase()
-                            val handedOver = policyBlocked && platform.requestInstall(path)
+                            // 特权通道都装不上：把包交给系统安装器兜底，用户自己确认安装，至少留下一条能
+                            // 走完的路，而不是让人对着红字反复重试（保底系统安装器）。
+                            val handedOver = platform.requestInstall(path)
                             apk.flow = ApkFlow.Failed(
                                 installFailureText(reason, txtInstallUnknown, txtInstallIncompatible, txtInstallBlocked) + if (handedOver) {
                                     txtHandedOff

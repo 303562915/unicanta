@@ -2403,28 +2403,10 @@ class AndroidCantaPlatform(
             }
         }
 
-        // Every home the APK is offered to `pm` through, cheapest first, plus the root shell as the
-        // last privileged route. Each refusal keeps its own line: "装不上" is not actionable,
-        // "Shizuku 读不到这个目录 / root 没授权" is — and the caller prints all of them.
+        // 装第三方（推荐页）的通道顺序：root → Shizuku 各通道 → 本机安装器（InstallerX）→ 系统安装器。
+        // 自更新的顺序不变：Shizuku 各通道 → root → 系统安装器。每条失败各自留一行，"装不上" 不可
+        // 操作，"Shizuku 读不到这个目录 / root 没授权" 可操作 —— 调用方把它们全部打出来。
         val attempts = linkedMapOf<String, String>()
-
-        // 优先交给本机的「安装器」App（InstallerX / InstallerX-Revived）。
-        //
-        // 为什么排在所有 shell 通道之前：它本来就是为接管 APK 而生的，用户已经把 Shizuku / root
-        // 权限给它配好了，一次 startActivity 就能装完；比我们挨个试「pm 读不读得到这个目录」快，
-        // 更重要的是屏幕上不会先堆一串「装不上」。这条路只在装**第三方**时走——自更新交给它，
-        // AboutScreen 那边等不到结果，会把「已经交出去了」显示成「装不上」。
-        if (allowForeign) {
-            val installer = installerPackage()
-            if (installer != null && handOffToInstaller(file, installer)) {
-                LogUtils.i(LogUtils.UPDATE_TAG, "已把包交给本机安装器 $installer：$path")
-                // 界面上写的是应用名（「InstallerX」），不是包名：一句话要让人认得出是哪个 App。
-                return@withContext InstallAttempt.handedTo(appLabelOf(installer))
-            }
-            if (installer != null) {
-                LogUtils.w(LogUtils.UPDATE_TAG, "本机有 $installer，但它没接住这个包，继续试 shell 通道")
-            }
-        }
 
         /** 从 IO 线程弹一句 toast：`showMessage` 经 `tryEmit` 进 snackbar 队列，线程安全，直接调即可。 */
         fun toast(message: String) {
@@ -2477,6 +2459,21 @@ class AndroidCantaPlatform(
             LogUtils.w(LogUtils.UPDATE_TAG, "$channel 装不上：$failure")
             if (!quiet) toast("$channel 装不上：${summarized(failure).take(60)}")
             return false
+        }
+
+        // root 最优先（只在推荐页装第三方时）：root 是这台手机上最强、也最稳的特权，能直接读
+        // FUSE 上的包，省掉 stageInDownloads 与 base64 推送。原来 root 排在 shell 通道之后、只在
+        // 前面的失败像权限 / 路径问题时才试；现在按用户要求提到最前，root 能用就先走 root。
+        // 自更新（allowForeign=false）不走这里，root 仍排在 Shizuku 之后。
+        if (allowForeign && rootMayBeAvailable(context.packageManager)) {
+            if (tryChannel("root") {
+                    onStage(InstallStage.ROOT, INSTALL_PROGRESS_UNKNOWN)
+                    installAsRoot(file.absolutePath, allowForeign)
+                }) {
+                announceSuccess("root")
+                file.delete()
+                return@withContext InstallAttempt.Success
+            }
         }
 
         // Shizuku 没在运行（被关掉 / 没启动）：那三条通道**一条都不用试**。
@@ -2592,6 +2589,22 @@ class AndroidCantaPlatform(
             }
         }
 
+        // 交给本机的「安装器」App（InstallerX / InstallerX-Revived）：只在推荐页装**第三方**时走。
+        // 它本来就是为接管 APK 而生的，用户已经把 Shizuku / root 配给它，一次 startActivity 就能
+        // 装完。排在 root / Shizuku 之后：先试最强的特权，都不成才交给它。自更新不交给它——
+        // AboutScreen 那边等不到结果，会把「已经交出去了」显示成「装不上」。
+        if (allowForeign) {
+            val installer = installerPackage()
+            if (installer != null && handOffToInstaller(file, installer)) {
+                LogUtils.i(LogUtils.UPDATE_TAG, "已把包交给本机安装器 $installer：$path")
+                // 界面上写的是应用名（「InstallerX」），不是包名：一句话要让人认得出是哪个 App。
+                return@withContext InstallAttempt.handedTo(appLabelOf(installer))
+            }
+            if (installer != null) {
+                LogUtils.w(LogUtils.UPDATE_TAG, "本机有 $installer，但它没接住这个包，继续交给系统安装器")
+            }
+        }
+
         // A rooted phone can install what the shell cannot read, but not a build the package
         // manager itself refuses (a foreign signature, a downgrade): that refusal is the same
         // whoever asks, and a root prompt for it is a prompt for nothing.
@@ -2605,7 +2618,11 @@ class AndroidCantaPlatform(
         // 了这个包"的批次误判成"运行时没就绪"，于是无限重试；② 报告里多一条与本次失败无关的行。
         // 现在只写在最后那份报告里，不参与判定。
         val rootSkipped: String
-        if (!rootMayBeAvailable(context.packageManager)) {
+        if (allowForeign) {
+            // 推荐页装第三方：root 已在本函数最前面试过（root 优先）。能走到这里说明它没装上；
+            // 没走最前面那一步，就是这台手机根本没有 root。
+            rootSkipped = if (rootMayBeAvailable(context.packageManager)) "" else "root：这台手机没有 su"
+        } else if (!rootMayBeAvailable(context.packageManager)) {
             rootSkipped = "root：这台手机没有 su"
         } else if (attempts.values.any { looksLikeAccessProblem(it) }) {
             if (tryChannel("root") {
