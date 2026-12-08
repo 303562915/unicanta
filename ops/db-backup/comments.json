@@ -4848,6 +4848,18 @@
   "target": "com.miui.hybrid"
  },
  {
+  "author": "RedmiK40",
+  "author_id": "10108",
+  "body": "很慢，最快1.9M",
+  "created_at": "2026-12-08T12:23:42.730097+00:00",
+  "device_model": "Redmi K40",
+  "id": 1585,
+  "kind": "airport",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "37"
+ },
+ {
   "author": "#12149",
   "author_id": "12149",
   "body": "这个是售后要用到的软件",
