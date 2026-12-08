@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.samolego.canta.data.stickerfx.StickerFx
+import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.util.LogUtils
 import kotlinx.coroutines.Dispatchers
@@ -59,13 +60,23 @@ actual fun StickerFxLayer(fxId: String, modifier: Modifier, onFinished: () -> Un
 }
 
 /**
- * 这一段要播的文件：`filesDir` 里有就直接用，没有就去图床下——同一段只下一次，之后永久本地读。
+ * 这一段要播的文件。
  *
- * 下不回来就返回 null（调用方直接收起，不播、不留黑框）——用户明确要求「没下载完成就不触发」。
+ * 顺序：`filesDir` 里已有 → 直接用；否则**包内有就读包**（那 6 段常用的随包，收到别人的消息
+ * 立刻能播）；再没有才去图床下。下不回来就返回 null（不播、不留黑框）。
  */
 private suspend fun ensureVideo(context: Context, fxId: String): File? {
     val target = File(File(context.filesDir, CACHE_DIR).apply { mkdirs() }, "$fxId.mp4")
     if (target.isFile && target.length() > 0L) return target
+
+    // 随包的那几段：直接读出来落盘，零网络、零等待。
+    if (fxId in StickerFx.bundled) {
+        val local = runCatching { Res.readBytes(StickerFx.assetPath(fxId)) }.getOrNull()
+        if (!local.isNullOrEmpty()) {
+            runCatching { target.writeBytes(local) }.onFailure { target.delete() }
+            if (target.isFile && target.length() > 0L) return target
+        }
+    }
 
     val url = StickerFx.videoUrl(fxId)
     val bytes = runCatching {

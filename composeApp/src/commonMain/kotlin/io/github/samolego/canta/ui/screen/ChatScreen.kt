@@ -2295,6 +2295,17 @@ fun ChatScreen(
     // 输入框上面那排快捷表情：**跟着时间走**——早上给「早上好」，晚上给「晚安」，
     // 再加两段通用的（续火花、糖画喜羊羊）和群聊 AI。这几段进页面就开始预下载，
     // 点的时候是本地读，不用等。
+    // 别人发过来的特效表情：消息一到就播他那一段。**只播最新的一条**——连续来几条时，
+    // 后面的直接覆盖 `animateFxId`，不会排队把前面几条一个个演完。
+    LaunchedEffect(messages.lastOrNull()?.id) {
+        val last = messages.lastOrNull() ?: return@LaunchedEffect
+        if (last.sender == owner) return@LaunchedEffect
+        val sticker = parseEmotionBody(last.body.trim()).singleOrNull() as? EmotionSpan.Sticker
+            ?: return@LaunchedEffect
+        val fx = StickerFx.idFor(sticker.emotion.key) ?: return@LaunchedEffect
+        animateFxId = fx
+    }
+
     val timeBasedStickers = remember { timeBasedStickerSet() }
     StickerFxPrefetch(timeBasedStickers.mapNotNull { StickerFx.idFor(it.key) })
 

@@ -25,7 +25,7 @@ actual fun StickerFxPrefetch(fxIds: List<String>) {
     LaunchedEffect(fxIds) {
         if (fxIds.isEmpty()) return@LaunchedEffect
         withContext(Dispatchers.IO) {
-            fxIds.forEach { id ->
+            fxIds.filterNot { it in StickerFx.bundled }.forEach { id ->
                 val target = File(File(context.filesDir, "sticker-fx-v11").apply { mkdirs() }, "$id.mp4")
                 if (target.isFile && target.length() > 0L) return@forEach
                 runCatching {

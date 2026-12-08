@@ -103,4 +103,17 @@ object StickerFx {
 
     /** 这一段在包内的路径（`Res.readBytes` 用；解包之后交给播放器）。 */
     fun videoUrl(id: String): String = ImageBed.fileUrl("$FOLDER/$id.mp4")
+
+    /**
+     * 随包发的那几段：日常最常用的（续火花、早/晚/晚安/早点睡/嗨，共 2.1MB）。
+     *
+     * 随包的理由是**收到别人的消息要立刻播**——走图床的话，对方刚发过来你这边还得先下几兆，
+     * 动效就晚了。剩下那些节日/糖画仍走图床，按需下载。
+     */
+    val bundled: Set<String> = setOf(
+        "fire", "zaoshang", "wanshang", "zaodian", "wanan", "sayhi",
+    )
+
+    /** 包内路径（只有 [bundled] 里的那几段真的存在）。 */
+    fun assetPath(id: String): String = "files/$FOLDER/$id.mp4"
 }
