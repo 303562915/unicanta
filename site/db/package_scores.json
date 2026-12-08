@@ -17313,8 +17313,8 @@
    {
     "pkg": "com.android.VideoPlayer",
     "small_batch": true,
-    "uninstalls": 17,
-    "updated_at": "2026-12-08T15:15:06.138915+00:00",
+    "uninstalls": 18,
+    "updated_at": "2026-12-08T16:48:52.667842+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -21885,8 +21885,8 @@
    {
     "pkg": "com.android.VideoPlayer",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-05T09:44:26.306144+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-08T16:48:52.667842+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30266,8 +30266,8 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": false,
-    "uninstalls": 819,
-    "updated_at": "2026-12-08T16:24:20.559739+00:00",
+    "uninstalls": 820,
+    "updated_at": "2026-12-08T16:47:46.465151+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -30322,8 +30322,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 607,
-    "updated_at": "2026-12-08T16:16:25.636882+00:00",
+    "uninstalls": 608,
+    "updated_at": "2026-12-08T16:48:56.461364+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32303,8 +32303,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 1174,
-    "updated_at": "2026-12-08T16:20:59.986904+00:00",
+    "uninstalls": 1175,
+    "updated_at": "2026-12-08T16:47:46.465151+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33283,8 +33283,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 812,
-    "updated_at": "2026-12-08T16:16:25.636882+00:00",
+    "uninstalls": 813,
+    "updated_at": "2026-12-08T16:48:17.036801+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39943,8 +39943,8 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": false,
-    "uninstalls": 629,
-    "updated_at": "2026-12-08T16:24:20.559739+00:00",
+    "uninstalls": 630,
+    "updated_at": "2026-12-08T16:47:46.465151+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39999,8 +39999,8 @@
    {
     "pkg": "com.android.browser",
     "small_batch": true,
-    "uninstalls": 423,
-    "updated_at": "2026-12-08T15:58:36.310922+00:00",
+    "uninstalls": 424,
+    "updated_at": "2026-12-08T16:48:56.461364+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41399,8 +41399,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 820,
-    "updated_at": "2026-12-08T16:20:59.986904+00:00",
+    "uninstalls": 821,
+    "updated_at": "2026-12-08T16:47:46.465151+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -42099,8 +42099,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": false,
-    "uninstalls": 643,
-    "updated_at": "2026-12-08T15:58:47.051994+00:00",
+    "uninstalls": 644,
+    "updated_at": "2026-12-08T16:48:17.036801+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -62198,8 +62198,8 @@
    {
     "pkg": "com.google.android.apps.maps",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-11-25T10:27:27.086582+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-08T16:48:52.891585+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -62625,8 +62625,8 @@
    {
     "pkg": "com.microsoft.skydrive",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-04T21:42:45.696586+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-08T16:47:55.57566+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -69577,8 +69577,8 @@
    {
     "pkg": "com.google.android.apps.maps",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-11-23T01:34:02.790826+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-08T16:48:52.891585+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -69948,8 +69948,8 @@
    {
     "pkg": "com.microsoft.skydrive",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-04T21:42:45.696586+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-08T16:47:55.57566+00:00",
     "verdict": "BREAKS"
    },
    {
