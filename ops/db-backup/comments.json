@@ -4968,6 +4968,18 @@
   "target": "com.miui.audioeffect"
  },
  {
+  "author": "福瑞",
+  "author_id": "22039",
+  "body": "说是可以更新驱动，但是我从来没见他更新过。",
+  "created_at": "2026-12-08T12:50:02.381073+00:00",
+  "device_model": "Redmi K60",
+  "id": 1621,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.8",
+  "target": "com.xiaomi.ugd"
+ },
+ {
   "author": "#12149",
   "author_id": "12149",
   "body": "这个国内可以删除，国内用的不是这个，但是一些原生系统可能导致定位异常。",
