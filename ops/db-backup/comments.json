@@ -4980,6 +4980,18 @@
   "target": "com.xiaomi.ugd"
  },
  {
+  "author": "Nexus",
+  "author_id": "15449",
+  "body": "小米17、18系列的背屏游戏组件",
+  "created_at": "2026-12-08T13:04:48.399497+00:00",
+  "device_model": "Xiaomi 17 Pro",
+  "id": 1622,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.8",
+  "target": "com.xiaomi.bsgamecenter"
+ },
+ {
   "author": "#12149",
   "author_id": "12149",
   "body": "这个国内可以删除，国内用的不是这个，但是一些原生系统可能导致定位异常。",
