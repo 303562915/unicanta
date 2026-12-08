@@ -181,13 +181,12 @@ private class VideoFrameRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFram
      */
     private fun applyViewport() {
         if (viewWidth <= 0 || viewHeight <= 0) return
-        val scale = minOf(
-            viewWidth.toFloat() / StickerFxVideo.WIDTH,
-            viewHeight.toFloat() / StickerFxVideo.HEIGHT,
-        )
-        val w = (StickerFxVideo.WIDTH * scale).toInt().coerceAtLeast(1)
+        // **宽度优先**：用户要的是"右边那一半和手机宽度一样"，所以宽度永远撑满，
+        // 高度按素材自己的 9:16 算；算出来比视口高就上下溢出（居中裁掉），不缩宽度。
+        val scale = viewWidth.toFloat() / StickerFxVideo.WIDTH
+        val w = viewWidth
         val h = (StickerFxVideo.HEIGHT * scale).toInt().coerceAtLeast(1)
-        GLES20.glViewport((viewWidth - w) / 2, (viewHeight - h) / 2, w, h)
+        GLES20.glViewport(0, (viewHeight - h) / 2, w, h)
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -209,9 +208,10 @@ private class VideoFrameRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFram
         GLES20.glEnableVertexAttribArray(aTexCoord)
         GLES20.glVertexAttribPointer(aTexCoord, 2, GLES20.GL_FLOAT, false, 0, texCoords)
 
-        // 加色：黑（src = 0、alpha = 0）什么都不加，等于全透明；亮的地方把光叠在底下的聊天页上。
+        // 加色：颜色已经在片元里预乘过 alpha，所以这里用 ONE/ONE——黑（0）一个像素都不加，
+        // 亮的地方把光叠在底下的聊天页上。
         GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE)
+        GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
 
         GLES20.glDisableVertexAttribArray(aPosition)
@@ -246,8 +246,12 @@ private class VideoFrameRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFram
             uniform samplerExternalOES uTexture;
             void main() {
                 vec4 c = texture2D(uTexture, vTexCoord);
-                float a = clamp((c.r + c.g + c.b) * 1.15, 0.0, 1.0);
-                gl_FragColor = vec4(c.rgb, a);
+                // 暗部整段丢掉：原来 `(r+g+b) * 1.15` 让 20/255 的暗部也带着 0.27 的 alpha，
+                // 加色混合之后就是用户说的"表面被遮住一层"的灰雾。这里先减掉一个基底，
+                // 再做斜率放大——纯黑和接近黑的背景彻底透明，只有真正的光留下来。
+                float lum = (c.r + c.g + c.b) / 3.0;
+                float a = clamp((lum - 0.055) * 3.0, 0.0, 1.0);
+                gl_FragColor = vec4(c.rgb * a, a);
             }
             """.trimIndent(),
         )
