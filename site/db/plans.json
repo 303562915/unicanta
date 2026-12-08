@@ -34205,5 +34205,27 @@
   "sdk": 37,
   "title": "省电 · 一加 13",
   "votes": 0
+ },
+ {
+  "brand": "Vivo",
+  "comments": 0,
+  "created_at": "2026-12-08T04:47:36.720224+00:00",
+  "id": 1044,
+  "is_test": false,
+  "market_name": "vivo X100s Pro",
+  "model": "V2324HA",
+  "note": "",
+  "owner": "20043",
+  "owner_name": "",
+  "packages": [
+   "com.mobiletools.systemhelper"
+  ],
+  "rebooted_at": "2026-12-08T04:47:35.747544+00:00",
+  "rom": "funtouch",
+  "rom_build": "17.0",
+  "rom_version": 17,
+  "sdk": 37,
+  "title": "vivo X100s Pro",
+  "votes": 0
  }
 ]

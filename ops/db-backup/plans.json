@@ -1763,6 +1763,27 @@
   "title": "省电 · 一加 13"
  },
  {
+  "brand": "Vivo",
+  "codename": "PD2324",
+  "created_at": "2026-12-08T04:47:36.720224+00:00",
+  "id": 1044,
+  "is_test": false,
+  "market_name": "vivo X100s Pro",
+  "model": "V2324HA",
+  "note": "",
+  "owner": "20043",
+  "packages": [
+   "com.mobiletools.systemhelper"
+  ],
+  "reboot_verified": true,
+  "rebooted_at": "2026-12-08T04:47:35.747544+00:00",
+  "rom": "funtouch",
+  "rom_build": "17.0",
+  "rom_version": 17,
+  "sdk": 37,
+  "title": "vivo X100s Pro"
+ },
+ {
   "brand": "Xiaomi",
   "codename": "byron",
   "created_at": "2026-11-24T07:20:15.504942+00:00",
