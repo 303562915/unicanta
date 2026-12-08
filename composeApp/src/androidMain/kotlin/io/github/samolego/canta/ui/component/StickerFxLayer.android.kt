@@ -72,7 +72,7 @@ private suspend fun ensureVideo(context: Context, fxId: String): File? {
     // 随包的那几段：直接读出来落盘，零网络、零等待。
     if (fxId in StickerFx.bundled) {
         val local = runCatching { Res.readBytes(StickerFx.assetPath(fxId)) }.getOrNull()
-        if (!local.isNullOrEmpty()) {
+        if (local != null && local.isNotEmpty()) {
             runCatching { target.writeBytes(local) }.onFailure { target.delete() }
             if (target.isFile && target.length() > 0L) return target
         }
