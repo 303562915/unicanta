@@ -27,6 +27,12 @@ import javax.microedition.khronos.opengles.GL10
  *  - 片元里 `alpha = (r+g+b) × 1.15`：黑底消失，只剩光效；
  *  - 加色混合 `SRC_ALPHA, ONE`：黑（src=0）一个像素都不加，比 alpha 覆盖更干净。
  */
+/** 素材的像素尺寸（转码时统一成 720×1280，也就是 9:16）。 */
+private object StickerFxVideo {
+    const val WIDTH = 720f
+    const val HEIGHT = 1280f
+}
+
 internal class AlphaVideoView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -126,6 +132,10 @@ private class VideoFrameRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFram
 
     private val texMatrix = FloatArray(16)
 
+    /** 视图实际多大（`onSurfaceChanged` 给的）；用来把视频按自己的比例居中摆进去。 */
+    private var viewWidth = 0
+    private var viewHeight = 0
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         runCatching {
             val ids = IntArray(1)
@@ -156,12 +166,35 @@ private class VideoFrameRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFram
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-        GLES20.glViewport(0, 0, width, height)
+        viewWidth = width
+        viewHeight = height
+        applyViewport()
+    }
+
+    /**
+     * 把视频按**自己的**宽高比摆进视口，居中。
+     *
+     * 不这么做的话：视图铺满消息区（宽 = 屏宽、高 = 消息区高），而纹理坐标是 0~1 铺满整个
+     * 视口，9:16 的画面就被拉成"屏宽 × 消息区高"——用户看到的横向拉伸。这里按
+     * `min(视口宽/视频宽, 视口高/视频高)` 等比缩放，两边留出来的地方是透明的，
+     * 所以宽度仍然是屏幕宽度，只是不会再变形。
+     */
+    private fun applyViewport() {
+        if (viewWidth <= 0 || viewHeight <= 0) return
+        val scale = minOf(
+            viewWidth.toFloat() / StickerFxVideo.WIDTH,
+            viewHeight.toFloat() / StickerFxVideo.HEIGHT,
+        )
+        val w = (StickerFxVideo.WIDTH * scale).toInt().coerceAtLeast(1)
+        val h = (StickerFxVideo.HEIGHT * scale).toInt().coerceAtLeast(1)
+        GLES20.glViewport((viewWidth - w) / 2, (viewHeight - h) / 2, w, h)
     }
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         if (!ready) return
+        // 每次重设：`glClear` 之后视口还留着上一帧的值，重建时可能不对。
+        applyViewport()
         runCatching { surfaceTexture.updateTexImage() }
         surfaceTexture.getTransformMatrix(texMatrix)
 
