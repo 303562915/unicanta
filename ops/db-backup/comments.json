@@ -4992,6 +4992,30 @@
   "target": "com.xiaomi.bsgamecenter"
  },
  {
+  "author": "9527",
+  "author_id": "13736",
+  "body": "这个对个人安全还是有点用的，不建议删",
+  "created_at": "2026-12-08T13:23:23.705181+00:00",
+  "device_model": "Xiaomi 13 Pro",
+  "id": 1623,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.312",
+  "target": "com.android.emergency"
+ },
+ {
+  "author": "9527",
+  "author_id": "13736",
+  "body": "这个是系统里面的字体，可以不用管它",
+  "created_at": "2026-12-08T13:28:06.019698+00:00",
+  "device_model": "Xiaomi 13 Pro",
+  "id": 1624,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.312",
+  "target": "com.android.theme.font.notoserifsource"
+ },
+ {
   "author": "#12149",
   "author_id": "12149",
   "body": "这个国内可以删除，国内用的不是这个，但是一些原生系统可能导致定位异常。",
