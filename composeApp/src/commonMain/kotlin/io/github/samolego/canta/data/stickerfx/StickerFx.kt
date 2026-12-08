@@ -3,9 +3,9 @@ package io.github.samolego.canta.data.stickerfx
 /**
  * 发送一颗「特效」表情之后那一下动效：素材放哪、哪颗表情对应哪一段。
  *
- * 素材**随包发**（`composeResources/files/fx/<id>.webp`，18 段共 5.5MB），是**带动画的 WebP**：
- * 每段都已经把黑底抠成透明，客户端只要交给 `AnimatedImageDrawable` 播一遍——不需要播放器、
- * 不需要 GL、也不会有一层黑框。
+ * 素材**随包发**（`composeResources/files/fx/<id>.mp4`，18 段共 2.2MB），是转好的 H.264 短视频：
+ * 只取原片右半（左半是导出模板的灰色参考块）、9:16、30fps、无音轨。客户端用 `VideoView`
+ * **直接播 mp4**，播完收起。
  *
  * 只有 [byEmotion] 里那 18 颗（表情面板「特效」页签）会播；普通表情发出去就是普通消息。
  */
@@ -40,36 +40,6 @@ object StickerFx {
         "fx_tanghua_xiongmao" to "tanghua_xiongmao",
         "fx_tanghua_long" to "tanghua_long",
     )
-
-    /**
-     * 每段有多长（毫秒）。转码时按原片时长记下来的。
-     *
-     * 为什么要自己记：`AnimatedImageDrawable` 没有公开的"总时长"接口，而"播完把自己收掉"
-     * 需要一个时限——见 `StickerFxLayer` 里那段说明（用系统回调会崩）。
-     */
-    private val durationsMs: Map<String, Long> = mapOf(
-        "sayhi" to 1451L,
-        "chuochuo" to 1600L,
-        "zaoshang" to 2500L,
-        "wanshang" to 2000L,
-        "zaodian" to 2500L,
-        "wanan" to 3017L,
-        "fire" to 2500L,
-        "yuanxiao" to 3541L,
-        "laodong" to 3008L,
-        "zhiyuan" to 4416L,
-        "juedai" to 4011L,
-        "longzhou" to 3349L,
-        "tanghua_xiyangyang" to 3349L,
-        "tanghua_xiaoma" to 3349L,
-        "tanghua_shamate" to 3349L,
-        "tanghua_huitailang" to 3349L,
-        "tanghua_xiongmao" to 3349L,
-        "tanghua_long" to 3349L,
-    )
-
-    /** 这一段播多久；不认识的 id 给一个够长的兜底，别让窗口永远挂着。 */
-    fun durationMsOf(id: String): Long = durationsMs[id] ?: 4000L
 
     /** 那 18 段，按名字排（对照转码脚本用）。 */
     val ALL: List<String> = listOf(
@@ -130,5 +100,5 @@ object StickerFx {
     fun idFor(emotionKey: String): String? = byEmotion[emotionKey]
 
     /** 这一段在包内的路径（`Res.readBytes` 用；解包之后交给播放器）。 */
-    fun assetPath(id: String): String = "files/$FOLDER/$id.webp"
+    fun assetPath(id: String): String = "files/$FOLDER/$id.mp4"
 }
