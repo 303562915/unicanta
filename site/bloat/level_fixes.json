@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 15,
-  "updated": "2026-12-07",
+  "version": 16,
+  "updated": "2026-12-08",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -244,6 +244,51 @@
       "notes": {
         "zh": "Halo：是什么软件（一加 Ace 7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by #12596）",
         "en": "Halo：是什么软件（一加 Ace 7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by #12596）"
+      }
+    },
+    "com.xiaomi.miralink": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "无线副屏：终有需要的时候吧？（REDMI K Pad · HyperOS 4.0.4 · Android 17；社区上报 by camuyou）",
+        "en": "无线副屏：终有需要的时候吧？（REDMI K Pad · HyperOS 4.0.4 · Android 17；社区上报 by camuyou）"
+      }
+    },
+    "com.coloros.note": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "便签：长期自启动占用运行内存（一加 Ace 3V · ColorOS 15.0.0 · Android 15；社区上报 by #22074）",
+        "en": "便签：长期自启动占用运行内存（一加 Ace 3V · ColorOS 15.0.0 · Android 15；社区上报 by #22074）"
+      }
+    },
+    "com.heytap.vip": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "账号服务：长期后台运行占用（一加 Ace 3V · ColorOS 15.0.0 · Android 15；社区上报 by #22074）",
+        "en": "账号服务：长期后台运行占用（一加 Ace 3V · ColorOS 15.0.0 · Android 15；社区上报 by #22074）"
+      }
+    },
+    "com.heytap.tas": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "系统卡包：长期占用后台（一加 Ace 3V · ColorOS 15.0.0 · Android 15；社区上报 by #22074）",
+        "en": "系统卡包：长期占用后台（一加 Ace 3V · ColorOS 15.0.0 · Android 15；社区上报 by #22074）"
+      }
+    },
+    "com.vivo.are": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "精彩推荐：广告服务（iQOO Neo9 · Funtouch OS 17.0 · Android 17；社区上报 by #22291）",
+        "en": "精彩推荐：广告服务（iQOO Neo9 · Funtouch OS 17.0 · Android 17；社区上报 by #22291）"
       }
     }
   }
