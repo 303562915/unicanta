@@ -4584,6 +4584,18 @@
   "target": "cn.nubia.register"
  },
  {
+  "author": "阿明",
+  "author_id": "19771",
+  "body": "小米15删了会比以前要热一点",
+  "created_at": "2026-12-08T05:46:13.240454+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 1536,
+  "kind": "app",
+  "parent_id": 1012,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.miui.analytics"
+ },
+ {
   "author": "#12146",
   "author_id": "12146",
   "body": "删了就变砖!",
