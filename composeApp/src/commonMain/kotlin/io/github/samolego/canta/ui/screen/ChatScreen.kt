@@ -1,5 +1,6 @@
 package io.github.samolego.canta.ui.screen
 
+import kotlinx.datetime.toLocalDateTime
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -138,6 +139,7 @@ import io.github.samolego.canta.ui.component.EmotionText
 import io.github.samolego.canta.ui.component.GroupAvatarView
 import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.StickerFxLayer
+import io.github.samolego.canta.ui.component.StickerFxPrefetch
 import io.github.samolego.canta.ui.component.TitleChip
 import io.github.samolego.canta.ui.component.UserAvatar
 import io.github.samolego.canta.ui.component.personAvatarUrl
@@ -5229,8 +5231,9 @@ private fun ChatStickerStrip(
  * 「三八妇女节端午节没在那天就不下」，所以它们既不出现在这一条里，也不进预下载。
  */
 private fun timeBasedStickerSet(): List<Emotion> {
+    // kotlinx-datetime 0.8 起 `Clock` 搬到了 kotlin.time；`toLocalDateTime` 仍是它的扩展函数。
     val now = runCatching {
-        kotlinx.datetime.Clock.System.now()
+        kotlin.time.Clock.System.now()
             .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
     }.getOrNull()
     val hour = now?.hour ?: 12
