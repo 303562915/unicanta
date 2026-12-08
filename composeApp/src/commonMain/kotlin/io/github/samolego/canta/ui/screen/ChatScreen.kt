@@ -2741,10 +2741,9 @@ fun ChatScreen(
                             animateFxId = null
                             animateStickerId = null
                         },
-                        properties = DialogProperties(
-                            usePlatformDefaultWidth = false,
-                            decorFitsSystemWindows = false,
-                        ),
+                        // 不写 `decorFitsSystemWindows`：那是 Android 版 DialogProperties 才有的参数，
+                        // commonMain 里写它直接编译不过（compose 1.12 已移除）。
+                        properties = DialogProperties(usePlatformDefaultWidth = false),
                     ) {
                         Box(
                             modifier = Modifier

@@ -523,7 +523,7 @@ fun UserProfileScreen(
                             following = shown?.following ?: 0,
                             followers = shown?.followers ?: 0,
                             // 同步到云端那份名单里的卸载数：别人看到的是他同步上来的，不代表最终。
-                            uninstalled = deletion?.uninstall.size ?: 0,
+                            uninstalled = deletion?.uninstall?.size ?: 0,
                             onOpenFollowing = { onOpenFollows(false) },
                             onOpenFollowers = { onOpenFollows(true) },
                             onOpenUninstalled = { onOpenDeletion(owner) },
