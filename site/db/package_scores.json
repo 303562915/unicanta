@@ -35,7 +35,7 @@
     "pkg": "com.aiunit.aon",
     "small_batch": true,
     "uninstalls": 17,
-    "updated_at": "2026-12-07T07:27:10.637772+00:00",
+    "updated_at": "2026-12-08T02:29:49.346201+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -258,8 +258,8 @@
    {
     "pkg": "com.android.egg",
     "small_batch": true,
-    "uninstalls": 106,
-    "updated_at": "2026-12-08T01:10:59.498278+00:00",
+    "uninstalls": 107,
+    "updated_at": "2026-12-08T02:27:37.202512+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -377,8 +377,8 @@
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": true,
-    "uninstalls": 69,
-    "updated_at": "2026-12-08T01:12:43.503862+00:00",
+    "uninstalls": 70,
+    "updated_at": "2026-12-08T02:25:47.635645+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -965,8 +965,8 @@
    {
     "pkg": "com.coloros.operationManual",
     "small_batch": true,
-    "uninstalls": 70,
-    "updated_at": "2026-12-08T01:55:45.287622+00:00",
+    "uninstalls": 72,
+    "updated_at": "2026-12-08T02:25:32.493112+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1693,8 +1693,8 @@
    {
     "pkg": "com.oplus.aimemory",
     "small_batch": true,
-    "uninstalls": 33,
-    "updated_at": "2026-12-07T23:31:14.754647+00:00",
+    "uninstalls": 34,
+    "updated_at": "2026-12-08T02:24:48.63487+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6923,8 +6923,8 @@
     "pkg": "com.aiunit.aon",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-03T13:45:31.884333+00:00",
-    "verdict": "BREAKS"
+    "updated_at": "2026-12-08T02:29:49.346201+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.android.adservices.api",
@@ -7097,8 +7097,8 @@
    {
     "pkg": "com.android.egg",
     "small_batch": true,
-    "uninstalls": 24,
-    "updated_at": "2026-12-07T14:52:37.394386+00:00",
+    "uninstalls": 25,
+    "updated_at": "2026-12-08T02:27:37.202512+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -7181,8 +7181,8 @@
    {
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": true,
-    "uninstalls": 17,
-    "updated_at": "2026-12-07T11:50:29.416426+00:00",
+    "uninstalls": 18,
+    "updated_at": "2026-12-08T02:25:47.635645+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -8014,8 +8014,8 @@
    {
     "pkg": "com.oplus.aimemory",
     "small_batch": true,
-    "uninstalls": 11,
-    "updated_at": "2026-12-03T13:45:31.884333+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-08T02:24:48.63487+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9679,8 +9679,8 @@
    {
     "pkg": "com.coloros.operationManual",
     "small_batch": true,
-    "uninstalls": 38,
-    "updated_at": "2026-12-08T01:55:45.287622+00:00",
+    "uninstalls": 40,
+    "updated_at": "2026-12-08T02:25:32.493112+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18141,7 +18141,7 @@
     "pkg": "com.vivo.vms",
     "small_batch": true,
     "uninstalls": 14,
-    "updated_at": "2026-12-07T23:26:32.780019+00:00",
+    "updated_at": "2026-12-08T02:22:54.270022+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -23629,7 +23629,7 @@
     "pkg": "com.vivo.vms",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-07T23:26:32.780019+00:00",
+    "updated_at": "2026-12-08T02:22:54.270022+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -30596,8 +30596,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 1127,
-    "updated_at": "2026-12-08T01:22:35.346904+00:00",
+    "uninstalls": 1128,
+    "updated_at": "2026-12-08T02:29:55.160988+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -31023,8 +31023,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 1166,
-    "updated_at": "2026-12-08T01:10:24.926323+00:00",
+    "uninstalls": 1167,
+    "updated_at": "2026-12-08T02:29:55.160988+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39342,8 +39342,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 779,
-    "updated_at": "2026-12-08T01:11:17.622215+00:00",
+    "uninstalls": 780,
+    "updated_at": "2026-12-08T02:29:55.160988+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -39636,8 +39636,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 841,
-    "updated_at": "2026-12-08T01:10:24.926323+00:00",
+    "uninstalls": 842,
+    "updated_at": "2026-12-08T02:29:55.160988+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -62157,15 +62157,15 @@
    {
     "pkg": "com.sec.android.easyMover",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-11-23T01:34:02.790826+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-08T02:22:12.851131+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.sec.android.easyMover.Agent",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-07T12:28:15.328611+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-08T02:22:12.851131+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -68787,15 +68787,15 @@
    {
     "pkg": "com.sec.android.easyMover",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-11-23T01:34:02.790826+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-08T02:22:12.851131+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.sec.android.easyMover.Agent",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-07T12:28:15.328611+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-08T02:22:12.851131+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
