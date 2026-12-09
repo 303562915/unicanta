@@ -532,8 +532,8 @@ fun MessagesScreen(
     // `last_message_at` 一动不动，增量拉不到它，红点就会一直挂着。读一次就清，上一次的值不漏到下一趟。
     val pollSince = remember { mutableStateOf<String?>(null) }
 
-    // 没有推送通道，页面在前台的时候只能自己问。30 秒一次，比"退出再进"快得多，又不至于把
-    // 每分钟 120 次的后端额度吃满（一次刷新是三四个查询）。
+    // 没有推送通道，页面在前台的时候只能自己问。60 秒一次（[MessagePollMs]，与 `GroupsScreen`
+    // 同档），比"退出再进"快得多，又不至于把每分钟的后端额度吃满（一次刷新是三四个查询）。
     LaunchedEffect(owner) {
         if (owner.isEmpty()) return@LaunchedEffect
         while (true) {

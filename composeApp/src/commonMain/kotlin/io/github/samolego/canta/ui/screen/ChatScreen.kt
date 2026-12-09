@@ -109,8 +109,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.AiSender
+import io.github.samolego.canta.data.community.ChatLiveEvent
 import io.github.samolego.canta.data.community.ChatLiveSource
 import io.github.samolego.canta.data.community.ChatMessage
 import io.github.samolego.canta.data.community.ChatMessageCache
@@ -484,8 +487,9 @@ private const val ChatPageSize = 30
  * 没有实时通道时多久问一次新消息。
  *
  * 这一页的兜底是轮询：数值就是「对方发完到你看得见」的上限，平均还要再折一半。
- * 有 [ChatLiveSource] 的时候它退成 [ChatPollFallbackMs]，新消息走推送；只有网页版这种
- * 没有 websocket 引擎的地方才用得上这个 2 秒。
+ * [ChatLiveSource] **确认加入频道**之后它才退成 [ChatPollFallbackMs]，新消息走推送；
+ * 网页版（没有 websocket 引擎）、被墙、key 不对、频道被禁，都留在这一档——宁可多问几次，
+ * 也不要让页面以为有人推、实际上十秒才问一次。
  */
 private const val ChatPollMs: Long = 2_000L
 
@@ -546,7 +550,17 @@ private const val TailFullIntervalMillis: Long = 60_000L
 private const val CHAT_DRAFT_PERSIST_MILLIS: Long = 600L
 
 /**
- * 多久问一次「别人读到哪、谁在打字」。
+ * 多久问一次「别人读到哪、谁在打字」——**没人在打字时的档位**。
+ *
+ * 有人正在打字时用 [ChatPresencePollMs]（5 秒）把那一行字跟住；没人打字时退回这一档（10 秒），
+ * 请求量直接砍一半（360 次/小时 → 180 次/小时，每个开着的聊天页）。为什么不是更慢：这一趟同时
+ * 载着「谁开始打字了」的发现延迟——比 10 秒还慢，对方打得快一点，提示还没亮消息就到了，
+ * 这个功能就等于没有。已读回执那边不受影响（晚十几秒才动，人看不出来）。
+ */
+private const val ChatPresenceIdlePollMs: Long = 10_000L
+
+/**
+ * 有人正在打字时的间隔。
  *
  * 5 秒是「正在输入」能用的下限：再慢，人打完了提示才亮；再快，群里每个人的心跳都变成一个请求。
  * 已读回执搭同一趟车，所以这条间隔同时也是回执的延迟。
@@ -739,8 +753,9 @@ fun ChatScreen(
     /**
      * 实时通道：服务端每有人发一条就往这里报一声。
      *
-     * null 表示这一侧没有（网页版没有 websocket 引擎），页面就退回纯轮询。给了它以后轮询只当
-     * 兜底（30 秒），新消息靠推送——别再为了"准时"把轮询调密，那等于两套都在跑。
+     * null 表示这一侧没有（网页版没有 websocket 引擎），页面就退回纯轮询。给了它以后，**服务端
+     * 确认加入频道**（[ChatLiveEvent.Joined]）才把轮询放慢到 [ChatPollFallbackMs]（10 秒）；
+     * 没确认之前仍是 [ChatPollMs]（2 秒）。别再为了"准时"把兜底调密，那等于两套都在跑。
      */
     liveSource: ChatLiveSource? = null,
     /**
@@ -1441,29 +1456,47 @@ fun ChatScreen(
         refreshTailDelta()
     }
 
-    // 实时通道能不能用：连上了才算数。连不上（网页版没有引擎、被墙、key 不对）就退回快轮询，
-    // 免得页面以为有人推、实际上 10 秒才问一次。
+    // 这一页此刻在不在前台。切到后台必须停掉：聊天页离开屏幕不会被销毁（导航栈里还活着），
+    // 而它身上挂着一条常连的 wss + 每 5 秒一次的 `conversation_live` + 2 秒一次的增量拉取。
+    // 以前这三样在后台照跑——按 `MessagesScreen` 里那笔账（见那边的 `inForeground`），这就是
+    // 夜里几千次/小时的后端请求的来源，也白占免费档那 200 条 Realtime 并发额度。
+    var chatInForeground by remember { mutableStateOf(true) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { chatInForeground = true }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { chatInForeground = false }
+
+    // 实时通道能不能用：**服务端确认加入频道**才算数（见 [ChatLiveEvent.Joined]）。
+    // 只连上 TCP、只发出 join 帧都不算：被墙、key 不对、频道被禁的时候，页面会一边以为有人推、
+    // 一边 10 秒才问一次，人看到的就是「消息晚十秒才出来」。没确认之前一律按 2 秒轮询跑。
     var liveUp by remember(conversationId) { mutableStateOf(false) }
 
     // 实时通道：服务端在 `messages` 上有 INSERT 触发器，往 `chat:<id>` 广播一声，
     // 这里收到就立刻拉一次——对方发完到你看见之间不再有「等下一个轮询点」。
     //
     // 广播里带那条消息的 id，要分两路走：比手上最新那条**新**才是新插入的，问一次增量就够；
-    // 不比它新（撤回、编辑，以及群聊 AI 把「收到，正在分析…」原地改写成答复）都是**原地改动**，
+    // 不比它新（撤回、编辑，以及群聊 AI 把「收到，正在分析…」原地改成答复）都是**原地改动**，
     // 按 id 增量永远问不到，必须整页核对。以前一律走增量，所以 AI 的回答在群里一直不出现。
-    LaunchedEffect(conversationId, owner, liveSource) {
+    //
+    // 身份还没读出来的那一帧不建连接：`owner` 是这条路径上一个参数，空身份既拉不到消息、
+    // 又会白开一条连接再被 `owner` 变化重启（以前每次冷启动进聊天页都多一次 join 就是这个）。
+    LaunchedEffect(conversationId, owner, liveSource, chatInForeground) {
         val source = liveSource ?: return@LaunchedEffect
-        if (conversationId <= 0L) return@LaunchedEffect
-        liveUp = true
+        if (conversationId <= 0L || owner.isEmpty() || !chatInForeground) return@LaunchedEffect
         // 传上来的是 Flow，异常已经在里面吞过；这里再兜一层，推送坏了也不能让页面停摆。
         runCatching {
-            source.updates(conversationId).collect { changed ->
-                val newest = messages.maxOfOrNull { message -> message.id } ?: 0L
-                if (changed != null && newest > 0L && changed <= newest) {
-                    refreshTailFull()
-                    lastFullAt = currentTimeMillis()
-                } else {
-                    refreshNew()
+            source.updates(conversationId).collect { event ->
+                when (event) {
+                    // 加进频道了：兜底轮询可以从 2 秒换成 10 秒（见下面那个轮询）。
+                    ChatLiveEvent.Joined -> liveUp = true
+                    is ChatLiveEvent.Changed -> {
+                        val newest = messages.maxOfOrNull { message -> message.id } ?: 0L
+                        val changed = event.id
+                        if (changed != null && newest > 0L && changed <= newest) {
+                            refreshTailFull()
+                            lastFullAt = currentTimeMillis()
+                        } else {
+                            refreshNew()
+                        }
+                    }
                 }
             }
         }
@@ -1472,8 +1505,9 @@ fun ChatScreen(
 
     // 兜底轮询：实时通道在跑时只当保险（10 秒一次），没有它就是唯一的来源（2 秒一次）。
     // 每轮跑的都是增量（[refreshTailDelta]），只有到点的那一轮才会顺带整页核对（见 [refreshTail]）。
-    LaunchedEffect(conversationId, owner, liveUp) {
-        if (conversationId <= 0L) return@LaunchedEffect
+    // 后台一圈都不跑：回前台时 `chatInForeground` 变真，这个 effect 以新的 key 重启并立刻补一轮。
+    LaunchedEffect(conversationId, owner, liveUp, chatInForeground) {
+        if (conversationId <= 0L || !chatInForeground) return@LaunchedEffect
         val interval = if (liveUp) ChatPollFallbackMs else ChatPollMs
         while (true) {
             delay(interval)
@@ -2151,12 +2185,16 @@ fun ChatScreen(
     //
     // 一次调用两样东西：别人的读位置和谁在打字（见 `SocialRepository.conversationLive`）。
     // 拉到 null 就留着上一次的——"这一次没问到"不该让「正在输入」突然消失。
+    //
+    // 节奏分两档（见 [ChatPresencePollMs] / [ChatPresenceIdlePollMs]）：有人正在打字才 5 秒一问，
+    // 平时 10 秒。后台整个停掉，回前台由 key 变化重新进来，第一轮立刻问一次。
     var presence by remember(conversationId) { mutableStateOf<LivePresence?>(null) }
-    LaunchedEffect(conversationId, owner) {
-        if (conversationId <= 0L || owner.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(conversationId, owner, chatInForeground) {
+        if (conversationId <= 0L || owner.isEmpty() || !chatInForeground) return@LaunchedEffect
         while (true) {
             presence = repository.conversationLive(owner, conversationId) ?: presence
-            delay(ChatPresencePollMs)
+            val typingNow = presence?.typing?.isNotEmpty() == true
+            delay(if (typingNow) ChatPresencePollMs else ChatPresenceIdlePollMs)
         }
     }
 
