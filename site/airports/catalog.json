@@ -1,7 +1,7 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-07T11:18:07.801Z",
- "count": 67,
+ "updatedAt": "2026-12-09T17:04:31.100Z",
+ "count": 68,
  "entries": [
   {
    "name": "69云",
@@ -788,6 +788,13 @@
    ],
    "promo": null,
    "signupUrl": "https://spiderapp.cc/#/register?code=mSQEyDaP"
+  },
+  {
+   "name": "falali",
+   "slug": "falali",
+   "plans": [],
+   "promo": null,
+   "signupUrl": ""
   },
   {
    "name": "FlyingBird 飞鸟机场",
