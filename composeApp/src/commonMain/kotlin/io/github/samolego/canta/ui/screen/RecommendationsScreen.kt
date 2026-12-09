@@ -48,6 +48,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -1324,11 +1325,10 @@ private fun RecommendationCard(
 ) {
     val accent = remember(app.accent, app.id) { accentOf(app.accent, app.id) }
     val license = app.license.trim()
+    val scheme = MaterialTheme.colorScheme
 
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
+    // 推特（X）信息流式：不套卡片、通栏平铺，头像/图标在左、内容在右，条目之间用发丝线隔开。
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1337,54 +1337,54 @@ private fun RecommendationCard(
                     role = Role.Button,
                     onClick = onClick,
                 )
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.Top,
         ) {
             AppTile(
                 mark = app.tileMark,
                 accent = accent,
-                size = CardTileSize,
+                size = 48.dp,
                 corner = 13.dp,
                 icon = app.icon.ifEmpty { null },
             )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                // 两行头：名字（加粗）在上、许可证（灰）在下，照 QuaX 的 name / @handle·time 结构。
+                Text(
+                    text = app.name,
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (license.isNotEmpty()) {
                     Text(
-                        text = app.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
+                        text = license,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = Modifier.padding(top = 2.dp),
                     )
-                    if (license.isNotEmpty()) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = license,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
+                // 正文 = 摘要（那条推文本身）。
                 if (app.summary.isNotBlank()) {
                     Text(
                         text = app.summary,
-                        style = MaterialTheme.typography.bodySmall,
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
                         // 推荐（featured）的那几条：介绍文字用主题色分开，和同分类里的其它条目一眼可辨。
-                        color = if (app.featured) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 2,
+                        color = if (app.featured) scheme.primary else scheme.onSurface,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
             }
         }
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
     }
 }
 
