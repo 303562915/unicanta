@@ -16655,8 +16655,8 @@
    {
     "pkg": "com.android.BBKCrontab",
     "small_batch": false,
-    "uninstalls": 8,
-    "updated_at": "2026-12-04T07:26:30.126663+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-09T08:09:30.443791+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -17584,6 +17584,13 @@
     "verdict": "BREAKS"
    },
    {
+    "pkg": "com.bbk.calendar",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T08:01:22.955898+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.bbk.cloud",
     "small_batch": true,
     "uninstalls": 9,
@@ -17593,8 +17600,8 @@
    {
     "pkg": "com.bbk.facewake",
     "small_batch": false,
-    "uninstalls": 15,
-    "updated_at": "2026-12-07T10:04:39.625813+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-09T08:01:22.955898+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18943,9 +18950,9 @@
    },
    {
     "pkg": "com.vivo.doubleinstance",
-    "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-12-06T12:11:19.152542+00:00",
+    "small_batch": true,
+    "uninstalls": 14,
+    "updated_at": "2026-12-09T08:09:50.475012+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18979,8 +18986,8 @@
    {
     "pkg": "com.vivo.dream.weather",
     "small_batch": true,
-    "uninstalls": 13,
-    "updated_at": "2026-12-09T04:03:15.250347+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-09T08:09:30.443791+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -19917,8 +19924,8 @@
    {
     "pkg": "com.vivo.widgetweather",
     "small_batch": true,
-    "uninstalls": 12,
-    "updated_at": "2026-12-09T04:03:15.250347+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-09T08:09:30.443791+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -21792,9 +21799,9 @@
    },
    {
     "pkg": "com.android.BBKCrontab",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-12-04T07:26:30.126663+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-09T08:09:30.443791+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -22204,6 +22211,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.bbk.calendar",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T08:01:22.955898+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.bbk.cloud",
     "small_batch": true,
     "uninstalls": 1,
@@ -22212,9 +22226,9 @@
    },
    {
     "pkg": "com.bbk.facewake",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-26T05:47:50.873129+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-09T08:01:22.955898+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -22913,8 +22927,8 @@
    {
     "pkg": "com.vivo.doubleinstance",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-03T04:47:44.824468+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-09T08:09:50.475012+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -22948,8 +22962,8 @@
    {
     "pkg": "com.vivo.dream.weather",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-04T01:01:13.225947+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-09T08:09:30.443791+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -23424,8 +23438,8 @@
    {
     "pkg": "com.vivo.widgetweather",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-04T01:01:13.225947+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-09T08:09:30.443791+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -30973,14 +30987,14 @@
     "pkg": "com.android.hotwordenrollment.okgoogle",
     "small_batch": false,
     "uninstalls": 54,
-    "updated_at": "2026-12-09T06:50:18.249597+00:00",
+    "updated_at": "2026-12-09T08:02:34.678986+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.hotwordenrollment.xgoogle",
     "small_batch": true,
     "uninstalls": 62,
-    "updated_at": "2026-12-09T06:50:25.64479+00:00",
+    "updated_at": "2026-12-09T08:02:34.678986+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32954,7 +32968,7 @@
     "pkg": "com.miui.screenshot",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-04T18:08:59.610389+00:00",
+    "updated_at": "2026-12-09T08:02:34.678986+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -33948,7 +33962,7 @@
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
     "uninstalls": 843,
-    "updated_at": "2026-12-09T07:31:20.793379+00:00",
+    "updated_at": "2026-12-09T08:10:19.601433+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -37802,15 +37816,15 @@
     "pkg": "com.android.hotwordenrollment.okgoogle",
     "small_batch": false,
     "uninstalls": 18,
-    "updated_at": "2026-12-08T20:14:38.271085+00:00",
+    "updated_at": "2026-12-09T08:02:34.678986+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.hotwordenrollment.xgoogle",
     "small_batch": true,
     "uninstalls": 25,
-    "updated_at": "2026-12-08T20:14:38.271085+00:00",
-    "verdict": "UNCLEAR"
+    "updated_at": "2026-12-09T08:02:34.678986+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.android.htmlviewer",
@@ -39413,6 +39427,13 @@
     "small_batch": true,
     "uninstalls": 0,
     "updated_at": "2026-11-23T02:23:47.987778+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.miui.screenshot",
+    "small_batch": true,
+    "uninstalls": 0,
+    "updated_at": "2026-12-09T08:02:34.678986+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42841,7 +42862,7 @@
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
     "uninstalls": 668,
-    "updated_at": "2026-12-09T07:31:20.793379+00:00",
+    "updated_at": "2026-12-09T08:10:19.601433+00:00",
     "verdict": "BREAKS"
    },
    {
