@@ -98,7 +98,7 @@
     "pkg": "com.android.bips",
     "small_batch": false,
     "uninstalls": 70,
-    "updated_at": "2026-12-09T00:31:54.38805+00:00",
+    "updated_at": "2026-12-09T01:15:03.06934+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -784,7 +784,7 @@
     "pkg": "com.android.wallpaper.livepicker",
     "small_batch": true,
     "uninstalls": 15,
-    "updated_at": "2026-12-09T01:06:31.456975+00:00",
+    "updated_at": "2026-12-09T01:15:03.06934+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -909,8 +909,8 @@
    {
     "pkg": "com.coloros.findmyphone",
     "small_batch": true,
-    "uninstalls": 19,
-    "updated_at": "2026-12-08T13:32:54.358625+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-09T01:14:23.619173+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1407,7 +1407,7 @@
     "pkg": "com.google.android.marvin.talkback",
     "small_batch": true,
     "uninstalls": 24,
-    "updated_at": "2026-12-09T01:07:35.474968+00:00",
+    "updated_at": "2026-12-09T01:15:03.06934+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2169,8 +2169,8 @@
    {
     "pkg": "com.oplus.engineernetwork",
     "small_batch": true,
-    "uninstalls": 52,
-    "updated_at": "2026-12-09T00:21:36.365645+00:00",
+    "uninstalls": 53,
+    "updated_at": "2026-12-09T01:14:23.619173+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2414,8 +2414,8 @@
    {
     "pkg": "com.oplus.nhs",
     "small_batch": false,
-    "uninstalls": 54,
-    "updated_at": "2026-12-08T13:59:49.031573+00:00",
+    "uninstalls": 55,
+    "updated_at": "2026-12-09T01:15:03.06934+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2478,7 +2478,7 @@
     "pkg": "com.oplus.ohome",
     "small_batch": false,
     "uninstalls": 45,
-    "updated_at": "2026-12-09T01:08:25.069535+00:00",
+    "updated_at": "2026-12-09T01:15:03.06934+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2877,7 +2877,7 @@
     "pkg": "com.opos.ads",
     "small_batch": true,
     "uninstalls": 51,
-    "updated_at": "2026-12-09T01:10:24.549655+00:00",
+    "updated_at": "2026-12-09T01:15:03.06934+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -4021,8 +4021,8 @@
    {
     "pkg": "com.coloros.findmyphone",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-06T11:56:17.69525+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-09T01:14:23.619173+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -4434,8 +4434,8 @@
    {
     "pkg": "com.oplus.engineernetwork",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-06T11:56:17.69525+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-09T01:14:23.619173+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -10534,7 +10534,7 @@
     "pkg": "com.android.bips",
     "small_batch": false,
     "uninstalls": 48,
-    "updated_at": "2026-12-09T00:31:54.38805+00:00",
+    "updated_at": "2026-12-09T01:15:03.06934+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -11031,7 +11031,7 @@
     "pkg": "com.android.wallpaper.livepicker",
     "small_batch": false,
     "uninstalls": 6,
-    "updated_at": "2026-12-09T01:06:31.456975+00:00",
+    "updated_at": "2026-12-09T01:15:03.06934+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -11374,7 +11374,7 @@
     "pkg": "com.google.android.marvin.talkback",
     "small_batch": true,
     "uninstalls": 14,
-    "updated_at": "2026-12-09T01:07:35.474968+00:00",
+    "updated_at": "2026-12-09T01:15:03.06934+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -12087,8 +12087,8 @@
    {
     "pkg": "com.oplus.nhs",
     "small_batch": false,
-    "uninstalls": 38,
-    "updated_at": "2026-12-08T13:59:49.031573+00:00",
+    "uninstalls": 39,
+    "updated_at": "2026-12-09T01:15:03.06934+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -12116,7 +12116,7 @@
     "pkg": "com.oplus.ohome",
     "small_batch": false,
     "uninstalls": 45,
-    "updated_at": "2026-12-09T01:08:25.069535+00:00",
+    "updated_at": "2026-12-09T01:15:03.06934+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -12466,7 +12466,7 @@
     "pkg": "com.opos.ads",
     "small_batch": true,
     "uninstalls": 27,
-    "updated_at": "2026-12-08T22:45:46.060759+00:00",
+    "updated_at": "2026-12-09T01:15:03.06934+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -32948,7 +32948,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 1219,
-    "updated_at": "2026-12-09T01:03:15.481186+00:00",
+    "updated_at": "2026-12-09T01:13:02.949948+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33661,8 +33661,8 @@
    {
     "pkg": "com.xiaomi.market",
     "small_batch": true,
-    "uninstalls": 197,
-    "updated_at": "2026-12-08T21:43:42.70498+00:00",
+    "uninstalls": 198,
+    "updated_at": "2026-12-09T01:18:48.113617+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -41967,7 +41967,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 890,
-    "updated_at": "2026-12-09T01:03:15.481186+00:00",
+    "updated_at": "2026-12-09T01:13:02.949948+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -42533,8 +42533,8 @@
    {
     "pkg": "com.xiaomi.market",
     "small_batch": true,
-    "uninstalls": 117,
-    "updated_at": "2026-12-08T20:58:27.674069+00:00",
+    "uninstalls": 118,
+    "updated_at": "2026-12-09T01:18:48.113617+00:00",
     "verdict": "BOOTLOOP"
    },
    {
