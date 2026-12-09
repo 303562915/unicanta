@@ -888,6 +888,18 @@
   "pkg": "com.mediatek.gbaservice"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.microsoftsdk.crossdeviceservicebroker（CrossDeviceServiceBroker）\n \n✅ 微软跨设备代理服务，Link to Windows / Phone Link（微软手机互联）配套组件，一加/OPPO预装，和微软“连接到Windows”配套调用\n功能：作为桥接代理，支撑手机与Windows电脑的Phone Link互联：跨设备剪贴板、手机通知同步、照片同步、通话短信同步等，不是OPPO自家O+互联\n\n卸载后果：微软Phone Link全部互联能力失效；OPPO自家多屏协同、O+互联不受影响",
+  "created_at": "2026-12-09T20:52:10.657306+00:00",
+  "disagrees": 0,
+  "id": 79,
+  "note": "",
+  "pkg": "com.microsoftsdk.crossdeviceservicebroker"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "沫沫",
@@ -898,6 +910,42 @@
   "id": 8,
   "note": "",
   "pkg": "com.hihonor.contactscamcard"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.ocloud（OCloud，OPPO/一加云能力底层组件）\n \n✅ HeyTap/OPPO云服务底层框架，支撑账号下的云同步：联系人、WiFi密码、浏览器书签、云相册、云便签等同步能力，是云同步的核心底座之一，不是云APP界面本身\n\n卸载后果：OPPO/一加全部系统云同步能力失效；本地照片、联系人、文件不受影响，第三方云盘（百度网盘等）不受影响",
+  "created_at": "2026-12-09T20:54:19.395565+00:00",
+  "disagrees": 0,
+  "id": 80,
+  "note": "",
+  "pkg": "com.oplus.ocloud"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oppo.instant.local.service（DeliverServer，快应用本地分发服务）\n \n✅ 快应用配套本地服务，和  com.nearme.instant.platform  快应用框架配套，同时关联ColorOS流体云卡片的下发渲染调度\n功能：负责快应用资源本地分发、预加载、流体云卡片本地调度，不是快应用主引擎本身\n\n卸载后果：快应用资源加载、部分流体云卡片失效；普通APP、扫码、系统基础功能不受影响；如果后续还要用快应用，需要同时恢复快应用框架包",
+  "created_at": "2026-12-09T20:56:01.393984+00:00",
+  "disagrees": 0,
+  "id": 81,
+  "note": "",
+  "pkg": "com.oppo.instant.local.service"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.microsoft.deviceintegrationservice（Device Integration Service）\n \n✅ 微软Phone Link配套集成服务，和上面的  com.microsoftsdk.crossdeviceservicebroker  是一套组件，一加/OxygenOS/ColorOS预装，负责手机与Windows的Phone Link深度能力调度、设备状态上报、服务通道管理\n功能：支撑通知同步、跨设备剪贴板、通话流转、照片同步等微软互联能力\n\n卸载后果：微软Phone Link互联服务失效；OPPO自家O+互联、多屏协同不受影响",
+  "created_at": "2026-12-09T20:58:18.549654+00:00",
+  "disagrees": 0,
+  "id": 82,
+  "note": "",
+  "pkg": "com.microsoft.deviceintegrationservice"
  },
  {
   "agrees": 1,

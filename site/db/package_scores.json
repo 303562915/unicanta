@@ -41645,7 +41645,7 @@
     "pkg": "com.android.vending",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-09T20:33:24.717041+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -41666,7 +41666,7 @@
     "pkg": "com.coloros.accessibilityassistant",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-09T20:43:03.922573+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -41680,7 +41680,7 @@
     "pkg": "com.coloros.assistantscreen",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:47:26.136965+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -41700,8 +41700,8 @@
    {
     "pkg": "com.coloros.colordirectservice",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-09T20:48:49.464988+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -41709,6 +41709,13 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-12-09T14:44:03.617283+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.coloros.directui",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -41791,15 +41798,15 @@
    {
     "pkg": "com.coloros.ocrscanner",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-08T19:34:13.28979+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.coloros.operationManual",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-09T14:44:03.617283+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -41827,7 +41834,7 @@
     "pkg": "com.coloros.remoteguardservice",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-09T20:43:03.922573+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -41847,8 +41854,8 @@
    {
     "pkg": "com.coloros.securepay",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-09T14:44:03.617283+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -41883,7 +41890,7 @@
     "pkg": "com.coloros.translate.engine",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-09T20:43:03.922573+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -41967,7 +41974,7 @@
     "pkg": "com.google.android.gsf",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:33:24.717041+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42023,7 +42030,7 @@
     "pkg": "com.heytap.cloud",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-09T20:38:27.586039+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42078,8 +42085,8 @@
    {
     "pkg": "com.heytap.speechassist",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-08T19:34:13.28979+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42093,7 +42100,7 @@
     "pkg": "com.iflytek.speechsuite",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-09T20:43:03.922573+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42149,7 +42156,7 @@
     "pkg": "com.microsoft.appmanager",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-09T20:43:03.922573+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42170,7 +42177,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:30:01.477091+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42254,7 +42261,7 @@
     "pkg": "com.oplus.atlas",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:31:46.509185+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42303,7 +42310,7 @@
     "pkg": "com.oplus.dmp",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-09T20:31:46.509185+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42401,7 +42408,7 @@
     "pkg": "com.oplus.metis",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-09T20:31:46.509185+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42443,7 +42450,7 @@
     "pkg": "com.oplus.omoji",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-09T20:41:41.670643+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42471,7 +42478,7 @@
     "pkg": "com.oplus.ovoicemanager.wakeup",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-09T20:43:41.683017+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42555,14 +42562,14 @@
     "pkg": "com.oplus.statistics.rom",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-09T20:31:46.509185+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.oplus.stdsp",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-09T20:31:46.509185+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43377,28 +43384,35 @@
     "pkg": "com.android.vending",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-09T20:33:24.717041+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.coloros.accessibilityassistant",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:43:03.922573+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.coloros.assistantscreen",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:47:26.136965+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.coloros.colordirectservice",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-09T20:48:49.464988+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.coloros.directui",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43430,17 +43444,24 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.coloros.ocrscanner",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.coloros.operationManual",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-07T15:25:19.795555+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.coloros.remoteguardservice",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:43:03.922573+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43453,8 +43474,8 @@
    {
     "pkg": "com.coloros.securepay",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-07T15:25:19.795555+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43482,7 +43503,7 @@
     "pkg": "com.coloros.translate.engine",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:43:03.922573+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43510,7 +43531,7 @@
     "pkg": "com.google.android.gsf",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:33:24.717041+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43531,7 +43552,7 @@
     "pkg": "com.heytap.cloud",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-09T20:38:27.586039+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43549,17 +43570,24 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.heytap.speechassist",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.iflytek.speechsuite",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:43:03.922573+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.microsoft.appmanager",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-09T20:43:03.922573+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43573,7 +43601,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:30:01.477091+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43608,7 +43636,7 @@
     "pkg": "com.oplus.atlas",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:31:46.509185+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43636,7 +43664,7 @@
     "pkg": "com.oplus.dmp",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-09T20:31:46.509185+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43706,7 +43734,7 @@
     "pkg": "com.oplus.metis",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:31:46.509185+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43734,7 +43762,7 @@
     "pkg": "com.oplus.omoji",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:41:41.670643+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43762,7 +43790,7 @@
     "pkg": "com.oplus.ovoicemanager.wakeup",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:43:41.683017+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43818,14 +43846,14 @@
     "pkg": "com.oplus.statistics.rom",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-09T20:31:46.509185+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.oplus.stdsp",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-09T20:31:46.509185+00:00",
+    "updated_at": "2026-12-09T20:58:05.926162+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
