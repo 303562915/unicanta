@@ -5400,6 +5400,18 @@
   "target": "com.xiaomi.joyose"
  },
  {
+  "author": "阿星",
+  "author_id": "23233",
+  "body": "ColorOS11可以删",
+  "created_at": "2026-12-09T09:14:06.077173+00:00",
+  "device_model": "OPPO A52",
+  "id": 1714,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 11.1",
+  "target": "com.coloros.regservice"
+ },
+ {
   "author": "#12270",
   "author_id": "12270",
   "body": "CANTA-PLAN-92-960C",
