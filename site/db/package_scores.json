@@ -1826,9 +1826,9 @@
    {
     "pkg": "com.oplus.lfeh",
     "small_batch": false,
-    "uninstalls": 20,
-    "updated_at": "2026-12-09T19:45:05.322712+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 21,
+    "updated_at": "2026-12-09T23:01:47.157001+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.linker",
@@ -1861,8 +1861,8 @@
    {
     "pkg": "com.oplus.logtrial",
     "small_batch": true,
-    "uninstalls": 14,
-    "updated_at": "2026-12-09T22:59:34.429289+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-09T23:01:47.157001+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -1944,9 +1944,9 @@
    },
    {
     "pkg": "com.oplus.obrain",
-    "small_batch": false,
-    "uninstalls": 21,
-    "updated_at": "2026-12-09T19:45:05.322712+00:00",
+    "small_batch": true,
+    "uninstalls": 22,
+    "updated_at": "2026-12-09T23:01:47.157001+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2001,8 +2001,8 @@
    {
     "pkg": "com.oplus.onetrace",
     "small_batch": true,
-    "uninstalls": 26,
-    "updated_at": "2026-12-09T19:45:05.322712+00:00",
+    "uninstalls": 27,
+    "updated_at": "2026-12-09T23:01:47.157001+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2092,8 +2092,8 @@
    {
     "pkg": "com.oplus.qualityprotect",
     "small_batch": false,
-    "uninstalls": 20,
-    "updated_at": "2026-12-09T19:45:05.322712+00:00",
+    "uninstalls": 21,
+    "updated_at": "2026-12-09T23:03:02.447899+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8806,8 +8806,8 @@
    {
     "pkg": "com.oplus.lfeh",
     "small_batch": false,
-    "uninstalls": 14,
-    "updated_at": "2026-12-09T19:45:05.322712+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-09T23:01:47.157001+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -8833,9 +8833,9 @@
    },
    {
     "pkg": "com.oplus.logtrial",
-    "small_batch": false,
-    "uninstalls": 9,
-    "updated_at": "2026-12-09T19:45:05.322712+00:00",
+    "small_batch": true,
+    "uninstalls": 10,
+    "updated_at": "2026-12-09T23:01:47.157001+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -8911,8 +8911,8 @@
    {
     "pkg": "com.oplus.obrain",
     "small_batch": false,
-    "uninstalls": 16,
-    "updated_at": "2026-12-09T19:45:05.322712+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-09T23:01:47.157001+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8946,8 +8946,8 @@
    {
     "pkg": "com.oplus.onetrace",
     "small_batch": false,
-    "uninstalls": 16,
-    "updated_at": "2026-12-09T19:45:05.322712+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-09T23:01:47.157001+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9016,8 +9016,8 @@
    {
     "pkg": "com.oplus.qualityprotect",
     "small_batch": false,
-    "uninstalls": 14,
-    "updated_at": "2026-12-09T19:45:05.322712+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-09T23:03:02.447899+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -9384,6 +9384,13 @@
   "rom_version": -1,
   "scores": [
    {
+    "pkg": "com.android.nfc",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T23:08:12.90318+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.baidu.input_huawei",
     "small_batch": true,
     "uninstalls": 1,
@@ -9500,6 +9507,13 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-12-09T10:58:28.79824+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.huawei.wallet",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T23:07:48.858164+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -9645,6 +9659,26 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-12-09T10:58:28.79824+00:00",
+    "verdict": "INSUFFICIENT"
+   }
+  ]
+ },
+ {
+  "rom": "emui",
+  "rom_version": 13,
+  "scores": [
+   {
+    "pkg": "com.android.nfc",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T23:08:12.90318+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.huawei.wallet",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T23:07:48.858164+00:00",
     "verdict": "INSUFFICIENT"
    }
   ]
