@@ -667,7 +667,7 @@
   "url": "https://ikuuu.org/"
  },
  {
-  "agrees": 9,
+  "agrees": 10,
   "approved": true,
   "author": "#12767",
   "author_id": "12767",
@@ -910,7 +910,7 @@
    "speed": "",
    "traffic": "100GB套餐"
   },
-  "disagrees": 0,
+  "disagrees": 1,
   "id": 49,
   "kind": "airport",
   "name": "Best",

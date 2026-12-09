@@ -2589,10 +2589,12 @@
    "com.android.packageinstaller",
    "com.android.privatespace",
    "vendor.qti.bluetooth.xpan",
-   "vendor.qti.data.ntnsatapp"
+   "vendor.qti.data.ntnsatapp",
+   "com.xiaomi.healthkit",
+   "com.xiaomi.type"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-09T02:48:23.523148+00:00",
+  "rebooted_at": "2026-12-09T14:12:09.448784+00:00",
   "rom": "hyperos",
   "rom_build": "OS4.0.2.0.XNCCNXM",
   "rom_version": 4,
