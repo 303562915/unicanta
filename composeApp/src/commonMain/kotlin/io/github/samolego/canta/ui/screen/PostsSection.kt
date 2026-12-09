@@ -3582,12 +3582,12 @@ private fun PostCard(
             PostAvatar(
                 name = post.author.ifBlank { stringResource(Res.string.posts_anon_short) },
                 seed = post.authorId.ifEmpty { post.author },
-                size = 40.dp,
+                size = 48.dp,
                 modifier = Modifier.padding(top = 1.dp),
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                // 头行：名字 + 「我」/置顶/锁定 + 时间 + 未读点，一行读完。
+                // 头行照 QuaX 的两行头：第一行名字 + 「我」/置顶/锁定 + 未读点，第二行时间。
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -3617,16 +3617,6 @@ private fun PostCard(
                         Spacer(modifier = Modifier.width(5.dp))
                         Icon(Icons.Rounded.Lock, null, Modifier.size(14.dp), tint = metaColor)
                     }
-                    if (stamp.isNotBlank()) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stamp,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            color = metaColor,
-                            maxLines = 1,
-                        )
-                    }
                     if (unread) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Box(
@@ -3636,6 +3626,17 @@ private fun PostCard(
                                 .background(scheme.primary),
                         )
                     }
+                }
+                // 第二行：时间。QuaX 是 `@handle · time`，本仓没有 handle，只写时间。
+                if (stamp.isNotBlank()) {
+                    Text(
+                        text = stamp,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = metaColor,
+                        maxLines = 1,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
                 // 正文 = 标题，就是那条推文本身，最多四行。
                 Text(
