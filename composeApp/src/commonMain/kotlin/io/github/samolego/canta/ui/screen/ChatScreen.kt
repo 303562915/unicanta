@@ -1097,19 +1097,40 @@ fun ChatScreen(
     var unseenNew by remember(conversationId) { mutableStateOf<Set<Long>>(emptySet()) }
 
     /**
-     * 右上角那颗「X 条新消息」露不露脸：**新消息进来先停几秒**（[NewMessagesPillMs]），
-     * 之后自己收走——一直挂着会挡着最上面那条消息，人也没法"看见了但先不点"。
-     * 期间又来新消息就重新计时。
+     * 右上角那颗要显示的数字：**跟着滚动位置走**，不是新消息来一次就定死。
+     *
+     * 算法：拿"当前可见的最旧那一项"的序号（倒序列表里序号越大越旧），凡是比它**更新**
+     * （序号更小）又还在锚点之后的，就是"还在下面、我还没滑到"的未读。所以往上滑一条，
+     * 数字就少一条；滑回底部就是 0。
+     */
+    val unreadAhead by remember(conversationId) {
+        derivedStateOf {
+            val anchor = seenTailId ?: return@derivedStateOf 0
+            val oldestVisible = listState.layoutInfo.visibleItemsInfo.maxOfOrNull { it.index }
+                ?: return@derivedStateOf 0
+            val total = messages.size
+            messages.withIndex().count { (position, message) ->
+                message.id > anchor && (total - 1 - position) < oldestVisible
+            }
+        }
+    }
+
+    /**
+     * 露不露脸：有新东西就亮（[NewMessagesPillMs] 秒后自己收走），
+     * **手还在滑就一直挂着**——数字正在变，收走反而让人以为看完了。
      */
     var newPillVisible by remember(conversationId) { mutableStateOf(false) }
-    LaunchedEffect(unseenNew.size, conversationId) {
-        if (unseenNew.isEmpty()) {
+    val scrollingNow by remember { derivedStateOf { listState.isScrollInProgress } }
+    LaunchedEffect(unreadAhead, scrollingNow, conversationId) {
+        if (unreadAhead <= 0) {
             newPillVisible = false
             return@LaunchedEffect
         }
         newPillVisible = true
-        delay(NewMessagesPillMs)
-        newPillVisible = false
+        if (!scrollingNow) {
+            delay(NewMessagesPillMs)
+            newPillVisible = false
+        }
     }
     /** 正在全屏看哪张图（消息体里那个图片地址）；null 表示查看器没开。 */
     var viewingImage by remember { mutableStateOf<String?>(null) }
@@ -2765,14 +2786,14 @@ fun ChatScreen(
                 // **右上角**那一条「X 条新消息」：人在翻历史、新消息进来时出现，点一下回到
                 // 上次读到的地方（见 [jumpToLastRead]）。跟右下角那个"回到底部"的箭头是两件事：
                 // 那颗是回到最新一条，这颗是回到自己断掉的位置。
-                if (newPillVisible && unseenNew.isNotEmpty()) {
+                if (newPillVisible && unreadAhead > 0) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             // 往下一点：贴着顶栏太挤了，和第一条消息留出让眼睛认出来的距离。
                             .padding(top = 44.dp, end = 12.dp),
                     ) {
-                        ChatNewMessagesPill(count = unseenNew.size, onClick = jumpToLastRead)
+                        ChatNewMessagesPill(count = unreadAhead, onClick = jumpToLastRead)
                     }
                 }
 
