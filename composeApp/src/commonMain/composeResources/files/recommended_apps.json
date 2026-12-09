@@ -1,6 +1,6 @@
 {
-  "version": 13,
-  "updated": "2026-12-07",
+  "version": 14,
+  "updated": "2026-12-09",
   "apps": [
     {
       "id": "via",
@@ -171,6 +171,28 @@
       "featured": true,
       "url": "https://github.com/HSSkyBoy/AppMarket",
       "icon": "files/recommend_icons/stellar.png",
+      "replacesPackages": [
+        "com.hihonor.appmarket",
+        "com.huawei.appmarket",
+        "com.xiaomi.market",
+        "com.mi.global.shop",
+        "com.xiaomi.mipicks",
+        "com.xiaomi.shop",
+        "com.heytap.market",
+        "com.oppo.market",
+        "com.vivo.appstore",
+        "com.bbk.appstore",
+        "com.onyx.appmarket",
+        "com.meizu.mstore",
+        "cn.nubia.neostore",
+        "com.lenovo.leos.appstore",
+        "com.sec.android.app.samsungapps",
+        "com.transsnet.store",
+        "ru.vk.store",
+        "com.android.ld.appstore",
+        "com.rogers.npd.appzone",
+        "top.nkbe.appmarket"
+      ],
       "summary": "多源的应用商店：F-Droid、IzzyOnDroid 这些源放在同一个界面里，搜索、安装、看更新都不用再装一堆客户端。"
     },
     {
