@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 16,
-  "updated": "2026-12-08",
+  "version": 17,
+  "updated": "2026-12-09",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -289,6 +289,60 @@
       "notes": {
         "zh": "精彩推荐：广告服务（iQOO Neo9 · Funtouch OS 17.0 · Android 17；社区上报 by #22291）",
         "en": "精彩推荐：广告服务（iQOO Neo9 · Funtouch OS 17.0 · Android 17；社区上报 by #22291）"
+      }
+    },
+    "com.vivo.hover": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "语音突显悬浮按钮：如果不需要语音突显可以删，os6删了对功能没影响，os7绑定在悬浮球里了（iQOO Neo9 · Funtouch OS 17.0 · Android 17；社区上报 by Yukki）",
+        "en": "语音突显悬浮按钮：如果不需要语音突显可以删，os6删了对功能没影响，os7绑定在悬浮球里了（iQOO Neo9 · Funtouch OS 17.0 · Android 17；社区上报 by Yukki）"
+      }
+    },
+    "com.oplus.keyguard.personality.clocks": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "态度杂志：锁屏壁纸（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "态度杂志：锁屏壁纸（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.tai.wifiqoe": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "WifiQoe：wifi日志（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "WifiQoe：wifi日志（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.ttsaccessibilityengine": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "TTSAccessibilityEngine：辅助功能里的TTS（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "TTSAccessibilityEngine：辅助功能里的TTS（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.tai.borderpresearch": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "BorderPreSearch：蓝牙日志（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "BorderPreSearch：蓝牙日志（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.mediaturbo": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "MediaTurbo：GT模式（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "MediaTurbo：GT模式（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
       }
     }
   }
