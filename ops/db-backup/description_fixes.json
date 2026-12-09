@@ -290,6 +290,30 @@
  {
   "agrees": 0,
   "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.ota（OTA系统在线更新主程序）\n \n✅ 作用：ColorOS OTA无线升级核心组件，负责检测、下载、校验、推送系统版本/安全补丁更新，也就是设置里软件更新页面的底层服务。\n\n卸载后果：在线系统更新、安全补丁推送全部失效，基础功能正常，只能手动卡刷升级",
+  "created_at": "2026-12-09T22:52:41.366034+00:00",
+  "disagrees": 0,
+  "id": 121,
+  "note": "",
+  "pkg": "com.oplus.ota"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.coloros.remoteguardservice（远程守护服务）\n \n✅ 作用：家庭守护/远程协助底层服务，支撑【家人守护、远程协助、屏幕共享、应用限时、儿童空间管控、数字健康时长管控】功能\n\n卸载后果：远程协助、家庭守护、应用限时管控失效，基础功能正常",
+  "created_at": "2026-12-09T22:55:47.690522+00:00",
+  "disagrees": 0,
+  "id": 122,
+  "note": "",
+  "pkg": "com.coloros.remoteguardservice"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
   "author": "TiAmo",
   "author_id": "12822",
   "body": "color os第三方流体云相关，卸载后第三方流体云无法使用",
