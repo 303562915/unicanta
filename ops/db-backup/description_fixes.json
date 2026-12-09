@@ -696,6 +696,30 @@
   "pkg": "com.android.theme.font.notoserifsource"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.mediatek.location.mtkgeofence（MTK Geofence 联发科地理围栏服务）\n \n✅ 联发科芯片底层地理围栏组件，定位子服务\n功能：负责地理围栏（进入/离开某个区域触发事件），给依赖地理围栏的功能提供底层能力，例如：位置触发的智能场景、部分导航打卡、部分车联位置感知、Google位置提醒等\n\n卸载后果：地理围栏触发功能失效；普通GPS定位、导航、地图点位查找大多还能用，但部分APP的区域提醒、进出位置自动化会失效；少数ColorOS+MTK机型会出现设置-定位页面闪退风险",
+  "created_at": "2026-12-09T20:11:13.798378+00:00",
+  "disagrees": 0,
+  "id": 64,
+  "note": "",
+  "pkg": "com.mediatek.location.mtkgeofence"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.coloros.mapcom.frame（MapComFrame 地图组件框架）\n \n✅ ColorOS内置地图能力框架，给系统自带位置卡片、负一屏出行、车联位置服务提供地图底层能力，不是独立地图APP\n功能：封装地图接口，供智慧出行、CarLink、位置卡片调用，本身不带地图界面\n\n卸载后果：ColorOS系统内置的地图、路况、出行卡片失效；你安装的高德、百度地图第三方APP完全不受影响，可以正常导航",
+  "created_at": "2026-12-09T20:17:28.607912+00:00",
+  "disagrees": 0,
+  "id": 65,
+  "note": "",
+  "pkg": "com.coloros.mapcom.frame"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "沫沫",
