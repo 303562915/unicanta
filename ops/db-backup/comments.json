@@ -5460,6 +5460,18 @@
   "target": "com.unionpay.tsmservice"
  },
  {
+  "author": "自由搏击",
+  "author_id": "23576",
+  "body": "请问 Vivo X90Pro+可以卸载自动更新吗",
+  "created_at": "2026-12-09T15:52:55.265813+00:00",
+  "device_model": "vivo X90 Pro+",
+  "id": 1719,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 14.1",
+  "target": "com.bbk.updater"
+ },
+ {
   "author": "#12270",
   "author_id": "12270",
   "body": "CANTA-PLAN-92-960C",

@@ -31609,10 +31609,14 @@
    "com.baidu.swan",
    "com.hihonor.collectcenter",
    "com.hihonor.lens",
-   "com.hihonor.voiceengine"
+   "com.hihonor.voiceengine",
+   "com.hihonor.searchservice",
+   "com.hihonor.handoff",
+   "com.hihonor.behaviorauth",
+   "com.hihonor.featurelayer.sharedfeature.stylus"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-03T15:39:01.812828+00:00",
+  "rebooted_at": "2026-12-09T15:55:21.589855+00:00",
   "rom": "magicos",
   "rom_build": "MagicOS_11.0.0",
   "rom_version": 11,
