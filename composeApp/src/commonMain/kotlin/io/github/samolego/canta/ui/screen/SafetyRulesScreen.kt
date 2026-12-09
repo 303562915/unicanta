@@ -855,8 +855,8 @@ fun SafetyRulesScreen(
         else -> ownLabel.ifBlank { stringResource(Res.string.sr_this_device) }
     }
 
-    // 顶部那台机型的照片：按零售编号查 device_images.json（和主页同一份图源），下图床那张。
-    // 纯装饰：查不到就只留灰带，不闪骨架也不报错。
+    // 顶部机型照片：先不在这里显示（竖图放横带不好排），代码注释保留，以后要再开再解注释。
+    /*
     val deviceModel = when {
         !showDevicePhoto || allModels -> ""
         opened != null -> opened.model.model
@@ -869,6 +869,7 @@ fun SafetyRulesScreen(
                 ?.let { AvatarLoader.load(it) }
         } else null
     }
+    */
 
     Scaffold(
         topBar = {
@@ -879,8 +880,9 @@ fun SafetyRulesScreen(
             DeviceHero(
                 title = heroTitle,
                 subtitle = heroSubtitle,
-                showPhoto = showDevicePhoto && !allModels,
-                photo = devicePhoto,
+                // 先不显示机型照片：连灰带一起藏掉。恢复时解注释上面的加载代码，photo = devicePhoto，并把 showPhoto 换回 showDevicePhoto && !allModels。
+                showPhoto = false,
+                // photo = devicePhoto,
                 // The name is the way to another phone: it is drawn as a capsule that says
                 // "切换", and that capsule — not the whole heading — is what opens the chips.
                 onTitleClick = {
