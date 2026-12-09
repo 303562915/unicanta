@@ -34698,12 +34698,12 @@
  {
   "brand": "Xiaomi",
   "comments": 0,
-  "created_at": "2026-12-08T15:55:57.732536+00:00",
-  "id": 1082,
+  "created_at": "2026-12-09T01:43:04.794391+00:00",
+  "id": 1085,
   "is_test": false,
   "market_name": "Xiaomi 14",
   "model": "23127PN0CC",
-  "note": "不能删影响定位\nqcc",
+  "note": "不能删qcc 影响定位",
   "owner": "18177",
   "owner_name": "",
   "packages": [
@@ -34828,14 +34828,16 @@
    "com.qualcomm.uimremoteserver",
    "com.qualcomm.qti.qms.service.connectionsecurity",
    "com.qualcomm.qti.qms.service.trustzoneaccess",
-   "com.android.virtualization.terminal"
+   "com.android.virtualization.terminal",
+   "com.android.packageinstaller",
+   "com.android.privatespace"
   ],
-  "rebooted_at": "2026-12-09T01:38:47.668615+00:00",
+  "rebooted_at": "2026-12-09T01:43:05.025175+00:00",
   "rom": "hyperos",
   "rom_build": "OS4.0.2.0.XNCCNXM",
   "rom_version": 4,
   "sdk": 37,
-  "title": "os4 · Xiaomi 14",
+  "title": "hyperOS4 · Xiaomi 14",
   "votes": 0
  }
 ]
