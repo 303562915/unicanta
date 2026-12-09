@@ -905,7 +905,7 @@ private fun ProfileCover(
     onSearch: () -> Unit,
     onMore: () -> Unit,
     /**
-     * 这台手机的机型照片（图床位图）；null = 没有图，封面只画渐变。摆右上角、约两个头像那么宽。
+     * 这台手机的机型照片（图床位图）；null = 没有图，封面只画渐变。摆右上角，以高度为基准、宽度自适应。
      */
     devicePhoto: ImageBitmap? = null,
 ) {
@@ -935,18 +935,22 @@ private fun ProfileCover(
                     ),
                 ),
         )
-        // 机型照片：封面右上角、约两个头像宽。盖在渐变上、按钮与头像行之下，纯装饰——
-        // 没有图就不画，封面照旧是渐变，不占位、不报错。
+        // 机型照片：封面右上角，以高度为基准、宽度按图片比例自适应。盖在渐变上、按钮与头像行之下，
+        // 纯装饰——没有图就不画，封面照旧是渐变，不占位、不报错。
         devicePhoto?.let { bitmap ->
             Image(
                 bitmap = bitmap,
                 contentDescription = name,
-                // 只限宽度、高度按图片自身比例：机型 logo 有方有竖，写死高度会把图裁变形。
-                contentScale = ContentScale.FillWidth,
+                // 以高度为基准：写死高度、宽度按图片自身比例自适应，不把上下裁掉。
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 48.dp, end = 12.dp)
-                    .width(AvatarSize * 2)
+                    .height(CoverHeight - 48.dp)
+                    .aspectRatio(
+                        ratio = bitmap.width.toFloat() / bitmap.height.toFloat(),
+                        matchHeightConstraintsFirst = true,
+                    )
                     .clip(RoundedCornerShape(16.dp)),
             )
         }
