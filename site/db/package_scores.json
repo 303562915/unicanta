@@ -17494,7 +17494,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 187,
-    "updated_at": "2026-12-09T19:10:10.68208+00:00",
+    "updated_at": "2026-12-09T19:55:46.699267+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -18438,8 +18438,8 @@
    {
     "pkg": "com.xiaomi.market",
     "small_batch": true,
-    "uninstalls": 33,
-    "updated_at": "2026-12-09T19:47:28.384668+00:00",
+    "uninstalls": 34,
+    "updated_at": "2026-12-09T19:59:51.67629+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -19180,8 +19180,8 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 9,
-    "updated_at": "2026-12-09T14:31:54.821534+00:00",
-    "verdict": "BREAKS"
+    "updated_at": "2026-12-09T19:55:46.699267+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.miui.maintenancemode",
@@ -24461,8 +24461,8 @@
    {
     "pkg": "com.xiaomi.market",
     "small_batch": true,
-    "uninstalls": 25,
-    "updated_at": "2026-12-09T19:47:28.384668+00:00",
+    "uninstalls": 26,
+    "updated_at": "2026-12-09T19:59:51.67629+00:00",
     "verdict": "BOOTLOOP"
    },
    {

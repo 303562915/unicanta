@@ -588,6 +588,54 @@
   "pkg": "com.oplus.qualityprotect"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.ovoicemanager（OVoiceManager 小布语音能力管理服务）\n \n✅ ColorOS预装，小布助手语音技能、语音指令管理组件，配套  com.oplus.ovoicemanager.wakeup （语音唤醒）\n功能：调度小布的语音技能、语音交互能力、语音指令解析，不是唤醒收音主程序，但为小布语音能力提供支撑\n\n卸载后果：小布助手部分语音技能、语音交互功能异常；通话、媒体音频、录音不受影响",
+  "created_at": "2026-12-09T19:52:00.861679+00:00",
+  "disagrees": 0,
+  "id": 56,
+  "note": "",
+  "pkg": "com.oplus.ovoicemanager"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "OCS OpenCapabilityService 开放能力鉴权服务（ColorOS底层开放接口服务）\n作用：给负一屏速览卡片、系统三方扩展能力、部分内置服务做接口鉴权、能力调用支撑，和  com.oplus.ocs  配套\n\n卸载后果：部分速览卡片、系统开放接口能力失效；基础通话、微信、浏览器、拍照不受影响",
+  "created_at": "2026-12-09T19:54:27.692151+00:00",
+  "disagrees": 0,
+  "id": 57,
+  "note": "",
+  "pkg": "com.coloros.ocs.opencapabilityservice"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "系统性能/日志追踪组件（开发者调试追踪、性能埋点采集），ColorOS/一加预装遥测服务\n功能：采集系统运行trace日志、性能轨迹、卡顿、异常流程数据，给OPPO/一加内部分析性能、复现bug，属于调试埋点上报类服务\n\n卸载后果：系统性能追踪、埋点日志上报失效，正常使用、游戏、通话、拍照不受影响；系统更新后有可能恢复",
+  "created_at": "2026-12-09T19:57:18.241012+00:00",
+  "disagrees": 0,
+  "id": 58,
+  "note": "",
+  "pkg": "com.oplus.onetrace"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "一加/ColorOS 跨端互联底层网络服务，和设备快连、多屏协同、投屏、O+互联配套的网络组件\n功能：负责局域网设备发现、跨设备通信、互联链路维护，是多屏协同、手机投屏、跨端文件互通依赖的底层服务\n\n卸载后果：多屏协同、O+互联、设备快连、投屏跨端通信失效；正常上网、蓝牙、Wi-Fi单独连接不受影响",
+  "created_at": "2026-12-09T20:00:00.473106+00:00",
+  "disagrees": 0,
+  "id": 59,
+  "note": "",
+  "pkg": "com.oplus.onet"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "沫沫",
