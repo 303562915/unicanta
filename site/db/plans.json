@@ -6590,7 +6590,7 @@
   "is_test": false,
   "market_name": "REDMI K100 Pro Max",
   "model": "M098FE",
-  "note": "精简列表：\n◆运营商隐私数据收集模块：SystemHelper、RegService、运营商服务\n◆快应用服务框架、智能服务、搜索、家人守护（含未成年模式）、密码管理（频繁提示保存密码）\n◆小米汽车（3）、小米游戏（3）\n◈卸载生活黄页会导致标记和拦截问题，已移出列表\n◈卸载智能服务会让浏览器和应用商店卡启动页3s，可用UniCanta的工具\n◈私密空间和软件包安装程序为系统默认禁用",
+  "note": "精简列表：\n◆运营商隐私收集：SystemHelper、RegService、运营商服务\n◆快应用、智能服务、搜索、家人守护（未成年模式）、密码管理\n◆汽车（3）、游戏（3）、小爱建议（弃用）、系统跟踪\n◈卸载黄页导致标记拦截问题，移出列表\n◈卸载智能服务导致浏览器和商店卡启动页3s，可用UniCanta工具\n◈私密空间和软件包安装程序为系统默认禁用",
   "owner": "14979",
   "owner_name": "",
   "packages": [
@@ -6613,9 +6613,11 @@
    "com.miui.misightservice",
    "com.miui.greenguard",
    "com.miui.passwords",
-   "com.xiaomi.digitalkey"
+   "com.xiaomi.digitalkey",
+   "com.xiaomi.aireco",
+   "com.android.traceur"
   ],
-  "rebooted_at": "2026-12-07T04:08:35.554846+00:00",
+  "rebooted_at": "2026-12-09T01:30:41.565995+00:00",
   "rom": "hyperos",
   "rom_build": "OS4.0.9.0.XGNCNXM",
   "rom_version": 4,
@@ -34701,11 +34703,10 @@
   "is_test": false,
   "market_name": "Xiaomi 14",
   "model": "23127PN0CC",
-  "note": "carrier services \ncarrier communications \nwmservice\nqcc\n网络与定位待观察",
+  "note": "不能删影响定位\nqcc",
   "owner": "18177",
   "owner_name": "",
   "packages": [
-   "com.android.packageinstaller",
    "com.android.adservices.api",
    "com.android.quicksearchbox",
    "com.miui.analytics",
@@ -34739,7 +34740,6 @@
    "com.miui.wmsvc",
    "com.miui.yellowpage",
    "com.qti.dcf",
-   "com.qti.qcc",
    "com.unionpay.tsmservice.mi",
    "com.xiaomi.aiasst.service",
    "com.xiaomi.aiasst.vision",
@@ -34830,7 +34830,7 @@
    "com.qualcomm.qti.qms.service.trustzoneaccess",
    "com.android.virtualization.terminal"
   ],
-  "rebooted_at": "2026-12-08T15:55:56.836465+00:00",
+  "rebooted_at": "2026-12-09T01:38:47.668615+00:00",
   "rom": "hyperos",
   "rom_build": "OS4.0.2.0.XNCCNXM",
   "rom_version": 4,
