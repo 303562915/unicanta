@@ -2750,7 +2750,8 @@ fun ChatScreen(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(top = 10.dp, end = 12.dp),
+                            // 往下一点：贴着顶栏太挤了，和第一条消息留出让眼睛认出来的距离。
+                            .padding(top = 44.dp, end = 12.dp),
                     ) {
                         ChatNewMessagesPill(count = unseenNew.size, onClick = jumpToLastRead)
                     }
@@ -2764,10 +2765,8 @@ fun ChatScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         // 数字为 0 只画箭头：那颗向下箭头是「不在最底」的唯一提示，以前它和胶囊绑在一起，
-                        // 没新消息时整组都不画，人翻了半天历史却找不到回到底部的按钮。
-                        if (unseenNew.isNotEmpty()) {
-                            ChatNewMessagesPill(count = unseenNew.size, onClick = scrollToBottom)
-                        }
+                        // 「X 条新消息」只放在右上角那一颗了（见下面），这里只留回到底部的箭头，
+                        // 不然同一批未读会同时挂在两头。
                         FlBarButton(
                             glyph = FlGlyphs.chevronDown,
                             contentDescription = stringResource(Res.string.chat_scroll_latest),
