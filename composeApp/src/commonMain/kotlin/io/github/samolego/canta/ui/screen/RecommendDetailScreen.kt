@@ -1648,8 +1648,8 @@ private fun RecommendHero(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = entry.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    // 标题是整页的主视觉：粗一档，和下面两行说明拉开层级（应用商店详情页的写法）。
+                    // 推文式标题：比应用商店的大标题小一档，跟「作者·许可证」那行元信息拉开层级即可。
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 if (meta.isNotBlank()) {
