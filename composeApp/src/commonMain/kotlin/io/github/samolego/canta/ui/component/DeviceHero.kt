@@ -347,7 +347,8 @@ fun DeviceHero(
                 Image(
                     bitmap = bitmap,
                     contentDescription = title,
-                    contentScale = ContentScale.Crop,
+                    // 以高度为基准：竖图按整个带高完整显示、宽度随比例，不把上下裁掉。
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.matchParentSize(),
                 )
                 // A photograph needs its bottom edge softened, so the content under it does not
