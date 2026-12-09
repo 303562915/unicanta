@@ -2475,8 +2475,8 @@ private fun VersionBanner(
     val onOk = if (LocalFlColorScheme.current.isDark) FlPalette.darkOnSuccess else FlPalette.lightOnSuccess
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = scheme.primaryContainer,
+        shape = RoundedCornerShape(14.dp),
+        color = scheme.surfaceContainerLow,
     ) {
         Row(
             modifier = Modifier
@@ -2484,18 +2484,18 @@ private fun VersionBanner(
                 .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 已是最新：绿底白勾的圆标；还没查到 / 比不出来：容器色底上的信息点。
+            // 已是最新：绿底白勾的圆标；还没查到 / 比不出来：中性底上的信息点。
             Box(
                 modifier = Modifier
                     .size(30.dp)
                     .clip(CircleShape)
-                    .background(if (ok) okColor else scheme.onPrimaryContainer.copy(alpha = 0.10f)),
+                    .background(if (ok) okColor else scheme.onSurface.copy(alpha = 0.08f)),
                 contentAlignment = Alignment.Center,
             ) {
                 FlGlyphIcon(
                     glyph = if (ok) FlGlyphs.check else FlGlyphs.info,
                     size = 18.dp,
-                    tint = if (ok) onOk else scheme.onPrimaryContainer,
+                    tint = if (ok) onOk else scheme.onSurfaceVariant,
                 )
             }
             Spacer(modifier = Modifier.width(10.dp))
@@ -2504,7 +2504,7 @@ private fun VersionBanner(
                     text = title,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = scheme.onPrimaryContainer,
+                    color = scheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -2512,14 +2512,14 @@ private fun VersionBanner(
                     Text(
                         text = subtitle,
                         fontSize = 11.sp,
-                        color = scheme.onPrimaryContainer.copy(alpha = 0.72f),
+                        color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 1.dp),
                     )
                 }
             }
-            // 「检查更新」：刷新箭头 + 文字，主色（浅蓝卡片上唯一的高饱和动作）。
+            // 「检查更新」：刷新箭头 + 文字，主色（中性卡片上唯一的高饱和动作）。
             TextButton(onClick = onCheck, enabled = !checking) {
                 FlGlyphIcon(
                     glyph = FlGlyphs.refresh,
@@ -2546,8 +2546,9 @@ private fun VersionBanner(
  * 两张并排（稳定版 / 开发版）而不是一颗「下载并安装」：点之前就看得到"还有没有别的通道"，
  * "选哪一条"是这一块唯一要回答的问题。版本身份（哪个版本、哪条包）在下方摊开时再说。
  *
- * 颜色照应用商店那套卡片：**整卡铺主色的容器色**（浅蓝底），图标与按钮用主色，
- * 标题/说明用 `onPrimaryContainer`——不是灰卡片上点一颗蓝图标，那样看起来像设置项。
+ * 颜色照这一页其余内容卡（更新日志 / 应用信息）：**中性容器色 + 一致圆角**，图标与按钮仍用主色当
+ * 动作强调。下载卡不是推文内容，不强行平铺，但容器语言要和 `RecommendHero`、评论区那套平铺风格
+ * 对齐——不再整卡铺主色（浅蓝底），免得"下载区"看起来像一块从应用商店插进来的独立卡片。
  *
  * @param icon 左上的通道图标（稳定版盾牌+勾 / 开发版烧瓶），由调用方画。
  */
@@ -2564,8 +2565,8 @@ private fun DownloadCard(
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = scheme.primaryContainer,
+        shape = RoundedCornerShape(14.dp),
+        color = scheme.surfaceContainerLow,
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2575,7 +2576,7 @@ private fun DownloadCard(
                     text = title,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = scheme.onPrimaryContainer,
+                    color = scheme.onSurface,
                     maxLines = 1,
                 )
             }
@@ -2583,7 +2584,7 @@ private fun DownloadCard(
                 text = note,
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
-                color = scheme.onPrimaryContainer.copy(alpha = 0.72f),
+                color = scheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 // 两张卡高度对齐：说明只占一行时也留出两行的位置，按钮不会被顶得高低不齐。
