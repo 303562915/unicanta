@@ -89,8 +89,6 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Check
@@ -3477,11 +3475,12 @@ private fun plainExcerpt(text: String): String {
 }
 
 /**
- * 列表上的一条帖子卡片，推特（X）推文版式：头像在左、内容在右，头行是名字 + 时间，
- * 下面是正文（标题），再往下是分类/标签与「回复数 · 点赞数」的动作行，卡片之间用发丝线隔开，
- * **不套圆角卡片底**。
+ * 列表上的一张帖子卡片。
  *
- * [unread] 是"没看过 / 有新回复"：头行末尾一颗 8dp 主色圆点，扫列表时先认它。
+ * 画出来两块：**标题**（15sp / 行高 1.3、最多 2 行）→ 间距 8 → **署名块**（头像 32 +
+ * 昵称/时间 + 分类标签/赞回复）。正文摘要与正文首图缩略图都**不再画**：列表项只显示标题。
+ *
+ * [unread] 是"没看过 / 有新回复"：**卡片右上角**一颗 8dp 主色圆点（叠层画的，不参与布局），扫列表时先认它。
  */
 /**
  * 列表上的一张帖子卡片，逐项照 fluxdo 的 `TopicCard`（`lib/widgets/topic/topic_card.dart`
@@ -3555,15 +3554,52 @@ private fun PostCard(
     val scheme = MaterialTheme.colorScheme
     val unreadText = stringResource(Res.string.posts_unread)
     val stamp = relativeStampText(post.createdAt)
-    val titleColor = scheme.onSurface
-    // 已读退灰：名字与元信息压一档，正文保持正常字重，别整条灰成一块。
-    val nameColor = if (read) metaTint(scheme.onSurface, 0.55f) else scheme.onSurface
-    val metaColor = metaTint(scheme.onSurfaceVariant, 0.7f)
-    // X 的点赞粉：一颗被点过的心，与 Material 的 error 红不同，是 X 的品牌色。
-    val likeRed = Color(0xFFF91880)
+    val cardInk = if (scheme.isDark) scheme.onSurface else Color(0xFF1B1B1B)
+    val titleColor = cardInk
+    val timeColor = cardInk
+    val metaColor = if (scheme.isDark) scheme.onSurfaceVariant else Color(0xFF666666)
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            // 卡外只有 bottom = 8（`topic_card.dart:329` 的 `EdgeInsets.only(bottom: 8)`）。
+            // 左右那 12 不在卡上：`topics_page.dart:1769` 是 `EdgeInsets.only(left: 12, right: 12)`
+            // 套整张列表层。所以水平留白由 `PostListPane` 的 `LazyColumn.contentPadding` 给，
+            // 这里再写一遍等于 24，卡片会明显缩进、跟搜索胶囊的左缘对不齐。
+            .padding(bottom = 8.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (scheme.isDark) scheme.surfaceContainerHigh else Color(0xFFF0F0F0))
+            // 未读点**画在背景层上**，不进布局（为什么这么画见 [PostCard] 的 KDoc「未读点为什么这样画」）。
+            // 这一条排在 `background` 之后、内边距之前，所以 `size` 就是卡片自身的尺寸
+            // （宽 = 这一列的宽度；高 = 卡片高，卡间距那 8dp 已经被上面的 `padding(bottom = 8)` 扣掉），
+            // 坐标原点就是卡片左上角。
+            .drawBehind {
+                // 只有"有未读"才画：其余三档（`reads == null`、认不出身份、已读）连 draw 都不进，
+                // 不是"画个透明的点占着位置"。
+                if (!unread) return@drawBehind
+                // 外径 8dp、描边 1.5dp，描边画在内侧 → 视觉外径仍是 8dp（与 Flutter
+                // `Border.all` 的"描边占盒内"口径一致，见 `post_header_section.dart:334-345`）。
+                val stroke = 1.5.dp.toPx()
+                val radius = 4.dp.toPx() - stroke / 2f
+                // 位置：右上角，落在卡片右侧 12dp 内边距那条沟里，但**往里收**一点 ——
+                // 点中心距右边 16dp，于是右缘离卡边 12dp（正好压在内边距线上）。
+                // 上一版是 6dp（右缘离卡边 2dp），贴着圆角，看着像顶到屏幕边上去。
+                // 纵向对齐标题**首行**的中线 = 顶内边距 10dp + 首行行高 22sp 的一半
+                // （标题现在是 16sp / 22sp，旧值 19.5 是上一版 15sp 的遗留）。
+                val center = Offset(
+                    x = size.width - 16.dp.toPx(),
+                    y = 10.dp.toPx() + 22.sp.toPx() / 2f,
+                )
+                drawCircle(color = scheme.primary, radius = radius, center = center)
+                // 描边用 `surface`（`post_header_section.dart:340-343` 的
+                // `Border.all(color: theme.colorScheme.surface, width: 1)`）：卡片底色是
+                // `FlSurfaceLevel.Block`，圆点直接压上去边缘会和底色糊在一起，一圈底色描边把它托出来。
+                drawCircle(
+                    color = scheme.surface,
+                    radius = radius,
+                    center = center,
+                    style = Stroke(width = stroke),
+                )
+            }
             // 长按 = 收藏 / 取消收藏：列表上最常用的两个动作（看、收）各占一种手势，不必先进详情。
             .combinedClickable(
                 role = Role.Button,
@@ -3571,119 +3607,110 @@ private fun PostCard(
                 onLongClick = onLongClick,
                 onClick = onClick,
             )
-            // 未读点现在画成头行末尾一颗真圆点，读屏会念到，这里不再补 stateDescription。
-            .semantics { if (unread) stateDescription = unreadText },
-    ) {
-        // 推特推文版式：头像在左、内容在右，上下用发丝线隔开，不套卡片底。
+            // 圆点没有节点（`drawBehind` 画的），读屏软件看不见它，所以"有未读"在这里补一句话。
+            // 排在 `combinedClickable` 之后：并进它那个按钮节点一起念，不新增一个读屏停靠点。
+            .semantics {
+                if (unread) stateDescription = unreadText
+            }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+) {
+        // 标题独占首行，作者与分类信息在下方横向排列。
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
         ) {
-            PostAvatar(
-                name = post.author.ifBlank { stringResource(Res.string.posts_anon_short) },
-                seed = post.authorId.ifEmpty { post.author },
-                size = 48.dp,
-                modifier = Modifier.padding(top = 1.dp),
-            )
-            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                // 头行照 QuaX 的两行头：第一行名字 + 「我」/置顶/锁定 + 未读点，第二行时间。
+                // 行1：标题满宽。这一行必须 fillMaxWidth —— 标题吃 weight(1f)，无界宽度下会被算成 0。
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    if (post.pinned) {
+                        Icon(Icons.Rounded.PushPin, null, Modifier.size(13.dp), tint = PostPinned)
+                        Spacer(modifier = Modifier.width(4.dp))
+                    }
+                    if (post.locked) {
+                        Icon(Icons.Rounded.Lock, null, Modifier.size(13.dp), tint = titleColor.copy(alpha = 0.6f))
+                        Spacer(modifier = Modifier.width(4.dp))
+                    }
+                    Text(
+                        text = post.title.ifBlank { stringResource(Res.string.posts_untitled) },
+                        // 标题：**16sp / 行高 22 / 加粗**。比正文大一档，又不像 17sp 那样压住整张卡。
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 22.sp),
+                        fontWeight = if (read) FontWeight.SemiBold else FontWeight.Bold,
+                        color = titleColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    // 未读点**不在这里**：它由卡片自己的 `drawBehind` 画在右上角（零布局影响）。
+                    // 上一版在这一行末尾塞过 `Spacer(6dp) + Box(8dp)`，那 14dp 会从标题的可用宽度里扣掉，
+                    // 同一列里"有未读"和"已读"的标题换行位置就不一样了。
+                }
+
+                // 行1.5 的摘要删掉了：列表项只显示标题（顺序回到 标题 →[8]→ 署名）。
+                Spacer(modifier = Modifier.height(8.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AuthorLabel(
-                        name = post.author.ifBlank { stringResource(Res.string.posts_anon) },
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 15.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                        color = nameColor,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f, fill = false),
-                        // 帖子里直接显示署名（装机码也照原样），不画骨架条。
-                        placeholderForDefault = false,
+                    PostAvatar(
+                        name = post.author.ifBlank { stringResource(Res.string.posts_anon_short) },
+                        seed = post.authorId.ifEmpty { post.author },
+                        size = 32.dp,
                     )
-                    if (mine) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        PostBadge(text = stringResource(Res.string.posts_me_badge), color = scheme.primary)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AuthorLabel(
+                                name = post.author.ifBlank { stringResource(Res.string.posts_anon) },
+                                // 署名与下面那行话题**同一号**（`labelSmall`），只是加粗：
+                                // 头像旁边的名字是"谁说的"，不是第二个标题，比标题小一档才分得出主次。
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (read) metaTint(scheme.onSurfaceVariant, 0.6f) else scheme.onSurface,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f),
+                                // 帖子里直接显示署名（装机码也照原样），不画骨架条：
+                                // "谁说的"是列表第一眼要读的东西，换成灰块等于没写。
+                                placeholderForDefault = false,
+                            )
+                            if (mine) {
+                                Spacer(modifier = Modifier.width(5.dp))
+                                PostBadge(text = stringResource(Res.string.posts_me_badge), color = scheme.primary)
+                            }
+                            if (stamp.isNotBlank()) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stamp, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = timeColor, maxLines = 1)
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.weight(1f)) {
+                                PostMetaChips(
+                                    category = post.category,
+                                    tags = post.tags,
+                                    categoryColor = post.categoryColor,
+                                    dim = 1f,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            // 点赞与评论**永远画**：0 也要写出来（"没人赞、没人回"本身就是信息，
+                            // 藏起来会让人以为这帖还没加载完）。位置固定在右端，数字对齐。
+                            Spacer(Modifier.width(8.dp))
+                            PostMetric(Icons.Outlined.FavoriteBorder, post.likes, metaColor)
+                            Spacer(Modifier.width(8.dp))
+                            PostMetric(Icons.Outlined.ChatBubbleOutline, post.comments, metaColor)
+                        }
                     }
-                    if (post.pinned) {
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Icon(Icons.Rounded.PushPin, null, Modifier.size(14.dp), tint = PostPinned)
-                    }
-                    if (post.locked) {
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Icon(Icons.Rounded.Lock, null, Modifier.size(14.dp), tint = metaColor)
-                    }
-                    if (unread) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(scheme.primary),
-                        )
-                    }
-                }
-                // 第二行：时间。QuaX 是 `@handle · time`，本仓没有 handle，只写时间。
-                if (stamp.isNotBlank()) {
-                    Text(
-                        text = stamp,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        color = metaColor,
-                        maxLines = 1,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-                // 正文 = 标题，就是那条推文本身，最多四行。
-                Text(
-                    text = post.title.ifBlank { stringResource(Res.string.posts_untitled) },
-                    fontSize = 15.sp,
-                    lineHeight = 22.sp,
-                    color = titleColor,
-                    fontWeight = if (read) FontWeight.Normal else FontWeight.Medium,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                if (post.category.isNotBlank() || post.tags.isNotEmpty()) {
-                    PostMetaChips(
-                        category = post.category,
-                        tags = post.tags,
-                        categoryColor = post.categoryColor,
-                        dim = if (read) 0.55f else 1f,
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                    )
-                }
-                // 底部动作行：回复 · 转发 · 赞 · 浏览，四个动作照 X 的顺序排开。
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // 回复：气泡 + 回复数（0 也要写出来）。
-                    PostMetric(Icons.Outlined.ChatBubbleOutline, post.comments, metaColor)
-                    Spacer(modifier = Modifier.width(24.dp))
-                    // 转发：循环箭头。后端还没有转发数，只摆图标。
-                    PostMetric(Icons.Rounded.Repeat, 0, metaColor, showCount = false)
-                    Spacer(modifier = Modifier.width(24.dp))
-                    // 赞：心形，被点过变 X 品牌粉。
-                    PostMetric(
-                        glyph = if (post.mineLike) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
-                        count = post.likes,
-                        ink = metaColor,
-                        tint = if (post.mineLike) likeRed else null,
-                    )
-                    Spacer(modifier = Modifier.width(24.dp))
-                    // 浏览：柱状图。后端还没有浏览数，只摆图标。
-                    PostMetric(Icons.Rounded.BarChart, 0, metaColor, showCount = false)
-                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
-        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
     }
 }
 
@@ -3694,32 +3721,21 @@ private fun PostCard(
  * 一眼认得出的形状，所以用 Material 的 outlined 版，颜色跟着主题走。
  */
 @Composable
-private fun PostMetric(
-    glyph: ImageVector,
-    count: Int,
-    ink: Color,
-    /** 图标自己的颜色：点赞被点过时整颗心要变红，而数字保持灰。 */
-    tint: Color? = null,
-    /** 数字画不画：转发/浏览后端还没有这个数，只摆图标、不写 0。 */
-    showCount: Boolean = true,
-) {
+private fun PostMetric(glyph: ImageVector, count: Int, ink: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             imageVector = glyph,
             contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint = tint ?: ink,
+            modifier = Modifier.size(13.dp),
+            tint = ink,
         )
-        if (showCount) {
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = count.toString(),
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                color = ink,
-                maxLines = 1,
-            )
-        }
+        Spacer(modifier = Modifier.width(3.dp))
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.labelSmall,
+            color = ink,
+            maxLines = 1,
+        )
     }
 }
 
@@ -3738,33 +3754,39 @@ private fun PostSkeletonCard() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            // 和真卡片同一套边距口径：外面只有 bottom = 8，左右交给列表的 contentPadding。
+            .padding(bottom = 8.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (scheme.isDark) scheme.surfaceContainerHigh else Color(0xFFF0F0F0))
+            .padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // 头像在左、内容在右，和真推文同一套骨架。
-        Row(verticalAlignment = Alignment.Top) {
+        SkeletonBar(widthFraction = 1f, height = 16.dp)
+        SkeletonBar(width = 180.dp, height = 16.dp)
+        // 署名块：头像 32 跨两行，右边昵称/时间、分类/统计两行。
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
                     .background(scheme.surfaceVariant),
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // 名字行
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                // 6 来自 `topic_list_skeleton.dart:71` 的 `SizedBox(height: 6)`：
+                // 这两行是"昵称/时间"和"分类/统计"，比外层 8 的两组之间更近。
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SkeletonBar(width = 72.dp, height = 13.dp)
+                    SkeletonBar(width = 72.dp, height = 11.dp)
                     Spacer(modifier = Modifier.weight(1f))
                     SkeletonBar(width = 44.dp, height = 11.dp)
                 }
-                // 正文两行
-                SkeletonBar(widthFraction = 1f, height = 15.dp)
-                SkeletonBar(width = 180.dp, height = 15.dp)
-                // 动作行
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SkeletonBar(width = 40.dp, height = 12.dp)
-                    Spacer(modifier = Modifier.width(28.dp))
-                    SkeletonBar(width = 40.dp, height = 12.dp)
+                    SkeletonBar(width = 110.dp, height = 11.dp)
+                    Spacer(modifier = Modifier.weight(1f))
+                    SkeletonBar(width = 32.dp, height = 11.dp)
                 }
             }
         }

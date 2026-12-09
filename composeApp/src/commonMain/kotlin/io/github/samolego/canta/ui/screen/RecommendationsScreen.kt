@@ -48,7 +48,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -912,90 +911,84 @@ private fun SuggestedRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     val accent = remember(app.id, app.category) { accentOf("", "${app.id}-${app.category}") }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(
-                    onClickLabel = stringResource(Res.string.recommend_details, app.name),
-                    role = Role.Button,
-                    onClick = onOpen,
-                )
-                .padding(start = inset, end = inset, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            AppTile(
-                mark = app.tileMark,
-                accent = accent,
-                size = 48.dp,
-                corner = 13.dp,
-                icon = app.icon.ifEmpty { null },
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = inset, end = inset, top = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(scheme.surfaceContainerLow)
+            .clickable(
+                onClickLabel = stringResource(Res.string.recommend_details, app.name),
+                role = Role.Button,
+                onClick = onOpen,
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = app.name,
-                        fontSize = 15.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (app.applied) {
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = stringResource(Res.string.rec_listed),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(percent = 50))
-                                .background(SuggestAgree)
-                                .padding(horizontal = 5.dp, vertical = 1.dp),
-                        )
-                    }
-                }
+            .padding(start = 9.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppTile(
+            mark = app.tileMark,
+            accent = accent,
+            size = RowTileSize,
+            corner = 10.dp,
+            icon = app.icon.ifEmpty { null },
+        )
+        Spacer(modifier = Modifier.width(9.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = voteStateOf(app),
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    color = if (app.applied) scheme.primary else scheme.onSurfaceVariant,
+                    text = app.name,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                // 投票动作行：同意/反对两枚胶囊，照推文的动作行放在正文下面。
-                Row(
-                    modifier = Modifier.padding(top = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (app.applied) {
-                        SettledVote()
-                    } else {
-                        CompactVote(
-                            label = stringResource(Res.string.rec_agree),
-                            count = app.agrees,
-                            selected = app.mine == true,
-                            color = SuggestAgree,
-                            enabled = canVote && !voting,
-                            onClick = { onVote(true) },
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        CompactVote(
-                            label = stringResource(Res.string.rec_disagree),
-                            count = app.disagrees,
-                            selected = app.mine == false,
-                            color = SuggestDisagree,
-                            enabled = canVote && !voting,
-                            onClick = { onVote(false) },
-                        )
-                    }
+                if (app.applied) {
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = stringResource(Res.string.rec_listed),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(SuggestAgree)
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
                 }
             }
+            Text(
+                text = voteStateOf(app),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (app.applied) scheme.primary else scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
+        Spacer(modifier = Modifier.width(6.dp))
+        if (app.applied) {
+            // The ballot is closed: an entry that cleared the bar has nothing left to vote on, so
+            // the row shows the state instead of two pills that would only re-count the same votes.
+            SettledVote()
+        } else {
+            CompactVote(
+                label = stringResource(Res.string.rec_agree),
+                count = app.agrees,
+                selected = app.mine == true,
+                color = SuggestAgree,
+                enabled = canVote && !voting,
+                onClick = { onVote(true) },
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            CompactVote(
+                label = stringResource(Res.string.rec_disagree),
+                count = app.disagrees,
+                selected = app.mine == false,
+                color = SuggestDisagree,
+                enabled = canVote && !voting,
+                onClick = { onVote(false) },
+            )
+        }
     }
 }
 
@@ -1115,6 +1108,7 @@ private fun AppGridCell(
     val accent = remember(app.accent, app.id) { accentOf(app.accent, app.id) }
     Column(
         modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
             .clickable(
                 onClickLabel = stringResource(Res.string.recommend_details, app.name),
                 role = Role.Button,
@@ -1128,13 +1122,13 @@ private fun AppGridCell(
             mark = app.tileMark,
             accent = accent,
             size = CellTileSize,
-            corner = 13.dp,
+            corner = 16.dp,
             icon = app.icon.ifEmpty { null },
         )
         Text(
             text = app.name,
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             // 推荐（featured）的条目就用这一种颜色认出来：它们和别的条目同在一个分类里，
             // 不再单独占一个「本站推荐」组。
             color = if (app.featured) {
@@ -1330,10 +1324,11 @@ private fun RecommendationCard(
 ) {
     val accent = remember(app.accent, app.id) { accentOf(app.accent, app.id) }
     val license = app.license.trim()
-    val scheme = MaterialTheme.colorScheme
 
-    // 推特（X）信息流式：不套卡片、通栏平铺，头像/图标在左、内容在右，条目之间用发丝线隔开。
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1342,54 +1337,54 @@ private fun RecommendationCard(
                     role = Role.Button,
                     onClick = onClick,
                 )
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.Top,
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             AppTile(
                 mark = app.tileMark,
                 accent = accent,
-                size = 48.dp,
+                size = CardTileSize,
                 corner = 13.dp,
                 icon = app.icon.ifEmpty { null },
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                // 两行头：名字（加粗）在上、许可证（灰）在下，照 QuaX 的 name / @handle·time 结构。
-                Text(
-                    text = app.name,
-                    fontSize = 15.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (license.isNotEmpty()) {
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = license,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
+                        text = app.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (license.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = license,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-                // 正文 = 摘要（那条推文本身）。
                 if (app.summary.isNotBlank()) {
                     Text(
                         text = app.summary,
-                        fontSize = 15.sp,
-                        lineHeight = 21.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         // 推荐（featured）的那几条：介绍文字用主题色分开，和同分类里的其它条目一眼可辨。
-                        color = if (app.featured) scheme.primary else scheme.onSurface,
-                        maxLines = 3,
+                        color = if (app.featured) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
             }
         }
-        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
     }
 }
 
@@ -1405,6 +1400,8 @@ private fun SuggestEntryRow(onClick: () -> Unit, inset: Dp = 6.dp) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = inset, end = inset, top = 10.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(FlSurfaceLevel.Block.colorOf(scheme))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
