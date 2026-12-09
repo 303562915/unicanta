@@ -996,6 +996,42 @@
   "pkg": "com.google.android.onetimeinitializer"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.wapi.wapicertmanager\n \n✅ WAPI证书管理服务，WAPI是国内无线安全加密标准，负责WAPI证书的存储、校验，用于支持WAPI加密的WiFi热点（国内部分政企、校园WiFi），和普通WPA/WPA2 WiFi无关\n\n卸载后果：无法连接WAPI加密的WiFi网络",
+  "created_at": "2026-12-09T21:12:21.079291+00:00",
+  "disagrees": 0,
+  "id": 87,
+  "note": "",
+  "pkg": "com.wapi.wapicertmanager"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.themestore（Theme Store，主题商店）\n \n✅ OPPO/一加主题商店主程序，负责下载、管理、应用在线主题、字体、壁纸、铃声、锁屏美化资源；手机自带默认系统主题依然可以正常使用\n\n卸载后果：主题商店消失，无法下载新主题/字体/在线壁纸；本机已装好的主题、字体多数还能继续用，相册壁纸不受影响",
+  "created_at": "2026-12-09T21:13:40.844357+00:00",
+  "disagrees": 0,
+  "id": 88,
+  "note": "",
+  "pkg": "com.oplus.themestore"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.heytap.cloud（HeyTap Cloud 欢太云主程序）\n \n✅ 欢太云服务主应用，和前面  com.oplus.ocloud  配套，负责云相册、联系人、便签、整机备份、查找手机、远程擦除等欢太云可视化调度入口\n耗电：开启云同步后后台定时联网同步，存在唤醒；关闭云同步开关基本休眠\n⚠️ 风险提示：强烈注意！删掉后欢太云服务界面消失、查找手机失效、整机云备份、云端恢复都不能用\n\n卸载后果：欢太云页面消失、查找手机、远程定位抹除、整机云备份失效；本地照片联系人不受影响",
+  "created_at": "2026-12-09T21:16:07.450906+00:00",
+  "disagrees": 0,
+  "id": 89,
+  "note": "",
+  "pkg": "com.heytap.cloud"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "秋海棠之泪",
@@ -1006,5 +1042,29 @@
   "id": 9,
   "note": "",
   "pkg": "com.vivo.gamewatch"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.uxdesign\n \n✅ ColorOS UX设计服务，负责系统动效、动画、控件样式、弹窗渲染、UI交互效果调度，属于系统UI体验组件，不是SystemUI核心。\n\n卸载后果：ColorOS部分过渡动画、控件动效、弹窗动效失效，UI交互缺少动画，基础功能（通话、APP、设置）可用",
+  "created_at": "2026-12-09T21:18:26.356776+00:00",
+  "disagrees": 0,
+  "id": 90,
+  "note": "",
+  "pkg": "com.oplus.uxdesign"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.vdc（VDC Service）\n \n✅ OPPO/一加 VDC服务，是ColorOS影像相关后台服务，负责相机预览、图像后处理、多摄调度、影像算法、视频相关底层调度，属于相机模块核心配套组件。\n\n卸载后果：相机大概率黑屏闪退、无法拍照录像、微信/支付宝扫码失效",
+  "created_at": "2026-12-09T21:19:37.425342+00:00",
+  "disagrees": 0,
+  "id": 91,
+  "note": "",
+  "pkg": "com.oplus.vdc"
  }
 ]
