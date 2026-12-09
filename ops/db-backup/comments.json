@@ -5196,6 +5196,18 @@
   "target": "com.android.packageinstaller"
  },
  {
+  "author": "neuro",
+  "author_id": "18177",
+  "body": "k70 hyperOS3 删了后拨通电话与接听来电的界面都会一直闪",
+  "created_at": "2026-12-09T01:52:44.954445+00:00",
+  "device_model": "Xiaomi 14",
+  "id": 1669,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.bluetooth"
+ },
+ {
   "author": "沫沫",
   "author_id": "10840",
   "body": "com.android.ondevicepersonalization.services  是 Android 系统（AOSP）自带的端侧个性化服务（On-Device Personalization Services），属于系统级后台组件，不是荣耀等厂商自己添加的应用。",
