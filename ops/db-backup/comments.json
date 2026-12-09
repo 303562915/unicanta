@@ -5304,6 +5304,18 @@
   "target": "com.miui.securityadd"
  },
  {
+  "author": "HX",
+  "author_id": "22809",
+  "body": "卸载了应用在哪下",
+  "created_at": "2026-12-09T06:16:30.927173+00:00",
+  "device_model": "Pixel 8 Pro",
+  "id": 1707,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "Android",
+  "target": "1078"
+ },
+ {
   "author": "#12270",
   "author_id": "12270",
   "body": "CANTA-PLAN-92-960C",
