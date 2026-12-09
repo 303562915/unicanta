@@ -648,6 +648,54 @@
   "pkg": "com.hihonor.medialibrary"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "欢太账号/设备唯一标识SDK服务\n功能：为欢太生态（软件商店、游戏中心、欢太云、部分联运游戏）提供账号OpenID、设备标识、OAID相关能力，用于账号登录、游戏实名、广告追踪、应用商店身份校验\n\n卸载后果：依赖欢太OpenID登录的游戏、欢太账号相关登录、商店身份统计失效；普通APP、微信、浏览器、通话不受影响",
+  "created_at": "2026-12-09T20:02:50.057056+00:00",
+  "disagrees": 0,
+  "id": 60,
+  "note": "",
+  "pkg": "com.heytap.openid"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "游戏空间/游戏相关遥测、日志上报组件，一加/ColorOS预装后台服务，国外精简社区XDA归类为游戏配套统计上报服务\n功能：游戏空间Game Space的日志采集、性能数据上报、游戏场景埋点统计，不属于核心游戏渲染调度\n\n卸载后果：游戏空间内的游戏性能统计、上报功能失效；游戏本身、GT模式、HyperBoost帧率调度大多不受影响（不同版本有差异）",
+  "created_at": "2026-12-09T20:04:17.728938+00:00",
+  "disagrees": 0,
+  "id": 61,
+  "note": "",
+  "pkg": "com.oplus.lfeh"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.obrain（OBrain，O大脑）\n \n✅ 端侧AI/机器学习智能感知引擎，ColorOS/一加预装底层AI组件\n功能：负责系统端侧智能预测、场景识别、用户行为学习、智能推荐，给小布、智能场景、应用预加载、智能省电策略提供AI推理支撑\n\n卸载后果：系统行为学习、端侧AI场景预判、部分智能推荐失效；基础通话、拍照、普通APP不受影响",
+  "created_at": "2026-12-09T20:06:22.275148+00:00",
+  "disagrees": 0,
+  "id": 62,
+  "note": "",
+  "pkg": "com.oplus.obrain"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.theme.font.notoserifsource\n \n✅ RRO字体覆盖包：Noto Serif + Source Sans Pro 字体主题\n属于Android原生主题叠加层（RRO），只提供这套英文字体选项，没有后台进程、几乎不耗电\n功能：在主题/字体选择页，提供 Noto Serif（衬线体）、Source Sans Pro 字体方案\n\n卸载后果：字体列表里 Noto Serif / Source Sans Pro 选项消失；系统默认字体、中文显示完全不受影响，不会变方块乱码",
+  "created_at": "2026-12-09T20:09:11.276521+00:00",
+  "disagrees": 0,
+  "id": 63,
+  "note": "",
+  "pkg": "com.android.theme.font.notoserifsource"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "沫沫",
