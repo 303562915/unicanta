@@ -4820,9 +4820,13 @@
    "com.hihonor.searchservice",
    "com.hihonor.handoff",
    "com.hihonor.behaviorauth",
-   "com.hihonor.featurelayer.sharedfeature.stylus"
+   "com.hihonor.featurelayer.sharedfeature.stylus",
+   "com.hihonor.assetsyncservice",
+   "com.hihonor.android.instantonline",
+   "com.hihonor.assetsync",
+   "com.hihonor.hnstartupguide"
   ],
-  "rebooted_at": "2026-12-09T15:55:21.589855+00:00",
+  "rebooted_at": "2026-12-09T23:48:57.681448+00:00",
   "rom": "magicos",
   "rom_build": "MagicOS_11.0.0",
   "rom_version": 11,

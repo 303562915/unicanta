@@ -326,6 +326,30 @@
  {
   "agrees": 0,
   "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.ext.adservices.api（Android隐私沙盒广告服务扩展API）\n \n✅ 作用：Android Privacy Sandbox（隐私沙盒）广告服务扩展接口，新版谷歌广告SDK用来获取广告标识、兴趣广告、隐私化广告投放的底层API组件，国内大部分App其实不依赖它\n\n卸载后果：隐私沙盒相关个性化广告失效，国内App和手机基础功能正常",
+  "created_at": "2026-12-09T23:47:03.796772+00:00",
+  "disagrees": 0,
+  "id": 124,
+  "note": "",
+  "pkg": "com.android.ext.adservices.api"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.adservices.api（Android 隐私沙盒广告服务主API）\n \n✅ 作用：Android Privacy Sandbox 广告服务主体，负责广告主题获取、受众管理、广告测量，是新版安卓替代广告ID（AAID）的谷歌广告框架核心，和刚才  com.android.ext.adservices.api  是一套配套组件。\n\n⚠️ 风险提示：\n冻结/卸载：依赖隐私沙盒的海外App个性化广告无法加载；国内绝大多数App不依赖这个，微信、抖音、系统基础功能、支付都不受影响。",
+  "created_at": "2026-12-09T23:48:46.070546+00:00",
+  "disagrees": 0,
+  "id": 125,
+  "note": "",
+  "pkg": "com.android.adservices.api"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
   "author": "TiAmo",
   "author_id": "12822",
   "body": "color os第三方流体云相关，卸载后第三方流体云无法使用",
