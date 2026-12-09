@@ -60,6 +60,30 @@
   "pkg": "com.oplus.romupdate"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.pantanal.ums（潘塔纳尔 UMS，泛在服务管理服务 Ubiquitous Manager Service）\n \n✅ 潘塔纳尔跨端互联核心框架服务，负责泛在服务发现、调度、流转、多设备协同、流体云（Fluid Cloud）、跨设备服务卡片、设备联动，属于ColorOS潘塔纳尔万物互联底层组件，无桌面图标。\n\n卸载后果：潘塔纳尔泛在服务、跨设备流转、流体云卡片功能失效",
+  "created_at": "2026-12-09T21:51:08.517608+00:00",
+  "disagrees": 0,
+  "id": 104,
+  "note": "",
+  "pkg": "com.oplus.pantanal.ums"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.coloros.activation（设备激活/电子保卡服务）\n \n✅ 作用：负责新机联网激活、上报激活信息、电子保卡登记、保修信息校验，开机联网的时候进行设备激活登记，后台偶尔联网同步保修状态，无桌面图标。\n\n卸载后果：电子保卡、线上保修登记同步失效，已激活机器基础通信功能正常",
+  "created_at": "2026-12-09T21:59:14.966273+00:00",
+  "disagrees": 0,
+  "id": 105,
+  "note": "",
+  "pkg": "com.coloros.activation"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "fsr",

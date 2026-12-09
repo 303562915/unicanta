@@ -17494,7 +17494,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 191,
-    "updated_at": "2026-12-09T21:28:28.030093+00:00",
+    "updated_at": "2026-12-09T21:58:50.290223+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -21495,7 +21495,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 27,
-    "updated_at": "2026-12-09T21:07:41.842109+00:00",
+    "updated_at": "2026-12-09T21:58:50.290223+00:00",
     "verdict": "BOOTLOOP"
    },
    {
