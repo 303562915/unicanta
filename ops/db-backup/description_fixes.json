@@ -170,6 +170,42 @@
  {
   "agrees": 0,
   "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.nhs（Network Health Service 网络健康服务）\n \n✅ 作用：OPPO/一加的网络健康监测服务，负责WiFi/移动网络质量探测、网络诊断、网络优化、网络状态上报统计，不属于底层通信必需核心，是附加监测优化服务。\n\n卸载后果：系统网络诊断、网络智能优化、网络质量上报功能失效，基础上网通话不受影响",
+  "created_at": "2026-12-09T22:20:55.721684+00:00",
+  "disagrees": 0,
+  "id": 112,
+  "note": "",
+  "pkg": "com.oplus.nhs"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.connectivity.resources（系统网络连接资源包）\n \n✅ 作用：安卓主线模块网络栈配套资源包，给 ConnectivityService 提供网络参数、配置、UI资源，包含WiFi策略、热点、流量计费、 captive portal（登录认证WiFi）等底层网络默认配置，是网络栈依赖的基础资源组件。\n\n⚠️ 风险提示：严禁冻结/卸载！\n移除后大概率 WiFi、移动数据、热点、网络 captive 门户异常，严重直接卡开机（bootloop），属于网络底层依赖包，不建议任何精简操作。",
+  "created_at": "2026-12-09T22:22:45.832574+00:00",
+  "disagrees": 0,
+  "id": 113,
+  "note": "",
+  "pkg": "com.android.connectivity.resources"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.location（OPPO厂商网络定位附加服务）\n \n✅ 作用：ColorOS厂商侧定位增强服务，补充WiFi/基站辅助定位、位置上报、系统场景定位（天气、AOD位置、相机照片地理位置标签、潘塔纳尔场景）；不是安卓原生GPS定位核心（原生 fused location 不受影响）\n\n⚠️ 风险提示：\n冻结/卸载后：原生GPS导航、地图App定位大体还能用；但是 相机照片GPS水印/位置标签、系统天气自动定位、AOD天气位置、部分系统场景感知失效；部分机型和 com.oplus.locationproxy 联动，两个一起处理影响更大。\n\n卸载后果：相机照片位置标记、系统自动定位天气、厂商场景位置感知失效；地图GPS导航基本正常",
+  "created_at": "2026-12-09T22:25:29.362404+00:00",
+  "disagrees": 0,
+  "id": 114,
+  "note": "",
+  "pkg": "com.oplus.location"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
   "author": "#13650",
   "author_id": "13650",
   "body": "AndroidAuto相对于安卓官方Google推出的类似苹果carplay车机服务",
