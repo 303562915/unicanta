@@ -552,6 +552,18 @@
   "pkg": "com.google.android.projection.gearhead"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "Switch Access（开关访问），谷歌无障碍套件组件\n功能：不用触屏操作手机，可以用蓝牙/USB物理按键、音量键，或者前置摄像头识别面部表情（张嘴、挑眉等手势）来操控手机，属于残障辅助功能\n\n卸载后果：开关访问、摄像头手势操控手机功能消失；不影响TalkBack、正常触屏、其他谷歌基础服务",
+  "created_at": "2026-12-09T19:14:56.270089+00:00",
+  "disagrees": 0,
+  "id": 53,
+  "note": "",
+  "pkg": "com.google.android.accessibility.switchaccess"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "沫沫",
