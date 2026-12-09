@@ -33327,6 +33327,7 @@
    "com.microsoft.appmanager",
    "com.oplus.securitykeyboard",
    "com.heytap.pictorial",
+   "com.coloros.smartsidebar",
    "com.coloros.karaoke",
    "com.heytap.cloud",
    "com.oplus.onetrace",
@@ -33336,7 +33337,6 @@
    "com.oplus.aod",
    "com.oplus.dmp",
    "com.oplus.eid",
-   "com.heytap.openid",
    "com.baidu.input_oppo",
    "com.google.ar.core",
    "com.microsoftsdk.crossdeviceservicebroker",
@@ -33399,7 +33399,7 @@
    "com.coloros.remoteguardservice",
    "com.oplus.engineernetwork"
   ],
-  "rebooted_at": "2026-12-07T14:54:06.623501+00:00",
+  "rebooted_at": "2026-12-09T02:49:09.998457+00:00",
   "rom": "coloros",
   "rom_build": "V17.0.0",
   "rom_version": 17,
@@ -34841,9 +34841,11 @@
    "com.qualcomm.qti.qms.service.trustzoneaccess",
    "com.android.virtualization.terminal",
    "com.android.packageinstaller",
-   "com.android.privatespace"
+   "com.android.privatespace",
+   "vendor.qti.bluetooth.xpan",
+   "vendor.qti.data.ntnsatapp"
   ],
-  "rebooted_at": "2026-12-09T01:43:05.025175+00:00",
+  "rebooted_at": "2026-12-09T02:48:23.523148+00:00",
   "rom": "hyperos",
   "rom_build": "OS4.0.2.0.XNCCNXM",
   "rom_version": 4,
