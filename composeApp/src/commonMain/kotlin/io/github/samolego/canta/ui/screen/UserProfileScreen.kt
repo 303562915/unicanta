@@ -152,6 +152,9 @@ import org.jetbrains.compose.resources.stringResource
 /** 封面高度：抖音那一张背景图的份量，白字压在它下半截。 */
 private val CoverHeight = 190.dp
 
+/** 封面右上角机型照片的高度：以高度为基准，宽度按图片自身比例自适应。 */
+private val DevicePhotoHeight = 130.dp
+
 /** 头像直径，以及那圈白色描边的宽度。 */
 private val AvatarSize = 96.dp
 private val AvatarRing = 3.dp
@@ -904,7 +907,8 @@ private fun ProfileCover(
     onSearch: () -> Unit,
     onMore: () -> Unit,
     /**
-     * 这台手机的机型照片（图床位图）；null = 没有图，封面只画渐变。摆右上角、约两个头像那么宽。
+     * 这台手机的机型照片（图床位图）；null = 没有图，封面只画渐变。摆右上角，以高度为基准、
+     * 宽度按图片自身比例自适应。
      */
     devicePhoto: ImageBitmap? = null,
 ) {
@@ -934,18 +938,19 @@ private fun ProfileCover(
                     ),
                 ),
         )
-        // 机型照片：封面右上角、约两个头像宽。盖在渐变上、按钮与头像行之下，纯装饰——
+        // 机型照片：封面右上角，以高度为基准、宽度自适应。盖在渐变上、按钮与头像行之下，纯装饰——
         // 没有图就不画，封面照旧是渐变，不占位、不报错。
         devicePhoto?.let { bitmap ->
             Image(
                 bitmap = bitmap,
                 contentDescription = name,
-                // 只限宽度、高度按图片自身比例：机型 logo 有方有竖，写死高度会把图裁变形。
-                contentScale = ContentScale.FillWidth,
+                // 以高度为基准、宽度按图片自身比例自适应：机型照片多是竖图，写死宽度会把上下
+                // 拉得很长、甚至溢出封面；写死高度后宽度随比例收窄，整张图稳在封面里。
+                contentScale = ContentScale.FillHeight,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 48.dp, end = 12.dp)
-                    .width(AvatarSize * 2)
+                    .height(DevicePhotoHeight)
                     .clip(RoundedCornerShape(16.dp)),
             )
         }
