@@ -32750,8 +32750,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 1204,
-    "updated_at": "2026-12-09T07:52:26.667473+00:00",
+    "uninstalls": 1205,
+    "updated_at": "2026-12-09T08:16:30.370495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33030,8 +33030,8 @@
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": true,
-    "uninstalls": 621,
-    "updated_at": "2026-12-09T07:57:49.756587+00:00",
+    "uninstalls": 622,
+    "updated_at": "2026-12-09T08:15:49.441768+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -33065,8 +33065,8 @@
    {
     "pkg": "com.miui.touchassistant",
     "small_batch": false,
-    "uninstalls": 475,
-    "updated_at": "2026-12-09T07:31:20.793379+00:00",
+    "uninstalls": 476,
+    "updated_at": "2026-12-09T08:16:30.370495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33856,8 +33856,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": true,
-    "uninstalls": 1029,
-    "updated_at": "2026-12-09T07:36:22.419024+00:00",
+    "uninstalls": 1030,
+    "updated_at": "2026-12-09T08:14:02.616317+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41958,8 +41958,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 848,
-    "updated_at": "2026-12-09T07:52:26.667473+00:00",
+    "uninstalls": 849,
+    "updated_at": "2026-12-09T08:16:30.370495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -42147,8 +42147,8 @@
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": true,
-    "uninstalls": 489,
-    "updated_at": "2026-12-09T07:57:49.756587+00:00",
+    "uninstalls": 490,
+    "updated_at": "2026-12-09T08:15:49.441768+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -42175,8 +42175,8 @@
    {
     "pkg": "com.miui.touchassistant",
     "small_batch": false,
-    "uninstalls": 328,
-    "updated_at": "2026-12-09T07:31:20.793379+00:00",
+    "uninstalls": 329,
+    "updated_at": "2026-12-09T08:16:30.370495+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -42770,8 +42770,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": true,
-    "uninstalls": 735,
-    "updated_at": "2026-12-09T07:36:22.419024+00:00",
+    "uninstalls": 736,
+    "updated_at": "2026-12-09T08:14:02.616317+00:00",
     "verdict": "BREAKS"
    },
    {
