@@ -938,7 +938,7 @@ private fun ProfileCover(
                 bitmap = bitmap,
                 contentDescription = name,
                 // 只限宽度、高度按图片自身比例：机型 logo 有方有竖，写死高度会把图裁变形。
-                contentScale = ContentScale.FitWidth,
+                contentScale = ContentScale.FillWidth,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 48.dp, end = 12.dp)
