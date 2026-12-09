@@ -84,6 +84,18 @@
   "pkg": "com.coloros.activation"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.uiengine（Diverse engine UI多样引擎）\n \n✅ 作用：ColorOS UI渲染引擎，负责动效、过渡动画、AOD息屏显示、主题特效、小组件渲染、部分自定义UI动画渲染。\n\n卸载后果：AOD息屏失效、系统动画丢失、主题动效/部分小组件异常，界面容易卡顿掉帧",
+  "created_at": "2026-12-09T22:07:55.208275+00:00",
+  "disagrees": 0,
+  "id": 106,
+  "note": "",
+  "pkg": "com.oplus.uiengine"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "fsr",
