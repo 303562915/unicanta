@@ -4,6 +4,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -68,6 +70,7 @@ import io.github.samolego.canta.data.community.TitleStore
 import io.github.samolego.canta.data.community.UserTitle
 import io.github.samolego.canta.ui.component.TitleChip
 import io.github.samolego.canta.ui.component.AuthorLabel
+import io.github.samolego.canta.ui.component.AvatarLoader
 import io.github.samolego.canta.ui.component.AvatarViewerDialog
 import io.github.samolego.canta.ui.component.BannedNotice
 import io.github.samolego.canta.ui.component.CantaDialog
@@ -482,6 +485,16 @@ fun UserProfileScreen(
     }
 
     val shown = profile
+    // 这台手机的机型照片：按零售编号查 device_images.json（图床 → Pages → raw），再下图床那张。
+    // 纯装饰：查不到 / 下不下来就是 null，设备那一行照旧只写字，不闪骨架也不报错。
+    val deviceModel = shown?.model.orEmpty()
+    var devicePhoto by remember(owner, deviceModel) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(deviceModel) {
+        devicePhoto = if (deviceModel.isNotBlank()) {
+            repository.deviceImage(deviceModel)?.image?.takeIf { it.isNotBlank() }
+                ?.let { AvatarLoader.load(it) }
+        } else null
+    }
     val displayName = (shown?.name ?: "").ifBlank { owner }.ifBlank { stringResource(Res.string.up_unknown_user) }
     // 列表拉失败时退回头像那一行给的数目：后端说他有几个方案，页签就写几个。
     val planCount = if (plans.isNotEmpty()) plans.size else (shown?.plans ?: 0)
@@ -517,6 +530,7 @@ fun UserProfileScreen(
                             onBack = onNavigateBack,
                             onSearch = { onMessage(txtSearchSoon) },
                             onMore = { onMessage(txtMoreSoon) },
+                            devicePhoto = devicePhoto,
                         )
                         Spacer(Modifier.height(CoverGap))
                         ProfileStats(
@@ -889,6 +903,10 @@ private fun ProfileCover(
     onBack: () -> Unit,
     onSearch: () -> Unit,
     onMore: () -> Unit,
+    /**
+     * 这台手机的机型照片（图床位图）；null = 没有图，封面只画渐变。摆右上角、约两个头像那么宽。
+     */
+    devicePhoto: ImageBitmap? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     // 点了封面上的头像照片：整块照片丢给全屏预览（见 [AvatarViewerDialog]）。没设过头像的人不会
@@ -916,6 +934,21 @@ private fun ProfileCover(
                     ),
                 ),
         )
+        // 机型照片：封面右上角、约两个头像宽。盖在渐变上、按钮与头像行之下，纯装饰——
+        // 没有图就不画，封面照旧是渐变，不占位、不报错。
+        devicePhoto?.let { bitmap ->
+            Image(
+                bitmap = bitmap,
+                contentDescription = name,
+                // 只限宽度、高度按图片自身比例：机型 logo 有方有竖，写死高度会把图裁变形。
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 48.dp, end = 12.dp)
+                    .width(AvatarSize * 2)
+                    .clip(RoundedCornerShape(16.dp)),
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
