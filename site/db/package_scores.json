@@ -1469,8 +1469,8 @@
    {
     "pkg": "com.google.android.printservice.recommendation",
     "small_batch": true,
-    "uninstalls": 39,
-    "updated_at": "2026-12-09T04:20:35.045956+00:00",
+    "uninstalls": 40,
+    "updated_at": "2026-12-09T09:00:09.792865+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -2163,7 +2163,7 @@
     "pkg": "com.oplus.engineermode",
     "small_batch": false,
     "uninstalls": 56,
-    "updated_at": "2026-12-08T13:59:49.031573+00:00",
+    "updated_at": "2026-12-09T08:52:28.061701+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -11429,8 +11429,8 @@
    {
     "pkg": "com.google.android.printservice.recommendation",
     "small_batch": true,
-    "uninstalls": 28,
-    "updated_at": "2026-12-09T04:20:35.045956+00:00",
+    "uninstalls": 29,
+    "updated_at": "2026-12-09T09:00:09.792865+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -11948,7 +11948,7 @@
     "pkg": "com.oplus.engineermode",
     "small_batch": false,
     "uninstalls": 36,
-    "updated_at": "2026-12-08T13:59:49.031573+00:00",
+    "updated_at": "2026-12-09T08:52:28.061701+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -19069,9 +19069,9 @@
    },
    {
     "pkg": "com.vivo.fingerprint",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-11-26T14:07:17.187419+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-09T08:50:55.858006+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -23020,6 +23020,13 @@
     "small_batch": true,
     "uninstalls": 2,
     "updated_at": "2026-12-09T05:05:40.994808+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.vivo.fingerprint",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T08:50:55.858006+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -32751,7 +32758,7 @@
     "pkg": "com.miui.greenguard",
     "small_batch": false,
     "uninstalls": 737,
-    "updated_at": "2026-12-09T08:49:51.60061+00:00",
+    "updated_at": "2026-12-09T08:54:18.528609+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41966,7 +41973,7 @@
     "pkg": "com.miui.greenguard",
     "small_batch": false,
     "uninstalls": 515,
-    "updated_at": "2026-12-09T08:49:51.60061+00:00",
+    "updated_at": "2026-12-09T08:54:18.528609+00:00",
     "verdict": "BREAKS"
    },
    {
