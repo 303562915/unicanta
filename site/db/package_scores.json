@@ -16079,8 +16079,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": true,
-    "uninstalls": 75,
-    "updated_at": "2026-12-09T18:00:53.683596+00:00",
+    "uninstalls": 76,
+    "updated_at": "2026-12-09T21:28:28.030093+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -17493,8 +17493,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 190,
-    "updated_at": "2026-12-09T21:07:41.842109+00:00",
+    "uninstalls": 191,
+    "updated_at": "2026-12-09T21:28:28.030093+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -18263,8 +18263,8 @@
    {
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": true,
-    "uninstalls": 83,
-    "updated_at": "2026-12-09T21:04:48.453142+00:00",
+    "uninstalls": 84,
+    "updated_at": "2026-12-09T21:27:39.456625+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18298,8 +18298,8 @@
    {
     "pkg": "com.xiaomi.aon",
     "small_batch": false,
-    "uninstalls": 28,
-    "updated_at": "2026-12-09T17:02:15.903845+00:00",
+    "uninstalls": 29,
+    "updated_at": "2026-12-09T21:29:14.66573+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18382,8 +18382,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": true,
-    "uninstalls": 153,
-    "updated_at": "2026-12-09T20:16:42.784425+00:00",
+    "uninstalls": 154,
+    "updated_at": "2026-12-09T21:27:39.456625+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18473,15 +18473,15 @@
    {
     "pkg": "com.xiaomi.migameservice",
     "small_batch": true,
-    "uninstalls": 65,
-    "updated_at": "2026-12-09T18:00:53.683596+00:00",
+    "uninstalls": 66,
+    "updated_at": "2026-12-09T21:27:39.456625+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
-    "uninstalls": 128,
-    "updated_at": "2026-12-09T19:14:37.939564+00:00",
+    "uninstalls": 129,
+    "updated_at": "2026-12-09T21:27:39.456625+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -22704,8 +22704,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": true,
-    "uninstalls": 64,
-    "updated_at": "2026-12-09T18:00:53.683596+00:00",
+    "uninstalls": 65,
+    "updated_at": "2026-12-09T21:28:28.030093+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -23740,8 +23740,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 152,
-    "updated_at": "2026-12-09T20:16:42.784425+00:00",
+    "uninstalls": 153,
+    "updated_at": "2026-12-09T21:28:28.030093+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24300,8 +24300,8 @@
    {
     "pkg": "com.xiaomi.aiasst.service",
     "small_batch": true,
-    "uninstalls": 71,
-    "updated_at": "2026-12-09T20:03:21.084955+00:00",
+    "uninstalls": 72,
+    "updated_at": "2026-12-09T21:27:39.456625+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24335,8 +24335,8 @@
    {
     "pkg": "com.xiaomi.aon",
     "small_batch": false,
-    "uninstalls": 28,
-    "updated_at": "2026-12-09T17:02:15.903845+00:00",
+    "uninstalls": 29,
+    "updated_at": "2026-12-09T21:29:14.66573+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24412,8 +24412,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": true,
-    "uninstalls": 123,
-    "updated_at": "2026-12-09T20:16:42.784425+00:00",
+    "uninstalls": 124,
+    "updated_at": "2026-12-09T21:27:39.456625+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24489,15 +24489,15 @@
    {
     "pkg": "com.xiaomi.migameservice",
     "small_batch": true,
-    "uninstalls": 57,
-    "updated_at": "2026-12-09T18:00:53.683596+00:00",
+    "uninstalls": 58,
+    "updated_at": "2026-12-09T21:27:39.456625+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.xiaomi.minigame",
     "small_batch": true,
-    "uninstalls": 115,
-    "updated_at": "2026-12-09T19:14:37.939564+00:00",
+    "uninstalls": 116,
+    "updated_at": "2026-12-09T21:27:39.456625+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24922,8 +24922,8 @@
    {
     "pkg": "com.android.vending",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-09T15:59:57.803564+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-09T21:26:03.989514+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -26911,6 +26911,13 @@
   "rom": "magicos",
   "rom_version": 9,
   "scores": [
+   {
+    "pkg": "com.android.vending",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T21:26:03.989514+00:00",
+    "verdict": "INSUFFICIENT"
+   },
    {
     "pkg": "com.hihonor.filemanager",
     "small_batch": true,

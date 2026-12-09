@@ -1066,5 +1066,41 @@
   "id": 91,
   "note": "",
   "pkg": "com.oplus.vdc"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.heytap.colorfulengine（多彩引擎 Colorful Engine）\n \n✅ 欢太多彩引擎，视觉渲染引擎，负责息屏显示AOD、动态壁纸、主题动效、部分屏幕色彩优化、画面渲染，无桌面图标\n\n卸载后果：AOD息屏显示、动态壁纸、部分主题动效失效",
+  "created_at": "2026-12-09T21:20:50.215165+00:00",
+  "disagrees": 0,
+  "id": 92,
+  "note": "",
+  "pkg": "com.heytap.colorfulengine"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.realme.movieshot（Combine captions 字幕拼接）\n \n✅ 真我字幕拼接组件，用于视频字幕自动识别、字幕合成拼接，相册视频编辑里的字幕生成功能依赖它，属于视频剪辑附属功能包，非相机核心必需组件\n\n卸载后果：相册内视频AI字幕生成、字幕拼接功能失效；拍照、录像、基础视频编辑（滤镜、配乐、倍速）不受影响",
+  "created_at": "2026-12-09T21:26:35.762641+00:00",
+  "disagrees": 0,
+  "id": 93,
+  "note": "",
+  "pkg": "com.realme.movieshot"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.coloros.operationManual\n \n✅ ColorOS 使用说明 / 用户手册，设置里面的“使用说明”入口对应的包，存放系统功能引导、操作教程文档，无系统核心依赖，不影响底层功能。\n\n卸载后果：设置里的“使用说明”入口点不开、用户手册消失；通话、设置、各类APP全部正常不受影响",
+  "created_at": "2026-12-09T21:30:04.398958+00:00",
+  "disagrees": 0,
+  "id": 94,
+  "note": "",
+  "pkg": "com.coloros.operationManual"
  }
 ]
