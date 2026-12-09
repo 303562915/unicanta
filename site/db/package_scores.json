@@ -17579,8 +17579,8 @@
    {
     "pkg": "com.bbk.appstore",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-09T07:20:36.980077+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-09T08:25:18.003934+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -17649,8 +17649,8 @@
    {
     "pkg": "com.bbk.SuperPowerSave",
     "small_batch": false,
-    "uninstalls": 15,
-    "updated_at": "2026-12-08T13:06:15.82346+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-09T08:25:18.003934+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18930,8 +18930,8 @@
    {
     "pkg": "com.vivo.desktopstickers",
     "small_batch": true,
-    "uninstalls": 12,
-    "updated_at": "2026-12-08T01:17:39.143541+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-09T08:25:18.003934+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -19371,8 +19371,8 @@
    {
     "pkg": "com.vivo.nightpearl",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-04T07:05:36.844109+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-09T08:23:45.589247+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -19749,8 +19749,8 @@
    {
     "pkg": "com.vivo.upnpserver",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-02T02:50:31.885394+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-09T08:22:35.992655+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -19868,8 +19868,8 @@
    {
     "pkg": "com.vivo.wallet",
     "small_batch": true,
-    "uninstalls": 11,
-    "updated_at": "2026-12-05T09:44:26.306144+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-09T08:25:18.003934+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -19895,9 +19895,9 @@
    },
    {
     "pkg": "com.vivo.widget.cleanspeed",
-    "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-12-06T09:17:12.855418+00:00",
+    "small_batch": true,
+    "uninstalls": 8,
+    "updated_at": "2026-12-09T08:22:35.992655+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -22206,8 +22206,8 @@
    {
     "pkg": "com.bbk.appstore",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-03T04:42:44.005929+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-09T08:25:18.003934+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -22262,9 +22262,9 @@
    {
     "pkg": "com.bbk.SuperPowerSave",
     "small_batch": false,
-    "uninstalls": 4,
-    "updated_at": "2026-12-06T11:00:04.173079+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-09T08:25:18.003934+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.bbk.theme.resources",
@@ -22912,9 +22912,9 @@
    },
    {
     "pkg": "com.vivo.desktopstickers",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-12-04T00:56:04.163989+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-09T08:25:18.003934+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -23170,6 +23170,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.vivo.nightpearl",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T08:23:45.589247+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.vivo.nps",
     "small_batch": true,
     "uninstalls": 4,
@@ -23324,6 +23331,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.vivo.upnpserver",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T08:22:35.992655+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.vivo.vdfs",
     "small_batch": true,
     "uninstalls": 1,
@@ -23395,9 +23409,9 @@
    },
    {
     "pkg": "com.vivo.wallet",
-    "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-05T09:44:26.306144+00:00",
+    "small_batch": true,
+    "uninstalls": 4,
+    "updated_at": "2026-12-09T08:25:18.003934+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -23423,9 +23437,9 @@
    },
    {
     "pkg": "com.vivo.widget.cleanspeed",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-12-04T00:56:04.163989+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-09T08:22:35.992655+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -32750,8 +32764,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 1205,
-    "updated_at": "2026-12-09T08:16:30.370495+00:00",
+    "uninstalls": 1208,
+    "updated_at": "2026-12-09T08:29:26.323442+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -33857,7 +33871,7 @@
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": true,
     "uninstalls": 1030,
-    "updated_at": "2026-12-09T08:14:02.616317+00:00",
+    "updated_at": "2026-12-09T08:26:33.269792+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -35080,8 +35094,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 48,
-    "updated_at": "2026-12-09T03:32:13.389772+00:00",
+    "uninstalls": 50,
+    "updated_at": "2026-12-09T08:23:16.118267+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -41958,8 +41972,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 849,
-    "updated_at": "2026-12-09T08:16:30.370495+00:00",
+    "uninstalls": 850,
+    "updated_at": "2026-12-09T08:29:26.323442+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -42771,7 +42785,7 @@
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": true,
     "uninstalls": 736,
-    "updated_at": "2026-12-09T08:14:02.616317+00:00",
+    "updated_at": "2026-12-09T08:26:33.269792+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -52596,8 +52610,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 83,
-    "updated_at": "2026-12-09T06:16:32.110725+00:00",
+    "uninstalls": 85,
+    "updated_at": "2026-12-09T08:26:09.897319+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -58128,8 +58142,8 @@
    {
     "pkg": "com.miui.hybrid",
     "small_batch": true,
-    "uninstalls": 15,
-    "updated_at": "2026-12-08T16:05:48.11574+00:00",
+    "uninstalls": 17,
+    "updated_at": "2026-12-09T08:26:09.897319+00:00",
     "verdict": "BREAKS"
    },
    {

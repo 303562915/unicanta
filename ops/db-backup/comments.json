@@ -5376,6 +5376,18 @@
   "target": "com.miuix.editor"
  },
  {
+  "author": "星光弧线",
+  "author_id": "23206",
+  "body": "澎湃OS4的小组件堆叠在卸载这个后会失效",
+  "created_at": "2026-12-09T08:27:37.360063+00:00",
+  "device_model": "REDMI Turbo 4",
+  "id": 1712,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.miui.personalassistant"
+ },
+ {
   "author": "#12270",
   "author_id": "12270",
   "body": "CANTA-PLAN-92-960C",
