@@ -509,6 +509,9 @@ private const val ChatNewLimit = 50
  * 常常在补完之后才长高，视图就停在离底几行的位置——看起来就是「新消息在下面」。
  * 再长也没有意义：人在这个窗口里已经开始往上翻时，`firstPaintDone` 之后就不再拽回来了。
  */
+/** 右上角「X 条新消息」停留多久：太短看不见，太长挡着最上面那条。 */
+private const val NewMessagesPillMs = 4000L
+
 private const val FirstPaintScrollPasses = 5
 
 /** 首屏每一轮落底之间等多久（毫秒）。 */
@@ -1092,6 +1095,22 @@ fun ChatScreen(
     var seenTailId by remember(conversationId) { mutableStateOf<Long?>(null) }
     /** 不在底部时新到的消息 id：去重后的大小就是胶囊上的数字，滚到底清空。 */
     var unseenNew by remember(conversationId) { mutableStateOf<Set<Long>>(emptySet()) }
+
+    /**
+     * 右上角那颗「X 条新消息」露不露脸：**新消息进来先停几秒**（[NewMessagesPillMs]），
+     * 之后自己收走——一直挂着会挡着最上面那条消息，人也没法"看见了但先不点"。
+     * 期间又来新消息就重新计时。
+     */
+    var newPillVisible by remember(conversationId) { mutableStateOf(false) }
+    LaunchedEffect(unseenNew.size, conversationId) {
+        if (unseenNew.isEmpty()) {
+            newPillVisible = false
+            return@LaunchedEffect
+        }
+        newPillVisible = true
+        delay(NewMessagesPillMs)
+        newPillVisible = false
+    }
     /** 正在全屏看哪张图（消息体里那个图片地址）；null 表示查看器没开。 */
     var viewingImage by remember { mutableStateOf<String?>(null) }
     // 全屏查看时可以左右滑的那一串：同一会话里所有还能看的图片，按时间从旧到新。
@@ -2746,7 +2765,7 @@ fun ChatScreen(
                 // **右上角**那一条「X 条新消息」：人在翻历史、新消息进来时出现，点一下回到
                 // 上次读到的地方（见 [jumpToLastRead]）。跟右下角那个"回到底部"的箭头是两件事：
                 // 那颗是回到最新一条，这颗是回到自己断掉的位置。
-                if (unseenNew.isNotEmpty()) {
+                if (newPillVisible && unseenNew.isNotEmpty()) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
