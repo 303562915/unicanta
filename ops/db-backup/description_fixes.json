@@ -206,6 +206,42 @@
  {
   "agrees": 0,
   "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.powermonitor（PowerMonitor 功耗监控服务）\n \n✅ 作用：ColorOS/一加的厂商功耗监测组件，采集APP、硬件耗电数据，给电池详情页提供耗电排行、唤醒统计、异常耗电预警；不是底层电源管理核心，原生安卓电源框架不受它影响。\n\n⚠️ 风险提示：\n冻结/卸载后：基础充电、续航、快充功能正常；系统设置里的电池耗电详情、耗电历史、应用耗电排行看不到数据，部分耗电异常提醒失效；少数新版ColorOS会出现电池页面闪退。\n\n卸载后果：系统电池耗电排行、耗电日志丢失，快充、充电、基础续航不受影响，电池页面可能异常",
+  "created_at": "2026-12-09T22:31:20.983495+00:00",
+  "disagrees": 0,
+  "id": 115,
+  "note": "",
+  "pkg": "com.oplus.powermonitor"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.heytap.accessory（Quick Connect 设备快连/配件互联服务）\n \n✅ 作用：欢太配件快连框架，负责OPPO/一加真无线耳机、手表、平板、电视等生态配件弹窗配对、自动连接、设备互联、跨设备流转；蓝牙基础功能不受它管控，原生蓝牙还能用。\n\n⚠️ 风险提示：\n冻结/卸载后：普通蓝牙可以正常搜索配对，但是 OPPO/一加原厂耳机弹窗、快速配对、耳机专属设置、跨设备流转、配件互联弹窗全部失效；普通蓝牙耳机不受影响。\n\n卸载后果：原厂配件弹窗快连、配件专属互联功能失效，基础蓝牙正常",
+  "created_at": "2026-12-09T22:35:13.092533+00:00",
+  "disagrees": 0,
+  "id": 116,
+  "note": "",
+  "pkg": "com.heytap.accessory"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.heytap.mydevices（设备空间/我的设备）\n \n✅ 作用：欢太生态设备管理，统一管理同账号下的耳机、手表、平板、智能家居、其他OPPO/一加手机；展示设备电量、在线状态，配合配件快连、查找设备、跨设备协同，和 com.heytap.accessory 联动。\n\n卸载后果：设备空间、生态设备统一管理、查找设备联动失效，基础蓝牙、欢太账号登录正常",
+  "created_at": "2026-12-09T22:37:28.62457+00:00",
+  "disagrees": 0,
+  "id": 117,
+  "note": "",
+  "pkg": "com.heytap.mydevices"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
   "author": "#13650",
   "author_id": "13650",
   "body": "AndroidAuto相对于安卓官方Google推出的类似苹果carplay车机服务",
