@@ -1102,5 +1102,53 @@
   "id": 94,
   "note": "",
   "pkg": "com.coloros.operationManual"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.coloros.healthcheck\n \n✅ ColorOS硬件诊断/健康检测组件，对应手机管家里面的设备检测、硬件自检（屏幕、传感器、电池、震动等硬件体检），无桌面图标，只在手动启动检测时运行，平时休眠，无常驻耗电。\n\n卸载后果：手机管家里面的硬件诊断检测功能失效；不影响通话、相机、信号、电池日常使用",
+  "created_at": "2026-12-09T21:32:00.39087+00:00",
+  "disagrees": 0,
+  "id": 95,
+  "note": "",
+  "pkg": "com.coloros.healthcheck"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.multiapp（App Cloner，应用分身组件）\n \n✅ ColorOS/realme UI 应用分身底层服务，就是设置里“应用分身”的依赖包，用来克隆微信、QQ等APP，实现双账号登录，无桌面图标。\n\n卸载后果：设置里应用分身功能失效，所有已创建的分身APP消失",
+  "created_at": "2026-12-09T21:34:11.724067+00:00",
+  "disagrees": 0,
+  "id": 96,
+  "note": "",
+  "pkg": "com.oplus.multiapp"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.packageinstaller（系统原生安装包程序）\n \n✅ 安卓原生APK安装器核心组件，负责所有APK安装、卸载、权限弹窗、安装确认界面，属于安卓基础核心包！\n\n耗电：平时休眠，安装/卸载APP的时候才唤起运行。",
+  "created_at": "2026-12-09T21:36:33.070512+00:00",
+  "disagrees": 0,
+  "id": 97,
+  "note": "",
+  "pkg": "com.android.packageinstaller"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.appdetail（ColorOS厂商安全安装校验组件）\n \n✅ ColorOS定制的应用安全检测/安装校验服务，和原生  com.android.packageinstaller  不是同一个！ 负责安装APK前的安全扫描、风险校验、密码验证、安装弹窗广告提示，原生安装器依然保留可用。\n\n⚠️ 风险提示：冻结/卸载后厂商的安装安全校验、安装密码验证、安装风险提示消失，APK安装变快；原生安装器还在，依旧可以正常装包；但失去OPPO这边的安装安全筛查，风险自行承担。\n\n卸载后果：安装APK不再走ColorOS安全扫描、不再弹出安装密码验证，原生安装流程正常可用，无系统崩溃风险",
+  "created_at": "2026-12-09T21:39:59.260999+00:00",
+  "disagrees": 0,
+  "id": 98,
+  "note": "",
+  "pkg": "com.oplus.appdetail"
  }
 ]
