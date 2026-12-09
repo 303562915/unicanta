@@ -485,6 +485,13 @@ data class SocialUserProfile(
      */
     val androidId: String = "",
     /**
+     * 设备键的前 16 位（`canta_device_keys`）。ANDROID_ID 没上报的老客户端也有这个，
+     * 所以主页上「未知」时用它兜底——两台机是不是共用设备键，看它最直接。
+     */
+    val deviceKeyShort: String = "",
+    /** 这个人设过身份密码没有（只回答有没有，口令与哈希都不会下发）。 */
+    val hasPassword: Boolean = false,
+    /**
      * 主页那一行称号，同一次 `user_profile` 请求一起回来（省一次往返）。
      *
      * 老后端没有 `titles` 键时是空表，主页那一行就不画。
@@ -676,6 +683,8 @@ class SocialRepository(
             romVersion = row.intOf("rom_version"),
             romBuild = row.textOf("rom_build"),
             androidId = row.textOf("android_id"),
+            deviceKeyShort = row.textOf("device_key"),
+            hasPassword = row.flagOf("has_password") ?: false,
             titles = row.titlesOf("titles"),
         )
     }

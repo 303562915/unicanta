@@ -1582,6 +1582,8 @@
     <string name="up_ip">IP：%1$s</string>
     <string name="up_unknown">未知</string>
     <string name="up_android_id">ANDROID_ID：%1$s</string>
+    <string name="up_device_key">裝置鍵：%1$s（舊版未上報 ANDROID_ID）</string>
+    <string name="up_password_set">已設密碼</string>
     <string name="up_device">裝置：%1$s</string>
     <string name="up_edit_profile">編輯資料</string>
     <string name="up_processing">處理中</string>

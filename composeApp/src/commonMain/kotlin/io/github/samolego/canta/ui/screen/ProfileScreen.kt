@@ -61,6 +61,7 @@ import io.github.samolego.canta.ui.component.AvatarCropDialog
 import io.github.samolego.canta.ui.component.AvatarCropSource
 import io.github.samolego.canta.ui.component.AvatarViewerDialog
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.PasswordDialog
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingsChevron
 import io.github.samolego.canta.ui.component.SettingsGroup
@@ -246,7 +247,7 @@ fun ProfileScreen(
     }
 
     if (showRecovery) {
-        RecoveryCodeDialog(
+        PasswordDialog(
             androidId = androidId,
             onDismiss = { showRecovery = false },
             onSet = onSetRecoveryCode,
@@ -617,109 +618,6 @@ private fun AvatarWithBadge(
                     contentDescription = stringResource(Res.string.pf_change_avatar),
                     tint = Color.White,
                     modifier = Modifier.size(14.dp),
-                )
-            }
-        }
-    }
-}
-
-/**
- * 恢复码：一个输入框，两种动作。
- *
- * 「设为恢复码」把当前身份绑到这个口令上；「用恢复码找回」反过来，凭口令把原来那个身份收回来。
- * 两个动作都要等后端答话，所以按下去先锁按钮，答完给一句实话（成功/失败各一句），**不关窗**：
- * 失败的常见原因（口令被占用、断网）需要用户改一个再试，关掉就得重进这一页。
- */
-@Composable
-private fun RecoveryCodeDialog(
-    androidId: String,
-    onDismiss: () -> Unit,
-    onSet: suspend (String) -> Boolean,
-    onRestore: suspend (String) -> Boolean,
-) {
-    var value by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-
-    val tooShort = stringResource(Res.string.pf_recovery_too_short)
-    val failed = stringResource(Res.string.pf_recovery_failed)
-    val saved = stringResource(Res.string.pf_recovery_saved)
-    val restored = stringResource(Res.string.pf_recovery_restored)
-    val hintText = stringResource(Res.string.pf_recovery_hint)
-    val setLabel = stringResource(Res.string.pf_recovery_set)
-    val restoreLabel = stringResource(Res.string.pf_recovery_restore)
-
-    val trimmed = value.trim()
-    val longEnough = trimmed.length >= DeviceIdentity.RECOVERY_CODE_MIN
-
-    fun submit(block: suspend (String) -> Boolean, okText: String) {
-        if (!longEnough || busy) {
-            message = tooShort
-            return
-        }
-        scope.launch {
-            busy = true
-            message = null
-            val ok = runCatching { block(trimmed) }.getOrDefault(false)
-            busy = false
-            message = if (ok) okText else failed
-        }
-    }
-
-    CantaDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = stringResource(Res.string.pf_recovery_label),
-        buttons = {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(Res.string.cancel)) }
-            TextButton(onClick = { submit(onRestore, restored) }, enabled = !busy) { Text(restoreLabel) }
-            TextButton(onClick = { submit(onSet, saved) }, enabled = !busy) { Text(setLabel) }
-        },
-    ) {
-        Column {
-            // 设备标识：这台机器要设密码的原因就写在上面——读不到它，设备键只能靠一份文件。
-            Text(
-                text = if (androidId.isBlank()) {
-                    stringResource(Res.string.pf_recovery_device_id_none)
-                } else {
-                    stringResource(Res.string.pf_recovery_device_id, androidId)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                modifier = Modifier.fillMaxWidth(),
-                textStyle = MaterialTheme.typography.bodyMedium,
-                shape = RoundedCornerShape(10.dp),
-                singleLine = true,
-                placeholder = {
-                    Text(text = hintText, style = MaterialTheme.typography.bodySmall)
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit(onSet, saved) }),
-            )
-            if (!longEnough && trimmed.isNotEmpty()) {
-                Text(
-                    text = tooShort,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            message?.let { line ->
-                Text(
-                    text = line,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (line == saved || line == restored) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                    modifier = Modifier.padding(top = 6.dp),
                 )
             }
         }

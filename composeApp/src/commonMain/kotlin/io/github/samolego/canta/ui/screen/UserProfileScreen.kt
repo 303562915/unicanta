@@ -96,6 +96,8 @@ import io.github.samolego.canta.generated.resources.up_comments_loading
 import io.github.samolego.canta.generated.resources.up_deletion_record
 import io.github.samolego.canta.generated.resources.up_android_id
 import io.github.samolego.canta.generated.resources.up_device
+import io.github.samolego.canta.generated.resources.up_device_key
+import io.github.samolego.canta.generated.resources.up_password_set
 import io.github.samolego.canta.generated.resources.up_edit_profile
 import io.github.samolego.canta.generated.resources.up_empty_bio
 import io.github.samolego.canta.generated.resources.up_follow
@@ -561,6 +563,8 @@ fun UserProfileScreen(
                             ipRegion = shown?.ipRegion.orEmpty(),
                             // 他那台手机的 ANDROID_ID：两台机共用一个身份时，对着这一行就能看出来。
                             androidId = shown?.androidId.orEmpty(),
+                            deviceKeyShort = shown?.deviceKeyShort.orEmpty(),
+                            hasPassword = shown?.hasPassword == true,
                         )
                         Spacer(Modifier.height(2.dp))
                         ProfileActionRow(
@@ -1173,8 +1177,12 @@ private fun ProfileBio(
      * 拿不到真实出口 IP 的网络里装的，或者刚装上还没轮到 cron 那一分钟。
      */
     ipRegion: String = "",
-    /** 他那台手机的 `ANDROID_ID`；空串 = 没上报过，这一行写「未知」。 */
+    /** 他那台手机的 `ANDROID_ID`；空串 = 没上报过（旧版本）。 */
     androidId: String = "",
+    /** `androidId` 为空时的兜底：设备键前 16 位，老客户端也有。 */
+    deviceKeyShort: String = "",
+    /** 这个人设过身份密码没有。 */
+    hasPassword: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     // 「未知」取一次，两条灰字都用它：`ifBlank {}` 里不适合再调 stringResource。
@@ -1219,12 +1227,32 @@ private fun ProfileBio(
             )
         }
         // 他那台手机的 ANDROID_ID：和设备键同源，共用身份的两个人对一对就知道了。
+        // 老客户端没上报 ANDROID_ID，就用设备键前 16 位兜底——那个值从第一天起就有。
         Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(Res.string.up_android_id, androidId.ifBlank { unknownText }),
-            style = FlText.caption2,
-            color = scheme.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = when {
+                    androidId.isNotBlank() -> stringResource(Res.string.up_android_id, androidId)
+                    deviceKeyShort.isNotBlank() -> stringResource(Res.string.up_device_key, deviceKeyShort)
+                    else -> stringResource(Res.string.up_android_id, unknownText)
+                },
+                style = FlText.caption2,
+                color = scheme.onSurfaceVariant,
+            )
+            // 设过身份密码的人挂一枚小标：他重装/换机也能自己认回号，不必再找人处理。
+            if (hasPassword) {
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(Res.string.up_password_set),
+                    style = FlText.caption2,
+                    color = scheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(scheme.primary.copy(alpha = 0.12f))
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                )
+            }
+        }
         if (problem != null) {
             Spacer(Modifier.height(6.dp))
             Text(

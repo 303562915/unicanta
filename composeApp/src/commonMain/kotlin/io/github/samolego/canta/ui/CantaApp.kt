@@ -113,6 +113,7 @@ import io.github.samolego.canta.ui.dialog.restoreExportMessage
 import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
 import io.github.samolego.canta.ui.component.FloatingPillBar
+import io.github.samolego.canta.ui.component.PasswordDialog
 import io.github.samolego.canta.ui.component.ScrollToTop
 import io.github.samolego.canta.ui.component.ThemeToastHost
 import io.github.samolego.canta.ui.component.dockScroll
@@ -448,13 +449,15 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     // `writtenIdentity` 是这份预热的**结果**：下面那张"我的头像"要用它兜底（见 `shownAvatarUrl`），
     // 而 `LaunchedEffect` 的块里读不到外面要用的值，所以这里存进 state 而不是丢掉。
     var writtenIdentity by remember { mutableStateOf(Identity("")) }
-    // 设备标识不可用（空/全零/全 F）且还没设密码：启动时提醒一次，页面那条红字是常驻的提醒。
+    // 设备标识不可用（空/全零/全 F）且还没设密码：启动就弹一次密码框。
+    // 只弹一次、可关：关掉之后本次运行不再打扰，个人页那条红字（以及那一行）仍然留着。
     val passwordNeededHint = stringResource(Res.string.pf_recovery_need)
+    var showPasswordPrompt by remember { mutableStateOf(false) }
     LaunchedEffect(deps) {
         writtenIdentity = runCatching { DeviceIdentity.current(deps.settings) }
             .getOrDefault(Identity(""))
         if (!deps.platform.deviceKeyIsStable() && deps.platform.recoveryCode().isBlank()) {
-            deps.platform.showMessage(passwordNeededHint)
+            showPasswordPrompt = true
         }
     }
     val settingsViewModel: SettingsViewModel = viewModel {
@@ -470,6 +473,15 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
             // 恢复码的那份公共目录副本：读它只为了显示「已设置 / 未设置」，写它是给用户留一份抄得回来的。
             { deps.platform.recoveryCode() },
             { code -> deps.platform.saveRecoveryCode(code) },
+        )
+    }
+    if (showPasswordPrompt) {
+        PasswordDialog(
+            androidId = deps.platform.androidId(),
+            onDismiss = { showPasswordPrompt = false },
+            onSet = { code -> settingsViewModel.setRecoveryCode(code) },
+            onRestore = { code -> settingsViewModel.restoreWithRecoveryCode(code) },
+            reason = passwordNeededHint,
         )
     }
     val themeAccent by settingsViewModel.themeAccent.collectAsStateWithLifecycle()

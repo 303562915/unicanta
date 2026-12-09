@@ -1717,6 +1717,8 @@
     <string name="up_ip">IP: %1$s</string>
     <string name="up_unknown">Unknown</string>
     <string name="up_android_id">ANDROID_ID: %1$s</string>
+    <string name="up_device_key">Device key: %1$s (old version, no ANDROID_ID)</string>
+    <string name="up_password_set">password set</string>
     <string name="up_device">Device: %1$s</string>
     <string name="up_edit_profile">Edit profile</string>
     <string name="up_processing">Working…</string>
