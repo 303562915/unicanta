@@ -12,6 +12,54 @@
   "pkg": "com.newcall"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.coloros.phonemanager（手机管家 Phone Manager）\n \n✅ ColorOS自带手机管家主程序，负责垃圾清理、病毒扫描、应用自启管理、支付保护、权限管控、硬件检测、一键优化等全套管家功能，很多安全相关弹窗依赖它。\n\n卸载后果：手机管家整套功能失效，无杀毒、清理、自启管控、支付安全防护",
+  "created_at": "2026-12-09T21:43:36.443255+00:00",
+  "disagrees": 0,
+  "id": 100,
+  "note": "",
+  "pkg": "com.coloros.phonemanager"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.statistics.rom（ROM统计上报组件）\n \n✅ OPPO/realme系统统计埋点、日志上报组件，收集系统使用行为、故障日志、版本统计数据，无桌面图标，后台定时上报。\n\n卸载后果：系统不再向厂商上报ROM使用统计、日志数据，不影响任何基础功能",
+  "created_at": "2026-12-09T21:45:06.340717+00:00",
+  "disagrees": 0,
+  "id": 101,
+  "note": "",
+  "pkg": "com.oplus.statistics.rom"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.thirdkit（ThirdKit / App Diagnostics）\n \n✅ 一加/OPPO第三方SDK诊断、应用诊断组件，用于部分合作第三方SDK的日志采集、诊断上报，无桌面图标，平时不常驻，仅触发诊断时运行。\n\n卸载后果：停止第三方SDK诊断日志上报，基础系统和主流APP正常",
+  "created_at": "2026-12-09T21:47:09.226754+00:00",
+  "disagrees": 0,
+  "id": 102,
+  "note": "",
+  "pkg": "com.oplus.thirdkit"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.romupdate（系统ROM更新后台服务）\n \n✅ ColorOS OTA系统更新后台服务，负责联网检测系统版本、拉取更新包、更新通知推送，和  com.oplus.ota  配合工作，无桌面图标。\n\n卸载后果：系统在线OTA更新检测、下载、推送失效",
+  "created_at": "2026-12-09T21:49:19.041026+00:00",
+  "disagrees": 0,
+  "id": 103,
+  "note": "",
+  "pkg": "com.oplus.romupdate"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "fsr",
@@ -1150,5 +1198,17 @@
   "id": 98,
   "note": "",
   "pkg": "com.oplus.appdetail"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.aod（AOD息屏显示核心包，Always-On Display）\n \n✅ ColorOS/一加息屏显示主程序，负责息屏时钟、息屏通知、AOD动效、息屏样式渲染，和前面  com.heytap.colorfulengine  配合工作。\n\n卸载后果：息屏显示AOD功能完全失效",
+  "created_at": "2026-12-09T21:42:09.426187+00:00",
+  "disagrees": 0,
+  "id": 99,
+  "note": "",
+  "pkg": "com.oplus.aod"
  }
 ]

@@ -18382,8 +18382,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": true,
-    "uninstalls": 154,
-    "updated_at": "2026-12-09T21:27:39.456625+00:00",
+    "uninstalls": 155,
+    "updated_at": "2026-12-09T21:48:32.523073+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -22201,8 +22201,8 @@
    {
     "pkg": "com.xiaomi.gamecenter.sdk.service",
     "small_batch": true,
-    "uninstalls": 23,
-    "updated_at": "2026-12-09T19:03:56.322228+00:00",
+    "uninstalls": 24,
+    "updated_at": "2026-12-09T21:48:32.523073+00:00",
     "verdict": "BOOTLOOP"
    },
    {
