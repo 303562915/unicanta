@@ -16246,8 +16246,8 @@
    {
     "pkg": "com.android.managedprovisioning.overlay",
     "small_batch": true,
-    "uninstalls": 65,
-    "updated_at": "2026-12-09T18:08:37.218905+00:00",
+    "uninstalls": 66,
+    "updated_at": "2026-12-09T23:16:52.20687+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -16575,8 +16575,8 @@
    {
     "pkg": "com.android.updater",
     "small_batch": true,
-    "uninstalls": 39,
-    "updated_at": "2026-12-09T20:03:21.084955+00:00",
+    "uninstalls": 40,
+    "updated_at": "2026-12-09T23:12:35.092632+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -18863,8 +18863,8 @@
    {
     "pkg": "com.android.managedprovisioning.overlay",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-09T03:32:13.389772+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-09T23:16:52.20687+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -23151,8 +23151,8 @@
    {
     "pkg": "com.android.updater",
     "small_batch": true,
-    "uninstalls": 27,
-    "updated_at": "2026-12-09T20:03:21.084955+00:00",
+    "uninstalls": 28,
+    "updated_at": "2026-12-09T23:12:35.092632+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -25600,9 +25600,9 @@
    {
     "pkg": "com.hihonor.eyesense",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-09T12:14:02.982486+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-09T23:16:18.521841+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.featurelayer.sharedfeature.stylus",
@@ -28605,9 +28605,9 @@
    {
     "pkg": "com.hihonor.eyesense",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-09T12:14:02.982486+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-09T23:16:18.521841+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.hihonor.featurelayer.sharedfeature.stylus",
