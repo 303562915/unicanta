@@ -5412,6 +5412,18 @@
   "target": "com.coloros.regservice"
  },
  {
+  "author": "Ciflan",
+  "author_id": "11946",
+  "body": "荣耀的不可以删，停用重启会卡开机，再次重启可以开机但会释放所有冻结应用",
+  "created_at": "2026-12-09T11:18:29.390201+00:00",
+  "device_model": "荣耀Magic7",
+  "id": 1715,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MagicOS 9.0.0",
+  "target": "com.android.packageinstaller"
+ },
+ {
   "author": "#12270",
   "author_id": "12270",
   "body": "CANTA-PLAN-92-960C",

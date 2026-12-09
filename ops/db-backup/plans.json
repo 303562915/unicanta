@@ -3876,6 +3876,31 @@
   "title": "REDMI K80 Pro自用"
  },
  {
+  "brand": "HONOR",
+  "codename": "HNPLP",
+  "created_at": "2026-12-09T11:14:27.525937+00:00",
+  "id": 1158,
+  "is_test": false,
+  "market_name": "荣耀Magic7",
+  "model": "PTP-AN00",
+  "note": "",
+  "owner": "11946",
+  "packages": [
+   "com.hihonor.quickengine",
+   "com.hihonor.magicavatar",
+   "com.hihonor.magazine",
+   "com.baidu.swan",
+   "com.hihonor.quickgame"
+  ],
+  "reboot_verified": true,
+  "rebooted_at": "2026-12-09T11:14:27.805528+00:00",
+  "rom": "magicos",
+  "rom_build": "MagicOS_9.0.0",
+  "rom_version": 9,
+  "sdk": 35,
+  "title": "保守"
+ },
+ {
   "brand": "Xiaomi",
   "codename": "river",
   "created_at": "2026-11-24T16:12:35.090207+00:00",
