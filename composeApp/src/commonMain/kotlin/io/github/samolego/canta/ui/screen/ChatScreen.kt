@@ -1452,6 +1452,26 @@ fun ChatScreen(
     }
 
     /**
+     * 「X 条新消息」点一下：**回到上次读到的地方**，不是直接甩到最新一条。
+     *
+     * 上次读到哪儿 = [seenTailId]（滚到底、或点过一次之后记下的尾巴）。人在翻历史时新消息
+     * 陆续进来，点的这一下就是想从"我刚才看到哪"接着往下看，所以先跳到那条，再把这批提示清掉。
+     * 锚点找不到（那条被撤回了 / 已经不在列表里）就退化成落到底，总比按下去没反应好。
+     */
+    val jumpToLastRead: () -> Unit = {
+        val lastRead = seenTailId
+        val position = if (lastRead == null) -1 else messages.indexOfFirst { it.id == lastRead }
+        unseenNew = emptySet()
+        if (position >= 0) {
+            // reverseLayout：messages[position] 在列表里的序号是 size - 1 - position。
+            val target = (messages.size - 1 - position).coerceAtLeast(0)
+            scope.launch { listState.animateScrollToItem(target) }
+        } else {
+            scrollToBottom()
+        }
+    }
+
+    /**
      * 新消息落到最下面才看得见；列表正序 + `reverseLayout`，所以`scrollToItem(0)` 就是落到最新那条。
      *
      * 两条规则必须分开，混在一起就会出现「一直往上滑，新消息越来越多」：
@@ -2720,6 +2740,19 @@ fun ChatScreen(
                                 }
                             }
                         }
+                    }
+                }
+
+                // **右上角**那一条「X 条新消息」：人在翻历史、新消息进来时出现，点一下回到
+                // 上次读到的地方（见 [jumpToLastRead]）。跟右下角那个"回到底部"的箭头是两件事：
+                // 那颗是回到最新一条，这颗是回到自己断掉的位置。
+                if (unseenNew.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 10.dp, end = 12.dp),
+                    ) {
+                        ChatNewMessagesPill(count = unseenNew.size, onClick = jumpToLastRead)
                     }
                 }
 
