@@ -1449,9 +1449,9 @@ fun RecommendDetailScreen(
                                 authorId = loaded.suggestion?.authorId.orEmpty(),
                                 authorName = loaded.suggestion?.author.orEmpty(),
                                 authorTagLabel = officialTag,
-                                // 每条评论一张圆角卡片 + 右上角一个看得见的「…」：这一页的样式，
-                                // 方案 / 应用 / 机场三页仍是原来那种平铺（默认值没动）。
-                                carded = true,
+                                // 评论区已统一成推特（X）回复式平铺：不再给每条评论套圆角卡片，
+                                // 与方案 / 应用 / 机场三页一致。
+                                carded = false,
                                 moreMenu = true,
                                 onDislike = dislike,
                                 onReply = { comment ->

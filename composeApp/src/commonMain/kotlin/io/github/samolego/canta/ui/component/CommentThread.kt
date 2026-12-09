@@ -845,23 +845,20 @@ private fun VerdictTag(removed: Boolean?) {
 }
 
 /**
- * One comment, laid out the way a short-video comment list lays one out: a round avatar on the left,
- * the name in small grey type with the phone it was written on, the comment underneath, then one
- * quiet line with how long ago it landed and "回复".
+ * One comment, laid out the way X (Twitter) lays a reply out: a round avatar on the left, the name
+ * (with the phone it was written on and the badges that say who is talking) and the time on the
+ * first line, the comment underneath, then one quiet action row — 回复 · 点赞 · 点踩 · 收起 · 更多
+ * — holding the icons and their tallies at the bottom.
  *
  * The row itself carries the two gestures a comment list owns: a tap answers it — the composer comes
  * up below, naming who it answers — and a long press opens the action sheet, which is where delete
  * lives. Nothing on the row says "删除": a comment somebody else wrote is not something the page
- * puts a bin on, and one's own is taken back the way the short-video lists do it, from the sheet.
+ * puts a bin on, and one's own is taken back from the sheet.
  *
- * On the right edge sits the column those lists end every row with: the heart and its count, red
- * once this install tapped it, and under it the broken heart, which puts the comment away — a hide
- * that belongs to this reader and this session only, not a deletion on the server.
- *
- * Next to the name sit the two badges that tell a reader who they are talking to: the plan's
- * uploader is marked "作者" in red, this install is marked "我" in the accent colour. Both are the
- * height of a line of small type — a badge that grows taller than the name next to it reads as a
- * button, which neither of them is.
+ * Next to the name sit the badges that tell a reader who they are talking to: the plan's uploader is
+ * marked "作者" in red, this install is marked "我" in the accent colour. Both are the height of a
+ * line of small type — a badge that grows taller than the name next to it reads as a button, which
+ * neither of them is.
  *
  * Answers sit under their comment indented by the avatar's width, prefixed with "回复 @name：" the
  * way a reply reads in those threads.
@@ -1035,18 +1032,16 @@ fun CommentRow(
                         modifier = Modifier.weight(1f, fill = false),
                     )
                 }
-                // 卡片那版把时间摆在名字行右端：时间属于"这是什么时候的事"，和名字同一行读得最顺。
-                if (stampOnTop) {
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = relativeStampText(comment.createdAt),
-                        fontSize = META_SIZE,
-                        lineHeight = META_LINE,
-                        color = colors.outline,
-                        maxLines = 1,
-                        modifier = Modifier.padding(start = 6.dp),
-                    )
-                }
+                // 时间永远在名字行右端（Twitter 式）：时间是"这是什么时候的事"，和名字同一行读得最顺。
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = relativeStampText(comment.createdAt),
+                    fontSize = META_SIZE,
+                    lineHeight = META_LINE,
+                    color = colors.outline,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 6.dp),
+                )
             }
             // 星级：只在后端给了 1..5 星时画。缺这一列（现在就是这样）时整行不出现——
             // 画五颗空星等于替人打了 0 分，比不画更糟。
@@ -1074,11 +1069,11 @@ fun CommentRow(
                     )
                 } else {
                 Column {
-                    Row(modifier = Modifier.padding(top = 3.dp), verticalAlignment = Alignment.Top) {
+                    Row(
+                        modifier = Modifier.padding(top = 3.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
                         if (replyToName.isNotEmpty()) {
-                            // A grey right-pointing triangle, then whose comment this answers. Not
-                            // an "@": this row is an answer to another answer, and the arrow says
-                            // "this line is aimed at that person" without spelling out a prefix.
                             Icon(
                                 imageVector = Icons.Default.PlayArrow,
                                 contentDescription = null,
@@ -1094,58 +1089,11 @@ fun CommentRow(
                                 color = colors.onSurfaceVariant,
                             )
                         }
-                        // Stickers are drawn as pictures here: the body carries "[weixiao]" and the
-                        // renderer puts the sticker back where it was typed, in the same paragraph.
                         EmotionText(
                             body = comment.body,
                             fontSize = BODY_SP,
                             lineHeight = BODY_LINE.value.toInt(),
                             color = colors.onSurface,
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.padding(top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // 卡片那版时间已经在上面的名字行右端，这里就不再重复。
-                        if (!stampOnTop) {
-                            Text(
-                                text = relativeStampText(comment.createdAt),
-                                fontSize = META_SIZE,
-                                lineHeight = META_LINE,
-                                color = colors.outline,
-                            )
-                        }
-                        if (copied) {
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(Res.string.ct_copied),
-                                fontSize = META_SIZE,
-                                lineHeight = META_LINE,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.primary,
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        if (actionDivider) {
-                            // 赞踩和「回复」之间那道竖线：两种动作（表态 / 回话）分开摆，和卡片那版一致。
-                            Box(
-                                modifier = Modifier
-                                    .padding(end = 8.dp)
-                                    .width(1.dp)
-                                    .height(10.dp)
-                                    .background(colors.outlineVariant),
-                            )
-                        }
-                        Text(
-                            text = stringResource(Res.string.ct_reply),
-                            fontSize = META_SIZE,
-                            lineHeight = META_LINE,
-                            color = colors.onSurfaceVariant,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .clickable { onReply(comment) }
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
                 }
@@ -1183,115 +1131,138 @@ fun CommentRow(
                 }
             }
             }
-        }
-        // The two reactions on the far right, side by side the way this list ends every row: the
-        // heart with its count *beside* it, and the single-stroke bolt that folds the comment. The
-        // count sits to the right of the heart rather than under it — a number under the heart
-        // pushes the two icons apart and reads as a caption instead of a tally.
-        Row(
-            modifier = Modifier.padding(start = 8.dp, top = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // 点这颗心放一发小礼花：和方案点赞同一套（见 [LikeBurstOverlay]），只是画幅小一号——
-            // 评论区一行才三十来像素高，用方案卡那个尺寸会把上下两条评论一起盖住。
-            // 只在「从没赞过变成赞过」那一下放：刷新回来的旧点赞、取消点赞都不该放。
-            val likeBurst = rememberLikeBurstState()
-            val likeSound = rememberLikeSound()
-            var wasLiked by remember { mutableStateOf(comment.liked) }
-            LaunchedEffect(comment.liked) {
-                if (comment.liked && !wasLiked) {
-                    likeSound.play()
-                    likeBurst.play()
-                }
-                wasLiked = comment.liked
-            }
-            Box(contentAlignment = Alignment.Center) {
-                LikeBurstOverlay(likeBurst, COMMENT_LIKE_BURST)
+            // ── 底部动作行（Twitter/X 式）：回复 · 点赞 · 点踩 · 收起 · 更多，全在正文下面一行 ──
+            Row(
+                modifier = Modifier.padding(top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // 回复：一颗气泡 + 这条评论下面挂着的回复数。
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onLike)
+                        .clickable { onReply(comment) }
                         .padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = if (comment.liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = stringResource(Res.string.ct_like_a11y),
+                        imageVector = Icons.AutoMirrored.Filled.Reply,
+                        contentDescription = stringResource(Res.string.ct_reply),
                         modifier = Modifier.size(16.dp),
-                        tint = if (comment.liked) LIKE_RED else colors.outline,
+                        tint = colors.outline,
                     )
-                    if (comment.likes > 0) {
+                    if (comment.replies > 0) {
                         Spacer(Modifier.width(3.dp))
                         Text(
-                            text = "${comment.likes}",
+                            text = "${comment.replies}",
                             fontSize = 10.sp,
                             lineHeight = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = if (comment.liked) LIKE_RED else colors.outline,
+                            color = colors.outline,
                         )
                     }
                 }
-            }
-            Spacer(Modifier.width(4.dp))
-            // 点踩：只有接了真接口的页面才画（见 [onDislike]）。数同点赞一样贴在图标右边。
-            val dislike = onDislike
-            if (dislike != null) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = dislike)
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.ThumbDown,
-                        contentDescription = stringResource(Res.string.ct_dislike_a11y),
-                        modifier = Modifier.size(16.dp),
-                        tint = if (comment.disliked) colors.primary else colors.outline,
-                    )
-                    if (comment.dislikes > 0) {
-                        Spacer(Modifier.width(3.dp))
-                        Text(
-                            text = "${comment.dislikes}",
-                            fontSize = 10.sp,
-                            lineHeight = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (comment.disliked) colors.primary else colors.outline,
+                Spacer(Modifier.width(16.dp))
+                // 点赞：点这颗心放一发小礼花，和方案点赞同一套，画幅小一号。
+                val likeBurst = rememberLikeBurstState()
+                val likeSound = rememberLikeSound()
+                var wasLiked by remember { mutableStateOf(comment.liked) }
+                LaunchedEffect(comment.liked) {
+                    if (comment.liked && !wasLiked) {
+                        likeSound.play()
+                        likeBurst.play()
+                    }
+                    wasLiked = comment.liked
+                }
+                Box(contentAlignment = Alignment.Center) {
+                    LikeBurstOverlay(likeBurst, COMMENT_LIKE_BURST)
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onLike)
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = if (comment.liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = stringResource(Res.string.ct_like_a11y),
+                            modifier = Modifier.size(16.dp),
+                            tint = if (comment.liked) LIKE_RED else colors.outline,
                         )
+                        if (comment.likes > 0) {
+                            Spacer(Modifier.width(3.dp))
+                            Text(
+                                text = "${comment.likes}",
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (comment.liked) LIKE_RED else colors.outline,
+                            )
+                        }
                     }
                 }
-                Spacer(Modifier.width(2.dp))
-            }
-            // A heart with a thin crack down it, not a bolt and not Material's HeartBroken: that
-            // glyph splits the heart into two halves with a wide gap, which reads as "broken
-            // forever", while this one is the same outline heart as the like button beside it with
-            // one narrow zigzag stroke through the middle.
-            //
-            // 16dp like the heart, but drawn with [HEART_GLYPH_INSET] of it left empty: Material's
-            // glyphs fill about 7/8 of their box, so a shape drawn edge to edge in the same 16dp
-            // looks noticeably bigger than the icon it sits beside. The inset is what makes the two
-            // measure the same rather than merely share a size.
-            CrackedHeart(
-                modifier = Modifier
-                    .padding(4.dp)
-                    .size(16.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onHide),
-                tint = if (folded) colors.primary else colors.outline,
-            )
-            // 「更多」：长按整行也能开同一个面板，但一颗看得见的入口更好找。只在调用方明说要的
-            // 页面画（推荐详情页），别的页面这一格保持原样。
-            if (moreMenu) {
-                Icon(
-                    imageVector = Icons.Default.MoreHoriz,
-                    contentDescription = stringResource(Res.string.ct_more_a11y),
-                    tint = colors.outline,
+                // 点踩：只有接了真接口的页面才画。
+                val dislike = onDislike
+                if (dislike != null) {
+                    Spacer(Modifier.width(12.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = dislike)
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ThumbDown,
+                            contentDescription = stringResource(Res.string.ct_dislike_a11y),
+                            modifier = Modifier.size(16.dp),
+                            tint = if (comment.disliked) colors.primary else colors.outline,
+                        )
+                        if (comment.dislikes > 0) {
+                            Spacer(Modifier.width(3.dp))
+                            Text(
+                                text = "${comment.dislikes}",
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (comment.disliked) colors.primary else colors.outline,
+                            )
+                        }
+                    }
+                }
+                // 收起（裂心）：只对自己、只在这一次会话有效，不是删。
+                Spacer(Modifier.width(12.dp))
+                CrackedHeart(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = openSheet)
                         .padding(4.dp)
-                        .size(16.dp),
+                        .size(16.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onHide),
+                    tint = if (folded) colors.primary else colors.outline,
                 )
+                // 「更多」：长按整行也能开同一个面板，但一颗看得见的入口更好找。
+                if (moreMenu) {
+                    Icon(
+                        imageVector = Icons.Default.MoreHoriz,
+                        contentDescription = stringResource(Res.string.ct_more_a11y),
+                        tint = colors.outline,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = openSheet)
+                            .padding(4.dp)
+                            .size(16.dp),
+                    )
+                }
+                // 复制的回执：长按菜单里复制完亮一句，一秒多后自己灭掉。
+                if (copied) {
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(Res.string.ct_copied),
+                        fontSize = META_SIZE,
+                        lineHeight = META_LINE,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.primary,
+                    )
+                }
             }
         }
     }
