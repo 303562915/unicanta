@@ -756,6 +756,18 @@
   "pkg": "com.tencent.soter.soterserver"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.coloros.lockassistant（渠道锁助手 / Assistant）\n \n✅ ColorOS渠道管控锁组件（串货锁服务），OPPO/一加部分机型预装\n功能：管控设备销售渠道、串货校验，拨号暗码  *#*#39324#*#*  调出渠道解锁界面；部分版本也关联小布语音解锁屏幕能力\n\n⚠️ ⚠️极高风险重点提醒！\nXDA精简社区大量反馈：部分机型卸载/禁用后会锁屏卡死、进不去锁屏、无法解锁，甚至卡开机；很多机型普通ADB命令无法禁用、卸载会被系统拒绝\n \n🛠️ 处理方案\n \n👉 强烈建议：不要尝试卸载、不要尝试禁用！不加入任何精简脚本！\n \n- 只要你的机器是渠道管控机型，动这个包风险很大，容易直接锁机。\n​\n- 待机耗电一般很低，日常基本休眠，收益极低、代价极大。",
+  "created_at": "2026-12-09T20:30:56.079315+00:00",
+  "disagrees": 0,
+  "id": 69,
+  "note": "",
+  "pkg": "com.coloros.lockassistant"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "沫沫",
@@ -766,6 +778,54 @@
   "id": 7,
   "note": "",
   "pkg": "com.hihonor.handoff"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.google.ar.core（Google Play Services for AR，ARCore）\n \n✅ 谷歌AR增强现实运行库，没有桌面图标，供第三方AR应用调用：AR试家具、AR测量、AR小游戏、谷歌地图AR实景导航等都依赖它\n功能：相机平面检测、空间位置追踪、光照估算、AR锚点等SLAM底层能力\n\n卸载后果：所有依赖ARCore的APP的AR功能失效；普通拍照、扫码、导航（非AR模式）不受影响；后续安装AR类APP，Play商店会自动重装回这个包",
+  "created_at": "2026-12-09T20:32:46.691232+00:00",
+  "disagrees": 0,
+  "id": 70,
+  "note": "",
+  "pkg": "com.google.ar.core"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.bttestmode（BTtestmode）\n \n✅ 蓝牙工程测试模式组件，工厂/维修蓝牙检测工具，普通用户日常完全用不到\n功能：工厂产线、售后维修时用来测试蓝牙发射、接收、信号参数；不是日常蓝牙连接、蓝牙耳机、蓝牙外设的核心服务\n\n卸载后果：蓝牙工厂调试菜单失效；平时连耳机、手环、蓝牙音箱、文件互传等蓝牙正常功能不受影响",
+  "created_at": "2026-12-09T20:33:52.053227+00:00",
+  "disagrees": 0,
+  "id": 71,
+  "note": "",
+  "pkg": "com.oplus.bttestmode"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.federatedcompute.services（Federated Compute 联邦计算服务）\n \n✅ Android 13+ 原生主线模块组件，联邦学习/联邦分析底层服务，属于隐私沙盒、端侧个性化模块配套服务 \n功能：在不上传原始个人数据的前提下，参与跨设备AI模型协同训练、模型参数聚合，供Gboard、谷歌智能回复、部分端侧推荐模型调用，只上传加密聚合后的模型增量，不上传你的原始输入内容\n\n卸载后果：依赖联邦学习的谷歌端侧智能模型更新、协同训练功能失效；基础输入法打字、通话、普通APP不受影响",
+  "created_at": "2026-12-09T20:37:20.341924+00:00",
+  "disagrees": 0,
+  "id": 72,
+  "note": "",
+  "pkg": "com.android.federatedcompute.services"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.microdroid.empty_payload\n \n✅ AVF虚拟化框架 Microdroid 空测试负载包（testOnly测试包），Android 14+ 虚拟机pVM配套组件\n功能：Microdroid 受保护虚拟机的空示例负载，给开发者调试验证虚拟化框架，普通用户没有任何业务依赖，无界面、无常驻后台进程\n\n卸载后果：Microdroid调试用的空虚拟机负载失效；日常APP、指纹、通话、拍照、普通安全隔离功能不受影响；少数企业设备的工作档案箱（work profile）有概率异常",
+  "created_at": "2026-12-09T20:39:30.112709+00:00",
+  "disagrees": 0,
+  "id": 73,
+  "note": "",
+  "pkg": "com.android.microdroid.empty_payload"
  },
  {
   "agrees": 1,

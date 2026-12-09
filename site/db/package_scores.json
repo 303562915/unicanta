@@ -41644,8 +41644,8 @@
    {
     "pkg": "com.android.vending",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-09T18:52:46.513813+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-09T20:33:24.717041+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -41959,8 +41959,8 @@
    {
     "pkg": "com.google.android.gsf",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-06T11:53:43.40914+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T20:33:24.717041+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42015,8 +42015,8 @@
    {
     "pkg": "com.heytap.cloud",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-07T23:16:03.44426+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-09T20:38:27.586039+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42244,6 +42244,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.oplus.atlas",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T20:31:46.509185+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.oplus.beidouservice",
     "small_batch": true,
     "uninstalls": 0,
@@ -42288,8 +42295,8 @@
    {
     "pkg": "com.oplus.dmp",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-08T19:45:36.936909+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-09T20:31:46.509185+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42386,8 +42393,8 @@
    {
     "pkg": "com.oplus.metis",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-09T14:44:03.617283+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-09T20:31:46.509185+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -42540,15 +42547,15 @@
    {
     "pkg": "com.oplus.statistics.rom",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-09T14:44:03.617283+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-09T20:31:46.509185+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.oplus.stdsp",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-08T19:28:19.712133+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-09T20:31:46.509185+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43362,8 +43369,8 @@
    {
     "pkg": "com.android.vending",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-09T18:52:46.513813+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-09T20:33:24.717041+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43467,8 +43474,8 @@
    {
     "pkg": "com.google.android.gsf",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-06T11:53:43.40914+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T20:33:24.717041+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43488,8 +43495,8 @@
    {
     "pkg": "com.heytap.cloud",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-07T23:16:03.44426+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-09T20:38:27.586039+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43556,6 +43563,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.oplus.atlas",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T20:31:46.509185+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.oplus.bttestmode",
     "small_batch": true,
     "uninstalls": 0,
@@ -43579,8 +43593,8 @@
    {
     "pkg": "com.oplus.dmp",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-07T22:36:53.017955+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-09T20:31:46.509185+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43644,6 +43658,13 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-12-07T16:45:49.437835+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.oplus.metis",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T20:31:46.509185+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43747,8 +43768,15 @@
    {
     "pkg": "com.oplus.statistics.rom",
     "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-09T20:31:46.509185+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.oplus.stdsp",
+    "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-07T22:34:07.201587+00:00",
+    "updated_at": "2026-12-09T20:31:46.509185+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
