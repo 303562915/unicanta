@@ -912,84 +912,90 @@ private fun SuggestedRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     val accent = remember(app.id, app.category) { accentOf("", "${app.id}-${app.category}") }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = inset, end = inset, top = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(scheme.surfaceContainerLow)
-            .clickable(
-                onClickLabel = stringResource(Res.string.recommend_details, app.name),
-                role = Role.Button,
-                onClick = onOpen,
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    onClickLabel = stringResource(Res.string.recommend_details, app.name),
+                    role = Role.Button,
+                    onClick = onOpen,
+                )
+                .padding(start = inset, end = inset, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            AppTile(
+                mark = app.tileMark,
+                accent = accent,
+                size = 48.dp,
+                corner = 13.dp,
+                icon = app.icon.ifEmpty { null },
             )
-            .padding(start = 9.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppTile(
-            mark = app.tileMark,
-            accent = accent,
-            size = RowTileSize,
-            corner = 10.dp,
-            icon = app.icon.ifEmpty { null },
-        )
-        Spacer(modifier = Modifier.width(9.dp))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = app.name,
+                        fontSize = 15.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (app.applied) {
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = stringResource(Res.string.rec_listed),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(SuggestAgree)
+                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
+                }
                 Text(
-                    text = app.name,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    text = voteStateOf(app),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = if (app.applied) scheme.primary else scheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.padding(top = 2.dp),
                 )
-                if (app.applied) {
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = stringResource(Res.string.rec_listed),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(SuggestAgree)
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
-                    )
+                // 投票动作行：同意/反对两枚胶囊，照推文的动作行放在正文下面。
+                Row(
+                    modifier = Modifier.padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (app.applied) {
+                        SettledVote()
+                    } else {
+                        CompactVote(
+                            label = stringResource(Res.string.rec_agree),
+                            count = app.agrees,
+                            selected = app.mine == true,
+                            color = SuggestAgree,
+                            enabled = canVote && !voting,
+                            onClick = { onVote(true) },
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        CompactVote(
+                            label = stringResource(Res.string.rec_disagree),
+                            count = app.disagrees,
+                            selected = app.mine == false,
+                            color = SuggestDisagree,
+                            enabled = canVote && !voting,
+                            onClick = { onVote(false) },
+                        )
+                    }
                 }
             }
-            Text(
-                text = voteStateOf(app),
-                style = MaterialTheme.typography.labelSmall,
-                color = if (app.applied) scheme.primary else scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
-        Spacer(modifier = Modifier.width(6.dp))
-        if (app.applied) {
-            // The ballot is closed: an entry that cleared the bar has nothing left to vote on, so
-            // the row shows the state instead of two pills that would only re-count the same votes.
-            SettledVote()
-        } else {
-            CompactVote(
-                label = stringResource(Res.string.rec_agree),
-                count = app.agrees,
-                selected = app.mine == true,
-                color = SuggestAgree,
-                enabled = canVote && !voting,
-                onClick = { onVote(true) },
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            CompactVote(
-                label = stringResource(Res.string.rec_disagree),
-                count = app.disagrees,
-                selected = app.mine == false,
-                color = SuggestDisagree,
-                enabled = canVote && !voting,
-                onClick = { onVote(false) },
-            )
-        }
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
     }
 }
 
