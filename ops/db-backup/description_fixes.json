@@ -948,6 +948,54 @@
   "pkg": "com.microsoft.deviceintegrationservice"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.mediatek.engineermode\n \n✅ 联发科工程模式组件（MTK工程菜单），工厂/售后调试基带、射频、传感器、校准参数用的\n功能：进入工程模式，测试信号、发射功率、调试Modem、传感器校准；不是正常通话、上网、蓝牙、WiFi的必需后台服务\n\n卸载后果：联发科工程模式菜单无法进入；打电话、短信、流量、蓝牙、WiFi全部正常",
+  "created_at": "2026-12-09T21:00:57.793897+00:00",
+  "disagrees": 0,
+  "id": 83,
+  "note": "",
+  "pkg": "com.mediatek.engineermode"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.eid（Eid-Service）\n \n✅ OPPO/一加 eID（公安部公民网络电子身份标识）服务，依托eSE安全芯片，用于电子身份证、政务实名核验、NFC刷证通行，和eSIM的EID不是一回事 \n耗电：闲置时休眠，平时几乎不耗电；仅唤起eID核验才运行\n⚠️ 关联安全芯片eSE，只影响电子身份证功能，NFC公交卡、门禁、Pay支付、指纹不受影响\n\n卸载后果：钱包内eID卡片、线上eID实名核验失效",
+  "created_at": "2026-12-09T21:03:25.192571+00:00",
+  "disagrees": 0,
+  "id": 84,
+  "note": "",
+  "pkg": "com.oplus.eid"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.mediatek.gnssdebugreport\n \n✅ 联发科GNSS（GPS）调试上报组件，负责GPS/北斗定位模块的调试日志、异常报告上传，售后调试GPS信号、定位故障才会用到，不是定位正常工作必需组件\n\n卸载后果：GPS定位调试日志上报功能失效；地图导航、北斗/GPS正常定位不受影响",
+  "created_at": "2026-12-09T21:05:24.808785+00:00",
+  "disagrees": 0,
+  "id": 85,
+  "note": "",
+  "pkg": "com.mediatek.gnssdebugreport"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.google.android.onetimeinitializer\n \n✅ 谷歌一次性初始化服务（GMS组件），GMS套件初次开机、更新后做一次性初始化、配置拉取，初始化完成后基本不再运行\n耗电特点：只在GMS首次安装/更新后跑一次，平时休眠，几乎无常驻耗电；GMS主线包，Play更新大概率自动恢复\n\n卸载后果：GMS首次初始化流程异常，部分谷歌APP启动报错、GMS套件工作异常",
+  "created_at": "2026-12-09T21:06:51.94715+00:00",
+  "disagrees": 0,
+  "id": 86,
+  "note": "",
+  "pkg": "com.google.android.onetimeinitializer"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "秋海棠之泪",
