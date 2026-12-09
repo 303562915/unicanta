@@ -67,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
@@ -139,6 +140,7 @@ import io.github.samolego.canta.generated.resources.sr_unsave_a11y
 import io.github.samolego.canta.generated.resources.sr_verified
 import io.github.samolego.canta.ui.component.AppBadge
 import io.github.samolego.canta.ui.component.AppIconImage
+import io.github.samolego.canta.ui.component.AvatarLoader
 import io.github.samolego.canta.ui.component.BannedBadge
 import io.github.samolego.canta.ui.component.BannedBodySkeleton
 import io.github.samolego.canta.ui.component.CantaDialog
@@ -853,6 +855,21 @@ fun SafetyRulesScreen(
         else -> ownLabel.ifBlank { stringResource(Res.string.sr_this_device) }
     }
 
+    // 顶部那台机型的照片：按零售编号查 device_images.json（和主页同一份图源），下图床那张。
+    // 纯装饰：查不到就只留灰带，不闪骨架也不报错。
+    val deviceModel = when {
+        !showDevicePhoto || allModels -> ""
+        opened != null -> opened.model.model
+        else -> profile?.model.orEmpty()
+    }
+    var devicePhoto by remember(deviceModel) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(deviceModel) {
+        devicePhoto = if (deviceModel.isNotBlank()) {
+            repo.deviceImage(deviceModel)?.image?.takeIf { it.isNotBlank() }
+                ?.let { AvatarLoader.load(it) }
+        } else null
+    }
+
     Scaffold(
         topBar = {
             // The phone is the header: its name and counters on the band, the page switch right
@@ -860,12 +877,10 @@ fun SafetyRulesScreen(
             // The switch covers the name as well as the picture: with it off the page says
             // "本机" and looks nothing up, which is the point of having the switch.
             DeviceHero(
-                // No phone on the band when every model is on screen: a picture of this one under
-                // the words "全部机型" would read as if the list were about it.
-                model = if (showDevicePhoto && !allModels) opened?.model?.label ?: ownLabel else "",
                 title = heroTitle,
                 subtitle = heroSubtitle,
                 showPhoto = showDevicePhoto && !allModels,
+                photo = devicePhoto,
                 // The name is the way to another phone: it is drawn as a capsule that says
                 // "切换", and that capsule — not the whole heading — is what opens the chips.
                 onTitleClick = {
