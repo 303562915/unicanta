@@ -650,8 +650,8 @@
    {
     "pkg": "com.baidu.input_oppo",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-09T19:45:05.322712+00:00",
+    "uninstalls": 7,
+    "updated_at": "2026-12-09T22:43:23.078457+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -1581,8 +1581,8 @@
    {
     "pkg": "com.oplus.appdetail",
     "small_batch": true,
-    "uninstalls": 26,
-    "updated_at": "2026-12-09T19:45:05.322712+00:00",
+    "uninstalls": 27,
+    "updated_at": "2026-12-09T22:49:51.305696+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -8001,8 +8001,8 @@
    {
     "pkg": "com.baidu.input_oppo",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-09T19:45:05.322712+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-09T22:43:23.078457+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -8603,8 +8603,8 @@
    {
     "pkg": "com.oplus.appdetail",
     "small_batch": true,
-    "uninstalls": 15,
-    "updated_at": "2026-12-09T19:45:05.322712+00:00",
+    "uninstalls": 16,
+    "updated_at": "2026-12-09T22:49:51.305696+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -42426,6 +42426,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.oplus.nhs",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T22:41:18.097653+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.oplus.obrain",
     "small_batch": true,
     "uninstalls": 3,
@@ -43309,6 +43316,13 @@
     "small_batch": true,
     "uninstalls": 0,
     "updated_at": "2026-12-07T08:16:45.997486+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.oplus.nhs",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T22:41:18.097653+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
