@@ -540,6 +540,18 @@
   "pkg": "com.hihonor.quickengine"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "荣耀Magic9-11.0.0.125",
+  "author_id": "13430",
+  "body": "如果你的车不支持 Android Auto，或者你不用谷歌服务，直接在应用管理里卸载即可，不影响手机其他功能。Android 10 及以上系统通常预装了这个应用",
+  "created_at": "2026-12-09T15:44:33.308096+00:00",
+  "disagrees": 0,
+  "id": 52,
+  "note": "",
+  "pkg": "com.google.android.projection.gearhead"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "沫沫",
