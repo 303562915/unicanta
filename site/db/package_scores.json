@@ -16541,8 +16541,8 @@
    {
     "pkg": "com.android.virtualization.terminal",
     "small_batch": true,
-    "uninstalls": 18,
-    "updated_at": "2026-12-09T15:58:30.382704+00:00",
+    "uninstalls": 19,
+    "updated_at": "2026-12-09T22:18:26.640334+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -23117,8 +23117,8 @@
    {
     "pkg": "com.android.virtualization.terminal",
     "small_batch": true,
-    "uninstalls": 13,
-    "updated_at": "2026-12-09T15:45:42.464359+00:00",
+    "uninstalls": 14,
+    "updated_at": "2026-12-09T22:18:26.640334+00:00",
     "verdict": "UNCLEAR"
    },
    {

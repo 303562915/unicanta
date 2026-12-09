@@ -96,6 +96,42 @@
   "pkg": "com.oplus.uiengine"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.coloros.gallery3d（ColorOS系统相册）\n \n✅ 作用：系统自带相册APP，负责照片/视频浏览、编辑、拼图、抠图、私密相册、图集管理；相机拍完照片点缩略图跳转查看也是调用它。\n\n卸载后果：系统相册消失，相机预览跳转相册失效，私密相册、相册编辑功能失效",
+  "created_at": "2026-12-09T22:11:22.323588+00:00",
+  "disagrees": 0,
+  "id": 107,
+  "note": "",
+  "pkg": "com.coloros.gallery3d"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.camera（系统原生相机APP）\n \n✅ 作用：ColorOS自带相机主程序，负责拍照、录像、夜景、人像、长焦、水印、扫码、人像美颜等全部原生相机功能，扫码、扫一扫很多场景依赖它。\n\n卸载后果：原生相机、系统扫码、相机自带算法模式全部失效",
+  "created_at": "2026-12-09T22:13:47.033815+00:00",
+  "disagrees": 0,
+  "id": 108,
+  "note": "",
+  "pkg": "com.oplus.camera"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.heytap.htms（欢太移动服务 HTMS / HeyTap Mobile Services）\n \n✅ 作用：欢太账号底层基础框架，支撑欢太账号登录、欢太云同步、欢太支付、游戏登录、应用商店实名校验、区域校验等欢太全系账号类服务。\n\n卸载后果：欢太账号登录、云服务、查找手机、欢太游戏账号登录失效",
+  "created_at": "2026-12-09T22:14:51.863824+00:00",
+  "disagrees": 0,
+  "id": 109,
+  "note": "",
+  "pkg": "com.heytap.htms"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "fsr",
@@ -106,6 +142,30 @@
   "id": 11,
   "note": "",
   "pkg": "com.coloros.mapcom.frame"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.wifi.resources（WiFi资源包）\n \n✅ 作用：安卓原生WiFi框架资源文件，WiFi模块的配置、字符串、图标、布局资源，WiFi底层框架依赖它加载资源，不是WiFi控制主程序，但属于WiFi配套核心资源包。\n\n⚠️ 风险提示：严禁冻结/卸载！\n一旦移除，WiFi相关界面异常、WiFi设置页闪退、WiFi名称/提示文字丢失，严重时WiFi服务无法正常初始化，WiFi打不开、无法连接网络。",
+  "created_at": "2026-12-09T22:16:44.900827+00:00",
+  "disagrees": 0,
+  "id": 110,
+  "note": "",
+  "pkg": "com.android.wifi.resources"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.sau（System Upgrade Services 系统升级服务）\n \n✅ 作用：ColorOS/OxygenOS OTA系统更新核心服务，负责检测系统版本、拉取升级包、校验、后台更新提醒。\n\n卸载后果：系统OTA更新检测、升级推送失效，无法在线更新系统",
+  "created_at": "2026-12-09T22:18:05.319317+00:00",
+  "disagrees": 0,
+  "id": 111,
+  "note": "",
+  "pkg": "com.oplus.sau"
  },
  {
   "agrees": 0,
