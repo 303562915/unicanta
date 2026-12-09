@@ -89,6 +89,8 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Check
@@ -3655,19 +3657,27 @@ private fun PostCard(
                         modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                     )
                 }
-                // 底部动作行：回复数、点赞数，靠左摆，和推文一样。
+                // 底部动作行：回复 · 转发 · 赞 · 浏览，四个动作照 X 的顺序排开。
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // 回复：气泡 + 回复数（0 也要写出来）。
                     PostMetric(Icons.Outlined.ChatBubbleOutline, post.comments, metaColor)
-                    Spacer(modifier = Modifier.width(28.dp))
+                    Spacer(modifier = Modifier.width(24.dp))
+                    // 转发：循环箭头。后端还没有转发数，只摆图标。
+                    PostMetric(Icons.Rounded.Repeat, 0, metaColor, showCount = false)
+                    Spacer(modifier = Modifier.width(24.dp))
+                    // 赞：心形，被点过变 X 品牌粉。
                     PostMetric(
                         glyph = if (post.mineLike) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
                         count = post.likes,
                         ink = metaColor,
                         tint = if (post.mineLike) likeRed else null,
                     )
+                    Spacer(modifier = Modifier.width(24.dp))
+                    // 浏览：柱状图。后端还没有浏览数，只摆图标。
+                    PostMetric(Icons.Rounded.BarChart, 0, metaColor, showCount = false)
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
@@ -3689,6 +3699,8 @@ private fun PostMetric(
     ink: Color,
     /** 图标自己的颜色：点赞被点过时整颗心要变红，而数字保持灰。 */
     tint: Color? = null,
+    /** 数字画不画：转发/浏览后端还没有这个数，只摆图标、不写 0。 */
+    showCount: Boolean = true,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
@@ -3697,14 +3709,16 @@ private fun PostMetric(
             modifier = Modifier.size(18.dp),
             tint = tint ?: ink,
         )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = count.toString(),
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            color = ink,
-            maxLines = 1,
-        )
+        if (showCount) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = count.toString(),
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                color = ink,
+                maxLines = 1,
+            )
+        }
     }
 }
 
