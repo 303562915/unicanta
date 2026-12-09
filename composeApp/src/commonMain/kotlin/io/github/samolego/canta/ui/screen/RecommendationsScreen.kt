@@ -1115,7 +1115,6 @@ private fun AppGridCell(
     val accent = remember(app.accent, app.id) { accentOf(app.accent, app.id) }
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
             .clickable(
                 onClickLabel = stringResource(Res.string.recommend_details, app.name),
                 role = Role.Button,
@@ -1129,13 +1128,13 @@ private fun AppGridCell(
             mark = app.tileMark,
             accent = accent,
             size = CellTileSize,
-            corner = 16.dp,
+            corner = 13.dp,
             icon = app.icon.ifEmpty { null },
         )
         Text(
             text = app.name,
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.Bold,
             // 推荐（featured）的条目就用这一种颜色认出来：它们和别的条目同在一个分类里，
             // 不再单独占一个「本站推荐」组。
             color = if (app.featured) {
@@ -1406,8 +1405,6 @@ private fun SuggestEntryRow(onClick: () -> Unit, inset: Dp = 6.dp) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = inset, end = inset, top = 10.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(FlSurfaceLevel.Block.colorOf(scheme))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
