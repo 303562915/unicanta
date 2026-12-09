@@ -15814,8 +15814,8 @@
     "pkg": "com.android.adservices.api",
     "small_batch": true,
     "uninstalls": 88,
-    "updated_at": "2026-12-09T20:16:42.784425+00:00",
-    "verdict": "BREAKS"
+    "updated_at": "2026-12-09T20:21:31.378509+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.android.apps.tag",
@@ -18284,8 +18284,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": true,
-    "uninstalls": 112,
-    "updated_at": "2026-12-09T20:16:42.784425+00:00",
+    "uninstalls": 113,
+    "updated_at": "2026-12-09T20:26:46.956508+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -22488,7 +22488,7 @@
     "pkg": "com.android.adservices.api",
     "small_batch": true,
     "uninstalls": 78,
-    "updated_at": "2026-12-09T20:16:42.784425+00:00",
+    "updated_at": "2026-12-09T20:21:31.378509+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24321,8 +24321,8 @@
    {
     "pkg": "com.xiaomi.aireco",
     "small_batch": true,
-    "uninstalls": 98,
-    "updated_at": "2026-12-09T20:16:42.784425+00:00",
+    "uninstalls": 99,
+    "updated_at": "2026-12-09T20:26:46.956508+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -42162,8 +42162,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-09T15:08:38.513254+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T20:30:01.477091+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -43523,8 +43523,8 @@
    {
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-06T11:53:43.40914+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-09T20:30:01.477091+00:00",
     "verdict": "INSUFFICIENT"
    },
    {

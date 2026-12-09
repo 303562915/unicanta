@@ -720,6 +720,42 @@
   "pkg": "com.coloros.mapcom.frame"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.mediatek.lbs.em2.ui（LocationEM2）\n \n✅ 联发科GPS/AGPS工程测试界面，和 YGPS 配套，属于工程调试工具，普通用户日常不会用到\n功能：工程师菜单里用来查看卫星信号、AGPS参数、定位调试，不是正常导航定位的核心运行服务，无桌面图标\n \n卸载后果：工程菜单里GPS定位调试页面打不开；正常地图导航、北斗/GPS定位、AGPS搜星不受影响",
+  "created_at": "2026-12-09T20:20:39.170113+00:00",
+  "disagrees": 0,
+  "id": 66,
+  "note": "",
+  "pkg": "com.mediatek.lbs.em2.ui"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.interconnectcollectkit（InterconnectCollectKit）\n \n✅ 互联采集套件，跨端互联遥测收集组件，ColorOS/一加预装，配套前面  com.oplus.onet  跨端互联服务\n功能：收集O+互联、多屏协同、设备互联相关运行日志、连接统计数据并上报，属于遥测埋点组件，不是互联通信核心功能本身\n\n卸载后果：互联相关日志、连接统计上报失效；多屏协同、跨端文件传输、投屏本身大多还可以正常使用（部分版本偶发互联弹窗异常）",
+  "created_at": "2026-12-09T20:22:54.155469+00:00",
+  "disagrees": 0,
+  "id": 67,
+  "note": "",
+  "pkg": "com.oplus.interconnectcollectkit"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.tencent.soter.soterserver（SoterService，腾讯SOTER生物认证服务）\n \n✅ 腾讯SOTER安全生物识别服务，OPPO/realme/一加等机型预装\n功能：专门支撑微信指纹支付、小程序/公众号里的指纹核验，是微信调用硬件指纹做支付认证的底层服务\n\n卸载后果：微信指纹支付、微信内指纹验证功能失效；系统指纹解锁、支付宝指纹支付不受影响（支付宝走自己的通道）",
+  "created_at": "2026-12-09T20:25:10.066431+00:00",
+  "disagrees": 0,
+  "id": 68,
+  "note": "",
+  "pkg": "com.tencent.soter.soterserver"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "沫沫",
