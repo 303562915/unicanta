@@ -564,6 +564,30 @@
   "pkg": "com.google.android.accessibility.switchaccess"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "系统更新OTA辅助调度组件，和  com.oplus.sau （系统升级主服务）配套，ColorOS预装后台助手服务\n功能：负责系统更新包检测、更新任务调度、版本校验、后台轮询检查新版本，是系统升级的辅助程序。\n\n卸载后果：系统自动轮询检测新版本失效；手动进入设置-系统更新页面，部分机型依然可以手动触发检查更新。",
+  "created_at": "2026-12-09T19:44:58.604172+00:00",
+  "disagrees": 0,
+  "id": 54,
+  "note": "",
+  "pkg": "com.oplus.sauhelper"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.oplus.qualityprotect（QualityProtect 质量保护服务）\n \n✅ ColorOS预装后台服务，设备质量/体验监控上报组件\n功能：收集设备运行日志、异常崩溃、性能数据，用于OPPO官方分析系统质量、问题反馈，属于体验遥测上报服务\n\n卸载后果：系统异常、性能日志不再自动上报给OPPO，手机通话、拍照、APP安装、日常功能全部不受影响",
+  "created_at": "2026-12-09T19:49:34.983718+00:00",
+  "disagrees": 0,
+  "id": 55,
+  "note": "",
+  "pkg": "com.oplus.qualityprotect"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "沫沫",
