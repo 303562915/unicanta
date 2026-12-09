@@ -828,6 +828,66 @@
   "pkg": "com.android.microdroid.empty_payload"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.nearby.halfsheet\n \n✅ Nearby Share / Quick Share 底部弹窗UI组件（附近分享弹窗卡片）\n功能：就是你触发谷歌附近分享时，弹出的半屏选择设备的UI面板，属于Nearby Share配套界面组件，不是底层蓝牙/WiFi发现核心\n\n卸载后果：谷歌Nearby Share分享选择弹窗无法弹出；蓝牙、Wi-Fi、OPPO自家O+互联/多屏协同不受影响",
+  "created_at": "2026-12-09T20:41:16.040576+00:00",
+  "disagrees": 0,
+  "id": 74,
+  "note": "",
+  "pkg": "com.android.nearby.halfsheet"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.ondevicepersonalization.services（ODP，OnDevicePersonalization）\n \n✅ 安卓隐私沙盒端侧个性化服务（Mainline主线模块），Android13+新增\n功能：隐私沙盒配套，给应用提供本地个性化、端侧推荐、广告归因、本地模型推理能力，数据在设备内隔离处理，不直接上传原始用户数据\n\n卸载后果：基于隐私沙盒的端侧个性化、应用内推荐、新版广告SDK相关能力失效；基础通话、导航、普通APP运行不受影响",
+  "created_at": "2026-12-09T20:43:23.64977+00:00",
+  "disagrees": 0,
+  "id": 75,
+  "note": "",
+  "pkg": "com.android.ondevicepersonalization.services"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.systemui.accessibility.accessibilitymenu\n \n✅ SystemUI内置无障碍菜单悬浮面板（安卓原生辅助触控菜单）\n功能：设置-无障碍里的「无障碍菜单」，调出悬浮大按钮菜单，支持截屏、锁屏、调音量亮度、返回、唤起助手等，给操作不便的用户使用，属于SystemUI附属组件\n\n卸载后果：无障碍菜单功能消失、对应选项在设置里失效；系统手势、导航栏、普通截屏、音量调节全部不受影响；部分机型无障碍设置页面闪退风险。",
+  "created_at": "2026-12-09T20:46:05.227948+00:00",
+  "disagrees": 0,
+  "id": 76,
+  "note": "",
+  "pkg": "com.android.systemui.accessibility.accessibilitymenu"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.vendors.bridge.softsim（SoftSIM桥接服务）\n \n✅ OPPO/ColorOS厂商虚拟软SIM桥接组件，对接Redteamobile软SIM能力，用于境外虚拟SIM、流量卡、eSIM/软SIM配置下发，不是实体SIM正常通话的核心组件\n功能：给运营商软SIM、跨境流量卡、设备eSIM配置提供桥接通道，国内国行普通用户大多用不到\n\n卸载后果：软SIM、虚拟流量卡、对应eSIM下发配置功能失效；国内实体SIM打电话、短信、流量一般还正常，少数机型出现SIM设置闪退风险",
+  "created_at": "2026-12-09T20:48:12.195703+00:00",
+  "disagrees": 0,
+  "id": 77,
+  "note": "",
+  "pkg": "com.android.vendors.bridge.softsim"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.mediatek.gbaservice（GBA Service，Generic Bootstrapping Architecture）\n \n✅ 联发科SIM GBA通用引导认证服务（3GPP GBA架构），基带/通信子系统组件\n功能：复用SIM卡内鉴权密钥，给运营商增值业务、USIM相关业务做身份认证；例如运营商网页认证、部分VoLTE/运营商门户鉴权，不是基础通话、短信、4G上网的强制核心\n\n卸载后果：GBA鉴权通道失效，依赖GBA的运营商认证业务无法使用；普通打电话、发短信、普通上网大多正常",
+  "created_at": "2026-12-09T20:49:55.883426+00:00",
+  "disagrees": 0,
+  "id": 78,
+  "note": "",
+  "pkg": "com.mediatek.gbaservice"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "沫沫",

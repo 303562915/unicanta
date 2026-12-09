@@ -5484,6 +5484,18 @@
   "target": "92"
  },
  {
+  "author": "风油精",
+  "author_id": "23734",
+  "body": "还一直留着",
+  "created_at": "2026-12-09T20:42:08.663372+00:00",
+  "device_model": "L950U",
+  "id": 1720,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 17.0.0",
+  "target": "com.android.virtualization.terminal"
+ },
+ {
   "author": "沫沫",
   "author_id": "10840",
   "body": "com.hihonor.browserhomepage  是荣耀手机（MagicOS 系统）的预置系统组件，对应的是荣耀浏览器的首页服务（Browser Homepage）。",
