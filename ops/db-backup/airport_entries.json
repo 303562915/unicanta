@@ -887,7 +887,7 @@
    "speed": "",
    "traffic": "500GB/月"
   },
-  "disagrees": 4,
+  "disagrees": 5,
   "id": 48,
   "kind": "airport",
   "name": "一元机场",
@@ -1472,7 +1472,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 11,
+  "agrees": 12,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1489,8 +1489,8 @@
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
-  "rating_count": 4,
-  "stars": 3.75,
+  "rating_count": 5,
+  "stars": 4,
   "summary": "",
   "url": "https://xn--mes358aby2apfg.com/"
  },
