@@ -8945,7 +8945,7 @@
   "reboot_verified": true,
   "rebooted_at": "2026-11-20T14:52:00.938741+00:00",
   "rom": "hyperos",
-  "rom_build": "",
+  "rom_build": "OS4.0.6.0.XPCCNXM",
   "rom_version": 4,
   "sdk": 37,
   "title": "自用删除"
