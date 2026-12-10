@@ -5640,6 +5640,18 @@
   "target": "7"
  },
  {
+  "author": "瓜米",
+  "author_id": "12058",
+  "body": "小米os4卸载后，主题下载会错误，代码30008",
+  "created_at": "2026-12-10T03:44:19.433909+00:00",
+  "device_model": "Xiaomi 12S Ultra",
+  "id": 1761,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.android.providers.downloads"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "你是内测了对吧",
