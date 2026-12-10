@@ -5520,6 +5520,18 @@
   "target": "com.android.adservices.api"
  },
  {
+  "author": "猴子不会翻跟斗",
+  "author_id": "22481",
+  "body": "说详细点，没有找到啊",
+  "created_at": "2026-12-10T01:06:57.813012+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 1723,
+  "kind": "app",
+  "parent_id": 351,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.miui.systemAdSolution"
+ },
+ {
   "author": "沫沫",
   "author_id": "10840",
   "body": "com.hihonor.browserhomepage  是荣耀手机（MagicOS 系统）的预置系统组件，对应的是荣耀浏览器的首页服务（Browser Homepage）。",

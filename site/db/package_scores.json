@@ -16232,8 +16232,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": true,
-    "uninstalls": 76,
-    "updated_at": "2026-12-10T00:51:15.506334+00:00",
+    "uninstalls": 77,
+    "updated_at": "2026-12-10T01:01:57.287459+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -16470,8 +16470,8 @@
    {
     "pkg": "com.android.packageinstaller",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-10T00:52:04.372029+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-10T01:06:17.276079+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -22857,8 +22857,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": true,
-    "uninstalls": 65,
-    "updated_at": "2026-12-10T00:51:15.506334+00:00",
+    "uninstalls": 66,
+    "updated_at": "2026-12-10T01:01:57.287459+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -23053,9 +23053,9 @@
    {
     "pkg": "com.android.packageinstaller",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-10T00:52:04.372029+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-10T01:06:17.276079+00:00",
+    "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.android.pacprocessor",
@@ -38444,7 +38444,7 @@
     "pkg": "com.samsung.android.smartsuggestions",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-09T12:33:52.174796+00:00",
+    "updated_at": "2026-12-10T01:08:51.092367+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -41225,7 +41225,7 @@
     "pkg": "com.samsung.android.smartsuggestions",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-07T12:28:15.328611+00:00",
+    "updated_at": "2026-12-10T01:08:51.092367+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
