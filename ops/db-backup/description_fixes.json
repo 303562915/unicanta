@@ -674,6 +674,18 @@
  {
   "agrees": 1,
   "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.oplus.synergy\n​\n作用：Oplus（OPPO / realme / 一加）跨设备协同底层服务，支撑跨屏互联、O+互联、多设备靠近连接、剪贴板共享、文件互传、部分版本连带通信共享、设备接力等协同流程；不同 ColorOS 版本职责范围略有差别，部分机型还会和 AOD、多设备流转联动，不是基带、通话、WiFi 基础必需组件。\n\n卸载后果：跨屏互联 / O+ 互联整套协同功能失效，无法和电脑、平板多屏协同、共享剪贴板、互传文件；基础通话、蓝牙单独配对、普通热点一般不受影响；少数版本会出现「连接与共享」页面相关入口异常、AOD 异常。\n\n取舍建议：经常用跨屏互联、多设备协同办公建议保留；不用多端互联，可以短期测试冻结。",
+  "created_at": "2026-12-10T20:12:53.566374+00:00",
+  "disagrees": 0,
+  "id": 179,
+  "note": "",
+  "pkg": "com.oplus.synergy"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
   "author": "老虎哥",
   "author_id": "16540",
   "body": "这是一款WINDOWS模拟器，仿照windowS 11界面，可以横屏或竖屏。",
@@ -682,6 +694,30 @@
   "id": 18,
   "note": "",
   "pkg": "com.binary.hyperdroid"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.mediatek.miravision.ui\n​\n作用：联发科 MiraVision 的设置 UI 面板，不是底层画质算法本身；负责提供色彩、显示效果、视频增强、护眼等调节界面、保存用户画质配置；底层 PQ 引擎、硬件级显示优化一般独立在内核/ vendor 侧，不一定随这个包一起停掉。不同厂商会把它整合到系统显示设置里。\n\n风险等级：低风险，但有版本差异\n​\n冻结后果：MiraVision 画质调节入口消失、已保存的自定义画质配置可能失效/重置；基础显示、亮度、正常画面输出、通话、支付不受影响；少数机型视频增强、MEMC、HDR 联动开关无法控制；底层芯片自带的默认画质策略大多仍然生效。\n\n取舍建议：经常手动调色、开视频增强、护眼选项就保留；对画质调节没有需求，可以测试冻结。",
+  "created_at": "2026-12-10T20:16:52.771991+00:00",
+  "disagrees": 0,
+  "id": 180,
+  "note": "",
+  "pkg": "com.mediatek.miravision.ui"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.fido.asm（FIDO UAF ASM，认证器专属模块） \n​\n作用：FIDO 生物认证中间层，不同厂商实现略有差异；小米/澎湃 OS 上同时承载 Passkey 通行密钥相关能力；对接指纹等本地认证器，给支持 FIDO、WebAuthn、通行密钥的网站/App 提供免密码安全认证通道，不等同于基础锁屏指纹、普通支付 SDK（IFAA / Soter 是另外的） 。\n​\n风险等级：偏高，不建议随便冻结\n​\n冻结后果：通行密钥、FIDO 网页一键认证、部分 App 生物免登失效；基础锁屏指纹大多还能用；但部分银行、账号安全校验、Web 通行密钥流程直接失败；不同版本有可能连带认证管理器异常。\n\n取舍建议：经常用通行密钥、网页 FIDO 登录，建议保留；完全不用这类安全免登能力，再谨慎测试。",
+  "created_at": "2026-12-10T20:20:26.165597+00:00",
+  "disagrees": 0,
+  "id": 181,
+  "note": "",
+  "pkg": "com.fido.asm"
  },
  {
   "agrees": 1,
