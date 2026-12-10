@@ -1392,18 +1392,6 @@
   "target": "com.android.devicelockcontroller"
  },
  {
-  "author": "舒克",
-  "author_id": "16806",
-  "body": "不能删，删了音量键调节偶尔失灵[6]",
-  "created_at": "2026-12-03T05:42:24.54842+00:00",
-  "device_model": "真我GT5 Pro",
-  "id": 1123,
-  "kind": "app",
-  "parent_id": null,
-  "system_name": "realme UI 6.0",
-  "target": "com.android.internal.systemui.navbar.threebutton"
- },
- {
   "author": "#18941",
   "author_id": "18941",
   "body": "可以删，但是设置里的音效选项会没有",
