@@ -5556,6 +5556,30 @@
   "target": "com.android.stk"
  },
  {
+  "author": "猴子不会翻跟斗",
+  "author_id": "22481",
+  "body": "666",
+  "created_at": "2026-12-10T01:32:21.139232+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 1726,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "1034"
+ },
+ {
+  "author": "猴子不会翻跟斗",
+  "author_id": "22481",
+  "body": "差不多",
+  "created_at": "2026-12-10T01:37:27.297629+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 1727,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "667"
+ },
+ {
   "author": "沫沫",
   "author_id": "10840",
   "body": "com.hihonor.browserhomepage  是荣耀手机（MagicOS 系统）的预置系统组件，对应的是荣耀浏览器的首页服务（Browser Homepage）。",
