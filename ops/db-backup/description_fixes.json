@@ -650,6 +650,18 @@
  {
   "agrees": 1,
   "applied": false,
+  "author": "小米15 HyperOS 4.0.5.0",
+  "author_id": "21933",
+  "body": "包名：com.android.ondevicepersonalization.services（ODP，设备端个性化服务，On‑Device Personalization）\n​\n作用：Android 13+ 隐私沙盒 / Mainline 模块配套服务，提供隔离运行环境、策略校验、本地个性化计算框架；供应用在本地做推荐、个性化内容、联邦统计/学习，原始用户数据尽量不出设备；属于平台 API 载体，不是基础通话、短信、支付必需组件。\n\n卸载后果：调用 ODP 隔离服务的 App（部分广告、个性化推荐、隐私沙盒相关业务）功能异常；基础通话、WiFi、指纹支付一般不受影响；新版模块化系统有可能自动恢复；部分依赖该 API 的应用直接报错。国行很多应用实际不调用这套接口。\n\n取舍建议：追求精简、清楚哪些 App 不用隐私沙盒个性化，才可以短期测试；希望保持完整 Android 隐私沙盒、兼容新版 App，建议保留。",
+  "created_at": "2026-12-10T16:12:44.87064+00:00",
+  "disagrees": 0,
+  "id": 177,
+  "note": "",
+  "pkg": "com.android.ondevicepersonalization.services"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
   "author": "老虎哥",
   "author_id": "16540",
   "body": "这是一款WINDOWS模拟器，仿照windowS 11界面，可以横屏或竖屏。",
@@ -1392,7 +1404,7 @@
   "pkg": "com.android.nearby.halfsheet"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "applied": false,
   "author": "真我GTNeo3 realme UI 5.0",
   "author_id": "23332",
