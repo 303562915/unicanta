@@ -57,14 +57,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/1zumiii__AppOpsNext/latest.apk"
     },
     {
-      "asset": "jiumi-0.9.0.apk",
+      "asset": "jiumi-0.9.1.apk",
       "name": "啾米",
       "package": "com.ybblab.jiumi",
       "repo": "ybblab/Jiumi",
-      "sha256": "11ea53ef9d47d2f78dc57f860968df9b679d7d21b165467bb8aff7ff6d44db16",
-      "size": 5957228,
-      "source": "https://github.com/ybblab/Jiumi/releases/download/v0.9.0/jiumi-0.9.0.apk",
-      "tag": "v0.9.0",
+      "sha256": "7308529baa810fbcd4e33e9efe3f76f9c4ddb32a4084019acc0a766957964b30",
+      "size": 5994092,
+      "source": "https://github.com/ybblab/Jiumi/releases/download/v0.9.1/jiumi-0.9.1.apk",
+      "tag": "v0.9.1",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/ybblab__Jiumi/latest.apk"
     },
     {
@@ -233,6 +233,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/mpv-android__mpv-android/latest.apk"
     },
     {
+      "asset": "termux-app_v0.118.3+github-debug_arm64-v8a.apk",
+      "name": "Termux",
+      "package": "com.termux",
+      "repo": "termux/termux-app",
+      "sha256": "72fdb596045116bf5ba1b5bdf5b26fddb9acc0bd074ad9f2da9eb0ae85e83a4e",
+      "size": 35106607,
+      "source": "https://github.com/termux/termux-app/releases/download/v0.118.3/termux-app_v0.118.3%2Bgithub-debug_arm64-v8a.apk",
+      "tag": "v0.118.3",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/termux__termux-app/latest.apk"
+    },
+    {
       "asset": "LocalSend-1.19.0-android-arm64v8.apk",
       "name": "LocalSend",
       "package": "org.localsend.localsend_app",
@@ -277,13 +288,13 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/RikkaApps__Shizuku/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.334_arm64-v8a.apk",
+      "asset": "v3ray_2.4.4.348_arm64-v8a.apk",
       "name": "V3",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "995d3d1a360b573299af4c7a03fda825e595ee527e46ac11e0a0de0e2a1c4458",
-      "size": 25755295,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.334_arm64-v8a.apk",
+      "sha256": "3de18c36ace334ee45882e01034ab5d6d4c58e2d0328abf1776baf91852dada7",
+      "size": 25781231,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.348_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
     },
@@ -314,5 +325,5 @@
       "repo": "whyorean/AuroraStore"
     }
   ],
-  "updated_at": "2026-12-10T03:02:57Z"
+  "updated_at": "2026-12-10T22:41:40Z"
 }
