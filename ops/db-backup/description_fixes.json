@@ -408,6 +408,30 @@
   "pkg": "com.coloros.ocs.opencapabilityservice"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.coloros.digitalwellbeing\n​\n作用：ColorOS / realme UI 的「数字健康与家人守护」，负责屏幕使用时长统计、应用限时、停用时段、家长管控、部分版本包含禅定空间/专注模式相关逻辑 。\n\n卸载后果：应用时长统计、限时、家人守护失效；一般不会导致系统崩溃、通话、推送、指纹等核心功能故障。少数新版可能让设置里对应的菜单入口异常。",
+  "created_at": "2026-12-10T13:14:54.126758+00:00",
+  "disagrees": 0,
+  "id": 130,
+  "note": "",
+  "pkg": "com.coloros.digitalwellbeing"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.oplus.sos\n​\n作用：OPPO / realme / 一加（Oplus）SOS 紧急联络服务，对应连按电源键触发紧急求助、自动拨打紧急号码、给紧急联系人发送带定位/照片/录音的求助消息、报警辅助定位；系统原生底层紧急拨号（110/120 基础通话）一般不受它影响 。\n\n卸载后果：SOS 快捷触发、自动求助短信、报警辅助定位、设置内 SOS 菜单失效；基础电话紧急呼叫大多还能用；一般不会直接变砖，但丢失安全应急功能。",
+  "created_at": "2026-12-10T13:19:11.9586+00:00",
+  "disagrees": 0,
+  "id": 131,
+  "note": "",
+  "pkg": "com.oplus.sos"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "3344125806",
