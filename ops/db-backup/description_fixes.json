@@ -614,6 +614,18 @@
  {
   "agrees": 1,
   "applied": false,
+  "author": "小米15 HyperOS 4.0.5.0",
+  "author_id": "21933",
+  "body": "包名：com.android.federatedcompute.services（联邦计算服务，FederatedCompute）\n​\n作用：Android 13+ 设备个性化（OnDevicePersonalization）模块配套后台服务，负责联邦学习、联邦分析任务调度；供系统/隐私沙盒、部分机器学习个性化功能使用，用于在不上传原始用户数据的前提下参与模型协同训练、统计聚合，不是通话、支付、指纹基础必需服务 。区分：部分谷歌设备还有  com.google.android.federatedcompute ，二者不是完全同一个包。\n\n卸载后果：依赖联邦计算的个性化任务、隐私沙盒相关能力失效；普通通话、短信、WiFi、支付大多不受影响；但新版系统、部分广告/应用个性化、设备侧机器学习功能可能异常；部分 APEX/模块化系统会校验该组件，有可能被系统自动恢复。国行很多机型实际很少调度它。\n\n取舍建议：追求极致精简、能接受丢失相关个性化能力，可以短期测试；想保留完整 Android 隐私沙盒、设备个性化接口就保留。",
+  "created_at": "2026-12-10T15:55:04.351353+00:00",
+  "disagrees": 0,
+  "id": 174,
+  "note": "",
+  "pkg": "com.android.federatedcompute.services"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
   "author": "老虎哥",
   "author_id": "16540",
   "body": "这是一款WINDOWS模拟器，仿照windowS 11界面，可以横屏或竖屏。",
@@ -1320,7 +1332,7 @@
   "pkg": "com.oplus.bttestmode"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "applied": false,
   "author": "真我GTNeo3 realme UI 5.0",
   "author_id": "23332",
