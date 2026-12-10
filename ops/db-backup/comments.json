@@ -6048,6 +6048,54 @@
   "target": "com.miui.guardprovider"
  },
  {
+  "author": "ChihayaAnon",
+  "author_id": "24590",
+  "body": "运行内存大货 我遇到最离谱的这玩意在后台吃2个G 不用小爱可以考虑删除",
+  "created_at": "2026-12-10T22:03:10.80722+00:00",
+  "device_model": "MIX 6",
+  "id": 1794,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.0",
+  "target": "com.miui.voiceassist"
+ },
+ {
+  "author": "ChihayaAnon",
+  "author_id": "24590",
+  "body": "有小米平板设备就别删 不然互通功能废了",
+  "created_at": "2026-12-10T22:05:04.158388+00:00",
+  "device_model": "MIX 6",
+  "id": 1795,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.0",
+  "target": "com.xiaomi.mirror"
+ },
+ {
+  "author": "ChihayaAnon",
+  "author_id": "24590",
+  "body": "可以删，前提是你不用支付",
+  "created_at": "2026-12-10T22:05:32.12342+00:00",
+  "device_model": "MIX 6",
+  "id": 1796,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.0",
+  "target": "com.unionpay.tsmservice.mi"
+ },
+ {
+  "author": "ChihayaAnon",
+  "author_id": "24590",
+  "body": "可以配合米西露开启绕过鉴权 然后给手机用物联卡 具体玩法酷安可以找到",
+  "created_at": "2026-12-10T22:07:31.634559+00:00",
+  "device_model": "MIX 6",
+  "id": 1797,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.0",
+  "target": "com.xiaomi.mtb"
+ },
+ {
   "author": "杨喵sama",
   "author_id": "11817",
   "body": "安装不了支付宝",
