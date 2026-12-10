@@ -444,6 +444,30 @@
   "pkg": "com.android.wallpaper.livepicker"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.google.android.configupdater（Config Updater）\n​\n作用：GMS 配套后台组件，用来接收谷歌侧下发的离线配置、安全参数、证书类更新（不同安卓版本职责有变化，新版一部分证书更新已经迁移到 Mainline 模块），不负责完整系统 OTA；给谷歌服务、Play 相关组件同步策略配置。国内无 GMS 环境下它基本不干活。\n\n卸载后果：手机一般不会变砖；GMS 环境下会失去它承载的谷歌远程配置、证书/策略更新通道，部分谷歌服务异常、安全配置无法自动推送；国内不带谷歌服务的国行机冻结它通常影响很小；少数情况会出现 Play 相关校验异常。",
+  "created_at": "2026-12-10T13:51:13.250347+00:00",
+  "disagrees": 0,
+  "id": 133,
+  "note": "",
+  "pkg": "com.google.android.configupdater"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.android.rkpdapp（RKPD，远程密钥配置守护进程，Remote Key Provisioning Daemon） \n​\n作用：Android 安全核心组件，负责向谷歌后端请求、轮换硬件证明证书；给 Keystore 硬件密钥证明（attestation）使用。Android 14+ 一般打包在  com.android.rkpd  Mainline APEX 里；Android 13 起新设备要求支持 RKP，新版规范要求更高。支付类安全校验、设备完整性检测、部分银行/游戏风控、密钥认证流程依赖它。国行部分机型会有适配差异，但职责不变。\n\n卸载后果：硬件证明链断掉；银行 App、支付、安全风控、Play Integrity、设备认证类功能失败；部分密钥、生物认证校验异常；很多新版系统甚至会自动恢复该组件，无法长期禁用。它不是普通可精简后台。\n\n取舍建议：保留，不要动。",
+  "created_at": "2026-12-10T13:58:12.023597+00:00",
+  "disagrees": 0,
+  "id": 134,
+  "note": "",
+  "pkg": "com.android.rkpdapp"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "3344125806",
@@ -478,6 +502,18 @@
   "id": 16,
   "note": "",
   "pkg": "com.xiaomi.hypercomm"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.android.statementservice（Intent Filter Verification Service，意图过滤器验证服务）\n\n作用：原生系统服务，负责校验「应用链接（App Links）」。App 声明  autoVerify  时，它会去网站拉取  assetlinks.json ，确认域名授权给这个 App，通过后链接直接跳 App，不再弹出选择框或跳浏览器；也用于部分单点登录、企业设备管理链接校验。不负责通话、短信、支付底层安全。\n\n卸载后果：自动域名验证失效；链接大概率弹出选择器或直接在浏览器打开；已经验证好的链接规则有可能保留一段时间；旧安卓版本有极小概率引发异常；普通自定义 scheme 链接一般不受影响。\n​\n不是核心必保框架，但很多社交、支付、登录跳转依赖这个自动验证流程。",
+  "created_at": "2026-12-10T14:03:32.038447+00:00",
+  "disagrees": 0,
+  "id": 166,
+  "note": "",
+  "pkg": "com.android.statementservice"
  },
  {
   "agrees": 5,
