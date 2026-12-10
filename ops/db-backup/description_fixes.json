@@ -660,6 +660,18 @@
   "pkg": "com.android.ondevicepersonalization.services"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "五",
+  "author_id": "23704",
+  "body": "自定义壁纸的覆盖服务。",
+  "created_at": "2026-12-10T17:51:43.282069+00:00",
+  "disagrees": 0,
+  "id": 178,
+  "note": "",
+  "pkg": "com.miui.miwallpaper.overlay.customize"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "老虎哥",
