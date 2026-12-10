@@ -32511,10 +32511,11 @@
    "com.hihonor.gameassistant",
    "com.microsoftsdk.crossdeviceservicebroker",
    "com.android.healthconnect.controller",
-   "com.hihonor.collectcenter"
+   "com.hihonor.collectcenter",
+   "com.hihonor.imedia.sws"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-04T05:01:08.91935+00:00",
+  "rebooted_at": "2026-12-10T07:23:28.214235+00:00",
   "rom": "magicos",
   "rom_build": "MagicOS_11.0.0",
   "rom_version": 11,
