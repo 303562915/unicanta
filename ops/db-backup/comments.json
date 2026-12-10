@@ -5820,6 +5820,18 @@
   "target": "com.miui.autoui.ext"
  },
  {
+  "author": "自由飞翔",
+  "author_id": "18976",
+  "body": "是说只影响ai使用的话，那不用的是不是可以删了啊纯小白",
+  "created_at": "2026-12-10T10:20:46.774324+00:00",
+  "device_model": "OPPO A2 5G",
+  "id": 1776,
+  "kind": "app",
+  "parent_id": 820,
+  "system_name": "ColorOS 14.0.0",
+  "target": "com.oplus.olc"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "你是内测了对吧",
