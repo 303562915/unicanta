@@ -626,6 +626,30 @@
  {
   "agrees": 1,
   "applied": false,
+  "author": "小米15 HyperOS 4.0.5.0",
+  "author_id": "21933",
+  "body": "包名：com.android.managedprovisioning.overlay\n​\n作用：RRO 资源叠加包，目标是  com.android.managedprovisioning （设备管理/工作资料配置向导）\n只修改它的界面文字、布局尺寸、少量布尔配置，不含业务代码；用于厂商定制企业设备初始化、工作资料（Work Profile）设置页面样式。普通个人用户日常几乎碰不到这个页面。\n\n风险等级：低风险，但建议连带主包一起评估\n​\n卸载后果：企业/工作资料配置向导界面变回原生样式、部分定制文字/布局失效；普通通话、支付、指纹不受影响；只有在新建工作资料、设备所有者部署时才有可能出现界面异常。\n​\n注意：部分静态 overlay 厂商写死不可关闭，adb disable 不一定生效。\n\n取舍建议：不用企业管理、工作资料，可以尝试冻结；如果需要搭建工作资料、企业托管设备，建议保留。",
+  "created_at": "2026-12-10T16:01:24.776432+00:00",
+  "disagrees": 0,
+  "id": 175,
+  "note": "",
+  "pkg": "com.android.managedprovisioning.overlay"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
+  "author": "小米15 HyperOS 4.0.5.0",
+  "author_id": "21933",
+  "body": "包名：com.android.microdroid.empty_payload\n​\n作用：Android 虚拟化框架 AVF 的测试/空负载包，属于 Microdroid（受保护虚拟机 pVM）配套组件；是一个最小虚拟机负载，多用于开发、测试 Microdroid 启动流程，标记为 testOnly，一般没有常规业务逻辑。Microdroid 用于提供隔离安全执行环境，部分隐私、安全类功能会依赖 AVF 整套虚拟化子系统（主 APEX 通常是  com.android.virt ）。\n​\n卸载后果：单纯这个空负载本身不是普通 App 必需；但部分设备校验 AVF 组件完整性，可能导致虚拟机相关能力异常；少数机型反馈会影响依赖受保护 VM 的安全功能、部分企业/工作资料流程；部分 APEX 托管组件禁用会被系统恢复。日常通话、短信大多不受影响。\n​\n区分：它只是空测试负载，不等于整个 Microdroid/AVF 服务。",
+  "created_at": "2026-12-10T16:08:52.387762+00:00",
+  "disagrees": 0,
+  "id": 176,
+  "note": "",
+  "pkg": "com.android.microdroid.empty_payload"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
   "author": "老虎哥",
   "author_id": "16540",
   "body": "这是一款WINDOWS模拟器，仿照windowS 11界面，可以横屏或竖屏。",
@@ -1344,7 +1368,7 @@
   "pkg": "com.android.federatedcompute.services"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "applied": false,
   "author": "真我GTNeo3 realme UI 5.0",
   "author_id": "23332",
