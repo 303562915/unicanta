@@ -590,6 +590,30 @@
  {
   "agrees": 1,
   "applied": false,
+  "author": "小米15 HyperOS 4.0.5.0",
+  "author_id": "21933",
+  "body": "包名：com.miui.contentcatcher（Application Extension Service，应用扩展服务）\n​\n作用：HyperOS / MIUI 的应用扩展服务，承担内容识别、场景识别、部分智能推荐、App 内扩展能力、网页/应用内容捕获相关逻辑；不同版本差异较大，部分版本关联智能文本识别、服务唤起。不属于通话、基带、支付底层必备组件，但社区反馈版本波动大，有少数机型出现异常案例。\n\n卸载后果：智能内容识别、相关推荐、部分应用扩展能力失效；基础通话、短信、WiFi 大多正常；有个别旧版/特定机型反馈：部分应用跳转、文档预览、配套扩展功能异常，极少数报告严重故障。新版 HyperOS 行为不一定和旧 MIUI 一致。\n\n取舍建议：不需要智能识别、推荐功能，可以短期测试；如果经常使用小米自带的文本识别、服务唤起，建议保留。",
+  "created_at": "2026-12-10T15:45:24.972014+00:00",
+  "disagrees": 0,
+  "id": 172,
+  "note": "",
+  "pkg": "com.miui.contentcatcher"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
+  "author": "小米15 HyperOS 4.0.5.0",
+  "author_id": "21933",
+  "body": "包名：com.miui.carlink（CarWith / 智慧车联）\n​\n作用：小米/澎湃 OS 车机互联组件，也就是 CarWith，负责有线/无线连接兼容车机，投屏导航、音乐、通话流转、目的地分享、车载小窗等车联功能；基础手机通话、蓝牙本身不依赖它。\n\n卸载后果：CarWith 车联功能直接失效，设置里对应的入口不可用；手机基础蓝牙、通话、热点、导航 App 本身正常；极少数版本会在“更多连接”页面出现条目异常。\n\n取舍建议：不用 CarWith 车机互联就可以冻；经常用车载互联投屏就保留。",
+  "created_at": "2026-12-10T15:48:29.560143+00:00",
+  "disagrees": 0,
+  "id": 173,
+  "note": "",
+  "pkg": "com.miui.carlink"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
   "author": "老虎哥",
   "author_id": "16540",
   "body": "这是一款WINDOWS模拟器，仿照windowS 11界面，可以横屏或竖屏。",
