@@ -854,6 +854,18 @@
  {
   "agrees": 1,
   "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.oplus.apprecover（Recover system apps / 系统应用找回）\n​\n作用：OPPO / realme / 一加 预置组件，功能是恢复被用户卸载的预置系统 App；对应设置里「恢复卸载的系统应用」入口；部分版本还会在 App 异常损坏、OTA 后触发校验，尝试复原配套预置应用；不是系统底层运行必需服务。\n\n风险等级：低风险，可以测试禁用\n​\n冻结后果：\n设置里“恢复已卸载系统应用”功能失效，无法通过官方这个入口一键装回自带预置 App；App 崩溃、系统本身核心流程、通话、支付、指纹不受影响；如果之后想找回被删掉的系统内置 App，只能靠 adb  pm install-existing  等其他方式；少数版本 OTA 后可能自动恢复该包。\n\n取舍建议：经常卸载内置系统 App、后续有可能需要一键恢复，建议保留；清楚可以用 adb 手动恢复、不需要这个找回入口，可以测试冻结。",
+  "created_at": "2026-12-10T21:46:54.996423+00:00",
+  "disagrees": 0,
+  "id": 192,
+  "note": "",
+  "pkg": "com.oplus.apprecover"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
   "author": "秋海棠之泪",
   "author_id": "10177",
   "body": "删除后不会影响正常播放器功能，会影响的是文件管理器或者网页音频没有自带播放器的音频，会出现无法播放",
