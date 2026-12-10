@@ -345,7 +345,7 @@
   "url": "https://github.com/NeoApplications/Neo-Store"
  },
  {
-  "agree": 8,
+  "agree": 9,
   "applied": false,
   "author": "阿方",
   "author_id": "10543",
@@ -390,7 +390,7 @@
   "url": "https://github.com/sky22333/skyadb"
  },
  {
-  "agree": 3,
+  "agree": 4,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -780,7 +780,7 @@
   "url": "https://github.com/venera-app/venera"
  },
  {
-  "agree": 2,
+  "agree": 3,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -793,6 +793,21 @@
   "name": "Shizuku-Next",
   "summary": "功能比原版更多，但不繁杂，即使是想跟原版那样激活直接用也是可以的，界面一目了然，设置什么的可以一键备份方便换机。",
   "url": "https://github.com/rushiranpise/Shizuku-Next"
+ },
+ {
+  "agree": 1,
+  "applied": false,
+  "author": "文澜枫",
+  "author_id": "10483",
+  "category": "media",
+  "created_at": "2026-12-10T00:26:23.826572+00:00",
+  "disagree": 0,
+  "icon": "",
+  "id": 58,
+  "license": "",
+  "name": "MD3Music",
+  "summary": "第三方酷狗概念版，去除广告➕界面高度自定义➕酷狗自带音效市场",
+  "url": "https://github.com/zzyoxml/md3Music"
  },
  {
   "agree": 43,

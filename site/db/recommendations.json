@@ -630,7 +630,7 @@
   "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
-  "agrees": 8,
+  "agrees": 9,
   "applied": false,
   "author": "阿方",
   "author_id": "10543",
@@ -720,7 +720,7 @@
   "url": "https://github.com/komi-store/komi-store"
  },
  {
-  "agrees": 3,
+  "agrees": 4,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -765,6 +765,21 @@
   "url": "https://github.com/breezy-weather/breezy-weather"
  },
  {
+  "agrees": 3,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "system",
+  "created_at": "2026-12-08T15:23:38.377021+00:00",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/shizuku-next.png",
+  "id": 57,
+  "license": "",
+  "name": "Shizuku-Next",
+  "summary": "功能比原版更多，但不繁杂，即使是想跟原版那样激活直接用也是可以的，界面一目了然，设置什么的可以一键备份方便换机。",
+  "url": "https://github.com/rushiranpise/Shizuku-Next"
+ },
+ {
   "agrees": 2,
   "applied": false,
   "author": "#12149",
@@ -778,21 +793,6 @@
   "name": "ShizuCoreFetch",
   "summary": "一个ADB权限应用商店，具备Ai能力。",
   "url": "https://github.com/elhizazi1/ShizuCoreFetch"
- },
- {
-  "agrees": 2,
-  "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
-  "category": "system",
-  "created_at": "2026-12-08T15:23:38.377021+00:00",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/shizuku-next.png",
-  "id": 57,
-  "license": "",
-  "name": "Shizuku-Next",
-  "summary": "功能比原版更多，但不繁杂，即使是想跟原版那样激活直接用也是可以的，界面一目了然，设置什么的可以一键备份方便换机。",
-  "url": "https://github.com/rushiranpise/Shizuku-Next"
  },
  {
   "agrees": 1,
@@ -853,5 +853,20 @@
   "name": "venera",
   "summary": "看漫画用的，图源得自己找",
   "url": "https://github.com/venera-app/venera"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
+  "author": "文澜枫",
+  "author_id": "10483",
+  "category": "media",
+  "created_at": "2026-12-10T00:26:23.826572+00:00",
+  "disagrees": 0,
+  "icon": "",
+  "id": 58,
+  "license": "",
+  "name": "MD3Music",
+  "summary": "第三方酷狗概念版，去除广告➕界面高度自定义➕酷狗自带音效市场",
+  "url": "https://github.com/zzyoxml/md3Music"
  }
 ]
