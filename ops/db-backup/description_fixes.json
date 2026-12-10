@@ -516,6 +516,18 @@
   "pkg": "com.android.statementservice"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.oplus.cosa（APP Enhancement Services，应用增强服务）\n​\n作用：OPPO / realme / 一加 后台增强组件，参与应用预加载、内存优化、部分场景的 AOD、游戏辅助、应用策略、部分配套体验功能；不同版本职责略有差异，不是通话、基带、支付底层必需组件。\n\n卸载后果：部分机型 AOD 异常、游戏助手/游戏优化失效、应用保活策略改变、个别配套设置入口异常；基础通话、短信、WiFi、指纹大多不受影响；部分新版 ColorOS 可能出现莫名后台异常。不同机型差异很大。\n\n取舍建议：经常用游戏空间、AOD、希望系统自动优化后台，建议保留；追求精简、愿意接受部分增强功能失效，可以短期测试，发现异常立刻恢复。",
+  "created_at": "2026-12-10T14:10:21.098706+00:00",
+  "disagrees": 0,
+  "id": 167,
+  "note": "",
+  "pkg": "com.oplus.cosa"
+ },
+ {
   "agrees": 5,
   "applied": false,
   "author": "Algernon",
