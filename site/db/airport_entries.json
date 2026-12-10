@@ -529,6 +529,29 @@
   "url": "https://biubiux.online/"
  },
  {
+  "agrees": 5,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292+00:00",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "¥12 / 年付",
+   "protocols": "",
+   "speed": "",
+   "traffic": "500GB/月"
+  },
+  "disagrees": 5,
+  "id": 48,
+  "kind": "airport",
+  "name": "一元机场",
+  "rating_count": 3,
+  "stars": 5,
+  "summary": "",
+  "url": "https://xn--4gq62f52gdss.ink/"
+ },
+ {
   "agrees": 0,
   "approved": true,
   "author": "",
@@ -1472,27 +1495,27 @@
   "url": "https://xn--9kqz23b19z.com/"
  },
  {
-  "agrees": 4,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292+00:00",
+  "agrees": 0,
+  "approved": false,
+  "author": "89757",
+  "author_id": "13163",
+  "created_at": "2026-12-10T02:42:44.163645+00:00",
   "detail": {
    "devices": "",
    "note": "",
-   "price": "¥12 / 年付",
+   "price": "",
    "protocols": "",
    "speed": "",
-   "traffic": "500GB/月"
+   "traffic": ""
   },
-  "disagrees": 5,
-  "id": 48,
+  "disagrees": 0,
+  "id": 84,
   "kind": "airport",
-  "name": "一元机场",
-  "rating_count": 3,
-  "stars": 5,
-  "summary": "",
-  "url": "https://xn--4gq62f52gdss.ink/"
+  "name": "桑熊云",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "4r30G,6r100G",
+  "url": "https://sunbear.lol/register?code=r59z2WeL"
  },
  {
   "agrees": 0,

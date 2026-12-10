@@ -874,7 +874,7 @@
   "url": "https://paopao.dog/"
  },
  {
-  "agrees": 4,
+  "agrees": 5,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1585,6 +1585,29 @@
   "stars": null,
   "summary": "主打大流量低价套餐，月付 2 元起。",
   "url": "https://xn--9kqz23b19z.com/"
+ },
+ {
+  "agrees": 0,
+  "approved": false,
+  "author": "89757",
+  "author_id": "13163",
+  "created_at": "2026-12-10T02:42:44.163645+00:00",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "",
+   "protocols": "",
+   "speed": "",
+   "traffic": ""
+  },
+  "disagrees": 0,
+  "id": 84,
+  "kind": "airport",
+  "name": "桑熊云",
+  "rating_count": 0,
+  "stars": null,
+  "summary": "4r30G,6r100G",
+  "url": "https://sunbear.lol/register?code=r59z2WeL"
  },
  {
   "agrees": 0,
