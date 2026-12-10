@@ -19778,14 +19778,14 @@
     "pkg": "com.miui.cloudbackup",
     "small_batch": false,
     "uninstalls": 47,
-    "updated_at": "2026-12-10T15:15:55.325108+00:00",
+    "updated_at": "2026-12-10T17:37:13.875187+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.cloudservice",
     "small_batch": false,
     "uninstalls": 46,
-    "updated_at": "2026-12-10T15:15:55.325108+00:00",
+    "updated_at": "2026-12-10T17:37:13.875187+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -19925,7 +19925,7 @@
     "pkg": "com.miui.misightservice",
     "small_batch": true,
     "uninstalls": 140,
-    "updated_at": "2026-12-10T17:14:19.848199+00:00",
+    "updated_at": "2026-12-10T17:37:13.875187+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -20219,7 +20219,7 @@
     "pkg": "com.miui.voicetrigger",
     "small_batch": true,
     "uninstalls": 64,
-    "updated_at": "2026-12-10T16:23:31.586799+00:00",
+    "updated_at": "2026-12-10T17:37:13.875187+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26529,14 +26529,14 @@
     "pkg": "com.miui.cloudbackup",
     "small_batch": false,
     "uninstalls": 38,
-    "updated_at": "2026-12-10T15:15:55.325108+00:00",
+    "updated_at": "2026-12-10T17:37:13.875187+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.cloudservice",
     "small_batch": false,
     "uninstalls": 37,
-    "updated_at": "2026-12-10T15:15:55.325108+00:00",
+    "updated_at": "2026-12-10T17:37:13.875187+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26634,7 +26634,7 @@
     "pkg": "com.miui.misightservice",
     "small_batch": true,
     "uninstalls": 122,
-    "updated_at": "2026-12-10T17:14:19.848199+00:00",
+    "updated_at": "2026-12-10T17:37:13.875187+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26830,7 +26830,7 @@
     "pkg": "com.miui.voicetrigger",
     "small_batch": false,
     "uninstalls": 50,
-    "updated_at": "2026-12-10T16:23:31.586799+00:00",
+    "updated_at": "2026-12-10T17:37:13.875187+00:00",
     "verdict": "BREAKS"
    },
    {
