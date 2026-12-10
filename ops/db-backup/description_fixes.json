@@ -540,6 +540,18 @@
   "pkg": "com.nearme.instant.platform"
  },
  {
+  "agrees": 1,
+  "applied": false,
+  "author": "小米15 HyperOS 4.0.5.0",
+  "author_id": "21933",
+  "body": "包名：com.xiaomi.aiasst.service（小爱通话 / AI 通话）\n​\n作用：小米/澎湃 OS 的 AI 通话助手，提供 AI 代接来电、通话字幕、自动应答、骚扰来电辅助处理、通话语音助手等附加功能；不负责基础手机拨号、正常通话基带，基础打电话不受它控制。\n\n卸载后果：小爱通话全部功能失效，拨号设置里 AI 通话菜单消失；普通接打电话、短信、流量一般正常；少数版本拨号页面相关入口异常。\n\n取舍建议：不用 AI 代接、通话字幕就可以冻；经常用小爱通话代接骚扰电话建议保留。",
+  "created_at": "2026-12-10T15:35:50.002708+00:00",
+  "disagrees": 0,
+  "id": 169,
+  "note": "",
+  "pkg": "com.xiaomi.aiasst.service"
+ },
+ {
   "agrees": 5,
   "applied": false,
   "author": "Algernon",
@@ -550,6 +562,30 @@
   "id": 17,
   "note": "",
   "pkg": "com.miui.greenguard"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
+  "author": "小米15 HyperOS 4.0.5.0",
+  "author_id": "21933",
+  "body": "包名：com.android.egg（Android Easter Egg，安卓彩蛋）\n​\n作用：原生 AOSP 彩蛋程序，在「关于手机」连续点击 Android 版本调出动画/小游戏，纯趣味展示，不承担业务、安全、通信核心功能。\n\n卸载后果：点安卓版本不再弹出彩蛋；通话、支付、指纹、推送、系统更新全部不受影响；极少数定制系统可能在设置页面出现无关小异常；大版本升级后有可能自动恢复启用。\n\n取舍建议：不用彩蛋就可以冻；想保留这个小趣味就留着。",
+  "created_at": "2026-12-10T15:38:22.336669+00:00",
+  "disagrees": 0,
+  "id": 170,
+  "note": "",
+  "pkg": "com.android.egg"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
+  "author": "小米15 HyperOS 4.0.5.0",
+  "author_id": "21933",
+  "body": "包名：com.google.android.marvin.talkback（Android Accessibility Suite，旧包名沿用）\n​\n作用：谷歌无障碍套件，包含 TalkBack 屏幕阅读器、朗读、无障碍菜单、切换控制等；给视障/行动不便用户提供语音朗读、手势操作；不主动运行，需要手动在无障碍设置开启才生效。\n\n卸载后果：TalkBack、选择朗读、配套无障碍菜单功能消失；基础通话、支付、指纹、推送不受影响；如果之后突发屏幕故障、需要靠无障碍朗读救机，就没有这个备选方案；部分 GMS 设备无障碍设置页会缺少对应条目。\n\n取舍建议：自己和家人不用无障碍朗读功能，可以冻结；有视障使用需求、或者想保留一份屏幕异常时应急手段，建议保留。",
+  "created_at": "2026-12-10T15:40:15.897163+00:00",
+  "disagrees": 0,
+  "id": 171,
+  "note": "",
+  "pkg": "com.google.android.marvin.talkback"
  },
  {
   "agrees": 1,
