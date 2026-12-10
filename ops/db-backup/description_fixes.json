@@ -780,6 +780,30 @@
   "pkg": "com.heytap.market"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.oplus.appplatform（App Services，Oplus 应用服务平台）\n​\n作用：OPPO / realme / 一加 的特权平台服务组件，提供应用侧统一能力支撑：商店相关能力分发、应用校验、组件调用、部分系统服务桥接、应用权限/策略配套接口；很多商店、系统 App、厂商配套功能依赖它提供的内部 API，不是单纯的应用商店本体，属于高权限系统平台组件。不同 ColorOS 版本职责差异很大。\n​\n风险等级：高风险，强烈不建议禁用、严禁卸载\n​\n冻结/卸载后果：社区大量反馈，部分版本直接卡开机循环、反复重启；软件商店、部分系统内置功能、应用安全校验、部分 App 拉起流程异常；部分固件本身会拦截 ADB 禁用操作；就算临时关掉，重启后也可能自动恢复。基础通话基带不一定直接挂，但系统上层大量配套功能崩溃风险很高。\n\n补充说明：很多新版 ColorOS 会限制 shell 直接 disable 这个包，命令执行可能直接失败。\n​\n取舍建议：保留，不要尝试冻结或卸载。",
+  "created_at": "2026-12-10T21:26:35.040463+00:00",
+  "disagrees": 0,
+  "id": 187,
+  "note": "",
+  "pkg": "com.oplus.appplatform"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.android.captiveportallogin（强制门户 /  captive portal 登录）\n​\n作用：Android 原生公共 WiFi 认证弹窗程序，酒店、机场、商场这类需要网页登录的 WiFi，系统检测到强制门户时唤起它，弹出登录页面；登录完成后通知系统刷新网络连通性状态，区分“连上 WiFi 但还没上网”。新版很多归到 NetworkStack Mainline 模块，部分机型包名会是  com.google.android.captiveportallogin 。\n​\n风险等级：中风险，不建议随便冻结\n​\n冻结后果：公共 captive portal WiFi 不会自动弹出系统登录窗口；WiFi 显示已连接但系统判定无网；你仍然可以手动用浏览器打开登录页，但缺少系统自动检测+状态同步，容易出现登录成功后手机依旧认为网络不可用；家庭/公司不需要网页认证的 WiFi、流量不受影响。部分模块化系统禁用后会被自动恢复。\n\n取舍建议：经常外出连公共 WiFi 就保留；一直只用自家稳定 WiFi、能接受手动浏览器登录，才可以测试。",
+  "created_at": "2026-12-10T21:28:47.71717+00:00",
+  "disagrees": 0,
+  "id": 188,
+  "note": "",
+  "pkg": "com.android.captiveportallogin"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "秋海棠之泪",
