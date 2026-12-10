@@ -5652,6 +5652,30 @@
   "target": "com.android.providers.downloads"
  },
  {
+  "author": "Algernon",
+  "author_id": "14979",
+  "body": "除了在游戏中使用，还可将任意APP添加到游戏工具箱使用。\n不过需要开启屏幕旋转，切换横屏状态，工具箱中才会显示自动连招选项。",
+  "created_at": "2026-12-10T04:37:19.756461+00:00",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1763,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.9",
+  "target": "com.xiaomi.macro"
+ },
+ {
+  "author": "Algernon",
+  "author_id": "14979",
+  "body": "这个是对当前用户禁用，你可以打开分身看一下，它还是在的",
+  "created_at": "2026-12-10T04:38:43.454619+00:00",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1764,
+  "kind": "app",
+  "parent_id": 1235,
+  "system_name": "HyperOS 4.0.9",
+  "target": "com.sohu.inputmethod.sogou.xiaomi"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "你是内测了对吧",
