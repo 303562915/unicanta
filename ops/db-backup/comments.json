@@ -5796,6 +5796,30 @@
   "target": "com.hihonor.regservice"
  },
  {
+  "author": "大大怪",
+  "author_id": "10970",
+  "body": "看需求，比如用校园网这种就不能删除",
+  "created_at": "2026-12-10T09:04:30.61892+00:00",
+  "device_model": "Redmi K70E",
+  "id": 1774,
+  "kind": "app",
+  "parent_id": 1058,
+  "system_name": "HyperOS 3.0.305",
+  "target": "com.android.captiveportallogin"
+ },
+ {
+  "author": "大大怪",
+  "author_id": "10970",
+  "body": "看你连不连车机，如果不连接小米汽车就没用，可以删",
+  "created_at": "2026-12-10T09:10:13.994247+00:00",
+  "device_model": "Redmi K70E",
+  "id": 1775,
+  "kind": "app",
+  "parent_id": 1047,
+  "system_name": "HyperOS 3.0.305",
+  "target": "com.miui.autoui.ext"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "你是内测了对吧",
