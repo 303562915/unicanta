@@ -6096,6 +6096,30 @@
   "target": "com.xiaomi.mtb"
  },
  {
+  "author": "ChihayaAnon",
+  "author_id": "24590",
+  "body": "就是搁你手机里面跑个Linux系统 不会玩的可以删掉了 会玩的去用Termux了（",
+  "created_at": "2026-12-10T22:13:34.7074+00:00",
+  "device_model": "MIX 6",
+  "id": 1798,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.0",
+  "target": "com.android.virtualization.terminal"
+ },
+ {
+  "author": "ChihayaAnon",
+  "author_id": "24590",
+  "body": "然后这好玩意好像还需要一些虚拟化环境 不是你有这个玩意就能运行的",
+  "created_at": "2026-12-10T22:14:08.423388+00:00",
+  "device_model": "MIX 6",
+  "id": 1799,
+  "kind": "app",
+  "parent_id": 1798,
+  "system_name": "HyperOS 4.0.0",
+  "target": "com.android.virtualization.terminal"
+ },
+ {
   "author": "杨喵sama",
   "author_id": "11817",
   "body": "安装不了支付宝",

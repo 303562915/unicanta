@@ -19973,8 +19973,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": true,
-    "uninstalls": 119,
-    "updated_at": "2026-12-10T19:59:43.488937+00:00",
+    "uninstalls": 120,
+    "updated_at": "2026-12-10T22:16:44.111728+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -20876,8 +20876,8 @@
    {
     "pkg": "com.xiaomi.ab",
     "small_batch": true,
-    "uninstalls": 138,
-    "updated_at": "2026-12-10T19:25:59.978822+00:00",
+    "uninstalls": 139,
+    "updated_at": "2026-12-10T22:15:30.400827+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26815,8 +26815,8 @@
    {
     "pkg": "com.miui.carlink",
     "small_batch": true,
-    "uninstalls": 94,
-    "updated_at": "2026-12-10T19:59:43.488937+00:00",
+    "uninstalls": 95,
+    "updated_at": "2026-12-10T22:16:44.111728+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27473,8 +27473,8 @@
    {
     "pkg": "com.xiaomi.ab",
     "small_batch": true,
-    "uninstalls": 115,
-    "updated_at": "2026-12-10T19:25:59.978822+00:00",
+    "uninstalls": 116,
+    "updated_at": "2026-12-10T22:15:30.400827+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -28622,6 +28622,20 @@
     "small_batch": true,
     "uninstalls": 2,
     "updated_at": "2026-12-07T00:12:19.635578+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.hihonor.camera",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T22:14:46.594293+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.hihonor.cameraextension",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T22:14:46.594293+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -32375,6 +32389,20 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-12-06T12:24:43.713506+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.hihonor.camera",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T22:14:46.594293+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.hihonor.cameraextension",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T22:14:46.594293+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
