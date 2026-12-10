@@ -432,6 +432,18 @@
   "pkg": "com.oplus.sos"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.android.wallpaper.livepicker（Live Wallpaper Picker，动态壁纸选择器，AOSP 原生组件）\n​\n作用：用来浏览、预览、选择、配置动态壁纸。新版很多机型已经改用统一壁纸页面，这个组件大多保留作为兼容入口，已经设置好的动态壁纸不一定依赖它持续运行；静态壁纸不受它管理。\n\n卸载后果：大概率无法再通过原生入口挑选/预览动态壁纸；已经生效的壁纸多数还能正常显示；不影响通话、网络、指纹、推送等核心功能。",
+  "created_at": "2026-12-10T13:36:23.828613+00:00",
+  "disagrees": 0,
+  "id": 132,
+  "note": "",
+  "pkg": "com.android.wallpaper.livepicker"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "3344125806",
