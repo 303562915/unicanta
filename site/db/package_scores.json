@@ -17834,8 +17834,8 @@
    {
     "pkg": "com.miui.dmregservice",
     "small_batch": true,
-    "uninstalls": 65,
-    "updated_at": "2026-12-10T03:32:04.612553+00:00",
+    "uninstalls": 66,
+    "updated_at": "2026-12-10T05:06:35.044154+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18128,15 +18128,15 @@
    {
     "pkg": "com.miui.system.overlay",
     "small_batch": true,
-    "uninstalls": 62,
-    "updated_at": "2026-12-10T03:31:47.0808+00:00",
+    "uninstalls": 63,
+    "updated_at": "2026-12-10T05:01:34.54704+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": true,
-    "uninstalls": 94,
-    "updated_at": "2026-12-10T04:53:58.613718+00:00",
+    "uninstalls": 95,
+    "updated_at": "2026-12-10T05:08:54.005481+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -18283,7 +18283,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 178,
-    "updated_at": "2026-12-10T04:50:54.192774+00:00",
+    "updated_at": "2026-12-10T05:03:57.872124+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18800,8 +18800,8 @@
    {
     "pkg": "com.xiaomi.healthkit",
     "small_batch": true,
-    "uninstalls": 40,
-    "updated_at": "2026-12-10T03:19:42.821749+00:00",
+    "uninstalls": 41,
+    "updated_at": "2026-12-10T05:03:53.286677+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18871,7 +18871,7 @@
     "pkg": "com.xiaomi.migameservice",
     "small_batch": true,
     "uninstalls": 70,
-    "updated_at": "2026-12-10T04:51:05.688662+00:00",
+    "updated_at": "2026-12-10T05:01:36.534092+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18940,8 +18940,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": true,
-    "uninstalls": 145,
-    "updated_at": "2026-12-10T04:53:29.145456+00:00",
+    "uninstalls": 147,
+    "updated_at": "2026-12-10T05:05:39.141669+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -22683,7 +22683,7 @@
     "pkg": "com.xiaomi.migameservice",
     "small_batch": true,
     "uninstalls": 9,
-    "updated_at": "2026-12-10T04:51:05.688662+00:00",
+    "updated_at": "2026-12-10T05:01:36.534092+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24123,8 +24123,8 @@
    {
     "pkg": "com.miui.dmregservice",
     "small_batch": true,
-    "uninstalls": 52,
-    "updated_at": "2026-12-10T03:32:04.612553+00:00",
+    "uninstalls": 53,
+    "updated_at": "2026-12-10T05:06:35.044154+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24312,15 +24312,15 @@
    {
     "pkg": "com.miui.system.overlay",
     "small_batch": true,
-    "uninstalls": 52,
-    "updated_at": "2026-12-10T03:31:47.0808+00:00",
+    "uninstalls": 53,
+    "updated_at": "2026-12-10T05:01:34.54704+00:00",
     "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.systemAdSolution",
     "small_batch": true,
-    "uninstalls": 80,
-    "updated_at": "2026-12-10T04:53:58.613718+00:00",
+    "uninstalls": 81,
+    "updated_at": "2026-12-10T05:08:54.005481+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -24418,7 +24418,7 @@
     "pkg": "com.mobiletools.systemhelper",
     "small_batch": true,
     "uninstalls": 150,
-    "updated_at": "2026-12-10T04:50:54.192774+00:00",
+    "updated_at": "2026-12-10T05:03:57.872124+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24844,8 +24844,8 @@
    {
     "pkg": "com.xiaomi.healthkit",
     "small_batch": true,
-    "uninstalls": 40,
-    "updated_at": "2026-12-10T03:19:42.821749+00:00",
+    "uninstalls": 41,
+    "updated_at": "2026-12-10T05:03:53.286677+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24970,8 +24970,8 @@
    {
     "pkg": "com.xiaomi.registration",
     "small_batch": true,
-    "uninstalls": 131,
-    "updated_at": "2026-12-10T04:23:50.4217+00:00",
+    "uninstalls": 133,
+    "updated_at": "2026-12-10T05:05:39.141669+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26013,7 +26013,7 @@
     "pkg": "com.hihonor.gameassistant",
     "small_batch": true,
     "uninstalls": 7,
-    "updated_at": "2026-12-10T02:32:19.356823+00:00",
+    "updated_at": "2026-12-10T05:04:18.841429+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26061,8 +26061,8 @@
    {
     "pkg": "com.hihonor.hiview",
     "small_batch": true,
-    "uninstalls": 11,
-    "updated_at": "2026-12-10T01:15:07.217269+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-10T05:05:48.069097+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -26678,7 +26678,7 @@
     "pkg": "com.honor.reader",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-09T18:40:15.082671+00:00",
+    "updated_at": "2026-12-10T05:04:18.841429+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -29025,7 +29025,7 @@
     "pkg": "com.hihonor.gameassistant",
     "small_batch": false,
     "uninstalls": 5,
-    "updated_at": "2026-12-10T02:32:19.356823+00:00",
+    "updated_at": "2026-12-10T05:04:18.841429+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29073,8 +29073,8 @@
    {
     "pkg": "com.hihonor.hiview",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-10T01:15:07.217269+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-10T05:05:48.069097+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -29676,7 +29676,7 @@
     "pkg": "com.honor.reader",
     "small_batch": true,
     "uninstalls": 3,
-    "updated_at": "2026-12-09T18:40:15.082671+00:00",
+    "updated_at": "2026-12-10T05:04:18.841429+00:00",
     "verdict": "INSUFFICIENT"
    },
    {

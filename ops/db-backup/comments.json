@@ -5676,6 +5676,18 @@
   "target": "com.sohu.inputmethod.sogou.xiaomi"
  },
  {
+  "author": "Algernon",
+  "author_id": "14979",
+  "body": "adb shell dumpsys usagestats | grep -A 15 \"package=com.example.app\"\n使用指令抓取日志发现，澎湃AI引擎会跟这个应用（小爱建议）在后台沟通，不知道卸载这个应用会不会有什么影响，大家可以留意一下",
+  "created_at": "2026-12-10T05:05:41.130481+00:00",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1765,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.9",
+  "target": "com.xiaomi.aireco"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "你是内测了对吧",
