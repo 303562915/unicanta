@@ -5580,6 +5580,18 @@
   "target": "667"
  },
  {
+  "author": "9527",
+  "author_id": "23846",
+  "body": "跳转广告的，可以删",
+  "created_at": "2026-12-10T02:55:54.996391+00:00",
+  "device_model": "Redmi Note 12 Turbo",
+  "id": 1728,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MIUI 140",
+  "target": "com.miui.hybrid"
+ },
+ {
   "author": "沫沫",
   "author_id": "10840",
   "body": "com.hihonor.browserhomepage  是荣耀手机（MagicOS 系统）的预置系统组件，对应的是荣耀浏览器的首页服务（Browser Homepage）。",
