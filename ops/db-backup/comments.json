@@ -5532,6 +5532,30 @@
   "target": "com.miui.systemAdSolution"
  },
  {
+  "author": "猴子不会翻跟斗",
+  "author_id": "22481",
+  "body": "能卸吗？",
+  "created_at": "2026-12-10T01:26:28.280779+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 1724,
+  "kind": "app",
+  "parent_id": 1207,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.newcall"
+ },
+ {
+  "author": "猴子不会翻跟斗",
+  "author_id": "22481",
+  "body": "澎湃4可以删吗",
+  "created_at": "2026-12-10T01:27:48.40486+00:00",
+  "device_model": "Xiaomi 15",
+  "id": 1725,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.android.stk"
+ },
+ {
   "author": "沫沫",
   "author_id": "10840",
   "body": "com.hihonor.browserhomepage  是荣耀手机（MagicOS 系统）的预置系统组件，对应的是荣耀浏览器的首页服务（Browser Homepage）。",
