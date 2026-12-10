@@ -5844,6 +5844,30 @@
   "target": "com.unionpay.tsmservice.mi"
  },
  {
+  "author": "五",
+  "author_id": "23704",
+  "body": "停用了 还能运行。。",
+  "created_at": "2026-12-10T13:21:20.668746+00:00",
+  "device_model": "Redmi K70 Ultra",
+  "id": 1778,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 1.0.8",
+  "target": "com.milink.service"
+ },
+ {
+  "author": "iq",
+  "author_id": "15826",
+  "body": "这个不建议删，是系统调度，除非你用第三方调度",
+  "created_at": "2026-12-10T13:25:35.238633+00:00",
+  "device_model": "iQOO Z9 Turbo+",
+  "id": 1779,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.vivo.abe"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "你是内测了对吧",
