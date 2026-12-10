@@ -547,7 +547,6 @@
    "com.coloros.securityguard",
    "com.heytap.speechassist",
    "com.oplus.bttestmode",
-   "com.coloros.codebook",
    "com.oplus.customize.coreapp",
    "com.oplus.aiwriter",
    "com.oplus.statistics.rom",
@@ -595,7 +594,7 @@
    "com.oplus.engineernetwork"
   ],
   "reboot_verified": true,
-  "rebooted_at": "2026-12-09T02:49:09.998457+00:00",
+  "rebooted_at": "2026-12-10T03:19:24.466116+00:00",
   "rom": "coloros",
   "rom_build": "V17.0.0",
   "rom_version": 17,
