@@ -552,6 +552,29 @@
   "url": "https://biubiux.online/"
  },
  {
+  "agrees": 1,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292+00:00",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "¥17.97 / 季付",
+   "protocols": "",
+   "speed": "",
+   "traffic": "1024GB/月"
+  },
+  "disagrees": 0,
+  "id": 65,
+  "kind": "airport",
+  "name": "KTM Cloud",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "",
+  "url": "https://ktmcloud.co/"
+ },
+ {
   "agrees": 0,
   "approved": true,
   "author": "",
@@ -1286,29 +1309,6 @@
   "stars": 0,
   "summary": "",
   "url": "https://app.ashcloud.io/"
- },
- {
-  "agrees": 0,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292+00:00",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "¥17.97 / 季付",
-   "protocols": "",
-   "speed": "",
-   "traffic": "1024GB/月"
-  },
-  "disagrees": 0,
-  "id": 65,
-  "kind": "airport",
-  "name": "KTM Cloud",
-  "rating_count": 0,
-  "stars": 0,
-  "summary": "",
-  "url": "https://ktmcloud.co/"
  },
  {
   "agrees": 0,

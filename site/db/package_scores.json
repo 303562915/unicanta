@@ -160,8 +160,8 @@
    {
     "pkg": "com.android.contacts",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-06T14:34:41.572725+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:22:17.716306+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -265,8 +265,8 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": true,
-    "uninstalls": 27,
-    "updated_at": "2026-12-10T17:05:19.559086+00:00",
+    "uninstalls": 28,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -281,6 +281,13 @@
     "small_batch": false,
     "uninstalls": 1,
     "updated_at": "2026-12-06T17:59:11.956414+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.android.incallui",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:22:17.716306+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -349,8 +356,15 @@
    {
     "pkg": "com.android.mms",
     "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.android.mms.service",
+    "small_batch": false,
     "uninstalls": 1,
-    "updated_at": "2026-12-08T16:01:44.823935+00:00",
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -566,8 +580,8 @@
    {
     "pkg": "com.android.systemui.overlay.fingerprint.anim.halo",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-10T16:37:21.520288+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -692,8 +706,8 @@
    {
     "pkg": "com.coloros.accessibilityassistant",
     "small_batch": true,
-    "uninstalls": 19,
-    "updated_at": "2026-12-10T16:53:24.933431+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -727,8 +741,8 @@
    {
     "pkg": "com.coloros.childrenspace",
     "small_batch": true,
-    "uninstalls": 46,
-    "updated_at": "2026-12-10T16:53:24.933431+00:00",
+    "uninstalls": 47,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -741,8 +755,8 @@
    {
     "pkg": "com.coloros.colordirectservice",
     "small_batch": true,
-    "uninstalls": 17,
-    "updated_at": "2026-12-10T17:05:19.559086+00:00",
+    "uninstalls": 18,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -846,9 +860,9 @@
    {
     "pkg": "com.coloros.oshare",
     "small_batch": false,
-    "uninstalls": 13,
-    "updated_at": "2026-12-10T17:05:19.559086+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 14,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.coloros.phonemanager",
@@ -1371,8 +1385,8 @@
    {
     "pkg": "com.heytap.speechassist",
     "small_batch": true,
-    "uninstalls": 20,
-    "updated_at": "2026-12-10T16:53:24.933431+00:00",
+    "uninstalls": 21,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -1573,16 +1587,16 @@
    },
    {
     "pkg": "com.oplus.aimemory",
-    "small_batch": true,
-    "uninstalls": 14,
-    "updated_at": "2026-12-10T17:05:19.559086+00:00",
+    "small_batch": false,
+    "uninstalls": 15,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "BOOTLOOP"
    },
    {
     "pkg": "com.oplus.aipaint",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-08T23:50:57.525017+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -1602,8 +1616,8 @@
    {
     "pkg": "com.oplus.aiunit",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-10T11:10:08.391949+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "SAFE"
    },
    {
@@ -1616,8 +1630,8 @@
    {
     "pkg": "com.oplus.aiwriter",
     "small_batch": true,
-    "uninstalls": 21,
-    "updated_at": "2026-12-10T16:53:24.933431+00:00",
+    "uninstalls": 22,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -1854,8 +1868,8 @@
    {
     "pkg": "com.oplus.healthservice",
     "small_batch": true,
-    "uninstalls": 22,
-    "updated_at": "2026-12-10T16:53:24.933431+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -1966,9 +1980,9 @@
    {
     "pkg": "com.oplus.multiapp",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-10T11:08:17.10829+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.oplus.nas",
@@ -2120,8 +2134,8 @@
    {
     "pkg": "com.oplus.padconnect",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-12-08T18:12:38.200733+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -2134,8 +2148,8 @@
    {
     "pkg": "com.oplus.pay",
     "small_batch": true,
-    "uninstalls": 9,
-    "updated_at": "2026-12-10T16:53:24.933431+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -2143,6 +2157,13 @@
     "small_batch": true,
     "uninstalls": 0,
     "updated_at": "2026-12-08T02:43:34.487759+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.oplus.phonenoareainquire",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -2273,9 +2294,9 @@
    },
    {
     "pkg": "com.oplus.studycenter",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-12-09T11:41:06.038745+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:21:44.611904+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -2351,8 +2372,8 @@
    {
     "pkg": "com.oplus.upgradeguide",
     "small_batch": true,
-    "uninstalls": 14,
-    "updated_at": "2026-12-10T17:05:19.559086+00:00",
+    "uninstalls": 15,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -6263,6 +6284,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.android.contacts",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:22:17.716306+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.android.DeviceAsWebcam",
     "small_batch": true,
     "uninstalls": 1,
@@ -6314,9 +6342,16 @@
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": false,
-    "uninstalls": 5,
-    "updated_at": "2026-12-10T17:05:19.559086+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "SAFE"
+   },
+   {
+    "pkg": "com.android.incallui",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:22:17.716306+00:00",
+    "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.internal.display.cutout.emulation.corner",
@@ -6370,8 +6405,15 @@
    {
     "pkg": "com.android.mms",
     "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.android.mms.service",
+    "small_batch": false,
     "uninstalls": 1,
-    "updated_at": "2026-12-08T16:01:44.823935+00:00",
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -6473,6 +6515,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.android.systemui.overlay.fingerprint.anim.halo",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.android.systemui.overlay.fingerprint.anim.halo.press",
     "small_batch": true,
     "uninstalls": 1,
@@ -6566,9 +6615,9 @@
    {
     "pkg": "com.coloros.accessibilityassistant",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-10T16:53:24.933431+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.coloros.activation",
@@ -6594,8 +6643,8 @@
    {
     "pkg": "com.coloros.childrenspace",
     "small_batch": true,
-    "uninstalls": 9,
-    "updated_at": "2026-12-10T16:53:24.933431+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -6608,8 +6657,8 @@
    {
     "pkg": "com.coloros.colordirectservice",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-10T17:05:19.559086+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -6671,8 +6720,8 @@
    {
     "pkg": "com.coloros.oshare",
     "small_batch": false,
-    "uninstalls": 3,
-    "updated_at": "2026-12-10T17:05:19.559086+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7014,8 +7063,8 @@
    {
     "pkg": "com.heytap.speechassist",
     "small_batch": true,
-    "uninstalls": 5,
-    "updated_at": "2026-12-10T16:53:24.933431+00:00",
+    "uninstalls": 6,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -7098,15 +7147,22 @@
    {
     "pkg": "com.oplus.aimemory",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-10T17:05:19.559086+00:00",
+    "uninstalls": 5,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
+    "verdict": "BREAKS"
+   },
+   {
+    "pkg": "com.oplus.aipaint",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.oplus.aiunit",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-08T03:09:45.683349+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7119,8 +7175,8 @@
    {
     "pkg": "com.oplus.aiwriter",
     "small_batch": true,
-    "uninstalls": 8,
-    "updated_at": "2026-12-10T16:53:24.933431+00:00",
+    "uninstalls": 9,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -7308,8 +7364,8 @@
    {
     "pkg": "com.oplus.healthservice",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-10T16:53:24.933431+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7406,8 +7462,8 @@
    {
     "pkg": "com.oplus.multiapp",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-08T08:53:47.590199+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7511,8 +7567,8 @@
    {
     "pkg": "com.oplus.padconnect",
     "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-12-08T18:12:38.200733+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7525,8 +7581,8 @@
    {
     "pkg": "com.oplus.pay",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-10T16:53:24.933431+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7534,6 +7590,13 @@
     "small_batch": true,
     "uninstalls": 0,
     "updated_at": "2026-12-08T02:43:34.487759+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.oplus.phonenoareainquire",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7629,9 +7692,9 @@
    },
    {
     "pkg": "com.oplus.studycenter",
-    "small_batch": false,
-    "uninstalls": 1,
-    "updated_at": "2026-12-09T11:41:06.038745+00:00",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:21:44.611904+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -7665,8 +7728,8 @@
    {
     "pkg": "com.oplus.upgradeguide",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-10T17:05:19.559086+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-10T17:20:48.345195+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -12625,9 +12688,9 @@
    {
     "pkg": "com.vivo.gamecube",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-09T17:48:07.720038+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-10T17:28:35.238193+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.vivo.gamespace",
@@ -15191,6 +15254,13 @@
     "small_batch": false,
     "uninstalls": 1,
     "updated_at": "2026-12-07T03:33:56.31998+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.vivo.gamecube",
+    "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:28:35.238193+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -18819,7 +18889,7 @@
     "pkg": "com.android.updater",
     "small_batch": true,
     "uninstalls": 47,
-    "updated_at": "2026-12-10T17:13:15.39214+00:00",
+    "updated_at": "2026-12-10T17:29:21.283767+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -19231,8 +19301,8 @@
    {
     "pkg": "com.google.android.inputmethod.latin",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-10T08:47:19.623241+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-10T17:26:32.308852+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -21314,6 +21384,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.google.android.inputmethod.latin",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:26:32.308852+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.google.android.marvin.talkback",
     "small_batch": true,
     "uninstalls": 2,
@@ -23380,7 +23457,7 @@
     "pkg": "com.android.updater",
     "small_batch": true,
     "uninstalls": 10,
-    "updated_at": "2026-12-10T17:13:15.39214+00:00",
+    "updated_at": "2026-12-10T17:29:21.283767+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -41925,7 +42002,7 @@
     "pkg": "com.samsung.android.mdx",
     "small_batch": true,
     "uninstalls": 5,
-    "updated_at": "2026-12-10T17:01:32.546379+00:00",
+    "updated_at": "2026-12-10T17:30:24.779605+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -42282,7 +42359,7 @@
     "pkg": "com.samsung.hidden.china",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-10T07:26:22.468558+00:00",
+    "updated_at": "2026-12-10T17:30:24.779605+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -45461,7 +45538,7 @@
     "pkg": "com.samsung.android.mdx",
     "small_batch": true,
     "uninstalls": 2,
-    "updated_at": "2026-12-10T07:23:50.584563+00:00",
+    "updated_at": "2026-12-10T17:30:24.779605+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -45727,7 +45804,7 @@
     "pkg": "com.samsung.hidden.china",
     "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-10T07:26:22.468558+00:00",
+    "updated_at": "2026-12-10T17:30:24.779605+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -50306,6 +50383,167 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "cn.nubia.arkbase",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.diyaod",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.game.magicvoice",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gamehelperline",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gamehelpmodule",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gamehighlights",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gamelab",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gamenotes",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gamepad",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gif",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gifmaker",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.healthy",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.identity",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.keymapcenter",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.nbgame",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.paycomponent",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.redmagickyi",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.touping",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.virtualgamehandle",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.zte.aftersale",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.zte.aigcinput",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.zte.gameaiasst",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.zte.gamefloat",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.amazon.appmanager",
     "small_batch": true,
     "uninstalls": 1,
@@ -50322,15 +50560,15 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-10T01:55:01.816833+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "SAFE"
    },
    {
     "pkg": "com.android.bips",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-10T09:43:25.239797+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -50364,8 +50602,8 @@
    {
     "pkg": "com.android.cellbroadcastreceiver.module",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-07T07:24:05.808773+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -50434,8 +50672,8 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-10T01:58:28.668862+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -50448,15 +50686,15 @@
    {
     "pkg": "com.android.federatedcompute.services",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-10T01:46:48.845835+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-08T09:24:28.438661+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -50616,8 +50854,8 @@
    {
     "pkg": "com.android.stk",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-09T09:03:48.582733+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -50700,9 +50938,9 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": true,
-    "uninstalls": 6,
-    "updated_at": "2026-12-10T01:55:26.837462+00:00",
-    "verdict": "SAFE"
+    "uninstalls": 7,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
+    "verdict": "UNCLEAR"
    },
    {
     "pkg": "com.android.vending",
@@ -51141,8 +51379,8 @@
    {
     "pkg": "com.google.android.gms.location.history",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-10T01:55:26.837462+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -51232,8 +51470,8 @@
    {
     "pkg": "com.google.android.onetimeinitializer",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-10T01:47:59.44886+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -51353,6 +51591,13 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-12-09T06:34:08.630185+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.ibimuyu.lockscreen",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -52646,8 +52891,8 @@
    {
     "pkg": "com.qti.dcf",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-10T02:00:52.312957+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -52679,17 +52924,24 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.qti.snapdragon.qdcm_ff",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.qti.xdivert",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-08T04:28:49.527647+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.qualcomm.atfwd",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-09T10:59:24.5551+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -52891,8 +53143,8 @@
    {
     "pkg": "com.qualcomm.qtil.aptxui",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-10T01:46:48.845835+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -52905,8 +53157,8 @@
    {
     "pkg": "com.qualcomm.uimremoteserver",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-09T10:59:24.5551+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -52919,15 +53171,15 @@
    {
     "pkg": "com.quicinc.voice.activation",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-10T01:55:01.816833+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.redteamobile.virtual.softsim",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-09T16:08:39.411458+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -52966,10 +53218,17 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.tencent.android.location",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.tencent.soter.soterserver",
-    "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-10T08:48:33.326039+00:00",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -53005,6 +53264,13 @@
     "small_batch": true,
     "uninstalls": 0,
     "updated_at": "2026-12-10T01:55:26.837462+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.ume.browser",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -53047,6 +53313,13 @@
     "small_batch": true,
     "uninstalls": 3,
     "updated_at": "2026-12-10T02:04:20.344848+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.westalgo.aftersalecamera",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -53166,6 +53439,293 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-12-09T05:53:04.333997+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.yulore.framework",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.agent.bus.classification",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.ai.knowledge",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.aiassistant",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.aiengine",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.aigc",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.aigccommonui",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.aigeneration",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.aimodel",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.analytics",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.car.launcher",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.carmateservice",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.dbneopush",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.easymode",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.flagreset",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.game.plugintrigger",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.gamecardassist",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.heartyservice",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.intellitext",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.mfvkeyguard",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.mifavor.launcher.resource",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.mifavor.suggest",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.miscagenttools",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.modelmanager",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.multscr",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.nebulagravitation",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.nebulatranslation",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.neopush",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.onemorething",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.quickrt",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.recommend",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.seinputmethod",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.timestories",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.usebalance",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.videoplayer",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.voicemodel",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.wallet.core",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.wallet.support",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.zbackup.platservice",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.zdmdaemon",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.zdmdaemon.install",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -53551,6 +54111,13 @@
     "small_batch": true,
     "uninstalls": 0,
     "updated_at": "2026-12-09T09:03:48.582733+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "zpub.res",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    }
   ]
@@ -55612,6 +56179,167 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "cn.nubia.arkbase",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.diyaod",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.game.magicvoice",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gamehelperline",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gamehelpmodule",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gamehighlights",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gamelab",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gamenotes",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gamepad",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gif",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.gifmaker",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.healthy",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.identity",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.keymapcenter",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.nbgame",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.paycomponent",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.redmagickyi",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.touping",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.nubia.virtualgamehandle",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.zte.aftersale",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.zte.aigcinput",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.zte.gameaiasst",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "cn.zte.gamefloat",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.amazon.appmanager",
     "small_batch": true,
     "uninstalls": 1,
@@ -55621,15 +56349,15 @@
    {
     "pkg": "com.android.adservices.api",
     "small_batch": true,
-    "uninstalls": 3,
-    "updated_at": "2026-12-10T01:55:01.816833+00:00",
+    "uninstalls": 4,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.bips",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-10T01:58:28.668862+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -55642,8 +56370,8 @@
    {
     "pkg": "com.android.cellbroadcastreceiver.module",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-07T07:24:05.808773+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -55670,22 +56398,22 @@
    {
     "pkg": "com.android.emergency",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-10T01:58:28.668862+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.federatedcompute.services",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-10T01:46:48.845835+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.android.healthconnect.controller",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-06T19:13:28.790959+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -55796,8 +56524,8 @@
    {
     "pkg": "com.android.stk",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-09T09:03:48.582733+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -55859,8 +56587,8 @@
    {
     "pkg": "com.android.traceur",
     "small_batch": true,
-    "uninstalls": 2,
-    "updated_at": "2026-12-10T01:55:26.837462+00:00",
+    "uninstalls": 3,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56048,8 +56776,8 @@
    {
     "pkg": "com.google.android.gms.location.history",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-10T01:55:26.837462+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:28:12.675682+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56083,8 +56811,8 @@
    {
     "pkg": "com.google.android.onetimeinitializer",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-10T01:47:59.44886+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -56127,6 +56855,13 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-12-10T01:55:26.837462+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.ibimuyu.lockscreen",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -57028,8 +57763,8 @@
    {
     "pkg": "com.qti.dcf",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-10T02:00:52.312957+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -57047,10 +57782,24 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.qti.snapdragon.qdcm_ff",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.qti.xdivert",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.qualcomm.atfwd",
     "small_batch": true,
-    "uninstalls": 0,
-    "updated_at": "2026-12-09T09:03:48.582733+00:00",
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -57140,8 +57889,15 @@
    {
     "pkg": "com.qualcomm.qtil.aptxui",
     "small_batch": true,
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.qualcomm.uimremoteserver",
+    "small_batch": true,
     "uninstalls": 1,
-    "updated_at": "2026-12-10T01:46:48.845835+00:00",
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -57154,15 +57910,15 @@
    {
     "pkg": "com.quicinc.voice.activation",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-10T01:55:01.816833+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
     "pkg": "com.redteamobile.virtual.softsim",
     "small_batch": true,
-    "uninstalls": 1,
-    "updated_at": "2026-12-09T16:08:39.411458+00:00",
+    "uninstalls": 2,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -57177,6 +57933,20 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-12-10T01:55:01.816833+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.tencent.android.location",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.tencent.soter.soterserver",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -57215,6 +57985,13 @@
     "verdict": "INSUFFICIENT"
    },
    {
+    "pkg": "com.ume.browser",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
     "pkg": "com.vcast.mediamanager",
     "small_batch": true,
     "uninstalls": 1,
@@ -57247,6 +58024,300 @@
     "small_batch": true,
     "uninstalls": 1,
     "updated_at": "2026-12-10T02:04:20.344848+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.westalgo.aftersalecamera",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.yulore.framework",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.agent.bus.classification",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.ai.knowledge",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.aiassistant",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.aiengine",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.aigc",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.aigccommonui",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.aigeneration",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.aimodel",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.analytics",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.car.launcher",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.carmateservice",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.dbneopush",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.easymode",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.flagreset",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.game.plugintrigger",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.gamecardassist",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.heartyservice",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.intellitext",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.mfvkeyguard",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.mifavor.launcher.resource",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.mifavor.suggest",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.miscagenttools",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.modelmanager",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.multscr",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.nebulagravitation",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.nebulatranslation",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.neopush",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.onemorething",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.quickrt",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.recommend",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.seinputmethod",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.timestories",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.usebalance",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.videoplayer",
+    "small_batch": true,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:30:12.516488+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.voicemodel",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.wallet.core",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.wallet.support",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.zbackup.platservice",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.zdmdaemon",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "com.zte.zdmdaemon.install",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -57387,6 +58458,13 @@
     "small_batch": true,
     "uninstalls": 0,
     "updated_at": "2026-12-09T09:03:48.582733+00:00",
+    "verdict": "INSUFFICIENT"
+   },
+   {
+    "pkg": "zpub.res",
+    "small_batch": false,
+    "uninstalls": 1,
+    "updated_at": "2026-12-10T17:24:09.274485+00:00",
     "verdict": "INSUFFICIENT"
    }
   ]
