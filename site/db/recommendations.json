@@ -602,6 +602,21 @@
  {
   "agrees": 10,
   "applied": false,
+  "author": "阿方",
+  "author_id": "10543",
+  "category": "privacy",
+  "created_at": "2026-11-27T04:18:43.946806+00:00",
+  "disagrees": 1,
+  "icon": "https://303562915.github.io/unicanta/icons/gkd.png",
+  "id": 30,
+  "license": "",
+  "name": "GKD-XA",
+  "summary": "比原版好用一点",
+  "url": "https://github.com/84593320z/GKD-XA"
+ },
+ {
+  "agrees": 10,
+  "applied": false,
   "author": "Algernon",
   "author_id": "14979",
   "category": "system",
@@ -628,21 +643,6 @@
   "name": "InstallerX-Revived",
   "summary": "InstallerX Revived 是一款现代 Android 软件包安装器，也是原 InstallerX 项目的社区维护续作。\n\n它旨在替代功能受限的原生或 OEM 安装器，提供更完整的包格式支持、更清晰的安装界面、可按来源定制的配置文件，以及基于 Shizuku、Root、Dhizuku 或系统包管理器模式的特权工作流。",
   "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
- },
- {
-  "agrees": 9,
-  "applied": false,
-  "author": "阿方",
-  "author_id": "10543",
-  "category": "privacy",
-  "created_at": "2026-11-27T04:18:43.946806+00:00",
-  "disagrees": 1,
-  "icon": "https://303562915.github.io/unicanta/icons/gkd.png",
-  "id": 30,
-  "license": "",
-  "name": "GKD-XA",
-  "summary": "比原版好用一点",
-  "url": "https://github.com/84593320z/GKD-XA"
  },
  {
   "agrees": 8,
@@ -690,6 +690,21 @@
   "url": "https://github.com/concord-net/FlClash"
  },
  {
+  "agrees": 7,
+  "applied": false,
+  "author": "kk",
+  "author_id": "14458",
+  "category": "store",
+  "created_at": "2026-12-06T12:34:55.424919+00:00",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/komi-store.png",
+  "id": 54,
+  "license": "Komi Store 开源项目采用 Apache License 2.0（简称",
+  "name": "Komi Store",
+  "summary": "Komi Store 是一个开源的应用商店客户端，专门用于从 GitHub、Codeberg 等平台发现、安装和更新开源软件。它在 GitHub 上已获得超过 22K 的 Sta",
+  "url": "https://github.com/komi-store/komi-store"
+ },
+ {
   "agrees": 6,
   "applied": false,
   "author": "我是你爹",
@@ -705,21 +720,6 @@
   "url": "https://github.com/bikram-agarwal/ObtainX"
  },
  {
-  "agrees": 6,
-  "applied": false,
-  "author": "kk",
-  "author_id": "14458",
-  "category": "store",
-  "created_at": "2026-12-06T12:34:55.424919+00:00",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/komi-store.png",
-  "id": 54,
-  "license": "Komi Store 开源项目采用 Apache License 2.0（简称",
-  "name": "Komi Store",
-  "summary": "Komi Store 是一个开源的应用商店客户端，专门用于从 GitHub、Codeberg 等平台发现、安装和更新开源软件。它在 GitHub 上已获得超过 22K 的 Sta",
-  "url": "https://github.com/komi-store/komi-store"
- },
- {
   "agrees": 4,
   "applied": false,
   "author": "Algernon",
@@ -733,6 +733,36 @@
   "name": "RustDesk",
   "summary": "一款开源远程桌面应用程序，专为自托管设计，作为 TeamViewer 的替代方案。",
   "url": "https://github.com/rustdesk/rustdesk"
+ },
+ {
+  "agrees": 4,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "system",
+  "created_at": "2026-12-08T15:23:38.377021+00:00",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/shizuku-next.png",
+  "id": 57,
+  "license": "",
+  "name": "Shizuku-Next",
+  "summary": "功能比原版更多，但不繁杂，即使是想跟原版那样激活直接用也是可以的，界面一目了然，设置什么的可以一键备份方便换机。",
+  "url": "https://github.com/rushiranpise/Shizuku-Next"
+ },
+ {
+  "agrees": 3,
+  "applied": false,
+  "author": "#12149",
+  "author_id": "12149",
+  "category": "system",
+  "created_at": "2026-11-24T14:24:33.955177+00:00",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/shizucorefetch.png",
+  "id": 27,
+  "license": "",
+  "name": "ShizuCoreFetch",
+  "summary": "一个ADB权限应用商店，具备Ai能力。",
+  "url": "https://github.com/elhizazi1/ShizuCoreFetch"
  },
  {
   "agrees": 3,
@@ -763,36 +793,6 @@
   "name": "breezy-weather",
   "summary": "Breezy Weather 是一款功能丰富的免费开源 Material 3 Expressive 天气应用，拥有经过深思熟虑的可视化，支持来自 50 多个天气来源的预报、观测、现播、空气质量、花粉、警报。",
   "url": "https://github.com/breezy-weather/breezy-weather"
- },
- {
-  "agrees": 3,
-  "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
-  "category": "system",
-  "created_at": "2026-12-08T15:23:38.377021+00:00",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/shizuku-next.png",
-  "id": 57,
-  "license": "",
-  "name": "Shizuku-Next",
-  "summary": "功能比原版更多，但不繁杂，即使是想跟原版那样激活直接用也是可以的，界面一目了然，设置什么的可以一键备份方便换机。",
-  "url": "https://github.com/rushiranpise/Shizuku-Next"
- },
- {
-  "agrees": 2,
-  "applied": false,
-  "author": "#12149",
-  "author_id": "12149",
-  "category": "system",
-  "created_at": "2026-11-24T14:24:33.955177+00:00",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/shizucorefetch.png",
-  "id": 27,
-  "license": "",
-  "name": "ShizuCoreFetch",
-  "summary": "一个ADB权限应用商店，具备Ai能力。",
-  "url": "https://github.com/elhizazi1/ShizuCoreFetch"
  },
  {
   "agrees": 1,
