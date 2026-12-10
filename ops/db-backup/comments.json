@@ -5940,6 +5940,42 @@
   "target": "com.miui.dmregservice"
  },
  {
+  "author": "SeagullNeo",
+  "author_id": "24332",
+  "body": "实测可以点击，没啥事",
+  "created_at": "2026-12-10T14:24:41.510202+00:00",
+  "device_model": "Redmi K60 Pro",
+  "id": 1785,
+  "kind": "app",
+  "parent_id": 184,
+  "system_name": "HyperOS 3.0.304",
+  "target": "com.android.quicksearchbox"
+ },
+ {
+  "author": "SeagullNeo",
+  "author_id": "24332",
+  "body": "这玩意和浏览器绑定的好像，再删掉自带浏览器后这东西就失效了",
+  "created_at": "2026-12-10T14:25:14.218867+00:00",
+  "device_model": "Redmi K60 Pro",
+  "id": 1786,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.304",
+  "target": "com.android.quicksearchbox"
+ },
+ {
+  "author": "SeagullNeo",
+  "author_id": "24332",
+  "body": "实测并不会，你是不是删了其他什么东西",
+  "created_at": "2026-12-10T14:25:49.344096+00:00",
+  "device_model": "Redmi K60 Pro",
+  "id": 1787,
+  "kind": "app",
+  "parent_id": 79,
+  "system_name": "HyperOS 3.0.304",
+  "target": "com.xiaomi.market"
+ },
+ {
   "author": "ikun",
   "author_id": "12366",
   "body": "[18禁]",
