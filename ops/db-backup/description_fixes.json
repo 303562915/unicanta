@@ -528,6 +528,18 @@
   "pkg": "com.oplus.cosa"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.nearme.instant.platform（InstantWeb Service Framework，NearMe 快应用运行框架）\n​\n作用：OPPO / realme / 一加 快应用基础运行平台，负责加载、运行快应用、部分服务卡片、即点即用小程序；搜索、负一屏、浏览器里点开快应用都依赖它。不属于通话、基带、支付底层必需组件。\n\n卸载后果：快应用无法打开，相关卡片、部分直达服务失效；基础 App、通话、短信、支付、WiFi 一般不受影响；部分新版系统可能在搜索/负一屏点快应用入口时无响应或闪退。",
+  "created_at": "2026-12-10T14:14:05.578573+00:00",
+  "disagrees": 0,
+  "id": 168,
+  "note": "",
+  "pkg": "com.nearme.instant.platform"
+ },
+ {
   "agrees": 5,
   "applied": false,
   "author": "Algernon",
