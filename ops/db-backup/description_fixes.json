@@ -732,6 +732,54 @@
   "pkg": "com.android.role.notes.enabled"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.android.carrierdefaultapp（运营商默认应用）\n​\n作用：Android 原生运营商预置服务组件，SIM 卡识别后加载运营商默认配置：接入点 APN 初始化、运营商欢迎通知、USIM 增值提示、运营商默认短信/VoLTE 配套策略、部分 SIM 工具包默认行为，由基带/卡状态触发。不是电话拨号、短信底层驱动。\n​\n风险等级：中风险，谨慎测试\n​\n卸载后果：部分运营商自动 APN 配置、运营商提示弹窗、SIM 卡增值业务提示、部分卡相关默认策略失效；有可能出现换卡后 APN 不会自动设置，需要手动填；基础通话、短信大多正常，个别机型 VoLTE 配置初始化异常。\n\n取舍建议：经常换 SIM、漫游、不想手动配置 APN 就保留；长期固定一张卡、APN 早已稳定，可以尝试测试。",
+  "created_at": "2026-12-10T20:52:04.550889+00:00",
+  "disagrees": 0,
+  "id": 183,
+  "note": "",
+  "pkg": "com.android.carrierdefaultapp"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.fido.fido2client（厂商预置 FIDO2 / WebAuthn 客户端）\n​\n作用：OEM 定制的 FIDO2 客户端组件，负责对接外部漫游认证器（USB/NFC/Bluetooth 安全密钥）、网页/旧版 App 的 WebAuthn 认证流程；和系统 Credential Manager、平台生物认证（锁屏指纹）不是完全同一套通道，部分机型浏览器、第三方安全密钥登录依赖它。新版 Android 通行密钥优先走 Credential Manager。\n​\n风险等级：偏高，不建议随意冻结\n​\n卸载后果：安全密钥（YubiKey 等）连接认证、部分网页 FIDO2 登录流程失败；基础锁屏指纹、普通支付、新版 Credential Manager 通行密钥大多不受影响；不同厂商实现差异很大，少数设备会出现认证弹窗异常。\n\n取舍建议：使用硬件安全密钥、经常网页 FIDO2 登录就保留；完全不用这类外部密钥和老版 WebAuthn 流程，才谨慎测试。",
+  "created_at": "2026-12-10T20:54:27.804781+00:00",
+  "disagrees": 0,
+  "id": 184,
+  "note": "",
+  "pkg": "com.fido.fido2client"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.android.companiondevicemanager（CDM，配套设备管理器）\n​\n作用：Android 配套设备管理服务，用于手表、手环、耳机等配套外设的一键关联、批量授予配套权限、设备在场感知、后台保活唤醒、配套设备配置文件（Watch 等 profile）流程；不等于基础蓝牙底层，普通蓝牙直接配对不一定走它，但很多穿戴 App 依赖这套 API 完成配对和后台维持连接 。\n​\n风险等级：中风险\n​\n卸载后果：依赖 CDM 关联流程的穿戴设备配对、自动唤醒、配套批量授权失效；已经普通蓝牙连上的设备有可能还能基础听歌、通话，但部分手表/健康 App 的后台同步、设备靠近触发、快捷权限流程异常；手机本身基础蓝牙、WiFi、通话不受影响。新版穿戴方案很多都依赖它。\n\n取舍建议：在用安卓手表、依赖配套关联的手环耳机，建议保留；没有任何这类配套设备，才可以测试冻结。",
+  "created_at": "2026-12-10T20:56:40.403147+00:00",
+  "disagrees": 0,
+  "id": 185,
+  "note": "",
+  "pkg": "com.android.companiondevicemanager"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.heytap.market（欢太软件商店 / OPPO / realme / 一加 官方应用市场） \n​\n作用：应用分发、App 下载、更新、评论、版本管理、官方应用安全检测；部分 App 内跳转更新、商店签名校验、游戏实名/分发链路依赖它；不是系统底层核心框架。\n​\n风险等级：低风险（可测试禁用，但有附带影响）\n​\n卸载后果：自带软件商店打不开、不能从商店更新/下载官方版应用；部分应用调用商店更新、评分评论弹窗失效；基础通话、WiFi、支付、指纹一般不受影响；少数 ColorOS 版本里，部分系统自动更新提示、应用安全校验流程会异常；部分机型会限制 ADB 直接禁用。\n\n取舍建议：习惯在官方商店更 App、依赖它的安全检测就保留；自己用其他渠道安装、不需要自带商店，可以测试冻结。",
+  "created_at": "2026-12-10T20:59:17.551893+00:00",
+  "disagrees": 0,
+  "id": 186,
+  "note": "",
+  "pkg": "com.heytap.market"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "秋海棠之泪",

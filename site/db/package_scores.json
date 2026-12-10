@@ -18923,8 +18923,8 @@
    {
     "pkg": "com.android.privatespace",
     "small_batch": false,
-    "uninstalls": 36,
-    "updated_at": "2026-12-10T18:14:17.531698+00:00",
+    "uninstalls": 37,
+    "updated_at": "2026-12-10T20:32:34.961604+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -19106,7 +19106,7 @@
     "pkg": "com.android.traceur",
     "small_batch": true,
     "uninstalls": 115,
-    "updated_at": "2026-12-10T20:22:20.304179+00:00",
+    "updated_at": "2026-12-10T20:39:52.811075+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -20009,7 +20009,7 @@
     "pkg": "com.miui.cloudservice",
     "small_batch": false,
     "uninstalls": 47,
-    "updated_at": "2026-12-10T20:30:21.146277+00:00",
+    "updated_at": "2026-12-10T20:39:52.811075+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -20107,7 +20107,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 245,
-    "updated_at": "2026-12-10T20:28:27.86792+00:00",
+    "updated_at": "2026-12-10T20:39:52.811075+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -20828,7 +20828,7 @@
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
     "uninstalls": 152,
-    "updated_at": "2026-12-10T20:27:48.12399+00:00",
+    "updated_at": "2026-12-10T20:39:52.811075+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26073,8 +26073,8 @@
    {
     "pkg": "com.android.privatespace",
     "small_batch": false,
-    "uninstalls": 36,
-    "updated_at": "2026-12-10T18:14:17.531698+00:00",
+    "uninstalls": 37,
+    "updated_at": "2026-12-10T20:32:34.961604+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -26249,7 +26249,7 @@
     "pkg": "com.android.traceur",
     "small_batch": true,
     "uninstalls": 96,
-    "updated_at": "2026-12-10T20:22:20.304179+00:00",
+    "updated_at": "2026-12-10T20:39:52.811075+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26844,7 +26844,7 @@
     "pkg": "com.miui.cloudservice",
     "small_batch": false,
     "uninstalls": 38,
-    "updated_at": "2026-12-10T20:30:21.146277+00:00",
+    "updated_at": "2026-12-10T20:39:52.811075+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26907,7 +26907,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 198,
-    "updated_at": "2026-12-10T20:28:27.86792+00:00",
+    "updated_at": "2026-12-10T20:39:52.811075+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -27432,7 +27432,7 @@
     "pkg": "com.sohu.inputmethod.sogou.xiaomi",
     "small_batch": true,
     "uninstalls": 122,
-    "updated_at": "2026-12-10T20:27:48.12399+00:00",
+    "updated_at": "2026-12-10T20:39:52.811075+00:00",
     "verdict": "BREAKS"
    },
    {
