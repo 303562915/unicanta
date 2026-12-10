@@ -722,6 +722,18 @@
  {
   "agrees": 1,
   "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名：com.android.role.notes.enabled\n​\n作用：RRO 资源叠加包（Android 14+），作用是打开系统  config_enableDefaultNotes  开关，启用 Android  NOTES  角色；支持设置默认笔记应用、锁屏快速新建笔记、笔记内容捕获（截图直接存入笔记、手写笔快捷记笔记）等能力，本身不是笔记 App 主体。\n​\n风险等级：低风险\n​\n卸载后果：NOTES 角色关闭，无法设置默认笔记应用、锁屏唤起笔记、内容捕获接口失效；普通笔记 App 仍可以手动打开；通话、指纹、支付、推送等核心功能不受影响；部分手写笔快捷笔记联动会失效。\n\n取舍建议：经常用锁屏笔记、手写笔快捷笔记、截图存笔记就保留；不用这套笔记角色功能，可以测试冻结。",
+  "created_at": "2026-12-10T20:23:21.870203+00:00",
+  "disagrees": 0,
+  "id": 182,
+  "note": "",
+  "pkg": "com.android.role.notes.enabled"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
   "author": "秋海棠之泪",
   "author_id": "10177",
   "body": "删除后侧边栏会失效，超级卡包也会失效，不用这两个的可以删除",
