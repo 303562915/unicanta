@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 17,
-  "updated": "2026-12-09",
+  "version": 18,
+  "updated": "2026-12-10",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -343,6 +343,150 @@
       "notes": {
         "zh": "MediaTurbo：GT模式（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
         "en": "MediaTurbo：GT模式（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      }
+    },
+    "com.qualcomm.qti.gpudrivers.sun.api35": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Adreno Graphics Drivers：9178（REDMI K90 Ultra · HyperOS 4.0.11 · Android 17；社区上报 by Steve269）",
+        "en": "Adreno Graphics Drivers：9178（REDMI K90 Ultra · HyperOS 4.0.11 · Android 17；社区上报 by Steve269）"
+      }
+    },
+    "com.miui.autoui.ext": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "AutoUIExtension：9178（REDMI K90 Ultra · HyperOS 4.0.11 · Android 17；社区上报 by Steve269）",
+        "en": "AutoUIExtension：9178（REDMI K90 Ultra · HyperOS 4.0.11 · Android 17；社区上报 by Steve269）"
+      }
+    },
+    "com.xiaomi.healthkit": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "小米运动健康数据服务：没得什么卵用，如果不用小米健康数据的APP（REDMI K80 · HyperOS 4.0.5 · Android 17；社区上报 by caby）",
+        "en": "小米运动健康数据服务：没得什么卵用，如果不用小米健康数据的APP（REDMI K80 · HyperOS 4.0.5 · Android 17；社区上报 by caby）"
+      }
+    },
+    "com.android.eyedropper": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "拾色器：功能缺失：一旦删除，未来任何需要调用系统取色功能的App（如修图、设计、甚至主题美化类应用）可能无法正常使用该功能，导致操作失败。（REDMI K80 · HyperOS 4.0.5 · Android 17；社区上报 by caby）",
+        "en": "拾色器：功能缺失：一旦删除，未来任何需要调用系统取色功能的App（如修图、设计、甚至主题美化类应用）可能无法正常使用该功能，导致操作失败。（REDMI K80 · HyperOS 4.0.5 · Android 17；社区上报 by caby）"
+      }
+    },
+    "com.heytap.opluscarlink": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "CarLink：卸载后：数字车钥匙、CarLink车联直接失效，其他手机功能不受影响（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "CarLink：卸载后：数字车钥匙、CarLink车联直接失效，其他手机功能不受影响（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.oplus.gtmode": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "GT 模式：ColorOS / realme / 一加 系统预装组件，GT模式服务包\n✅ 作用：游戏高性能模式，打开GT模式的时候由它接管调度（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "GT 模式：ColorOS / realme / 一加 系统预装组件，GT模式服务包\n✅ 作用：游戏高性能模式，打开GT模式的时候由它接管调度（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.oplus.owork": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "随身工作台：ColorOS 预装组件，对应 随身工作台 网页跨端文件服务\n✅ 功能：\n电脑浏览器访问 cloud.oppo.com / cloud.heytap.com，连接手机，远程浏览、下载、预览手机里的图片、文档、视频、文件，不需要数据线。卸载影响：随身工作台网页访问手机文件功能失效，不影响正常文件管理、互传、换机（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "随身工作台：ColorOS 预装组件，对应 随身工作台 网页跨端文件服务\n✅ 功能：\n电脑浏览器访问 cloud.oppo.com / cloud.heytap.com，连接手机，远程浏览、下载、预览手机里的图片、文档、视频、文件，不需要数据线。卸载影响：随身工作台网页访问手机文件功能失效，不影响正常文件管理、互传、换机（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.oplus.cardigitalkey": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "数字车钥匙服务：名称：数字车钥匙服务（Digital Car Key Service），ColorOS预装系统服务\n✅ 功能：\n负责钱包APP里的NFC/蓝牙数字车钥匙底层能力\n卸载后果：钱包内数字车钥匙功能失效，CarLink投屏不受影响（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "数字车钥匙服务：名称：数字车钥匙服务（Digital Car Key Service），ColorOS预装系统服务\n✅ 功能：\n负责钱包APP里的NFC/蓝牙数字车钥匙底层能力\n卸载后果：钱包内数字车钥匙功能失效，CarLink投屏不受影响（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.oplus.travelengine": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "智慧出行：智慧出行引擎（Travel Engine），ColorOS预装组件\n功能：负责智慧出行相关聚合服务，包含通勤路况、出行卡片、打车、导航联动、行程提醒等出行类能力，和车联组件属于同一系列。\n卸载后果：智慧出行卡片、通勤行程提醒失效，地图APP本身不受影响（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "智慧出行：智慧出行引擎（Travel Engine），ColorOS预装组件\n功能：负责智慧出行相关聚合服务，包含通勤路况、出行卡片、打车、导航联动、行程提醒等出行类能力，和车联组件属于同一系列。\n卸载后果：智慧出行卡片、通勤行程提醒失效，地图APP本身不受影响（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.oplus.heartrate.detect": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "心率检测：心率检测组件（Heart rate measurement）\nColorOS预装，负责手机端相机测心率功能（不是手表手环的心率），在健康App里用摄像头指尖测心率的功能就是它提供的\n卸载后果：相机指尖测心率功能失效，不影响手环/手表连接、扫码拍照（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "心率检测：心率检测组件（Heart rate measurement）\nColorOS预装，负责手机端相机测心率功能（不是手表手环的心率），在健康App里用摄像头指尖测心率的功能就是它提供的\n卸载后果：相机指尖测心率功能失效，不影响手环/手表连接、扫码拍照（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.oplus.appbooster": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "性能优化助手：AppBooster 应用预编译加速组件（ColorOS/OxygenOS 预装）\n功能：后台对应用做 ART 预编译优化，提升 App 冷启动速度、加载流畅度，就是系统里「应用优化」背后对应的服务，无桌面图标\n\n卸载后果：系统自动应用预编译优化功能失效，APP冷启动会变慢，不影响APP正常打开、游戏HyperBoost调度（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "性能优化助手：AppBooster 应用预编译加速组件（ColorOS/OxygenOS 预装）\n功能：后台对应用做 ART 预编译优化，提升 App 冷启动速度、加载流畅度，就是系统里「应用优化」背后对应的服务，无桌面图标\n\n卸载后果：系统自动应用预编译优化功能失效，APP冷启动会变慢，不影响APP正常打开、游戏HyperBoost调度（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.cmccslice.proxyapp": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "ProxyApp：com.cmccslice.proxyapp\n \n✅ 中国移动5G网络切片（CMCC Slice）代理应用，运营商定制包，用于5G切片专网、QoS专载、行业切片业务的接入调度（游戏加速、企业专网、切片流量通道），不是打电话、短信、普通上网必需组件\n\n卸载后果：中国移动5G切片、专网QoS加速功能失效，基础通信正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "ProxyApp：com.cmccslice.proxyapp\n \n✅ 中国移动5G网络切片（CMCC Slice）代理应用，运营商定制包，用于5G切片专网、QoS专载、行业切片业务的接入调度（游戏加速、企业专网、切片流量通道），不是打电话、短信、普通上网必需组件\n\n卸载后果：中国移动5G切片、专网QoS加速功能失效，基础通信正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.oplus.audiomonitor": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "智慧语音：com.oplus.audiomonitor（音频监测服务）\n \n✅ ColorOS音频监听/音频状态监测组件，负责通话录音检测、音频焦点监测、麦克风占用检测、音频状态上报，用于系统音频相关提示、安全录音检测，不是录音主程序。\n\n卸载后果：厂商音频监测、麦克风占用提示失效，基础音频通话功能正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "智慧语音：com.oplus.audiomonitor（音频监测服务）\n \n✅ ColorOS音频监听/音频状态监测组件，负责通话录音检测、音频焦点监测、麦克风占用检测、音频状态上报，用于系统音频相关提示、安全录音检测，不是录音主程序。\n\n卸载后果：厂商音频监测、麦克风占用提示失效，基础音频通话功能正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.android.networkstack": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "网络管理器：com.android.networkstack（Android Mainline 网络栈核心模块）\n \n✅ 作用：安卓主线可更新网络栈，负责DHCP获取IP、IP管理、网络连通性校验、WiFi/移动数据网络状态检测、公共WiFi强制门户（网页登录WiFi）、APF低功耗包过滤，是WiFi、移动数据上网的核心基础组件。\n\n⚠️ 风险提示：严禁冻结/卸载！\n删掉之后：WiFi、移动数据大概率无法获取IP、连不上网、无法弹出 captive portal 登录页、网络识别异常，严重直接卡开机，属于Mainline核心模块，不允许精简。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "网络管理器：com.android.networkstack（Android Mainline 网络栈核心模块）\n \n✅ 作用：安卓主线可更新网络栈，负责DHCP获取IP、IP管理、网络连通性校验、WiFi/移动数据网络状态检测、公共WiFi强制门户（网页登录WiFi）、APF低功耗包过滤，是WiFi、移动数据上网的核心基础组件。\n\n⚠️ 风险提示：严禁冻结/卸载！\n删掉之后：WiFi、移动数据大概率无法获取IP、连不上网、无法弹出 captive portal 登录页、网络识别异常，严重直接卡开机，属于Mainline核心模块，不允许精简。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.oplus.ether": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Ether：com.oplus.ether（Ether，一加/OPPO跨端协同底层组件）\n \n✅ 作用：O+互联（OPPO互联）底层服务，负责设备发现、近场握手、跨端链路协商，支撑手机↔电脑、手机↔平板、手机↔iPhone的互传、多屏协同、剪贴板共享、通信共享等互联能力，一加机型标配包。\n\n⚠️ 风险提示：\n冻结/卸载后：OPPO互联/O+互联全套功能失效，搜不到电脑、无法投屏、不能跨端传文件、剪贴板互通失效；WiFi、蓝牙、通话、扫码、支付、云账号等基础功能不受影响，蓝牙普通耳机连接正常。\n \n🛠️ 处理方案\n \n- 经常使用O+互联、多屏协同、电脑互联：保留\n​\n- 完全不用跨端互联（风险自担）\n\n卸载后果：O+互联/OPPO互联无法使用，基础蓝牙、上网正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "Ether：com.oplus.ether（Ether，一加/OPPO跨端协同底层组件）\n \n✅ 作用：O+互联（OPPO互联）底层服务，负责设备发现、近场握手、跨端链路协商，支撑手机↔电脑、手机↔平板、手机↔iPhone的互传、多屏协同、剪贴板共享、通信共享等互联能力，一加机型标配包。\n\n⚠️ 风险提示：\n冻结/卸载后：OPPO互联/O+互联全套功能失效，搜不到电脑、无法投屏、不能跨端传文件、剪贴板互通失效；WiFi、蓝牙、通话、扫码、支付、云账号等基础功能不受影响，蓝牙普通耳机连接正常。\n \n🛠️ 处理方案\n \n- 经常使用O+互联、多屏协同、电脑互联：保留\n​\n- 完全不用跨端互联（风险自担）\n\n卸载后果：O+互联/OPPO互联无法使用，基础蓝牙、上网正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.heytap.member": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "我的 realme：com.heytap.member（我的realme / 欢太会员中心）\n \n✅ 作用：realme「我的realme」App，欢太会员、设备保修查询、以旧换新、积分、官方商城、设备服务、活动推送入口。\n⚠️ 风险提示：\n冻结/卸载：会员权益、保修查询、以旧换新、商城、积分活动不能用\n\n卸载后果：我的realme、会员/保修/以旧换新相关功能失效，欢太账号、云、查找手机正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "我的 realme：com.heytap.member（我的realme / 欢太会员中心）\n \n✅ 作用：realme「我的realme」App，欢太会员、设备保修查询、以旧换新、积分、官方商城、设备服务、活动推送入口。\n⚠️ 风险提示：\n冻结/卸载：会员权益、保修查询、以旧换新、商城、积分活动不能用\n\n卸载后果：我的realme、会员/保修/以旧换新相关功能失效，欢太账号、云、查找手机正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
       }
     }
   }
