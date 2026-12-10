@@ -5976,6 +5976,18 @@
   "target": "com.miuix.editor"
  },
  {
+  "author": "Carl",
+  "author_id": "15672",
+  "body": "一加12，系统版本clos14.0.860，停用或卸载不影响开机，不影响系统ai使用，暂时还没有发现其他bug[当即]",
+  "created_at": "2026-12-10T18:51:42.093493+00:00",
+  "device_model": "一加 12",
+  "id": 1789,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 14.1.0",
+  "target": "com.oplus.olc"
+ },
+ {
   "author": "ikun",
   "author_id": "12366",
   "body": "[18禁]",
