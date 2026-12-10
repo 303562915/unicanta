@@ -350,6 +350,42 @@
  {
   "agrees": 0,
   "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.cellbroadcastreceiver.module（小区广播/基站公共预警模块）\n \n✅ 作用：Android Mainline可更新模块，负责接收运营商基站下发的小区广播消息、ETWS地震/海啸紧急预警、气象灾害预警、区域公共告警，属于通信应急告警底层组件，在基站拥堵、短信发不出的时候依然能收到预警广播。\n\n⚠️ 风险提示【重点】：\n冻结/卸载后：基站侧地震预警、灾害公共告警直接收不到；普通短信、通话、上网、APP内第三方地震预警不受影响。\n\n卸载后果：基站下发的地震、灾害公共告警失效，普通通信正常",
+  "created_at": "2026-12-10T11:30:53.909683+00:00",
+  "disagrees": 0,
+  "id": 126,
+  "note": "",
+  "pkg": "com.android.cellbroadcastreceiver.module"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.coloros.findmyphone（ColorOS查找手机后台服务）\n \n✅ 作用：欢太云「查找手机」核心后台服务，负责云端定位、远程响铃、丢失锁定、远程抹除数据、离线位置上报，配套  com.coloros.findphone.client2  一起工作。\n\n⚠️ 风险提示【重点】：\n冻结/卸载：查找手机整套远程防盗功能直接失效，丢手机后无法云端定位、锁机、擦除数据\n\n卸载后果：查找手机远程定位/锁机/抹除数据失效，防盗能力丢失",
+  "created_at": "2026-12-10T11:36:45.56731+00:00",
+  "disagrees": 0,
+  "id": 127,
+  "note": "",
+  "pkg": "com.coloros.findmyphone"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.providers.userdictionary（用户词典数据提供器）\n \n✅ 作用：系统输入法的自定义用户词库，保存你手动添加的自造词、缩写、常用短语，输入法输入时联想调用。\n\n⚠️ 风险提示：\n冻结/卸载：输入法自定义词全部丢失，无法新增自定义词条；输入法自带默认词库、候选、拼音打字本身不受影响。\n\n卸载后果：无法保存、读取输入法自定义用户词",
+  "created_at": "2026-12-10T11:38:26.480048+00:00",
+  "disagrees": 0,
+  "id": 128,
+  "note": "",
+  "pkg": "com.android.providers.userdictionary"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
   "author": "TiAmo",
   "author_id": "12822",
   "body": "color os第三方流体云相关，卸载后第三方流体云无法使用",
