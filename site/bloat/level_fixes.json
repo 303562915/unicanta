@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 18,
+  "version": 19,
   "updated": "2026-12-10",
   "packages": {
     "com.qualcomm.location": {
@@ -487,6 +487,24 @@
       "notes": {
         "zh": "我的 realme：com.heytap.member（我的realme / 欢太会员中心）\n \n✅ 作用：realme「我的realme」App，欢太会员、设备保修查询、以旧换新、积分、官方商城、设备服务、活动推送入口。\n⚠️ 风险提示：\n冻结/卸载：会员权益、保修查询、以旧换新、商城、积分活动不能用\n\n卸载后果：我的realme、会员/保修/以旧换新相关功能失效，欢太账号、云、查找手机正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
         "en": "我的 realme：com.heytap.member（我的realme / 欢太会员中心）\n \n✅ 作用：realme「我的realme」App，欢太会员、设备保修查询、以旧换新、积分、官方商城、设备服务、活动推送入口。\n⚠️ 风险提示：\n冻结/卸载：会员权益、保修查询、以旧换新、商城、积分活动不能用\n\n卸载后果：我的realme、会员/保修/以旧换新相关功能失效，欢太账号、云、查找手机正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.oplus.remotecontrol": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "远程控制电脑：没有电脑的话就可以删（OPPO Reno14 · ColorOS 17.0.0 · Android 17；社区上报 by #23605）",
+        "en": "远程控制电脑：没有电脑的话就可以删（OPPO Reno14 · ColorOS 17.0.0 · Android 17；社区上报 by #23605）"
+      }
+    },
+    "com.oplus.supertextinput": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "扫描输入：包名：com.oplus.supertextinput（Scan Input / 超级文本、扫描输入）\n​\n作用：Oplus（OPPO / realme / 一加）配套的超级文本/图文扫描识别组件，提供图片文字提取、文档扫描、OCR 识别、拍照转文档、部分版本集成文字扫描输入、剪贴板文字识别等能力；不是系统基础输入法本体，和系统键盘是两回事。\n\n风险等级：低风险\n​\n冻结后果：超级文本、文档扫描、图片提取文字、扫描识别相关功能失效；正常打字输入、通话、WiFi、支付、指纹不受影响；相机更多菜单里的超级文本/文档模式入口可能异常；部分版本相册里图片提取文字也会受牵连。\n\n取舍建议：经常用拍照提取文字、文档扫描、超级文本，建议保留；不需要图片 OCR 提取文字功能，可以测试冻结。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "扫描输入：包名：com.oplus.supertextinput（Scan Input / 超级文本、扫描输入）\n​\n作用：Oplus（OPPO / realme / 一加）配套的超级文本/图文扫描识别组件，提供图片文字提取、文档扫描、OCR 识别、拍照转文档、部分版本集成文字扫描输入、剪贴板文字识别等能力；不是系统基础输入法本体，和系统键盘是两回事。\n\n风险等级：低风险\n​\n冻结后果：超级文本、文档扫描、图片提取文字、扫描识别相关功能失效；正常打字输入、通话、WiFi、支付、指纹不受影响；相机更多菜单里的超级文本/文档模式入口可能异常；部分版本相册里图片提取文字也会受牵连。\n\n取舍建议：经常用拍照提取文字、文档扫描、超级文本，建议保留；不需要图片 OCR 提取文字功能，可以测试冻结。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
       }
     }
   }
