@@ -5192,6 +5192,29 @@
  },
  {
   "brand": "Xiaomi",
+  "codename": "rothko",
+  "created_at": "2026-12-10T11:49:05.652427+00:00",
+  "id": 1174,
+  "is_test": false,
+  "market_name": "Redmi K70 Ultra",
+  "model": "2407FRK8EC",
+  "note": "",
+  "owner": "21795",
+  "packages": [
+   "com.miui.dmregservice",
+   "com.mobiletools.systemhelper",
+   "com.xiaomi.registration"
+  ],
+  "reboot_verified": true,
+  "rebooted_at": "2026-12-10T11:49:47.421998+00:00",
+  "rom": "hyperos",
+  "rom_build": "OS4.0.2.0.XNNCNXM",
+  "rom_version": 4,
+  "sdk": 37,
+  "title": "遥测诊断 · Redmi K70 Ultra"
+ },
+ {
+  "brand": "Xiaomi",
   "codename": "dali",
   "created_at": "2026-11-24T16:23:09.152175+00:00",
   "id": 118,
