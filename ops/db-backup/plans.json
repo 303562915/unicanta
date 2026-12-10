@@ -5670,6 +5670,34 @@
   "title": "Xiaomi 15"
  },
  {
+  "brand": "Motorola",
+  "codename": "arcfox",
+  "created_at": "2026-12-10T17:44:52.777689+00:00",
+  "id": 1211,
+  "is_test": false,
+  "market_name": "",
+  "model": "motorola razr 50 ultra",
+  "note": "",
+  "owner": "22109",
+  "packages": [
+   "com.tmobile.pr.adapt",
+   "com.motorola.demo",
+   "com.lenovo.leos.appstore",
+   "com.android.traceur",
+   "com.android.microdroid.empty_payload",
+   "com.android.providers.partnerbookmarks",
+   "com.google.android.onetimeinitializer",
+   "com.aura.jet.att"
+  ],
+  "reboot_verified": true,
+  "rebooted_at": "2026-12-10T17:44:51.639155+00:00",
+  "rom": "stock",
+  "rom_build": "",
+  "rom_version": 16,
+  "sdk": 36,
+  "title": "motorola razr 50 ultra"
+ },
+ {
   "brand": "Xiaomi",
   "codename": "onyx",
   "created_at": "2026-11-24T18:05:12.885984+00:00",
