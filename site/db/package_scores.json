@@ -16518,8 +16518,8 @@
    {
     "pkg": "com.android.devicediagnostics",
     "small_batch": false,
-    "uninstalls": 19,
-    "updated_at": "2026-12-10T03:48:03.929826+00:00",
+    "uninstalls": 20,
+    "updated_at": "2026-12-10T07:16:42.000749+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -17869,8 +17869,8 @@
    {
     "pkg": "com.miui.analytics",
     "small_batch": true,
-    "uninstalls": 101,
-    "updated_at": "2026-12-10T07:08:26.409793+00:00",
+    "uninstalls": 102,
+    "updated_at": "2026-12-10T07:15:03.868898+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -18045,7 +18045,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 206,
-    "updated_at": "2026-12-10T06:42:37.76607+00:00",
+    "updated_at": "2026-12-10T07:19:16.624663+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18114,8 +18114,8 @@
    {
     "pkg": "com.miui.miwallpaper.overlay.customize",
     "small_batch": true,
-    "uninstalls": 11,
-    "updated_at": "2026-12-10T02:27:03.99082+00:00",
+    "uninstalls": 12,
+    "updated_at": "2026-12-10T07:12:06.309871+00:00",
     "verdict": "UNCLEAR"
    },
    {
@@ -18408,8 +18408,8 @@
    {
     "pkg": "com.miui.wallpaper.overlay.customize",
     "small_batch": true,
-    "uninstalls": 9,
-    "updated_at": "2026-12-10T02:27:03.99082+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-10T07:10:43.253858+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -18968,8 +18968,8 @@
    {
     "pkg": "com.xiaomi.joyose",
     "small_batch": true,
-    "uninstalls": 34,
-    "updated_at": "2026-12-09T17:57:45.522484+00:00",
+    "uninstalls": 35,
+    "updated_at": "2026-12-10T07:19:05.848309+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -18996,8 +18996,8 @@
    {
     "pkg": "com.xiaomi.metoknlp",
     "small_batch": false,
-    "uninstalls": 30,
-    "updated_at": "2026-12-10T02:43:03.523913+00:00",
+    "uninstalls": 31,
+    "updated_at": "2026-12-10T07:15:17.111437+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -19059,8 +19059,8 @@
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": true,
-    "uninstalls": 124,
-    "updated_at": "2026-12-10T06:20:21.26535+00:00",
+    "uninstalls": 125,
+    "updated_at": "2026-12-10T07:11:25.045503+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -19597,9 +19597,9 @@
    {
     "pkg": "com.miui.analytics",
     "small_batch": true,
-    "uninstalls": 4,
-    "updated_at": "2026-12-09T14:11:21.190942+00:00",
-    "verdict": "INSUFFICIENT"
+    "uninstalls": 5,
+    "updated_at": "2026-12-10T07:15:03.868898+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.aod",
@@ -23318,8 +23318,8 @@
    {
     "pkg": "com.android.devicediagnostics",
     "small_batch": false,
-    "uninstalls": 17,
-    "updated_at": "2026-12-10T03:48:03.929826+00:00",
+    "uninstalls": 18,
+    "updated_at": "2026-12-10T07:16:42.000749+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24439,7 +24439,7 @@
     "pkg": "com.miui.hybrid",
     "small_batch": true,
     "uninstalls": 164,
-    "updated_at": "2026-12-10T06:20:21.26535+00:00",
+    "updated_at": "2026-12-10T07:19:16.624663+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24494,8 +24494,8 @@
    {
     "pkg": "com.miui.miwallpaper.overlay.customize",
     "small_batch": false,
-    "uninstalls": 7,
-    "updated_at": "2026-12-09T15:08:14.794858+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-10T07:12:06.309871+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -24676,9 +24676,9 @@
    {
     "pkg": "com.miui.wallpaper.overlay.customize",
     "small_batch": false,
-    "uninstalls": 6,
-    "updated_at": "2026-12-09T15:08:14.794858+00:00",
-    "verdict": "BOOTLOOP"
+    "uninstalls": 7,
+    "updated_at": "2026-12-10T07:10:43.253858+00:00",
+    "verdict": "BREAKS"
    },
    {
     "pkg": "com.miui.wmsvc",
@@ -25145,8 +25145,8 @@
    {
     "pkg": "com.xiaomi.joyose",
     "small_batch": true,
-    "uninstalls": 22,
-    "updated_at": "2026-12-09T16:20:09.770398+00:00",
+    "uninstalls": 23,
+    "updated_at": "2026-12-10T07:19:05.848309+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -25166,8 +25166,8 @@
    {
     "pkg": "com.xiaomi.metoknlp",
     "small_batch": false,
-    "uninstalls": 27,
-    "updated_at": "2026-12-10T02:43:03.523913+00:00",
+    "uninstalls": 28,
+    "updated_at": "2026-12-10T07:15:17.111437+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25222,8 +25222,8 @@
    {
     "pkg": "com.xiaomi.mis",
     "small_batch": true,
-    "uninstalls": 99,
-    "updated_at": "2026-12-10T06:20:21.26535+00:00",
+    "uninstalls": 100,
+    "updated_at": "2026-12-10T07:11:25.045503+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -25530,7 +25530,7 @@
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": true,
     "uninstalls": 7,
-    "updated_at": "2026-12-10T06:53:38.904188+00:00",
+    "updated_at": "2026-12-10T07:19:52.513229+00:00",
     "verdict": "SAFE"
    },
    {
@@ -25579,7 +25579,7 @@
     "pkg": "com.android.providers.partnerbookmarks",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-10T06:54:12.361627+00:00",
+    "updated_at": "2026-12-10T07:19:52.513229+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26082,8 +26082,8 @@
    {
     "pkg": "com.hihonor.browserhomepage",
     "small_batch": true,
-    "uninstalls": 9,
-    "updated_at": "2026-12-10T04:42:33.825962+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-10T07:19:52.513229+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -26348,8 +26348,8 @@
    {
     "pkg": "com.hihonor.hiview",
     "small_batch": true,
-    "uninstalls": 12,
-    "updated_at": "2026-12-10T05:05:48.069097+00:00",
+    "uninstalls": 13,
+    "updated_at": "2026-12-10T07:19:52.513229+00:00",
     "verdict": "BOOTLOOP"
    },
    {
@@ -28710,7 +28710,7 @@
     "pkg": "com.android.microdroid.empty_payload",
     "small_batch": true,
     "uninstalls": 6,
-    "updated_at": "2026-12-10T06:53:38.904188+00:00",
+    "updated_at": "2026-12-10T07:19:52.513229+00:00",
     "verdict": "SAFE"
    },
    {
@@ -28752,7 +28752,7 @@
     "pkg": "com.android.providers.partnerbookmarks",
     "small_batch": true,
     "uninstalls": 4,
-    "updated_at": "2026-12-10T06:54:12.361627+00:00",
+    "updated_at": "2026-12-10T07:19:52.513229+00:00",
     "verdict": "INSUFFICIENT"
    },
    {
@@ -29108,8 +29108,8 @@
    {
     "pkg": "com.hihonor.browserhomepage",
     "small_batch": true,
-    "uninstalls": 7,
-    "updated_at": "2026-12-10T04:42:33.825962+00:00",
+    "uninstalls": 8,
+    "updated_at": "2026-12-10T07:19:52.513229+00:00",
     "verdict": "BREAKS"
    },
    {
@@ -29360,8 +29360,8 @@
    {
     "pkg": "com.hihonor.hiview",
     "small_batch": true,
-    "uninstalls": 9,
-    "updated_at": "2026-12-10T05:05:48.069097+00:00",
+    "uninstalls": 10,
+    "updated_at": "2026-12-10T07:19:52.513229+00:00",
     "verdict": "BOOTLOOP"
    },
    {

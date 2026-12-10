@@ -5712,6 +5712,18 @@
   "target": "com.bbk.iqoo.logsystem"
  },
  {
+  "author": "Eeee",
+  "author_id": "23997",
+  "body": "卸载后拍照照片无法保存位置信息",
+  "created_at": "2026-12-10T07:11:33.488374+00:00",
+  "device_model": "Xiaomi 17",
+  "id": 1768,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.xiaomi.metoknlp"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "你是内测了对吧",
