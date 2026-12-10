@@ -75,6 +75,17 @@ class CantaAppDependencies(
     val appListSnapshot: AppListSnapshotStore,
     /** 开源周榜：数据现拉 GitHub，周净增靠本机按天快照（见 [WeeklyRankRepository]）。 */
     val weeklyRank: WeeklyRankRepository,
+    /**
+     * 全进程共用的一份 Ktor 客户端：社区/消息/AI/帖子/赞助/称号这些仓储都用它。
+     *
+     * 以前每个仓储各 `new` 一个 `HttpClient()`（`CantaApp` 一处就有 6 个），每份自带连接池，
+     * 同一台手机对同一个域名开着好几条 TLS 连接。后端的 PostgREST 池在 Nano 档只有个位数连接
+     * （2026-12-10 审计实测常驻 11 条），客户端这边没必要再多铺一层。
+     *
+     * 图片类（`UserAvatar` / `PostImage` / `DeviceHero` / 机场图）不走它：那些要关重定向、
+     * 设自己的超时，语义不同。
+     */
+    val httpClient: HttpClient,
 )
 
 /** Names of the persisted blobs; each platform maps them to a file or storage key. */
@@ -259,5 +270,6 @@ fun cantaAppDependencies(
     postPositions = PostPositionStore(storage(StoredData.POST_POSITIONS)),
         appListSnapshot = AppListSnapshotStore(storage(StoredData.APP_LIST)),
         weeklyRank = WeeklyRankRepository(client, storage(StoredData.WEEKLY_RANK)),
+        httpClient = client,
     )
 }

@@ -3288,7 +3288,7 @@ class PlanRepository(
      *
      * **改名仓库的 301 由 ktor 自己跟，这里不手写重试**：ktor 3.6 的 `HttpRedirect` 插件默认就是开的
      * （`HttpClientConfig.followRedirects` 默认 `true`，会自动跟到最终地址），而 [client] 是调用方传进来的
-     * 裸 `HttpClient()`（`CantaApp` 与 `SafetyRulesScreen` 两处，都没有把它显式关掉），所以 `owner/repo`
+     * 共享客户端（`CantaAppDependencies.httpClient`，同样是没关重定向的裸 `HttpClient()`），所以 `owner/repo`
      * 改名后 GitHub 回的 301 会被跟到新地址，这边拿到的直接是 200 + 正文。
      *
      * 不自己读 `Location` 再请求一次的两个理由：① 插件已经跟过了，再手写一遍只是重复同一件事；

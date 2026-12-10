@@ -309,6 +309,13 @@ fun SafetyRulesScreen(
     onOpenApp: (String) -> Unit = {},
     /** The community repository of the app; the page makes its own when none is given. */
     repository: PlanRepository? = null,
+    /**
+     * 共享的 Ktor 客户端（`CantaAppDependencies.httpClient`）：只在上面没传 [repository] 时用。
+     *
+     * 这一页以前无论有没有传仓储都会 `remember { PlanRepository(HttpClient()) }`，等于进一次页面
+     * 就多一份连接池。现在按需用共享的那份。
+     */
+    httpClient: HttpClient? = null,
     /** The plans this phone saw last time; null keeps the page network-only. */
     planCache: PlanCache? = null,
     /**
@@ -437,7 +444,7 @@ fun SafetyRulesScreen(
     val scopeHintSeen by settings.scopeHintSeenFlow.collectAsStateWithLifecycle(initialValue = false)
 
     val scope = rememberCoroutineScope()
-    val fallbackRepository = remember { PlanRepository(HttpClient()) }
+    val fallbackRepository = remember(httpClient) { PlanRepository(httpClient ?: HttpClient()) }
     val repo = repository ?: fallbackRepository
     // 这一份列表的键：范围一换就是另一份列表（见 `PlanScope.memoryKey`）。
     val listScopeKey = remember(planScope) { planScope.memoryKey() }

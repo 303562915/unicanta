@@ -404,7 +404,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     // 会在旧库上报 "function ... does not exist"。
     val communityRepository = remember {
         PlanRepository(
-            HttpClient(),
+            deps.httpClient,
             identityToken = { DeviceIdentity.ensure(deps.settings) },
             // 快照读到之后落盘、断网时读回来：`PlanCache` 本来就在存「上次看到的方案」，
             // 这里只是把它接到快照那条路上。见 PlanRepository.offlinePlans 的兜底顺序。
@@ -414,23 +414,24 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     }
     // Direct messages, groups and follows: their own calls, against the same backend.
     val socialRepository = remember {
-        SocialRepository(HttpClient(), identityToken = { DeviceIdentity.ensure(deps.settings) })
+        SocialRepository(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
     }
     // 兑换中心（码池）与社区帖子：各自一套 RPC，但身份凭据与上面两个仓储同一个 token。
-    // 与项目里其它仓储一致，每个仓储自己一份 HttpClient。
+    // 客户端是**全进程共用的一份**（`deps.httpClient`）：以前每个仓储各一个 `HttpClient()`，
+    // 同一台手机对同一个后端开着好几条连接（2026-12-10 审计）。
     val cdkStore = remember {
-        CdkStore(CommunityRpc(HttpClient(), identityToken = { DeviceIdentity.ensure(deps.settings) }))
+        CdkStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
     val postStore = remember {
-        PostStore(CommunityRpc(HttpClient(), identityToken = { DeviceIdentity.ensure(deps.settings) }))
+        PostStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
     // 赞助榜（贡献值那一栏）：只读一张榜 + 记一笔，自己一套 RPC，凭据与上面几个仓储同一个 token。
     val sponsorStore = remember {
-        SponsorStore(CommunityRpc(HttpClient(), identityToken = { DeviceIdentity.ensure(deps.settings) }))
+        SponsorStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
     // 称号：目录与判定都在后端 `titles_for`，这里只管取。与上面几个仓储同一种构造。
     val titleStore = remember {
-        TitleStore(CommunityRpc(HttpClient(), identityToken = { DeviceIdentity.ensure(deps.settings) }))
+        TitleStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
     // 实时聊天：服务端在 messages 上挂的 INSERT 触发器往 `chat:<会话号>` 广播一声，这里订阅它。
     // 网页版没有 websocket 引擎，构造得出来但连不上，聊天页会退回轮询（见 ChatScreen.liveSource）。
@@ -1406,6 +1407,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // The shared client, and the list this phone saw last time, so a page opened
                     // right after a reboot is not empty while the request is in flight.
                     repository = communityRepository,
+                    httpClient = deps.httpClient,
                     planCache = deps.planCache,
                     // 记住「选择机型」挑的那台：这一页是二级页，返回再进来不该变回全部机型。
                     onScopeRemember = { value -> settingsViewModel.savePlanScope(value) },
