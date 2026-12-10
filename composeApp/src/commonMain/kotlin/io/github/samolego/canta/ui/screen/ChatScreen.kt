@@ -444,8 +444,28 @@ private val ChatImagePlaceholderHeight = 120.dp
 private val ChatImageShape = RoundedCornerShape(12.dp)
 
 internal object ChatImagePreviewCache {
-    private const val Limit = 32
+    /**
+     * 一次最多留几张。
+     *
+     * 张数只是粗筛，真正的闸是 [MaxBytes]：聊天图是相机原图，一张 1080×2400 解码后就是 10 MB，
+     * 以前按「32 张」算，最坏能压到三百多兆——在安卓上那正好是「切出去再回来，App 已经被系统
+     * 杀掉、要重新进」的量级。
+     */
+    private const val Limit = 24
+
+    /**
+     * 所有缓存位图加起来的上限：32 MB。
+     *
+     * 按字节算而不是按张数：同一份缓存里既有几 KB 的表情，也有十几 MB 的原图，按张数算等于对大图
+     * 完全失明。超了就从最久没被读的那张开始丢，丢到不超为止；最后一张永远留着，
+     * 屏幕上正看着的那张不会被自己挤掉。
+     */
+    private const val MaxBytes = 32L * 1024 * 1024
+
     private val images = linkedMapOf<String, ImageBitmap>()
+
+    /** 现存的位图一共占多少字节（估算，见 [sizeOf]）。淘汰按它算。 */
+    private var bytes: Long = 0
 
     /** 盘上那一份（见 [ImageStore]）；没接上就是 null，退回纯内存。 */
     private var store: ImageStore? = null
@@ -458,8 +478,8 @@ internal object ChatImagePreviewCache {
     /** 内存 → 盘：冷启动时内存是空的，从盘上把上次那份字节读出来解。 */
     fun get(path: String): ImageBitmap? {
         images[path]?.let { return it }
-        val bytes = store?.read(path) ?: return null
-        return runCatching { bytes.decodeToImageBitmap() }.getOrNull()?.also { putMemory(path, it) }
+        val raw = store?.read(path) ?: return null
+        return runCatching { raw.decodeToImageBitmap() }.getOrNull()?.also { putMemory(path, it) }
     }
 
     fun put(path: String, image: ImageBitmap) = putMemory(path, image)
@@ -474,10 +494,23 @@ internal object ChatImagePreviewCache {
     }
 
     private fun putMemory(path: String, image: ImageBitmap) {
-        images.remove(path)
+        if (path.isBlank()) return
+        val size = sizeOf(image)
+        // 同一张重解码：先把它上一次占的额度还回去，否则会越算越多。
+        bytes -= sizeOf(images.remove(path))
+        // 单张就超过预算一半的（超大原图）：照画，但不进缓存——存进去等于把别的图全挤掉。
+        if (size > MaxBytes / 2) return
         images[path] = image
-        while (images.size > Limit) images.remove(images.keys.first())
+        bytes += size
+        while (images.size > 1 && (images.size > Limit || bytes > MaxBytes)) {
+            val oldest = images.keys.firstOrNull() ?: break
+            bytes -= sizeOf(images.remove(oldest))
+        }
     }
+
+    /** 一张位图占多少内存：Compose 的 `ImageBitmap` 落地就是 ARGB8888，宽 × 高 × 4 字节。 */
+    private fun sizeOf(image: ImageBitmap?): Long =
+        image?.let { it.width.toLong() * it.height.toLong() * 4L } ?: 0L
 }
 
 /** 一页读多少条：首屏和往上翻历史用同一个数，翻页就用这个数往回退一屏。 */

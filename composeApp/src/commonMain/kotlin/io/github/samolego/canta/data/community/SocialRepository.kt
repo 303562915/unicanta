@@ -49,6 +49,15 @@ private const val RPC_TIMEOUT_MS = 30_000L
 private const val IMAGE_UPLOAD_TIMEOUT_MS = 120_000L
 
 /**
+ * 一张聊天图最多下多少字节。
+ *
+ * 聊天图发送前已经压到 3 MB 以内（见 `CantaPlatform.compressImage`），这个上限只挡异常来源：
+ * 消息正文里可以是任何直链，别人塞一张 40 MB 的原图进来，字节本身 40 MB，`decodeToImageBitmap()`
+ * 再解一次能翻好几倍——中端机当场 OOM。超限当「加载失败」，不静默画一张空白。
+ */
+private const val ChatImageMaxBytes = 16 * 1024 * 1024
+
+/**
  * 翻译走 MyMemory 的公开接口：它不要 key、每天 5 000 字符（带邮箱 50 000），够「按条翻」用。
  *
  * 之所以不放到服务端（`pg_net` + cron 那一套）：翻译是**一个人点一下**的动作，不是群发事件。
@@ -1806,10 +1815,15 @@ class SocialRepository(
                     // 状态码对了，但正文仍可能读不出来（连接被掐断）：那两个字节算"服务端没给"，
                     // 不是网络失败，也不该让页面去查代理。
                     val bytes = runCatching { response.body<ByteArray>() }.getOrNull()
-                    if (bytes == null) {
-                        Blob.Refused("HTTP ${response.status.value}（正文读不出来）")
-                    } else {
-                        Blob.Ok(bytes)
+                    when {
+                        bytes == null -> Blob.Refused("HTTP ${response.status.value}（正文读不出来）")
+                        // 一根大图上限：消息正文里的图可以是任何直链，别人塞一张 40 MB 的原图进来，
+                        // 光字节就 40 MB，再 `decodeToImageBitmap()` 一次能翻到几倍——中端机直接 OOM。
+                        // 聊天图发送前已经压到 3 MB 以内（见 `compressImage`），这个上限只挡异常来源。
+                        bytes.size > ChatImageMaxBytes -> Blob.Refused(
+                            "图片过大（${bytes.size / (1024 * 1024)} MB）",
+                        )
+                        else -> Blob.Ok(bytes)
                     }
                 } else {
                     val text = runCatching { response.bodyAsText() }.getOrDefault("")

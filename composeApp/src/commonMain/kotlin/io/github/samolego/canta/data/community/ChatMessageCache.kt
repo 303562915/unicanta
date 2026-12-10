@@ -18,7 +18,16 @@ object ChatMessageCache {
     /** 一份最多留多少条：够填满首屏（`ChatPageSize` 是 30），多留一点是为了滚一两屏也不空。 */
     private const val LIMIT = 60
 
-    private val entries = mutableMapOf<Long, List<ChatMessage>>()
+    /**
+     * 最多留几个会话。
+     *
+     * 条目按会话号累加、以前没有上限：一天里进过几十个会话，就是几十份快照常驻内存。12 个足够
+     * 「消息页 → 会话 → 退回来」这一圈来回切，再多也只是把没人在看的正文留在堆里。淘汰按插入
+     * 顺序（`LinkedHashMap` 的队首），被丢掉的那份下次进来重拉一次，和没有缓存一样。
+     */
+    private const val MAX_CONVERSATIONS = 12
+
+    private val entries = LinkedHashMap<Long, List<ChatMessage>>()
 
     /**
      * 盘上那一份（见 [ChatMessageStore]）。
@@ -53,10 +62,18 @@ object ChatMessageCache {
             entries.remove(conversationId)
             return
         }
+        // 先删再塞：LinkedHashMap 对已存在的键不会挪位置，不删的话「刚看过的会话」会停在队首，
+        // 下一个被挤出去的恰好是它。
+        entries.remove(conversationId)
         entries[conversationId] = if (messages.size <= LIMIT) {
             messages
         } else {
             messages.sortedBy { it.id }.takeLast(LIMIT)
+        }
+        // 会话数到顶：把最早塞进来的那份挤出去，别让这张表跟着「今天点过多少个会话」无限长。
+        while (entries.size > MAX_CONVERSATIONS) {
+            val oldest = entries.keys.firstOrNull() ?: break
+            entries.remove(oldest)
         }
         store?.write(conversationId, messages)
     }

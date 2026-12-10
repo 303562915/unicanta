@@ -750,10 +750,25 @@ burst balance reached 0%, I/O wait peaked at 118.6%
 
 | 参数 | 现在 |
 |---|---|
-| `shared_buffers` | **96MB**（原 224MB；整库仅 44MB，够装两遍） |
+| `shared_buffers` | **64MB**（线上 `GET /config/database/postgres` 实测；本文早前写的 96MB 已过期） |
 | `max_connections` | **30**（原 60） |
 | `checkpoint_timeout` | **15min**（原 5min） |
 | `max_wal_size` | **2GB**（原 1GB） |
+| `work_mem` | **4MB**（原 8MB；2026-12-10 压内存时降的，见下） |
+| `idle_in_transaction_session_timeout` | **300s**（原 0 = 永不超时；卡死的事务会一直占着 backend 和内存） |
+
+`work_mem` / `idle_in_transaction_session_timeout` 是走**库级 + 角色级**下发的，**没有重启实例**：
+
+```sql
+alter database postgres set work_mem = '4MB';
+alter database postgres set idle_in_transaction_session_timeout = '300s';
+alter role authenticator set work_mem = '4MB';   -- PostgREST 的登录角色，另有 anon / authenticated
+```
+
+原因：`ALTER SYSTEM` 在这台机器上被 supautils 拒（`permission denied to set parameter "maintenance_work_mem"`），
+而 `PATCH /config/database/postgres` 会**重启实例**。库级 `ALTER DATABASE ... SET` 存在 catalog 里，
+重启也不会丢，是这里唯一「不重启又能生效」的路。生效范围要记清：**只对该库的新连接**，
+老连接要等它们自己重连（PostgREST 的 idle backend 可以直接 `pg_terminate_backend` 掉，它会自己连回来）。
 
 改内存参数会**自动重启实例**（`FATAL: 57P03: shutting down` + `terminating connection due to administrator command`
 属正常，别当成故障）。只走 `PATCH /v1/projects/{ref}/config/database/postgres`；

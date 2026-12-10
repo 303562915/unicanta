@@ -1036,6 +1036,14 @@ internal object PostImageCache {
      */
     private const val CACHE_ENTRIES = 24
 
+    /**
+     * 所有正文图加起来的上限：48 MB。
+     *
+     * 张数算不准：一张 1080×2000 的解码位图 8 MB，24 张就是 190 MB，足够让中端机在滚动时被系统
+     * 杀掉。按字节算才是真闸——超了从最久没被读的开始丢，最后一张永远留着。
+     */
+    private const val CACHE_MAX_BYTES = 48L * 1024 * 1024
+
     private val USER_AGENT = "Canta/4.3 (post image; https://github.com/303562915/unicanta)"
 
     /**
@@ -1048,6 +1056,9 @@ internal object PostImageCache {
      * 访问顺序靠 `LinkedHashMap` 的插入序模拟：每次命中先删再塞回末尾（见 [cache] / [get]）。
      */
     private val map = LinkedHashMap<String, ImageBitmap>()
+
+    /** 现存的位图一共占多少字节（估算，见 [sizeOf]）。淘汰按它算。 */
+    private var bytes: Long = 0
 
     /** 盘上那一份（见 [ImageStore]）；没接上就是 null，退回纯内存。 */
     private var store: ImageStore? = null
@@ -1108,13 +1119,21 @@ internal object PostImageCache {
 
     /** 写进内存表（满了只丢最久没读的那张），返回同一张，方便 `return cache(...)`。 */
     private fun cache(url: String, bitmap: ImageBitmap): ImageBitmap {
-        map.remove(url)
-        // 满员就从队首（最久没被读）开始丢，一次只丢够用的那几张：屏幕上正看着的那些不会被挤掉。
-        while (map.size >= CACHE_ENTRIES) {
+        val size = sizeOf(bitmap)
+        bytes -= sizeOf(map.remove(url))
+        // 单张就超过预算一半的（超大长图）：照画，但不进缓存——存进去等于把整屏的图全挤掉。
+        if (size > CACHE_MAX_BYTES / 2) return bitmap
+        // 满员或超预算就从队首（最久没被读）开始丢，丢够为止：屏幕上正看着的那些不会被挤掉。
+        while (map.size > 1 && (map.size >= CACHE_ENTRIES || bytes + size > CACHE_MAX_BYTES)) {
             val oldest = map.keys.firstOrNull() ?: break
-            map.remove(oldest)
+            bytes -= sizeOf(map.remove(oldest))
         }
         map[url] = bitmap
+        bytes += size
         return bitmap
     }
+
+    /** 一张位图占多少内存：Compose 的 `ImageBitmap` 落地就是 ARGB8888，宽 × 高 × 4 字节。 */
+    private fun sizeOf(image: ImageBitmap?): Long =
+        image?.let { it.width.toLong() * it.height.toLong() * 4L } ?: 0L
 }
