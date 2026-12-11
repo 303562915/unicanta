@@ -862,6 +862,9 @@ fun ChatScreen(
     }
     var loadError by remember { mutableStateOf<String?>(null) }
     var draft by rememberSaveable(conversationId) { mutableStateOf("") }
+    /** 消息发送失败后供会话重进时恢复；只在发送失败时保存。 */
+    var failedDraft by rememberSaveable(conversationId) { mutableStateOf("") }
+    var hasFailedDraft by rememberSaveable(conversationId) { mutableStateOf(false) }
     /**
      * 「有一条请求正在飞」。
      *
@@ -1192,15 +1195,19 @@ fun ChatScreen(
 
     // 草稿回填：只在本地还空着的时候接受一次。人在打字时存储里那个旧值不该把它盖掉。
     LaunchedEffect(conversationId, initialDraft) {
-        if (draft.isEmpty() && initialDraft.isNotEmpty()) draft = initialDraft
+        if (draft.isEmpty() && hasFailedDraft) {
+            draft = failedDraft
+        } else if (draft.isEmpty() && initialDraft.isNotEmpty()) {
+            draft = initialDraft
+        }
     }
 
     // 草稿落盘：600ms 没再敲字才写一次。key 里带 draft，所以每敲一个字都会把上一次的
     // LaunchedEffect 取消掉——这就是防抖，不用自己维护计时器。
-    LaunchedEffect(conversationId, draft) {
+    LaunchedEffect(conversationId, draft, failedDraft, hasFailedDraft) {
         val persist = onDraftPersist ?: return@LaunchedEffect
         delay(CHAT_DRAFT_PERSIST_MILLIS)
-        persist(draft)
+        persist(if (hasFailedDraft) failedDraft else draft)
     }
 
     // 一个会话一页：本地画着的那一屏照旧先画，之后只补「比它更新的那几条」——本地一条都没有才整页拉。
@@ -1771,6 +1778,11 @@ fun ChatScreen(
                     replySenderName = local.replySenderName,
                 )
                 messages = chatAppend(messages, if (local.kind == StickerKind) confirmed.copy(kind = StickerKind) else confirmed)
+                if (hasFailedDraft && failedDraft == local.body) {
+                    failedDraft = ""
+                    hasFailedDraft = false
+                    if (draft == local.body) draft = ""
+                }
                 // 发出去的是一颗表情：让这条消息自己动那几下（见 [ChatBubble]）。放在「确认发出去了」
                 // 之后：乐观发送那几秒不演，免得没发成也动一遍。
                 // 只有「特效」页签里那 18 颗会播：普通表情发出去就是普通消息，不演动效。
@@ -1787,6 +1799,10 @@ fun ChatScreen(
             } else {
                 // 没发出去就留着那一条：标成失败，点它可以重发，正文不会丢。
                 pendingFailed = pendingFailed + local.id
+                if (local.id == pendingSends.lastOrNull()?.id && local.kind != "image") {
+                    failedDraft = local.body
+                    hasFailedDraft = true
+                }
                 sendFailed = true
             }
         }
@@ -1811,6 +1827,10 @@ fun ChatScreen(
             )
             pendingSends = pendingSends + local
             pendingFailed = pendingFailed - local.id
+            if (kind != "image") {
+                failedDraft = ""
+                hasFailedDraft = false
+            }
             deliver(local)
         }
 
@@ -1830,11 +1850,20 @@ fun ChatScreen(
             val name = replyTarget?.label.orEmpty()
             sendOptimistically(body, mentions, replyTarget?.id, summary, name, "text")
             draft = ""
+            failedDraft = ""
             // 名单跟着草稿一起清：下一条要 @ 谁得重新点。
             pendingMentions = emptyList()
             // 引用也跟着清：这条已经发出去了，下一条默认不带引用。
             replyTarget = null
             sendFailed = false
+        } else {
+            // 输入框已清空时，「重发」应直接重试那条失败气泡，而不是对空草稿执行空操作。
+            val failed = pendingSends.lastOrNull { it.id in pendingFailed && it.kind != "image" }
+            if (failed != null) {
+                pendingFailed = pendingFailed - failed.id
+                sendFailed = false
+                deliver(failed)
+            }
         }
     }
 
@@ -2965,6 +2994,11 @@ fun ChatScreen(
                 draft = draft,
                 onDraftChange = { value ->
                     draft = value
+                    // 用户开始编辑新内容后，草稿持久化以当前编辑为准；失败气泡仍可单独点击重试。
+                    if (hasFailedDraft && value != failedDraft) {
+                        failedDraft = ""
+                        hasFailedDraft = false
+                    }
                     // 每敲一下就报一次「我在打字」（内部 4 秒节流）：这就是对方顶栏那行字的唯一来源。
                     noteTyping()
                 },
