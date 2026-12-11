@@ -1,6 +1,6 @@
 -- 只读：补充出站证据（realtime 用量 / stats_reset / 高频函数定性）
 select jsonb_pretty(jsonb_build_object(
-  'pg_stat_statements_reset', (select stats_reset from pg_stat_statements limit 1),
+  'pg_stat_statements_reset', (select stats_reset from pg_stat_statements_info limit 1),
 
   -- realtime 是否留了用量痕迹
   'realtime_tables', (
