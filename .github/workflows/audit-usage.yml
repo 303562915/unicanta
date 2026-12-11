@@ -1,8 +1,5 @@
 name: 📊 Audit usage breakdown
 
-# 只读：拉 Supabase Management API 的 usage 端点，看 Egress 分项（database/storage/realtime/auth…）。
-# 用法：gh workflow run audit-usage.yml
-
 on:
   workflow_dispatch:
 
@@ -13,23 +10,23 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - name: Query usage endpoints
+      - name: Probe usage endpoints
         env:
           TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           REF: axuhfogeovtsbxokqccf
-          ORG: fdvnbftpshnugcgxyitz
         run: |
           set -uo pipefail
-          echo "===== GET /v1/organizations/$ORG/usage ====="
-          curl -sS -m 90 "https://api.supabase.com/v1/organizations/$ORG/usage" \
-            -H "Authorization: Bearer $TOKEN" -w '\nhttp:%{http_code}\n'
-
-          echo ""
-          echo "===== GET /v1/organizations/$ORG ====="
-          curl -sS -m 90 "https://api.supabase.com/v1/organizations/$ORG" \
-            -H "Authorization: Bearer $TOKEN" -w '\nhttp:%{http_code}\n'
-
-          echo ""
-          echo "===== GET /v1/projects/$REF/usage (fallback) ====="
-          curl -sS -m 90 "https://api.supabase.com/v1/projects/$REF/usage" \
-            -H "Authorization: Bearer $TOKEN" -w '\nhttp:%{http_code}\n'
+          for ep in \
+            "billing/usage" \
+            "billing" \
+            "metrics" \
+            "daily-stats" \
+            "usage/stats" \
+            "analytics/endpoints/usage" \
+            "api-usage" \
+            "usage/api" ; do
+            echo "===== GET /v1/projects/$REF/$ep ====="
+            curl -sS -m 60 "https://api.supabase.com/v1/projects/$REF/$ep" \
+              -H "Authorization: Bearer $TOKEN" -w '\nhttp:%{http_code}\n' | head -c 4000
+            echo ""
+          done
