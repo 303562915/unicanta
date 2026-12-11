@@ -681,7 +681,7 @@ fun RecommendationsScreen(
                     item(key = "suggest-new") { SuggestEntryRow(onClick = openSuggest, inset = 16.dp) }
                     if (queue.isNotEmpty()) {
                         item(key = "community-head") {
-                            SectionHeader(label = stringResource(Res.string.rec_section_community), count = queue.size, inset = 16.dp)
+                            SectionHeader(text = stringResource(Res.string.rec_section_community), count = queue.size, inset = 16.dp)
                         }
                         items(queue, key = { "suggest-${it.id}" }) { entry ->
                             SuggestedRow(
@@ -743,7 +743,7 @@ fun RecommendationsScreen(
                             // 才需要分组标题；不然同一句话会出现两次。
                             if (categoryPick.isEmpty()) {
                                 item(key = "head-$category", span = { GridItemSpan(maxLineSpan) }) {
-                                    SectionHeader(label = categoryLabel(category), count = apps.size)
+                                    SectionHeader(text = categoryLabel(category), count = apps.size)
                                 }
                             }
                             gridItems(apps, key = { it.id }) { app ->
