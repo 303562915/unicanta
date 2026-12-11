@@ -1530,11 +1530,11 @@ class PlanRepository(
             ) return@filter false
             true
         }
-        if (selected.isNotEmpty()) {
-            markAnswered()
-            return selected
-        }
-        return null
+        // This endpoint is allowed to return rows for a device other than the viewer's. A live
+        // snapshot is the complete shared plans_all dataset: if this scope has no match, that is a
+        // successful empty answer, not evidence that the transport failed.
+        markAnswered()
+        return selected
     }
 
     /**
@@ -1824,7 +1824,11 @@ class PlanRepository(
     suspend fun planById(id: Long): CommunityPlan? {
         if (id <= 0L) return null
         val text = rpc("plan_get", buildJsonObject { put("p_id", id) }.toString())
-            ?: return offlinePlans().firstOrNull { it.id == id }
+        if (text == null) {
+            val cached = offlinePlans().firstOrNull { it.id == id }
+            if (cached != null) markAnswered()
+            return cached
+        }
         return runCatching {
             json.parseToJsonElement(text).jsonArray.firstNotNullOfOrNull { parsePlan(it.jsonObject) }
         }.getOrNull()
