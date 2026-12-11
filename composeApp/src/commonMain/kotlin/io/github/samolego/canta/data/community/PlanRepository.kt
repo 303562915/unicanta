@@ -1823,7 +1823,8 @@ class PlanRepository(
      */
     suspend fun planById(id: Long): CommunityPlan? {
         if (id <= 0L) return null
-        val text = rpc("plan_get", buildJsonObject { put("p_id", id) }.toString()) ?: return null
+        val text = rpc("plan_get", buildJsonObject { put("p_id", id) }.toString())
+            ?: return offlinePlans().firstOrNull { it.id == id }
         return runCatching {
             json.parseToJsonElement(text).jsonArray.firstNotNullOfOrNull { parsePlan(it.jsonObject) }
         }.getOrNull()
