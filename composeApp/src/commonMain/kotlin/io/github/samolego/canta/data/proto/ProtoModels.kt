@@ -558,6 +558,14 @@ data class AppSettingsProto(
      * 出厂空串。
      */
     @ProtoNumber(87) val selectedFilter: String = "",
+    /**
+     * 「有更新待装」的红点要不要亮着：检测到新版本写 true，检测到已是最新写 false。
+     *
+     * 落盘而不是进程内 `remember`——冷启动后一次失败的检测不该把红点抹掉，「不更新到最新
+     * 版就不取消」靠的就是它跨进程还在；只有真正更新成功（下次检测发现版本已最新）才清掉。
+     * 见 `ui/CantaApp.kt` 里 [io.github.samolego.canta.ui.CantaApp] 的 updateAvailable 那一段。
+     */
+    @ProtoNumber(88) val updateDotVisible: Boolean = false,
 )
 
 /**

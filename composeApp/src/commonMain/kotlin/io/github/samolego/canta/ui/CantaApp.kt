@@ -1246,6 +1246,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // A build that came from F-Droid is left alone too: its signature is the store's, so this
     // repo's APK could not replace it and the marker would only point at a dead end.
     var updateAvailable by remember { mutableStateOf(false) }
+    // 红点跨进程保持：冷启动先读上次记住的「有更新」，别让一次失败的检测把它抹掉——
+    // 「不更新到最新版就不取消」靠的是它，而不是每次 resume 都得检测成功才亮。
+    LaunchedEffect(Unit) { updateAvailable = deps.settings.updateDotVisibleFlow.first() }
     LaunchedEffect(updateChannel, autoInstallUpdates, countTick) {
         if (updateChannel == null || autoInstallUpdates) return@LaunchedEffect
         if (platform.isInstalledFromFdroid()) return@LaunchedEffect
@@ -1259,7 +1262,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             // resume is the retry.
             null
         }
-        if (release != null) updateAvailable = release.isNewerThanInstalled()
+        if (release != null) {
+            val newer = release.isNewerThanInstalled()
+            updateAvailable = newer
+            deps.settings.setUpdateDotVisible(newer)
+        }
     }
 
     // A share code pasted into the clipboard before the app was opened: read it once, then open

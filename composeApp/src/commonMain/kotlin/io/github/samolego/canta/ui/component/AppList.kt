@@ -386,8 +386,11 @@ fun AppList(
                 val pageInsets = WindowInsets.safeDrawing.asPaddingValues()
                 val bottomRoom = pageInsets.calculateBottomPadding() + FLOATING_BAR_ROOM
                 // 双击底栏「应用」那一格：这张格子表自己滚回顶部。
-                // 位置带记忆（见 [rememberRememberedGridState]）：冷启动再进来还停在原来那几行。
-                val gridState = rememberRememberedGridState("apps:${appType.name}")
+                // 位置带记忆：新打开从顶部开始，只有从应用详情返回才落回原来那几行（见 [rememberOpenedFresh]）。
+                val gridState = rememberRememberedGridState(
+                    "apps:${appType.name}",
+                    restore = !rememberOpenedFresh("apps:${appType.name}"),
+                )
                 ScrollToTopEffect(gridState)
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = MIN_TILE_WIDTH),

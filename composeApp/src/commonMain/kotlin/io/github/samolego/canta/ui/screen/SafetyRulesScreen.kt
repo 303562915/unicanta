@@ -158,6 +158,7 @@ import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.component.label
 import io.github.samolego.canta.ui.component.memoryKey
 import io.github.samolego.canta.ui.component.rememberLikeBurstState
+import io.github.samolego.canta.ui.component.rememberOpenedFresh
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.component.storedScopeOf
 import io.github.samolego.canta.ui.component.toStoredValue
@@ -1376,7 +1377,7 @@ private fun RankingTab(
     // 原来那几行。裸的 `rememberLazyListState` 只能在同一个组合里活着——详情页是导航栈里的新页面，
     // 返回时这一页被重新组合，`remember` 跟着一起没了，列表从第一行开始，看上去就是「点进去返回，
     // 顺序跳到下面去了」。
-    val listState = rememberRememberedListState(page = page)
+    val listState = rememberRememberedListState(page = page, restore = !rememberOpenedFresh(page))
     // 双击底栏「安全规则」：这一格回顶部（与其它页同一个信号源，见 [ScrollToTopEffect]）。
     // 两格各有一个列表，各自挂一条，双击时只有正在看的那一格在组合里。
     ScrollToTopEffect(listState)
@@ -1566,7 +1567,7 @@ private fun PlansTab(
     //
     // 调这个 Composable 是强制的：列表处在分支里，一旦现在不是「有内容」那一支，整段列表连同它的
     // 状态会被销毁、再按新的一份重建，位置当场丢光——**这一行必须留在 `when` 前面**。
-    val plansListState = rememberRememberedListState(page = page)
+    val plansListState = rememberRememberedListState(page = page, restore = !rememberOpenedFresh(page))
     // 双击底栏「安全规则」：方案这一格也回顶部（见 [ScrollToTopEffect]）。
     ScrollToTopEffect(plansListState)
     // 过滤词变了（包名筛选）要先回顶部：换的是「这一份列表是什么」，不是滚动位置。
