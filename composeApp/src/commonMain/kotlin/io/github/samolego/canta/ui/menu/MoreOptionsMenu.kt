@@ -69,7 +69,6 @@ fun MoreOptionsMenu(
         // Logs page
         DropdownMenuItem(
                 text = { Text(stringResource(Res.string.logs)) },
-                leadingIcon = { Icon(Icons.Default.ListAlt, contentDescription = null) },
                 onClick = {
                     navigateToPage(Screen.Logs.route)
                     onDismiss()
