@@ -226,6 +226,8 @@ class CantaSettings(storage: AppBlobStorage) {
     val skippedAutoInstallVersionFlow = field { it.skippedAutoInstallVersion }
     /** 有更新待装的红点是否亮着；见 [AppSettingsProto.updateDotVisible]。 */
     val updateDotVisibleFlow: Flow<Boolean> = field { it.updateDotVisible }
+    /** 配额提示「今天不再显示」的日期（`YYYY-MM-DD`）；见 [AppSettingsProto.quotaNoticeHiddenDay]。 */
+    val quotaNoticeHiddenDayFlow: Flow<String> = field { it.quotaNoticeHiddenDay }
     /** The accent the app draws with, as ARGB; 0 is FlClash's own `#007AFF`; see [AppSettingsProto.themeAccent]. */
     val themeAccentFlow: Flow<Int> = field { it.themeAccent }
     /** Dark mode: 0 follows the system, 1 forces light, 2 forces dark, 3 follows the hour (19:00–07:00 dark); see [AppSettingsProto.themeMode]. */
@@ -488,6 +490,8 @@ class CantaSettings(storage: AppBlobStorage) {
         update { it.copy(skippedAutoInstallVersion = version.trim()) }
     /** 检测到有/无更新时写回；红点跨进程保持到真正更新为止，见 [AppSettingsProto.updateDotVisible]。 */
     suspend fun setUpdateDotVisible(visible: Boolean) = update { it.copy(updateDotVisible = visible) }
+    /** 记录「今天不再显示」配额提示的日期；见 [AppSettingsProto.quotaNoticeHiddenDay]。 */
+    suspend fun setQuotaNoticeHiddenDay(day: String) = update { it.copy(quotaNoticeHiddenDay = day) }
 
     /**
      * 这一版自动安装已经失败过几次（跨进程）。

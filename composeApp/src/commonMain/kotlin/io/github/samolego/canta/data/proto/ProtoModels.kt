@@ -566,6 +566,13 @@ data class AppSettingsProto(
      * 见 `ui/CantaApp.kt` 里 [io.github.samolego.canta.ui.CantaApp] 的 updateAvailable 那一段。
      */
     @ProtoNumber(88) val updateDotVisible: Boolean = false,
+    /**
+     * 用户点「今天不再显示」配额提示的那一天（本地 `YYYY-MM-DD`）；空串 = 没点过。
+     *
+     * 只挡当天：第二天日期对不上就恢复显示，避免一次手滑让提示永远消失。见 `ui/CantaApp.kt`
+     * 里配额提示那一段（`quotaHiddenToday`）。
+     */
+    @ProtoNumber(89) val quotaNoticeHiddenDay: String = "",
 )
 
 /**

@@ -106,6 +106,7 @@ import io.github.samolego.canta.generated.resources.vpn_notice_open
 import io.github.samolego.canta.generated.resources.vpn_notice_switch_network
 import io.github.samolego.canta.generated.resources.vpn_notice_text
 import io.github.samolego.canta.generated.resources.quota_notice_dismiss
+import io.github.samolego.canta.generated.resources.quota_notice_hide_today
 import io.github.samolego.canta.generated.resources.quota_notice_text
 import io.github.samolego.canta.ui.AppsTab
 import io.github.samolego.canta.ui.AppsType
@@ -223,6 +224,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.ca_copied
@@ -1091,11 +1096,16 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val vpnNoticeVisible = backendTrouble && !hideVpnNotice && !vpnNoticeDismissed && appVisible &&
         currentRoute != null && currentRoute != Screen.Onboarding.route
 
-    // 配额超限是另一回事：后端在线、答了话，只是社区读写被限。提示按「服务暂时不可用」措辞，
-    // 点掉一次只算这一次（不持久化），下一次再撞到配额仍然会说。
+    // 配额超限是另一回事：后端在线、答了话，只是社区读写被限。提示按「服务暂时不可用」措辞。
+    // 两个按钮：「知道了」只关这一次；「今天不再显示」记下当天日期，当天不再弹、次日恢复。
     var quotaNoticeDismissed by remember { mutableStateOf(false) }
+    var quotaHiddenToday by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val hiddenDay = deps.settings.quotaNoticeHiddenDayFlow.first()
+        quotaHiddenToday = hiddenDay == todayDateKey()
+    }
     LaunchedEffect(backendQuota) { if (!backendQuota) quotaNoticeDismissed = false }
-    val quotaNoticeVisible = backendQuota && !quotaNoticeDismissed && appVisible &&
+    val quotaNoticeVisible = backendQuota && !quotaNoticeDismissed && !quotaHiddenToday && appVisible &&
         currentRoute != null && currentRoute != Screen.Onboarding.route
 
     // The inbox: everything that happened to what this install wrote, counted for the red dot on
@@ -3125,7 +3135,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             QuotaNoticeCard(
                 text = stringResource(Res.string.quota_notice_text),
                 dismissLabel = stringResource(Res.string.quota_notice_dismiss),
+                hideTodayLabel = stringResource(Res.string.quota_notice_hide_today),
                 onDismiss = { quotaNoticeDismissed = true },
+                onHideToday = {
+                    quotaHiddenToday = true
+                    coroutineScope.launch { deps.settings.setQuotaNoticeHiddenDay(todayDateKey()) }
+                },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
@@ -3202,15 +3217,16 @@ private fun VpnNoticeCard(
 }
 
 /**
- * 配额超限提示卡：比 [VpnNoticeCard] 更简单——没有「开科学上网 / 切换网络」这类动作，
- * 只有一句说明和一个「知道了」。后端恢复（任何一次请求成功）后 [BackendHealth.quotaExceeded]
- * 会自己清掉，这张卡随之消失。
+ * 配额超限提示卡：一句说明 + 两颗按钮——「知道了」只关这一次，「今天不再显示」记下当天日期、
+ * 次日恢复。后端恢复（任何一次请求成功）后 [BackendHealth.quotaExceeded] 会自己清掉，这张卡随之消失。
  */
 @Composable
 private fun QuotaNoticeCard(
     text: String,
     dismissLabel: String,
+    hideTodayLabel: String,
     onDismiss: () -> Unit,
+    onHideToday: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -3236,10 +3252,23 @@ private fun QuotaNoticeCard(
                         color = scheme.onErrorContainer,
                     )
                 }
+                // 第二颗按钮：当天不再打扰。日期写进设置，次日自动恢复，不会永久静默。
+                TextButton(onClick = onHideToday) {
+                    Text(
+                        text = hideTodayLabel,
+                        style = FlText.caption1,
+                        color = scheme.onErrorContainer,
+                    )
+                }
             }
         }
     }
 }
+
+/** 本地日期键 `YYYY-MM-DD`：配额提示「今天不再显示」的判据（手机本地时区，不是 UTC）。 */
+@OptIn(ExperimentalTime::class)
+private fun todayDateKey(): String =
+    Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
 
 /**
  * 停靠底栏给页面让出的高度。
