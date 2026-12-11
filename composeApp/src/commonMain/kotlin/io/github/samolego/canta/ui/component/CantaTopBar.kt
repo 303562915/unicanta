@@ -5,7 +5,9 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,18 +58,21 @@ fun CantaTopBar(
     FlTopBar(
         title = APP_NAME,
         actions = {
-            AnimatedVisibility(
-                visible = searchActive,
-                enter = fadeIn() + expandHorizontally(),
-                exit = fadeOut() + shrinkHorizontally(),
-            ) {
-                FlSearchField(
-                    value = appListViewModel.searchQuery,
-                    onValueChange = { appListViewModel.searchQuery = it },
-                    focusRequester = searchFocusRequester,
-                    placeholder = stringResource(Res.string.search_apps),
-                    modifier = Modifier.width(212.dp),
-                )
+            // 搜索框只在标题区展开，不挤压右侧三个固定动作位；按钮因此不会随搜索开合横向跳动。
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                AnimatedVisibility(
+                    visible = searchActive,
+                    enter = fadeIn() + expandHorizontally(expandFrom = Alignment.End),
+                    exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.End),
+                ) {
+                    FlSearchField(
+                        value = appListViewModel.searchQuery,
+                        onValueChange = { appListViewModel.searchQuery = it },
+                        focusRequester = searchFocusRequester,
+                        placeholder = stringResource(Res.string.search_apps),
+                        modifier = Modifier.width(212.dp),
+                    )
+                }
             }
             FlBarButton(
                 glyph = if (searchActive) FlGlyphs.close else FlGlyphs.search,

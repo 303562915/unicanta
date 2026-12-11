@@ -2,7 +2,11 @@ package io.github.samolego.canta.ui.menu
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Label
+import androidx.compose.material.icons.filled.ListAlt
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -40,36 +44,41 @@ fun MoreOptionsMenu(
     DropdownMenu(
             expanded = showMenu,
             onDismissRequest = onDismiss,
-            modifier = Modifier.width(200.dp)
+            modifier = Modifier.width(264.dp)
     ) {
         // Badge info dialog
         DropdownMenuItem(
                 text = { Text(stringResource(Res.string.badge_info)) },
+                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
                 onClick = {
                     showBadgeInfoDialog()
                     onDismiss()
                 }
         )
 
-        // 「可卸 / 可停」标记：一个开关项，选中就带一枚勾。点完就关菜单——它管的是背后的列表，
-        // 关上才看得见列表变成什么样。
-        val check: (@Composable () -> Unit)? = if (capabilityBadgesOn) {
-            { Icon(Icons.Default.Check, contentDescription = null) }
-        } else {
-            null
-        }
+        // 能力徽标使用常驻开关样式，状态无需进出菜单反复确认。
         DropdownMenuItem(
-                text = { Text("可卸 / 可停标记") },
-                trailingIcon = check,
-                onClick = {
-                    onToggleCapabilityBadges()
-                    onDismiss()
-                }
+                text = {
+                    androidx.compose.foundation.layout.Column {
+                        Text("可卸 / 可停标记", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "在应用列表显示操作能力",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                leadingIcon = { Icon(Icons.Default.Label, contentDescription = null) },
+                trailingIcon = {
+                    Switch(checked = capabilityBadgesOn, onCheckedChange = null)
+                },
+                onClick = onToggleCapabilityBadges,
         )
 
         // Logs page
         DropdownMenuItem(
                 text = { Text(stringResource(Res.string.logs)) },
+                leadingIcon = { Icon(Icons.Default.ListAlt, contentDescription = null) },
                 onClick = {
                     navigateToPage(Screen.Logs.route)
                     onDismiss()
