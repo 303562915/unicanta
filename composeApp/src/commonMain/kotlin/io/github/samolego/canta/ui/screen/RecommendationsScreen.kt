@@ -171,8 +171,13 @@ import io.github.samolego.canta.generated.resources.rec_upvote
 import io.github.samolego.canta.generated.resources.rec_vote_ended
 import io.github.samolego.canta.generated.resources.rec_vote_failed
 import io.github.samolego.canta.generated.resources.rec_vote_offline
+import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.CollapsingBottomBar
+import io.github.samolego.canta.ui.component.FloatingPillBar
 import io.github.samolego.canta.ui.component.PostImageCache
+import io.github.samolego.canta.ui.component.dockScroll
+import io.github.samolego.canta.ui.component.rememberDockVisibility
 import io.github.samolego.canta.ui.component.rememberOpenedFresh
 import io.github.samolego.canta.ui.component.rememberRememberedGridState
 import io.github.samolego.canta.ui.component.rememberRememberedListState
@@ -182,8 +187,6 @@ import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
-import io.github.samolego.canta.ui.fl.FlSegment
-import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
@@ -558,6 +561,9 @@ fun RecommendationsScreen(
     val listTabLabel = stringResource(Res.string.recommend_tab_list)
     val voteTabLabel = stringResource(Res.string.recommend_tab_vote)
 
+    val (dock, dockScroll) = rememberDockVisibility()
+    LaunchedEffect(tab) { dock.show() }
+
     Scaffold(
         topBar = {
             Column {
@@ -597,20 +603,8 @@ fun RecommendationsScreen(
                 )
                 // 两块当一个控制：应用目录、社区投票。机场那一整块（推荐 / 投票 / 众筹）在
                 // 设置页进去的独立页里（[AirportHubScreen]），不再挤在这条控件上。
-                FlSegmentedControl(
-                    segments = listOf(
-                        FlSegment("list", listTabLabel),
-                        FlSegment("vote", voteTabLabel),
-                    ),
-                    selectedIndex = tab,
-                    onSelect = { tab = it },
-                    // 新上榜的点画在「投票」这一格上：那条消息是投票区的，不是整页的。
-                    // 组件自己把它画在标签右上角，不占布局、不参与读屏文本。
-                    dots = if (newApplied > 0) setOf(TAB_VOTE) else emptySet(),
-                    // 紧贴顶栏：默认 8dp 会在标题和这条控件之间留出一条没人用的缝。
-                    verticalPadding = 4.dp,
-                )
-                // 搜索框：点顶栏那颗搜索图标才展开，就放在分段控件（TAB）下面；再点 X 或上滑收起。
+                // 目录 / 投票由底部胶囊栏切换，顶部留给搜索与版式操作。
+                // 搜索框：点顶栏那颗搜索图标才展开；再点 X 或上滑收起。
                 if (tab == TAB_LIST && searchExpanded) {
                     Box(
                         modifier = Modifier
@@ -666,10 +660,13 @@ fun RecommendationsScreen(
 
         // 每一格各占一页：内容自己纵向滚，横向这一档留给翻页。`padding` 由各分支自己带，
         // 所以这里不再叠一层，否则翻页时左右两页的留白会对不齐。
-        HorizontalPager(
-            state = tabs,
-            modifier = Modifier.fillMaxSize().nestedScroll(headerScroll),
-        ) { shown ->
+        Box(
+            modifier = Modifier.fillMaxSize().dockScroll(dockScroll),
+        ) {
+            HorizontalPager(
+                state = tabs,
+                modifier = Modifier.fillMaxSize().nestedScroll(headerScroll),
+            ) { shown ->
             if (shown == TAB_VOTE) {
                 // 已上榜的从投票队列里移走：票已经够了、决定已经下了，再在这里列一次只是在请人
                 // 对一件定下来的事重投一次。上榜的那条在上面的推荐列表里（featured 组）出现。
@@ -686,8 +683,7 @@ fun RecommendationsScreen(
                         item(key = "community-head") {
                             SectionHeader(label = stringResource(Res.string.rec_section_community), count = queue.size, inset = 16.dp)
                         }
-                        items(queue.size, key = { "suggest-$it" }) { index ->
-                            val entry = queue[index]
+                        items(queue, key = { "suggest-${it.id}" }) { entry ->
                             SuggestedRow(
                                 app = entry,
                                 voting = votingId == entry.id,
@@ -795,6 +791,25 @@ fun RecommendationsScreen(
                         }
                     }
                 }
+            }
+
+            CollapsingBottomBar(
+                visible = dock.visible,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                FloatingPillBar(
+                    items = listOf(
+                        BottomBarItem("list", FlGlyphs.appsList, listTabLabel, tab == TAB_LIST),
+                        BottomBarItem(
+                            "vote",
+                            FlGlyphs.star,
+                            voteTabLabel,
+                            tab == TAB_VOTE,
+                            dot = newApplied > 0,
+                        ),
+                    ),
+                    onSelect = { key -> tab = if (key == "vote") TAB_VOTE else TAB_LIST },
+                )
             }
         }
     }
