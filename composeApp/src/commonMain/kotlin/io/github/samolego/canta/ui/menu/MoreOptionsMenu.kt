@@ -2,6 +2,7 @@ package io.github.samolego.canta.ui.menu
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -52,7 +53,7 @@ fun MoreOptionsMenu(
 
         // 开启时以勾选标识状态，沿用轻量的菜单行布局。
         val check: (@Composable () -> Unit)? = if (capabilityBadgesOn) {
-            { Icon(androidx.compose.material.icons.Icons.Default.Check, contentDescription = null) }
+            { Icon(Icons.Default.Check, contentDescription = null) }
         } else {
             null
         }
