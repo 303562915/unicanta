@@ -604,7 +604,7 @@ class SocialRepository(
         is Call.Refused -> {
             lastFailureWasNetwork = false
             lastError = result.reason
-            BackendHealth.reportReachable()
+            BackendHealth.reportRefusal(result.reason)
             false
         }
         Call.Unreachable -> {
@@ -1708,7 +1708,7 @@ class SocialRepository(
             is Call.Refused -> {
                 lastFailureWasNetwork = false
                 lastError = result.reason
-                BackendHealth.reportReachable()
+                BackendHealth.reportRefusal(result.reason)
                 null
             }
             Call.Unreachable -> {
@@ -1936,7 +1936,7 @@ class SocialRepository(
         is Call.Refused -> {
             lastFailureWasNetwork = false
             lastError = result.reason
-            BackendHealth.reportReachable()
+            BackendHealth.reportRefusal(result.reason)
             null
         }
         Call.Unreachable -> {

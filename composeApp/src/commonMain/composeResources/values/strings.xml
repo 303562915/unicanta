@@ -299,6 +299,8 @@
     <string name="vpn_notice_open">Turn on proxy</string>
     <string name="vpn_notice_switch_network">Switch network</string>
     <string name="vpn_notice_never">Do not remind me again</string>
+    <string name="quota_notice_text">The community server is temporarily unavailable: this month\'s data quota has been used up. Community features are paused until the billing cycle resets. App list, removal and updates are unaffected.</string>
+    <string name="quota_notice_dismiss">Got it</string>
     <string name="onboarding_privilege_title">Last step: the privilege</string>
     <string name="onboarding_privilege_subtitle">Removing system apps needs one privileged runtime. Either one works; we recommend Stellar.</string>
     <string name="onboarding_privilege_state_active">Privilege granted — this phone is ready.</string>

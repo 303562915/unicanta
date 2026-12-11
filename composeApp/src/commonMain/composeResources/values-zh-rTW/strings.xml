@@ -493,6 +493,8 @@
     <string name="vpn_notice_open">開啟科學上網</string>
     <string name="vpn_notice_switch_network">切換網路</string>
     <string name="vpn_notice_never">不再提示</string>
+    <string name="quota_notice_text">社群服務暫時不可用：本月出口流量已用盡，社群功能暫停，計費週期重置後自動恢復。應用列表、解除安裝／停用和更新不受影響。</string>
+    <string name="quota_notice_dismiss">知道了</string>
     <string name="onboarding_privilege_title">最後一步：拿到許可權</string>
     <string name="onboarding_privilege_subtitle">解除安裝系統應用需要一個特權執行時。兩個都行，我們推薦 Stellar。</string>
     <string name="onboarding_privilege_state_active">已拿到許可權，這臺手機可以用了。</string>

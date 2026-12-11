@@ -105,6 +105,8 @@ import io.github.samolego.canta.generated.resources.vpn_notice_never
 import io.github.samolego.canta.generated.resources.vpn_notice_open
 import io.github.samolego.canta.generated.resources.vpn_notice_switch_network
 import io.github.samolego.canta.generated.resources.vpn_notice_text
+import io.github.samolego.canta.generated.resources.quota_notice_dismiss
+import io.github.samolego.canta.generated.resources.quota_notice_text
 import io.github.samolego.canta.ui.AppsTab
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.dialog.CrashReportDialog
@@ -1040,6 +1042,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { backendProbeTick++ }
     val backendTrouble by BackendHealth.networkTrouble.collectAsStateWithLifecycle()
     val backendSuspicion by BackendHealth.suspicion.collectAsStateWithLifecycle()
+    val backendQuota by BackendHealth.quotaExceeded.collectAsStateWithLifecycle()
     // 只有"可疑"或"提示已挂着"时才花这份钱：确认断了之后按**指数退避**问"好了没有"，
     // 别的时候一次都不探（启动那一次除外，它建立的是"这台手机现在通"这个事实）。
     //
@@ -1086,6 +1089,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     var vpnNoticeDismissed by remember { mutableStateOf(false) }
     LaunchedEffect(backendTrouble) { if (!backendTrouble) vpnNoticeDismissed = false }
     val vpnNoticeVisible = backendTrouble && !hideVpnNotice && !vpnNoticeDismissed && appVisible &&
+        currentRoute != null && currentRoute != Screen.Onboarding.route
+
+    // 配额超限是另一回事：后端在线、答了话，只是社区读写被限。提示按「服务暂时不可用」措辞，
+    // 点掉一次只算这一次（不持久化），下一次再撞到配额仍然会说。
+    var quotaNoticeDismissed by remember { mutableStateOf(false) }
+    LaunchedEffect(backendQuota) { if (!backendQuota) quotaNoticeDismissed = false }
+    val quotaNoticeVisible = backendQuota && !quotaNoticeDismissed && appVisible &&
         currentRoute != null && currentRoute != Screen.Onboarding.route
 
     // The inbox: everything that happened to what this install wrote, counted for the red dot on
@@ -3102,6 +3112,20 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             )
         }
 
+        // 配额超限的提示：与上面那条「没连上」互斥（配额时链路是通的），但各自独立渲染，
+        // 谁的条件满足谁出现。文案说清「服务暂时不可用」，不催人去开科学上网。
+        if (quotaNoticeVisible) {
+            QuotaNoticeCard(
+                text = stringResource(Res.string.quota_notice_text),
+                dismissLabel = stringResource(Res.string.quota_notice_dismiss),
+                onDismiss = { quotaNoticeDismissed = true },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
+
         ThemeToastHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp),
@@ -3163,6 +3187,46 @@ private fun VpnNoticeCard(
                         text = neverLabel,
                         style = FlText.caption1,
                         color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 配额超限提示卡：比 [VpnNoticeCard] 更简单——没有「开科学上网 / 切换网络」这类动作，
+ * 只有一句说明和一个「知道了」。后端恢复（任何一次请求成功）后 [BackendHealth.quotaExceeded]
+ * 会自己清掉，这张卡随之消失。
+ */
+@Composable
+private fun QuotaNoticeCard(
+    text: String,
+    dismissLabel: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = scheme.errorContainer,
+        contentColor = scheme.onErrorContainer,
+        shadowElevation = 8.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(text = text, style = FlText.caption1, color = scheme.onErrorContainer)
+            Row(
+                modifier = Modifier.padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text(
+                        text = dismissLabel,
+                        style = FlText.caption1,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onErrorContainer,
                     )
                 }
             }

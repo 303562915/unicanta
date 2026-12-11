@@ -94,7 +94,8 @@ class CommunityRpc(
                 lastFailureWasNetwork = false
                 lastError = refusal
                 // 后端答了话，只是不要这次请求：链路是通的，别把"被拒"说成"没连上"。
-                BackendHealth.reportReachable()
+                // 若拒绝理由是"配额超限"，另立 quotaExceeded，让界面说「服务暂时不可用」。
+                BackendHealth.reportRefusal(refusal)
                 null
             }
             else -> {
