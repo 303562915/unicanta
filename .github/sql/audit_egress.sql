@@ -50,7 +50,7 @@ select jsonb_pretty(jsonb_build_object(
         'objects', n,
         'est_bytes', est_bytes,
         'est_size', pg_size_pretty(est_bytes)
-      ) order by month), '[]'::jsonb)
+      ) order by created_at), '[]'::jsonb)
     from (
       select date_trunc('month', o.created_at)::date as created_at,
              count(*) as n,
