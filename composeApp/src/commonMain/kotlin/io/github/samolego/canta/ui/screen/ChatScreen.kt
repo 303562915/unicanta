@@ -1164,21 +1164,11 @@ fun ChatScreen(
     }
 
     /**
-     * 露不露脸：有新东西就亮（[NewMessagesPillMs] 秒后自己收走），
-     * **手还在滑就一直挂着**——数字正在变，收走反而让人以为看完了。
+     * 有未读的新消息时保持提示可见，直到用户主动定位到阅读位置或最新消息。
+     * 超时自动隐藏会让人误以为消息已经处理；计数本身会随滚动位置实时更新。
      */
-    var newPillVisible by remember(conversationId) { mutableStateOf(false) }
-    val scrollingNow by remember { derivedStateOf { listState.isScrollInProgress } }
-    LaunchedEffect(unreadAhead, scrollingNow, conversationId) {
-        if (unreadAhead <= 0) {
-            newPillVisible = false
-            return@LaunchedEffect
-        }
-        newPillVisible = true
-        if (!scrollingNow) {
-            delay(NewMessagesPillMs)
-            newPillVisible = false
-        }
+    val newPillVisible by remember(conversationId) {
+        derivedStateOf { unreadAhead > 0 }
     }
     /** 正在全屏看哪张图（消息体里那个图片地址）；null 表示查看器没开。 */
     var viewingImage by remember { mutableStateOf<String?>(null) }
@@ -1684,12 +1674,13 @@ fun ChatScreen(
     val jumpToLastRead: () -> Unit = {
         val lastRead = seenTailId
         val position = if (lastRead == null) -1 else messages.indexOfFirst { it.id == lastRead }
-        unseenNew = emptySet()
         if (position >= 0) {
+            // 回到阅读断点不代表新消息已经读过：保留未读集合，让计数随用户继续阅读而递减。
             // reverseLayout：messages[position] 在列表里的序号是 size - 1 - position。
             val target = (messages.size - 1 - position).coerceAtLeast(0)
             scope.launch { listState.animateScrollToItem(target) }
         } else {
+            // 阅读断点已经不在当前列表（例如被清理），明确回到底部并按已读处理。
             scrollToBottom()
         }
     }
