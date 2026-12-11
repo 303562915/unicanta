@@ -358,14 +358,14 @@ fun ThemeScreen(
                             label = stringResource(Res.string.theme_tab_animation_slide),
                             selected = FlTabAnimation.ofStored(backAnimation) == FlTabAnimation.Slide,
                             onClick = { settingsViewModel.saveBackAnimation(FlTabAnimation.Slide.stored) },
-                            thumb = { TabThumb(accent, style, slide = true) },
+                            thumb = { BackThumb(accent, style, slide = true) },
                         ),
                         LookChoice(
                             key = "fade",
                             label = stringResource(Res.string.theme_tab_animation_fade),
                             selected = FlTabAnimation.ofStored(backAnimation) == FlTabAnimation.Fade,
                             onClick = { settingsViewModel.saveBackAnimation(FlTabAnimation.Fade.stored) },
-                            thumb = { TabThumb(accent, style, slide = false) },
+                            thumb = { BackThumb(accent, style, slide = false) },
                         ),
                     ),
                 )
@@ -897,6 +897,50 @@ private fun BarThumb(accent: FlAccent, style: FlColorStyle, docked: Boolean) {
             size = Size(lensWidth, lensHeight),
             cornerRadius = CornerRadius(if (docked) lensHeight / 3f else lensHeight / 2f),
         )
+    }
+}
+
+/** 返回动画的专属预览：旧页面留在后面，当前页面向右退走；淡入模式则两页原位交叠。 */
+@Composable
+private fun BackThumb(accent: FlAccent, style: FlColorStyle, slide: Boolean) {
+    val scheme = remember(accent, style) { accent.scheme(dark = false, style = style) }
+    Canvas(modifier = Modifier.size(ThumbWidth, ThumbHeight)) {
+        drawRoundRect(
+            color = scheme.surfaceContainerLow,
+            cornerRadius = CornerRadius(ThumbCorner.toPx()),
+        )
+        val pageWidth = size.width * 0.5f
+        val pageHeight = size.height * 0.62f
+        val top = size.height * 0.16f
+        if (slide) {
+            // Back stack is visible underneath; the top page is moving out toward the right.
+            drawRoundRect(
+                color = scheme.surfaceContainerHighest,
+                topLeft = Offset(size.width * 0.1f, top),
+                size = Size(pageWidth, pageHeight),
+                cornerRadius = CornerRadius(size.height * 0.07f),
+            )
+            drawRoundRect(
+                color = accent.color.copy(alpha = 0.85f),
+                topLeft = Offset(size.width * 0.4f, top),
+                size = Size(pageWidth, pageHeight),
+                cornerRadius = CornerRadius(size.height * 0.07f),
+            )
+        } else {
+            // Fade leaves both pages in the same place, with the returning page underneath.
+            drawRoundRect(
+                color = scheme.surfaceContainerHighest,
+                topLeft = Offset(size.width * 0.18f, top),
+                size = Size(size.width * 0.64f, pageHeight),
+                cornerRadius = CornerRadius(size.height * 0.07f),
+            )
+            drawRoundRect(
+                color = accent.color.copy(alpha = 0.45f),
+                topLeft = Offset(size.width * 0.22f, top + pageHeight * 0.12f),
+                size = Size(size.width * 0.56f, pageHeight * 0.76f),
+                cornerRadius = CornerRadius(size.height * 0.06f),
+            )
+        }
     }
 }
 

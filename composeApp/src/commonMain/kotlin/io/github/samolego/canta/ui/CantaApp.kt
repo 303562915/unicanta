@@ -1341,11 +1341,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         0.dp
     }
 
-    // 这一跳该不该横推：底栏之间看「选项卡动画」，二级页看「返回切换」。
-    val slideWhen: (NavBackStackEntry, NavBackStackEntry) -> Boolean = { initial, target ->
-        if (isTabSwitch(initial, target)) tabAnimation == FlTabAnimation.Slide.stored
-        else backAnimation == FlTabAnimation.Slide.stored
+    // 底栏切换服从「选项卡动画」。二级页面进栈使用原有淡入；只有真正 pop 时，
+    // 用「返回切换」决定是否从右侧退场，避免把详情页的首次打开也误当成返回动画。
+    val isTabSlide: (NavBackStackEntry, NavBackStackEntry) -> Boolean = { initial, target ->
+        isTabSwitch(initial, target) && tabAnimation == FlTabAnimation.Slide.stored
     }
+    val isBackSlide = backAnimation == FlTabAnimation.Slide.stored
 
     Box(modifier = Modifier.fillMaxSize().dockScroll(dockScroll)) {
         NavHost(
@@ -1360,14 +1361,14 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             // 也就是 FlClash 的 slide。判断只看两头的路由在不在 [BOTTOM_BAR_ROUTES] 里——
             // 详情页、设置里点进去的二级页仍然是淡入，那些页本来就没有"选项卡"可言。
             enterTransition = {
-                if (slideWhen(initialState, targetState)) {
+                if (isTabSlide(initialState, targetState)) {
                     slideInHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeIn(tween(TAB_SLIDE_MS))
                 } else {
                     fadeIn(tween(PAGE_FADE_MS))
                 }
             },
             exitTransition = {
-                if (slideWhen(initialState, targetState)) {
+                if (isTabSlide(initialState, targetState)) {
                     slideOutHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } +
                         fadeOut(tween(TAB_SLIDE_MS))
                 } else {
@@ -1375,18 +1376,23 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 }
             },
             popEnterTransition = {
-                if (slideWhen(initialState, targetState)) {
-                    slideInHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } +
-                        fadeIn(tween(TAB_SLIDE_MS))
-                } else {
-                    fadeIn(tween(PAGE_FADE_MS))
+                when {
+                    isTabSwitch(initialState, targetState) && tabAnimation == FlTabAnimation.Slide.stored ->
+                        slideInHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } +
+                            fadeIn(tween(TAB_SLIDE_MS))
+                    !isTabSwitch(initialState, targetState) && isBackSlide ->
+                        slideInHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } +
+                            fadeIn(tween(TAB_SLIDE_MS))
+                    else -> fadeIn(tween(PAGE_FADE_MS))
                 }
             },
             popExitTransition = {
-                if (slideWhen(initialState, targetState)) {
-                    slideOutHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeOut(tween(TAB_SLIDE_MS))
-                } else {
-                    fadeOut(tween(PAGE_FADE_MS))
+                when {
+                    isTabSwitch(initialState, targetState) && tabAnimation == FlTabAnimation.Slide.stored ->
+                        slideOutHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeOut(tween(TAB_SLIDE_MS))
+                    !isTabSwitch(initialState, targetState) && isBackSlide ->
+                        slideOutHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeOut(tween(TAB_SLIDE_MS))
+                    else -> fadeOut(tween(PAGE_FADE_MS))
                 }
             },
         ) {
