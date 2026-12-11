@@ -2347,6 +2347,7 @@
     <string name="af_band_10_20">10–20</string>
     <string name="ra_kind_airport">机场</string>
     <string name="ra_kind_self">自建</string>
+    <string name="ra_kind_residential">家宽</string>
     <string name="ra_list_failed">机场列表没拉到，检查一下网络或代理。</string>
     <string name="ra_tap_refresh">（点右上角刷新再试）</string>
     <string name="ra_offline_vote">社区后端没连上，投票没发出去。</string>

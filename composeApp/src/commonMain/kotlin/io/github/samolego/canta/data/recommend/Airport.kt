@@ -53,9 +53,13 @@ data class CommunityAirport(
     /** 图标方块里的字，与目录条目一致。 */
     val tileMark: String get() = name.trim().take(1).ifBlank { "?" }
 
+    /**
+     * 「类别」胶囊上的字。`residential` 是家宽线路（住宅 IP），别的认不出来的一律按机场画。
+     */
     val kindLabel: String get() = when (kind.lowercase()) {
         "vpn" -> "VPN"
         "self" -> "自建"
+        "residential" -> "家宽"
         else -> "机场"
     }
 

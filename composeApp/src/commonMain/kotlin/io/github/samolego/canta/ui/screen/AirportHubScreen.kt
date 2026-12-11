@@ -33,14 +33,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import io.github.samolego.canta.ui.fl.FlGlyphs
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.recommend.CommunityAirport
+import io.github.samolego.canta.ui.component.BottomBarItem
+import io.github.samolego.canta.ui.component.CollapsingBottomBar
+import io.github.samolego.canta.ui.component.FloatingPillBar
 import io.github.samolego.canta.ui.component.ScreenTopBar
-import io.github.samolego.canta.ui.fl.FlSegment
-import io.github.samolego.canta.ui.fl.FlSegmentedControl
+import io.github.samolego.canta.ui.component.dockScroll
+import io.github.samolego.canta.ui.component.rememberDockVisibility
 import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.generated.resources.ah_crowd
@@ -121,22 +126,15 @@ fun AirportHubScreen(
                     onNavigateBack = onNavigateBack,
                     title = stringResource(Res.string.ah_title),
                 )
-                FlSegmentedControl(
-                    segments = listOf(
-                        FlSegment("rank", rankLabel),
-                        FlSegment("crowd", stringResource(Res.string.ah_crowd)),
-                    ),
-                    selectedIndex = tab,
-                    onSelect = { tab = it },
-                    // 贴近顶栏：这一条默认上下各留 8dp，和上面的标题之间空出多余的一条缝。
-                    verticalPadding = 0.dp,
-                )
                 // 条件条：与「应用推荐」页同一副样子——平时一行（横滑），最前面一颗「展开」，
                 // 点开铺成多行把全部条件看全。分类、排序、月价、周期都在这一条里。
-                AirportFilterRail(
-                    filters = filters,
-                    onChange = { filters = it },
-                )
+                // 只在「排行」那一格画：众筹走的是另一条数据线，不吃这些条件。
+                if (tab == 0) {
+                    AirportFilterRail(
+                        filters = filters,
+                        onChange = { filters = it },
+                    )
+                }
             }
         },
         // 状态栏那一层屏幕已经让过位了：Scaffold 再让一次就会把 topBar 顶下去一大截。
@@ -159,34 +157,54 @@ fun AirportHubScreen(
             }
         },
     ) { padding ->
-        when (tab) {
-            // 一张榜：所有机场，认同一票就是点赞，带价格 / 流量 / 周期筛选（见 [AirportRankTab]）。
-            0 -> AirportRankTab(
-                repository = repository,
-                platform = platform,
-                author = author,
-                authorId = authorId,
-                state = state,
-                filters = filters,
-                openComposerTick = rankComposerTick,
-                modifier = Modifier.fillMaxSize().padding(padding),
-                setupGate = setupGate,
-                onOpenAirport = onOpenAirport,
-                identityReady = identityReady,
-            )
+        // 两格靠底部胶囊栏切（与商城页同一套）：顶栏上那条分段条要么占掉一整行，要么被条件条
+        // 挤在中间，划走就看不见了；底栏一直是两支，切一格不用回头找。
+        val (dock, dockScroll) = rememberDockVisibility()
+        // 换一格就把底栏放回来：上一格划到底藏起来的状态不该带到新的一格里。
+        LaunchedEffect(tab) { dock.show() }
+        Box(modifier = Modifier.fillMaxSize().padding(padding).dockScroll(dockScroll)) {
+            when (tab) {
+                // 一张榜：所有机场，认同一票就是点赞，带价格 / 流量 / 周期筛选（见 [AirportRankTab]）。
+                0 -> AirportRankTab(
+                    repository = repository,
+                    platform = platform,
+                    author = author,
+                    authorId = authorId,
+                    state = state,
+                    filters = filters,
+                    openComposerTick = rankComposerTick,
+                    modifier = Modifier.fillMaxSize(),
+                    setupGate = setupGate,
+                    onOpenAirport = onOpenAirport,
+                    identityReady = identityReady,
+                )
 
-            // 合买：另一条数据线（`CrowdAirport`），见 [AirportCrowdTab]。
-            else -> AirportCrowdTab(
-                repository = repository,
-                platform = platform,
-                author = author,
-                authorId = authorId,
-                openComposerTick = crowdComposerTick,
-                modifier = Modifier.fillMaxSize().padding(padding),
-                setupGate = setupGate,
-                onOpenGroup = onOpenGroup,
-                identityReady = identityReady,
-            )
+                // 合买：另一条数据线（`CrowdAirport`），见 [AirportCrowdTab]。
+                else -> AirportCrowdTab(
+                    repository = repository,
+                    platform = platform,
+                    author = author,
+                    authorId = authorId,
+                    openComposerTick = crowdComposerTick,
+                    modifier = Modifier.fillMaxSize(),
+                    setupGate = setupGate,
+                    onOpenGroup = onOpenGroup,
+                    identityReady = identityReady,
+                )
+            }
+
+            CollapsingBottomBar(
+                visible = dock.visible,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                FloatingPillBar(
+                    items = listOf(
+                        BottomBarItem("rank", FlGlyphs.sort, rankLabel, tab == 0),
+                        BottomBarItem("crowd", FlGlyphs.send, stringResource(Res.string.ah_crowd), tab == 1),
+                    ),
+                    onSelect = { key -> tab = if (key == "crowd") 1 else 0 },
+                )
+            }
         }
     }
 

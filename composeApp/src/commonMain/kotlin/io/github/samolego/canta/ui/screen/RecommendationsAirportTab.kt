@@ -87,6 +87,7 @@ import io.github.samolego.canta.generated.resources.ra_field_url
 import io.github.samolego.canta.generated.resources.ra_form_body
 import io.github.samolego.canta.generated.resources.ra_intro_hint
 import io.github.samolego.canta.generated.resources.ra_kind_airport
+import io.github.samolego.canta.generated.resources.ra_kind_residential
 import io.github.samolego.canta.generated.resources.ra_kind_self
 import io.github.samolego.canta.generated.resources.ra_list_failed
 import io.github.samolego.canta.generated.resources.ra_missing
@@ -232,9 +233,11 @@ private fun airportPagesKey(stateKey: String): String = "airport:pages:$stateKey
 
 @Composable
 private fun airportKinds(): List<Pair<String, String>> = listOf(
-    // 只有「机场」一类了：VPN 那一档删掉（用户要求：只保留机场），自建留着。
+    // 只有「机场」一类了：VPN 那一档删掉（用户要求：只保留机场），自建与家宽留着。
     "airport" to stringResource(Res.string.ra_kind_airport),
     "self" to stringResource(Res.string.ra_kind_self),
+    // 家宽 = 住宅 IP 线路：贴的时候能自己标，列表上那一枚胶囊就写「家宽」。
+    "residential" to stringResource(Res.string.ra_kind_residential),
 )
 
 /**

@@ -2411,6 +2411,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="af_band_10_20">10–20</string>
     <string name="ra_kind_airport">Airport</string>
     <string name="ra_kind_self">Self-built</string>
+    <string name="ra_kind_residential">Residential</string>
     <string name="ra_list_failed">Couldn't load the airport list — check the network or proxy.</string>
     <string name="ra_tap_refresh"> (tap Refresh at the top right to retry)</string>
     <string name="ra_offline_vote">Community backend unreachable — the vote wasn't sent.</string>
