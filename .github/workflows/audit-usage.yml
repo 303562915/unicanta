@@ -1,0 +1,29 @@
+name: 📊 Audit usage breakdown
+
+# 只读：拉 Supabase Management API 的 usage 端点，看 Egress 分项（database/storage/realtime/auth…）。
+# 用法：gh workflow run audit-usage.yml
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query usage endpoints
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: axuhfogeovtsbxokqccf
+        run: |
+          set -uo pipefail
+          echo "===== GET /v1/projects/$REF/usage ====="
+          curl -sS -m 90 "https://api.supabase.com/v1/projects/$REF/usage" \
+            -H "Authorization: Bearer $TOKEN" -w '\nhttp:%{http_code}\n'
+
+          echo ""
+          echo "===== GET /v1/projects/$REF (project info) ====="
+          curl -sS -m 90 "https://api.supabase.com/v1/projects/$REF" \
+            -H "Authorization: Bearer $TOKEN" -w '\nhttp:%{http_code}\n'
