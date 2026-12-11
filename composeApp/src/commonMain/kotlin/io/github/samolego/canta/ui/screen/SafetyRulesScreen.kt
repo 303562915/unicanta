@@ -393,7 +393,8 @@ fun SafetyRulesScreen(
     var catalog by remember { mutableStateOf<List<CatalogModel>>(emptyList()) }
     // **必须在 `catalog` 之下**：`planScope` 要读它。
     var catalogLoading by remember { mutableStateOf(true) }
-    // 目录最近一次**真的**从后端拿到的时间（本机毫秒）；0 = 还没成功过。
+    // 方案列表 / 机型目录最近一次成功同步的时间（快照可来自图床、Pages 或 raw）。
+    // catalogFetchedAt 是本机毫秒；0 = 还没有任何来源成功过。
     var catalogFetchedAt by remember { mutableLongStateOf(0L) }
     // 「多久前拉的」这句话要自己走：时间过去不会触发重组，所以每分钟推一次本机时钟。
     // 只在这一页活着，离开就停，不做常驻节拍。
@@ -586,6 +587,8 @@ fun SafetyRulesScreen(
     LaunchedEffect(reloads, identity) {
         if (catalog.isEmpty()) catalogLoading = true
         val fresh = repo.catalog()?.toCatalogModels().orEmpty()
+        val snapshotSyncAt = repo.plansSnapshotSyncedAt
+        if (snapshotSyncAt > 0L) catalogFetchedAt = snapshotSyncAt
         // 「这份目录是什么时候拉到的」：选择器标题右边那个「N分钟前」用它。
         //
         // **只要拉回来非空就算一次同步**，哪怕内容和手上一样 —— 那正是最有用的信息：
@@ -594,7 +597,7 @@ fun SafetyRulesScreen(
         // 「5 小时前」洗成「刚刚」，那会让人以为数据是新的。
         if (fresh.isNotEmpty()) {
             if (fresh != catalog) catalog = fresh
-            catalogFetchedAt = currentTimeMillis()
+            if (snapshotSyncAt == 0L) catalogFetchedAt = currentTimeMillis()
         }
         catalogLoading = false
     }

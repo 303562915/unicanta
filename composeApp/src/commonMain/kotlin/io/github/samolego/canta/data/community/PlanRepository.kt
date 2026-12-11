@@ -744,6 +744,10 @@ class PlanRepository(
     /** [snapshotCache] 是什么时候填的；配合 [SNAPSHOT_CACHE_TTL_MS] 判过期。 */
     private var snapshotCachedAt: Long = 0L
 
+    /** Last successful network read time for plans.json (image bed / Pages / GitHub raw). */
+    val plansSnapshotSyncedAt: Long
+        get() = snapshotCachedAt
+
     /**
      * 最近一次**方案写入**（提交 / 改备注 / 删除）的时间，0 = 这次运行还没写过。
      *
