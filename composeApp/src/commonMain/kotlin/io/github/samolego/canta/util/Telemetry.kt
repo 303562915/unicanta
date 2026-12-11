@@ -157,6 +157,14 @@ private const val SCORES_SNAPSHOT_BED_TIMEOUT_MS = 6_000L
 private const val SCORES_SNAPSHOT_RETRY_BACKOFF_MS = 60_000L
 
 /**
+ * `package_scores`（全量，不分 ROM）读成功一次的复用窗口。
+ *
+ * 那是 1549 个包的聚合计数，所有人拿到同一份、变化很慢，却每次进应用列表都整包重拉
+ * （264 KB × 每天几千次 = 出站大头）。15 分钟内复用同一份，业务上无感，出站降一个量级。
+ */
+private const val OVERALL_SCORES_TTL_MS = 15 * 60_000L
+
+/**
  * 随包带的那一份包分数（composeResources/files/package_scores_snapshot.json）。
  *
  * 由 db-backup.yml 与 `site/db/package_scores.json` 一起生成，行是**扁平**的
@@ -651,7 +659,7 @@ class Telemetry(
      * for its version are fetched too; if either fails, those rows are left out.
      */
     suspend fun fetchScores(device: DeviceContext? = null): Map<String, CommunityScore>? {
-        val overall = fetchRows("package_scores", "{}") ?: return null
+        val overall = cachedOverallScores() ?: return null
         val known = device != null && device.hasRom
         // **先在 GitHub 快照里本地筛**，筛不出来才问后端。方向与 PlanRepository.plansAll() 一样：
         // `package_scores_for` 实测 377,695 个数据块，而它要回答的问题只是「这个 ROM 上这个包安不安全」。
@@ -678,9 +686,33 @@ class Telemetry(
         }
     }
 
+    /**
+     * `package_scores` 全量结果，[OVERALL_SCORES_TTL_MS] 内复用上一次读到的。
+     *
+     * 这份数据不分设备、所有人一样，比 [deviceScoresFromSnapshot] 那份更适合缓存：后者按 ROM 分组，
+     * 这里则是一整张表。失败仍返回 null（调用方照旧当「没拿到分数」处理），不拿过期缓存兜底——
+     * 保持和旧行为一致的失败语义，避免页面在断网时把旧分数当新数据画。
+     */
+    private suspend fun cachedOverallScores(): Map<String, PackageScore>? {
+        val cached = overallScores
+        if (cached != null && currentTimeMillis() - overallScoresAt < OVERALL_SCORES_TTL_MS) return cached
+        val fetched = fetchRows("package_scores", "{}") ?: return null
+        overallScores = fetched
+        overallScoresAt = currentTimeMillis()
+        return fetched
+    }
+
     /** 快照读成功过一次就记着：内容是所有人一样的，整个会话不必再拉一遍几百 KB。 */
     @Volatile
     private var snapshotGroups: Map<String, Map<Int, Map<String, PackageScore>>>? = null
+
+    /** `package_scores` 全量结果缓存：同 [snapshotGroups]，内容是所有人一样的一份。 */
+    @Volatile
+    private var overallScores: Map<String, PackageScore>? = null
+
+    /** 上次读到 [overallScores] 的时间戳，配合 [OVERALL_SCORES_TTL_MS] 判过期。 */
+    @Volatile
+    private var overallScoresAt: Long = 0L
 
     /** 上一次「三个源都读不到」的时间；失败后 [SCORES_SNAPSHOT_RETRY_BACKOFF_MS] 内不再去网上试。 */
     @Volatile

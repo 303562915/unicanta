@@ -816,6 +816,19 @@ class PlanRepository(
     private val deviceImagesLock = Mutex()
 
     /**
+     * `plan_catalog`（232 行、约 46 KB）读成功一次的缓存。
+     *
+     * 它回答的是「社区里有哪些机型、各多少方案/人」，**所有人看同一份**，且变化比方案本身还慢
+     * （新机型才 +1 行）。之前没有任何缓存，选择器每开一次就整包重拉 46 KB。复用
+     * [SNAPSHOT_CACHE_TTL_MS] 的 5 分钟窗口，业务上无感，出站少一条热路径。
+     */
+    @Volatile
+    private var catalogCache: List<CatalogBuild>? = null
+
+    /** [catalogCache] 的填充时间，配合 [SNAPSHOT_CACHE_TTL_MS] 判过期。 */
+    private var catalogCachedAt: Long = 0L
+
+    /**
      * 让两份快照缓存立刻过期：自己刚写过库，下一次读必须拿新的。
      *
      * 只在自己那次写**成功**之后调（被拒还清缓存等于白拉一次 878 KB）。有了它，
@@ -1734,10 +1747,16 @@ class PlanRepository(
      * each has. Null when the backend could not be reached or predates the catalog call.
      */
     suspend fun catalog(): List<CatalogBuild>? {
+        catalogCache?.let {
+            if (currentTimeMillis() - catalogCachedAt < SNAPSHOT_CACHE_TTL_MS) return it
+        }
         val text = rpc("plan_catalog", "{}") ?: return null
         return runCatching {
             json.parseToJsonElement(text).jsonArray.mapNotNull { element -> parseCatalogBuild(element.jsonObject) }
-        }.getOrNull()
+        }.getOrNull()?.also {
+            catalogCache = it
+            catalogCachedAt = currentTimeMillis()
+        }
     }
 
     private fun parseCatalogBuild(o: JsonObject): CatalogBuild? {
