@@ -17,13 +17,19 @@ jobs:
         env:
           TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           REF: axuhfogeovtsbxokqccf
+          ORG: fdvnbftpshnugcgxyitz
         run: |
           set -uo pipefail
-          echo "===== GET /v1/projects/$REF/usage ====="
-          curl -sS -m 90 "https://api.supabase.com/v1/projects/$REF/usage" \
+          echo "===== GET /v1/organizations/$ORG/usage ====="
+          curl -sS -m 90 "https://api.supabase.com/v1/organizations/$ORG/usage" \
             -H "Authorization: Bearer $TOKEN" -w '\nhttp:%{http_code}\n'
 
           echo ""
-          echo "===== GET /v1/projects/$REF (project info) ====="
-          curl -sS -m 90 "https://api.supabase.com/v1/projects/$REF" \
+          echo "===== GET /v1/organizations/$ORG ====="
+          curl -sS -m 90 "https://api.supabase.com/v1/organizations/$ORG" \
+            -H "Authorization: Bearer $TOKEN" -w '\nhttp:%{http_code}\n'
+
+          echo ""
+          echo "===== GET /v1/projects/$REF/usage (fallback) ====="
+          curl -sS -m 90 "https://api.supabase.com/v1/projects/$REF/usage" \
             -H "Authorization: Bearer $TOKEN" -w '\nhttp:%{http_code}\n'
