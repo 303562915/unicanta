@@ -32,7 +32,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -677,20 +676,22 @@ private class LookChoice(
  * FlClash's `PreviewChoiceGroup`: one row per option, the option drawn as a thumbnail on the
  * left and a check on the right. Every "pick one of these" group on this page uses it.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LookChoices(choices: List<LookChoice>) {
-    Column(
+    FlowRow(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        maxItemsInEachRow = choices.size.coerceAtMost(4),
     ) {
-        choices.forEachIndexed { index, choice ->
+        choices.forEach { choice ->
             ChoiceRow(
+                modifier = Modifier.weight(1f),
                 thumb = choice.thumb,
                 label = choice.label,
                 selected = choice.selected,
                 onClick = choice.onClick,
-                divider = index < choices.lastIndex,
             )
         }
     }
@@ -698,53 +699,45 @@ private fun LookChoices(choices: List<LookChoice>) {
 
 @Composable
 private fun ChoiceRow(
+    modifier: Modifier = Modifier,
     thumb: @Composable () -> Unit,
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    divider: Boolean,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) { this.selected = selected }
-                .clickable(role = Role.RadioButton, onClick = onClick)
-                // 行高压到 FlClash 那档：缩略图 30 高 + 上下各 6，一行 42–48dp；
-                // 再矮一点就比它原版的列表还紧，再高就回到"一屏只放得下五组"。
-                .heightIn(min = 44.dp)
-                .padding(horizontal = ThemeRowInset, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    Column(
+        modifier = modifier
+            .padding(3.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) scheme.primary.copy(alpha = 0.10f) else Color.Transparent)
+            .semantics(mergeDescendants = true) { this.selected = selected }
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 76.dp)
+            .padding(horizontal = 3.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(contentAlignment = Alignment.TopEnd) {
             thumb()
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = label,
-                // 15sp（`FlText.subheadline`）：和设置页其它列表行同档，把"更大"让给分组标题。
-                style = MaterialTheme.typography.titleSmall,
-                // 不靠字重表示选中：勾和整格的高亮已经说清了，选中那一行再变粗会显得整页在抖。
-                fontWeight = FontWeight.Normal,
-                color = scheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
             if (selected) {
-                // 勾跟着一行 15sp 的字走，18dp 在 44dp 的缩略图旁边显得比字还重。
                 FlGlyphIcon(
                     glyph = FlGlyphs.check,
-                    size = 16.dp,
+                    size = 14.dp,
                     tint = scheme.primary,
                     fill = 1f,
                 )
             }
         }
-        if (divider) {
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = ThemeRowInset),
-                thickness = 0.6.dp,
-                color = scheme.outlineVariant.copy(alpha = 0.45f),
-            )
-        }
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Normal,
+            color = scheme.onSurface,
+            maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
     }
 }
 

@@ -90,8 +90,22 @@ class PackageOperations(
      * uninstalls the factory version.
      */
     fun uninstall(packageName: String, resetToFactory: Boolean): OperationResult = reportingFailure(packageName) {
-        val appInfo = packageManager.getInfoForPackage(packageName)?.applicationInfo
-            ?: return OperationResult(packageName, success = false, status = PackageInstaller.STATUS_FAILURE_INVALID, message = "Unknown package")
+        val appInfo = try {
+            allowHiddenApis()
+            IPackageManager::class.java.methods
+                .first { method ->
+                    val parameters = method.parameterTypes
+                    method.name == "getApplicationInfo" && parameters.size == 3 &&
+                        parameters[0] == String::class.java && parameters[2] == Int::class.javaPrimitiveType &&
+                        (parameters[1] == Int::class.javaPrimitiveType || parameters[1] == Long::class.javaPrimitiveType)
+                }
+                .let { method ->
+                    val flags: Any = if (method.parameterTypes[1] == Long::class.javaPrimitiveType) 0L else 0
+                    method.invoke(privilegedPackageManager, packageName, flags, services.userId) as? android.content.pm.ApplicationInfo
+                }
+        } catch (_: Exception) {
+            null
+        } ?: return OperationResult(packageName, success = false, status = PackageInstaller.STATUS_FAILURE_INVALID, message = "Unknown package")
         // Only for services.userId: other users and profiles keep their copy.
         val flags = if (appInfo.isSystem) DELETE_SYSTEM_APP else 0
         val installer = packageInstaller()
@@ -248,7 +262,18 @@ class PackageOperations(
         }
 
     private fun isInstalled(packageName: String): Boolean =
-        packageManager.getInfoForPackage(packageName)?.applicationInfo?.isInstalledForUser == true
+        runCatching {
+            allowHiddenApis()
+            val method = IPackageManager::class.java.methods.first { candidate ->
+                val parameters = candidate.parameterTypes
+                candidate.name == "getApplicationInfo" && parameters.size == 3 &&
+                    parameters[0] == String::class.java && parameters[2] == Int::class.javaPrimitiveType &&
+                    (parameters[1] == Int::class.javaPrimitiveType || parameters[1] == Long::class.javaPrimitiveType)
+            }
+            val flags: Any = if (method.parameterTypes[1] == Long::class.javaPrimitiveType) 0L else 0
+            val info = method.invoke(privilegedPackageManager, packageName, flags, services.userId) as? android.content.pm.ApplicationInfo
+            info?.isInstalledForUser == true
+        }.getOrDefault(false)
 
     /** A [PackageInstaller] backed by the privileged installer (constructors differ by SDK). */
     private fun packageInstaller(): PackageInstaller {

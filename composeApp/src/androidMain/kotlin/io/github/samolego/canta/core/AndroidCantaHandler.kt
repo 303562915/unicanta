@@ -158,6 +158,39 @@ class AndroidCantaHandler(
 
     private val operations by lazy { PackageOperations(ShizukuServices, context) }
 
+    override val selectedUserId: Int
+        get() = ShizukuServices.userId
+
+    private var cachedUsers: List<DeviceUser> = emptyList()
+
+    override suspend fun availableUsers(): List<DeviceUser> {
+        if (!isRuntimeUp) return emptyList()
+        val output = runCatching { shell.run("pm list users") }.getOrNull()?.output.orEmpty()
+        parseDeviceUsers(output).takeIf { it.isNotEmpty() }?.let { cachedUsers = it }
+        return cachedUsers
+    }
+
+    override suspend fun selectUser(id: Int) {
+        ShizukuServices.selectUser(id)
+        invalidateUserPackages()
+    }
+
+    fun invalidateUserPackages() {
+        cachedUsers = emptyList()
+        packages = emptyList()
+    }
+
+    private fun parseDeviceUsers(output: String): List<DeviceUser> =
+        output.lineSequence().mapNotNull { line ->
+            val body = line.trim().removePrefix("UserInfo{").takeIf { it != line.trim() } ?: return@mapNotNull null
+            val inner = body.substringBeforeLast('}', missingDelimiterValue = "").takeIf { it.isNotEmpty() }
+                ?: return@mapNotNull null
+            val id = inner.substringBefore(':').toIntOrNull() ?: return@mapNotNull null
+            val rest = inner.substringAfter(':', missingDelimiterValue = "")
+            if (':' !in rest) return@mapNotNull null
+            DeviceUser(id, rest.substringBeforeLast(':'))
+        }.toList()
+
     /**
      * Runs the hundreds of package reads and icon renders. Not
      * [Dispatchers.Default]: Compose resources load there while the main

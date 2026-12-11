@@ -1,5 +1,8 @@
 package io.github.samolego.canta.ui.component
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +23,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -462,7 +468,11 @@ fun AppBarSlotsCard(
             .padding(horizontal = 10.dp, vertical = 11.dp),
     ) {
         // 预览行：这就是底栏最终的样子，可选的两格点亮后跑到这里。
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize(spring(dampingRatio = 0.82f, stiffness = 380f)),
+        ) {
             preview.forEach { slot -> BarSlotChip(slot, Modifier.weight(1f)) }
         }
         Spacer(Modifier.height(8.dp))
@@ -478,6 +488,11 @@ private fun BarSlotChip(slot: BarSlot, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val lit = slot.lit
     val toggle = slot.onToggle
+    val pressScale by animateFloatAsState(
+        targetValue = if (lit) 1.04f else 1f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+        label = "bar-slot-press",
+    )
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
@@ -489,6 +504,7 @@ private fun BarSlotChip(slot: BarSlot, modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .size(36.dp)
+                .scale(pressScale)
                 .clip(RoundedCornerShape(percent = 50))
                 .background(if (lit) scheme.primary else scheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,

@@ -1482,6 +1482,8 @@ class PlanRepository(
         romBuild: String = "",
     ): List<CommunityPlan>? {
         if (model.isBlank()) return null
+        // This query's result belongs to a model/build, not to the viewer's phone. Reuse the
+        // shared community snapshot when the live RPC is down, then keep only rows for this scope.
         val body = buildJsonObject {
             put("p_brand", brand)
             put("p_model", model)
@@ -1512,6 +1514,25 @@ class PlanRepository(
                 }.toString()
                 rpc("plans_for", viaPlansFor)?.let { return parsePlans(it) }
             }
+        }
+
+        // A failed RPC is distinct from an empty successful response. Fall back only on failure;
+        // never let an old snapshot overwrite a legitimate empty result after a plan was removed.
+        val snapshot = offlinePlans()
+        if (snapshot.isEmpty()) return null
+        val selected = snapshot.filter { plan ->
+            if (plan.model.isNotBlank() && !plan.model.equals(model, ignoreCase = true)) return@filter false
+            if (rom.isNotBlank() && plan.rom.isNotBlank()) {
+                if (!plan.rom.equals(rom, ignoreCase = true) || plan.romVersion != romVersion) return@filter false
+            }
+            if (romBuild.isNotBlank() && plan.romBuild.isNotBlank() &&
+                !plan.romBuild.equals(romBuild, ignoreCase = true)
+            ) return@filter false
+            true
+        }
+        if (selected.isNotEmpty()) {
+            markAnswered()
+            return selected
         }
         return null
     }

@@ -16,4 +16,7 @@ interface SystemServices {
 
     /** The Android user to act on. */
     val userId: Int
+
+    /** Select the Android user for package operations. */
+    fun selectUser(userId: Int) {}
 }

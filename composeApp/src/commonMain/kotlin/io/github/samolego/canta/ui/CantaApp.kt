@@ -2199,7 +2199,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             composable(route = Screen.Settings.route) {
                 val fakeScores by appListViewModel.fakeScoresEnabled.collectAsStateWithLifecycle()
                 var deviceUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
-                var selectedUserId by remember { mutableStateOf(handler.selectedUserId) }
+                var selectedUserId by remember(handler.privilegeKind) { mutableStateOf(handler.selectedUserId) }
                 // The chooser's own list, read when it opens and again after every action in it:
                 // each action ends in another app (the root manager's prompt, Stellar's service),
                 // so nothing here changes until the user comes back from it.
@@ -2287,11 +2287,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         },
                     )
                 }
-                LaunchedEffect(Unit) {
-                    if (handler.isAuthorized) {
-                        deviceUsers = handler.availableUsers()
-                        selectedUserId = handler.selectedUserId
-                    }
+                LaunchedEffect(handler.privilegeKind) {
+                    deviceUsers = handler.availableUsers()
+                    selectedUserId = handler.selectedUserId
                 }
                 SettingsScreen(
                     platform = platform,

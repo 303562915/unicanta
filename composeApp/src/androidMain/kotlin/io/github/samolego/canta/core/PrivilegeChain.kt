@@ -5,6 +5,7 @@ import io.github.samolego.canta.core.root.ROOT_MANAGER_PACKAGES
 import io.github.samolego.canta.core.root.RootCantaHandler
 import io.github.samolego.canta.core.root.suBinaryPath
 import io.github.samolego.canta.core.shizuku.ShizukuServices
+import io.github.samolego.canta.core.dhizuku.DhizukuServices
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.packages.OperationResult
 import io.github.samolego.canta.util.DeviceContext
@@ -125,9 +126,9 @@ class PrivilegeChain(
             PrivilegeChoice(
                 kind = PrivilegeKind.ROOT,
                 status = when {
-                    !hasSu -> PrivilegeStatus.NOT_AVAILABLE
                     handler.isAuthorized -> PrivilegeStatus.ACTIVE
-                    else -> PrivilegeStatus.NOT_AUTHORIZED
+                    hasSu -> PrivilegeStatus.NOT_AUTHORIZED
+                    else -> PrivilegeStatus.NOT_AVAILABLE
                 },
                 installed = hasSu,
                 // Reference comparison on purpose: this list is built from the same two handlers
@@ -147,8 +148,7 @@ class PrivilegeChain(
             installed = shizukuStatus != PrivilegeStatus.NOT_AVAILABLE,
             current = active === shizuku && shizuku.isAuthorized,
         )
-        // No root entry at all when the phone has no su binary: the chain is not even built with a
-        // root handler then, and a row offering something that does not exist would be a dead end.
+        // Root is kept visible even when its `su` binary is not immediately discoverable: Magisk and similar managers may mount it only after a grant request.
         // Dhizuku is only listed once it is actually there (or already granting us): it is a third
         // manager to install, so offering it to every unrooted phone would be noise.
         val dhizukuChoice = dhizuku?.let { handler ->
@@ -164,7 +164,9 @@ class PrivilegeChain(
                 )
             }
         }
-        return listOfNotNull(rootChoice, shizukuChoice, dhizukuChoice)
+        return listOfNotNull(rootChoice?.takeIf { it.installed }, shizukuChoice, dhizukuChoice).map { choice ->
+            choice.copy(current = choice.kind == active.privilegeKind && active.isAuthorized)
+        }
     }
 
     override suspend fun loadApps(): List<AppInfo> = picked().loadApps()
@@ -181,7 +183,10 @@ class PrivilegeChain(
         picked().canResetToFactory(packageName)
 
     override fun uninstallApps(packageNames: List<String>, resetToFactory: Boolean): Flow<OperationResult> =
-        active.uninstallApps(packageNames, resetToFactory)
+        flow {
+            val handler = picked()
+            handler.uninstallApps(packageNames, resetToFactory).collect { emit(it) }
+        }.flowOn(Dispatchers.IO)
 
     /**
      * Reinstalls through the fastest privilege that is available right now — see [installRoute].
@@ -394,10 +399,12 @@ class PrivilegeChain(
 
     override suspend fun availableUsers(): List<DeviceUser> = picked().availableUsers()
 
-    override val selectedUserId: Int? get() = active.selectedUserId
+    override val selectedUserId: Int? get() = active.selectedUserId ?: shizuku.selectedUserId
 
     override suspend fun selectUser(id: Int) {
         picked().selectUser(id)
+        ShizukuServices.selectUser(id)
+        DhizukuServices.selectUser(id)
     }
 
     override val connectionSupported: Boolean get() = active.connectionSupported

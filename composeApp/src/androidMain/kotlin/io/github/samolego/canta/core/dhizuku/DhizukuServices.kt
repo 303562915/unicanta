@@ -2,6 +2,7 @@ package io.github.samolego.canta.core.dhizuku
 
 import android.os.IBinder
 import android.os.Process
+import android.os.UserHandle
 import com.rosan.dhizuku.api.Dhizuku
 import io.github.samolego.canta.packages.SystemServices
 import rikka.shizuku.SystemServiceHelper
@@ -17,6 +18,13 @@ import rikka.shizuku.SystemServiceHelper
  */
 object DhizukuServices : SystemServices {
 
+    @Volatile
+    private var selectedUserId: Int = UserHandle.getIdentifier(Process.myUserHandle())
+
+    override fun selectUser(userId: Int) {
+        selectedUserId = userId
+    }
+
     override fun service(name: String): IBinder = wrap(SystemServiceHelper.getSystemService(name))
 
     override fun wrap(binder: IBinder): IBinder = Dhizuku.binderWrapper(binder)
@@ -26,5 +34,5 @@ object DhizukuServices : SystemServices {
      * list being managed is this phone's current user (or the profile Canta was installed into).
      */
     override val userId: Int
-        get() = Process.myUserHandle().hashCode()
+        get() = selectedUserId
 }
