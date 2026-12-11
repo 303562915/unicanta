@@ -60,19 +60,12 @@ fun CantaTopBar(
         actions = {
             // 搜索框只在标题区展开，不挤压右侧三个固定动作位；按钮因此不会随搜索开合横向跳动。
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                AnimatedVisibility(
+                SearchFieldVisibility(
                     visible = searchActive,
-                    enter = fadeIn() + expandHorizontally(expandFrom = Alignment.End),
-                    exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.End),
-                ) {
-                    FlSearchField(
-                        value = appListViewModel.searchQuery,
-                        onValueChange = { appListViewModel.searchQuery = it },
-                        focusRequester = searchFocusRequester,
-                        placeholder = stringResource(Res.string.search_apps),
-                        modifier = Modifier.width(212.dp),
-                    )
-                }
+                    value = appListViewModel.searchQuery,
+                    onValueChange = { appListViewModel.searchQuery = it },
+                    focusRequester = searchFocusRequester,
+                )
             }
             FlBarButton(
                 glyph = if (searchActive) FlGlyphs.close else FlGlyphs.search,
@@ -112,5 +105,27 @@ fun CantaTopBar(
         if (searchActive) {
             searchFocusRequester.requestFocus()
         }
+    }
+}
+
+@Composable
+private fun SearchFieldVisibility(
+    visible: Boolean,
+    value: String,
+    onValueChange: (String) -> Unit,
+    focusRequester: FocusRequester,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn() + expandHorizontally(expandFrom = Alignment.End),
+        exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.End),
+    ) {
+        FlSearchField(
+            value = value,
+            onValueChange = onValueChange,
+            focusRequester = focusRequester,
+            placeholder = stringResource(Res.string.search_apps),
+            modifier = Modifier.width(212.dp),
+        )
     }
 }
