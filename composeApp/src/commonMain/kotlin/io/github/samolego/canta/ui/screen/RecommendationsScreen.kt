@@ -681,7 +681,7 @@ fun RecommendationsScreen(
                     item(key = "suggest-new") { SuggestEntryRow(onClick = openSuggest, inset = 16.dp) }
                     if (queue.isNotEmpty()) {
                         item(key = "community-head") {
-                            SectionHeader(text = stringResource(Res.string.rec_section_community), count = queue.size, inset = 16.dp)
+                            SectionHeader(label = stringResource(Res.string.rec_section_community), count = queue.size, inset = 16.dp)
                         }
                         items(queue, key = { "suggest-${it.id}" }) { entry ->
                             SuggestedRow(
@@ -743,7 +743,7 @@ fun RecommendationsScreen(
                             // 才需要分组标题；不然同一句话会出现两次。
                             if (categoryPick.isEmpty()) {
                                 item(key = "head-$category", span = { GridItemSpan(maxLineSpan) }) {
-                                    SectionHeader(text = categoryLabel(category), count = apps.size)
+                                    SectionHeader(label = categoryLabel(category), count = apps.size)
                                 }
                             }
                             gridItems(apps, key = { it.id }) { app ->
@@ -782,7 +782,7 @@ fun RecommendationsScreen(
                             // 同上一处：选着某一类时不再重复画它的标题，「全部」时才分组。
                             if (categoryPick.isEmpty()) {
                                 item(key = "head-$category") {
-                                    SectionHeader(text = categoryLabel(category), count = apps.size, inset = 16.dp)
+                                    SectionHeader(label = categoryLabel(category), count = apps.size, inset = 16.dp)
                                 }
                             }
                             items(apps, key = { it.id }) { app ->
@@ -791,6 +791,7 @@ fun RecommendationsScreen(
                         }
                     }
                 }
+            }
             }
 
             CollapsingBottomBar(
