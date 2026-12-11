@@ -782,7 +782,7 @@ fun RecommendationsScreen(
                             // 同上一处：选着某一类时不再重复画它的标题，「全部」时才分组。
                             if (categoryPick.isEmpty()) {
                                 item(key = "head-$category") {
-                                    SectionHeader(label = categoryLabel(category), count = apps.size, inset = 16.dp)
+                                    SectionHeader(text = categoryLabel(category), count = apps.size, inset = 16.dp)
                                 }
                             }
                             items(apps, key = { it.id }) { app ->

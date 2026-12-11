@@ -2,7 +2,6 @@ package io.github.samolego.canta.core.dhizuku
 
 import android.os.IBinder
 import android.os.Process
-import android.os.UserHandle
 import com.rosan.dhizuku.api.Dhizuku
 import io.github.samolego.canta.packages.SystemServices
 import rikka.shizuku.SystemServiceHelper
@@ -19,7 +18,7 @@ import rikka.shizuku.SystemServiceHelper
 object DhizukuServices : SystemServices {
 
     @Volatile
-    private var selectedUserId: Int = UserHandle.getIdentifier(Process.myUserHandle())
+    private var selectedUserId: Int = Process.myUid() / 100_000
 
     override fun selectUser(userId: Int) {
         selectedUserId = userId
