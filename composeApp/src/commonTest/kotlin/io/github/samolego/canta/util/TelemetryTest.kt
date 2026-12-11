@@ -192,11 +192,25 @@ class TelemetryTest {
         assertEquals(Verdict.BOOTLOOP, s.family!!.verdict)
         assertEquals("HyperOS", s.familyLabel)
 
-        paths.clear()
-        val noDevice = assertNotNull(t.fetchScores(DeviceContext.UNKNOWN))["a.b"]!!
+        // 第二段量「没有设备时只问 package_scores、不问 package_scores_for」。
+        // `package_scores` 现在有 15 分钟 TTL 缓存，同一个实例第二次 fetchScores 会命中缓存、
+        // 一条请求都不发，所以用一个新实例（缓存与请求记录都是新的）再量：无设备 = 只发 1 条 package_scores。
+        val paths2 = mutableListOf<String>()
+        val engine2 = MockEngine { request ->
+            paths2 += request.url.encodedPath
+            respond(
+                """[{"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"safe","updated_at":"x"}]""",
+                HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
+        val t2 = Telemetry(
+            HttpClient(engine2), "web", CoroutineScope(Job()), { true },
+            noSnapshot.first, noSnapshot.second, noSnapshot.third,
+        )
+        val noDevice = assertNotNull(t2.fetchScores(DeviceContext.UNKNOWN))["a.b"]!!
         assertNull(noDevice.device)
         assertEquals(Verdict.SAFE, noDevice.verdict)
-        assertEquals(1, paths.size)
+        assertEquals(1, paths2.size)
     }
 
     @Test
