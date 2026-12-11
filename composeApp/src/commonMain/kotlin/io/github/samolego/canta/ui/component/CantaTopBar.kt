@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,12 +61,14 @@ fun CantaTopBar(
         title = APP_NAME,
         actions = {
             // 搜索框只在标题区展开，不挤压右侧三个固定动作位；按钮因此不会随搜索开合横向跳动。
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            // 在动作行上叠放搜索框，不参与测量布局；标题 APP_NAME 始终保留，三个按钮锚定原位。
+            Box(modifier = Modifier.size(0.dp)) {
                 SearchFieldVisibility(
                     visible = searchActive,
                     value = appListViewModel.searchQuery,
                     onValueChange = { appListViewModel.searchQuery = it },
                     focusRequester = searchFocusRequester,
+                    modifier = Modifier.offset(x = (-212).dp, y = 0.dp),
                 )
             }
             FlBarButton(
@@ -114,11 +118,13 @@ private fun SearchFieldVisibility(
     value: String,
     onValueChange: (String) -> Unit,
     focusRequester: FocusRequester,
+    modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn() + expandHorizontally(expandFrom = Alignment.End),
         exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.End),
+        modifier = modifier,
     ) {
         FlSearchField(
             value = value,

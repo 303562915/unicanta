@@ -8,8 +8,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -205,34 +203,41 @@ private fun FilterMenu(
         onDismissRequest = onDismiss,
         modifier = Modifier.width(280.dp),
     ) {
-        // 系统 / 用户应用做成并列的双选卡片：状态、图标与说明一眼可辨，选中态不依赖单独的勾。
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = "应用范围",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 2.dp, bottom = 2.dp),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppScopeOption(
-                    label = stringResource(Res.string.only_system),
-                    icon = Icons.Default.Android,
-                    selected = onlySystem,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onToggleSystem(!onlySystem) },
-                )
-                AppScopeOption(
-                    label = stringResource(Res.string.only_user),
-                    icon = Icons.Default.Person,
-                    selected = onlyUser,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onToggleUser(!onlyUser) },
-                )
-            }
-        }
+        // 1) 勾选框：只看系统应用。
+        DropdownMenuItem(
+            text = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.only_system),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Checkbox(checked = onlySystem, onCheckedChange = null)
+                }
+            },
+            onClick = { onToggleSystem(!onlySystem) },
+        )
+
+        // 2) 勾选框：只看用户应用。
+        DropdownMenuItem(
+            text = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.only_user),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Checkbox(checked = onlyUser, onCheckedChange = null)
+                }
+            },
+            onClick = { onToggleUser(!onlyUser) },
+        )
 
         HorizontalDivider()
 
@@ -241,41 +246,6 @@ private fun FilterMenu(
         FilterCategoryRail(
             selected = selected,
             onPick = onPick,
-        )
-    }
-}
-
-@Composable
-private fun AppScopeOption(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier
-            .height(84.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) scheme.primaryContainer else FlSurfaceLevel.Page.raised.colorOf(scheme))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-            modifier = Modifier.size(22.dp),
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
-            maxLines = 2,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
 }
