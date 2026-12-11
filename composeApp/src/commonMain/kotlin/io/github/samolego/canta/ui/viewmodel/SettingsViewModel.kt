@@ -214,6 +214,8 @@ class SettingsViewModel(
     val dockedNavBar = settingsStore.dockedNavigationBarFlow.state(false)
     /** 底栏切页动画：0 淡入，1 滑动。 */
     val tabAnimation = settingsStore.tabAnimationFlow.state(0)
+    /** 二级页进/退动画：0 淡入，1 滑动。 */
+    val backAnimation = settingsStore.backAnimationFlow.state(0)
     /** 液态玻璃：0 标准，1 关，2 超强。 */
     val liquidGlass = settingsStore.liquidGlassFlow.state(0)
     /** 界面字体族名，空串跟系统。 */
@@ -552,6 +554,7 @@ class SettingsViewModel(
     fun savePureBlackMode(on: Boolean) = save { setPureBlackMode(on) }
     fun saveDockedNavBar(docked: Boolean) = save { setDockedNavigationBar(docked) }
     fun saveTabAnimation(value: Int) = save { setTabAnimation(value) }
+    fun saveBackAnimation(value: Int) = save { setBackAnimation(value) }
     fun saveLiquidGlass(value: Int) = save { setLiquidGlass(value) }
     fun saveFontFamily(name: String) = save { setFontFamily(name) }
     fun saveTextScalePercent(percent: Int) = save { setTextScalePercent(percent) }

@@ -121,7 +121,6 @@ import io.github.samolego.canta.ui.component.ScrollToTop
 import io.github.samolego.canta.ui.component.ThemeToastHost
 import io.github.samolego.canta.ui.component.dockScroll
 import io.github.samolego.canta.ui.component.personAvatarUrl
-import io.github.samolego.canta.ui.component.PredictiveBackHost
 import io.github.samolego.canta.ui.component.rememberDockVisibility
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -1004,6 +1003,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val navBarOpacity by settingsViewModel.navBarOpacity.collectAsStateWithLifecycle()
     val lensSeeThrough by settingsViewModel.lensSeeThrough.collectAsStateWithLifecycle()
     val tabAnimation by settingsViewModel.tabAnimation.collectAsStateWithLifecycle()
+    val backAnimation by settingsViewModel.backAnimation.collectAsStateWithLifecycle()
 
     // Null until the stored settings have loaded, so the wrong screen never flashes.
     val onboardingVersion by settingsViewModel.onboardingVersion.collectAsStateWithLifecycle()
@@ -1341,11 +1341,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         0.dp
     }
 
+    // 这一跳该不该横推：底栏之间看「选项卡动画」，二级页看「返回切换」。
+    val slideWhen: (NavBackStackEntry, NavBackStackEntry) -> Boolean = { initial, target ->
+        if (isTabSwitch(initial, target)) tabAnimation == FlTabAnimation.Slide.stored
+        else backAnimation == FlTabAnimation.Slide.stored
+    }
+
     Box(modifier = Modifier.fillMaxSize().dockScroll(dockScroll)) {
-        PredictiveBackHost(
-            enabled = navController.previousBackStackEntry != null,
-            onBack = { navController.popBackStack() },
-        ) {
         NavHost(
             navController = navController,
             startDestination = startDestination,
@@ -1358,14 +1360,14 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             // 也就是 FlClash 的 slide。判断只看两头的路由在不在 [BOTTOM_BAR_ROUTES] 里——
             // 详情页、设置里点进去的二级页仍然是淡入，那些页本来就没有"选项卡"可言。
             enterTransition = {
-                if (tabAnimation == FlTabAnimation.Slide.stored && isTabSwitch(initialState, targetState)) {
+                if (slideWhen(initialState, targetState)) {
                     slideInHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeIn(tween(TAB_SLIDE_MS))
                 } else {
                     fadeIn(tween(PAGE_FADE_MS))
                 }
             },
             exitTransition = {
-                if (tabAnimation == FlTabAnimation.Slide.stored && isTabSwitch(initialState, targetState)) {
+                if (slideWhen(initialState, targetState)) {
                     slideOutHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } +
                         fadeOut(tween(TAB_SLIDE_MS))
                 } else {
@@ -1373,7 +1375,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 }
             },
             popEnterTransition = {
-                if (tabAnimation == FlTabAnimation.Slide.stored && isTabSwitch(initialState, targetState)) {
+                if (slideWhen(initialState, targetState)) {
                     slideInHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } +
                         fadeIn(tween(TAB_SLIDE_MS))
                 } else {
@@ -1381,7 +1383,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 }
             },
             popExitTransition = {
-                if (tabAnimation == FlTabAnimation.Slide.stored && isTabSwitch(initialState, targetState)) {
+                if (slideWhen(initialState, targetState)) {
                     slideOutHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeOut(tween(TAB_SLIDE_MS))
                 } else {
                     fadeOut(tween(PAGE_FADE_MS))
@@ -3041,7 +3043,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onMessage = { line -> coroutineScope.launch { platform.showMessage(line) } },
                 )
             }
-        }
         }
 
         // Read once at launch; shown only after onboarding, never on top of it.

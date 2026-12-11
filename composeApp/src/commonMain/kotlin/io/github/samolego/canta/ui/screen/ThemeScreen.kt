@@ -105,6 +105,7 @@ import io.github.samolego.canta.generated.resources.theme_nav_bar_style
 import io.github.samolego.canta.generated.resources.theme_pure_black
 import io.github.samolego.canta.generated.resources.theme_pure_black_on
 import io.github.samolego.canta.generated.resources.theme_pure_black_standard
+import io.github.samolego.canta.generated.resources.theme_back_animation
 import io.github.samolego.canta.generated.resources.theme_tab_animation
 import io.github.samolego.canta.generated.resources.theme_tab_animation_fade
 import io.github.samolego.canta.generated.resources.theme_tab_animation_slide
@@ -187,6 +188,7 @@ fun ThemeScreen(
     val pureBlackMode by settingsViewModel.pureBlackMode.collectAsStateWithLifecycle()
     val dockedNavBar by settingsViewModel.dockedNavBar.collectAsStateWithLifecycle()
     val tabAnimation by settingsViewModel.tabAnimation.collectAsStateWithLifecycle()
+    val backAnimation by settingsViewModel.backAnimation.collectAsStateWithLifecycle()
     val liquidGlass by settingsViewModel.liquidGlass.collectAsStateWithLifecycle()
     val fontFamily by settingsViewModel.fontFamily.collectAsStateWithLifecycle()
     val textScalePercent by settingsViewModel.textScalePercent.collectAsStateWithLifecycle()
@@ -341,6 +343,28 @@ fun ThemeScreen(
                             label = stringResource(Res.string.theme_tab_animation_fade),
                             selected = FlTabAnimation.ofStored(tabAnimation) == FlTabAnimation.Fade,
                             onClick = { settingsViewModel.saveTabAnimation(FlTabAnimation.Fade.stored) },
+                            thumb = { TabThumb(accent, style, slide = false) },
+                        ),
+                    ),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(ThemeGroupGap))
+            SettingsGroup(title = stringResource(Res.string.theme_back_animation), glyph = FlGlyphs.refresh) {
+                LookChoices(
+                    choices = listOf(
+                        LookChoice(
+                            key = "slide",
+                            label = stringResource(Res.string.theme_tab_animation_slide),
+                            selected = FlTabAnimation.ofStored(backAnimation) == FlTabAnimation.Slide,
+                            onClick = { settingsViewModel.saveBackAnimation(FlTabAnimation.Slide.stored) },
+                            thumb = { TabThumb(accent, style, slide = true) },
+                        ),
+                        LookChoice(
+                            key = "fade",
+                            label = stringResource(Res.string.theme_tab_animation_fade),
+                            selected = FlTabAnimation.ofStored(backAnimation) == FlTabAnimation.Fade,
+                            onClick = { settingsViewModel.saveBackAnimation(FlTabAnimation.Fade.stored) },
                             thumb = { TabThumb(accent, style, slide = false) },
                         ),
                     ),

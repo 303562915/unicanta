@@ -440,9 +440,14 @@ data class AppSettingsProto(
     @ProtoNumber(68) val dockedNavigationBar: Boolean = false,
     /**
      * 切换底栏各页时的动画：0 淡入淡出（出厂，本仓原来就是这样），1 横向滑动。
-     * 只作用于底栏那几页之间的切换，二级页（详情、设置里点进去的页）永远是淡入。
+     * 只作用于底栏那几页之间的切换；二级页的动画由 [backAnimation] 单独决定。
      */
     @ProtoNumber(69) val tabAnimation: Int = 0,
+    /**
+     * 二级页（详情、设置里点进去的页）进/退的动画：0 淡入淡出（出厂），1 横向滑动。
+     * 与 [tabAnimation] 分开：一个管底栏之间，一个管详情页。
+     */
+    @ProtoNumber(90) val backAnimation: Int = 0,
     /**
      * 底栏的液态玻璃强度：0 标准（出厂），1 关（不透明实底），2 超强（更透、光边更亮）。
      * 只影响底栏和它那个选中胶囊，别的卡片不跟着变。

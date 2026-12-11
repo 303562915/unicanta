@@ -922,6 +922,7 @@
     <string name="theme_nav_bar_floating">Floating</string>
     <string name="theme_nav_bar_docked">Docked</string>
     <string name="theme_tab_animation">Tab animation</string>
+    <string name="theme_back_animation">Back transition</string>
     <string name="theme_tab_animation_slide">Slide</string>
     <string name="theme_tab_animation_fade">Fade</string>
     <string name="theme_liquid_glass">Liquid glass</string>

@@ -862,6 +862,7 @@
     <string name="theme_nav_bar_floating">悬浮</string>
     <string name="theme_nav_bar_docked">停靠</string>
     <string name="theme_tab_animation">选项卡动画</string>
+    <string name="theme_back_animation">返回切换</string>
     <string name="theme_tab_animation_slide">滑动</string>
     <string name="theme_tab_animation_fade">淡入</string>
     <string name="theme_liquid_glass">液态玻璃</string>
