@@ -118,6 +118,7 @@ import io.github.samolego.canta.ui.component.ScrollToTop
 import io.github.samolego.canta.ui.component.ThemeToastHost
 import io.github.samolego.canta.ui.component.dockScroll
 import io.github.samolego.canta.ui.component.personAvatarUrl
+import io.github.samolego.canta.ui.component.PredictiveBackHost
 import io.github.samolego.canta.ui.component.rememberDockVisibility
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -1314,6 +1315,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     }
 
     Box(modifier = Modifier.fillMaxSize().dockScroll(dockScroll)) {
+        PredictiveBackHost(
+            enabled = navController.previousBackStackEntry != null,
+            onBack = { navController.popBackStack() },
+        ) {
         NavHost(
             navController = navController,
             startDestination = startDestination,
@@ -3009,6 +3014,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onMessage = { line -> coroutineScope.launch { platform.showMessage(line) } },
                 )
             }
+        }
         }
 
         // Read once at launch; shown only after onboarding, never on top of it.
