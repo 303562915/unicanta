@@ -546,9 +546,6 @@ private const val ChatNewLimit = 50
  * 常常在补完之后才长高，视图就停在离底几行的位置——看起来就是「新消息在下面」。
  * 再长也没有意义：人在这个窗口里已经开始往上翻时，`firstPaintDone` 之后就不再拽回来了。
  */
-/** 右上角「X 条新消息」停留多久：太短看不见，太长挡着最上面那条。 */
-private const val NewMessagesPillMs = 4000L
-
 private const val FirstPaintScrollPasses = 5
 
 /** 首屏每一轮落底之间等多久（毫秒）。 */
@@ -811,6 +808,8 @@ fun ChatScreen(
      * 收藏只对自己可见：不进后端、不在群设置里，入口是长按菜单和顶栏那排的「收藏」格子。
      */
     savedMessages: List<ChatMessage> = emptyList(),
+    /** 定位置顶/收藏消息到聊天记录中的原位置。 */
+    onOpenMessage: ((Long) -> Unit)? = null,
     /** 收藏 / 取消收藏一条；[keep] 为 true 是收进来。null 表示这一层不做持久化。 */
     onToggleSaved: ((ChatMessage, Boolean) -> Unit)? = null,
     /**
@@ -2363,6 +2362,8 @@ fun ChatScreen(
     val jumpToQuote: (Long) -> Unit = { id ->
         if (quoteJump == null) quoteJump = id
     }
+    // 引用、置顶和收藏共用同一套加载历史、跳转与高亮逻辑。
+    val jumpToMessage: (Long) -> Unit = jumpToQuote
     LaunchedEffect(quoteJump, owner, conversationId) {
         val target = quoteJump ?: return@LaunchedEffect
         try {
@@ -2508,6 +2509,8 @@ fun ChatScreen(
                 pinnedMessages = pinnedMessages,
                 // 收藏：本机那一份（上层按会话号筛好传进来）。
                 savedMessages = savedMessages,
+                // 点置顶或收藏条目，跳到聊天记录里的原消息。
+                onOpenMessage = ::jumpToMessage,
                 // 「聊天」那一下：入口行收起 + 回到最新一条（reverseLayout 里 0 就是尾巴）。
                 onJumpToLatest = scrollToBottom,
                 // 公告里的链接：点开去浏览器。不传的话公告里那条链接点了没反应。
@@ -3441,6 +3444,8 @@ private fun ChatTopBar(
     pinnedMessages: List<ChatMessage> = emptyList(),
     /** 本机收藏的消息（和「置顶」分开：收藏只对自己可见）。 */
     savedMessages: List<ChatMessage> = emptyList(),
+    /** 定位置顶/收藏消息到聊天记录中的原位置。 */
+    onOpenMessage: ((Long) -> Unit)? = null,
     /** 点「聊天」：把入口行收起来并回到最新一条。null 时只收起入口行。 */
     onJumpToLatest: (() -> Unit)? = null,
     /** 公告里的链接：点开去浏览器（与聊天正文里的链接同一个出口）。 */
@@ -3567,6 +3572,7 @@ private fun ChatTopBar(
                 hasAnnouncement = announcement.isNotBlank(),
                 pinnedCount = pinnedMessages.size,
                 savedCount = savedMessages.size,
+                onOpenMessage = onOpenMessage,
                 onPick = { picked ->
                     when (picked) {
                         // 保留标签栏，让聊天选中态可见；只有右上角箭头折叠。
@@ -3599,11 +3605,15 @@ private fun ChatTopBar(
                     title = stringResource(Res.string.chat_pinned_title),
                     messages = pinnedMessages,
                     emptyText = stringResource(Res.string.chat_pinned_empty),
+                    onOpenMessage = onOpenMessage,
+                    actionLabel = stringResource(Res.string.chat_jump_to_original),
                 )
                 ChatHeaderSection.Saved -> ChatMessageListCard(
                     title = stringResource(Res.string.chat_saved_title),
                     messages = savedMessages,
                     emptyText = stringResource(Res.string.chat_saved_empty),
+                    onOpenMessage = onOpenMessage,
+                    actionLabel = stringResource(Res.string.chat_jump_to_original),
                 )
                 ChatHeaderSection.Chat -> Unit
             }
@@ -3930,6 +3940,8 @@ private fun ChatMessageListCard(
     title: String,
     messages: List<ChatMessage>,
     emptyText: String,
+    onOpenMessage: ((Long) -> Unit)? = null,
+    actionLabel: String = "",
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
@@ -3959,7 +3971,16 @@ private fun ChatMessageListCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp),
+                    .padding(top = 6.dp)
+                    .then(
+                        if (onOpenMessage != null) {
+                            Modifier.clickable(
+                                onClickLabel = actionLabel,
+                            ) { onOpenMessage(message.id) }
+                        } else {
+                            Modifier
+                        },
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
