@@ -2987,6 +2987,7 @@ fun ChatScreen(
                 onEnterVoice = { closePanels() },
                 showMore = showMore,
                 onToggleMore = {
+                    voiceMode = false
                     if (showMore) {
                         showMore = false
                     } else {
@@ -2997,6 +2998,7 @@ fun ChatScreen(
                 },
                 showEmotions = showEmotions,
                 onToggleEmotions = {
+                    voiceMode = false
                     if (showEmotions) {
                         showEmotions = false
                     } else {
@@ -3008,6 +3010,7 @@ fun ChatScreen(
                 // 私聊没有 @：只有群聊、而且确实有别人可点时，才给这个入口。
                 onMention = if (grouped && detail?.members.orEmpty().any { it.owner != owner }) {
                     {
+                        voiceMode = false
                         if (showMentions) {
                             showMentions = false
                         } else {
@@ -3024,6 +3027,7 @@ fun ChatScreen(
                 // 人可以一边接着打一边点名字。私聊（以及没有人的群）不给这个反应，@ 就是普通字符。
                 onMentionAtTyped = if (grouped) {
                     {
+                        voiceMode = false
                         if (!showMentions) {
                             showMore = false
                             showEmotions = false
@@ -3039,6 +3043,7 @@ fun ChatScreen(
                 focused = composerFocused,
                 onFocusedChange = { nowFocused ->
                     composerFocused = nowFocused
+                    if (nowFocused) voiceMode = false
                     if (nowFocused && panelOpen) closePanels()
                 },
                 fieldFocus = composerFocus,
