@@ -187,12 +187,14 @@ private val GlowOut = tween<Float>(durationMillis = 500)
 /** A pill: the bar and its lens both round to half their shortest side. */
 private val Stadium: Shape = RoundedCornerShape(percent = 50)
 
-// 玻璃背后的那层模糊：标准档取 FlClash pill 的量级（hazeBlur 15.6dp 起，Android 的
-// RenderEffect 掉对比度快，铺到 20dp 才看得出高斯），超强档再厚一档。
-private val GlassBlurStandard = 20.dp
-private val GlassLensStandard = 30.dp
-private val GlassBlurUltra = 34.dp
-private val GlassLensUltra = 44.dp
+// 对齐 v3ray 底栏的玻璃参数：标准为 16/36，Ultra 维持同档模糊但混合清晰背景并加色散；
+// Maximum 提供更厚雾面、更强折射与更多清晰背景透出。
+private val GlassBlurStandard = 16.dp
+private val GlassLensStandard = 36.dp
+private val GlassBlurUltra = 16.dp
+private val GlassLensUltra = 36.dp
+private val GlassBlurMaximum = 20.dp
+private val GlassLensMaximum = 48.dp
 
 // 镜头玻璃边缘的折射，照 FlClash 的 `LiquidGlassStyle.lens`（refraction=-4.3、bevel=5.5、
 // dispersion=6.5）。kyant 的 lens(refractionHeight, refractionAmount, chromaticAberration)
@@ -290,8 +292,8 @@ fun FloatingPillBar(
      */
     style: FlNavBarStyle = FlNavBarStyle.Floating,
     /**
-     * 液态玻璃强度（主题页「液态玻璃」）。[FlGlass.None] 退回不透明实底，
-     * [FlGlass.Ultra] 更透、光边更亮。
+     * 液态玻璃强度（主题页「液态玻璃」）。[FlGlass.None] 退回不透明实底；
+     * [FlGlass.Ultra] 对齐 v3ray 的加强档，[FlGlass.Maximum] 对齐其最强档参数方向。
      */
     glass: FlGlass = FlGlass.Standard,
     /**
@@ -339,9 +341,18 @@ fun FloatingPillBar(
     // 调到 100% 时仍然留 20% 给背后的内容。
     val glassTint = when (glass) {
         FlGlass.None -> 1f
-        FlGlass.Standard -> if (dark) 0.30f else 0.34f
-        FlGlass.Ultra -> if (dark) 0.18f else 0.22f
+        FlGlass.Standard -> if (dark) 0.48f else 0.576f
+        FlGlass.Ultra -> if (dark) 0.48f else 0.576f
+        FlGlass.Maximum -> if (dark) 0.26f else 0.30f
     }
+    val frostShare = when (glass) {
+        FlGlass.None -> 1f
+        FlGlass.Standard -> 1f
+        FlGlass.Ultra -> 0.72f
+        FlGlass.Maximum -> 0.58f
+    }
+    val clearGlassColor = Color.Transparent
+    val clearBackdropColor = barColor.copy(alpha = if (dark) 0.12f else 0.16f)
     val barGlassColor = barColor.copy(
         alpha = when {
             glass == FlGlass.None -> 1f
@@ -355,14 +366,15 @@ fun FloatingPillBar(
     )
     val barHighlight = when (glass) {
         FlGlass.None -> Color.Transparent
-        // 浅色主题下面这块以前是 0.40 白：压在半透明底上等于又把胶囊刷白了，模糊同样看不见。
         FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.06f else 0.10f)
         FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.10f else 0.16f)
+        FlGlass.Maximum -> Color.White.copy(alpha = if (dark) 0.12f else 0.20f)
     }
     val barEdgeColor = when (glass) {
         FlGlass.None -> Color.Transparent
         FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.18f else 0.55f)
         FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.28f else 0.75f)
+        FlGlass.Maximum -> Color.White.copy(alpha = if (dark) 0.34f else 0.85f)
     }
 
     val density = LocalDensity.current
@@ -539,17 +551,38 @@ fun FloatingPillBar(
                             shape = { barShape },
                             effects = {
                                 vibrancy()
-                                if (glass == FlGlass.Ultra) {
-                                    blur(GlassBlurUltra.toPx())
-                                    lens(GlassLensUltra.toPx(), GlassLensUltra.toPx())
+                                if (glass == FlGlass.Maximum) {
+                                    blur(GlassBlurMaximum.toPx())
+                                    lens(GlassLensMaximum.toPx(), GlassLensMaximum.toPx())
                                 } else {
-                                    blur(GlassBlurStandard.toPx())
-                                    lens(GlassLensStandard.toPx(), GlassLensStandard.toPx())
+                                    when (glass) {
+                                        FlGlass.Standard -> {
+                                            blur(GlassBlurStandard.toPx())
+                                            lens(GlassLensStandard.toPx(), GlassLensStandard.toPx())
+                                        }
+                                        FlGlass.Ultra -> {
+                                            blur(GlassBlurUltra.toPx())
+                                            lens(GlassLensUltra.toPx(), GlassLensUltra.toPx())
+                                        }
+                                        else -> Unit
+                                    }
                                 }
                             },
                             highlight = null,
                             shadow = null,
-                            onDrawSurface = { drawRect(barGlassColor) },
+                            onDrawSurface = {
+                                drawRect(if (glass == FlGlass.Standard) barGlassColor else clearGlassColor)
+                            },
+                        ).then(
+                            if (glass == FlGlass.Standard) Modifier else Modifier.drawBackdrop(
+                                backdrop = backdrop,
+                                shape = { barShape },
+                                effects = { blur(GlassBlurMaximum.toPx()) },
+                                layerBlock = { alpha = 1f - frostShare },
+                                highlight = null,
+                                shadow = null,
+                                onDrawSurface = { drawRect(barGlassColor) },
+                            )
                         )
                     } else {
                         Modifier.background(barGlassColor)
@@ -796,7 +829,7 @@ private fun DockContents(
     val density = LocalDensity.current
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.isDark
-    // 胶囊跟着底栏那三档走：关 = 实底无光，标准 = 本仓原来那套，超强 = 更透更亮。
+    // 选中镜片沿用 v3ray 的 surface 层级：标准略实、加强更透、最强透明度最低。
     // 关掉玻璃时选中块退回 Material 那种"实心指示块"：不再是"比底栏更亮的一层玻璃"，
     // 而是一块和底色明确不同色的实色——这样"关掉"在屏幕上是看得见的变化，而不是只是少了点光。
     //
@@ -810,20 +843,22 @@ private fun DockContents(
     }
     val lensGlass = when (glass) {
         FlGlass.None -> scheme.secondaryContainer
-        FlGlass.Standard -> platter.copy(alpha = if (dark) 0.70f else 0.58f)
-        FlGlass.Ultra -> platter.copy(alpha = if (dark) 0.42f else 0.34f)
+        FlGlass.Standard -> platter.copy(alpha = if (dark) 0.78f else 0.92f)
+        FlGlass.Ultra -> platter.copy(alpha = if (dark) 0.58f else 0.74f)
+        FlGlass.Maximum -> platter.copy(alpha = if (dark) 0.48f else 0.64f)
     }
     val lensHighlight = when (glass) {
         FlGlass.None -> Color.Transparent
-        FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.10f else 0.32f)
-        FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.14f else 0.40f)
+        FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.16f else 0.95f)
+        FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.26f else 1f)
+        FlGlass.Maximum -> Color.White.copy(alpha = if (dark) 0.32f else 1f)
     }
     // 玻璃关掉时不描边：一圈亮边本身就会让方块看起来像块玻璃。
     // 开着时也只留一道很浅的光边（浅色下用白而不是灰），重了就会读成一个"框"。
     val lensEdge = when {
         glass == FlGlass.None -> Color.Transparent
-        dark -> Color.White.copy(alpha = 0.22f)
-        else -> Color.White.copy(alpha = 0.75f)
+        dark -> Color.White.copy(alpha = if (glass == FlGlass.Maximum) 0.34f else 0.28f)
+        else -> Color(0xFF9AA0AE).copy(alpha = if (glass == FlGlass.Maximum) 0.95f else 0.85f)
     }
     // FlClash 的镜头投影只在抬起时有（0.055*lift）；常驻状态压到很轻。
     val lensShadow = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)

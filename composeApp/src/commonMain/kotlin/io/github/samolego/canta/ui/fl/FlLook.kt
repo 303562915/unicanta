@@ -119,7 +119,8 @@ enum class FlNavBarStyle(val stored: Int) {
 enum class FlGlass(val stored: Int) {
     Standard(0),
     None(1),
-    Ultra(2);
+    Ultra(2),
+    Maximum(3);
 
     companion object {
         fun ofStored(value: Int): FlGlass = entries.firstOrNull { it.stored == value } ?: Standard

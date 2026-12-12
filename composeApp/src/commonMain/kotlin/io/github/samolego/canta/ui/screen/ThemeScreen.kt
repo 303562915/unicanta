@@ -85,6 +85,7 @@ import io.github.samolego.canta.generated.resources.theme_font_system
 import io.github.samolego.canta.generated.resources.theme_glass_none
 import io.github.samolego.canta.generated.resources.theme_glass_standard
 import io.github.samolego.canta.generated.resources.theme_glass_ultra
+import io.github.samolego.canta.generated.resources.theme_glass_maximum
 import io.github.samolego.canta.generated.resources.theme_color_style
 import io.github.samolego.canta.generated.resources.theme_style_content
 import io.github.samolego.canta.generated.resources.theme_style_monochrome
@@ -394,6 +395,13 @@ fun ThemeScreen(
                             selected = FlGlass.ofStored(liquidGlass) == FlGlass.Ultra,
                             onClick = { settingsViewModel.saveLiquidGlass(FlGlass.Ultra.stored) },
                             thumb = { GlassThumb(FlGlass.Ultra) },
+                        ),
+                        LookChoice(
+                            key = "maximum",
+                            label = stringResource(Res.string.theme_glass_maximum),
+                            selected = FlGlass.ofStored(liquidGlass) == FlGlass.Maximum,
+                            onClick = { settingsViewModel.saveLiquidGlass(FlGlass.Maximum.stored) },
+                            thumb = { GlassThumb(FlGlass.Maximum) },
                         ),
                     ),
                 )
@@ -1006,8 +1014,9 @@ private fun GlassThumb(glass: FlGlass) {
         val barHeight = size.height * 0.34f
         val alpha = when (glass) {
             FlGlass.None -> 1f
-            FlGlass.Standard -> 0.55f
-            FlGlass.Ultra -> 0.34f
+            FlGlass.Standard -> 0.576f
+            FlGlass.Ultra -> 0.72f
+            FlGlass.Maximum -> 0.58f
         }
         drawRoundRect(
             color = scheme.surfaceContainerHighest.copy(alpha = alpha),
@@ -1017,7 +1026,12 @@ private fun GlassThumb(glass: FlGlass) {
         )
         if (glass != FlGlass.None) {
             drawRoundRect(
-                color = Color.White.copy(alpha = if (glass == FlGlass.Ultra) 0.8f else 0.5f),
+                color = Color.White.copy(alpha = when (glass) {
+                    FlGlass.None -> 0f
+                    FlGlass.Standard -> 0.55f
+                    FlGlass.Ultra -> 0.75f
+                    FlGlass.Maximum -> 0.95f
+                }),
                 topLeft = Offset(size.width * 0.08f, barTop),
                 size = Size(size.width * 0.84f, barHeight),
                 cornerRadius = CornerRadius(barHeight / 2f),
