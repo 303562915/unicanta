@@ -1,8 +1,13 @@
 package io.github.samolego.canta.ui.component
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.Modifier
@@ -437,14 +441,24 @@ fun AppBarSlotsCard(
     onTogglePosts: (Boolean) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val preview = buildList {
-        add(BarSlot(FlGlyphs.dashboard, stringResource(Res.string.tab_home), lit = true, onToggle = null))
-        add(BarSlot(FlGlyphs.rules, stringResource(Res.string.tab_rules), lit = true, onToggle = null))
-        if (showTweaks) add(BarSlot(FlGlyphs.tools, stringResource(Res.string.tab_tweaks), lit = true, onToggle = null))
-        if (showPosts) add(BarSlot(FlGlyphs.resources, stringResource(Res.string.tab_posts), lit = true, onToggle = null))
-        add(BarSlot(FlGlyphs.requests, stringResource(Res.string.tab_messages), lit = true, onToggle = null))
-        add(BarSlot(FlGlyphs.settings, stringResource(Res.string.tab_mine), lit = true, onToggle = null))
-    }
+    val preview = listOf(
+        BarSlot(FlGlyphs.dashboard, stringResource(Res.string.tab_home), lit = true, onToggle = null),
+        BarSlot(FlGlyphs.rules, stringResource(Res.string.tab_rules), lit = true, onToggle = null),
+        BarSlot(
+            FlGlyphs.tools,
+            stringResource(Res.string.tab_tweaks),
+            lit = showTweaks,
+            onToggle = { onToggleTweaks(!showTweaks) },
+        ),
+        BarSlot(
+            FlGlyphs.resources,
+            stringResource(Res.string.tab_posts),
+            lit = showPosts,
+            onToggle = { onTogglePosts(!showPosts) },
+        ),
+        BarSlot(FlGlyphs.requests, stringResource(Res.string.tab_messages), lit = true, onToggle = null),
+        BarSlot(FlGlyphs.settings, stringResource(Res.string.tab_mine), lit = true, onToggle = null),
+    )
     val optional = listOf(
         BarSlot(
             FlGlyphs.tools,
@@ -473,7 +487,16 @@ fun AppBarSlotsCard(
                 .fillMaxWidth()
                 .animateContentSize(spring(dampingRatio = 0.82f, stiffness = 380f)),
         ) {
-            preview.forEach { slot -> BarSlotChip(slot, Modifier.weight(1f)) }
+            preview.forEach { slot ->
+                AnimatedVisibility(
+                    visible = slot.lit,
+                    enter = expandHorizontally(spring(dampingRatio = 0.82f, stiffness = 380f)) + fadeIn(),
+                    exit = shrinkHorizontally(spring(dampingRatio = 0.82f, stiffness = 380f)) + fadeOut(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    BarSlotChip(slot, Modifier.fillMaxWidth())
+                }
+            }
         }
         Spacer(Modifier.height(8.dp))
         // 可选开关：点亮哪一格，上面的预览就多一格。
