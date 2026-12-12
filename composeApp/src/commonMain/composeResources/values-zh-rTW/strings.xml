@@ -346,6 +346,8 @@
     <string name="about_sponsors_close">關閉</string>
     <string name="about_sponsors_copy_group">複製群號</string>
     <string name="about_sponsors_code_desc">贊助碼</string>
+    <string name="about_sponsors_wechat">微信</string>
+    <string name="about_sponsors_alipay">支付寶</string>
     <string name="about_sponsors_howto_money">微信掃碼，金額隨意</string>
     <string name="about_sponsors_howto_token">token 贊助：聯絡群主（QQ 群 %1$s）</string>
     <string name="about_sponsors_howto_note">贊助用於伺服器和 token</string>

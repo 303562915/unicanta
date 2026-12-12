@@ -387,6 +387,8 @@
     <string name="about_sponsors_close">关闭</string>
     <string name="about_sponsors_copy_group">复制群号</string>
     <string name="about_sponsors_code_desc">赞助码</string>
+    <string name="about_sponsors_wechat">微信</string>
+    <string name="about_sponsors_alipay">支付宝</string>
     <string name="about_sponsors_howto_money">微信扫码，金额随意</string>
     <string name="about_sponsors_howto_token">token 赞助：联系群主（QQ 群 %1$s）</string>
     <string name="about_sponsors_howto_note">赞助用于服务器和 token</string>

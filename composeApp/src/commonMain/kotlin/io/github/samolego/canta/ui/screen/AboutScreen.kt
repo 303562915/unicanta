@@ -1117,20 +1117,37 @@ private fun SponsorHowToDialog(
             TextButton(onClick = onCopyGroup) { Text(stringResource(Res.string.about_sponsors_copy_group)) }
         },
     ) {
-        // 扫一下就能赞助：码本身画在白色底上，深色主题里也不会糊成一片。
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.White)
-                .padding(10.dp),
-            contentAlignment = Alignment.Center,
+        // 左侧微信、右侧支付宝；白底保证深色主题下二维码仍清晰可扫。
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Image(
-                painter = painterResource(Res.drawable.sponsor_miniapp_code),
-                contentDescription = stringResource(Res.string.about_sponsors_code_desc),
-                modifier = Modifier.size(CodeSize),
-            )
+            listOf(
+                Res.drawable.sponsor_miniapp_code to stringResource(Res.string.about_sponsors_wechat),
+                Res.drawable.sponsor_alipay_code to stringResource(Res.string.about_sponsors_alipay),
+            ).forEach { (code, label) ->
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(label, style = FlText.caption1, color = scheme.onSurface)
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White)
+                            .padding(6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(code),
+                            contentDescription = label,
+                            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                        )
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(10.dp))
         Text(

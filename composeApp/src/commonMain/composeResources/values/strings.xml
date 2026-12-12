@@ -606,6 +606,8 @@
     <string name="about_sponsors_close">Close</string>
     <string name="about_sponsors_copy_group">Copy group number</string>
     <string name="about_sponsors_code_desc">Sponsor code</string>
+    <string name="about_sponsors_wechat">WeChat</string>
+    <string name="about_sponsors_alipay">Alipay</string>
     <string name="about_sponsors_howto_money">Scan in WeChat, any amount</string>
     <string name="about_sponsors_howto_token">Token sponsorship: contact the group owner (QQ group %1$s)</string>
     <string name="about_sponsors_howto_note">Goes to servers and tokens</string>
