@@ -227,14 +227,13 @@ internal fun TelemetryGuideScreen(
     listRestricted: Boolean = false,
     userId: Int? = null,
     users: List<DeviceUser> = emptyList(),
-
     onUserSelected: (Int) -> Unit = {},
     permissionProbe: (AppInfo) -> List<String> = { emptyList() },
     permissionProbeSupported: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
-    var installedPackages by remember { mutableStateOf<Map<String, AppInfo>>(emptyMap()) }
-    var scanKnown by remember { mutableStateOf(false) }
+    var installedPackages by remember(userId) { mutableStateOf<Map<String, AppInfo>>(emptyMap()) }
+    var scanKnown by remember(userId) { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val scanScope = rememberCoroutineScope()
