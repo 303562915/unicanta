@@ -203,39 +203,23 @@ private fun FilterMenu(
         onDismissRequest = onDismiss,
         modifier = Modifier.width(280.dp),
     ) {
-        // 1) 勾选框：只看系统应用。
+        // 1) 系统应用：图标、文案、勾选状态各自对齐，整行可点。
         DropdownMenuItem(
-            text = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.only_system),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Checkbox(checked = onlySystem, onCheckedChange = null)
-                }
+            text = { Text(stringResource(Res.string.only_system), style = MaterialTheme.typography.bodyMedium) },
+            leadingIcon = {
+                Icon(Icons.Default.Android, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             },
+            trailingIcon = { Checkbox(checked = onlySystem, onCheckedChange = null) },
             onClick = { onToggleSystem(!onlySystem) },
         )
 
-        // 2) 勾选框：只看用户应用。
+        // 2) 用户应用：与系统应用项使用相同的图标与勾选对齐方式。
         DropdownMenuItem(
-            text = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.only_user),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Checkbox(checked = onlyUser, onCheckedChange = null)
-                }
+            text = { Text(stringResource(Res.string.only_user), style = MaterialTheme.typography.bodyMedium) },
+            leadingIcon = {
+                Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             },
+            trailingIcon = { Checkbox(checked = onlyUser, onCheckedChange = null) },
             onClick = { onToggleUser(!onlyUser) },
         )
 

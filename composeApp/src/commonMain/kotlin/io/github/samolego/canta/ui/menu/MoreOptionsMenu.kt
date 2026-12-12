@@ -3,6 +3,8 @@ package io.github.samolego.canta.ui.menu
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Label
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -45,6 +47,7 @@ fun MoreOptionsMenu(
         // Badge info dialog
         DropdownMenuItem(
                 text = { Text(stringResource(Res.string.badge_info)) },
+                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
                 onClick = {
                     showBadgeInfoDialog()
                     onDismiss()
@@ -59,6 +62,7 @@ fun MoreOptionsMenu(
         }
         DropdownMenuItem(
                 text = { Text("可卸 / 可停标记") },
+                leadingIcon = { Icon(Icons.Default.Label, contentDescription = null) },
                 trailingIcon = check,
                 onClick = {
                     onToggleCapabilityBadges()
