@@ -1431,7 +1431,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     val identity = DeviceIdentity.current(deps.settings)
                     listIdentity = identity.owner.ifEmpty { identity.token }
                 }
-                var recordsUserId by remember { mutableStateOf(handler.selectedUserId) }
                 MainScreen(
                     handler = handler,
                     platform = platform,
@@ -1440,7 +1439,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     appListViewModel = appListViewModel,
                     settingsViewModel = settingsViewModel,
                     history = deps.history,
-                    selectedUserId = recordsUserId,
                     navigateToPage = { navController.navigate(it) },
                     closeApp = closeApp,
                     // 全选不再藏在「连点版本号」后面：它默认隐藏，勾了一个应用才出现（见 AppList）。
@@ -2277,7 +2275,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                                 }
                                 privilegeChoices = handler.privilegeChoices()
                                 selectedUserId = handler.selectedUserId
-                                recordsUserId = selectedUserId
                                 deps.history.selectUser(selectedUserId)
                                 appListViewModel.loadApps()
                             }
@@ -2298,7 +2295,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                                     privilegeChoices = handler.privilegeChoices()
                                     if (granted) {
                                         selectedUserId = handler.selectedUserId
-                                        recordsUserId = selectedUserId
                                         deps.history.selectUser(selectedUserId)
                                         appListViewModel.loadApps()
                                     }
@@ -2328,7 +2324,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                                 handler.authorize(kind)
                                 privilegeChoices = handler.privilegeChoices()
                                 selectedUserId = handler.selectedUserId
-                                recordsUserId = selectedUserId
                                 deps.history.selectUser(selectedUserId)
                                 appListViewModel.loadApps()
                             }
@@ -2338,7 +2333,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 LaunchedEffect(handler.privilegeKind) {
                     deviceUsers = handler.availableUsers()
                     selectedUserId = handler.selectedUserId
-                    recordsUserId = selectedUserId
                     deps.history.selectUser(selectedUserId)
                 }
                 SettingsScreen(
@@ -2361,8 +2355,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         coroutineScope.launch {
                             handler.selectUser(id)
                             selectedUserId = handler.selectedUserId
-                            recordsUserId = selectedUserId
-                            deps.history.selectUser(selectedUserId)
+                                    deps.history.selectUser(selectedUserId)
                             appListViewModel.selectedApps.clear()
                             appListViewModel.loadApps()
                         }
