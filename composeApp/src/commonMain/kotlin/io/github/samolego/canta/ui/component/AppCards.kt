@@ -29,8 +29,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -444,18 +446,8 @@ fun AppBarSlotsCard(
     val preview = listOf(
         BarSlot(FlGlyphs.dashboard, stringResource(Res.string.tab_home), lit = true, onToggle = null),
         BarSlot(FlGlyphs.rules, stringResource(Res.string.tab_rules), lit = true, onToggle = null),
-        BarSlot(
-            FlGlyphs.tools,
-            stringResource(Res.string.tab_tweaks),
-            lit = showTweaks,
-            onToggle = { onToggleTweaks(!showTweaks) },
-        ),
-        BarSlot(
-            FlGlyphs.resources,
-            stringResource(Res.string.tab_posts),
-            lit = showPosts,
-            onToggle = { onTogglePosts(!showPosts) },
-        ),
+        BarSlot(FlGlyphs.tools, stringResource(Res.string.tab_tweaks), lit = showTweaks, onToggle = null),
+        BarSlot(FlGlyphs.resources, stringResource(Res.string.tab_posts), lit = showPosts, onToggle = null),
         BarSlot(FlGlyphs.requests, stringResource(Res.string.tab_messages), lit = true, onToggle = null),
         BarSlot(FlGlyphs.settings, stringResource(Res.string.tab_mine), lit = true, onToggle = null),
     )
@@ -481,20 +473,28 @@ fun AppBarSlotsCard(
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .padding(horizontal = 10.dp, vertical = 11.dp),
     ) {
-        // 预览行：这就是底栏最终的样子，可选的两格点亮后跑到这里。
+        // 全部六个槽位固定在同一行：点亮的先排，未点亮的灰色靠后；切换时六格弹性换位。
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .animateContentSize(spring(dampingRatio = 0.82f, stiffness = 380f)),
         ) {
-            preview.forEach { slot ->
-                AnimatedVisibility(
-                    visible = slot.lit,
-                    enter = expandHorizontally(spring(dampingRatio = 0.82f, stiffness = 380f)) + fadeIn(),
-                    exit = shrinkHorizontally(spring(dampingRatio = 0.82f, stiffness = 380f)) + fadeOut(),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    BarSlotChip(slot, Modifier.fillMaxWidth())
+            val ordered = preview.sortedByDescending { it.lit }
+            preview.forEachIndexed { index, slot ->
+                val targetIndex = ordered.indexOfFirst { it.label == slot.label }
+                key(slot.label) {
+                    val x by animateFloatAsState(
+                        targetValue = (targetIndex - index).toFloat(),
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+                        label = "bar-slot-position-${slot.label}",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .graphicsLayer { translationX = x * size.width },
+                    ) {
+                        BarSlotChip(slot, Modifier.fillMaxWidth())
+                    }
                 }
             }
         }
