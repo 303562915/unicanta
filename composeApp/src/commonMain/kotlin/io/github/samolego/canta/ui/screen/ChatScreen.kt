@@ -3716,6 +3716,9 @@ private fun ChatFoldButton(
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
+    val foldClickLabel = stringResource(
+        if (expanded) Res.string.chat_features_collapse else Res.string.chat_features_expand,
+    )
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
         targetValue = if (pressed) 0.9f else 1f,
@@ -3733,11 +3736,7 @@ private fun ChatFoldButton(
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Button,
-                onClickLabel = (if (expanded) {
-                    Res.string.chat_features_collapse
-                } else {
-                    Res.string.chat_features_expand
-                }).toString(),
+                onClickLabel = foldClickLabel,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
@@ -3746,13 +3745,13 @@ private fun ChatFoldButton(
             val triangle = Path()
             if (expanded) {
                 // 展开时朝上：尖在中间偏上，底边贴着下面。
-                triangle.moveTo(0f, size.height * 0.74f)
-                triangle.lineTo(size.width, size.height * 0.74f)
-                triangle.lineTo(size.width / 2f, size.height * 0.26f)
+                triangle.moveTo(0f, this.size.height * 0.74f)
+                triangle.lineTo(this.size.width, this.size.height * 0.74f)
+                triangle.lineTo(this.size.width / 2f, this.size.height * 0.26f)
             } else {
-                triangle.moveTo(0f, size.height * 0.26f)
-                triangle.lineTo(size.width, size.height * 0.26f)
-                triangle.lineTo(size.width / 2f, size.height * 0.74f)
+                triangle.moveTo(0f, this.size.height * 0.26f)
+                triangle.lineTo(this.size.width, this.size.height * 0.26f)
+                triangle.lineTo(this.size.width / 2f, this.size.height * 0.74f)
             }
             triangle.close()
             drawPath(triangle, scheme.onSurfaceVariant)
