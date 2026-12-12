@@ -306,7 +306,7 @@ internal fun TelemetryGuideScreen(
  * 不写「需 Dhizuku」这种跨通道的说法：徽章前面已经写了通道名（`Shizuku` / `Dhizuku` / `Root`），
  * 再写「需 Dhizuku」会读成「Dhizuku 需要 Dhizuku」。被拦时该换哪条路，由那一行的说明文字交代。
  */
-private val TelemetryKnownPackages = TelemetryVendors.flatMap { vendor -> vendor.components.map { it.pkg } }.toSet()
+private val TelemetryKnownPackages by lazy { TelemetryVendors.flatMap { vendor -> vendor.components.map { it.pkg } }.toSet() }
 
 private enum class Route(val labelRes: StringResource) {
     OK(Res.string.tg_route_ok),
