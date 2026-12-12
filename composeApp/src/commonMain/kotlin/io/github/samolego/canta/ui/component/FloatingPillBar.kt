@@ -344,18 +344,20 @@ fun FloatingPillBar(
         FlGlass.Standard -> if (dark) 0.48f else 0.576f
         FlGlass.Ultra -> if (dark) 0.48f else 0.576f
         FlGlass.Maximum -> if (dark) 0.26f else 0.30f
+        FlGlass.V3Ray -> if (dark) 0.48f else 0.576f
     }
     val frostShare = when (glass) {
         FlGlass.None -> 1f
         FlGlass.Standard -> 1f
         FlGlass.Ultra -> 0.72f
         FlGlass.Maximum -> 0.58f
+        FlGlass.V3Ray -> 1f
     }
     val clearGlassColor = Color.Transparent
-    val clearBackdropColor = barColor.copy(alpha = if (dark) 0.12f else 0.16f)
     val barGlassColor = barColor.copy(
         alpha = when {
             glass == FlGlass.None -> 1f
+            glass == FlGlass.V3Ray -> if (dark) 0.48f else 0.576f
             // 停靠不走背后那层模糊（见下面 drawBackdrop 的条件）：没有模糊就不能这么透，
             // 否则页面内容原样透上来，整条看着像一块没画完的区域。默认压到接近实底。
             !floating -> barAlpha ?: 0.94f
@@ -369,12 +371,14 @@ fun FloatingPillBar(
         FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.06f else 0.10f)
         FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.10f else 0.16f)
         FlGlass.Maximum -> Color.White.copy(alpha = if (dark) 0.12f else 0.20f)
+        FlGlass.V3Ray -> Color.Transparent
     }
     val barEdgeColor = when (glass) {
         FlGlass.None -> Color.Transparent
         FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.18f else 0.55f)
         FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.28f else 0.75f)
         FlGlass.Maximum -> Color.White.copy(alpha = if (dark) 0.34f else 0.85f)
+        FlGlass.V3Ray -> Color.Transparent
     }
 
     val density = LocalDensity.current
@@ -564,6 +568,10 @@ fun FloatingPillBar(
                                             blur(GlassBlurUltra.toPx())
                                             lens(GlassLensUltra.toPx(), GlassLensUltra.toPx())
                                         }
+                                        FlGlass.V3Ray -> {
+                                            blur(GlassBlurStandard.toPx())
+                                            lens(GlassLensStandard.toPx(), GlassLensStandard.toPx())
+                                        }
                                         else -> Unit
                                     }
                                 }
@@ -571,10 +579,10 @@ fun FloatingPillBar(
                             highlight = null,
                             shadow = null,
                             onDrawSurface = {
-                                drawRect(if (glass == FlGlass.Standard) barGlassColor else clearGlassColor)
+                                drawRect(if (glass == FlGlass.Standard || glass == FlGlass.V3Ray) barGlassColor else clearGlassColor)
                             },
                         ).then(
-                            if (glass == FlGlass.Standard) Modifier else Modifier.drawBackdrop(
+                            if (glass == FlGlass.Standard || glass == FlGlass.V3Ray) Modifier else Modifier.drawBackdrop(
                                 backdrop = backdrop,
                                 shape = { barShape },
                                 effects = { blur(GlassBlurMaximum.toPx()) },
@@ -846,17 +854,19 @@ private fun DockContents(
         FlGlass.Standard -> platter.copy(alpha = if (dark) 0.78f else 0.92f)
         FlGlass.Ultra -> platter.copy(alpha = if (dark) 0.58f else 0.74f)
         FlGlass.Maximum -> platter.copy(alpha = if (dark) 0.48f else 0.64f)
+        FlGlass.V3Ray -> scheme.surfaceContainerHigh.copy(alpha = 0.85f)
     }
     val lensHighlight = when (glass) {
         FlGlass.None -> Color.Transparent
         FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.16f else 0.95f)
         FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.26f else 1f)
         FlGlass.Maximum -> Color.White.copy(alpha = if (dark) 0.32f else 1f)
+        FlGlass.V3Ray -> Color.White.copy(alpha = if (dark) 0.06f else 0.12f)
     }
     // 玻璃关掉时不描边：一圈亮边本身就会让方块看起来像块玻璃。
     // 开着时也只留一道很浅的光边（浅色下用白而不是灰），重了就会读成一个"框"。
     val lensEdge = when {
-        glass == FlGlass.None -> Color.Transparent
+        glass == FlGlass.None || glass == FlGlass.V3Ray -> Color.Transparent
         dark -> Color.White.copy(alpha = if (glass == FlGlass.Maximum) 0.34f else 0.28f)
         else -> Color(0xFF9AA0AE).copy(alpha = if (glass == FlGlass.Maximum) 0.95f else 0.85f)
     }

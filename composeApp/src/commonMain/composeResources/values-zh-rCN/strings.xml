@@ -870,6 +870,7 @@
     <string name="theme_glass_standard">标准</string>
     <string name="theme_glass_ultra">极致</string>
     <string name="theme_glass_maximum">最强</string>
+    <string name="theme_glass_v3ray">V3ray 特效</string>
     <string name="theme_font">字体</string>
     <string name="theme_font_system">系统</string>
     <string name="theme_font_serif">衬线</string>

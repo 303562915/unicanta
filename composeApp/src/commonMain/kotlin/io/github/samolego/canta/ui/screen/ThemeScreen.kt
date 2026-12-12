@@ -86,6 +86,7 @@ import io.github.samolego.canta.generated.resources.theme_glass_none
 import io.github.samolego.canta.generated.resources.theme_glass_standard
 import io.github.samolego.canta.generated.resources.theme_glass_ultra
 import io.github.samolego.canta.generated.resources.theme_glass_maximum
+import io.github.samolego.canta.generated.resources.theme_glass_v3ray
 import io.github.samolego.canta.generated.resources.theme_color_style
 import io.github.samolego.canta.generated.resources.theme_style_content
 import io.github.samolego.canta.generated.resources.theme_style_monochrome
@@ -402,6 +403,13 @@ fun ThemeScreen(
                             selected = FlGlass.ofStored(liquidGlass) == FlGlass.Maximum,
                             onClick = { settingsViewModel.saveLiquidGlass(FlGlass.Maximum.stored) },
                             thumb = { GlassThumb(FlGlass.Maximum) },
+                        ),
+                        LookChoice(
+                            key = "v3ray",
+                            label = stringResource(Res.string.theme_glass_v3ray),
+                            selected = FlGlass.ofStored(liquidGlass) == FlGlass.V3Ray,
+                            onClick = { settingsViewModel.saveLiquidGlass(FlGlass.V3Ray.stored) },
+                            thumb = { GlassThumb(FlGlass.V3Ray) },
                         ),
                     ),
                 )
@@ -1017,6 +1025,7 @@ private fun GlassThumb(glass: FlGlass) {
             FlGlass.Standard -> 0.576f
             FlGlass.Ultra -> 0.72f
             FlGlass.Maximum -> 0.58f
+            FlGlass.V3Ray -> 0.576f
         }
         drawRoundRect(
             color = scheme.surfaceContainerHighest.copy(alpha = alpha),
@@ -1031,6 +1040,7 @@ private fun GlassThumb(glass: FlGlass) {
                     FlGlass.Standard -> 0.55f
                     FlGlass.Ultra -> 0.75f
                     FlGlass.Maximum -> 0.95f
+                    FlGlass.V3Ray -> 0.70f
                 }),
                 topLeft = Offset(size.width * 0.08f, barTop),
                 size = Size(size.width * 0.84f, barHeight),

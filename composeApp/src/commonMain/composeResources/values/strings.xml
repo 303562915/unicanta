@@ -930,6 +930,7 @@
     <string name="theme_glass_standard">Standard</string>
     <string name="theme_glass_ultra">Ultra</string>
     <string name="theme_glass_maximum">Maximum</string>
+    <string name="theme_glass_v3ray">V3ray</string>
     <string name="theme_font">Font</string>
     <string name="theme_font_system">System</string>
     <string name="theme_font_serif">Serif</string>

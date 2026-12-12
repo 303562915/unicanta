@@ -798,6 +798,7 @@
     <string name="theme_glass_standard">標準</string>
     <string name="theme_glass_ultra">極致</string>
     <string name="theme_glass_maximum">最強</string>
+    <string name="theme_glass_v3ray">V3ray 特效</string>
     <string name="theme_font">字體</string>
     <string name="theme_font_system">系統</string>
     <string name="theme_font_serif">襯線</string>

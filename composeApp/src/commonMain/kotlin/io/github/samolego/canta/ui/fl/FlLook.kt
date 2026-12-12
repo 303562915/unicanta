@@ -120,7 +120,8 @@ enum class FlGlass(val stored: Int) {
     Standard(0),
     None(1),
     Ultra(2),
-    Maximum(3);
+    Maximum(3),
+    V3Ray(4);
 
     companion object {
         fun ofStored(value: Int): FlGlass = entries.firstOrNull { it.stored == value } ?: Standard
