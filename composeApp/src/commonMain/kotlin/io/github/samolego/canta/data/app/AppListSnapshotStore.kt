@@ -25,10 +25,17 @@ import kotlinx.serialization.json.Json
 class AppListSnapshotStore(private val storage: AppBlobStorage) {
 
     @Serializable
-    private data class Blob(
-        /** 什么时候扫的，epoch 毫秒；0 表示盘上没有。 */
+    private data class UserSnapshot(
         val at: Long = 0L,
         val packages: List<PackageDetails> = emptyList(),
+    )
+
+    @Serializable
+    private data class Blob(
+        /** Legacy single-user fields remain readable on upgrade. */
+        val at: Long = 0L,
+        val packages: List<PackageDetails> = emptyList(),
+        val users: Map<String, UserSnapshot> = emptyMap(),
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -37,6 +44,7 @@ class AppListSnapshotStore(private val storage: AppBlobStorage) {
     private var loaded: Blob? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var selectedUser: Int = 0
 
     private fun blob(): Blob {
         loaded?.let { return it }
@@ -48,10 +56,22 @@ class AppListSnapshotStore(private val storage: AppBlobStorage) {
     }
 
     /** 上一次扫出来的包列表；没扫过就是空（第一次装、刚清过数据）。 */
-    fun read(): List<PackageDetails> = blob().packages
+    fun selectUser(userId: Int?) {
+        selectedUser = userId ?: 0
+    }
+
+    fun read(): List<PackageDetails> = snapshot().packages
 
     /** 这份快照是什么时候扫的（epoch 毫秒），0 表示盘上没有。 */
-    fun readAt(): Long = blob().at
+    fun readAt(): Long = snapshot().at
+
+    private fun snapshot(): UserSnapshot {
+        val current = blob()
+        val userSnapshot = current.users[selectedUser.toString()]
+        if (userSnapshot != null) return userSnapshot
+        if (selectedUser == 0) return UserSnapshot(current.at, current.packages)
+        return UserSnapshot()
+    }
 
     /**
      * 换一份快照。
@@ -61,8 +81,10 @@ class AppListSnapshotStore(private val storage: AppBlobStorage) {
     fun write(packages: List<PackageDetails>) {
         if (packages.isEmpty()) return
         val current = blob()
-        if (current.packages == packages) return
-        val next = Blob(currentTimeMillis(), packages)
+        val currentSnapshot = snapshot()
+        if (currentSnapshot.packages == packages) return
+        val users = current.users + (selectedUser.toString() to UserSnapshot(currentTimeMillis(), packages))
+        val next = Blob(users = users)
         loaded = next
         scope.launch {
             runCatching {

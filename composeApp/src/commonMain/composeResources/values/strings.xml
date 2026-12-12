@@ -616,7 +616,7 @@
     <string name="about_telemetry_guide">Telemetry components</string>
     <string name="about_telemetry_guide_hint">What each vendor ships, what it can see, and which route can remove it</string>
     <string name="about_telemetry_guide_short">Telemetry</string>
-    <string name="telemetry_guide_title">Telemetry components</string>
+    <string name="telemetry_guide_title">Telemetry component manager</string>
     <!-- 描述不是直接引用 UAD 名单：随包发的是本仓库自维护的那一份（`files/bloat_descriptions.json`），
          再叠上社区修正。所以这两行只说"自维护"，不再说"来自 UAD 名单"。 -->
     <string name="description_source">Description maintained by UniCanta</string>
@@ -626,7 +626,9 @@
     <string name="settings_website_row">Website</string>
     <string name="settings_bar_slots_hint">The three core pages always stay. Tap a grey slot to show it in the bar.</string>
     <string name="settings_group_permissions">Permissions</string>
+    <string name="settings_group_authorization">Authorization source</string>
     <string name="device_user">Device user</string>
+    <string name="device_user_single">Current device user</string>
     <string name="device_user_description">Which user or profile on the device Canta manages</string>
     <string name="select_device">Select device</string>
     <string
@@ -2900,6 +2902,10 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="tg_c29_what">China Telecom network registration component</string>
     <string name="tg_c29_perms">Phone state, device identifiers</string>
     <string name="tg_c29_note"></string>
+    <string name="tg_c30_name">Motorola carrier registration (unverified)</string>
+    <string name="tg_c30_what">A reported carrier self-registration component on mainland China devices; behavior and impact are not verified on-device.</string>
+    <string name="tg_c30_perms">Permission details are unverified</string>
+    <string name="tg_c30_note">Package lead from the TelemetryCleaner community; status is shown for reference and removal is not recommended before verification.</string>
     <string name="tg_route_ok">Removable</string>
     <string name="tg_route_blocked">Blocked</string>
     <string name="tg_route_untested">Untested</string>

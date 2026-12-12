@@ -397,12 +397,14 @@
     <string name="about_telemetry_guide">遥测组件卸载指南</string>
     <string name="about_telemetry_guide_hint">各厂商装了什么、能看见哪些权限、哪条通道能卸掉</string>
     <string name="about_telemetry_guide_short">遥测组件</string>
-    <string name="telemetry_guide_title">遥测组件指南</string>
+    <string name="telemetry_guide_title">遥测组件管理</string>
     <string name="bloat_description_language">zh</string>
     <string name="settings_version_row">版本</string>
     <string name="settings_website_row">官网</string>
     <string name="settings_bar_slots_hint">三个常用页固定常驻，点亮灰色槽位即可在底栏显示。</string>
     <string name="settings_group_permissions">权限</string>
+    <string name="settings_group_authorization">授权来源</string>
+    <string name="device_user_single">当前设备用户</string>
     <string name="select_device">选择设备</string>
     <string name="select_device_description">选择 Canta 要管理的 Android 设备。先在设备上打开 USB 调试，出现提示时授权这台电脑。</string>
     <string name="no_devices_found">没有找到设备。请检查连接后重试。</string>
@@ -2833,6 +2835,10 @@
     <string name="tg_c28_what">中国移动终端注册与数据上报</string>
     <string name="tg_c28_perms">电话状态、已安装应用</string>
     <string name="tg_c29_name">努比亚 / 红魔 电信注册</string>
+    <string name="tg_c30_name">摩托罗拉运营商注册服务（待验证）</string>
+    <string name="tg_c30_what">社区报告的国行设备运营商自注册组件；尚未在真机确认功能和影响。</string>
+    <string name="tg_c30_perms">权限信息尚未验证</string>
+    <string name="tg_c30_note">包名来自 TelemetryCleaner 社区线索；仅展示设备状态，不建议在未核实前移除。</string>
     <string name="tg_c29_what">中国电信入网注册组件</string>
     <string name="tg_c29_perms">电话状态、设备标识</string>
     <string name="tg_c29_note">TelemetryCleaner 记为可卸但真机样本少，先记下恢复命令再动手。</string>

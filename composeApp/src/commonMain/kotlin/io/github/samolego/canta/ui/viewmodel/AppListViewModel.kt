@@ -164,6 +164,7 @@ class AppListViewModel(
         // 不能碰 `_apps` 之外的东西——这一段跑在构造里，那时 handler 还没扫过任何东西。
         // 这份只解几十 KB 的包清单（不是那 1.6 MB 的徽标名单），留在主线程是为了首帧就有表；
         // 真正会卡的那份在 load() 里，已经挪到 Default 上了。
+        snapshot?.selectUser(cantaHandler.selectedUserId)
         snapshot?.read()?.takeIf { it.isNotEmpty() }?.let { cached ->
             _apps.addAll(cached.map { AppInfo(it) })
             LogUtils.i(TAG, "Seeded ${cached.size} apps from the local snapshot")
@@ -383,6 +384,7 @@ class AppListViewModel(
      * behind it (see [startBadgeRefresh]) and is not something the caller has to wait for.
      */
     fun loadApps(): Job {
+        snapshot?.selectUser(cantaHandler.selectedUserId)
         loadJob?.cancel()
         badgeRefreshJob?.cancel()
         return viewModelScope.launch { load() }.also { loadJob = it }
@@ -800,6 +802,8 @@ class AppListViewModel(
      * doing — an uninstall, a freeze or a thaw.
      */
     suspend fun interruptedBatch(): ResumeCandidate? {
+        val currentUser = cantaHandler.selectedUserId ?: 0
+        history?.selectUser(currentUser)
         // The log carries the kind of the batch; the settings only ever knew about uninstalls, so
         // they are the fallback for a batch remembered before the kind existed. Reading the store
         // here also loads it, which is what makes the records below the whole log.
@@ -870,7 +874,7 @@ class AppListViewModel(
     /** The interrupted batch was abandoned: stop offering it at every start. */
     suspend fun forgetInterruptedBatch() {
         resumingKind = null
-        runCatching { history?.clearPendingBatch() }
+        runCatching { history?.clearPendingBatch(cantaHandler.selectedUserId ?: 0) }
         settings?.clearPendingBatch()
     }
 
@@ -880,6 +884,7 @@ class AppListViewModel(
      * batch as well, so a build that predates this still offers to finish it.
      */
     private suspend fun rememberBatch(packages: List<String>, batchId: Long, kind: OperationKind) {
+        runCatching { history?.selectUser(cantaHandler.selectedUserId ?: 0) }
         runCatching { history?.startPendingBatch(packages, batchId, kind) }
             .onFailure { LogUtils.e(TAG, "Could not remember the ${kind.name.lowercase()} batch", it) }
         if (kind == OperationKind.UNINSTALL) {
@@ -890,7 +895,7 @@ class AppListViewModel(
     /** The batch finished (or was abandoned): neither copy of it is worth resuming. */
     private suspend fun forgetRememberedBatch(kind: OperationKind) {
         resumingKind = null
-        runCatching { history?.clearPendingBatch() }
+        runCatching { history?.clearPendingBatch(cantaHandler.selectedUserId ?: 0) }
         if (kind == OperationKind.UNINSTALL) {
             runCatching { settings?.clearPendingBatch() }
         }
@@ -931,7 +936,7 @@ class AppListViewModel(
             batchSize = batchSize,
             resetToFactory = resetToFactory,
             device = device,
-            user = cantaHandler.selectedUserId,
+            user = cantaHandler.selectedUserId ?: 0,
         )
     }
 
@@ -942,6 +947,7 @@ class AppListViewModel(
     private suspend fun recordOperations(records: List<OperationRecord>) {
         val store = history ?: return
         if (records.isEmpty()) return
+        runCatching { store.selectUser(records.first().user ?: 0) }
         runCatching { store.record(records) }
             .onFailure { LogUtils.e(TAG, "Could not record the batch", it) }
     }

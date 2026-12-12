@@ -54,6 +54,7 @@ import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.commits_url
 import io.github.samolego.canta.generated.resources.confirm_uninstall
 import io.github.samolego.canta.generated.resources.device_user
+import io.github.samolego.canta.generated.resources.settings_group_authorization
 import io.github.samolego.canta.generated.resources.fake_community_scores
 import io.github.samolego.canta.generated.resources.hide_success_dialog
 import io.github.samolego.canta.generated.resources.language_system
@@ -79,11 +80,9 @@ import io.github.samolego.canta.generated.resources.theme_mode_system
 import io.github.samolego.canta.ui.component.AppBarSlotsCard
 import io.github.samolego.canta.ui.component.AppCardCorner
 import io.github.samolego.canta.ui.component.AppCardRowGap
-import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.component.AppCardPair
 import io.github.samolego.canta.ui.component.AppLinkTile
 import io.github.samolego.canta.ui.component.AppToggleTile
-import io.github.samolego.canta.ui.component.AppLinkCard
 import io.github.samolego.canta.ui.component.AppToggleCard
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.ExpandIcon
@@ -219,54 +218,40 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(top = 6.dp, bottom = 28.dp),
         ) {
-            // 当前特权来源。装机页只说过一次，卸载被拒时用户要看的就是这里。
-            AppLinkCard(
-                glyph = FlGlyphs.lock,
-                title = when (privilegeKind) {
-                    PrivilegeKind.ROOT -> stringResource(Res.string.settings_privilege_root)
-                    PrivilegeKind.SHIZUKU -> stringResource(Res.string.settings_privilege_shizuku)
-                    PrivilegeKind.DHIZUKU -> stringResource(Res.string.settings_privilege_dhizuku)
-                    PrivilegeKind.NONE -> stringResource(Res.string.settings_privilege_none)
-                },
-                subtitle = when {
-                    privilegeKind == PrivilegeKind.ROOT && privilegeStatus == PrivilegeStatus.ACTIVE ->
-                        stringResource(Res.string.privilege_state_active)
-
-                    privilegeKind == PrivilegeKind.ROOT ->
-                        stringResource(Res.string.privilege_state_pending)
-
-                    // Dhizuku 也是「已授权」，但能做的事更窄：这一行写明白，
-                    // 否则第一次被拒的卸载会被当成 bug。
-                    privilegeKind == PrivilegeKind.DHIZUKU && privilegeStatus == PrivilegeStatus.ACTIVE ->
-                        stringResource(Res.string.settings_privilege_dhizuku_active)
-
-                    privilegeStatus == PrivilegeStatus.ACTIVE ->
-                        stringResource(Res.string.privilege_state_active)
-
-                    privilegeStatus == PrivilegeStatus.NOT_AUTHORIZED ->
-                        stringResource(Res.string.privilege_state_not_authorized)
-
-                    privilegeStatus == PrivilegeStatus.NOT_RUNNING ->
-                        stringResource(Res.string.privilege_state_not_running)
-
-                    // 一条也没检测到：标题已经写「没检测到」，副标题不再说第二遍。
-                    else -> ""
-                },
-                // 点它就是换路由：链路自己会挑一条，这里是唯一能手选的地方。
-                onClick = onOpenPrivilegeChooser,
-            )
-            Spacer(Modifier.height(AppCardRowGap))
-
-            // 多用户/工作资料：只有一个用户时没有可选的，整张卡不出现。
-            if (deviceUsers.size > 1) {
+            // 授权来源与设备用户并排，避免两行卡片占用过多设置页高度。
+            AppCardPair {
+                AppLinkTile(
+                    glyph = FlGlyphs.lock,
+                    title = stringResource(Res.string.settings_group_authorization) + " · " + stringResource(when (privilegeKind) {
+                        PrivilegeKind.ROOT -> Res.string.settings_privilege_root
+                        PrivilegeKind.SHIZUKU -> Res.string.settings_privilege_shizuku
+                        PrivilegeKind.DHIZUKU -> Res.string.settings_privilege_dhizuku
+                        PrivilegeKind.NONE -> Res.string.settings_privilege_none
+                    }),
+                    subtitle = when {
+                        privilegeKind == PrivilegeKind.ROOT && privilegeStatus == PrivilegeStatus.ACTIVE ->
+                            stringResource(Res.string.privilege_state_active)
+                        privilegeKind == PrivilegeKind.ROOT -> stringResource(Res.string.privilege_state_pending)
+                        privilegeKind == PrivilegeKind.DHIZUKU && privilegeStatus == PrivilegeStatus.ACTIVE ->
+                            stringResource(Res.string.settings_privilege_dhizuku_active)
+                        privilegeStatus == PrivilegeStatus.ACTIVE -> stringResource(Res.string.privilege_state_active)
+                        privilegeStatus == PrivilegeStatus.NOT_AUTHORIZED -> stringResource(Res.string.privilege_state_not_authorized)
+                        privilegeStatus == PrivilegeStatus.NOT_RUNNING -> stringResource(Res.string.privilege_state_not_running)
+                        else -> when (privilegeKind) {
+                            PrivilegeKind.ROOT -> stringResource(Res.string.settings_privilege_root)
+                            PrivilegeKind.SHIZUKU -> stringResource(Res.string.settings_privilege_shizuku)
+                            PrivilegeKind.DHIZUKU -> stringResource(Res.string.settings_privilege_dhizuku)
+                            PrivilegeKind.NONE -> stringResource(Res.string.settings_privilege_none)
+                        }
+                    },
+                    onClick = onOpenPrivilegeChooser,
+                )
                 DeviceUserCard(
                     users = deviceUsers,
                     selectedId = selectedUserId,
                     onSelected = onUserSelected,
                 )
-                Spacer(Modifier.height(AppCardRowGap))
             }
-
             // 前两个开关并排：标题都短，一上一行纯浪费高度。
             // 「更新应用名单」不放图标：不带图标那 28dp 正好够把「应用」两个字写全，
             // 免得和「关于」页那个 App 自身的自动更新混成一件东西。
@@ -551,14 +536,16 @@ private fun DeviceUserCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     var expanded by remember { mutableStateOf(false) }
-    Row(
+    Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = AppCardInset, vertical = 4.dp)
+            .weight(1f)
             .clip(RoundedCornerShape(AppCardCorner))
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .clickable { expanded = true }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FlGlyphIcon(glyph = FlGlyphs.profiles, size = 19.dp, tint = scheme.primary, fill = 0.2f)
@@ -579,18 +566,19 @@ private fun DeviceUserCard(
                 style = FlText.caption1,
                 color = scheme.primary,
             )
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                users.forEach { user ->
-                    DropdownMenuItem(
-                        text = { Text(user.label()) },
-                        onClick = {
-                            expanded = false
-                            if (user.id != selectedId) onSelected(user.id)
-                        },
-                    )
-                }
-            }
         }
+      }
+      DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+          users.forEach { user ->
+              DropdownMenuItem(
+                  text = { Text(user.label()) },
+                  onClick = {
+                      expanded = false
+                      if (user.id != selectedId) onSelected(user.id)
+                  },
+              )
+          }
+      }
     }
 }
 

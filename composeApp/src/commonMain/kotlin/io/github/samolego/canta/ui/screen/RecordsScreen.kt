@@ -123,12 +123,15 @@ fun RecordsScreen(
     onOpenApp: (String) -> Unit = {},
     /** 清空整份记录：blob 与下载目录里那份 CSV 一起清，页面底部那颗按钮问过之后才调。 */
     onClearRecords: () -> Unit = {},
+    userId: Int? = null,
 ) {
     val records by history.records.collectAsStateWithLifecycle()
 
     // The store keeps the log in a blob and only reads it on demand: do that once, so the
     // records from earlier runs are there on the first look instead of an empty page.
-    LaunchedEffect(history) { history.ensureReady() }
+    LaunchedEffect(history, userId) {
+        history.selectUser(userId)
+    }
 
     // Icons come from the apps the list already loaded: a log line names a package, and the
     // package is what the list is keyed by.

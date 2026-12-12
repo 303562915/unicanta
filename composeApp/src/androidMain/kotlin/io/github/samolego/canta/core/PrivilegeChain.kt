@@ -148,7 +148,7 @@ class PrivilegeChain(
             installed = shizukuStatus != PrivilegeStatus.NOT_AVAILABLE,
             current = active === shizuku && shizuku.isAuthorized,
         )
-        // Root is kept visible even when its `su` binary is not immediately discoverable: Magisk and similar managers may mount it only after a grant request.
+        // Keep the root row visible even before its manager or su binary is discovered, so the chooser always shows the root route state.
         // Dhizuku is only listed once it is actually there (or already granting us): it is a third
         // manager to install, so offering it to every unrooted phone would be noise.
         val dhizukuChoice = dhizuku?.let { handler ->

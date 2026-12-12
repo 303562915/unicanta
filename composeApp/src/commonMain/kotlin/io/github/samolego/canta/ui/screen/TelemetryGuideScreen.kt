@@ -26,6 +26,8 @@ import io.github.samolego.canta.packages.OperationResult
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -41,6 +43,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.core.DeviceUser
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.telemetry_guide_title
 import io.github.samolego.canta.generated.resources.tg_c10_name
@@ -116,6 +119,10 @@ import io.github.samolego.canta.generated.resources.tg_c29_name
 import io.github.samolego.canta.generated.resources.tg_c29_note
 import io.github.samolego.canta.generated.resources.tg_c29_perms
 import io.github.samolego.canta.generated.resources.tg_c29_what
+import io.github.samolego.canta.generated.resources.tg_c30_name
+import io.github.samolego.canta.generated.resources.tg_c30_what
+import io.github.samolego.canta.generated.resources.tg_c30_perms
+import io.github.samolego.canta.generated.resources.tg_c30_note
 import io.github.samolego.canta.generated.resources.tg_c2_name
 import io.github.samolego.canta.generated.resources.tg_c2_note
 import io.github.samolego.canta.generated.resources.tg_c2_perms
@@ -219,6 +226,10 @@ internal fun TelemetryGuideScreen(
     isAuthorized: Boolean = false,
     listRestricted: Boolean = false,
     userId: Int? = null,
+    users: List<DeviceUser> = emptyList(),
+    onUserSelected: (Int) -> Unit = {},
+    permissionProbe: (AppInfo) -> List<String> = { emptyList() },
+    permissionProbeSupported: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     var installedPackages by remember { mutableStateOf<Map<String, AppInfo>>(emptyMap()) }
@@ -234,7 +245,7 @@ internal fun TelemetryGuideScreen(
         try {
             val apps = loadApps()
             installedPackages = apps.associateBy { it.packageName }
-            scanKnown = isAuthorized && !listRestricted
+            scanKnown = isAuthorized && !listRestricted && apps.isNotEmpty()
             if (!isAuthorized) operationNotice = "权限服务未连接，扫描结果可能不完整；连接 Shizuku 或切换 Root 后再扫描。"
             else if (listRestricted) operationNotice = "系统限制了应用列表读取，扫描结果可能不完整。"
         } catch (error: Exception) {
@@ -259,6 +270,20 @@ internal fun TelemetryGuideScreen(
         ) {
             item(key = "routes") { RoutesCard() }
             item(key = "scan") {
+                if (users.size > 1) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        users.forEach { user ->
+                            FilterChip(
+                                selected = user.id == userId,
+                                onClick = { onUserSelected(user.id) },
+                                label = { Text(user.name.ifBlank { "用户 ${user.id}" }) },
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = ::refreshPackages, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
                     Text(if (loading) "正在扫描…" else "重新扫描本机组件")
@@ -270,6 +295,10 @@ internal fun TelemetryGuideScreen(
                     vendor = vendor,
                     installedPackages = installedPackages,
                     scanKnown = scanKnown,
+                    permissionProbe = permissionProbe,
+                    permissionProbeSupported = permissionProbeSupported,
+                    isAuthorized = isAuthorized,
+                    busy = loading,
                     onSelectAction = { pendingAction = it },
                 )
             }
@@ -302,12 +331,13 @@ internal fun TelemetryGuideScreen(
                             }
                             val resultList = results.getOrElse { emptyList() }
                             val itemResult = resultList.lastOrNull { it.packageName == pkg } ?: resultList.singleOrNull()
-                            val apps = runCatching { loadApps() }.getOrElse { emptyList() }
-                            installedPackages = apps.associateBy { it.packageName }
-                            scanKnown = isAuthorized && !listRestricted
+                            val refreshed = runCatching { loadApps() }
+                            refreshed.onSuccess { apps -> installedPackages = apps.associateBy { it.packageName } }
+                            scanKnown = refreshed.isSuccess && isAuthorized && !listRestricted
                             loading = false
                             operationNotice = when {
                                 results.isFailure -> "操作失败：${results.exceptionOrNull()?.message ?: pkg}"
+                                refreshed.isFailure -> "操作已返回结果，但刷新扫描失败；请重新扫描。"
                                 itemResult == null -> "${pkg} 未返回操作结果，请检查权限服务与连接状态。"
                                 itemResult.success -> "${if (restore) "恢复成功" else "卸载成功"}：$pkg"
                                 else -> "操作失败：${itemResult.message.ifBlank { "状态码 ${itemResult.status}" }}"
@@ -413,6 +443,22 @@ private data class Vendor(
 )
 
 private val TelemetryVendors = listOf(
+    Vendor(
+        titleRes = Res.string.tg_v1_title,
+        subtitleRes = Res.string.tg_v1_sub,
+        components = listOf(
+            Component(
+                pkg = "com.motorola.regservice",
+                nameRes = Res.string.tg_c30_name,
+                whatRes = Res.string.tg_c30_what,
+                permsRes = Res.string.tg_c30_perms,
+                shizuku = Route.UNTESTED,
+                dhizuku = Route.UNTESTED,
+                root = Route.UNTESTED,
+                noteRes = Res.string.tg_c30_note,
+            ),
+        ),
+    ),
     Vendor(
         titleRes = Res.string.tg_v1_title,
         subtitleRes = Res.string.tg_v1_sub,
@@ -857,6 +903,10 @@ private fun VendorCard(
     vendor: Vendor,
     installedPackages: Map<String, AppInfo>,
     scanKnown: Boolean,
+    permissionProbe: (AppInfo) -> List<String>,
+    permissionProbeSupported: Boolean,
+    isAuthorized: Boolean,
+    busy: Boolean,
     onSelectAction: (Pair<String, Boolean>) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -881,15 +931,32 @@ private fun VendorCard(
             }
             ComponentBlock(component)
             val app = installedPackages[component.pkg]
+            if (app != null) {
+                Text("设备实际授予权限", style = MaterialTheme.typography.labelSmall)
+                val grants = if (isAuthorized) permissionProbe(app) else emptyList()
+                if (!permissionProbeSupported) {
+                    Text("当前平台不支持权限明细查询", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                } else if (!isAuthorized) {
+                    Text("连接 Shizuku / Root 后查询", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                } else if (grants.isEmpty()) {
+                    Text("未检测到已授予权限", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                } else {
+                    Column {
+                        grants.forEach { permission ->
+                            AssistChip(onClick = {}, label = { Text(permission.substringAfterLast('.')) })
+                        }
+                    }
+                }
+            }
             when {
                 !scanKnown -> Text("状态未知", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                 app?.details?.installed == true -> {
                     Text("当前用户已安装", style = MaterialTheme.typography.labelSmall, color = scheme.primary)
-                    OutlinedButton(onClick = { onSelectAction(component.pkg to false) }) { Text("从当前用户卸载") }
+                    OutlinedButton(enabled = !busy, onClick = { onSelectAction(component.pkg to false) }) { Text("从当前用户卸载") }
                 }
                 app != null -> {
                     Text("已为当前用户卸载", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                    OutlinedButton(onClick = { onSelectAction(component.pkg to true) }) { Text("恢复到当前用户") }
+                    OutlinedButton(enabled = !busy, onClick = { onSelectAction(component.pkg to true) }) { Text("恢复到当前用户") }
                 }
                 component.pkg in TelemetryKnownPackages -> Text(
                     "设备未发现此组件",

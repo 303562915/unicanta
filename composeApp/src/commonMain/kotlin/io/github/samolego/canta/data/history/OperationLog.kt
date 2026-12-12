@@ -106,16 +106,14 @@ private data class PendingBatchBlob(
 @Serializable
 private data class OperationLogBlob(
     val records: List<OperationRecord> = emptyList(),
-    /**
-     * The batch that never finished. Blobs written before this field existed decode as "nothing
-     * pending", and the copy `CantaSettings` keeps is used instead (an uninstall batch).
-     */
-    val pending: PendingBatchBlob = PendingBatchBlob.NONE,
+    val pendingByUser: Map<String, PendingBatchBlob> = emptyMap(),
+    val pending: PendingBatchBlob? = null,
 )
 
 /**
  * The record of everything Canta uninstalled or put back: shown on the records tab and mirrored
  * to a CSV the user can pull out of the device by themselves (Download/Canta on Android).
+ * Records and interrupted batches are partitioned by Android user, so a space's tab only shows its own actions.
  *
  * The CSV is the durable copy — it is rewritten on every operation, so it always holds the whole
  * log even if the app's own storage is cleared — while the blob holds the newest [MAX_RECORDS] for
@@ -156,12 +154,28 @@ class OperationLogStore(
     private val mutex = Mutex()
 
     private val _records = MutableStateFlow<List<OperationRecord>>(emptyList())
+    private val recordsByUser = mutableMapOf<Int?, List<OperationRecord>>()
+    private val pendingByUser = mutableMapOf<Int?, PendingBatchBlob>()
+    private var currentUser: Int? = 0
+    private var legacyPending: PendingBatchBlob? = null
 
-    /** Newest first, as the records tab shows them. */
+    /** Updates the visible user partition; records in all other partitions remain intact. */
+    suspend fun selectUser(user: Int?) {
+        ensureReady()
+        mutex.withLock {
+            if (currentUser == null && user != null && legacyPending != null) {
+                pendingByUser[user] = legacyPending!!
+                legacyPending = null
+            }
+            currentUser = user
+            _records.value = recordsByUser[user].orEmpty()
+        }
+    }
+
+    fun currentUserId(): Int? = currentUser
+
+    /** Newest first, as the records tab shows them, for the selected Android user. */
     val records: StateFlow<List<OperationRecord>> = _records.asStateFlow()
-
-    /** The batch that never finished, if any; read and written under [mutex] with the records. */
-    private var pending = PendingBatchBlob.NONE
 
     private var loaded = false
 
@@ -172,8 +186,23 @@ class OperationLogStore(
             runCatching {
                 storage.read()?.decodeToString()?.let { text ->
                     val blob = json.decodeFromString(OperationLogBlob.serializer(), text)
-                    _records.value = blob.records.sortedByDescending { it.timestamp }
-                    pending = blob.pending
+                    blob.records.map { record ->
+                        if (record.user == null) record.copy(user = 0) else record
+                    }.groupBy { it.user }.forEach { (user, records) ->
+                        recordsByUser[user] = records.sortedByDescending { it.timestamp }.take(MAX_RECORDS)
+                    }
+                    blob.pendingByUser.forEach { (user, pending) ->
+                        val userId = user.toIntOrNull()
+                        pendingByUser[userId] = pending
+                    }
+                    // Legacy blobs had a single pending batch and no user owner. Keep it with the
+                    // legacy/main-space bucket rather than exposing it in every user space.
+                    if (blob.pending != null) legacyPending = blob.pending
+                    if (currentUser != null && legacyPending != null) {
+                        pendingByUser[currentUser] = legacyPending!!
+                        legacyPending = null
+                    }
+                    _records.value = recordsByUser[currentUser].orEmpty()
                 }
             }.onFailure { LogUtils.e(TAG, "Could not read the operation log", it) }
             loaded = true
@@ -187,13 +216,15 @@ class OperationLogStore(
     suspend fun record(records: List<OperationRecord>) {
         if (records.isEmpty()) return
         ensureReady()
-        val (kept, pendingNow) = mutex.withLock {
-            val merged = (records.sortedByDescending { it.timestamp } + _records.value)
+        val (allRecords, pendingNow) = mutex.withLock {
+            val user = records.first().user
+            val merged = (records.sortedByDescending { it.timestamp } + recordsByUser[user].orEmpty())
                 .take(MAX_RECORDS)
-            _records.value = merged
-            merged to pending
+            recordsByUser[user] = merged
+            if (user == currentUser) _records.value = merged
+            mergedAllRecords() to pendingBlob()
         }
-        persist(kept, pendingNow)
+        persist(allRecords, pendingNow)
         LogUtils.i(TAG, "Recorded ${records.size} operation(s)")
     }
 
@@ -208,11 +239,11 @@ class OperationLogStore(
         if (packages.isEmpty()) return
         ensureReady()
         val next = PendingBatchBlob.of(packages, startedAt, kind)
-        val (kept, pendingNow) = mutex.withLock {
-            pending = next
-            _records.value to next
+        val (allRecords, pendingNow) = mutex.withLock {
+            pendingByUser[currentUser] = next
+            mergedAllRecords() to pendingBlob()
         }
-        persist(kept, pendingNow)
+        persist(allRecords, pendingNow)
         LogUtils.i(TAG, "Remembered a ${kind.name.lowercase()} batch of ${packages.size} package(s)")
     }
 
@@ -220,32 +251,37 @@ class OperationLogStore(
      * The stored batch, or null when the last one was answered in full. The caller still has to
      * drop the packages that do have a record: this only says what was remembered.
      */
-    suspend fun pendingBatch(): ResumeCandidate? {
+    suspend fun pendingBatch(user: Int? = currentUser): ResumeCandidate? {
         ensureReady()
-        return mutex.withLock { pending }.candidate()
+        return mutex.withLock { pendingByUser[user] ?: legacyPending ?: PendingBatchBlob.NONE }.candidate()
     }
 
     /** The batch finished (or was abandoned): nothing is left to resume. */
-    suspend fun clearPendingBatch() {
+    suspend fun clearPendingBatch(user: Int? = currentUser) {
         ensureReady()
-        val (kept, pendingNow) = mutex.withLock {
-            if (pending == PendingBatchBlob.NONE) return@withLock null
-            pending = PendingBatchBlob.NONE
-            _records.value to PendingBatchBlob.NONE
+        val (allRecords, pendingNow) = mutex.withLock {
+            if (pendingByUser[user] == null && legacyPending == null) return@withLock null
+            pendingByUser[user] = PendingBatchBlob.NONE
+            if (user == currentUser) legacyPending = null
+            mergedAllRecords() to pendingBlob()
         } ?: return
-        persist(kept, pendingNow)
+        persist(allRecords, pendingNow)
     }
 
     /** Forgets every record: the blob and the CSV both start over. */
-    suspend fun clear() {
-        mutex.withLock {
+    suspend fun clear(user: Int? = currentUser) {
+        selectUser(user)
+        val (allRecords, pendingNow) = mutex.withLock {
             _records.value = emptyList()
+            recordsByUser[user] = emptyList()
             // A resume is worked out against the records; without them a stored batch would look
-            // untouched and be redone from the first app. Both go together.
-            pending = PendingBatchBlob.NONE
+            // untouched and be redone from the first app. Both go together for the selected user.
+            pendingByUser[user] = PendingBatchBlob.NONE
+            legacyPending = null
             loaded = true
+            mergedAllRecords() to pendingBlob()
         }
-        persist(emptyList(), PendingBatchBlob.NONE)
+        persist(allRecords, pendingNow)
         LogUtils.i(TAG, "Operation log cleared")
     }
 
@@ -254,7 +290,10 @@ class OperationLogStore(
      * platform without one (the web build). The mirror is normally already up to date; this is for
      * "save it where I can see it" on demand.
      */
-    suspend fun export(): String? = writeCsv(_records.value)
+    suspend fun export(): String? {
+        ensureReady()
+        return writeCsv(mutex.withLock { mergedAllRecords() })
+    }
 
     /**
      * 最近被 Canta 删掉、到现在还没装回来的包名，最新的在前。
@@ -367,15 +406,21 @@ class OperationLogStore(
         append("pause\r\n")
     }
 
+    private fun mergedAllRecords(): List<OperationRecord> =
+        recordsByUser.values.flatten().sortedByDescending { it.timestamp }
+
+    private fun pendingBlob(): Map<String, PendingBatchBlob> =
+        pendingByUser.mapKeys { (user, _) -> user?.toString() ?: "0" }
+
     private suspend fun persist(
         records: List<OperationRecord>,
-        pending: PendingBatchBlob,
+        pending: Map<String, PendingBatchBlob>,
     ) = withContext(Dispatchers.Default) {
         runCatching {
             storage.write(
                 json.encodeToString(
                     OperationLogBlob.serializer(),
-                    OperationLogBlob(records = records, pending = pending),
+                    OperationLogBlob(records = records, pendingByUser = pending),
                 ).encodeToByteArray()
             )
         }.onFailure { LogUtils.e(TAG, "Could not store the operation log", it) }

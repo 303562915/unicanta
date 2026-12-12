@@ -356,12 +356,14 @@
     <string name="about_telemetry_guide">遙測元件解除安裝指南</string>
     <string name="about_telemetry_guide_hint">各廠商裝了什麼、能看見哪些許可權、哪條通道能卸掉</string>
     <string name="about_telemetry_guide_short">遙測元件</string>
-    <string name="telemetry_guide_title">遙測元件指南</string>
+    <string name="telemetry_guide_title">遙測元件管理</string>
     <string name="bloat_description_language">zh</string>
     <string name="settings_version_row">版本</string>
     <string name="settings_website_row">官網</string>
     <string name="settings_bar_slots_hint">三個常用頁固定常駐，點亮灰色槽位即可在底欄顯示。</string>
     <string name="settings_group_permissions">許可權</string>
+    <string name="settings_group_authorization">授權來源</string>
+    <string name="device_user_single">目前裝置使用者</string>
     <string name="select_device">選取裝置</string>
     <string name="select_device_description">選擇要讓 Canta 管理的 Android 裝置。請在裝置上啟用 USB 偵錯，並在系統提示時授權這台電腦。</string>
     <string name="no_devices_found">找不到任何裝置。請檢查連線狀態，然後再試一次。</string>
@@ -2755,6 +2757,10 @@
     <string name="tg_c29_what">中國電信入網註冊元件</string>
     <string name="tg_c29_perms">電話狀態、裝置標識</string>
     <string name="tg_c29_note">TelemetryCleaner 記為可卸但真機樣本少，先記下恢復命令再動手。</string>
+    <string name="tg_c30_name">Motorola 電信註冊服務（待驗證）</string>
+    <string name="tg_c30_what">社群回報的中國大陸機型電信自註冊元件；尚未在實機確認其功能與影響。</string>
+    <string name="tg_c30_perms">權限資訊尚未驗證</string>
+    <string name="tg_c30_note">套件名稱來自 TelemetryCleaner 社群線索；此處僅顯示裝置狀態，核實前不建議移除。</string>
     <string name="tg_route_ok">可卸</string>
     <string name="tg_route_blocked">被攔</string>
     <string name="tg_route_untested">未驗證</string>

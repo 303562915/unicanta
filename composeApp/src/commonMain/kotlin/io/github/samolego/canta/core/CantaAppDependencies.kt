@@ -175,7 +175,7 @@ object StoredData {
     const val CROWD_LIST = "crowd_list.json"
 
     /** 上次扫出来的包列表（见 [AppListSnapshotStore]）：冷启动先画它，不等整机扫描。 */
-    const val APP_LIST = "app_list.json"
+    const val APP_LIST_BY_USER = "app_list_by_user.json"
 
     /** 周榜的候选、按天 star 快照与上一屏结果（见 [WeeklyRankRepository]）。 */
     const val WEEKLY_RANK = "weekly_rank.json"
@@ -237,6 +237,7 @@ fun cantaAppDependencies(
     )
     // 记录只有一份：页面读它、删除名单也从它取包名。新建第二个实例会让两份内存状态各自漂移。
     val history = OperationLogStore(storage(StoredData.OPERATION_LOG), platform)
+    history.selectUser(cantaHandler.selectedUserId)
     return CantaAppDependencies(
         handler = cantaHandler,
         settings = settings,
@@ -272,7 +273,7 @@ fun cantaAppDependencies(
         postReads = PostReadStore(storage(StoredData.POST_READS)),
         savedPlans = PlanSavedStore(storage(StoredData.PLAN_SAVED)),
     postPositions = PostPositionStore(storage(StoredData.POST_POSITIONS)),
-        appListSnapshot = AppListSnapshotStore(storage(StoredData.APP_LIST)),
+        appListSnapshot = AppListSnapshotStore(storage(StoredData.APP_LIST_BY_USER)),
         weeklyRank = WeeklyRankRepository(client, storage(StoredData.WEEKLY_RANK)),
         httpClient = client,
     )

@@ -1992,7 +1992,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 )
             }
             composable(route = Screen.TelemetryGuide.route) {
-                val telemetryPermissionProbe = rememberTelemetryPermissionProbe(handler.selectedUserId)
+                val telemetryPermissionProbe = rememberTelemetryPermissionProbe(telemetryUserId)
                 var telemetryUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
                 var telemetryUserId by remember(handler.privilegeKind) { mutableStateOf(handler.selectedUserId) }
                 LaunchedEffect(handler.privilegeKind) {
