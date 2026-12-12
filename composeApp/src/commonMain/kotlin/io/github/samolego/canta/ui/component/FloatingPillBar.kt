@@ -856,8 +856,9 @@ private fun BoxScope.DockContents(
         FlGlass.Standard -> platter.copy(alpha = if (dark) 0.78f else 0.92f)
         FlGlass.Ultra -> platter.copy(alpha = if (dark) 0.58f else 0.74f)
         FlGlass.Maximum -> platter.copy(alpha = if (dark) 0.48f else 0.64f)
-        // V3ray 选中底使用主题次色容器，不用中性灰 platter；按压时下方内容同步放大、着色、折射。
-        FlGlass.V3Ray -> v3rayPlatter.copy(alpha = if (dark) 0.78f else 0.92f)
+        // V3ray 选中底使用 raised surface platter；按压时下方内容同步放大、着色、折射。
+        FlGlass.V3Ray -> FlSurfaceLevel.floatingOf(scheme).raised.colorOf(scheme)
+            .copy(alpha = if (dark) 0.58f else 0.74f)
     }
     val lensHighlight = when (glass) {
         FlGlass.None -> Color.Transparent
