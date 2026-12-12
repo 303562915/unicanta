@@ -849,19 +849,21 @@ private fun DockContents(
     } else {
         Color(0xFFF4F6FC)
     }
+    val v3rayPlatter = if (dark) Color(0xFF141922) else Color(0xFFF4F6FC)
     val lensGlass = when (glass) {
         FlGlass.None -> scheme.secondaryContainer
         FlGlass.Standard -> platter.copy(alpha = if (dark) 0.78f else 0.92f)
         FlGlass.Ultra -> platter.copy(alpha = if (dark) 0.58f else 0.74f)
         FlGlass.Maximum -> platter.copy(alpha = if (dark) 0.48f else 0.64f)
-        FlGlass.V3Ray -> scheme.surfaceContainerHigh.copy(alpha = 0.85f)
+        // V3ray 选中底使用主题次色容器，不用中性灰 platter；按压时下方内容同步放大、着色、折射。
+        FlGlass.V3Ray -> v3rayPlatter.copy(alpha = if (dark) 0.78f else 0.92f)
     }
     val lensHighlight = when (glass) {
         FlGlass.None -> Color.Transparent
         FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.16f else 0.95f)
         FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.26f else 1f)
         FlGlass.Maximum -> Color.White.copy(alpha = if (dark) 0.32f else 1f)
-        FlGlass.V3Ray -> Color.White.copy(alpha = if (dark) 0.06f else 0.12f)
+        FlGlass.V3Ray -> Color.White.copy(alpha = if (dark) 0.26f else 0.95f)
     }
     // 玻璃关掉时不描边：一圈亮边本身就会让方块看起来像块玻璃。
     // 开着时也只留一道很浅的光边（浅色下用白而不是灰），重了就会读成一个"框"。
