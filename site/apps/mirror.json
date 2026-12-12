@@ -46,14 +46,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/LibChecker__LibChecker/latest.apk"
     },
     {
-      "asset": "AppOpsNext-v1.7.0.apk",
+      "asset": "AppOpsNext-v1.7.1.apk",
       "name": "AppOpsNext",
       "package": "dev.izumi.appopsnext",
       "repo": "1zumiii/AppOpsNext",
-      "sha256": "254070c9da952ff42cf530e07853dd0231efc2b86029abe02b87959bdeca2a46",
-      "size": 27958192,
-      "source": "https://github.com/1zumiii/AppOpsNext/releases/download/v1.7.0/AppOpsNext-v1.7.0.apk",
-      "tag": "v1.7.0",
+      "sha256": "14e00b4eec39432aa1a301378c275f855617dfb670e1febff483fce7f42868be",
+      "size": 28110593,
+      "source": "https://github.com/1zumiii/AppOpsNext/releases/download/v1.7.1/AppOpsNext-v1.7.1.apk",
+      "tag": "v1.7.1",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/1zumiii__AppOpsNext/latest.apk"
     },
     {
@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "0dea6eb11e6dcb18fb774d467897e00ffe79fee80cf36cb8b09cba87d10a484d",
-      "size": 20640914,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.45/androidApp-release.apk",
-      "tag": "v4.3.45",
+      "sha256": "749b4d2f76510317c157e20f96af629cfb244aa2ffdbdd18f5f7f7365c477cf3",
+      "size": 20641354,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.46/androidApp-release.apk",
+      "tag": "v4.3.46",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -266,14 +266,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/tiann__KernelSU/latest.apk"
     },
     {
-      "asset": "eu.darken.sdmse-v2.2.3-rc0-20203000-FOSS-RELEASE.apk",
+      "asset": "eu.darken.sdmse-v2.3.0-rc0-20300000-FOSS-RELEASE.apk",
       "name": "SD Maid SE",
       "package": "eu.darken.sdmse",
       "repo": "d4rken-org/sdmaid-se",
-      "sha256": "29a98e6160cab1e0fe137e7b19210651122c6ea43791cddc66924ca12e103ac2",
-      "size": 18190619,
-      "source": "https://github.com/d4rken-org/sdmaid-se/releases/download/v2.2.3-rc0/eu.darken.sdmse-v2.2.3-rc0-20203000-FOSS-RELEASE.apk",
-      "tag": "v2.2.3-rc0",
+      "sha256": "547dc9a0d4c03c83a7d2e62eaa8e537338858c9e76cbf69715b3ad811ddaaf39",
+      "size": 18359855,
+      "source": "https://github.com/d4rken-org/sdmaid-se/releases/download/v2.3.0-rc0/eu.darken.sdmse-v2.3.0-rc0-20300000-FOSS-RELEASE.apk",
+      "tag": "v2.3.0-rc0",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/d4rken-org__sdmaid-se/latest.apk"
     },
     {
@@ -288,13 +288,13 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/RikkaApps__Shizuku/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.372_arm64-v8a.apk",
+      "asset": "v3ray_2.4.4.393_arm64-v8a.apk",
       "name": "V3",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "5be8667b5046a2a9c0bebb8ef5d42e89f29563cb355b368e7b1bfd44e8982fd1",
-      "size": 25744343,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.372_arm64-v8a.apk",
+      "sha256": "33bb204141ae7e7c3b51b5c736c5566da0c2b314cb07bd17722d42e5d5e24865",
+      "size": 25855623,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.393_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
     },
@@ -325,5 +325,5 @@
       "repo": "whyorean/AuroraStore"
     }
   ],
-  "updated_at": "2026-12-11T15:04:57Z"
+  "updated_at": "2026-12-12T09:35:13Z"
 }
