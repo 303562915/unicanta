@@ -24,6 +24,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // The embedded TelemetryCleaner module uses libsu from JitPack; scope it to that exact module.
+        exclusiveContent {
+            forRepository { maven("https://jitpack.io") }
+            filter { includeModule("com.github.topjohnwu.libsu", "core") }
+        }
         // Binaryen (wasm-opt) distribution used by the Kotlin Wasm plugin.
         // Mirrors the plugin's own Ivy layout (see BinaryenSetupTask in
         // kotlin-gradle-plugin sources): artifacts like
@@ -66,6 +71,7 @@ include(":hiddenApiStubs")
 include(":packages")
 include(":helper")
 include(":composeApp")
+include(":telemetryCleaner")
 include(":androidApp")
 include(":desktopApp")
 include(":webApp")
