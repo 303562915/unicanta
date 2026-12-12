@@ -157,6 +157,7 @@ import io.github.samolego.canta.ui.screen.PostsScreen
 import io.github.samolego.canta.ui.screen.WeeklyRankScreen
 import io.github.samolego.canta.ui.screen.StoreScreen
 import io.github.samolego.canta.ui.screen.ChatScreen
+import io.github.samolego.canta.ui.screen.PendingChatImageCache
 import io.github.samolego.canta.ui.screen.CreateGroupScreen
 import io.github.samolego.canta.ui.screen.GroupMembersScreen
 import io.github.samolego.canta.ui.screen.GroupSettingsScreen
@@ -2779,7 +2780,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 // 所以在别处改了草稿这里也会跟着刷新。
                 val chatDrafts by settingsViewModel.chatDrafts.collectAsStateWithLifecycle()
                 val pendingChatImage = remember(conversationId) {
-                    io.github.samolego.canta.ui.screen.PendingChatImageCache.read(conversationId)
+                    PendingChatImageCache.read(conversationId)
                 }
                 // 本机收藏的聊天消息：这个会话的那几条在下面按会话号筛出来（收藏只对自己可见）。
                 val chatSaved by settingsViewModel.chatSaved.collectAsStateWithLifecycle()
@@ -2895,7 +2896,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onDraftPersist = { text -> settingsViewModel.saveChatDraft(conversationId, text) },
                     initialPendingImage = pendingChatImage,
                     onPendingImagePersist = { bytes ->
-                        io.github.samolego.canta.ui.screen.PendingChatImageCache.write(conversationId, bytes)
+                        PendingChatImageCache.write(conversationId, bytes)
                     },
                     // 收藏只在本机：存的是收藏那一刻的正文，原消息后来被撤回也还在。
                     savedMessages = chatSaved

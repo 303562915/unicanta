@@ -780,8 +780,9 @@ fun ChatScreen(
      * 所以它收到的是"停下来之后的那一版"，不是每个按键。
      */
     onDraftPersist: ((String) -> Unit)? = null,
-    /** 待发送图片恢复快照；每次选择/清除待发送图片时同步回调到本机缓存。 */
+    /** 从本机快照恢复的失败待发送图片字节。 */
     initialPendingImage: ByteArray? = null,
+    /** 待发送图片变更时同步更新本机快照，传 null 表示清除。 */
     onPendingImagePersist: ((ByteArray?) -> Unit)? = null,
     /**
      * 点分享卡片时的去处；null 表示这一层不跳转，卡片照旧画但不响应点击。
@@ -1082,6 +1083,9 @@ fun ChatScreen(
     var pendingImage by remember(conversationId) { mutableStateOf<PendingChatImage?>(null) }
     var pendingImageFailed by remember(conversationId) { mutableStateOf(false) }
     val initialPendingImageState = remember(conversationId) { initialPendingImage?.copyOf() }
+    LaunchedEffect(pendingImage) {
+        onPendingImagePersist?.invoke(pendingImage?.bytes)
+    }
     /**
      * 更多面板那四个钮的一句话反馈：图片没传成/没发出去、别的钮点了不该动，
      * 都借输入框下面这一行说，2 秒后自己灭掉。
