@@ -243,7 +243,7 @@ class CantaSettings(storage: AppBlobStorage) {
     val tabAnimationFlow: Flow<Int> = field { it.tabAnimation }
     /** 二级页进/退的动画：0 淡入淡出，1 滑动；见 [AppSettingsProto.backAnimation]. */
     val backAnimationFlow: Flow<Int> = field { it.backAnimation }
-    /** 底栏液态玻璃强度：0 标准，1 关闭，2 Ultra，3 Maximum，4 V3ray 特效；见 [AppSettingsProto.liquidGlass]. */
+    /** 底栏液态玻璃：0 标准，1 关闭，4 V3ray 特效；旧值 2/3 读取时回退为标准。 */
     val liquidGlassFlow: Flow<Int> = field { it.liquidGlass }
     /** 界面字体族名，空串跟系统；见 [AppSettingsProto.fontFamily]. */
     val fontFamilyFlow: Flow<String> = field { it.fontFamily }

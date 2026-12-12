@@ -451,7 +451,7 @@ data class AppSettingsProto(
     /** Settings page bottom-bar destination order, stored as destination keys separated by commas. */
     @ProtoNumber(91) val bottomBarOrder: String = "",
     /**
-     * 底栏的液态玻璃强度：0 标准（出厂），1 关闭，2 Ultra，3 Maximum，4 V3ray 特效。
+     * 底栏液态玻璃：0 标准（出厂），1 关闭，4 V3ray 特效；旧值 2/3 读取时回退为标准。
      * 只影响底栏和它那个选中胶囊，别的卡片不跟着变。
      */
     @ProtoNumber(70) val liquidGlass: Int = 0,
