@@ -386,6 +386,7 @@ class MainViewModelTest {
                         packageName = "com.a",
                         label = "A",
                         success = true,
+                        user = 0,
                     )
                 )
             )
