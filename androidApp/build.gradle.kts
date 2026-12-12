@@ -126,6 +126,9 @@ dependencies {
     // composeApp 对 :packages 是 implementation，不会传递到这一层，所以这里必须自己声明。
     implementation(project(":packages"))
 
+    // Embedded, self-contained TelemetryCleaner feature and its Android entry points.
+    implementation(project(":telemetryCleaner"))
+
     // Required by the ShizukuProvider declared in AndroidManifest.xml.
     implementation(libs.shizuku.provider)
 

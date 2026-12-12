@@ -1,6 +1,7 @@
 package io.github.a303562915.unicanta
 
 import android.app.Application
+import com.eynnzerr.telemetrycleaner.initializeTelemetryCleaner
 import io.github.samolego.canta.core.AndroidCantaPlatform
 import android.os.Build
 import io.github.samolego.canta.BuildInfo
@@ -20,6 +21,7 @@ class CantaApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        initializeTelemetryCleaner(this)
         crashReports.installHandler(
             appVersion = BuildInfo.VERSION_NAME,
             platform = "android",
