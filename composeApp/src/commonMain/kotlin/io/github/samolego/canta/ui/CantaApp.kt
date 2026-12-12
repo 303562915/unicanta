@@ -1992,9 +1992,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 )
             }
             composable(route = Screen.TelemetryGuide.route) {
-                val telemetryPermissionProbe = rememberTelemetryPermissionProbe(telemetryUserId)
                 var telemetryUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
                 var telemetryUserId by remember(handler.privilegeKind) { mutableStateOf(handler.selectedUserId) }
+                val telemetryPermissionProbe = rememberTelemetryPermissionProbe(telemetryUserId)
                 LaunchedEffect(handler.privilegeKind) {
                     telemetryUsers = handler.availableUsers()
                     telemetryUserId = handler.selectedUserId
@@ -2424,6 +2424,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     appListViewModel = appListViewModel,
                     platform = platform,
                     mainViewModel = mainViewModel,
+                    settingsViewModel = settingsViewModel,
                     setupGate = setupGate,
                 )
             }
@@ -2447,6 +2448,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     appListViewModel = appListViewModel,
                     platform = platform,
                     mainViewModel = mainViewModel,
+                    settingsViewModel = settingsViewModel,
                     setupGate = setupGate,
                 )
             }
@@ -3563,6 +3565,7 @@ private fun AppDetailRoute(
     appListViewModel: AppListViewModel,
     platform: CantaPlatform,
     mainViewModel: MainViewModel,
+    settingsViewModel: SettingsViewModel,
     /** 名字与头像设过了没有：没设过这一页的评论发不出去。 */
     setupGate: IdentitySetup = IdentitySetup.UNSET,
 ) {

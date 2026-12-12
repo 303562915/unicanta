@@ -122,6 +122,7 @@ private data class OperationLogBlob(
 class OperationLogStore(
     private val storage: AppBlobStorage,
     private val platform: CantaPlatform,
+    initialUserId: Int? = 0,
 ) {
 
     companion object {
@@ -156,7 +157,7 @@ class OperationLogStore(
     private val _records = MutableStateFlow<List<OperationRecord>>(emptyList())
     private val recordsByUser = mutableMapOf<Int?, List<OperationRecord>>()
     private val pendingByUser = mutableMapOf<Int?, PendingBatchBlob>()
-    private var currentUser: Int? = 0
+    private var currentUser: Int? = initialUserId
     private var legacyPending: PendingBatchBlob? = null
 
     /** Updates the visible user partition; records in all other partitions remain intact. */
@@ -198,8 +199,9 @@ class OperationLogStore(
                     // Legacy blobs had a single pending batch and no user owner. Keep it with the
                     // legacy/main-space bucket rather than exposing it in every user space.
                     if (blob.pending != null) legacyPending = blob.pending
-                    if (currentUser != null && legacyPending != null) {
-                        pendingByUser[currentUser] = legacyPending!!
+                    if (legacyPending != null) {
+                        // Legacy batches predate user partitioning and belong to the primary user.
+                        pendingByUser[0] = legacyPending!!
                         legacyPending = null
                     }
                     _records.value = recordsByUser[currentUser].orEmpty()

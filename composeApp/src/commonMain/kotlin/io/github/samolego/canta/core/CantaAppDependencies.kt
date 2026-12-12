@@ -42,6 +42,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * Bundle of the platform implementations handed to the UI.
@@ -229,15 +230,20 @@ fun cantaAppDependencies(
         storage(StoredData.AIRPORT_LIST),
         crowdStorage = storage(StoredData.CROWD_LIST),
     )
+    val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val telemetry = Telemetry(
         client = client,
         platform = platformName,
-        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        scope = backgroundScope,
         isEnabled = { settings.analyticsEnabledFlow.first() },
     )
     // 记录只有一份：页面读它、删除名单也从它取包名。新建第二个实例会让两份内存状态各自漂移。
-    val history = OperationLogStore(storage(StoredData.OPERATION_LOG), platform)
-    history.selectUser(cantaHandler.selectedUserId)
+    val history = OperationLogStore(
+        storage(StoredData.OPERATION_LOG),
+        platform,
+        initialUserId = cantaHandler.selectedUserId,
+    )
+    backgroundScope.launch { history.ensureReady() }
     return CantaAppDependencies(
         handler = cantaHandler,
         settings = settings,

@@ -1,7 +1,6 @@
 package io.github.samolego.canta.ui.screen
 
 import android.content.Context
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Process
 import androidx.compose.runtime.Composable
@@ -24,10 +23,9 @@ internal actual fun rememberTelemetryPermissionProbe(userId: Int?): (AppInfo) ->
         runCatching {
             @Suppress("DEPRECATION")
             val info = packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS or PackageManager.MATCH_UNINSTALLED_PACKAGES)
-            val flags = info.requestedPermissionsFlags.orEmpty()
-            info.requestedPermissions.orEmpty().mapIndexedNotNull { index, permission ->
+            info.requestedPermissions.orEmpty().mapNotNull { permission ->
                 permission?.takeIf {
-                    (flags.getOrNull(index) ?: 0) and PackageInfo.REQUESTED_PERMISSION_GRANTED != 0
+                    packageManager.checkPermission(it, app.packageName) == PackageManager.PERMISSION_GRANTED
                 }
             }
         }.getOrDefault(emptyList())

@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -79,8 +80,10 @@ import io.github.samolego.canta.generated.resources.theme_mode_light
 import io.github.samolego.canta.generated.resources.theme_mode_system
 import io.github.samolego.canta.ui.component.AppBarSlotsCard
 import io.github.samolego.canta.ui.component.AppCardCorner
+import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.component.AppCardRowGap
 import io.github.samolego.canta.ui.component.AppCardPair
+import io.github.samolego.canta.ui.component.AppLinkCard
 import io.github.samolego.canta.ui.component.AppLinkTile
 import io.github.samolego.canta.ui.component.AppToggleTile
 import io.github.samolego.canta.ui.component.AppToggleCard
@@ -529,7 +532,7 @@ private fun LanguagePickerDialog(
  * 卡片几何与 [AppLinkCard] 逐项对齐，混在卡片流里看不出区别。
  */
 @Composable
-private fun DeviceUserCard(
+private fun RowScope.DeviceUserCard(
     users: List<DeviceUser>,
     selectedId: Int?,
     onSelected: (Int) -> Unit,
