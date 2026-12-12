@@ -2462,7 +2462,7 @@ class AndroidCantaPlatform(
         ): Boolean {
             // A channel that throws is a channel that failed: an out-of-memory base64 push or a
             // runtime that dies mid-call must become one report line, not an aborted batch.
-            LogUtils.i(LogUtils.UPDATE_TAG, "试通道：$channel")
+            LogUtils.i(LogUtils.UPDATE_TAG, "开始尝试安装通道：$channel")
             val failure = try {
                 install()
             } catch (e: CancellationException) {
@@ -2472,7 +2472,10 @@ class AndroidCantaPlatform(
                 // OutOfMemoryError from it has to become a line in the report, not the end of the
                 // install path.
                 "通道异常：${summarized(e.toString())}"
-            } ?: return true
+            } ?: run {
+                LogUtils.i(LogUtils.UPDATE_TAG, "$channel 安装成功")
+                return true
+            }
             attempts[channel] = summarized(failure)
             // 这一条通道没成，用户要看得见：以前只写 LogUtils（"print"），屏幕上什么也没有，
             // 于是整个安装过程像卡住。一句话说完一条通道，下一条通道接着试。

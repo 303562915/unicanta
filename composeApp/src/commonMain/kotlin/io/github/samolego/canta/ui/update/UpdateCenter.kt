@@ -550,7 +550,7 @@ internal class UpdateCenter(
             LogUtils.i(LogUtils.UPDATE_TAG, "开始安装 ${ready.version}：${ready.path}")
             val attempt = platform.installUpdate(ready.path) { stage, percent ->
                 // 只记阶段变化：推送阶段每 64 KB 回调一次，逐条记会把整页日志冲掉。
-                if (stage != lastStage) LogUtils.i(LogUtils.UPDATE_TAG, "安装阶段：$stage")
+                if (stage != lastStage) LogUtils.i(LogUtils.UPDATE_TAG, "安装阶段：$stage（${startedAt.elapsedNow().inWholeMilliseconds} ms）")
                 lastStage = stage
                 state = UpdateState.Installing(ready.version, ready.path, stage, percent)
             }

@@ -68,6 +68,13 @@ private val UPDATE_CHANNELS = listOf(
 private fun isInChannel(message: String, channel: String): Boolean =
     message.startsWith("$channel ") || message.startsWith("$channel：")
 
+/** 安装过程筛选：仅保留实际安装调用及其结果、耗时和成功通道。 */
+private fun isInstallLog(entry: LogUtils.LogEntry): Boolean =
+    entry.tag.startsWith(LogUtils.UPDATE_TAG) && listOf(
+        "开始安装", "开始自动安装", "安装阶段：", "开始尝试安装通道：", "安装成功", "装上了：", "走 ", "没装上", "交给系统安装器：",
+        "pm 说失败，但包已经被替换了", "Shizuku·", "root：", "Shizuku 没在运行", "运行时没就绪",
+    ).any(entry.message::contains)
+
 /**
  * 落盘的「上次」行是否属于当前要删的分类。行格式 `epoch|LEVEL|tag|message`，
  * 见 `UpdateLogFile.android.kt`，判定口径与内存里的一致。
@@ -76,9 +83,19 @@ private fun isDroppedPersistedLine(
     line: String,
     onlyUpdate: Boolean,
     onlyRoute: Boolean,
+    onlyInstall: Boolean,
     channel: String?,
 ): Boolean {
     if (onlyRoute) return false
+    if (onlyInstall) {
+        val parts = line.split('|', limit = 4)
+        return parts.size < 4 || !isInstallLog(LogUtils.LogEntry(
+            level = LogUtils.LogLevel.INFO,
+            tag = parts[2],
+            message = parts[3].replace("\\n", "\n"),
+            timestamp = parts[0].toLongOrNull() ?: 0L,
+        ))
+    }
     // 「全部」连落盘的更新历史一起删；「路线」从不落盘，也就没有它的行。
     if (!onlyUpdate) return true
     val parts = line.split('|', limit = 4)
@@ -100,6 +117,7 @@ fun LogsScreen(
     // 「更新」只看这一条链路（检查 → 下载 → 安装）：它横跨 UpdateCenter 与 AndroidCantaPlatform，
     // 平时混在设备/包列表那几千行里，事后找不到「哪条通道报了错、最后又是怎么装上的」。
     var onlyUpdate by remember { mutableStateOf(false) }
+    var onlyInstall by remember { mutableStateOf(false) }
     /**
      * 「路线」只看选源那几行：方案 / 推荐 / 包分数 / 机场目录 / 更新包各自最后走了哪条
      * （图床 → Pages → raw → 磁盘 / 随包）。见 `LogUtils.ROUTE_TAG`。
@@ -110,8 +128,9 @@ fun LogsScreen(
     // 上一次运行落盘的那一份（tag 带 `·上次`）：装成功时进程会被换掉，本次的内存日志到不了这里。
     var persisted by remember { mutableStateOf<List<LogUtils.LogEntry>>(emptyList()) }
     LaunchedEffect(Unit) { persisted = LogUtils.persistedUpdateEntries() }
-    val shown = remember(logs, onlyUpdate, onlyRoute, persisted, selectedChannel) {
+    val shown = remember(logs, onlyUpdate, onlyInstall, onlyRoute, persisted, selectedChannel) {
         val base = when {
+            onlyInstall -> persisted.filter(::isInstallLog) + logs.filter(::isInstallLog)
             onlyUpdate -> persisted + logs.filter { it.tag.startsWith(LogUtils.UPDATE_TAG) }
             onlyRoute -> logs.filter { it.tag.startsWith(LogUtils.ROUTE_TAG) }
             else -> logs
@@ -125,6 +144,7 @@ fun LogsScreen(
     val inScope: (LogUtils.LogEntry) -> Boolean = { entry ->
         val channel = selectedChannel
         when {
+            onlyInstall -> isInstallLog(entry)
             onlyUpdate -> entry.tag.startsWith(LogUtils.UPDATE_TAG) &&
                 (channel == null || isInChannel(entry.message, channel))
             onlyRoute -> entry.tag.startsWith(LogUtils.ROUTE_TAG)
@@ -133,7 +153,7 @@ fun LogsScreen(
     }
     var confirmClear by remember { mutableStateOf(false) }
     // 「全部」连落盘的更新历史一起删，但那批不在 [shown] 里（只有「更新」分类才读出来），计数单独补。
-    val clearCount = shown.count(inScope) + if (!onlyUpdate && !onlyRoute) persisted.size else 0
+    val clearCount = shown.count(inScope) + if (!onlyUpdate && !onlyInstall && !onlyRoute) persisted.size else 0
 
     Scaffold(
         topBar = {
@@ -158,9 +178,10 @@ fun LogsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     FilterChip(
-                        selected = !onlyUpdate && !onlyRoute,
+                        selected = !onlyUpdate && !onlyInstall && !onlyRoute,
                         onClick = {
                             onlyUpdate = false
+                            onlyInstall = false
                             onlyRoute = false
                             selectedChannel = null
                         },
@@ -170,15 +191,27 @@ fun LogsScreen(
                         selected = onlyUpdate,
                         onClick = {
                             onlyUpdate = true
+                            onlyInstall = false
                             onlyRoute = false
                             selectedChannel = null
                         },
                         label = { Text(stringResource(Res.string.logs_filter_update)) },
                     )
                     FilterChip(
+                        selected = onlyInstall,
+                        onClick = {
+                            onlyUpdate = false
+                            onlyInstall = true
+                            onlyRoute = false
+                            selectedChannel = null
+                        },
+                        label = { Text("更新安装") },
+                    )
+                    FilterChip(
                         selected = onlyRoute,
                         onClick = {
                             onlyUpdate = false
+                            onlyInstall = false
                             onlyRoute = true
                             selectedChannel = null
                         },
@@ -226,7 +259,7 @@ fun LogsScreen(
         }
     ) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (shown.isEmpty() && (onlyUpdate || onlyRoute)) {
+            if (shown.isEmpty() && (onlyUpdate || onlyInstall || onlyRoute)) {
                 item {
                     Text(
                         text = stringResource(
@@ -259,7 +292,7 @@ fun LogsScreen(
                         LogUtils.clear(
                             predicate = inScope,
                             keepPersisted = { line ->
-                                !isDroppedPersistedLine(line, onlyUpdate, onlyRoute, selectedChannel)
+                                !isDroppedPersistedLine(line, onlyUpdate, onlyRoute, onlyInstall, selectedChannel)
                             },
                         )
                         // 落盘那份删完，界面上的「上次」列表也得跟着掉，否则切分类才刷新。
