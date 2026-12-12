@@ -87,7 +87,10 @@ import io.github.samolego.canta.generated.resources.about_sponsors_howto_token
 import io.github.samolego.canta.generated.resources.about_sponsors_loading
 import io.github.samolego.canta.generated.resources.about_sponsors_thanks
 import io.github.samolego.canta.generated.resources.about_sponsors_total
+import io.github.samolego.canta.generated.resources.about_sponsors_wechat
+import io.github.samolego.canta.generated.resources.about_sponsors_alipay
 import io.github.samolego.canta.generated.resources.sponsor_miniapp_code
+import io.github.samolego.canta.generated.resources.sponsor_alipay_code
 import io.github.samolego.canta.generated.resources.about_tagline
 import io.github.samolego.canta.generated.resources.about_title
 import io.github.samolego.canta.generated.resources.about_update_available
