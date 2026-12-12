@@ -2517,7 +2517,7 @@ fun ChatScreen(
                 // 收藏：本机那一份（上层按会话号筛好传进来）。
                 savedMessages = savedMessages,
                 // 点置顶或收藏条目，跳到聊天记录里的原消息。
-                onOpenMessage = ::jumpToMessage,
+                onOpenMessage = { messageId -> jumpToMessage(messageId) },
                 // 「聊天」那一下：入口行收起 + 回到最新一条（reverseLayout 里 0 就是尾巴）。
                 onJumpToLatest = scrollToBottom,
                 // 公告里的链接：点开去浏览器。不传的话公告里那条链接点了没反应。
