@@ -173,6 +173,8 @@ private val PullTrackSpring = spring<Float>(dampingRatio = 1f, stiffness = 632f)
 private const val GlowReach = 28f
 private const val GlowGrowth = 3f
 private const val GlowPeak = 0.06f
+// The reference glow keeps 70% as a soft wash over the whole glass pane.
+private const val GlowWash = 0.7f
 private const val Overdrag = 0.35f
 // 快速滑动松手时，lens 惯性投影时长（秒），FlClash 用 100 ms。
 private const val FlingProjection = 0.1f
@@ -1076,17 +1078,27 @@ private fun BoxScope.DockContents(
         // destination row and lifted lens, so the glow never washes out the glyphs.
         if (glowAt.isSpecified && glow > 0.001f) {
             Box(
-                modifier = Modifier.fillMaxSize().drawBehind {
+                modifier = Modifier.fillMaxSize().clip(barShape).drawBehind {
                     val strength = GlowPeak * glow * glow
+                    val localStrength = strength * (1f - GlowWash)
                     val reach = (GlowReach * (1f + GlowGrowth * glowSpread)).dp.toPx()
+                    // prism_ui's shader mixes 70% pane-wide wash with a Gaussian
+                    // centered on the finger. Sample exp(-distance² / reach²) at
+                    // several radii so the Compose gradient keeps the same soft falloff.
+                    drawRect(Color.White.copy(alpha = strength * GlowWash))
                     drawCircle(
                         brush = Brush.radialGradient(
-                            0f to Color.White.copy(alpha = strength),
-                            1f to Color.Transparent,
+                            0f to Color.White.copy(alpha = localStrength),
+                            (1f / 6f) to Color.White.copy(alpha = localStrength * 0.7788f),
+                            (1f / 3f) to Color.White.copy(alpha = localStrength * 0.3679f),
+                            0.5f to Color.White.copy(alpha = localStrength * 0.1054f),
+                            (2f / 3f) to Color.White.copy(alpha = localStrength * 0.0183f),
+                            (5f / 6f) to Color.White.copy(alpha = localStrength * 0.0019f),
+                            1f to Color.White.copy(alpha = localStrength * 0.0001f),
                             center = glowAt,
-                            radius = reach,
+                            radius = reach * 3f,
                         ),
-                        radius = reach,
+                        radius = reach * 3f,
                         center = glowAt,
                     )
                 },
