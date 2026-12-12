@@ -135,7 +135,6 @@ import io.github.samolego.canta.generated.resources.plan_check_network_retry
 import io.github.samolego.canta.generated.resources.plan_comments_error
 import io.github.samolego.canta.generated.resources.plan_comments_tab
 import io.github.samolego.canta.generated.resources.plan_comments_tab_plain
-import io.github.samolego.canta.generated.resources.plan_comments_unavailable
 import io.github.samolego.canta.generated.resources.plan_comments_total
 import io.github.samolego.canta.generated.resources.plan_confirm_big_title
 import io.github.samolego.canta.generated.resources.plan_confirm_title
@@ -1406,7 +1405,7 @@ private fun PlanDetailContent(
                     }
                     if (commentsUnavailable) {
                         Text(
-                            text = stringResource(Res.string.plan_comments_unavailable),
+                            text = stringResource(Res.string.plan_detail_no_comments),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.error,
                         )
