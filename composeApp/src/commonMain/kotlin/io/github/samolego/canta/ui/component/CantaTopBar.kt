@@ -6,9 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +16,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.APP_NAME
 import io.github.samolego.canta.data.app.Filter
@@ -27,6 +28,7 @@ import io.github.samolego.canta.generated.resources.more_options
 import io.github.samolego.canta.generated.resources.search
 import io.github.samolego.canta.generated.resources.search_apps
 import io.github.samolego.canta.ui.fl.FlBarButton
+import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSearchField
 import io.github.samolego.canta.ui.fl.FlTopBar
@@ -59,6 +61,33 @@ fun CantaTopBar(
     val searchFocusRequester = remember { FocusRequester() }
     FlTopBar(
         title = APP_NAME,
+        titleContent = {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                if (!searchActive) {
+                    Text(
+                        text = APP_NAME,
+                        style = FlText.pageTitle,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                AnimatedVisibility(
+                    visible = searchActive,
+                    enter = fadeIn() + expandHorizontally(expandFrom = Alignment.Start),
+                    exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.Start),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    FlSearchField(
+                        value = appListViewModel.searchQuery,
+                        onValueChange = { appListViewModel.searchQuery = it },
+                        focusRequester = searchFocusRequester,
+                        placeholder = stringResource(Res.string.search_apps),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        },
         actions = {
             FlBarButton(
                 glyph = if (searchActive) FlGlyphs.close else FlGlyphs.search,
@@ -88,15 +117,6 @@ fun CantaTopBar(
                 showBadgeInfoDialog = openBadgesInfoDialog,
                 navigateToPage = navigateToPage,
                 onDismiss = { showMoreOptionsMenu = false },
-            )
-        },
-        overlay = {
-            SearchFieldVisibility(
-                visible = searchActive,
-                value = appListViewModel.searchQuery,
-                onValueChange = { appListViewModel.searchQuery = it },
-                focusRequester = searchFocusRequester,
-                modifier = Modifier.width(212.dp).padding(end = 148.dp),
             )
         },
     )

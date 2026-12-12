@@ -65,8 +65,8 @@ fun FlTopBar(
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
-    /** Optional overlay attached to the bar row without affecting title/action measurement. */
-    overlay: @Composable BoxScope.() -> Unit = {},
+    /** Replaces the title in its original leading slot, without moving the actions. */
+    titleContent: (@Composable BoxScope.() -> Unit)? = null,
     /** Row height below the status bar; pages that float the bar over content go slimmer. */
     height: Dp = FlTopBarHeight,
     /**
@@ -106,31 +106,33 @@ fun FlTopBar(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Column(
-                    horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
-                ) {
-                    Text(
-                        text = title,
-                        // 居中的二级页用 `headline`（17sp/w600）；左对齐的根页面用 `pageTitle`
-                        // （24sp/w600），那是 FlClash 首页的写法。两边都不改。
-                        //
-                        // 帖子详情页那一种既不是居中也不是大标题，所以它自己是传
-                        // [titleStyle] 覆盖 —— 别在这里加第三种默认值，会把上面两类都改歪。
-                        style = titleStyle ?: if (centered) FlText.headline else FlText.pageTitle,
-                        color = scheme.onSurface,
-                        textAlign = if (centered) TextAlign.Center else TextAlign.Start,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (subtitle != null) {
+                if (titleContent != null) {
+                    titleContent()
+                } else {
+                    Column(
+                        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+                    ) {
                         Text(
-                            text = subtitle,
-                            style = FlText.footnote,
-                            color = scheme.onSurfaceVariant,
+                            text = title,
+                            // 居中的二级页用 `headline`（17sp/w600）；左对齐的根页面用 `pageTitle`
+                            // （24sp/w600），那是 FlClash 首页的写法。两边都不改。
+                            // 帖子详情页那一种既不是居中也不是大标题，所以它自己传 [titleStyle] 覆盖。
+                            style = titleStyle ?: if (centered) FlText.headline else FlText.pageTitle,
+                            color = scheme.onSurface,
                             textAlign = if (centered) TextAlign.Center else TextAlign.Start,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (subtitle != null) {
+                            Text(
+                                text = subtitle,
+                                style = FlText.footnote,
+                                color = scheme.onSurfaceVariant,
+                                textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
@@ -141,9 +143,6 @@ fun FlTopBar(
                 ProvideTextStyle(FlText.subheadline.copy(color = scheme.onSurface)) {
                     actions()
                 }
-            }
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                overlay()
             }
         }
         Spacer(Modifier.height(4.dp))
