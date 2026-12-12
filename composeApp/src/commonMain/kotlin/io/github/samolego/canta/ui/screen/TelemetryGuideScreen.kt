@@ -227,6 +227,7 @@ internal fun TelemetryGuideScreen(
     listRestricted: Boolean = false,
     userId: Int? = null,
     users: List<DeviceUser> = emptyList(),
+
     onUserSelected: (Int) -> Unit = {},
     permissionProbe: (AppInfo) -> List<String> = { emptyList() },
     permissionProbeSupported: Boolean = false,
@@ -457,12 +458,6 @@ private val TelemetryVendors = listOf(
                 root = Route.UNTESTED,
                 noteRes = Res.string.tg_c30_note,
             ),
-        ),
-    ),
-    Vendor(
-        titleRes = Res.string.tg_v1_title,
-        subtitleRes = Res.string.tg_v1_sub,
-        components = listOf(
             Component(
                 pkg = "com.mobiletools.systemhelper",
                 nameRes = Res.string.tg_c1_name,

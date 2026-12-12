@@ -408,6 +408,9 @@ class AppListViewModel(
         try {
             val start = currentTimeMillis()
             val all = cantaHandler.loadApps().distinctBy { it.packageName }
+            val loadedUser = cantaHandler.selectedUserId
+            val previousUser = snapshot?.selectedUserId()
+            snapshot?.selectUser(loadedUser)
             LogUtils.i(TAG, "Loaded ${all.size} apps (uninstalled=${all.count { it.isUninstalled }}) in ${currentTimeMillis() - start}ms")
 
             // Show the list right away; a reload keeps the previous badges until the new ones arrive.
@@ -415,7 +418,11 @@ class AppListViewModel(
             // 合并按包名做，而且**这个包没变时原样复用旧对象**：`AppInfo` 是不变类型，同一个实例
             // 进列表，Compose 那一行才真的不会重组。一次刷新往往一个包都没变，那时整张表只是
             // 「复查了一遍」，不该重画。
-            val previous = _apps.associateBy { it.packageName }
+            val previous = if (previousUser == loadedUser) {
+                _apps.associateBy { it.packageName }
+            } else {
+                emptyMap()
+            }
             _apps.clear()
             _apps.addAll(
                 all.map { app ->

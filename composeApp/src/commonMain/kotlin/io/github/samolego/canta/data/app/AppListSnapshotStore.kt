@@ -60,6 +60,8 @@ class AppListSnapshotStore(private val storage: AppBlobStorage) {
         selectedUser = userId ?: 0
     }
 
+    fun selectedUserId(): Int = selectedUser
+
     fun read(): List<PackageDetails> = snapshot().packages
 
     /** 这份快照是什么时候扫的（epoch 毫秒），0 表示盘上没有。 */

@@ -2835,11 +2835,11 @@
     <string name="tg_c28_what">中国移动终端注册与数据上报</string>
     <string name="tg_c28_perms">电话状态、已安装应用</string>
     <string name="tg_c29_name">努比亚 / 红魔 电信注册</string>
+    <string name="tg_c29_what">中国电信入网注册组件</string>
     <string name="tg_c30_name">摩托罗拉运营商注册服务（待验证）</string>
     <string name="tg_c30_what">社区报告的国行设备运营商自注册组件；尚未在真机确认功能和影响。</string>
     <string name="tg_c30_perms">权限信息尚未验证</string>
     <string name="tg_c30_note">包名来自 TelemetryCleaner 社区线索；仅展示设备状态，不建议在未核实前移除。</string>
-    <string name="tg_c29_what">中国电信入网注册组件</string>
     <string name="tg_c29_perms">电话状态、设备标识</string>
     <string name="tg_c29_note">TelemetryCleaner 记为可卸但真机样本少，先记下恢复命令再动手。</string>
     <string name="tg_route_ok">可卸</string>
