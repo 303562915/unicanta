@@ -263,6 +263,8 @@ private const val PAGE_FADE_MS = 220
  * 淡入只需要"看出换了一页"，滑动还要让位移读得出来；220 ms 推一整屏会像被拽了一下。
  */
 private const val TAB_SLIDE_MS = 260
+/** Back navigation is intentionally slower and farther than a tab change, so the selected option is unmistakable. */
+private const val BACK_SLIDE_MS = 420
 
 /**
  * 这一跳是不是「底栏两页之间」的切换：两头都在 [BOTTOM_BAR_ROUTES] 里才算。
@@ -1381,8 +1383,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         slideInHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } +
                             fadeIn(tween(TAB_SLIDE_MS))
                     !isTabSwitch(initialState, targetState) && isBackSlide ->
-                        slideInHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } +
-                            fadeIn(tween(TAB_SLIDE_MS))
+                        slideInHorizontally(tween(BACK_SLIDE_MS)) { -it / 3 } +
+                            fadeIn(tween(BACK_SLIDE_MS))
                     else -> fadeIn(tween(PAGE_FADE_MS))
                 }
             },
@@ -1391,7 +1393,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     isTabSwitch(initialState, targetState) && tabAnimation == FlTabAnimation.Slide.stored ->
                         slideOutHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeOut(tween(TAB_SLIDE_MS))
                     !isTabSwitch(initialState, targetState) && isBackSlide ->
-                        slideOutHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeOut(tween(TAB_SLIDE_MS))
+                        slideOutHorizontally(tween(BACK_SLIDE_MS)) { it } + fadeOut(tween(BACK_SLIDE_MS))
                     else -> fadeOut(tween(PAGE_FADE_MS))
                 }
             },
