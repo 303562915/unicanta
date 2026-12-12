@@ -66,8 +66,8 @@
         android:theme="@style/Theme.Canta"
         android:name=".CantaApplication"
         tools:targetApi="37">
-        <!-- Let Android deliver predictive-back progress to AndroidX Navigation Compose; its
-             NavHost drives the active pop transition while following the edge gesture. -->
+        <!-- Predictive back is enabled so AndroidX Navigation Compose can receive system back
+             gesture progress and seek the active pop transition with the finger. -->
         <!-- singleTop：点消息通知要把 intent 送到已经在跑的那一个实例（onNewIntent），
              而不是在它上面再叠一层。没有它，点三条通知要按三次返回才回到原来的页面。 -->
         <activity
