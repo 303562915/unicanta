@@ -5,9 +5,6 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,17 +57,6 @@ fun CantaTopBar(
     FlTopBar(
         title = APP_NAME,
         actions = {
-            // 搜索框只在标题区展开，不挤压右侧三个固定动作位；按钮因此不会随搜索开合横向跳动。
-            // 在动作行上叠放搜索框，不参与测量布局；标题 APP_NAME 始终保留，三个按钮锚定原位。
-            Box(modifier = Modifier.size(0.dp)) {
-                SearchFieldVisibility(
-                    visible = searchActive,
-                    value = appListViewModel.searchQuery,
-                    onValueChange = { appListViewModel.searchQuery = it },
-                    focusRequester = searchFocusRequester,
-                    modifier = Modifier.offset(x = (-212).dp, y = 0.dp),
-                )
-            }
             FlBarButton(
                 glyph = if (searchActive) FlGlyphs.close else FlGlyphs.search,
                 contentDescription = stringResource(
@@ -99,8 +85,15 @@ fun CantaTopBar(
                 showBadgeInfoDialog = openBadgesInfoDialog,
                 navigateToPage = navigateToPage,
                 onDismiss = { showMoreOptionsMenu = false },
-                capabilityBadgesOn = capabilityBadgesOn,
-                onToggleCapabilityBadges = onToggleCapabilityBadges,
+            )
+        },
+        overlay = {
+            SearchFieldVisibility(
+                visible = searchActive,
+                value = appListViewModel.searchQuery,
+                onValueChange = { appListViewModel.searchQuery = it },
+                focusRequester = searchFocusRequester,
+                modifier = Modifier.width(212.dp).padding(end = 148.dp),
             )
         },
     )

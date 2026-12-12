@@ -2,9 +2,8 @@ package io.github.samolego.canta.ui.menu
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Label
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -34,9 +33,6 @@ fun MoreOptionsMenu(
         showBadgeInfoDialog: () -> Unit,
         navigateToPage: (route: String) -> Unit,
         onDismiss: () -> Unit,
-        /** 「可卸 / 可停」那两枚标记现在开着没有：开着的菜单项右边打勾。 */
-        capabilityBadgesOn: Boolean = false,
-        onToggleCapabilityBadges: () -> Unit = {},
 ) {
 
     DropdownMenu(
@@ -54,25 +50,10 @@ fun MoreOptionsMenu(
                 }
         )
 
-        // 开启时以勾选标识状态，沿用轻量的菜单行布局。
-        val check: (@Composable () -> Unit)? = if (capabilityBadgesOn) {
-            { Icon(Icons.Default.Check, contentDescription = null) }
-        } else {
-            null
-        }
-        DropdownMenuItem(
-                text = { Text("可卸 / 可停标记") },
-                leadingIcon = { Icon(Icons.Default.Label, contentDescription = null) },
-                trailingIcon = check,
-                onClick = {
-                    onToggleCapabilityBadges()
-                    onDismiss()
-                }
-        )
-
         // Logs page
         DropdownMenuItem(
                 text = { Text(stringResource(Res.string.logs)) },
+                leadingIcon = { Icon(Icons.Default.List, contentDescription = null) },
                 onClick = {
                     navigateToPage(Screen.Logs.route)
                     onDismiss()

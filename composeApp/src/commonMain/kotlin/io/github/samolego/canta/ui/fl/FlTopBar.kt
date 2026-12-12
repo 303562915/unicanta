@@ -64,6 +64,8 @@ fun FlTopBar(
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    /** Optional overlay attached to the bar row without affecting title/action measurement. */
+    overlay: @Composable BoxScope.() -> Unit = {},
     /** Row height below the status bar; pages that float the bar over content go slimmer. */
     height: Dp = FlTopBarHeight,
     /**
@@ -138,6 +140,9 @@ fun FlTopBar(
                 ProvideTextStyle(FlText.subheadline.copy(color = scheme.onSurface)) {
                     actions()
                 }
+            }
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                overlay()
             }
         }
         Spacer(Modifier.height(4.dp))

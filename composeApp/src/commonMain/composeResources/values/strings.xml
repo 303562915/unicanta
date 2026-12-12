@@ -3019,11 +3019,11 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pd_no_tags">No tags on these posts yet</string>
     <string name="pd_tab_categories">Categories</string>
     <string name="pd_tab_tags">Tags</string>
-    <string name="eb_extra">Two more badges describe this device, not the package</string>
-    <string name="eb_body">Turn on “Removable / disable-able marks” in the top-right menu and every installed row gains two badges; the verdict follows whichever permission is in use (Shizuku / root / Dhizuku).</string>
-    <string name="eb_remove">• Can remove / can't remove / ? — whether this ROM lets the app be uninstalled</string>
-    <string name="eb_disable">• Can disable / can't disable / ? — whether it can be disabled (frozen)</string>
-    <string name="eb_colors">Green = it will work; red = this ROM will definitely refuse, don't waste a tap; orange = the vendor list couldn't be read, only a try tells.</string>
+    <string name="eb_extra">Special badges</string>
+    <string name="eb_body">Show whether this app can be removed or disabled with the current system privileges.</string>
+    <string name="eb_remove">Removable: the system allows uninstalling this app.</string>
+    <string name="eb_disable">Disable-able: the system allows disabling this app.</string>
+    <string name="eb_colors">Green: available; red: system rejects it; orange: status is unknown.</string>
     <string name="dr_title">Uninstall records</string>
     <string name="dr_no_sync">No synced uninstall records</string>
     <string name="dr_synced">Synced to the cloud · %1$s</string>

@@ -502,7 +502,11 @@ internal fun MainDialogs(
             handler = handler,
             platform = platform,
         )
-        MainDialog.ExplainBadges -> ExplainBadgesDialog(onDismissRequest = mainViewModel::dismissDialog)
+        MainDialog.ExplainBadges -> ExplainBadgesDialog(
+            onDismissRequest = mainViewModel::dismissDialog,
+            capabilityBadgesOn = showCapabilityBadges,
+            onToggleCapabilityBadges = { settingsViewModel.saveShowCapabilityBadges(!showCapabilityBadges) },
+        )
         is MainDialog.DeviceChooser -> DeviceChooserDialog(
             devices = dialog.devices,
             isLoading = dialog.isLoading,

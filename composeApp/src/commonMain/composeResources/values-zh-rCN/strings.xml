@@ -2955,11 +2955,11 @@
     <string name="pd_no_tags">这批帖子上还没有标签</string>
     <string name="pd_tab_categories">分类</string>
     <string name="pd_tab_tags">标签</string>
-    <string name="eb_extra">另有两枚说的是这台机器，不是这个包</string>
-    <string name="eb_body">在右上角菜单里打开「可卸 / 可停标记」，已安装的每一行就多出两枚；结论跟着当前走的权限（Shizuku / root / Dhizuku）变。</string>
-    <string name="eb_remove">• 可卸 / 卸不了 / 卸? —— 这台 ROM 允不允许把应用卸掉</string>
-    <string name="eb_disable">• 可停 / 停不了 / 停? —— 允不允许停用（冻结）它</string>
-    <string name="eb_colors">绿色 = 能做；红色 = 这条 ROM 一定会拒，别白点一次；橙色 = 厂商名单读不到，试一次才知道。</string>
+    <string name="eb_extra">特殊标记</string>
+    <string name="eb_body">显示“可卸 / 可停”状态（按当前权限和系统判断）。</string>
+    <string name="eb_remove">可卸：系统允许卸载此应用。</string>
+    <string name="eb_disable">可停：系统允许停用此应用。</string>
+    <string name="eb_colors">绿色：可执行；红色：系统会拒绝；橙色：暂时无法判断。</string>
     <string name="dr_title">卸载记录</string>
     <string name="dr_no_sync">没有同步的卸载记录</string>
     <string name="dr_synced">同步到云端 · %1$s</string>

@@ -2850,11 +2850,11 @@
     <string name="pd_no_tags">這批帖子上還沒有標籤</string>
     <string name="pd_tab_categories">分類</string>
     <string name="pd_tab_tags">標籤</string>
-    <string name="eb_extra">另有兩枚說的是這台機器，不是這個套件</string>
-    <string name="eb_body">在右上角選單裡開啟「可卸 / 可停標記」，已安裝的每一行就多出兩枚；結論跟著目前使用的權限（Shizuku / root / Dhizuku）變。</string>
-    <string name="eb_remove">• 可卸 / 卸不了 / 卸? —— 這台 ROM 允不允許把應用解除安裝</string>
-    <string name="eb_disable">• 可停 / 停不了 / 停? —— 允不允許停用（凍結）它</string>
-    <string name="eb_colors">綠色 = 能做；紅色 = 這條 ROM 一定會拒，別白點一次；橙色 = 廠商名單讀不到，試一次才知道。</string>
+    <string name="eb_extra">特殊標記</string>
+    <string name="eb_body">顯示目前系統權限下是否可卸載或停用。</string>
+    <string name="eb_remove">可卸：系統允許解除安裝此應用。</string>
+    <string name="eb_disable">可停：系統允許停用此應用。</string>
+    <string name="eb_colors">綠色：可執行；紅色：系統會拒絕；橙色：暫時無法判斷。</string>
     <string name="dr_title">解除安裝紀錄</string>
     <string name="dr_no_sync">沒有同步的解除安裝紀錄</string>
     <string name="dr_synced">同步到雲端 · %1$s</string>

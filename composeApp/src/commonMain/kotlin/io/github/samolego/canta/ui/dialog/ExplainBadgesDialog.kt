@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,7 +31,9 @@ import io.github.samolego.canta.generated.resources.eb_colors
 /** Explains what each bloat-list badge means. */
 @Composable
 fun ExplainBadgesDialog(
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
+    capabilityBadgesOn: Boolean = false,
+    onToggleCapabilityBadges: () -> Unit = {},
 ) {
     CantaDialog(
         onDismissRequest = onDismissRequest,
@@ -39,6 +43,27 @@ fun ExplainBadgesDialog(
         },
     ) {
         LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            item(key = "capability") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.eb_extra),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Switch(checked = capabilityBadgesOn, onCheckedChange = { onToggleCapabilityBadges() })
+                    }
+                    Text(
+                        text = stringResource(Res.string.eb_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
+                }
+            }
             items(AppBadgeInfo.entries) { badgeInfo ->
                 Row(modifier = Modifier.padding(vertical = 8.dp).fillMaxWidth()) {
                     Box(modifier = Modifier.weight(2f)) { AppBadge(type = badgeInfo) }
@@ -49,20 +74,9 @@ fun ExplainBadgesDialog(
                     )
                 }
             }
-            // 下面这两枚不是名单给的档位，是**这台机器此刻**的能力：名单说"这个包是什么"，它们说
-            // "这台 ROM 拿它有没有办法"。所以要单独一段，不然在这一屏里找不到它们的解释。
-            item(key = "capability") {
-                Column(modifier = Modifier.padding(top = 12.dp)) {
-                    Text(
-                        text = stringResource(Res.string.eb_extra),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                        text = stringResource(Res.string.eb_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
+            // 移除与停用两枚标记共用相同的能力说明，避免把结论误读为包自身属性。
+            item(key = "capability-details") {
+                Column(modifier = Modifier.padding(top = 8.dp)) {
                     Text(
                         text = stringResource(Res.string.eb_remove),
                         style = MaterialTheme.typography.bodySmall,
