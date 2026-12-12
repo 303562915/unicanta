@@ -36,6 +36,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.net.toUri
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentActivity
+import com.eynnzerr.telemetrycleaner.TelemetryCleanerLauncher
 import io.github.samolego.canta.core.root.rootMayBeAvailable
 import io.github.samolego.canta.core.shizuku.ShizukuPermission
 import io.github.samolego.canta.core.shizuku.ShizukuShell
@@ -1081,6 +1082,17 @@ class AndroidCantaPlatform(
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     }.getOrDefault(false)
+
+    /** Launches the imported upstream app as a full-screen UniCanta destination. */
+    override fun openTelemetryCleaner(): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            showMessage("遥测清理需要 Android 10 或更高版本")
+            true
+        } else {
+            TelemetryCleanerLauncher.open(context)
+            true
+        }
+    }.onFailure { showMessage("打开遥测清理失败：${it.message ?: "未知错误"}") }.getOrDefault(false)
 
     /**
      * Tries the app's own schemes before the web page. `startActivity` is the check: a scheme no

@@ -1990,8 +1990,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // 只在展开时才去拉榜，折叠时不发请求。
                     sponsors = sponsorStore,
                     onOpenProfile = { person -> navController.navigate(Screen.Uploader.routeFor(person)) },
-                    // 关于页那一行「遥测组件卸载指南」：按厂商列出运营商/行为采集组件与各通道的结论。
-                    onOpenTelemetryGuide = { navController.navigate(Screen.TelemetryGuide.route) },
+                    // Android 打开嵌入的 TelemetryCleaner 原版完整页面；其他平台保留共享版指南。
+                    onOpenTelemetryGuide = {
+                        if (!platform.openTelemetryCleaner()) navController.navigate(Screen.TelemetryGuide.route)
+                    },
                 )
             }
             composable(route = Screen.TelemetryGuide.route) {
@@ -2362,7 +2364,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     onOpenTheme = { navController.navigate(Screen.Theme.route) },
                     onOpenDeletionList = { navController.navigate(Screen.DeletionList.route) },
-                    onOpenTelemetryGuide = { navController.navigate(Screen.TelemetryGuide.route) },
+                    onOpenTelemetryGuide = {
+                        if (!platform.openTelemetryCleaner()) navController.navigate(Screen.TelemetryGuide.route)
+                    },
                     // 应用推荐 / 机场不从这里进：它们在「我的」页（见上面的 MineScreen 那一段）。
                 )
             }
