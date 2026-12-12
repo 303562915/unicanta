@@ -242,7 +242,7 @@ class CantaSettings(storage: AppBlobStorage) {
     val tabAnimationFlow: Flow<Int> = field { it.tabAnimation }
     /** 二级页进/退的动画：0 淡入淡出，1 滑动；见 [AppSettingsProto.backAnimation]. */
     val backAnimationFlow: Flow<Int> = field { it.backAnimation }
-    /** 底栏液态玻璃强度：0 标准，1 关，2 超强；见 [AppSettingsProto.liquidGlass]. */
+    /** 底栏液态玻璃强度：0 标准，1 关闭，2 Ultra，3 Maximum，4 V3ray 特效；见 [AppSettingsProto.liquidGlass]. */
     val liquidGlassFlow: Flow<Int> = field { it.liquidGlass }
     /** 界面字体族名，空串跟系统；见 [AppSettingsProto.fontFamily]. */
     val fontFamilyFlow: Flow<String> = field { it.fontFamily }
@@ -560,7 +560,7 @@ class CantaSettings(storage: AppBlobStorage) {
     /** 二级页进/退动画：0 淡入，1 滑动；见 [AppSettingsProto.backAnimation]。 */
     suspend fun setBackAnimation(value: Int) = update { it.copy(backAnimation = value.coerceIn(0, 1)) }
     /** 液态玻璃：0 标准，1 关，2 超强；见 [AppSettingsProto.liquidGlass]。 */
-    suspend fun setLiquidGlass(value: Int) = update { it.copy(liquidGlass = value.coerceIn(0, 2)) }
+    suspend fun setLiquidGlass(value: Int) = update { it.copy(liquidGlass = value.coerceIn(0, 4)) }
     /** 界面字体族名，空串跟系统；这一层不校验，界面那边只给四个选项。 */
     suspend fun setFontFamily(name: String) = update { it.copy(fontFamily = name.trim().lowercase()) }
     /** 自定义字号倍数（85–130）；见 [AppSettingsProto.textScalePercent]。 */

@@ -449,7 +449,7 @@ data class AppSettingsProto(
      */
     @ProtoNumber(90) val backAnimation: Int = 0,
     /**
-     * 底栏的液态玻璃强度：0 标准（出厂），1 关（不透明实底），2 超强（更透、光边更亮）。
+     * 底栏的液态玻璃强度：0 标准（出厂），1 关闭，2 Ultra，3 Maximum，4 V3ray 特效。
      * 只影响底栏和它那个选中胶囊，别的卡片不跟着变。
      */
     @ProtoNumber(70) val liquidGlass: Int = 0,
