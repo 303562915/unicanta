@@ -97,7 +97,6 @@ import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.layerBackdrop
 import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlGlyph
