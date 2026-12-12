@@ -481,6 +481,7 @@ internal object ChatImagePreviewCache {
      * 屏幕上正看着的那张不会被自己挤掉。
      */
     private const val MaxBytes = 32L * 1024 * 1024
+    private const val MaxPersistentBytes = 8 * 1024 * 1024
 
     private val images = linkedMapOf<String, ImageBitmap>()
 
@@ -510,6 +511,7 @@ internal object ChatImagePreviewCache {
     /** 只落盘：下载回来的字节先存下，冷启动再解。 */
     fun persist(path: String, bytes: ByteArray) {
         if (path.isBlank() || bytes.isEmpty()) return
+        if (bytes.size > MaxPersistentBytes) return
         store?.write(path, bytes)
     }
 
