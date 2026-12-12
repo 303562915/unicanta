@@ -1,5 +1,6 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import kotlinx.datetime.toLocalDateTime
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -3510,6 +3511,7 @@ private fun ChatTopBar(
     onOpenUrl: (String) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
     // 入口行开没开：那颗三角按钮是它的唯一开关。
     var entriesOpen by rememberSaveable(conversationId) { mutableStateOf(false) }
     // 入口行开着时，下面展开的是哪一块。默认 [ChatHeaderSection.Chat]＝什么都不展开。
@@ -3548,7 +3550,7 @@ private fun ChatTopBar(
             verticalAlignment = Alignment.CenterVertically,
             // 四个元素之间只有一个间距值（原来每个 Spacer 各写一个数，宽窄不一）：
             // 想调就改 ChatHeaderGap，别在某一处单独加宽。
-            horizontalArrangement = Arrangement.spacedBy(ChatHeaderGap),
+            horizontalArrangement = Arrangement.spacedBy(if (maxWidth < 380.dp) 4.dp else ChatHeaderGap),
         ) {
             FlBarButton(
                 glyph = FlGlyphs.chevronBack,
@@ -3598,6 +3600,7 @@ private fun ChatTopBar(
             )
             ChatFoldButton(
                 expanded = entriesOpen,
+                size = if (maxWidth < 380.dp) 32.dp else 36.dp,
                 dot = announcement.isNotBlank() ||
                     pinnedMessages.isNotEmpty() ||
                     savedMessages.isNotEmpty(),
@@ -3683,6 +3686,7 @@ private fun ChatTopBar(
             color = scheme.outlineVariant,
         )
     }
+    }
 }
 
 /**
@@ -3696,6 +3700,7 @@ private fun ChatTopBar(
 private fun ChatFoldButton(
     expanded: Boolean,
     dot: Boolean,
+    size: Dp = 36.dp,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -3708,7 +3713,7 @@ private fun ChatFoldButton(
     )
     Box(
         modifier = Modifier
-            .size(36.dp)
+            .size(size)
             .minimumInteractiveComponentSize()
             .scale(pressScale)
             .clip(CircleShape)
