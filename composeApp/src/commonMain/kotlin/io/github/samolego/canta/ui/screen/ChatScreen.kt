@@ -3635,7 +3635,7 @@ private fun ChatTopBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()
-                    .semantics { contentDescription = stringResource(Res.string.chat_search_hint) }
+                    .semantics { contentDescription = Res.string.chat_search_hint.toString() }
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
@@ -3733,9 +3733,11 @@ private fun ChatFoldButton(
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Button,
-                onClickLabel = stringResource(
-                if (expanded) Res.string.chat_features_collapse else Res.string.chat_features_expand,
-            ),
+                onClickLabel = (if (expanded) {
+                    Res.string.chat_features_collapse
+                } else {
+                    Res.string.chat_features_expand
+                }).toString(),
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
@@ -6133,15 +6135,20 @@ private fun ChatComposer(
                 },
             )
             if (voiceMode) {
+                val voiceContentDescription = stringResource(
+                    if (voice.listening) Res.string.chat_voice_listening else Res.string.chat_voice_hold,
+                )
+                val voiceStateDescription = if (holding) {
+                    stringResource(Res.string.chat_voice_release)
+                } else {
+                    ""
+                }
                 Box(
                     Modifier.weight(1f).heightIn(min = 44.dp).fillMaxWidth()
                         .semantics {
                             role = Role.Button
-                            contentDescription = when {
-                                voice.listening -> stringResource(Res.string.chat_voice_listening)
-                                else -> stringResource(Res.string.chat_voice_hold)
-                            }
-                            stateDescription = if (holding) stringResource(Res.string.chat_voice_release) else ""
+                            contentDescription = voiceContentDescription
+                            stateDescription = voiceStateDescription
                         }
                         .pointerInput(voice) {
                             detectTapGestures(onPress = press@{
