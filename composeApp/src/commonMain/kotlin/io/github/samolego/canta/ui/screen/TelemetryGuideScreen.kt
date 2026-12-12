@@ -260,7 +260,7 @@ internal fun TelemetryGuideScreen(
                 }
             }
             items(TelemetryVendors, key = { it.titleRes.key }) { vendor ->
-                VendorCard(vendor, installedPackages, onUninstall, onRestore)
+                VendorCard(vendor, installedPackages, onUninstall, onRestore, onSelectAction = { pendingAction = it })
             }
             item(key = "dns") { NetworkFallbackCard() }
             item(key = "download") {
@@ -833,6 +833,7 @@ private fun VendorCard(
     installedPackages: Set<String>,
     onUninstall: (String) -> Unit,
     onRestore: (String) -> Unit,
+    onSelectAction: (Pair<String, Boolean>) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier = Modifier.fillMaxWidth().padding(top = 18.dp)) {
@@ -857,10 +858,10 @@ private fun VendorCard(
             ComponentBlock(component)
             if (component.pkg in installedPackages) {
                 Text("已安装", style = MaterialTheme.typography.labelSmall, color = scheme.primary)
-                OutlinedButton(onClick = { pendingAction = component.pkg to false }) { Text("为当前用户卸载") }
+                OutlinedButton(onClick = { onSelectAction(component.pkg to false) }) { Text("为当前用户卸载") }
             } else if (component.pkg in TelemetryKnownPackages) {
                 Text("未安装 / 已卸载", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                OutlinedButton(onClick = { pendingAction = component.pkg to true }) { Text("恢复系统应用") }
+                OutlinedButton(onClick = { onSelectAction(component.pkg to true) }) { Text("恢复系统应用") }
             }
         }
     }
