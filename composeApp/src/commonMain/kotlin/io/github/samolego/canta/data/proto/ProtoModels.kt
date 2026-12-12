@@ -448,6 +448,8 @@ data class AppSettingsProto(
      * 与 [tabAnimation] 分开：一个管底栏之间，一个管详情页。
      */
     @ProtoNumber(90) val backAnimation: Int = 0,
+    /** Settings page bottom-bar destination order, stored as destination keys separated by commas. */
+    @ProtoNumber(91) val bottomBarOrder: String = "",
     /**
      * 底栏的液态玻璃强度：0 标准（出厂），1 关闭，2 Ultra，3 Maximum，4 V3ray 特效。
      * 只影响底栏和它那个选中胶囊，别的卡片不跟着变。

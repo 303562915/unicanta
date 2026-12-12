@@ -211,6 +211,7 @@ class CantaSettings(storage: AppBlobStorage) {
     val showStoreTabFlow = field { it.showStoreTab }
     /** 底栏要不要给机场页（推荐 / 投票 / 众筹）留一格。 */
     val showAirportTabFlow = field { it.showAirportTab }
+    val bottomBarOrderFlow = field { it.bottomBarOrder }
     /** Which arrangement the recommendations page was left in: false grid, true list. */
     val recommendationsListModeFlow = field { it.recommendationsListMode }
     /** Whether the safety page shows the picture of this phone; see [AppSettingsProto.showDevicePhoto]. */
@@ -467,6 +468,7 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setShowPostsTab(show: Boolean) = update { it.copy(showPostsTab = show) }
     suspend fun setShowStoreTab(show: Boolean) = update { it.copy(showStoreTab = show) }
     suspend fun setShowAirportTab(show: Boolean) = update { it.copy(showAirportTab = show) }
+    suspend fun setBottomBarOrder(order: String) = update { it.copy(bottomBarOrder = order) }
     suspend fun setRecommendationsListMode(list: Boolean) = update { it.copy(recommendationsListMode = list) }
     suspend fun setShowDevicePhoto(show: Boolean) = update { it.copy(showDevicePhoto = show) }
 

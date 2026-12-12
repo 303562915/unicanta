@@ -6,6 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,20 +25,21 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
@@ -422,6 +424,7 @@ fun RowScope.AppToggleTile(
 
 /** 底栏的一个槽位：[glyph]、[label]、是否点亮，以及点亮与否能不能点。 */
 private data class BarSlot(
+    val id: String,
     val glyph: FlGlyph,
     val label: String,
     val lit: Boolean,
@@ -443,33 +446,46 @@ fun AppBarSlotsCard(
     showPosts: Boolean,
     onToggleTweaks: (Boolean) -> Unit,
     onTogglePosts: (Boolean) -> Unit,
+    savedOrder: String = "",
+    onOrderChange: (String) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val preview = listOf(
-        BarSlot(FlGlyphs.dashboard, stringResource(Res.string.tab_home), lit = true, onToggle = null),
-        BarSlot(FlGlyphs.rules, stringResource(Res.string.tab_rules), lit = true, onToggle = null),
+        BarSlot("home", FlGlyphs.dashboard, stringResource(Res.string.tab_home), lit = true, onToggle = null),
+        BarSlot("plans", FlGlyphs.rules, stringResource(Res.string.tab_rules), lit = true, onToggle = null),
         BarSlot(
+            "tweaks",
             FlGlyphs.tools,
             stringResource(Res.string.tab_tweaks),
             lit = showTweaks,
             onToggle = { onToggleTweaks(!showTweaks) },
         ),
         BarSlot(
+            "posts",
             FlGlyphs.resources,
             stringResource(Res.string.tab_posts),
             lit = showPosts,
             onToggle = { onTogglePosts(!showPosts) },
         ),
-        BarSlot(FlGlyphs.requests, stringResource(Res.string.tab_messages), lit = true, onToggle = null),
-        BarSlot(FlGlyphs.settings, stringResource(Res.string.tab_mine), lit = true, onToggle = null),
+        BarSlot("messages", FlGlyphs.requests, stringResource(Res.string.tab_messages), lit = true, onToggle = null),
+        BarSlot("settings", FlGlyphs.settings, stringResource(Res.string.tab_mine), lit = true, onToggle = null),
     )
-    val slotIds = preview.associate { it.label to it.label }
+    val slotIds = preview.associate { it.id to it.id }
     val order = remember {
-        mutableStateListOf(*preview.map { slotIds.getValue(it.label) }.toTypedArray())
+        val defaults = preview.map { it.id }
+        val stored = savedOrder.split('|').filter { it in slotIds.values }.distinct()
+        mutableStateListOf(*(stored + defaults.filterNot { it in stored }).toTypedArray())
+    }
+    LaunchedEffect(preview.map { it.id }) {
+        val validIds = preview.map { it.id }.toSet()
+        order.removeAll { it !in validIds }
+        preview.forEach { slot ->
+            if (slot.id !in order) order.add(slot.id)
+        }
     }
     val haptics = LocalHapticFeedback.current
     var draggingLabel by remember { mutableStateOf<String?>(null) }
-    val displayed = order.mapNotNull { id -> preview.firstOrNull { it.label == id } }
+    val displayed = order.mapNotNull { id -> preview.firstOrNull { it.id == id } }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -485,7 +501,7 @@ fun AppBarSlotsCard(
                 .animateContentSize(spring(dampingRatio = 0.82f, stiffness = 380f)),
         ) {
             displayed.forEachIndexed { index, slot ->
-                val id = slotIds.getValue(slot.label)
+                val id = slot.id
                 key(id) {
                     val dragging = draggingLabel == id
                     val lift by animateFloatAsState(
@@ -493,10 +509,24 @@ fun AppBarSlotsCard(
                         animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
                         label = "bar-slot-drag-lift-$id",
                     )
+                    val logicalIndex = order.indexOf(id)
+                    val x by animateFloatAsState(
+                        targetValue = (logicalIndex - index).toFloat(),
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+                        label = "bar-slot-position-$id",
+                    )
+                    val positionFraction = x - (logicalIndex - index)
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .graphicsLayer { scaleX = lift; scaleY = lift }
+                            .graphicsLayer {
+                                scaleX = lift
+                                scaleY = lift
+                                translationX = positionFraction * size.width
+                            }
+                            .pointerInput(id, slot.lit) {
+                                detectTapGestures(onTap = { slot.onToggle?.invoke() })
+                            }
                             .pointerInput(id, displayed) {
                                 var dragX = 0f
                                 var currentIndex = index
@@ -511,24 +541,28 @@ fun AppBarSlotsCard(
                                         change.consume()
                                         dragX += amount.x
                                         val step = size.width.toFloat().coerceAtLeast(1f)
-                                        while (dragX > step / 2f && currentIndex < order.lastIndex)
+                                        var moved = false
+                                        while (dragX > step / 2f && currentIndex < order.lastIndex) {
                                             val from = order.indexOf(id)
                                             if (from < order.lastIndex) {
                                                 order.removeAt(from)
                                                 order.add(from + 1, id)
                                                 currentIndex = from + 1
+                                                moved = true
                                                 dragX -= step
                                             } else break
                                         }
-                                        while (dragX < -step / 2f && currentIndex > 0)
+                                        while (dragX < -step / 2f && currentIndex > 0) {
                                             val from = order.indexOf(id)
                                             if (from > 0) {
                                                 order.removeAt(from)
                                                 order.add(from - 1, id)
                                                 currentIndex = from - 1
+                                                moved = true
                                                 dragX += step
                                             } else break
                                         }
+                                        if (moved) onOrderChange(order.joinToString("|"))
                                     },
                                 )
                             },
@@ -536,7 +570,7 @@ fun AppBarSlotsCard(
                         BarSlotChip(
                             slot,
                             Modifier.fillMaxWidth(),
-                            onClick = slot.onToggle,
+                            onClick = null,
                             dragging = dragging,
                         )
                     }

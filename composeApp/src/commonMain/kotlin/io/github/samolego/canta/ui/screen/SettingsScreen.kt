@@ -166,6 +166,7 @@ fun SettingsScreen(
     val commitsUrl by settingsViewModel.commitsUrl.collectAsStateWithLifecycle()
     val showTweaksTab by settingsViewModel.showTweaksTab.collectAsStateWithLifecycle()
     val showPostsTab by settingsViewModel.showPostsTab.collectAsStateWithLifecycle()
+    val bottomBarOrder by settingsViewModel.bottomBarOrder.collectAsStateWithLifecycle()
     // 商城那一格不再有开关：它从底栏挪到了这一页（见下面的「商城」那一行），
     // 存着的 `showStoreTab` 因此没有读者，字段留着不动。
     val themeAccent by settingsViewModel.themeAccent.collectAsStateWithLifecycle()
@@ -294,7 +295,7 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(AppCardRowGap))
 
-            // 底栏本身：第一行常亮的几格，第二行两个可选项（工具 / 帖子），点了才上底栏。
+            // 底栏槽位都在同一行：工具 / 帖子点亮即启用；长按任一槽位可拖动排序。
             // 「应用推荐」「机场」不在这张卡里：它们已经整页搬出底栏，入口在「我的」页
             // （见 `MineScreen` 的 onOpenRecommendations / onOpenAirports）。
             // 商城也不在这张卡里：它的入口在「我的」页。
@@ -303,6 +304,8 @@ fun SettingsScreen(
                 showPosts = showPostsTab,
                 onToggleTweaks = settingsViewModel::saveShowTweaksTab,
                 onTogglePosts = settingsViewModel::saveShowPostsTab,
+                savedOrder = bottomBarOrder,
+                onOrderChange = settingsViewModel::saveBottomBarOrder,
             )
             Spacer(Modifier.height(AppCardRowGap))
 

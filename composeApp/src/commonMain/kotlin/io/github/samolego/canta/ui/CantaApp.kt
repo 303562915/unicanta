@@ -998,6 +998,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // The optional pages: off by default, so the bar only leads to what everyone needs.
     val showTweaksTab by settingsViewModel.showTweaksTab.collectAsStateWithLifecycle()
     val showPostsTab by settingsViewModel.showPostsTab.collectAsStateWithLifecycle()
+    val bottomBarOrder by settingsViewModel.bottomBarOrder.collectAsStateWithLifecycle()
     // 「应用推荐」与「机场」不再读 `showRecommendTab` / `showAirportTab`：两页已经整页搬出底栏，
     // 入口在「我的」页（见 [MineScreen] 的 onOpenRecommendations / onOpenAirports）。
     // 存着的两个字段留着——老安装的设置文件里那两个值不必迁移。
@@ -3143,6 +3144,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         route = currentRoute,
                         showTweaks = showTweaksTab,
                         showPosts = showPostsTab,
+                        savedOrder = bottomBarOrder,
                         // 商城、应用推荐、机场都不占底栏的一格：三页的入口都在「我的」页
                         // （见 [MineScreen] 的 onOpenStore / onOpenRecommendations / onOpenAirports），
                         // 底栏留给每天都要点的几页。
@@ -3388,6 +3390,7 @@ private fun bottomBarItems(
     showUpdateDot: Boolean = false,
     /** How much news and how many unread chats wait behind the messages entry. */
     showMessageCount: Int = 0,
+    savedOrder: String = "",
 ): List<BottomBarItem> = buildList {
     // The same glyphs FlClash's own bar leads with — the grid of apps, the rules list,
     // the toolbox, the gear.
@@ -3433,6 +3436,8 @@ private fun bottomBarItems(
             dot = showUpdateDot,
         ),
     )
+    val rank = savedOrder.split('|').withIndex().associate { it.value to it.index }
+    sortBy { rank[it.key] ?: Int.MAX_VALUE }
 }
 
 private fun onBottomBarSelect(
