@@ -97,6 +97,7 @@ fun MainScreen(
     settingsViewModel: SettingsViewModel,
     /** The uninstall/restore log shown by the middle records tab. */
     history: OperationLogStore,
+    selectedUserId: Int? = null,
     navigateToPage: (route: String) -> Unit,
     closeApp: () -> Unit,
     enableSelectAll: Boolean,
@@ -222,6 +223,7 @@ fun MainScreen(
                 if (tab == AppsTab.RECORDS) {
                     RecordsScreen(
                         history = history,
+                        userId = selectedUserId,
                         apps = appListViewModel.apps,
                         // A record says what was done, so a tap does the opposite of it: a removed
                         // app is put back, a restored one is removed again, without walking to
@@ -275,7 +277,7 @@ fun MainScreen(
                         // 否则点下去看不见任何变化，像没生效。
                         onClearRecords = {
                             reverseScope.launch {
-                                history.clear()
+                                history.clear(selectedUserId)
                                 platform.showMessage(txtRecordsCleared)
                             }
                         },
@@ -338,7 +340,14 @@ fun MainScreen(
         )
     }
 
-    MainDialogs(handler, platform, mainViewModel, history)
+    MainDialogs(
+        handler = handler,
+        platform = platform,
+        mainViewModel = mainViewModel,
+        history = history,
+        settingsViewModel = settingsViewModel,
+        capabilityBadgesOn = showCapabilityBadges,
+    )
 
     if (showDisabledTabNotice) {
         DisabledTabNoticeDialog(
@@ -427,6 +436,8 @@ internal fun MainDialogs(
     mainViewModel: MainViewModel,
     /** Where the restore script comes from; null on builds that cannot hand a file out. */
     history: OperationLogStore? = null,
+    settingsViewModel: SettingsViewModel,
+    capabilityBadgesOn: Boolean,
 ) {
     val txtRxUnsupported = stringResource(Res.string.rx_unsupported)
     val txtRxSaved = stringResource(Res.string.rx_saved)

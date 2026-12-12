@@ -183,6 +183,7 @@ import io.github.samolego.canta.ui.screen.latestReleaseFromPage
 import io.github.samolego.canta.ui.screen.TweaksScreen
 import io.github.samolego.canta.ui.screen.SimCountryScreen
 import io.github.samolego.canta.ui.screen.TelemetryGuideScreen
+import io.github.samolego.canta.ui.screen.rememberTelemetryPermissionProbe
 import io.github.samolego.canta.ui.screen.TitlesScreen
 import io.github.samolego.canta.ui.screen.MineScreen
 import io.github.samolego.canta.ui.screen.ProfileScreen
@@ -1434,6 +1435,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     appListViewModel = appListViewModel,
                     settingsViewModel = settingsViewModel,
                     history = deps.history,
+                    selectedUserId = handler.selectedUserId,
                     navigateToPage = { navController.navigate(it) },
                     closeApp = closeApp,
                     // 全选不再藏在「连点版本号」后面：它默认隐藏，勾了一个应用才出现（见 AppList）。
@@ -1990,6 +1992,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 )
             }
             composable(route = Screen.TelemetryGuide.route) {
+                val telemetryPermissionProbe = rememberTelemetryPermissionProbe(handler.selectedUserId)
+                var telemetryUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
+                var telemetryUserId by remember(handler.privilegeKind) { mutableStateOf(handler.selectedUserId) }
+                LaunchedEffect(handler.privilegeKind) {
+                    telemetryUsers = handler.availableUsers()
+                    telemetryUserId = handler.selectedUserId
+                }
                 TelemetryGuideScreen(
                     platform = platform,
                     onNavigateBack = { navController.navigateUp() },
@@ -1998,7 +2007,17 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onRestore = { pkg -> handler.reinstallApps(listOf(pkg)).toList() },
                     isAuthorized = handler.isAuthorized,
                     listRestricted = handler.appListRestricted,
-                    userId = handler.selectedUserId,
+                    userId = telemetryUserId,
+                    users = telemetryUsers,
+                    onUserSelected = { id ->
+                        coroutineScope.launch {
+                            handler.selectUser(id)
+                            telemetryUserId = handler.selectedUserId
+                            appListViewModel.selectedApps.clear()
+                        }
+                    },
+                    permissionProbe = telemetryPermissionProbe,
+                    permissionProbeSupported = true,
                 )
             }
             composable(route = Screen.FrozenPool.route) {
@@ -3636,6 +3655,8 @@ private fun AppDetailRoute(
         platform = platform,
         mainViewModel = mainViewModel,
         history = deps.history,
+        settingsViewModel = settingsViewModel,
+        capabilityBadgesOn = settingsViewModel.showCapabilityBadges.value,
     )
 }
 
