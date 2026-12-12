@@ -3705,6 +3705,7 @@ private fun ChatHeaderEntries(
     hasAnnouncement: Boolean,
     pinnedCount: Int,
     savedCount: Int,
+    onOpenMessage: ((Long) -> Unit)? = null,
     onPick: (ChatHeaderSection) -> Unit,
     /** 第五格「设置」：直接进群设置页，不在顶栏里展开任何东西（用户 2026-11-27 定的）。 */
     onOpenSettings: () -> Unit,
