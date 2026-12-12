@@ -1986,6 +1986,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 TelemetryGuideScreen(
                     platform = platform,
                     onNavigateBack = { navController.navigateUp() },
+                    loadApps = { handler.loadApps() },
+                    onUninstall = { pkg -> coroutineScope.launch { handler.uninstallApps(listOf(pkg)).collect { } } },
+                    onRestore = { pkg -> coroutineScope.launch { handler.reinstallApps(listOf(pkg)).collect { } } },
                 )
             }
             composable(route = Screen.FrozenPool.route) {
@@ -2317,6 +2320,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     onOpenTheme = { navController.navigate(Screen.Theme.route) },
                     onOpenDeletionList = { navController.navigate(Screen.DeletionList.route) },
+                    onOpenTelemetryGuide = { navController.navigate(Screen.TelemetryGuide.route) },
                     // 应用推荐 / 机场不从这里进：它们在「我的」页（见上面的 MineScreen 那一段）。
                 )
             }
@@ -2772,6 +2776,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 // 草稿按会话存：离开这一页再回来，上次没说完的话还在。读取用 StateFlow，
                 // 所以在别处改了草稿这里也会跟着刷新。
                 val chatDrafts by settingsViewModel.chatDrafts.collectAsStateWithLifecycle()
+                val pendingChatImage = remember(conversationId) {
+                    io.github.samolego.canta.ui.screen.PendingChatImageCache.read(conversationId)
+                }
                 // 本机收藏的聊天消息：这个会话的那几条在下面按会话号筛出来（收藏只对自己可见）。
                 val chatSaved by settingsViewModel.chatSaved.collectAsStateWithLifecycle()
                 // 已确认过的群公告：指纹相同就不再挂公告横幅。
@@ -2884,6 +2891,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // 草稿：进来时把这一条上次没发完的话填回去，改动由页面防抖后写回。
                     initialDraft = chatDrafts.firstOrNull { it.first == conversationId }?.second.orEmpty(),
                     onDraftPersist = { text -> settingsViewModel.saveChatDraft(conversationId, text) },
+                    initialPendingImage = pendingChatImage,
+                    onPendingImagePersist = { bytes ->
+                        io.github.samolego.canta.ui.screen.PendingChatImageCache.write(conversationId, bytes)
+                    },
                     // 收藏只在本机：存的是收藏那一刻的正文，原消息后来被撤回也还在。
                     savedMessages = chatSaved
                         .filter { it.conversationId == conversationId }

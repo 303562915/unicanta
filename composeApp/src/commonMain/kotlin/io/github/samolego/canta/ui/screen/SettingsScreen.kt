@@ -71,6 +71,7 @@ import io.github.samolego.canta.generated.resources.settings_privilege_dhizuku_a
 import io.github.samolego.canta.generated.resources.settings_privilege_none
 import io.github.samolego.canta.generated.resources.settings_privilege_root
 import io.github.samolego.canta.generated.resources.settings_privilege_shizuku
+import io.github.samolego.canta.generated.resources.telemetry_guide_title
 import io.github.samolego.canta.generated.resources.theme_mode_auto
 import io.github.samolego.canta.generated.resources.theme_mode_dark
 import io.github.samolego.canta.generated.resources.theme_mode_light
@@ -130,6 +131,7 @@ fun SettingsScreen(
     onOpenTheme: () -> Unit = {},
     /** 打开卸载记录页：一份份方案，导出 JSON、导入、整份装回来（见 [DeletionListScreen]）。 */
     onOpenDeletionList: () -> Unit = {},
+    onOpenTelemetryGuide: () -> Unit = {},
     /**
      * 现在实际生效的是哪一种特权运行时，以及走到哪一步。读 handler 而不是记着：
      * 昨天能 root、今天丢了的手机，得在这一页说清楚。
@@ -313,6 +315,14 @@ fun SettingsScreen(
                 showPosts = showPostsTab,
                 onToggleTweaks = settingsViewModel::saveShowTweaksTab,
                 onTogglePosts = settingsViewModel::saveShowPostsTab,
+            )
+            Spacer(Modifier.height(AppCardRowGap))
+
+            AppLinkCard(
+                glyph = FlGlyphs.appsList,
+                title = stringResource(Res.string.telemetry_guide_title),
+                subtitle = "扫描预置运营商组件，查看安装状态并管理卸载与恢复",
+                onClick = onOpenTelemetryGuide,
             )
             Spacer(Modifier.height(AppCardRowGap))
 

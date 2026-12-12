@@ -14,8 +14,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import io.github.samolego.canta.data.app.AppInfo
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -200,8 +214,23 @@ import org.jetbrains.compose.resources.StringResource
 internal fun TelemetryGuideScreen(
     platform: CantaPlatform,
     onNavigateBack: () -> Unit,
+    loadApps: suspend () -> List<AppInfo> = { emptyList() },
+    onUninstall: (String) -> Unit = {},
+    onRestore: (String) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
+    var installedPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var loading by remember { mutableStateOf(false) }
+    var pendingAction by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    val scanScope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        loading = true
+        installedPackages = withContext(Dispatchers.Default) { loadApps() }
+            .filter { it.details.installed }
+            .map { it.packageName }
+            .toSet()
+        loading = false
+    }
     Scaffold(
         topBar = {
             ScreenTopBar(
@@ -215,7 +244,24 @@ internal fun TelemetryGuideScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
         ) {
             item(key = "routes") { RoutesCard() }
-            items(TelemetryVendors, key = { it.titleRes.key }) { vendor -> VendorCard(vendor) }
+            item(key = "scan") {
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = {
+                    loading = true
+                }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (loading) "正在扫描…" else "扫描本机组件")
+                }
+                LaunchedEffect(loading) {
+                    if (loading) {
+                        installedPackages = withContext(Dispatchers.Default) { loadApps() }
+                            .filter { it.details.installed }.map { it.packageName }.toSet()
+                        loading = false
+                    }
+                }
+            }
+            items(TelemetryVendors, key = { it.titleRes.key }) { vendor ->
+                VendorCard(vendor, installedPackages, onUninstall, onRestore)
+            }
             item(key = "dns") { NetworkFallbackCard() }
             item(key = "download") {
                 DownloadCard(onOpen = { platform.openUrl(DOWNLOAD_PAGE_URL) })
@@ -228,6 +274,24 @@ internal fun TelemetryGuideScreen(
                     modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
                 )
             }
+        }
+        pendingAction?.let { (pkg, restore) ->
+            AlertDialog(
+                onDismissRequest = { pendingAction = null },
+                title = { Text(if (restore) "恢复系统组件？" else "卸载系统组件？") },
+                text = { Text("${pkg}\n操作仅针对当前用户；卸载后仍可通过恢复按钮重新安装系统预置版本。") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pendingAction = null
+                        if (restore) onRestore(pkg) else onUninstall(pkg)
+                        scanScope.launch {
+                            installedPackages = withContext(Dispatchers.Default) { loadApps() }
+                                .filter { it.details.installed }.map { it.packageName }.toSet()
+                        }
+                    }) { Text(if (restore) "恢复" else "卸载") }
+                },
+                dismissButton = { TextButton(onClick = { pendingAction = null }) { Text("取消") } },
+            )
         }
     }
 }
@@ -242,6 +306,8 @@ internal fun TelemetryGuideScreen(
  * 不写「需 Dhizuku」这种跨通道的说法：徽章前面已经写了通道名（`Shizuku` / `Dhizuku` / `Root`），
  * 再写「需 Dhizuku」会读成「Dhizuku 需要 Dhizuku」。被拦时该换哪条路，由那一行的说明文字交代。
  */
+private val TelemetryKnownPackages = TelemetryVendors.flatMap { vendor -> vendor.components.map { it.pkg } }.toSet()
+
 private enum class Route(val labelRes: StringResource) {
     OK(Res.string.tg_route_ok),
     BLOCKED(Res.string.tg_route_blocked),
@@ -762,7 +828,12 @@ private fun RouteLine(badge: String, body: String) {
 }
 
 @Composable
-private fun VendorCard(vendor: Vendor) {
+private fun VendorCard(
+    vendor: Vendor,
+    installedPackages: Set<String>,
+    onUninstall: (String) -> Unit,
+    onRestore: (String) -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier = Modifier.fillMaxWidth().padding(top = 18.dp)) {
         Text(
@@ -784,6 +855,15 @@ private fun VendorCard(vendor: Vendor) {
                 Spacer(Modifier.height(8.dp))
             }
             ComponentBlock(component)
+            if (component.pkg in installedPackages) {
+                Text("已安装", style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                OutlinedButton(onClick = { pendingAction = component.pkg to false }) { Text("为当前用户卸载") }
+            } else {
+                Text("未安装 / 已卸载", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                if (component.pkg in TelemetryKnownPackages) {
+                    OutlinedButton(onClick = { pendingAction = component.pkg to true }) { Text("恢复系统应用") }
+                }
+            }
         }
     }
 }

@@ -69,6 +69,17 @@ class ImageStore(
         return runCatching { Base64.decode(data) }.getOrNull()
     }
 
+    /** 移除缓存中的字节；用于释放已经成功发送或主动丢弃的待发送图片。 */
+    fun remove(url: String) {
+        val key = url.trim()
+        if (key.isEmpty()) return
+        val next = blob().entries.filterNot { it.url == key }
+        if (next.size == blob().entries.size) return
+        loaded = Blob(next)
+        val snapshot = json.encodeToString(Blob.serializer(), loaded!!).encodeToByteArray()
+        scope.launch { runCatching { storage.write(snapshot) } }
+    }
+
     /** 记下这份字节（后台写盘）。新写的排最前，超预算的从队尾丢：最近看的留下，最旧的先走。 */
     fun write(url: String, bytes: ByteArray) {
         val key = url.trim()

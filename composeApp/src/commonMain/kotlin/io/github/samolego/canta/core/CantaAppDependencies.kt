@@ -35,6 +35,8 @@ import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.bindAvatarMissStore
 import io.github.samolego.canta.ui.component.bindAvatarStore
 import io.github.samolego.canta.ui.screen.ChatImagePreviewCache
+import io.github.samolego.canta.ui.screen.PendingChatImageCache
+import io.github.samolego.canta.ui.screen.PendingChatImageStore
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -133,6 +135,10 @@ object StoredData {
 
     /** 聊天图片落盘的那一份：冷启动先画图片气泡、不等网络（见 [ImageStore]）。 */
     const val CHAT_IMAGES = "chat_images.json"
+    /** 待发送聊天图片的失败恢复快照。 */
+    const val PENDING_CHAT_IMAGES = "pending_chat_images.json"
+    /** 待发送聊天图片本机缓存，独立于下载缓存以便发送成功后安全清理。 */
+    const val PENDING_CHAT_IMAGES = "pending_chat_images.json"
 
     /** 帖子/推荐图片落盘的那一份：冷启动先画正文图、不等网络（见 [ImageStore]）。 */
     const val POST_IMAGES = "post_images.json"
@@ -205,6 +211,7 @@ fun cantaAppDependencies(
     bindAvatarMissStore(AvatarMissStore(storage(StoredData.AVATAR_MISSES)))
     // 聊天图片、帖子/推荐图片同理：同一次运行里翻页靠各自内存缓存，冷启动就靠这几份盘上的字节。
     ChatImagePreviewCache.bind(ImageStore(storage(StoredData.CHAT_IMAGES), maxBase64Bytes = 8 * 1024 * 1024))
+    PendingChatImageCache.bind(PendingChatImageStore(storage(StoredData.PENDING_CHAT_IMAGES)))
     PostImageCache.bind(
         ImageStore(
             storage(StoredData.POST_IMAGES),

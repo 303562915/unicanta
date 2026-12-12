@@ -138,7 +138,7 @@ private const val MaxItemExtent = 86f
 // dock at five destinations, so its 84 dp floor would overlap neighbours on
 // our bar, which can hold up to eight; a 40 dp floor lets the lens follow
 // the slot count instead.
-private const val MinLensWidth = 40f
+private const val MinLensWidth = 60f
 private const val FullWidthCount = 5
 private const val MinLabelScale = 0.9f
 
@@ -837,9 +837,9 @@ private fun DockContents(
     // secondary 的 HCT tone 90/4 + 85% 不透明度）。以前这里直接用近白的 surface 色再刷一层
     // 95% 白高光，玻璃底栏上就成了一颗跟着手指走的白色长圆——正是群里反馈的那块。
     val platter = if (dark) {
-        lerp(scheme.surface, scheme.secondary, 0.32f)
+        Color(0xFF141922)
     } else {
-        lerp(Color.White, scheme.secondary, 0.16f)
+        Color(0xFFF4F6FC)
     }
     val lensGlass = when (glass) {
         FlGlass.None -> scheme.secondaryContainer

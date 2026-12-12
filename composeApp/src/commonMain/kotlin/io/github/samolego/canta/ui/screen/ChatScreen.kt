@@ -443,6 +443,20 @@ private val ChatImagePlaceholderHeight = 120.dp
 /** 图片的圆角：比气泡的 14 小一点，图按 12 收边更像一张卡片。 */
 private val ChatImageShape = RoundedCornerShape(12.dp)
 
+internal object PendingChatImageCache {
+    private var store: PendingChatImageStore? = null
+
+    fun bind(store: PendingChatImageStore) {
+        this.store = store
+    }
+
+    fun read(conversationId: Long): ByteArray? = store?.read(conversationId)
+
+    fun write(conversationId: Long, bytes: ByteArray?) {
+        store?.write(conversationId, bytes)
+    }
+}
+
 internal object ChatImagePreviewCache {
     /**
      * 一次最多留几张。
@@ -766,6 +780,9 @@ fun ChatScreen(
      * 所以它收到的是"停下来之后的那一版"，不是每个按键。
      */
     onDraftPersist: ((String) -> Unit)? = null,
+    /** 待发送图片恢复快照；每次选择/清除待发送图片时同步回调到本机缓存。 */
+    initialPendingImage: ByteArray? = null,
+    onPendingImagePersist: ((ByteArray?) -> Unit)? = null,
     /**
      * 点分享卡片时的去处；null 表示这一层不跳转，卡片照旧画但不响应点击。
      *
@@ -1064,6 +1081,7 @@ fun ChatScreen(
     var selectedRecentPhoto by remember(conversationId) { mutableStateOf<String?>(null) }
     var pendingImage by remember(conversationId) { mutableStateOf<PendingChatImage?>(null) }
     var pendingImageFailed by remember(conversationId) { mutableStateOf(false) }
+    val initialPendingImageState = remember(conversationId) { initialPendingImage?.copyOf() }
     /**
      * 更多面板那四个钮的一句话反馈：图片没传成/没发出去、别的钮点了不该动，
      * 都借输入框下面这一行说，2 秒后自己灭掉。
@@ -1193,6 +1211,31 @@ fun ChatScreen(
     val decodedImages = remember { mutableStateMapOf<String, ImageBitmap>() }
 
     // 草稿回填：只在本地还空着的时候接受一次。人在打字时存储里那个旧值不该把它盖掉。
+    LaunchedEffect(conversationId, initialPendingImageState) {
+        val bytes = initialPendingImageState?.takeIf { it.isNotEmpty() && it.size <= ImageBed.MAX_BYTES }
+            ?: return@LaunchedEffect
+        val pending = PendingChatImage(
+            bytes = bytes,
+            stamp = currentTimeMillis(),
+            peerAccount = if (grouped) null else peerOwner,
+            digest = withContext(Dispatchers.Default) { ImageBed.sha256Hex(bytes) },
+            message = ChatMessage(
+                id = -(pendingSeq + 1),
+                sender = owner,
+                senderName = userName,
+                body = "pending-image-${pendingSeq + 1}",
+                createdAt = "",
+                kind = "image",
+            ),
+        )
+        pendingSeq += 1
+        pendingImage = pending
+        pendingImageFailed = true
+        pendingSends = pendingSends + pending.message
+        withContext(Dispatchers.Default) {
+            runCatching { bytes.decodeToImageBitmap() }.getOrNull()
+        }?.let { decodedImages[pending.message.body] = it }
+    }
     LaunchedEffect(conversationId, initialDraft) {
         if (draft.isEmpty() && hasFailedDraft) {
             draft = failedDraft
@@ -1937,6 +1980,7 @@ fun ChatScreen(
                         decodedImages.remove(pending.message.body)
                         messages = chatAppend(messages, sent)
                         pendingImage = null
+                        onPendingImagePersist?.invoke(null)
                         showMore = false
                     } else {
                         pendingImageFailed = true
@@ -2016,6 +2060,7 @@ fun ChatScreen(
                             pendingImage = pending
                             pendingImageFailed = false
                             pendingSends = pendingSends + pending.message
+                            onPendingImagePersist?.invoke(bytes)
                             showMore = false
                             queued = pending
                         }
@@ -2674,6 +2719,7 @@ fun ChatScreen(
                                     pendingFailed = pendingFailed - local.id
                                     decodedImages.remove(local.body)
                                     pendingImage = null
+                                    onPendingImagePersist?.invoke(null)
                                     imageHint = null
                                 }) else null,
                             )

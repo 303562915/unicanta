@@ -164,7 +164,7 @@ class PrivilegeChain(
                 )
             }
         }
-        return listOfNotNull(rootChoice?.takeIf { it.installed }, shizukuChoice, dhizukuChoice).map { choice ->
+        return listOfNotNull(rootChoice, shizukuChoice, dhizukuChoice).map { choice ->
             choice.copy(current = choice.kind == active.privilegeKind && active.isAuthorized)
         }
     }
