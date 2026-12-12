@@ -99,7 +99,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
@@ -6130,6 +6132,14 @@ private fun ChatComposer(
             if (voiceMode) {
                 Box(
                     Modifier.weight(1f).heightIn(min = 44.dp).fillMaxWidth()
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = when {
+                                voice.listening -> stringResource(Res.string.chat_voice_listening)
+                                else -> stringResource(Res.string.chat_voice_hold)
+                            }
+                            stateDescription = if (holding) stringResource(Res.string.chat_voice_release) else ""
+                        }
                         .pointerInput(voice) {
                             detectTapGestures(onPress = press@{
                                 if (voice.listening) return@press
