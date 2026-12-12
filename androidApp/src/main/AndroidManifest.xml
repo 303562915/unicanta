@@ -66,18 +66,15 @@
         android:theme="@style/Theme.Canta"
         android:name=".CantaApplication"
         tools:targetApi="37">
-        <!-- Predictive back is off on purpose. With it on, the system draws the back gesture's
-             own transition by shrinking the whole window towards the middle of the screen, and
-             that animation runs over whatever the page does — the page always looked like a
-             dialog zooming away instead of a page being left. Off, the back gesture is a plain
-             back and the page's own transition (fade + slide to the right) is what is seen. -->
+        <!-- Let Android deliver predictive-back progress to AndroidX Navigation Compose; its
+             NavHost drives the active pop transition while following the edge gesture. -->
         <!-- singleTop：点消息通知要把 intent 送到已经在跑的那一个实例（onNewIntent），
              而不是在它上面再叠一层。没有它，点三条通知要按三次返回才回到原来的页面。 -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:enableOnBackInvokedCallback="false"
+            android:enableOnBackInvokedCallback="true"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Canta">
             <intent-filter>
