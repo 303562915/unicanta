@@ -3519,7 +3519,7 @@ private fun ChatTopBar(
 ) {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
-    val compactHeader = LocalWindowInfo.current.containerSize.width < with(density) { 380.dp.roundToPx() }
+    val compactHeader = with(density) { LocalWindowInfo.current.containerSize.width.toDp() < 380.dp }
     // 入口行开没开：那颗三角按钮是它的唯一开关。
     var entriesOpen by rememberSaveable(conversationId) { mutableStateOf(false) }
     // 入口行开着时，下面展开的是哪一块。默认 [ChatHeaderSection.Chat]＝什么都不展开。
