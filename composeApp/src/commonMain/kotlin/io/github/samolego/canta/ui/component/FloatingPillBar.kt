@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -809,7 +810,7 @@ fun FloatingPillBar(
 }
 
 @Composable
-private fun DockContents(
+private fun BoxScope.DockContents(
     items: List<BottomBarItem>,
     selectedIndex: Int,
     /** 镜头外要染成主题色的那一格：按下时是手指压着的那格，否则是当前选中格。 */
