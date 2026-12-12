@@ -20,10 +20,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.packages.OperationResult
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Button
@@ -215,22 +214,37 @@ internal fun TelemetryGuideScreen(
     platform: CantaPlatform,
     onNavigateBack: () -> Unit,
     loadApps: suspend () -> List<AppInfo> = { emptyList() },
-    onUninstall: (String) -> Unit = {},
-    onRestore: (String) -> Unit = {},
+    onUninstall: suspend (String) -> List<OperationResult> = { emptyList() },
+    onRestore: suspend (String) -> List<OperationResult> = { emptyList() },
+    isAuthorized: Boolean = false,
+    listRestricted: Boolean = false,
+    userId: Int? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    var installedPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var installedPackages by remember { mutableStateOf<Map<String, AppInfo>>(emptyMap()) }
+    var scanKnown by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val scanScope = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
+    var operationNotice by remember { mutableStateOf<String?>(null) }
+    suspend fun scan() {
         loading = true
-        installedPackages = withContext(Dispatchers.Default) { loadApps() }
-            .filter { it.details.installed }
-            .map { it.packageName }
-            .toSet()
-        loading = false
+        scanKnown = false
+        operationNotice = null
+        try {
+            val apps = loadApps()
+            installedPackages = apps.associateBy { it.packageName }
+            scanKnown = isAuthorized && !listRestricted
+            if (!isAuthorized) operationNotice = "权限服务未连接，扫描结果可能不完整；连接 Shizuku 或切换 Root 后再扫描。"
+            else if (listRestricted) operationNotice = "系统限制了应用列表读取，扫描结果可能不完整。"
+        } catch (error: Exception) {
+            operationNotice = "扫描失败：${error.message ?: "读取应用列表失败"}"
+        } finally {
+            loading = false
+        }
     }
+    fun refreshPackages() { scanScope.launch { scan() } }
+    LaunchedEffect(userId) { scan() }
     Scaffold(
         topBar = {
             ScreenTopBar(
@@ -246,21 +260,18 @@ internal fun TelemetryGuideScreen(
             item(key = "routes") { RoutesCard() }
             item(key = "scan") {
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = {
-                    loading = true
-                }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (loading) "正在扫描…" else "扫描本机组件")
+                Button(onClick = ::refreshPackages, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (loading) "正在扫描…" else "重新扫描本机组件")
                 }
-                LaunchedEffect(loading) {
-                    if (loading) {
-                        installedPackages = withContext(Dispatchers.Default) { loadApps() }
-                            .filter { it.details.installed }.map { it.packageName }.toSet()
-                        loading = false
-                    }
-                }
+                operationNotice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.error) }
             }
             items(TelemetryVendors, key = { it.titleRes.key }) { vendor ->
-                VendorCard(vendor, installedPackages, onUninstall, onRestore, onSelectAction = { pendingAction = it })
+                VendorCard(
+                    vendor = vendor,
+                    installedPackages = installedPackages,
+                    scanKnown = scanKnown,
+                    onSelectAction = { pendingAction = it },
+                )
             }
             item(key = "dns") { NetworkFallbackCard() }
             item(key = "download") {
@@ -278,15 +289,29 @@ internal fun TelemetryGuideScreen(
         pendingAction?.let { (pkg, restore) ->
             AlertDialog(
                 onDismissRequest = { pendingAction = null },
-                title = { Text(if (restore) "恢复系统组件？" else "卸载系统组件？") },
-                text = { Text("${pkg}\n操作仅针对当前用户；卸载后仍可通过恢复按钮重新安装系统预置版本。") },
+                title = { Text(if (restore) "为当前用户恢复组件？" else "从当前用户卸载组件？") },
+                text = { Text("${pkg}\n${if (restore) "恢复系统预置版本到当前用户。" else "仅对当前用户生效，系统分区中的预置 APK 会保留。"}") },
                 confirmButton = {
                     TextButton(onClick = {
                         pendingAction = null
-                        if (restore) onRestore(pkg) else onUninstall(pkg)
+                        operationNotice = null
                         scanScope.launch {
-                            installedPackages = withContext(Dispatchers.Default) { loadApps() }
-                                .filter { it.details.installed }.map { it.packageName }.toSet()
+                            loading = true
+                            val results = runCatching {
+                                if (restore) onRestore(pkg) else onUninstall(pkg)
+                            }
+                            val resultList = results.getOrElse { emptyList() }
+                            val itemResult = resultList.lastOrNull { it.packageName == pkg } ?: resultList.singleOrNull()
+                            val apps = runCatching { loadApps() }.getOrElse { emptyList() }
+                            installedPackages = apps.associateBy { it.packageName }
+                            scanKnown = isAuthorized && !listRestricted
+                            loading = false
+                            operationNotice = when {
+                                results.isFailure -> "操作失败：${results.exceptionOrNull()?.message ?: pkg}"
+                                itemResult == null -> "${pkg} 未返回操作结果，请检查权限服务与连接状态。"
+                                itemResult.success -> "${if (restore) "恢复成功" else "卸载成功"}：$pkg"
+                                else -> "操作失败：${itemResult.message.ifBlank { "状态码 ${itemResult.status}" }}"
+                            }
                         }
                     }) { Text(if (restore) "恢复" else "卸载") }
                 },
@@ -830,9 +855,8 @@ private fun RouteLine(badge: String, body: String) {
 @Composable
 private fun VendorCard(
     vendor: Vendor,
-    installedPackages: Set<String>,
-    onUninstall: (String) -> Unit,
-    onRestore: (String) -> Unit,
+    installedPackages: Map<String, AppInfo>,
+    scanKnown: Boolean,
     onSelectAction: (Pair<String, Boolean>) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -856,12 +880,22 @@ private fun VendorCard(
                 Spacer(Modifier.height(8.dp))
             }
             ComponentBlock(component)
-            if (component.pkg in installedPackages) {
-                Text("已安装", style = MaterialTheme.typography.labelSmall, color = scheme.primary)
-                OutlinedButton(onClick = { onSelectAction(component.pkg to false) }) { Text("为当前用户卸载") }
-            } else if (component.pkg in TelemetryKnownPackages) {
-                Text("未安装 / 已卸载", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                OutlinedButton(onClick = { onSelectAction(component.pkg to true) }) { Text("恢复系统应用") }
+            val app = installedPackages[component.pkg]
+            when {
+                !scanKnown -> Text("状态未知", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                app?.details?.installed == true -> {
+                    Text("当前用户已安装", style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                    OutlinedButton(onClick = { onSelectAction(component.pkg to false) }) { Text("从当前用户卸载") }
+                }
+                app != null -> {
+                    Text("已为当前用户卸载", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                    OutlinedButton(onClick = { onSelectAction(component.pkg to true) }) { Text("恢复到当前用户") }
+                }
+                component.pkg in TelemetryKnownPackages -> Text(
+                    "设备未发现此组件",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
             }
         }
     }

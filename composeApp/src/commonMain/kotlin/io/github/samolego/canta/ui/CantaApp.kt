@@ -221,6 +221,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1993,8 +1994,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     onNavigateBack = { navController.navigateUp() },
                     loadApps = { handler.loadApps() },
-                    onUninstall = { pkg -> coroutineScope.launch { handler.uninstallApps(listOf(pkg)).collect { } } },
-                    onRestore = { pkg -> coroutineScope.launch { handler.reinstallApps(listOf(pkg)).collect { } } },
+                    onUninstall = { pkg -> handler.uninstallApps(listOf(pkg)).toList() },
+                    onRestore = { pkg -> handler.reinstallApps(listOf(pkg)).toList() },
+                    isAuthorized = handler.isAuthorized,
+                    listRestricted = handler.appListRestricted,
+                    userId = handler.selectedUserId,
                 )
             }
             composable(route = Screen.FrozenPool.route) {
@@ -2299,6 +2303,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 LaunchedEffect(handler.privilegeKind) {
                     deviceUsers = handler.availableUsers()
                     selectedUserId = handler.selectedUserId
+                    deps.history.selectUser(selectedUserId)
                 }
                 SettingsScreen(
                     platform = platform,
@@ -2320,6 +2325,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         coroutineScope.launch {
                             handler.selectUser(id)
                             selectedUserId = handler.selectedUserId
+                            deps.history.selectUser(selectedUserId)
                             appListViewModel.selectedApps.clear()
                             appListViewModel.loadApps()
                         }
