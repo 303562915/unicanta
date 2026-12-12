@@ -182,6 +182,9 @@ private const val FlingProjection = 0.1f
 // its destination and wobbles back instead of easing to a dead stop.
 private val TravelSpring = spring<Float>(dampingRatio = 0.52f, stiffness = 320f)
 private val LiftSpring = spring<Float>(dampingRatio = 1f, stiffness = 632f)
+// The V3Ray lens uses the same travel/lift spring constants as its reference bar.
+private val V3RayTravelSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 260f)
+private val V3RayLiftSpring = spring<Float>(dampingRatio = 1f, stiffness = 420f)
 private val PressSpring = spring<Float>(dampingRatio = 0.593f, stiffness = 311f)
 // FlClash 的果冻弹簧：很软、明显回弹，lens 停下后抖两下才定住。
 private val JellySpring = spring<Float>(dampingRatio = 0.4f, stiffness = 100f)
@@ -190,9 +193,11 @@ private val JellySpring = spring<Float>(dampingRatio = 0.4f, stiffness = 100f)
 // 手指一动就是每秒几十次重启，速度被反复带进新动画，镜头在手指附近冲过头再被拉回，
 // 就是按住左右滑动时抽风的那一半原因。这里改成 `snapTo`（一帧到位），松手才交给
 // TravelSpring 落位；1024 的刚度本来也是这个时间尺度，观感上没有损失。
-// 触摸光晕的进出（`_glowInSpring` 100 ms / `_glowOutSpring` 500 ms，都没有回弹）。
+// FlClash 的旧档用定时渐变；V3Ray 档用参考实现的 4000 / 160 弹簧。
 private val GlowIn = tween<Float>(durationMillis = 100)
 private val GlowOut = tween<Float>(durationMillis = 500)
+private val V3RayGlowInSpring = spring<Float>(dampingRatio = 1f, stiffness = 4000f)
+private val V3RayGlowOutSpring = spring<Float>(dampingRatio = 1f, stiffness = 160f)
 
 /** A pill: the bar and its lens both round to half their shortest side. */
 private val Stadium: Shape = RoundedCornerShape(percent = 50)
@@ -447,10 +452,12 @@ fun FloatingPillBar(
     val currentOnReselect by rememberUpdatedState(onReselect)
     // 上一次「点的是当前这一格」的释放时刻（指针事件的 uptimeMillis）。0 表示没有待配对的点击。
     val lastReselectAt = remember { longArrayOf(0L) }
+    val lensTravelSpring = if (glass == FlGlass.V3Ray) V3RayTravelSpring else TravelSpring
+    val lensLiftSpring = if (glass == FlGlass.V3Ray) V3RayLiftSpring else LiftSpring
 
     // 普通选中直接落位，没有滑行也没有回弹；玻璃那两档仍是弹簧。
     suspend fun moveLens(target: Float) {
-        if (plainSelection) lens.snapTo(target) else lens.animateTo(target, TravelSpring)
+        if (plainSelection) lens.snapTo(target) else lens.animateTo(target, lensTravelSpring)
     }
 
     // A selection made elsewhere (a deep link, a preset) still slides the lens.
@@ -524,31 +531,54 @@ fun FloatingPillBar(
         }
         // 在组合阶段读一次：`graphicsLayer` 的 block 里读 State 不会让图层更新。
         val pull = pullMotion.value
+        val barFrameModifier = Modifier
+            .padding(
+                // 停靠形态贴满两侧、贴着投影那点空当也不要：它本来就是"落在屏幕底下的一整条"。
+                start = if (floating) EdgeMargin else 0.dp,
+                end = if (floating) EdgeMargin else 0.dp,
+                top = if (floating) ShadowRoom else 0.dp,
+                bottom = barBottomMargin,
+            )
+            .height(barHeight + insetInBar)
+            .then(if (cap.isSpecified) Modifier.widthIn(max = cap) else Modifier)
+            .fillMaxWidth()
+            // A press swells the bar the way FlClash's ElasticPress does: it
+            // only paints, layout and hit testing still see the resting size.
+            .graphicsLayer {
+                val side = maxOf(size.width, size.height)
+                val growth = if (side > 0f) minOf(0.25f, 16f / side) else 0f
+                val scale = 1f + swell.value * growth
+                // 拖出两端时跟着手指走：整条沿拖动方向拉长（prism_ui 的 `_pullStretch = 0.5`），
+                // 松手后 pull 归零、弹簧把它收回去。
+                val pullRatio = if (size.width > 0f) abs(pull) / size.width else 0f
+                scaleX = scale * (1f + pullRatio * PullStretch)
+                scaleY = scale
+                translationX = pull
+            }
         Box(
-            modifier = Modifier
-                .padding(
-                    // 停靠形态贴满两侧、贴着投影那点空当也不要：它本来就是"落在屏幕底下的一整条"。
-                    start = if (floating) EdgeMargin else 0.dp,
-                    end = if (floating) EdgeMargin else 0.dp,
-                    top = if (floating) ShadowRoom else 0.dp,
-                    bottom = barBottomMargin,
+            modifier = barFrameModifier
+                // V3ray uses a second, tight shadow below the broad shadow. This pass
+                // wraps the clipped glass surface, so it stays visible just outside the pill.
+                .then(
+                    if (floating && glass == FlGlass.V3Ray && backdrop != null) {
+                        Modifier.drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { barShape },
+                            effects = {},
+                            onDrawBackdrop = {},
+                            shadow = {
+                                Shadow(
+                                    radius = 3.dp,
+                                    offset = DpOffset(0.dp, 1.dp),
+                                    color = Color.Black,
+                                    alpha = if (dark) 0.12f else 0.04f,
+                                )
+                            },
+                        )
+                    } else {
+                        Modifier
+                    }
                 )
-                .height(barHeight + insetInBar)
-                .then(if (cap.isSpecified) Modifier.widthIn(max = cap) else Modifier)
-                .fillMaxWidth()
-                // A press swells the bar the way FlClash's ElasticPress does: it
-                // only paints, layout and hit testing still see the resting size.
-                .graphicsLayer {
-                    val side = maxOf(size.width, size.height)
-                    val growth = if (side > 0f) minOf(0.25f, 16f / side) else 0f
-                    val scale = 1f + swell.value * growth
-                    // 拖出两端时跟着手指走：整条沿拖动方向拉长（prism_ui 的 `_pullStretch = 0.5`），
-                    // 松手后 pull 归零、弹簧把它收回去。
-                    val pullRatio = if (size.width > 0f) abs(pull) / size.width else 0f
-                    scaleX = scale * (1f + pullRatio * PullStretch)
-                    scaleY = scale
-                    translationX = pull
-                }
                 // A soft, wide drop in the manner of iOS rather than a Material
                 // elevation: the bar is meant to float over the content.
                 .shadow(
@@ -676,11 +706,15 @@ fun FloatingPillBar(
                                 glowAt = down.position - Offset(inner, inner)
                                 scope.launch {
                                     glowSpread.snapTo(0f)
-                                    glow.animateTo(1f, GlowIn)
+                                    if (glass == FlGlass.V3Ray) {
+                                        glow.animateTo(1f, V3RayGlowInSpring)
+                                    } else {
+                                        glow.animateTo(1f, GlowIn)
+                                    }
                                 }
                                 if (!plainSelection) {
                                     scope.launch { swell.animateTo(1f, PressSpring) }
-                                    scope.launch { lift.animateTo(1f, LiftSpring) }
+                                    scope.launch { lift.animateTo(1f, lensLiftSpring) }
                                 }
                                 // 镜头的位置照旧跟着手指走：它不画出来，但切回玻璃时起点是对的。
                                 scope.launch { moveLens(index.toFloat()) }
@@ -753,8 +787,20 @@ fun FloatingPillBar(
                                 // UIKit keeps the lens lifted until it has arrived.
                                 pullTarget = 0f
                                 // 松手：光淡掉、同时往外散一圈（`_glowOutSpring`）。
-                                scope.launch { glow.animateTo(0f, GlowOut) }
-                                scope.launch { glowSpread.animateTo(1f, GlowOut) }
+                                scope.launch {
+                                    if (glass == FlGlass.V3Ray) {
+                                        glow.animateTo(0f, V3RayGlowOutSpring)
+                                    } else {
+                                        glow.animateTo(0f, GlowOut)
+                                    }
+                                }
+                                scope.launch {
+                                    if (glass == FlGlass.V3Ray) {
+                                        glowSpread.animateTo(1f, V3RayGlowOutSpring)
+                                    } else {
+                                        glowSpread.animateTo(1f, GlowOut)
+                                    }
+                                }
                                 val pressed = pressedIndex
                                 pressedIndex = null
                                 // 快速滑动松手：lens 带着惯性落到相邻项（最多一个），
@@ -780,9 +826,9 @@ fun FloatingPillBar(
                                     // 普通选中没有"抬起来"这件事，整段跳过。
                                     if (!plainSelection) {
                                         if (lift.value < 0.975f) {
-                                            lift.animateTo(1f, LiftSpring)
+                                            lift.animateTo(1f, lensLiftSpring)
                                         }
-                                        lift.animateTo(0f, LiftSpring)
+                                        lift.animateTo(0f, lensLiftSpring)
                                     }
                                 }
                                 if (committed && released != null &&
@@ -1026,6 +1072,26 @@ private fun BoxScope.DockContents(
                 }
             }
         }
+        // V3ray paints the touch light over the bar tint but below the platter,
+        // destination row and lifted lens, so the glow never washes out the glyphs.
+        if (glowAt.isSpecified && glow > 0.001f) {
+            Box(
+                modifier = Modifier.fillMaxSize().drawBehind {
+                    val strength = GlowPeak * glow * glow
+                    val reach = (GlowReach * (1f + GlowGrowth * glowSpread)).dp.toPx()
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0f to Color.White.copy(alpha = strength),
+                            1f to Color.Transparent,
+                            center = glowAt,
+                            radius = reach,
+                        ),
+                        radius = reach,
+                        center = glowAt,
+                    )
+                },
+            )
+        }
         // The lens: a stadium that rests over the selected slot, overhanging it
         // by the bar's inner padding, and grows and stretches while pressed.
         Box(
@@ -1248,25 +1314,6 @@ private fun BoxScope.DockContents(
             entries(0f, false)
         }
 
-        // 手指出那一圈柔光：压在内容之上，但峰值只有 0.06，不挡字。
-        if (glowAt.isSpecified && glow > 0.001f) {
-            Box(
-                modifier = Modifier.fillMaxSize().drawBehind {
-                    val strength = GlowPeak * glow * glow
-                    val reach = (GlowReach * (1f + GlowGrowth * glowSpread)).dp.toPx()
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            0f to Color.White.copy(alpha = strength),
-                            1f to Color.Transparent,
-                            center = glowAt,
-                            radius = reach,
-                        ),
-                        radius = reach,
-                        center = glowAt,
-                    )
-                },
-            )
-        }
     }
 }
 
