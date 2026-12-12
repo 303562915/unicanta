@@ -1943,6 +1943,13 @@ fun ChatScreen(
                         pendingFailed = pendingFailed + pending.message.id
                         imageHint = hintImageFailed
                     }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // 网络、图床或登记阶段抛异常时也保留本地图片，让气泡进入可重试状态。
+                    pendingImageFailed = true
+                    pendingFailed = pendingFailed + pending.message.id
+                    imageHint = hintImageFailed
                 } finally {
                     sendingImage = false
                 }
