@@ -1,15 +1,11 @@
 package io.github.samolego.canta.ui.component
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +25,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -446,12 +448,6 @@ fun AppBarSlotsCard(
     val preview = listOf(
         BarSlot(FlGlyphs.dashboard, stringResource(Res.string.tab_home), lit = true, onToggle = null),
         BarSlot(FlGlyphs.rules, stringResource(Res.string.tab_rules), lit = true, onToggle = null),
-        BarSlot(FlGlyphs.tools, stringResource(Res.string.tab_tweaks), lit = showTweaks, onToggle = null),
-        BarSlot(FlGlyphs.resources, stringResource(Res.string.tab_posts), lit = showPosts, onToggle = null),
-        BarSlot(FlGlyphs.requests, stringResource(Res.string.tab_messages), lit = true, onToggle = null),
-        BarSlot(FlGlyphs.settings, stringResource(Res.string.tab_mine), lit = true, onToggle = null),
-    )
-    val optional = listOf(
         BarSlot(
             FlGlyphs.tools,
             stringResource(Res.string.tab_tweaks),
@@ -464,7 +460,16 @@ fun AppBarSlotsCard(
             lit = showPosts,
             onToggle = { onTogglePosts(!showPosts) },
         ),
+        BarSlot(FlGlyphs.requests, stringResource(Res.string.tab_messages), lit = true, onToggle = null),
+        BarSlot(FlGlyphs.settings, stringResource(Res.string.tab_mine), lit = true, onToggle = null),
     )
+    val slotIds = preview.associate { it.label to it.label }
+    val order = remember {
+        mutableStateListOf(*preview.map { slotIds.getValue(it.label) }.toTypedArray())
+    }
+    val haptics = LocalHapticFeedback.current
+    var draggingLabel by remember { mutableStateOf<String?>(null) }
+    val displayed = order.mapNotNull { id -> preview.firstOrNull { it.label == id } }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -479,40 +484,80 @@ fun AppBarSlotsCard(
                 .fillMaxWidth()
                 .animateContentSize(spring(dampingRatio = 0.82f, stiffness = 380f)),
         ) {
-            val ordered = preview.sortedByDescending { it.lit }
-            preview.forEachIndexed { index, slot ->
-                val targetIndex = ordered.indexOfFirst { it.label == slot.label }
-                key(slot.label) {
-                    val x by animateFloatAsState(
-                        targetValue = (targetIndex - index).toFloat(),
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
-                        label = "bar-slot-position-${slot.label}",
+            displayed.forEachIndexed { index, slot ->
+                val id = slotIds.getValue(slot.label)
+                key(id) {
+                    val dragging = draggingLabel == id
+                    val lift by animateFloatAsState(
+                        targetValue = if (dragging) 1.12f else 1f,
+                        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+                        label = "bar-slot-drag-lift-$id",
                     )
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .graphicsLayer { translationX = x * size.width },
+                            .graphicsLayer { scaleX = lift; scaleY = lift }
+                            .pointerInput(id, displayed) {
+                                var dragX = 0f
+                                var currentIndex = index
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        draggingLabel = id
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onDragEnd = { draggingLabel = null },
+                                    onDragCancel = { draggingLabel = null },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragX += amount.x
+                                        val step = size.width.toFloat().coerceAtLeast(1f)
+                                        while (dragX > step / 2f && currentIndex < order.lastIndex)
+                                            val from = order.indexOf(id)
+                                            if (from < order.lastIndex) {
+                                                order.removeAt(from)
+                                                order.add(from + 1, id)
+                                                currentIndex = from + 1
+                                                dragX -= step
+                                            } else break
+                                        }
+                                        while (dragX < -step / 2f && currentIndex > 0)
+                                            val from = order.indexOf(id)
+                                            if (from > 0) {
+                                                order.removeAt(from)
+                                                order.add(from - 1, id)
+                                                currentIndex = from - 1
+                                                dragX += step
+                                            } else break
+                                        }
+                                    },
+                                )
+                            },
                     ) {
-                        BarSlotChip(slot, Modifier.fillMaxWidth())
+                        BarSlotChip(
+                            slot,
+                            Modifier.fillMaxWidth(),
+                            onClick = slot.onToggle,
+                            dragging = dragging,
+                        )
                     }
                 }
             }
-        }
-        Spacer(Modifier.height(8.dp))
-        // 可选开关：点亮哪一格，上面的预览就多一格。
-        Row(modifier = Modifier.fillMaxWidth()) {
-            optional.forEach { slot -> BarSlotChip(slot, Modifier.weight(1f)) }
         }
     }
 }
 
 @Composable
-private fun BarSlotChip(slot: BarSlot, modifier: Modifier = Modifier) {
+private fun BarSlotChip(
+    slot: BarSlot,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = slot.onToggle,
+    dragging: Boolean = false,
+) {
     val scheme = MaterialTheme.colorScheme
     val lit = slot.lit
-    val toggle = slot.onToggle
+    val toggle = onClick
     val pressScale by animateFloatAsState(
-        targetValue = if (lit) 1.04f else 1f,
+        targetValue = if (dragging) 1.12f else if (lit) 1.04f else 1f,
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
         label = "bar-slot-press",
     )

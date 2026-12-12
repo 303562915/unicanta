@@ -104,8 +104,8 @@ class DeletionListStore(
     }
 
     /** 现在这一刻本机删掉的包名（记录口径；备份按钮不走它，见 [DeletionListStore.snapshotFrom]）。 */
-    suspend fun currentState(): DeletionSnapshot {
-        val removed = runCatching { history.recentlyRemovedPackages() }.getOrDefault(emptyList())
+    suspend fun currentState(userId: Int? = null): DeletionSnapshot {
+        val removed = runCatching { history.recentlyRemovedPackages(userId) }.getOrDefault(emptyList())
         // 这里的元素是包名字符串，`isValidBackupPackage` 是 String 的扩展，不能当普通函数传引用。
         val names = removed.filter { it.isValidBackupPackage() }.distinct().sortedWith(BACKUP_ORDER)
         return DeletionSnapshot(uninstall = names.map { BackupApp(packageName = it) })

@@ -814,8 +814,8 @@ class AppListViewModel(
         // The log carries the kind of the batch; the settings only ever knew about uninstalls, so
         // they are the fallback for a batch remembered before the kind existed. Reading the store
         // here also loads it, which is what makes the records below the whole log.
-        val stored = history?.pendingBatch() ?: legacyPendingBatch() ?: return null
-        val records = history?.records?.value.orEmpty()
+        val stored = history?.pendingBatch(currentUser) ?: legacyPendingBatch() ?: return null
+        val records = history?.recordsForUser(currentUser).orEmpty()
         val candidate = resumeCandidate(stored.packages, stored.startedAt, records, stored.kind)
             ?: return null
         resumingKind = candidate.kind
@@ -891,8 +891,9 @@ class AppListViewModel(
      * batch as well, so a build that predates this still offers to finish it.
      */
     private suspend fun rememberBatch(packages: List<String>, batchId: Long, kind: OperationKind) {
-        runCatching { history?.selectUser(cantaHandler.selectedUserId ?: 0) }
-        runCatching { history?.startPendingBatch(packages, batchId, kind) }
+        val user = cantaHandler.selectedUserId ?: 0
+        runCatching { history?.selectUser(user) }
+        runCatching { history?.startPendingBatch(packages, batchId, kind, user) }
             .onFailure { LogUtils.e(TAG, "Could not remember the ${kind.name.lowercase()} batch", it) }
         if (kind == OperationKind.UNINSTALL) {
             runCatching { settings?.startPendingBatch(packages, batchId) }

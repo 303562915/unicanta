@@ -744,6 +744,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         )
     }
     val mainViewModel: MainViewModel = viewModel { MainViewModel(handler, platform, deps.settings, appListViewModel) }
+    // User-partitioned operation history follows whichever Android user currently owns the handler.
+    LaunchedEffect(handler.privilegeKind) { deps.history.selectUser(handler.selectedUserId) }
 
     // Hoisted so preset-applying (below) knows which tab is showing.
     //
@@ -1427,6 +1429,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     val identity = DeviceIdentity.current(deps.settings)
                     listIdentity = identity.owner.ifEmpty { identity.token }
                 }
+                var recordsUserId by remember { mutableStateOf(handler.selectedUserId) }
                 MainScreen(
                     handler = handler,
                     platform = platform,
@@ -1435,7 +1438,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     appListViewModel = appListViewModel,
                     settingsViewModel = settingsViewModel,
                     history = deps.history,
-                    selectedUserId = handler.selectedUserId,
+                    selectedUserId = recordsUserId,
                     navigateToPage = { navController.navigate(it) },
                     closeApp = closeApp,
                     // 全选不再藏在「连点版本号」后面：它默认隐藏，勾了一个应用才出现（见 AppList）。
@@ -2271,6 +2274,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                                     platform.showMessage(if (opened) privilegeOpened else privilegeRefused)
                                 }
                                 privilegeChoices = handler.privilegeChoices()
+                                selectedUserId = handler.selectedUserId
+                                recordsUserId = selectedUserId
+                                deps.history.selectUser(selectedUserId)
                                 appListViewModel.loadApps()
                             }
                         },
@@ -2288,7 +2294,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                                         if (!opened) platform.openUrl(DHIZUKU_URL)
                                     }
                                     privilegeChoices = handler.privilegeChoices()
-                                    if (granted) appListViewModel.loadApps()
+                                    if (granted) {
+                                        selectedUserId = handler.selectedUserId
+                                        recordsUserId = selectedUserId
+                                        deps.history.selectUser(selectedUserId)
+                                        appListViewModel.loadApps()
+                                    }
                                 }
                             } else {
                                 // The manager's own app is the only place its service can be started
@@ -2314,6 +2325,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                                 showPrivilegeChooser = false
                                 handler.authorize(kind)
                                 privilegeChoices = handler.privilegeChoices()
+                                selectedUserId = handler.selectedUserId
+                                recordsUserId = selectedUserId
+                                deps.history.selectUser(selectedUserId)
                                 appListViewModel.loadApps()
                             }
                         },
@@ -2322,6 +2336,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 LaunchedEffect(handler.privilegeKind) {
                     deviceUsers = handler.availableUsers()
                     selectedUserId = handler.selectedUserId
+                    recordsUserId = selectedUserId
                     deps.history.selectUser(selectedUserId)
                 }
                 SettingsScreen(
@@ -2344,6 +2359,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         coroutineScope.launch {
                             handler.selectUser(id)
                             selectedUserId = handler.selectedUserId
+                            recordsUserId = selectedUserId
                             deps.history.selectUser(selectedUserId)
                             appListViewModel.selectedApps.clear()
                             appListViewModel.loadApps()

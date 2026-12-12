@@ -105,6 +105,7 @@ private val ROW_ICON = 34.dp
 @Composable
 fun RecordsScreen(
     history: OperationLogStore,
+    userId: Int? = null,
     apps: List<AppInfo>,
     onReverse: (OperationRecord) -> Unit,
     modifier: Modifier = Modifier,
@@ -123,7 +124,6 @@ fun RecordsScreen(
     onOpenApp: (String) -> Unit = {},
     /** 清空整份记录：blob 与下载目录里那份 CSV 一起清，页面底部那颗按钮问过之后才调。 */
     onClearRecords: () -> Unit = {},
-    userId: Int? = null,
 ) {
     val records by history.records.collectAsStateWithLifecycle()
 
