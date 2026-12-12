@@ -1344,8 +1344,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         0.dp
     }
 
-    // 底栏切换服从「选项卡动画」。二级页面进栈使用原有淡入；只有真正 pop 时，
-    // 用「返回切换」决定是否从右侧退场，避免把详情页的首次打开也误当成返回动画。
+    // 底栏页面服从「选项卡动画」。其它导航页面的进栈和返回统一服从「返回切换」，
+    // 这样选「滑动」后，从打开二级页到返回都能清楚看到整组页面过渡。
     val isTabSlide: (NavBackStackEntry, NavBackStackEntry) -> Boolean = { initial, target ->
         isTabSwitch(initial, target) && tabAnimation == FlTabAnimation.Slide.stored
     }
@@ -1364,18 +1364,21 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             // 也就是 FlClash 的 slide。判断只看两头的路由在不在 [BOTTOM_BAR_ROUTES] 里——
             // 详情页、设置里点进去的二级页仍然是淡入，那些页本来就没有"选项卡"可言。
             enterTransition = {
-                if (isTabSlide(initialState, targetState)) {
-                    slideInHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeIn(tween(TAB_SLIDE_MS))
-                } else {
-                    fadeIn(tween(PAGE_FADE_MS))
+                when {
+                    isTabSlide(initialState, targetState) ->
+                        slideInHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeIn(tween(TAB_SLIDE_MS))
+                    !isTabSwitch(initialState, targetState) && isBackSlide ->
+                        slideInHorizontally(tween(BACK_SLIDE_MS)) { -it / 3 } + fadeIn(tween(BACK_SLIDE_MS))
+                    else -> fadeIn(tween(PAGE_FADE_MS))
                 }
             },
             exitTransition = {
-                if (isTabSlide(initialState, targetState)) {
-                    slideOutHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } +
-                        fadeOut(tween(TAB_SLIDE_MS))
-                } else {
-                    fadeOut(tween(PAGE_FADE_MS))
+                when {
+                    isTabSlide(initialState, targetState) ->
+                        slideOutHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } + fadeOut(tween(TAB_SLIDE_MS))
+                    !isTabSwitch(initialState, targetState) && isBackSlide ->
+                        slideOutHorizontally(tween(BACK_SLIDE_MS)) { -it / 8 } + fadeOut(tween(BACK_SLIDE_MS))
+                    else -> fadeOut(tween(PAGE_FADE_MS))
                 }
             },
             popEnterTransition = {
