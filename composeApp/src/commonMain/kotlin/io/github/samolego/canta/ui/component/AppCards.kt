@@ -488,6 +488,7 @@ fun AppBarSlotsCard(
         mutableStateListOf(*AppBarSlotOrder.merge(savedOrder).toTypedArray())
     }
     val currentOrder by rememberUpdatedState(order)
+    val currentOrderChange by rememberUpdatedState(onOrderChange)
     LaunchedEffect(savedOrder, preview.map { it.id }) {
         val validIds = preview.map { it.id }.toSet()
         val merged = AppBarSlotOrder.merge(savedOrder).filter { it in validIds }
@@ -541,7 +542,6 @@ fun AppBarSlotsCard(
                             .pointerInput(id) {
                                 var dragX = 0f
                                 var currentIndex = index
-                                val currentOrderChange by rememberUpdatedState(onOrderChange)
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         draggingLabel = id
