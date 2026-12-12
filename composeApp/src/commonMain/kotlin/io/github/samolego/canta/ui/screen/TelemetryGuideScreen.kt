@@ -858,11 +858,9 @@ private fun VendorCard(
             if (component.pkg in installedPackages) {
                 Text("已安装", style = MaterialTheme.typography.labelSmall, color = scheme.primary)
                 OutlinedButton(onClick = { pendingAction = component.pkg to false }) { Text("为当前用户卸载") }
-            } else {
+            } else if (component.pkg in TelemetryKnownPackages) {
                 Text("未安装 / 已卸载", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                if (component.pkg in TelemetryKnownPackages) {
-                    OutlinedButton(onClick = { pendingAction = component.pkg to true }) { Text("恢复系统应用") }
-                }
+                OutlinedButton(onClick = { pendingAction = component.pkg to true }) { Text("恢复系统应用") }
             }
         }
     }
