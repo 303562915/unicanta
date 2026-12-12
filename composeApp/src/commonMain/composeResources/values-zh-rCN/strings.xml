@@ -1429,6 +1429,7 @@
     <string name="plan_search_match">%1$d/%2$d 个包匹配「%3$s」</string>
     <string name="plan_search_empty">这个方案里没有包含「%1$s」的包。清掉搜索框里的字看全部 %2$d 个。</string>
     <string name="plan_comments_error">后端没有返回评论：%1$s</string>
+    <string name="plan_comments_unavailable">服务器当前停机，暂时无法加载评论；若本机有缓存评论，仍会继续显示。</string>
     <string name="plan_mine_chip">我的方案</string>
     <string name="plan_no_device_upload">未记录上传机型</string>
     <string name="plan_other_devices">也在另外 %1$d 台机器上验过</string>

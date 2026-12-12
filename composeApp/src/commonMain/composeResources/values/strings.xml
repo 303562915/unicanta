@@ -1494,6 +1494,7 @@
     <string name="plan_search_match">%1$d/%2$d packages match 「%3$s」</string>
     <string name="plan_search_empty">No package in this plan contains 「%1$s」. Clear the box to see all %2$d.</string>
     <string name="plan_comments_error">Backend returned no comments: %1$s</string>
+    <string name="plan_comments_unavailable">Comments are temporarily unavailable while the server is offline. Existing comments remain visible when cached.</string>
     <string name="plan_mine_chip">My plan</string>
     <string name="plan_no_device_upload">Upload device not recorded</string>
     <string name="plan_other_devices">Also verified on %1$d other devices</string>

@@ -135,6 +135,7 @@ import io.github.samolego.canta.generated.resources.plan_check_network_retry
 import io.github.samolego.canta.generated.resources.plan_comments_error
 import io.github.samolego.canta.generated.resources.plan_comments_tab
 import io.github.samolego.canta.generated.resources.plan_comments_tab_plain
+import io.github.samolego.canta.generated.resources.plan_comments_unavailable
 import io.github.samolego.canta.generated.resources.plan_comments_total
 import io.github.samolego.canta.generated.resources.plan_confirm_big_title
 import io.github.samolego.canta.generated.resources.plan_confirm_title
@@ -347,6 +348,7 @@ fun PlanDetailScreen(
     var sendError by remember { mutableStateOf<String?>(null) }
     /** Why the thread is empty, when it is empty because the call failed. */
     var loadError by remember { mutableStateOf<String?>(null) }
+    var commentsUnavailable by remember(planId) { mutableStateOf(false) }
     var liked by remember { mutableStateOf(false) }
     /** The comment being answered; null while the composer writes a new one. */
     var replyTo by remember { mutableStateOf<PlanComment?>(null) }
@@ -475,6 +477,7 @@ fun PlanDetailScreen(
         // and without it every heart on the thread comes back empty and a like looks forgotten.
         val freshComments = repository.comments(planId, owner)
         val commentsOk = repository.lastError == null && !repository.lastFailureWasNetwork
+        commentsUnavailable = !commentsOk
         if (commentsOk) {
             // 就地合并：点赞数、回复没变的那些评论沿用旧实例，评论区不整块重画。
             val merged = stableMerge(comments, freshComments) { it.id }
@@ -497,8 +500,10 @@ fun PlanDetailScreen(
 
     val reloadComments: suspend () -> Unit = {
         val fresh = repository.comments(planId, owner)
+        val commentsOk = repository.lastError == null && !repository.lastFailureWasNetwork
+        commentsUnavailable = !commentsOk
         // 失败就留着页面上（和缓存里）那份：刚发出去的那条不能因为一次断网消失。
-        if (repository.lastError == null && !repository.lastFailureWasNetwork) comments = fresh
+        if (commentsOk) comments = fresh
     }
 
     // Asked once the plan is known, because the question is about its package set. A backend that
@@ -1387,16 +1392,23 @@ private fun PlanDetailContent(
                 showOrder = comments.isNotEmpty(),
             )
         }
-        if (comments.isEmpty()) {
+        if (comments.isEmpty() || commentsUnavailable) {
             item {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                    Text(
-                        text = stringResource(Res.string.plan_detail_no_comments),
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    // "no comments" and "the call failed" are different things, and the second one
-                    // is what a broken backend looks like.
+                    if (comments.isEmpty() && !commentsUnavailable) {
+                        Text(
+                            text = stringResource(Res.string.plan_detail_no_comments),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (commentsUnavailable) {
+                        Text(
+                            text = stringResource(Res.string.plan_comments_unavailable),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                     loadError?.let { reason ->
                         Text(
                             text = stringResource(Res.string.plan_comments_error, reason),
