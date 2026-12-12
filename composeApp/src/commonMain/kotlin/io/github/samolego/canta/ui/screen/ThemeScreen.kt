@@ -84,8 +84,6 @@ import io.github.samolego.canta.generated.resources.theme_font_serif
 import io.github.samolego.canta.generated.resources.theme_font_system
 import io.github.samolego.canta.generated.resources.theme_glass_none
 import io.github.samolego.canta.generated.resources.theme_glass_standard
-import io.github.samolego.canta.generated.resources.theme_glass_ultra
-import io.github.samolego.canta.generated.resources.theme_glass_maximum
 import io.github.samolego.canta.generated.resources.theme_glass_v3ray
 import io.github.samolego.canta.generated.resources.theme_color_style
 import io.github.samolego.canta.generated.resources.theme_style_content
@@ -389,20 +387,6 @@ fun ThemeScreen(
                             selected = FlGlass.ofStored(liquidGlass) == FlGlass.Standard,
                             onClick = { settingsViewModel.saveLiquidGlass(FlGlass.Standard.stored) },
                             thumb = { GlassThumb(FlGlass.Standard) },
-                        ),
-                        LookChoice(
-                            key = "ultra",
-                            label = stringResource(Res.string.theme_glass_ultra),
-                            selected = FlGlass.ofStored(liquidGlass) == FlGlass.Ultra,
-                            onClick = { settingsViewModel.saveLiquidGlass(FlGlass.Ultra.stored) },
-                            thumb = { GlassThumb(FlGlass.Ultra) },
-                        ),
-                        LookChoice(
-                            key = "maximum",
-                            label = stringResource(Res.string.theme_glass_maximum),
-                            selected = FlGlass.ofStored(liquidGlass) == FlGlass.Maximum,
-                            onClick = { settingsViewModel.saveLiquidGlass(FlGlass.Maximum.stored) },
-                            thumb = { GlassThumb(FlGlass.Maximum) },
                         ),
                         LookChoice(
                             key = "v3ray",

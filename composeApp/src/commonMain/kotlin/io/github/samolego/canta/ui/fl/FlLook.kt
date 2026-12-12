@@ -111,10 +111,7 @@ enum class FlNavBarStyle(val stored: Int) {
 }
 
 /**
- * 液态玻璃强度，照 FlClash 的「液态玻璃」三档。
- *
- * 0 是出厂、也是这一页以前唯一的样子（半透明底 + 顶部高光 + 一圈亮边）；
- * 关是实底；超强则更透、光边更亮、选中胶囊更像一块浮起来的玻璃。
+ * 底栏液态玻璃样式。Ultra / Maximum 保留作旧版本设置值兼容，设置页不再提供这两档。
  */
 enum class FlGlass(val stored: Int) {
     Standard(0),
@@ -124,7 +121,12 @@ enum class FlGlass(val stored: Int) {
     V3Ray(4);
 
     companion object {
-        fun ofStored(value: Int): FlGlass = entries.firstOrNull { it.stored == value } ?: Standard
+        fun ofStored(value: Int): FlGlass = when (value) {
+            // Older installs may have persisted either removed tier. Fall back to the standard
+            // appearance so every stored preference still maps to a visible selection.
+            Ultra.stored, Maximum.stored -> Standard
+            else -> entries.firstOrNull { it.stored == value } ?: Standard
+        }
     }
 }
 
