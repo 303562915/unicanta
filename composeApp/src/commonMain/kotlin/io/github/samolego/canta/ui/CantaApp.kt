@@ -114,6 +114,7 @@ import io.github.samolego.canta.ui.dialog.CrashReportDialog
 import io.github.samolego.canta.ui.dialog.PrivilegeChooserDialog
 import io.github.samolego.canta.ui.dialog.restoreExportMessage
 import io.github.samolego.canta.ui.component.BottomBarItem
+import io.github.samolego.canta.ui.component.AppBarSlotOrder
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
 import io.github.samolego.canta.ui.component.FloatingPillBar
 import io.github.samolego.canta.ui.component.PasswordDialog
@@ -3436,7 +3437,7 @@ private fun bottomBarItems(
             dot = showUpdateDot,
         ),
     )
-    val rank = savedOrder.split('|').withIndex().associate { it.value to it.index }
+    val rank = AppBarSlotOrder.merge(savedOrder).withIndex().associate { it.value to it.index }
     sortBy { rank[it.key] ?: Int.MAX_VALUE }
 }
 

@@ -31,6 +31,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -431,6 +432,17 @@ private data class BarSlot(
     val onToggle: (() -> Unit)?,
 )
 
+/** Stable slot keys shared by the settings preview and the actual navigation bar. */
+object AppBarSlotOrder {
+    val defaults = listOf("home", "plans", "tweaks", "posts", "messages", "settings")
+
+    fun merge(saved: String): List<String> {
+        val available = defaults.toSet()
+        val stored = saved.split('|').filter { it in available }.distinct()
+        return stored + defaults.filterNot { it in stored }
+    }
+}
+
 /**
  * 底栏槽位：上面一行是**预览**（底栏最终长什么样，按真实顺序排），下面一行是两个可选开关。
  *
@@ -472,16 +484,14 @@ fun AppBarSlotsCard(
     )
     val slotIds = preview.associate { it.id to it.id }
     val order = remember {
-        val defaults = preview.map { it.id }
-        val stored = savedOrder.split('|').filter { it in slotIds.values }.distinct()
-        mutableStateListOf(*(stored + defaults.filterNot { it in stored }).toTypedArray())
+        mutableStateListOf(*AppBarSlotOrder.merge(savedOrder).toTypedArray())
     }
-    LaunchedEffect(preview.map { it.id }) {
+    val currentOrder by rememberUpdatedState(order)
+    LaunchedEffect(savedOrder, preview.map { it.id }) {
         val validIds = preview.map { it.id }.toSet()
-        order.removeAll { it !in validIds }
-        preview.forEach { slot ->
-            if (slot.id !in order) order.add(slot.id)
-        }
+        val merged = AppBarSlotOrder.merge(savedOrder).filter { it in validIds }
+        currentOrder.clear()
+        currentOrder.addAll(merged + preview.map { it.id }.filterNot { it in merged })
     }
     val haptics = LocalHapticFeedback.current
     var draggingLabel by remember { mutableStateOf<String?>(null) }
@@ -527,9 +537,10 @@ fun AppBarSlotsCard(
                             .pointerInput(id, slot.lit) {
                                 detectTapGestures(onTap = { slot.onToggle?.invoke() })
                             }
-                            .pointerInput(id, displayed) {
+                            .pointerInput(id) {
                                 var dragX = 0f
                                 var currentIndex = index
+                                val currentOrderChange by rememberUpdatedState(onOrderChange)
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         draggingLabel = id
@@ -562,7 +573,7 @@ fun AppBarSlotsCard(
                                                 dragX += step
                                             } else break
                                         }
-                                        if (moved) onOrderChange(order.joinToString("|"))
+                                        if (moved) currentOrderChange(order.joinToString("|"))
                                     },
                                 )
                             },
