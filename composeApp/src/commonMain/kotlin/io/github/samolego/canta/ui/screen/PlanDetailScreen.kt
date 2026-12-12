@@ -822,6 +822,7 @@ fun PlanDetailScreen(
                     onMessage = onMessage,
                     comments = comments,
                     loadError = loadError,
+                    commentsUnavailable = commentsUnavailable,
                     me = commentAuthor,
                     liked = liked,
                     expandedThreads = expandedThreads,
@@ -1147,6 +1148,7 @@ private fun PlanDetailContent(
     onMessage: (String) -> Unit = {},
     comments: List<PlanComment>,
     loadError: String? = null,
+    commentsUnavailable: Boolean = false,
     me: String,
     liked: Boolean,
     /** The comment threads the reader opened; the rest keep their answers behind "展开 N 条回复". */
