@@ -291,6 +291,8 @@ private data class AppDetailCacheEntry(
     val comments: List<PlanComment>? = null,
     val fixes: List<DescriptionFix>? = null,
     val at: Long = 0L,
+    val votesAt: Long = 0L,
+    val commentsAt: Long = 0L,
     val plans: List<CommunityPlan>? = null,
     val plansAt: Long = 0L,
     /** 全社区（不分机型）那一批：和本机型分开记，两趟请求互相不覆盖。 */
@@ -331,6 +333,9 @@ private object AppDetailCache {
     fun freshDetail(tag: String): AppDetailCacheEntry? =
         records[tag]?.takeIf { isFresh(it.at) }
 
+    fun freshVotes(tag: String): PackageVotes? = records[tag]?.takeIf { isFresh(it.votesAt) }?.votes
+    fun freshComments(tag: String): List<PlanComment>? = records[tag]?.takeIf { isFresh(it.commentsAt) }?.comments
+
     /** 抽屉里的方案；失败过的不记，所以这里拿到的一定是问成功过的那一份。 */
     fun freshPlans(tag: String): List<CommunityPlan>? =
         records[tag]?.takeIf { it.plans != null && isFresh(it.plansAt) }?.plans
@@ -365,6 +370,8 @@ private object AppDetailCache {
             comments = comments ?: previous?.comments,
             fixes = fixes ?: previous?.fixes,
             at = if (touched) currentTimeMillis() else (previous?.at ?: 0L),
+            votesAt = if (votes != null) currentTimeMillis() else (previous?.votesAt ?: 0L),
+            commentsAt = if (comments != null) currentTimeMillis() else (previous?.commentsAt ?: 0L),
             plans = previous?.plans,
             plansAt = previous?.plansAt ?: 0L,
             widerPlans = previous?.widerPlans,
@@ -382,8 +389,29 @@ private object AppDetailCache {
             comments = previous?.comments,
             fixes = previous?.fixes,
             at = previous?.at ?: 0L,
+            votesAt = previous?.votesAt ?: 0L,
+            commentsAt = previous?.commentsAt ?: 0L,
             plans = plans,
             plansAt = currentTimeMillis(),
+            widerPlans = previous?.widerPlans,
+            widerAt = previous?.widerAt ?: 0L,
+        )
+        trim()
+    }
+
+    /** A section-only update keeps data and freshness timestamps for unrelated queries untouched. */
+    fun putComments(tag: String, comments: List<PlanComment>) {
+        val previous = records[tag]
+        records[tag] = AppDetailCacheEntry(
+            votes = previous?.votes,
+            mine = previous?.mine,
+            comments = comments,
+            fixes = previous?.fixes,
+            at = previous?.at ?: 0L,
+            votesAt = previous?.votesAt ?: 0L,
+            commentsAt = currentTimeMillis(),
+            plans = previous?.plans,
+            plansAt = previous?.plansAt ?: 0L,
             widerPlans = previous?.widerPlans,
             widerAt = previous?.widerAt ?: 0L,
         )
@@ -399,6 +427,8 @@ private object AppDetailCache {
             comments = previous?.comments,
             fixes = previous?.fixes,
             at = previous?.at ?: 0L,
+            votesAt = previous?.votesAt ?: 0L,
+            commentsAt = previous?.commentsAt ?: 0L,
             plans = previous?.plans,
             plansAt = previous?.plansAt ?: 0L,
             widerPlans = plans,
@@ -564,6 +594,12 @@ fun AppDetailScreen(
      * 5 分钟缓存（见 StampCache），所以点开详情页一般不额外发请求。
      */
     var stamp by remember(packageName) { mutableStateOf<StampSummary?>(null) }
+    var commentsLoading by remember(packageName, voter, repository) { mutableStateOf(false) }
+    var commentsLoadFailed by remember(packageName, voter, repository) { mutableStateOf(false) }
+    var commentsInitiallyLoaded by remember(packageName, voter, repository) { mutableStateOf(cached?.comments != null) }
+    var votesInitialLoad by remember(packageName, profile, repository) { mutableStateOf(false) }
+    var voteLoadFailed by remember(packageName, profile, repository) { mutableStateOf(false) }
+    var voteLoading by remember(packageName, profile, repository) { mutableStateOf(false) }
     // Why the last vote or comment did not go through, when the backend said something.
     var voteError by remember { mutableStateOf<String?>(null) }
     var sendError by remember { mutableStateOf<String?>(null) }
@@ -682,7 +718,14 @@ fun AppDetailScreen(
         // 本机笔记每次都读：它在本地，很快，也跟后端无关，不算「旧数据」。
         reviews = notes.reviewsOf(packageName)
         val repo = repository
+        commentsLoading = repo != null && comments.isEmpty() && cached?.comments == null
+        commentsLoadFailed = false
+        voteLoadFailed = false
         if (repo == null) {
+            commentsLoading = false
+            commentsInitiallyLoaded = true
+            votesInitialLoad = false
+            voteLoading = false
             // 没有后端：这一页只剩本机自己的记录，缓存里那些社区内容在这一屏上不再成立。
             votes = PackageVotes.EMPTY
             mine = PackageVerdict.ofLocal(notes.packageVerdict(packageName))
@@ -696,6 +739,11 @@ fun AppDetailScreen(
         // 60 秒内拉过这一页就直接用那一份画，一个请求都不发——这是省掉那几万次调用的地方。
         val warm = AppDetailCache.freshDetail(cacheTag)
         if (warm != null) {
+            commentsLoading = false
+            commentsInitiallyLoaded = warm.comments != null || cached?.comments != null
+            votesInitialLoad = false
+            voteLoading = false
+            voteLoadFailed = false
             warm.votes?.let { votes = it }
             warm.comments?.let { comments = it }
             warm.fixes?.let { descriptionFixes = it }
@@ -707,6 +755,16 @@ fun AppDetailScreen(
         // 四个查询各自记成败：`lastError` / `lastFailureWasNetwork` 每调一次就被重写，所以每次
         // 调完立刻读一遍。失败的那一块保留屏幕上原来那份（第一次进来时就是缓存），别的照常更新
         // ——一个查询挂了不该把整页换回空白。
+        val cachedVotes = AppDetailCache.freshVotes(cacheTag)
+        val cachedComments = AppDetailCache.freshComments(cacheTag)
+        cachedVotes?.let { votes = it }
+        cachedComments?.let { comments = it }
+        votesInitialLoad = cachedVotes == null && warm?.votes == null && cached?.votes == null
+        voteLoading = votesInitialLoad
+        commentsLoading = cachedComments == null && warm?.comments == null && cached?.comments == null
+        commentsInitiallyLoaded = cachedComments != null || warm?.comments != null || cached?.comments != null
+        voteLoadFailed = false
+        commentsLoadFailed = false
         val fetchedVotes = repo.packageVotes(packageName, profile)
         val votesOk = repo.lastError == null && !repo.lastFailureWasNetwork
         val backendVote = if (voter.isNotEmpty()) repo.myPackageVote(packageName, voter) else null
@@ -716,11 +774,25 @@ fun AppDetailScreen(
         val fetchedFixes = repo.descriptionFixes(packageName, voter)
         val fixesOk = repo.lastError == null && !repo.lastFailureWasNetwork
 
-        if (votesOk && fetchedVotes != null) votes = fetchedVotes
+        if (votesOk && fetchedVotes != null) {
+            votes = fetchedVotes
+            votesInitialLoad = false
+            voteLoading = false
+            voteLoadFailed = false
+        } else if (cachedVotes == null && votes == PackageVotes.EMPTY && cached?.votes == null) {
+            voteLoadFailed = true
+            voteLoading = false
+        }
         // 就地合并：没变的评论沿用旧实例，评论区不整块重画。
         if (commentsOk) {
             val mergedComments = stableMerge(comments, fetchedComments) { it.id }
             if (mergedComments !== comments) comments = mergedComments
+            commentsInitiallyLoaded = true
+            commentsLoading = false
+            commentsLoadFailed = false
+            AppDetailCache.putComments(cacheTag, mergedComments)
+        } else if (commentsLoading && comments.isEmpty() && cached?.comments.isNullOrEmpty()) {
+            commentsLoadFailed = true
         }
         if (fixesOk && fetchedFixes != null) descriptionFixes = fetchedFixes
         // The backend's copy of this install's vote wins over the local one: it is what the counts
@@ -845,8 +917,9 @@ fun AppDetailScreen(
                         val latest = repo.appComments(packageName, voter)
                         if (repo.lastError == null && !repo.lastFailureWasNetwork) {
                             comments = latest
+                            commentsInitiallyLoaded = true
                             // 刚发出去那条要能马上再看见：缓存里的评论列表比这一份旧，写回去。
-                            AppDetailCache.putDetail(tag = cacheTag, comments = latest)
+                            AppDetailCache.putComments(cacheTag, latest)
                         }
                     }
                     saveToCache()
@@ -871,7 +944,7 @@ fun AppDetailScreen(
                     }
                     // 心形和计数都落到缓存里，切回来不会先画成没点过的样子。
                     saveToCache()
-                    AppDetailCache.putDetail(tag = cacheTag, comments = comments)
+                    AppDetailCache.putComments(cacheTag, comments)
                 }
             }
         }
@@ -986,8 +1059,9 @@ fun AppDetailScreen(
                             val latest = repo.appComments(packageName, voter)
                             if (repo.lastError == null && !repo.lastFailureWasNetwork) {
                                 comments = latest
-                                // 删掉的那一条不能靠 60 秒缓存又冒出来，这一份比缓存里的新。
-                                AppDetailCache.putDetail(tag = cacheTag, comments = latest)
+                                commentsInitiallyLoaded = true
+                                // 删掉的那一条不能靠缓存又冒出来，这一份比缓存里的新。
+                                AppDetailCache.putComments(cacheTag, latest)
                                 saveToCache()
                             }
                         }
@@ -1114,6 +1188,8 @@ fun AppDetailScreen(
                     systemsExpanded = systemsExpanded,
                     onSystemsExpandedChange = { systemsExpanded = it },
                     votes = votes,
+                    voteInitialLoad = votesInitialLoad,
+                    voteLoadFailed = voteLoadFailed,
                     scope = voteScope,
                     onScopeChange = { voteScope = it },
                     profile = profile,
@@ -1122,6 +1198,9 @@ fun AppDetailScreen(
                     voteError = voteError,
                     onVote = castVote,
                     fixes = descriptionFixes,
+                    comments = visibleComments,
+                    commentsLoading = commentsLoading,
+                    commentsLoadFailed = commentsLoadFailed,
                     onOpenDescriptionFixes = { onOpenDescriptionFixes(packageName) },
                     onOpenLevelFixes = { onOpenLevelFixes(packageName) },
                     onUninstall = onUninstall,
@@ -1225,6 +1304,30 @@ fun AppDetailScreen(
                     items(reviews) { review -> ReviewRow(review) }
                 }
 
+                visibleComments.isEmpty() && commentsLoading -> item {
+                    Text(
+                        text = stringResource(Res.string.app_comments_loading_inline),
+                        style = FlText.caption2,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+                visibleComments.isEmpty() && commentsLoadFailed -> item {
+                    Text(
+                        text = stringResource(Res.string.app_comments_load_failed),
+                        style = FlText.footnote,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+                visibleComments.isEmpty() && !commentsInitiallyLoaded -> item {
+                    Text(
+                        text = stringResource(Res.string.app_comments_loading_inline),
+                        style = FlText.caption2,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
                 else -> item {
                     Text(
                         text = stringResource(Res.string.app_comments_empty),
@@ -1369,6 +1472,9 @@ private fun AppHero(
     onVote: (PackageVerdict) -> Unit,
     /** The community's corrections of this app's description; empty when nobody filed one. */
     fixes: List<DescriptionFix> = emptyList(),
+    comments: List<PlanComment>,
+    commentsLoading: Boolean = false,
+    commentsLoadFailed: Boolean = false,
     onOpenDescriptionFixes: () -> Unit = {},
     /** 打开「级别修正」那一页；这一页自己不发请求，只在点开时联网。 */
     onOpenLevelFixes: () -> Unit = {},
@@ -1852,7 +1958,11 @@ private fun VoteBlock(
                 if (unknown > 0) {
                     append(stringResource(Res.string.app_unknown_votes, unknown))
                 }
-                if (total == 0 && unknown == 0) append(stringResource(Res.string.app_no_votes))
+                when {
+                    voteLoadFailed -> append(stringResource(Res.string.app_votes_load_failed))
+                    voteInitialLoad -> append(stringResource(Res.string.app_votes_loading))
+                    total == 0 && unknown == 0 -> append(stringResource(Res.string.app_no_votes))
+                }
             },
             style = FlText.caption2,
             color = scheme.onSurfaceVariant,
