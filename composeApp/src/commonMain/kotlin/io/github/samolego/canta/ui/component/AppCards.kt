@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.component
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -29,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -44,6 +46,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import kotlin.math.PI
+import kotlin.math.sin
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.tab_home
@@ -442,6 +447,9 @@ object AppBarSlotOrder {
         val stored = saved.split('|').filter { it in available }.distinct()
         return stored + defaults.filterNot { it in stored }
     }
+
+    fun litFirst(saved: String, litSlots: Set<String>): List<String> =
+        merge(saved).sortedBy { it !in litSlots }
 }
 
 /**
@@ -483,21 +491,34 @@ fun AppBarSlotsCard(
         BarSlot("messages", FlGlyphs.requests, stringResource(Res.string.tab_messages), lit = true, onToggle = null),
         BarSlot("settings", FlGlyphs.settings, stringResource(Res.string.tab_mine), lit = true, onToggle = null),
     )
-    val slotIds = preview.associate { it.id to it.id }
     val order = remember {
         mutableStateListOf(*AppBarSlotOrder.merge(savedOrder).toTypedArray())
     }
-    val currentOrder by rememberUpdatedState(order)
+    val slotsById = remember(preview) { preview.associateBy { it.id } }
     val currentOrderChange by rememberUpdatedState(onOrderChange)
-    LaunchedEffect(savedOrder, preview.map { it.id }) {
-        val validIds = preview.map { it.id }.toSet()
-        val merged = AppBarSlotOrder.merge(savedOrder).filter { it in validIds }
-        currentOrder.clear()
-        currentOrder.addAll(merged + preview.map { it.id }.filterNot { it in merged })
+    var settleMotion by remember { mutableIntStateOf(0) }
+    LaunchedEffect(savedOrder, showTweaks, showPosts, preview.map { it.id }) {
+        val litIds = preview.filter { it.lit }.mapTo(mutableSetOf()) { it.id }
+        val litFirst = AppBarSlotOrder.litFirst(savedOrder, litIds)
+        if (order != litFirst) {
+            order.clear()
+            order.addAll(litFirst)
+            currentOrderChange(litFirst.joinToString("|"))
+        }
+    }
+    BarSlotMotionEffect {
+        val litIds = preview.filter { it.lit }.mapTo(mutableSetOf()) { it.id }
+        val settled = AppBarSlotOrder.litFirst(order.joinToString("|"), litIds)
+        if (order != settled) {
+            order.clear()
+            order.addAll(settled)
+            currentOrderChange(settled.joinToString("|"))
+        }
+        settleMotion++
     }
     val haptics = LocalHapticFeedback.current
     var draggingLabel by remember { mutableStateOf<String?>(null) }
-    val displayed = order.mapNotNull { id -> preview.firstOrNull { it.id == id } }
+    val displayed = preview
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -527,23 +548,38 @@ fun AppBarSlotsCard(
                         animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
                         label = "bar-slot-position-$id",
                     )
-                    val positionFraction = x - (logicalIndex - index)
+                    val settle = remember(id) { Animatable(0f) }
+                    LaunchedEffect(settleMotion) {
+                        if (settleMotion > 0) {
+                            settle.snapTo(1f)
+                            settle.animateTo(
+                                targetValue = 0f,
+                                animationSpec = spring(dampingRatio = 0.46f, stiffness = 220f),
+                            )
+                        }
+                    }
                     Box(
                         modifier = Modifier
                             .weight(1f)
+                            .zIndex(if (dragging) 1f else 0f)
                             .graphicsLayer {
                                 scaleX = lift
                                 scaleY = lift
-                                translationX = positionFraction * size.width
+                                translationX = x * size.width
+                                val phase = index * 0.62f
+                                rotationZ = sin(settle.value * PI.toFloat() + phase) * settle.value * 9f
+                                translationY += kotlin.math.cos(phase) * settle.value * 7f * density
                             }
                             .pointerInput(id, slot.lit) {
                                 detectTapGestures(onTap = { slot.onToggle?.invoke() })
                             }
                             .pointerInput(id) {
                                 var dragX = 0f
-                                var currentIndex = index
+                                var currentIndex = order.indexOf(id)
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
+                                        dragX = 0f
+                                        currentIndex = order.indexOf(id)
                                         draggingLabel = id
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     },
@@ -554,9 +590,11 @@ fun AppBarSlotsCard(
                                         dragX += amount.x
                                         val step = size.width.toFloat().coerceAtLeast(1f)
                                         var moved = false
-                                        while (dragX > step / 2f && currentIndex < order.lastIndex) {
+                                        val groupStart = order.indexOfFirst { slotsById[it]?.lit == slot.lit }
+                                        val groupEnd = order.indexOfLast { slotsById[it]?.lit == slot.lit }
+                                        while (dragX > step / 2f && currentIndex < groupEnd) {
                                             val from = order.indexOf(id)
-                                            if (from < order.lastIndex) {
+                                            if (from < groupEnd) {
                                                 order.removeAt(from)
                                                 order.add(from + 1, id)
                                                 currentIndex = from + 1
@@ -564,7 +602,7 @@ fun AppBarSlotsCard(
                                                 dragX -= step
                                             } else break
                                         }
-                                        while (dragX < -step / 2f && currentIndex > 0) {
+                                        while (dragX < -step / 2f && currentIndex > groupStart) {
                                             val from = order.indexOf(id)
                                             if (from > 0) {
                                                 order.removeAt(from)

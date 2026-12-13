@@ -197,7 +197,7 @@
         name="canta_description"
     >UniCanta is an open source uninstaller app that uses Shizuku to remove system and user apps. It allows you to debloat your device as you wish, no PC required.\n\nSpecial thanks to %1$s.\nUniCanta would't be the same without their work.</string>
     <string name="search_apps">Search apps</string>
-    <string name="auto_update_bloat_list">Pull from cloud</string>
+    <string name="auto_update_bloat_list">Auto-update app list</string>
     <string name="auto_update_bloat_list_description">Checks the list and the level corrections once a week; the local copy is used meanwhile, so nothing waits on the network.</string>
     <string name="settings">Settings</string>
     <string name="confirm_uninstall">Confirm uninstallations</string>
@@ -481,12 +481,13 @@
     <string name="auth_required">Authentication required</string>
     <string name="auth_required_description">This action requires higher privileges.</string>
     <string name="require_auth_setting_desc">Require authentication for uninstalling or reinstalling apps.</string>
-    <string name="require_auth_setting">Require authentication</string>
+    <string name="require_auth_setting">Uninstall authentication</string>
     <string name="settings_group_device">Device</string>
     <string name="settings_group_general">General</string>
     <string name="settings_privilege_title">Privilege source</string>
     <string name="settings_privilege_root">root</string>
     <string name="settings_privilege_shizuku">Stellar / Shizuku</string>
+    <string name="settings_privilege_shizuku_short">Shizuku</string>
     <string name="settings_privilege_dhizuku">Dhizuku</string>
     <string name="settings_privilege_dhizuku_active">Authorized · freeze/uninstall only</string>
     <string name="settings_privilege_none">Not detected</string>
@@ -1752,7 +1753,7 @@
     <string name="dl_action_done">%1$s done: %2$d / %3$d</string>
     <string name="dl_action_failed_note">, %1$d didn't %2$s (%3$s)</string>
     <string name="dl_title">Backup &amp; restore</string>
-    <string name="dl_restore_script">Restore script</string>
+    <string name="dl_restore_script">Export restore script</string>
     <string name="dl_import_backup">Import backup</string>
     <string name="dl_bad_file">Couldn't read that file — pick the JSON the backup exports</string>
     <string name="dl_synced_cloud">Synced to the cloud</string>
@@ -3014,11 +3015,11 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="cg_create">Create group</string>
     <string name="cg_name_hint">Group name (optional)</string>
     <string name="st_images">Model images</string>
-    <string name="st_detail">Tap to open details</string>
-    <string name="st_show_disabled">Show apps disabled by the system</string>
+    <string name="st_detail">Open app details</string>
+    <string name="st_show_disabled">Show system-disabled apps</string>
     <string name="st_show_disabled_sub">The Disabled page also lists apps the vendor pre-disabled</string>
-    <string name="st_gate">Mis-tap lock</string>
-    <string name="st_records">Uninstall records</string>
+    <string name="st_gate">Elder lock</string>
+    <string name="st_records">Backup &amp; restore</string>
     <string name="st_gate_on">%1$s · on</string>
     <string name="pd_all_categories">All categories</string>
     <string name="pd_all_topics">All topics</string>

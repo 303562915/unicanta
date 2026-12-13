@@ -369,7 +369,7 @@ class OperationLogStore(
             "rem ==== " + (if (all) "Canta 一键恢复脚本" else "Canta 恢复脚本") +
                 "（生成于 ${OperationTime.stamp(currentTimeMillis())}）====\r\n"
         )
-        append("rem 用法：手机打开「USB 调试」，用数据线连上电脑，电脑装好 adb，然后双击本文件。\r\n")
+        append("rem 用法：手机打开「USB 调试」，用数据线连上电脑，然后双击本文件。\r\n")
         if (all) {
             append("rem 不看 Canta 的记录：把系统里所有「已卸载但文件还在」的包全部装回来。\r\n")
         } else {
@@ -377,15 +377,46 @@ class OperationLogStore(
             append("rem 的包恢复一次。\r\n")
         }
         append("rem 都是 install-existing，不碰数据，不会清手机。\r\n")
-        append("setlocal enabledelayedexpansion\r\n")
+        append("setlocal\r\n")
+        append("set \"CANTA_SCRIPT_DIR=%~dp0\"\r\n")
         append("set \"ADB=adb\"\r\n")
         append("set \"RESTORE_USER=$user\"\r\n")
         append("\r\n")
-        append("%ADB% version >nul 2>&1 || (\r\n")
-        append("  echo [x] 找不到 adb，请把 platform-tools 放进 PATH 再试一次。\r\n")
-        append("  pause\r\n")
-        append("  exit /b 1\r\n")
-        append(")\r\n")
+        append("%ADB% version >nul 2>&1\r\n")
+        append("if not errorlevel 1 goto adb_found_in_path\r\n")
+        append("if exist \"%CANTA_SCRIPT_DIR%adb.exe\" set \"ADB=%CANTA_SCRIPT_DIR%adb.exe\"\r\n")
+        append("if exist \"%CANTA_SCRIPT_DIR%platform-tools\\adb.exe\" set \"ADB=%CANTA_SCRIPT_DIR%platform-tools\\adb.exe\"\r\n")
+        append("%ADB% version >nul 2>&1\r\n")
+        append("if not errorlevel 1 goto adb_found_in_folder\r\n")
+        append("echo 没找到 adb，正在下载 Android 官方 Platform Tools...\r\n")
+        append(
+            "powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"" +
+                "`$ErrorActionPreference='Stop'; `$scriptDir=`$env:CANTA_SCRIPT_DIR; " +
+                "`$zip=Join-Path `$scriptDir 'canta-platform-tools.zip'; " +
+                "if (Test-Path `$zip) { Remove-Item -LiteralPath `$zip -Force }; " +
+                "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; " +
+                "`$attempt=0; do { try { Invoke-WebRequest -UseBasicParsing -Uri 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile `$zip -TimeoutSec 60; break } " +
+                "catch { `$attempt++; if (`$attempt -ge 3) { throw }; Start-Sleep -Seconds 1 } } while (`$attempt -lt 3); " +
+                "Expand-Archive -LiteralPath `$zip -DestinationPath `$scriptDir -Force; " +
+                "Remove-Item -LiteralPath `$zip -Force\" >nul\r\n"
+        )
+        append("if errorlevel 1 goto adb_setup_failed\r\n")
+        append("set \"ADB=%CANTA_SCRIPT_DIR%platform-tools\\adb.exe\"\r\n")
+        append("%ADB% version >nul 2>&1\r\n")
+        append("if errorlevel 1 goto adb_setup_failed\r\n")
+        append("echo 已准备好 adb，开始恢复。\r\n")
+        append("goto adb_ready\r\n")
+        append(":adb_found_in_path\r\n")
+        append("echo 已检测到 PATH 中有 adb，跳过下载安装。\r\n")
+        append("goto adb_ready\r\n")
+        append(":adb_found_in_folder\r\n")
+        append("echo 已检测到脚本文件夹中有 adb，跳过下载安装。\r\n")
+        append("goto adb_ready\r\n")
+        append(":adb_setup_failed\r\n")
+        append("echo [x] adb 下载或解压失败，请检查网络后重新运行此脚本。\r\n")
+        append("pause\r\n")
+        append("exit /b 1\r\n")
+        append(":adb_ready\r\n")
         append("%ADB% start-server >nul 2>&1\r\n")
         append("echo 正在等待手机 ADB 连接，连接后会立即开始恢复...\r\n")
         append("%ADB% wait-for-device >nul 2>&1\r\n")

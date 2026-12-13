@@ -2202,6 +2202,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenAirports = {
                         navController.navigate(Screen.Airports.route) { launchSingleTop = true }
                     },
+                    onOpenTelemetryGuide = {
+                        if (!platform.openTelemetryCleaner()) navController.navigate(Screen.TelemetryGuide.route)
+                    },
                     // 兜底过的地址（存着为空就按身份号推），清完应用数据这张卡也不会退回首字。
                     avatarUrl = shownAvatarUrl,
                     unreadReplies = unreadReplies,
@@ -2418,7 +2421,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // What is granting the privilege right now, so the page can name it instead of
                     // leaving the user to guess between root and Stellar/Shizuku.
                     privilegeKind = handler.privilegeKind,
-                    privilegeStatus = handler.privilegeStatus,
                     // Tapping the row opens the chooser, so the user decides between root and
                     // Stellar/Shizuku instead of being handed whichever the chain picked.
                     privilegeChoices = privilegeChoices,
@@ -2434,9 +2436,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     onOpenTheme = { navController.navigate(Screen.Theme.route) },
                     onOpenDeletionList = { navController.navigate(Screen.DeletionList.route) },
-                    onOpenTelemetryGuide = {
-                        if (!platform.openTelemetryCleaner()) navController.navigate(Screen.TelemetryGuide.route)
-                    },
                     // 应用推荐 / 机场不从这里进：它们在「我的」页（见上面的 MineScreen 那一段）。
                 )
             }
@@ -3504,7 +3503,17 @@ private fun bottomBarItems(
             dot = showUpdateDot,
         ),
     )
-    val rank = AppBarSlotOrder.merge(savedOrder).withIndex().associate { it.value to it.index }
+    val litSlots = buildSet {
+        add(BarKey.HOME)
+        add(BarKey.PLANS)
+        add(BarKey.MESSAGES)
+        add(BarKey.SETTINGS)
+        if (showTweaks) add(BarKey.TWEAKS)
+        if (showPosts) add(BarKey.POSTS)
+    }
+    val rank = AppBarSlotOrder.litFirst(savedOrder, litSlots)
+        .withIndex()
+        .associate { it.value to it.index }
     sortBy { rank[it.key] ?: Int.MAX_VALUE }
 }
 

@@ -49,6 +49,7 @@ import io.github.samolego.canta.generated.resources.mine_plan_count
 import io.github.samolego.canta.generated.resources.tab_frozen
 import io.github.samolego.canta.generated.resources.mine_plans
 import io.github.samolego.canta.generated.resources.mine_settings
+import io.github.samolego.canta.generated.resources.telemetry_guide_title
 import io.github.samolego.canta.generated.resources.mine_setup_no_avatar
 import io.github.samolego.canta.generated.resources.mine_setup_no_name
 import io.github.samolego.canta.generated.resources.mine_setup_none
@@ -163,6 +164,8 @@ fun MineScreen(
 
     /** 冻结池：池子里与设备上冻着的应用都在这一页，和 Hail 首页一样点一下冻结/解冻。 */
     onOpenFrozen: () -> Unit = {},
+    /** 打开遥测组件管理：查看并卸载预置的厂商遥测组件。 */
+    onOpenTelemetryGuide: () -> Unit = {},
     /** 打开称号页：全部称号、获得条件，以及自己的进度（见 `TitlesScreen`）。 */
     onOpenTitles: () -> Unit = {},
     /** 还没打开过的回复数；大于 0 时「我的方案」那行点一个红点，提醒去消息页看。 */
@@ -252,9 +255,21 @@ fun MineScreen(
                 )
             }
 
-            // 身份卡下面并排两格：应用推荐、机场。两页原来各占底栏一格，2026-12-06 撤出底栏，
-            // 入口放在这里——都在头像卡与下面那张内容卡之间，一眼看得见，不用在列表里找。
-            // 两格都只写一行标题，正好一边一半。
+            // 冻结池和遥测组件管理并排放在身份卡下面，常用的手机管理入口一眼能找到。
+            AppCardPair {
+                AppLinkTile(
+                    glyph = FlGlyphs.lock,
+                    title = stringResource(Res.string.tab_frozen),
+                    onClick = onOpenFrozen,
+                )
+                AppLinkTile(
+                    glyph = FlGlyphs.appsList,
+                    title = stringResource(Res.string.telemetry_guide_title),
+                    onClick = onOpenTelemetryGuide,
+                )
+            }
+
+            // 应用推荐与机场原来各占底栏一格，2026-12-06 撤出底栏后放到头像卡下方。
             AppCardPair {
                 AppLinkTile(
                     glyph = FlGlyphs.appsList,
@@ -270,11 +285,6 @@ fun MineScreen(
 
             // 上半截：我的方案、收藏、商城 —— 都是"我有什么"这类内容入口，并进一张卡、用发丝线隔开。
             AppLinkGroup {
-                AppLinkGroupRow(
-                    glyph = FlGlyphs.appsList,
-                    title = stringResource(Res.string.tab_frozen),
-                    onClick = onOpenFrozen,
-                )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.requests,
                     title = stringResource(Res.string.mine_plans),

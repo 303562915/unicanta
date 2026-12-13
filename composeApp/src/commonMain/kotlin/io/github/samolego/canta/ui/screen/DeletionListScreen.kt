@@ -300,7 +300,7 @@ fun DeletionListScreen(
         topBar = {
             ScreenTopBar(
                 title = stringResource(Res.string.dl_title),
-                titleGlyph = FlGlyphs.reset,
+                titleGlyph = FlGlyphs.archive,
                 onNavigateBack = onNavigateBack,
                 actions = {
                     // 恢复脚本：这一页记下的东西，除了在手机上装回来，还能生成一份在电脑上双击就跑的
