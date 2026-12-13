@@ -53,6 +53,7 @@ import io.github.samolego.canta.generated.resources.records_action_uninstall
 import io.github.samolego.canta.generated.resources.records_batch
 import io.github.samolego.canta.generated.resources.records_clear_after_boot
 import io.github.samolego.canta.generated.resources.records_empty
+import io.github.samolego.canta.generated.resources.records_filter_empty
 import io.github.samolego.canta.generated.resources.records_failed
 import io.github.samolego.canta.generated.resources.records_reset_to_factory
 import io.github.samolego.canta.generated.resources.records_success
@@ -183,7 +184,14 @@ fun RecordsScreen(
             onClear = { confirmClear = true },
         )
         if (shown.isEmpty()) {
-            EmptyRecords(modifier = Modifier.weight(1f).fillMaxWidth())
+            if (latest.isEmpty()) {
+                EmptyRecords(modifier = Modifier.weight(1f).fillMaxWidth())
+            } else {
+                EmptyFilterRecords(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    onShowAll = { filter = RecordFilter.ALL },
+                )
+            }
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -681,5 +689,25 @@ private fun EmptyRecords(modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+/** Distinguishes a genuinely empty log from a filter with no matching records. */
+@Composable
+private fun EmptyFilterRecords(modifier: Modifier = Modifier, onShowAll: () -> Unit) {
+    Column(
+        modifier = modifier.padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = stringResource(Res.string.records_filter_empty),
+            style = FlText.footnote,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        TextButton(onClick = onShowAll) {
+            Text(stringResource(Res.string.rc_filter_all))
+        }
     }
 }

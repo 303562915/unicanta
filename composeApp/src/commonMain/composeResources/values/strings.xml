@@ -98,6 +98,7 @@
     <string name="records_reset_to_factory">Reset to factory</string>
     <string name="records_hint">Saved automatically to the download folder.</string>
     <string name="records_empty">No records yet</string>
+    <string name="records_filter_empty">No records match this filter</string>
     <string name="records_save">Save log</string>
     <string name="records_saved">Log saved to the download folder</string>
     <string name="records_clear_after_boot">Clear log on reboot</string>

@@ -115,9 +115,9 @@ private data class OperationLogBlob(
  * to a CSV the user can pull out of the device by themselves (Download/Canta on Android).
  * Records and interrupted batches are partitioned by Android user, so a space's tab only shows its own actions.
  *
- * The CSV is the durable copy — it is rewritten on every operation, so it always holds the whole
- * log even if the app's own storage is cleared — while the blob holds the newest [MAX_RECORDS] for
- * the list.
+ * The CSV is a durable copy of the active Android user's log — it is rewritten on every operation
+ * and can be kept outside the app's storage — while the blob holds every user's newest [MAX_RECORDS]
+ * records for the list. Switching users replaces the CSV with that user's snapshot.
  */
 class OperationLogStore(
     private val storage: AppBlobStorage,
@@ -306,6 +306,7 @@ class OperationLogStore(
      */
     suspend fun export(user: Int? = currentUser): String? {
         ensureReady()
+        // The shared CSV mirrors the selected Android user, just like the automatic snapshot.
         return writeCsv(recordsForUser(user))
     }
 

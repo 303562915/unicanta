@@ -94,6 +94,7 @@
     <string name="records_reset_to_factory">已回滚到出厂</string>
     <string name="records_hint">自动保存到下载目录。</string>
     <string name="records_empty">还没有记录</string>
+    <string name="records_filter_empty">当前筛选下没有记录</string>
     <string name="records_save">保存日志</string>
     <string name="records_saved">日志已保存到下载目录</string>
     <string name="records_clear_after_boot">重启清空日志</string>
