@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,14 +17,17 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,6 +37,7 @@ import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.bloat.BloatData
 import io.github.samolego.canta.data.community.DeletionRecord
+import io.github.samolego.canta.data.community.DeletionRecordResult
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.ui.component.AppBadge
 import io.github.samolego.canta.ui.component.AppIconImage
@@ -42,6 +47,9 @@ import io.github.samolego.canta.generated.resources.dr_frozen
 import io.github.samolego.canta.generated.resources.dr_no_sync
 import io.github.samolego.canta.generated.resources.dr_synced
 import io.github.samolego.canta.generated.resources.dr_title
+import io.github.samolego.canta.generated.resources.dr_retry
+import io.github.samolego.canta.generated.resources.dr_load_failed
+import io.github.samolego.canta.generated.resources.dr_invalid_response
 import io.github.samolego.canta.generated.resources.dr_uninstalled
 import io.github.samolego.canta.generated.resources.dr_unlabelled
 import org.jetbrains.compose.resources.stringResource
@@ -67,16 +75,35 @@ fun DeletionRecordScreen(
     loadBadges: suspend () -> Map<String, BloatData> = { emptyMap() },
 ) {
     val scheme = MaterialTheme.colorScheme
-    var record by remember(owner) { mutableStateOf<DeletionRecord?>(null) }
+    var result by remember(owner) { mutableStateOf<DeletionRecordResult>(DeletionRecordResult.Empty) }
     var badges by remember { mutableStateOf<Map<String, BloatData>>(emptyMap()) }
     var loading by remember(owner) { mutableStateOf(true) }
+    var reloads by remember(owner) { mutableIntStateOf(0) }
+    val networkFailure = stringResource(Res.string.dr_load_failed)
+    val invalidResponse = stringResource(Res.string.dr_invalid_response)
     val byPackage = remember(apps) { apps.associateBy { it.packageName } }
 
-    LaunchedEffect(owner) {
-        record = repository.deletionGet(owner)
-        // 级别徽标放在名单后面读：名单决定这一页能不能画出来，徽标只是行尾那几个字。
-        badges = runCatching { loadBadges() }.getOrDefault(emptyMap())
-        loading = false
+    LaunchedEffect(owner, reloads) {
+        loading = true
+        try {
+            try {
+                result = repository.deletionGetResult(owner)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                result = DeletionRecordResult.NetworkFailure
+            }
+            // 级别徽标放在名单后面读：名单决定这一页能不能画出来，徽标只是行尾那几个字。
+            badges = try {
+                loadBadges()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                emptyMap()
+            }
+        } finally {
+            loading = false
+        }
     }
 
     Scaffold(
@@ -87,15 +114,37 @@ fun DeletionRecordScreen(
                 loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                record == null -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                result is DeletionRecordResult.Failed ||
+                    result is DeletionRecordResult.NetworkFailure ||
+                    result is DeletionRecordResult.InvalidResponse -> Column(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
                     Text(
-                stringResource(Res.string.dr_no_sync),
-                fontSize = 13.sp,
-                color = scheme.onSurfaceVariant,
-            )
+                        text = when (result) {
+                            DeletionRecordResult.NetworkFailure -> networkFailure
+                            DeletionRecordResult.InvalidResponse -> invalidResponse
+                            is DeletionRecordResult.Failed -> invalidResponse
+                            else -> ""
+                        },
+                        fontSize = 13.sp,
+                        color = scheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    TextButton(onClick = { reloads++ }) {
+                        Text(stringResource(Res.string.dr_retry))
+                    }
+                }
+                result is DeletionRecordResult.Empty -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(Res.string.dr_no_sync),
+                        fontSize = 13.sp,
+                        color = scheme.onSurfaceVariant,
+                    )
                 }
                 else -> {
-                    val r = record!!
+                    val r = (result as DeletionRecordResult.Found).record
                     // 行尾那枚级别徽标：`BloatRepository.local()` 按包名给的（推荐 / 进阶 / 专家 /
                     // 危险），本机没装的包也查得到，所以别人的记录同样能标；本机列表里那份作为兜底。
                     val badgeOf = { pkg: String ->

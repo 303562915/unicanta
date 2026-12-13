@@ -425,6 +425,14 @@ data class CommunityPlan(
  * 一个人同步到云端的「卸载记录」：他当前卸掉的包 + 冻结的包。默认私密（[isPublic] false），
  * 只有本人能看；开了公开之后别人才能在主页看到这份名单。
  */
+sealed interface DeletionRecordResult {
+    data class Found(val record: DeletionRecord) : DeletionRecordResult
+    data object Empty : DeletionRecordResult
+    data object NetworkFailure : DeletionRecordResult
+    data object InvalidResponse : DeletionRecordResult
+    data class Failed(val reason: String) : DeletionRecordResult
+}
+
 data class DeletionRecord(
     val owner: String = "",
     val uninstall: List<String> = emptyList(),
@@ -1318,17 +1326,19 @@ class PlanRepository(
         return answered ?: Call.Unreachable
     }
 
-    private suspend fun rpc(name: String, body: String): String? {
+    private suspend fun callWithRetry(name: String, body: String): Call = backendCallWithRetry(name, body)
+
+    private suspend fun backendCallWithRetry(name: String, body: String): Call {
         // 手机到 supa 那一跳最容易断（换基站、切 WiFi、后台被限速）：一次 Unreachable 不该
         // 让整页变成"机场列表没拉到"，隔 700ms 再试一次，第二次仍不通才算真的没通。
         val first = call(name, body)
-        val result = if (first is Call.Unreachable) {
-            delay(700)
-            call(name, body)
-        } else {
-            first
-        }
-        return when (result) {
+        if (first !is Call.Unreachable) return first
+        delay(700)
+        return call(name, body)
+    }
+
+    private suspend fun rpc(name: String, body: String): String? {
+        return when (val result = backendCallWithRetry(name, body)) {
         is Call.Ok -> {
             lastFailureWasNetwork = false
             lastError = null
@@ -2031,33 +2041,73 @@ class PlanRepository(
 
     /**
      * 读某个人同步到云端的卸载记录。本人（带 token）能读到自己那份私密的；别人只能读到公开的。
-     * 没人同步过、或不可见时返回 null。
+     * 返回值携带这一次 RPC 的失败状态，避免详情页把「无同步记录」与并发请求的错误混淆。
      */
-    suspend fun deletionGet(owner: String): DeletionRecord? {
-        if (owner.isEmpty()) return null
+    suspend fun deletionGetResult(owner: String): DeletionRecordResult {
+        if (owner.isEmpty()) return DeletionRecordResult.Empty
         val proof = callerToken()
         val body = buildJsonObject {
             put("p_owner", owner)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc("deletion_get", body) ?: return null
-        return runCatching {
-            val o = json.parseToJsonElement(text).jsonArray.firstOrNull()?.jsonObject ?: return null
-            DeletionRecord(
-                owner = o["owner"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                uninstall = (o["uninstall"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
-                frozen = (o["frozen"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
-                isPublic = o["is_public"]?.jsonPrimitive?.booleanOrNull ?: false,
-                updatedAt = o["updated_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                brand = o["brand"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                rom = o["rom"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                // 旧记录这一列是 null，`intOrNull` 也就给 null，正好表示「不知道是哪台机」。
-                romVersion = o["rom_version"]?.jsonPrimitive?.intOrNull,
-                model = o["model"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                codename = o["codename"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+        val response = try {
+            callWithRetry("deletion_get", body)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            lastFailureWasNetwork = true
+            lastError = null
+            return DeletionRecordResult.NetworkFailure
+        }
+        val text = when (response) {
+            is Call.Ok -> {
+                lastFailureWasNetwork = false
+                lastError = null
+                BackendHealth.reportReachable()
+                response.text
+            }
+            is Call.Refused -> {
+                lastFailureWasNetwork = false
+                lastError = response.reason
+                BackendHealth.reportRefusal(response.reason)
+                return DeletionRecordResult.Failed(response.reason)
+            }
+            Call.Unreachable -> {
+                lastFailureWasNetwork = true
+                lastError = null
+                BackendHealth.reportUnreachable()
+                return DeletionRecordResult.NetworkFailure
+            }
+        }
+        return try {
+            val rows = json.parseToJsonElement(text).jsonArray
+            val first = rows.firstOrNull() ?: return DeletionRecordResult.Empty
+            val o = first as? JsonObject ?: return DeletionRecordResult.InvalidResponse
+            DeletionRecordResult.Found(
+                DeletionRecord(
+                    owner = o["owner"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    uninstall = (o["uninstall"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
+                    frozen = (o["frozen"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
+                    isPublic = o["is_public"]?.jsonPrimitive?.booleanOrNull ?: false,
+                    updatedAt = o["updated_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    brand = o["brand"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    rom = o["rom"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    // 旧记录这一列是 null，`intOrNull` 也就给 null，正好表示「不知道是哪台机」。
+                    romVersion = o["rom_version"]?.jsonPrimitive?.intOrNull,
+                    model = o["model"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    codename = o["codename"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                ),
             )
-        }.getOrNull()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            DeletionRecordResult.InvalidResponse
+        }
     }
+
+    /** Backwards-compatible convenience for callers that only need the public/private record value. */
+    suspend fun deletionGet(owner: String): DeletionRecord? =
+        (deletionGetResult(owner) as? DeletionRecordResult.Found)?.record
 
     /**
      * This install's token, number and display name, creating the row on first use.

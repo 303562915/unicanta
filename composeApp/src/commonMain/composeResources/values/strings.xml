@@ -3035,6 +3035,9 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="eb_colors">Green: available; red: system rejects it; orange: status is unknown.</string>
     <string name="dr_title">Uninstall records</string>
     <string name="dr_no_sync">No synced uninstall records</string>
+    <string name="dr_load_failed">Couldn't load this uninstall list. Check the network or proxy, then try again.</string>
+    <string name="dr_invalid_response">The uninstall list returned unreadable data.</string>
+    <string name="dr_retry">Retry</string>
     <string name="dr_synced">Synced to the cloud · %1$s</string>
     <string name="dr_from">From %1$s</string>
     <string name="dr_unlabelled">%1$d of these packages aren't in the slim list, so their rows have no level badge.</string>

@@ -2971,6 +2971,9 @@
     <string name="eb_colors">绿色：可执行；红色：系统会拒绝；橙色：暂时无法判断。</string>
     <string name="dr_title">卸载记录</string>
     <string name="dr_no_sync">没有同步的卸载记录</string>
+    <string name="dr_load_failed">没能加载这份卸载记录，检查网络或代理后重试。</string>
+    <string name="dr_invalid_response">卸载记录返回的数据格式有误。</string>
+    <string name="dr_retry">重试</string>
     <string name="dr_synced">同步到云端 · %1$s</string>
     <string name="dr_from">来自 %1$s</string>
     <string name="dr_unlabelled">其中 %1$d 个包不在精简名单里，行尾没有级别徽标。</string>
