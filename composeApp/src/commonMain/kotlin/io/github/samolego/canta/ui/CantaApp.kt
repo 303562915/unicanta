@@ -1385,6 +1385,16 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         },
     )
 
+    // Keep the committed card transform until NavHost has actually removed its outgoing entry.
+    // Clearing after a fixed two frames can reveal that entry at its untransformed position for
+    // one frame, which looks like the destination flashes when predictive Back finishes.
+    LaunchedEffect(backPreview.hasCommitted, backPreview.foregroundEntry) {
+        if (!backPreview.hasCommitted) return@LaunchedEffect
+        val outgoingEntry = backPreview.foregroundEntry ?: return@LaunchedEffect
+        navController.visibleEntries.first { entries -> entries.none { it === outgoingEntry } }
+        backPreview.clear()
+    }
+
     Box(modifier = Modifier.fillMaxSize().dockScroll(dockScroll).backPreviewBounds(backPreview).clipToBounds()) {
         NavHost(
             navController = navController,
