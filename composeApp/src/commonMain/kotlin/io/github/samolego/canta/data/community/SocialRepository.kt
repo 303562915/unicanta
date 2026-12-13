@@ -626,7 +626,8 @@ class SocialRepository(
         people("followers_of", owner, followsMe = true)
 
     /** Result and failure category captured for this follower request, independent of later repository calls. */
-    suspend fun followersOfResult(owner: String): PeopleResult = peopleResult("followers_of", owner, followsMe = true)
+    suspend fun followersOfResult(owner: String): PeopleResult =
+        peopleResult("followers_of", owner, followsMe = true, recordStatus = false)
 
     /**
      * [owner] 关注的人，一个一行；拉不到就是空列表。
@@ -2108,26 +2109,33 @@ class SocialRepository(
         owner: String,
         iFollow: Boolean = false,
         followsMe: Boolean = false,
+        recordStatus: Boolean = true,
     ): PeopleResult {
         if (owner.isEmpty()) return PeopleResult.Success(emptyList())
         val body = buildJsonObject { put("p_owner", owner) }.toString()
         val response = call(name, body)
         val text = when (response) {
             is Call.Ok -> {
-                lastFailureWasNetwork = false
-                lastError = null
+                if (recordStatus) {
+                    lastFailureWasNetwork = false
+                    lastError = null
+                }
                 BackendHealth.reportReachable()
                 response.text
             }
             is Call.Refused -> {
-                lastFailureWasNetwork = false
-                lastError = response.reason
+                if (recordStatus) {
+                    lastFailureWasNetwork = false
+                    lastError = response.reason
+                }
                 BackendHealth.reportRefusal(response.reason)
                 return PeopleResult.Failed(response.reason)
             }
             Call.Unreachable -> {
-                lastFailureWasNetwork = true
-                lastError = null
+                if (recordStatus) {
+                    lastFailureWasNetwork = true
+                    lastError = null
+                }
                 BackendHealth.reportUnreachable()
                 return PeopleResult.NetworkFailure
             }
