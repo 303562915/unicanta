@@ -187,10 +187,20 @@ fun RecordsScreen(
             if (latest.isEmpty()) {
                 EmptyRecords(modifier = Modifier.weight(1f).fillMaxWidth())
             } else {
-                EmptyFilterRecords(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onShowAll = { filter = RecordFilter.ALL },
-                )
+                Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    rollback?.let { batch ->
+                        Box(modifier = Modifier.padding(horizontal = 13.dp, top = 6.dp)) {
+                            RollbackBanner(
+                                batch = batch,
+                                onRollback = { onRollbackBatch(batch) },
+                            )
+                        }
+                    }
+                    EmptyFilterRecords(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        onShowAll = { filter = RecordFilter.ALL },
+                    )
+                }
             }
         } else {
             LazyColumn(
