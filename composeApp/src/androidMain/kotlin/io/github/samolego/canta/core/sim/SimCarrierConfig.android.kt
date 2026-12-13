@@ -4,9 +4,12 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.PersistableBundle
+import android.os.Process
 import android.provider.Settings
+import android.telephony.CarrierConfigManager
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
+import java.lang.reflect.InvocationTargetException
 import io.github.samolego.canta.core.shizuku.ShizukuPermission
 import io.github.samolego.canta.core.shizuku.ShizukuServices
 import io.github.samolego.canta.util.LogUtils
@@ -30,7 +33,7 @@ actual object SimCarrierConfig {
     private val appContext: Context? get() = SimCarrierEnv.appContext
     private val hiddenApisAllowed: Boolean by lazy {
         runCatching {
-            HiddenApiBypass.addHiddenApiExemptions("Lcom/android/internal/telephony/", "Landroid/telephony/")
+            HiddenApiBypass.addHiddenApiExemptions("Lcom/android/internal/telephony/", "Landroid/telephony/", "Landroid/app/")
         }.getOrDefault(false)
     }
 
@@ -200,15 +203,101 @@ actual object SimCarrierConfig {
         }
     }
 
+    /** Direct Shizuku call first; if the binder rejects it, delegate shell identity like Nrfr. */
     private fun overrideConfig(loader: Any, subId: Int, bundle: PersistableBundle?) {
-        val klass = loader.javaClass
-        val attempts = listOf<() -> Unit>(
-            { klass.getMethod("overrideConfig", Int::class.javaPrimitiveType, PersistableBundle::class.java, Boolean::class.javaPrimitiveType).invoke(loader, subId, bundle, true) },
-            { klass.getMethod("overrideConfig", Int::class.javaPrimitiveType, PersistableBundle::class.java).invoke(loader, subId, bundle) },
+        val directFailure = runCatching { invokeLoaderOverride(loader, subId, bundle, persistent = true) }
+            .exceptionOrNull()
+        if (directFailure == null) return
+        val delegatedFailure = runCatching {
+            withShellPermissionIdentity { invokePlatformOverride(subId, bundle, persistent = false) }
+        }.exceptionOrNull()
+        if (delegatedFailure == null) return
+        val persistentFailure = runCatching {
+            withShellPermissionIdentity { invokePlatformOverride(subId, bundle, persistent = true) }
+        }.exceptionOrNull()
+        if (persistentFailure == null) return
+        throw IllegalStateException(
+            "CarrierConfig override failed: direct=${unwrapInvocationFailure(directFailure).message}; " +
+                "shell=${unwrapInvocationFailure(delegatedFailure).message}; persistent=${unwrapInvocationFailure(persistentFailure).message}",
+            unwrapInvocationFailure(persistentFailure),
         )
-        var last: Throwable? = null
-        for (attempt in attempts) try { attempt(); return } catch (failure: Throwable) { last = failure }
-        throw last ?: IllegalStateException("overrideConfig unsupported")
+    }
+
+    private fun invokeLoaderOverride(loader: Any, subId: Int, bundle: PersistableBundle?, persistent: Boolean) {
+        val methods = loader.javaClass.methods.filter { it.name == "overrideConfig" }
+        val threeArg = methods.firstOrNull { method ->
+            method.parameterTypes.contentEquals(arrayOf(Int::class.javaPrimitiveType, PersistableBundle::class.java, Boolean::class.javaPrimitiveType))
+        }
+        if (threeArg != null) {
+            invokeReflectively(threeArg, loader, subId, bundle, persistent)
+            return
+        }
+        val twoArg = methods.firstOrNull { method ->
+            method.parameterTypes.contentEquals(arrayOf(Int::class.javaPrimitiveType, PersistableBundle::class.java))
+        } ?: throw NoSuchMethodException("ICarrierConfigLoader.overrideConfig signature unavailable")
+        invokeReflectively(twoArg, loader, subId, bundle)
+    }
+
+    private fun invokePlatformOverride(subId: Int, bundle: PersistableBundle?, persistent: Boolean) {
+        val context = appContext ?: error("Application context unavailable")
+        val manager = context.getSystemService(CarrierConfigManager::class.java)
+            ?: error("CarrierConfigManager unavailable")
+        val methods = manager.javaClass.methods.filter { it.name == "overrideConfig" }
+        val threeArg = methods.firstOrNull { method ->
+            method.parameterTypes.size == 3 &&
+                method.parameterTypes[0] == Int::class.javaPrimitiveType &&
+                method.parameterTypes[1] == PersistableBundle::class.java &&
+                method.parameterTypes[2] == Boolean::class.javaPrimitiveType
+        }
+        if (threeArg != null) {
+            invokeReflectively(threeArg, manager, subId, bundle, persistent)
+            return
+        }
+        val twoArg = methods.firstOrNull { method ->
+            method.parameterTypes.size == 2 &&
+                method.parameterTypes[0] == Int::class.javaPrimitiveType &&
+                method.parameterTypes[1] == PersistableBundle::class.java
+        } ?: throw NoSuchMethodException("CarrierConfigManager.overrideConfig signature unavailable")
+        invokeReflectively(twoArg, manager, subId, bundle)
+    }
+
+    private fun withShellPermissionIdentity(block: () -> Unit) {
+        check(ShizukuPermission.isRuntimeRunning() && ShizukuPermission.isCantaAuthorized()) {
+            "Shizuku 未启动或未授权"
+        }
+        val activityBinder = service(Context.ACTIVITY_SERVICE)
+        val activityStub = Class.forName("android.app.IActivityManager\$Stub")
+        val activityManager = activityStub.getMethod("asInterface", IBinder::class.java)
+            .invoke(null, activityBinder)
+            ?: error("IActivityManager unavailable")
+        val start = activityManager.javaClass.methods.firstOrNull { method ->
+            method.name == "startDelegateShellPermissionIdentity" && method.parameterTypes.size == 2 &&
+                method.parameterTypes[0] == Int::class.javaPrimitiveType && method.parameterTypes[1].isArray
+        } ?: error("startDelegateShellPermissionIdentity unavailable")
+        val stop = activityManager.javaClass.methods.firstOrNull { it.name == "stopDelegateShellPermissionIdentity" && it.parameterTypes.isEmpty() }
+            ?: error("stopDelegateShellPermissionIdentity unavailable")
+        invokeReflectively(start, activityManager, Process.myUid(), null)
+        try {
+            block()
+        } finally {
+            runCatching { invokeReflectively(stop, activityManager) }
+        }
+    }
+
+    private fun invokeReflectively(method: java.lang.reflect.Method, receiver: Any, vararg args: Any?) {
+        try {
+            method.invoke(receiver, *args)
+        } catch (failure: InvocationTargetException) {
+            throw failure.targetException ?: failure
+        }
+    }
+
+    private fun unwrapInvocationFailure(failure: Throwable): Throwable {
+        var current = failure
+        while (current is InvocationTargetException && current.targetException != null) {
+            current = current.targetException
+        }
+        return current
     }
 
     private fun scheduleCarrierNameSync(subId: Int, name: String?) {
