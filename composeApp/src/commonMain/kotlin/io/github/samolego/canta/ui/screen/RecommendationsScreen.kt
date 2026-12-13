@@ -724,7 +724,7 @@ fun RecommendationsScreen(
                         )
                     }
 
-                    if (loaded.apps.isEmpty()) {
+                    if (!searching && loaded.apps.isEmpty()) {
                         item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { EmptyNote() }
                     }
 
@@ -766,7 +766,7 @@ fun RecommendationsScreen(
                         )
                     }
 
-                    if (loaded.apps.isEmpty()) {
+                    if (!searching && loaded.apps.isEmpty()) {
                         item(key = "empty") { EmptyNote() }
                     }
 
