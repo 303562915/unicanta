@@ -337,6 +337,13 @@ private fun CurrentConfigsOverview(slots: List<SimSlot>, selectedSubId: Int?, on
 }
 
 @Composable
+private fun slotLabel(slot: SimSlot): String = if (slot.carrierName.isBlank()) {
+    stringResource(Res.string.sim_slot_plain, slot.slot)
+} else {
+    stringResource(Res.string.sim_slot_value, slot.slot, slot.carrierName)
+}
+
+@Composable
 private fun PickerField(
     label: String,
     value: String,
