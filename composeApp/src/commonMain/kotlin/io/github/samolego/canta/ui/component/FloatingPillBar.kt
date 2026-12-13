@@ -924,6 +924,7 @@ private fun BoxScope.DockContents(
     val density = LocalDensity.current
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.isDark
+    val glowClipShape = barShape
     // V3ray's lifted lens samples both the page and a private, tinted copy of the tab row.
     val tabsBackdrop = if (glass == FlGlass.V3Ray && floating && backdrop != null) {
         rememberLayerBackdrop()
@@ -1080,7 +1081,7 @@ private fun BoxScope.DockContents(
         // destination row and lifted lens, so the glow never washes out the glyphs.
         if (glowAt.isSpecified && glow > 0.001f) {
             Box(
-                modifier = Modifier.fillMaxSize().clip(barShape).drawBehind {
+                modifier = Modifier.fillMaxSize().clip(glowClipShape).drawBehind {
                     val strength = GlowPeak * glow * glow
                     val localStrength = strength * (1f - GlowWash)
                     val reach = (GlowReach * (1f + GlowGrowth * glowSpread)).dp.toPx()
