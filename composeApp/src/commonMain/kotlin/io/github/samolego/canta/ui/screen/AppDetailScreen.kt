@@ -149,6 +149,8 @@ import io.github.samolego.canta.generated.resources.app_cap_allowed
 import io.github.samolego.canta.generated.resources.app_cap_blocked
 import io.github.samolego.canta.generated.resources.app_close
 import io.github.samolego.canta.generated.resources.app_comments_empty
+import io.github.samolego.canta.generated.resources.app_comments_loading_inline
+import io.github.samolego.canta.generated.resources.app_comments_load_failed
 import io.github.samolego.canta.generated.resources.app_comments_heading
 import io.github.samolego.canta.generated.resources.app_comments_note
 import io.github.samolego.canta.generated.resources.app_comments_yours
@@ -211,6 +213,8 @@ import io.github.samolego.canta.generated.resources.app_vote_unknown
 import io.github.samolego.canta.generated.resources.app_vote_yes
 import io.github.samolego.canta.generated.resources.app_voted
 import io.github.samolego.canta.generated.resources.app_votes_needed
+import io.github.samolego.canta.generated.resources.app_votes_loading
+import io.github.samolego.canta.generated.resources.app_votes_load_failed
 import io.github.samolego.canta.generated.resources.app_voting
 import io.github.samolego.canta.generated.resources.common_more
 import io.github.samolego.canta.generated.resources.plan_send_failed
@@ -1469,6 +1473,8 @@ private fun AppHero(
     mine: PackageVerdict?,
     voting: Boolean,
     voteError: String? = null,
+    voteInitialLoad: Boolean,
+    voteLoadFailed: Boolean,
     onVote: (PackageVerdict) -> Unit,
     /** The community's corrections of this app's description; empty when nobody filed one. */
     fixes: List<DescriptionFix> = emptyList(),
@@ -1714,6 +1720,8 @@ private fun AppHero(
         Spacer(Modifier.height(14.dp))
         VoteBlock(
             votes = votes,
+            voteInitialLoad = voteInitialLoad,
+            voteLoadFailed = voteLoadFailed,
             scope = scope,
             onScopeChange = onScopeChange,
             profile = profile,
@@ -1799,6 +1807,8 @@ private fun AppHero(
 @Composable
 private fun VoteBlock(
     votes: PackageVotes,
+    voteInitialLoad: Boolean,
+    voteLoadFailed: Boolean,
     scope: Int,
     selectedSystem: String,
     onSystemChange: (String) -> Unit,
