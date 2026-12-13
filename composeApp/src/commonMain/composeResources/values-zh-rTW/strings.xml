@@ -3411,6 +3411,12 @@
     <string name="ms_records_cleared">紀錄已清空</string>
     <string name="sim_entry">Nrfr</string>
     <string name="sim_title">Nrfr</string>
+    <string name="sim_overview_title">目前狀態</string>
+    <string name="sim_overview_no_override">沒有覆蓋設定</string>
+    <string name="sim_overview_override">覆蓋</string>
+    <string name="sim_overview_default">預設</string>
+    <string name="sim_overview_country">國家碼：%1$s</string>
+    <string name="sim_overview_carrier">電信業者名稱：%1$s</string>
     <string name="sim_intro">改 SIM 被當成哪個國家、以及電信商名稱怎麼顯示，讓漫遊卡表現得像本地卡。免 root，但 Shizuku 必須正在執行並已授權給本應用。</string>
     <string name="sim_slot">SIM 卡</string>
     <string name="sim_slot_plain">SIM %1$d</string>

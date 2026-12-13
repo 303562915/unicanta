@@ -1,7 +1,7 @@
 package io.github.samolego.canta.data.sim
 
 /**
- * SIM 卡国家码 / 运营商预设，照 [Nrfr](https://github.com/Ackites/Nrfr) 的
+ * SIM 卡国家码 / 运营商预设，照 [Nrfr](https://github.com/lmh-codes/Nrfr) 的
  * `CountryPresets` 与 `PresetCarriers` 原样搬过来（Apache-2.0）。
  *
  * 只放数据、不放界面：这些名字是专有名词（`中国香港`、`NTT docomo`），翻成英文只会比原文更难认，

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.PersistableBundle
+import android.provider.Settings
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import io.github.samolego.canta.core.shizuku.ShizukuPermission
@@ -15,258 +16,233 @@ import kotlinx.coroutines.withContext
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import kotlin.coroutines.resume
 
-/**
- * 真机上的 SIM 国家码 / 运营商名覆盖。
- *
- * 全部走 `carrier_config` 这个系统服务：拿到 `ICarrierConfigLoader` 的 binder，用
- * [ShizukuServices] 包一层（调用以 Shizuku 的 shell/root 身份执行），再按原项目的做法调
- * `getConfigForSubId` / `overrideConfig`。三个键都是 `@hide`，SDK 里没有常量，所以写成字面量。
- *
- * 为什么全程反射：`ICarrierConfigLoader` 是隐藏类，本仓库也没有它的 AIDL 桩。用
- * [HiddenApiBypass] 放开 `Lcom/android/internal/telephony/` 之后，`Stub.asInterface` 与那几个
- * 方法都能反射拿到；不同 Android 版本的签名有增有减（`getConfigForSubId` 多/少 callingPackage、
- * `overrideConfig` 多/少 persistent），所以每个调用都按"新签名优先、旧签名兜底"试一遍。
- */
 actual object SimCarrierConfig {
-
     private const val TAG = "SimCarrierConfig"
-
-    /** `ICarrierConfigLoader` 在 ServiceManager 里登记的名字。 */
     private const val SERVICE = "carrier_config"
-
-    /** 国家码覆盖键（`CarrierConfigManager.KEY_SIM_COUNTRY_ISO_OVERRIDE_STRING`）。 */
     private const val KEY_COUNTRY_ISO = "sim_country_iso_override_string"
-
-    /** 「运营商名是否使用覆盖值」开关（`KEY_CARRIER_NAME_OVERRIDE_BOOL`）。 */
     private const val KEY_NAME_OVERRIDE = "carrier_name_override_bool"
-
-    /** 覆盖用的运营商名（`KEY_CARRIER_NAME_STRING`）。 */
     private const val KEY_NAME = "carrier_name_string"
-
-    /** 隐藏的 AIDL 桩类；运行时用的是框架里那个，不是本 APK 里的。 */
+    private const val KEY_FORCE_HOME_NETWORK = "force_home_network_bool"
     private const val LOADER_STUB = "com.android.internal.telephony.ICarrierConfigLoader\$Stub"
-
-    /** 手机最多两块卡，和原项目一样只读 0 / 1 两个槽位。 */
+    private const val PREFS = "sim_carrier_override"
+    private const val BOOT_COUNT = "last_applied_boot_count"
     private val SLOTS = listOf(0, 1)
-
-    /** 应用 context 从 [SimCarrierEnv] 拿：要报给框架的 callingPackage 与 TelephonyManager 都用它。 */
     private val appContext: Context? get() = SimCarrierEnv.appContext
-
-    /**
-     * 放开隐藏 API 反射。前缀按"整包"给：`ICarrierConfigLoader` 的桩、Proxy 和
-     * `SubscriptionManager.getSubId` 都在这两个包里。整个进程只抬一次。
-     */
     private val hiddenApisAllowed: Boolean by lazy {
         runCatching {
-            HiddenApiBypass.addHiddenApiExemptions(
-                "Lcom/android/internal/telephony/",
-                "Landroid/telephony/",
-            )
+            HiddenApiBypass.addHiddenApiExemptions("Lcom/android/internal/telephony/", "Landroid/telephony/")
         }.getOrDefault(false)
-    }
-
-    private fun allowHiddenApis() {
-        check(hiddenApisAllowed) { "hidden API restrictions could not be lifted" }
     }
 
     actual suspend fun slots(): SimSlots = withContext(Dispatchers.IO) {
         when {
-            !ShizukuPermission.isRuntimeRunning() && !ShizukuPermission.isSuiRuntime ->
-                SimSlots.Blocked(SimBlock.NO_RUNTIME)
-
-            !ShizukuPermission.isCantaAuthorized() ->
-                SimSlots.Blocked(SimBlock.NO_PERMISSION)
-
+            !ShizukuPermission.isRuntimeRunning() && !ShizukuPermission.isSuiRuntime -> SimSlots.Blocked(SimBlock.NO_RUNTIME)
+            !ShizukuPermission.isCantaAuthorized() -> SimSlots.Blocked(SimBlock.NO_PERMISSION)
             else -> loadSlots()
         }
     }
 
-    actual suspend fun apply(subId: Int, countryIso: String?, carrierName: String?): SimWrite =
-        withContext(Dispatchers.IO) {
-            runCatching { write(subId, countryIso, carrierName) }
-                .fold(
-                    onSuccess = { SimWrite.Ok },
-                    onFailure = { failure ->
-                        LogUtils.w(TAG, "overrideConfig($subId) failed: $failure")
-                        SimWrite.Refused(failure.message ?: failure.toString())
-                    },
-                )
-        }
+    actual suspend fun apply(subId: Int, countryIso: String?, carrierName: String?): SimWrite = withContext(Dispatchers.IO) {
+        runCatching {
+            val loader = configLoader() ?: error("carrier_config service unavailable")
+            val normalizedCountry = countryIso?.takeIf { it.length == 2 }?.lowercase()
+            val normalizedName = carrierName?.takeIf { it.isNotBlank() }
+            val bundle = buildBundle(normalizedCountry, normalizedName)
+            check(!bundle.isEmpty) { "nothing to write" }
+            overrideConfig(loader, subId, bundle)
+            mergeSavedOverride(subId, normalizedCountry, normalizedName)
+            if (normalizedName != null) scheduleCarrierNameSync(subId, normalizedName)
+        }.fold({ SimWrite.Ok }, { failure ->
+            LogUtils.w(TAG, "overrideConfig($subId) failed: $failure")
+            SimWrite.Refused(failure.message ?: failure.toString())
+        })
+    }
 
     actual suspend fun reset(subId: Int): SimWrite = withContext(Dispatchers.IO) {
-        runCatching { overrideConfig(subId, null) }
-            .fold(
-                onSuccess = { SimWrite.Ok },
-                onFailure = { failure ->
-                    LogUtils.w(TAG, "overrideConfig($subId, null) failed: $failure")
-                    SimWrite.Refused(failure.message ?: failure.toString())
-                },
-            )
+        runCatching {
+            val loader = configLoader() ?: error("carrier_config service unavailable")
+            overrideConfig(loader, subId, null)
+            clearSavedOverride(subId)
+            scheduleCarrierNameSync(subId, null)
+        }.fold({ SimWrite.Ok }, { failure ->
+            LogUtils.w(TAG, "overrideConfig($subId, null) failed: $failure")
+            SimWrite.Refused(failure.message ?: failure.toString())
+        })
     }
 
     actual suspend fun requestAccess(): Boolean = suspendCancellableCoroutine { continuation ->
         ShizukuPermission.requestShizukuPermission { result ->
-            if (continuation.isActive) {
-                continuation.resume(result == PackageManager.PERMISSION_GRANTED)
-            }
+            if (continuation.isActive) continuation.resume(result == PackageManager.PERMISSION_GRANTED)
         }
     }
-
-    // ---- 读 ----
 
     private fun loadSlots(): SimSlots {
         val loader = configLoader() ?: return SimSlots.Blocked(SimBlock.READ_FAILED)
+        restoreSavedOverridesIfNeeded(loader)
         val telephony = telephony()
         val present = SLOTS.filter { slot ->
-            // SIM_STATE_ABSENT 才是"这一格没卡"；UNKNOWN 在不少 ROM 上也会返回，按有卡处理。
-            runCatching { telephony?.getSimState(slot) }
-                .getOrNull() != TelephonyManager.SIM_STATE_ABSENT
+            runCatching { telephony?.getSimState(slot) }.getOrNull() != TelephonyManager.SIM_STATE_ABSENT
         }
         if (present.isEmpty()) return SimSlots.Blocked(SimBlock.NO_SIM)
-
         val found = present.mapNotNull { slot ->
             val subId = subscriptionIdOf(slot) ?: return@mapNotNull null
             val config = currentConfig(loader, subId)
-            SimSlot(
-                slot = slot + 1,
-                subId = subId,
-                carrierName = carrierNameOf(subId),
-                countryIso = config[KEY_COUNTRY_ISO],
-                carrierOverride = config[KEY_NAME],
-            )
+            SimSlot(slot + 1, subId, carrierNameOf(subId), config[KEY_COUNTRY_ISO], config[KEY_NAME])
         }
-        // 有卡却一张都没读出来：说明卡在 subId 或配置那一步，不是"没插卡"。
         return if (found.isEmpty()) SimSlots.Blocked(SimBlock.READ_FAILED) else SimSlots.Loaded(found)
     }
 
-    /**
-     * 槽位 → subId。`SubscriptionManager.getSubId(int)` 是隐藏静态方法，先反射；
-     * 反射被挡住的系统上退到公开接口（要 READ_PHONE_STATE，拿不到就返回 null）。
-     */
-    private fun subscriptionIdOf(slot: Int): Int? {
-        allowHiddenApis()
-        val hidden = try {
-            @Suppress("UNCHECKED_CAST")
-            val ids = SubscriptionManager::class.java
-                .getMethod("getSubId", Int::class.javaPrimitiveType)
-                .invoke(null, slot) as? IntArray
-            ids?.firstOrNull { it > 0 }
-        } catch (failure: Throwable) {
-            LogUtils.w(TAG, "SubscriptionManager.getSubId($slot) unavailable: $failure")
-            null
+    private fun restoreSavedOverridesIfNeeded(loader: Any) {
+        val context = appContext ?: return
+        if ((!ShizukuPermission.isRuntimeRunning() && !ShizukuPermission.isSuiRuntime) || !ShizukuPermission.isCantaAuthorized()) return
+        val bootCount = runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
+        if (bootCount < 0) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getInt(BOOT_COUNT, -2) == bootCount) return
+        var complete = true
+        SLOTS.forEach { slot ->
+            if (!prefs.getBoolean("slot_${slot}_set", false)) return@forEach
+            val subId = subscriptionIdOf(slot)
+            if (subId == null) {
+                // SIM may not be ready when the app starts: leave this boot unmarked so a later
+                // refresh can retry after telephony has published the active subscription.
+                complete = false
+                return@forEach
+            }
+            val country = prefs.getString("slot_${slot}_country", null)
+            val name = prefs.getString("slot_${slot}_name", null)
+            if (country.isNullOrBlank() && name.isNullOrBlank()) {
+                complete = false
+                return@forEach
+            }
+            runCatching {
+                overrideConfig(loader, subId, buildBundle(country, name))
+                scheduleCarrierNameSync(subId, name?.takeIf { it.isNotBlank() })
+            }.onFailure {
+                    complete = false
+                    LogUtils.w(TAG, "boot restore for slot ${slot + 1} failed: $it")
+                }
         }
-        if (hidden != null) return hidden
+        if (complete) prefs.edit().putInt(BOOT_COUNT, bootCount).apply()
+    }
+
+    private fun mergeSavedOverride(subId: Int, country: String?, name: String?) {
+        val context = appContext ?: return
+        val slot = slotIndexOf(subId) ?: return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val savedCountry = country ?: prefs.getString("slot_${slot}_country", null)
+        val savedName = name ?: prefs.getString("slot_${slot}_name", null)
+        prefs.edit()
+            .putBoolean("slot_${slot}_set", true)
+            .putString("slot_${slot}_country", savedCountry.orEmpty())
+            .putString("slot_${slot}_name", savedName.orEmpty())
+            .apply()
+    }
+
+    private fun clearSavedOverride(subId: Int) {
+        val context = appContext ?: return
+        val slot = slotIndexOf(subId) ?: return
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("slot_${slot}_set", false)
+            .remove("slot_${slot}_country")
+            .remove("slot_${slot}_name")
+            .apply()
+    }
+
+    private fun slotIndexOf(subId: Int): Int? = SLOTS.firstOrNull { subscriptionIdOf(it) == subId }
+
+    private fun subscriptionIdOf(slot: Int): Int? {
+        if (hiddenApisAllowed) {
+            runCatching {
+                @Suppress("UNCHECKED_CAST")
+                val ids = SubscriptionManager::class.java.getMethod("getSubId", Int::class.javaPrimitiveType).invoke(null, slot) as? IntArray
+                ids?.firstOrNull { it >= 0 }
+            }.getOrNull()?.let { return it }
+        }
         val context = appContext ?: return null
         return runCatching {
-            val manager = context.getSystemService(SubscriptionManager::class.java) ?: return null
-            manager.activeSubscriptionInfoList
-                ?.firstOrNull { it.simSlotIndex == slot }
-                ?.subscriptionId
+            context.getSystemService(SubscriptionManager::class.java)?.activeSubscriptionInfoList
+                ?.firstOrNull { it.simSlotIndex == slot }?.subscriptionId
         }.getOrNull()
     }
 
-    /** 已经写进去的覆盖值；框架直接给整份配置，这里只挑两个键。 */
     private fun currentConfig(loader: Any, subId: Int): Map<String, String> {
         val bundle = readConfig(loader, subId) ?: return emptyMap()
-        val result = mutableMapOf<String, String>()
-        bundle.getString(KEY_COUNTRY_ISO)?.let { result[KEY_COUNTRY_ISO] = it }
-        if (bundle.getBoolean(KEY_NAME_OVERRIDE, false)) {
-            bundle.getString(KEY_NAME)?.let { result[KEY_NAME] = it }
+        return buildMap {
+            bundle.getString(KEY_COUNTRY_ISO)?.let { put(KEY_COUNTRY_ISO, it) }
+            if (bundle.getBoolean(KEY_NAME_OVERRIDE, false)) bundle.getString(KEY_NAME)?.let { put(KEY_NAME, it) }
         }
-        return result
     }
 
     private fun readConfig(loader: Any, subId: Int): PersistableBundle? {
         val klass = loader.javaClass
         val callingPackage = appContext?.packageName.orEmpty()
-        val attempts: List<() -> Any?> = listOf(
-            // Android 11+：多一个 callingPackage，框架拿它判权限。
+        return listOf<() -> Any?>(
             { klass.getMethod("getConfigForSubId", Int::class.javaPrimitiveType, String::class.java).invoke(loader, subId, callingPackage) },
             { klass.getMethod("getConfigForSubId", Int::class.javaPrimitiveType).invoke(loader, subId) },
-        )
-        for (attempt in attempts) {
-            val bundle = runCatching { attempt() }.getOrNull()
-            if (bundle is PersistableBundle) return bundle
-        }
-        return null
+        ).firstNotNullOfOrNull { attempt -> runCatching { attempt() as? PersistableBundle }.getOrNull() }
     }
 
     private fun carrierNameOf(subId: Int): String {
-        val telephony = telephony() ?: return ""
-        return runCatching { telephony.createForSubscriptionId(subId).networkOperatorName }
-            .getOrNull()
-            ?.takeIf { it.isNotBlank() }
-            ?: runCatching { telephony.networkOperatorName }.getOrDefault("")
+        val manager = telephony() ?: return ""
+        return runCatching { manager.createForSubscriptionId(subId).networkOperatorName }.getOrNull()
+            ?.takeIf { it.isNotBlank() } ?: runCatching { manager.networkOperatorName }.getOrDefault("")
     }
 
-    private fun telephony(): TelephonyManager? =
-        appContext?.getSystemService(TelephonyManager::class.java)
+    private fun telephony(): TelephonyManager? = appContext?.getSystemService(TelephonyManager::class.java)
 
-    // ---- 写 ----
-
-    private fun write(subId: Int, countryIso: String?, carrierName: String?) {
-        val bundle = PersistableBundle()
-        // 国家码统一小写：框架里存的就是小写（"cn"），大写写进去不会生效。
-        if (!countryIso.isNullOrBlank() && countryIso.length == 2) {
-            bundle.putString(KEY_COUNTRY_ISO, countryIso.lowercase())
+    private fun buildBundle(country: String?, carrier: String?): PersistableBundle = PersistableBundle().apply {
+        country?.takeIf { it.length == 2 }?.let { putString(KEY_COUNTRY_ISO, it.lowercase()) }
+        carrier?.takeIf { it.isNotBlank() }?.let {
+            putBoolean(KEY_NAME_OVERRIDE, true)
+            putString(KEY_NAME, it)
+            putBoolean(KEY_FORCE_HOME_NETWORK, true)
         }
-        if (!carrierName.isNullOrBlank()) {
-            bundle.putBoolean(KEY_NAME_OVERRIDE, true)
-            bundle.putString(KEY_NAME, carrierName)
-        }
-        check(!bundle.isEmpty) { "nothing to write" }
-        overrideConfig(subId, bundle)
     }
 
-    /**
-     * 调 `overrideConfig`。`null` 表示撤掉这份覆盖。
-     *
-     * persistent = true：写进框架的持久化覆盖文件，重启之后还在；这也是原项目的行为。
-     */
-    private fun overrideConfig(subId: Int, bundle: PersistableBundle?) {
-        val loader = configLoader() ?: error("carrier_config 服务没拿到")
+    private fun overrideConfig(loader: Any, subId: Int, bundle: PersistableBundle?) {
         val klass = loader.javaClass
-        val attempts: List<() -> Unit> = listOf(
+        val attempts = listOf<() -> Unit>(
             { klass.getMethod("overrideConfig", Int::class.javaPrimitiveType, PersistableBundle::class.java, Boolean::class.javaPrimitiveType).invoke(loader, subId, bundle, true) },
             { klass.getMethod("overrideConfig", Int::class.javaPrimitiveType, PersistableBundle::class.java).invoke(loader, subId, bundle) },
         )
         var last: Throwable? = null
-        for (attempt in attempts) {
-            try {
-                attempt()
-                return
-            } catch (failure: Throwable) {
-                last = failure
-            }
-        }
-        throw last ?: IllegalStateException("overrideConfig 没有可用的签名")
+        for (attempt in attempts) try { attempt(); return } catch (failure: Throwable) { last = failure }
+        throw last ?: IllegalStateException("overrideConfig unsupported")
     }
 
-    /** `ICarrierConfigLoader` 的 binder，包成 Shizuku 的身份；拿不到就返回 null。 */
+    private fun scheduleCarrierNameSync(subId: Int, name: String?) {
+        // AOSP/Android 16 compatibility: sync via ITelephony; OEM SPN extensions remain vendor-specific.
+        Thread({
+            runCatching {
+                val binder = service("phone")
+                val stub = Class.forName("com.android.internal.telephony.ITelephony\$Stub")
+                val telephony = stub.getMethod("asInterface", IBinder::class.java).invoke(null, binder)
+                val methods = Class.forName("com.android.internal.telephony.ITelephony").methods
+                val set = methods.firstOrNull { method ->
+                    method.name == "setOperatorBrandOverride" && method.parameterTypes.size == 2 &&
+                        method.parameterTypes[0] == Int::class.javaPrimitiveType &&
+                        method.parameterTypes[1] == String::class.java
+                } ?: error("ITelephony.setOperatorBrandOverride unavailable")
+                val applied = set.invoke(telephony, subId, name) as? Boolean ?: false
+                check(applied) { "ITelephony.setOperatorBrandOverride rejected the update" }
+            }.onFailure { LogUtils.w(TAG, "carrier brand sync failed (subId=$subId): $it") }
+        }, "SimCarrierName-$subId").apply { isDaemon = true; start() }
+    }
+
     private fun configLoader(): Any? = runCatching {
-        allowHiddenApis()
-        val binder: IBinder = ShizukuServices.service(SERVICE)
-        Class.forName(LOADER_STUB)
-            .getMethod("asInterface", IBinder::class.java)
-            .invoke(null, binder)
-    }.onFailure { failure ->
-        LogUtils.w(TAG, "carrier_config service unavailable: $failure")
-    }.getOrNull()
+        check(hiddenApisAllowed) { "hidden API access unavailable" }
+        val binder = service(SERVICE)
+        Class.forName(LOADER_STUB).getMethod("asInterface", IBinder::class.java).invoke(null, binder)
+    }.onFailure { LogUtils.w(TAG, "carrier_config service unavailable: $it") }.getOrNull()
+
+    private fun service(name: String): IBinder = ShizukuServices.service(name)
 }
 
-/**
- * 进程级的应用 context。
- *
- * 单独一个对象、而不是挂在 [SimCarrierConfig] 上：`SimCarrierConfig` 是 `expect object`，多出的成员
- * 只在 Android 侧可见，把"存 context"这种平台细节塞进它只会让人以为公共声明里有这一项。这里由
- * [io.github.samolego.canta.provideAndroidDependencies] 启动时写一次。
- */
 internal object SimCarrierEnv {
     @Volatile
     var appContext: Context? = null
         private set
 
-    fun attach(context: Context) {
-        appContext = context.applicationContext
-    }
+    fun attach(context: Context) { appContext = context.applicationContext }
 }
