@@ -731,7 +731,7 @@ fun RecommendationsScreen(
                     if (searching) {
                         if (found.isEmpty()) {
                             item(key = "no-hits", span = { GridItemSpan(maxLineSpan) }) {
-                                NoHits(query = query)
+                                NoHits(query = query, onClear = { query = "" })
                             }
                         }
                         gridItems(found, key = { "hit-${it.id}" }) { app ->
@@ -772,7 +772,7 @@ fun RecommendationsScreen(
 
                     if (searching) {
                         if (found.isEmpty()) {
-                            item(key = "no-hits") { NoHits(query = query, inset = 16.dp) }
+                            item(key = "no-hits") { NoHits(query = query, inset = 16.dp, onClear = { query = "" }) }
                         }
                         items(found, key = { "hit-${it.id}" }) { app ->
                             RecommendationCard(app = app, onClick = { openDetails(app) })
@@ -1901,11 +1901,18 @@ private fun CatalogSearchField(
 
 /** Nothing matched: say what was searched, so a typo is visible rather than mysterious. */
 @Composable
-private fun NoHits(query: String, inset: Dp = 6.dp) {
-    Text(
-        text = stringResource(Res.string.rec_search_empty, query),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun NoHits(query: String, inset: Dp = 6.dp, onClear: () -> Unit) {
+    Column(
         modifier = Modifier.fillMaxWidth().padding(start = inset, end = inset, top = 14.dp),
-    )
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = stringResource(Res.string.rec_search_empty, query),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = onClear, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)) {
+            Text(stringResource(Res.string.rec_clear_search))
+        }
+    }
 }
