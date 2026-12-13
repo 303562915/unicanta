@@ -189,7 +189,7 @@ fun RecordsScreen(
             } else {
                 Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     rollback?.let { batch ->
-                        Box(modifier = Modifier.padding(horizontal = 13.dp, top = 6.dp)) {
+                        Box(modifier = Modifier.padding(start = 13.dp, top = 6.dp, end = 13.dp)) {
                             RollbackBanner(
                                 batch = batch,
                                 onRollback = { onRollbackBatch(batch) },

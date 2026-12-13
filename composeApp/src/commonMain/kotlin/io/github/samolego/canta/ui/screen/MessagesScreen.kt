@@ -58,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -503,6 +504,7 @@ fun MessagesScreen(
     // 第三段「消息」要问后端，所以单独存一份结果。
     var searchActive by remember { mutableStateOf(false) }
     var searchKeyword by remember { mutableStateOf("") }
+    val keyboardController = LocalSoftwareKeyboardController.current
     var messageHits by remember { mutableStateOf<List<MessageHit>>(emptyList()) }
     var searchingMessages by remember { mutableStateOf(false) }
     // 搜索这一次为什么没拿到新结果：结果区留上一次那一份，原因单独在顶部写一行。
@@ -1056,6 +1058,9 @@ fun MessagesScreen(
             searchActive = searchActive,
             searchKeyword = searchKeyword,
             onSearchKeywordChange = { searchKeyword = it },
+            onSearch = {
+                keyboardController?.hide()
+            },
             onToggleSearch = {
                 // 放大镜是开关：开着就收起来，收起顺手把字清掉，下次打开是一条空框。
                 if (searchActive) {
@@ -1447,6 +1452,7 @@ private fun MessagesTopBar(
     searchActive: Boolean,
     searchKeyword: String,
     onSearchKeywordChange: (String) -> Unit,
+    onSearch: () -> Unit,
     onToggleSearch: () -> Unit,
     onCloseSearch: () -> Unit,
     onNewGroup: () -> Unit,
@@ -1592,6 +1598,7 @@ private fun MessagesTopBar(
                 MessagesSearchField(
                     value = searchKeyword,
                     onValueChange = onSearchKeywordChange,
+                    onSearch = onSearch,
                     focusRequester = searchFocusRequester,
                     modifier = Modifier.weight(1f),
                 )
@@ -1682,6 +1689,7 @@ private fun MessagesRefreshIndicator(
 private fun MessagesSearchField(
     value: String,
     onValueChange: (String) -> Unit,
+    onSearch: () -> Unit,
     focusRequester: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
@@ -1709,7 +1717,7 @@ private fun MessagesSearchField(
             singleLine = true,
             cursorBrush = SolidColor(scheme.primary),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = {}),
+            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
         )
     }
 }
