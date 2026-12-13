@@ -140,6 +140,15 @@ enum class FlTabAnimation(val stored: Int) {
     }
 }
 
+/** Back-navigation animation; persisted values 0 and 1 remain unchanged. */
+enum class FlBackAnimation(val stored: Int) {
+    Fade(0), Slide(1), Card(2);
+
+    companion object {
+        fun ofStored(value: Int): FlBackAnimation = entries.firstOrNull { it.stored == value } ?: Fade
+    }
+}
+
 /**
  * 界面字体。空串是系统那一套；另外三个是 Compose 自带的通用族 —— 它们在任何平台上都解析得到，
  * 不像打包字体那样要为两个字重各塞一份文件。

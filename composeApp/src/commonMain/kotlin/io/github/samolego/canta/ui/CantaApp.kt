@@ -1,6 +1,8 @@
 package io.github.samolego.canta.ui
 
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.fadeIn
@@ -130,6 +132,7 @@ import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.FlColorStyle
 import io.github.samolego.canta.ui.fl.resolveAccent
+import io.github.samolego.canta.ui.fl.FlBackAnimation
 import io.github.samolego.canta.ui.fl.FlFontFamily
 import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlNavBarStyle
@@ -1355,7 +1358,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val isTabSlide: (NavBackStackEntry, NavBackStackEntry) -> Boolean = { initial, target ->
         isTabSwitch(initial, target) && tabAnimation == FlTabAnimation.Slide.stored
     }
-    val isBackSlide = backAnimation == FlTabAnimation.Slide.stored
+    val backAnimationStyle = FlBackAnimation.ofStored(backAnimation)
+    val isBackSlide = backAnimationStyle == FlBackAnimation.Slide
+    val isBackCard = backAnimationStyle == FlBackAnimation.Card
 
     Box(modifier = Modifier.fillMaxSize().dockScroll(dockScroll)) {
         NavHost(
@@ -1392,6 +1397,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     isTabSwitch(initialState, targetState) && tabAnimation == FlTabAnimation.Slide.stored ->
                         slideInHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } +
                             fadeIn(tween(TAB_SLIDE_MS))
+                    !isTabSwitch(initialState, targetState) && isBackCard ->
+                        EnterTransition.None
                     !isTabSwitch(initialState, targetState) && isBackSlide ->
                         slideInHorizontally(tween(BACK_SLIDE_MS)) { -it / 3 } +
                             fadeIn(tween(BACK_SLIDE_MS))
@@ -1402,6 +1409,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 when {
                     isTabSwitch(initialState, targetState) && tabAnimation == FlTabAnimation.Slide.stored ->
                         slideOutHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeOut(tween(TAB_SLIDE_MS))
+                    !isTabSwitch(initialState, targetState) && isBackCard ->
+                        scaleOut(tween(BACK_SLIDE_MS), targetScale = 0.85f) +
+                            slideOutHorizontally(tween(BACK_SLIDE_MS)) { it / 4 }
                     !isTabSwitch(initialState, targetState) && isBackSlide ->
                         slideOutHorizontally(tween(BACK_SLIDE_MS)) { it } + fadeOut(tween(BACK_SLIDE_MS))
                     else -> fadeOut(tween(PAGE_FADE_MS))

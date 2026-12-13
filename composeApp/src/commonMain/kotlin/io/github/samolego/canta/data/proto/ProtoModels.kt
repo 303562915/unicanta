@@ -444,7 +444,7 @@ data class AppSettingsProto(
      */
     @ProtoNumber(69) val tabAnimation: Int = 0,
     /**
-     * 二级页（详情、设置里点进去的页）进/退的动画：0 淡入淡出（出厂），1 横向滑动。
+     * 二级页（详情、设置里点进去的页）进/退的动画：0 淡入淡出（出厂），1 横向滑动，2 卡片式返回。
      * 与 [tabAnimation] 分开：一个管底栏之间，一个管详情页。
      */
     @ProtoNumber(90) val backAnimation: Int = 0,
