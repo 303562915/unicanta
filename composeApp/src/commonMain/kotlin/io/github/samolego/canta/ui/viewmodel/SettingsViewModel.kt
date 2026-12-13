@@ -215,7 +215,7 @@ class SettingsViewModel(
     val dockedNavBar = settingsStore.dockedNavigationBarFlow.state(false)
     /** 底栏切页动画：0 淡入，1 滑动。 */
     val tabAnimation = settingsStore.tabAnimationFlow.state(0)
-    /** 二级页进/退动画：0 淡入，1 滑动。 */
+    /** 二级页进/退动画：0 淡入，1 滑动，2 卡片式返回。 */
     val backAnimation = settingsStore.backAnimationFlow.state(0)
     /** 液态玻璃：0 标准，1 关，2 超强。 */
     val liquidGlass = settingsStore.liquidGlassFlow.state(0)

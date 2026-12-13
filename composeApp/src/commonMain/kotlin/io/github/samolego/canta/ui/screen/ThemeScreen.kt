@@ -105,6 +105,7 @@ import io.github.samolego.canta.generated.resources.theme_pure_black
 import io.github.samolego.canta.generated.resources.theme_pure_black_on
 import io.github.samolego.canta.generated.resources.theme_pure_black_standard
 import io.github.samolego.canta.generated.resources.theme_back_animation
+import io.github.samolego.canta.generated.resources.theme_back_animation_card
 import io.github.samolego.canta.generated.resources.theme_tab_animation
 import io.github.samolego.canta.generated.resources.theme_tab_animation_fade
 import io.github.samolego.canta.generated.resources.theme_tab_animation_slide
@@ -126,6 +127,7 @@ import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
+import io.github.samolego.canta.ui.fl.FlBackAnimation
 import io.github.samolego.canta.ui.fl.FlTabAnimation
 import io.github.samolego.canta.ui.fl.FlThemeMode
 import io.github.samolego.canta.ui.fl.MaxTextScale
@@ -353,17 +355,24 @@ fun ThemeScreen(
                 LookChoices(
                     choices = listOf(
                         LookChoice(
+                            key = "card",
+                            label = stringResource(Res.string.theme_back_animation_card),
+                            selected = FlBackAnimation.ofStored(backAnimation) == FlBackAnimation.Card,
+                            onClick = { settingsViewModel.saveBackAnimation(FlBackAnimation.Card.stored) },
+                            thumb = { BackThumb(accent, style, slide = false, card = true) },
+                        ),
+                        LookChoice(
                             key = "slide",
                             label = stringResource(Res.string.theme_tab_animation_slide),
-                            selected = FlTabAnimation.ofStored(backAnimation) == FlTabAnimation.Slide,
-                            onClick = { settingsViewModel.saveBackAnimation(FlTabAnimation.Slide.stored) },
+                            selected = FlBackAnimation.ofStored(backAnimation) == FlBackAnimation.Slide,
+                            onClick = { settingsViewModel.saveBackAnimation(FlBackAnimation.Slide.stored) },
                             thumb = { BackThumb(accent, style, slide = true) },
                         ),
                         LookChoice(
                             key = "fade",
                             label = stringResource(Res.string.theme_tab_animation_fade),
-                            selected = FlTabAnimation.ofStored(backAnimation) == FlTabAnimation.Fade,
-                            onClick = { settingsViewModel.saveBackAnimation(FlTabAnimation.Fade.stored) },
+                            selected = FlBackAnimation.ofStored(backAnimation) == FlBackAnimation.Fade,
+                            onClick = { settingsViewModel.saveBackAnimation(FlBackAnimation.Fade.stored) },
                             thumb = { BackThumb(accent, style, slide = false) },
                         ),
                     ),
@@ -895,7 +904,7 @@ private fun BarThumb(accent: FlAccent, style: FlColorStyle, docked: Boolean) {
 
 /** 返回动画的专属预览：旧页面留在后面，当前页面向右退走；淡入模式则两页原位交叠。 */
 @Composable
-private fun BackThumb(accent: FlAccent, style: FlColorStyle, slide: Boolean) {
+private fun BackThumb(accent: FlAccent, style: FlColorStyle, slide: Boolean, card: Boolean = false) {
     val scheme = remember(accent, style) { accent.scheme(dark = false, style = style) }
     Canvas(modifier = Modifier.size(ThumbWidth, ThumbHeight)) {
         drawRoundRect(
@@ -905,7 +914,21 @@ private fun BackThumb(accent: FlAccent, style: FlColorStyle, slide: Boolean) {
         val pageWidth = size.width * 0.5f
         val pageHeight = size.height * 0.62f
         val top = size.height * 0.16f
-        if (slide) {
+        if (card) {
+            // The returning page remains behind while the foreground page scales down.
+            drawRoundRect(
+                color = scheme.surfaceContainerHighest,
+                topLeft = Offset(size.width * 0.1f, top),
+                size = Size(size.width * 0.8f, pageHeight),
+                cornerRadius = CornerRadius(size.height * 0.07f),
+            )
+            drawRoundRect(
+                color = accent.color.copy(alpha = 0.85f),
+                topLeft = Offset(size.width * 0.18f, top + pageHeight * 0.08f),
+                size = Size(size.width * 0.64f, pageHeight * 0.84f),
+                cornerRadius = CornerRadius(size.height * 0.1f),
+            )
+        } else if (slide) {
             // Back stack is visible underneath; the top page is moving out toward the right.
             drawRoundRect(
                 color = scheme.surfaceContainerHighest,

@@ -106,6 +106,7 @@ import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.isDark
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -173,6 +174,8 @@ private val PullTrackSpring = spring<Float>(dampingRatio = 1f, stiffness = 632f)
 private const val GlowReach = 28f
 private const val GlowGrowth = 3f
 private const val GlowPeak = 0.06f
+// The reference glow keeps 70% as a soft wash over the whole glass pane.
+private const val GlowWash = 0.7f
 private const val Overdrag = 0.35f
 // 快速滑动松手时，lens 惯性投影时长（秒），FlClash 用 100 ms。
 private const val FlingProjection = 0.1f
@@ -341,8 +344,9 @@ fun FloatingPillBar(
 
     // 停靠（FlClash 的「停靠」那一档）只改外形：贴满、方角、不投影。
     val floating = style == FlNavBarStyle.Floating
-    // 玻璃关掉时不做镜头动画；V3Ray 的停靠形态也像 v3ray 一样保持静态选中块。
-    val plainSelection = glass == FlGlass.None || (glass == FlGlass.V3Ray && !floating)
+    // 只有玻璃关闭时才退回静态选中块。V3Ray 无论悬浮还是停靠都保留参考实现的
+    // 按下抬起、镜头滑到目标、松手回弹落下这套选择动画。
+    val plainSelection = glass == FlGlass.None
     val barShape: Shape = if (floating) Stadium else RectangleShape
 
     // Liquid-glass treatment: the dock drops to a translucent film and picks up a
@@ -462,8 +466,10 @@ fun FloatingPillBar(
 
     // A selection made elsewhere (a deep link, a preset) still slides the lens.
     LaunchedEffect(selectedIndex) {
-        if (pressedIndex == null) {
-            moveLens(selectedIndex.toFloat())
+        val target = selectedIndex.toFloat()
+        // 指针释放后的 moveLens 正在负责落位时，不要再启动第二条同目标动画打断回弹。
+        if (pressedIndex == null && lens.targetValue != target) {
+            moveLens(target)
         }
     }
 
@@ -821,14 +827,29 @@ fun FloatingPillBar(
                                 if (!plainSelection) scope.launch { swell.animateTo(0f, PressSpring) }
                                 scope.launch {
                                     // 取消时回当前选中项，与 prism_ui 的 `_selectedIndex` 一致。
-                                    moveLens((released ?: currentSelected).toFloat())
-                                    // FLClash 的 _liftSnap：快速点击也得先抬到顶点再落下，不能半途缩回。
-                                    // 普通选中没有"抬起来"这件事，整段跳过。
-                                    if (!plainSelection) {
-                                        if (lift.value < 0.975f) {
-                                            lift.animateTo(1f, lensLiftSpring)
+                                    val target = (released ?: currentSelected).toFloat()
+                                    if (glass == FlGlass.V3Ray && !plainSelection) {
+                                        // v3ray 同时驱动镜头落位与 lift：快速点按时镜头边移动边抬起；
+                                        // 等镜头到位且抬到顶后再落下，不能先滑完再抬（视觉上会像两段切换）。
+                                        coroutineScope {
+                                            launch { moveLens(target) }
+                                            launch {
+                                                if (lift.value < 0.975f) {
+                                                    lift.animateTo(1f, lensLiftSpring)
+                                                }
+                                            }
                                         }
                                         lift.animateTo(0f, lensLiftSpring)
+                                    } else {
+                                        moveLens(target)
+                                        // FLClash 的 _liftSnap：快速点击也得先抬到顶点再落下，不能半途缩回。
+                                        // 普通选中没有"抬起来"这件事，整段跳过。
+                                        if (!plainSelection) {
+                                            if (lift.value < 0.975f) {
+                                                lift.animateTo(1f, lensLiftSpring)
+                                            }
+                                            lift.animateTo(0f, lensLiftSpring)
+                                        }
                                     }
                                 }
                                 if (committed && released != null &&
@@ -870,6 +891,7 @@ fun FloatingPillBar(
                         glow = glowValue,
                         glowSpread = glowSpreadValue,
                         glowAt = glowAt,
+                        barShape = barShape,
                         floating = floating,
                         plainSelection = plainSelection,
                         onSelect = { index ->
@@ -912,6 +934,7 @@ private fun BoxScope.DockContents(
     glow: Float,
     glowSpread: Float,
     glowAt: Offset,
+    barShape: Shape,
     floating: Boolean,
     /** 玻璃关掉时的"普通选中"：不画镜头，只画一块静态底。 */
     plainSelection: Boolean,
@@ -920,6 +943,7 @@ private fun BoxScope.DockContents(
     val density = LocalDensity.current
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.isDark
+    val glowClipShape = barShape
     // V3ray's lifted lens samples both the page and a private, tinted copy of the tab row.
     val tabsBackdrop = if (glass == FlGlass.V3Ray && floating && backdrop != null) {
         rememberLayerBackdrop()
@@ -1009,23 +1033,22 @@ private fun BoxScope.DockContents(
     val liftValue = lift.value
     val lensPosition = lens.value
     val jellyValue = jelly.value
-    // 看穿关着时镜头退成一块实色：alpha 跟底栏不透明度走、不随抬起淡出；看穿开着时保持
-    // 原样——静止是淡色 platter，抬起淡掉、交给下面那片真玻璃。
-    val lensAlpha = if (lensSeeThrough && !plainSelection) {
+    // 只有确实拿得到 backdrop 时，抬起才把 platter 淡掉交给真玻璃层。没有 backdrop 的
+    // 停靠场景仍保留可见的选中底，避免按一下整颗镜头直接消失。
+    val glassLensLayer = glass != FlGlass.None && backdrop != null && lensSeeThrough
+    val lensAlpha = if (glassLensLayer && !plainSelection) {
         lensGlass.alpha
     } else {
         barAlpha ?: lensGlass.alpha
     }
-    val liftFade = if (lensSeeThrough && !plainSelection) {
+    val liftFade = if (glassLensLayer && !plainSelection) {
         1f - liftValue.coerceIn(0f, 1f)
     } else {
         1f
     }
-    // 静止时就是那块淡色 platter；抬起来之后它淡掉，交给下面那一片玻璃。
+    // 静止时就是那块淡色 platter；有真玻璃可接手时，抬起后才把它淡掉。
     val lensFill = lensGlass.copy(alpha = lensAlpha * liftFade)
-    // 玻璃档位、看穿开着、而且背后那层拿得到：抬起时补一片真玻璃（只画折射，底色几乎不留）。
-    val glassLensLayer = glass != FlGlass.None && backdrop != null && lensSeeThrough
-    val lensRadiusPercent = if (floating) 50 else 34
+    val lensRadiusPercent = if (glass == FlGlass.V3Ray || floating) 50 else 34
     // FlClash 的 `lensed = glass && _lifted`：抬起时内容要拆成两遍画——镜头外那一份原尺寸、
     // 镜头里那一份放大 `_lensMagnify` 且单独折射（`_LensContent`）。
     val lensed = glassLensLayer && liftValue > 0.001f && !plainSelection
@@ -1044,7 +1067,8 @@ private fun BoxScope.DockContents(
         // 看起来就是"抖"。
         val lensLeft = layout.inset + (lensPosition + 0.5f) * layout.pitch - lensWidth / 2f
         val lensTop = ((areaHeight - lensHeight) / 2f).coerceAtLeast(0f)
-        val lensCorner = if (floating) {
+        // V3Ray 的 lens 始终是 AppShape.full（完整胶囊），停靠模式也不改成方圆块。
+        val lensCorner = if (glass == FlGlass.V3Ray || floating) {
             minOf(lensWidth, lensHeight) / 2f
         } else {
             minOf(lensWidth, lensHeight) / 3f
@@ -1063,7 +1087,13 @@ private fun BoxScope.DockContents(
                     BarEntry(
                         item = item,
                         selected = index == selectedIndex,
-                        tinted = inLens || index == tintedIndex,
+                        // V3Ray 抬起时按镜头轮廓局部着色，静止时仍给当前选中项完整主题色；
+                        // 其余预设保留原来的整格选中/按下着色。
+                        tinted = inLens || if (glass == FlGlass.V3Ray) {
+                            !lensed && index == selectedIndex
+                        } else {
+                            index == tintedIndex
+                        },
                         liftValue = boost,
                         textStyle = textStyle,
                         onClick = { onSelect(index) },
@@ -1076,17 +1106,27 @@ private fun BoxScope.DockContents(
         // destination row and lifted lens, so the glow never washes out the glyphs.
         if (glowAt.isSpecified && glow > 0.001f) {
             Box(
-                modifier = Modifier.fillMaxSize().drawBehind {
+                modifier = Modifier.fillMaxSize().clip(glowClipShape).drawBehind {
                     val strength = GlowPeak * glow * glow
+                    val localStrength = strength * (1f - GlowWash)
                     val reach = (GlowReach * (1f + GlowGrowth * glowSpread)).dp.toPx()
+                    // prism_ui's shader mixes 70% pane-wide wash with a Gaussian
+                    // centered on the finger. Sample exp(-distance² / reach²) at
+                    // several radii so the Compose gradient keeps the same soft falloff.
+                    drawRect(Color.White.copy(alpha = strength * GlowWash))
                     drawCircle(
                         brush = Brush.radialGradient(
-                            0f to Color.White.copy(alpha = strength),
-                            1f to Color.Transparent,
+                            0f to Color.White.copy(alpha = localStrength),
+                            (1f / 6f) to Color.White.copy(alpha = localStrength * 0.7788f),
+                            (1f / 3f) to Color.White.copy(alpha = localStrength * 0.3679f),
+                            0.5f to Color.White.copy(alpha = localStrength * 0.1054f),
+                            (2f / 3f) to Color.White.copy(alpha = localStrength * 0.0183f),
+                            (5f / 6f) to Color.White.copy(alpha = localStrength * 0.0019f),
+                            1f to Color.White.copy(alpha = localStrength * 0.0001f),
                             center = glowAt,
-                            radius = reach,
+                            radius = reach * 3f,
                         ),
-                        radius = reach,
+                        radius = reach * 3f,
                         center = glowAt,
                     )
                 },
@@ -1126,8 +1166,12 @@ private fun BoxScope.DockContents(
                     // 同上面 lensLeft：位置不夹，出界交给 clipToBounds。
                     val left = layout.inset + (lens.value + 0.5f) * layout.pitch - width / 2f
                     val top = ((size.height - height) / 2f).coerceAtLeast(0f)
-                    // 停靠时底纹是圆角方块而不是胶囊：贴满的一条底栏上再放一颗胶囊，看着像两个控件。
-                    val radius = if (floating) minOf(width, height) / 2f else minOf(width, height) / 3f
+                    // V3Ray 参考实现里镜头始终是完整胶囊；其他样式仍保留停靠态的较小圆角。
+                    val radius = if (glass == FlGlass.V3Ray || floating) {
+                        minOf(width, height) / 2f
+                    } else {
+                        minOf(width, height) / 3f
+                    }
                     val corner = CornerRadius(radius)
                     // 投影让选中胶囊从底栏上浮起来，玻璃才有立体感；玻璃关掉时不画。
                     if (glass != FlGlass.None && lensSeeThrough) {
@@ -1255,7 +1299,7 @@ private fun BoxScope.DockContents(
                     .drawWithContent {
                         drawContent()
                         // 光边和最上面那道高光压在玻璃之上，不然会被它的底色盖掉。
-                        val radius = if (floating) {
+                        val radius = if (glass == FlGlass.V3Ray || floating) {
                             size.minDimension / 2f
                         } else {
                             size.minDimension / 3f
