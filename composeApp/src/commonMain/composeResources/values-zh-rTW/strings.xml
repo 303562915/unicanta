@@ -3412,6 +3412,7 @@
     <string name="ms_records_cleared">紀錄已清空</string>
     <string name="sim_entry">Nrfr</string>
     <string name="sim_title">Nrfr</string>
+    <string name="sim_picker_hint">點擊選擇</string>
     <string name="sim_overview_title">目前狀態</string>
     <string name="sim_overview_no_override">沒有覆蓋設定</string>
     <string name="sim_overview_override">覆蓋</string>

@@ -3123,6 +3123,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="ob_root_body">No Shizuku or Stellar needed. The first uninstall asks for root once; after you allow it, it never asks again. If you denied it in your root manager, come back here and tap Check again, or reinstall Canta and allow it once more.</string>
     <string name="sim_entry">Nrfr</string>
     <string name="sim_title">Nrfr</string>
+    <string name="sim_picker_hint">Tap to choose</string>
     <string name="sim_overview_title">Current status</string>
     <string name="sim_overview_no_override">No override configuration</string>
     <string name="sim_overview_override">Override</string>
