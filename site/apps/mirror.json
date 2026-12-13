@@ -244,25 +244,25 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/termux__termux-app/latest.apk"
     },
     {
-      "asset": "LocalSend-1.19.0-android-arm64v8.apk",
+      "asset": "LocalSend-1.19.1-android-arm64v8.apk",
       "name": "LocalSend",
       "package": "org.localsend.localsend_app",
       "repo": "localsend/localsend",
-      "sha256": "bdc69f794ef493dbcf437f2ba8d959ece1712eff50f3f6274970f11c5bdb1bce",
-      "size": 46760593,
-      "source": "https://github.com/localsend/localsend/releases/download/v1.19.0/LocalSend-1.19.0-android-arm64v8.apk",
-      "tag": "v1.19.0",
+      "sha256": "9e392521bab55d38a893b506da66700a5712b874fea63182932ed0b8aa8ccf2d",
+      "size": 46890169,
+      "source": "https://github.com/localsend/localsend/releases/download/v1.19.1/LocalSend-1.19.1-android-arm64v8.apk",
+      "tag": "v1.19.1",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/localsend__localsend/latest.apk"
     },
     {
-      "asset": "KernelSU_v3.3.1_32680-release.apk",
+      "asset": "KernelSU_v3.3.2_32767-release.apk",
       "name": "KernelSU",
       "package": "me.weishu.kernelsu",
       "repo": "tiann/KernelSU",
-      "sha256": "b4a059ace71de2fa65cc7f12b1c58d55fc23ab25e057ee4230ce779742abe450",
-      "size": 13637206,
-      "source": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/KernelSU_v3.3.1_32680-release.apk",
-      "tag": "v3.3.1",
+      "sha256": "6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790",
+      "size": 14877611,
+      "source": "https://github.com/tiann/KernelSU/releases/download/v3.3.2/KernelSU_v3.3.2_32767-release.apk",
+      "tag": "v3.3.2",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/tiann__KernelSU/latest.apk"
     },
     {
@@ -288,13 +288,13 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/RikkaApps__Shizuku/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.393_arm64-v8a.apk",
+      "asset": "v3ray_2.4.4.410_arm64-v8a.apk",
       "name": "V3",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "33bb204141ae7e7c3b51b5c736c5566da0c2b314cb07bd17722d42e5d5e24865",
-      "size": 25855623,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.393_arm64-v8a.apk",
+      "sha256": "3fa6341291ced7a95f261a7c230b077e13e8652c41fc0067c57b175f8f492fbf",
+      "size": 25865855,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.410_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
     },
@@ -325,5 +325,5 @@
       "repo": "whyorean/AuroraStore"
     }
   ],
-  "updated_at": "2026-12-12T09:35:13Z"
+  "updated_at": "2026-12-13T04:27:04Z"
 }
