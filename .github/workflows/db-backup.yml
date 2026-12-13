@@ -34,8 +34,8 @@ name: 🗃️ Community DB backup
 #   去库里算一遍。**这份快照的鲜度因此直接决定列表的鲜度**，外部 cron 已提到 5 分钟一次。
 #
 # 频率与成本（2026-11-26 定）：
-#   * 每次导出读约 1.4 MB / 5,016 行，相对上面那 4.6 GB 是 1/37，5 分钟一次一天也只多读 403 MB，
-#     对实例可以忽略。
+#   * 现在由触发器写入轻量变更键；每轮按时间游标只读取受影响的行/聚合键，不再扫描并传输整张表。
+#     实际节省量以增量大小为准，不预估固定 MB 数。
 #   * 仓库是 **public**，Actions 对公开仓库**分钟数不计费**，所以 5 分钟一次不会产生账单；
 #     私有仓库才有每月 2,000 分钟的额度，不要把这个规则套错。
 #   * 数据库重启期间这一趟必然失败（`Database is possibly not accessible`），那是预期的，
@@ -43,7 +43,7 @@ name: 🗃️ Community DB backup
 #
 # 隐私红线（改动时别破）：
 #   1. 只按下面的白名单列导出；新增一张表先想清楚它能不能公开。
-#   2. 任何"谁能看到什么"的判断都不在 SQL 里做——导出的是全量，公开性由这张白名单保证。
+#   2. 任何"谁能看到什么"的判断都不在 SQL 里做——仓库保存的是完整快照，公开性由这张白名单保证。
 #   3. 评论正文里用户自己写的 @、链接照样在（客户端本来就看得到），不是这次新增的暴露面。
 #   4. 方案与评论的 `owner` / `author` 字段是**身份编号**（canta_users.id），不是 token：
 #      token 在 canta_users.token 里，那张表永远不导。
@@ -82,10 +82,10 @@ jobs:
       # 外部 cron（cron-job.org）现在**每 2 分钟**打一次 workflow_dispatch。仓库里那份
       # ops/cron-job-org-db-backup.json 写的还是「每天 05:00」，和线上不一致，以线上为准。
       #
-      # 每一轮都要整趟导出：实测平均 22 秒、最长 64 秒的全量 SQL（九张表 + 一万两千多组
-      # jsonb_agg + 打包安全分数）。那台免费实例只有 426 MB 内存、磁盘突发余额 0%，
-      # 每 2 分钟来一趟 22 秒的重查询 = CPU 持续吃满，聊天写入排到队列里，用户看到的现象
-      # 就是「发消息转半天」（2026-12-07 实测：inbox_summary_kinds 平均 205 ms、尖峰 2.9 s）。
+      # 以前每一轮都整趟导出：实测平均 22 秒、最长 64 秒的全量 SQL（九张表 + 一万两千多组
+      # jsonb_agg + 打包安全分数），会让小规格免费实例承受重复扫描。现在改为时间游标 + 变更键，
+      # 只读取受影响的行和分数包；仍保留 8 分钟守卫，避免高频触发对日志表和聚合查询造成额外压力。
+      # （2026-12-07 全量备份期间实测：inbox_summary_kinds 平均 205 ms、尖峰 2.9 s。）
       #
       # cron 那边改不到（账号不在仓库里），所以在自己这一侧兜一道：距上一轮**真的导出过**的
       # 轮次不到 MIN_GAP_MINUTES 就整轮退出，连库都不碰。快照鲜度从 2 分钟变成 8 分钟——对
@@ -155,230 +155,16 @@ jobs:
       # 仓库里只有 SUPABASE_ACCESS_TOKEN，没有 service key。
       # 一整段 SQL 一次发出去（simple query protocol 下是隐式事务），回的是一个 JSON 对象。
       - name: 📤 Dump the community tables
+        id: delta
         if: ${{ steps.guard.outputs.skip != 'true' }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_REF: axuhfogeovtsbxokqccf
         run: |
           set -euo pipefail
-          SQL=$(cat <<'SQL'
-          select jsonb_build_object(
-            'plans', coalesce((
-              select jsonb_agg(x order by x->>'id')
-                from (
-                  select jsonb_build_object(
-                           'id', p.id,
-                           'title', p.title,
-                           'note', p.note,
-                           'packages', to_jsonb(p.packages),
-                           'brand', p.brand,
-                           'model', p.model,
-                           'market_name', p.market_name,
-                           'codename', p.codename,
-                           'rom', p.rom,
-                           'rom_version', p.rom_version,
-                           'rom_build', p.rom_build,
-                           'sdk', p.sdk,
-                           'owner', p.owner,
-                           'is_test', p.is_test,
-                           'reboot_verified', p.reboot_verified,
-                           'rebooted_at', p.rebooted_at,
-                           'created_at', p.created_at
-                         ) as x
-                    from plans p
-                ) s), '[]'::jsonb),
-            'plan_votes', coalesce((
-              select jsonb_agg(jsonb_build_object('plan_id', v.plan_id, 'voter', v.voter,
-                                                  'created_at', v.created_at)
-                               order by v.plan_id, v.created_at)
-                from plan_votes v
-            ), '[]'::jsonb),
-            'comments', coalesce((
-              select jsonb_agg(x order by x->>'id')
-                from (
-                  select jsonb_build_object(
-                           'id', c.id,
-                           'kind', c.kind,
-                           'target', c.target,
-                           'parent_id', c.parent_id,
-                           'author', c.author,
-                           'author_id', c.author_id,
-                           'device_model', c.device_model,
-                           'system_name', c.system_name,
-                           'body', c.body,
-                           'created_at', c.created_at
-                         ) as x
-                    from community_comments c
-                ) s), '[]'::jsonb),
-            'recommendations', coalesce((
-              select jsonb_agg(x order by x->>'id')
-                from (
-                  select jsonb_build_object(
-                           'id', r.id,
-                           'name', r.name,
-                           'url', r.url,
-                           'category', r.category,
-                           'summary', r.summary,
-                           'license', r.license,
-                           'author', r.author,
-                           'author_id', r.author_id,
-                           'icon', r.icon,
-                           'agree', (select count(*) from recommend_suggestion_votes v
-                                      where v.suggestion_id = r.id and v.agree),
-                           'disagree', (select count(*) from recommend_suggestion_votes v
-                                        where v.suggestion_id = r.id and not v.agree),
-                           'applied', r.applied,
-                           'created_at', r.created_at
-                         ) as x
-                    from recommend_suggestions r
-                ) s), '[]'::jsonb),
-            'description_fixes', coalesce((
-              select jsonb_agg(x order by x->>'id')
-                from (
-                  select jsonb_build_object(
-                           'id', f.id,
-                           'pkg', f.pkg,
-                           'body', f.body,
-                           'note', f.note,
-                           'author', f.author,
-                           'author_id', f.author_id,
-                           'agrees', (select count(*) from description_fix_votes v
-                                       where v.fix_id = f.id and v.agree),
-                           'disagrees', (select count(*) from description_fix_votes v
-                                          where v.fix_id = f.id and not v.agree),
-                           'applied', f.applied,
-                           'created_at', f.created_at
-                         ) as x
-                    from description_fixes f
-                ) s), '[]'::jsonb),
-            'level_fixes', coalesce((
-              select jsonb_agg(x order by x->>'id')
-                from (
-                  select jsonb_build_object(
-                           'id', l.id,
-                           'pkg', l.pkg,
-                           'removal', l.removal,
-                           'notes', l.notes,
-                           'author', l.author,
-                           'author_id', l.author_id,
-                           'agrees', (select count(*) from level_fix_votes v
-                                       where v.fix_id = l.id and v.agree),
-                           'disagrees', (select count(*) from level_fix_votes v
-                                          where v.fix_id = l.id and not v.agree),
-                           'applied', l.applied,
-                           'applied_at', l.applied_at,
-                           'superseded_at', l.superseded_at,
-                           'created_at', l.created_at
-                         ) as x
-                    from level_fixes l
-                ) s), '[]'::jsonb),
-            'airport_entries', coalesce((
-              select jsonb_agg(x order by x->>'id')
-                from (
-                  select jsonb_build_object(
-                           'id', e.id,
-                           'name', e.name,
-                           'kind', e.kind,
-                           'url', e.url,
-                           'summary', e.summary,
-                           'author', e.author,
-                           'author_id', e.author_id,
-                           'created_at', e.created_at,
-                           'approved', e.approved,
-                           'agrees', (select count(*) from airport_votes v
-                                       where v.entry_id = e.id and v.agree),
-                           'disagrees', (select count(*) from airport_votes v
-                                          where v.entry_id = e.id and not v.agree),
-                           'stars', (select round(avg(r.stars)::numeric, 2) from airport_ratings r
-                                      where r.entry_id = e.id),
-                           'rating_count', (select count(*) from airport_ratings r
-                                             where r.entry_id = e.id),
-                           'detail', jsonb_build_object(
-                               'price', e.detail_price,
-                               'traffic', e.detail_traffic,
-                               'speed', e.detail_speed,
-                               'devices', e.detail_devices,
-                               'protocols', e.detail_protocols,
-                               'note', e.detail_note
-                           )
-                         ) as x
-                    from airport_entries e
-                ) s), '[]'::jsonb),
-            'crowd_airports', coalesce((
-              select jsonb_agg(x order by x->>'id')
-                from (
-                  select jsonb_build_object(
-                           'id', e.id,
-                           'name', e.name,
-                           'url', e.url,
-                           'share', e.share,
-                           'summary', e.summary,
-                           'author', e.author,
-                           'author_id', e.author_id,
-                           'target', e.target,
-                           'joined', (select count(*) from crowd_airport_pledges p
-                                       where p.crowd_id = e.id),
-                           'status', e.status,
-                           'period', e.period,
-                           'total_price', e.total_price,
-                           'details', e.details,
-                           'group_id', e.group_id,
-                           'created_at', e.created_at
-                         ) as x
-                    from crowd_airports e
-                ) s), '[]'::jsonb),
-            'package_scores', coalesce((
-              select jsonb_agg(x order by x->>'rom', (x->>'rom_version')::int)
-                from (
-                  select jsonb_build_object(
-                           'rom', a.rom,
-                           'rom_version', a.rom_version,
-                           'scores', a.scores
-                         ) as x
-                    from (
-                      -- 口径与 public.package_scores_for() 逐字对齐（两行合并：-1 是整个家族）。
-                      -- 客户端读 GitHub 快照，所以这里算的东西必须和后端那个函数算的一样，
-                      -- 否则「有网看快照 / 断网看后端」会给出互相矛盾的建议。
-                      select d.rom,
-                             d.rom_version,
-                             jsonb_agg(jsonb_build_object(
-                                 'pkg', d.pkg,
-                                 'uninstalls', d.uninstalls,
-                                 'small_batch', d.small_batch_uninstalls * 2 >= d.uninstalls,
-                                 'verdict', public.verdict_of(d.uninstalls, d.survived,
-                                                              d.reinstalled, d.restored),
-                                 'updated_at', d.updated_at
-                               ) order by d.pkg) as scores
-                        from (
-                          select a.rom,
-                                 case when g.family then -1 else a.rom_version end as rom_version,
-                                 a.pkg,
-                                 sum(a.uninstalls)::bigint           as uninstalls,
-                                 sum(a.survived)::bigint              as survived,
-                                 sum(a.reinstalled)::bigint           as reinstalled,
-                                 sum(a.restored)::bigint              as restored,
-                                 sum(a.small_batch_uninstalls)::bigint as small_batch_uninstalls,
-                                 max(a.updated_at)                    as updated_at
-                            from public.telemetry_package_aggregate a
-                            cross join (values (false), (true)) as g(family)
-                           group by a.rom,
-                                    case when g.family then -1 else a.rom_version end,
-                                    a.pkg
-                        ) d
-                       group by d.rom, d.rom_version
-                    ) a
-                ) s), '[]'::jsonb)
-          ) as dump
-          SQL
-          )
-
-          echo "--- querying ---"
-          # Management API 偶尔不可用，且**两种形状都会出现**：
-          #   * 502 + Cloudflare 的 HTML 错误页（2026-12-05 06:18）；
-          #   * 400 + `{"message":"Database is possibly not accessible at the moment"}`
-          #     （2026-12-05 08:16，连续三次、约 40 秒都没恢复，而下一轮 08:18 就正常）。
-          # 两种都是"这一轮先别急"，不是 SQL 写错了。备份每小时一轮、内容没变就不提交，
-          # 所以用一个更长的退避窗口（20/40/60/90 秒，总共约 3.5 分钟）再判定失败。
+          # 数据库端只返回上次游标之后变动的主键及对应行；时间游标在成功落地后推进。
+          SQL='select private.db_backup_delta_incremental() as dump'
+          echo "--- querying time-based delta ---"
           RESP=""
           CODE=1
           for attempt in 1 2 3 4 5; do
@@ -390,51 +176,152 @@ jobs:
               --data-binary @- 2>&1)
             CODE=$?
             set -e
-            if [ "$CODE" -eq 0 ] && printf '%s' "$RESP" | jq -e '.[0].dump' > /dev/null 2>&1; then
+            if [ "$CODE" -eq 0 ] && printf '%s' "$RESP" | jq -e '.[0].dump.snapshot_at and .[0].dump.changes and .[0].dump.dump' > /dev/null 2>&1; then
               break
             fi
             if [ "$attempt" -lt 5 ]; then
               wait=$((attempt * 20))
-              echo "::warning::导出第 $attempt 次没成（code=$CODE）：$(printf '%s' "$RESP" | head -c 160)"
+              echo "::warning::增量导出第 $attempt 次没成（code=$CODE）：$(printf '%s' "$RESP" | head -c 160)"
               echo "  ${wait}s 后重试"
               sleep "$wait"
             fi
           done
           if [ "$CODE" -ne 0 ]; then
-            echo "::error::导出失败：$RESP"
+            echo "::error::增量导出失败：$RESP"
             exit 1
           fi
-          # Management API 回的是 [{dump: {...}}]；把 dump 摘出来写成一份原始对象。
-          echo "$RESP" | jq -e '.[0].dump' > /tmp/dump.json
-          echo "--- sizes ---"
-          jq -r '"plans=\(.plans|length) plan_votes=\(.plan_votes|length) comments=\(.comments|length) recommendations=\(.recommendations|length) description_fixes=\(.description_fixes|length) level_fixes=\(.level_fixes|length)"' /tmp/dump.json
-
+          echo "$RESP" | jq -e '.[0].dump' > /tmp/delta.json
+          SNAPSHOT_AT=$(jq -r '.snapshot_at' /tmp/delta.json)
+          echo "snapshot_at=$SNAPSHOT_AT" >> "$GITHUB_OUTPUT"
+          echo "snapshot_at=$SNAPSHOT_AT"
+          jq -r '"增量键数：plans=\(.changes.plans|length) plan_votes=\(.changes.plan_vote_plan_ids|length) comments=\(.changes.comments|length) recommendations=\(.changes.recommendations|length) description_fixes=\(.changes.description_fixes|length) level_fixes=\(.changes.level_fixes|length) airports=\(.changes.airport_entries|length) crowds=\(.changes.crowd_airports|length) score_groups=\(.changes.package_score_groups|length)"' /tmp/delta.json
       # ---------------------------------------------------------------- 落地
       # 一张表一个文件：diff 才读得懂，出事故也只回滚得动那一份。
-      - name: 📝 Split into files
+      - name: 🧩 Merge changed rows into the full snapshots
         if: ${{ steps.guard.outputs.skip != 'true' }}
         run: |
           set -euo pipefail
-          mkdir -p "$OUT_DIR"
-          for name in plans plan_votes comments recommendations description_fixes level_fixes airport_entries crowd_airports; do
-            jq --arg n "$name" '.[$n]' /tmp/dump.json > "$OUT_DIR/$name.json.tmp"
-            python3 - "$OUT_DIR/$name.json.tmp" "$OUT_DIR/$name.json" <<'PY'
-          import json, sys
-          src, dst = sys.argv[1], sys.argv[2]
-          data = json.load(open(src, encoding='utf-8'))
-          with open(dst, 'w', encoding='utf-8') as f:
-              json.dump(data, f, ensure_ascii=False, indent=1, sort_keys=True)
-              f.write('\n')
-          print(f'{dst}: {len(data)} rows')
-          PY
-            rm -f "$OUT_DIR/$name.json.tmp"
-          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
 
+          out = Path('ops/db-backup')
+          delta = json.load(open('/tmp/delta.json', encoding='utf-8'))
+          changes = delta['changes']
+          incoming = delta['dump']
+
+          def load_rows(name):
+              path = out / f'{name}.json'
+              if not path.exists():
+                  raise SystemExit(f'缺少已有完整快照：{path}；拒绝用增量覆盖成半份文件')
+              rows = json.load(open(path, encoding='utf-8'))
+              if not isinstance(rows, list):
+                  raise SystemExit(f'快照格式不是数组：{path}')
+              return rows
+
+          def write_rows(name, rows):
+              path = out / f'{name}.json'
+              with open(path, 'w', encoding='utf-8') as f:
+                  json.dump(rows, f, ensure_ascii=False, indent=1, sort_keys=True)
+                  f.write('\n')
+
+          def merge(name, changed_values, row_key, order_key=None):
+              changed = {str(value) for value in changed_values}
+              old = load_rows(name)
+              new = incoming.get(name) or []
+              if not changed:
+                  print(f'{name}: 0 个变更键，保留 {len(old)} 行（不重写文件）')
+                  return old
+              merged = {str(row.get(row_key)): row for row in old
+                        if str(row.get(row_key)) not in changed}
+              for row in new:
+                  merged[str(row.get(row_key))] = row
+              rows = list(merged.values())
+              rows.sort(key=order_key or (lambda row: str(row.get(row_key) or '')))
+              write_rows(name, rows)
+              print(f'{name}: 变更键 {len(changed)}，当前 {len(rows)} 行')
+              return rows
+
+          def merge_partition(name, changed_values, partition_key, order_key=None):
+              changed = {str(value) for value in changed_values}
+              old = load_rows(name)
+              if not changed:
+                  print(f'{name}: 0 个变更分区，保留 {len(old)} 行（不重写文件）')
+                  return old
+              new = incoming.get(name) or []
+              rows = [row for row in old if str(row.get(partition_key)) not in changed]
+              rows.extend(new)
+              rows.sort(key=order_key or (lambda row: str(row.get(partition_key) or '')))
+              write_rows(name, rows)
+              print(f'{name}: 替换 {len(changed)} 个分区，当前 {len(rows)} 行')
+              return rows
+
+          full = {}
+          full['plans'] = merge('plans', changes['plans'], 'id')
+          full['plan_votes'] = merge_partition(
+              'plan_votes', changes['plan_vote_plan_ids'], 'plan_id',
+              lambda row: (str(row.get('plan_id') or ''), row.get('created_at') or '', str(row.get('voter') or '')))
+          full['comments'] = merge('comments', changes['comments'], 'id')
+          full['recommendations'] = merge('recommendations', changes['recommendations'], 'id')
+          full['description_fixes'] = merge('description_fixes', changes['description_fixes'], 'id')
+          full['level_fixes'] = merge('level_fixes', changes['level_fixes'], 'id')
+          full['airport_entries'] = merge('airport_entries', changes['airport_entries'], 'id')
+          full['crowd_airports'] = merge('crowd_airports', changes['crowd_airports'], 'id')
+
+          # package_scores 是按 ROM 分组的聚合快照：只替换受时间增量影响的组。
+          score_path = Path('site/db/package_scores.json')
+          if not score_path.exists():
+              raise SystemExit('缺少 site/db/package_scores.json；拒绝用增量生成半份快照')
+          score_groups = json.load(open(score_path, encoding='utf-8'))
+          def group_key(row):
+              return json.dumps([row.get('rom'), row.get('rom_version')], ensure_ascii=False, separators=(',', ':'))
+          affected_packages = {}
+          for key in changes.get('package_score_keys', []):
+              pkg = str(key.get('pkg') or '')
+              for version in {key.get('rom_version'), -1}:
+                  group = group_key({'rom': key.get('rom'), 'rom_version': version})
+                  affected_packages.setdefault(group, set()).add(pkg)
+          if affected_packages:
+              merged_groups = {}
+              for row in score_groups:
+                  group = group_key(row)
+                  if group not in affected_packages:
+                      merged_groups[group] = row
+                      continue
+                  remaining = [item for item in (row.get('scores') or [])
+                               if str(item.get('pkg') or '') not in affected_packages[group]]
+                  if remaining:
+                      merged_groups[group] = {**row, 'scores': remaining}
+              for row in incoming.get('package_scores') or []:
+                  group = group_key(row)
+                  current = merged_groups.setdefault(group, {
+                      'rom': row.get('rom'), 'rom_version': row.get('rom_version'), 'scores': []})
+                  by_package = {str(item.get('pkg') or ''): item
+                                for item in (current.get('scores') or [])}
+                  for item in row.get('scores') or []:
+                      by_package[str(item.get('pkg') or '')] = item
+                  current['scores'] = sorted(by_package.values(), key=lambda item: str(item.get('pkg') or ''))
+              score_groups = [row for row in merged_groups.values() if row.get('scores')]
+              score_groups.sort(key=lambda row: (str(row.get('rom') or ''), int(row.get('rom_version') or 0)))
+              with open(score_path, 'w', encoding='utf-8') as f:
+                  json.dump(score_groups, f, ensure_ascii=False, indent=1, sort_keys=True)
+                  f.write('\n')
+              print(f'package_scores: 更新 {len(affected_packages)} 个 ROM 分组内的变更包，当前 {len(score_groups)} 组')
+          else:
+              print(f'package_scores: 0 个变更包，保留 {len(score_groups)} 组（不重写文件）')
+
+          full['package_scores'] = score_groups
+          with open('/tmp/dump.json', 'w', encoding='utf-8') as f:
+              json.dump(full, f, ensure_ascii=False, separators=(',', ':'))
+              f.write('\n')
+          print('增量已合并为本轮本地完整快照；数据库没有全表导出。')
+          PY
       - name: 🧾 Write meta and the human list
         id: content
         if: ${{ steps.guard.outputs.skip != 'true' }}
         env:
           DRY_RUN: ${{ inputs.dry_run }}
+          SNAPSHOT_AT: ${{ steps.delta.outputs.snapshot_at }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -468,17 +355,17 @@ jobs:
                   previous[t] = 0
 
           # ---------------------------------------------------------------------------------
-          # 「内容没变就不提交」：15 分钟一次调度时，六张表绝大多数轮次是同一个指纹，只有
+          # 「内容没变就不提交」：15 分钟一次调度时，八张表绝大多数轮次是同一个指纹，只有
           # exported_at 在变。照旧提交就会一天堆 96 个只改时间戳的 commit，历史彻底没法读。
           #
-          # 判据只看**数据本身**：这次六张表的指纹串，和上一版 _meta.json 里记的那串比。
+          # 判据只看**数据本身**：这次八张表的指纹串，和上一版 _meta.json 里记的那串比。
           # 一样 → 写进 GITHUB_OUTPUT 并退出，不碰任何文件（连 _meta.json 都不改）。
           # 不一样 → 正常写 meta 与 LATEST.md，后面的提交步骤会把这一份推上去。
           #
           # 特殊情形：仓库里还没有 _meta.json（第一次跑），或者上一版没有 digests 字段
           # （老格式），一律当作「变了」，保证第一次一定能落地。
           # ---------------------------------------------------------------------------------
-          # 指纹只管「六张表内容变没变」——提交信息里的「变化：…」是从它算的。
+          # 指纹只管「八张表内容变没变」——提交信息里的「变化：…」是从它算的。
           digest_fingerprint = '|'.join(f'{t}:{digests[t]}' for t in tables)
           old_fingerprint = ''
           try:
@@ -527,13 +414,13 @@ jobs:
           # 仓库里还没有 package_scores.json（这个快照刚落地）时 old_scores_sha 是空串，
           # 那一份永远等不到「变化」——所以「文件不存在」也要单独当一次变化，
           # 否则第一份要等到某张表变化才会生成。
-          missing_scores = (old_scores_sha == '' and new_scores_sha == '')
+          missing_scores = (old_scores_sha == '' or new_scores_sha == '')
 
           content_changed = (
               old_fingerprint == ''                      # 没有上一版，或有但缺 digests
               or old_fingerprint != digest_fingerprint    # 数据变了
               or (old_snapshot_sha and old_snapshot_sha != new_snapshot_sha)
-              or (old_scores_sha and old_scores_sha != new_scores_sha)
+              or old_scores_sha != new_scores_sha
               or missing_scores
           )
 
@@ -542,6 +429,8 @@ jobs:
                             or f':{digests[t]}' not in old_fingerprint
                             or old_fingerprint.split('|')[[f'{x}:' for x in tables].index(f'{t}:')]
                                != f'{t}:{digests[t]}']
+          if old_scores_sha != new_scores_sha or missing_scores:
+              changed_tables.append('package_scores')
 
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
               f.write(f'changed={"true" if content_changed else "false"}\n')
@@ -549,7 +438,7 @@ jobs:
               f.write(f'fingerprint={digest_fingerprint}\n')
 
           if not content_changed:
-              print('内容未变（六张表指纹与上一版一致），不写 meta、不提交。')
+              print('内容未变（八张表指纹与上一版一致），不写 meta、不提交。')
               print(f'fingerprint={digest_fingerprint}')
               raise SystemExit(0)
 
@@ -560,7 +449,7 @@ jobs:
                         '.github/workflows/db-backup.yml. Identity, device and telemetry tables are '
                         'deliberately excluded — see the workflow header for the exact list.',
               'project_ref': os.environ.get('PROJECT_REF', 'axuhfogeovtsbxokqccf'),
-              'exported_at': datetime.datetime.now(datetime.timezone.utc)
+              'exported_at': os.environ.get('SNAPSHOT_AT') or datetime.datetime.now(datetime.timezone.utc)
                                       .isoformat(timespec='seconds').replace('+00:00', 'Z'),
               'tables': counts,
               'digests': digests,
@@ -827,11 +716,12 @@ jobs:
           PY
 
       - name: 🚀 Commit & push
+        id: commit
         if: ${{ steps.guard.outputs.skip != 'true' && !inputs.dry_run }}
         run: |
           set -euo pipefail
           if [ "${{ steps.content.outputs.changed }}" != "true" ]; then
-            echo "内容未变（六张表指纹一致，客户端快照也没变），本轮不提交。"
+            echo "内容未变（八张表指纹一致，客户端快照也没变），本轮不提交。"
             exit 0
           fi
           git config user.name "github-actions[bot]"
@@ -845,6 +735,8 @@ jobs:
           CHANGED="${{ steps.content.outputs.changed_tables }}"
           git commit -m "chore(db-backup): 社区内容快照 ${COUNTS}${CHANGED:+（变化：$CHANGED）}"
           git push origin HEAD:master
+          COMMIT_SHA=$(git rev-parse HEAD)
+          echo "commit_sha=$COMMIT_SHA" >> "$GITHUB_OUTPUT"
 
       # ---------------------------------------------------------------- 图床镜像（国内第一渠道）
       #
@@ -861,8 +753,28 @@ jobs:
       # 每个文件传完都**回读比对 sha256**：图床"收下了"不等于"读出来就是这份"。
       # 失败只记 warning：图床是镜像，仓库那份才是权威，不能因为镜像没传上就把备份变红。
       # 地址 / Token / 根目录从 ImageBed.kt 读，不在这里另抄一份。
+      - name: ⏭️ Advance time cursor
+        if: ${{ steps.guard.outputs.skip != 'true' && !inputs.dry_run }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: axuhfogeovtsbxokqccf
+          SNAPSHOT_AT: ${{ steps.delta.outputs.snapshot_at }}
+        run: |
+          set -euo pipefail
+          # 只有前面的 Git 快照落地成功后才推进游标；失败时下轮会重放同一时间段。
+          SQL="select private.db_backup_advance('$SNAPSHOT_AT'::timestamptz)"
+          RESP=$(printf '%s' "$SQL" | jq -Rs '{query: .}' | curl -sS --fail-with-body -X POST \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @-)
+          printf '%s' "$RESP" | jq -e '.[0]' > /dev/null
+          echo "数据库增量游标已推进到 $SNAPSHOT_AT"
+
       - name: 🪞 Mirror to the image bed
         if: ${{ steps.guard.outputs.skip != 'true' && !inputs.dry_run }}
+        env:
+          BACKUP_COMMIT_SHA: ${{ steps.commit.outputs.commit_sha }}
         run: |
           set -uo pipefail
           SRC=composeApp/src/commonMain/kotlin/io/github/samolego/canta/data/imagebed/ImageBed.kt
@@ -923,32 +835,35 @@ jobs:
             echo "mirrored: $4/$2 -> $url"
           }
 
-          for f in "$OUT_DIR"/*.json; do
-            upload "$f" "$(basename "$f")" application/json "$ARCHIVE_FOLDER" || FAILED=$((FAILED + 1))
-          done
-          if [ -f "$OUT_DIR/LATEST.md" ]; then
-            upload "$OUT_DIR/LATEST.md" LATEST.md text/markdown "$ARCHIVE_FOLDER" || FAILED=$((FAILED + 1))
-          fi
-          # 客户端快照这一圈只传**这一轮真的变过**的那几份：提交那一步（🚀 Commit & push）是正式的
-          # git commit，所以 `HEAD~1..HEAD` 里 `site/db/` 的清单就是本轮变更集（checkout 是
-          # fetch-depth: 0，历史完整）。
-          # 拿不到清单就退回「全量上传」，不让一次算不出来把镜像整段搞挂。会退回的情况：
-          #   * 这一轮压根没提交（`changed` 不是 true，只有 UTC 0 点自愈那轮走到这里）；
-          #   * `HEAD~1` 不存在 / git 命令失败 / HEAD 不是本轮那个提交；
-          #   * 探测发现图床上那份不在（HTTP ≠ 200）—— 要按全量补，否则被删的那份永远等不到自己。
-          # `$OUT_DIR` 那一圈不动：存档带日期目录，每轮天然是新文件。
+          # 图床上保持的是完整快照文件；只上传本次 Git commit 实际改过的文件，不重传未变文件。
+          # 无法确认本轮提交或探测到线上快照缺失时，过滤器关闭，退回全量补齐。
+          ARCHIVE_FILTER=0
+          ARCHIVE_CHANGES=""
           SNAPSHOT_FILTER=0
           SNAPSHOT_CHANGES=""
-          if [ "$CHANGED_CONTENT" = "true" ] && [ "$PROBE_CODE" = "200" ]; then
-            if HEAD_SUBJECT=$(git log -1 --pretty=%s 2>/dev/null); then
-              case "$HEAD_SUBJECT" in
+          if [ "$CHANGED_CONTENT" = "true" ] && [ "$PROBE_CODE" = "200" ] && [ -n "$BACKUP_COMMIT_SHA" ]; then
+            if COMMIT_SUBJECT=$(git show -s --format=%s "$BACKUP_COMMIT_SHA" 2>/dev/null); then
+              case "$COMMIT_SUBJECT" in
                 'chore(db-backup)'*)
-                  if SNAPSHOT_CHANGES=$(git diff --name-only HEAD~1 HEAD -- site/db/ 2>/dev/null); then
+                  if ARCHIVE_CHANGES=$(git diff --name-only "$BACKUP_COMMIT_SHA^" "$BACKUP_COMMIT_SHA" -- "$OUT_DIR/" 2>/dev/null); then
+                    ARCHIVE_FILTER=1
+                  fi
+                  if SNAPSHOT_CHANGES=$(git diff --name-only "$BACKUP_COMMIT_SHA^" "$BACKUP_COMMIT_SHA" -- site/db/ 2>/dev/null); then
                     SNAPSHOT_FILTER=1
                   fi
                   ;;
               esac
             fi
+          fi
+          if [ "$ARCHIVE_FILTER" = "1" ]; then
+            echo "本轮未变的归档文件会跳过；变更清单："
+            if [ -n "$ARCHIVE_CHANGES" ]; then
+              printf '%s\n' "$ARCHIVE_CHANGES" | sed 's/^/  /'
+            else
+              echo "  （ops/db-backup 这一轮没有文件变化）"
+            fi
+          else
+            echo "归档变更清单不可用或图床缺失，退回全量上传。"
           fi
           if [ "$SNAPSHOT_FILTER" = "1" ]; then
             echo "本轮提交实际改动的客户端快照："
@@ -959,6 +874,32 @@ jobs:
             fi
           else
             echo "::warning::没拿到本轮的提交变更清单，客户端快照退回全量上传。"
+          fi
+
+          ARCHIVE_SKIPPED=0
+          ARCHIVE_UPLOADED=0
+          for f in "$OUT_DIR"/*.json; do
+            base=$(basename "$f")
+            if [ "$ARCHIVE_FILTER" = "1" ] && ! printf '%s\n' "$ARCHIVE_CHANGES" | grep -qxF "$OUT_DIR/$base"; then
+              echo "归档未变，跳过：$base"
+              ARCHIVE_SKIPPED=$((ARCHIVE_SKIPPED + 1))
+              continue
+            fi
+            if upload "$f" "$base" application/json "$ARCHIVE_FOLDER"; then
+              ARCHIVE_UPLOADED=$((ARCHIVE_UPLOADED + 1))
+            else
+              FAILED=$((FAILED + 1))
+            fi
+          done
+          if [ -f "$OUT_DIR/LATEST.md" ]; then
+            if [ "$ARCHIVE_FILTER" = "1" ] && ! printf '%s\n' "$ARCHIVE_CHANGES" | grep -qxF "$OUT_DIR/LATEST.md"; then
+              echo "归档未变，跳过：LATEST.md"
+              ARCHIVE_SKIPPED=$((ARCHIVE_SKIPPED + 1))
+            elif upload "$OUT_DIR/LATEST.md" LATEST.md text/markdown "$ARCHIVE_FOLDER"; then
+              ARCHIVE_UPLOADED=$((ARCHIVE_UPLOADED + 1))
+            else
+              FAILED=$((FAILED + 1))
+            fi
           fi
 
           SKIPPED=0
@@ -980,14 +921,14 @@ jobs:
           if [ "$FAILED" -ne 0 ]; then
             echo "::warning::图床镜像有 $FAILED 个文件没传成 / 没对上；仓库那份不受影响，客户端会回退 GitHub"
           else
-            echo "图床镜像完成：客户端快照传了 $LIVE_UPLOADED 份、跳过 $SKIPPED 份未变的 → $LIVE_FOLDER，存档 → $ARCHIVE_FOLDER"
+            echo "图床镜像完成：归档传 $ARCHIVE_UPLOADED 份/跳过 $ARCHIVE_SKIPPED 份，客户端快照传 $LIVE_UPLOADED 份/跳过 $SKIPPED 份 → $LIVE_FOLDER，存档 → $ARCHIVE_FOLDER"
           fi
           {
             echo ""
             echo "### 图床镜像（国内第一渠道）"
             echo ""
             echo "- 客户端快照：$BASE_URL/file/$LIVE_FOLDER/（本轮传 $LIVE_UPLOADED 份，跳过 $SKIPPED 份未变的）"
-            echo "- 完整存档：$BASE_URL/file/$ARCHIVE_FOLDER/"
+            echo "- 完整存档：$BASE_URL/file/$ARCHIVE_FOLDER/（本轮传 $ARCHIVE_UPLOADED 份，跳过 $ARCHIVE_SKIPPED 份未变的）"
             echo "- 失败数：$FAILED"
           } >> "$GITHUB_STEP_SUMMARY"
 

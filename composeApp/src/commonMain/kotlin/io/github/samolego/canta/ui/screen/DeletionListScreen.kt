@@ -136,7 +136,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * 「卸载记录」页：**点备份**，然后看一份份备份。
+ * 「备份与恢复」页：**点备份**，然后看一份份备份。
  *
  * 页面从上到下三段：
  *  1. 顶上一个「备份」按钮 —— 点了就用**此刻**的两份名单（卸载名单 + 冻结名单）存一份，
@@ -300,6 +300,7 @@ fun DeletionListScreen(
         topBar = {
             ScreenTopBar(
                 title = stringResource(Res.string.dl_title),
+                titleGlyph = FlGlyphs.archive,
                 onNavigateBack = onNavigateBack,
                 actions = {
                     // 恢复脚本：这一页记下的东西，除了在手机上装回来，还能生成一份在电脑上双击就跑的

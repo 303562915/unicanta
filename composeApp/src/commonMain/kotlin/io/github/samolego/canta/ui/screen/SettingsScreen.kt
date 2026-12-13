@@ -44,7 +44,6 @@ import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.DeviceUser
 import io.github.samolego.canta.core.PrivilegeChoice
 import io.github.samolego.canta.core.PrivilegeKind
-import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.advanced_settings
 import io.github.samolego.canta.generated.resources.allow_unsafe_selections
@@ -59,21 +58,15 @@ import io.github.samolego.canta.generated.resources.settings_group_authorization
 import io.github.samolego.canta.generated.resources.fake_community_scores
 import io.github.samolego.canta.generated.resources.hide_success_dialog
 import io.github.samolego.canta.generated.resources.language_system
-import io.github.samolego.canta.generated.resources.privilege_state_active
 import io.github.samolego.canta.generated.resources.privilege_state_not_authorized
-import io.github.samolego.canta.generated.resources.privilege_state_not_running
-import io.github.samolego.canta.generated.resources.privilege_state_pending
 import io.github.samolego.canta.generated.resources.require_auth_setting
 import io.github.samolego.canta.generated.resources.require_auth_setting_desc
 import io.github.samolego.canta.generated.resources.settings
 import io.github.samolego.canta.generated.resources.settings_group_theme
 import io.github.samolego.canta.generated.resources.settings_group_language
 import io.github.samolego.canta.generated.resources.settings_privilege_dhizuku
-import io.github.samolego.canta.generated.resources.settings_privilege_dhizuku_active
-import io.github.samolego.canta.generated.resources.settings_privilege_none
 import io.github.samolego.canta.generated.resources.settings_privilege_root
-import io.github.samolego.canta.generated.resources.settings_privilege_shizuku
-import io.github.samolego.canta.generated.resources.telemetry_guide_title
+import io.github.samolego.canta.generated.resources.settings_privilege_shizuku_short
 import io.github.samolego.canta.generated.resources.theme_mode_auto
 import io.github.samolego.canta.generated.resources.theme_mode_dark
 import io.github.samolego.canta.generated.resources.theme_mode_light
@@ -83,7 +76,6 @@ import io.github.samolego.canta.ui.component.AppCardCorner
 import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.component.AppCardRowGap
 import io.github.samolego.canta.ui.component.AppCardPair
-import io.github.samolego.canta.ui.component.AppLinkCard
 import io.github.samolego.canta.ui.component.AppLinkTile
 import io.github.samolego.canta.ui.component.AppToggleTile
 import io.github.samolego.canta.ui.component.AppToggleCard
@@ -131,15 +123,13 @@ fun SettingsScreen(
     onNavigateBack: () -> Unit,
     /** 打开主题页：配色与深浅色在那页里选，这里只写当前值。 */
     onOpenTheme: () -> Unit = {},
-    /** 打开卸载记录页：一份份方案，导出 JSON、导入、整份装回来（见 [DeletionListScreen]）。 */
+    /** 打开备份与恢复页：导出、导入应用备份，还原已移除的应用（见 [DeletionListScreen]）。 */
     onOpenDeletionList: () -> Unit = {},
-    onOpenTelemetryGuide: () -> Unit = {},
     /**
      * 现在实际生效的是哪一种特权运行时，以及走到哪一步。读 handler 而不是记着：
      * 昨天能 root、今天丢了的手机，得在这一页说清楚。
      */
     privilegeKind: PrivilegeKind = PrivilegeKind.NONE,
-    privilegeStatus: PrivilegeStatus = PrivilegeStatus.NOT_AVAILABLE,
     /**
      * 这台手机可走的路由，由 handler 报出。页面上不用它（选择器自己有），
      * 保留是为了调用方接线口径一致。
@@ -191,6 +181,14 @@ fun SettingsScreen(
 
     val authRequiredTitle = stringResource(Res.string.require_auth_setting)
     val authRequiredSubtitle = stringResource(Res.string.require_auth_setting_desc)
+    val privilegeSource = stringResource(
+        when (privilegeKind) {
+            PrivilegeKind.ROOT -> Res.string.settings_privilege_root
+            PrivilegeKind.SHIZUKU -> Res.string.settings_privilege_shizuku_short
+            PrivilegeKind.DHIZUKU -> Res.string.settings_privilege_dhizuku
+            PrivilegeKind.NONE -> Res.string.privilege_state_not_authorized
+        },
+    )
     val themeModeLabel = when (FlThemeMode.ofStored(themeMode)) {
         FlThemeMode.System -> stringResource(Res.string.theme_mode_system)
         FlThemeMode.Light -> stringResource(Res.string.theme_mode_light)
@@ -224,30 +222,9 @@ fun SettingsScreen(
         ) {
             // 授权来源与设备用户并排，避免两行卡片占用过多设置页高度。
             AppCardPair {
-                AppLinkTile(
-                    glyph = FlGlyphs.lock,
-                    title = stringResource(Res.string.settings_group_authorization) + " · " + stringResource(when (privilegeKind) {
-                        PrivilegeKind.ROOT -> Res.string.settings_privilege_root
-                        PrivilegeKind.SHIZUKU -> Res.string.settings_privilege_shizuku
-                        PrivilegeKind.DHIZUKU -> Res.string.settings_privilege_dhizuku
-                        PrivilegeKind.NONE -> Res.string.settings_privilege_none
-                    }),
-                    subtitle = when {
-                        privilegeKind == PrivilegeKind.ROOT && privilegeStatus == PrivilegeStatus.ACTIVE ->
-                            stringResource(Res.string.privilege_state_active)
-                        privilegeKind == PrivilegeKind.ROOT -> stringResource(Res.string.privilege_state_pending)
-                        privilegeKind == PrivilegeKind.DHIZUKU && privilegeStatus == PrivilegeStatus.ACTIVE ->
-                            stringResource(Res.string.settings_privilege_dhizuku_active)
-                        privilegeStatus == PrivilegeStatus.ACTIVE -> stringResource(Res.string.privilege_state_active)
-                        privilegeStatus == PrivilegeStatus.NOT_AUTHORIZED -> stringResource(Res.string.privilege_state_not_authorized)
-                        privilegeStatus == PrivilegeStatus.NOT_RUNNING -> stringResource(Res.string.privilege_state_not_running)
-                        else -> when (privilegeKind) {
-                            PrivilegeKind.ROOT -> stringResource(Res.string.settings_privilege_root)
-                            PrivilegeKind.SHIZUKU -> stringResource(Res.string.settings_privilege_shizuku)
-                            PrivilegeKind.DHIZUKU -> stringResource(Res.string.settings_privilege_dhizuku)
-                            PrivilegeKind.NONE -> stringResource(Res.string.settings_privilege_none)
-                        }
-                    },
+                PrivilegeSourceCard(
+                    title = stringResource(Res.string.settings_group_authorization),
+                    source = privilegeSource,
                     onClick = onOpenPrivilegeChooser,
                 )
                 DeviceUserCard(
@@ -309,14 +286,6 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(AppCardRowGap))
 
-            AppLinkCard(
-                glyph = FlGlyphs.appsList,
-                title = stringResource(Res.string.telemetry_guide_title),
-                subtitle = "扫描预置运营商组件，查看安装状态并管理卸载与恢复",
-                onClick = onOpenTelemetryGuide,
-            )
-            Spacer(Modifier.height(AppCardRowGap))
-
             // 商城不在这张卡里，也不在这一页：它的入口在「我的」页（和「我的方案」挨着），
             // 见 `MineScreen` 的 onOpenStore。
 
@@ -353,8 +322,8 @@ fun SettingsScreen(
             Spacer(Modifier.height(AppCardRowGap))
 
             // 两个"别被人乱动"的入口并排：
-            //  - 长辈误操作锁（原名「启动密码」）：一道生日挡在开屏前，没设置之前是关着的；
-            //  - 卸载记录：删过的包名按「方案」攒着，备份、导入、还原都在那一页。
+            //  - 长辈锁：一道生日挡在开屏前，没设置之前是关着的；
+            //  - 备份与恢复：可以备份、导入并还原删过的应用。
             // 都只写一行标题，所以一格一半。锁"已开启"那句话写不进去，单独摆在下面一行。
             AppCardPair {
                 AppLinkTile(
@@ -363,7 +332,7 @@ fun SettingsScreen(
                     onClick = { gateDialogShown = true },
                 )
                 AppLinkTile(
-                    glyph = FlGlyphs.importFile,
+                    glyph = FlGlyphs.archive,
                     title = stringResource(Res.string.st_records),
                     onClick = onOpenDeletionList,
                 )
@@ -525,6 +494,43 @@ private fun LanguagePickerDialog(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RowScope.PrivilegeSourceCard(
+    title: String,
+    source: String,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(AppCardCorner))
+            .background(FlSurfaceLevel.Card.colorOf(scheme))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FlGlyphIcon(glyph = FlGlyphs.lock, size = 17.dp, tint = scheme.primary, fill = 0.2f)
+        Spacer(Modifier.width(7.dp))
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f),
+            style = FlText.subheadline,
+            color = scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = source,
+            style = FlText.caption1,
+            color = scheme.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

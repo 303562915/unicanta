@@ -975,6 +975,15 @@ object FlGlyphs {
         ),
     )
 
+    val archive = FlGlyph(
+        matchTextDirection = false,
+        shapes = listOf(
+            GlyphBox(3.5f, 8f, 20.5f, 21f, 2f, role = GlyphRole.Line),
+            GlyphPolyline(listOf(GlyphVertex(3.5f, 11f, 0f), GlyphVertex(20.5f, 11f, 0f)), role = GlyphRole.Line),
+            GlyphBox(9f, 13.5f, 15f, 16.5f, 1f, role = GlyphRole.Detail),
+        ),
+    )
+
     val openExternal = FlGlyph(
         matchTextDirection = false,
         shapes = listOf(
