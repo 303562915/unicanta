@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +48,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
 import org.jetbrains.compose.resources.stringResource
@@ -506,15 +508,18 @@ fun AppBarSlotsCard(
             currentOrderChange(litFirst.joinToString("|"))
         }
     }
+    val settleScope = rememberCoroutineScope()
     BarSlotMotionEffect {
-        val litIds = preview.filter { it.lit }.mapTo(mutableSetOf()) { it.id }
-        val settled = AppBarSlotOrder.litFirst(order.joinToString("|"), litIds)
-        if (order != settled) {
-            order.clear()
-            order.addAll(settled)
-            currentOrderChange(settled.joinToString("|"))
+        settleScope.launch {
+            val litIds = preview.filter { it.lit }.mapTo(mutableSetOf()) { it.id }
+            val settled = AppBarSlotOrder.litFirst(order.joinToString("|"), litIds)
+            if (order != settled) {
+                order.clear()
+                order.addAll(settled)
+                currentOrderChange(settled.joinToString("|"))
+            }
+            settleMotion++
         }
-        settleMotion++
     }
     val haptics = LocalHapticFeedback.current
     var draggingLabel by remember { mutableStateOf<String?>(null) }

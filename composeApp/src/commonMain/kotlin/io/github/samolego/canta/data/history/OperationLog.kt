@@ -382,27 +382,28 @@ class OperationLogStore(
         append("set \"ADB=adb\"\r\n")
         append("set \"RESTORE_USER=$user\"\r\n")
         append("\r\n")
-        append("%ADB% version >nul 2>&1\r\n")
+        append("\"%ADB%\" version >nul 2>&1\r\n")
         append("if not errorlevel 1 goto adb_found_in_path\r\n")
-        append("if exist \"%CANTA_SCRIPT_DIR%adb.exe\" set \"ADB=%CANTA_SCRIPT_DIR%adb.exe\"\r\n")
-        append("if exist \"%CANTA_SCRIPT_DIR%platform-tools\\adb.exe\" set \"ADB=%CANTA_SCRIPT_DIR%platform-tools\\adb.exe\"\r\n")
-        append("%ADB% version >nul 2>&1\r\n")
+        append("set \"ADB=%CANTA_SCRIPT_DIR%adb.exe\"\r\n")
+        append("\"%ADB%\" version >nul 2>&1\r\n")
+        append("if not errorlevel 1 goto adb_found_in_folder\r\n")
+        append("set \"ADB=%CANTA_SCRIPT_DIR%platform-tools\\adb.exe\"\r\n")
+        append("\"%ADB%\" version >nul 2>&1\r\n")
         append("if not errorlevel 1 goto adb_found_in_folder\r\n")
         append("echo 没找到 adb，正在下载 Android 官方 Platform Tools...\r\n")
         append(
             "powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"" +
-                "`$ErrorActionPreference='Stop'; `$scriptDir=`$env:CANTA_SCRIPT_DIR; " +
-                "`$zip=Join-Path `$scriptDir 'canta-platform-tools.zip'; " +
-                "if (Test-Path `$zip) { Remove-Item -LiteralPath `$zip -Force }; " +
+                "\$ErrorActionPreference='Stop'; \$scriptDir=\$env:CANTA_SCRIPT_DIR; " +
+                "\$zip=Join-Path \$scriptDir 'canta-platform-tools.zip'; " +
+                "if (Test-Path \$zip) { Remove-Item -LiteralPath \$zip -Force }; " +
                 "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; " +
-                "`$attempt=0; do { try { Invoke-WebRequest -UseBasicParsing -Uri 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile `$zip -TimeoutSec 60; break } " +
-                "catch { `$attempt++; if (`$attempt -ge 3) { throw }; Start-Sleep -Seconds 1 } } while (`$attempt -lt 3); " +
-                "Expand-Archive -LiteralPath `$zip -DestinationPath `$scriptDir -Force; " +
-                "Remove-Item -LiteralPath `$zip -Force\" >nul\r\n"
+                "\$attempt=0; do { try { Invoke-WebRequest -UseBasicParsing -Uri 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile \$zip -TimeoutSec 60; break } " +
+                "catch { \$attempt++; if (\$attempt -ge 3) { throw }; Start-Sleep -Seconds 1 } } while (\$attempt -lt 3); " +
+                "Expand-Archive -LiteralPath \$zip -DestinationPath \$scriptDir -Force; " +
+                "Remove-Item -LiteralPath \$zip -Force\" >nul\r\n"
         )
         append("if errorlevel 1 goto adb_setup_failed\r\n")
-        append("set \"ADB=%CANTA_SCRIPT_DIR%platform-tools\\adb.exe\"\r\n")
-        append("%ADB% version >nul 2>&1\r\n")
+        append("\"%ADB%\" version >nul 2>&1\r\n")
         append("if errorlevel 1 goto adb_setup_failed\r\n")
         append("echo 已准备好 adb，开始恢复。\r\n")
         append("goto adb_ready\r\n")
@@ -417,9 +418,9 @@ class OperationLogStore(
         append("pause\r\n")
         append("exit /b 1\r\n")
         append(":adb_ready\r\n")
-        append("%ADB% start-server >nul 2>&1\r\n")
+        append("\"%ADB%\" start-server >nul 2>&1\r\n")
         append("echo 正在等待手机 ADB 连接，连接后会立即开始恢复...\r\n")
-        append("%ADB% wait-for-device >nul 2>&1\r\n")
+        append("\"%ADB%\" wait-for-device >nul 2>&1\r\n")
         append("\r\n")
         if (!all) {
             if (packages.isEmpty()) {
@@ -447,11 +448,11 @@ class OperationLogStore(
         // 重跑这段幂等恢复，手机侧逐个尝试，避免一次短连接窗口只恢复到一半。
         append(
             ":retry_all_packages\r\n" +
-                "%ADB% wait-for-device >nul 2>&1\r\n" +
-                "%ADB% shell \"pm list packages -u | cut -d: -f2 | while read p; do " +
+                "\"%ADB%\" wait-for-device >nul 2>&1\r\n" +
+                "\"%ADB%\" shell \"pm list packages -u | cut -d: -f2 | while read p; do " +
                 "echo   \$p; cmd package install-existing --user $user \$p; done\"\r\n" +
                 "if errorlevel 1 (\r\n" +
-                "  %ADB% shell echo connected >nul 2>&1\r\n" +
+                "  \"%ADB%\" shell echo connected >nul 2>&1\r\n" +
                 "  if errorlevel 1 (\r\n" +
                 "    echo [!] ADB 连接中断，正在重新执行保底恢复...\r\n" +
                 "    goto retry_all_packages\r\n" +
@@ -468,10 +469,10 @@ class OperationLogStore(
         append(":restore_package\r\n")
         append("set \"PACKAGE=%~1\"\r\n")
         append(":retry_package\r\n")
-        append("%ADB% wait-for-device >nul 2>&1\r\n")
-        append("%ADB% shell cmd package install-existing --user %RESTORE_USER% %PACKAGE%\r\n")
+        append("\"%ADB%\" wait-for-device >nul 2>&1\r\n")
+        append("\"%ADB%\" shell cmd package install-existing --user %RESTORE_USER% %PACKAGE%\r\n")
         append("if errorlevel 1 (\r\n")
-        append("  %ADB% shell echo connected >nul 2>&1\r\n")
+        append("  \"%ADB%\" shell echo connected >nul 2>&1\r\n")
         append("  if errorlevel 1 (\r\n")
         append("    echo [!] ADB 连接中断，正在等待手机并重试 %PACKAGE%...\r\n")
         append("    goto retry_package\r\n")
