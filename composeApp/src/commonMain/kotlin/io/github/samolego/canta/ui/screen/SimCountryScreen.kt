@@ -78,6 +78,7 @@ import io.github.samolego.canta.generated.resources.sim_carrier
 import io.github.samolego.canta.generated.resources.sim_carrier_unset
 import io.github.samolego.canta.generated.resources.sim_country
 import io.github.samolego.canta.generated.resources.sim_country_unset
+import io.github.samolego.canta.generated.resources.sim_current
 import io.github.samolego.canta.generated.resources.sim_custom
 import io.github.samolego.canta.generated.resources.sim_custom_carrier
 import io.github.samolego.canta.generated.resources.sim_custom_country
@@ -333,6 +334,34 @@ private fun CurrentConfigsOverview(slots: List<SimSlot>, selectedSubId: Int?, on
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CurrentConfigCard(slot: SimSlot) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = NrfrSurface2,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+            Text(stringResource(Res.string.sim_current), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = NrfrInk)
+            Spacer(Modifier.height(8.dp))
+            if (!slot.hasOverride) {
+                Text(stringResource(Res.string.sim_no_override), style = MaterialTheme.typography.bodyLarge, color = NrfrMute)
+            } else {
+                slot.countryIso?.let { overrideRow(stringResource(Res.string.sim_country), it) }
+                slot.carrierOverride?.let { overrideRow(stringResource(Res.string.sim_carrier), it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun overrideRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = NrfrMute)
+        Text(value, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace), color = NrfrInk)
     }
 }
 
