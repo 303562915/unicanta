@@ -1,9 +1,21 @@
 package io.github.samolego.canta.ui.component
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.samolego.canta.ui.fl.FlGlyph
+import io.github.samolego.canta.ui.fl.FlGlyphIcon
+import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.FlTopBar
 import io.github.samolego.canta.ui.fl.FlTopBarHeight
 
@@ -30,7 +42,31 @@ fun ScreenTopBar(
     centered: Boolean = true,
     /** Overrides the title style; see [FlTopBar.titleStyle]. */
     titleStyle: TextStyle? = null,
+    /** A small decorative glyph beside the page title. */
+    titleGlyph: FlGlyph? = null,
 ) {
+    val titleContent: (@Composable BoxScope.() -> Unit)? = titleGlyph?.let { glyph ->
+        {
+            Row(
+                modifier = Modifier.align(Alignment.Center),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FlGlyphIcon(
+                    glyph = glyph,
+                    size = 20.dp,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = title,
+                    style = titleStyle ?: if (centered) FlText.headline else FlText.pageTitle,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
     FlTopBar(
         title = title,
         centered = centered,
@@ -38,5 +74,6 @@ fun ScreenTopBar(
         actions = actions,
         height = height,
         titleStyle = titleStyle,
+        titleContent = titleContent,
     )
 }

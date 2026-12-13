@@ -1751,7 +1751,7 @@
     <string name="dl_apply">apply</string>
     <string name="dl_action_done">%1$s done: %2$d / %3$d</string>
     <string name="dl_action_failed_note">, %1$d didn't %2$s (%3$s)</string>
-    <string name="dl_title">Uninstall records</string>
+    <string name="dl_title">Backup &amp; restore</string>
     <string name="dl_restore_script">Restore script</string>
     <string name="dl_import_backup">Import backup</string>
     <string name="dl_bad_file">Couldn't read that file — pick the JSON the backup exports</string>

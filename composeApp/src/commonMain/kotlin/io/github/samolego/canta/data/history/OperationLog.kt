@@ -364,6 +364,7 @@ class OperationLogStore(
         val all = mode == RestoreMode.ALL
         append("@echo off\r\n")
         append("chcp 65001 >nul\r\n")
+        append("title Canta - 应用恢复\r\n")
         append(
             "rem ==== " + (if (all) "Canta 一键恢复脚本" else "Canta 恢复脚本") +
                 "（生成于 ${OperationTime.stamp(currentTimeMillis())}）====\r\n"
@@ -378,17 +379,16 @@ class OperationLogStore(
         append("rem 都是 install-existing，不碰数据，不会清手机。\r\n")
         append("setlocal enabledelayedexpansion\r\n")
         append("set \"ADB=adb\"\r\n")
+        append("set \"RESTORE_USER=$user\"\r\n")
         append("\r\n")
         append("%ADB% version >nul 2>&1 || (\r\n")
         append("  echo [x] 找不到 adb，请把 platform-tools 放进 PATH 再试一次。\r\n")
         append("  pause\r\n")
         append("  exit /b 1\r\n")
         append(")\r\n")
-        append("%ADB% get-state >nul 2>&1 || (\r\n")
-        append("  echo [x] 手机没连上：检查数据线、USB 调试授权，看看 adb devices 里有没有这台设备。\r\n")
-        append("  pause\r\n")
-        append("  exit /b 1\r\n")
-        append(")\r\n")
+        append("%ADB% start-server >nul 2>&1\r\n")
+        append("echo 正在等待手机 ADB 连接，连接后会立即开始恢复...\r\n")
+        append("%ADB% wait-for-device >nul 2>&1\r\n")
         append("\r\n")
         if (!all) {
             if (packages.isEmpty()) {
@@ -399,7 +399,7 @@ class OperationLogStore(
                 packages.forEach { append(it).append("\r\n") }
                 append(") do (\r\n")
                 append("  echo   %%P\r\n")
-                append("  %ADB% shell cmd package install-existing --user $user %%P\r\n")
+                append("  call :restore_package %%P\r\n")
                 append(")\r\n")
                 append("\r\n")
             }
@@ -412,16 +412,42 @@ class OperationLogStore(
             }
         )
         // 循环放在手机上跑：adb 的输出带 CRLF，批处理的 for /f 会把行尾回车一起读进变量，
-        // 拼出来的包名带着 \r 传给 install-existing 必然对不上。只依赖 cut 与 while read，
-        // 已安装的包再 install-existing 一次是无害的，所以这里不做差集，宁可多跑几个。
+        // 拼出来的包名带着 \r 传给 install-existing 必然对不上。主机侧在 ADB 会话中断后
+        // 重跑这段幂等恢复，手机侧逐个尝试，避免一次短连接窗口只恢复到一半。
         append(
-            "%ADB% shell \"pm list packages -u | cut -d: -f2 | while read p; do " +
-                "echo   \$p; cmd package install-existing --user $user \$p; done\"\r\n"
+            ":retry_all_packages\r\n" +
+                "%ADB% wait-for-device >nul 2>&1\r\n" +
+                "%ADB% shell \"pm list packages -u | cut -d: -f2 | while read p; do " +
+                "echo   \$p; cmd package install-existing --user $user \$p; done\"\r\n" +
+                "if errorlevel 1 (\r\n" +
+                "  %ADB% shell echo connected >nul 2>&1\r\n" +
+                "  if errorlevel 1 (\r\n" +
+                "    echo [!] ADB 连接中断，正在重新执行保底恢复...\r\n" +
+                "    goto retry_all_packages\r\n" +
+                "  )\r\n" +
+                "  echo [!] 部分恢复命令失败，但 ADB 仍在线，请查看上方设备返回信息。\r\n" +
+                ")\r\n"
         )
         append("\r\n")
         append("echo.\r\n")
         append("echo 跑完了，重启手机看看应用回来没有。\r\n")
         append("pause\r\n")
+        append("exit /b 0\r\n")
+        append("\r\n")
+        append(":restore_package\r\n")
+        append("set \"PACKAGE=%~1\"\r\n")
+        append(":retry_package\r\n")
+        append("%ADB% wait-for-device >nul 2>&1\r\n")
+        append("%ADB% shell cmd package install-existing --user %RESTORE_USER% %PACKAGE%\r\n")
+        append("if errorlevel 1 (\r\n")
+        append("  %ADB% shell echo connected >nul 2>&1\r\n")
+        append("  if errorlevel 1 (\r\n")
+        append("    echo [!] ADB 连接中断，正在等待手机并重试 %PACKAGE%...\r\n")
+        append("    goto retry_package\r\n")
+        append("  )\r\n")
+        append("  echo [x] %PACKAGE% 恢复命令失败，但 ADB 仍在线，继续处理后续包。\r\n")
+        append(")\r\n")
+        append("exit /b 0\r\n")
     }
 
     private fun mergedAllRecords(): List<OperationRecord> =

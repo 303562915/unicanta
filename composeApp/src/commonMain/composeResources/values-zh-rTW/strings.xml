@@ -1615,7 +1615,7 @@
     <string name="dl_apply">套用</string>
     <string name="dl_action_done">%1$s完成：成功 %2$d / %3$d</string>
     <string name="dl_action_failed_note">，%1$d 個沒%2$s（%3$s）</string>
-    <string name="dl_title">解除安裝紀錄</string>
+    <string name="dl_title">備份與還原</string>
     <string name="dl_restore_script">還原腳本</string>
     <string name="dl_import_backup">匯入備份</string>
     <string name="dl_bad_file">這份檔案讀不懂：要選備份出來的 JSON</string>

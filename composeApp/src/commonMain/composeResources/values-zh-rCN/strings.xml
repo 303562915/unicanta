@@ -1686,7 +1686,7 @@
     <string name="dl_apply">应用</string>
     <string name="dl_action_done">%1$s完成：成功 %2$d / %3$d</string>
     <string name="dl_action_failed_note">，%1$d 个没%2$s（%3$s）</string>
-    <string name="dl_title">卸载记录</string>
+    <string name="dl_title">备份与恢复</string>
     <string name="dl_restore_script">恢复脚本</string>
     <string name="dl_import_backup">导入备份</string>
     <string name="dl_bad_file">这份文件读不懂：要选备份出来的那份 JSON</string>
