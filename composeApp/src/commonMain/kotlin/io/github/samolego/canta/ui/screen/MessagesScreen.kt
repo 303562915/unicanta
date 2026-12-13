@@ -1313,7 +1313,7 @@ fun MessagesScreen(
                         // 最近联系人那一排由顶栏左上角那个按钮展开 / 收起（见 [MessagesPanelState]）：
                         // 收起之后这一整格不画，列表直接从入口行开始，省下的正是一排头像的高度。
                         if (MessagesPanelState.contactsExpanded) {
-                            if (contactsCacheStale) {
+                            if (contactsCacheStale && followersLoadError == null) {
                                 item(key = "contacts-stale") {
                                     Text(
                                         text = stringResource(Res.string.msg_friends_load_failed),
