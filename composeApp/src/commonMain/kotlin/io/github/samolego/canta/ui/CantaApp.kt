@@ -272,6 +272,8 @@ private const val PAGE_FADE_MS = 220
 private const val TAB_SLIDE_MS = 260
 /** Back navigation is intentionally slower and farther than a tab change, so the selected option is unmistakable. */
 private const val BACK_SLIDE_MS = 420
+/** AndroidX BackEventCompat.EDGE_RIGHT, kept numeric to avoid an Android-only import in commonMain. */
+private const val BACK_SWIPE_EDGE_RIGHT = 1
 
 /**
  * 这一跳是不是「底栏两页之间」的切换：两头都在 [BOTTOM_BAR_ROUTES] 里才算。
@@ -1412,6 +1414,35 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     !isTabSwitch(initialState, targetState) && isBackCard ->
                         scaleOut(tween(BACK_SLIDE_MS), targetScale = 0.85f) +
                             slideOutHorizontally(tween(BACK_SLIDE_MS)) { it / 4 }
+                    !isTabSwitch(initialState, targetState) && isBackSlide ->
+                        slideOutHorizontally(tween(BACK_SLIDE_MS)) { it } + fadeOut(tween(BACK_SLIDE_MS))
+                    else -> fadeOut(tween(PAGE_FADE_MS))
+                }
+            },
+            // Navigation keeps predictive gestures separate from completed pop transitions.
+            // Match the card here so scale/translation track the finger and reverse on cancel.
+            predictivePopEnterTransition = { _ ->
+                when {
+                    isTabSwitch(initialState, targetState) && tabAnimation == FlTabAnimation.Slide.stored ->
+                        slideInHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } +
+                            fadeIn(tween(TAB_SLIDE_MS))
+                    !isTabSwitch(initialState, targetState) && isBackCard ->
+                        EnterTransition.None
+                    !isTabSwitch(initialState, targetState) && isBackSlide ->
+                        slideInHorizontally(tween(BACK_SLIDE_MS)) { -it / 3 } +
+                            fadeIn(tween(BACK_SLIDE_MS))
+                    else -> fadeIn(tween(PAGE_FADE_MS))
+                }
+            },
+            predictivePopExitTransition = { swipeEdge ->
+                when {
+                    isTabSwitch(initialState, targetState) && tabAnimation == FlTabAnimation.Slide.stored ->
+                        slideOutHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeOut(tween(TAB_SLIDE_MS))
+                    !isTabSwitch(initialState, targetState) && isBackCard -> {
+                        val direction = if (swipeEdge == BACK_SWIPE_EDGE_RIGHT) -1 else 1
+                        scaleOut(tween(BACK_SLIDE_MS), targetScale = 0.85f) +
+                            slideOutHorizontally(tween(BACK_SLIDE_MS)) { direction * it / 4 }
+                    }
                     !isTabSwitch(initialState, targetState) && isBackSlide ->
                         slideOutHorizontally(tween(BACK_SLIDE_MS)) { it } + fadeOut(tween(BACK_SLIDE_MS))
                     else -> fadeOut(tween(PAGE_FADE_MS))
