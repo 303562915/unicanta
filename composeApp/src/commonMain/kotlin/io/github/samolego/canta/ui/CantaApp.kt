@@ -1,7 +1,8 @@
 package io.github.samolego.canta.ui
 
+import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
@@ -48,6 +49,7 @@ import io.github.samolego.canta.data.cache.ScreenCache
 import kotlinx.serialization.Serializable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +59,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.savedstate.read
 import androidx.navigation.compose.NavHost
@@ -273,8 +276,6 @@ private const val PAGE_FADE_MS = 220
 private const val TAB_SLIDE_MS = 260
 /** Back navigation is intentionally slower and farther than a tab change, so the selected option is unmistakable. */
 private const val BACK_SLIDE_MS = 420
-/** AndroidX BackEventCompat.EDGE_RIGHT, kept numeric to avoid an Android-only import in commonMain. */
-private const val BACK_SWIPE_EDGE_RIGHT = 1
 
 /**
  * 这一跳是不是「底栏两页之间」的切换：两头都在 [BOTTOM_BAR_ROUTES] 里才算。
@@ -735,6 +736,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
 
     val navController = rememberNavController()
     val coroutineScope = rememberCoroutineScope()
+    val backPreview = remember { BackPreview() }
 
     // 「显示机型与照片」按新默认关一次（只做一次，见 `CantaSettings.applyDevicePhotoDefaultOff`）：
     // 出厂是关的，升级上来的机器里可能是开着的，这里把它对齐一次，之后尊重用户自己的选择。
@@ -1050,7 +1052,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
 
     // The page under the bar drives it: scrolling down hides it, dragging back up shows it.
     val (dock, dockScroll) = rememberDockVisibility()
-    val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+    val currentEntry = navController.currentBackStackEntryAsState().value
+    val currentRoute = currentEntry?.destination?.route
     // A page arrives at its top, so the bar is always there until something is scrolled.
     LaunchedEffect(currentRoute) { dock.show() }
 
@@ -1364,8 +1367,25 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val backAnimationStyle = FlBackAnimation.ofStored(backAnimation)
     val isBackSlide = backAnimationStyle == FlBackAnimation.Slide
     val isBackCard = backAnimationStyle == FlBackAnimation.Card
+    val previousEntry = navController.previousBackStackEntry
+    val canPreviewCardBack = isBackCard && currentEntry != null && previousEntry != null &&
+        !isTabSwitch(currentEntry, previousEntry)
 
-    Box(modifier = Modifier.fillMaxSize().dockScroll(dockScroll)) {
+    PredictiveBackGesture(
+        enabled = canPreviewCardBack,
+        preview = backPreview,
+        canHandleBack = {
+            val current = navController.currentBackStackEntry
+            val previous = navController.previousBackStackEntry
+            current != null && previous != null && !isTabSwitch(current, previous)
+        },
+        onPreviewStart = {
+            backPreview.foregroundEntry = navController.currentBackStackEntry
+            backPreview.backgroundEntry = navController.previousBackStackEntry
+        },
+    )
+
+    Box(modifier = Modifier.fillMaxSize().dockScroll(dockScroll).backPreviewBounds(backPreview).clipToBounds()) {
         NavHost(
             navController = navController,
             startDestination = startDestination,
@@ -1412,6 +1432,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 when {
                     isTabSwitch(initialState, targetState) && tabAnimation == FlTabAnimation.Slide.stored ->
                         slideOutHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeOut(tween(TAB_SLIDE_MS))
+                    !isTabSwitch(initialState, targetState) && isBackCard && backPreview.hasCommitted ->
+                        ExitTransition.None
                     !isTabSwitch(initialState, targetState) && isBackCard ->
                         scaleOut(tween(BACK_SLIDE_MS), targetScale = 0.85f) +
                             slideOutHorizontally(tween(BACK_SLIDE_MS)) { it / 4 }
@@ -1420,9 +1442,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     else -> fadeOut(tween(PAGE_FADE_MS))
                 }
             },
-            // Navigation seeks these transitions from predictive-back progress. Use a linear
-            // spec for the card so the scale and translation don't ease ahead of or lag behind
-            // the user's finger; ordinary completed pops keep their eased animation above.
+            // The card preview is driven by the real system touch coordinates in
+            // PredictiveBackGesture and applied to each outgoing destination below.
+            // Keep the NavHost predictive card transition empty so it cannot double-transform it.
             predictivePopEnterTransition = { _ ->
                 when {
                     isTabSwitch(initialState, targetState) && tabAnimation == FlTabAnimation.Slide.stored ->
@@ -1436,22 +1458,27 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     else -> fadeIn(tween(PAGE_FADE_MS))
                 }
             },
-            predictivePopExitTransition = { swipeEdge ->
+            predictivePopExitTransition = { _ ->
                 when {
                     isTabSwitch(initialState, targetState) && tabAnimation == FlTabAnimation.Slide.stored ->
                         slideOutHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeOut(tween(TAB_SLIDE_MS))
-                    !isTabSwitch(initialState, targetState) && isBackCard -> {
-                        val direction = if (swipeEdge == BACK_SWIPE_EDGE_RIGHT) -1 else 1
-                        scaleOut(tween(BACK_SLIDE_MS, easing = LinearEasing), targetScale = 0.85f) +
-                            slideOutHorizontally(tween(BACK_SLIDE_MS, easing = LinearEasing)) { direction * it / 4 }
-                    }
+                    !isTabSwitch(initialState, targetState) && isBackCard -> ExitTransition.None
                     !isTabSwitch(initialState, targetState) && isBackSlide ->
                         slideOutHorizontally(tween(BACK_SLIDE_MS)) { it } + fadeOut(tween(BACK_SLIDE_MS))
                     else -> fadeOut(tween(PAGE_FADE_MS))
                 }
             },
         ) {
-            composable(Screen.Onboarding.route) {
+            fun NavGraphBuilder.backPreviewComposable(
+                route: String,
+                content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+            ) {
+                composable(route) { entry ->
+                    BackPreviewDestination(entry, backPreview) { content(entry) }
+                }
+            }
+
+            backPreviewComposable(Screen.Onboarding.route) {
                 OnboardingScreen(
                     platform = platform,
                     handler = handler,
@@ -1464,7 +1491,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                 )
             }
-            composable(Screen.Main.route) {
+            backPreviewComposable(Screen.Main.route) {
                 // 应用列表「搜不到这个包」那一屏要上报时用的署名：与评论、方案同一份身份。
                 // 这里现取而不是从别处传：主界面是第一个页面，那时身份往往还没被读过一次。
                 var listAuthor by remember { mutableStateOf("") }
@@ -1491,7 +1518,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     authorId = listIdentity,
                 )
             }
-            composable(route = Screen.Rules.route) {
+            backPreviewComposable(route = Screen.Rules.route) {
                 SafetyRulesScreen(
                     handler = handler,
                     appListViewModel = appListViewModel,
@@ -1515,7 +1542,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
-            composable(route = Screen.Tweaks.route) {
+            backPreviewComposable(route = Screen.Tweaks.route) {
                 TweaksScreen(
                     handler = handler,
                     onOpenAudioScene = { navController.navigate(Screen.Audio.routeFor("scene")) },
@@ -1524,10 +1551,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 )
             }
             // SIM 卡国家码：工具页顶上那一行进来的二级页，移植自 Nrfr（见 SimCarrierConfig）。
-            composable(route = Screen.SimCountry.route) {
+            backPreviewComposable(route = Screen.SimCountry.route) {
                 SimCountryScreen(onNavigateBack = { navController.navigateUp() })
             }
-            composable(route = Screen.Audio.route) { backStackEntry ->
+            backPreviewComposable(route = Screen.Audio.route) { backStackEntry ->
                 val mode = backStackEntry.arguments
                     ?.let { args ->
                         runCatching {
@@ -1543,7 +1570,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     mode = mode,
                 )
             }
-            composable(route = Screen.Recommendations.route) {
+            backPreviewComposable(route = Screen.Recommendations.route) {
                 // The proposed half is written under this install's identity, the same way the
                 // description corrections and the comments are; the arrangement is a stored setting,
                 // so the page opens the way it was left rather than resetting to the grid.
@@ -1589,7 +1616,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     setupGate = setupGate,
                 )
             }
-            composable(route = Screen.RecommendDetail.route) { entry ->
+            backPreviewComposable(route = Screen.RecommendDetail.route) { entry ->
                 // 一个推荐条目的整页：来源（app / suggestion）和那一条的 id 都是路径参数，
                 // 读法与其它二级页一致（Navigation 2.10 给的是 SavedState，不是 Bundle）。
                 val args = entry.arguments
@@ -1650,7 +1677,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     telemetry = deps.packageTelemetry,
                 )
             }
-            composable(route = Screen.RecommendComment.route) { entry ->
+            backPreviewComposable(route = Screen.RecommendComment.route) { entry ->
                 // 一条推荐评论：社区条目 + 评论号，进页后滚到写它的那一行上。
                 // 参数读法与 [Screen.RecommendDetail] 那一块同源，只是 key 换成 suggestionId、
                 // 多一个 commentId 交给页面去滚与闪。
@@ -1719,7 +1746,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     focusCommentId = commentId,
                 )
             }
-            composable(route = Screen.AirportDetail.route) { entry ->
+            backPreviewComposable(route = Screen.AirportDetail.route) { entry ->
                 // 一条机场的整页：id 是路径参数。
                 val airportId = entry.arguments?.let { a ->
                     runCatching {
@@ -1758,7 +1785,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     setupGate = setupGate,
                 )
             }
-            composable(route = Screen.AirportComment.route) { entry ->
+            backPreviewComposable(route = Screen.AirportComment.route) { entry ->
                 // 一条机场评论：「我的评论 / 最近评论」点进来，落在写它的那一行上。
                 // 参数与上面那一块同源，只是多一个 commentId 交给页面去滚与闪。
                 val airportId = entry.arguments?.let { a ->
@@ -1799,7 +1826,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     focusCommentId = commentId,
                 )
             }
-            composable(route = Screen.Airports.route) {
+            backPreviewComposable(route = Screen.Airports.route) {
                 // 机场独立页（排行 / 众筹）：从设置页那一行进来，不再占底栏，所以顶栏带返回箭头。
                 // 快照与机场详情页共用同一个实例，详情里投的票 / 取到的订阅回来直接是新的。
                 var hubAuthor by remember { mutableStateOf("") }
@@ -1835,7 +1862,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     setupGate = setupGate,
                 )
             }
-            composable(route = Screen.Posts.route) {
+            backPreviewComposable(route = Screen.Posts.route) {
                 // 帖子是独立一页：列表、编辑器、草稿都在里面。草稿走 deps.postDrafts
                 // （按身份分开存本机），身份与推荐页那一半取的是同一套。
                 var postsAuthor by remember { mutableStateOf("") }
@@ -1883,7 +1910,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenThread = { post -> navController.navigate(Screen.PostDetail.of(post.id)) },
                 )
             }
-            composable(route = Screen.PostEditor.route) {
+            backPreviewComposable(route = Screen.PostEditor.route) {
                 // 写新话题：**独立一页，不挂底栏**（见 BOTTOM_BAR_ROUTES —— 它不在那张表里）。
                 // 编辑器、草稿、发布仍走 PostsScreen 那一份实现，这里只改变「起步停在哪一格」：
                 // openEditorOnEnter 让它一进来就是编辑态，onEditorClosed 在取消/发布成功后
@@ -1922,7 +1949,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onEditorClosed = { navController.popBackStack() },
                 )
             }
-            composable(route = Screen.PostDetail.route) { entry ->
+            backPreviewComposable(route = Screen.PostDetail.route) { entry ->
                 // 读一条帖子：**独立一页，不挂底栏**（它不在 BOTTOM_BAR_ROUTES 里）。
                 // 详情、回帖、点赞、收藏、引用、跳楼仍然全走 PostsScreen 那一份实现，
                 // 这里只把「起步停在哪一格」告诉它（openThreadOnEnter），并在它把详情关掉时
@@ -1975,7 +2002,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenCompose = { _ -> navController.navigate(Screen.PostEditor.route) },
                 )
             }
-            composable(route = Screen.WeeklyRank.route) {
+            backPreviewComposable(route = Screen.WeeklyRank.route) {
                 // 周榜是「帖子」页顶上那张卡片点进来的二级页：进页面就去 GitHub 拉一次。
                 WeeklyRankScreen(
                     repository = deps.weeklyRank,
@@ -1984,7 +2011,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenRepo = { url -> if (url.isNotBlank()) platform.openUrl(url) },
                 )
             }
-            composable(route = Screen.Store.route) {
+            backPreviewComposable(route = Screen.Store.route) {
                 // 商城：积分、积分商城、兑换中心（CDK 码池）。机场页只管投票，钱的事都在这。
                 //
                 // 身份用启动时预热过的那一份做初值：这一页按身份查快照，`LaunchedEffect` 读完设置
@@ -2011,13 +2038,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
-            composable(route = Screen.Logs.route) {
+            backPreviewComposable(route = Screen.Logs.route) {
                 LogsScreen(
                     platform = platform,
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
-            composable(route = Screen.About.route) {
+            backPreviewComposable(route = Screen.About.route) {
                 AboutScreen(
                     platform = platform,
                     settingsViewModel = settingsViewModel,
@@ -2039,7 +2066,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                 )
             }
-            composable(route = Screen.TelemetryGuide.route) {
+            backPreviewComposable(route = Screen.TelemetryGuide.route) {
                 var telemetryUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
                 var telemetryUserId by remember(handler.privilegeKind) { mutableStateOf(handler.selectedUserId) }
                 val telemetryPermissionProbe = rememberTelemetryPermissionProbe(telemetryUserId)
@@ -2068,7 +2095,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     permissionProbeSupported = true,
                 )
             }
-            composable(route = Screen.FrozenPool.route) {
+            backPreviewComposable(route = Screen.FrozenPool.route) {
                 // 冻结池：网格 + 标签页，点一下启动、长按出菜单。它不占底栏，
                 // 从应用页右上角菜单或「我的」页进，所以顶栏画返回箭头。
                 FrozenPoolScreen(
@@ -2080,7 +2107,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
-            composable(route = Screen.Theme.route) {
+            backPreviewComposable(route = Screen.Theme.route) {
                 ThemeScreen(
                     settingsViewModel = settingsViewModel,
                     onNavigateBack = { navController.navigateUp() },
@@ -2088,7 +2115,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     systemAccentArgb = platform.systemAccentArgb(),
                 )
             }
-            composable(route = Screen.DeletionList.route) {                // 同步云端要带身份：异步读，读到之前 owner 空，开关点下去后端会拒，再点一下就有。
+            backPreviewComposable(route = Screen.DeletionList.route) {                // 同步云端要带身份：异步读，读到之前 owner 空，开关点下去后端会拒，再点一下就有。
                 var deletionIdentity by remember { mutableStateOf(Identity("")) }
                 LaunchedEffect(Unit) { deletionIdentity = DeviceIdentity.current(deps.settings) }
                 DeletionListScreen(
@@ -2141,7 +2168,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                 )
             }
-            composable(route = Screen.Mine.route) {
+            backPreviewComposable(route = Screen.Mine.route) {
                 // 「我的方案」那行右边的数量要按身份问（`plans_by_owner`），而身份是异步读的：
                 // 先空着，读到之后 `MineScreen` 里那个 effect 会自己再问一次。
                 var mineIdentity by remember { mutableStateOf(Identity("")) }
@@ -2195,7 +2222,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                 )
             }
-            composable(route = Screen.Titles.route) { entry ->
+            backPreviewComposable(route = Screen.Titles.route) { entry ->
                 // 身份号是路径参数；空身份用 `-` 占位（页面把它当空串，只画介绍）。
                 val raw = entry.arguments
                     ?.let { args ->
@@ -2212,7 +2239,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
-            composable(route = Screen.Profile.route) {
+            backPreviewComposable(route = Screen.Profile.route) {
                 // 身份号要异步读（DeviceIdentity 是 suspend 的），名字与头像直链则跟着设置走；
                 // 两个计数由这里用现成的仓储拉一次，拉不到就传 null，页面不画那一组。
                 var profileIdentity by remember { mutableStateOf(Identity("")) }
@@ -2276,7 +2303,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onRestoreWithCode = { code -> settingsViewModel.restoreWithRecoveryCode(code) },
                 )
             }
-            composable(route = Screen.Settings.route) {
+            backPreviewComposable(route = Screen.Settings.route) {
                 val fakeScores by appListViewModel.fakeScoresEnabled.collectAsStateWithLifecycle()
                 var deviceUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
                 var selectedUserId by remember(handler.privilegeKind) { mutableStateOf(handler.selectedUserId) }
@@ -2413,7 +2440,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // 应用推荐 / 机场不从这里进：它们在「我的」页（见上面的 MineScreen 那一段）。
                 )
             }
-            composable(route = Screen.PlanComment.route) { entry ->
+            backPreviewComposable(route = Screen.PlanComment.route) { entry ->
                 // A plan opened on one of its comments: the same page, plus the thread to lead with.
                 val args = entry.arguments
                 val planId = args?.let { a ->
@@ -2437,7 +2464,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     setupGate = setupGate,
                 )
             }
-            composable(route = Screen.PlanDetail.route) { entry ->
+            backPreviewComposable(route = Screen.PlanDetail.route) { entry ->
                 // Navigation 2.10 hands out a SavedState, not a Bundle: read it the same way the
                 // navigation library itself does. The id is an undeclared path argument, so it
                 // arrives as a plain string.
@@ -2460,7 +2487,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     setupGate = setupGate,
                 )
             }
-            composable(route = Screen.AppComment.route) { entry ->
+            backPreviewComposable(route = Screen.AppComment.route) { entry ->
                 // An app page opened on one of its comments: the same page plus the comment to lead
                 // with. Both segments are undeclared path arguments, read the way navigation does.
                 val args = entry.arguments
@@ -2486,7 +2513,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     setupGate = setupGate,
                 )
             }
-            composable(route = Screen.AppDetail.route) { entry ->
+            backPreviewComposable(route = Screen.AppDetail.route) { entry ->
                 // The package name is an undeclared path argument, read the way navigation
                 // itself reads it.
                 val packageName = entry.arguments
@@ -2510,7 +2537,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     setupGate = setupGate,
                 )
             }
-            composable(route = Screen.Uploader.route) { entry ->
+            backPreviewComposable(route = Screen.Uploader.route) { entry ->
                 // The identity number is an undeclared path argument, like every other page's key.
                 val owner = entry.arguments
                     ?.let { args ->
@@ -2569,7 +2596,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                 )
             }
-            composable(route = Screen.DeletionRecord.route) { entry ->
+            backPreviewComposable(route = Screen.DeletionRecord.route) { entry ->
                 // 身份号与其它页一样是不声明的路径参数。
                 val owner = entry.arguments
                     ?.let { args ->
@@ -2588,7 +2615,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     loadBadges = { deps.bloatRepository.local() },
                 )
             }
-            composable(route = Screen.DescriptionFix.route) { entry ->
+            backPreviewComposable(route = Screen.DescriptionFix.route) { entry ->
                 // The package name is the same undeclared path argument the app page reads.
                 val packageName = entry.arguments
                     ?.let { args ->
@@ -2616,7 +2643,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
-            composable(route = Screen.LevelFix.route) { entry ->
+            backPreviewComposable(route = Screen.LevelFix.route) { entry ->
                 val packageName = entry.arguments
                     ?.let { args ->
                         runCatching {
@@ -2648,7 +2675,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
-            composable(route = Screen.MyComments.route) {
+            backPreviewComposable(route = Screen.MyComments.route) {
                 // 这一页现在是「我的方案」：只问身份（上传记录按身份挂着），不写评论、不收消息——
                 // 评论和互动都在「消息 → 互动消息」里，这一页只剩「我上传过什么」。
                 var myIdentity by remember { mutableStateOf(Identity("")) }
@@ -2668,7 +2695,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
-            composable(route = Screen.Favorites.route) {
+            backPreviewComposable(route = Screen.Favorites.route) {
                 FavoritesScreen(
                     repository = communityRepository,
                     posts = postStore,
@@ -2679,7 +2706,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
-            composable(route = Screen.Messages.route) {
+            backPreviewComposable(route = Screen.Messages.route) {
                 // 通知权限**现在**给没给：这是此刻的事实，不是一次性的判断。
                 //
                 // 以前这里直接把 `platform.canNotify()` 写进参数（`noticesBlocked = ... &&
@@ -2770,7 +2797,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onMessage = { line -> coroutineScope.launch { platform.showMessage(line) } },
                 )
             }
-            composable(route = Screen.Interactions.route) {
+            backPreviewComposable(route = Screen.Interactions.route) {
                 // 身份初值用**进程内记住的那一份**：`DeviceIdentity.current` 是 suspend，
                 // 让它从空串开始的话，这一屏第一帧的缓存键就是空的（见 `interactionsCacheKey`），
                 // 于是缓存明明在内存里也命中不了 —— 用户看到的就是"进去一片空白，等它转"。
@@ -2835,10 +2862,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             // 同一套聊天页挂两条路由（见 [Screen.ChatGroup]）：`chat/{id}` 是「不知道是不是群」的老入口，
             // `chat-group/{id}` 是消息页/折叠群页/官方群把「这是群」这个结论一起带进来的入口。
             // 两条共用下面这一整段，只有 `knownGroup` 一个初值不同——群身份一旦定下就不再等第二个请求。
-            fun chatRoute(route: String, knownGroup: Boolean) = composable(
+            fun chatRoute(route: String, knownGroup: Boolean) = backPreviewComposable(
                 route = route,
                 // 两条路由共用这一个 builder：`popUpTo` / `launchSingleTop` 之类是按条目算的，
-                // 不在这里额外声明，行为和原来那条 `composable(route = Screen.Chat.route)` 一致。
+                // 不在这里额外声明，行为和原来那条 `backPreviewComposable(route = Screen.Chat.route)` 一致。
             ) { entry ->
                 val conversationId = entry.arguments
                     ?.let { args ->
@@ -3028,7 +3055,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             // `chat-group/{id}` 是消息页/折叠群页/官方群把「这是群」这个结论一起带进来的入口。
             chatRoute(route = Screen.Chat.route, knownGroup = false)
             chatRoute(route = Screen.ChatGroup.route, knownGroup = true)
-            composable(route = Screen.CreateGroup.route) {
+            backPreviewComposable(route = Screen.CreateGroup.route) {
                 var groupIdentity by remember { mutableStateOf(Identity("")) }
                 LaunchedEffect(Unit) { groupIdentity = DeviceIdentity.current(deps.settings) }
                 CreateGroupScreen(
@@ -3044,7 +3071,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onMessage = { line -> coroutineScope.launch { platform.showMessage(line) } },
                 )
             }
-            composable(route = Screen.GroupInfo.route) { entry ->
+            backPreviewComposable(route = Screen.GroupInfo.route) { entry ->
                 val groupId = entry.arguments
                     ?.let { args ->
                         runCatching {
@@ -3078,7 +3105,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                 )
             }
-            composable(route = Screen.GroupMembers.route) { entry ->
+            backPreviewComposable(route = Screen.GroupMembers.route) { entry ->
                 val groupId = entry.arguments
                     ?.let { args ->
                         runCatching {
@@ -3097,7 +3124,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onMessage = { line -> coroutineScope.launch { platform.showMessage(line) } },
                 )
             }
-            composable(route = Screen.Groups.route) {
+            backPreviewComposable(route = Screen.Groups.route) {
                 var groupsIdentity by remember { mutableStateOf(Identity("")) }
                 LaunchedEffect(Unit) { groupsIdentity = DeviceIdentity.current(deps.settings) }
                 GroupsScreen(
@@ -3114,7 +3141,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onMessage = { line -> coroutineScope.launch { platform.showMessage(line) } },
                 )
             }
-            composable(route = Screen.FollowList.route) { entry ->
+            backPreviewComposable(route = Screen.FollowList.route) { entry ->
                 val followOwner = entry.arguments
                     ?.let { args ->
                         runCatching {
