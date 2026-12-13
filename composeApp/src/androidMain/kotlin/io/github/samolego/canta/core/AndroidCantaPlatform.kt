@@ -42,6 +42,9 @@ import io.github.samolego.canta.core.shizuku.ShizukuPermission
 import io.github.samolego.canta.core.shizuku.ShizukuShell
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.util.LogUtils
+import io.github.samolego.canta.util.recordPendingUpdateInstall
+import io.github.samolego.canta.util.updatePendingUpdateInstallChannel
+import io.github.samolego.canta.util.clearPendingUpdateInstall
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -2076,6 +2079,7 @@ class AndroidCantaPlatform(
             // The bound is this attempt, not this process: `now - elapsedRealtime` names the boot,
             // and any update since the phone started would be read as "this one landed".
             val startedAt = System.currentTimeMillis()
+            recordPendingUpdateInstall("Shizuku·临时目录", startedAt)
             LogUtils.i(LogUtils.UPDATE_TAG, "开始自动安装：$path")
             onStage(InstallStage.PREPARING, INSTALL_PROGRESS_UNKNOWN)
             val attempt = installUpdateLocked(path, onStage)
@@ -2085,7 +2089,7 @@ class AndroidCantaPlatform(
             // [startedAt] tells "it really failed" from "it succeeded and the shell was cut
             // short" — without it the system installer is opened over an update that is already
             // in place, which is read as "又弹安装，还没装上".
-            if (!attempt.succeeded && wasReplacedSince(startedAt)) {
+            val result = if (!attempt.succeeded && wasReplacedSince(startedAt)) {
                 LogUtils.i(LogUtils.UPDATE_TAG, "pm 说失败，但包已经被替换了（说明装上了）：${attempt.failure}")
                 // 这种情况屏幕上一定有"××装不上"的 toast（可能三四条），但包其实已经换掉了。
                 // 不补这一句，用户会以为安装失败了：必须明说"已经装上了"。
@@ -2094,6 +2098,10 @@ class AndroidCantaPlatform(
             } else {
                 attempt
             }
+            // 进程仍存活，结果由 UpdateCenter 正常写入；只有系统在覆盖安装时杀掉进程，
+            // 才留下 pending 文件交给下次启动核对。
+            clearPendingUpdateInstall()
+            result
         }
 
     /**
@@ -2474,6 +2482,7 @@ class AndroidCantaPlatform(
         ): Boolean {
             // A channel that throws is a channel that failed: an out-of-memory base64 push or a
             // runtime that dies mid-call must become one report line, not an aborted batch.
+            updatePendingUpdateInstallChannel(channel)
             LogUtils.i(LogUtils.UPDATE_TAG, "开始尝试安装通道：$channel")
             val failure = try {
                 install()

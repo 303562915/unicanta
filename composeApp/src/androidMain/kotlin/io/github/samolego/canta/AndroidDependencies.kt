@@ -15,6 +15,7 @@ import io.github.samolego.canta.core.root.hasSuBinary
 import io.github.samolego.canta.core.sim.SimCarrierEnv
 import io.github.samolego.canta.data.FileAppStorage
 import io.github.samolego.canta.util.attachLogSink
+import io.github.samolego.canta.util.reconcilePendingUpdateInstall
 import java.io.File
 
 /**
@@ -33,6 +34,10 @@ fun provideAndroidDependencies(context: Context, platform: AndroidCantaPlatform)
     // 更新链路（检查 → 下载 → 安装）的日志另落一份盘：`pm install` 装成功那一刻进程会被换掉，
     // 日志页内存里那些行跟着消失，事后就没法回答「到底哪条通道报了错、最后又是怎么装上的」。
     attachLogSink(File(appContext.filesDir, "update-log.txt").absolutePath)
+    runCatching {
+        val info = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
+        reconcilePendingUpdateInstall(info.lastUpdateTime, info.versionName.orEmpty())
+    }
     // Settings and presets stay where the DataStore-based releases wrote them,
     // so existing data is picked up in place.
     val legacyDataStoreDirectory = File(appContext.filesDir, "datastore")

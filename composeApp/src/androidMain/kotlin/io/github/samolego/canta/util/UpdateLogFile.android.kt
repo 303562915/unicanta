@@ -13,6 +13,53 @@ private object UpdateLogFile {
     var file: File? = null
 }
 
+private fun pendingInstallFile(): File? = UpdateLogFile.file?.let {
+    File(it.parentFile, "pending-update-install.txt")
+}
+
+/** 在可能替换当前进程的安装调用前同步记下通道和开始时间。 */
+internal fun recordPendingUpdateInstall(channel: String, startedAt: Long) {
+    val target = pendingInstallFile() ?: return
+    runCatching {
+        target.parentFile?.mkdirs()
+        target.writeText("$startedAt\n${channel.replace('\n', ' ')}\n")
+    }
+}
+
+internal fun updatePendingUpdateInstallChannel(channel: String) {
+    val target = pendingInstallFile() ?: return
+    runCatching {
+        val lines = target.readLines()
+        val startedAt = lines.firstOrNull()?.toLongOrNull() ?: return
+        target.writeText("$startedAt\n${channel.replace('\n', ' ')}\n")
+    }
+}
+
+internal fun clearPendingUpdateInstall() {
+    runCatching { pendingInstallFile()?.delete() }
+}
+
+/** 新进程启动后用 PackageManager 的真实安装时间补全被进程替换截断的日志。 */
+internal fun reconcilePendingUpdateInstall(lastUpdateTime: Long, installedVersion: String) {
+    val target = pendingInstallFile() ?: return
+    val lines = runCatching { target.readLines() }.getOrNull() ?: return
+    val startedAt = lines.firstOrNull()?.toLongOrNull() ?: return
+    val channel = lines.getOrNull(1).orEmpty().ifBlank { "未知通道" }
+    if (lastUpdateTime >= startedAt - 2_000L) {
+        val elapsed = (lastUpdateTime - startedAt).coerceAtLeast(0L)
+        LogUtils.i(
+            LogUtils.UPDATE_TAG,
+            "上次安装确认成功：$installedVersion；实际安装通道：$channel；实际耗时约 ${elapsed} ms（按系统安装时间）",
+        )
+    } else {
+        LogUtils.w(
+            LogUtils.UPDATE_TAG,
+            "上次安装未确认成功：最后尝试通道 $channel；当前版本 $installedVersion",
+        )
+    }
+    runCatching { target.delete() }
+}
+
 internal actual fun attachLogSink(path: String) {
     UpdateLogFile.file = File(path)
 }
