@@ -104,6 +104,15 @@ object ConversationCache {
     }
 
     /**
+     * 只更新已在内存中的联系人分区，不碰磁盘会话或互动摘要；没有会话快照时不创建半空条目。
+     */
+    fun putFollowers(owner: String, followers: List<SocialPerson>) {
+        if (owner.isEmpty()) return
+        val old = entries[owner] ?: return
+        entries[owner] = Entry(old.conversations, followers, old.summary, currentTimeMillis())
+    }
+
+    /**
      * 只换会话列表，关注的人与互动总数沿用上一份。
      *
      * 置顶、标记已读、删除会话、免打扰这些动作只动列表，为了它们重新去问一遍关注列表没有意义。

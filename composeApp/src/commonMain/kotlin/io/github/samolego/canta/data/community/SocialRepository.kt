@@ -625,6 +625,9 @@ class SocialRepository(
     suspend fun followersOf(owner: String): List<SocialPerson> =
         people("followers_of", owner, followsMe = true)
 
+    /** Result and failure category captured for this follower request, independent of later repository calls. */
+    suspend fun followersOfResult(owner: String): PeopleResult = peopleResult("followers_of", owner, followsMe = true)
+
     /**
      * [owner] 关注的人，一个一行；拉不到就是空列表。
      *
@@ -1902,7 +1905,7 @@ class SocialRepository(
     // ------------------------------------------------------------------ 传输
 
     private suspend fun call(name: String, body: String): Call {
-        val answered = runCatching {
+        val answered = try {
             withTimeoutOrNull(RPC_TIMEOUT_MS) {
                 val response = client.post(baseUrl + name) {
                     header("apikey", apiKey)
@@ -1914,16 +1917,20 @@ class SocialRepository(
                 } else {
                     // PostgREST answers a refusal with a JSON body carrying `message`; keep a short
                     // form of it so the page can say what the server did not like.
-                    val text = runCatching { response.bodyAsText() }.getOrDefault("")
+                    val text = response.bodyAsText()
                     val message = runCatching {
                         Json.parseToJsonElement(text).jsonObject["message"]?.jsonPrimitive?.contentOrNull
                     }.getOrNull().orEmpty().ifBlank { text.take(200) }
                     Call.Refused(message.ifBlank { "HTTP ${response.status.value}" })
                 }
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            null
         }
         // A call that threw, and a call that ran out of time, both mean nothing answered.
-        return answered.getOrNull() ?: Call.Unreachable
+        return answered ?: Call.Unreachable
     }
 
     private suspend fun rpc(name: String, body: String): String? = when (val result = call(name, body)) {
@@ -2087,11 +2094,45 @@ class SocialRepository(
         owner: String,
         iFollow: Boolean = false,
         followsMe: Boolean = false,
-    ): List<SocialPerson> {
-        if (owner.isEmpty()) return emptyList()
+    ): List<SocialPerson> =
+        (peopleResult(name, owner, iFollow, followsMe) as? PeopleResult.Success)?.people.orEmpty()
+
+    sealed interface PeopleResult {
+        data class Success(val people: List<SocialPerson>) : PeopleResult
+        data object NetworkFailure : PeopleResult
+        data class Failed(val reason: String) : PeopleResult
+    }
+
+    private suspend fun peopleResult(
+        name: String,
+        owner: String,
+        iFollow: Boolean = false,
+        followsMe: Boolean = false,
+    ): PeopleResult {
+        if (owner.isEmpty()) return PeopleResult.Success(emptyList())
         val body = buildJsonObject { put("p_owner", owner) }.toString()
-        val text = rpc(name, body) ?: return emptyList()
-        return rowsOf(text).mapNotNull { row ->
+        val response = call(name, body)
+        val text = when (response) {
+            is Call.Ok -> {
+                lastFailureWasNetwork = false
+                lastError = null
+                BackendHealth.reportReachable()
+                response.text
+            }
+            is Call.Refused -> {
+                lastFailureWasNetwork = false
+                lastError = response.reason
+                BackendHealth.reportRefusal(response.reason)
+                return PeopleResult.Failed(response.reason)
+            }
+            Call.Unreachable -> {
+                lastFailureWasNetwork = true
+                lastError = null
+                BackendHealth.reportUnreachable()
+                return PeopleResult.NetworkFailure
+            }
+        }
+        return PeopleResult.Success(rowsOf(text).mapNotNull { row ->
             // 后端把身份号放在 `owner` 列（followers_of / following_of 都是），`id` 只作旧字段兜底：
             // 早先这里只读 `id`，拿到空串，于是所有人都被下面的空判断丢掉——关注列表、可拉进群的
             // 名单、可私聊的人全成了空的。
@@ -2107,7 +2148,7 @@ class SocialRepository(
                 // 关注时间在 `created_at`，`since` 是同一个意思的旧名。
                 since = row.textOf("created_at").ifBlank { row.textOf("since") },
             )
-        }
+        })
     }
 
     /** 一行 `conversations_for`；连 id 都没有的行没法再问消息，丢掉。 */

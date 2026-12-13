@@ -133,6 +133,7 @@ import io.github.samolego.canta.generated.resources.msg_all_groups
 import io.github.samolego.canta.generated.resources.msg_all_folded_groups
 import io.github.samolego.canta.generated.resources.msg_notifications_blocked
 import io.github.samolego.canta.generated.resources.msg_open_notifications
+import io.github.samolego.canta.generated.resources.msg_friends_load_failed
 import io.github.samolego.canta.generated.resources.msg_no_friends
 import io.github.samolego.canta.generated.resources.msg_fail_hint
 import io.github.samolego.canta.generated.resources.msg_hidden_local_only
@@ -484,7 +485,14 @@ fun MessagesScreen(
     var conversations by remember {
         mutableStateOf(sortedConversations(cached?.conversations.orEmpty()))
     }
-    var followers by remember { mutableStateOf(cached?.followers.orEmpty()) }
+    var followers by remember(owner) {
+        mutableStateOf(
+            if (owner.isNotEmpty()) ConversationCache.get(owner)?.followers.orEmpty()
+            else emptyList(),
+        )
+    }
+    var followersLoadError by remember(owner) { mutableStateOf<String?>(null) }
+    var contactsCacheStale by remember(owner) { mutableStateOf(false) }
     // 刚数回来的互动总数：这一版的副标题和红点都按调用方传进来的值画（见下面两行入口），
     // 这个数先留着，页面拿到它才算把「有多少条新互动」问过一遍。
     var summary by remember { mutableStateOf(cached?.summary ?: InboxSummary.EMPTY) }
@@ -660,16 +668,24 @@ fun MessagesScreen(
             // 这一行只写在真正空手的时候：本地缓存里已经有会话时，屏幕上那些聊天记录就是答案，
             // 头顶再挂一句「后端没有返回消息」只会让人以为列表不可信（那本来就是缓存）。
             loadError = if (conversations.isEmpty()) repository.lastError else null
-            val people = repository.followersOf(owner)
-            val peopleFailed = repository.lastError != null
+            followersLoadError = null
+            contactsCacheStale = false
+            val peopleResult = repository.followersOfResult(owner)
+            val peopleFailed = peopleResult !is SocialRepository.PeopleResult.Success
+            contactsCacheStale = peopleFailed && followers.isNotEmpty()
+            followersLoadError = when (peopleResult) {
+                is SocialRepository.PeopleResult.Failed -> peopleResult.reason
+                SocialRepository.PeopleResult.NetworkFailure -> txtLoadFailed
+                is SocialRepository.PeopleResult.Success -> null
+            }
+            if (peopleResult is SocialRepository.PeopleResult.Success) {
+                followers = peopleResult.people
+                ConversationCache.putFollowers(owner, followers)
+            }
             // 带上本机的已读游标：读完之后这一句才回答 0，副标题也不会一直挂着历史总数。
             val counted = planRepository.inboxSummary(owner, token, seenAt) ?: InboxSummary.EMPTY
             if (!chatsFailed) {
-                if (!peopleFailed) followers = people
                 summary = counted
-                // 三句都回来了再写一次：这一次带的是真正的互动总数，下一趟冷启动画出来的
-                // 副标题和红点才是准的。列表原样沿用上面那一份，不会白拉一次。
-                if (conversations.isNotEmpty()) ConversationCache.put(owner, conversations, followers, counted)
             }
         } catch (e: CancellationException) {
             throw e
@@ -1297,6 +1313,28 @@ fun MessagesScreen(
                         // 最近联系人那一排由顶栏左上角那个按钮展开 / 收起（见 [MessagesPanelState]）：
                         // 收起之后这一整格不画，列表直接从入口行开始，省下的正是一排头像的高度。
                         if (MessagesPanelState.contactsExpanded) {
+                            if (contactsCacheStale) {
+                                item(key = "contacts-stale") {
+                                    Text(
+                                        text = stringResource(Res.string.msg_friends_load_failed),
+                                        fontSize = 10.sp,
+                                        lineHeight = 13.sp,
+                                        color = scheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+                            if (followersLoadError != null) {
+                                item(key = "contacts-error") {
+                                    Text(
+                                        text = followersLoadError.orEmpty(),
+                                        fontSize = 10.sp,
+                                        lineHeight = 13.sp,
+                                        color = scheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
                             item(key = "contacts") {
                                 RecentContactsRow(
                                     contacts = recentContacts,
