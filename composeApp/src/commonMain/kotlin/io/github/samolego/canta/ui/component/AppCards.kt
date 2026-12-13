@@ -83,7 +83,7 @@ internal val AppCardRowInset = 4.dp
  * 「收藏」之间是 18dp。现在页面的 `Column` 一律
  * `verticalArrangement = Arrangement.spacedBy(AppCardRowGap)`，卡片自己不再额外加 `Spacer`。
  */
-internal val AppCardRowGap = 10.dp
+internal val AppCardRowGap = 6.dp
 
 /**
  * 一张卡片里的一个开关：[title] 一行，[subtitle] 可选一行小字。
