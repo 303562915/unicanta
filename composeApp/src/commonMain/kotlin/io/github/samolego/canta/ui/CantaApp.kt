@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui
 
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
@@ -1419,8 +1420,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     else -> fadeOut(tween(PAGE_FADE_MS))
                 }
             },
-            // Navigation keeps predictive gestures separate from completed pop transitions.
-            // Match the card here so scale/translation track the finger and reverse on cancel.
+            // Navigation seeks these transitions from predictive-back progress. Use a linear
+            // spec for the card so the scale and translation don't ease ahead of or lag behind
+            // the user's finger; ordinary completed pops keep their eased animation above.
             predictivePopEnterTransition = { _ ->
                 when {
                     isTabSwitch(initialState, targetState) && tabAnimation == FlTabAnimation.Slide.stored ->
@@ -1440,8 +1442,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         slideOutHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeOut(tween(TAB_SLIDE_MS))
                     !isTabSwitch(initialState, targetState) && isBackCard -> {
                         val direction = if (swipeEdge == BACK_SWIPE_EDGE_RIGHT) -1 else 1
-                        scaleOut(tween(BACK_SLIDE_MS), targetScale = 0.85f) +
-                            slideOutHorizontally(tween(BACK_SLIDE_MS)) { direction * it / 4 }
+                        scaleOut(tween(BACK_SLIDE_MS, easing = LinearEasing), targetScale = 0.85f) +
+                            slideOutHorizontally(tween(BACK_SLIDE_MS, easing = LinearEasing)) { direction * it / 4 }
                     }
                     !isTabSwitch(initialState, targetState) && isBackSlide ->
                         slideOutHorizontally(tween(BACK_SLIDE_MS)) { it } + fadeOut(tween(BACK_SLIDE_MS))
