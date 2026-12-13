@@ -872,6 +872,7 @@ fun FloatingPillBar(
                         glow = glowValue,
                         glowSpread = glowSpreadValue,
                         glowAt = glowAt,
+                        barShape = barShape,
                         floating = floating,
                         plainSelection = plainSelection,
                         onSelect = { index ->
@@ -914,6 +915,7 @@ private fun BoxScope.DockContents(
     glow: Float,
     glowSpread: Float,
     glowAt: Offset,
+    barShape: Shape,
     floating: Boolean,
     /** 玻璃关掉时的"普通选中"：不画镜头，只画一块静态底。 */
     plainSelection: Boolean,
