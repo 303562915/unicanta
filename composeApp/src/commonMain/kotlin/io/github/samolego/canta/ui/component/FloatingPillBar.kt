@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -142,8 +143,16 @@ private val IconSize = 28.dp
 private val LabelSize = 10.sp
 private val LabelLine = 14.5.sp
 private val LabelGap = 2.dp
+private val V3RayLabelLine = 12.sp
+private val V3RayLabelGap = 1.dp
+private val V3RayContentLift = 1.dp
 private val LabelInset = 2.dp
 private const val MaxItemExtent = 86f
+private const val WidestPhone = 440f
+private const val TitleRoom = 12f
+private const val MinCell = 54f
+private const val CrowdedOverlap = 8.25f
+private const val MinFourLens = 94f
 // The lens never shrinks below what still holds a glyph and a little air:
 // 28 dp icon + 2×2 dp label inset + 8 dp breathing room. FlClash caps its
 // dock at five destinations, so its 84 dp floor would overlap neighbours on
@@ -223,29 +232,182 @@ private val LensRefractionAmount = 4.3.dp
 /** 有模糊层时，底色最多占这么多：再高就把底下的模糊盖死了。 */
 private const val GlassTintCeiling = 0.80f
 
-/** Where the destinations sit inside the bar, in pixels. */
-private data class DockLayout(val pitch: Float, val lens: Float, val inset: Float)
-
-/**
- * Spaces the destinations as the iOS tab bar does: the resting lens overhangs
- * its slot by the inner padding and never narrows below [MinLensWidth] px.
- */
-private fun dockLayout(span: Float, count: Int, pad: Float, minLens: Float): DockLayout {
-    if (count <= 1) {
-        return DockLayout(pitch = span - pad * 2, lens = span, inset = pad)
+/** Per-destination geometry in the padded inner span of the dock. */
+private data class DockLayout(
+    val inset: Float,
+    val cells: List<Float>,
+    val lenses: List<Float>,
+) {
+    val centers: List<Float> = run {
+        var start = inset
+        cells.map { cell ->
+            (start + cell / 2f).also { start += cell }
+        }
     }
-    val pitch = (span - pad * 2) / count
-    if (pitch + pad * 2 >= minLens) {
-        return DockLayout(pitch = pitch, lens = pitch + pad * 2, inset = pad)
+    val lastIndex: Int get() = cells.lastIndex
+
+    fun pitchAt(position: Float): Float {
+        if (lastIndex < 1) return cells.firstOrNull() ?: 1f
+        val index = position.toInt().coerceIn(0, lastIndex - 1)
+        return centers[index + 1] - centers[index]
+    }
+
+    fun centerAt(position: Float): Float {
+        if (cells.isEmpty()) return 0f
+        if (lastIndex < 1) return centers.first() + position * pitchAt(0f)
+        val index = position.toInt().coerceIn(0, lastIndex - 1)
+        return centers[index] + (position - index) * pitchAt(position)
+    }
+
+    fun lensAt(position: Float): Float {
+        if (lenses.isEmpty()) return 0f
+        val clamped = position.coerceIn(0f, lastIndex.toFloat())
+        val index = clamped.toInt()
+        if (index >= lastIndex) return lenses[lastIndex]
+        return lenses[index] + (lenses[index + 1] - lenses[index]) * (clamped - index)
+    }
+
+    fun indexAt(x: Float): Int {
+        if (cells.isEmpty()) return 0
+        var end = inset
+        for (index in 0 until lastIndex) {
+            end += cells[index]
+            if (x < end) return index
+        }
+        return lastIndex.coerceAtLeast(0)
+    }
+
+    fun positionAt(x: Float): Float {
+        if (centers.isEmpty()) return 0f
+        if (lastIndex < 1) return 0f
+        var index = 0
+        while (index < lastIndex - 1 && x > centers[index + 1]) index++
+        return index + (x - centers[index]) / pitchAt(index.toFloat())
+    }
+}
+
+private data class DockSpread(
+    val rest: Float,
+    val reach: Float,
+    val most: Float,
+    val loose: Float,
+    val slack: Float,
+)
+
+private fun evenDockLayout(span: Float, count: Int, lens: Float, pad: Float): DockLayout {
+    if (count <= 1) {
+        return DockLayout(
+            inset = pad,
+            cells = if (count == 1) listOf((span - pad * 2f).coerceAtLeast(0f)) else emptyList(),
+            lenses = if (count == 1) listOf(span) else emptyList(),
+        )
+    }
+    val overlap = (lens * count - span) / (count - 1)
+    val cell = (lens - overlap).coerceAtLeast(0f)
+    return DockLayout(
+        inset = overlap / 2f,
+        cells = List(count) { cell },
+        lenses = List(count) { lens },
+    )
+}
+
+/** Existing FlClash presets keep their equal-width cells and minimum lens. */
+private fun dockLayout(span: Float, count: Int, pad: Float, minLens: Float): DockLayout {
+    if (count <= 1) return evenDockLayout(span, count, span, pad)
+    val pitch = (span - pad * 2f) / count
+    if (pitch + pad * 2f >= minLens) {
+        return evenDockLayout(span, count, pitch + pad * 2f, pad)
     }
     val lens = minOf(minLens, span)
     val closed = (span - lens) / (count - 1)
-    return DockLayout(pitch = closed, lens = lens, inset = (lens - closed) / 2)
+    return DockLayout(
+        inset = (lens - closed) / 2f,
+        cells = List(count) { closed },
+        lenses = List(count) { lens },
+    )
+}
+
+/**
+ * V3Ray's title-aware 4/5-destination layout: cells fit the labels first,
+ * while resting lenses overlap by the same measured amounts as the reference.
+ */
+private fun v3RayDockLayout(
+    span: Float,
+    titleWidths: List<Float>,
+    pad: Float,
+    density: Float,
+): DockLayout {
+    val count = titleWidths.size
+    if (count <= 3) {
+        val lens = (span + pad * 2f * (count - 1)) / count.coerceAtLeast(1)
+        return evenDockLayout(span, count, lens, pad)
+    }
+
+    val titleRoom = TitleRoom * density
+    val minCell = MinCell * density
+    val widest = titleWidths.maxOrNull() ?: 0f
+    val rooms = titleWidths.map { maxOf(minCell, it + titleRoom) }
+    val shortTitles = widest + titleRoom <= minCell
+    val spread = if (count == 4) {
+        DockSpread(
+            (if (shortTitles) 40f / 3f else 28f / 3f) * density,
+            40f * density,
+            22f * density,
+            28f * density,
+            82f * density,
+        )
+    } else {
+        DockSpread(8.25f * density, 34f * density, 20f * density, 22f * density, 78f * density)
+    }
+
+    fun titled(overlap: Float): DockLayout {
+        val room = (span - overlap).coerceAtLeast(0f)
+        val total = rooms.sum()
+        val cells = if (total <= room || total == 0f) {
+            rooms.map { it * room / total.coerceAtLeast(1f) }
+        } else {
+            val floor = minOf(
+                room / rooms.size,
+                (IconSize.value + LabelInset.value * 2f) * density,
+            )
+            val sorted = rooms.sortedDescending()
+            var cut = 0f
+            var taken = 0f
+            for (number in 1..sorted.size) {
+                taken += sorted[number - 1]
+                cut = (taken - (room - (sorted.size - number) * floor)) / number
+                if (number == sorted.size || sorted[number] - cut <= floor) break
+            }
+            rooms.map { maxOf(it - cut, floor) }
+        }
+        return DockLayout(
+            inset = overlap / 2f,
+            cells = cells,
+            lenses = cells.map { it + overlap },
+        )
+    }
+
+    if (span < rooms.sum() + spread.slack) return titled(CrowdedOverlap * density)
+
+    val lens = maxOf(
+        (span + spread.rest * (count - 1)) / count,
+        widest + spread.reach,
+    )
+    if ((lens * count - span) / (count - 1) > spread.most) {
+        return titled(spread.loose)
+    }
+    return evenDockLayout(
+        span,
+        count,
+        if (count == 4 && shortTitles) maxOf(lens, MinFourLens * density) else lens,
+        pad,
+    )
 }
 
 /** The slot under [x], as a fraction: 0 at the first destination's centre. */
 private fun dockPositionAt(x: Float, layout: DockLayout, lastIndex: Int): Float {
-    val position = (x - layout.inset) / layout.pitch - 0.5f
+    if (lastIndex < 0) return 0f
+    val position = layout.positionAt(x)
     return when {
         position < 0f -> rubberBand(position, Overdrag)
         position > lastIndex -> lastIndex + rubberBand(position - lastIndex, Overdrag)
@@ -253,8 +415,10 @@ private fun dockPositionAt(x: Float, layout: DockLayout, lastIndex: Int): Float 
     }
 }
 
-private fun dockIndexAt(position: Float, lastIndex: Int): Int =
-    position.roundToInt().coerceIn(0, lastIndex)
+private fun dockIndexAt(position: Float, layout: DockLayout): Int {
+    if (layout.lastIndex < 0) return 0
+    return layout.indexAt(layout.centerAt(position)).coerceIn(0, layout.lastIndex)
+}
 
 /** Pulls harder the further the finger goes, never past [limit]. */
 private fun rubberBand(overshoot: Float, limit: Float): Float {
@@ -405,7 +569,11 @@ fun FloatingPillBar(
         FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.18f else 0.55f)
         FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.28f else 0.75f)
         FlGlass.Maximum -> Color.White.copy(alpha = if (dark) 0.34f else 0.85f)
-        FlGlass.V3Ray -> Color.Transparent
+        FlGlass.V3Ray -> if (dark || !floating) {
+            Color.Transparent
+        } else {
+            Color.Black.copy(alpha = 0.105f)
+        }
     }
 
     val density = LocalDensity.current
@@ -418,6 +586,21 @@ fun FloatingPillBar(
     // The bar grows with the label's scaled line so a larger font is not clipped.
     val scaledLabelLine = with(density) { LabelSize.toDp() }
     val barHeight = BarHeight + (scaledLabelLine - 10.dp).coerceAtLeast(0.dp)
+    val dockTextMeasurer = rememberTextMeasurer()
+    val dockLabelStyle = TextStyle(
+        fontWeight = FontWeight.Medium,
+        fontSize = LabelSize,
+        lineHeight = if (glass == FlGlass.V3Ray) V3RayLabelLine else LabelLine,
+    )
+    val dockLabelWidths = remember(items.map { it.label }, dockLabelStyle, dockTextMeasurer) {
+        items.map { item ->
+            dockTextMeasurer.measure(
+                AnnotatedString(item.label),
+                dockLabelStyle,
+                maxLines = 1,
+            ).size.width.toFloat()
+        }
+    }
 
     val selectedIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
     val lens = remember { Animatable(selectedIndex.toFloat()) }
@@ -530,8 +713,10 @@ fun FloatingPillBar(
         // FlClash's does; four slots leave it narrower than the screen.
         // 停靠形态永远是整条：以前这条上限按槽位算宽度，四格时它只有屏幕的一半、
         // 还居中——那正是"选了停靠却没变"的来源。
-        val cap: Dp = if (!floating || items.size >= FullWidthCount) {
+        val cap: Dp = if (!floating) {
             Dp.Unspecified
+        } else if (items.size >= FullWidthCount) {
+            (WidestPhone - EdgeMargin.value * 2f).dp
         } else {
             (MaxItemExtent * items.size + BarPadding.value * 4f).dp
         }
@@ -679,7 +864,10 @@ fun FloatingPillBar(
                         )
                     }
                 }
-                .border(BorderStroke(1.dp, barEdgeColor), barShape),
+                .border(
+                    BorderStroke(if (glass == FlGlass.V3Ray) 0.67.dp else 1.dp, barEdgeColor),
+                    barShape,
+                ),
         ) {
             BoxWithConstraints(
                 // 停靠时条内让出系统导航栏的高度，图标与文字不会被那一条压住。
@@ -688,8 +876,19 @@ fun FloatingPillBar(
                 val pad = BarPadding.value * density.density
                 val span = constraints.maxWidth.toFloat() - pad * 2
                 val minLens = MinLensWidth * density.density
-                val layout = remember(span, items.size, pad, minLens) {
-                    dockLayout(span, items.size, pad, minLens)
+                val layout = remember(
+                    span,
+                    items.map { it.label },
+                    dockLabelWidths,
+                    pad,
+                    minLens,
+                    glass,
+                ) {
+                    if (glass == FlGlass.V3Ray) {
+                        v3RayDockLayout(span, dockLabelWidths, pad, density.density)
+                    } else {
+                        dockLayout(span, items.size, pad, minLens)
+                    }
                 }
                 val lastIndex = items.size - 1
 
@@ -704,7 +903,7 @@ fun FloatingPillBar(
                                 velocityTracker.addPosition(down.uptimeMillis, down.position)
                                 var index = dockIndexAt(
                                     dockPositionAt(down.position.x - inner, layout, lastIndex),
-                                    lastIndex,
+                                    layout,
                                 )
                                 pressedIndex = index
                                 pullTarget = 0f
@@ -775,7 +974,7 @@ fun FloatingPillBar(
                                             overshoot,
                                             (size.height * PullLimit).coerceAtLeast(1f),
                                         )
-                                        val moved = dockIndexAt(position, lastIndex)
+                                        val moved = dockIndexAt(position, layout)
                                         if (moved != index) {
                                             index = moved
                                             pressedIndex = moved
@@ -817,7 +1016,8 @@ fun FloatingPillBar(
                                 val released: Int? = when {
                                     !committed -> null
                                     dragging && pressed != null -> {
-                                        val lead = velocityTracker.calculateVelocity().x / layout.pitch * FlingProjection
+                                        val lead = velocityTracker.calculateVelocity().x /
+                                            layout.pitchAt(lens.targetValue) * FlingProjection
                                         (pressed + lead).roundToInt()
                                             .coerceIn(pressed - 1, pressed + 1)
                                             .coerceIn(0, lastIndex)
@@ -880,6 +1080,7 @@ fun FloatingPillBar(
                         selectedIndex = selectedIndex,
                         tintedIndex = pressedIndex ?: selectedIndex,
                         layout = layout,
+                        labelWidths = dockLabelWidths,
                         lens = lens,
                         lift = lift,
                         jelly = jelly,
@@ -918,6 +1119,7 @@ private fun BoxScope.DockContents(
     /** 镜头外要染成主题色的那一格：按下时是手指压着的那格，否则是当前选中格。 */
     tintedIndex: Int,
     layout: DockLayout,
+    labelWidths: List<Float>,
     lens: Animatable<Float, AnimationVector1D>,
     lift: Animatable<Float, AnimationVector1D>,
     jelly: Animatable<Float, AnimationVector1D>,
@@ -1006,27 +1208,23 @@ private fun BoxScope.DockContents(
     } else {
         scheme.secondaryContainer
     }
-    val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(
         fontWeight = FontWeight.Medium,
         fontSize = LabelSize,
-        lineHeight = LabelLine,
+        lineHeight = if (glass == FlGlass.V3Ray) V3RayLabelLine else LabelLine,
     )
     val labelInset = LabelInset.value * density.density
+    val labelGap = if (glass == FlGlass.V3Ray) V3RayLabelGap else LabelGap
     val growth = (LensGrowth * 2f).dp.value * density.density
-    // A label wider than its slot shrinks, down to the smallest size FlClash
-    // allows, instead of being cut off.
-    val widest = remember(items.map { it.label }, labelStyle, measurer) {
-        items.maxOf { item ->
-            measurer.measure(AnnotatedString(item.label), labelStyle, maxLines = 1).size.width.toFloat()
-        }
+    // V3Ray measures each title against its own adaptive cell, then scales all
+    // labels together so the row keeps one consistent typographic size.
+    var scale = 1f
+    for (index in items.indices) {
+        val room = (layout.cells.getOrElse(index) { 0f } - labelInset * 2f).coerceAtLeast(0f)
+        val width = labelWidths.getOrElse(index) { 0f }
+        if (width > room && width > 0f) scale = minOf(scale, room / width)
     }
-    val room = layout.pitch - labelInset * 2f
-    val scale = when {
-        widest <= room || widest <= 0f -> 1f
-        else -> maxOf(room / widest, MinLabelScale)
-    }
-    val textStyle = labelStyle.copy(fontSize = LabelSize * scale)
+    val textStyle = labelStyle.copy(fontSize = LabelSize * maxOf(scale, MinLabelScale))
     val horizontalInset = with(density) { layout.inset.toDp() }
     // 抬起值（按下/长按那一档）。FlClash 用它串起三件事：platter 淡出、`_GlassLens` 出现、
     // 镜头里的内容放大 `_lensMagnify`。这里同样一处读、几处共用。
@@ -1058,14 +1256,15 @@ private fun BoxScope.DockContents(
         val areaHeight = constraints.maxHeight.toFloat()
         val stretch = jellyValue
         val grow = growth * liftValue
-        val lensWidth = ((layout.lens + grow) * (1f + stretch)).coerceAtMost(areaWidth)
+        val lensWidth = ((layout.lensAt(lensPosition) + grow) * (1f + stretch))
+            .coerceAtMost(areaWidth)
         val lensHeight = ((areaHeight + grow) * (1f - stretch * JellyAspect))
             .coerceAtMost(areaHeight)
         // 位置不再夹在绘制区内：prism_ui 的 `lensRect` 只按 `centerAt(position)` 算，
         // 到两端（以及抬起膨胀 8dp）时允许露出条外，由下面那层 `clipToBounds` 裁掉。
         // 以前这里 coerceIn 住，镜头在两端会先钉住不动而整条还在被拉——两截速度不一样，
         // 看起来就是"抖"。
-        val lensLeft = layout.inset + (lensPosition + 0.5f) * layout.pitch - lensWidth / 2f
+        val lensLeft = layout.centerAt(lensPosition) - lensWidth / 2f
         val lensTop = ((areaHeight - lensHeight) / 2f).coerceAtLeast(0f)
         // V3Ray 的 lens 始终是 AppShape.full（完整胶囊），停靠模式也不改成方圆块。
         val lensCorner = if (glass == FlGlass.V3Ray || floating) {
@@ -1096,8 +1295,12 @@ private fun BoxScope.DockContents(
                         },
                         liftValue = boost,
                         textStyle = textStyle,
+                        labelGap = labelGap,
                         onClick = { onSelect(index) },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        modifier = Modifier
+                            .width(with(density) { layout.cells[index].toDp() })
+                            .fillMaxHeight()
+                            .padding(bottom = if (glass == FlGlass.V3Ray) V3RayContentLift else 0.dp),
                     )
                 }
             }
@@ -1143,8 +1346,8 @@ private fun BoxScope.DockContents(
                 .drawBehind {
                     if (plainSelection) {
                         // 普通选中：一块贴住槽位的圆角底，尺寸只跟槽位走（不跟手指、不跟速度）。
-                        val slotWidth = layout.pitch.coerceAtMost(size.width)
-                        val slotLeft = (layout.inset + lens.value * layout.pitch)
+                        val slotWidth = layout.pitchAt(lens.value).coerceAtMost(size.width)
+                        val slotLeft = (layout.centerAt(lens.value) - slotWidth / 2f)
                             .coerceIn(0f, (size.width - slotWidth).coerceAtLeast(0f))
                         val blockHeight = size.height - 2.dp.toPx()
                         drawRoundRect(
@@ -1159,12 +1362,12 @@ private fun BoxScope.DockContents(
                     val grow = growth * lift.value
                     // 宽度不超过绘制区，位置夹在绘制区内：lens 是一格的高亮，不是一块盖住
                     // 整条底栏的板子。
-                    val width = ((layout.lens + grow) * (1f + stretch))
+                    val width = ((layout.lensAt(lens.value) + grow) * (1f + stretch))
                         .coerceAtMost(size.width)
                     val height = ((size.height + grow) * (1f - stretch * JellyAspect))
                         .coerceAtMost(size.height)
                     // 同上面 lensLeft：位置不夹，出界交给 clipToBounds。
-                    val left = layout.inset + (lens.value + 0.5f) * layout.pitch - width / 2f
+                    val left = layout.centerAt(lens.value) - width / 2f
                     val top = ((size.height - height) / 2f).coerceAtLeast(0f)
                     // V3Ray 参考实现里镜头始终是完整胶囊；其他样式仍保留停靠态的较小圆角。
                     val radius = if (glass == FlGlass.V3Ray || floating) {
@@ -1369,6 +1572,7 @@ private fun BarEntry(
     /** 抬起值：FlClash 的 `_motion(1 + _lensMagnify * lift)` 就是拿它放大镜头里每一格的内容。 */
     liftValue: Float,
     textStyle: TextStyle,
+    labelGap: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1427,7 +1631,7 @@ private fun BarEntry(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(LabelGap))
+        Spacer(modifier = Modifier.height(labelGap))
         // Every label stays visible: an icon alone makes people guess which tab
         // they are on.
         Text(

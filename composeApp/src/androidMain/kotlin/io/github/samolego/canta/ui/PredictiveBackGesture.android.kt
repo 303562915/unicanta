@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -100,15 +99,6 @@ private fun PredictiveBackGestureApi34(
             @Suppress("VisibleForTests")
             fun dispatchCancelled() = dispatcher.dispatchOnBackCancelled()
 
-            fun clearAfterCommit() {
-                scope.launch {
-                    // Let NavHost consume the commit and resolve the no-second-animation transition.
-                    withFrameNanos { }
-                    withFrameNanos { }
-                    preview.clear()
-                }
-            }
-
             fun completePendingBack() {
                 if (!pendingBack) return
                 settleJob?.cancel()
@@ -116,7 +106,6 @@ private fun PredictiveBackGestureApi34(
                 forwardedGesture = false
                 preview.hasCommitted = true
                 dispatcher.onBackPressed()
-                clearAfterCommit()
             }
 
             fun flushPendingBack() {
@@ -236,7 +225,7 @@ private fun PredictiveBackGestureApi34(
                     dispatcher.cancelPredictiveBack()
                 }
                 // The effect can be replaced immediately after NavHost pops. Keep the committed
-                // state until clearAfterCommit so the card does not animate twice.
+                // state; CantaApp clears it when NavHost removes the outgoing entry.
                 if (!preview.hasCommitted) preview.clear()
             }
         }
