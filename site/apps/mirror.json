@@ -57,14 +57,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/1zumiii__AppOpsNext/latest.apk"
     },
     {
-      "asset": "jiumi-0.9.1.apk",
+      "asset": "jiumi-0.9.2.apk",
       "name": "啾米",
       "package": "com.ybblab.jiumi",
       "repo": "ybblab/Jiumi",
-      "sha256": "7308529baa810fbcd4e33e9efe3f76f9c4ddb32a4084019acc0a766957964b30",
-      "size": 5994092,
-      "source": "https://github.com/ybblab/Jiumi/releases/download/v0.9.1/jiumi-0.9.1.apk",
-      "tag": "v0.9.1",
+      "sha256": "57dfa9f365df131c960e73fc305deff7cacbbeee8db0f64ecd58d814b1b016e5",
+      "size": 6153836,
+      "source": "https://github.com/ybblab/Jiumi/releases/download/v0.9.2/jiumi-0.9.2.apk",
+      "tag": "v0.9.2",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/ybblab__Jiumi/latest.apk"
     },
     {
@@ -288,13 +288,13 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/RikkaApps__Shizuku/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.410_arm64-v8a.apk",
+      "asset": "v3ray_2.4.4.422_arm64-v8a.apk",
       "name": "V3",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "3fa6341291ced7a95f261a7c230b077e13e8652c41fc0067c57b175f8f492fbf",
-      "size": 25865855,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.410_arm64-v8a.apk",
+      "sha256": "e2f93424d718574121ab840661cd805bdd3ede1296c91495ba6441f3a2b00ce2",
+      "size": 26240380,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.422_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
     },
@@ -325,5 +325,5 @@
       "repo": "whyorean/AuroraStore"
     }
   ],
-  "updated_at": "2026-12-13T04:27:04Z"
+  "updated_at": "2026-12-13T21:33:47Z"
 }
