@@ -56,16 +56,17 @@ jobs:
 
       - name: Generate isolated wrangler config
         # Synthetic name/id only. Never a production database_id, route, or secret.
-        # Paths are resolved absolute because the config lives in $RUNNER_TEMP and
-        # wrangler resolves main/migrations_dir relative to the config file.
+        # The config must live inside edge/ because `wrangler d1 migrations apply` resolves
+        # its migrations folder from the config file's directory — a config under
+        # $RUNNER_TEMP made wrangler look for $RUNNER_TEMP/migrations and fail.
+        # The file is created on the runner only and is never committed.
         run: |
           set -euo pipefail
           node -e '
             const fs = require("fs");
-            const path = require("path");
             const config = {
               name: "unicanta-edge-d1-test",
-              main: path.resolve("src/index.js"),
+              main: "src/index.js",
               compatibility_date: "2026-12-14",
               workers_dev: false,
               d1_databases: [
@@ -73,14 +74,14 @@ jobs:
                   binding: "DB",
                   database_name: "unicanta-edge-d1-test",
                   database_id: "00000000-0000-4000-8000-000000000001",
-                  migrations_dir: path.resolve("migrations"),
+                  migrations_dir: "migrations",
                 },
               ],
             };
-            fs.writeFileSync(`${process.env.RUNNER_TEMP}/wrangler.ci.jsonc`, JSON.stringify(config, null, 2));
+            fs.writeFileSync("wrangler.ci.jsonc", JSON.stringify(config, null, 2));
           '
-          cat "$RUNNER_TEMP/wrangler.ci.jsonc"
-          echo "WRANGLER_CI=$RUNNER_TEMP/wrangler.ci.jsonc" >> "$GITHUB_ENV"
+          cat wrangler.ci.jsonc
+          echo "WRANGLER_CI=wrangler.ci.jsonc" >> "$GITHUB_ENV"
 
       - name: Apply D1 migrations locally
         run: npx wrangler d1 migrations apply "$EDGE_DB_NAME" --local --config "$WRANGLER_CI"
