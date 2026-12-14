@@ -46,18 +46,20 @@ jobs:
           set -euo pipefail
           if [ -f package-lock.json ]; then
             echo "using committed lockfile"
+            echo "EDGE_LOCK_COMMITTED=true" >> "$GITHUB_ENV"
             npm ci --no-audit --no-fund
           else
             # bootstrap only: without a committed lockfile this tree is resolved
             # fresh on the runner, so it cannot be called reproducible.
             echo "::warning file=edge/package.json::edge/package-lock.json is missing; resolving a fresh dependency tree"
+            echo "EDGE_LOCK_COMMITTED=false" >> "$GITHUB_ENV"
             npm install --no-audit --no-fund
           fi
 
       - name: Expose the resolved lockfile for review
         # Only when no lockfile is committed. Download this artifact, review it,
         # commit it as edge/package-lock.json, and later runs switch to `npm ci`.
-        if: hashFiles('edge/package-lock.json') == ''
+        if: env.EDGE_LOCK_COMMITTED == 'false'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: edge-package-lock
