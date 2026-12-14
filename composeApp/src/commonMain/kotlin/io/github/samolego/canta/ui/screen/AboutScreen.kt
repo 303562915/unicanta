@@ -345,6 +345,12 @@ internal fun AboutScreen(
                     (updateState as? UpdateState.Available)?.let { updateCenter.startDownload(it.release) }
                 },
             )
+                UpdateChannelCard(
+                    channel = updateChannel,
+                    onChannelSelected = { settingsViewModel.saveUpdateChannel(it) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
             // The two ways out of an update that is not arriving. A download in flight can be
             // stopped, and anything that failed can be fetched from the download page in a browser
             // — the same page the check reads, which needs nothing from this app.
@@ -384,26 +390,6 @@ internal fun AboutScreen(
                     },
                 )
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = AppCardInset, vertical = AppCardRowInset),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                UpdateChannelCard(
-                    channel = updateChannel,
-                    onChannelSelected = { settingsViewModel.saveUpdateChannel(it) },
-                    modifier = Modifier.weight(1f),
-                )
-                AppLinkCard(
-                    glyph = FlGlyphs.refresh,
-                    title = stringResource(Res.string.about_check_update),
-                    onClick = { updateCenter.check(auto = autoInstallUpdates) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
             // 两个更新开关并排：都只有一句标题，一上一行纯浪费高度。
             // 「自动下载更新」关着时说明写在副标题里，免得又被当成"关了还是自己下"。
             Row(
@@ -482,14 +468,10 @@ internal fun AboutScreen(
 }
 
 /**
- * The app itself: icon tile, name, version, one line about what it does — and, on the right of that
- * block, the way into the telemetry guide.
- *
- * 指南原来在页面底部占一整行：那是「翻到底才看得到」的位置，而群里问「这个包能不能删」的人
- * 一进来就找它。这里只留一个图标加两个字，占的是名字右侧本来就空着的那块地方。
+ * The app itself: icon tile, name, version, and one line about what it does.
  */
 @Composable
-private fun AppHero(onOpenTelemetryGuide: () -> Unit) {
+private fun AppHero(onOpenTelemetryGuide: () -> Unit = {}) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -531,7 +513,6 @@ private fun AppHero(onOpenTelemetryGuide: () -> Unit) {
             )
         }
         Spacer(Modifier.width(10.dp))
-        TelemetryGuideChip(onClick = onOpenTelemetryGuide)
     }
 }
 
