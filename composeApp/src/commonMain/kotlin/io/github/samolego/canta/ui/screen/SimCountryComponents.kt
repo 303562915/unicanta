@@ -47,6 +47,7 @@ import io.github.samolego.canta.data.sim.PresetCarriers
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.sim_carrier
 import io.github.samolego.canta.generated.resources.sim_country
+import io.github.samolego.canta.generated.resources.sim_custom
 import io.github.samolego.canta.generated.resources.sim_custom_carrier
 import io.github.samolego.canta.generated.resources.sim_custom_country
 import io.github.samolego.canta.generated.resources.sim_overview_carrier
