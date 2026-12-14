@@ -702,11 +702,6 @@ private fun UpdateCard(
                     style = FlText.subheadline.copy(fontWeight = FontWeight.Medium),
                     color = scheme.onSurface,
                 )
-                Spacer(Modifier.weight(1f))
-                UpdateChannelValue(
-                    channel = channel,
-                    onChannelSelected = onChannelSelected,
-                )
                 // The guide, not the news: it says "there is one, tap here", and the line under it
                 // is what names the version once the tap has asked.
                 if (fresh) {
@@ -737,6 +732,12 @@ private fun UpdateCard(
                 FlProgressBar(progress = barProgress)
             }
         }
+        Spacer(Modifier.width(12.dp))
+        UpdateChannelValue(
+            channel = channel,
+            onChannelSelected = onChannelSelected,
+        )
+        Spacer(Modifier.width(12.dp))
         if (openRelease) {
             SettingsChevron()
         } else {
