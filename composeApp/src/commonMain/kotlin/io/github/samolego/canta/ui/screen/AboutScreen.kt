@@ -624,6 +624,7 @@ private fun UpdateCard(
     onChannelSelected: (String) -> Unit,
     onCheck: () -> Unit,
     onOpenRelease: () -> Unit,
+    modifier: Modifier = Modifier,
     /** A newer build is known to exist: the row wears the red dot until it says so itself. */
     fresh: Boolean = false,
 ) {
