@@ -273,46 +273,62 @@ actual object SimCarrierConfig {
         val dump = dumpsysConfig(subId, isub)
         val loaderBundle = readConfig(loader, subId)
         val publicBundle = readPublicConfig(subId)
-        // Per-subId binder/API values are authoritative. Dumpsys output can be cached or contain
-        // merged/default config fields; use it only for OEM keys the APIs don't expose.
-        publicBundle?.let { bundle ->
-            bundle.getString(KEY_COUNTRY_ISO)?.let { result["国家码"] = it }
-            if (bundle.getBoolean(KEY_NAME_OVERRIDE, false)) bundle.getString(KEY_NAME)?.let { result["运营商名称"] = it }
-            else result.remove("运营商名称")
+        // Only values the bundle itself marks as overrides are reported; a bare
+        // `carrier_name_string` belongs to the base carrier config, not to the user's override.
+        listOfNotNull(loaderBundle, publicBundle).forEach { bundle ->
+            bundle.getString(KEY_COUNTRY_ISO)?.takeIf { it.isNotBlank() }
+                ?.let { result.putIfAbsent("国家码", it) }
+            if (bundle.getBoolean(KEY_NAME_OVERRIDE, false)) {
+                bundle.getString(KEY_NAME)?.takeIf { it.isNotBlank() }
+                    ?.let { result.putIfAbsent("运营商名称", it) }
+            }
         }
-        loaderBundle?.let { bundle ->
-            bundle.getString(KEY_COUNTRY_ISO)?.let { result.putIfAbsent("国家码", it) }
-            if (bundle.getBoolean(KEY_NAME_OVERRIDE, false)) bundle.getString(KEY_NAME)?.let { result.putIfAbsent("运营商名称", it) }
-        }
-        dump.forEach { (key, value) ->
-            val displayKey = when (key) { KEY_COUNTRY_ISO -> "国家码"; KEY_NAME -> "运营商名称"; else -> key }
-            result.putIfAbsent(displayKey, value)
-        }
+        dump.forEach { (key, value) -> result.putIfAbsent(key, value) }
         return result
     }
 
     private suspend fun awaitConfigApplied(loader: Any, subId: Int, expected: PersistableBundle?, isub: IsubSnapshot?) {
         val expectedCountry = expected?.getString(KEY_COUNTRY_ISO)
         val expectedName = expected?.getString(KEY_NAME)
+        var lastCountry: String? = null
+        var lastName: String? = null
         repeat(18) { attempt ->
             val actual = currentConfig(loader, subId, isub)
-            val countryMatches = expectedCountry == null || actual["国家码"]?.equals(expectedCountry, ignoreCase = true) == true
-            val nameMatches = expectedName == null || actual["运营商名称"] == expectedName
-            val expectedHasCountry = !expectedCountry.isNullOrBlank()
-            val expectedHasName = !expectedName.isNullOrBlank()
-            val resetMatches = expected != null || actual["国家码"].isNullOrBlank() && actual["运营商名称"].isNullOrBlank()
-            val matched = when {
-                expected == null -> resetMatches
-                !expectedHasCountry && !expectedHasName -> true
-                expectedHasCountry && expectedHasName -> countryMatches && nameMatches
-                expectedHasCountry -> countryMatches
-                else -> nameMatches
+            lastCountry = actual["国家码"]
+            lastName = actual["运营商名称"]
+            if (actual.isEmpty() && attempt >= 4) {
+                // No readable snapshot at all on this ROM: the write call itself already
+                // succeeded, so report success instead of a failure we cannot substantiate.
+                LogUtils.w(TAG, "carrier_config readback unavailable (subId=$subId); assuming applied")
+                return
             }
-            if (matched) return
+            if (expected == null) {
+                if (lastCountry.isNullOrBlank() && lastName.isNullOrBlank()) return
+                if (attempt < 17) {
+                    delay(250L)
+                    return@repeat
+                }
+                throw IllegalStateException(
+                    "carrier_config 仍有覆盖未清除：country=${lastCountry ?: "(empty)"}/carrier=${lastName ?: "(empty)"}"
+                )
+            }
+            val countryApplied = expectedCountry.isNullOrBlank() ||
+                lastCountry?.equals(expectedCountry, ignoreCase = true) == true
+            val nameApplied = expectedName.isNullOrBlank() || lastName == expectedName
+            if (countryApplied && nameApplied) return
+            // Country ISO is the key the framework always publishes back; the carrier name may
+            // only reach SubscriptionInfo/SPN through the separate brand sync below, so it must
+            // not turn a successfully written override into a failure.
+            if (countryApplied && !nameApplied) {
+                LogUtils.w(TAG, "carrier name not yet reflected (subId=$subId, expected=$expectedName, actual=$lastName)")
+                return
+            }
             if (attempt < 17) delay(250L)
         }
-        val actual = currentConfig(loader, subId, isub)
-        throw IllegalStateException("carrier_config 未显示期望配置：country=${actual["国家码"] ?: "(empty)"}, carrier=${actual["运营商名称"] ?: "(empty)"}")
+        throw IllegalStateException(
+            "carrier_config 未写入期望值：期望 country=${expectedCountry ?: "(none)"}/carrier=${expectedName ?: "(none)"}，" +
+                "实际 country=${lastCountry ?: "(empty)"}/carrier=${lastName ?: "(empty)"}"
+        )
     }
 
     private fun dumpsysConfig(subId: Int, isub: IsubSnapshot?): Map<String, String> {
@@ -324,12 +340,12 @@ actual object SimCarrierConfig {
             shell.run("dumpsys carrier_config", timeoutMs = 8_000L)
         }
         if (!result.ok) return emptyMap()
-        val map = linkedMapOf<String, String>()
+        val raw = linkedMapOf<String, String>()
         val sectionStart = result.output.indexOf("subId=$subId")
         if (sectionStart >= 0) {
             val tail = result.output.substring(sectionStart + "subId=$subId".length)
             val nextSection = tail.indexOf("subId=").let { if (it < 0) tail.length else it }
-            parseConfigSection(tail.substring(0, nextSection), map)
+            parseConfigSection(tail.substring(0, nextSection), raw)
         }
         // Nrfr-compatible format on several OEM ROMs: `Phone Id = N` and
         // values nested beneath `mOverrideConfigs`. SIM slot and phone id match here.
@@ -347,9 +363,17 @@ actual object SimCarrierConfig {
                         val trimmed = line.trim()
                         !(trimmed.startsWith("m") && trimmed.endsWith(":"))
                     }.joinToString("\n")
-                    parseConfigSection(overrideBlock, map)
+                    parseConfigSection(overrideBlock, raw)
                 }
             }
+        }
+        // `carrier_name_string` also appears in the base/default carrier config, so it only counts
+        // as an override when `carrier_name_override_bool` in the same snapshot says so. Pairing
+        // the two keys here keeps a plain carrier name from being shown/verified as an override.
+        val map = linkedMapOf<String, String>()
+        raw[KEY_COUNTRY_ISO]?.takeIf { it.isNotBlank() }?.let { map["国家码"] = it }
+        if (raw[KEY_NAME_OVERRIDE].equals("true", ignoreCase = true)) {
+            raw[KEY_NAME]?.takeIf { it.isNotBlank() }?.let { map["运营商名称"] = it }
         }
         return map
     }

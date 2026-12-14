@@ -67,6 +67,7 @@ import io.github.samolego.canta.generated.resources.sim_overview_carrier
 import io.github.samolego.canta.generated.resources.sim_overview_no_override
 import io.github.samolego.canta.generated.resources.sim_overview_title
 import io.github.samolego.canta.generated.resources.sim_picker_hint
+import io.github.samolego.canta.generated.resources.sim_slot
 import io.github.samolego.canta.generated.resources.sim_slot_value
 import io.github.samolego.canta.generated.resources.sim_title
 import io.github.samolego.canta.generated.resources.sim_brand_subtitle
@@ -167,7 +168,7 @@ private fun StatusBusySpinner(color: Color) {
 @Composable
 internal fun SimCardSelector(simCards: List<SimCardInfo>, selectedSimCard: SimCardInfo?, isExpanded: Boolean, onExpandedChange: (Boolean) -> Unit, onSimCardSelected: (SimCardInfo) -> Unit) {
     val sheetState = rememberModalBottomSheetState()
-    SelectField(stringResource(Res.string.sim_country), selectedSimCard?.let { stringResource(Res.string.sim_slot_value, it.slot, it.carrierName) } ?: "", isExpanded, "SIM") { onExpandedChange(true) }
+    SelectField(stringResource(Res.string.sim_slot), selectedSimCard?.let { stringResource(Res.string.sim_slot_value, it.slot, it.carrierName) } ?: "", isExpanded, "SIM") { onExpandedChange(true) }
     if (isExpanded) ModalBottomSheet(onDismissRequest = { onExpandedChange(false) }, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface, shape = SimCardShape, tonalElevation = 0.dp) {
         SheetTitle(stringResource(Res.string.sim_choose_sim))
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(horizontal = 8.dp)) {
