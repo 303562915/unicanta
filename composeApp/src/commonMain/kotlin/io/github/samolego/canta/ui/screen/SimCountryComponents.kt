@@ -54,9 +54,7 @@ import io.github.samolego.canta.generated.resources.sim_overview_no_override
 import io.github.samolego.canta.generated.resources.sim_overview_override
 import io.github.samolego.canta.generated.resources.sim_overview_title
 import io.github.samolego.canta.generated.resources.sim_picker_hint
-import io.github.samolego.canta.generated.resources.sim_read_failed
-import io.github.samolego.canta.generated.resources.sim_slot_plain
-import io.github.samolego.canta.generated.resources.sim_read_failed
+import io.github.samolego.canta.generated.resources.sim_slot_value
 import io.github.samolego.canta.generated.resources.sim_slot_value
 import io.github.samolego.canta.generated.resources.sim_title
 import io.github.samolego.canta.ui.component.ScreenTopBar
@@ -182,6 +180,8 @@ internal fun CustomCountryCodeInput(value: String, onValueChange: (String) -> Un
     OutlinedTextField(value, onValueChange, label = { Text(stringResource(Res.string.sim_custom_country)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }), singleLine = true, shape = SimSelectShape, modifier = Modifier.fillMaxWidth())
 }
 
+private data class CarrierMenuRow(val carrier: PresetCarriers.CarrierPreset? = null, val title: String? = null)
+
 @Composable
 internal fun CarrierSelector(selectedCarrier: PresetCarriers.CarrierPreset?, selectedCountryCode: String, isCustomCountryCode: Boolean, isExpanded: Boolean, onExpandedChange: (Boolean) -> Unit, onCarrierSelected: (PresetCarriers.CarrierPreset) -> Unit) {
     val sheetState = rememberModalBottomSheetState()
@@ -189,8 +189,13 @@ internal fun CarrierSelector(selectedCarrier: PresetCarriers.CarrierPreset?, sel
         val byRegion = PresetCarriers.presets.filter { it.region.isNotEmpty() }.groupBy { it.region }
         val regions = if (!isCustomCountryCode && selectedCountryCode.length == 2 && byRegion.containsKey(selectedCountryCode.uppercase())) listOf(selectedCountryCode.uppercase()) else CountryPresets.countries.map { it.code }
         buildList {
-            regions.forEach { code -> byRegion[code]?.let { list -> add("#${CountryPresets.countries.firstOrNull { it.code == code }?.name ?: code}"); list.sortedBy { it.name }.forEach(::add) } }
-            PresetCarriers.presets.filter { it.region.isEmpty() }.forEach(::add)
+            regions.forEach { code ->
+                byRegion[code]?.let { list ->
+                    add(CarrierMenuRow(title = CountryPresets.countries.firstOrNull { it.code == code }?.name ?: code))
+                    list.sortedBy { it.name }.forEach { add(CarrierMenuRow(carrier = it)) }
+                }
+            }
+            PresetCarriers.presets.filter { it.region.isEmpty() }.forEach { add(CarrierMenuRow(carrier = it)) }
         }
     }
     SelectField(stringResource(Res.string.sim_carrier), selectedCarrier?.name.orEmpty(), isExpanded, "OP") { onExpandedChange(true) }
@@ -198,8 +203,12 @@ internal fun CarrierSelector(selectedCarrier: PresetCarriers.CarrierPreset?, sel
         SheetTitle("选择运营商")
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp).padding(horizontal = 8.dp)) {
             items(carriersByRegion) { entry ->
-                if (entry is String) Text(entry.removePrefix("#"), Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else SelectorSheetOption(entry.name, selected = selectedCarrier == entry) { onCarrierSelected(entry); onExpandedChange(false) }
+                val carrier = entry.carrier
+                if (carrier == null) {
+                    Text(entry.title.orEmpty(), Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    SelectorSheetOption(carrier.name, selected = selectedCarrier == carrier) { onCarrierSelected(carrier); onExpandedChange(false) }
+                }
             }
         }
         Spacer(Modifier.height(20.dp))

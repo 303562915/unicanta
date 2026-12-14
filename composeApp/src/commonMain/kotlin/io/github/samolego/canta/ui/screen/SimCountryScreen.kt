@@ -68,6 +68,14 @@ import io.github.samolego.canta.generated.resources.sim_reset_done
 import io.github.samolego.canta.generated.resources.sim_save
 import io.github.samolego.canta.generated.resources.sim_saved
 import io.github.samolego.canta.generated.resources.sim_working
+import io.github.samolego.canta.generated.resources.sim_read_failed
+import io.github.samolego.canta.generated.resources.sim_section_target
+import io.github.samolego.canta.generated.resources.sim_section_override
+import io.github.samolego.canta.generated.resources.sim_check_shizuku
+import io.github.samolego.canta.generated.resources.sim_no_available_card
+import io.github.samolego.canta.generated.resources.sim_reset_confirm
+import io.github.samolego.canta.generated.resources.common_cancel
+import io.github.samolego.canta.generated.resources.common_confirm
 import io.github.samolego.canta.ui.fl.FlBarButton
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import kotlinx.coroutines.Dispatchers
@@ -102,7 +110,7 @@ private object SimOperationState {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SimCountryScreen(onNavigateBack: () -> Unit, onOpenAudioScene: () -> Unit, onOpenAudioLowPower: () -> Unit) {
+fun SimCountryScreen(onNavigateBack: () -> Unit) {
     val appContext = LocalContext.current.applicationContext
     val coroutineScope = rememberCoroutineScope()
     var selectedSlot by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -123,11 +131,13 @@ fun SimCountryScreen(onNavigateBack: () -> Unit, onOpenAudioScene: () -> Unit, o
     var refreshTrigger by remember { mutableIntStateOf(0) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var statusIsError by remember { mutableStateOf(false) }
-    var showResetConfirmation by remember { mutableStateOf(false) }
+    var resetTarget by remember { mutableStateOf<SimCardInfo?>(null) }
     val slotDrafts = remember { mutableStateMapOf<Int, SlotFormDraft>() }
     val savedMessage = stringResource(Res.string.sim_saved)
     val resetMessage = stringResource(Res.string.sim_reset_done)
-    val failedMessage = stringResource(Res.string.sim_failed, "")
+    val noRuntimeText = stringResource(Res.string.sim_check_shizuku)
+    val noSimText = stringResource(Res.string.sim_no_available_card)
+    val readFailedText = stringResource(Res.string.sim_read_failed)
     fun currentDraft() = SlotFormDraft(selectedCountryCode, customCountryCode, isCustomCountryCode, selectedCarrier, customCarrierName)
     fun applyDraft(draft: SlotFormDraft) {
         selectedCountryCode = draft.countryCode; customCountryCode = draft.customCountryCode; isCustomCountryCode = draft.isCustomCountryCode
@@ -149,13 +159,13 @@ fun SimCountryScreen(onNavigateBack: () -> Unit, onOpenAudioScene: () -> Unit, o
         isLoadingSimCards = true; simCardsError = null
         runCatching { withContext(Dispatchers.IO) { SimCarrierConfig.slots() } }
             .onSuccess { result -> when (result) {
-                is SimSlots.Loaded -> { simCards = result.slots; if (result.slots.isEmpty()) simCardsError = "未检测到可用 SIM 卡，请确认 Shizuku 已授权" }
+                is SimSlots.Loaded -> { simCards = result.slots; if (result.slots.isEmpty()) simCardsError = noRuntimeText }
                 is SimSlots.Blocked -> { simCards = emptyList(); simCardsError = when (result.reason) {
-                    SimBlock.NO_RUNTIME, SimBlock.NO_PERMISSION -> "未检测到可用 SIM 卡，请确认 Shizuku 已授权"
-                    SimBlock.NO_SIM -> "未检测到可用 SIM 卡"
-                    SimBlock.READ_FAILED -> "读取 SIM 配置失败"
+                    SimBlock.NO_RUNTIME, SimBlock.NO_PERMISSION -> noRuntimeText
+                    SimBlock.NO_SIM -> noSimText
+                    SimBlock.READ_FAILED -> readFailedText
                 } }
-            } }.onFailure { simCardsError = it.message ?: "读取 SIM 配置失败" }
+            } }.onFailure { simCardsError = it.message ?: readFailedText }
         isLoadingSimCards = false
     }
     LaunchedEffect(simCards, selectedSlot) {
@@ -172,9 +182,9 @@ fun SimCountryScreen(onNavigateBack: () -> Unit, onOpenAudioScene: () -> Unit, o
             coroutineScope.launch {
                 isApplyingConfig = true; activeAction = "save"
                 try { when (val result = withContext(Dispatchers.IO) { SimCarrierConfig.apply(sim.subId, countryCode, carrierName) }) {
-                    SimWrite.Ok -> { statusIsError = false; statusMessage = "设置已保存"; slotDrafts[sim.slot] = currentDraft(); refreshSimCards() }
+                    SimWrite.Ok -> { statusIsError = false; statusMessage = savedMessage; slotDrafts[sim.slot] = currentDraft(); refreshSimCards() }
                     is SimWrite.Refused -> error(result.message)
-                } } catch (e: Exception) { statusIsError = true; statusMessage = "保存失败：${e.message ?: e}" }
+                } } catch (e: Exception) { statusIsError = true; statusMessage = stringResource(Res.string.sim_failed, e.message ?: e.toString()) }
                 finally { SimOperationState.end(); isApplyingConfig = false; activeAction = null }
             }
         }
@@ -183,9 +193,9 @@ fun SimCountryScreen(onNavigateBack: () -> Unit, onOpenAudioScene: () -> Unit, o
         if (!isApplyingConfig && SimOperationState.begin()) coroutineScope.launch {
             isApplyingConfig = true; activeAction = "reset"
             try { when (val result = withContext(Dispatchers.IO) { SimCarrierConfig.reset(sim.subId) }) {
-                SimWrite.Ok -> { statusIsError = false; statusMessage = "设置已还原"; refreshSimCards(); slotDrafts.remove(sim.slot); selectedCountryCode = ""; customCountryCode = ""; isCustomCountryCode = false; selectedCarrier = null; customCarrierName = "" }
+                SimWrite.Ok -> { statusIsError = false; statusMessage = resetMessage; refreshSimCards(); slotDrafts.remove(sim.slot); selectedCountryCode = ""; customCountryCode = ""; isCustomCountryCode = false; selectedCarrier = null; customCarrierName = "" }
                 is SimWrite.Refused -> error(result.message)
-            } } catch (e: Exception) { statusIsError = true; statusMessage = "还原失败：${e.message ?: e}" }
+            } } catch (e: Exception) { statusIsError = true; statusMessage = stringResource(Res.string.sim_failed, e.message ?: e.toString()) }
             finally { SimOperationState.end(); isApplyingConfig = false; activeAction = null }
         }
     }
@@ -199,9 +209,9 @@ fun SimCountryScreen(onNavigateBack: () -> Unit, onOpenAudioScene: () -> Unit, o
                 Text(stringResource(Res.string.sim_intro), Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     CurrentConfigsOverview(simCards, isLoadingSimCards, simCardsError)
-                    SectionLabel("配置目标")
+                    SectionLabel(stringResource(Res.string.sim_section_target))
                     SimCardSelector(simCards, effectiveSim, isSimCardMenuExpanded, { isSimCardMenuExpanded = it }, ::switchToSim)
-                    SectionLabel("覆盖内容")
+                    SectionLabel(stringResource(Res.string.sim_section_override))
                     CountryCodeSelector(selectedCountryCode, isCustomCountryCode, customCountryCode, isCountryCodeMenuExpanded, { isCountryCodeMenuExpanded = it }, { code -> selectedCountryCode = code; isCustomCountryCode = false; if (selectedCarrier?.region != code) { selectedCarrier = null; customCarrierName = "" } }, { isCustomCountryCode = true; selectedCountryCode = customCountryCode })
                     if (isCustomCountryCode) CustomCountryCodeInput(customCountryCode) { customCountryCode = it; selectedCountryCode = it }
                     CarrierSelector(selectedCarrier, selectedCountryCode, isCustomCountryCode, isCarrierMenuExpanded, { isCarrierMenuExpanded = it }) { preset -> selectedCarrier = preset; customCarrierName = preset.displayName; if (preset.region.length == 2) { selectedCountryCode = preset.region; isCustomCountryCode = false } }
@@ -210,7 +220,26 @@ fun SimCountryScreen(onNavigateBack: () -> Unit, onOpenAudioScene: () -> Unit, o
                 }
             }
             SoftStatusBanner(statusMessage, statusIsError, { statusMessage = null }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 72.dp))
-            ActionButtons(effectiveSim, selectedCountryCode, if (selectedCarrier?.name == "自定义") customCarrierName else selectedCarrier?.displayName, isApplyingConfig, activeAction, ::resetSim, ::saveSim)
+            ActionButtons(effectiveSim, selectedCountryCode, if (selectedCarrier?.name == "自定义") customCarrierName else selectedCarrier?.displayName, isApplyingConfig, activeAction, { resetTarget = it }, ::saveSim)
+        }
+    }
+    resetTarget?.let { sim ->
+        AlertDialog(
+            onDismissRequest = { resetTarget = null },
+            title = { Text(stringResource(Res.string.sim_reset)) },
+            text = { Text(stringResource(Res.string.sim_reset_confirm, sim.slot)) },
+            confirmButton = {
+                TextButton(onClick = { resetTarget = null; resetSim(sim) }) {
+                    Text(stringResource(Res.string.common_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { resetTarget = null }) {
+                    Text(stringResource(Res.string.common_cancel))
+                }
+            },
+        )
+    }
         }
     }
 }

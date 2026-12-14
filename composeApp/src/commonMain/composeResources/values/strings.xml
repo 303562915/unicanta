@@ -3159,6 +3159,15 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="sim_saved">Applied.</string>
     <string name="sim_reset_done">Override removed.</string>
     <string name="sim_failed">Failed: %1$s</string>
+    <string name="sim_section_target">Target</string>
+    <string name="sim_section_override">Override values</string>
+    <string name="sim_select_card">Choose a SIM card</string>
+    <string name="sim_select_country">Choose a country code</string>
+    <string name="sim_select_carrier">Choose a carrier</string>
+    <string name="sim_loading">Reading SIM…</string>
+    <string name="sim_check_shizuku">No SIM detected; check Shizuku authorization</string>
+    <string name="sim_no_available_card">No SIM card detected</string>
+    <string name="sim_reset_confirm">Reset the override configuration for SIM %1$d?</string>
     <string name="sim_need_runtime">Shizuku is not running. Start it (or Stellar / Sui) and come back.</string>
     <string name="sim_need_permission">Shizuku has not authorized this app yet.</string>
     <string name="sim_grant">Grant access</string>
