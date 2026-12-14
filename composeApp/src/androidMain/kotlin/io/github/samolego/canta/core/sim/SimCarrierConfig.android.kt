@@ -12,6 +12,8 @@ import android.telephony.TelephonyManager
 import java.lang.reflect.InvocationTargetException
 import io.github.samolego.canta.core.shizuku.ShizukuPermission
 import io.github.samolego.canta.core.shizuku.ShizukuServices
+import rikka.shizuku.ShizukuBinderWrapper
+import rikka.shizuku.SystemServiceHelper
 import io.github.samolego.canta.util.LogUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -264,24 +266,30 @@ actual object SimCarrierConfig {
         }
     }
 
-    /** Direct Shizuku call first; if the binder rejects it, delegate shell identity like Nrfr. */
+    /** Match Nrfr: delegated shell permission identity, temporary override first, persistent fallback. */
     private fun overrideConfig(loader: Any, subId: Int, bundle: PersistableBundle?) {
-        val directFailure = runCatching { invokeLoaderOverride(loader, subId, bundle, persistent = true) }
-            .exceptionOrNull()
-        if (directFailure == null) return
-        val delegatedFailure = runCatching {
-            withShellPermissionIdentity { invokePlatformOverride(subId, bundle, persistent = false) }
-        }.exceptionOrNull()
-        if (delegatedFailure == null) return
-        val persistentFailure = runCatching {
-            withShellPermissionIdentity { invokePlatformOverride(subId, bundle, persistent = true) }
-        }.exceptionOrNull()
-        if (persistentFailure == null) return
-        throw IllegalStateException(
-            "CarrierConfig override failed: direct=${unwrapInvocationFailure(directFailure).message}; " +
-                "shell=${unwrapInvocationFailure(delegatedFailure).message}; persistent=${unwrapInvocationFailure(persistentFailure).message}",
-            unwrapInvocationFailure(persistentFailure),
-        )
+        val failures = mutableListOf<Pair<String, Throwable>>()
+
+        runCatching { invokeLoaderOverride(loader, subId, bundle, persistent = false) }
+            .exceptionOrNull()?.let { failures += "direct temporary" to unwrapInvocationFailure(it) }
+            ?: return
+
+        runCatching {
+            withShellPermissionIdentity {
+                invokePlatformOverride(subId, bundle, persistent = false)
+            }
+        }.exceptionOrNull()?.let { failures += "delegated temporary" to unwrapInvocationFailure(it) }
+            ?: return
+
+        runCatching {
+            withShellPermissionIdentity {
+                invokePlatformOverride(subId, bundle, persistent = true)
+            }
+        }.exceptionOrNull()?.let { failures += "delegated persistent" to unwrapInvocationFailure(it) }
+            ?: return
+
+        val details = failures.joinToString("; ") { (route, failure) -> "$route=${failure.message}" }
+        throw IllegalStateException("CarrierConfig override failed: $details", failures.last().second)
     }
 
     private fun invokeLoaderOverride(loader: Any, subId: Int, bundle: PersistableBundle?, persistent: Boolean) {
@@ -326,7 +334,9 @@ actual object SimCarrierConfig {
         check(ShizukuPermission.isRuntimeRunning() && ShizukuPermission.isCantaAuthorized()) {
             "Shizuku 未启动或未授权"
         }
-        val activityBinder = service(Context.ACTIVITY_SERVICE)
+        val rawActivityBinder = SystemServiceHelper.getSystemService(Context.ACTIVITY_SERVICE)
+        check(rawActivityBinder != null) { "ActivityManager service unavailable" }
+        val activityBinder = ShizukuBinderWrapper(rawActivityBinder)
         val activityStub = Class.forName("android.app.IActivityManager\$Stub")
         val activityManager = activityStub.getMethod("asInterface", IBinder::class.java)
             .invoke(null, activityBinder)
