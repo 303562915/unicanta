@@ -4,6 +4,14 @@
   "main": "src/index.js",
   "compatibility_date": "2026-12-14",
   "workers_dev": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "unicanta-edge",
+      "database_id": "3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b",
+      "migrations_dir": "migrations"
+    }
+  ],
   "triggers": {
     "crons": ["*/2 * * * *"]
   },
