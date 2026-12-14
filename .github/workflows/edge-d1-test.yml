@@ -54,6 +54,17 @@ jobs:
             npm install --no-audit --no-fund
           fi
 
+      - name: Expose the resolved lockfile for review
+        # Only when no lockfile is committed. Download this artifact, review it,
+        # commit it as edge/package-lock.json, and later runs switch to `npm ci`.
+        if: hashFiles('edge/package-lock.json') == ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: edge-package-lock
+          path: edge/package-lock.json
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Generate isolated wrangler config
         # Synthetic name/id only. Never a production database_id, route, or secret.
         # The config must live inside edge/ because `wrangler d1 migrations apply` resolves
