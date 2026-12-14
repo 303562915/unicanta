@@ -69,7 +69,6 @@ import io.github.samolego.canta.generated.resources.about_checking
 import io.github.samolego.canta.generated.resources.about_contributors
 import io.github.samolego.canta.generated.resources.about_coolapk
 import io.github.samolego.canta.generated.resources.about_latest_download
-import io.github.samolego.canta.generated.resources.about_download_mirror
 import io.github.samolego.canta.generated.resources.about_download_upstream
 import io.github.samolego.canta.generated.resources.about_telemetry_guide_short
 import io.github.samolego.canta.generated.resources.about_qq_group
@@ -176,8 +175,6 @@ private val IconTile = 62.dp
  * 为什么不写「下载页」的 GitHub Pages 域名：这个域名国内直连更稳，而且它本来就是自更新走的
  * 那条镜像线路的站；页面自己不跟版本号走，版本号由页面里的 latest 清单现读。
  */
-private const val MIRROR_DOWNLOAD_PAGE =
-    "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/download/index.html"
 
 /** 赞助榜一格里的头像直径。 */
 private val SponsorAvatar = 34.dp
@@ -516,13 +513,7 @@ private fun AppHero(onOpenTelemetryGuide: () -> Unit = {}) {
     }
 }
 
-/**
- * 软件卡片右侧那一小格：一个信息图标加两个字，点进「遥测组件卸载指南」。
- *
- * 只写"遥测组件"四个字：这块地方窄，而点进来的人第一眼要的是入口，不是标题全称。
- */
-@Composable
-private fun TelemetryGuideChip(onClick: () -> Unit) {
+
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
