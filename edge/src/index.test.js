@@ -98,9 +98,10 @@ class FakeD1 {
         const expectedHash = args.at(-1);
         const event = events.get(eventId);
         if (!event || event.payload_hash !== expectedHash || event.processed_at !== null) continue;
-        // Distinguish the two projection statements by the columns they set:
-        // the upsert writes source_id_order, the delete tombstone does not.
-        if (sql.includes("source_id_order")) {
+        // Distinguish the two projection statements by what they set: only the
+        // upsert clears the tombstone (`deleted_at = NULL`), while the delete
+        // branch assigns `deleted_at = excluded.deleted_at`.
+        if (sql.includes("deleted_at = NULL")) {
           const [sourceSystem, sourceId, sourceIdOrder, version, versionOrder, kind, target, parent, author, device, system, body, createdAt, createdAtOrder] = args;
           const key = `${sourceSystem}:${sourceId}`;
           const previous = comments.get(key);
@@ -476,11 +477,11 @@ describe("edge worker starter", () => {
 
   it("returns viewer-neutral comment fields only, numeric-id and microsecond keyset order, and hides tombstones", async () => {
     const rows = [
-      { source_id: "11", source_id_order: numericOrderKey("11"), parent_source_id: null, kind: "plan", target: "42", author: "A", device_model: "M", system_name: "S", body: "eleven-later-microsecond", created_at: "2026-12-14T12:00:00.000003Z", created_at_order: fixedTimestampOrder("2026-12-14T12:00:00.000003Z"), deleted_at: null },
-      { source_id: "10", source_id_order: numericOrderKey("10"), parent_source_id: null, kind: "plan", target: "42", author: "A", device_model: "M", system_name: "S", body: "ten-same-microsecond", created_at: "2026-12-14T12:00:00.000002Z", created_at_order: fixedTimestampOrder("2026-12-14T12:00:00.000002Z"), deleted_at: null },
-      { source_id: "9", source_id_order: numericOrderKey("9"), parent_source_id: null, kind: "plan", target: "42", author: "B", device_model: "M", system_name: "S", body: "nine-same-microsecond", created_at: "2026-12-14T12:00:00.000002Z", created_at_order: fixedTimestampOrder("2026-12-14T12:00:00.000002Z"), deleted_at: null },
-      { source_id: "8", source_id_order: numericOrderKey("8"), parent_source_id: null, kind: "plan", target: "42", author: "C", device_model: "M", system_name: "S", body: "eight-earlier-microsecond", created_at: "2026-12-14T12:00:00.000001Z", created_at_order: fixedTimestampOrder("2026-12-14T12:00:00.000001Z"), deleted_at: null },
-      { source_id: "7", source_id_order: numericOrderKey("7"), parent_source_id: null, kind: "plan", target: "42", author: "D", device_model: "M", system_name: "S", body: "hidden", created_at: "2026-12-14T12:00:00.000000Z", created_at_order: fixedTimestampOrder("2026-12-14T12:00:00.000000Z"), deleted_at: "2026-12-14T12:00:00.000000Z" },
+      { source_system: "supabase", source_id: "11", source_id_order: numericOrderKey("11"), parent_source_id: null, kind: "plan", target: "42", author: "A", device_model: "M", system_name: "S", body: "eleven-later-microsecond", created_at: "2026-12-14T12:00:00.000003Z", created_at_order: fixedTimestampOrder("2026-12-14T12:00:00.000003Z"), deleted_at: null },
+      { source_system: "supabase", source_id: "10", source_id_order: numericOrderKey("10"), parent_source_id: null, kind: "plan", target: "42", author: "A", device_model: "M", system_name: "S", body: "ten-same-microsecond", created_at: "2026-12-14T12:00:00.000002Z", created_at_order: fixedTimestampOrder("2026-12-14T12:00:00.000002Z"), deleted_at: null },
+      { source_system: "supabase", source_id: "9", source_id_order: numericOrderKey("9"), parent_source_id: null, kind: "plan", target: "42", author: "B", device_model: "M", system_name: "S", body: "nine-same-microsecond", created_at: "2026-12-14T12:00:00.000002Z", created_at_order: fixedTimestampOrder("2026-12-14T12:00:00.000002Z"), deleted_at: null },
+      { source_system: "supabase", source_id: "8", source_id_order: numericOrderKey("8"), parent_source_id: null, kind: "plan", target: "42", author: "C", device_model: "M", system_name: "S", body: "eight-earlier-microsecond", created_at: "2026-12-14T12:00:00.000001Z", created_at_order: fixedTimestampOrder("2026-12-14T12:00:00.000001Z"), deleted_at: null },
+      { source_system: "supabase", source_id: "7", source_id_order: numericOrderKey("7"), parent_source_id: null, kind: "plan", target: "42", author: "D", device_model: "M", system_name: "S", body: "hidden", created_at: "2026-12-14T12:00:00.000000Z", created_at_order: fixedTimestampOrder("2026-12-14T12:00:00.000000Z"), deleted_at: "2026-12-14T12:00:00.000000Z" },
     ];
     const db = new FakeReadD1(rows, readyMetadata());
     const env = { DB: db };
