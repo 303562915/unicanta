@@ -1,6 +1,6 @@
-# Unicanta Edge starter
+# Unicanta Edge
 
-Minimal Cloudflare Worker prototype. It deliberately has no Supabase binding, credentials, D1 production binding, chat handlers, or deployment workflow.
+Cloudflare Worker slice for the comment migration. It holds no Supabase credential, no chat handler, and no deployment workflow; the Worker is **not deployed**. `wrangler.jsonc` does carry the `DB` binding for the `unicanta-edge` D1 database, because migrations have already been applied to it.
 
 ## Routes
 
@@ -14,9 +14,9 @@ Minimal Cloudflare Worker prototype. It deliberately has no Supabase binding, cr
 
 The internal consumer requires a D1 binding named `DB`. `edge/migrations/0001_comment_shadow.sql` creates the processed-event, comment-shadow, and empty-by-default readiness metadata tables. Source IDs and versions are TEXT with 128-digit zero-padded numeric sort keys; `aggregateVersion` remains a decimal string end-to-end and is bound to `source_version` without JS number conversion. Comment timestamps must be canonical UTC `YYYY-MM-DDTHH:mm:ss.ffffffZ`; the six fractional digits are preserved verbatim in `created_at_order`. Event IDs are unique, events are applied in D1 batches, and newer aggregate versions supersede older versions. Deletes are tombstones; stale upserts cannot resurrect them. `processed_at` is intended to mark the event in the same D1 batch as the projection write, subject to real D1 transaction verification.
 
-Events contain only the allowlisted comment projection payload fields; structured sensitive keys and unknown keys are rejected before writing. Free-text fields such as `body`, `author`, `deviceModel`, and `systemName` are not scanned for credential-like substrings. The handler does not log or echo the secret or incoming payload. SHA-256 fingerprints detect `eventId` reuse with a different envelope. The route assumes an already-authenticated service caller; it does not implement Supabase authentication, source outbox, or ACK. Do not configure a production secret or production D1 here; this slice is isolated and not deployed.
+Events contain only the allowlisted comment projection payload fields; structured sensitive keys and unknown keys are rejected before writing. Free-text fields such as `body`, `author`, `deviceModel`, and `systemName` are not scanned for credential-like substrings. The handler does not log or echo the secret or incoming payload. SHA-256 fingerprints detect `eventId` reuse with a different envelope. The route assumes an already-authenticated service caller; source authentication lives in the Supabase RPCs, not here.
 
-The comment read endpoint fails closed until a separate reconciler writes verified readiness metadata after baseline, outbox catch-up, and reconciliation. No readiness updater exists in this slice, so the endpoint stays `503 not_ready` by default; setting `COMMENTS_READ_READY` cannot open it. This route does not make the D1 projection complete by itself. Old App writes remain in Supabase until a separately reviewed source sender/ACK exists. Group and personal chat remain on Supabase. App cache-first behavior remains a separate client repository concern and is not implemented by this Worker.
+The comment read endpoint fails closed until the reconciler posts verified readiness metadata after baseline, outbox catch-up, and reconciliation. Nothing self-certifies: absent or unsafe metadata means `503 not_ready`, and setting `COMMENTS_READ_READY` cannot open it. This route does not make the D1 projection complete by itself. Old App writes remain in Supabase, and group and personal chat remain on Supabase. App cache-first behaviour remains a separate client repository concern and is not implemented by this Worker.
 
 ## Sender contract (not deployed)
 
@@ -28,6 +28,12 @@ The comment read endpoint fails closed until a separate reconciler writes verifi
 - **No credentials in output.** The sender returns counters only. The sync token is sent as `x-comment-sync-token` and read server-side by `private.comment_sync_authorized()`; the publishable app key is explicitly revoked from the claim/ack functions.
 - **Not verified.** The sender has never run against a real Supabase project or a real D1 database. `src/comment-sync.test.js` stubs both the RPC and the apply step, so it proves the control flow only, not SQL, leases, or Cron behaviour.
 
-## Local test plan
+## Verification
 
-The Vitest suite uses a protocol/state-machine FakeD1 test double, not a SQLite/D1 emulator. It covers secret rejection, event validation/idempotency, cursor parsing, deterministic keyset ordering, tombstone filtering, not-ready handling, private no-store responses, and absence of viewer-specific fields. These tests do not validate D1 SQL syntax, transaction/isolation semantics, completeness of production data, or concurrency. No dependency installation or tests/build/deploy were run for this prototype.
+Everything runs in `.github/workflows/edge-d1-test.yml`, against a local Miniflare/SQLite D1 shim on the runner — no Cloudflare account, token, remote database or deploy is involved.
+
+1. **Schema.** `migrations/0001` is applied twice to prove idempotency, then the object set, the empty-by-default readiness table, and the `STRICT`/`CHECK` rejections are asserted through real SQL.
+2. **Unit tests.** `src/index.test.js` and `src/comment-sync.test.js` drive the handlers against a FakeD1 state machine. This proves request validation, idempotency intent and sender control flow, but not SQL, transactions or concurrency.
+3. **Real HTTP integration.** `integration/comment-shadow.mjs` starts the Worker with `wrangler dev --local` and drives it over HTTP: missing/wrong secret (401), first write / replay / newer version / stale version / delete (202), `eventId` reuse with a changed payload (409), unknown kind (400), and the closed read route (503, `private, no-store`). The workflow then reads the table back to prove a late v1/v2 upsert cannot resurrect the v3 tombstone and that every accepted event is marked processed.
+
+What is still unverified: the sender has never run against a real Supabase project, and the read route has never served a real row, because readiness has never been written.
