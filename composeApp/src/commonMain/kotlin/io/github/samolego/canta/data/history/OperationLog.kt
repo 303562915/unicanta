@@ -181,6 +181,32 @@ class OperationLogStore(
         return mutex.withLock { recordsByUser[user].orEmpty() }
     }
 
+    /** All Android-user partitions, newest first; used by the explicit cross-user history view. */
+    suspend fun recordsForAllUsers(): List<OperationRecord> {
+        ensureReady()
+        return mutex.withLock {
+            recordsByUser.values.flatten().sortedByDescending { it.timestamp }
+        }
+    }
+
+    /** Clears every Android-user partition, including persisted legacy rows, and rewrites the CSV. */
+    suspend fun clearAll() {
+        ensureReady()
+        persistMutex.withLock {
+            val (allRecords, pendingNow) = mutex.withLock {
+                recordsByUser.keys.toList().forEach { recordsByUser[it] = emptyList() }
+                pendingByUser.keys.toList().forEach { pendingByUser[it] = PendingBatchBlob.NONE }
+                legacyPending = null
+                _records.value = emptyList()
+                loaded = true
+                mergedAllRecords() to pendingBlob()
+            }
+            // clearUser=-1 is an internal sentinel meaning clear every partition in persisted data.
+            persistLocked(allRecords, pendingNow, clearUser = -1)
+            LogUtils.i(TAG, "Operation log cleared for all users")
+        }
+    }
+
     /** Newest first, as the records tab shows them, for the selected Android user. */
     val records: StateFlow<List<OperationRecord>> = _records.asStateFlow()
 
@@ -514,7 +540,7 @@ class OperationLogStore(
                 val mergedRecords = (latestRecords + normalizedPreserved)
                     .filterNot { record ->
                         val recordUser = record.user ?: 0
-                        clearUser != null && recordUser == clearUser
+                        clearUser == -1 || (clearUser != null && recordUser == clearUser)
                     }
                     .distinctBy { "${it.user ?: 0}:${it.timestamp}:${it.batchId}:${it.batchIndex}:${it.packageName}:${it.kind}" }
                     .sortedByDescending { it.timestamp }

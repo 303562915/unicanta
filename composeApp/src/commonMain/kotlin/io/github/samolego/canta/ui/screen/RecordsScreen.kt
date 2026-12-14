@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
@@ -27,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,8 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.core.DeviceUser
 import io.github.samolego.canta.data.history.BatchRollback
 import io.github.samolego.canta.data.history.OperationKind
 import io.github.samolego.canta.data.history.OperationLogStore
@@ -123,16 +126,23 @@ fun RecordsScreen(
     onRecordTapOpensDetailChange: (Boolean) -> Unit = {},
     /** Opens the app page of a record's package; only called while [recordTapOpensDetail] is on. */
     onOpenApp: (String) -> Unit = {},
-    /** 清空整份记录：blob 与下载目录里那份 CSV 一起清，页面底部那颗按钮问过之后才调。 */
-    onClearRecords: () -> Unit = {},
+    /** 清空当前范围；全部用户视图会清空所有分区。 */
+    onClearRecords: (Boolean) -> Unit = {},
+    users: List<DeviceUser> = emptyList(),
+    onSelectUser: (Int?) -> Unit = {},
 ) {
-    val records by history.records.collectAsStateWithLifecycle()
-
-    // The store keeps the log in a blob and only reads it on demand: do that once, so the
-    // records from earlier runs are there on the first look instead of an empty page.
+    val reverseScope = rememberCoroutineScope()
+    var allUsers by remember { mutableStateOf(false) }
+    val selectedRecords by history.records.collectAsStateWithLifecycle()
+    var allRecords by remember { mutableStateOf(emptyList<OperationRecord>()) }
+    LaunchedEffect(history, allUsers, selectedRecords) {
+        if (allUsers) allRecords = history.recordsForAllUsers()
+    }
     LaunchedEffect(history, userId) {
+        history.ensureReady()
         history.selectUser(userId)
     }
+    val records = if (allUsers) allRecords else selectedRecords
 
     // Icons come from the apps the list already loaded: a log line names a package, and the
     // package is what the list is keyed by.
@@ -146,7 +156,9 @@ fun RecordsScreen(
     var confirmClear by remember { mutableStateOf(false) }
 
     // Newest first already, so the first record of a package is the one that describes it now.
-    val latest = remember(records) { records.distinctBy { it.packageName } }
+    val latest = remember(records, allUsers) {
+        records.distinctBy { if (allUsers) "${it.user ?: 0}:${it.packageName}" else it.packageName }
+    }
 
     // Whether a package is gone right now, asked of the list rather than of the log: a later
     // operation on the same package is what decides, and the log does not say which came last.
@@ -158,8 +170,8 @@ fun RecordsScreen(
     val frozen = remember(apps) {
         apps.filter { it.isDisabled || it.isSuspended }.map { it.packageName }.toSet()
     }
-    val rollback = remember(records, gone, frozen) {
-        records.rollbackCandidate(currentlyUninstalled = { it in gone }, currentlyDisabled = { it in frozen })
+    val rollback = remember(records, gone, frozen, allUsers) {
+        if (allUsers) null else records.rollbackCandidate(currentlyUninstalled = { it in gone }, currentlyDisabled = { it in frozen })
     }
 
     // The pills cut the log before it is laid out, so the day headers describe what is left.
@@ -177,6 +189,18 @@ fun RecordsScreen(
             tapOpensDetail = recordTapOpensDetail,
             onTapOpensDetailChange = onRecordTapOpensDetailChange,
         )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 4.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ScopePill(label = "全部", selected = allUsers, onClick = {
+                allUsers = true
+                reverseScope.launch { allRecords = history.recordsForAllUsers() }
+            })
+            users.forEach { user ->
+                ScopePill(label = deviceUserLabel(user), selected = !allUsers && user.id == userId, onClick = {
+                    allUsers = false
+                    onSelectUser(user.id)
+                })
+            }
+        }
         RecordFilters(
             selected = filter,
             onSelect = { filter = it },
@@ -188,7 +212,7 @@ fun RecordsScreen(
                 EmptyRecords(modifier = Modifier.weight(1f).fillMaxWidth())
             } else {
                 Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    rollback?.let { batch ->
+                    if (!allUsers) rollback?.let { batch ->
                         Box(modifier = Modifier.padding(start = 13.dp, top = 6.dp, end = 13.dp)) {
                             RollbackBanner(
                                 batch = batch,
@@ -213,7 +237,7 @@ fun RecordsScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                rollback?.let { batch ->
+                if (!allUsers) rollback?.let { batch ->
                     item(key = "rollback-${batch.batchId}") {
                         RollbackBanner(batch = batch, onRollback = { onRollbackBatch(batch) })
                     }
@@ -224,9 +248,11 @@ fun RecordsScreen(
                         is RecordEntry.Operation -> RecordRow(
                             record = entry.record,
                             app = byPackage[entry.record.packageName],
-                            onReverse = { onReverse(entry.record) },
+                            onReverse = {
+                                if (!allUsers && (entry.record.user ?: 0) == (userId ?: 0)) onReverse(entry.record)
+                            },
                             onOpen = { onOpenApp(entry.record.packageName) },
-                            openDetailOnTap = recordTapOpensDetail,
+                            openDetailOnTap = recordTapOpensDetail || allUsers || (entry.record.user ?: 0) != (userId ?: 0),
                         )
                     }
                 }
@@ -239,7 +265,7 @@ fun RecordsScreen(
             onDismiss = { confirmClear = false },
             onConfirm = {
                 confirmClear = false
-                onClearRecords()
+                onClearRecords(allUsers)
             },
         )
     }
@@ -325,6 +351,22 @@ private fun RecordSettingChip(
  * rather than being counted among the removals; thawing it again stays in that same cut, because a
  * freeze and its undo are one story told twice.
  */
+private fun deviceUserLabel(user: DeviceUser) = if (user.name.isBlank()) "${user.id}" else "${user.name} (${user.id})"
+
+@Composable
+private fun ScopePill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val tint = if (selected) scheme.primary else scheme.onSurfaceVariant
+    Surface(
+        modifier = Modifier.clip(RoundedCornerShape(9.dp)).clickable(role = Role.Tab, onClick = onClick),
+        shape = RoundedCornerShape(9.dp),
+        color = if (selected) tint.copy(alpha = 0.16f) else FlSurfaceLevel.Card.colorOf(scheme),
+    ) {
+        Text(label, style = FlText.caption1.copy(fontWeight = FontWeight.Medium), color = tint,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), maxLines = 1)
+    }
+}
+
 private enum class RecordFilter(val labelRes: StringResource) {
     ALL(Res.string.rc_filter_all),
 

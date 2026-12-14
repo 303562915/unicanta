@@ -33,6 +33,7 @@ class OperationLogUserPartitionTest {
 
         store.selectUser(10)
         assertEquals(listOf("com.clone"), store.records.value.map { it.packageName })
+        assertEquals(setOf("com.main", "com.main2", "com.clone"), store.recordsForAllUsers().map { it.packageName }.toSet())
         store.clear(10)
 
         assertTrue(store.records.value.isEmpty())
@@ -43,6 +44,8 @@ class OperationLogUserPartitionTest {
         assertTrue(reopened.records.value.isEmpty())
         reopened.selectUser(0)
         assertEquals(setOf("com.main", "com.main2"), reopened.records.value.map { it.packageName }.toSet())
+        reopened.clearAll()
+        assertTrue(reopened.recordsForAllUsers().isEmpty())
     }
 
     @Test

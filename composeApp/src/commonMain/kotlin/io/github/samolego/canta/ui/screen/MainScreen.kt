@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.core.CantaHandler
+import io.github.samolego.canta.core.DeviceUser
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.history.OperationKind
@@ -97,7 +98,6 @@ fun MainScreen(
     settingsViewModel: SettingsViewModel,
     /** The uninstall/restore log shown by the middle records tab. */
     history: OperationLogStore,
-    selectedUserId: Int? = null,
     navigateToPage: (route: String) -> Unit,
     closeApp: () -> Unit,
     enableSelectAll: Boolean,
@@ -122,6 +122,15 @@ fun MainScreen(
     val txtRxUnsupported = stringResource(Res.string.rx_unsupported)
     // Reversing a record runs on the page's own scope: the dialog is already closed by then.
     val reverseScope = rememberCoroutineScope()
+    var historyUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
+    var activeHistoryUser by remember(handler.privilegeKind) { mutableStateOf(selectedUserId) }
+    LaunchedEffect(handler.privilegeKind) {
+        historyUsers = handler.availableUsers()
+        activeHistoryUser = handler.selectedUserId
+    }
+    LaunchedEffect(activeHistoryUser) {
+        history.selectUser(activeHistoryUser)
+    }
 
     // The records tab's switches: whether the log is dropped the next time the app opens after a
     // reboot, and whether a tap on a row opens the app page instead of reversing it.
@@ -141,8 +150,8 @@ fun MainScreen(
     // and only the log can tell the two apart. 那一格现在叫「未安装」，所以这件事不再逐行显示
     // （见 [NeverInstalledBadge]），这个集合留着给需要它的清单用。
     val log by history.records.collectAsStateWithLifecycle()
-    val uninstalledByCanta = remember(log) {
-        log.filter { it.kind == OperationKind.UNINSTALL && it.success }
+    val uninstalledByCanta = remember(log, activeHistoryUser) {
+        log.filter { it.kind == OperationKind.UNINSTALL && it.success && (it.user ?: 0) == (activeHistoryUser ?: 0) }
             .mapTo(HashSet()) { it.packageName }
     }
 
@@ -223,7 +232,17 @@ fun MainScreen(
                 if (tab == AppsTab.RECORDS) {
                     RecordsScreen(
                         history = history,
-                        userId = selectedUserId,
+                        userId = activeHistoryUser,
+                        users = historyUsers,
+                        onSelectUser = { id ->
+                            if (id != null) reverseScope.launch {
+                                handler.selectUser(id)
+                                activeHistoryUser = handler.selectedUserId
+                                history.selectUser(activeHistoryUser)
+                                appListViewModel.selectedApps.clear()
+                                appListViewModel.loadApps()
+                            }
+                        },
                         apps = appListViewModel.apps,
                         // A record says what was done, so a tap does the opposite of it: a removed
                         // app is put back, a restored one is removed again, without walking to
@@ -275,9 +294,9 @@ fun MainScreen(
                         },
                         // 那颗垃圾桶：清掉整份记录（blob 与下载目录里的 CSV 一起清），清完说一句，
                         // 否则点下去看不见任何变化，像没生效。
-                        onClearRecords = {
+                        onClearRecords = { all ->
                             reverseScope.launch {
-                                history.clear(selectedUserId)
+                                if (all) history.clearAll() else history.clear(activeHistoryUser)
                                 platform.showMessage(txtRecordsCleared)
                             }
                         },
