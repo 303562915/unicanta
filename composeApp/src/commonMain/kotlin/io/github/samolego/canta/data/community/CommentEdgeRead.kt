@@ -51,7 +51,7 @@ const val COMMENT_EDGE_BASE_URL: String = "https://unicanta-edge.303562915.worke
  * 比 Supabase 的 30 秒短得多：它是**可选的快源**，等不到就回 Supabase 那趟，用户最多晚一点看到
  * 评论；反过来，边缘卡住 30 秒会让一个本来 1 秒就能出评论的页面白等半分钟。
  */
-private const val EDGE_READ_TIMEOUT_MS = 5_000L
+private const val EDGE_READ_TIMEOUT_MS = 3_000L
 
 /**
  * 评论的**只读**替代源：Cloudflare 边缘那份 D1 影子表（`GET /api/v1/comments`）。
