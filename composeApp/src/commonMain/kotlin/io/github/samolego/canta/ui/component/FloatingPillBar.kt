@@ -188,7 +188,6 @@ private const val GlowWash = 0.7f
 private const val Overdrag = 0.35f
 // 快速滑动松手时，lens 惯性投影时长（秒），FlClash 用 100 ms。
 private const val FlingProjection = 0.1f
-
 // FlClash's springs, converted from their durations and bounces.
 // FlClash's travel spring: 400 ms with a 0.15 bounce, so the lens overshoots
 // its destination and wobbles back instead of easing to a dead stop.
@@ -603,6 +602,8 @@ fun FloatingPillBar(
     }
 
     val selectedIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
+    val useV3RayMotion = glass == FlGlass.V3Ray
+    val dockLens = remember { DockSpring(selectedIndex.toFloat()) }
     val lens = remember { Animatable(selectedIndex.toFloat()) }
     val lift = remember { Animatable(0f) }
     val swell = remember { Animatable(0f) }
@@ -644,11 +645,43 @@ fun FloatingPillBar(
 
     // 普通选中直接落位，没有滑行也没有回弹；玻璃那两档仍是弹簧。
     suspend fun moveLens(target: Float) {
-        if (plainSelection) lens.snapTo(target) else lens.animateTo(target, lensTravelSpring)
+        if (useV3RayMotion) {
+            dockLens.to(target, 260f, 0.72f)
+        } else if (plainSelection) {
+            lens.snapTo(target)
+        } else {
+            lens.animateTo(target, lensTravelSpring)
+        }
+    }
+
+    // v3ray integrates one continuous spring per frame: target changes during a drag do not
+    // restart the motion, and velocity survives release. Other glass presets retain Animatable.
+    LaunchedEffect(useV3RayMotion, dockLens) {
+        if (!useV3RayMotion) return@LaunchedEffect
+        var lastFrame = 0L
+        while (true) {
+            if (!dockLens.active) {
+                dockLens.step(0f)
+                lastFrame = 0L
+                delay(16)
+                continue
+            }
+            val frame = withFrameNanos { it }
+            val dt = if (lastFrame == 0L) 0f else ((frame - lastFrame) / 1e9f).coerceIn(0f, 1f / 30f)
+            if (dt > 0f) dockLens.step(dt)
+            if (abs(lens.value - dockLens.value) > 0.0001f) {
+                lens.snapTo(dockLens.value)
+            }
+            lastFrame = frame
+        }
     }
 
     // A selection made elsewhere (a deep link, a preset) still slides the lens.
-    LaunchedEffect(selectedIndex) {
+    LaunchedEffect(selectedIndex, useV3RayMotion) {
+        if (useV3RayMotion) {
+            if (pressedIndex == null) dockLens.to(selectedIndex.toFloat(), 260f, 0.72f)
+            return@LaunchedEffect
+        }
         val target = selectedIndex.toFloat()
         // 指针释放后的 moveLens 正在负责落位时，不要再启动第二条同目标动画打断回弹。
         if (pressedIndex == null && lens.targetValue != target) {
@@ -956,8 +989,12 @@ fun FloatingPillBar(
                                             dockPositionAt(rawX, layout, lastIndex)
                                         // 镜头直接贴到手指的位置：一帧到位，不会因为被下一次
                                         // move 取消而反复重启弹簧（见文件头 FollowSpring 那段注释）。
-                                        followJob[0]?.cancel()
-                                        followJob[0] = scope.launch { lens.snapTo(position) }
+                                        if (useV3RayMotion) {
+                                            dockLens.to(position, 1024f, 0.9f)
+                                        } else {
+                                            followJob[0]?.cancel()
+                                            followJob[0] = scope.launch { lens.snapTo(position) }
+                                        }
                                         // 光晕跟着手指走（prism_ui 每次 move 都更新 `_glowAt`）。
                                         glowAt = change.position - Offset(inner, inner)
                                         // 越出两端多出来的那几像素：整条跟着走一点，
@@ -987,8 +1024,10 @@ fun FloatingPillBar(
                                 // 松手（或指针被系统收走）之后果冻才重新接管。
                                 dragFlag[0] = false
                                 // 先断掉还在排队的跟手任务，再让下面的落位动画接管。
-                                followJob[0]?.cancel()
-                                followJob[0] = null
+                                if (!useV3RayMotion) {
+                                    followJob[0]?.cancel()
+                                    followJob[0] = null
+                                }
                                 // UIKit keeps the lens lifted until it has arrived.
                                 pullTarget = 0f
                                 // 松手：光淡掉、同时往外散一圈（`_glowOutSpring`）。
@@ -1017,7 +1056,7 @@ fun FloatingPillBar(
                                     !committed -> null
                                     dragging && pressed != null -> {
                                         val lead = velocityTracker.calculateVelocity().x /
-                                            layout.pitchAt(lens.targetValue) * FlingProjection
+                                            layout.pitchAt(if (useV3RayMotion) dockLens.target else lens.targetValue) * FlingProjection
                                         (pressed + lead).roundToInt()
                                             .coerceIn(pressed - 1, pressed + 1)
                                             .coerceIn(0, lastIndex)
@@ -1028,6 +1067,9 @@ fun FloatingPillBar(
                                 scope.launch {
                                     // 取消时回当前选中项，与 prism_ui 的 `_selectedIndex` 一致。
                                     val target = (released ?: currentSelected).toFloat()
+                                    if (!committed && useV3RayMotion) {
+                                        dockLens.to(currentSelected.toFloat(), 260f, 0.72f)
+                                    }
                                     if (glass == FlGlass.V3Ray && !plainSelection) {
                                         // v3ray 同时驱动镜头落位与 lift：快速点按时镜头边移动边抬起；
                                         // 等镜头到位且抬到顶后再落下，不能先滑完再抬（视觉上会像两段切换）。
