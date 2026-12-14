@@ -1005,7 +1005,7 @@
     <string name="msg_notifications_blocked">Can’t receive friend message alerts right now</string>
     <string name="msg_open_notifications">Open alerts ›</string>
     <string name="msg_no_friends">No friends yet</string>
-    <string name="msg_friends_load_failed">Couldn't refresh contacts</string>
+    <string name="msg_friends_load_failed">Showing saved contacts; refresh failed</string>
     <string name="posts_sort_latest">Latest</string>
     <string name="posts_sort_hot">Hot</string>
     <string name="posts_sort_saved">Saved</string>

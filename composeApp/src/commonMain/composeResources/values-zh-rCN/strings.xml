@@ -940,7 +940,7 @@
     <string name="msg_notifications_blocked">当前无法接收朋友的消息提醒</string>
     <string name="msg_open_notifications">打开提醒 ›</string>
     <string name="msg_no_friends">还没有好友</string>
-    <string name="msg_friends_load_failed">联系人没能更新</string>
+    <string name="msg_friends_load_failed">当前显示已保存的联系人，更新失败</string>
     <string name="posts_sort_latest">最新</string>
     <string name="posts_sort_hot">热门</string>
     <string name="posts_sort_saved">收藏</string>
