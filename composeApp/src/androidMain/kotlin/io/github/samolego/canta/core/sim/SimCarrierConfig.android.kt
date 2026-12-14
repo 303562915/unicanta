@@ -131,7 +131,7 @@ actual object SimCarrierConfig {
             runCatching {
                 val bundle = buildBundle(country, name)
                 overrideConfig(loader, subId, bundle)
-                awaitConfigApplied(loader, subId, bundle)
+                kotlinx.coroutines.runBlocking { awaitConfigApplied(loader, subId, bundle) }
                 scheduleCarrierNameSync(subId, name?.takeIf { it.isNotBlank() })
             }.onFailure {
                     complete = false
