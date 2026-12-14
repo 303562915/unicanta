@@ -56,8 +56,9 @@ actual object SimCarrierConfig {
             val normalizedName = carrierName?.takeIf { it.isNotBlank() }
             val bundle = buildBundle(normalizedCountry, normalizedName)
             check(!bundle.isEmpty) { "nothing to write" }
+            val isub = isubSnapshot()
             overrideConfig(loader, subId, bundle)
-            awaitConfigApplied(loader, subId, bundle)
+            awaitConfigApplied(loader, subId, bundle, isub)
             mergeSavedOverride(subId, normalizedCountry, normalizedName)
             if (normalizedName != null) scheduleCarrierNameSync(subId, normalizedName)
         }.fold({ SimWrite.Ok }, { failure ->
@@ -69,8 +70,9 @@ actual object SimCarrierConfig {
     actual suspend fun reset(subId: Int): SimWrite = withContext(Dispatchers.IO) {
         runCatching {
             val loader = configLoader() ?: error("carrier_config service unavailable")
+            val isub = isubSnapshot()
             overrideConfig(loader, subId, null)
-            awaitConfigApplied(loader, subId, null)
+            awaitConfigApplied(loader, subId, null, isub)
             clearSavedOverride(subId)
             scheduleCarrierNameSync(subId, null)
         }.fold({ SimWrite.Ok }, { failure ->
@@ -88,15 +90,17 @@ actual object SimCarrierConfig {
     private suspend fun loadSlots(): SimSlots {
         val loader = configLoader() ?: return SimSlots.Blocked(SimBlock.READ_FAILED)
         restoreSavedOverridesIfNeeded(loader)
+        val context = appContext
+        val shell = context?.let(ShizukuShell::shared)
         val telephony = telephony()
-        val isub = isubSnapshot()
+        val isub = shell?.let(::isubSnapshot)
         val present = SLOTS.filter { slot ->
             runCatching { telephony?.getSimState(slot) }.getOrNull() != TelephonyManager.SIM_STATE_ABSENT
         }
         if (present.isEmpty()) return SimSlots.Blocked(SimBlock.NO_SIM)
         val found = present.mapNotNull { slot ->
             val subId = isub?.slotToSubId?.get(slot) ?: subscriptionIdOf(slot) ?: return@mapNotNull null
-            val config = currentConfig(loader, subId)
+            val config = currentConfig(loader, subId, isub)
             SimCardInfo(slot + 1, subId, carrierNameOf(subId, isub, config), config.mapKeys { (key, _) ->
                 when (key) {
                     KEY_COUNTRY_ISO -> "国家码"
@@ -133,8 +137,9 @@ actual object SimCarrierConfig {
             }
             runCatching {
                 val bundle = buildBundle(country, name)
+                val isub = isubSnapshot()
                 overrideConfig(loader, subId, bundle)
-                awaitConfigApplied(loader, subId, bundle)
+                awaitConfigApplied(loader, subId, bundle, isub)
                 scheduleCarrierNameSync(subId, name?.takeIf { it.isNotBlank() })
             }.onFailure {
                     complete = false
@@ -192,8 +197,12 @@ actual object SimCarrierConfig {
 
     private fun isubSnapshot(): IsubSnapshot? {
         val context = appContext ?: return null
+        return isubSnapshot(ShizukuShell.shared(context))
+    }
+
+    private fun isubSnapshot(shell: ShizukuShell): IsubSnapshot? {
         val result = kotlinx.coroutines.runBlocking(Dispatchers.IO) {
-            ShizukuShell.shared(context).run("dumpsys isub", timeoutMs = 8_000L)
+            shell.run("dumpsys isub", timeoutMs = 8_000L)
         }
         if (!result.ok) return null
         val slotToSubId = mutableMapOf<Int, Int>()
@@ -207,62 +216,87 @@ actual object SimCarrierConfig {
         result.output.lineSequence().forEach { line ->
             if (!line.contains("SubscriptionInfoInternal: id=")) return@forEach
             val id = Regex("""\bid=(\d+)""").find(line)?.groupValues?.get(1)?.toIntOrNull() ?: return@forEach
+            val carrierName = Regex("""\bcarrierName=([^\s]+)""").find(line)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
             val displayName = Regex("""\bdisplayName=([^\s]+)""").find(line)?.groupValues?.get(1)
-                ?.replace(Regex("""\d+$"""), "")?.trim()?.takeIf(String::isNotBlank)
-            val carrierName = Regex("""\bcarrierName=([^\s]+)""").find(line)?.groupValues?.get(1)?.takeIf(String::isNotBlank)
-            (displayName ?: carrierName)?.let { subIdToName[id] = it }
+                ?.replace(Regex("""\d+$"""), "")?.trim()?.takeIf { it.isNotBlank() }
             val mcc = Regex("""\bmcc=(\d+)""").find(line)?.groupValues?.get(1)
             val mnc = Regex("""\bmnc=(\d+)""").find(line)?.groupValues?.get(1)
+            val name = displayName ?: carrierName ?: carrierNameByMccMnc(if (mcc != null && mnc != null) mcc + mnc.padStart(2, '0') else null)
+            if (!name.isNullOrBlank()) subIdToName[id] = name
             if (mcc != null && mnc != null) subIdToOperatorNumeric[id] = mcc + mnc.padStart(2, '0')
+            val simSlotIndex = Regex("""\bsimSlotIndex=(\d+)""").find(line)?.groupValues?.get(1)?.toIntOrNull()
+            if (simSlotIndex != null && simSlotIndex >= 0) slotToSubId.putIfAbsent(simSlotIndex, id)
         }
         return IsubSnapshot(slotToSubId, subIdToName, subIdToOperatorNumeric)
     }
 
-    private fun carrierNameByMccMnc(operatorNumeric: String?): String? = when {
-        operatorNumeric.isNullOrBlank() -> null
-        operatorNumeric.startsWith("46015") -> "中国广电"
-        operatorNumeric.startsWith("46003") || operatorNumeric.startsWith("46005") || operatorNumeric.startsWith("46011") -> "中国电信"
-        operatorNumeric.startsWith("46001") || operatorNumeric.startsWith("46006") || operatorNumeric.startsWith("46009") -> "中国联通"
-        operatorNumeric.startsWith("46000") || operatorNumeric.startsWith("46002") || operatorNumeric.startsWith("46007") || operatorNumeric.startsWith("46008") -> "中国移动"
-        else -> null
+    private fun carrierNameByMccMnc(operatorNumeric: String?): String? {
+        if (operatorNumeric.isNullOrBlank()) return null
+        val value = operatorNumeric.filter(Char::isDigit)
+        return when {
+            value.startsWith("46015") -> "中国广电"
+            value.startsWith("46003") || value.startsWith("46005") || value.startsWith("46011") -> "中国电信"
+            value.startsWith("46001") || value.startsWith("46006") || value.startsWith("46009") -> "中国联通"
+            value.startsWith("46000") || value.startsWith("46002") || value.startsWith("46007") || value.startsWith("46008") -> "中国移动"
+            value.startsWith("310260") -> "T-Mobile"
+            value.startsWith("310410") || value.startsWith("310150") -> "AT&T"
+            value.startsWith("311480") -> "Verizon"
+            value.startsWith("23430") || value.startsWith("23433") -> "EE"
+            value.startsWith("23415") -> "Vodafone UK"
+            value.startsWith("23410") -> "O2 UK"
+            value.startsWith("44010") -> "NTT docomo"
+            value.startsWith("44020") -> "SoftBank"
+            value.startsWith("44050") -> "au"
+            value.startsWith("45005") -> "SK Telecom"
+            value.startsWith("45008") -> "KT"
+            value.startsWith("45006") -> "LG U+"
+            value.startsWith("50501") -> "Telstra"
+            value.startsWith("50502") -> "Optus"
+            value.startsWith("53001") -> "One NZ"
+            value.startsWith("53024") -> "2degrees"
+            value.startsWith("52501") -> "Singtel"
+            value.startsWith("50212") -> "Maxis"
+            value.startsWith("52001") -> "AIS"
+            value.startsWith("45204") -> "Viettel"
+            value.startsWith("51010") -> "Telkomsel"
+            value.startsWith("51502") -> "Globe"
+            value.startsWith("40445") || value.startsWith("405840") -> "Airtel"
+            value.startsWith("405854") -> "Jio"
+            else -> null
+        }
     }
 
-    private fun currentConfig(loader: Any, subId: Int): Map<String, String> {
-        // Nrfr reads the service snapshot as well as the binder bundle: OEM loaders often expose
-        // vendor keys only through dumpsys, so keep the complete textual view when available.
-        val dump = dumpsysConfig(subId)
-        if (dump.isNotEmpty()) return dump.mapKeys { (key, _) ->
-            when (key) {
-                KEY_COUNTRY_ISO -> "国家码"
-                KEY_NAME -> "运营商名称"
-                else -> key
-            }
+    private fun currentConfig(loader: Any, subId: Int, isub: IsubSnapshot?): Map<String, String> {
+        // Merge all available views: OEM carrier_config dumpsys formats vary, and a single empty
+        // source must not hide a value that another supported API exposes.
+        val result = linkedMapOf<String, String>()
+        dumpsysConfig(subId, isub).forEach { (key, value) ->
+            result[when (key) { KEY_COUNTRY_ISO -> "国家码"; KEY_NAME -> "运营商名称"; else -> key }] = value
         }
-        val bundle = readConfig(loader, subId) ?: return emptyMap()
-        return buildMap {
-            bundle.getString(KEY_COUNTRY_ISO)?.let { put("国家码", it) }
-            if (bundle.getBoolean(KEY_NAME_OVERRIDE, false)) bundle.getString(KEY_NAME)?.let { put("运营商名称", it) }
+        listOfNotNull(readConfig(loader, subId), readPublicConfig(subId)).forEach { bundle ->
+            bundle.getString(KEY_COUNTRY_ISO)?.let { result.putIfAbsent("国家码", it) }
+            if (bundle.getBoolean(KEY_NAME_OVERRIDE, false)) bundle.getString(KEY_NAME)?.let { result.putIfAbsent("运营商名称", it) }
         }
+        return result
     }
 
-    private suspend fun awaitConfigApplied(loader: Any, subId: Int, expected: PersistableBundle?) {
+    private suspend fun awaitConfigApplied(loader: Any, subId: Int, expected: PersistableBundle?, isub: IsubSnapshot?) {
         val expectedCountry = expected?.getString(KEY_COUNTRY_ISO)
         val expectedName = expected?.getString(KEY_NAME)
-        repeat(6) { attempt ->
-            val bundle = readConfig(loader, subId)
-            val matches = if (expected == null) {
-                bundle == null || (!bundle.getBoolean(KEY_NAME_OVERRIDE, false) && bundle.getString(KEY_NAME).isNullOrBlank())
-            } else {
-                (expectedCountry == null || bundle?.getString(KEY_COUNTRY_ISO) == expectedCountry) &&
-                    (expectedName == null || bundle?.getString(KEY_NAME) == expectedName)
-            }
-            if (matches) return
-            if (attempt < 5) delay(250L)
+        repeat(9) { attempt ->
+            val actual = currentConfig(loader, subId, isub)
+            val countryMatches = expectedCountry == null || actual["国家码"]?.equals(expectedCountry, ignoreCase = true) == true
+            val nameMatches = expectedName == null || actual["运营商名称"] == expectedName
+            val resetMatches = expected != null || actual["国家码"].isNullOrBlank() && actual["运营商名称"].isNullOrBlank()
+            val matched = if (expected == null) resetMatches else countryMatches && nameMatches
+            if (matched) return
+            if (attempt < 8) delay(250L)
         }
-        throw IllegalStateException("carrier_config did not report the requested value")
+        val actual = currentConfig(loader, subId, isub)
+        throw IllegalStateException("carrier_config 未显示期望配置：country=${actual["国家码"] ?: "(empty)"}, carrier=${actual["运营商名称"] ?: "(empty)"}")
     }
 
-    private fun dumpsysConfig(subId: Int): Map<String, String> {
+    private fun dumpsysConfig(subId: Int, isub: IsubSnapshot?): Map<String, String> {
         val context = appContext ?: return emptyMap()
         val shell = ShizukuShell.shared(context)
         // The command is deliberately narrow: no private OEM API, and output is only used for
@@ -271,9 +305,37 @@ actual object SimCarrierConfig {
             shell.run("dumpsys carrier_config", timeoutMs = 8_000L)
         }
         if (!result.ok) return emptyMap()
-        val section = result.output.substringAfter("subId=$subId", "")
-            .takeIf(String::isNotEmpty)?.substringBefore("subId=").orEmpty()
         val map = linkedMapOf<String, String>()
+        val sectionStart = result.output.indexOf("subId=$subId")
+        if (sectionStart >= 0) {
+            val tail = result.output.substring(sectionStart + "subId=$subId".length)
+            val nextSection = tail.indexOf("subId=").let { if (it < 0) tail.length else it }
+            parseConfigSection(tail.substring(0, nextSection), map)
+        }
+        // Nrfr-compatible format on several OEM ROMs: `Phone Id = N` and
+        // values nested beneath `mOverrideConfigs`. SIM slot and phone id match here.
+        val phoneId = isub?.slotToSubId?.entries?.firstOrNull { it.value == subId }?.key
+        if (phoneId != null) {
+            val phonePattern = Regex("(?m)^\\s*Phone Id = $phoneId\\s*$")
+            val match = phonePattern.find(result.output)
+            if (match != null) {
+                val tail = result.output.substring(match.range.last + 1)
+                val nextPhone = Regex("(?m)^\\s*Phone Id = \\d+\\s*$").find(tail)?.range?.first ?: tail.length
+                val block = tail.substring(0, nextPhone)
+                val overrideStart = block.indexOf("mOverrideConfigs")
+                if (overrideStart >= 0 && !block.substring(overrideStart).lineSequence().first().trim().endsWith("null")) {
+                    val overrideBlock = block.substring(overrideStart).lineSequence().drop(1).takeWhile { line ->
+                        val trimmed = line.trim()
+                        !(trimmed.startsWith("m") && trimmed.endsWith(":"))
+                    }.joinToString("\n")
+                    parseConfigSection(overrideBlock, map)
+                }
+            }
+        }
+        return map
+    }
+
+    private fun parseConfigSection(section: String, map: MutableMap<String, String>) {
         section.lineSequence().forEach { raw ->
             val line = raw.trim().removePrefix("-").trim()
             val match = Regex("^([A-Za-z0-9_.-]+)\\s*[=:]\\s*(.+)$").find(line) ?: return@forEach
@@ -281,8 +343,12 @@ actual object SimCarrierConfig {
             val value = match.groupValues[2].trim().trimEnd(',')
             if (value.isNotEmpty() && value != "null") map[key] = value
         }
-        return map
     }
+
+    private fun readPublicConfig(subId: Int): PersistableBundle? = runCatching {
+        val context = appContext ?: return null
+        context.getSystemService(CarrierConfigManager::class.java)?.getConfigForSubId(subId)
+    }.getOrNull()
 
     private fun readConfig(loader: Any, subId: Int): PersistableBundle? {
         val klass = loader.javaClass

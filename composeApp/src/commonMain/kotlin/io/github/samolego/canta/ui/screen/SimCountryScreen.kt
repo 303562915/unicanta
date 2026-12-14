@@ -19,7 +19,6 @@ import io.github.samolego.canta.core.sim.SimWrite
 import io.github.samolego.canta.data.sim.CountryPresets
 import io.github.samolego.canta.data.sim.PresetCarriers
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.sim_intro
 import io.github.samolego.canta.generated.resources.sim_saved
 import io.github.samolego.canta.generated.resources.sim_read_failed
 import io.github.samolego.canta.generated.resources.sim_failed
@@ -28,8 +27,8 @@ import io.github.samolego.canta.generated.resources.sim_reset
 import io.github.samolego.canta.generated.resources.sim_reset_confirm
 import io.github.samolego.canta.generated.resources.sim_need_runtime
 import io.github.samolego.canta.generated.resources.sim_need_permission
+import io.github.samolego.canta.generated.resources.sim_no_sim
 import io.github.samolego.canta.generated.resources.sim_no_cards_loaded
-import io.github.samolego.canta.generated.resources.sim_no_available_card
 import io.github.samolego.canta.generated.resources.sim_section_target
 import io.github.samolego.canta.generated.resources.sim_section_override
 import io.github.samolego.canta.generated.resources.common_cancel
@@ -90,9 +89,9 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
     val savedText = stringResource(Res.string.sim_saved)
     val resetDoneText = stringResource(Res.string.sim_reset_done)
     val noRuntimeText = stringResource(Res.string.sim_need_runtime)
-    val noSimDetectedText = stringResource(Res.string.sim_no_available_card)
+    val noSimText = stringResource(Res.string.sim_no_sim)
     val noPermissionText = stringResource(Res.string.sim_need_permission)
-    val noSimText = stringResource(Res.string.sim_no_cards_loaded)
+    val noUsableCardText = stringResource(Res.string.sim_no_cards_loaded)
     val readFailedText = stringResource(Res.string.sim_read_failed)
     val failedPrefix = stringResource(Res.string.sim_failed, "")
     val slotDrafts = remember { mutableStateMapOf<Int, SlotFormDraft>() }
@@ -117,7 +116,7 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
         isLoadingSimCards = true; simCardsError = null
         runCatching { withContext(Dispatchers.IO) { SimCarrierConfig.slots() } }
             .onSuccess { result -> when (result) {
-                is SimSlots.Loaded -> { simCards = result.slots; simCardsError = if (result.slots.isEmpty()) noSimDetectedText else null }
+                is SimSlots.Loaded -> { simCards = result.slots; simCardsError = if (result.slots.isEmpty()) noUsableCardText else null }
                 is SimSlots.Blocked -> { simCards = emptyList(); simCardsError = when (result.reason) {
                     SimBlock.NO_RUNTIME -> noRuntimeText
                     SimBlock.NO_PERMISSION -> noPermissionText
@@ -170,7 +169,6 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
         Box(Modifier.fillMaxSize().padding(innerPadding).statusBarsPadding()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 88.dp)) {
                 NrfrHeader(onNavigateBack, { refreshSimCards() }, !isLoadingSimCards && !isApplyingConfig)
-                Text(stringResource(Res.string.sim_intro), Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     CurrentConfigsOverview(simCards, isLoadingSimCards, simCardsError, needsPermission = simCardsError == noPermissionText, onRequestAccess = requestAccess)
                     SectionLabel(stringResource(Res.string.sim_section_target))
