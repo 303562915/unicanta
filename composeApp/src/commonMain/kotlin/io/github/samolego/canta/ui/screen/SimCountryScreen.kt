@@ -92,7 +92,7 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
     val noRuntimeText = stringResource(Res.string.sim_need_runtime)
     val noSimDetectedText = stringResource(Res.string.sim_no_available_card)
     val noPermissionText = stringResource(Res.string.sim_need_permission)
-    val noSimText = stringResource(Res.string.sim_no_sim)
+    val noSimText = stringResource(Res.string.sim_no_cards_loaded)
     val readFailedText = stringResource(Res.string.sim_read_failed)
     val failedPrefix = stringResource(Res.string.sim_failed, "")
     val slotDrafts = remember { mutableStateMapOf<Int, SlotFormDraft>() }
