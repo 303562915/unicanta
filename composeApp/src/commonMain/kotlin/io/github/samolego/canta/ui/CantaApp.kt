@@ -9,6 +9,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -50,8 +52,10 @@ import kotlinx.serialization.Serializable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -1057,6 +1061,25 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // A page arrives at its top, so the bar is always there until something is scrolled.
     LaunchedEffect(currentRoute) { dock.show() }
 
+    // ── 底栏那几页的左右滑动切换 ─────────────────────────────────────────────
+    // 顺序照底栏真实的样子排：设置里调过顺序、工具/帖子两格有没有点亮都算进来，跟 [bottomBarItems]
+    // 用的是同一份 [AppBarSlotOrder.litFirst]。滑动只认这一份顺序，不另立一套说法。
+    val tabSwipeRoutes = remember(showTweaksTab, showPostsTab, bottomBarOrder) {
+        bottomBarRoutes(showTweaks = showTweaksTab, showPosts = showPostsTab, savedOrder = bottomBarOrder)
+    }
+    // 拖动时整页跟着挪的一小段位移。旁边那一页此刻还没被 NavHost 组合出来，跟满会露出空白底，
+    // 所以只给两成、封顶 28dp：够让人看出「这一下在换页」，又不至于看见底下什么都没有。
+    var tabSwipeOffset by remember { mutableFloatStateOf(0f) }
+    // 这一跳是滑出来的：即便主题里「选项卡动画」选的是淡入，滑动也该是滑动——手指的方向已经
+    // 说明人要看的是旁边那一页，用淡入交待这件事像画面闪了一下。过渡跑完就清掉。
+    var tabSlideFromSwipe by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(tabSlideFromSwipe) {
+        if (tabSlideFromSwipe != null) {
+            delay(TAB_SLIDE_MS.toLong() + 80L)
+            tabSlideFromSwipe = null
+        }
+    }
+
     // 不在启动时问"有没有 VPN"。那是在猜原因：分流规则、公司网络、桌面版都没有 VPN 网卡照样通，
     // 节点挂了的 VPN 有网卡也照样不通，猜错就是每次启动都打扰一遍用得好好的人。
     // 顺序反过来：先把社区数据正常拉一遍（预加载），拉得动就什么都不说；某次请求真的没答上来，
@@ -1361,8 +1384,14 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
 
     // 底栏页面服从「选项卡动画」。其它导航页面的进栈和返回统一服从「返回切换」，
     // 这样选「滑动」后，从打开二级页到返回都能清楚看到整组页面过渡。
+    //
+    // 滑动切换（手指划出来的那一跳）例外：它总走滑动，不看这一格设的是什么。手指往左一划
+    // 却看到画面淡出淡入，像点错了地方——方向本身就是那句话。`tabSlideFromSwipe` 只在那一次
+    // 过渡期间有值，见上面的清理。
     val isTabSlide: (NavBackStackEntry, NavBackStackEntry) -> Boolean = { initial, target ->
-        isTabSwitch(initial, target) && tabAnimation == FlTabAnimation.Slide.stored
+        isTabSwitch(initial, target) &&
+            (tabAnimation == FlTabAnimation.Slide.stored ||
+                target.destination.route == tabSlideFromSwipe)
     }
     val backAnimationStyle = FlBackAnimation.ofStored(backAnimation)
     val isBackSlide = backAnimationStyle == FlBackAnimation.Slide
@@ -1399,7 +1428,22 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.fillMaxSize().layerBackdrop(dockBackdrop).padding(bottom = dockedBarSpace),
+            modifier = Modifier
+                .fillMaxSize()
+                // 手指横向拖动时整页跟着挪一小段（见 [tabSwipe]）；松手后要么回位、要么整页送走。
+                .graphicsLayer { translationX = tabSwipeOffset }
+                .tabSwipe(
+                    routes = tabSwipeRoutes,
+                    currentRoute = currentRoute,
+                    onOffset = { tabSwipeOffset = it },
+                    onSwitch = { route ->
+                        // 记下"这一跳是滑出来的"，让过渡走滑动而不是主题里设的淡入。
+                        tabSlideFromSwipe = route
+                        navController.navigateSingleTop(route)
+                    },
+                )
+                .layerBackdrop(dockBackdrop)
+                .padding(bottom = dockedBarSpace),
             // Independent pages, so the transition is the one a platform uses between pages:
             // the new page fades in while the old one fades out. No page is treated as a drawer
             // sliding in over another, and none of them moves sideways.
@@ -3514,14 +3558,7 @@ private fun bottomBarItems(
             dot = showUpdateDot,
         ),
     )
-    val litSlots = buildSet {
-        add(BarKey.HOME)
-        add(BarKey.PLANS)
-        add(BarKey.MESSAGES)
-        add(BarKey.SETTINGS)
-        if (showTweaks) add(BarKey.TWEAKS)
-        if (showPosts) add(BarKey.POSTS)
-    }
+    val litSlots = barSlotKeys(showTweaks, showPosts)
     val rank = AppBarSlotOrder.litFirst(savedOrder, litSlots)
         .withIndex()
         .associate { it.value to it.index }
@@ -3540,6 +3577,96 @@ private fun onBottomBarSelect(
         BarKey.MESSAGES -> navController.navigateSingleTop(Screen.Messages.route)
         BarKey.SETTINGS -> navController.navigateSingleTop(Screen.Mine.route)
     }
+}
+
+/**
+ * 底栏点亮的格子：首页、方案、消息、我的，外加点亮了的工具和帖子。
+ *
+ * 两个读者共用它——底栏自己（[bottomBarItems] 排格子）和左右滑动（[bottomBarRoutes] 排页）。
+ * 分成两份的话，人改一次底栏顺序就会看到"划一下跳到第三格"。
+ */
+private fun barSlotKeys(showTweaks: Boolean, showPosts: Boolean): Set<String> = buildSet {
+    add(BarKey.HOME)
+    add(BarKey.PLANS)
+    add(BarKey.MESSAGES)
+    add(BarKey.SETTINGS)
+    if (showTweaks) add(BarKey.TWEAKS)
+    if (showPosts) add(BarKey.POSTS)
+}
+
+/** 底栏每一格对应的目的地。 */
+private val BAR_SLOT_ROUTES = mapOf(
+    BarKey.HOME to Screen.Main.route,
+    BarKey.PLANS to Screen.Rules.route,
+    BarKey.TWEAKS to Screen.Tweaks.route,
+    BarKey.POSTS to Screen.Posts.route,
+    BarKey.MESSAGES to Screen.Messages.route,
+    BarKey.SETTINGS to Screen.Mine.route,
+)
+
+/** 底栏那一排的页面，按底栏顺序排：左右滑动就照这条序列走。 */
+private fun bottomBarRoutes(
+    showTweaks: Boolean,
+    showPosts: Boolean,
+    savedOrder: String,
+): List<String> = AppBarSlotOrder.litFirst(savedOrder, barSlotKeys(showTweaks, showPosts))
+    .mapNotNull { BAR_SLOT_ROUTES[it] }
+
+/** 划多远算一次「换页」：小于这个距离的多半只是手指抖了一下。 */
+private val TAB_SWIPE_TRIGGER = 56.dp
+
+/** 拖动时整页最多跟出去多少：只为给手感，不让旁边那片空白露出来。 */
+private val TAB_SWIPE_PEEK = 28.dp
+
+/**
+ * 底栏那几页之间的左右滑动切换。
+ *
+ * 方向按底栏的排法：手指往左拖 = 去右边那一格（下一格），往右拖 = 回左边那一格（上一格）。
+ * 顶到两头就没有动作，也不绕回另一端——底栏本来就是有头有尾的一排。
+ *
+ * 只处理**没被别人吃掉**的横向拖动。Compose 的手势先给下面的节点、再往上传，所以首页那两格、
+ * 方案那两格、带抽屉的页面照旧先归它们自己：手指按在能横向翻页的内容上，人的意思是翻那一块，
+ * 不是换一整页。页面其余地方（列表空白、顶栏底下这一块）左右拖一下才是换页。
+ *
+ * 位移只跟两成：旁边那一页在 NavHost 里还没被组合出来，跟满会露出空白底；两成足够让人看出
+ * "这一下在换页"，松手后由 [isTabSlide] 那条过渡把整页送走。
+ */
+private fun Modifier.tabSwipe(
+    routes: List<String>,
+    currentRoute: String?,
+    onOffset: (Float) -> Unit,
+    onSwitch: (String) -> Unit,
+): Modifier = pointerInput(routes, currentRoute) {
+    // 二级页（计划详情、设置……）没有"相邻那一格"可言，一个都不接。
+    if (currentRoute == null || currentRoute !in routes) return@pointerInput
+    val trigger = TAB_SWIPE_TRIGGER.toPx()
+    val peek = TAB_SWIPE_PEEK.toPx()
+    var dragged = 0f
+    detectHorizontalDragGestures(
+        onDragStart = { dragged = 0f },
+        onDragCancel = {
+            dragged = 0f
+            onOffset(0f)
+        },
+        onDragEnd = {
+            val distance = dragged
+            dragged = 0f
+            onOffset(0f)
+            val step = when {
+                distance <= -trigger -> 1
+                distance >= trigger -> -1
+                else -> 0
+            }
+            val from = routes.indexOf(currentRoute)
+            val target = if (step == 0 || from < 0) null else routes.getOrNull(from + step)
+            if (target != null) onSwitch(target)
+        },
+        onHorizontalDrag = { _, amount ->
+            dragged += amount
+            // 跟手两成、封顶 [TAB_SWIPE_PEEK]。
+            onOffset((dragged * 0.18f).coerceIn(-peek, peek))
+        },
+    )
 }
 
 /** Navigating to the route already shown would stack a second copy. */
