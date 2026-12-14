@@ -1,3 +1,6 @@
+import { applyCommentEvents } from "./comment-events.js";
+import { readComments } from "./comment-read.js";
+
 const HEALTH_HEADERS = {
   "Cache-Control": "public, max-age=30, s-maxage=60",
   "Content-Type": "application/json; charset=utf-8",
@@ -36,8 +39,12 @@ function jsonResponse(body, status, headers) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env = {}) {
     const url = new URL(request.url);
+
+    if (url.pathname === "/internal/v1/comment-events") {
+      return applyCommentEvents(request, env);
+    }
 
     if (url.pathname === "/health") {
       if (request.method !== "GET" && request.method !== "HEAD") {
@@ -47,7 +54,14 @@ export default {
         });
       }
 
-      return jsonResponse({ status: "ok" }, 200, HEALTH_HEADERS);
+      return new Response(request.method === "HEAD" ? null : JSON.stringify({ status: "ok" }), {
+        status: 200,
+        headers: HEALTH_HEADERS,
+      });
+    }
+
+    if (url.pathname === "/api/v1/comments") {
+      return readComments(request, env);
     }
 
     if (url.pathname === "/api/v1/meta") {

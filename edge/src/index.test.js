@@ -1,8 +1,169 @@
 import { describe, expect, it, vi } from "vitest";
 import worker from "./index.js";
 
-function request(path, method = "GET", headers = {}) {
-  return worker.fetch(new Request(`https://edge.test${path}`, { method, headers }));
+const SYNC_SECRET = "fixture-sync-secret-with-more-than-32-characters";
+const VALID_UPSERT = {
+  eventId: "evt-1",
+  eventType: "comment.upsert",
+  sourceTable: "community_comments",
+  sourceId: "9007199254740993",
+  aggregateVersion: "1",
+  schemaVersion: 1,
+  payload: {
+    kind: "plan",
+    target: "42",
+    parentSourceId: null,
+    author: "fixture-author",
+    deviceModel: "fixture-model",
+    systemName: "fixture-system",
+    body: "fixture body",
+    createdAt: "2026-12-14T00:00:00.000000Z",
+  },
+};
+const envelope = (overrides = {}) => ({ ...VALID_UPSERT, ...overrides });
+const batch = (...events) => ({ schemaVersion: 1, events });
+const deleteEnvelope = (overrides = {}) => ({
+  eventId: "evt-delete",
+  eventType: "comment.delete",
+  sourceTable: "community_comments",
+  sourceId: VALID_UPSERT.sourceId,
+  aggregateVersion: "3",
+  schemaVersion: 1,
+  payload: { deletedAt: "2026-12-14T01:00:00.000Z" },
+  ...overrides,
+});
+
+// FakeD1 is a protocol/state-machine test double, not a SQLite/D1 emulator. Its SQL substring
+// dispatch and cloned Maps can verify Worker orchestration and replay assertions only; they do not
+// prove SQL syntax, D1 transaction/isolation semantics, constraints, indexes, or concurrency.
+function numericOrderKey(value) { return String(value).padStart(128, "0"); }
+function fixedTimestampOrder(value) { return value; }
+const fixedSixDigitUtcNow = () => {
+  const now = new Date();
+  const iso = now.toISOString();
+  return `${iso.slice(0, 19)}.${iso.slice(20, 23)}000Z`;
+};
+const readyMetadata = () => ({
+  snapshot_generation: "baseline-1",
+  baseline_complete: 1,
+  outbox_caught_up: 1,
+  outbox_lag_seconds: 0,
+  last_reconciled_at: fixedSixDigitUtcNow(),
+  unexplained_diffs: 0,
+});
+
+class FakeD1 {
+  events = new Map();
+  comments = new Map();
+  readiness = null;
+  failBatchCalls = new Set();
+  batchCalls = 0;
+
+  prepare(sql) {
+    const db = this;
+    let args = [];
+    return {
+      bind(...values) {
+        args = values;
+        return this;
+      },
+      async first() {
+        if (sql.includes("comment_readiness_metadata")) return db.readiness;
+        if (sql.includes("SELECT payload_hash, processed_at")) {
+          const row = db.events.get(args[0]);
+          return row ? { payload_hash: row.payload_hash, processed_at: row.processed_at } : null;
+        }
+        return null;
+      },
+      async run() {
+        return { success: true };
+      },
+      _sql: sql,
+      _args: () => args,
+    };
+  }
+
+  async batch(statements) {
+    this.batchCalls += 1;
+    if (this.failBatchCalls.has(this.batchCalls)) throw new Error("fixture D1 batch failure");
+    const events = new Map(this.events);
+    const comments = new Map(this.comments);
+    for (const statement of statements) {
+      const sql = statement._sql;
+      const args = statement._args();
+      if (sql.includes("INSERT INTO comment_events_processed")) {
+        if (!events.has(args[0])) events.set(args[0], { payload_hash: args[1], processed_at: null });
+      } else if (sql.includes("INSERT INTO community_comments_shadow") && sql.includes("SELECT")) {
+        const eventId = args.at(-2);
+        const expectedHash = args.at(-1);
+        const event = events.get(eventId);
+        if (!event || event.payload_hash !== expectedHash || event.processed_at !== null) continue;
+        if (sql.includes("source_system, source_id, source_version, source_version_order, kind")) {
+          const [sourceSystem, sourceId, sourceIdOrder, version, versionOrder, kind, target, parent, author, device, system, body, createdAt, createdAtOrder] = args;
+          const key = `${sourceSystem}:${sourceId}`;
+          const previous = comments.get(key);
+          if (!previous || versionOrder > previous.source_version_order) {
+            comments.set(key, { source_system: sourceSystem, source_id: sourceId, source_id_order: sourceIdOrder,
+              source_version: version, source_version_order: versionOrder, kind, target, parent_source_id: parent, author,
+              device_model: device, system_name: system, body, created_at: createdAt, created_at_order: createdAtOrder, deleted_at: null });
+          }
+        } else {
+          const [sourceSystem, sourceId, version, versionOrder, deletedAt] = args;
+          const key = `${sourceSystem}:${sourceId}`;
+          const previous = comments.get(key);
+          if (!previous || versionOrder > previous.source_version_order) {
+            comments.set(key, { source_system: sourceSystem, source_id: sourceId, source_version: version, source_version_order: versionOrder, deleted_at: deletedAt });
+          }
+        }
+      } else if (sql.includes("UPDATE comment_events_processed")) {
+        const [processedAt, eventId, payloadHash] = args;
+        const event = events.get(eventId);
+        if (event?.payload_hash === payloadHash) event.processed_at = processedAt;
+      }
+    }
+    this.events = events;
+    this.comments = comments;
+    return statements.map(() => ({ success: true }));
+  }
+}
+
+function internalRequest(body, { secret = SYNC_SECRET, method = "POST" } = {}) {
+  return new Request("https://edge.test/internal/v1/comment-events", {
+    method,
+    headers: { "Content-Type": "application/json", "X-Comment-Sync-Secret": secret },
+    body: method === "POST" ? JSON.stringify(body) : undefined,
+  });
+}
+
+function request(path, method = "GET", headers = {}, env = {}) {
+  return worker.fetch(new Request(`https://edge.test${path}`, { method, headers }), env);
+}
+
+class FakeReadD1 {
+  constructor(rows, readiness = null) { this.rows = rows; this.readiness = readiness; this.calls = []; }
+  prepare(sql) {
+    const db = this;
+    let args = [];
+    return {
+      bind(...values) { args = values; return this; },
+      async first() {
+        db.calls.push({ sql, args });
+        if (sql.includes("comment_readiness_metadata")) return db.readiness;
+        return null;
+      },
+      async all() {
+        db.calls.push({ sql, args });
+        const [kind, target] = args;
+        const page = args.length === 6
+          ? db.rows.filter((row) => row.kind === kind && row.target === target && row.deleted_at === null &&
+              (row.created_at_order < args[2] || (row.created_at_order === args[3] && row.source_id_order < args[4])))
+          : db.rows.filter((row) => row.kind === kind && row.target === target && row.deleted_at === null);
+        // Text order is valid only for the fixed-width numeric and canonical UTC microsecond keys.
+        page.sort((a, b) => b.created_at_order.localeCompare(a.created_at_order) || b.source_id_order.localeCompare(a.source_id_order));
+        return { results: page.slice(0, args.at(-1)) };
+      },
+    };
+  }
 }
 
 describe("edge worker starter", () => {
@@ -18,6 +179,7 @@ describe("edge worker starter", () => {
     const response = await request("/health", "HEAD");
 
     expect(response.status).toBe(200);
+    expect(await response.text()).toBe("");
     expect(response.headers.get("Cache-Control")).toBe("public, max-age=30, s-maxage=60");
   });
 
@@ -122,6 +284,229 @@ describe("edge worker starter", () => {
     expect(await response.json()).toEqual({ service: "unicanta-edge", apiVersion: 1, mode: "metadata" });
     expect(response.headers.has("Set-Cookie")).toBe(false);
     expect(response.headers.has("Authorization")).toBe(false);
+  });
+
+  it("requires env.SYNC_SECRET before inspecting or applying an event batch", async () => {
+    const db = new FakeD1();
+    const response = await worker.fetch(internalRequest(batch(VALID_UPSERT), { secret: "wrong-secret" }), { SYNC_SECRET, DB: db });
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "unauthorized" });
+    expect(db.events.size).toBe(0);
+  });
+
+  it("returns retryable failure when a fake D1 batch fails atomically", async () => {
+    const db = new FakeD1();
+    db.failBatchCalls.add(1);
+    const response = await worker.fetch(internalRequest(batch(VALID_UPSERT)), { SYNC_SECRET, DB: db });
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "apply_failed" });
+    expect(db.events.size).toBe(0);
+    expect(db.comments.size).toBe(0);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("replays a partially committed batch idempotently", async () => {
+    const db = new FakeD1();
+    const env = { SYNC_SECRET, DB: db };
+    const second = envelope({ eventId: "evt-second", sourceId: "9007199254740994" });
+    const eventBatch = batch(VALID_UPSERT, second);
+    db.failBatchCalls.add(2);
+    const partial = await worker.fetch(internalRequest(eventBatch), env);
+    expect(partial.status).toBe(503);
+    expect(db.comments.has("supabase:9007199254740993")).toBe(true);
+    expect(db.comments.has("supabase:9007199254740994")).toBe(false);
+    const replay = await worker.fetch(internalRequest(eventBatch), env);
+    expect(replay.status).toBe(202);
+    expect(await replay.json()).toMatchObject({ accepted: 2, applied: 1, duplicates: 1 });
+    expect(db.comments.size).toBe(2);
+    expect(db.events.get("evt-1").processed_at).toBeTruthy();
+    expect(db.events.get("evt-second").processed_at).toBeTruthy();
+  });
+
+  it("applies an allowlisted comment.upsert envelope to fake D1 without a read route", async () => {
+    const db = new FakeD1();
+    const response = await worker.fetch(internalRequest(batch(VALID_UPSERT)), { SYNC_SECRET, DB: db });
+
+    expect(response.status).toBe(202);
+    expect(db.comments.get("supabase:9007199254740993")).toMatchObject({
+      source_id: "9007199254740993",
+      body: "fixture body",
+      kind: "plan",
+      deleted_at: null,
+    });
+    expect(db.events.get("evt-1").processed_at).toBeTruthy();
+  });
+
+  it("deduplicates eventId+canonical payload and rejects reused eventId with new payload", async () => {
+    const db = new FakeD1();
+    const env = { SYNC_SECRET, DB: db };
+    await worker.fetch(internalRequest(batch(VALID_UPSERT)), env);
+    const repeated = await worker.fetch(internalRequest(batch(VALID_UPSERT)), env);
+    expect(repeated.status).toBe(202);
+    expect(await repeated.json()).toMatchObject({ accepted: 1, applied: 0, duplicates: 1 });
+    expect(db.comments.size).toBe(1);
+    const changed = envelope({ payload: { ...VALID_UPSERT.payload, body: "different body" } });
+    const conflict = await worker.fetch(internalRequest(batch(changed)), env);
+    expect(conflict.status).toBe(409);
+    expect(db.comments.get("supabase:9007199254740993").body).toBe("fixture body");
+  });
+
+  it("applies newer aggregateVersion, ignores stale events, and preserves delete tombstones", async () => {
+    const db = new FakeD1();
+    const env = { SYNC_SECRET, DB: db };
+    const newer = envelope({ eventId: "evt-2", aggregateVersion: "2", payload: { ...VALID_UPSERT.payload, body: "newer" } });
+    await worker.fetch(internalRequest(batch(newer)), env);
+    const stale = envelope({ eventId: "evt-3", payload: { ...VALID_UPSERT.payload, body: "stale" } });
+    await worker.fetch(internalRequest(batch(stale)), env);
+    expect(db.comments.get("supabase:9007199254740993").body).toBe("newer");
+
+    const deleted = deleteEnvelope();
+    await worker.fetch(internalRequest(batch(deleted)), env);
+    expect(db.comments.get("supabase:9007199254740993")).toMatchObject({
+      source_version: "3", deleted_at: "2026-12-14T01:00:00.000Z",
+    });
+    const staleResurrection = envelope({ eventId: "evt-5", aggregateVersion: "2", payload: { ...VALID_UPSERT.payload, body: "resurrection" } });
+    await worker.fetch(internalRequest(batch(staleResurrection)), env);
+    expect(db.comments.get("supabase:9007199254740993").source_version).toBe("3");
+    expect(db.comments.get("supabase:9007199254740993").deleted_at).toBeTruthy();
+  });
+
+  it("accepts credential-like text in free-text fields", async () => {
+    const db = new FakeD1();
+    const event = envelope({ eventId: "evt-body-words", payload: {
+      ...VALID_UPSERT.payload,
+      author: "apikey=example",
+      deviceModel: "device_key=ordinary-text",
+      systemName: "p_token=not-a-credential-here",
+      body: "p_token=example and apikey=ordinary-text",
+    } });
+    const response = await worker.fetch(internalRequest(batch(event)), { SYNC_SECRET, DB: db });
+    expect(response.status).toBe(202);
+    expect(db.comments.get("supabase:9007199254740993").body).toBe(event.payload.body);
+  });
+
+  it("rejects unknown version, type, table, envelope keys, payload keys, and sensitive payload keys", async () => {
+    const db = new FakeD1();
+    const env = { SYNC_SECRET, DB: db };
+    const invalidEvents = [
+      { event_id: "legacy-snake-case", type: "comment.upsert", schema_version: 1 },
+      envelope({ schemaVersion: 2, eventId: "bad-schema" }),
+      envelope({ eventType: "chat.message", eventId: "bad-type" }),
+      envelope({ sourceTable: "messages", eventId: "bad-table" }),
+      envelope({ unexpected: "field", eventId: "extra-envelope" }),
+      envelope({ payload: { ...VALID_UPSERT.payload, unexpected: "field" }, eventId: "extra-payload" }),
+      envelope({ payload: { ...VALID_UPSERT.payload, p_token: "fixture-secret-token" }, eventId: "token-key" }),
+      envelope({ eventType: "comment.delete", payload: { ...deleteEnvelope().payload, extra: "field" }, eventId: "extra-delete" }),
+    ];
+    for (const event of invalidEvents) {
+      const response = await worker.fetch(internalRequest(batch(event)), env);
+      expect(response.status).toBe(400);
+    }
+    expect(db.events.size).toBe(0);
+    expect(db.comments.size).toBe(0);
+  });
+
+  it("marks internal responses no-store and keeps internal endpoints private", async () => {
+    const db = new FakeD1();
+    const applied = await worker.fetch(internalRequest(batch(VALID_UPSERT)), { SYNC_SECRET, DB: db });
+    const read = await request("/internal/v1/comment-events", "GET", {}, { SYNC_SECRET, DB: db });
+    expect(applied.headers.get("Cache-Control")).toBe("no-store");
+    expect(read.status).toBe(405);
+    expect(read.headers.get("Cache-Control")).toBe("no-store");
+    const privateRead = await request("/api/v1/comments?kind=plan&target=42", "GET", {}, { DB: new FakeReadD1([], readyMetadata()) });
+    expect(privateRead.status).toBe(200);
+    expect(privateRead.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("does not expose sync secret or event payload in error response", async () => {
+    const secret = "fixture-private-sync-secret-which-is-long-enough";
+    const badSecretKey = envelope({ payload: { ...VALID_UPSERT.payload, p_token: "fixture-secret-token" }, eventId: "malformed" });
+    const response = await worker.fetch(internalRequest(batch(badSecretKey), { secret }), { SYNC_SECRET: secret, DB: new FakeD1() });
+    const text = await response.text();
+    expect(response.status).toBe(400);
+    expect(text).not.toContain(secret);
+    expect(text).not.toContain("fixture-secret-token");
+  });
+
+  it("fails closed when only env readiness is set or D1 metadata is absent", async () => {
+    const db = new FakeReadD1([], null);
+    const response = await request("/api/v1/comments?kind=plan&target=42", "GET", {}, { DB: db });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "not_ready" });
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(db.calls.some((call) => call.sql.includes("ORDER BY"))).toBe(false);
+  });
+
+  it.each([
+    ["outbox lag", { ...readyMetadata(), outbox_lag_seconds: 121 }],
+    ["unexplained diffs", { ...readyMetadata(), unexplained_diffs: 1 }],
+    ["baseline incomplete", { ...readyMetadata(), baseline_complete: 0 }],
+    ["outbox not caught up", { ...readyMetadata(), outbox_caught_up: 0 }],
+    ["reconciliation stale", { ...readyMetadata(), last_reconciled_at: "2020-01-01T00:00:00.000000Z" }],
+  ])("fails closed when readiness metadata is unsafe (%s)", async (_name, readiness) => {
+    const db = new FakeReadD1([], readiness);
+    const response = await request("/api/v1/comments?kind=plan&target=42", "GET", {}, { DB: db });
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(db.calls.some((call) => call.sql.includes("ORDER BY"))).toBe(false);
+  });
+
+  it("validates query allowlist, duplicate keys, kind, target, limit, and cursor", async () => {
+    const db = new FakeReadD1([], readyMetadata());
+    const env = { DB: db };
+    for (const query of [
+      "kind=plan&target=42&extra=x",
+      "kind=plan&kind=app&target=42",
+      "kind=unknown&target=42",
+      "kind=plan&target=",
+      "kind=plan&target=42&limit=0",
+      "kind=plan&target=42&limit=101",
+      "kind=plan&target=42&before=broken",
+    ]) {
+      const response = await request(`/api/v1/comments?${query}`, "GET", {}, env);
+      expect(response.status).toBe(400);
+      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    }
+    expect(db.calls.some((call) => call.sql.includes("ORDER BY"))).toBe(false);
+  });
+
+  it("returns viewer-neutral comment fields only, numeric-id and microsecond keyset order, and hides tombstones", async () => {
+    const rows = [
+      { source_id: "11", source_id_order: numericOrderKey("11"), parent_source_id: null, kind: "plan", target: "42", author: "A", device_model: "M", system_name: "S", body: "eleven-later-microsecond", created_at: "2026-12-14T12:00:00.000003Z", created_at_order: fixedTimestampOrder("2026-12-14T12:00:00.000003Z"), deleted_at: null },
+      { source_id: "10", source_id_order: numericOrderKey("10"), parent_source_id: null, kind: "plan", target: "42", author: "A", device_model: "M", system_name: "S", body: "ten-same-microsecond", created_at: "2026-12-14T12:00:00.000002Z", created_at_order: fixedTimestampOrder("2026-12-14T12:00:00.000002Z"), deleted_at: null },
+      { source_id: "9", source_id_order: numericOrderKey("9"), parent_source_id: null, kind: "plan", target: "42", author: "B", device_model: "M", system_name: "S", body: "nine-same-microsecond", created_at: "2026-12-14T12:00:00.000002Z", created_at_order: fixedTimestampOrder("2026-12-14T12:00:00.000002Z"), deleted_at: null },
+      { source_id: "8", source_id_order: numericOrderKey("8"), parent_source_id: null, kind: "plan", target: "42", author: "C", device_model: "M", system_name: "S", body: "eight-earlier-microsecond", created_at: "2026-12-14T12:00:00.000001Z", created_at_order: fixedTimestampOrder("2026-12-14T12:00:00.000001Z"), deleted_at: null },
+      { source_id: "7", source_id_order: numericOrderKey("7"), parent_source_id: null, kind: "plan", target: "42", author: "D", device_model: "M", system_name: "S", body: "hidden", created_at: "2026-12-14T12:00:00.000000Z", created_at_order: fixedTimestampOrder("2026-12-14T12:00:00.000000Z"), deleted_at: "2026-12-14T12:00:00.000000Z" },
+    ];
+    const db = new FakeReadD1(rows, readyMetadata());
+    const env = { DB: db };
+    const first = await request("/api/v1/comments?kind=plan&target=42&limit=1", "GET", {}, env);
+    const firstJson = await first.json();
+    expect(first.status).toBe(200);
+    expect(first.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(firstJson.items).toHaveLength(1);
+    expect(firstJson.items[0]).toMatchObject({ id: "11", body: "eleven-later-microsecond", target: "42", createdAt: "2026-12-14T12:00:00.000003Z" });
+    expect(firstJson.items[0]).not.toHaveProperty("authorId");
+    expect(firstJson.items[0]).not.toHaveProperty("liked");
+    expect(firstJson.items[0]).not.toHaveProperty("voter_vote");
+    expect(firstJson.nextBefore).toBeTruthy();
+    const next = await request(`/api/v1/comments?kind=plan&target=42&limit=1&before=${encodeURIComponent(firstJson.nextBefore)}`, "GET", {}, env);
+    const nextJson = await next.json();
+    expect(nextJson.items.map((item) => item.id)).toEqual(["10"]);
+    expect(nextJson.items[0].createdAt).toBe("2026-12-14T12:00:00.000002Z");
+    expect(nextJson.items.some((item) => item.body === "hidden")).toBe(false);
+    expect(nextJson.nextBefore).toBeTruthy();
+    const third = await request(`/api/v1/comments?kind=plan&target=42&limit=1&before=${encodeURIComponent(nextJson.nextBefore)}`, "GET", {}, env);
+    const thirdJson = await third.json();
+    expect(thirdJson.items.map((item) => item.id)).toEqual(["9"]);
+    expect(thirdJson.items[0].createdAt).toBe("2026-12-14T12:00:00.000002Z");
+    expect(thirdJson.nextBefore).toBeTruthy();
+    const fourth = await request(`/api/v1/comments?kind=plan&target=42&limit=1&before=${encodeURIComponent(thirdJson.nextBefore)}`, "GET", {}, env);
+    expect((await fourth.json()).items.map((item) => item.id)).toEqual(["8"]);
+    expect(db.calls.find((call) => call.sql.includes("ORDER BY"))?.sql).toContain("ORDER BY created_at_order DESC, source_id_order DESC");
+    expect(db.calls.find((call) => call.sql.includes("created_at_order <"))?.sql).toContain("created_at_order < ? OR (created_at_order = ? AND source_id_order < ?)");
   });
 
   it("does not treat a prefixed path as the health endpoint", async () => {
