@@ -92,6 +92,7 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
     val noRuntimeText = stringResource(Res.string.sim_check_shizuku)
     val noSimText = stringResource(Res.string.sim_no_available_card)
     val readFailedText = stringResource(Res.string.sim_read_failed)
+    val failedPrefix = stringResource(Res.string.sim_failed, "")
     val slotDrafts = remember { mutableStateMapOf<Int, SlotFormDraft>() }
     fun currentDraft() = SlotFormDraft(selectedCountryCode, customCountryCode, isCustomCountryCode, selectedCarrier, customCarrierName)
     fun applyDraft(draft: SlotFormDraft) {
@@ -135,7 +136,7 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
         val next = simCards.find { it.slot == slot } ?: simCards.first()
         if (selectedSimCard?.slot != next.slot) switchToSim(next) else selectedSimCard = next
     }
-    fun saveSim(sim: SimCardInfo) {
+    val saveSim: (SimCardInfo) -> Unit = { sim ->
         if (!isApplyingConfig && SimOperationState.begin()) {
             val carrierName = if (selectedCarrier?.name == "自定义") customCarrierName.takeIf(String::isNotEmpty) else selectedCarrier?.displayName
             val countryCode = if (isCustomCountryCode) customCountryCode.takeIf { it.length == 2 } else selectedCountryCode
@@ -144,22 +145,22 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
                 try { when (val result = withContext(Dispatchers.IO) { SimCarrierConfig.apply(sim.subId, countryCode, carrierName) }) {
                     SimWrite.Ok -> { slotDrafts[sim.slot] = currentDraft(); pendingStatusMessage = savedText; refreshSimCards() }
                     is SimWrite.Refused -> error(result.message)
-                } } catch (e: Exception) { statusIsError = true; statusMessage = stringResource(Res.string.sim_failed, e.message ?: e.toString()) }
+                } } catch (e: Exception) { statusIsError = true; statusMessage = failedPrefix + (e.message ?: e.toString()) }
                 finally { SimOperationState.end(); isApplyingConfig = false; activeAction = null }
             }
         }
     }
-    fun resetSim(sim: SimCardInfo) {
+    val resetSim: (SimCardInfo) -> Unit = { sim ->
         if (!isApplyingConfig && SimOperationState.begin()) coroutineScope.launch {
             isApplyingConfig = true; activeAction = "reset"
             try { when (val result = withContext(Dispatchers.IO) { SimCarrierConfig.reset(sim.subId) }) {
                 SimWrite.Ok -> { pendingStatusMessage = resetDoneText; refreshSimCards(); slotDrafts.remove(sim.slot); selectedCountryCode = ""; customCountryCode = ""; isCustomCountryCode = false; selectedCarrier = null; customCarrierName = "" }
                 is SimWrite.Refused -> error(result.message)
-            } } catch (e: Exception) { statusIsError = true; statusMessage = stringResource(Res.string.sim_failed, e.message ?: e.toString()) }
+            } } catch (e: Exception) { statusIsError = true; statusMessage = failedPrefix + (e.message ?: e.toString()) }
             finally { SimOperationState.end(); isApplyingConfig = false; activeAction = null }
         }
     }
-    fun requestAccess() { coroutineScope.launch { SimCarrierConfig.requestAccess(); refreshSimCards() } }
+    val requestAccess: () -> Unit = { coroutineScope.launch { SimCarrierConfig.requestAccess(); refreshSimCards() } }
 
     val effectiveSim = selectedSimCard ?: simCards.firstOrNull()
     Scaffold(Modifier.fillMaxSize(), containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
@@ -180,7 +181,7 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
                 }
             }
             SoftStatusBanner(statusMessage, statusIsError, { statusMessage = null }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 72.dp))
-            ActionButtons(effectiveSim, selectedCountryCode, if (selectedCarrier?.name == "自定义") customCarrierName else selectedCarrier?.displayName, isApplyingConfig, activeAction, { resetTarget = it }, ::saveSim)
+            ActionButtons(effectiveSim, selectedCountryCode, if (selectedCarrier?.name == "自定义") customCarrierName else selectedCarrier?.displayName, isApplyingConfig, activeAction, { resetTarget = it }, saveSim)
         }
     }
     resetTarget?.let { sim ->

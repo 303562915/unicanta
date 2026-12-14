@@ -123,7 +123,7 @@ fun MainScreen(
     // Reversing a record runs on the page's own scope: the dialog is already closed by then.
     val reverseScope = rememberCoroutineScope()
     var historyUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
-    var activeHistoryUser by remember(handler.privilegeKind) { mutableStateOf(selectedUserId) }
+    var activeHistoryUser by remember(handler.privilegeKind) { mutableStateOf<Int?>(handler.selectedUserId) }
     LaunchedEffect(handler.privilegeKind) {
         historyUsers = handler.availableUsers()
         activeHistoryUser = handler.selectedUserId
