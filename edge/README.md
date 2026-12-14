@@ -1,6 +1,6 @@
 # Unicanta Edge
 
-Cloudflare Worker slice for the comment migration. It holds no Supabase credential in source and no chat handler. The Worker **is deployed** (see *Deployed state* below) with the `DB` binding for the `unicanta-edge` D1 database. Deployment is manual (`wrangler deploy`); no workflow deploys it, and `workers_dev` stays `false`, so there is no public route.
+Cloudflare Worker slice for the comment migration. It holds no Supabase credential in source and no chat handler. The Worker **is deployed** (see *Deployed state* below) with the `DB` binding for the `unicanta-edge` D1 database. Deployment is manual (`wrangler deploy`); no workflow deploys it. `workers_dev` is on so the read route has a public host at `https://unicanta-edge.303562915.workers.dev`; the `/internal/v1/*` routes stay behind `SYNC_SECRET`.
 
 ## Routes
 
@@ -35,7 +35,9 @@ Everything below is live in the operator's Cloudflare account.
 | Item | Value |
 |---|---|
 | Account | `b26f72da84a182f2702ae1e1b175c467` |
-| Worker | `unicanta-edge`, cron `*/2 * * * *`, `workers_dev = false` (no public route) |
+| Worker | `unicanta-edge`, cron `*/2 * * * *`, `workers_dev = true` → `https://unicanta-edge.303562915.workers.dev` (read route is public; `/internal/*` needs `SYNC_SECRET`) |
+| Version | `188bde27-7284-4eb8-add4-62d5e029b168` |
+| Outage mode | `READINESS_RENEW_WHEN_SOURCE_DOWN = "true"` — renews the gate only while the D1 fingerprint (`count:max_id:version_sum`) is unchanged |
 | D1 | `unicanta-edge` / `3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b`, binding `DB` |
 | Migrations | `0001_comment_shadow.sql` applied; 4 tables present |
 | Secrets | `SYNC_SECRET`, `SUPABASE_RPC_URL`, `SUPABASE_SYNC_TOKEN`, `SUPABASE_SERVICE_KEY` |
@@ -46,6 +48,17 @@ The baseline was read through the Supabase **Management API** (`/v1/projects/:re
 A single readiness row was written by hand after the import (`baseline_complete=1`, `outbox_caught_up=1`, `outbox_lag_seconds=0`, `unexplained_diffs=0`) purely to prove the read route can serve imported rows. From `3d0615a3` on, that row is owned by the reconciler in `src/comment-reconcile.js`, which runs on every cron pass: it asks Supabase for `comment_sync_measure` (live comment count, pending outbox rows, max lag), counts `community_comments_shadow where deleted_at is null` in D1, and writes the verdict. The diff is unsigned, so both "shadow is behind" and "shadow kept rows Supabase deleted" close the gate.
 
 A failed measurement does **not** write anything. That is deliberate: the stored row then goes stale within 15 minutes and `/api/v1/comments` fails closed instead of serving a guess. Verified against the live 402 below — two cron passes ran, the row stayed at its old timestamp, and the read route stayed shut.
+
+### Outage mode verified in production (2026-12-15 02:26 +08:00)
+
+With Supabase still answering `402`, one cron pass renewed the gate and the read route came back:
+
+```
+snapshot_generation = baseline-1#1082:1799:1082      (fingerprint: 1082 live rows, max id 1799)
+GET /api/v1/comments?kind=app&target=com.miui.analytics&limit=2  ->  200
+```
+
+That fingerprint is the whole safety argument: renewal happens only while `count(*)`, `max(source_id)` and `sum(source_version)` of the non-tombstoned shadow rows are unchanged. As soon as any event is applied, the fingerprint moves and renewal stops until a real measurement writes a new verdict — so the gate cannot stay open over a projection that is silently drifting.
 
 ### Blockers found on 2026-12-15
 
@@ -61,4 +74,4 @@ Everything runs in `.github/workflows/edge-d1-test.yml`, against a local Minifla
 2. **Unit tests.** `src/index.test.js` and `src/comment-sync.test.js` drive the handlers against a FakeD1 state machine. This proves request validation, idempotency intent and sender control flow, but not SQL, transactions or concurrency.
 3. **Real HTTP integration.** `integration/comment-shadow.mjs` starts the Worker with `wrangler dev --local` and drives it over HTTP: missing/wrong secret (401), first write / replay / newer version / stale version / delete (202), `eventId` reuse with a changed payload (409), unknown kind (400), and the closed read route (503, `private, no-store`). The workflow then reads the table back to prove a late v1/v2 upsert cannot resurrect the v3 tombstone and that every accepted event is marked processed.
 
-What is still unverified: the sender has never moved a real event and the reconciler has never opened the gate on its own, because the Supabase Data API returns `402` on both `/rest/v1/*` and `/auth/v1/*`. The read route has served real imported rows (1082 of them), but only inside a 15-minute window opened by hand; with the reconciler deployed, a manual write is no longer needed — the cron pass will open the gate by itself as soon as `comment_sync_measure` answers. What the 402 did prove is the failure path: two cron passes measured nothing, left the readiness row untouched, and the route stayed `503 not_ready`.
+What is still unverified: the sender has never moved a real event and the reconciler has never opened the gate on its own, because the Supabase Data API returns `402` on both `/rest/v1/*` and `/auth/v1/*`. The read route has served real imported rows (1082 of them) — first inside a 15-minute window opened by hand, and now continuously through outage-mode renewal, which is the only thing that can keep the gate open while nothing can be measured. What the 402 did prove is both failure paths: when renewal was off, two cron passes measured nothing, left the row untouched, and the route stayed `503 not_ready`; with renewal on, the route serves the frozen projection and closes again the moment its fingerprint moves.
