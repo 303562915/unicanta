@@ -326,14 +326,10 @@ internal fun AboutScreen(
         ) {
             AppHero(onOpenTelemetryGuide = onOpenTelemetryGuide)
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                UpdateCard(
-                    state = updateState,
-                    modifier = Modifier.weight(1.8f),
+            UpdateCard(
+                state = updateState,
+                channel = updateChannel,
+                onChannelSelected = { settingsViewModel.saveUpdateChannel(it) },
                 // Only while the row has nothing of its own to say: a found release, a download or
                 // an install all speak for themselves, and a dot over them would be a second voice.
                 fresh = updateAvailable && updateState == UpdateState.Idle,
@@ -342,12 +338,6 @@ internal fun AboutScreen(
                     (updateState as? UpdateState.Available)?.let { updateCenter.startDownload(it.release) }
                 },
             )
-                UpdateChannelCard(
-                    channel = updateChannel,
-                    onChannelSelected = { settingsViewModel.saveUpdateChannel(it) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
             // The two ways out of an update that is not arriving. A download in flight can be
             // stopped, and anything that failed can be fetched from the download page in a browser
             // — the same page the check reads, which needs nothing from this app.
@@ -630,7 +620,8 @@ private fun DownloadRouteRow(label: String, url: String, onClick: () -> Unit) {
 @Composable
 private fun UpdateCard(
     state: UpdateState,
-    modifier: Modifier = Modifier,
+    channel: String?,
+    onChannelSelected: (String) -> Unit,
     onCheck: () -> Unit,
     onOpenRelease: () -> Unit,
     /** A newer build is known to exist: the row wears the red dot until it says so itself. */
@@ -710,6 +701,11 @@ private fun UpdateCard(
                     style = FlText.subheadline.copy(fontWeight = FontWeight.Medium),
                     color = scheme.onSurface,
                 )
+                Spacer(Modifier.weight(1f))
+                UpdateChannelValue(
+                    channel = channel,
+                    onChannelSelected = onChannelSelected,
+                )
                 // The guide, not the news: it says "there is one, tap here", and the line under it
                 // is what names the version once the tap has asked.
                 if (fresh) {
@@ -767,6 +763,32 @@ private fun UpdateFailure.reason(): String = stringResource(
     },
 )
 
+
+@Composable
+private fun UpdateChannelValue(
+    channel: String?,
+    onChannelSelected: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Text(
+            text = stringResource(if (channel == "dev") Res.string.update_channel_dev else Res.string.update_channel_stable),
+            style = FlText.caption1,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clickable { expanded = true },
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.update_channel_stable)) },
+                onClick = { expanded = false; onChannelSelected("stable") },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.update_channel_dev)) },
+                onClick = { expanded = false; onChannelSelected("dev") },
+            )
+        }
+    }
+}
 
 @Composable
 private fun UpdateChannelCard(
