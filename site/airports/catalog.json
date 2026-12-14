@@ -1,7 +1,7 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-11T19:52:40.958Z",
- "count": 68,
+ "updatedAt": "2026-12-14T19:38:17.604Z",
+ "count": 69,
  "entries": [
   {
    "name": "69云",
@@ -273,12 +273,60 @@
      "period": "month"
     },
     {
+     "name": "70G",
+     "trafficGb": 210,
+     "speed": "不限速",
+     "devices": "",
+     "price": 36.9,
+     "period": "quarter"
+    },
+    {
+     "name": "70G",
+     "trafficGb": 420,
+     "speed": "不限速",
+     "devices": "",
+     "price": 66.9,
+     "period": "half"
+    },
+    {
+     "name": "70G",
+     "trafficGb": 840,
+     "speed": "不限速",
+     "devices": "",
+     "price": 129.9,
+     "period": "year"
+    },
+    {
      "name": "150G",
      "trafficGb": 150,
      "speed": "不限速",
      "devices": "",
      "price": 25.9,
      "period": "month"
+    },
+    {
+     "name": "150G",
+     "trafficGb": 450,
+     "speed": "不限速",
+     "devices": "",
+     "price": 75.9,
+     "period": "quarter"
+    },
+    {
+     "name": "150G",
+     "trafficGb": 900,
+     "speed": "不限速",
+     "devices": "",
+     "price": 149.9,
+     "period": "half"
+    },
+    {
+     "name": "150G",
+     "trafficGb": 1800,
+     "speed": "不限速",
+     "devices": "",
+     "price": 269.9,
+     "period": "year"
     },
     {
      "name": "300G",
@@ -289,6 +337,30 @@
      "period": "month"
     },
     {
+     "name": "300G",
+     "trafficGb": 900,
+     "speed": "不限速",
+     "devices": "",
+     "price": 115.9,
+     "period": "quarter"
+    },
+    {
+     "name": "300G",
+     "trafficGb": 1800,
+     "speed": "不限速",
+     "devices": "",
+     "price": 229.9,
+     "period": "half"
+    },
+    {
+     "name": "300G",
+     "trafficGb": 3600,
+     "speed": "不限速",
+     "devices": "",
+     "price": 449.9,
+     "period": "year"
+    },
+    {
      "name": "500G",
      "trafficGb": 500,
      "speed": "不限速",
@@ -297,12 +369,60 @@
      "period": "month"
     },
     {
+     "name": "500G",
+     "trafficGb": 1500,
+     "speed": "不限速",
+     "devices": "",
+     "price": 139.9,
+     "period": "quarter"
+    },
+    {
+     "name": "500G",
+     "trafficGb": 3000,
+     "speed": "不限速",
+     "devices": "",
+     "price": 269.9,
+     "period": "half"
+    },
+    {
+     "name": "500G",
+     "trafficGb": 6000,
+     "speed": "不限速",
+     "devices": "",
+     "price": 519.9,
+     "period": "year"
+    },
+    {
      "name": "1000G",
      "trafficGb": 1000,
      "speed": "不限速",
      "devices": "",
      "price": 103.9,
      "period": "month"
+    },
+    {
+     "name": "1000G",
+     "trafficGb": 3000,
+     "speed": "不限速",
+     "devices": "",
+     "price": 300.9,
+     "period": "quarter"
+    },
+    {
+     "name": "1000G",
+     "trafficGb": 6000,
+     "speed": "不限速",
+     "devices": "",
+     "price": 599.9,
+     "period": "half"
+    },
+    {
+     "name": "1000G",
+     "trafficGb": 12000,
+     "speed": "不限速",
+     "devices": "",
+     "price": 1150.9,
+     "period": "year"
     },
     {
      "name": "100G不限时",
@@ -359,6 +479,22 @@
      "devices": "",
      "price": 200,
      "period": "month"
+    },
+    {
+     "name": "独享节点IP",
+     "trafficGb": 3072,
+     "speed": "50Mbps",
+     "devices": "",
+     "price": 600,
+     "period": "quarter"
+    },
+    {
+     "name": "独享节点IP",
+     "trafficGb": 6144,
+     "speed": "50Mbps",
+     "devices": "",
+     "price": 1100,
+     "period": "half"
     },
     {
      "name": "共享动态家宽IP",
@@ -945,6 +1081,54 @@
    "signupUrl": "https://dash.fscloud.cc/#/register?code=xMRcsDEU"
   },
   {
+   "name": "guga",
+   "slug": "guga",
+   "plans": [
+    {
+     "name": "Basic-基础套餐(特惠) · 168 GiB/月",
+     "trafficGb": 180,
+     "speed": "3000 Mbps",
+     "devices": "不限设备",
+     "price": 168,
+     "period": "year"
+    },
+    {
+     "name": "Pro-进阶套餐 · 388 GiB/月",
+     "trafficGb": 417,
+     "speed": "5000 Mbps",
+     "devices": "不限设备",
+     "price": 38,
+     "period": "month"
+    },
+    {
+     "name": "Max-专业套餐 · 788 GiB/月",
+     "trafficGb": 846,
+     "speed": "不限速",
+     "devices": "不限设备",
+     "price": 58,
+     "period": "month"
+    },
+    {
+     "name": "280G [两年按量] · 280 GiB 总量",
+     "trafficGb": 301,
+     "speed": "3000 Mbps",
+     "devices": "不限设备",
+     "price": 138,
+     "period": "once"
+    },
+    {
+     "name": "680G [两年按量] · 680 GiB 总量",
+     "trafficGb": 730,
+     "speed": "5000 Mbps",
+     "devices": "不限设备",
+     "price": 258,
+     "period": "once"
+    }
+   ],
+   "promo": null,
+   "signupUrl": ""
+  },
+  {
    "name": "红杏云机场",
    "slug": "hongxingyun",
    "plans": [
@@ -1173,7 +1357,7 @@
    "slug": "kittynetwork",
    "plans": [
     {
-     "name": "AIR",
+     "name": "Air",
      "trafficGb": 128,
      "speed": "",
      "devices": "",
@@ -1181,12 +1365,92 @@
      "period": "year"
     },
     {
-     "name": "STANDARD",
+     "name": "Standard",
      "trafficGb": 512,
      "speed": "",
      "devices": "",
      "price": 15,
      "period": "quarter"
+    },
+    {
+     "name": "Premium",
+     "trafficGb": 1024,
+     "speed": "",
+     "devices": "",
+     "price": 9,
+     "period": "month"
+    },
+    {
+     "name": "Custom 2048 GB",
+     "trafficGb": 2048,
+     "speed": "",
+     "devices": "",
+     "price": 18,
+     "period": "month"
+    },
+    {
+     "name": "Custom 3072 GB",
+     "trafficGb": 3072,
+     "speed": "",
+     "devices": "",
+     "price": 27,
+     "period": "month"
+    },
+    {
+     "name": "Custom 4096 GB",
+     "trafficGb": 4096,
+     "speed": "",
+     "devices": "",
+     "price": 36,
+     "period": "month"
+    },
+    {
+     "name": "Custom 5120 GB",
+     "trafficGb": 5120,
+     "speed": "",
+     "devices": "",
+     "price": 45,
+     "period": "month"
+    },
+    {
+     "name": "Custom 6144 GB",
+     "trafficGb": 6144,
+     "speed": "",
+     "devices": "",
+     "price": 54,
+     "period": "month"
+    },
+    {
+     "name": "Custom 7168 GB",
+     "trafficGb": 7168,
+     "speed": "",
+     "devices": "",
+     "price": 63,
+     "period": "month"
+    },
+    {
+     "name": "Custom 8192 GB",
+     "trafficGb": 8192,
+     "speed": "",
+     "devices": "",
+     "price": 72,
+     "period": "month"
+    },
+    {
+     "name": "Custom 9216 GB",
+     "trafficGb": 9216,
+     "speed": "",
+     "devices": "",
+     "price": 81,
+     "period": "month"
+    },
+    {
+     "name": "Custom 10240 GB",
+     "trafficGb": 10240,
+     "speed": "",
+     "devices": "",
+     "price": 90,
+     "period": "month"
     }
    ],
    "promo": null,
@@ -2250,49 +2514,49 @@
    "plans": [
     {
      "name": "天天尝鲜拼",
-     "trafficGb": 100,
-     "speed": "",
-     "devices": "",
-     "price": 9.9,
-     "period": "month"
-    },
-    {
-     "name": "万人好评拼",
-     "trafficGb": 200,
-     "speed": "",
-     "devices": "",
+     "trafficGb": 50,
+     "speed": "200 Mbps",
+     "devices": "不限设备",
      "price": 19.9,
      "period": "month"
     },
     {
+     "name": "万人好评拼",
+     "trafficGb": 100,
+     "speed": "400 Mbps",
+     "devices": "不限设备",
+     "price": 35,
+     "period": "month"
+    },
+    {
      "name": "至尊金牌拼",
-     "trafficGb": 600,
-     "speed": "",
-     "devices": "",
-     "price": 50,
+     "trafficGb": 200,
+     "speed": "800 Mbps",
+     "devices": "不限设备",
+     "price": 68,
      "period": "month"
     },
     {
      "name": "跨境全球拼",
-     "trafficGb": 1024,
-     "speed": "",
-     "devices": "",
-     "price": 79,
+     "trafficGb": 350,
+     "speed": "1000 Mbps",
+     "devices": "不限设备",
+     "price": 120,
      "period": "month"
     },
     {
      "name": "随心充能包",
      "trafficGb": 150,
-     "speed": "",
-     "devices": "",
-     "price": 45,
+     "speed": "不限速",
+     "devices": "不限设备",
+     "price": 70,
      "period": "once"
     },
     {
      "name": "VIP 包场拼",
-     "trafficGb": 0,
-     "speed": "",
-     "devices": "",
+     "trafficGb": 1000,
+     "speed": "不限速",
+     "devices": "不限设备",
      "price": 888,
      "period": "once"
     }
