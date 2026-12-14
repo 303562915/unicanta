@@ -514,26 +514,6 @@ private fun AppHero(onOpenTelemetryGuide: () -> Unit = {}) {
 }
 
 
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(scheme.primary.copy(alpha = 0.12f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FlGlyphIcon(glyph = FlGlyphs.info, size = 13.dp, tint = scheme.primary, fill = 0.2f)
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = stringResource(Res.string.about_telemetry_guide_short),
-            style = FlText.caption1,
-            color = scheme.primary,
-            maxLines = 1,
-        )
-    }
-}
-
 /**
  * 「最新版本下载」：一行标题，点一下就地展开下载地址和最近一版更新说明。
  * 原地址使用下载页（`IO`），不再拼 GitHub releases 地址。
