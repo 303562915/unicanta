@@ -1072,15 +1072,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     var tabSwipeOffset by remember { mutableFloatStateOf(0f) }
     // 这一跳是滑出来的：即便主题里「选项卡动画」选的是淡入，滑动也该是滑动——手指的方向已经
     // 说明人要看的是旁边那一页，用淡入交待这件事像画面闪了一下。过渡跑完就清掉。
-    // [tabSwipeStep] 记的是往哪边滑（-1 = 回左边那一格，1 = 去右边那一格）：往右划时左边那一页
-    // 该从左边推进来，不能照常从右边进来。
-    var tabSlideFromSwipe by remember { mutableStateOf<String?>(null) }
-    var tabSwipeStep by remember { mutableIntStateOf(0) }
-    LaunchedEffect(tabSlideFromSwipe) {
-        if (tabSlideFromSwipe != null) {
+    // 记的是「从哪一页、到哪一页、往哪边」一整跳：只记目标页的话，340 ms 内点按恰好落到同一页
+    // 时会被误认成刚才那一下滑动，方向跟着错（见 [TabSwipeSlide]）。
+    var tabSwipeSlide by remember { mutableStateOf<TabSwipeSlide?>(null) }
+    LaunchedEffect(tabSwipeSlide) {
+        if (tabSwipeSlide != null) {
             delay(TAB_SLIDE_MS.toLong() + 80L)
-            tabSlideFromSwipe = null
-            tabSwipeStep = 0
+            tabSwipeSlide = null
         }
     }
 
@@ -1390,16 +1388,22 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // 这样选「滑动」后，从打开二级页到返回都能清楚看到整组页面过渡。
     //
     // 滑动切换（手指划出来的那一跳）例外：它总走滑动，不看这一格设的是什么。手指往左一划
-    // 却看到画面淡出淡入，像点错了地方——方向本身就是那句话。`tabSlideFromSwipe` 只在那一次
+    // 却看到画面淡出淡入，像点错了地方——方向本身就是那句话。`tabSwipeSlide` 只在那一次
     // 过渡期间有值，见上面的清理。
+    // 这次过渡是不是手指划出来的（两头都对上才算，别条路恰好落在同一页时不算）。
+    val isSwipeSlide: (NavBackStackEntry, NavBackStackEntry) -> Boolean = { initial, target ->
+        val slide = tabSwipeSlide
+        slide != null &&
+            slide.from == initial.destination.route &&
+            slide.to == target.destination.route
+    }
+    // 往哪边滑：0 = 不是滑出来的。-1 = 回左边那一格，该从左边推进来；1 = 去右边那一格。
+    val swipeStep: (NavBackStackEntry, NavBackStackEntry) -> Int = { initial, target ->
+        if (isSwipeSlide(initial, target)) tabSwipeSlide?.step ?: 0 else 0
+    }
     val isTabSlide: (NavBackStackEntry, NavBackStackEntry) -> Boolean = { initial, target ->
         isTabSwitch(initial, target) &&
-            (tabAnimation == FlTabAnimation.Slide.stored ||
-                target.destination.route == tabSlideFromSwipe)
-    }
-    // 这一跳是不是滑动出来的、往哪边：0 = 不是手指划出来的（或者已经过了那次过渡）。
-    val swipeStep: (NavBackStackEntry) -> Int = { target ->
-        if (target.destination.route == tabSlideFromSwipe) tabSwipeStep else 0
+            (tabAnimation == FlTabAnimation.Slide.stored || isSwipeSlide(initial, target))
     }
     val backAnimationStyle = FlBackAnimation.ofStored(backAnimation)
     val isBackSlide = backAnimationStyle == FlBackAnimation.Slide
@@ -1445,9 +1449,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     currentRoute = currentRoute,
                     onOffset = { tabSwipeOffset = it },
                     onSwitch = { route, step ->
-                        // 记下"这一跳是滑出来的、往哪边滑"，让过渡走滑动（而且从对的边进来）。
-                        tabSlideFromSwipe = route
-                        tabSwipeStep = step
+                        // 记下这一跳：从哪到哪、往哪边，让过渡走滑动并从对的边推进来。
+                        val from = currentRoute
+                        if (from != null) {
+                            tabSwipeSlide = TabSwipeSlide(from = from, to = route, step = step)
+                        }
                         navController.navigateSingleTop(route)
                     },
                 )
@@ -1463,7 +1469,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             enterTransition = {
                 when {
                     // 手指往右划：左边那一页从左边推进来。
-                    isTabSlide(initialState, targetState) && swipeStep(targetState) < 0 ->
+                    isTabSlide(initialState, targetState) && swipeStep(initialState, targetState) < 0 ->
                         slideInHorizontally(tween(TAB_SLIDE_MS)) { -it } + fadeIn(tween(TAB_SLIDE_MS))
                     isTabSlide(initialState, targetState) ->
                         slideInHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeIn(tween(TAB_SLIDE_MS))
@@ -1474,7 +1480,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             },
             exitTransition = {
                 when {
-                    isTabSlide(initialState, targetState) && swipeStep(targetState) < 0 ->
+                    isTabSlide(initialState, targetState) && swipeStep(initialState, targetState) < 0 ->
                         slideOutHorizontally(tween(TAB_SLIDE_MS)) { it / 6 } + fadeOut(tween(TAB_SLIDE_MS))
                     isTabSlide(initialState, targetState) ->
                         slideOutHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } + fadeOut(tween(TAB_SLIDE_MS))
@@ -3618,19 +3624,36 @@ private val BAR_SLOT_ROUTES = mapOf(
     BarKey.SETTINGS to Screen.Mine.route,
 )
 
-/** 底栏那一排的页面，按底栏顺序排：左右滑动就照这条序列走。 */
+/**
+ * 底栏那一排的页面，按底栏顺序排：左右滑动就照这条序列走。
+ *
+ * `litFirst` 只**排序不过滤**（没点亮的格子被挪到末尾），所以这里必须再按 [barSlotKeys] 过一遍：
+ * 否则关掉「工具/帖子」之后，从「我的」往左一划会进到一个底栏上根本没有的页面。
+ */
 private fun bottomBarRoutes(
     showTweaks: Boolean,
     showPosts: Boolean,
     savedOrder: String,
-): List<String> = AppBarSlotOrder.litFirst(savedOrder, barSlotKeys(showTweaks, showPosts))
-    .mapNotNull { BAR_SLOT_ROUTES[it] }
+): List<String> {
+    val lit = barSlotKeys(showTweaks, showPosts)
+    return AppBarSlotOrder.litFirst(savedOrder, lit)
+        .filter { it in lit }
+        .mapNotNull { BAR_SLOT_ROUTES[it] }
+}
 
 /** 划多远算一次「换页」：小于这个距离的多半只是手指抖了一下。 */
 private val TAB_SWIPE_TRIGGER = 56.dp
 
 /** 拖动时整页最多跟出去多少：只为给手感，不让旁边那片空白露出来。 */
 private val TAB_SWIPE_PEEK = 28.dp
+
+/**
+ * 手指划出来的那一跳：从哪一页、到哪一页、往哪边（-1 = 上一格，1 = 下一格）。
+ *
+ * 三个都记下来，是因为过渡那条路只在「这一跳确实是刚才那一下滑动」时才该换成滑动：只记目标页的话，
+ * 滑完 340 ms 内一次点按恰好落在同一页，它也会被当成滑动，从错的那一边进来。
+ */
+private data class TabSwipeSlide(val from: String, val to: String, val step: Int)
 
 /**
  * 底栏那几页之间的左右滑动切换。
@@ -3657,31 +3680,37 @@ private fun Modifier.tabSwipe(
     val trigger = TAB_SWIPE_TRIGGER.toPx()
     val peek = TAB_SWIPE_PEEK.toPx()
     var dragged = 0f
-    detectHorizontalDragGestures(
-        onDragStart = { dragged = 0f },
-        onDragCancel = {
-            dragged = 0f
-            onOffset(0f)
-        },
-        onDragEnd = {
-            val distance = dragged
-            dragged = 0f
-            onOffset(0f)
-            val step = when {
-                distance <= -trigger -> 1
-                distance >= trigger -> -1
-                else -> 0
-            }
-            val from = routes.indexOf(currentRoute)
-            val target = if (step == 0 || from < 0) null else routes.getOrNull(from + step)
-            if (target != null) onSwitch(target, step)
-        },
-        onHorizontalDrag = { _, amount ->
-            dragged += amount
-            // 跟手两成、封顶 [TAB_SWIPE_PEEK]。
-            onOffset((dragged * 0.18f).coerceIn(-peek, peek))
-        },
-    )
+    try {
+        detectHorizontalDragGestures(
+            onDragStart = { dragged = 0f },
+            onDragCancel = {
+                dragged = 0f
+                onOffset(0f)
+            },
+            onDragEnd = {
+                val distance = dragged
+                dragged = 0f
+                onOffset(0f)
+                val step = when {
+                    distance <= -trigger -> 1
+                    distance >= trigger -> -1
+                    else -> 0
+                }
+                val from = routes.indexOf(currentRoute)
+                val target = if (step == 0 || from < 0) null else routes.getOrNull(from + step)
+                if (target != null) onSwitch(target, step)
+            },
+            onHorizontalDrag = { _, amount ->
+                dragged += amount
+                // 跟手两成、封顶 [TAB_SWIPE_PEEK]。
+                onOffset((dragged * 0.18f).coerceIn(-peek, peek))
+            },
+        )
+    } finally {
+        // 拖到一半路由变了、或者这个节点被拆掉：上面两个回调一个都不会跑，位移得在这里收回来，
+        // 否则整页会一直歪着那最多 28dp。
+        onOffset(0f)
+    }
 }
 
 /** Navigating to the route already shown would stack a second copy. */
