@@ -1072,11 +1072,15 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     var tabSwipeOffset by remember { mutableFloatStateOf(0f) }
     // 这一跳是滑出来的：即便主题里「选项卡动画」选的是淡入，滑动也该是滑动——手指的方向已经
     // 说明人要看的是旁边那一页，用淡入交待这件事像画面闪了一下。过渡跑完就清掉。
+    // [tabSwipeStep] 记的是往哪边滑（-1 = 回左边那一格，1 = 去右边那一格）：往右划时左边那一页
+    // 该从左边推进来，不能照常从右边进来。
     var tabSlideFromSwipe by remember { mutableStateOf<String?>(null) }
+    var tabSwipeStep by remember { mutableIntStateOf(0) }
     LaunchedEffect(tabSlideFromSwipe) {
         if (tabSlideFromSwipe != null) {
             delay(TAB_SLIDE_MS.toLong() + 80L)
             tabSlideFromSwipe = null
+            tabSwipeStep = 0
         }
     }
 
@@ -1393,6 +1397,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             (tabAnimation == FlTabAnimation.Slide.stored ||
                 target.destination.route == tabSlideFromSwipe)
     }
+    // 这一跳是不是滑动出来的、往哪边：0 = 不是手指划出来的（或者已经过了那次过渡）。
+    val swipeStep: (NavBackStackEntry) -> Int = { target ->
+        if (target.destination.route == tabSlideFromSwipe) tabSwipeStep else 0
+    }
     val backAnimationStyle = FlBackAnimation.ofStored(backAnimation)
     val isBackSlide = backAnimationStyle == FlBackAnimation.Slide
     val isBackCard = backAnimationStyle == FlBackAnimation.Card
@@ -1436,9 +1444,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     routes = tabSwipeRoutes,
                     currentRoute = currentRoute,
                     onOffset = { tabSwipeOffset = it },
-                    onSwitch = { route ->
-                        // 记下"这一跳是滑出来的"，让过渡走滑动而不是主题里设的淡入。
+                    onSwitch = { route, step ->
+                        // 记下"这一跳是滑出来的、往哪边滑"，让过渡走滑动（而且从对的边进来）。
                         tabSlideFromSwipe = route
+                        tabSwipeStep = step
                         navController.navigateSingleTop(route)
                     },
                 )
@@ -1453,6 +1462,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             // 详情页、设置里点进去的二级页仍然是淡入，那些页本来就没有"选项卡"可言。
             enterTransition = {
                 when {
+                    // 手指往右划：左边那一页从左边推进来。
+                    isTabSlide(initialState, targetState) && swipeStep(targetState) < 0 ->
+                        slideInHorizontally(tween(TAB_SLIDE_MS)) { -it } + fadeIn(tween(TAB_SLIDE_MS))
                     isTabSlide(initialState, targetState) ->
                         slideInHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeIn(tween(TAB_SLIDE_MS))
                     !isTabSwitch(initialState, targetState) && isBackSlide ->
@@ -1462,6 +1474,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             },
             exitTransition = {
                 when {
+                    isTabSlide(initialState, targetState) && swipeStep(targetState) < 0 ->
+                        slideOutHorizontally(tween(TAB_SLIDE_MS)) { it / 6 } + fadeOut(tween(TAB_SLIDE_MS))
                     isTabSlide(initialState, targetState) ->
                         slideOutHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } + fadeOut(tween(TAB_SLIDE_MS))
                     !isTabSwitch(initialState, targetState) && isBackSlide ->
@@ -3635,7 +3649,8 @@ private fun Modifier.tabSwipe(
     routes: List<String>,
     currentRoute: String?,
     onOffset: (Float) -> Unit,
-    onSwitch: (String) -> Unit,
+    /** 目标页 + 往哪边滑（-1 = 上一格，1 = 下一格）：过渡要按这个方向从对的边推进来。 */
+    onSwitch: (route: String, step: Int) -> Unit,
 ): Modifier = pointerInput(routes, currentRoute) {
     // 二级页（计划详情、设置……）没有"相邻那一格"可言，一个都不接。
     if (currentRoute == null || currentRoute !in routes) return@pointerInput
@@ -3659,7 +3674,7 @@ private fun Modifier.tabSwipe(
             }
             val from = routes.indexOf(currentRoute)
             val target = if (step == 0 || from < 0) null else routes.getOrNull(from + step)
-            if (target != null) onSwitch(target)
+            if (target != null) onSwitch(target, step)
         },
         onHorizontalDrag = { _, amount ->
             dragged += amount
