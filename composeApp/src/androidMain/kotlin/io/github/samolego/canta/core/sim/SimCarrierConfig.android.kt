@@ -83,7 +83,7 @@ actual object SimCarrierConfig {
         }
     }
 
-    private fun loadSlots(): SimSlots {
+    private suspend fun loadSlots(): SimSlots {
         val loader = configLoader() ?: return SimSlots.Blocked(SimBlock.READ_FAILED)
         restoreSavedOverridesIfNeeded(loader)
         val telephony = telephony()
@@ -105,7 +105,7 @@ actual object SimCarrierConfig {
         return if (found.isEmpty()) SimSlots.Blocked(SimBlock.READ_FAILED) else SimSlots.Loaded(found)
     }
 
-    private fun restoreSavedOverridesIfNeeded(loader: Any) {
+    private suspend fun restoreSavedOverridesIfNeeded(loader: Any) {
         val context = appContext ?: return
         if ((!ShizukuPermission.isRuntimeRunning() && !ShizukuPermission.isSuiRuntime) || !ShizukuPermission.isCantaAuthorized()) return
         val bootCount = runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
