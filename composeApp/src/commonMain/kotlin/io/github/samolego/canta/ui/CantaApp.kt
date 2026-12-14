@@ -1555,6 +1555,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             backPreviewComposable(route = Screen.Tweaks.route) {
                 TweaksScreen(
                     handler = handler,
+                    onOpenAudioScene = { navController.navigate(Screen.Audio.routeFor("scene")) },
+                    onOpenAudioLowPower = { navController.navigate(Screen.Audio.routeFor("lowpower")) },
                     onOpenSimCountry = { navController.navigate(Screen.SimCountry.route) },
                 )
             }
