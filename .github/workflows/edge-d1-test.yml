@@ -177,6 +177,79 @@ jobs:
       - name: Worker unit tests (FakeD1 protocol suite)
         run: npm test
 
+      - name: Real D1 HTTP integration
+        # Runs the Worker on the local Miniflare/SQLite D1 shim and drives it over HTTP, so the
+        # version/tombstone rules are applied by real SQL instead of the FakeD1 double.
+        env:
+          EDGE_SYNC_SECRET: ci-comment-sync-secret-with-at-least-32-characters
+        run: |
+          set -euo pipefail
+          npx wrangler dev --local --port 8787 --config "$WRANGLER_CI" \
+            --var "SYNC_SECRET:$EDGE_SYNC_SECRET" > "$RUNNER_TEMP/dev.log" 2>&1 &
+          DEV_PID=$!
+          cleanup() {
+            kill "$DEV_PID" 2>/dev/null || true
+            wait "$DEV_PID" 2>/dev/null || true
+          }
+          trap 'cleanup; echo "--- wrangler dev log ---"; cat "$RUNNER_TEMP/dev.log"' EXIT
+          EDGE_BASE_URL=http://127.0.0.1:8787 node integration/comment-shadow.mjs
+          cleanup
+          trap - EXIT
+
+      - name: Assert the projection kept the newer tombstone
+        run: |
+          set -euo pipefail
+          npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command "
+            SELECT source_version, deleted_at, kind, body FROM community_comments_shadow
+             WHERE source_system = 'supabase' AND source_id = '9007199254740993';
+          " > "$RUNNER_TEMP/shadow.json"
+          cat "$RUNNER_TEMP/shadow.json"
+          node -e '
+            const fs = require("fs");
+            const raw = fs.readFileSync(`${process.env.RUNNER_TEMP}/shadow.json`, "utf8");
+            const rows = JSON.parse(raw.slice(raw.indexOf("["))).flatMap((entry) => entry.results || []);
+            if (rows.length !== 1) {
+              console.error(`expected exactly one shadow row, got ${rows.length}`);
+              process.exit(1);
+            }
+            const row = rows[0];
+            const problems = [];
+            if (Number(row.source_version) !== 3) problems.push(`source_version ${row.source_version} != 3`);
+            if (!row.deleted_at) problems.push("deleted_at is empty, the tombstone was lost");
+            if (row.kind !== null) problems.push(`kind ${row.kind} should be cleared by the delete`);
+            if (row.body !== null) problems.push("body should be cleared by the delete");
+            if (problems.length) {
+              console.error(problems.join("; "));
+              process.exit(1);
+            }
+            console.log("tombstone v3 survived the stale v1/v2 replays and cleared the payload");
+          '
+
+      - name: Assert the event ledger recorded every accepted event
+        run: |
+          set -euo pipefail
+          npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command '
+            SELECT event_id, processed_at FROM comment_events_processed ORDER BY event_id;
+          ' > "$RUNNER_TEMP/ledger.json"
+          cat "$RUNNER_TEMP/ledger.json"
+          node -e '
+            const fs = require("fs");
+            const raw = fs.readFileSync(`${process.env.RUNNER_TEMP}/ledger.json`, "utf8");
+            const rows = JSON.parse(raw.slice(raw.indexOf("["))).flatMap((entry) => entry.results || []);
+            const ids = rows.map((row) => row.event_id).sort();
+            const expected = ["evt-1", "evt-2", "evt-3", "evt-4", "evt-5"];
+            if (ids.join(",") !== expected.join(",")) {
+              console.error(`unexpected ledger ids: ${ids.join(",")}`);
+              process.exit(1);
+            }
+            const unfinished = rows.filter((row) => !row.processed_at);
+            if (unfinished.length) {
+              console.error(`events left unprocessed: ${unfinished.map((row) => row.event_id).join(",")}`);
+              process.exit(1);
+            }
+            console.log("ledger holds the five accepted events, all marked processed");
+          '
+
       # Every command above carries --local and this workflow holds no
       # Cloudflare credentials, so a green run can only mean the local
       # Miniflare/SQLite D1 shim accepted the schema and the suite passed.
