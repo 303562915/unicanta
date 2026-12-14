@@ -23,11 +23,14 @@ import io.github.samolego.canta.data.sim.PresetCarriers
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.sim_intro
 import io.github.samolego.canta.generated.resources.sim_saved
-import io.github.samolego.canta.generated.resources.sim_check_shizuku
-import io.github.samolego.canta.generated.resources.sim_no_available_card
 import io.github.samolego.canta.generated.resources.sim_read_failed
 import io.github.samolego.canta.generated.resources.sim_failed
 import io.github.samolego.canta.generated.resources.sim_reset_done
+import io.github.samolego.canta.generated.resources.sim_check_shizuku
+import io.github.samolego.canta.generated.resources.sim_no_available_card
+import io.github.samolego.canta.generated.resources.sim_section_target
+import io.github.samolego.canta.generated.resources.sim_section_override
+import io.github.samolego.canta.generated.resources.sim_reset
 import io.github.samolego.canta.generated.resources.sim_reset_confirm
 import io.github.samolego.canta.generated.resources.common_cancel
 import io.github.samolego.canta.generated.resources.common_confirm

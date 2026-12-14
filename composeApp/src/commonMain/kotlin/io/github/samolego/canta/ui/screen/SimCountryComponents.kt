@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.sim.SimCardInfo
+import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.data.sim.CountryPresets
 import io.github.samolego.canta.data.sim.PresetCarriers
 import io.github.samolego.canta.generated.resources.Res
@@ -61,10 +62,6 @@ import io.github.samolego.canta.generated.resources.sim_picker_hint
 import io.github.samolego.canta.generated.resources.sim_slot_value
 import io.github.samolego.canta.generated.resources.sim_title
 import io.github.samolego.canta.generated.resources.sim_refresh
-import io.github.samolego.canta.generated.resources.sim_select_card
-import io.github.samolego.canta.generated.resources.sim_select_country
-import io.github.samolego.canta.generated.resources.sim_select_carrier
-import io.github.samolego.canta.generated.resources.sim_loading
 import org.jetbrains.compose.resources.stringResource
 
 private val SimCardShape = RoundedCornerShape(24.dp)
@@ -108,7 +105,7 @@ internal fun CurrentConfigsOverview(simCards: List<SimCardInfo>, isLoading: Bool
             }
             when {
                 errorMessage != null && simCards.isEmpty() -> Text(errorMessage, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.error)
-                simCards.isEmpty() && isLoading -> Text(stringResource(Res.string.sim_loading), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                simCards.isEmpty() && isLoading -> Text("读取 SIM…", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 simCards.isEmpty() -> Text(stringResource(Res.string.sim_overview_no_override), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> simCards.sortedBy { it.slot }.forEach { SimConfigSummary(it) }
             }
@@ -152,7 +149,7 @@ internal fun SimCardSelector(simCards: List<SimCardInfo>, selectedSimCard: SimCa
     val sheetState = rememberModalBottomSheetState()
     SelectField("SIM 卡", selectedSimCard?.let { stringResource(Res.string.sim_slot_value, it.slot, it.carrierName) } ?: "", isExpanded, "SIM") { onExpandedChange(true) }
     if (isExpanded) ModalBottomSheet(onDismissRequest = { onExpandedChange(false) }, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
-        SheetTitle(stringResource(Res.string.sim_select_card))
+        SheetTitle("选择 SIM 卡")
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(horizontal = 8.dp)) {
             items(simCards) { sim -> SelectorSheetOption(stringResource(Res.string.sim_slot_value, sim.slot, sim.carrierName), formatConfigSummary(sim), selectedSimCard?.subId == sim.subId) { onSimCardSelected(sim); onExpandedChange(false) } }
         }
@@ -172,7 +169,7 @@ internal fun CountryCodeSelector(selectedCountryCode: String, isCustomCountryCod
     }
     SelectField(stringResource(Res.string.sim_country), display, isExpanded, "CN") { onExpandedChange(true) }
     if (isExpanded) ModalBottomSheet(onDismissRequest = { onExpandedChange(false) }, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
-        SheetTitle(stringResource(Res.string.sim_select_country))
+        SheetTitle("选择国家码")
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp).padding(horizontal = 8.dp)) {
             items(CountryPresets.countries) { country -> SelectorSheetOption("${country.name} (${country.code})", selected = !isCustomCountryCode && selectedCountryCode == country.code) { onCountryCodeSelected(country.code); onExpandedChange(false) } }
             item { HorizontalDivider(Modifier.padding(vertical = 4.dp)); SelectorSheetOption(stringResource(Res.string.sim_custom), selected = isCustomCountryCode) { onCustomSelected(); onExpandedChange(false) } }
@@ -212,7 +209,7 @@ internal fun CarrierSelector(selectedCarrier: PresetCarriers.CarrierPreset?, sel
     }
     SelectField(stringResource(Res.string.sim_carrier), selectedCarrier?.name.orEmpty(), isExpanded, "OP") { onExpandedChange(true) }
     if (isExpanded) ModalBottomSheet(onDismissRequest = { onExpandedChange(false) }, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
-        SheetTitle(stringResource(Res.string.sim_select_carrier))
+        SheetTitle("选择运营商")
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp).padding(horizontal = 8.dp)) {
             items(carriersByRegion) { entry ->
                 val carrier = entry.carrier
