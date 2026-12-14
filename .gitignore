@@ -76,3 +76,5 @@ __pycache__/
 /in
 /scaled_*.jpg
 /tmp_*.png
+
+# wrangler local cache (created by wrangler dev/deploy on this machine)\n/edge/.wrangler/
