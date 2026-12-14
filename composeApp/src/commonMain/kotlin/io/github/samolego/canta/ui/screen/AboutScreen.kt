@@ -281,9 +281,7 @@ internal fun AboutScreen(
     val skippedAutoInstall by settingsViewModel.skippedAutoInstallVersion.collectAsStateWithLifecycle()
     // 「作者的群」那一行的红点：点过一次群就永久熄灭。
     val qqGroupSeen by settingsViewModel.qqGroupSeen.collectAsStateWithLifecycle()
-    // 页面最下面那张「最近更新」展开没展开；记在设置里，重进这一页还是上次选的样子。
-    val historyExpanded by settingsViewModel.updateHistoryExpanded.collectAsStateWithLifecycle()
-    // 「赞助者（贡献值）」那一块展开没展开；和「最近更新」同一个做法，记在设置里。
+    // 「赞助者（贡献值）」那一块展开没展开。
     val sponsorsExpanded by settingsViewModel.sponsorsExpanded.collectAsStateWithLifecycle()
 
     // 更新只有一份实现（UpdateCenter）：启动时的自动下载和这里的手点，走的是同一条路、同一个状态，
@@ -452,20 +450,11 @@ internal fun AboutScreen(
                 onToggle = { settingsViewModel.saveSponsorsExpanded(!sponsorsExpanded) },
                 onOpenProfile = onOpenProfile,
             )
-            // 「最新版本下载」：点一下就地展开两条路——国内镜像（图床，直连快）与 GitHub 发布页。
-            // 两条都是通用地址，不跟版本号走（见 [LatestDownloadCard]）。
-            LatestDownloadCard(onOpenUrl = { platform.openUrl(it) })
-            // 遥测组件指南不在这张列表里：它的入口挪到最上面那张软件卡片的右侧（见 [AppHero]），
-            // 底部这条占一整行、还压着「最近更新」，翻到这里的人才看得到。
-            // 「最近更新」放最下面，而且默认折叠：它答的是「最近几版改了什么」，是翻到底才要找的东西，
-            // 不该压在版本号和更新卡片上面。展开与否记在设置里，下次进来还是这个样子。
-            if (updateCenter.history.isNotEmpty()) {
-                UpdateHistoryCard(
-                    entries = updateCenter.history,
-                    expanded = historyExpanded,
-                    onToggle = { settingsViewModel.saveUpdateHistoryExpanded(!historyExpanded) },
-                )
-            }
+            // 「最新版本下载」里同时放最近一版更新说明；下载页地址就是卡片下面显示的 IO 原地址。
+            LatestDownloadCard(
+                latestEntry = updateCenter.history.firstOrNull(),
+                onOpenUrl = { platform.openUrl(it) },
+            )
         }
 
     }
@@ -553,17 +542,17 @@ private fun TelemetryGuideChip(onClick: () -> Unit) {
 }
 
 /**
- * 「最新版本下载」：一行标题，点一下就地展开两条路，再点收起。
- *
- * 两条都是**通用地址**，不跟版本号走：版本号一换链接就死，写死一条"最新"反而更容易过期。
- *  - 国内镜像：图床（Cloudflare ImgBed）的地址，国内直连；
- *  - 原地址：GitHub 的发布页（`releases`），能看到每一个 tag、校验和与附件。
+ * 「最新版本下载」：一行标题，点一下就地展开下载地址和最近一版更新说明。
+ * 原地址使用下载页（`IO`），不再拼 GitHub releases 地址。
  */
 @Composable
-private fun LatestDownloadCard(onOpenUrl: (String) -> Unit) {
+private fun LatestDownloadCard(
+    latestEntry: UpdateHistoryEntry?,
+    onOpenUrl: (String) -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     var expanded by remember { mutableStateOf(false) }
-    val upstream = "$UPDATE_REPO_URL/releases"
+    val upstream = DOWNLOAD_PAGE_URL
     val mirror = MIRROR_DOWNLOAD_PAGE
     Column(
         modifier = Modifier
@@ -612,6 +601,24 @@ private fun LatestDownloadCard(onOpenUrl: (String) -> Unit) {
                 url = upstream,
                 onClick = { onOpenUrl(upstream) },
             )
+            latestEntry?.let { entry ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = historyHeading(entry),
+                    style = FlText.caption1,
+                    color = scheme.primary,
+                )
+                entry.notes.forEach { note ->
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "· $note",
+                        style = FlText.caption2,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
