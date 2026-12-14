@@ -64,6 +64,7 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     data object DeletionList : Screen("deletion-list")
     data object Rules : Screen("rules")
     data object Tweaks : Screen("tweaks")
+    /** SIM 国家码与运营商覆盖页，由工具页入口打开。 */
     data object SimCountry : Screen("sim-country")
 
     /**

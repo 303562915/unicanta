@@ -3134,6 +3134,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="ob_root_body">No Shizuku or Stellar needed. The first uninstall asks for root once; after you allow it, it never asks again. If you denied it in your root manager, come back here and tap Check again, or reinstall Canta and allow it once more.</string>
     <string name="sim_entry">Nrfr</string>
     <string name="sim_title">Nrfr</string>
+    <string name="sim_brand_subtitle">Carrier overlay</string>
     <string name="sim_picker_hint">Tap to choose</string>
     <string name="sim_overview_title">Current status</string>
     <string name="sim_overview_no_override">No override configuration</string>
@@ -3175,6 +3176,12 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="sim_need_runtime">Shizuku is not running. Start it (or Stellar / Sui) and come back.</string>
     <string name="sim_need_permission">Shizuku has not authorized this app yet.</string>
     <string name="sim_grant">Grant access</string>
+    <string name="sim_choose_sim">Choose SIM card</string>
+    <string name="sim_choose_country">Choose country code</string>
+    <string name="sim_choose_carrier">Choose carrier</string>
+    <string name="sim_loading_cards">Reading SIM…</string>
+    <string name="sim_no_override_config">No override configuration</string>
+    <string name="sim_no_cards_loaded">No usable SIM card found</string>
     <string name="sim_no_sim">No SIM found on this phone.</string>
     <string name="sim_read_failed">Could not talk to the telephony service.</string>
     <string name="sim_refresh">Refresh</string>

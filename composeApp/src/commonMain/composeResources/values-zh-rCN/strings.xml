@@ -3534,6 +3534,7 @@
     <string name="ps_placeholder">搜索正文、作者或楼层号</string>
     <string name="sim_entry">Nrfr</string>
     <string name="sim_title">Nrfr</string>
+    <string name="sim_brand_subtitle">运营商覆盖</string>
     <string name="sim_picker_hint">点击选择</string>
     <string name="sim_overview_title">当前状态</string>
     <string name="sim_overview_no_override">无覆盖配置</string>
@@ -3575,6 +3576,12 @@
     <string name="sim_need_runtime">Shizuku 没在运行。先把它（或 Stellar / Sui）启动起来再回来。</string>
     <string name="sim_need_permission">Shizuku 还没授权给本应用。</string>
     <string name="sim_grant">去授权</string>
+    <string name="sim_choose_sim">选择 SIM 卡</string>
+    <string name="sim_choose_country">选择国家码</string>
+    <string name="sim_choose_carrier">选择运营商</string>
+    <string name="sim_loading_cards">正在读取 SIM…</string>
+    <string name="sim_no_override_config">无覆盖配置</string>
+    <string name="sim_no_cards_loaded">没有可用的 SIM 卡</string>
     <string name="sim_no_sim">这台手机没读到 SIM 卡。</string>
     <string name="sim_read_failed">没能和电话服务说上话。</string>
     <string name="sim_refresh">刷新</string>

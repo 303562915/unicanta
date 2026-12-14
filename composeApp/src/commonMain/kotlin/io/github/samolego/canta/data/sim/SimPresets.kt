@@ -47,6 +47,11 @@ object PresetCarriers {
         CarrierPreset("Movistar", "Movistar", "ES"), CarrierPreset("Vodafone", "Vodafone ES", "ES"), CarrierPreset("Orange", "Orange ES", "ES"),
         CarrierPreset("MTS", "MTS", "RU"), CarrierPreset("MegaFon", "MegaFon", "RU"), CarrierPreset("Beeline", "Beeline", "RU"),
         CarrierPreset("Vivo", "Vivo", "BR"), CarrierPreset("Claro", "Claro", "BR"), CarrierPreset("TIM", "TIM Brasil", "BR"),
+        CarrierPreset("Personal", "Personal", "AR"), CarrierPreset("Claro", "Claro Argentina", "AR"), CarrierPreset("Movistar", "Movistar Argentina", "AR"),
+        CarrierPreset("Telcel", "Telcel", "MX"), CarrierPreset("Movistar", "Movistar Mexico", "MX"), CarrierPreset("AT&T", "AT&T Mexico", "MX"),
+        CarrierPreset("MEO", "MEO", "PT"), CarrierPreset("NOS", "NOS", "PT"), CarrierPreset("Vodafone", "Vodafone Portugal", "PT"),
+        CarrierPreset("Spark", "Spark NZ", "NZ"), CarrierPreset("One NZ", "One NZ", "NZ"), CarrierPreset("2degrees", "2degrees", "NZ"),
+        CarrierPreset("Vodacom", "Vodacom", "ZA"), CarrierPreset("MTN", "MTN South Africa", "ZA"), CarrierPreset("Telkom", "Telkom South Africa", "ZA"),
         CarrierPreset("自定义", "", ""),
     )
 }

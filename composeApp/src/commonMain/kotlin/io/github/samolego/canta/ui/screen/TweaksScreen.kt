@@ -239,6 +239,7 @@ fun TweaksScreen(
     ) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), state = tweakListState) {
             // 一个厂商一个折叠分组：标题带项数，点开才铺出条目，默认全部收起。
+            // SIM 运营商配置入口与厂商工具分组并列展示。
             item(key = "sim-country") {
                 ToolRow(
                     icon = Icons.Default.SimCard,

@@ -89,14 +89,15 @@ actual object SimCarrierConfig {
         val loader = configLoader() ?: return SimSlots.Blocked(SimBlock.READ_FAILED)
         restoreSavedOverridesIfNeeded(loader)
         val telephony = telephony()
+        val isub = isubSnapshot()
         val present = SLOTS.filter { slot ->
             runCatching { telephony?.getSimState(slot) }.getOrNull() != TelephonyManager.SIM_STATE_ABSENT
         }
         if (present.isEmpty()) return SimSlots.Blocked(SimBlock.NO_SIM)
         val found = present.mapNotNull { slot ->
-            val subId = subscriptionIdOf(slot) ?: return@mapNotNull null
+            val subId = isub?.slotToSubId?.get(slot) ?: subscriptionIdOf(slot) ?: return@mapNotNull null
             val config = currentConfig(loader, subId)
-            SimCardInfo(slot + 1, subId, carrierNameOf(subId), config.mapKeys { (key, _) ->
+            SimCardInfo(slot + 1, subId, carrierNameOf(subId, isub, config), config.mapKeys { (key, _) ->
                 when (key) {
                     KEY_COUNTRY_ISO -> "国家码"
                     KEY_NAME -> "运营商名称"
@@ -183,6 +184,49 @@ actual object SimCarrierConfig {
         }.getOrNull()
     }
 
+    private data class IsubSnapshot(
+        val slotToSubId: Map<Int, Int>,
+        val subIdToName: Map<Int, String>,
+        val subIdToOperatorNumeric: Map<Int, String>,
+    )
+
+    private fun isubSnapshot(): IsubSnapshot? {
+        val context = appContext ?: return null
+        val result = kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+            ShizukuShell.shared(context).run("dumpsys isub", timeoutMs = 8_000L)
+        }
+        if (!result.ok) return null
+        val slotToSubId = mutableMapOf<Int, Int>()
+        Regex("""Logical SIM slot (\d+): subId=(\d+)""").findAll(result.output).forEach { match ->
+            val slot = match.groupValues[1].toIntOrNull() ?: return@forEach
+            val id = match.groupValues[2].toIntOrNull() ?: return@forEach
+            slotToSubId[slot] = id
+        }
+        val subIdToName = mutableMapOf<Int, String>()
+        val subIdToOperatorNumeric = mutableMapOf<Int, String>()
+        result.output.lineSequence().forEach { line ->
+            if (!line.contains("SubscriptionInfoInternal: id=")) return@forEach
+            val id = Regex("""\bid=(\d+)""").find(line)?.groupValues?.get(1)?.toIntOrNull() ?: return@forEach
+            val displayName = Regex("""\bdisplayName=([^\s]+)""").find(line)?.groupValues?.get(1)
+                ?.replace(Regex("""\d+$"""), "")?.trim()?.takeIf(String::isNotBlank)
+            val carrierName = Regex("""\bcarrierName=([^\s]+)""").find(line)?.groupValues?.get(1)?.takeIf(String::isNotBlank)
+            (displayName ?: carrierName)?.let { subIdToName[id] = it }
+            val mcc = Regex("""\bmcc=(\d+)""").find(line)?.groupValues?.get(1)
+            val mnc = Regex("""\bmnc=(\d+)""").find(line)?.groupValues?.get(1)
+            if (mcc != null && mnc != null) subIdToOperatorNumeric[id] = mcc + mnc.padStart(2, '0')
+        }
+        return IsubSnapshot(slotToSubId, subIdToName, subIdToOperatorNumeric)
+    }
+
+    private fun carrierNameByMccMnc(operatorNumeric: String?): String? = when {
+        operatorNumeric.isNullOrBlank() -> null
+        operatorNumeric.startsWith("46015") -> "中国广电"
+        operatorNumeric.startsWith("46003") || operatorNumeric.startsWith("46005") || operatorNumeric.startsWith("46011") -> "中国电信"
+        operatorNumeric.startsWith("46001") || operatorNumeric.startsWith("46006") || operatorNumeric.startsWith("46009") -> "中国联通"
+        operatorNumeric.startsWith("46000") || operatorNumeric.startsWith("46002") || operatorNumeric.startsWith("46007") || operatorNumeric.startsWith("46008") -> "中国移动"
+        else -> null
+    }
+
     private fun currentConfig(loader: Any, subId: Int): Map<String, String> {
         // Nrfr reads the service snapshot as well as the binder bundle: OEM loaders often expose
         // vendor keys only through dumpsys, so keep the complete textual view when available.
@@ -227,8 +271,8 @@ actual object SimCarrierConfig {
             shell.run("dumpsys carrier_config", timeoutMs = 8_000L)
         }
         if (!result.ok) return emptyMap()
-        val section = result.output.substringAfter("subId=$subId", result.output)
-            .substringBefore("subId=", result.output)
+        val section = result.output.substringAfter("subId=$subId", "")
+            .takeIf(String::isNotEmpty)?.substringBefore("subId=").orEmpty()
         val map = linkedMapOf<String, String>()
         section.lineSequence().forEach { raw ->
             val line = raw.trim().removePrefix("-").trim()
@@ -249,10 +293,23 @@ actual object SimCarrierConfig {
         ).firstNotNullOfOrNull { attempt -> runCatching { attempt() as? PersistableBundle }.getOrNull() }
     }
 
-    private fun carrierNameOf(subId: Int): String {
+    private fun carrierNameOf(subId: Int, isub: IsubSnapshot?, config: Map<String, String>): String {
+        config["运营商名称"]?.takeIf(String::isNotBlank)?.let { return it }
+        isub?.subIdToName?.get(subId)?.takeIf(String::isNotBlank)?.let { return it }
+        carrierNameByMccMnc(isub?.subIdToOperatorNumeric?.get(subId))?.let { return it }
         val manager = telephony() ?: return ""
-        return runCatching { manager.createForSubscriptionId(subId).networkOperatorName }.getOrNull()
-            ?.takeIf { it.isNotBlank() } ?: runCatching { manager.networkOperatorName }.getOrDefault("")
+        val context = appContext
+        val slot = isub?.slotToSubId?.entries?.firstOrNull { it.value == subId }?.key
+        if (slot != null && context != null) {
+            runCatching { context.getSystemService(SubscriptionManager::class.java)?.getActiveSubscriptionInfoForSimSlotIndex(slot) }
+                .getOrNull()?.let { info ->
+                    carrierNameByMccMnc("%03d%02d".format(info.mcc, info.mnc))?.let { return it }
+                    info.displayName?.toString()?.trim()?.replace(Regex("\\d+$"), "")?.trim()
+                        ?.takeIf(String::isNotBlank)?.let { return it }
+                }
+        }
+        return runCatching { manager.createForSubscriptionId(subId).simOperatorName }.getOrNull()
+            ?.takeIf(String::isNotBlank) ?: runCatching { manager.simOperatorName }.getOrDefault("")
     }
 
     private fun telephony(): TelephonyManager? = appContext?.getSystemService(TelephonyManager::class.java)
@@ -271,25 +328,58 @@ actual object SimCarrierConfig {
         val failures = mutableListOf<Pair<String, Throwable>>()
 
         runCatching { invokeLoaderOverride(loader, subId, bundle, persistent = false) }
-            .exceptionOrNull()?.let { failures += "direct temporary" to unwrapInvocationFailure(it) }
+            .exceptionOrNull()?.let {
+                val cause = unwrapInvocationFailure(it)
+                if (isShellIdentityRestriction(cause)) {
+                    failures += "direct temporary (shell permission required)" to cause
+                } else {
+                    noteShizukuPermissionDenial(cause)
+                    throw cause
+                }
+            }
             ?: return
 
         runCatching {
             withShellPermissionIdentity {
                 invokePlatformOverride(subId, bundle, persistent = false)
             }
-        }.exceptionOrNull()?.let { failures += "delegated temporary" to unwrapInvocationFailure(it) }
-            ?: return
+        }.exceptionOrNull()?.let {
+            val cause = unwrapInvocationFailure(it)
+            noteShizukuPermissionDenial(cause)
+            failures += "delegated temporary" to cause
+            if (isShellIdentityRestriction(cause)) {
+                failures += "Delegated permission identity unavailable" to cause
+            }
+        } ?: return
 
         runCatching {
             withShellPermissionIdentity {
                 invokePlatformOverride(subId, bundle, persistent = true)
             }
-        }.exceptionOrNull()?.let { failures += "delegated persistent" to unwrapInvocationFailure(it) }
-            ?: return
+        }.exceptionOrNull()?.let {
+            val cause = unwrapInvocationFailure(it)
+            noteShizukuPermissionDenial(cause)
+            failures += "delegated persistent" to cause
+        } ?: return
 
         val details = failures.joinToString("; ") { (route, failure) -> "$route=${failure.message}" }
         throw IllegalStateException("CarrierConfig override failed: $details", failures.last().second)
+    }
+
+    private fun isShellIdentityRestriction(error: Throwable): Boolean {
+        val message = generateSequence(error) { it.cause }
+            .joinToString(" ") { it.message.orEmpty() }
+            .lowercase()
+        return "cannot be invoked by shell" in message
+    }
+
+    private fun noteShizukuPermissionDenial(error: Throwable) {
+        val message = generateSequence(error) { it.cause }
+            .joinToString(" ") { it.message.orEmpty() }
+            .lowercase()
+        if ("requires permission" in message || "permission denial" in message || "not an attached client" in message) {
+            ShizukuPermission.noteServerDenied()
+        }
     }
 
     private fun invokeLoaderOverride(loader: Any, subId: Int, bundle: PersistableBundle?, persistent: Boolean) {
@@ -355,9 +445,9 @@ actual object SimCarrierConfig {
         }
     }
 
-    private fun invokeReflectively(method: java.lang.reflect.Method, receiver: Any, vararg args: Any?) {
+    private fun invokeReflectively(method: java.lang.reflect.Method, receiver: Any, vararg args: Any?): Any? {
         try {
-            method.invoke(receiver, *args)
+            return method.invoke(receiver, *args)
         } catch (failure: InvocationTargetException) {
             throw failure.targetException ?: failure
         }
@@ -372,27 +462,58 @@ actual object SimCarrierConfig {
     }
 
     private fun scheduleCarrierNameSync(subId: Int, name: String?) {
-        // AOSP/Android 16 compatibility: sync via ITelephony; null explicitly clears stale SPN/brand.
-        runCatching {
-            val binder = service("phone")
-            val stub = Class.forName("com.android.internal.telephony.ITelephony\$Stub")
-            val telephony = stub.getMethod("asInterface", IBinder::class.java).invoke(null, binder)
-            val methods = Class.forName("com.android.internal.telephony.ITelephony").methods
-            val set = methods.firstOrNull { method ->
-                method.name == "setOperatorBrandOverride" && method.parameterTypes.size == 2 &&
-                    method.parameterTypes[0] == Int::class.javaPrimitiveType &&
-                    method.parameterTypes[1] == String::class.java
-            } ?: error("ITelephony.setOperatorBrandOverride unavailable")
-            val applied = set.invoke(telephony, subId, name) as? Boolean ?: false
-            check(applied) { "ITelephony.setOperatorBrandOverride rejected the update" }
-        }.onFailure { LogUtils.w(TAG, "carrier brand sync failed (subId=$subId): $it") }
+        // Nrfr retries OEM-delayed SPN/brand updates; notify CarrierConfig first so telephony
+        // consumers re-read the override, then explicitly set/clear the operator brand.
+        val retryDelays = longArrayOf(0L, 400L, 1_200L, 2_500L, 5_000L)
+        var lastFailure: Throwable? = null
+        retryDelays.forEachIndexed { index, delayMs ->
+            if (delayMs > 0) Thread.sleep(delayMs)
+            try {
+                val loader = configLoader() ?: error("CarrierConfigLoader unavailable")
+                val notify = loader.javaClass.methods.firstOrNull { method ->
+                    method.name == "notifyConfigChangedForSubId" &&
+                        method.parameterTypes.contentEquals(arrayOf(Int::class.javaPrimitiveType))
+                } ?: error("CarrierConfigLoader.notifyConfigChangedForSubId unavailable")
+                invokeReflectively(notify, loader, subId)
+
+                val binder = service("phone")
+                val stub = Class.forName("com.android.internal.telephony.ITelephony\$Stub")
+                val telephony = stub.getMethod("asInterface", IBinder::class.java).invoke(null, binder)
+                    ?: error("ITelephony unavailable")
+                val methods = Class.forName("com.android.internal.telephony.ITelephony").methods
+                val set = methods.firstOrNull { method ->
+                    method.name == "setOperatorBrandOverride" && method.parameterTypes.size == 2 &&
+                        method.parameterTypes[0] == Int::class.javaPrimitiveType &&
+                        method.parameterTypes[1] == String::class.java
+                } ?: error("ITelephony.setOperatorBrandOverride unavailable")
+                val applied = invokeReflectively(set, telephony, subId, name) as? Boolean ?: false
+                check(applied) { "ITelephony.setOperatorBrandOverride rejected the update" }
+                return
+            } catch (failure: Throwable) {
+                lastFailure = unwrapInvocationFailure(failure)
+                LogUtils.w(TAG, "carrier brand sync attempt ${index + 1} failed (subId=$subId): $lastFailure")
+            }
+        }
+        lastFailure?.let { LogUtils.w(TAG, "carrier brand sync exhausted retries (subId=$subId): $it") }
     }
 
     private fun configLoader(): Any? = runCatching {
         check(hiddenApisAllowed) { "hidden API access unavailable" }
-        val binder = service(SERVICE)
-        Class.forName(LOADER_STUB).getMethod("asInterface", IBinder::class.java).invoke(null, binder)
+        val binder = carrierConfigBinder()
+        Class.forName(LOADER_STUB).getMethod("asInterface", IBinder::class.java)
+            .invoke(null, ShizukuBinderWrapper(binder))
     }.onFailure { LogUtils.w(TAG, "carrier_config service unavailable: $it") }.getOrNull()
+
+    /** Android Q+ exposes the carrier-config binder through TelephonyFrameworkInitializer.
+     * Keep the Shizuku service lookup as a compatibility fallback for older/vendor builds. */
+    private fun carrierConfigBinder(): IBinder {
+        return runCatching {
+            val initializer = Class.forName("android.telephony.TelephonyFrameworkInitializer")
+            val manager = initializer.getMethod("getTelephonyServiceManager").invoke(null)
+            val registerer = manager.javaClass.getMethod("getCarrierConfigServiceRegisterer").invoke(manager)
+            registerer.javaClass.getMethod("get").invoke(registerer) as IBinder
+        }.getOrElse { service(SERVICE) }
+    }
 
     private fun service(name: String): IBinder = ShizukuServices.service(name)
 }

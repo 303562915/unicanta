@@ -10,8 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.sim.SimCarrierConfig
 import io.github.samolego.canta.core.sim.SimCardInfo
@@ -26,12 +24,13 @@ import io.github.samolego.canta.generated.resources.sim_saved
 import io.github.samolego.canta.generated.resources.sim_read_failed
 import io.github.samolego.canta.generated.resources.sim_failed
 import io.github.samolego.canta.generated.resources.sim_reset_done
-import io.github.samolego.canta.generated.resources.sim_check_shizuku
-import io.github.samolego.canta.generated.resources.sim_no_available_card
-import io.github.samolego.canta.generated.resources.sim_section_target
-import io.github.samolego.canta.generated.resources.sim_section_override
 import io.github.samolego.canta.generated.resources.sim_reset
 import io.github.samolego.canta.generated.resources.sim_reset_confirm
+import io.github.samolego.canta.generated.resources.sim_need_runtime
+import io.github.samolego.canta.generated.resources.sim_need_permission
+import io.github.samolego.canta.generated.resources.sim_no_sim
+import io.github.samolego.canta.generated.resources.sim_section_target
+import io.github.samolego.canta.generated.resources.sim_section_override
 import io.github.samolego.canta.generated.resources.common_cancel
 import io.github.samolego.canta.generated.resources.common_confirm
 import kotlinx.coroutines.Dispatchers
@@ -89,8 +88,10 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
     var resetTarget by remember { mutableStateOf<SimCardInfo?>(null) }
     val savedText = stringResource(Res.string.sim_saved)
     val resetDoneText = stringResource(Res.string.sim_reset_done)
-    val noRuntimeText = stringResource(Res.string.sim_check_shizuku)
-    val noSimText = stringResource(Res.string.sim_no_available_card)
+    val noRuntimeText = stringResource(Res.string.sim_need_runtime)
+    val noSimDetectedText = stringResource(Res.string.sim_no_available_card)
+    val noPermissionText = stringResource(Res.string.sim_need_permission)
+    val noSimText = stringResource(Res.string.sim_no_sim)
     val readFailedText = stringResource(Res.string.sim_read_failed)
     val failedPrefix = stringResource(Res.string.sim_failed, "")
     val slotDrafts = remember { mutableStateMapOf<Int, SlotFormDraft>() }
@@ -115,9 +116,10 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
         isLoadingSimCards = true; simCardsError = null
         runCatching { withContext(Dispatchers.IO) { SimCarrierConfig.slots() } }
             .onSuccess { result -> when (result) {
-                is SimSlots.Loaded -> { simCards = result.slots; if (result.slots.isEmpty()) simCardsError = noRuntimeText }
+                is SimSlots.Loaded -> { simCards = result.slots; simCardsError = if (result.slots.isEmpty()) noSimDetectedText else null }
                 is SimSlots.Blocked -> { simCards = emptyList(); simCardsError = when (result.reason) {
-                    SimBlock.NO_RUNTIME, SimBlock.NO_PERMISSION -> noRuntimeText
+                    SimBlock.NO_RUNTIME -> noRuntimeText
+                    SimBlock.NO_PERMISSION -> noPermissionText
                     SimBlock.NO_SIM -> noSimText
                     SimBlock.READ_FAILED -> readFailedText
                 } }
@@ -169,19 +171,24 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
                 NrfrHeader(onNavigateBack, { refreshSimCards() }, !isLoadingSimCards && !isApplyingConfig)
                 Text(stringResource(Res.string.sim_intro), Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CurrentConfigsOverview(simCards, isLoadingSimCards, simCardsError)
+                    CurrentConfigsOverview(simCards, isLoadingSimCards, simCardsError, needsPermission = simCardsError == noPermissionText, onRequestAccess = requestAccess)
                     SectionLabel(stringResource(Res.string.sim_section_target))
                     SimCardSelector(simCards, effectiveSim, isSimCardMenuExpanded, { isSimCardMenuExpanded = it }, ::switchToSim)
                     SectionLabel(stringResource(Res.string.sim_section_override))
                     CountryCodeSelector(selectedCountryCode, isCustomCountryCode, customCountryCode, isCountryCodeMenuExpanded, { isCountryCodeMenuExpanded = it }, { code -> selectedCountryCode = code; isCustomCountryCode = false; if (selectedCarrier?.region != code) { selectedCarrier = null; customCarrierName = "" } }, { isCustomCountryCode = true; selectedCountryCode = customCountryCode })
-                    if (isCustomCountryCode) CustomCountryCodeInput(customCountryCode) { customCountryCode = it; selectedCountryCode = it }
+                    if (isCustomCountryCode) CustomCountryCodeInput(customCountryCode) { value ->
+                        if (value.length <= 2 && value.all(Char::isLetter)) {
+                            customCountryCode = value.uppercase()
+                            selectedCountryCode = value.uppercase()
+                        }
+                    }
                     CarrierSelector(selectedCarrier, selectedCountryCode, isCustomCountryCode, isCarrierMenuExpanded, { isCarrierMenuExpanded = it }) { preset -> selectedCarrier = preset; customCarrierName = preset.displayName; if (preset.region.length == 2) { selectedCountryCode = preset.region; isCustomCountryCode = false } }
                     if (selectedCarrier?.name == "自定义") CustomCarrierNameInput(customCarrierName) { customCarrierName = it }
                     Spacer(Modifier.height(16.dp))
                 }
             }
             SoftStatusBanner(statusMessage, statusIsError, { statusMessage = null }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 72.dp))
-            ActionButtons(effectiveSim, selectedCountryCode, if (selectedCarrier?.name == "自定义") customCarrierName else selectedCarrier?.displayName, isApplyingConfig, activeAction, { resetTarget = it }, saveSim)
+            ActionButtons(effectiveSim, selectedCountryCode, isCustomCountryCode, customCountryCode, selectedCarrier, customCarrierName, isApplyingConfig, activeAction, { resetTarget = it }, saveSim, Modifier.align(Alignment.BottomCenter))
         }
     }
     resetTarget?.let { sim ->
