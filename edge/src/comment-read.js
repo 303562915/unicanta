@@ -111,7 +111,7 @@ export function validReadiness(metadata, now = Date.now()) {
   return reconciledAt <= now && now - reconciledAt <= MAX_RECONCILE_AGE_MS;
 }
 
-async function readComments(request, env) {
+export async function readComments(request, env) {
   if (request.method !== "GET") {
     return jsonResponse({ error: "method_not_allowed" }, 405, { Allow: "GET" });
   }

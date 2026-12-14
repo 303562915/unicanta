@@ -98,7 +98,9 @@ class FakeD1 {
         const expectedHash = args.at(-1);
         const event = events.get(eventId);
         if (!event || event.payload_hash !== expectedHash || event.processed_at !== null) continue;
-        if (sql.includes("source_system, source_id, source_version, source_version_order, kind")) {
+        // Distinguish the two projection statements by the columns they set:
+        // the upsert writes source_id_order, the delete tombstone does not.
+        if (sql.includes("source_id_order")) {
           const [sourceSystem, sourceId, sourceIdOrder, version, versionOrder, kind, target, parent, author, device, system, body, createdAt, createdAtOrder] = args;
           const key = `${sourceSystem}:${sourceId}`;
           const previous = comments.get(key);
@@ -108,7 +110,7 @@ class FakeD1 {
               device_model: device, system_name: system, body, created_at: createdAt, created_at_order: createdAtOrder, deleted_at: null });
           }
         } else {
-          const [sourceSystem, sourceId, version, versionOrder, deletedAt] = args;
+          const [sourceSystem, sourceId, sourceIdOrder, version, versionOrder, deletedAt] = args;
           const key = `${sourceSystem}:${sourceId}`;
           const previous = comments.get(key);
           if (!previous || versionOrder > previous.source_version_order) {
