@@ -11,8 +11,6 @@
 
 </div>
 
-[![Star History Chart](https://api.star-history.com/svg?repos=303562915/unicanta&type=Date)](https://star-history.com/#303562915/unicanta&Date)
-
 ---
 
 ## 这个 fork 做了什么
@@ -224,3 +222,7 @@ cd server/node && node test/e2e.test.mjs
 | 主界面 | 搜索 | 卸载 |
 
 截图取自上游版本，本 fork 的界面已改为胶囊底栏与中文标签。
+
+---
+
+[![Star History Chart](https://api.star-history.com/svg?repos=303562915/unicanta&type=Date)](https://star-history.com/#303562915/unicanta&Date)

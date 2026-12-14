@@ -12,8 +12,6 @@ internal codename **unicanta**.
 
 </div>
 
-[![Star History Chart](https://api.star-history.com/svg?repos=303562915/unicanta&type=Date)](https://star-history.com/#303562915/unicanta&Date)
-
 ---
 
 ## What this fork changes
@@ -236,4 +234,8 @@ SHA-256 certificate fingerprint of **upstream** release APKs (not of this fork's
 | Main screen | Search | Uninstall |
 
 These screenshots are from the upstream version. This fork now ships a frosted pill-shaped bottom bar with permanent Chinese labels.
+
+---
+
+[![Star History Chart](https://api.star-history.com/svg?repos=303562915/unicanta&type=Date)](https://star-history.com/#303562915/unicanta&Date)
 
