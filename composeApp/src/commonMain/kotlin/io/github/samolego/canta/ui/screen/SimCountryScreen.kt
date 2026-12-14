@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
@@ -105,7 +104,6 @@ private object SimOperationState {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SimCountryScreen(onNavigateBack: () -> Unit) {
-    val appContext = LocalContext.current.applicationContext
     val coroutineScope = rememberCoroutineScope()
     var selectedSlot by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedSimCard by remember { mutableStateOf<SimCardInfo?>(null) }
@@ -151,7 +149,7 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
         kotlinx.coroutines.delay(2800)
         if (statusMessage == message) statusMessage = null
     }
-    LaunchedEffect(appContext, refreshTrigger) {
+    LaunchedEffect(refreshTrigger) {
         isLoadingSimCards = true; simCardsError = null
         runCatching { withContext(Dispatchers.IO) { SimCarrierConfig.slots() } }
             .onSuccess { result -> when (result) {
@@ -206,7 +204,7 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
     Scaffold(Modifier.fillMaxSize(), containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
         Box(Modifier.fillMaxSize().padding(innerPadding).statusBarsPadding()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 88.dp)) {
-                NrfrHeader(onNavigateBack, { refreshSimCards() }, null)
+                NrfrHeader(onNavigateBack, { refreshSimCards() }, !isLoadingSimCards && !isApplyingConfig)
                 Text(stringResource(Res.string.sim_intro), Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     CurrentConfigsOverview(simCards, isLoadingSimCards, simCardsError)
