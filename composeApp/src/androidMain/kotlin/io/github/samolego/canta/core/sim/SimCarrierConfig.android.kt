@@ -296,7 +296,7 @@ actual object SimCarrierConfig {
             val actual = currentConfig(loader, subId, isub)
             lastCountry = actual["国家码"]
             lastName = actual["运营商名称"]
-            if (actual.isEmpty() && attempt >= 4) {
+            if (actual.isEmpty() && attempt >= 8) {
                 // No readable snapshot at all on this ROM: the write call itself already
                 // succeeded, so report success instead of a failure we cannot substantiate.
                 LogUtils.w(TAG, "carrier_config readback unavailable (subId=$subId); assuming applied")
