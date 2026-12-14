@@ -329,8 +329,14 @@ internal fun AboutScreen(
         ) {
             AppHero(onOpenTelemetryGuide = onOpenTelemetryGuide)
 
-            UpdateCard(
-                state = updateState,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                UpdateCard(
+                    state = updateState,
+                    modifier = Modifier.weight(1.8f),
                 // Only while the row has nothing of its own to say: a found release, a download or
                 // an install all speak for themselves, and a dot over them would be a second voice.
                 fresh = updateAvailable && updateState == UpdateState.Idle,
@@ -378,10 +384,25 @@ internal fun AboutScreen(
                     },
                 )
             }
-            UpdateChannelCard(
-                channel = updateChannel,
-                onChannelSelected = { settingsViewModel.saveUpdateChannel(it) },
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AppCardInset, vertical = AppCardRowInset),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                UpdateChannelCard(
+                    channel = updateChannel,
+                    onChannelSelected = { settingsViewModel.saveUpdateChannel(it) },
+                    modifier = Modifier.weight(1f),
+                )
+                AppLinkCard(
+                    glyph = FlGlyphs.refresh,
+                    title = stringResource(Res.string.about_check_update),
+                    onClick = { updateCenter.check(auto = autoInstallUpdates) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
 
             // 两个更新开关并排：都只有一句标题，一上一行纯浪费高度。
             // 「自动下载更新」关着时说明写在副标题里，免得又被当成"关了还是自己下"。
@@ -553,7 +574,6 @@ private fun LatestDownloadCard(
     val scheme = MaterialTheme.colorScheme
     var expanded by remember { mutableStateOf(false) }
     val upstream = DOWNLOAD_PAGE_URL
-    val mirror = MIRROR_DOWNLOAD_PAGE
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -590,12 +610,6 @@ private fun LatestDownloadCard(
         }
         if (expanded) {
             Spacer(Modifier.height(6.dp))
-            DownloadRouteRow(
-                label = stringResource(Res.string.about_download_mirror),
-                url = mirror,
-                onClick = { onOpenUrl(mirror) },
-            )
-            Spacer(Modifier.height(2.dp))
             DownloadRouteRow(
                 label = stringResource(Res.string.about_download_upstream),
                 url = upstream,
@@ -664,6 +678,7 @@ private fun DownloadRouteRow(label: String, url: String, onClick: () -> Unit) {
 @Composable
 private fun UpdateCard(
     state: UpdateState,
+    modifier: Modifier = Modifier,
     onCheck: () -> Unit,
     onOpenRelease: () -> Unit,
     /** A newer build is known to exist: the row wears the red dot until it says so itself. */
@@ -725,7 +740,7 @@ private fun UpdateCard(
     val showsBar = state is UpdateState.Downloading || state is UpdateState.Installing
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
             .clip(RoundedCornerShape(AppCardCorner))
@@ -802,11 +817,15 @@ private fun UpdateFailure.reason(): String = stringResource(
 
 
 @Composable
-private fun UpdateChannelCard(channel: String?, onChannelSelected: (String) -> Unit) {
+private fun UpdateChannelCard(
+    channel: String?,
+    onChannelSelected: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val scheme = MaterialTheme.colorScheme
     var expanded by remember { mutableStateOf(false) }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
             .clip(RoundedCornerShape(AppCardCorner))

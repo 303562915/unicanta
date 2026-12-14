@@ -157,10 +157,11 @@ fun AppLinkCard(
     onClick: () -> Unit,
     showDot: Boolean = false,
     trailing: String = "",
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
             .clip(RoundedCornerShape(AppCardCorner))
