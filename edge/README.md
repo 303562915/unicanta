@@ -60,6 +60,17 @@ GET /api/v1/comments?kind=app&target=com.miui.analytics&limit=2  ->  200
 
 That fingerprint is the whole safety argument: renewal happens only while `count(*)`, `max(source_id)` and `sum(source_version)` of the non-tombstoned shadow rows are unchanged. As soon as any event is applied, the fingerprint moves and renewal stops until a real measurement writes a new verdict — so the gate cannot stay open over a projection that is silently drifting.
 
+### Sync path proven end to end, minus the PostgREST hop (2026-12-15 02:55 +08:00)
+
+`comment_outbox_claim` over PostgREST still answers 402, so the cron sender cannot run its first step. To prove the rest of the chain anyway, one probe event was driven by hand through exactly the same code paths the cron uses:
+
+1. inserted `comment.upsert` for `source_id=999999` into `private.comment_sync_outbox`
+2. claimed it with `private.comment_outbox_claim('manual-probe', 5, 120)` — same function body the public wrapper calls, reached through the Management API because PostgREST refuses
+3. POSTed the envelope to `/internal/v1/comment-events` → `202 {"accepted":1,"applied":1,"duplicates":0}`
+4. acked via `private.comment_outbox_ack`
+
+The row landed in D1 with the exact keys the read route validates. Cleanup removed the shadow row, the processed-event marker and the outbox row; the projection fingerprint went back to `1082:1799:1082`, and outage-mode renewal resumed on the next cron pass (18:40 → 18:42). So the SQL, the D1 projection, dedup and ack semantics are all exercised — the only unproven link is the PostgREST call itself, which is exactly the part the 402 blocks.
+
 ### Blockers found on 2026-12-15
 
 1. **The Supabase project is restricted.** Every `/rest/v1/*` and `/auth/v1/*` call returns `402 exceed_egress_quota`. The database is still reachable through the Management API (which is how the baseline was exported), but `comment_outbox_claim` cannot be reached over PostgREST, so the cron sender cannot move events until the plan limit is lifted.
@@ -74,4 +85,4 @@ Everything runs in `.github/workflows/edge-d1-test.yml`, against a local Minifla
 2. **Unit tests.** `src/index.test.js` and `src/comment-sync.test.js` drive the handlers against a FakeD1 state machine. This proves request validation, idempotency intent and sender control flow, but not SQL, transactions or concurrency.
 3. **Real HTTP integration.** `integration/comment-shadow.mjs` starts the Worker with `wrangler dev --local` and drives it over HTTP: missing/wrong secret (401), first write / replay / newer version / stale version / delete (202), `eventId` reuse with a changed payload (409), unknown kind (400), and the closed read route (503, `private, no-store`). The workflow then reads the table back to prove a late v1/v2 upsert cannot resurrect the v3 tombstone and that every accepted event is marked processed.
 
-What is still unverified: the sender has never moved a real event and the reconciler has never opened the gate on its own, because the Supabase Data API returns `402` on both `/rest/v1/*` and `/auth/v1/*`. The read route has served real imported rows (1082 of them) — first inside a 15-minute window opened by hand, and now continuously through outage-mode renewal, which is the only thing that can keep the gate open while nothing can be measured. What the 402 did prove is both failure paths: when renewal was off, two cron passes measured nothing, left the row untouched, and the route stayed `503 not_ready`; with renewal on, the route serves the frozen projection and closes again the moment its fingerprint moves.
+What is still unverified: the sender has never moved a real event **over PostgREST**, and the reconciler has never opened the gate on its own, because the Supabase Data API returns `402` on both `/rest/v1/*` and `/auth/v1/*`. Everything behind that hop has been exercised by hand (probe claim → apply → ack, see above), and the read route serves real imported rows (1082 of them) — first inside a 15-minute window opened by hand, now continuously through outage-mode renewal. What the 402 did prove is all three failure paths: with renewal off the route stayed `503 not_ready`; with renewal on it serves the frozen projection and closes the moment its fingerprint moves; and a failed measurement never touches the stored verdict.
