@@ -88,6 +88,8 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 **默认：更新最快的是开发版。** 用户说"推个更新""让用户装上最新的"这类默认诉求，一律走开发版
 （`development-release.yml` → prerelease `dev`）：push 到 `master` 就自动出，不升版本号、不打 tag、不发稳定版。
 
+**开发版成功发布后清理已合并分支。** 当本次 `development-release.yml` 成功并完成 `dev` 开发版更新后，删除 GitHub 上已合并进 `master` 的远程分支，避免已完成分支长期堆积。只删确认已合并的分支；保留 `master`、未合并分支和仍在使用的分支。该清理是开发版发布后的明确例外：需要等到这次开发版 workflow 结果已知成功后再执行，不要把未成功或尚未完成的发布当作清理条件。
+
 > **客户端默认更新通道 = 稳定版**（2026-12-01 起，`CantaSettings.updateChannelFlow` 的 `ifBlank` 默认值），
 > **「自动下载更新包」默认也关**（`AppSettingsProto.autoInstallUpdates = false`）。自动下载安装只对开发版
 > （`updateChannel == "dev"`）生效，所以客户端默认稳定版 = 不自动全员更新、进关于页也只查不下、查到只亮红点；
