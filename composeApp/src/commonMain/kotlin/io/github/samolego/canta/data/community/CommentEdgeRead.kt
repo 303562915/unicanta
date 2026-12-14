@@ -25,7 +25,7 @@ import kotlinx.serialization.json.jsonObject
  * 关闭时 [PlanRepository.commentsFor] 里那一条分支一行都不执行，读评论与写评论的行为、解析、
  * 回退顺序、缓存键都与没有这套文件时完全一致。
  */
-const val COMMENT_EDGE_READ_ENABLED: Boolean = false
+const val COMMENT_EDGE_READ_ENABLED: Boolean = true
 
 /**
  * 走边缘时要多少条：边缘的上限就是 100（`comment-read.js` 的 `MAX_LIMIT`），要多了直接 400。
@@ -43,7 +43,7 @@ const val COMMENT_EDGE_READ_LIMIT: Int = 100
  * 于是即使误把 [COMMENT_EDGE_READ_ENABLED] 打开，评论也照旧走 Supabase——不会因为「开关开了
  * 但地址没配」而读到一份空线程。
  */
-const val COMMENT_EDGE_BASE_URL: String = ""
+const val COMMENT_EDGE_BASE_URL: String = "https://unicanta-edge.303562915.workers.dev"
 
 /**
  * 一次边缘读最多等这么久。
