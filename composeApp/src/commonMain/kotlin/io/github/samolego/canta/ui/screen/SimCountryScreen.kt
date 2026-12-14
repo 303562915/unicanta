@@ -8,25 +8,19 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalFocusManager
@@ -131,10 +125,12 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
     var refreshTrigger by remember { mutableIntStateOf(0) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var statusIsError by remember { mutableStateOf(false) }
+    var pendingStatusMessage by remember { mutableStateOf<String?>(null) }
     var resetTarget by remember { mutableStateOf<SimCardInfo?>(null) }
     val slotDrafts = remember { mutableStateMapOf<Int, SlotFormDraft>() }
     val savedMessage = stringResource(Res.string.sim_saved)
-    val resetMessage = stringResource(Res.string.sim_reset_done)
+    val resetDoneMessage = stringResource(Res.string.sim_reset_done)
+    val saveFailureFormat = stringResource(Res.string.sim_failed, "{message}")
     val noRuntimeText = stringResource(Res.string.sim_check_shizuku)
     val noSimText = stringResource(Res.string.sim_no_available_card)
     val readFailedText = stringResource(Res.string.sim_read_failed)
@@ -167,6 +163,11 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
                 } }
             } }.onFailure { simCardsError = it.message ?: readFailedText }
         isLoadingSimCards = false
+        pendingStatusMessage?.let { message ->
+            statusIsError = false
+            statusMessage = message
+            pendingStatusMessage = null
+        }
     }
     LaunchedEffect(simCards, selectedSlot) {
         if (simCards.isEmpty()) { selectedSimCard = null; return@LaunchedEffect }
@@ -182,9 +183,9 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
             coroutineScope.launch {
                 isApplyingConfig = true; activeAction = "save"
                 try { when (val result = withContext(Dispatchers.IO) { SimCarrierConfig.apply(sim.subId, countryCode, carrierName) }) {
-                    SimWrite.Ok -> { statusIsError = false; statusMessage = savedMessage; slotDrafts[sim.slot] = currentDraft(); refreshSimCards() }
+                    SimWrite.Ok -> { slotDrafts[sim.slot] = currentDraft(); pendingStatusMessage = savedMessage; refreshSimCards() }
                     is SimWrite.Refused -> error(result.message)
-                } } catch (e: Exception) { statusIsError = true; statusMessage = stringResource(Res.string.sim_failed, e.message ?: e.toString()) }
+                } } catch (e: Exception) { statusIsError = true; statusMessage = saveFailureFormat.replace("{message}", e.message ?: e.toString()) }
                 finally { SimOperationState.end(); isApplyingConfig = false; activeAction = null }
             }
         }
@@ -193,9 +194,9 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
         if (!isApplyingConfig && SimOperationState.begin()) coroutineScope.launch {
             isApplyingConfig = true; activeAction = "reset"
             try { when (val result = withContext(Dispatchers.IO) { SimCarrierConfig.reset(sim.subId) }) {
-                SimWrite.Ok -> { statusIsError = false; statusMessage = resetMessage; refreshSimCards(); slotDrafts.remove(sim.slot); selectedCountryCode = ""; customCountryCode = ""; isCustomCountryCode = false; selectedCarrier = null; customCarrierName = "" }
+                SimWrite.Ok -> { pendingStatusMessage = resetDoneMessage; refreshSimCards(); slotDrafts.remove(sim.slot); selectedCountryCode = ""; customCountryCode = ""; isCustomCountryCode = false; selectedCarrier = null; customCarrierName = "" }
                 is SimWrite.Refused -> error(result.message)
-            } } catch (e: Exception) { statusIsError = true; statusMessage = stringResource(Res.string.sim_failed, e.message ?: e.toString()) }
+            } } catch (e: Exception) { statusIsError = true; statusMessage = saveFailureFormat.replace("{message}", e.message ?: e.toString()) }
             finally { SimOperationState.end(); isApplyingConfig = false; activeAction = null }
         }
     }
