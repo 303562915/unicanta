@@ -29,7 +29,7 @@ const deleteEnvelope = (overrides = {}) => ({
   sourceId: VALID_UPSERT.sourceId,
   aggregateVersion: "3",
   schemaVersion: 1,
-  payload: { deletedAt: "2026-12-14T01:00:00.000Z" },
+  payload: { deletedAt: "2026-12-14T01:00:00.000000Z" },
   ...overrides,
 });
 
@@ -368,7 +368,7 @@ describe("edge worker starter", () => {
     const deleted = deleteEnvelope();
     await worker.fetch(internalRequest(batch(deleted)), env);
     expect(db.comments.get("supabase:9007199254740993")).toMatchObject({
-      source_version: "3", deleted_at: "2026-12-14T01:00:00.000Z",
+      source_version: "3", deleted_at: "2026-12-14T01:00:00.000000Z",
     });
     const staleResurrection = envelope({ eventId: "evt-5", aggregateVersion: "2", payload: { ...VALID_UPSERT.payload, body: "resurrection" } });
     await worker.fetch(internalRequest(batch(staleResurrection)), env);
