@@ -1,5 +1,6 @@
 import { applyCommentEvents } from "./comment-events.js";
 import { readComments } from "./comment-read.js";
+import { handleScheduled } from "./comment-sync.js";
 
 const HEALTH_HEADERS = {
   "Cache-Control": "public, max-age=30, s-maxage=60",
@@ -87,5 +88,10 @@ export default {
       501,
       NO_STORE_HEADERS,
     );
+  },
+
+  // Cron entry point: pull leased comment events from Supabase, apply to D1, ack. See comment-sync.js.
+  async scheduled(controller, env, ctx) {
+    return handleScheduled(controller, env, ctx);
   },
 };
