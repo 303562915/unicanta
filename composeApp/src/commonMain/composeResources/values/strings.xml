@@ -1540,6 +1540,7 @@
     <string name="app_comments_load_failed">Couldn't load community comments. Try again later.</string>
     <string name="app_votes_loading">Loading community votes…</string>
     <string name="app_votes_load_failed">Couldn't load community votes. Try again later.</string>
+    <string name="app_community_retry">Retry</string>
     <string name="app_in_plans_a11y">Plans that include this app</string>
     <string name="app_share_a11y">Share app</string>
     <string name="app_copy_package">Copy package name</string>

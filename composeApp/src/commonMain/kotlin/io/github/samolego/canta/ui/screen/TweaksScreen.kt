@@ -22,10 +22,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,8 +58,8 @@ import io.github.samolego.canta.core.TweakRun
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.got_it
-import io.github.samolego.canta.generated.resources.sim_entry
 import io.github.samolego.canta.generated.resources.tweaks_copied
+import io.github.samolego.canta.generated.resources.sim_entry
 import io.github.samolego.canta.generated.resources.tweaks_copy_command
 import io.github.samolego.canta.generated.resources.tweaks_package_refused
 import io.github.samolego.canta.generated.resources.tweaks_empty
@@ -238,8 +238,7 @@ fun TweaksScreen(
         },
     ) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), state = tweakListState) {
-            // SIM 卡国家码：走 Shizuku 调 `carrier_config`，任何 ROM 都能用，所以不挂在某个厂商分组里，
-            // 固定在本机那一组上面单独一行——它和"这台是什么 ROM"无关。
+            // 一个厂商一个折叠分组：标题带项数，点开才铺出条目，默认全部收起。
             item(key = "sim-country") {
                 ToolRow(
                     icon = Icons.Default.SimCard,
@@ -247,7 +246,6 @@ fun TweaksScreen(
                     onClick = onOpenSimCountry,
                 )
             }
-            // 一个厂商一个折叠分组：标题带项数，点开才铺出条目，默认全部收起。
             allGroups.forEach { (key, list) ->
                 val open = key in expanded
                 val hasAudio = key == familyKeyOf("hyperos")

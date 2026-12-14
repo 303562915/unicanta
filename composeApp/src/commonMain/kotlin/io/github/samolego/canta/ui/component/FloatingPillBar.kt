@@ -672,6 +672,9 @@ fun FloatingPillBar(
             if (abs(lens.value - dockLens.value) > 0.0001f) {
                 lens.snapTo(dockLens.value)
             }
+            val jellyTarget = jellyTarget(dockLens.velocity, dockLens.acceleration)
+            if (abs(jellyTarget) > 0.0005f) jelly.snapTo(jellyTarget)
+            else if (jelly.value != 0f) jelly.snapTo(0f)
             lastFrame = frame
         }
     }
@@ -940,6 +943,9 @@ fun FloatingPillBar(
                                 )
                                 pressedIndex = index
                                 pullTarget = 0f
+                                if (useV3RayMotion) {
+                                    dockLens.to(index.toFloat(), 260f, 0.72f)
+                                }
                                 // 光晕落在手指处（坐标要减去条内的 4dp 内边距）。
                                 glowAt = down.position - Offset(inner, inner)
                                 scope.launch {
@@ -1281,7 +1287,7 @@ private fun BoxScope.DockContents(
     } else {
         barAlpha ?: lensGlass.alpha
     }
-    val liftFade = if (glassLensLayer && !plainSelection) {
+    val liftFade = if (glassLensLayer && !plainSelection && glass != FlGlass.V3Ray) {
         1f - liftValue.coerceIn(0f, 1f)
     } else {
         1f
@@ -1291,7 +1297,9 @@ private fun BoxScope.DockContents(
     val lensRadiusPercent = if (glass == FlGlass.V3Ray || floating) 50 else 34
     // FlClash 的 `lensed = glass && _lifted`：抬起时内容要拆成两遍画——镜头外那一份原尺寸、
     // 镜头里那一份放大 `_lensMagnify` 且单独折射（`_LensContent`）。
-    val lensed = glassLensLayer && liftValue > 0.001f && !plainSelection
+    // V3Ray's touch magnification is independent of backdrop sampling / see-through:
+    // the content must still scale when the glass shader is unavailable or disabled.
+    val lensed = (glassLensLayer || glass == FlGlass.V3Ray) && liftValue > 0.001f && !plainSelection
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(BarPadding)) {
         val areaWidth = constraints.maxWidth.toFloat()
@@ -1382,9 +1390,9 @@ private fun BoxScope.DockContents(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                // 选中块永远不许画到条外面：按下胀大那 8dp、以及任何尺寸/位置算歪的情况，
-                // 都在这里被切住，屏幕上不会出现"底栏上面多一块"。
-                .clipToBounds()
+                // V3Ray pull/lens is clipped by its dock surface; retaining a second bounds clip
+                // here would cut off the reference lens growth at the left and right ends.
+                .then(if (glass == FlGlass.V3Ray) Modifier else Modifier.clipToBounds())
                 .drawBehind {
                     if (plainSelection) {
                         // 普通选中：一块贴住槽位的圆角底，尺寸只跟槽位走（不跟手指、不跟速度）。
@@ -1405,9 +1413,9 @@ private fun BoxScope.DockContents(
                     // 宽度不超过绘制区，位置夹在绘制区内：lens 是一格的高亮，不是一块盖住
                     // 整条底栏的板子。
                     val width = ((layout.lensAt(lens.value) + grow) * (1f + stretch))
-                        .coerceAtMost(size.width)
+                        .let { if (glass == FlGlass.V3Ray) it else it.coerceAtMost(size.width) }
                     val height = ((size.height + grow) * (1f - stretch * JellyAspect))
-                        .coerceAtMost(size.height)
+                        .let { if (glass == FlGlass.V3Ray) it else it.coerceAtMost(size.height) }
                     // 同上面 lensLeft：位置不夹，出界交给 clipToBounds。
                     val left = layout.centerAt(lens.value) - width / 2f
                     val top = ((size.height - height) / 2f).coerceAtLeast(0f)

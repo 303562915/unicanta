@@ -14,8 +14,10 @@ import io.github.samolego.canta.core.shizuku.ShizukuPermission
 import io.github.samolego.canta.core.shizuku.ShizukuServices
 import io.github.samolego.canta.util.LogUtils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import io.github.samolego.canta.core.shizuku.ShizukuShell
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import kotlin.coroutines.resume
 
@@ -53,6 +55,7 @@ actual object SimCarrierConfig {
             val bundle = buildBundle(normalizedCountry, normalizedName)
             check(!bundle.isEmpty) { "nothing to write" }
             overrideConfig(loader, subId, bundle)
+            awaitConfigApplied(loader, subId, bundle)
             mergeSavedOverride(subId, normalizedCountry, normalizedName)
             if (normalizedName != null) scheduleCarrierNameSync(subId, normalizedName)
         }.fold({ SimWrite.Ok }, { failure ->
@@ -65,6 +68,7 @@ actual object SimCarrierConfig {
         runCatching {
             val loader = configLoader() ?: error("carrier_config service unavailable")
             overrideConfig(loader, subId, null)
+            awaitConfigApplied(loader, subId, null)
             clearSavedOverride(subId)
             scheduleCarrierNameSync(subId, null)
         }.fold({ SimWrite.Ok }, { failure ->
@@ -90,7 +94,13 @@ actual object SimCarrierConfig {
         val found = present.mapNotNull { slot ->
             val subId = subscriptionIdOf(slot) ?: return@mapNotNull null
             val config = currentConfig(loader, subId)
-            SimSlot(slot + 1, subId, carrierNameOf(subId), config[KEY_COUNTRY_ISO], config[KEY_NAME])
+            SimCardInfo(slot + 1, subId, carrierNameOf(subId), config.mapKeys { (key, _) ->
+                when (key) {
+                    KEY_COUNTRY_ISO -> "国家码"
+                    KEY_NAME -> "运营商名称"
+                    else -> key
+                }
+            })
         }
         return if (found.isEmpty()) SimSlots.Blocked(SimBlock.READ_FAILED) else SimSlots.Loaded(found)
     }
@@ -119,7 +129,9 @@ actual object SimCarrierConfig {
                 return@forEach
             }
             runCatching {
-                overrideConfig(loader, subId, buildBundle(country, name))
+                val bundle = buildBundle(country, name)
+                overrideConfig(loader, subId, bundle)
+                awaitConfigApplied(loader, subId, bundle)
                 scheduleCarrierNameSync(subId, name?.takeIf { it.isNotBlank() })
             }.onFailure {
                     complete = false
@@ -170,11 +182,60 @@ actual object SimCarrierConfig {
     }
 
     private fun currentConfig(loader: Any, subId: Int): Map<String, String> {
+        // Nrfr reads the service snapshot as well as the binder bundle: OEM loaders often expose
+        // vendor keys only through dumpsys, so keep the complete textual view when available.
+        val dump = dumpsysConfig(subId)
+        if (dump.isNotEmpty()) return dump.mapKeys { (key, _) ->
+            when (key) {
+                KEY_COUNTRY_ISO -> "国家码"
+                KEY_NAME -> "运营商名称"
+                else -> key
+            }
+        }
         val bundle = readConfig(loader, subId) ?: return emptyMap()
         return buildMap {
-            bundle.getString(KEY_COUNTRY_ISO)?.let { put(KEY_COUNTRY_ISO, it) }
-            if (bundle.getBoolean(KEY_NAME_OVERRIDE, false)) bundle.getString(KEY_NAME)?.let { put(KEY_NAME, it) }
+            bundle.getString(KEY_COUNTRY_ISO)?.let { put("国家码", it) }
+            if (bundle.getBoolean(KEY_NAME_OVERRIDE, false)) bundle.getString(KEY_NAME)?.let { put("运营商名称", it) }
         }
+    }
+
+    private suspend fun awaitConfigApplied(loader: Any, subId: Int, expected: PersistableBundle?) {
+        val expectedCountry = expected?.getString(KEY_COUNTRY_ISO)
+        val expectedName = expected?.getString(KEY_NAME)
+        repeat(6) { attempt ->
+            val bundle = readConfig(loader, subId)
+            val matches = if (expected == null) {
+                bundle == null || (!bundle.getBoolean(KEY_NAME_OVERRIDE, false) && bundle.getString(KEY_NAME).isNullOrBlank())
+            } else {
+                (expectedCountry == null || bundle?.getString(KEY_COUNTRY_ISO) == expectedCountry) &&
+                    (expectedName == null || bundle?.getString(KEY_NAME) == expectedName)
+            }
+            if (matches) return
+            if (attempt < 5) delay(250L)
+        }
+        throw IllegalStateException("carrier_config did not report the requested value")
+    }
+
+    private fun dumpsysConfig(subId: Int): Map<String, String> {
+        val context = appContext ?: return emptyMap()
+        val shell = ShizukuShell.shared(context)
+        // The command is deliberately narrow: no private OEM API, and output is only used for
+        // displaying/synchronizing the active subId snapshot.
+        val result = kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+            shell.run("dumpsys carrier_config", timeoutMs = 8_000L)
+        }
+        if (!result.ok) return emptyMap()
+        val section = result.output.substringAfter("subId=$subId", result.output)
+            .substringBefore("subId=", result.output)
+        val map = linkedMapOf<String, String>()
+        section.lineSequence().forEach { raw ->
+            val line = raw.trim().removePrefix("-").trim()
+            val match = Regex("^([A-Za-z0-9_.-]+)\\s*[=:]\\s*(.+)$").find(line) ?: return@forEach
+            val key = match.groupValues[1]
+            val value = match.groupValues[2].trim().trimEnd(',')
+            if (value.isNotEmpty() && value != "null") map[key] = value
+        }
+        return map
     }
 
     private fun readConfig(loader: Any, subId: Int): PersistableBundle? {
@@ -301,22 +362,20 @@ actual object SimCarrierConfig {
     }
 
     private fun scheduleCarrierNameSync(subId: Int, name: String?) {
-        // AOSP/Android 16 compatibility: sync via ITelephony; OEM SPN extensions remain vendor-specific.
-        Thread({
-            runCatching {
-                val binder = service("phone")
-                val stub = Class.forName("com.android.internal.telephony.ITelephony\$Stub")
-                val telephony = stub.getMethod("asInterface", IBinder::class.java).invoke(null, binder)
-                val methods = Class.forName("com.android.internal.telephony.ITelephony").methods
-                val set = methods.firstOrNull { method ->
-                    method.name == "setOperatorBrandOverride" && method.parameterTypes.size == 2 &&
-                        method.parameterTypes[0] == Int::class.javaPrimitiveType &&
-                        method.parameterTypes[1] == String::class.java
-                } ?: error("ITelephony.setOperatorBrandOverride unavailable")
-                val applied = set.invoke(telephony, subId, name) as? Boolean ?: false
-                check(applied) { "ITelephony.setOperatorBrandOverride rejected the update" }
-            }.onFailure { LogUtils.w(TAG, "carrier brand sync failed (subId=$subId): $it") }
-        }, "SimCarrierName-$subId").apply { isDaemon = true; start() }
+        // AOSP/Android 16 compatibility: sync via ITelephony; null explicitly clears stale SPN/brand.
+        runCatching {
+            val binder = service("phone")
+            val stub = Class.forName("com.android.internal.telephony.ITelephony\$Stub")
+            val telephony = stub.getMethod("asInterface", IBinder::class.java).invoke(null, binder)
+            val methods = Class.forName("com.android.internal.telephony.ITelephony").methods
+            val set = methods.firstOrNull { method ->
+                method.name == "setOperatorBrandOverride" && method.parameterTypes.size == 2 &&
+                    method.parameterTypes[0] == Int::class.javaPrimitiveType &&
+                    method.parameterTypes[1] == String::class.java
+            } ?: error("ITelephony.setOperatorBrandOverride unavailable")
+            val applied = set.invoke(telephony, subId, name) as? Boolean ?: false
+            check(applied) { "ITelephony.setOperatorBrandOverride rejected the update" }
+        }.onFailure { LogUtils.w(TAG, "carrier brand sync failed (subId=$subId): $it") }
     }
 
     private fun configLoader(): Any? = runCatching {

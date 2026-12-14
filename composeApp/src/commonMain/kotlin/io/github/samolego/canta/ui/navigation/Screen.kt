@@ -64,15 +64,6 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     data object DeletionList : Screen("deletion-list")
     data object Rules : Screen("rules")
     data object Tweaks : Screen("tweaks")
-
-    /**
-     * SIM 卡国家码 / 运营商名称覆盖：从 [Tweaks] 顶上那一行点进来。
-     *
-     * 单独一页而不是工具页里的弹窗：这一页要选卡、选国家、选运营商，还要显示"当前写着什么"，
-     * 三列下拉加一块状态，塞进弹窗里每次都要滚。实现在
-     * [io.github.samolego.canta.ui.screen.SimCountryScreen]，底层是
-     * [io.github.samolego.canta.core.sim.SimCarrierConfig]（移植自 Nrfr）。
-     */
     data object SimCountry : Screen("sim-country")
 
     /**

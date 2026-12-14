@@ -1475,6 +1475,7 @@
     <string name="app_comments_load_failed">评论暂时没拉到，稍后重试。</string>
     <string name="app_votes_loading">正在加载社区投票…</string>
     <string name="app_votes_load_failed">投票暂时没拉到，稍后重试。</string>
+    <string name="app_community_retry">重试</string>
     <string name="app_in_plans_a11y">包含这个应用的方案</string>
     <string name="app_share_a11y">分享应用</string>
     <string name="app_copy_package">复制包名</string>

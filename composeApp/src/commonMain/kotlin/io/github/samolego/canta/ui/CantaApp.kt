@@ -1560,9 +1560,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenSimCountry = { navController.navigate(Screen.SimCountry.route) },
                 )
             }
-            // SIM 卡国家码：工具页顶上那一行进来的二级页，移植自 Nrfr（见 SimCarrierConfig）。
             backPreviewComposable(route = Screen.SimCountry.route) {
-                SimCountryScreen(onNavigateBack = { navController.navigateUp() })
+                SimCountryScreen(
+                    onNavigateBack = { navController.navigateUp() },
+                    onOpenAudioScene = { navController.navigate(Screen.Audio.routeFor("scene")) },
+                    onOpenAudioLowPower = { navController.navigate(Screen.Audio.routeFor("lowpower")) },
+                )
             }
             backPreviewComposable(route = Screen.Audio.route) { backStackEntry ->
                 val mode = backStackEntry.arguments
