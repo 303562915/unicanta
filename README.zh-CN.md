@@ -11,6 +11,8 @@
 
 </div>
 
+[![Star History Chart](https://api.star-history.com/svg?repos=303562915/unicanta&type=Date)](https://star-history.com/#303562915/unicanta&Date)
+
 ---
 
 ## 这个 fork 做了什么
