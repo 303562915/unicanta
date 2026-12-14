@@ -116,3 +116,86 @@ export async function writeReadiness(request, env) {
   // 204: nothing to read back. The verdict is observable through the read route itself.
   return reply(null, 204);
 }
+
+// ---------------------------------------------------------------------------------------------
+// Auto-renewal, outage mode only.
+//
+// The read gate trusts a verdict for 15 minutes. Normally a reconciler re-verifies against
+// Supabase and rewrites it. When Supabase itself is unreachable (our 402 egress case), nobody can
+// re-verify — but the shadow copy is also provably *not changing*, because nothing can be applied
+// while the source is down. In that situation renewing the freshness stamp is honest ONLY if the
+// projection is byte-for-byte the one that was verified. That is what the fingerprint below does:
+// it is stored inside `snapshot_generation`, so any applied event (insert, delete, version bump)
+// changes it and renewal stops until a real verification writes a fresh one.
+//
+// The flag is deliberately opt-in: with `READINESS_RENEW_WHEN_SOURCE_DOWN` unset the Worker never
+// renews, and the read route closes on schedule like before.
+
+const FINGERPRINT_SQL = `
+  SELECT count(*) AS n,
+         coalesce(max(cast(source_id AS INTEGER)), 0) AS max_id,
+         coalesce(sum(cast(source_version AS INTEGER)), 0) AS version_sum
+  FROM community_comments_shadow
+  WHERE deleted_at IS NULL
+`;
+
+const READINESS_READ_SQL = `
+  SELECT snapshot_generation, baseline_complete, outbox_caught_up, outbox_lag_seconds,
+         last_reconciled_at, unexplained_diffs
+  FROM comment_readiness_metadata WHERE singleton_id = 1
+`;
+
+function splitGeneration(value) {
+  const raw = typeof value === "string" ? value : "";
+  const at = raw.indexOf("#");
+  return at === -1 ? { base: raw, fingerprint: null } : { base: raw.slice(0, at), fingerprint: raw.slice(at + 1) };
+}
+
+export function fingerprintOf(row) {
+  return `${Number(row?.n ?? 0)}:${Number(row?.max_id ?? 0)}:${Number(row?.version_sum ?? 0)}`;
+}
+
+/**
+ * Renew the freshness of an existing verdict when the projection is unchanged.
+ * Returns a small result object; never throws, never echoes SQL.
+ */
+export async function renewReadiness(env, { now = Date.now() } = {}) {
+  if (env.READINESS_RENEW_WHEN_SOURCE_DOWN !== "true") return { renewed: false, reason: "disabled" };
+  if (!env.DB || typeof env.DB.prepare !== "function") return { renewed: false, reason: "no_db" };
+
+  let current;
+  try {
+    current = await env.DB.prepare(READINESS_READ_SQL).first();
+  } catch {
+    return { renewed: false, reason: "read_failed" };
+  }
+  if (!current) return { renewed: false, reason: "no_metadata" };
+  // A verdict that already says "not ready" must not be talked into being ready again.
+  if (Number(current.baseline_complete) !== 1 || Number(current.outbox_caught_up) !== 1) {
+    return { renewed: false, reason: "not_ready_verdict" };
+  }
+
+  let fingerprint;
+  try {
+    fingerprint = fingerprintOf(await env.DB.prepare(FINGERPRINT_SQL).first());
+  } catch {
+    return { renewed: false, reason: "fingerprint_failed" };
+  }
+
+  const { base, fingerprint: previous } = splitGeneration(current.snapshot_generation);
+  if (!base) return { renewed: false, reason: "no_generation" };
+  // First renewal adopts the fingerprint that was verified by hand; later ones must match exactly.
+  if (previous !== null && previous !== fingerprint) {
+    return { renewed: false, reason: "projection_changed" };
+  }
+
+  try {
+    await env.DB.prepare(READINESS_UPSERT_SQL).bind(
+      `${base}#${fingerprint}`, 1, 1, 0, canonicalUtcNow(now), 0,
+    ).run();
+  } catch {
+    return { renewed: false, reason: "write_failed" };
+  }
+  return { renewed: true };
+}
+

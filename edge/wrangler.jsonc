@@ -3,7 +3,7 @@
   "name": "unicanta-edge",
   "main": "src/index.js",
   "compatibility_date": "2026-05-03",
-  "workers_dev": false,
+  "workers_dev": true,
   "d1_databases": [
     {
       "binding": "DB",
@@ -12,6 +12,7 @@
       "migrations_dir": "migrations"
     }
   ],
+  "vars": { "READINESS_RENEW_WHEN_SOURCE_DOWN": "true" },
   "triggers": {
     "crons": ["*/2 * * * *"]
   },

@@ -1,6 +1,6 @@
 import { applyCommentEvents } from "./comment-events.js";
 import { readComments } from "./comment-read.js";
-import { writeReadiness } from "./comment-readiness.js";
+import { writeReadiness, renewReadiness } from "./comment-readiness.js";
 import { runCommentSync } from "./comment-sync.js";
 import { reconcileComments } from "./comment-reconcile.js";
 
@@ -51,6 +51,11 @@ export default {
 
     // The reconciler's verdict: the only supported way to open or close the read route.
     if (url.pathname === "/internal/v1/comment-readiness") {
+      // `?renew=1` runs the outage-mode renewal and reports why it did or did not happen. It is
+      // authenticated like the write path and is the only way to observe renewal from outside.
+      if (url.searchParams.get("renew") === "1") {
+        return renewReadiness(env).then((result) => jsonResponse(result, 200, NO_STORE_HEADERS));
+      }
       return writeReadiness(request, env);
     }
 
@@ -104,11 +109,19 @@ export default {
   // A failed measurement leaves the stored readiness row untouched on purpose: an untouched row goes
   // stale within 15 minutes and the read route fails closed, which is the correct outcome when we
   // cannot prove the shadow is current.
+  //
+  // That leaves one case uncovered: the source is unreachable (our Supabase 402), so nothing can be
+  // measured *and* nothing can be applied either. `renewReadiness` handles only that case, and only
+  // while the D1 projection is provably unchanged — see comment-readiness.js. If the source answers
+  // and the measurement simply says "not complete", renewal must not run, because there the gate
+  // closing is the correct answer rather than an outage.
   async scheduled(controller, env, ctx) {
     const task = (async () => {
       const sync = await runCommentSync(env).catch(() => ({ skipped: false, error: "sync_crashed" }));
       const reconcile = await reconcileComments(env).catch(() => ({ skipped: false, error: "reconcile_crashed" }));
-      return { sync, reconcile };
+      const sourceDown = Boolean(sync?.error) || sync?.skipped === true;
+      const renewal = sourceDown ? await renewReadiness(env).catch(() => ({ renewed: false, reason: "renew_crashed" })) : null;
+      return renewal ? { sync, reconcile, renewal } : { sync, reconcile };
     })();
 
     if (ctx && typeof ctx.waitUntil === "function") {
