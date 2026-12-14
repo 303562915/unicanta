@@ -240,6 +240,4 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
             },
         )
     }
-        }
-    }
 }

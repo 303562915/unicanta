@@ -10,6 +10,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +56,6 @@ import io.github.samolego.canta.generated.resources.sim_overview_no_override
 import io.github.samolego.canta.generated.resources.sim_overview_override
 import io.github.samolego.canta.generated.resources.sim_overview_title
 import io.github.samolego.canta.generated.resources.sim_picker_hint
-import io.github.samolego.canta.generated.resources.sim_slot_value
 import io.github.samolego.canta.generated.resources.sim_slot_value
 import io.github.samolego.canta.generated.resources.sim_title
 import io.github.samolego.canta.ui.component.ScreenTopBar
@@ -140,6 +141,7 @@ private fun StatusBusySpinner(color: Color) {
     Canvas(Modifier.size(16.dp)) { drawArc(color, angle, 270f, false, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round)) }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SimCardSelector(simCards: List<SimCardInfo>, selectedSimCard: SimCardInfo?, isExpanded: Boolean, onExpandedChange: (Boolean) -> Unit, onSimCardSelected: (SimCardInfo) -> Unit) {
     val sheetState = rememberModalBottomSheetState()
@@ -155,6 +157,7 @@ internal fun SimCardSelector(simCards: List<SimCardInfo>, selectedSimCard: SimCa
 
 private fun formatConfigSummary(sim: SimCardInfo): String = if (sim.currentConfig.isEmpty()) "无覆盖配置" else sim.currentConfig.entries.joinToString(" · ") { (k, v) -> "$k: $v" }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CountryCodeSelector(selectedCountryCode: String, isCustomCountryCode: Boolean, customCountryCode: String, isExpanded: Boolean, onExpandedChange: (Boolean) -> Unit, onCountryCodeSelected: (String) -> Unit, onCustomSelected: () -> Unit) {
     val sheetState = rememberModalBottomSheetState()
@@ -182,6 +185,7 @@ internal fun CustomCountryCodeInput(value: String, onValueChange: (String) -> Un
 
 private data class CarrierMenuRow(val carrier: PresetCarriers.CarrierPreset? = null, val title: String? = null)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CarrierSelector(selectedCarrier: PresetCarriers.CarrierPreset?, selectedCountryCode: String, isCustomCountryCode: Boolean, isExpanded: Boolean, onExpandedChange: (Boolean) -> Unit, onCarrierSelected: (PresetCarriers.CarrierPreset) -> Unit) {
     val sheetState = rememberModalBottomSheetState()
