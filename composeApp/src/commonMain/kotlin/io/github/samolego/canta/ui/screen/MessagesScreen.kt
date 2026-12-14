@@ -134,6 +134,7 @@ import io.github.samolego.canta.generated.resources.msg_all_folded_groups
 import io.github.samolego.canta.generated.resources.msg_notifications_blocked
 import io.github.samolego.canta.generated.resources.msg_open_notifications
 import io.github.samolego.canta.generated.resources.msg_friends_load_failed
+import io.github.samolego.canta.generated.resources.msg_friends_cached_with_error
 import io.github.samolego.canta.generated.resources.msg_no_friends
 import io.github.samolego.canta.generated.resources.msg_fail_hint
 import io.github.samolego.canta.generated.resources.msg_hidden_local_only
@@ -612,6 +613,7 @@ fun MessagesScreen(
         loadPass++
         val mine = loadPass
         loadBusy = true
+        // Refresh keeps cached contacts visible; retain their stale context until this request resolves.
         try {
             // 首帧读到的那份可能来自 `getRecent()`，也可能什么都没读到（第一次装、刚清过缓存）。
             // 这里再按真正的 owner 补一次：补到了就先铺上，画面不闪；补不到才转圈。
@@ -623,6 +625,8 @@ fun MessagesScreen(
                 }
                 loading = conversations.isEmpty()
             }
+            // 页面会继续使用上一份联系人缓存，因此刷新期间保留 stale/error 标记，等关注请求的本轮
+            // 结果出来后再统一替换，避免提示闪空。
             // `loadError` 不在这里清：清了的话，一次持续的失败会让那行原因在每次刷新开头先消失、
             // 三次请求跑完再回来，看起来就是每 30 秒闪一下。它只在下面拿到结果时被赋成这一次的真值。
             //
@@ -668,8 +672,6 @@ fun MessagesScreen(
             // 这一行只写在真正空手的时候：本地缓存里已经有会话时，屏幕上那些聊天记录就是答案，
             // 头顶再挂一句「后端没有返回消息」只会让人以为列表不可信（那本来就是缓存）。
             loadError = if (conversations.isEmpty()) repository.lastError else null
-            followersLoadError = null
-            contactsCacheStale = false
             val peopleResult = repository.followersOfResult(owner)
             val peopleFailed = peopleResult !is SocialRepository.PeopleResult.Success
             contactsCacheStale = peopleFailed && followers.isNotEmpty()
@@ -1313,26 +1315,42 @@ fun MessagesScreen(
                         // 最近联系人那一排由顶栏左上角那个按钮展开 / 收起（见 [MessagesPanelState]）：
                         // 收起之后这一整格不画，列表直接从入口行开始，省下的正是一排头像的高度。
                         if (MessagesPanelState.contactsExpanded) {
-                            if (contactsCacheStale && followersLoadError == null) {
-                                item(key = "contacts-stale") {
-                                    Text(
-                                        text = stringResource(Res.string.msg_friends_load_failed),
-                                        fontSize = 10.sp,
-                                        lineHeight = 13.sp,
-                                        color = scheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-                                    )
+                            when {
+                                contactsCacheStale && followersLoadError != null -> {
+                                    item(key = "contacts-error") {
+                                        Text(
+                                            text = stringResource(
+                                                Res.string.msg_friends_cached_with_error,
+                                                followersLoadError.orEmpty(),
+                                            ),
+                                            fontSize = 10.sp,
+                                            lineHeight = 13.sp,
+                                            color = scheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                                        )
+                                    }
                                 }
-                            }
-                            if (followersLoadError != null) {
-                                item(key = "contacts-error") {
-                                    Text(
-                                        text = followersLoadError.orEmpty(),
-                                        fontSize = 10.sp,
-                                        lineHeight = 13.sp,
-                                        color = scheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-                                    )
+                                followersLoadError != null -> {
+                                    item(key = "contacts-error") {
+                                        Text(
+                                            text = followersLoadError.orEmpty(),
+                                            fontSize = 10.sp,
+                                            lineHeight = 13.sp,
+                                            color = scheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                }
+                                contactsCacheStale -> {
+                                    item(key = "contacts-stale") {
+                                        Text(
+                                            text = stringResource(Res.string.msg_friends_load_failed),
+                                            fontSize = 10.sp,
+                                            lineHeight = 13.sp,
+                                            color = scheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                                        )
+                                    }
                                 }
                             }
                             item(key = "contacts") {

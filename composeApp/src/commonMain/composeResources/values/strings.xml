@@ -1006,6 +1006,7 @@
     <string name="msg_open_notifications">Open alerts ›</string>
     <string name="msg_no_friends">No friends yet</string>
     <string name="msg_friends_load_failed">Showing saved contacts; refresh failed</string>
+    <string name="msg_friends_cached_with_error">Showing saved contacts; refresh failed: %1$s</string>
     <string name="posts_sort_latest">Latest</string>
     <string name="posts_sort_hot">Hot</string>
     <string name="posts_sort_saved">Saved</string>
