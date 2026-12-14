@@ -43,7 +43,7 @@ const val COMMENT_EDGE_READ_LIMIT: Int = 100
  * 于是即使误把 [COMMENT_EDGE_READ_ENABLED] 打开，评论也照旧走 Supabase——不会因为「开关开了
  * 但地址没配」而读到一份空线程。
  */
-const val COMMENT_EDGE_BASE_URL: String = "https://unicanta-edge.303562915.workers.dev"
+const val COMMENT_EDGE_BASE_URL: String = "https://unicanta-edge.pages.dev"
 
 /**
  * 一次边缘读最多等这么久。

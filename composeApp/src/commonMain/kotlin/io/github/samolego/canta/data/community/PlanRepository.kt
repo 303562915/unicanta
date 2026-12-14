@@ -2445,16 +2445,6 @@ class PlanRepository(
     }
 
     /**
-     * 评论的第二层来源：`site/db/comments.json` 静态快照（走 GitHub Pages）。
-     *
-     * 边缘那条在部分国内线路被挡，连不上就一直等；这份快照跟方案快照同一套发布方式，国内能通。
-     * 只在边缘没答上来时才用它，所以正常线路下它一次都不会被下载。
-     */
-    private val commentSnapshotRead: CommentSnapshotRead by lazy {
-        CommentSnapshotRead(client)
-    }
-
-    /**
      * The thread of one plan, newest first.
      *
      * A backend that predates the shared comment table only knows `plan_comments_for`: falling back
@@ -2491,10 +2481,6 @@ class PlanRepository(
                 // 详情页 tag 的缓存）照旧按原来那把键存，键与写缓存的位置都不用动。
                 return edge
             }
-        }
-        // 第二层：Pages 上的静态快照。边缘连不上（国内线路常被挡）时它几乎一定通，代价是内容旧。
-        commentSnapshotRead.comments(kind, target, COMMENT_EDGE_READ_LIMIT)?.let { snapshot ->
-            return snapshot
         }
         val body = buildJsonObject {
             put("p_kind", kind)
