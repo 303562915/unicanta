@@ -106,7 +106,7 @@ import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.isDark
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.exp
@@ -622,14 +622,31 @@ fun FloatingPillBar(
     val lastReselectAt = remember { longArrayOf(0L) }
     val lensLiftSpring = if (glass == FlGlass.V3Ray) V3RayLiftSpring else LiftSpring
 
+    // 参考实现的 `_wake`：弹簧都停下时帧循环 park 在这里，改一次目标就唤醒一次，
+    // 不用 16ms 轮询（按下的第一帧也不会被吞掉）。
+    val wake = remember { Channel<Unit>(Channel.CONFLATED) }
+
     // 落位一律交给同一个镜头弹簧（参考实现的 260 / 0.72）：按下、拖动、松手走同一条运动曲线，
     // 不再分"玻璃滑行 / 普通直接跳"两种，按住与点击的手感才一致。
     fun moveLens(target: Float) {
         dockLens.to(target, 260f, 0.72f)
+        wake.trySend(Unit)
+    }
+
+    // 拖动中镜头追手指（参考实现的 `_followSpring = 1024 / 0.9`）。
+    fun followLens(position: Float) {
+        dockLens.to(position, 1024f, 0.9f)
+        wake.trySend(Unit)
+    }
+
+    // 越界拉伸（参考实现的 `_trackSpring = 2000 / 1`）。
+    fun pullTo(target: Float) {
+        pullSpring.to(target, PullTrackStiffness, 1f)
+        wake.trySend(Unit)
     }
 
     // v3ray 的做法：每个轴一个连续积分的弹簧，改目标不打断运动、松手保留手指给的速度。
-    // 镜头、越界拉伸和果冻都由这一个循环推进；都静止时停在这儿 delay，不再向帧钟要帧。
+    // 镜头、越界拉伸和果冻都由这一个循环推进；都静止时 park 在 [wake] 上，不向帧钟要帧。
     LaunchedEffect(dockLens, pullSpring) {
         var lastFrame = 0L
         while (true) {
@@ -638,7 +655,7 @@ fun FloatingPillBar(
                 pullSpring.step(0f)
                 if (jelly.value != 0f) jelly.snapTo(0f)
                 lastFrame = 0L
-                delay(16)
+                wake.receive()
                 continue
             }
             val frame = withFrameNanos { it }
@@ -864,7 +881,7 @@ fun FloatingPillBar(
                                     layout,
                                 )
                                 pressedIndex = index
-                                pullSpring.to(0f, PullTrackStiffness, 1f)
+                                pullTo(0f)
                                 // 按下（不等抬起）镜头就用参考实现的 260 / 0.72 滑到手指那一格。
                                 moveLens(index.toFloat())
                                 // 光晕落在手指处（坐标要减去条内的 4dp 内边距）。
@@ -913,7 +930,7 @@ fun FloatingPillBar(
                                             dockPositionAt(rawX, layout, lastIndex)
                                         // 镜头交给手指，按参考实现的 1024 / 0.9 追：目标每帧都在改，
                                         // 但连续积分的弹簧不被打断，速度也不清零（见文件头那段注释）。
-                                        dockLens.to(position, 1024f, 0.9f)
+                                        followLens(position)
                                         // 光晕跟着手指走（prism_ui 每次 move 都更新 `_glowAt`）。
                                         glowAt = change.position - Offset(inner, inner)
                                         // 越出两端多出来的那几像素：整条跟着走一点，
@@ -927,13 +944,11 @@ fun FloatingPillBar(
                                         val barWidth = (size.width - inner * 2).coerceAtLeast(1f)
                                         val overshoot = rawX - rawX.coerceIn(0f, barWidth)
                                         // 目标值交给连续积分的弹簧，不是每个事件重开一次动画。
-                                        pullSpring.to(
+                                        pullTo(
                                             rubberBand(
                                                 overshoot,
                                                 (size.height * PullLimit).coerceAtLeast(1f),
                                             ),
-                                            PullTrackStiffness,
-                                            1f,
                                         )
                                         val moved = dockIndexAt(position, layout)
                                         if (moved != index) {
@@ -946,7 +961,7 @@ fun FloatingPillBar(
                                 }
 
                                 // 松手后整条的拉伸自己归零（参考实现的 `_release`，弹簧跟着收回去）。
-                                pullSpring.to(0f, PullTrackStiffness, 1f)
+                                pullTo(0f)
                                 // 松手：光淡掉、同时往外散一圈（`_glowOutSpring`）。
                                 scope.launch {
                                     if (glass == FlGlass.V3Ray) {
