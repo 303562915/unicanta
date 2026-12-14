@@ -12,7 +12,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -20,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavBackStackEntry
+import kotlin.math.roundToInt
 
 /** Shared gesture state: Android supplies real back-event coordinates; other targets no-op. */
 internal class BackPreview {
@@ -34,6 +37,18 @@ internal class BackPreview {
     var visible by mutableStateOf(false)
     var foregroundEntry by mutableStateOf<NavBackStackEntry?>(null)
     var backgroundEntry by mutableStateOf<NavBackStackEntry?>(null)
+
+    private var cornerKey = 0
+    private var cornerShape: Shape = RoundedCornerShape(0.dp)
+
+    fun outline(progress: Float): Shape {
+        val halfDp = (backCardCornerDp(progress) * 2f).roundToInt()
+        if (halfDp != cornerKey) {
+            cornerKey = halfDp
+            cornerShape = RoundedCornerShape((halfDp * 0.5f).dp)
+        }
+        return cornerShape
+    }
 
     fun resetMotion() {
         progress = 0f
@@ -120,8 +135,8 @@ internal fun Modifier.backPreviewForeground(preview: BackPreview): Modifier = gr
     transformOrigin = TransformOrigin.Center
     translationX = size.width * predictiveBackTranslationFraction(p, exit, fromRight)
     translationY = size.height * preview.verticalDrag
-    // Avoid per-frame shape allocation and offscreen clipping while following the finger.
-    clip = false
+    clip = card > 0f
+    if (clip) shape = preview.outline(card)
 }
 
 /** Draw the same dimming layer over the revealed destination and block taps during the gesture. */
@@ -130,11 +145,11 @@ internal fun BackPreviewScrim(preview: BackPreview) {
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer {
+            .drawBehind {
                 val p = backCardProgress(backCardDrag(preview.progress, preview.verticalDrag), preview.exit)
-                alpha = 0.32f * (p * 8f).coerceAtMost(1f) * (1f - preview.exit)
+                val alpha = 0.32f * (p * 8f).coerceAtMost(1f) * (1f - preview.exit)
+                if (alpha > 0f) drawRect(Color.Black, alpha = alpha)
             }
-            .background(Color.Black)
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
