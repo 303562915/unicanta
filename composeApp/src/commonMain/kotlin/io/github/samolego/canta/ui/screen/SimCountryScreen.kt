@@ -28,7 +28,8 @@ import io.github.samolego.canta.generated.resources.sim_reset
 import io.github.samolego.canta.generated.resources.sim_reset_confirm
 import io.github.samolego.canta.generated.resources.sim_need_runtime
 import io.github.samolego.canta.generated.resources.sim_need_permission
-import io.github.samolego.canta.generated.resources.sim_no_sim
+import io.github.samolego.canta.generated.resources.sim_no_cards_loaded
+import io.github.samolego.canta.generated.resources.sim_no_available_card
 import io.github.samolego.canta.generated.resources.sim_section_target
 import io.github.samolego.canta.generated.resources.sim_section_override
 import io.github.samolego.canta.generated.resources.common_cancel
