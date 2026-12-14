@@ -1,0 +1,166 @@
+package io.github.samolego.canta.data.community
+
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.parameter
+import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+
+/**
+ * 评论**读**能不能走 Cloudflare（边缘 `GET /api/v1/comments`）：**默认关闭**。
+ *
+ * 打开前必须先确认 D1 readiness。边缘那条路由（`edge/src/comment-read.js`）只在
+ * `comment_readiness_metadata` 一行同时满足「baseline 完整 + outbox 已追平 + lag ≤ 120 秒 +
+ * unexplained_diffs = 0 + 15 分钟内对过账」时才答 200，否则答 `503 not_ready`。这说明 D1 里的
+ * 那张影子表**随时可能落后 Supabase**——落后时它给的是一份旧列表，不是一份空列表，而且现在还
+ * 没有 reconciler 持续刷新那一行（edge/README.md：手写一行只够开 15 分钟）。所以开关先关着。
+ *
+ * 关闭时 [PlanRepository.commentsFor] 里那一条分支一行都不执行，读评论与写评论的行为、解析、
+ * 回退顺序、缓存键都与没有这套文件时完全一致。
+ */
+const val COMMENT_EDGE_READ_ENABLED: Boolean = false
+
+/**
+ * 走边缘时要多少条：边缘的上限就是 100（`comment-read.js` 的 `MAX_LIMIT`），要多了直接 400。
+ *
+ * 评论线程现在是一次读全量（页面不做分页），所以取上限：常见的线程一页就够，超过 100 条的
+ * 由 [CommentEdgeRead] 判成「给的不是全部」并退回 Supabase。
+ */
+const val COMMENT_EDGE_READ_LIMIT: Int = 100
+
+/**
+ * 边缘的公开入口，形如 `https://COMMENT_EDGE_HOST`；**留空 = 没接**。
+ *
+ * 现在留空的理由是 Worker 没有公开路由（`workers_dev = false`，只能 `wrangler deploy` 后绑
+ * 自定义域名，见 edge/README.md）。空串时 [CommentEdgeRead] 一次请求都不发、直接答 null，
+ * 于是即使误把 [COMMENT_EDGE_READ_ENABLED] 打开，评论也照旧走 Supabase——不会因为「开关开了
+ * 但地址没配」而读到一份空线程。
+ */
+const val COMMENT_EDGE_BASE_URL: String = ""
+
+/**
+ * 一次边缘读最多等这么久。
+ *
+ * 比 Supabase 的 30 秒短得多：它是**可选的快源**，等不到就回 Supabase 那趟，用户最多晚一点看到
+ * 评论；反过来，边缘卡住 30 秒会让一个本来 1 秒就能出评论的页面白等半分钟。
+ */
+private const val EDGE_READ_TIMEOUT_MS = 5_000L
+
+/**
+ * 评论的**只读**替代源：Cloudflare 边缘那份 D1 影子表（`GET /api/v1/comments`）。
+ *
+ * 这个类只做一件事——把一次边缘读翻译成 `List<PlanComment>?`，其中 **null 一律表示「这次没拿到，
+ * 请走原来的路」**，绝不返回空列表：`503 not_ready`（影子表没准备好）、`400`（参数不合规）、
+ * 超时、网络错误、返回体解析不动，在界面上都不是「这里没有评论」。把没拿到说成没有评论，是这个
+ * 功能唯一会真正伤到用户的地方。
+ *
+ * 写路径（`comment_add` / `comment_delete` / `comment_like`）完全不经过这里：边缘只有读。
+ */
+class CommentEdgeRead(
+    private val client: HttpClient,
+    baseUrl: String,
+) {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** 去掉首尾空白与末尾斜杠，免得拼出 `//api/v1/comments`；空串表示没配地址。 */
+    private val base: String = baseUrl.trim().trimEnd('/')
+
+    /**
+     * 读一种 kind、一个 target 下的评论，最新在前（边缘的排序是 `created_at DESC, id DESC`）。
+     *
+     * 返回 null 的所有情形见类注释；调用方据此决定「用这份」还是「照旧问 Supabase」。
+     */
+    suspend fun comments(kind: String, target: String, limit: Int): List<PlanComment>? {
+        if (base.isEmpty() || kind.isEmpty() || target.isEmpty()) return null
+        // 边缘对 limit 的接受范围是 1..100：越界的请求必然 400，那就干脆不发。
+        if (limit < 1 || limit > COMMENT_EDGE_READ_LIMIT) return null
+
+        val text = try {
+            // 超时（TimeoutCancellationException）由 withTimeoutOrNull 自己收掉，这里拿到 null。
+            withTimeoutOrNull(EDGE_READ_TIMEOUT_MS) {
+                // 用 `get` + `parameter()` 让 Ktor 自己编码：target 可能是包名、项目地址这种带
+                // `:/` 的字符串，手拼查询串必然会被服务端判成 invalid_query。
+                val response = client.get("$base/api/v1/comments") {
+                    parameter("kind", kind)
+                    parameter("target", target)
+                    parameter("limit", limit)
+                }
+                // 只有 200 才是「一份可用的列表」。其余状态码（503 / 400 / 404 / 5xx）一律当作
+                // 没拿到：边缘的 503 是「影子表还没准备好」，不是「没有评论」。
+                if (response.status.value != 200) null else response.bodyAsText()
+            }
+        } catch (e: CancellationException) {
+            // 调用方被取消（页面关掉、协程被替掉）不是「边缘没答」，得照原样往上传。
+            throw e
+        } catch (e: Exception) {
+            // 连不上、被挡、读响应体出错：一律算「这次没拿到」，让调用方回 Supabase。
+            null
+        } ?: return null
+
+        return parsePage(text)
+    }
+
+    /**
+     * 把 200 的正文解析成评论列表；形状不对或者只是半页，就答 null。
+     *
+     * 只读 `items` 里 `comment-read.js` 明确定义的那几个字段。D1 里没有的列
+     * （`likes` / `liked` / `replies` / `author_id`，以及后端还没上的 `rating` / `dislikes` /
+     * `level` / `author_removed`）按中性默认值留空：页面照常画这一行，只是不显示赞数与作者身份号。
+     */
+    private fun parsePage(text: String): List<PlanComment>? {
+        val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
+        // nextBefore 非空 = 边缘后面还有一页，这一次给的是一段而不是全部。整条线程要一次看全，
+        // 半份列表比没有更糟（靠后的评论会凭空消失），所以按「这次没拿到」处理，回 Supabase。
+        if (root.text("nextBefore").isNotEmpty()) return null
+        val items = runCatching { root["items"]?.jsonArray }.getOrNull() ?: return null
+
+        return items.mapNotNull { element ->
+            val o = element as? JsonObject ?: return@mapNotNull null
+            PlanComment(
+                author = o.text("author"),
+                body = o.text("body"),
+                createdAt = o.text("createdAt"),
+                // 边缘把 Supabase 的 bigint id 当字符串发（`id: String(source_id)`），
+                // parentId 是「字符串或 null」，null 就是「这条起头」。
+                id = o.number("id"),
+                replyTo = o.number("parentId"),
+                authorId = "",
+                replies = 0,
+                likes = 0,
+                liked = false,
+                deviceModel = o.text("deviceModel"),
+                systemName = o.text("systemName"),
+                authorRemoved = null,
+                rating = 0,
+                dislikes = 0,
+                disliked = false,
+                level = 0,
+            )
+        }
+    }
+}
+
+/**
+ * 一个 JSON 字段当文本读：没有这一格、是 null、或者根本不是标量，都给空串。
+ *
+ * 用 `as?` 而不是 `jsonPrimitive`：后者对 object/array 直接抛异常，那样一份形状不对的响应就会
+ * 从解析里炸出来，而不是老老实实让调用方回 Supabase。
+ */
+private fun JsonObject.text(key: String): String =
+    (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
+
+/**
+ * 一个 JSON 字段当数字读；缺格、null、不是数字都给 0。
+ *
+ * 之所以从文本走一遍：边缘的 id 是 JSON 字符串，用 `longOrNull` 也对，但字符串和数字两种形状都
+ * 落到同一处 `toLongOrNull` 更不容易看错哪份是哪份。
+ */
+private fun JsonObject.number(key: String): Long =
+    (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.toLongOrNull() ?: 0L

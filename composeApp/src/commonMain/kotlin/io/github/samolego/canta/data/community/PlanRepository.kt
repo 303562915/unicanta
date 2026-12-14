@@ -2435,6 +2435,16 @@ class PlanRepository(
     // ---------------------------------------------------------------- comments
 
     /**
+     * 评论的**可选**快源：Cloudflare 边缘那份 D1 影子表（见 [CommentEdgeRead]）。
+     *
+     * 惰性构造、复用本仓储已有的 [client]：不新增客户端、不加依赖，[COMMENT_EDGE_READ_ENABLED]
+     * 关着的时候这个对象根本不会被创建，也不会有人调它。
+     */
+    private val commentEdgeRead: CommentEdgeRead by lazy {
+        CommentEdgeRead(client, COMMENT_EDGE_BASE_URL)
+    }
+
+    /**
      * The thread of one plan, newest first.
      *
      * A backend that predates the shared comment table only knows `plan_comments_for`: falling back
@@ -2458,6 +2468,20 @@ class PlanRepository(
 
     private suspend fun commentsFor(kind: String, target: String, viewer: String = ""): List<PlanComment> {
         if (target.isEmpty()) return emptyList()
+        // 评论**读**的可选快源：Cloudflare 边缘（见 [CommentEdgeRead]）。默认关闭——
+        // [COMMENT_EDGE_READ_ENABLED] 为 false 时这一支一行都不执行，下面 Supabase 的那条路
+        // （含两段回退、legacy `plan_comments_for`、[parseComments]）原样跑。
+        //
+        // 只有「开关开 + 边缘给的是一份完整列表」才用它。null（503 not_ready / 400 / 超时 /
+        // 网络错 / 只有半页）一律继续往下走：把「没拿到」当成「没有评论」会让人以为线程被清空了。
+        if (COMMENT_EDGE_READ_ENABLED) {
+            commentEdgeRead.comments(kind, target, COMMENT_EDGE_READ_LIMIT)?.let { edge ->
+                // 边缘没有本机点赞状态（`liked`）与作者身份号，这两样在它那边一律是中性值；
+                // 返回的是同一个 [PlanComment] 列表，调用方（详情页 / AppDetailCache 那类按
+                // 详情页 tag 的缓存）照旧按原来那把键存，键与写缓存的位置都不用动。
+                return edge
+            }
+        }
         val body = buildJsonObject {
             put("p_kind", kind)
             put("p_target", target)
