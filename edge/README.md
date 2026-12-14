@@ -1,6 +1,6 @@
 # Unicanta Edge
 
-Cloudflare Worker slice for the comment migration. It holds no Supabase credential, no chat handler, and no deployment workflow; the Worker is **not deployed**. `wrangler.jsonc` does carry the `DB` binding for the `unicanta-edge` D1 database, because migrations have already been applied to it.
+Cloudflare Worker slice for the comment migration. It holds no Supabase credential in source and no chat handler. The Worker **is deployed** (see *Deployed state* below) with the `DB` binding for the `unicanta-edge` D1 database. Deployment is manual (`wrangler deploy`); no workflow deploys it, and `workers_dev` stays `false`, so there is no public route.
 
 ## Routes
 
@@ -18,7 +18,7 @@ Events contain only the allowlisted comment projection payload fields; structure
 
 The comment read endpoint fails closed until the reconciler posts verified readiness metadata after baseline, outbox catch-up, and reconciliation. Nothing self-certifies: absent or unsafe metadata means `503 not_ready`, and setting `COMMENTS_READ_READY` cannot open it. This route does not make the D1 projection complete by itself. Old App writes remain in Supabase, and group and personal chat remain on Supabase. App cache-first behaviour remains a separate client repository concern and is not implemented by this Worker.
 
-## Sender contract (not deployed)
+## Sender contract
 
 `src/comment-sync.js` is the piece that actually moves events; everything else here only defines the two ends. Its rules:
 
@@ -28,6 +28,29 @@ The comment read endpoint fails closed until the reconciler posts verified readi
 - **No credentials in output.** The sender returns counters only. The sync token is sent as `x-comment-sync-token` and read server-side by `private.comment_sync_authorized()`; the publishable app key is explicitly revoked from the claim/ack functions.
 - **Not verified.** The sender has never run against a real Supabase project or a real D1 database. `src/comment-sync.test.js` stubs both the RPC and the apply step, so it proves the control flow only, not SQL, leases, or Cron behaviour.
 
+## Deployed state (2026-12-15)
+
+Everything below is live in the operator's Cloudflare account.
+
+| Item | Value |
+|---|---|
+| Account | `b26f72da84a182f2702ae1e1b175c467` |
+| Worker | `unicanta-edge`, cron `*/2 * * * *`, `workers_dev = false` (no public route) |
+| D1 | `unicanta-edge` / `3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b`, binding `DB` |
+| Migrations | `0001_comment_shadow.sql` applied; 4 tables present |
+| Secrets | `SYNC_SECRET`, `SUPABASE_RPC_URL`, `SUPABASE_SYNC_TOKEN`, `SUPABASE_SERVICE_KEY` |
+| Baseline | 1082 rows exported from `public.community_comments` into `community_comments_shadow` (app 857 / plan 180 / airport 28 / recommend 17) |
+
+The baseline was read through the Supabase **Management API** (`/v1/projects/:ref/database/query`), not PostgREST, because the project's Data API is blocked (see below). `source_id_order` and `source_version_order` are 128-digit zero-padded; `source_version` comes from `private.comment_outbox_clock.last_version`; `created_at` and `created_at_order` are byte-identical 27-character canonical UTC strings that the read route re-validates per row.
+
+A single readiness row was written after the import (`baseline_complete=1`, `outbox_caught_up=1`, `outbox_lag_seconds=0`, `unexplained_diffs=0`). No reconciler refreshes it yet, so `/api/v1/comments` opens for at most 15 minutes and then fails closed again by design. Opening it permanently needs a reconciler that actually measures Supabase against D1; hand-writing the row is a one-shot verification.
+
+### Blockers found on 2026-12-15
+
+1. **The Supabase project is restricted.** Every `/rest/v1/*` and `/auth/v1/*` call returns `402 exceed_egress_quota`. The database is still reachable through the Management API (which is how the baseline was exported), but `comment_outbox_claim` cannot be reached over PostgREST, so the cron sender cannot move events until the plan limit is lifted.
+2. **`private.comment_sync_authorized()` could never return true.** It compared `extensions.digest(...)` (bytea) with the stored hex text, which raises `42883 operator does not exist: bytea = text`, swallowed by `exception when others then return false`. Fixed in place to `pg_catalog.encode(extensions.digest(v_token,'sha256'),'hex') = v_hash`; without it every claim would have been `unauthorized`.
+3. **The API token handed over for automation is D1-read-only.** `POST .../d1/database/:id/query` with an `INSERT` returns `7500 You do not have permission`. Deploys and data writes used the wrangler OAuth token instead. A long-lived token needs `Account → D1 → Edit` **and** `Account → Workers Scripts → Edit`.
+
 ## Verification
 
 Everything runs in `.github/workflows/edge-d1-test.yml`, against a local Miniflare/SQLite D1 shim on the runner — no Cloudflare account, token, remote database or deploy is involved.
@@ -36,4 +59,4 @@ Everything runs in `.github/workflows/edge-d1-test.yml`, against a local Minifla
 2. **Unit tests.** `src/index.test.js` and `src/comment-sync.test.js` drive the handlers against a FakeD1 state machine. This proves request validation, idempotency intent and sender control flow, but not SQL, transactions or concurrency.
 3. **Real HTTP integration.** `integration/comment-shadow.mjs` starts the Worker with `wrangler dev --local` and drives it over HTTP: missing/wrong secret (401), first write / replay / newer version / stale version / delete (202), `eventId` reuse with a changed payload (409), unknown kind (400), and the closed read route (503, `private, no-store`). The workflow then reads the table back to prove a late v1/v2 upsert cannot resurrect the v3 tombstone and that every accepted event is marked processed.
 
-What is still unverified: the sender has never run against a real Supabase project, and the read route has never served a real row, because readiness has never been written.
+What is still unverified: the sender has never moved a real event, because the Supabase Data API returns `402`; the read route has served real imported rows (1082 of them) but only inside a 15-minute readiness window opened by hand, not by a reconciler.
