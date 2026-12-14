@@ -1,7 +1,8 @@
 import { applyCommentEvents } from "./comment-events.js";
 import { readComments } from "./comment-read.js";
 import { writeReadiness } from "./comment-readiness.js";
-import { handleScheduled } from "./comment-sync.js";
+import { runCommentSync } from "./comment-sync.js";
+import { reconcileComments } from "./comment-reconcile.js";
 
 const HEALTH_HEADERS = {
   "Cache-Control": "public, max-age=30, s-maxage=60",
@@ -96,8 +97,30 @@ export default {
     );
   },
 
-  // Cron entry point: pull leased comment events from Supabase, apply to D1, ack. See comment-sync.js.
+  // Cron entry point: move a leased batch (comment-sync.js), then measure whether the shadow copy is
+  // complete and current enough for the read gate (comment-reconcile.js). The reconcile step is what
+  // writes comment_readiness_metadata; the gate never self-certifies.
+  //
+  // A failed measurement leaves the stored readiness row untouched on purpose: an untouched row goes
+  // stale within 15 minutes and the read route fails closed, which is the correct outcome when we
+  // cannot prove the shadow is current.
   async scheduled(controller, env, ctx) {
-    return handleScheduled(controller, env, ctx);
+    const task = (async () => {
+      const sync = await runCommentSync(env).catch(() => ({ skipped: false, error: "sync_crashed" }));
+      const reconcile = await reconcileComments(env).catch(() => ({ skipped: false, error: "reconcile_crashed" }));
+      return { sync, reconcile };
+    })();
+
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(task);
+      return new Response(JSON.stringify({ scheduled: true }), {
+        status: 200,
+        headers: { "Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8" },
+      });
+    }
+    return new Response(JSON.stringify(await task), {
+      status: 200,
+      headers: { "Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8" },
+    });
   },
 };
