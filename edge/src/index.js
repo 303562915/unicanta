@@ -1,5 +1,6 @@
 import { applyCommentEvents } from "./comment-events.js";
 import { readComments } from "./comment-read.js";
+import { writeReadiness } from "./comment-readiness.js";
 import { handleScheduled } from "./comment-sync.js";
 
 const HEALTH_HEADERS = {
@@ -45,6 +46,11 @@ export default {
 
     if (url.pathname === "/internal/v1/comment-events") {
       return applyCommentEvents(request, env);
+    }
+
+    // The reconciler's verdict: the only supported way to open or close the read route.
+    if (url.pathname === "/internal/v1/comment-readiness") {
+      return writeReadiness(request, env);
     }
 
     if (url.pathname === "/health") {
