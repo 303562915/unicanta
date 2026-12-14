@@ -270,12 +270,23 @@ actual object SimCarrierConfig {
         // Merge all available views: OEM carrier_config dumpsys formats vary, and a single empty
         // source must not hide a value that another supported API exposes.
         val result = linkedMapOf<String, String>()
-        dumpsysConfig(subId, isub).forEach { (key, value) ->
-            result[when (key) { KEY_COUNTRY_ISO -> "国家码"; KEY_NAME -> "运营商名称"; else -> key }] = value
+        val dump = dumpsysConfig(subId, isub)
+        val loaderBundle = readConfig(loader, subId)
+        val publicBundle = readPublicConfig(subId)
+        // Per-subId binder/API values are authoritative. Dumpsys output can be cached or contain
+        // merged/default config fields; use it only for OEM keys the APIs don't expose.
+        publicBundle?.let { bundle ->
+            bundle.getString(KEY_COUNTRY_ISO)?.let { result["国家码"] = it }
+            if (bundle.getBoolean(KEY_NAME_OVERRIDE, false)) bundle.getString(KEY_NAME)?.let { result["运营商名称"] = it }
+            else result.remove("运营商名称")
         }
-        listOfNotNull(readConfig(loader, subId), readPublicConfig(subId)).forEach { bundle ->
+        loaderBundle?.let { bundle ->
             bundle.getString(KEY_COUNTRY_ISO)?.let { result.putIfAbsent("国家码", it) }
             if (bundle.getBoolean(KEY_NAME_OVERRIDE, false)) bundle.getString(KEY_NAME)?.let { result.putIfAbsent("运营商名称", it) }
+        }
+        dump.forEach { (key, value) ->
+            val displayKey = when (key) { KEY_COUNTRY_ISO -> "国家码"; KEY_NAME -> "运营商名称"; else -> key }
+            result.putIfAbsent(displayKey, value)
         }
         return result
     }
@@ -283,14 +294,22 @@ actual object SimCarrierConfig {
     private suspend fun awaitConfigApplied(loader: Any, subId: Int, expected: PersistableBundle?, isub: IsubSnapshot?) {
         val expectedCountry = expected?.getString(KEY_COUNTRY_ISO)
         val expectedName = expected?.getString(KEY_NAME)
-        repeat(9) { attempt ->
+        repeat(18) { attempt ->
             val actual = currentConfig(loader, subId, isub)
             val countryMatches = expectedCountry == null || actual["国家码"]?.equals(expectedCountry, ignoreCase = true) == true
             val nameMatches = expectedName == null || actual["运营商名称"] == expectedName
+            val expectedHasCountry = !expectedCountry.isNullOrBlank()
+            val expectedHasName = !expectedName.isNullOrBlank()
             val resetMatches = expected != null || actual["国家码"].isNullOrBlank() && actual["运营商名称"].isNullOrBlank()
-            val matched = if (expected == null) resetMatches else countryMatches && nameMatches
+            val matched = when {
+                expected == null -> resetMatches
+                !expectedHasCountry && !expectedHasName -> true
+                expectedHasCountry && expectedHasName -> countryMatches && nameMatches
+                expectedHasCountry -> countryMatches
+                else -> nameMatches
+            }
             if (matched) return
-            if (attempt < 8) delay(250L)
+            if (attempt < 17) delay(250L)
         }
         val actual = currentConfig(loader, subId, isub)
         throw IllegalStateException("carrier_config 未显示期望配置：country=${actual["国家码"] ?: "(empty)"}, carrier=${actual["运营商名称"] ?: "(empty)"}")
@@ -400,7 +419,7 @@ actual object SimCarrierConfig {
                     failures += "direct temporary (shell permission required)" to cause
                 } else {
                     noteShizukuPermissionDenial(cause)
-                    throw cause
+                    failures += "direct temporary" to cause
                 }
             }
             ?: return
