@@ -157,6 +157,17 @@ async function readJson(request) {
   }
 }
 
+/**
+ * 没带 token 的找回请求按**来源 IP** 记失败次数。
+ *
+ * 存的是 SHA-256 前 16 位十六进制，不是明文 IP —— 与限速表（`write_throttle` 的 `ip:` 键）同一口径：
+ * 这张表会被运维读到，没有任何理由在里面留明文地址。
+ */
+async function ipSubject(request) {
+  const bytes = new TextEncoder().encode(clientIp(request));
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, SUBJECT_HEX_LENGTH);
+}
 function clientIp(request) {
   const direct = request.headers.get("CF-Connecting-IP");
   if (typeof direct === "string" && direct.trim().length > 0) return direct.trim();
@@ -419,9 +430,14 @@ async function codeRecover(request, env) {
     }
 
     // 锁定先判：锁着的时候连比对都不做（省一次查表，也让暴力破解拿不到任何时间差信号）。
-    // 键取这次请求那根 token 的指纹前 16 位；没带 token 时退化成口令指纹的前 16 位（极少见，
-    // 只用来保证「同一个键错一次就记一次」，不做任何跨请求的关联）。
-    const subject = `req:${(tokenFingerprint ?? codeFingerprint).slice(0, SUBJECT_HEX_LENGTH)}`;
+    //
+    // **键必须描述「谁在猜」，绝不能包含「猜的是什么」** —— 早先没带 token 时退化成口令指纹的前 16 位，
+    // 那就是每次换一个口令都开一个新桶、`failures` 永远停在 1，5 次锁定**形同不存在**。
+    // 而找回口令这条路恰恰绝大多数请求都不带 token（口令就是钥匙）。现在：
+    //   带了 token → 按那根 token 记；没带 → 按来源 IP 的 SHA-256 记（不存明文 IP，与限速表同一口径）。
+    const subject = tokenFingerprint
+      ? `req:${tokenFingerprint.slice(0, SUBJECT_HEX_LENGTH)}`
+      : `ip:${await ipSubject(request)}`;
     const attempt = await env.DB.prepare(ATTEMPT_SELECT_SQL).bind(subject).first();
     if (attempt?.locked_until) {
       const until = Date.parse(String(attempt.locked_until));

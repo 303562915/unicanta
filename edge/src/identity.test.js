@@ -1165,6 +1165,27 @@ describe("recovery codes (0026)", () => {
     expect(other.status).toBe(200);
   });
 
+  it("不带 token 连续猜错也会锁：每次换一个口令不能把计数冲掉", async () => {
+    // 这条盯的是一个真漏洞：锁定键早先没带 token 时退化成**口令指纹**，于是「每换一个口令开一个新桶」，
+    // 5 次锁定形同不存在 —— 而找回这条路绝大多数请求恰恰不带 token（口令就是钥匙）。
+    // 现在没 token 时按来源 IP 记，所以同一个 IP 换 5 个不同的错口令也必须被锁住。
+    const db = new RecoveryD1();
+    await seededCode(db);
+    const ip = "203.0.113.77";
+
+    for (let index = 0; index < 5; index += 1) {
+      const wrong = await recoverCode({ p_code: `${WRONG_CODE}-${index}` }, configured(db), { ip });
+      expect(wrong.status).toBe(404);
+    }
+    // 第 6 次：换一个全新的口令（新指纹），仍然要被挡住。
+    const locked = await recoverCode({ p_code: `${WRONG_CODE}-six` }, configured(db), { ip });
+    expect(locked.status).toBe(429);
+    expect((await locked.json()).error).toBe("too_many_attempts");
+
+    // 另一个 IP 不受牵连（不能因为一个出口被人乱试就把整片锁死）。
+    const otherIp = await recoverCode({ p_code: CODE_A }, configured(db), { ip: "203.0.113.99" });
+    expect(otherIp.status).toBe(200);
+  });
   it("没设过口令的人找回：404，不是 403 也不是 500", async () => {
     const db = new RecoveryD1();
     await publicBind({ token: TOKEN_A }, configured(db));
