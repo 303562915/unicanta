@@ -69,7 +69,7 @@ import io.github.samolego.canta.generated.resources.about_checking
 import io.github.samolego.canta.generated.resources.about_contributors
 import io.github.samolego.canta.generated.resources.about_coolapk
 import io.github.samolego.canta.generated.resources.about_latest_download
-import io.github.samolego.canta.generated.resources.about_download_upstream
+import io.github.samolego.canta.generated.resources.about_download_mirror
 import io.github.samolego.canta.generated.resources.about_telemetry_guide_short
 import io.github.samolego.canta.generated.resources.about_qq_group
 import io.github.samolego.canta.generated.resources.about_qq_group_copied
@@ -158,6 +158,13 @@ private val COOLAPK_SCHEMES = listOf(
     "coolapk://www.coolapk.com/u/$COOLAPK_UID",
     "coolapk://u/$COOLAPK_UID",
 )
+
+/**
+ * 下载页的国内镜像：同一个下载页的 Cloudflare 图床副本，国内直连比 GitHub Pages 稳。
+ * 原地址仍然是 `DOWNLOAD_PAGE_URL`（卡片头部那行），所以展开区里只列镜像这一条。
+ */
+private const val DOWNLOAD_MIRROR_URL =
+    "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/download/index.html"
 
 /** The author's group, and the two spellings QQ accepts for a group card. */
 private const val QQ_GROUP = "913795959"
@@ -506,7 +513,8 @@ private fun AppHero(onOpenTelemetryGuide: () -> Unit = {}) {
 
 /**
  * 「最新版本下载」：一行标题，点一下就地展开下载地址和最近一版更新说明。
- * 原地址使用下载页（`IO`），不再拼 GitHub releases 地址。
+ * 原地址使用下载页（`IO`），不再拼 GitHub releases 地址；展开区里只列国内镜像，
+ * 因为原地址就写在标题下面那一行，重复一次没有意义。
  */
 @Composable
 private fun LatestDownloadCard(
@@ -515,7 +523,6 @@ private fun LatestDownloadCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     var expanded by remember { mutableStateOf(false) }
-    val upstream = DOWNLOAD_PAGE_URL
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -553,9 +560,9 @@ private fun LatestDownloadCard(
         if (expanded) {
             Spacer(Modifier.height(6.dp))
             DownloadRouteRow(
-                label = stringResource(Res.string.about_download_upstream),
-                url = upstream,
-                onClick = { onOpenUrl(upstream) },
+                label = stringResource(Res.string.about_download_mirror),
+                url = DOWNLOAD_MIRROR_URL,
+                onClick = { onOpenUrl(DOWNLOAD_MIRROR_URL) },
             )
             latestEntry?.let { entry ->
                 Spacer(Modifier.height(8.dp))
