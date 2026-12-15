@@ -521,11 +521,14 @@ fun RecommendationsScreen(
             // 或者社区里已经有人提过，就别再插一行。后端也挡一道
             // （见 `recommend_suggestion_add`），这里先挡是为了不白跑一趟网络，并当场说清是哪一条。
             val key = recommendProjectKey(url)
-            val listed = loaded?.apps?.firstOrNull { recommendProjectKey(it.url) == key }
-                ?: suggested.firstOrNull { recommendProjectKey(it.url) == key }
-            if (listed != null) {
+            // 目录那条是 RecommendedApp、队列那条是 SuggestedApp：先把名字取成 String?，
+            // 否则 elvis 会把两边推成公共父类 Any，`listed.name` 就解析不了。
+            val listedName = loaded?.apps
+                ?.firstOrNull { recommendProjectKey(it.url) == key }?.name
+                ?: suggested.firstOrNull { recommendProjectKey(it.url) == key }?.name
+            if (listedName != null) {
                 submitting = false
-                submitError = txtSubmitDuplicate.replace("%1\$s", listed.name)
+                submitError = txtSubmitDuplicate.replace("%1\$s", listedName)
                 return@launch
             }
             val id = repo.addSuggestedApp(
