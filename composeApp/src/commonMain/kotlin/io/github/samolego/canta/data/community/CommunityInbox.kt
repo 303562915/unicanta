@@ -176,6 +176,31 @@ internal fun isStamp(text: String): Boolean =
     text.length >= 10 && text[4] == '-' && text[7] == '-'
 
 /**
+ * 把本机存的瞬间补成边缘要求的 **27 位规范戳**（`YYYY-MM-DDTHH:MM:SS.uuuuuuZ`）；认不出来答 null。
+ *
+ * 为什么必须在客户端补：Supabase 那几个函数是按文本比较的（`created_at > p_seen_at`），
+ * `2026-12-15T17:58:19.857Z` 这种 24 位也能当游标用，它只比较前缀；边缘的 `isCanonicalStamp`
+ * 是定长正则，24 位一律 400 `invalid_query`，于是一次「已读」就白涨一个红点。
+ *
+ * 三种形状（19 位无小数、24 位毫秒、27 位微秒）补成同一种，**语义不变**：小数位往右补零，
+ * 等于同一个瞬间；多过 6 位（Postgres 存不下）答 null，当作「这一栏没读过」。
+ */
+internal fun canonicalEdgeStamp(text: String): String? {
+    val raw = text.trim()
+    if (!raw.endsWith('Z')) return null
+    val body = raw.dropLast(1)
+    val dot = body.indexOf('.')
+    val seconds = if (dot >= 0) body.substring(0, dot) else body
+    val fraction = if (dot >= 0) body.substring(dot + 1) else ""
+    if (seconds.length != 19) return null
+    if (seconds[4] != '-' || seconds[7] != '-' || seconds[10] != 'T') return null
+    if (seconds[13] != ':' || seconds[16] != ':') return null
+    if (fraction.length > 6) return null
+    if (!fraction.all { it in '0'..'9' }) return null
+    return seconds + "." + fraction.padEnd(6, '0') + "Z"
+}
+
+/**
  * `inbox_page.src` 用的名字，也是 `inbox_seen.kind` 那一列允许的四个值。
  *
  * 反过来是 [InboxKind.of]：那边认不出来的名字按回复读，是给"后端多长出一栏"用的；这里只写

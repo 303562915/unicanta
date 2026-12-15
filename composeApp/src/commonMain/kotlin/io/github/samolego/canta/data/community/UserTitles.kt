@@ -1,5 +1,13 @@
 package io.github.samolego.canta.data.community
 
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.booleanOrNull
@@ -10,6 +18,14 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+
+/**
+ * 称号目录那一条边缘读最多等这么久（与 `CommentEdgeRead` 的读超时同值、同理由）。
+ *
+ * 边缘是**候选快源**：等不到就回 `titles_for` 那趟。反过来让它卡 30 秒，一个只是一屏目录的
+ * 页面会白等半分钟。
+ */
+private const val TITLE_EDGE_TIMEOUT_MS = 12_000L
 
 /**
  * 一枚称号：名字后面那枚小标签。
@@ -101,10 +117,48 @@ class TitleStore(private val rpc: CommunityRpc) {
     val functionMissing: Boolean
         get() = rpc.functionMissing
 
+    /**
+     * 边缘的一份称号目录（`GET /api/v1/titles`）：2xx 才答正文，别的都答 null。
+     *
+     * null 只有一个含义 —— 这次没拿到，请走原来那条 `titles_for` RPC。所以 `titlesFor` 的回落
+     * 分支可以原样保留。鉴权与 `EdgeWrite` 同一套两个头；`owner` 为空就不带参数（那是「查自己」）。
+     */
+    private suspend fun edgeTitles(owner: String): String? = try {
+        // 超时（TimeoutCancellationException）由 withTimeoutOrNull 自己收掉，这里拿到 null。
+        withTimeoutOrNull(TITLE_EDGE_TIMEOUT_MS) {
+            val proof = rpc.token()
+            val response = rpc.httpClient.get("$EDGE_API_BASE_URL/api/v1/titles") {
+                // 只发边缘认识的两个参数：多一个未知参数它整条判 400。
+                if (owner.isNotBlank()) parameter("owner", owner)
+                // token 为空就不带：那种请求边缘必然 401，正好落回 RPC 那趟。
+                if (proof.isNotEmpty()) {
+                    header(HttpHeaders.Authorization, "Bearer $proof")
+                    header("X-Canta-Token", proof)
+                }
+            }
+            if (response.status.isSuccess()) response.bodyAsText() else null
+        }
+    } catch (e: CancellationException) {
+        // 调用方被取消（页面关掉、协程被替掉）不是「边缘没答」，得照原样往上传。
+        throw e
+    } catch (_: Exception) {
+        // 连不上、被挡、读响应体出错：都算「这次没拿到」。
+        null
+    }
+
     /** 某人的称号目录与进度；[owner] 为空也照问（没身份的人也能看介绍）。 */
     suspend fun titlesFor(owner: String): TitleSheet? {
         val body = buildJsonObject { put("p_owner", owner) }.toString()
-        val text = rpc.post("titles_for", body) ?: return null
+        // 边缘先手（`GET /api/v1/titles`）：形状与 `titles_for` 逐键相同（`owner / comments /
+        // targets / items[]`），所以下面那段解析一行不用改。
+        //
+        // `owner` 的处理与原文一致：**查别人以参数为准**，查自己（空串）就不带这个参数，让边缘按
+        // 请求头里的身份答 —— 原文 `titles_for('')` 也是「看自己」。
+        val edgeText = edgeTitles(owner)
+        // 边缘成功要清掉残留的失败痕迹：`TitleStore.lastError` / `functionMissing` 直接转发
+        // `CommunityRpc` 的同名成员，留着旧值会让一个刚拿到手的目录被当成「后端还没这一版」。
+        if (edgeText != null) rpc.clearFailure()
+        val text = edgeText ?: rpc.post("titles_for", body) ?: return null
         return runCatching {
             val o = json.parseToJsonElement(text).jsonObject
             TitleSheet(

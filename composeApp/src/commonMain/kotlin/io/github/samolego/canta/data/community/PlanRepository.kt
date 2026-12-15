@@ -46,6 +46,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.head
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -84,6 +85,27 @@ private const val PROBE_TIMEOUT_MS = 6_000L
 
 /** GitHub 的 releases 接口最多等这么久：它只是列一份资产清单，不该比后端那趟还慢。 */
 private const val RELEASES_TIMEOUT_MS = 15_000L
+
+/**
+ * 消息中心那两条边缘读最多等这么久（与 [CommentEdgeRead] 的读超时同值、同理由）。
+ *
+ * 边缘是**候选快源**：等不到就回 Supabase 那趟，用户最多晚一点看到消息；反过来让它卡 30 秒，
+ * 一个本来 1 秒就能出内容的页面会白等半分钟。
+ */
+private const val EDGE_INBOX_TIMEOUT_MS = 12_000L
+
+/**
+ * `/api/v1/inbox` 的 `kind` 集合：只有客户端认识的四类。
+ *
+ * **必须显式给，不能用边缘的默认值**（虽然现在两者相同）：`InboxKind.of(src)` 把不认识的
+ * `src` 当回复读，帖子域那两栏（`post_reply` / `post_boost`）一旦混进来，画出来就是一条打不开的
+ * 「回复」。要加它们得先给客户端加枚举与分组，那是一次单独的决定。
+ */
+private const val INBOX_EDGE_KINDS = "reply,plan_comment,comment_heart,plan_heart"
+
+/** 边缘 `/api/v1/inbox` 的窗口上限：`per_source` 1..50、`offset` 0..1000，越界一律 400。 */
+private const val INBOX_EDGE_MAX_PER_SOURCE = 50
+private const val INBOX_EDGE_MAX_OFFSET = 1000
 
 /** GitHub 对没有 User-Agent 的匿名请求直接回 403，所以这条必须有；仓库名沿用这个名字。 */
 private const val GITHUB_USER_AGENT = "UniCanta"
@@ -3627,6 +3649,43 @@ class PlanRepository(
     // ---------------------------------------------------------------- the inbox feed
 
     /**
+     * 边缘的一次 `GET`：`Authorization: Bearer` + `X-Canta-Token` 两个头，与 [EdgeWrite] 同一套鉴权。
+     *
+     * **2xx 才答正文**；401 / 400 / 405 / 503、超时、连不上、读正文出错一律答 null。null 只有一个
+     * 含义：这次没拿到，请走原来那条 Supabase RPC —— 所以调用方的回落分支可以原样保留。
+     *
+     * 为什么不放在 [EdgeWrite] 里：那个文件被别的东西依赖，这一轮不动它；这里是同一套头、同一套
+     * 「拿不到就是 null」的约定，只是动词换成 GET、参数走查询串。
+     */
+    private suspend fun edgeGet(
+        path: String,
+        query: List<Pair<String, String>>,
+        token: String,
+    ): String? = try {
+        // 超时（TimeoutCancellationException）由 withTimeoutOrNull 自己收掉，这里拿到 null。
+        withTimeoutOrNull(EDGE_INBOX_TIMEOUT_MS) {
+            val response = client.get(EDGE_API_BASE_URL + path) {
+                // 用 `parameter()` 让 Ktor 自己编码：游标里有 `:` 和 `.`，手拼查询串容易被判成
+                // invalid_query。
+                query.forEach { (key, value) -> parameter(key, value) }
+                val proof = token.trim()
+                // token 为空就干脆不带：那种请求边缘必然 401，正好落回 Supabase 那趟。
+                if (proof.isNotEmpty()) {
+                    header(HttpHeaders.Authorization, "Bearer $proof")
+                    header("X-Canta-Token", proof)
+                }
+            }
+            if (response.status.isSuccess()) response.bodyAsText() else null
+        }
+    } catch (e: CancellationException) {
+        // 调用方被取消（页面关掉、协程被替掉）不是「边缘没答」，得照原样往上传。
+        throw e
+    } catch (_: Exception) {
+        // 连不上、被挡、读响应体出错：都算「这次没拿到」。
+        null
+    }
+
+    /**
      * One page of the whole feed: replies, comments under my plans, hearts on my comments, and
      * endorsements of my plans, merged and ordered by the backend.
      *
@@ -3648,7 +3707,35 @@ class PlanRepository(
             put("p_per_source", perSource)
             put("p_offset", offset)
         }.toString()
-        val text = rpc("inbox_page", body) ?: return Page.EMPTY
+        // 边缘先手（`GET /api/v1/inbox`）：同一份参数 —— 每类一窗 + 每类偏移，与 `inbox_page` 逐字
+        // 对应；回来的也是逐键相同的**裸数组**，所以下面这段解析一行都不用改。
+        //
+        //  * `kind` 显式给四个（见 [INBOX_EDGE_KINDS]）：不能让帖子域那两栏混进来。
+        //  * `limit` 不传：边缘按 `per_source × 类数` 自己算这一页的上限，那正是 [pageHasMore] 的
+        //    口径；传一个死数字反而可能把某一类截掉，让它以为「到底了」。
+        //  * 越界的窗口（`per_source` > 50、`offset` > 1000）边缘是 400，那就干脆不发。
+        //
+        // 拿不到（401 / 400 / 超时 / 连不上）就是 null，下面那一行照旧是今天那句 `rpc`。
+        val edgeFits = perSource in 1..INBOX_EDGE_MAX_PER_SOURCE &&
+            offset in 0..INBOX_EDGE_MAX_OFFSET
+        val edgeText = if (edgeFits) {
+            edgeGet(
+                path = "/api/v1/inbox",
+                query = listOf(
+                    "kind" to INBOX_EDGE_KINDS,
+                    "per_source" to perSource.toString(),
+                    "offset" to offset.toString(),
+                ),
+                token = token,
+            )
+        } else {
+            null
+        }
+        // 边缘成功也要清掉上一次留下的失败痕迹：调用方（`InteractionsScreen` 首屏）拿
+        // [lastError] / [lastFailureWasNetwork] 判这一趟成不成，残留值会把一份刚拿到手的页
+        // 判成「没读到」，屏幕上就停在旧内容上。
+        if (edgeText != null) markAnswered()
+        val text = edgeText ?: rpc("inbox_page", body) ?: return Page.EMPTY
         val items = runCatching {
             json.parseToJsonElement(text).jsonArray.mapNotNull { element ->
                 val o = element.jsonObject
@@ -5384,6 +5471,29 @@ class PlanRepository(
         if (owner.isEmpty() && token.isEmpty()) return null
         val held = InboxCursors.decode(seenAt)
         val served = servedSinceCount
+        // 边缘先手（`GET /api/v1/inbox-summary`）：一条请求答四栏，键名与 `inbox_summary_kinds`
+        // 逐字相同，所以 `parseKindSummary` 一行不用改。
+        //
+        // 游标按栏传（`seen_reply` / `seen_plan_comment` / …），两条规矩：
+        //  * **必须补成 27 位**（[canonicalEdgeStamp]）：边缘是定长正则，本机存的旧值可能是 24 位的
+        //    `toISOString()`，那样会 400 而不是「从头算」。
+        //  * **空游标不能发**：边缘把空串判成 `invalid_query` 400；而「这一栏没读过」的正确表达就是
+        //    不带这个参数（原文空串的含义也是「从头算」）。
+        val edgeCursors = InboxKind.entries.mapNotNull { kind ->
+            canonicalEdgeStamp(held[kind])?.let { kind.wire to it }
+        }
+        val edgeSummary = edgeGet(
+            path = "/api/v1/inbox-summary",
+            query = edgeCursors,
+            token = token,
+        )
+        if (edgeSummary != null) {
+            parseKindSummary(edgeSummary, held, served)?.let { (summary, _) ->
+                // 与 `inboxPage` 同一个理由：成功要把残留的失败痕迹清掉。
+                markAnswered()
+                return summary
+            }
+        }
         val body = buildJsonObject {
             put("p_owner", owner)
             put("p_token", token)
@@ -5408,6 +5518,14 @@ class PlanRepository(
             put("p_token", token)
             put("p_seen_at", held.latest)
         }.toString()
+        // 边缘先手（**同一份回答**，不是第二趟请求）：旧部署这条只有一个水位，正好对上边缘那条
+        // 路由的 `?seen=`，而上面那次边缘读已经答过一份了 —— 它回的键包含 `parseSummary` 要的全部，
+        // 四栏一起算成同一个位置，与旧部署同义。再发一遍同样的请求，只会在边缘不通时多等一个超时。
+        val edgeLegacy = edgeSummary?.let { text -> parseSummary(text) }
+        if (edgeLegacy != null) {
+            markAnswered()
+            return edgeLegacy
+        }
         val legacyText = rpc("inbox_summary", legacy) ?: return null
         return parseSummary(legacyText)
     }
