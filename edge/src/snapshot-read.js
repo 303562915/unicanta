@@ -82,7 +82,7 @@ const ROUTES = {
   airportEntries: {
     domain: "airport_entries",
     table: "airport_entries_snapshot",
-    select: `id,name,url,summary,kind,author,author_id,created_at,approved,agrees,disagrees,stars,rating_count,detail_json`,
+    select: `id,name,url,summary,kind,author,author_id,created_at,approved,has_subscription,agrees,disagrees,stars,rating_count,detail_json`,
     orderBy: "source_id_order DESC",
     params: SNAPSHOT_PARAMS,
   },
@@ -226,8 +226,16 @@ export async function readSnapshot(request, env, kind) {
         return { ...rest, packages: JSON.parse(packages_json), isTest: Boolean(is_test) };
       }
       if (kind === "airportEntries") {
-        const { detail_json, approved, ...rest } = publicRow;
-        return { ...rest, detail: JSON.parse(detail_json), approved: Boolean(approved) };
+        const { detail_json, approved, has_subscription, ...rest } = publicRow;
+        // `has_subscription` is stored as 0/1 (SQLite has no boolean) and is published as
+        // `hasSubscription`, the same way `approved` is: the client decodes a JSON boolean, and the
+        // snake_case projection column never reaches a response.
+        return {
+          ...rest,
+          detail: JSON.parse(detail_json),
+          approved: Boolean(approved),
+          hasSubscription: Boolean(has_subscription),
+        };
       }
       if (kind === "recommendations") return { ...publicRow, applied: Boolean(publicRow.applied) };
       if (kind === "descriptionFixes") return { ...publicRow, applied: Boolean(publicRow.applied) };

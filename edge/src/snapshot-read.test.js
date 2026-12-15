@@ -13,9 +13,9 @@ const rowsByTable = {
     { id: "56", source_id_order: "56".padStart(128, "0"), name: "rec56", url: "https://example.test/56", category: "tools", summary: "", license: "MIT", author: "C", author_id: "10005", icon: "", applied: 0, created_at: "2026-12-13T00:00:00.000000Z", updated_at: "2026-12-13T00:00:00.000000Z", agrees: 0, disagrees: 0, snapshot_generation: "g1" },
   ],
   airport_entries_snapshot: [
-    { id: "72", source_id_order: "72".padStart(128, "0"), name: "airport72", url: "https://airport.test/72", summary: "", kind: "airport", author: "A", author_id: "10003", created_at: "2026-12-15T00:00:00.000000Z", approved: 1, agrees: 1, disagrees: 0, stars: 4, rating_count: 1, detail_json: '{"traffic":"100G"}', snapshot_generation: "g1" },
-    { id: "71", source_id_order: "71".padStart(128, "0"), name: "airport71", url: "https://airport.test/71", summary: "", kind: "airport", author: "B", author_id: "10004", created_at: "2026-12-14T00:00:00.000000Z", approved: 1, agrees: 2, disagrees: 0, stars: 5, rating_count: 2, detail_json: '{"traffic":"200G"}', snapshot_generation: "g1" },
-    { id: "70", source_id_order: "70".padStart(128, "0"), name: "airport70", url: "https://airport.test/70", summary: "", kind: "airport", author: "C", author_id: "10005", created_at: "2026-12-13T00:00:00.000000Z", approved: 0, agrees: 0, disagrees: 0, stars: 0, rating_count: 0, detail_json: '{"traffic":""}', snapshot_generation: "g1" },
+    { id: "72", source_id_order: "72".padStart(128, "0"), name: "airport72", url: "https://airport.test/72", summary: "", kind: "airport", author: "A", author_id: "10003", created_at: "2026-12-15T00:00:00.000000Z", approved: 1, has_subscription: 1, agrees: 1, disagrees: 0, stars: 4, rating_count: 1, detail_json: '{"traffic":"100G"}', snapshot_generation: "g1" },
+    { id: "71", source_id_order: "71".padStart(128, "0"), name: "airport71", url: "https://airport.test/71", summary: "", kind: "airport", author: "B", author_id: "10004", created_at: "2026-12-14T00:00:00.000000Z", approved: 1, has_subscription: 0, agrees: 2, disagrees: 0, stars: 5, rating_count: 2, detail_json: '{"traffic":"200G"}', snapshot_generation: "g1" },
+    { id: "70", source_id_order: "70".padStart(128, "0"), name: "airport70", url: "https://airport.test/70", summary: "", kind: "airport", author: "C", author_id: "10005", created_at: "2026-12-13T00:00:00.000000Z", approved: 0, has_subscription: 0, agrees: 0, disagrees: 0, stars: 0, rating_count: 0, detail_json: '{"traffic":""}', snapshot_generation: "g1" },
   ],
   crowd_airports_snapshot: [
     { id: "1", source_id_order: "1".padStart(128, "0"), name: "crowd1", url: "", summary: "", share: "", author: "A", author_id: "10003", target: 2, status: "active", created_at: "2026-12-15T00:00:00.000000Z", updated_at: "2026-12-15T00:00:00.000000Z", period: "month", total_price: 30, details: "", group_id: null, joined: 1, snapshot_generation: "g1" },
@@ -124,7 +124,7 @@ describe("public snapshot read routes", () => {
   it.each([
     ["plans", "/api/v1/plans", { id: "10", packages: ["pkg.a"], votes: 3, comments: 1 }],
     ["recommendations", "/api/v1/recommendations", { id: "58", name: "rec58", agrees: 1, disagrees: 0 }],
-    ["airport entries", "/api/v1/airport-entries", { id: "72", name: "airport72", detail: { traffic: "100G" }, approved: true }],
+    ["airport entries", "/api/v1/airport-entries", { id: "72", name: "airport72", detail: { traffic: "100G" }, approved: true, hasSubscription: true }],
     ["crowd airports", "/api/v1/crowd-airports", { id: "3", name: "crowd3", target: 5 }],
     ["package votes", "/api/v1/package-votes", { pkg: "pkg.a", yes_votes: 5, no_votes: 2, unknown_votes: 1, total_votes: 8 }],
     ["description fixes", "/api/v1/description-fixes", { id: "30", pkg: "pkg.a", body: "fixed body", applied: true, agrees: 4 }],
@@ -278,6 +278,23 @@ describe("public snapshot read routes", () => {
     expect(byId.get("75").applied).toBe(false);
     expect(byId.get("75")).not.toHaveProperty("notes_json");
     expect(JSON.stringify(body)).not.toMatch(/token|device_key|voter/i);
+  });
+
+  it("publishes the airport subscription flag as a boolean, never as the projection column", async () => {
+    // The detail screen gates its whole 「获取订阅」 block on `hasSubscription`, and its rows come from
+    // this route. D1 stores 0/1 (SQLite has no boolean); the wire format has to answer true/false, or
+    // the block silently disappears for every airport once the list reads the projection.
+    const body = await (await request("/api/v1/airport-entries", "GET")).json();
+    const byId = new Map(body.items.map((row) => [row.id, row]));
+    expect(byId.get("72").hasSubscription).toBe(true);
+    expect(byId.get("71").hasSubscription).toBe(false);
+    expect(byId.get("70").hasSubscription).toBe(false);
+    for (const row of body.items) {
+      expect(typeof row.hasSubscription).toBe("boolean");
+      expect(Object.prototype.hasOwnProperty.call(row, "has_subscription")).toBe(false);
+    }
+    // The snake_case column must not survive anywhere in the body, not merely be shadowed per row.
+    expect(JSON.stringify(body)).not.toContain("has_subscription");
   });
 
   it("derives the page cursor from the page key, not from an entity id", async () => {

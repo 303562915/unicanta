@@ -2673,9 +2673,9 @@ class PlanRepository(
      * 与 [edgeSnapshot] 同一个类、同一个规矩：惰性构造、复用本仓储的 [client]，开关
      * [AIRPORT_SNAPSHOT_READ_ENABLED] 关着时一次请求都不发，[airports] 的行为与没有这段代码一致。
      *
-     * 读到的行**覆盖不了**「我投过什么 / 我打了几星 / 这条有没有订阅链接」这三格：投影里没有它们
-     * （前两格本来就只有后端按 token 现算得出来），所以走这条路时它们退回模型默认值，见
-     * [decodeAirportSnapshotPage]。
+     * 读到的行**覆盖不了**「我投过什么 / 我打了几星」这两格：投影里没有它们（这两格本来就只有后端
+     * 按 token 现算得出来），所以走这条路时它们退回模型默认值，见 [decodeAirportSnapshotPage]。
+     * 「这条有没有订阅」在投影里有一列（`hasSubscription`），别把它也算进退回默认值的那一类。
      */
     private val edgeAirportSnapshot: PublicSnapshotAdapter<CommunityAirport> by lazy {
         PublicSnapshotAdapter(
@@ -2708,8 +2708,12 @@ class PlanRepository(
      * 一行 `airport-entries` 投影 → [CommunityAirport]。
      *
      * 只读投影里真有的那几列（`id,name,url,summary,kind,author,author_id,created_at,approved,
-     * agrees,disagrees,stars,rating_count,detail`）；投影里没有 `mine` / `my_stars` /
-     * `has_subscription`，这三格留模型默认值，**不编造**。
+     * has_subscription,agrees,disagrees,stars,rating_count,detail`）；投影里没有 `mine` / `my_stars`，
+     * 这两格留模型默认值，**不编造**。
+     *
+     * `has_subscription` 在线上是 `btrim(airport_entries.subscribe_url) <> ''`，投影把它存成 0/1、
+     * 回包成布尔 `hasSubscription`（与 `approved` 同一套），所以详情页的「获取订阅」在快照路径
+     * 上也拿得到结论。链接本身仍然只在 [airportSubscription] 那边、要投过票或打过分才给。
      *
      * `id` 在投影里是 JSON 字符串，[snapshotLong] 两种形状都吃得下。
      */
@@ -2732,6 +2736,7 @@ class PlanRepository(
                 stars = row.snapshotDouble("stars").toFloat(),
                 ratingCount = row.snapshotInt("rating_count"),
                 approved = row.snapshotBool("approved"),
+                hasSubscription = row.snapshotBool("hasSubscription"),
                 detail = decodeAirportDetailSnapshot(row["detail"]),
             )
         }
