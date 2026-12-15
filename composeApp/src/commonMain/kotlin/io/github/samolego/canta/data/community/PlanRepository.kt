@@ -2476,9 +2476,14 @@ class PlanRepository(
         // 网络错 / 只有半页）一律继续往下走：把「没拿到」当成「没有评论」会让人以为线程被清空了。
         if (COMMENT_EDGE_READ_ENABLED) {
             commentEdgeRead.comments(kind, target, COMMENT_EDGE_READ_LIMIT)?.let { edge ->
+                // 这个仓储的调用方会在返回后检查 lastError/lastFailureWasNetwork 来决定要不要
+                // 丢弃列表。此前同一次页面加载里的 packageVotes / myPackageVote 先收到了 Supabase
+                // 402，于是这里虽已从 CF 成功拿到评论，旧的 quota 错误仍残留，调用方把 CF 列表判为
+                // 失败，最终就一直显示「评论加载中…」+ Supabase 402。成功走 CF 也必须清掉前一个
+                // RPC 留下来的状态；这不是伪报 Supabase 成功，只说明这次评论读取成功了。
+                markAnswered()
                 // 边缘没有本机点赞状态（`liked`）与作者身份号，这两样在它那边一律是中性值；
-                // 返回的是同一个 [PlanComment] 列表，调用方（详情页 / AppDetailCache 那类按
-                // 详情页 tag 的缓存）照旧按原来那把键存，键与写缓存的位置都不用动。
+                // 返回的是同一个 [PlanComment] 列表，调用方照旧按原来的缓存键存。
                 return edge
             }
         }
