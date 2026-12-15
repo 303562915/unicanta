@@ -32,6 +32,24 @@ import org.jetbrains.compose.resources.stringResource
  * package set that fits one does not have to fit the next. Rows uploaded before builds were stored
  * carry "", and are then pooled under the major version alone.
  */
+/**
+ * Why a catalog read came back without a list.
+ *
+ * 这几种情况在用户眼里完全不同，合并成一句「没连上或者后端没有」就等于什么都没说：
+ *
+ *  * [Unreachable] —— 一个请求都没答上，去检查网络/代理。
+ *  * [Refused] —— 后端答了并拒绝（权限、函数不存在、5xx），这是后端的事。
+ *  * [Unreadable] —— 后端答了 200 但内容不是目录。最常见的是代理/门户页把响应体换成了登录页，
+ *    所以**不能**把它说成"后端拒绝"：后端其实什么都没拒绝。
+ */
+enum class CatalogFailureKind {
+    /** 拿到了目录，空就是真的空。 */
+    None,
+    Unreachable,
+    Refused,
+    Unreadable,
+}
+
 data class CatalogBuild(
     val brand: String,
     val model: String,

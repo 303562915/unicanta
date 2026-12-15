@@ -2498,6 +2498,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="psp_no_models_offline">Couldn't reach the community backend, so the model list didn't arrive. The network may be blocked or need a proxy — retry once it's up.</string>
     <string name="psp_no_models_empty">The backend has no plans for any model yet. A model you just uploaded takes a moment to appear.</string>
     <string name="psp_no_models_refused">The backend refused this request: %1$s</string>
+    <string name="psp_no_models_unreadable">Something answered, but not with the model list — a proxy or portal page may have replaced the response. Turn the proxy off or switch nodes, then retry.</string>
     <string name="psp_retry">Retry</string>
     <string name="psp_versions_note">Only OS versions that appear in the backend's plan library show up here: no version means nobody on that build has tried it.</string>
     <string name="psp_model_plans">%1$s has %2$d plans</string>

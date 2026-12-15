@@ -1784,11 +1784,19 @@ class PlanRepository(
      * request running at the same time can overwrite them between the read and the read of the
      * fields. The catalog therefore records its own verdict at the moment it answers.
      */
-    var lastCatalogFailureWasNetwork: Boolean = false
+    var lastCatalogFailure: CatalogFailureKind = CatalogFailureKind.None
         private set
 
-    /** Non-null when [catalog] was refused or answered with something unparseable. */
+    /** The backend's own words when it refused, for showing the reason instead of guessing. */
     var lastCatalogError: String? = null
+        private set
+
+    /**
+     * True when the list currently held came from the shared plan snapshot rather than from
+     * `plan_catalog`. The picker says so, because "these are the builds as of the last snapshot"
+     * and "these are the builds right now" are different promises.
+     */
+    var catalogCameFromSnapshot: Boolean = false
         private set
 
     /**
@@ -1801,17 +1809,19 @@ class PlanRepository(
         }
         return when (val call = backendCallWithRetry("plan_catalog", "{}")) {
             is Call.Ok -> {
-                lastCatalogFailureWasNetwork = false
                 BackendHealth.reportReachable()
                 val parsed = runCatching {
                     json.parseToJsonElement(call.text).jsonArray.mapNotNull { element -> parseCatalogBuild(element.jsonObject) }
                 }.getOrNull()
                 if (parsed == null) {
-                    // Answered, but not with a catalog: say so instead of pretending it was empty.
-                    lastCatalogError = "unreadable catalog response"
-                    null
-                } else {
+                    // 答了 200 但内容不是目录：多半是代理/门户页换掉了响应体，不是后端拒绝。
+                    lastCatalogFailure = CatalogFailureKind.Unreadable
                     lastCatalogError = null
+                    catalogFromSnapshot()?.also { lastCatalogFailure = CatalogFailureKind.None }
+                } else {
+                    lastCatalogFailure = CatalogFailureKind.None
+                    lastCatalogError = null
+                    catalogCameFromSnapshot = false
                     parsed.also {
                         catalogCache = it
                         catalogCachedAt = currentTimeMillis()
@@ -1819,18 +1829,74 @@ class PlanRepository(
                 }
             }
             is Call.Refused -> {
-                lastCatalogFailureWasNetwork = false
+                lastCatalogFailure = CatalogFailureKind.Refused
                 lastCatalogError = call.reason.ifBlank { "refused" }
                 BackendHealth.reportRefusal(call.reason)
-                null
+                catalogFromSnapshot()?.also { lastCatalogFailure = CatalogFailureKind.None }
             }
             Call.Unreachable -> {
-                lastCatalogFailureWasNetwork = true
+                lastCatalogFailure = CatalogFailureKind.Unreachable
                 lastCatalogError = null
                 BackendHealth.reportUnreachable()
-                null
+                catalogFromSnapshot()?.also { lastCatalogFailure = CatalogFailureKind.None }
             }
         }
+    }
+
+    /**
+     * The catalog's own fallback, built from the same snapshot the plan list already reads
+     * (图床 → Pages → raw → 磁盘 → APK 内置).
+     *
+     * 为什么要有它：`plan_catalog` 是**唯一**一个每次进页面都直接打 Supabase 的读接口，
+     * 而它恰恰是选择机型的全部内容。结果是「方案列表有快照看得见、机型列表却一片空白」——
+     * 断网、代理没开、或者那一跳超时，整个选择器就只剩一句"没连上"。
+     *
+     * 快照就是 `public.plans` 的行，字段够聚合出 `plan_catalog` 的形状，所以这里不必多一次请求：
+     * 同一份数据按 model + ROM build 折起来，plans/people 现算。
+     */
+    private suspend fun catalogFromSnapshot(): List<CatalogBuild>? {
+        val plans = runCatching { offlinePlans() }.getOrNull().orEmpty()
+        if (plans.isEmpty()) return null
+        val builds = plans.toCatalogBuilds()
+        if (builds.isEmpty()) return null
+        LogUtils.i(LogUtils.ROUTE_TAG, "机型目录 · 快照聚合（${builds.size} 个 build）")
+        catalogCache = builds
+        catalogCachedAt = currentTimeMillis()
+        catalogCameFromSnapshot = true
+        return builds
+    }
+
+    /**
+     * Fold plan rows into the `plan_catalog` shape: one entry per model + ROM build.
+     *
+     * `plans` / `people` are this build's numbers; `modelPlans` / `modelPeople` are the whole
+     * model's, which is what the chip shows — somebody who registered on the model without
+     * publishing anything still joined it, and the snapshot does record their row.
+     */
+    private fun List<CommunityPlan>.toCatalogBuilds(): List<CatalogBuild> {
+        val usable = filter { it.model.isNotBlank() }
+        if (usable.isEmpty()) return emptyList()
+        val byModel = usable.groupBy { it.model.lowercase() }
+        return usable
+            .groupBy { Triple(it.model.lowercase(), it.rom, it.romVersion to it.romBuild) }
+            .map { (key, rows) ->
+                val modelRows = byModel[key.first].orEmpty()
+                val first = rows.first()
+                CatalogBuild(
+                    brand = first.brand,
+                    model = first.model,
+                    marketName = rows.firstOrNull { it.marketName.isNotBlank() }?.marketName
+                        ?: modelRows.firstOrNull { it.marketName.isNotBlank() }?.marketName.orEmpty(),
+                    rom = first.rom,
+                    romVersion = first.romVersion,
+                    romBuild = first.romBuild,
+                    plans = rows.size,
+                    people = rows.map { it.owner }.filter { it.isNotBlank() }.distinct().size,
+                    modelPlans = modelRows.size,
+                    modelPeople = modelRows.map { it.owner }.filter { it.isNotBlank() }.distinct().size,
+                )
+            }
+            .sortedWith(compareByDescending<CatalogBuild> { it.modelPlans }.thenByDescending { it.plans })
     }
 
     private fun parseCatalogBuild(o: JsonObject): CatalogBuild? {

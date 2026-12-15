@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import io.github.samolego.canta.data.community.CatalogBuild
+import io.github.samolego.canta.data.community.CatalogFailureKind
 import io.github.samolego.canta.data.community.CatalogModel
 import io.github.samolego.canta.data.community.FamilyGroup
 import io.github.samolego.canta.data.community.PEOPLE_COUNT_THRESHOLD
@@ -82,6 +83,7 @@ import io.github.samolego.canta.generated.resources.psp_no_models
 import io.github.samolego.canta.generated.resources.psp_no_models_empty
 import io.github.samolego.canta.generated.resources.psp_no_models_offline
 import io.github.samolego.canta.generated.resources.psp_no_models_refused
+import io.github.samolego.canta.generated.resources.psp_no_models_unreadable
 import io.github.samolego.canta.generated.resources.psp_note
 import io.github.samolego.canta.generated.resources.psp_pick_model
 import io.github.samolego.canta.generated.resources.psp_retry
@@ -407,10 +409,10 @@ fun PlanScopeDialog(
      */
     syncedAt: Long = 0L,
     /**
-     * 上一次拉目录为什么是空的。默认 [ModelCatalogFailure.None]，也就是"后端确实没有"。
+     * 上一次拉目录为什么是空的。默认 [CatalogFailureKind.None]，也就是"后端确实没有"。
      * 调用方拿到的是 null（没答上）还是被拒绝，决定了空状态该说哪一句。
      */
-    catalogFailure: ModelCatalogFailure = ModelCatalogFailure.None,
+    catalogFailure: CatalogFailureKind = CatalogFailureKind.None,
     /** 被后端拒绝时的原话，用于把原因直接摆到用户眼前，而不是让他猜。 */
     catalogError: String? = null,
 ) {
@@ -570,22 +572,7 @@ private fun SheetGrip(onClose: () -> Unit) {
     }
 }
 
-/**
- * Why the model list came back empty.
- *
- * 这三种情况在用户眼里**完全不同**，而以前的空状态把它们合成一句「后端还没有任何机型的方案，
- * 或者这次没连上」，于是"是我的网断了"和"后端真没有"分不出来，只能无脑点重试。
- */
-enum class ModelCatalogFailure {
-    /** 拿到了目录（或者本来就是缓存里的），列表为空是真的空。 */
-    None,
-
-    /** 一个请求都没答上：没路由、被墙、超时。这是网络/代理问题。 */
-    Unreachable,
-
-    /** 后端答了，但拒绝了这个请求（权限、函数不存在、参数……）。这是要改后端的事。 */
-    Refused,
-}
+/** 说明见 [CatalogFailureKind]：三种"空列表"各自对应一句能指导下一步动作的话。 */
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -598,7 +585,7 @@ private fun ModelPicker(
     onRetry: () -> Unit,
     onSelectAll: () -> Unit,
     onSelectThisPhone: () -> Unit,
-    failure: ModelCatalogFailure = ModelCatalogFailure.None,
+    failure: CatalogFailureKind = CatalogFailureKind.None,
     failureReason: String? = null,
     /** 滚动位置由调用方持有：点进一台机器再返回、整个对话框关掉再开，都停在原处。 */
     listState: LazyListState = rememberLazyListState(),
@@ -648,13 +635,14 @@ private fun ModelPicker(
                     // 空列表有三种成因，各自对应一句能指导下一步动作的话：
                     // 没连上 → 去检查网络/代理；被拒绝 → 把后端那句原话摆出来；真没有 → 说明刚上传的要等。
                     text = when (failure) {
-                        ModelCatalogFailure.Unreachable -> stringResource(Res.string.psp_no_models_offline)
-                        ModelCatalogFailure.Refused -> {
+                        CatalogFailureKind.Unreachable -> stringResource(Res.string.psp_no_models_offline)
+                        CatalogFailureKind.Unreadable -> stringResource(Res.string.psp_no_models_unreadable)
+                        CatalogFailureKind.Refused -> {
                             val reason = failureReason
                             if (reason.isNullOrBlank()) stringResource(Res.string.psp_no_models)
                             else stringResource(Res.string.psp_no_models_refused, reason)
                         }
-                        ModelCatalogFailure.None -> stringResource(Res.string.psp_no_models_empty)
+                        CatalogFailureKind.None -> stringResource(Res.string.psp_no_models_empty)
                     },
                     fontSize = 11.sp,
                     color = colors.onSurfaceVariant,

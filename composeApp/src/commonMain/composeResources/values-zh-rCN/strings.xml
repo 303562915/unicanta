@@ -2434,6 +2434,7 @@
     <string name="psp_no_models_offline">没连上社区后端，机型列表没拉下来。可能是这张网不通、或者需要开代理；开好后点重试。</string>
     <string name="psp_no_models_empty">后端还没有任何机型的方案。刚上传的机型要等一会儿才会出现在这里。</string>
     <string name="psp_no_models_refused">后端拒绝了这次请求：%1$s</string>
+    <string name="psp_no_models_unreadable">有东西答了，但回来的不是机型列表 —— 多半是代理或门户页把响应换掉了。换节点或关掉代理再重试。</string>
     <string name="psp_retry">重试</string>
     <string name="psp_versions_note">只有后端的方案库里出现过的系统版本才在这里：没有版本，就没有那一版的人试过。</string>
     <string name="psp_model_plans">%1$s 一共有 %2$d 个方案</string>
