@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import worker from "./index.js";
-import { deriveUserId, hmacFingerprint, identityConfigured, resolveIdentity } from "./identity.js";
+import {
+  deriveUserId,
+  hmacFingerprint,
+  identityBindPublic,
+  identityConfigured,
+  identityResolvePublic,
+  resolveIdentity,
+} from "./identity.js";
 
 const SYNC_SECRET = "fixture-sync-secret-with-more-than-32-characters";
 const HMAC_SECRET = "fixture-identity-hmac-secret-at-least-32-chars";
@@ -256,7 +263,7 @@ describe("POST /internal/v1/identity-bind", () => {
       const text = await (await bind(body, configured(db))).text();
       expect(text).not.toContain(TOKEN_A);
       expect(text).not.toContain(DEVICE_KEY);
-      expect(text).toMatch(/^\{"userId":"[0-9]+","displayName":"","source":"cloudflare","via":"(token|device)"\}$/);
+      expect(text).toMatch(/^\{"userId":"[0-9]+","displayName":"","source":"cloudflare","via":"(token|device)","derived":(true|false)\}$/);
     }
   });
 
@@ -337,5 +344,321 @@ describe("resolveIdentity", () => {
 
     const unauthorized = await worker.fetch(resolveRequest(TOKEN_A, { secret: "nope-nope-nope-nope-nope-nope-!" }), configured(db));
     expect(unauthorized.status).toBe(401);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Real-id aliases (migrations/0008): an imported user must keep the `canta_users.id` that comments,
+// plans and bans are keyed by. A subclass of FakeD1 so the 19 tests above keep the exact double they
+// were written against — with an empty `aliases` map every alias query answers null, i.e. "nothing
+// imported yet", which is also the degradation path.
+// ---------------------------------------------------------------------------------------------
+
+class AliasD1 extends FakeD1 {
+  /** token fingerprint -> real `canta_users.id`. */
+  aliases = new Map();
+
+  prepare(sql) {
+    if (!sql.includes("identity_principal_alias")) return super.prepare(sql);
+    const db = this;
+    let args = [];
+    const statement = {
+      bind(...values) {
+        args = values;
+        return statement;
+      },
+      async first() {
+        db.statements.push({ sql, args });
+        if (sql.includes("real_user_id = ?")) {
+          // Real D1 compares the INTEGER column against a TEXT parameter through column affinity;
+          // the double has to do the same, so compare as text.
+          return [...db.aliases.values()].some((value) => String(value) === String(args[0]))
+            ? { present: 1 }
+            : null;
+        }
+        const real = db.aliases.get(args[0]);
+        return real === undefined ? null : { real_user_id: real };
+      },
+      async run() {
+        db.statements.push({ sql, args });
+        return { success: true, meta: { changes: 0 } };
+      },
+      _sql: sql,
+      _args: () => args,
+    };
+    return statement;
+  }
+}
+
+/** A database where `token` already has a real (imported) id. */
+async function aliasedDb(token, realUserId) {
+  const db = new AliasD1();
+  db.aliases.set(await hmacFingerprint(HMAC_SECRET, "token", token), realUserId);
+  return db;
+}
+
+describe("identity bind with a real-id alias", () => {
+  const REAL_ID = 10042;
+
+  it("answers the real canta_users.id with derived:false", async () => {
+    const db = await aliasedDb(TOKEN_A, REAL_ID);
+    const response = await bind({ token: TOKEN_A }, configured(db));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.userId).toBe(String(REAL_ID));
+    expect(body.derived).toBe(false);
+    expect(body.source).toBe("cloudflare");
+
+    // The principal and the token fingerprint both carry the real id, not the derived one.
+    expect([...db.principals.keys()]).toEqual([String(REAL_ID)]);
+    expect(db.fingerprints.size).toBe(1);
+    expect([...db.fingerprints.values()][0].user_id).toBe(String(REAL_ID));
+
+    // Repeat binds stay one row and keep answering the real id.
+    const again = await (await bind({ token: TOKEN_A }, configured(db))).json();
+    expect(again).toEqual(body);
+    expect(db.principals.size).toBe(1);
+
+    // The alias never shows up in the response body.
+    const text = await (await bind({ token: TOKEN_A }, configured(db))).text();
+    expect(text).not.toContain("alias");
+    expect(text).not.toContain(await hmacFingerprint(HMAC_SECRET, "token", TOKEN_A));
+  });
+
+  it("falls back to the derived id with derived:true when the alias misses", async () => {
+    const db = new FakeD1();
+    const fingerprint = await hmacFingerprint(HMAC_SECRET, "token", TOKEN_B);
+    const body = await (await bind({ token: TOKEN_B }, configured(db))).json();
+    expect(body.userId).toBe(deriveUserId(fingerprint));
+    expect(body.derived).toBe(true);
+  });
+
+  it("answers the device owner's real id when a second install binds the same device", async () => {
+    const db = await aliasedDb(TOKEN_A, REAL_ID);
+    const first = await (await bind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db))).json();
+    expect(first.userId).toBe(String(REAL_ID));
+    expect(first.derived).toBe(false);
+
+    // Different, unknown token on the same device: the winner's id answers, no second principal.
+    const second = await (await bind({ token: TOKEN_C, deviceKey: DEVICE_KEY }, configured(db))).json();
+    expect(second.userId).toBe(String(REAL_ID));
+    expect(second.via).toBe("device");
+    expect(second.derived).toBe(false);
+    expect(db.principals.size).toBe(1);
+  });
+
+  it("still refuses two different tokens claiming one real id", async () => {
+    const db = await aliasedDb(TOKEN_A, REAL_ID);
+    await bind({ token: TOKEN_A }, configured(db));
+    db.aliases.set(await hmacFingerprint(HMAC_SECRET, "token", TOKEN_C), REAL_ID);
+
+    const response = await bind({ token: TOKEN_C }, configured(db));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "identity_conflict" });
+  });
+
+  it("keeps identity-resolve's answer for an aliased token unchanged", async () => {
+    const db = await aliasedDb(TOKEN_A, REAL_ID);
+    await bind({ token: TOKEN_A }, configured(db));
+    const identity = await resolveIdentity(resolveRequest(TOKEN_A), configured(db));
+    expect(identity).toEqual({ userId: String(REAL_ID), displayName: "" });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Public identity routes: Supabase answers 402 for the whole data plane, so the phone has to be able
+// to bind / resolve straight through the Worker. No SYNC_SECRET, per-IP budget, ban list enforced.
+// FakeD1 plus the two objects those paths touch: `write_throttle` (from migrations/0007) and
+// `identity_ban` (from migrations/0005).
+// ---------------------------------------------------------------------------------------------
+
+class PublicD1 extends AliasD1 {
+  bans = new Set();
+  throttle = new Map();
+
+  prepare(sql) {
+    if (sql.includes("write_throttle")) {
+      const db = this;
+      let args = [];
+      const statement = {
+        bind(...values) {
+          args = values;
+          return statement;
+        },
+        async first() {
+          const [bucket, key, windowStart] = args;
+          const id = `${bucket}\u0000${key}`;
+          const previous = db.throttle.get(id);
+          const count = previous && previous.window_start === windowStart ? previous.count + 1 : 1;
+          db.throttle.set(id, { window_start: windowStart, count });
+          return { count };
+        },
+        _sql: sql,
+        _args: () => args,
+      };
+      return statement;
+    }
+    if (sql.includes("FROM identity_ban")) {
+      const db = this;
+      let args = [];
+      const statement = {
+        bind(...values) {
+          args = values;
+          return statement;
+        },
+        async first() {
+          return db.bans.has(String(args[0])) ? { user_id: String(args[0]) } : null;
+        },
+        _sql: sql,
+        _args: () => args,
+      };
+      return statement;
+    }
+    return super.prepare(sql);
+  }
+}
+
+const PUBLIC_IP = "203.0.113.7";
+
+function publicBindRequest(body, { ip = PUBLIC_IP, headers = {} } = {}) {
+  return new Request("https://edge.test/api/v1/identity-bind", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": ip, ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+function publicResolveRequest(token, { ip = PUBLIC_IP, header = "Authorization" } = {}) {
+  const headers = { "CF-Connecting-IP": ip };
+  if (header === "Authorization") headers.Authorization = `Bearer ${token}`;
+  else headers["X-Canta-Token"] = token;
+  return new Request("https://edge.test/api/v1/identity-resolve", { method: "POST", headers });
+}
+
+const publicBind = (body, env, options) => identityBindPublic(publicBindRequest(body, options), env);
+
+describe("public identity routes", () => {
+  it("answers 400 token_required without a token, and accepts one from a header", async () => {
+    const db = new PublicD1();
+    const missing = await publicBind({}, configured(db));
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toEqual({ error: "token_required" });
+
+    const fromHeader = await publicBind(
+      {},
+      configured(db),
+      { headers: { Authorization: `Bearer ${TOKEN_A}` } },
+    );
+    expect(fromHeader.status).toBe(200);
+    const body = await fromHeader.json();
+    expect(body.userId).toBe(deriveUserId(await hmacFingerprint(HMAC_SECRET, "token", TOKEN_A)));
+    expect(body.via).toBe("token");
+    expect(body.derived).toBe(true);
+  });
+
+  it("returns the existing principal when the device key is already bound", async () => {
+    const db = new PublicD1();
+    const first = await (await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db))).json();
+    const second = await (await publicBind({ token: TOKEN_B, deviceKey: DEVICE_KEY }, configured(db))).json();
+    expect(second.userId).toBe(first.userId);
+    expect(second.via).toBe("device");
+    expect(db.principals.size).toBe(1);
+    // The loser's token is still not recorded: only the winner's token plus the device key.
+    const tokens = [...db.fingerprints.values()].filter((row) => row.kind === "token");
+    expect(tokens).toHaveLength(1);
+  });
+
+  it("refuses a banned identity with 403 and writes nothing", async () => {
+    const db = new PublicD1();
+    const userId = deriveUserId(await hmacFingerprint(HMAC_SECRET, "token", TOKEN_A));
+    db.bans.add(userId);
+
+    const response = await publicBind({ token: TOKEN_A }, configured(db));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "banned" });
+    expect(db.principals.size).toBe(0);
+    expect(db.fingerprints.size).toBe(0);
+  });
+
+  it("refuses a ban keyed by the real id, which is how identity_ban is actually written", async () => {
+    // The 2 imported rows carry a real `canta_users.id`, so a ban only bites once the token resolves
+    // to that id — i.e. only after the alias import. That is the case that has to work in production.
+    const db = new PublicD1();
+    db.aliases.set(await hmacFingerprint(HMAC_SECRET, "token", TOKEN_A), 10362);
+    db.bans.add("10362");
+
+    const denied = await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db));
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toEqual({ error: "banned" });
+    expect(db.principals.size).toBe(0);
+  });
+
+  it("refuses a banned identity on resolve too", async () => {
+    const db = new PublicD1();
+    await publicBind({ token: TOKEN_A }, configured(db));
+    const userId = deriveUserId(await hmacFingerprint(HMAC_SECRET, "token", TOKEN_A));
+    db.bans.add(userId);
+
+    const response = await identityResolvePublic(publicResolveRequest(TOKEN_A), configured(db));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "banned" });
+
+    const unauth = await identityResolvePublic(publicResolveRequest(""), configured(db));
+    expect(unauth.status).toBe(400);
+    expect(await unauth.json()).toEqual({ error: "token_required" });
+
+    db.bans.clear();
+    const ok = await identityResolvePublic(publicResolveRequest(TOKEN_A, { header: "X-Canta-Token" }), configured(db));
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ userId, displayName: "", source: "cloudflare" });
+  });
+
+  it("rate limits the 31st request in a minute, per IP", async () => {
+    const db = new PublicD1();
+    for (let index = 0; index < 30; index += 1) {
+      const ok = await publicBind({ token: TOKEN_A }, configured(db));
+      expect(ok.status).toBe(200);
+    }
+
+    const limited = await publicBind({ token: TOKEN_A }, configured(db));
+    expect(limited.status).toBe(429);
+    const body = await limited.json();
+    expect(body.error).toBe("rate_limited");
+    expect(body.retryAfter).toBeGreaterThan(0);
+    expect(limited.headers.get("Retry-After")).toBe(String(body.retryAfter));
+
+    // Another source IP has its own budget, so one busy NAT does not lock everyone out.
+    const other = await publicBind({ token: TOKEN_B }, configured(db), { ip: "198.51.100.9" });
+    expect(other.status).toBe(200);
+  });
+
+  it("never puts a credential in the public response body", async () => {
+    const db = new PublicD1();
+    const text = await (await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db))).text();
+    expect(text).not.toContain(TOKEN_A);
+    expect(text).not.toContain(DEVICE_KEY);
+    expect(text).toMatch(
+      /^\{"userId":"[0-9]+","displayName":"","source":"cloudflare","via":"(token|device)","derived":(true|false)\}$/,
+    );
+  });
+
+  it("still binds while 0008 / 0007 are not applied yet", async () => {
+    // Supabase is down (402), so a bind that 503s because a new table is missing would leave phones
+    // without any identity. Both new dependencies must degrade: no alias table -> derived id, no
+    // throttle table -> no limiting.
+    class MigrationsPendingD1 extends FakeD1 {
+      prepare(sql) {
+        if (sql.includes("identity_principal_alias")) throw new Error("no such table: identity_principal_alias");
+        if (sql.includes("write_throttle")) throw new Error("no such table: write_throttle");
+        return super.prepare(sql);
+      }
+    }
+    const db = new MigrationsPendingD1();
+    const response = await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.userId).toBe(deriveUserId(await hmacFingerprint(HMAC_SECRET, "token", TOKEN_A)));
+    expect(body.derived).toBe(true);
+    expect(db.principals.size).toBe(1);
   });
 });

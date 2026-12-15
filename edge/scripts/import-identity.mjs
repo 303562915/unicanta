@@ -26,8 +26,15 @@
  * |----------------------------------------------------------------|--------------------------------|
  * | `public.canta_users` (id, name, created_at, last_seen_at)       | `identity_principal`           |
  * | `public.canta_users` (id, token)                                | fingerprint, `kind='token'`    |
+ * | `public.canta_users` (id, created_at)                           | `identity_principal_alias`     |
  * | `public.canta_device_keys` (device_key, token)                  | fingerprint, `kind='device_key'` |
  * | `private.canta_bans` (user_id, reason, created_at)              | `identity_ban`                 |
+ *
+ * The alias row is what keeps one person one id: `identity_principal_alias.real_user_id` is the
+ * *original* `canta_users.id`, so `identityBind` answers the id that comments, plans and bans are
+ * already keyed by instead of the derived shadow id (`deriveUserId`). Its `at` is the source
+ * `created_at` in epoch milliseconds — never `now()` — so a re-run reproduces the same value and the
+ * upsert reports `changes=0`.
  *
  * The device-key pass needs a `token -> user_id` map. It is built in memory from the *same* token
  * page pass (no second Supabase round-trip per device key); a device key whose token is not in
@@ -47,6 +54,13 @@
  *   node edge/scripts/import-identity.mjs --verify     # read-only: source counts vs D1 counts
  *   node edge/scripts/import-identity.mjs --sample=3   # import, then the end-to-end sample check
  *   node edge/scripts/import-identity.mjs --verify --sample=3
+ *   node edge/scripts/import-identity.mjs --since=2026-12-15T00:00:00Z
+ *                                                      # delta only: users new or seen after the mark
+ *
+ * `--since` narrows every pass to "users whose `created_at` or `last_seen_at` is past the mark"
+ * (`canta_users` has no `updated_at`; verified 2026-12-15). A delta run therefore writes far fewer
+ * rows but cannot reconcile totals: use `--verify` (full counts) as the acceptance gate, and keep an
+ * occasional full run as the repair path.
  *
  * Env:
  *   SUPABASE_ACCESS_TOKEN     Supabase management PAT (required; never logged)
@@ -101,6 +115,10 @@ const DRY_RUN = flags.has("--dry-run");
 const VERIFY_ONLY = flags.has("--verify");
 const SAMPLE_INDEX = [...flags].find((flag) => flag.startsWith("--sample="));
 const SAMPLE_COUNT = SAMPLE_INDEX ? Number(SAMPLE_INDEX.slice("--sample=".length)) : DRY_RUN || VERIFY_ONLY ? 3 : 0;
+/** Raw `--since=` value; validated into a SQL literal in `sinceLiteral()`, never interpolated as-is. */
+const SINCE_FLAG = [...flags].find((flag) => flag.startsWith("--since="));
+const SINCE_RAW = SINCE_FLAG ? SINCE_FLAG.slice("--since=".length) : "";
+const SINCE_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
 
 // Everything printed below goes through these two, and neither ever receives a row value.
 function say(line) {
@@ -336,6 +354,39 @@ function reasonOf(value) {
   return text.length > 200 ? text.slice(0, 200) : text;
 }
 
+/**
+ * Epoch milliseconds for `identity_principal_alias.at`, or 0 when the source has no usable value.
+ *
+ * 0 means "no alias row" rather than an error: one odd row must not abort a 10-minute import, and the
+ * derived shadow id is still a working identity without it.
+ */
+function optionalMillisOf(value) {
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number > 0 ? number : 0;
+}
+
+/** A validated `--since` as a Postgres literal, or "" when the flag was not given. */
+function sinceLiteral() {
+  if (!SINCE_RAW) return "";
+  if (!SINCE_PATTERN.test(SINCE_RAW)) {
+    throw new Error("--since must be an ISO-8601 timestamp with a zone, e.g. 2026-12-15T00:00:00Z");
+  }
+  return `timestamptz '${SINCE_RAW}'`;
+}
+
+/**
+ * "Changed since the mark" for `public.canta_users`.
+ *
+ * Measured against `information_schema` on 2026-12-15: the only timestamp columns are `created_at`
+ * and `last_seen_at` — there is no `updated_at`. `identity_bind` / `user_login` push `last_seen_at`
+ * on every login, so "new OR seen after the mark" is the delta that matters. A user who merely
+ * changed their display name is not covered; the occasional full run repairs that.
+ */
+function changedSince(since) {
+  return `(coalesce(created_at, to_timestamp(0)) > ${since}` +
+    ` or coalesce(last_seen_at, to_timestamp(0)) > ${since})`;
+}
+
 /** Every source row page: `limit/offset` over a stable key, stopping on a short page. */
 async function readPages(label, pageSize, buildSql) {
   const all = [];
@@ -352,13 +403,23 @@ async function readPages(label, pageSize, buildSql) {
 let tokenConflict = 0;
 
 /** The four `select`s this script is allowed to run against Supabase. */
-async function readSource() {
+async function readSource(since = "") {
   say("reading Supabase (read-only)");
+  const usersWhere = since ? `where ${changedSince(since)}` : "";
+  // A changed user's tokens are the only device rows in scope: a device key appears when that person
+  // binds, and binding also moves `canta_users.last_seen_at`, so the token filter is the same delta.
+  const deviceWhere = since
+    ? `where btrim(token) in (select btrim(token) from public.canta_users where ${changedSince(since)})`
+    : "";
+  const banWhere = since
+    ? `where user_id is not null and user_id in (select id from public.canta_users where ${changedSince(since)})`
+    : "where user_id is not null";
 
   const counts = (
     await supabaseQuery(`
       select
         (select count(*) from public.canta_users) as users,
+        (select count(*) from public.canta_users where btrim(token) <> '' and length(btrim(token)) >= 8) as users_with_token,
         (select count(*) from public.canta_device_keys) as device_keys,
         (select count(*) from private.canta_bans) as bans,
         (select count(*) from private.canta_bans where user_id is null) as bans_without_user,
@@ -366,14 +427,25 @@ async function readSource() {
     `)
   )[0] ?? {};
 
+  const changedUsers = since
+    ? Number(
+        (
+          await supabaseQuery(`select count(*) as n from public.canta_users where ${changedSince(since)}`)
+        )[0]?.n ?? 0,
+      )
+    : null;
+
   // Principal fields only. `token` is deliberately not part of this select: the display half of the
   // identity never sees a credential, so a bug here cannot leak one into `display_name`.
+  // `created_at_ms` exists only to stamp the alias row; it is derived from the source, not from now().
   const principalRows = await readPages("canta_users (principal)", SOURCE_PAGE_SIZE, (limit, offset) => `
     select id::text as id,
            coalesce(name, '') as name,
            ${utc("created_at")} as created_at,
-           ${utc("last_seen_at")} as last_seen_at
+           ${utc("last_seen_at")} as last_seen_at,
+           coalesce((extract(epoch from created_at) * 1000)::bigint, 0) as created_at_ms
       from public.canta_users
+     ${usersWhere}
      order by id
      limit ${limit} offset ${offset}
   `);
@@ -383,12 +455,14 @@ async function readSource() {
     display_name: displayNameOf(row.name),
     created_at: timestampOf(row.created_at, "created_at", index),
     last_seen_at: timestampOf(row.last_seen_at, "last_seen_at", index),
+    created_at_ms: optionalMillisOf(row.created_at_ms),
   }));
 
   // Credential pass: tokens stay in this array and in `tokenOwner`; nothing else holds them.
   const credentialRows = await readPages("canta_users (token)", SOURCE_PAGE_SIZE, (limit, offset) => `
     select id::text as id, token
       from public.canta_users
+     ${usersWhere}
      order by id
      limit ${limit} offset ${offset}
   `);
@@ -419,6 +493,7 @@ async function readSource() {
            ${utc("created_at")} as created_at,
            ${utc("last_seen_at")} as last_seen_at
       from public.canta_device_keys
+     ${deviceWhere}
      order by device_key
      limit ${limit} offset ${offset}
   `);
@@ -449,7 +524,7 @@ async function readSource() {
            reason,
            ${utc("created_at")} as created_at
       from private.canta_bans
-     where user_id is not null
+     ${banWhere}
      order by user_id, created_at desc, id desc
   `);
 
@@ -463,6 +538,7 @@ async function readSource() {
     `  canta_users=${counts.users} device_keys=${counts.device_keys} bans=${counts.bans}` +
       ` (bans without user_id=${counts.bans_without_user}, distinct ban user_id=${counts.bans_distinct_user})`,
   );
+  if (changedUsers !== null) say(`  --since: ${changedUsers} canta_users rows are in the delta`);
   say(
     `  planned: principals=${principals.length} token fingerprints=${tokenValues.length}` +
       ` device_key fingerprints=${deviceKeys.length} bans=${bans.length}` +
@@ -470,7 +546,7 @@ async function readSource() {
       ` device keys without a known token=${deviceKeysWithoutUser}`,
   );
 
-  return { counts, principals, tokenValues, deviceKeys, bans };
+  return { counts, changedUsers, principals, tokenValues, deviceKeys, bans };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -495,6 +571,17 @@ const FINGERPRINT_CONFLICT = `ON CONFLICT(fingerprint) DO UPDATE SET
 
 const BAN_CONFLICT = `ON CONFLICT(user_id) DO UPDATE SET reason = excluded.reason
        WHERE identity_ban.reason <> excluded.reason`;
+
+// The real id is written once and then never moved: a source row that now points a token at a
+// different person must not silently re-key the identity (that is what `identity_conflict` is for on
+// the Worker side). Only the provenance stamp is refreshed, and only when it actually differs, so a
+// second run reports `changes=0`.
+const ALIAS_CONFLICT = `ON CONFLICT(fingerprint) DO UPDATE SET
+         source = excluded.source,
+         at = excluded.at
+       WHERE identity_principal_alias.real_user_id = excluded.real_user_id
+         AND (identity_principal_alias.source <> excluded.source
+              OR identity_principal_alias.at <> excluded.at)`;
 
 /** Rows per statement: the binding limit decides, 50 is only the ceiling. */
 function rowsPerStatement(columnCount) {
@@ -574,12 +661,20 @@ async function d1Counts() {
         (select count(*) from identity_ban) as bans
     `)
   )[0];
+  let aliases = -1;
+  try {
+    aliases = Number((await d1Query("select count(*) as n from identity_principal_alias"))[0]?.n ?? 0);
+  } catch {
+    // 0008 not applied yet: -1 reads as "table absent" instead of failing a read-only check.
+    aliases = -1;
+  }
   return {
     principals: Number(row?.principals ?? 0),
     token_fp: Number(row?.token_fp ?? 0),
     device_fp: Number(row?.device_fp ?? 0),
     recovery_fp: Number(row?.recovery_fp ?? 0),
     bans: Number(row?.bans ?? 0),
+    aliases,
   };
 }
 
@@ -609,12 +704,18 @@ function printComparison(source, d1) {
   const rows = [
     ["identity_principal", source.users, d1.principals, "canta_users rows"],
     ["fingerprint kind='token'", source.users_with_token, d1.token_fp, "canta_users with token"],
+    ["identity_principal_alias", source.users_with_token, d1.aliases, "canta_users with token"],
     ["fingerprint kind='device_key'", source.device_keys, d1.device_fp, "canta_device_keys rows"],
     ["identity_ban", source.bans_distinct_user, d1.bans, "canta_bans distinct user_id"],
   ];
   say("");
   say(`${"target".padEnd(28)} ${pad("source", 8)} ${pad("d1", 8)} ${pad("Δ", 4)}  source column`);
   for (const [label, sourceValue, d1Value, note] of rows) {
+    if (d1Value < 0) {
+      // Only the alias count can be negative: -1 is "migration 0008 not applied in this database".
+      say(`${label.padEnd(28)} ${pad(sourceValue, 8)} ${pad("n/a", 8)} ${pad("?", 4)}  ${note}`);
+      continue;
+    }
     const delta = d1Value - sourceValue;
     say(`${label.padEnd(28)} ${pad(sourceValue, 8)} ${pad(d1Value, 8)} ${pad(delta, 4)}  ${note}`);
   }
@@ -814,17 +915,33 @@ async function main() {
   const { secret, source: secretSource } = loadSecret();
   const identity = await loadIdentityModule();
   const { hmacFingerprint } = identity;
+  const since = sinceLiteral();
 
   say(`secrets: hmac key from ${secretSource}, D1 token from env`);
-  say(`mode: ${VERIFY_ONLY ? "verify (read-only)" : DRY_RUN ? "dry-run (read-only)" : "import"}`);
+  say(
+    `mode: ${VERIFY_ONLY ? "verify (read-only)" : DRY_RUN ? "dry-run (read-only)" : "import"}` +
+      (since ? `, delta since ${SINCE_RAW}` : ", full scan"),
+  );
+  if (since && VERIFY_ONLY) say("note: --verify always counts everything; --since does not apply");
   say(`target: ${CLOUDFLARE_D1_DATABASE_ID}; source: ${SUPABASE_PROJECT_REF}`);
   say("");
 
   const before = await d1Counts();
   say(
     `d1 before: principals=${before.principals} token_fp=${before.token_fp}` +
-      ` device_fp=${before.device_fp} bans=${before.bans}`,
+      ` device_fp=${before.device_fp} bans=${before.bans}` +
+      ` aliases=${before.aliases < 0 ? "n/a (0008 not applied)" : before.aliases}`,
   );
+
+  // A delta run cannot reconcile totals, so it never prints the full comparison: a Δ table after an
+  // incremental load would look like a failure while being the whole point.
+  const compare = async (counts) => {
+    if (since) {
+      say("note: delta run — totals are not reconciled here; run --verify for the acceptance counts");
+      return;
+    }
+    printComparison(await sourceCounts(), counts);
+  };
 
   if (VERIFY_ONLY) {
     const source = await sourceCounts();
@@ -834,13 +951,13 @@ async function main() {
     return;
   }
 
-  const plan = await readSource();
+  const plan = await readSource(since);
   say("");
 
   if (DRY_RUN) {
     say("dry-run: computed the rows, wrote nothing");
     say("");
-    printComparison(await sourceCounts(), before);
+    await compare(before);
     await sampleCheck(secret, identity, SAMPLE_COUNT);
     return;
   }
@@ -862,14 +979,31 @@ async function main() {
   // same source row, so a re-run compares equal and writes nothing.
   const principalById = new Map(plan.principals.map((row) => [row.user_id, row]));
   const tokenRows = [];
+  const aliasRows = [];
+  let aliasSkipped = 0;
   for (const entry of plan.tokenValues) {
     const principal = principalById.get(entry.userId);
+    const fingerprint = await hmacFingerprint(secret, "token", entry.key);
     tokenRows.push({
-      fingerprint: await hmacFingerprint(secret, "token", entry.key),
+      fingerprint,
       user_id: entry.userId,
       kind: "token",
       created_at: principal.created_at,
       last_seen_at: principal.last_seen_at,
+    });
+
+    // The real id. Skipped (never guessed) when the source row has no usable id/timestamp: a missing
+    // alias only means "fall back to the derived shadow id", which still works.
+    const realUserId = Number(entry.userId);
+    if (!Number.isSafeInteger(realUserId) || realUserId <= 0 || principal.created_at_ms <= 0) {
+      aliasSkipped += 1;
+      continue;
+    }
+    aliasRows.push({
+      fingerprint,
+      real_user_id: realUserId,
+      source: "legacy_import",
+      at: principal.created_at_ms,
     });
   }
 
@@ -880,6 +1014,17 @@ async function main() {
     rows: tokenRows,
     conflict: FINGERPRINT_CONFLICT,
   });
+
+  // After the fingerprint rows: the alias answers "which real id does this token belong to", so the
+  // fingerprint it is keyed by should already exist.
+  await writeTable({
+    label: "identity_principal_alias",
+    table: "identity_principal_alias",
+    columns: ["fingerprint", "real_user_id", "source", "at"],
+    rows: aliasRows,
+    conflict: ALIAS_CONFLICT,
+  });
+  if (aliasSkipped) say(`  identity_principal_alias: ${aliasSkipped} row(s) skipped (no usable real id/timestamp)`);
 
   const deviceRows = [];
   for (const entry of plan.deviceKeys) {
@@ -912,9 +1057,10 @@ async function main() {
   const after = await d1Counts();
   say(
     `d1 after: principals=${after.principals} token_fp=${after.token_fp}` +
-      ` device_fp=${after.device_fp} bans=${after.bans}`,
+      ` device_fp=${after.device_fp} bans=${after.bans}` +
+      ` aliases=${after.aliases < 0 ? "n/a (0008 not applied)" : after.aliases}`,
   );
-  printComparison(await sourceCounts(), after);
+  await compare(after);
 
   await sampleCheck(secret, identity, SAMPLE_COUNT);
 }

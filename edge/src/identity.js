@@ -7,7 +7,10 @@
 // crosses into D1 is an HMAC-SHA-256 fingerprint keyed by a Worker secret, and the only thing that
 // comes back out is a user id plus a display name.
 //
-// Nothing here reads or writes a Supabase row, and no public `/api/v1/*` route exposes any of it.
+// Nothing here reads or writes a Supabase row. The `/internal/v1/*` routes stay behind `SYNC_SECRET`;
+// `identityBindPublic` / `identityResolvePublic` are the same handlers for the phone itself, guarded
+// by a per-IP budget and the ban list instead of a shared secret (Supabase answers 402 for the whole
+// data plane, so `public.identity_bind` is gone and the phone has to come here).
 // The three operations are idempotent: `hmacFingerprint` is a pure function of (secret, kind, value),
 // `resolveIdentity` only reads, and `identityBind` writes with `ON CONFLICT ... DO NOTHING` and then
 // re-reads the winner, so a repeated call cannot create a second row or a second user id.
@@ -63,6 +66,32 @@ const RESOLVE_SQL = `
     FROM identity_credential_fingerprint f
     LEFT JOIN identity_principal p ON p.user_id = f.user_id
    WHERE f.fingerprint = ? AND f.kind = 'token'
+`;
+// Token fingerprint -> the real Supabase `canta_users.id` (migration 0008). No row means the real id
+// is unknown and the caller must fall back to `deriveUserId`.
+const ALIAS_SELECT_SQL = `
+  SELECT real_user_id FROM identity_principal_alias WHERE fingerprint = ?
+`;
+const ALIAS_BY_USER_SQL = `
+  SELECT 1 AS present FROM identity_principal_alias WHERE real_user_id = ? LIMIT 1
+`;
+// `identity_ban` is the ban list; keyed by user id, so it is only answerable once the resolved id is
+// the real one (alias hit) or a shadow id that was banned explicitly.
+const BAN_SELECT_SQL = `
+  SELECT user_id FROM identity_ban WHERE user_id = ?
+`;
+// Public-route budget: 30 requests per minute per IP per bucket. `write_throttle` comes from
+// migrations/0007; the UPSERT is the same one `comment-write.js` runs, fixed window aligned to 60 s.
+const PUBLIC_WINDOW_SECONDS = 60;
+const PUBLIC_QUOTA = 30;
+const PUBLIC_THROTTLE_SQL = `
+  INSERT INTO write_throttle (bucket, key, window_start, count)
+  VALUES (?, ?, ?, 1)
+  ON CONFLICT(bucket, key) DO UPDATE SET
+    count = CASE WHEN write_throttle.window_start = excluded.window_start
+                 THEN write_throttle.count + 1 ELSE 1 END,
+    window_start = excluded.window_start
+  RETURNING count
 `;
 
 /** No usable `IDENTITY_HMAC_SECRET`. Every identity route must answer 503 and do nothing else. */
@@ -142,7 +171,9 @@ export async function hmacFingerprint(secret, kind, value) {
  * This exists only so the shadow table has a stable key without inventing a second sequence and
  * without rewriting any Supabase id. It is 48 bits, so two different tokens could in principle land
  * on the same id; `identityBind` refuses that case (409) instead of silently merging two people.
- * A real import replaces this with the original `canta_users.id` values.
+ * It is the *fallback*: an imported identity answers from `identity_principal_alias` instead, so the
+ * id keeps matching `canta_users.id` on both sides. Deleting this would strand every identity that
+ * was never imported (a fresh install), which is why it stays.
  */
 export function deriveUserId(fingerprint) {
   if (typeof fingerprint !== "string" || !/^[0-9a-f]{64}$/.test(fingerprint)) return "";
@@ -202,6 +233,76 @@ async function displayNameOf(env, userId) {
   return row?.display_name ?? "";
 }
 
+/** Whether this id is a real imported one. Answers the `derived` flag; a read, never a write. */
+async function aliasPresent(env, userId) {
+  try {
+    const row = await env.DB.prepare(ALIAS_BY_USER_SQL).bind(userId).first();
+    return Boolean(row);
+  } catch {
+    // 0008 not applied: nothing is aliased, so every id is a derived one.
+    return false;
+  }
+}
+
+/**
+ * Whether `identity_ban` holds this id.
+ *
+ * The ban list is keyed by the *real* user id, which is why the alias table matters for it too: a
+ * banned person is only recognised once their token maps to a real id. A shadow (derived) id can be
+ * banned as well, for an identity that only ever existed on this side.
+ */
+async function bannedUserId(env, userId) {
+  const row = await env.DB.prepare(BAN_SELECT_SQL).bind(userId).first();
+  return Boolean(row);
+}
+
+/**
+ * The one success answer both bind routes use: `{ userId, displayName, source, via, derived }`.
+ *
+ * A banned id answers `403 {"error":"banned"}` here, so every path — token, fresh device, device
+ * winner, race loser — is gated in one place.
+ */
+async function answerIdentity(env, userId, via, derived) {
+  if (await bannedUserId(env, userId)) return replyJson({ error: "banned" }, 403);
+  return replyJson(
+    { userId, displayName: await displayNameOf(env, userId), source: "cloudflare", via, derived },
+    200,
+  );
+}
+
+/** Same order as the comment routes: `CF-Connecting-IP`, then the first `x-forwarded-for` hop. */
+function clientIp(request) {
+  const direct = request.headers.get("CF-Connecting-IP");
+  if (typeof direct === "string" && direct.trim().length > 0) return direct.trim();
+  const forwarded = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
+  return forwarded.length > 0 ? forwarded : "unknown";
+}
+
+/**
+ * Per-IP budget for the public identity routes, in the table 0007 already introduced.
+ *
+ * Returns the seconds to wait when the caller is over budget, 0 otherwise. Shares one bucket per
+ * route so a caller cannot spend the bind budget on resolve.
+ *
+ * A missing/failing counter answers 0 (allow) on purpose: while Supabase is 402 this route is the
+ * only way a phone can get an identity, and a throttle-table error must not turn into a total
+ * identity outage. The 30/minute cap is load protection, not authentication — the token itself is
+ * 128 bits of randomness and cannot be brute-forced through this endpoint anyway.
+ */
+async function publicThrottle(env, bucket, request) {
+  if (!hasD1(env)) return 0;
+  const key = `ip:${clientIp(request)}`;
+  const windowStart = Math.floor(Date.now() / 1000 / PUBLIC_WINDOW_SECONDS) * PUBLIC_WINDOW_SECONDS;
+  try {
+    const row = await env.DB.prepare(PUBLIC_THROTTLE_SQL).bind(bucket, key, windowStart).first();
+    const count = Number(row?.count ?? 0);
+    if (count <= PUBLIC_QUOTA) return 0;
+    return Math.max(1, windowStart + PUBLIC_WINDOW_SECONDS - Math.floor(Date.now() / 1000));
+  } catch {
+    return 0;
+  }
+}
+
 async function touch(env, { fingerprint, userId, now }) {
   if (fingerprint) await env.DB.prepare(FINGERPRINT_TOUCH_SQL).bind(now, fingerprint).run();
   if (userId) await env.DB.prepare(PRINCIPAL_TOUCH_SQL).bind(now, userId).run();
@@ -253,15 +354,54 @@ export async function resolveIdentity(request, env) {
  *     the same answer.
  *   * no device key -> identify by token alone (web builds have no stable device value).
  *
- * The response is `{ userId, displayName, source: "cloudflare", via }` and never contains the token,
- * the device key, a fingerprint or a hash. `source` tells the client this is a shadow identity that
- * Supabase does not know about yet.
+ * One addition Supabase also had: a banned id answers `403 {"error":"banned"}` and no row is written,
+ * so a banned device cannot acquire a fresh identity through either route.
+ *
+ * The response is `{ userId, displayName, source: "cloudflare", via, derived }` and never contains the
+ * token, the device key, a fingerprint or a hash. `source` tells the client this is a shadow identity
+ * that Supabase does not know about yet; `derived` is `false` when `userId` is the real
+ * `canta_users.id` (aliased by the import) and `true` when it is the shadow id `deriveUserId`
+ * produced. Nothing else about the id changes: an alias hit and an alias miss both answer the same
+ * principal, one row per token either way.
  */
 export async function identityBind(request, env) {
+  return bindHandler(request, env, { allowHeaderCredential: false });
+}
+
+/**
+ * `POST /api/v1/identity-bind` — the same bind, reachable without `SYNC_SECRET` because it is the
+ * phone's own request. Supabase answers 402 for the whole data plane (egress quota), so
+ * `public.identity_bind` is gone; this is the replacement path and it must not need a server secret.
+ *
+ * Differences from the internal route, and nothing else:
+ *   * the token may also come from `Authorization: Bearer <token>` / `X-Canta-Token` (body `token`
+ *     still wins), because a client may only send a header;
+ *   * a per-`CF-Connecting-IP` budget of 30 requests per minute, shared with `identityResolvePublic`
+ *     through `write_throttle` (the table 0007 introduced, same discipline as the comment writes);
+ *   * a banned id answers `403 {"error":"banned"}` — `identity_ban` is the ban list, and this is the
+ *     first route that actually enforces it on the identity path.
+ *
+ * Response shape (200): `{"userId":"<digits>","displayName":"<string>","source":"cloudflare",
+ * "via":"token"|"device","derived":true|false}`.
+ */
+export async function identityBindPublic(request, env) {
+  return bindHandler(request, env, { allowHeaderCredential: true });
+}
+
+async function bindHandler(request, env, { allowHeaderCredential }) {
   if (request.method !== "POST") {
     return replyJson({ error: "method_not_allowed" }, 405, { Allow: "POST" });
   }
-  if (!(await serviceAuthorized(request, env))) return replyJson({ error: "unauthorized" }, 401);
+  if (!allowHeaderCredential) {
+    if (!(await serviceAuthorized(request, env))) return replyJson({ error: "unauthorized" }, 401);
+  } else {
+    // Before anything touches the token: this route has no shared secret, so the IP budget is the
+    // only thing standing between the internet and the bind path.
+    const retryAfter = await publicThrottle(env, "identity_bind", request);
+    if (retryAfter > 0) {
+      return replyJson({ error: "rate_limited", retryAfter }, 429, { "Retry-After": String(retryAfter) });
+    }
+  }
   if (!hasD1(env)) return replyJson({ error: "service_unavailable" }, 503);
   if (!identityConfigured(env)) return replyJson({ error: "identity_not_configured" }, 503);
 
@@ -280,12 +420,18 @@ export async function identityBind(request, env) {
   if (keys.some((key) => key !== "token" && key !== "deviceKey")) {
     return replyJson({ error: "invalid_body" }, 400);
   }
-  if (typeof payload.token !== "string") return replyJson({ error: "invalid_body" }, 400);
+  const bodyToken = typeof payload.token === "string" ? payload.token : "";
+  // The internal route keeps its exact contract: a body without a string `token` is `invalid_body`.
+  if (!allowHeaderCredential && typeof payload.token !== "string") {
+    return replyJson({ error: "invalid_body" }, 400);
+  }
   if (payload.deviceKey !== undefined && typeof payload.deviceKey !== "string") {
     return replyJson({ error: "invalid_body" }, 400);
   }
 
-  const token = payload.token.trim();
+  // Body first, then the header, for the public route only.
+  const token = (bodyToken.trim() || (allowHeaderCredential ? credentialFromRequest(request) : "")).trim();
+  if (allowHeaderCredential && token === "") return replyJson({ error: "token_required" }, 400);
   if (token.length < TOKEN_MIN_LENGTH) return replyJson({ error: "token_too_short" }, 400);
   // Supabase trims and caps the device key; doing the same keeps "the same device" meaning the same
   // thing on both sides.
@@ -293,26 +439,37 @@ export async function identityBind(request, env) {
 
   const secret = secretOf(env);
   const tokenFingerprint = await hmacFingerprint(secret, "token", token);
-  const userId = deriveUserId(tokenFingerprint);
   const deviceFingerprint = deviceKey === "" ? null : await hmacFingerprint(secret, "device_key", deviceKey);
   const now = new Date().toISOString();
 
-  const shadow = (resolvedUserId, via) => ({
-    userId: resolvedUserId,
-    displayName: "",
-    source: "cloudflare",
-    via,
-  });
-
   try {
+    // The alias lookup runs first: an imported person has to keep the id the rest of the data
+    // (comments, plans, bans) is keyed by, or a cutover would split them into two accounts.
+    //
+    // A missing alias table (0008 not applied yet) is treated as "nothing is aliased", not as an
+    // error: while Supabase answers 402 this bind is the only way a phone gets an identity, and a
+    // 503 here would mean no identity at all. The answer then says `derived: true`, and the next
+    // import plus these same calls turn it into the real id.
+    let realUserId = null;
+    try {
+      const alias = await env.DB.prepare(ALIAS_SELECT_SQL).bind(tokenFingerprint).first();
+      realUserId = alias?.real_user_id ?? null;
+    } catch {
+      realUserId = null;
+    }
+    const derived = realUserId === null;
+    const userId = derived ? deriveUserId(tokenFingerprint) : String(realUserId);
+
     if (deviceFingerprint) {
       const existing = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(deviceFingerprint).first();
       if (existing?.kind === "device_key") {
         // The token that reached this device first wins; the one in this request is dropped.
         await touch(env, { fingerprint: deviceFingerprint, userId: existing.user_id, now });
-        return replyJson(
-          { ...shadow(existing.user_id, "device"), displayName: await displayNameOf(env, existing.user_id) },
-          200,
+        return answerIdentity(
+          env,
+          existing.user_id,
+          "device",
+          !(await aliasPresent(env, existing.user_id)),
         );
       }
 
@@ -326,10 +483,7 @@ export async function identityBind(request, env) {
       if (!claimed) return replyJson({ error: "bind_failed" }, 503);
       if (claimed.user_id !== userId) {
         await touch(env, { fingerprint: deviceFingerprint, userId: claimed.user_id, now });
-        return replyJson(
-          { ...shadow(claimed.user_id, "device"), displayName: await displayNameOf(env, claimed.user_id) },
-          200,
-        );
+        return answerIdentity(env, claimed.user_id, "device", !(await aliasPresent(env, claimed.user_id)));
       }
     }
 
@@ -339,21 +493,27 @@ export async function identityBind(request, env) {
       return replyJson({ error: "identity_conflict" }, 409);
     }
 
+    // A ban is enforced before the write: a banned device must not get a fresh principal or a fresh
+    // fingerprint row that would later resolve.
+    if (await bannedUserId(env, userId)) return replyJson({ error: "banned" }, 403);
+
     await env.DB.batch(bindStatements(env, { userId, fingerprint: tokenFingerprint, now }));
 
     const written = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(tokenFingerprint).first();
     if (!written || written.user_id !== userId) {
       // Someone else claimed this fingerprint between the read and the write: their answer stands.
       return written
-        ? replyJson({ ...shadow(written.user_id, deviceFingerprint ? "device" : "token"), displayName: await displayNameOf(env, written.user_id) }, 200)
+        ? answerIdentity(
+            env,
+            written.user_id,
+            deviceFingerprint ? "device" : "token",
+            !(await aliasPresent(env, written.user_id)),
+          )
         : replyJson({ error: "bind_failed" }, 503);
     }
 
     await touch(env, { userId, now });
-    return replyJson(
-      { ...shadow(userId, deviceFingerprint ? "device" : "token"), displayName: await displayNameOf(env, userId) },
-      200,
-    );
+    return answerIdentity(env, userId, deviceFingerprint ? "device" : "token", derived);
   } catch {
     // Never echo the D1 exception: it can carry SQL text and bound values.
     return replyJson({ error: "bind_failed" }, 503);
@@ -364,16 +524,48 @@ export async function identityBind(request, env) {
  * `GET|POST /internal/v1/identity-resolve` — the read side, for a service caller that already holds
  * the credential. Answer is `{ userId, displayName, source }` or `404 identity_not_found`.
  *
- * It exists so the shadow table can be exercised end to end without opening anything public: there
- * is no `/api/v1/*` route that reveals whether a token exists.
+ * It exists so the shadow table can be exercised end to end from the service side; the phone-facing
+ * equivalent is `identityResolvePublic`, which differs only by its gate (per-IP budget + ban list
+ * instead of `SYNC_SECRET`).
  */
 export async function identityResolve(request, env) {
+  return resolveHandler(request, env, { publicRoute: false });
+}
+
+/**
+ * `GET|POST /api/v1/identity-resolve` — the same lookup for the phone itself: no `SYNC_SECRET`, and
+ * the token comes from `Authorization: Bearer <token>` or `X-Canta-Token` (there is no body).
+ *
+ * Answers `{ userId, displayName, source: "cloudflare" }` exactly like the internal route, plus:
+ *   * `400 {"error":"token_required"}` when neither header carries a token;
+ *   * `403 {"error":"banned"}` when `identity_ban` holds the resolved id;
+ *   * `429 {"error":"rate_limited","retryAfter":<seconds>}` over the per-IP budget.
+ *
+ * `derived` is deliberately absent here: the resolve contract is the older, smaller one and the bind
+ * call is where a client learns whether an id is real.
+ */
+export async function identityResolvePublic(request, env) {
+  return resolveHandler(request, env, { publicRoute: true });
+}
+
+async function resolveHandler(request, env, { publicRoute }) {
   if (request.method !== "GET" && request.method !== "POST") {
     return replyJson({ error: "method_not_allowed" }, 405, { Allow: "GET, POST" });
   }
-  if (!(await serviceAuthorized(request, env))) return replyJson({ error: "unauthorized" }, 401);
+  if (!publicRoute) {
+    if (!(await serviceAuthorized(request, env))) return replyJson({ error: "unauthorized" }, 401);
+  } else {
+    const retryAfter = await publicThrottle(env, "identity_resolve", request);
+    if (retryAfter > 0) {
+      return replyJson({ error: "rate_limited", retryAfter }, 429, { "Retry-After": String(retryAfter) });
+    }
+  }
   if (!hasD1(env)) return replyJson({ error: "service_unavailable" }, 503);
   if (!identityConfigured(env)) return replyJson({ error: "identity_not_configured" }, 503);
+
+  if (publicRoute && credentialFromRequest(request) === "") {
+    return replyJson({ error: "token_required" }, 400);
+  }
 
   let identity;
   try {
@@ -382,6 +574,12 @@ export async function identityResolve(request, env) {
     return replyJson({ error: "identity_not_configured" }, 503);
   }
   if (!identity) return replyJson({ error: "identity_not_found" }, 404);
+
+  // Only the public route enforces the ban list here: the internal one is a service probe, and its
+  // answer shape must stay exactly what it was (the importer's sample check relies on it).
+  if (publicRoute && (await bannedUserId(env, identity.userId))) {
+    return replyJson({ error: "banned" }, 403);
+  }
 
   return replyJson(
     { userId: identity.userId, displayName: identity.displayName, source: "cloudflare" },
