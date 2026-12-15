@@ -364,6 +364,30 @@ async function main() {
     const pledge = await send(env, "/api/v1/crowd-airport-pledges", { method: "POST", token: TOKEN, body: { p_id: crowdId } });
     check("crowd-airport-pledges 落库", pledge.status === 200 && pledge.json?.pledged === true, JSON.stringify(pledge.json));
   }
+  // ---------- 称号（0019）与通知（0018） ----------
+  const titles = await send(env, `/api/v1/titles?owner=${encodeURIComponent(userId)}`, { token: TOKEN });
+  check("titles 返回 7 项称号", titles.status === 200 && Array.isArray(titles.json?.items) && titles.json.items.length === 7,
+    `owner=${titles.json?.owner} items=${titles.json?.items?.length}`);
+  const compact = await send(env, `/api/v1/titles?owner=${encodeURIComponent(userId)}&shape=compact`, { token: TOKEN });
+  check("titles?shape=compact 返回裸数组", compact.status === 200 && Array.isArray(compact.json), `len=${Array.isArray(compact.json) ? compact.json.length : "-"}`);
+  const progress = await send(env, "/api/v1/title-progress", { token: TOKEN });
+  check("title-progress 返回进度对象", progress.status === 200 && typeof progress.json === "object" && progress.json !== null && "comments" in progress.json,
+    JSON.stringify(progress.json ?? {}).slice(0, 80));
+
+  const inbox = await send(env, "/api/v1/inbox", { token: TOKEN });
+  check("inbox 返回裸数组", inbox.status === 200 && Array.isArray(inbox.json), `len=${Array.isArray(inbox.json) ? inbox.json.length : "-"}`);
+  const inboxAnon = await send(env, "/api/v1/inbox");
+  check("inbox 无 token → 401", inboxAnon.status === 401, `status=${inboxAnon.status}`);
+  const summary = await send(env, "/api/v1/inbox-summary", { token: TOKEN });
+  check("inbox-summary 返回含 total 的对象", summary.status === 200 && summary.json !== null && "total" in summary.json);
+  // 水位必须是 27 位规范串（六位小数 + Z），与 0007 那套时间列同一口径 ——
+  // 传 `new Date().toISOString()`（24 位）会被正确拒成 400，别把校验当成 bug。
+  const iso = new Date().toISOString();
+  const seenStamp = `${iso.slice(0, 19)}${iso.slice(19, 23)}000Z`;
+  const seen = await send(env, "/api/v1/inbox-seen", { method: "POST", token: TOKEN, body: { seenAt: seenStamp } });
+  check("inbox-seen 写水位", seen.status === 200 && seen.json?.ok === true, JSON.stringify(seen.json ?? {}).slice(0, 60));
+  const seenRow = db.rawOne("select seen_at from inbox_seen where user_id = ?", userId);
+  check("inbox_seen 落库", typeof seenRow?.seen_at === "string" && seenRow.seen_at.length === 27);
   // ---------- 读侧：视图与清单自洽 ----------
   for (const kind of ["plans", "posts", "postComments", "sponsorEntries", "packageAdditions"]) {
     const route = kind;

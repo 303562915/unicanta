@@ -1,0 +1,458 @@
+// 称号读侧：`titles_for` / `titles_of` / `title_progress` 的 D1 版。
+//
+// 原文权威定义在 server/supabase/migrations/20261204030000_user_titles.sql（Supabase 数据面整体 402，
+// 那三个函数已经调不通）。这里逐条照抄它的判定口径与返回形状，只把数据源换成 D1：
+//
+//   titles_for(p_owner)        -> GET /api/v1/titles               全目录 + 进度（客户端 TitleStore 唯一调的）
+//   private.titles_of(p_owner) -> GET /api/v1/titles?shape=compact 只回已获得的（原样返回数组）
+//   private.title_progress     -> GET /api/v1/title-progress       判定用的原始数
+//
+// 身份口径（照原文，不是照我的偏好）：
+//   * `titles_for` 原文 `grant execute ... to anon`，`p_owner` 就是个普通参数 —— 谁都能看谁的称号，
+//     认不出 token 也照答（客户端主页、称号页都靠它）。所以这里**不**因为 token 认不出而 401：
+//     请求头能认就用它的 user_id 当默认 owner，认不出就退回 `?owner=` / 空 owner（空 owner = 只有目录）。
+//   * `private.title_progress` 原文 `revoke all from public`，只有内部 security definer 函数能调 ——
+//     没有匿名入口。所以这条要求身份：没 token 或 token 认不出都是 401，`?owner=` 与身份不一致是 403。
+//
+// 两处**有意的偏义**（都写在 session-tasks/edge-title-read.md 里）：
+//   1. 评论条数/覆盖页面数只数 `comments`（0007，带 author_id）。影子表 `community_comments_shadow`
+//      只同步了 `author`（显示名，见 Supabase 的 comment_outbox payload），没有 author_id —— 按名字对齐
+//      等于猜人，所以不猜，宁可少算。历史评论回填 author_id 之后这两个数自然补齐，SQL 不用改。
+//   2. 元老那条原文要 `min(canta_users.id) + 499`（整表聚合）。这里算一次落 `title_read_cache`，
+//      之后每请求只读一行；见 ceiling() 的注释。
+//
+// 成本：每次请求 2 条语句（边界值 1 行 + 计数 1 行），每条都带等值条件。空 owner 直接 0 条语句。
+
+import { resolveIdentity } from "./identity.js";
+
+const TITLES_PATH = "/api/v1/titles";
+const PROGRESS_PATH = "/api/v1/title-progress";
+
+// 原文 `left(btrim(coalesce(p_owner, '')), 40)`。
+const MAX_OWNER_LENGTH = 40;
+// 原文 `u.id <= (select min(v.id) + 499 ...)`：最早 500 个。
+const FOUNDER_WINDOW = 499;
+const FOUNDER_CEILING_KEY = "founder_ceiling";
+const MAX_SHAPE_LENGTH = 16;
+
+// 只有 `staff` 会从手工授予里读出来（原文：`(p -> 'manual') ? 'staff'`）。
+const STAFF_TITLE = "staff";
+
+const ALLOWED_SHAPES = new Set(["full", "compact"]);
+
+function jsonResponse(value, status, headers = {}) {
+  return new Response(value === null ? null : JSON.stringify(value), {
+    status,
+    headers: {
+      // 称号是 per-owner 现算的，且 token 会改写答案（没 owner 参数时 owner 取自 token），
+      // 同一 URL 对不同身份内容不同 —— 不能被共享缓存。
+      "Cache-Control": "private, no-store",
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      ...headers,
+    },
+  });
+}
+
+function hasD1(env) {
+  return Boolean(env) && typeof env.DB?.prepare === "function";
+}
+
+/** 27 位规范 UTC（六位小数 + Z），与写侧 canonicalUtc() 同一形状，文本序即时间序。 */
+export function canonicalUtcNow(now = Date.now()) {
+  const iso = new Date(now).toISOString();
+  return `${iso.slice(0, 19)}${iso.slice(19, 23)}000Z`;
+}
+
+/** 原文的 owner 规范化：去空白、截 40、空串当没有。 */
+function normalizeOwner(value) {
+  if (typeof value !== "string") return "";
+  return value.trim().slice(0, MAX_OWNER_LENGTH);
+}
+
+// ---------------------------------------------------------------------------------------------
+// SQL：每条都带等值条件（owner / author_id），没有一条是整表过滤。
+// ---------------------------------------------------------------------------------------------
+
+// 元老边界值：`min(canta_users.id) + 499`。只算一次，之后按主键读一行。
+const CEILING_SQL = `
+  SELECT value FROM title_read_cache WHERE key = '${FOUNDER_CEILING_KEY}'
+`;
+// 冷启动时算一次整表聚合（原文那句 min 的等价物）。落库后就不再跑。
+const CEILING_SCAN_SQL = `
+  SELECT min(cast(user_id AS INTEGER)) AS lo FROM identity_principal
+`;
+const CEILING_SEED_SQL = `
+  INSERT INTO title_read_cache (key, value, updated_at) VALUES (?, ?, ?)
+  ON CONFLICT(key) DO NOTHING
+`;
+
+// 判定需要的全部计数 + 元老/维护者两个布尔，一条语句拿完（5 个标量子查询 + 2 个 EXISTS）。
+//
+// 两个「方案数」「赞助数」都是两段相加：投影表（`*_snapshot`，Supabase 灌进来的）与本地权威表
+// （0014 的 `plans` / 0011 的 `sponsor_entries`）。原文只有一张表，这边两张，加起来才是原文那个数；
+// 与 0015 的 `*_visible` 视图同一口径（那两张视图不做去重，本地行与投影行不会重）。
+const COUNTS_SQL = `
+  SELECT
+    (SELECT count(*) FROM sponsor_entries
+       WHERE owner = ? AND hidden = 0 AND anonymous = 0)
+    + (SELECT count(*) FROM sponsor_entries_snapshot
+       WHERE owner = ? AND anonymous = 0) AS sponsor,
+    (SELECT count(*) FROM plans WHERE owner = ?)
+    + (SELECT count(*) FROM plans_snapshot WHERE owner = ?) AS plans,
+    (SELECT count(*) FROM comments
+       WHERE author_id = ? AND deleted_at IS NULL) AS comments,
+    (SELECT count(*) FROM (
+       SELECT DISTINCT kind, target FROM comments
+        WHERE author_id = ? AND deleted_at IS NULL)) AS targets,
+    EXISTS (SELECT 1 FROM title_grant
+             WHERE owner = ? AND title = '${STAFF_TITLE}'
+               AND (expires_at IS NULL OR expires_at > ?)) AS staff,
+    EXISTS (SELECT 1 FROM identity_principal
+             WHERE user_id = ? AND cast(user_id AS INTEGER) <= ?) AS founder
+`;
+
+// `title_progress` 的 `manual` 是标题数组（原文 `jsonb_agg(x.title order by x.granted_at)`）。
+const GRANTS_SQL = `
+  SELECT title FROM title_grant
+   WHERE owner = ? AND (expires_at IS NULL OR expires_at > ?)
+   ORDER BY granted_at
+`;
+
+const BAN_SQL = `
+  SELECT user_id FROM identity_ban WHERE user_id = ?
+`;
+
+const NO_COUNTS = Object.freeze({ sponsor: 0, plans: 0, comments: 0, targets: 0, staff: false, founder: false });
+
+// ---------------------------------------------------------------------------------------------
+// 目录：key / 文案 / need / unit 逐字照抄原文 `titles_for` 的 items，顺序也一样。
+// ---------------------------------------------------------------------------------------------
+
+const CATALOG = Object.freeze([
+  {
+    key: "sponsor",
+    label: "赞助者",
+    variant: "gold",
+    desc: "给项目捐过钱或 token 的人",
+    how: "任意一笔未隐藏、未匿名的赞助（金额与时间点开称号可见）",
+    need: 1,
+    unit: "笔",
+  },
+  {
+    key: "founder",
+    label: "元老",
+    variant: "red",
+    desc: "最早注册的一批人",
+    how: "身份号在最早 500 个之内",
+    need: 1,
+    unit: "",
+  },
+  {
+    key: "author",
+    label: "方案作者",
+    variant: "cyan",
+    desc: "把自己的卸载方案传上来过",
+    how: "上传至少 1 个方案",
+    need: 1,
+    unit: "个",
+  },
+  {
+    key: "reviewer_10",
+    label: "评价者",
+    variant: "green",
+    desc: "开始认真写评价了",
+    how: "10 条评价，且分布在至少 5 个不同页面",
+    need: 10,
+    unit: "条",
+  },
+  {
+    key: "reviewer_50",
+    label: "评价家",
+    variant: "green",
+    desc: "评价写得又稳又多",
+    how: "50 条评价，且分布在至少 15 个不同页面（同一个包下面刷不算）",
+    need: 50,
+    unit: "条",
+  },
+  {
+    key: "reviewer_200",
+    label: "首席评测",
+    variant: "green",
+    desc: "社区里最靠得住的那批评价者",
+    how: "200 条评价，且分布在至少 40 个不同页面",
+    need: 200,
+    unit: "条",
+  },
+  {
+    key: "staff",
+    label: "维护者",
+    variant: "gold",
+    desc: "社区维护者",
+    how: "由维护者手工授予",
+    need: 1,
+    unit: "",
+  },
+]);
+
+// 评价三档的门槛（原文：n >= need 且 targets >= pages）。
+const REVIEWER_TIERS = Object.freeze([
+  { key: "reviewer_10", need: 10, pages: 5, label: "评价者", variant: "green" },
+  { key: "reviewer_50", need: 50, pages: 15, label: "评价家", variant: "green" },
+  { key: "reviewer_200", need: 200, pages: 40, label: "首席评测", variant: "green" },
+]);
+
+/** 某一档的进度：`value` 截到 `need`（原文 `least(n, need)`），`have` 要条数与页面数同时达标。 */
+function reviewerState(counts, tier) {
+  return {
+    value: Math.min(counts.comments, tier.need),
+    have: counts.comments >= tier.need && counts.targets >= tier.pages,
+  };
+}
+
+/** 每一档的 value / have。顺序与 CATALOG 一致。 */
+function statesOf(counts) {
+  const tierOf = new Map(REVIEWER_TIERS.map((tier) => [tier.key, reviewerState(counts, tier)]));
+  return {
+    sponsor: { value: Math.min(counts.sponsor, 1), have: counts.sponsor > 0 },
+    founder: { value: counts.founder ? 1 : 0, have: counts.founder },
+    author: { value: Math.min(counts.plans, 1), have: counts.plans > 0 },
+    reviewer_10: tierOf.get("reviewer_10"),
+    reviewer_50: tierOf.get("reviewer_50"),
+    reviewer_200: tierOf.get("reviewer_200"),
+    staff: { value: counts.staff ? 1 : 0, have: counts.staff },
+  };
+}
+
+/** 原文 `titles_for` 的完整返回。 */
+export function titlesForBody(owner, counts) {
+  const states = statesOf(counts);
+  return {
+    owner,
+    // 评价那三档给页面用的原始数：进度条之外还要写「已覆盖 7/15 个页面」。
+    comments: counts.comments,
+    targets: counts.targets,
+    items: CATALOG.map((entry) => ({
+      key: entry.key,
+      label: entry.label,
+      variant: entry.variant,
+      desc: entry.desc,
+      how: entry.how,
+      need: entry.need,
+      unit: entry.unit,
+      value: states[entry.key].value,
+      have: states[entry.key].have,
+    })),
+  };
+}
+
+/**
+ * 原文 `private.titles_of` 的紧凑返回：只回已获得的 `key/label/variant`。
+ *
+ * 两条与原文一致的细节：
+ *   * 评价三档**互斥**，只挂最高那一档（同时写「评价者」和「评价家」是重复信息）；
+ *   * 一枚都没有时返回空数组（原文那条 quick 早退，绝大多数人都走这里）。
+ */
+export function titlesOfBody(counts) {
+  const out = [];
+  if (counts.sponsor > 0) out.push({ key: "sponsor", label: "赞助者", variant: "gold" });
+  if (counts.founder) out.push({ key: "founder", label: "元老", variant: "red" });
+  if (counts.plans > 0) out.push({ key: "author", label: "方案作者", variant: "cyan" });
+  for (let index = REVIEWER_TIERS.length - 1; index >= 0; index -= 1) {
+    const tier = REVIEWER_TIERS[index];
+    if (reviewerState(counts, tier).have) {
+      out.push({ key: tier.key, label: tier.label, variant: tier.variant });
+      break;
+    }
+  }
+  if (counts.staff) out.push({ key: "staff", label: "维护者", variant: "gold" });
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// 取数
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * 元老边界值 = `min(identity_principal.user_id) + 499`。
+ *
+ * 原文是 `min(canta_users.id) + 499`，都是「最早注册的 500 个」这个意思；差别只在数据面：
+ * 这里的 min 是 D1 认识的身份（0008 导入的真 id 加上本侧派生的影子 id），不是 Supabase 的全局最小值。
+ * 导入不全时边界会偏大一点 —— 但原文那条式子本身就依赖 min，没有更准的等价物，且它不能每请求跑一遍。
+ *
+ * 读不到 / 算不出来都返回 null（= 没人算元老），不抛错：称号页不该因为一行缓存挂掉。
+ */
+async function founderCeiling(env) {
+  try {
+    const cached = await env.DB.prepare(CEILING_SQL).first();
+    if (cached && typeof cached.value === "string" && /^[0-9]{1,20}$/.test(cached.value)) {
+      return cached.value;
+    }
+  } catch {
+    // 缓存表读不出来就走下面现算一次，不影响本次回答。
+  }
+
+  let lo;
+  try {
+    lo = (await env.DB.prepare(CEILING_SCAN_SQL).first())?.lo;
+  } catch {
+    return null;
+  }
+  const min = Number(lo);
+  if (!Number.isSafeInteger(min) || min <= 0) return null;
+  const ceiling = String(min + FOUNDER_WINDOW);
+
+  // 落库失败不算错：下一次请求再算一遍，结果一样。`DO NOTHING` 保证先写进去的那份不被覆盖。
+  try {
+    await env.DB.prepare(CEILING_SEED_SQL).bind(FOUNDER_CEILING_KEY, ceiling, canonicalUtcNow()).run();
+  } catch {
+    // 同上。
+  }
+  return ceiling;
+}
+
+async function loadCounts(env, owner, now) {
+  const ceiling = await founderCeiling(env);
+  const row = await env.DB.prepare(COUNTS_SQL).bind(
+    owner, owner, owner, owner, owner, owner,
+    owner, now,
+    owner, ceiling,
+  ).first();
+  if (!row) return NO_COUNTS;
+  return {
+    sponsor: Math.max(0, Number(row.sponsor ?? 0) || 0),
+    plans: Math.max(0, Number(row.plans ?? 0) || 0),
+    comments: Math.max(0, Number(row.comments ?? 0) || 0),
+    targets: Math.max(0, Number(row.targets ?? 0) || 0),
+    staff: Number(row.staff ?? 0) === 1,
+    founder: Number(row.founder ?? 0) === 1,
+  };
+}
+
+async function loadGrants(env, owner, now) {
+  try {
+    const result = await env.DB.prepare(GRANTS_SQL).bind(owner, now).all();
+    const rows = Array.isArray(result?.results) ? result.results : [];
+    return rows.map((row) => String(row.title)).filter((title) => title.length > 0);
+  } catch {
+    // 授予表还没建 / 读坏了：当作没有手工称号，页面照旧能开。
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 请求
+// ---------------------------------------------------------------------------------------------
+
+function routeOf(pathname) {
+  if (pathname === TITLES_PATH) return "titles";
+  if (pathname === PROGRESS_PATH) return "progress";
+  return null;
+}
+
+/**
+ * 查询串白名单。重复参数、未知参数一律 400（与 `comment-read.js` 同一套规矩）：
+ * 静默忽略未知参数会让调用方以为过滤生效了。
+ */
+function parseQuery(url, route) {
+  const allowed = route === "titles" ? new Set(["owner", "shape"]) : new Set(["owner"]);
+  const values = new Map();
+  for (const [key, value] of url.searchParams) {
+    if (!allowed.has(key) || values.has(key)) return null;
+    values.set(key, value);
+  }
+
+  const owner = normalizeOwner(values.get("owner") ?? "");
+
+  let shape = "full";
+  if (route === "titles" && values.has("shape")) {
+    shape = values.get("shape");
+    if (typeof shape !== "string" || shape.length > MAX_SHAPE_LENGTH || !ALLOWED_SHAPES.has(shape)) return null;
+  }
+
+  return { owner, shape };
+}
+
+/** 这次请求有没有带凭据。认不出凭据和没带凭据是两件事，`/titles` 里要区分对待。 */
+function credentialPresent(request) {
+  const authorization = (request.headers.get("Authorization") ?? "").trim();
+  if (/^Bearer\s+[^\s]+$/i.test(authorization)) return true;
+  return (request.headers.get("X-Canta-Token") ?? "").trim().length > 0;
+}
+
+export async function readTitles(request, env) {
+  const url = new URL(request.url);
+  const route = routeOf(url.pathname);
+  // 不是这两条路径就交回去（写侧模块用 null 表示「不接管」，这里照同一套约定）。
+  if (!route) return null;
+
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return jsonResponse({ error: "method_not_allowed" }, 405, { Allow: "GET, HEAD" });
+  }
+
+  if (!hasD1(env)) return jsonResponse({ error: "service_unavailable" }, 503);
+
+  const query = parseQuery(url, route);
+  if (!query) return jsonResponse({ error: "invalid_query" }, 400);
+
+  let identity = null;
+  if (credentialPresent(request)) {
+    try {
+      identity = await resolveIdentity(request, env);
+    } catch {
+      // IDENTITY_HMAC_SECRET 缺失时 resolveIdentity 抛错。这时认不出任何人 —— 对 `/titles`
+      // 就是匿名（原文允许），对 `/title-progress` 就是下面那条 401，都不该炸成 500。
+      identity = null;
+    }
+  }
+
+  if (route === "progress") {
+    // 原文 `private.title_progress` 没有匿名入口。
+    if (!identity) return jsonResponse({ error: "unauthorized" }, 401);
+    if (query.owner && query.owner !== identity.userId) {
+      // 原文这个函数只给内部用，拿别人的 user_id 来问没有合法调用方。
+      return jsonResponse({ error: "owner_mismatch" }, 403);
+    }
+  }
+
+  if (identity) {
+    try {
+      const banned = await env.DB.prepare(BAN_SQL).bind(identity.userId).first();
+      if (banned) return jsonResponse({ error: "banned" }, 403);
+    } catch {
+      // 封禁表读不出来时不拦：称号是只读页面，少一次封禁检查不是安全事件。
+    }
+  }
+
+  const owner = query.owner || identity?.userId || "";
+  const now = canonicalUtcNow();
+
+  let counts = NO_COUNTS;
+  if (owner) {
+    try {
+      counts = await loadCounts(env, owner, now);
+    } catch {
+      return jsonResponse({ error: "read_failed" }, 503);
+    }
+  }
+
+  if (route === "progress") {
+    const manual = await loadGrants(env, owner, now);
+    const body = {
+      sponsor: counts.sponsor,
+      founder: counts.founder ? 1 : 0,
+      plans: counts.plans,
+      comments: counts.comments,
+      targets: counts.targets,
+      manual,
+    };
+    return jsonResponse(request.method === "HEAD" ? null : body, 200);
+  }
+
+  if (query.shape === "compact") {
+    // 原文 `private.titles_of` 返回的就是一个数组（不是对象）。
+    return jsonResponse(request.method === "HEAD" ? null : titlesOfBody(counts), 200);
+  }
+
+  return jsonResponse(request.method === "HEAD" ? null : titlesForBody(owner, counts), 200);
+}

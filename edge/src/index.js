@@ -8,10 +8,12 @@ import { readComments } from "./comment-read.js";
 import { writeReadiness, renewReadiness } from "./comment-readiness.js";
 import { runCommentSync } from "./comment-sync.js";
 import { reconcileComments } from "./comment-reconcile.js";
+import { readInbox } from "./inbox-read.js";
 import { levelfixWrite } from "./levelfix-write.js";
 import { postWrite } from "./post-write.js";
 import { readSnapshot } from "./snapshot-read.js";
 import { telemetryWrite } from "./telemetry-write.js";
+import { readTitles } from "./title-read.js";
 import { voteWrite } from "./vote-write.js";
 
 const HEALTH_HEADERS = {
@@ -193,6 +195,22 @@ export default {
     ) {
       const written = await airportWrite(request, env);
       if (written) return written;
+    }
+
+    // 通知（0018）：查询时现算，不引入写入钩子。三条都只认请求头 token。
+    if (
+      url.pathname === "/api/v1/inbox"
+      || url.pathname === "/api/v1/inbox-summary"
+      || url.pathname === "/api/v1/inbox-seen"
+    ) {
+      const inbox = await readInbox(request, env);
+      if (inbox) return inbox;
+    }
+
+    // 称号（0019）：`/titles` 可以查别人（与原文 anon 授权一致），`/title-progress` 只给本人。
+    if (url.pathname === "/api/v1/titles" || url.pathname === "/api/v1/title-progress") {
+      const titled = await readTitles(request, env);
+      if (titled) return titled;
     }
 
     const snapshotRoutes = new Map([
