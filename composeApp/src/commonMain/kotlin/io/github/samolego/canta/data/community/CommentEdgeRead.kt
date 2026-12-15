@@ -34,12 +34,21 @@ const val COMMENT_EDGE_READ_ENABLED: Boolean = true
  * `GET /api/v1/plans` 实测 200，且 [PlanRepository.plansFor] 只在这份快照**筛得到本机方案**时才用，
  * 筛不出来照旧走 GitHub 快照与 `plans_for`，所以失败不会把页面变成空的。
  *
- * 其余三域先关：客户端还没有接线，开了也只有一个没人调的对象。
+ * 机场 / 众筹 / 推荐三域现在也开着：这三片投影里**没有 viewer 状态**（`mine` / `myStars` /
+ * `pledged` 这些格子本来就只有后端按 token 现算得出来，匿名公开投影不该有、也不可能有）。
+ * 那几格由 [MySnapshotVotes]（这台设备的**本机**记录）在快照返回之前叠上去：
+ *
+ *  - 写操作（投票 / 打分 / 认筹 / 发起众筹 / 推荐投票）**成功返回之后**才记一笔，失败不记；
+ *  - 没记录的行**保持投影原样**——机场 / 推荐的 `mine` 是 `null`、众筹的 `pledged` / `mine` 是
+ *    `false`，界面上就是「还没投 / 还没认过」，**不是**「投了反对」；
+ *  - 换设备、清数据、重装之后记录就没了，那时按钮显示为「没投过」而不是「投了反对」。
+ *
+ * 所以这是「本机记忆」而不是服务端真值：票数、星的平均分、认筹人数一个都不由它决定。
  */
 const val PLAN_SNAPSHOT_READ_ENABLED: Boolean = true
-const val RECOMMENDATION_SNAPSHOT_READ_ENABLED: Boolean = false
-const val AIRPORT_SNAPSHOT_READ_ENABLED: Boolean = false
-const val CROWD_AIRPORT_SNAPSHOT_READ_ENABLED: Boolean = false
+const val RECOMMENDATION_SNAPSHOT_READ_ENABLED: Boolean = true
+const val AIRPORT_SNAPSHOT_READ_ENABLED: Boolean = true
+const val CROWD_AIRPORT_SNAPSHOT_READ_ENABLED: Boolean = true
 
 /** Pages endpoint for public snapshot projections. */
 const val COMMUNITY_SNAPSHOT_BASE_URL: String = "https://unicanta-edge.pages.dev"

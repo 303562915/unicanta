@@ -2760,7 +2760,8 @@ class PlanRepository(
      *
      * 投影里有的列都能落进模型（`total_price`→[CrowdAirport.groupTotal]、`group_id`→
      * [CrowdAirport.groupId]）；没有的是 `pledged` / `mine` 两格「这个身份认过没有」，与机场那边
-     * `mine` 同理，留模型默认值。`updated_at` 在模型里没有对位，丢掉。
+     * `mine` 同理，留模型默认值（`false`，界面上就是「还没认过」）——快照路收回来的那两格由
+     * [overlayMyCrowdVotes] 用本机记录补。`updated_at` 在模型里没有对位，丢掉。
      */
     private fun decodeCrowdAirportSnapshotPage(text: String): List<CrowdAirport>? = runCatching {
         snapshotItems(text)?.map { row ->
@@ -2786,6 +2787,86 @@ class PlanRepository(
             )
         }
     }.getOrNull()
+
+    // --------------------------------------- 把「我自己投过什么」叠到匿名投影上（本机记录）
+
+    /*
+     * 下面三个函数只做一件事：把 [MySnapshotVotes] 里**这台设备**记过的那几笔贴到快照的每一行上。
+     *
+     * 三条规矩，三条都不能破：
+     *
+     *  1. **只覆盖有记录的那一格**。没记录 = 「不知道」，保留投影原样（机场 / 推荐是 `null`，众筹
+     *     是 `false`），所以界面显示的是「还没投」，不是「投了反对」——后者只有真的投过反对、
+     *     而且那一票当场写成功时才会出现。
+     *  2. **没有身份就整份返回**（`viewer` 空）：没有「我」，叠什么都只是猜；那时沿用投影原样。
+     *  3. **不动票数与星的平均值**。本机记忆只回答「我这一票是什么」，票数、评分仍是服务端算的，
+     *     一个数字都不在这里改。
+     */
+
+    /**
+     * 机场那两格（[CommunityAirport.mine] / [CommunityAirport.myStars]）。
+     *
+     * 这两格决定投票按钮亮哪一边、订阅卡算不算「参与过」（[CommunityAirport.unlocked]）。
+     * 本机记录只在服务端真值缺位时才有内容，所以顺序是「记录优先于投影」——投影这一路本来就没有，
+     * 唯一的例外是离线那份盘上快照：它可能是上一次 `airport_entries` 的答案，带着真值，这时记录
+     * 与真值一致（同一台设备、同一个人投的），谁在前都一样。
+     */
+    private fun overlayMyAirportVotes(
+        viewer: String,
+        rows: List<CommunityAirport>,
+    ): List<CommunityAirport> {
+        if (viewer.isBlank() || rows.isEmpty()) return rows
+        return rows.map { row ->
+            val mine = MySnapshotVotes.airportMine(viewer, row.id)
+            val stars = MySnapshotVotes.airportMyStars(viewer, row.id)
+            when {
+                mine == null && stars <= 0 -> row
+                else -> row.copy(
+                    mine = mine ?: row.mine,
+                    myStars = if (stars > 0) stars else row.myStars,
+                )
+            }
+        }
+    }
+
+    /**
+     * 众筹那两格（[CrowdAirport.pledged] / [CrowdAirport.mine]）。
+     *
+     * `mine` 那一格管的是「还给不给认筹按钮」（[CrowdAirport.joinable] = 还开着、没凑够、
+     * **也不是我发起的**），所以「我发起的」这一笔在快照路径上必须有，否则点下去必然被后端拒。
+     */
+    private fun overlayMyCrowdVotes(
+        viewer: String,
+        rows: List<CrowdAirport>,
+    ): List<CrowdAirport> {
+        if (viewer.isBlank() || rows.isEmpty()) return rows
+        return rows.map { row ->
+            val pledged = MySnapshotVotes.crowdPledged(viewer, row.id) == true
+            val created = MySnapshotVotes.crowdMine(viewer, row.id) == true
+            if (!pledged && !created) row else row.copy(
+                pledged = row.pledged || pledged,
+                mine = row.mine || created,
+            )
+        }
+    }
+
+    /**
+     * 推荐条目那一格（[SuggestedApp.mine]）。
+     *
+     * 页面靠它把「认同 / 不认同」点亮，红点里「与我有关」（[SuggestedApp.concernsMe]）也要看它；
+     * 本机没记录的行仍然是 `null`，于是不亮、也不算「关我事」——与自己无关的条目上了榜本来就不该
+     * 亮红点。
+     */
+    private fun overlayMyRecommendVotes(
+        viewer: String,
+        rows: List<SuggestedApp>,
+    ): List<SuggestedApp> {
+        if (viewer.isBlank() || rows.isEmpty()) return rows
+        return rows.map { row ->
+            val mine = MySnapshotVotes.recommendMine(viewer, row.id) ?: return@map row
+            if (row.mine == mine) row else row.copy(mine = mine)
+        }
+    }
 
     private val commentEdgeRead: CommentEdgeRead by lazy {
         CommentEdgeRead(client, COMMENT_EDGE_BASE_URL)
@@ -3366,8 +3447,9 @@ class PlanRepository(
      * `id,name,url,category,summary,license,author,author_id,icon,applied,created_at,updated_at,
      * agrees,disagrees`。逐格核对过，能落进模型的落进去，落不进的**不编造**：
      *
-     *  - `mine`：投影里没有，留 `null`。它答的是「这台手机投过什么」，只有后端按 token 才算得出来；
-     *    走这条路时投票按钮不会点亮（见 [suggestedApps] 的注释，这也是开关还关着的原因之一）。
+     *  - `mine`：投影里没有，这里留 `null`（= 「不知道」）。它答的是「这台手机投过什么」，
+     *    只有后端按 token 才算得出来；快照这一路的那一格由 [overlayMyRecommendVotes] 用本机记录
+     *    （[MySnapshotVotes]）补上，补不到就继续是 `null`，按钮不点亮。
      *  - `needed` / `share`：投影里没有这两格，用模型自带的常量（45 / 0.8）。这与后端
      *    `private.recommend_votes_needed()` = 45 一致；门槛哪天变了，要么改 [SuggestedApp] 的常量，
      *    要么让投影把这两格带出来。
@@ -3419,23 +3501,24 @@ class PlanRepository(
      * rpc 回来后只把 `mine` 贴上去。快照读不到时，rpc 的整份结果照旧直接用（老路径不变）。
      *
      * **注意**：这不是「省掉一次请求」，而是让这一页在后端慢/挂的时候**仍然有内容**。
-     * 真要省调用次数，得让客户端自己记住投过什么 —— 那是另一个改动，别在这里顺手做。
      *
      * ## 2026-12-15：CF 公开快照排在这一切之前
      *
-     * 开关 [RECOMMENDATION_SNAPSHOT_READ_ENABLED]（**默认关**）打开后，先读 Pages 上那份 D1 投影：
+     * 开关 [RECOMMENDATION_SNAPSHOT_READ_ENABLED]（现在**打开**）之后，先读 Pages 上那份 D1 投影：
      * 本机 [ScreenCache] 上那份（[SNAPSHOT_CACHE_TTL_MS] 之内算刚读过）→ 没有就刷新一次 →
      * 仍然没有就照旧走下面「打包 JSON / 三源快照 → rpc」。所以这一路**要么给出非空列表，要么
      * 立刻退回原来的路**，不会因为快照这一层把页面画空。
      *
-     * 投影里没有 `mine`，所以走 CF 那条路时投票按钮不点亮；开关还关着就是为了这个。
+     * 投影里没有 `mine`，所以快照路径上那一格**由本机记录补**（[overlayMyRecommendVotes]，数据在
+     * [MySnapshotVotes]）：那是「这台手机投过什么」，不是服务端真值——换设备 / 清数据之后就没了，
+     * 那时按钮显示成「还没投」，而不是「投了反对」。补不到的行仍然是 `null`。
      */
     suspend fun suggestedApps(viewer: String = ""): List<SuggestedApp>? {
         if (RECOMMENDATION_SNAPSHOT_READ_ENABLED && !suggestionWrittenRecently) {
             if (currentTimeMillis() - suggestionSnapshotReadAt < SNAPSHOT_CACHE_TTL_MS) {
                 edgeSuggestionSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
                     markAnswered()
-                    return cached
+                    return overlayMyRecommendVotes(viewer, cached)
                 }
             }
             edgeSuggestionSnapshot.refresh(limit = SNAPSHOT_PAGE_LIMIT)
@@ -3443,7 +3526,7 @@ class PlanRepository(
                 ?.let { loaded ->
                     suggestionSnapshotReadAt = currentTimeMillis()
                     markAnswered()
-                    return loaded
+                    return overlayMyRecommendVotes(viewer, loaded)
                 }
         }
         val snapshot = offlineSuggestions()
@@ -3455,10 +3538,12 @@ class PlanRepository(
             }.getOrNull()
         }
 
-        // 后端答了就以它为准：它同时带着内容与 mine，是完整答案。
+        // 后端答了就以它为准：它同时带着内容与 mine，是完整答案——**不**叠本机记录，
+        // 别拿本机的旧记忆去盖服务端此刻现算的结果。
         if (live != null) return live
-        // 后端没答：用快照的内容，`mine` 一律留空（页面于是四个按钮都不点亮，但条目、票数都在）。
-        return snapshot
+        // 后端没答：用快照的内容，`mine` 由本机记录补（补不到就是 null，按钮不点亮），
+        // 条目与票数照旧在。
+        return snapshot?.let { overlayMyRecommendVotes(viewer, it) }
     }
 
     /**
@@ -3608,14 +3693,19 @@ class PlanRepository(
         // 这一票也还没进 CF 那份静态投影（那边要等下一次导入）：写完之后 [PLAN_WRITE_FRESH_MS] 的
         // 窗口里让 [suggestedApps] 直接问后端，票数与 applied 才对得上。
         markSuggestionWritten()
-        return runCatching {
+        val answer = runCatching {
             val o = json.parseToJsonElement(text).jsonObject
             SuggestedAppVote(
                 agrees = o["agrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
                 disagrees = o["disagrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
                 applied = o["applied"]?.jsonPrimitive?.booleanOrNull == true,
             )
-        }.getOrNull()
+        }.getOrNull() ?: return null
+        // 挑明了「我投过这一条」：推荐投影里没有 `mine`，投票按钮与红点里「关我事」都靠这笔本机
+        // 记录（[MySnapshotVotes]）。回包解析不动（getOrNull 为 null）就不写：那一票是不是收下了
+        // 没有答案，不猜。
+        MySnapshotVotes.markRecommendVote(voter, id, agree)
+        return answer
     }
 
     /** One row of [suggestedApps], with every field optional: an old answer stays readable. */
@@ -4064,9 +4154,13 @@ class PlanRepository(
      *
      * null 表示这一次没拿到（网络没通，或后端还没这个函数）：页面据此说「还没拉到」，而不是
      * 说「一条都没有」。
+     *
+     * 「我投过什么」有两个来源：后端 `airport_entries` 按 token 现算（有它就以它为准），
+     * 以及**本机**记的那几笔（[MySnapshotVotes]，快照 / 离线那几条路只有它）。本机没有记录的行
+     * 保持 `mine = null`、`myStars = 0`——那是「不知道」，不是「投了反对」。
      */
     suspend fun airports(viewer: String = ""): List<CommunityAirport>? {
-        // 公开快照快源（开关 [AIRPORT_SNAPSHOT_READ_ENABLED] 默认关）：本机 ScreenCache 上那份 →
+        // 公开快照快源（开关 [AIRPORT_SNAPSHOT_READ_ENABLED] 打开）：本机 ScreenCache 上那份 →
         // CF 刷新 → 都拿不到才走原来的 `airport_entries`。
         //
         // **拿不到 ≠ 没有机场**：`cached()` / `refresh()` 在超时、非 200、太旧、解析不动时都答 null，
@@ -4074,21 +4168,23 @@ class PlanRepository(
         // 本机那份只在「刚读过」（[SNAPSHOT_CACHE_TTL_MS]）时直接用，否则先刷一次：见
         // [airportSnapshotReadAt]。
         if (AIRPORT_SNAPSHOT_READ_ENABLED) {
+            // 这一路拿到的行里没有「我投过什么 / 我打了几星」（投影是匿名公开的），所以每一条出口
+            // 都先过 [overlayMyAirportVotes]：本机记过的那几笔贴上去，没记过的保持投影原样。
             if (snapshotFresh(airportSnapshotReadAt)) {
                 edgeAirportSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
                     markAnswered()
-                    return cached
+                    return overlayMyAirportVotes(viewer, cached)
                 }
             }
             edgeAirportSnapshot.refresh(limit = SNAPSHOT_PAGE_LIMIT)?.takeIf { it.isNotEmpty() }?.let { loaded ->
                 airportSnapshotReadAt = currentTimeMillis()
                 markAnswered()
-                return loaded
+                return overlayMyAirportVotes(viewer, loaded)
             }
             // 刷新没成功（这条路不报错，只答 null）仍然退回本机那份：它不是空的，比让这一趟白跑好。
             edgeAirportSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
                 markAnswered()
-                return cached
+                return overlayMyAirportVotes(viewer, cached)
             }
         }
         // token 一起发：列表里的「我投过什么」要和投票时写的身份对得上，否则自己投过的
@@ -4105,8 +4201,9 @@ class PlanRepository(
             }.getOrNull()
         }
         // 后端没答（断网 / 老后端）：与方案快照同一条兜底链 —— 图床 → Pages → raw → 盘上 → 随包。
-        // 快照里没有「我投过什么」：那几格由客户端按自己的本地状态回答，不影响列表内容。
-        return airportSnapshot(viewer)
+        // 链条上那几份 JSON 也没有「我投过什么」：同样由本机记的那几笔叠上去（见 [MySnapshotVotes]），
+        // 所以离线时自己的票也还亮着，而不是一断网就退回「什么都没投」。
+        return overlayMyAirportVotes(viewer, airportSnapshot(viewer))
     }
 
     /**
@@ -4153,7 +4250,7 @@ class PlanRepository(
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         val text = rpc("airport_vote", payload) ?: return null
-        return runCatching {
+        val answer = runCatching {
             val o = json.parseToJsonElement(text).jsonObject
             AirportVoteResult(
                 agrees = o["agrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
@@ -4162,7 +4259,12 @@ class PlanRepository(
                 // 老后端没有这个键：false 就是"没结算"，与它现在的行为一致。
                 approved = o["approved"]?.jsonPrimitive?.booleanOrNull == true,
             )
-        }.getOrNull()
+        }.getOrNull() ?: return null
+        // 服务端真的收下了这一票，才在本机记一笔：机场快照里没有 `mine`，按钮亮不亮全靠它
+        // （[MySnapshotVotes]）。失败（text 为 null、或者回包解析不动）一个字节都不写——把没投上的
+        // 一票记成投过，比不记更糟。
+        MySnapshotVotes.markAirportVote(voter, id, answer.mine ?: agree)
+        return answer
     }
 
     /** 给一条机场打 1–5 星，回答新的平均分。重复打分是改分。 */
@@ -4176,14 +4278,18 @@ class PlanRepository(
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         val text = rpc("airport_rate", payload) ?: return null
-        return runCatching {
+        val answer = runCatching {
             val o = json.parseToJsonElement(text).jsonObject
             AirportRatingResult(
                 stars = o["stars"]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: 0f,
                 ratingCount = o["rating_count"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
                 myStars = o["my_stars"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
             )
-        }.getOrNull()
+        }.getOrNull() ?: return null
+        // 同 [voteAirport]：服务端收下了才记。`my_stars` 缺格（老后端）时用这次提交的星数，
+        // 那正是服务端刚接受的值；越界的星数 [MySnapshotVotes.markAirportStars] 自己会丢掉。
+        MySnapshotVotes.markAirportStars(voter, id, answer.myStars.takeIf { it in 1..5 } ?: stars)
+        return answer
     }
 
     /**
@@ -4216,24 +4322,30 @@ class PlanRepository(
      *
      * null 表示这一次没拿到（网络没通，或后端还没这张表）：页面说「还没拉到」，而不是
      * 「一条都没有」——后者会让人以为这个功能坏了。
+     *
+     * 「这一团我认过没有 / 是不是我发起的」同样两个来源：后端 `crowd_airports` 按 token 现算
+     * （有答案就以它为准），本机记的那几笔（[MySnapshotVotes]）补快照与离线那几条路。没有记录时
+     * 保持 `pledged = false`、`mine = false`（= 不知道，界面上就是没认过、按钮还在），
+     * **不**编一个「我明确没认过」出来。
      */
     suspend fun crowdAirports(viewer: String = ""): List<CrowdAirport>? {
         // 与 [airports] 同一套顺序与同一套「拿不到就退原路」：快照给不出任何一条时照旧问后端。
         if (CROWD_AIRPORT_SNAPSHOT_READ_ENABLED) {
+            // 出口同样先过 [overlayMyCrowdVotes]：投影里没有「认没认过、是不是我发起的」。
             if (snapshotFresh(crowdSnapshotReadAt)) {
                 edgeCrowdAirportSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
                     markAnswered()
-                    return cached
+                    return overlayMyCrowdVotes(viewer, cached)
                 }
             }
             edgeCrowdAirportSnapshot.refresh(limit = SNAPSHOT_PAGE_LIMIT)?.takeIf { it.isNotEmpty() }?.let { loaded ->
                 crowdSnapshotReadAt = currentTimeMillis()
                 markAnswered()
-                return loaded
+                return overlayMyCrowdVotes(viewer, loaded)
             }
             edgeCrowdAirportSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
                 markAnswered()
-                return cached
+                return overlayMyCrowdVotes(viewer, cached)
             }
         }
         val proof = callerToken()
@@ -4247,7 +4359,8 @@ class PlanRepository(
                 json.parseToJsonElement(text).jsonArray.map { element -> parseCrowdAirport(element) }
             }.getOrNull()
         }
-        return crowdAirportSnapshot(viewer)
+        // 离线那几份快照也没有这两格：本机记过的照样叠上去，自己认过的团还在。
+        return overlayMyCrowdVotes(viewer, crowdAirportSnapshot(viewer))
     }
 
     /**
@@ -4289,9 +4402,13 @@ class PlanRepository(
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         val text = rpc("crowd_airport_add", payload) ?: return null
-        return runCatching {
+        val newId = runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
+        // 发起成功才记「这团是我发起的」：众筹投影里 `mine` 那一格决定还给不给认筹按钮
+        // （`CrowdAirport.joinable`），少了它，自己发的团在快照路径上会显示成可以认筹。
+        if (newId != null) MySnapshotVotes.markCrowdCreated(authorId, newId)
+        return newId
     }
 
     /**
@@ -4308,7 +4425,7 @@ class PlanRepository(
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         val text = rpc("crowd_airport_pledge", payload) ?: return null
-        return runCatching {
+        val answer = runCatching {
             val o = json.parseToJsonElement(text).jsonObject
             CrowdPledgeResult(
                 joined = o["joined"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
@@ -4317,7 +4434,11 @@ class PlanRepository(
                 pledged = o["pledged"]?.jsonPrimitive?.booleanOrNull == true,
                 groupId = o["group_id"]?.jsonPrimitive?.longOrNull,
             )
-        }.getOrNull()
+        }.getOrNull() ?: return null
+        // 后端明确答了「认上了」才记：被拒（已关闭 / 自己发起的 / 不存在）时它答 pledged = false，
+        // 那一笔不能写成本机认过（[MySnapshotVotes] 只有「认过」一种值）。
+        if (answer.pledged) MySnapshotVotes.markCrowdPledge(owner, id)
+        return answer
     }
 
     /** 一行众筹；字段缺了就退回默认值，老回答仍然画得出来。 */
