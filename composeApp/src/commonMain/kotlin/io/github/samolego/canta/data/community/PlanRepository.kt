@@ -1778,6 +1778,20 @@ class PlanRepository(
     )
 
     /**
+     * Why the last [catalog] read came back null, in the terms the picker needs to explain itself.
+     *
+     * [lastError] / [lastFailureWasNetwork] are shared by every call on this repository, so another
+     * request running at the same time can overwrite them between the read and the read of the
+     * fields. The catalog therefore records its own verdict at the moment it answers.
+     */
+    var lastCatalogFailureWasNetwork: Boolean = false
+        private set
+
+    /** Non-null when [catalog] was refused or answered with something unparseable. */
+    var lastCatalogError: String? = null
+        private set
+
+    /**
      * Every model the community has plans for, one row per build, with how many plans and people
      * each has. Null when the backend could not be reached or predates the catalog call.
      */
@@ -1785,12 +1799,37 @@ class PlanRepository(
         catalogCache?.let {
             if (currentTimeMillis() - catalogCachedAt < SNAPSHOT_CACHE_TTL_MS) return it
         }
-        val text = rpc("plan_catalog", "{}") ?: return null
-        return runCatching {
-            json.parseToJsonElement(text).jsonArray.mapNotNull { element -> parseCatalogBuild(element.jsonObject) }
-        }.getOrNull()?.also {
-            catalogCache = it
-            catalogCachedAt = currentTimeMillis()
+        return when (val call = backendCallWithRetry("plan_catalog", "{}")) {
+            is Call.Ok -> {
+                lastCatalogFailureWasNetwork = false
+                BackendHealth.reportReachable()
+                val parsed = runCatching {
+                    json.parseToJsonElement(call.text).jsonArray.mapNotNull { element -> parseCatalogBuild(element.jsonObject) }
+                }.getOrNull()
+                if (parsed == null) {
+                    // Answered, but not with a catalog: say so instead of pretending it was empty.
+                    lastCatalogError = "unreadable catalog response"
+                    null
+                } else {
+                    lastCatalogError = null
+                    parsed.also {
+                        catalogCache = it
+                        catalogCachedAt = currentTimeMillis()
+                    }
+                }
+            }
+            is Call.Refused -> {
+                lastCatalogFailureWasNetwork = false
+                lastCatalogError = call.reason.ifBlank { "refused" }
+                BackendHealth.reportRefusal(call.reason)
+                null
+            }
+            Call.Unreachable -> {
+                lastCatalogFailureWasNetwork = true
+                lastCatalogError = null
+                BackendHealth.reportUnreachable()
+                null
+            }
         }
     }
 

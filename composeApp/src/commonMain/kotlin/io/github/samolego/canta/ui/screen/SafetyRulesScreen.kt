@@ -152,6 +152,7 @@ import io.github.samolego.canta.ui.component.LikeBurstState
 import io.github.samolego.canta.ui.component.NameTag
 import io.github.samolego.canta.ui.component.PlanScope
 import io.github.samolego.canta.ui.component.PlanScopeBar
+import io.github.samolego.canta.ui.component.ModelCatalogFailure
 import io.github.samolego.canta.ui.component.PlanScopeDialog
 import io.github.samolego.canta.ui.component.ScopeActionIcons
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
@@ -393,6 +394,10 @@ fun SafetyRulesScreen(
     var catalog by remember { mutableStateOf<List<CatalogModel>>(emptyList()) }
     // **必须在 `catalog` 之下**：`planScope` 要读它。
     var catalogLoading by remember { mutableStateOf(true) }
+    // 目录为空时到底是"没连上"还是"后端真没有"：这两种在界面上必须说不同的话，
+    // 否则用户只能对着一句合并文案反复点重试。
+    var catalogFailure by remember { mutableStateOf(ModelCatalogFailure.None) }
+    var catalogError by remember { mutableStateOf<String?>(null) }
     // 方案列表 / 机型目录最近一次成功同步的时间（快照可来自图床、Pages 或 raw）。
     // catalogFetchedAt 是本机毫秒；0 = 还没有任何来源成功过。
     var catalogFetchedAt by remember { mutableLongStateOf(0L) }
@@ -586,7 +591,16 @@ fun SafetyRulesScreen(
     //  3. `catalogLoading` 只在**还没有**目录时才立起来：返回时那一份仍在手上，不该先画加载圈。
     LaunchedEffect(reloads, identity) {
         if (catalog.isEmpty()) catalogLoading = true
-        val fresh = repo.catalog()?.toCatalogModels().orEmpty()
+        val builds = repo.catalog()
+        // 先判成败再谈内容：`null` 说明这一趟根本没拿到目录，而拿到的是空数组才叫「后端没有」。
+        // 用 catalog 自己的判定，不用 repo 上共享的 lastError —— 并发请求会把它覆盖掉。
+        catalogFailure = when {
+            builds != null -> ModelCatalogFailure.None
+            repo.lastCatalogFailureWasNetwork -> ModelCatalogFailure.Unreachable
+            else -> ModelCatalogFailure.Refused
+        }
+        catalogError = if (catalogFailure == ModelCatalogFailure.Refused) repo.lastCatalogError else null
+        val fresh = builds?.toCatalogModels().orEmpty()
         val snapshotSyncAt = repo.plansSnapshotSyncedAt
         if (snapshotSyncAt > 0L) catalogFetchedAt = snapshotSyncAt
         // 「这份目录是什么时候拉到的」：选择器标题右边那个「N分钟前」用它。
@@ -1091,6 +1105,8 @@ fun SafetyRulesScreen(
             onDismiss = { pickerOpen = false },
             // 标题右边那格「N分钟前」：这份机型目录是什么时候从后端拿到的。
             syncedAt = catalogFetchedAt,
+            catalogFailure = catalogFailure,
+            catalogError = catalogError,
         )
     }
 
