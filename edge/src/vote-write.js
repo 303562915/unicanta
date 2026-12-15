@@ -73,6 +73,10 @@ const PACKAGE_BASELINE_SQL = `
 `;
 const FIX_BASELINE_SQL = `SELECT agrees, disagrees FROM description_fixes_snapshot WHERE id = ?`;
 const RECOMMEND_BASELINE_SQL = `SELECT agrees, disagrees FROM recommendations_snapshot WHERE id = ?`;
+// 0023 之后「推荐条目」和「描述修正」都能在边缘**提交**了，所以新条目的 id 只在本地表里、不在投影里。
+// 只查投影的话，用户刚提交完给自己的条目投个票会拿到 `null`（「查不到」）—— 与 0014 那个缺包投票的洞同型。
+const RECOMMEND_LOCAL_SQL = `SELECT id FROM recommend_suggestions WHERE id = ?`;
+const FIX_LOCAL_SQL = `SELECT id FROM description_fixes WHERE id = ?`;
 
 const PLAN_INSERT_SQL = `
   INSERT INTO plan_votes (plan_id, voter, created_at) VALUES (?, ?, ?)
@@ -454,28 +458,50 @@ async function writePackageVote(env, identity, parsed, now) {
  */
 async function writeDescriptionFixVote(env, identity, parsed, now) {
   const fix = await env.DB.prepare(FIX_BASELINE_SQL).bind(parsed.id).first();
-  if (!fix) return literalReply("null");
+  const baselineAgrees = Number(fix?.agrees ?? 0);
+  const baselineDisagrees = Number(fix?.disagrees ?? 0);
+  if (!fix) {
+    // 投影里没有 → 可能是 0023 之后**本机刚提交**的那条。本地行没有基线，票数全来自投票表。
+    let localFix = null;
+    try {
+      localFix = await env.DB.prepare(FIX_LOCAL_SQL).bind(parsed.id).first();
+    } catch {
+      localFix = null; // 0023 没应用：等价于查不到
+    }
+    if (!localFix) return literalReply("null");
+  }
 
   await env.DB.prepare(FIX_UPSERT_SQL)
     .bind(parsed.id, identity.userId, parsed.agree ? 1 : 0, canonicalUtc(now)).run();
 
   const local = await env.DB.prepare(FIX_COUNTS_SQL).bind(parsed.id).first();
-  const agrees = Number(fix.agrees ?? 0) + Number(local?.agrees ?? 0);
-  const disagrees = Number(fix.disagrees ?? 0) + Number(local?.disagrees ?? 0);
+  const agrees = baselineAgrees + Number(local?.agrees ?? 0);
+  const disagrees = baselineDisagrees + Number(local?.disagrees ?? 0);
   return reply({ agrees, disagrees, applied: settled(agrees, disagrees) }, 200);
 }
 
 /** 推荐条目票：与描述修正票同构，投影表是 `recommendations_snapshot`。 */
 async function writeRecommendVote(env, identity, parsed, now) {
   const entry = await env.DB.prepare(RECOMMEND_BASELINE_SQL).bind(parsed.id).first();
-  if (!entry) return literalReply("null");
+  const baselineAgrees = Number(entry?.agrees ?? 0);
+  const baselineDisagrees = Number(entry?.disagrees ?? 0);
+  if (!entry) {
+    // 同 `writeDescriptionFixVote`：本机刚提交的条目只在本地表里。
+    let localEntry = null;
+    try {
+      localEntry = await env.DB.prepare(RECOMMEND_LOCAL_SQL).bind(parsed.id).first();
+    } catch {
+      localEntry = null;
+    }
+    if (!localEntry) return literalReply("null");
+  }
 
   await env.DB.prepare(RECOMMEND_UPSERT_SQL)
     .bind(parsed.id, identity.userId, parsed.agree ? 1 : 0, canonicalUtc(now)).run();
 
   const local = await env.DB.prepare(RECOMMEND_COUNTS_SQL).bind(parsed.id).first();
-  const agrees = Number(entry.agrees ?? 0) + Number(local?.agrees ?? 0);
-  const disagrees = Number(entry.disagrees ?? 0) + Number(local?.disagrees ?? 0);
+  const agrees = baselineAgrees + Number(local?.agrees ?? 0);
+  const disagrees = baselineDisagrees + Number(local?.disagrees ?? 0);
   return reply({ agrees, disagrees, applied: settled(agrees, disagrees) }, 200);
 }
 

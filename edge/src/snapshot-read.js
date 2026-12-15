@@ -211,6 +211,9 @@ const ROUTES = {
   recommendations: {
     domain: "recommendations",
     table: "recommendations_snapshot",
+    // 0023 之后推荐条目也能**提交**（`submit-write.js`），所以数据查询走并集视图；
+    // 清单校验仍然只核投影表（`row_count` 是「这一代从 Supabase 灌进来多少行」）。
+    view: "recommendations_visible",
     select: `id,name,url,category,summary,license,author,author_id,icon,applied,created_at,updated_at,agrees,disagrees`,
     orderBy: "source_id_order DESC",
     params: SNAPSHOT_PARAMS,
@@ -246,6 +249,8 @@ const ROUTES = {
   descriptionFixes: {
     domain: "description_fixes",
     table: "description_fixes_snapshot",
+    // 与 `recommendations` 同理：0023 起描述修正也能提交，本地新写的行由并集视图带回来。
+    view: "description_fixes_visible",
     select: `id,pkg,body,note,author,author_id,applied,agrees,disagrees,created_at,updated_at`,
     orderBy: "source_id_order DESC",
     params: PACKAGE_PARAMS,

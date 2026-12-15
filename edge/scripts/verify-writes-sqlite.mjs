@@ -430,6 +430,59 @@ async function main() {
     const ledger = db.rawOne("select sum(delta) as total, count(*) as rows from points_ledger where user_id = ?", buyerId);
     check("买家账本自洽（10 签到 - 5 兑换 = 5）", Number(ledger?.total) === 5, `total=${ledger?.total} rows=${ledger?.rows}`);
   }
+  // ---------- 提交口（0023）：提交 → 读回 → 投票 ----------
+  const recAdd = await send(env, "/api/v1/recommendations", {
+    method: "POST", token: TOKEN,
+    body: { p_name: "probe app", p_url: "https://github.com/probe/probe", p_summary: "探针推荐", p_category: "tools" },
+  });
+  const recId = recAdd.json?.id ?? null;
+  check("recommendations.add 落库", recAdd.status === 200 && recId !== null, `id=${recId}`);
+  if (recId !== null) {
+    // 直接查并集视图，而不是走 HTTP 读：HTTP 读要先过 `snapshot_metadata` 的 ready 校验，
+    // 而这个脚本不种投影数据（种了反而掩盖"视图本身对不对"这件事）。
+    const recVisible = db.rawAll("select id from recommendations_visible where id = ?", String(recId));
+    check("刚提交的推荐条目立刻出现在并集视图里", recVisible.length === 1, `rows=${recVisible.length}`);
+
+    // 这一条盯的是一个真洞：`writeRecommendVote` 原来只查投影，本机刚提交的条目投不了票。
+    const recVote = await send(env, "/api/v1/recommendations/vote", { method: "POST", token: TOKEN, body: { p_id: recId, p_agree: true } });
+    check("给刚提交的条目投票（原先回 null）", recVote.status === 200 && recVote.json !== null && Number(recVote.json?.agrees) >= 1,
+      JSON.stringify(recVote.json ?? null).slice(0, 60));
+  }
+
+  const fixAdd = await send(env, "/api/v1/description-fixes", {
+    method: "POST", token: TOKEN,
+    body: { p_pkg: "probe.pkg", p_body: "探针描述修正正文", p_note: "探针备注" },
+  });
+  const fixId = fixAdd.json?.id ?? null;
+  check("description-fixes.add 落库", fixAdd.status === 200 && fixId !== null, `id=${fixId}`);
+  if (fixId !== null) {
+    const fixVote = await send(env, "/api/v1/description-fixes/vote", { method: "POST", token: TOKEN, body: { p_id: fixId, p_agree: true } });
+    check("给刚提交的修正投票（原先回 null）", fixVote.status === 200 && fixVote.json !== null && Number(fixVote.json?.agrees) >= 1,
+      JSON.stringify(fixVote.json ?? null).slice(0, 60));
+  }
+
+  // ---------- 资料与关注（0024） ----------
+  const profile = await send(env, "/api/v1/profile", { token: TOKEN });
+  check("profile 返回本人资料", profile.status === 200 && String(profile.json?.id) === String(userId), `name=${profile.json?.name}`);
+  check("profile 不泄露凭据", !JSON.stringify(profile.json ?? {}).includes(TOKEN));
+  const avatar = await send(env, "/api/v1/profile-avatar", { method: "POST", token: TOKEN, body: {} });
+  check("profile-avatar 回裸布尔", avatar.status === 200 && avatar.json === true, `body=${JSON.stringify(avatar.json)}`);
+  const bio = await send(env, "/api/v1/profile-bio", { method: "POST", token: TOKEN, body: { p_bio: "探针签名" } });
+  check("profile-bio 回裸布尔", bio.status === 200 && bio.json === true, `body=${JSON.stringify(bio.json)}`);
+  const other = await send(env, `/api/v1/user-profile?owner=${encodeURIComponent(userId)}`, { token: TOKEN });
+  check("user-profile 带签名与头像标志", other.status === 200 && other.json?.bio === "探针签名" && other.json?.has_avatar === true,
+    `bio=${other.json?.bio} avatar=${other.json?.has_avatar}`);
+
+  // 关注需要第二个身份（关注自己会被拒，照原文）。
+  const peerToken = `${TOKEN}-peer`;
+  const peerBind = await send(env, "/api/v1/identity-bind", { method: "POST", body: { token: peerToken, deviceKey: `${DEVICE}-peer` } });
+  const peerId = peerBind.json?.userId ?? null;
+  check("关注对象建号成功", Boolean(peerId) && peerId !== userId, `peer=${peerId}`);
+  const follow = await send(env, "/api/v1/follow", { method: "POST", token: TOKEN, body: { p_target: peerId, p_follow: true } });
+  check("follow 落库并回计数", follow.status === 200 && follow.json?.following === true, JSON.stringify(follow.json ?? null).slice(0, 60));
+  const followers = await send(env, `/api/v1/followers?owner=${encodeURIComponent(peerId)}`, { token: TOKEN });
+  check("followers 能查到刚关注的人", Array.isArray(followers.json) && followers.json.some((row) => String(row.owner) === String(userId)),
+    `len=${Array.isArray(followers.json) ? followers.json.length : "-"}`);
   // ---------- 读侧：视图与清单自洽 ----------
   for (const kind of ["plans", "posts", "postComments", "sponsorEntries", "packageAdditions"]) {
     const route = kind;

@@ -162,7 +162,11 @@ jobs:
                            'inbox_seen','title_grant','title_read_cache',
                            -- 0020 兑换中心 + 0021 指纹封禁。
                            'points_ledger','points_checkins','point_offers','point_offer_codes',
-                           'identity_ban_fingerprint');
+                           'identity_ban_fingerprint',
+                           -- 0023 提交口 + 0024 资料/关注。
+                           'recommend_suggestions','description_fixes',
+                           'recommendations_visible','description_fixes_visible',
+                           'identity_profile_extra','identity_follow');
           " > "$RUNNER_TEMP/schema.json"
           npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command '
             SELECT count(*) AS n FROM comment_readiness_metadata;
@@ -249,6 +253,12 @@ jobs:
               "point_offers",
               "point_offer_codes",
               "identity_ban_fingerprint",
+              "recommend_suggestions",
+              "description_fixes",
+              "recommendations_visible",
+              "description_fixes_visible",
+              "identity_profile_extra",
+              "identity_follow",
             ];
             const present = new Set(rows(`${process.env.RUNNER_TEMP}/schema.json`).map((row) => row.name));
             const missing = required.filter((name) => !present.has(name));
@@ -289,7 +299,11 @@ jobs:
                    (SELECT count(*) FROM title_grant)             AS title_grants,
                    (SELECT count(*) FROM points_ledger)           AS points_ledger,
                    (SELECT count(*) FROM point_offer_codes)       AS offer_codes,
-                   (SELECT count(*) FROM identity_ban_fingerprint) AS ban_fingerprints;
+                   (SELECT count(*) FROM identity_ban_fingerprint) AS ban_fingerprints,
+                   (SELECT count(*) FROM recommend_suggestions)   AS recommendations,
+                   (SELECT count(*) FROM recommendations_visible) AS recommendations_visible,
+                   (SELECT count(*) FROM description_fixes)       AS fixes,
+                   (SELECT count(*) FROM identity_follow)         AS follows;
           "
 
       - name: Assert shadow constraints reject bad rows

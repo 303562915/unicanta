@@ -11,8 +11,10 @@ import { reconcileComments } from "./comment-reconcile.js";
 import { readInbox } from "./inbox-read.js";
 import { levelfixWrite } from "./levelfix-write.js";
 import { pointsWrite } from "./points-write.js";
+import { profileWrite } from "./profile-write.js";
 import { postWrite } from "./post-write.js";
 import { readSnapshot } from "./snapshot-read.js";
+import { submitWrite } from "./submit-write.js";
 import { telemetryWrite } from "./telemetry-write.js";
 import { readTitles } from "./title-read.js";
 import { voteWrite } from "./vote-write.js";
@@ -85,7 +87,15 @@ function domainOfPath(pathname) {
     pathname === "/api/v1/user-login"
     || pathname === "/api/v1/profile-name"
     || pathname === "/api/v1/ban-status"
+    // 0024 之后资料/关注也归账号域：关掉 `account` 应该把它们一起关掉，否则要记两组名字。
+    || pathname === "/api/v1/profile"
+    || pathname === "/api/v1/user-profile"
+    || pathname === "/api/v1/profile-avatar"
+    || pathname === "/api/v1/profile-bio"
+    || pathname === "/api/v1/follow"
   ) return "account";
+  // 0023 的两个提交口。它们同时也是快照读路径，但总闸只拦非 GET，所以读不受影响。
+  if (pathname === "/api/v1/recommendations" || pathname === "/api/v1/description-fixes") return "submit";
   if (pathname.startsWith("/api/v1/airport-") || pathname.startsWith("/api/v1/crowd-airport")) return "airport";
   if (pathname.startsWith("/api/v1/point")) return "points";
   return null;
@@ -258,6 +268,28 @@ export default {
     ) {
       const written = await airportWrite(request, env);
       if (written) return written;
+    }
+
+    // 个人资料与关注（0024）：头像/签名/关注/粉丝。七条都只认请求头 token。
+    // 注意 `/api/v1/profile` 与 `/api/v1/profile-name` 是两个不同字符串，不冲突。
+    if (
+      url.pathname === "/api/v1/profile"
+      || url.pathname === "/api/v1/user-profile"
+      || url.pathname === "/api/v1/profile-avatar"
+      || url.pathname === "/api/v1/profile-bio"
+      || url.pathname === "/api/v1/follow"
+      || url.pathname === "/api/v1/followers"
+      || url.pathname === "/api/v1/following"
+    ) {
+      const profiled = await profileWrite(request, env);
+      if (profiled) return profiled;
+    }
+
+    // 提交口（0023）：推荐条目与描述修正的「提交」那一半。这两条路径同时也是快照读，
+    // 所以必须排在 snapshotRoutes 之前，且写模块对 GET 返回 null 把读让出去。
+    if (url.pathname === "/api/v1/recommendations" || url.pathname === "/api/v1/description-fixes") {
+      const submitted = await submitWrite(request, env);
+      if (submitted) return submitted;
     }
 
     // 通知（0018）：查询时现算，不引入写入钩子。三条都只认请求头 token。

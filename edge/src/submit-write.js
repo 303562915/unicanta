@@ -1,0 +1,560 @@
+// 提交写侧：D1 是权威写入点（Supabase 数据面整体 402，`recommend_suggestion_add` /
+// `description_fix_add` 都提不上去）。
+//
+// 这两个域的**投票**半边已经在 `vote-write.js` 里搬完了，缺的是**提交**：投票只能投在已有条目上，
+// 新条目一条也提不出来。结构与 `vote-write.js` 一样：按 `method + pathname` 分发，身份只认请求头里的
+// token（`Authorization: Bearer` / `X-Canta-Token`），`identity_ban` 命中就 403，限速走 0007 的
+// `write_throttle`（principal + IP 双 key 各记一次）。identity.js 只 import，不改。
+//
+// 两条路由（都是 POST；GET/HEAD 返回 null，好让 index.js 把读请求继续交给快照读侧 ——
+// `GET /api/v1/recommendations` 与 `GET /api/v1/description-fixes` 本来就是读路由）：
+//   POST /api/v1/recommendations    ← `recommend_suggestion_add`
+//   POST /api/v1/description-fixes  ← `description_fix_add`
+//
+// 参数名、校验、归一化、落库字段、返回形状、重复提交的语义逐条照 Supabase 那两份原文
+// （`20261121120000_recommend_suggestions.sql`、`20261120150000_description_fixes.sql`，
+// 以及后来的 `20261123170000_identity_token_batch2.sql`、`20261215120000_recommend_suggestion_dedupe.sql`）。
+
+import { identityConfigured, resolveIdentity } from "./identity.js";
+
+const RECOMMEND_PATH = "/api/v1/recommendations";
+const DESCRIPTION_PATH = "/api/v1/description-fixes";
+
+// 路径 → 动作 + 限速桶。桶名沿用 Supabase 的 `private.throttle_write('<bucket>', max, 60)`；
+// 那两个 add 函数**原文没有限速**（20261123170000 只给 vote 加了），所以额度取提交类的 5/min。
+const ROUTES = new Map([
+  [RECOMMEND_PATH, { action: "recommend", bucket: "recommend_suggestion_add" }],
+  [DESCRIPTION_PATH, { action: "description", bucket: "description_fix_add" }],
+]);
+
+const WINDOW_SECONDS = 60;
+const QUOTA = new Map([
+  ["recommend_suggestion_add", 5],
+  ["description_fix_add", 5],
+]);
+
+// 长度上限逐条照原文的 `left(btrim(...), n)`：超长是**截断**，不是拒绝。唯一的例外是 url——
+// 截到 300 之后还要过 GitHub 项目根的格式闸，所以超长链接会以 `invalid_url` 被拒。
+const MAX_NAME_LENGTH = 60;
+const MAX_URL_LENGTH = 300;
+const MAX_SUMMARY_LENGTH = 300;
+const MAX_LICENSE_LENGTH = 40;
+const MAX_AUTHOR_LENGTH = 60;
+const MAX_CATEGORY_LENGTH = 20;
+const MAX_PKG_LENGTH = 200;
+const MAX_BODY_LENGTH = 4000;
+const MAX_NOTE_LENGTH = 300;
+const ID_ATTEMPTS = 3;
+
+// 原文的六个分类；不在其中的一律落到 tools（不是拒绝 —— 句子与票数才是这条的判据）。
+const CATEGORIES = new Set(["system", "store", "privacy", "files", "media", "tools"]);
+
+// 原文的三条 URL 闸（`~*` 大小写不敏感）：
+//   1. 必须是 https://(www.)github.com/<owner>/<repo> 这一层，不多不少；
+//   2. 仓库段不能以 `.git.git` 收尾（`[A-Za-z0-9._-]+` 允许点，所以单靠第 1 条拦不住）；
+//   3. 仓库段不能是 `.` / `..`。
+const GITHUB_PROJECT = /^https:\/\/(www\.)?github\.com\/[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\/[A-Za-z0-9._-]+$/i;
+const GITHUB_REPO_SEGMENT = /^https:\/\/(www\.)?github\.com\/[^/]+\/([^/?#]+)/i;
+const GITHUB_DOT_REPO = /^https:\/\/(www\.)?github\.com\/[^/]+\/(\.|\.\.)$/i;
+
+// 上限照 `private.description_fix_votes_needed()` / `private.recommend_votes_needed()`（都是 50）
+// 与两边的 80% 份额。用整数比较，不用 0.8 乘出来比，避免浮点尾巴让边界忽左忽右。
+const NEEDED_VOTES = 50;
+const SHARE_NUMERATOR = 4;
+const SHARE_DENOMINATOR = 5;
+
+const THROTTLE_SQL = `
+  INSERT INTO write_throttle (bucket, key, window_start, count)
+  VALUES (?, ?, ?, 1)
+  ON CONFLICT(bucket, key) DO UPDATE SET
+    count = CASE WHEN write_throttle.window_start = excluded.window_start
+                 THEN write_throttle.count + 1 ELSE 1 END,
+    window_start = excluded.window_start
+  RETURNING count
+`;
+const BAN_SQL = `SELECT user_id FROM identity_ban WHERE user_id = ?`;
+
+// ---------------------------------------------------------------- 推荐条目
+
+// 「我已经提过这个项目、还没上榜的那一条」——原文 `existing` 那一段，命中就是改写它。
+const RECOMMEND_OWN_PENDING_SQL = `
+  SELECT id FROM recommend_suggestions
+   WHERE lower(url) = ? AND author_id = ? AND applied = 0
+   ORDER BY created_at DESC
+   LIMIT 1
+`;
+// 「这个项目已经有任何一行了」（谁提的、待审还是已上榜都算）—— 20261215120000 补的那道闸。
+// 查并集视图：投影里的条目也算「已经在列表里」，否则本地会再收一条重复的项目。
+const RECOMMEND_OCCUPIED_SQL = `
+  SELECT id FROM recommendations_visible WHERE lower(trim(url)) = ? LIMIT 1
+`;
+const RECOMMEND_INSERT_SQL = `
+  INSERT INTO recommend_suggestions (
+    id, name, url, category, summary, license, author, author_id, applied, created_at, updated_at
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+`;
+// 改写不动 url：那是去重键，改了就成了另一个项目。
+const RECOMMEND_UPDATE_SQL = `
+  UPDATE recommend_suggestions
+     SET name = ?, summary = ?, category = ?, license = ?, author = ?, updated_at = ?
+   WHERE id = ?
+`;
+const RECOMMEND_SETTLE_ROWS_SQL = `
+  SELECT s.id AS id,
+         s.created_at AS created_at,
+         (SELECT count(*) FROM recommend_votes v WHERE v.suggestion_id = s.id AND v.agree = 1) AS agrees,
+         (SELECT count(*) FROM recommend_votes v WHERE v.suggestion_id = s.id AND v.agree = 0) AS disagrees
+    FROM recommend_suggestions s
+   WHERE lower(s.url) = ?
+`;
+const RECOMMEND_SETTLE_SQL = `
+  UPDATE recommend_suggestions SET applied = CASE WHEN id = ? THEN 1 ELSE 0 END WHERE lower(url) = ?
+`;
+
+// ---------------------------------------------------------------- 描述修正
+
+const FIX_OWN_PENDING_SQL = `
+  SELECT id FROM description_fixes
+   WHERE pkg = ? AND author_id = ? AND applied = 0
+   ORDER BY created_at DESC
+   LIMIT 1
+`;
+const FIX_INSERT_SQL = `
+  INSERT INTO description_fixes (
+    id, pkg, body, note, author, author_id, applied, created_at, updated_at
+  ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)
+`;
+const FIX_UPDATE_SQL = `
+  UPDATE description_fixes
+     SET body = ?, note = ?, author = ?, updated_at = ?
+   WHERE id = ?
+`;
+const FIX_SETTLE_ROWS_SQL = `
+  SELECT f.id AS id,
+         f.created_at AS created_at,
+         (SELECT count(*) FROM description_fix_votes v WHERE v.fix_id = f.id AND v.agree = 1) AS agrees,
+         (SELECT count(*) FROM description_fix_votes v WHERE v.fix_id = f.id AND v.agree = 0) AS disagrees
+    FROM description_fixes f
+   WHERE f.pkg = ?
+`;
+const FIX_SETTLE_SQL = `
+  UPDATE description_fixes SET applied = CASE WHEN id = ? THEN 1 ELSE 0 END WHERE pkg = ?
+`;
+
+// 请求体上限。原文不限（PostgREST 那边才管），这里只防一个几 MB 的正文把一次写放大成一次全表扫描：
+// 4000 字正文按 UTF-8 算最多 12 KB，留出 JSON 转义的余量。
+const MAX_BODY_BYTES = 32 * 1024;
+
+function reply(value, status, headers = {}) {
+  return new Response(value === null ? null : JSON.stringify(value), {
+    status,
+    headers: {
+      "Cache-Control": "private, no-store",
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      ...headers,
+    },
+  });
+}
+
+function hasD1(env) {
+  return Boolean(env) && typeof env.DB?.prepare === "function" && typeof env.DB?.batch === "function";
+}
+
+/** 与 comment-write.js / vote-write.js 同一个格式：UTC 六位微秒。 */
+function canonicalUtc(now = Date.now()) {
+  const iso = new Date(now).toISOString();
+  return `${iso.slice(0, 19)}${iso.slice(19, 23)}000Z`;
+}
+
+/**
+ * 本地 id 用「毫秒 ×1000 + 三位随机数」：16 位十进制，客户端当 long 读得动，又远高于 Supabase
+ * bigserial 的当前量级，回灌时不会撞号（与 comment-write.js / content-write.js 同一做法）。
+ * 0015/0023 的并集视图正是靠这个位数把它排在投影行前面（最新在上）。
+ */
+function newLocalId(now = Date.now()) {
+  const random = crypto.getRandomValues(new Uint32Array(1))[0] % 1000;
+  return String(now * 1000 + random);
+}
+
+async function readJson(request) {
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.byteLength > MAX_BODY_BYTES) return { tooLarge: true };
+  try {
+    return { value: JSON.parse(new TextDecoder().decode(bytes)) };
+  } catch {
+    return { invalid: true };
+  }
+}
+
+function clientIp(request) {
+  const direct = request.headers.get("CF-Connecting-IP");
+  if (typeof direct === "string" && direct.trim().length > 0) return direct.trim();
+  const forwarded = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
+  return forwarded.length > 0 ? forwarded : "unknown";
+}
+
+async function isBanned(env, userId) {
+  const row = await env.DB.prepare(BAN_SQL).bind(userId).first();
+  return Boolean(row);
+}
+
+/**
+ * 两条 key 各记一份：principal 与来源 IP。任一超限即拒，返回 retryAfter 秒数；未超限返回 0。
+ * 两条都记（而不是超了就提前返回），否则换身份继续刷时 IP 计数永远不会累加。
+ */
+async function throttle(env, bucket, keys, now) {
+  const max = QUOTA.get(bucket) ?? 0;
+  const windowStart = Math.floor(now / 1000 / WINDOW_SECONDS) * WINDOW_SECONDS;
+  let retryAfter = 0;
+  for (const key of keys) {
+    const row = await env.DB.prepare(THROTTLE_SQL).bind(bucket, key, windowStart).first();
+    if (Number(row?.count ?? 0) > max && retryAfter === 0) {
+      retryAfter = Math.max(1, windowStart + WINDOW_SECONDS - Math.floor(now / 1000));
+    }
+  }
+  return retryAfter;
+}
+
+function invalid(field) {
+  return reply({ error: "invalid_body", field }, 400);
+}
+
+/**
+ * 客户端现在发的是 Supabase 的函数式参数名（`p_name` / `p_url` / `p_summary` / `p_category` /
+ * `p_license` / `p_author` / `p_pkg` / `p_body` / `p_note`），这两条端点自己用短名。做一层别名映射，
+ * 端点就能直接顶替那两个 RPC：客户端只改 URL，body 一个字不用动。
+ *
+ * `p_author_id` / `p_token` 照旧允许出现，但**不采用**身份：身份只认请求头里的 token。
+ */
+const PARAM_ALIASES = {
+  name: ["p_name"],
+  url: ["p_url"],
+  summary: ["p_summary"],
+  category: ["p_category"],
+  license: ["p_license"],
+  author: ["p_author"],
+  pkg: ["p_pkg", "packageName"],
+  body: ["p_body"],
+  note: ["p_note"],
+};
+
+function normalizePayload(payload) {
+  if (payload === null || typeof payload !== "object" || Array.isArray(payload)) return payload;
+  const normalized = { ...payload };
+  for (const [canonical, aliases] of Object.entries(PARAM_ALIASES)) {
+    if (normalized[canonical] !== undefined && normalized[canonical] !== null) continue;
+    const alias = aliases.find((name) => normalized[name] !== undefined && normalized[name] !== null);
+    if (alias !== undefined) normalized[canonical] = normalized[alias];
+  }
+  return normalized;
+}
+
+/** 照 `left(btrim(coalesce(x, '')), n)`：非字符串当空串，两头空白去掉，再截断。 */
+function text(value, limit) {
+  return String(value ?? "").trim().slice(0, limit);
+}
+
+/** 缺字段/类型不对返回 `{field}` → 400。与原文的 `if … = '' then return null` 同一道闸。 */
+function parseRecommendPayload(payload) {
+  for (const key of ["name", "url"]) {
+    if (typeof payload[key] !== "string") return { field: key };
+  }
+  for (const key of ["summary", "category", "license", "author"]) {
+    if (payload[key] !== undefined && payload[key] !== null && typeof payload[key] !== "string") {
+      return { field: key };
+    }
+  }
+
+  const name = text(payload.name, MAX_NAME_LENGTH);
+  const url = text(payload.url, MAX_URL_LENGTH);
+  if (name === "" || url === "") return { field: name === "" ? "name" : "url" };
+
+  // 原文 `raise exception 'recommendation must link a GitHub project'`：这是在拒绝一条链接，
+  // 不是在拒绝一个请求体 —— 回 400 + 具体理由，客户端表单能把这句话显示出来。
+  if (!isGithubProject(url)) return { invalidUrl: true };
+
+  const category = text(payload.category, MAX_CATEGORY_LENGTH).toLowerCase();
+  return {
+    value: {
+      name,
+      url,
+      summary: text(payload.summary, MAX_SUMMARY_LENGTH),
+      category: CATEGORIES.has(category) ? category : "tools",
+      license: text(payload.license, MAX_LICENSE_LENGTH),
+      author: text(payload.author, MAX_AUTHOR_LENGTH),
+    },
+  };
+}
+
+function isGithubProject(url) {
+  if (!GITHUB_PROJECT.test(url)) return false;
+  const repo = GITHUB_REPO_SEGMENT.exec(url)?.[2] ?? "";
+  if (/\.git\.git$/i.test(repo)) return false;
+  if (GITHUB_DOT_REPO.test(url)) return false;
+  return true;
+}
+
+function parseDescriptionFixPayload(payload) {
+  for (const key of ["pkg", "body"]) {
+    if (typeof payload[key] !== "string") return { field: key };
+  }
+  for (const key of ["note", "author"]) {
+    if (payload[key] !== undefined && payload[key] !== null && typeof payload[key] !== "string") {
+      return { field: key };
+    }
+  }
+
+  // 原文 `left(btrim(coalesce(p_pkg, '')), 200)`：包名不做格式校验（上游也不做），只截断。
+  const pkg = text(payload.pkg, MAX_PKG_LENGTH);
+  const body = text(payload.body, MAX_BODY_LENGTH);
+  if (pkg === "" || body === "") return { field: pkg === "" ? "pkg" : "body" };
+
+  return {
+    value: {
+      pkg,
+      body,
+      note: text(payload.note, MAX_NOTE_LENGTH),
+      author: text(payload.author, MAX_AUTHOR_LENGTH),
+    },
+  };
+}
+
+/**
+ * 推荐条目的结算（`private.recommend_settle` 的本地版）：门槛是「总票数 ≥ 50 且 80% 同意」。
+ * 只在本机表上算：本机行的票在 `recommend_votes` 里，投影那一条的票在本机不存在，
+ * 硬把它算进来会凭空抬高一整条基线。
+ */
+async function settleRecommendations(env, project) {
+  const rows = await env.DB.prepare(RECOMMEND_SETTLE_ROWS_SQL).bind(project).all();
+  const winner = pickWinner(rows?.results, "total");
+  await env.DB.prepare(RECOMMEND_SETTLE_SQL).bind(winner ?? "", project).run();
+}
+
+/** 描述修正的结算（`private.description_fix_settle` 的本地版）：门槛「同意 ≥ 50 且 ≥ 80%」。 */
+async function settleDescriptionFixes(env, pkg) {
+  const rows = await env.DB.prepare(FIX_SETTLE_ROWS_SQL).bind(pkg).all();
+  const winner = pickWinner(rows?.results, "agrees");
+  await env.DB.prepare(FIX_SETTLE_SQL).bind(winner ?? "", pkg).run();
+}
+
+/**
+ * `private.recommend_settle` / `private.description_fix_settle` 的挑选规则：取票数最多的那条，
+ * 平票给更早提出的；`sizeBar` 决定门槛算的是「总票数」还是「同意票数」——
+ * 推荐看总数（原文 `agrees + disagrees >= needed`），描述修正看同意数（原文 `agrees >= needed`）。
+ */
+function pickWinner(rows, sizeBar) {
+  let winner = null;
+  let best = null;
+  for (const row of rows ?? []) {
+    const agrees = Number(row.agrees ?? 0);
+    const disagrees = Number(row.disagrees ?? 0);
+    const total = agrees + disagrees;
+    if (sizeBar === "total" ? total < NEEDED_VOTES : agrees < NEEDED_VOTES) continue;
+    if (agrees * SHARE_DENOMINATOR < Math.max(total, 1) * SHARE_NUMERATOR) continue;
+    const createdAt = String(row.created_at ?? "");
+    if (best === null
+        || agrees > best.agrees
+        || (agrees === best.agrees && createdAt < best.createdAt)) {
+      winner = String(row.id);
+      best = { agrees, createdAt };
+    }
+  }
+  return winner;
+}
+
+// ---------------------------------------------------------------- 推荐条目的写
+
+/**
+ * 推荐一个新软件。重复提交的语义照原文（两个迁移叠起来的最终版）：
+ *   * 同一个人 + 同一个项目、还没上榜 → **改写**自己那条（不是新增，也不是报错）；
+ *   * 项目已经有任何一行（别人提的、待审或已上榜）→ **拒绝**，回 `duplicate`；
+ *   * 别的身份提别的项目 → 新增。
+ */
+async function submitRecommendation(env, identity, parsed, now) {
+  const stamp = canonicalUtc(now);
+  const project = parsed.url.toLowerCase();
+
+  let existing = null;
+  try {
+    existing = await env.DB.prepare(RECOMMEND_OWN_PENDING_SQL)
+      .bind(project, identity.userId).first();
+  } catch {
+    existing = null;
+  }
+
+  if (existing) {
+    await env.DB.prepare(RECOMMEND_UPDATE_SQL).bind(
+      parsed.name, parsed.summary, parsed.category, parsed.license, parsed.author,
+      stamp, String(existing.id),
+    ).run();
+    await settleQuietly(() => settleRecommendations(env, project));
+    return reply({ id: Number(existing.id) }, 200);
+  }
+
+  let occupied = null;
+  try {
+    occupied = await env.DB.prepare(RECOMMEND_OCCUPIED_SQL).bind(project).first();
+  } catch {
+    occupied = null;
+  }
+  if (occupied) {
+    // 拒绝而不是合并：这一条是人写的介绍与分类，合并会把两种说法混成一条，投票也会被并到
+    // 一条别人写的条目上。直接说清「已经在列表里了」，让他去那一行投票就是。
+    return reply({ error: "duplicate", message: "这个软件已经在推荐列表里了，不用重复提交" }, 409);
+  }
+
+  let id = null;
+  for (let attempt = 0; attempt < ID_ATTEMPTS && id === null; attempt += 1) {
+    const candidate = newLocalId(now);
+    try {
+      await env.DB.prepare(RECOMMEND_INSERT_SQL).bind(
+        candidate, parsed.name, parsed.url, parsed.category, parsed.summary, parsed.license,
+        parsed.author, identity.userId, stamp, stamp,
+      ).run();
+      id = candidate;
+    } catch {
+      // id 撞了（几乎不可能）或同项目被另一个请求抢先插进去：重试一次，交给下面的唯一索引判决。
+    }
+  }
+  if (id === null) {
+    const again = await env.DB.prepare(RECOMMEND_OCCUPIED_SQL).bind(project).first();
+    if (again) return reply({ error: "duplicate", message: "这个软件已经在推荐列表里了，不用重复提交" }, 409);
+    return reply({ error: "write_failed" }, 503);
+  }
+
+  // 原文每次写完都调 `private.recommend_settle(url)`。刚插进去的这一条没有票，结算不会改任何东西，
+  // 但同项目若已有本机行（理论上被上面的闸拦住），这一步会把 `applied` 收回到唯一一条上。
+  await settleQuietly(() => settleRecommendations(env, project));
+  return reply({ id: Number(id) }, 200);
+}
+
+// ---------------------------------------------------------------- 描述修正的写
+
+/**
+ * 提交一处描述修正。重复提交的语义照原文：
+ *   * 同一个人 + 同一个包、还没通过 → **改写**自己那条（这就是「编辑我的建议」）；
+ *   * 已经通过的那条不动 —— 想改一条已生效的描述就新提一条；
+ *   * 别的身份对同一个包 → 新增（同一句话可以两个人各提一条，各算各的票）。
+ */
+async function submitDescriptionFix(env, identity, parsed, now) {
+  const stamp = canonicalUtc(now);
+
+  let existing = null;
+  try {
+    existing = await env.DB.prepare(FIX_OWN_PENDING_SQL).bind(parsed.pkg, identity.userId).first();
+  } catch {
+    existing = null;
+  }
+
+  if (existing) {
+    await env.DB.prepare(FIX_UPDATE_SQL).bind(
+      parsed.body, parsed.note, parsed.author, stamp, String(existing.id),
+    ).run();
+    await settleQuietly(() => settleDescriptionFixes(env, parsed.pkg));
+    return reply({ id: Number(existing.id) }, 200);
+  }
+
+  let id = null;
+  for (let attempt = 0; attempt < ID_ATTEMPTS && id === null; attempt += 1) {
+    const candidate = newLocalId(now);
+    try {
+      await env.DB.prepare(FIX_INSERT_SQL).bind(
+        candidate, parsed.pkg, parsed.body, parsed.note, parsed.author, identity.userId, stamp, stamp,
+      ).run();
+      id = candidate;
+    } catch {
+      // id 撞了或「同包同人一条待审」的唯一索引被另一个请求抢先：重读一次，走改写分支。
+    }
+  }
+  if (id === null) {
+    const again = await env.DB.prepare(FIX_OWN_PENDING_SQL).bind(parsed.pkg, identity.userId).first();
+    if (!again) return reply({ error: "write_failed" }, 503);
+    await env.DB.prepare(FIX_UPDATE_SQL).bind(
+      parsed.body, parsed.note, parsed.author, stamp, String(again.id),
+    ).run();
+    await settleQuietly(() => settleDescriptionFixes(env, parsed.pkg));
+    return reply({ id: Number(again.id) }, 200);
+  }
+
+  await settleQuietly(() => settleDescriptionFixes(env, parsed.pkg));
+  return reply({ id: Number(id) }, 200);
+}
+
+/** 结算是一次附带动作：写不进去就当还没通过，票已经落库，下一次写会重跑。 */
+async function settleQuietly(run) {
+  try {
+    await run();
+  } catch {
+    // 见上。
+  }
+}
+
+/**
+ * 两条提交路由的入口。
+ *
+ * 返回 null 表示「这条请求不归我」：只有这两个路径上的 GET/HEAD 会这样，好让 index.js 把读请求
+ * （`recommendations` / `descriptionFixes` 的快照读）照旧交出去 —— 这两条路径本来就是读写同路。
+ */
+export async function submitWrite(request, env) {
+  const { pathname } = new URL(request.url);
+  const route = ROUTES.get(pathname);
+  if (!route) return null;
+  if (request.method === "GET" || request.method === "HEAD") return null;
+  if (request.method !== "POST") return reply({ error: "method_not_allowed" }, 405, { Allow: "POST" });
+
+  if (!hasD1(env)) return reply({ error: "service_unavailable" }, 503);
+  if (!identityConfigured(env)) return reply({ error: "identity_not_configured" }, 503);
+
+  if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) {
+    return reply({ error: "unsupported_media_type" }, 415);
+  }
+
+  const parsedBody = await readJson(request);
+  if (parsedBody.tooLarge) return reply({ error: "payload_too_large" }, 413);
+  if (parsedBody.invalid) return reply({ error: "invalid_json" }, 400);
+  const payload = normalizePayload(parsedBody.value);
+  if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+    return reply({ error: "invalid_body", field: "body" }, 400);
+  }
+
+  let identity;
+  try {
+    identity = await resolveIdentity(request, env);
+  } catch {
+    return reply({ error: "identity_not_configured" }, 503);
+  }
+  if (!identity) return reply({ error: "identity_required" }, 401);
+
+  try {
+    if (await isBanned(env, identity.userId)) return reply({ error: "banned" }, 403);
+  } catch {
+    // 封禁表读不出来就当没封：写侧不该因为一张附表挂掉而全站提交不了。
+  }
+
+  const validated = route.action === "recommend"
+    ? parseRecommendPayload(payload)
+    : parseDescriptionFixPayload(payload);
+  if (validated.field) return invalid(validated.field);
+  if (validated.invalidUrl) {
+    return reply({ error: "invalid_url", message: "recommendation must link a GitHub project" }, 400);
+  }
+
+  const now = Date.now();
+  try {
+    const retryAfter = await throttle(env, route.bucket, [
+      `principal:${identity.userId}`,
+      `ip:${clientIp(request)}`,
+    ], now);
+    if (retryAfter > 0) return reply({ error: "rate_limited", retryAfter }, 429);
+  } catch {
+    return reply({ error: "service_unavailable" }, 503);
+  }
+
+  try {
+    if (route.action === "recommend") return await submitRecommendation(env, identity, validated.value, now);
+    return await submitDescriptionFix(env, identity, validated.value, now);
+  } catch {
+    return reply({ error: "write_failed" }, 503);
+  }
+}

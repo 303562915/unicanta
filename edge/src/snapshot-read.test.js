@@ -85,6 +85,9 @@ const VIEWS = {
   // 0016：机场域也能写了（加条目 / 投票 / 评分 / 订阅），所以它也走并集视图。
   airport_entries_visible: "airport_entries_snapshot",
   crowd_airports_visible: "crowd_airports_snapshot",
+  // 0023：推荐的**提交**与描述修正的**提交**也搬到 D1 了，这两条读路由同样走并集视图。
+  recommendations_visible: "recommendations_snapshot",
+  description_fixes_visible: "description_fixes_snapshot",
 };
 
 class FakeD1 {
@@ -496,10 +499,10 @@ describe("public snapshot read routes", () => {
     // `/api/v1/post-boosts`、`/api/v1/sponsor-entries`（0011 帖子域）、`/api/v1/airport-entries`、
     // `/api/v1/crowd-airports`（0016 机场域）都不在这张表里：它们的 POST 由各自的写模块接管。
     // 这里要证明的是「纯读的快照路由不接写」。
+    // 0023 之后 `recommendations` / `description-fixes` 的 POST 由 `submit-write.js` 接管，
+    // 所以它们不在这张表里（写语义在 `submit-write.test.js`）。
     for (const path of [
       "/api/v1/plans",
-      "/api/v1/recommendations",
-      "/api/v1/description-fixes",
       "/api/v1/level-fixes",
     ]) {
       expect((await request(path, "POST")).status).toBe(405);
@@ -687,10 +690,18 @@ describe("write-readback union (0015)", () => {
     }
   });
 
-  it("leaves the domains that were not given a view on their projection table", async () => {
-    // 机场那两条 0016 起有视图了，所以不在这张表里。
-    for (const path of ["/api/v1/recommendations",
-      "/api/v1/package-votes", "/api/v1/description-fixes", "/api/v1/level-fixes", "/api/v1/level-fix-ballots"]) {
+  it("routes every writable domain through its union view and the rest through the projection", async () => {
+    // 有视图的六 + 二条（0015 六条、0016 两条、0023 两条）：数据查询走视图，清单校验仍走投影。
+    for (const path of ["/api/v1/recommendations", "/api/v1/description-fixes",
+      "/api/v1/plans", "/api/v1/posts", "/api/v1/airport-entries"]) {
+      const db = new FakeD1();
+      expect((await request(path, "GET", db)).status).toBe(200);
+      const dataSql = db.calls.filter((call) => call.sql.includes("LIMIT ?")).map((call) => call.sql);
+      expect(dataSql).toHaveLength(1);
+      expect(dataSql[0]).toMatch(/_visible/);
+    }
+    // 还是纯投影的几条（投票聚合 / 级别修正）：它们没有本地写行，不该跟着一起换。
+    for (const path of ["/api/v1/package-votes", "/api/v1/level-fixes", "/api/v1/level-fix-ballots"]) {
       const db = new FakeD1();
       expect((await request(path, "GET", db)).status).toBe(200);
       const dataSql = db.calls.filter((call) => call.sql.includes("LIMIT ?")).map((call) => call.sql);
