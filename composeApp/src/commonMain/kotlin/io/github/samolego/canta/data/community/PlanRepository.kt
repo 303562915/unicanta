@@ -2471,6 +2471,32 @@ class PlanRepository(
      */
     suspend fun banStatus(token: String, deviceKey: String = ""): BanStatus? {
         if (token.isEmpty() && deviceKey.isEmpty()) return null
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `ban_status` 现在整体 402，封禁名单拉不下来。
+        // 仍走 `POST + body`（边缘 `/api/v1/ban-status` 两种形状都收），token 同时进请求头——它只认头里那一个。
+        // 边缘按隐私口径不回 `token` / `device_key`，缺的两格用这次传进去的值补上：调用方
+        // `status.token.ifEmpty { token }` 那一支因此拿不到空串，本机档案照样记得住凭据。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_token", token)
+                put("p_device_key", deviceKey)
+            }.toString()
+            val edgeStatus = edgeWrite.postJson("/api/v1/ban-status", edgePayload, token)
+                ?.let { text ->
+                    runCatching {
+                        val o = json.parseToJsonElement(text).jsonObject
+                        BanStatus(
+                            banned = o["banned"]?.jsonPrimitive?.booleanOrNull == true,
+                            token = o["token"]?.jsonPrimitive?.contentOrNull.orEmpty().ifEmpty { token },
+                            deviceKey = o["device_key"]?.jsonPrimitive?.contentOrNull.orEmpty().ifEmpty { deviceKey },
+                            userId = o["user_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                            name = o["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                            reason = o["reason"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                            at = o["at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        )
+                    }.getOrNull()
+                }
+            if (edgeStatus != null) return edgeStatus
+        }
         val body = buildJsonObject {
             put("p_token", token)
             put("p_device_key", deviceKey)
@@ -2522,6 +2548,16 @@ class PlanRepository(
     /** Stores [name] for [token] and answers what the backend kept; null on failure. */
     suspend fun setName(token: String, name: String): UserProfile? {
         if (token.isEmpty()) return null
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `profile_set_name` 现在整体 402，改不动名字。
+        // 回包 `{id, name}` 正是 [parseProfile] 认的那两个键，所以照原样读；边缘不回 `token`，
+        // 用这次传进去的补上，别让调用方拿到一个没有凭据的 [UserProfile]。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject { put("p_name", name) }.toString()
+            val renamed = edgeWrite.postJson("/api/v1/profile-name", edgePayload, token)
+                ?.let { text -> parseProfile(text) }
+                ?.let { profile -> if (profile.token.isEmpty()) profile.copy(token = token) else profile }
+            if (renamed != null) return renamed
+        }
         val body = buildJsonObject {
             put("p_token", token)
             put("p_name", name)
@@ -2582,6 +2618,19 @@ class PlanRepository(
      */
     suspend fun signIn(token: String, profile: DeviceProfile? = null): Long? {
         if (token.isEmpty()) return null
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `user_login` 现在整体 402，新装机拿不到号码。
+        // 回的是**裸数字**身份号，与 RPC 同一个读法（`longOrNull`），所以 `Long?` 的语义一个字没变；
+        // 拿不到 / 不是正数 / 解析不动就往下走原来那条。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_model", profile?.model.orEmpty())
+                put("p_codename", profile?.device.orEmpty())
+            }.toString()
+            val edgeId = edgeWrite.postJson("/api/v1/user-login", edgePayload, token)
+                ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull() }
+                ?.takeIf { it > 0 }
+            if (edgeId != null) return edgeId
+        }
         val body = buildJsonObject {
             put("p_token", token)
             put("p_model", profile?.model.orEmpty())
@@ -3154,8 +3203,9 @@ class PlanRepository(
     /**
      * 写路径的 Cloudflare 备胎（见 [EdgeWrite] / [EDGE_WRITE_ENABLED]）。
      *
-     * 只给 [identify] / [comment] / [deleteComment] / [likeComment] 四处用：`lazy` 是为了让
-     * 不开边缘的那些页面（快照、列表）一行都不碰它。
+     * 凡是「先试边缘、失败原样退回 Supabase」的调用点都走它：身份、评论、方案 / 包 / 级别 / 推荐的
+     * 投票、机场与众筹七条写、账号资料（改名 / 登录 / 封禁查询）。`lazy` 是为了让不开边缘的那些
+     * 页面（快照、列表）一行都不碰它。
      */
     private val edgeWrite: EdgeWrite by lazy {
         EdgeWrite(client, EDGE_API_BASE_URL)
@@ -4585,6 +4635,31 @@ class PlanRepository(
     ): Long? {
         if (name.isBlank()) return null
         val proof = callerToken()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `airport_add` 现在整体 402，一条也发不出去。
+        // 参数名就是客户端本来在发的 `p_*`，后端一份不用改；`p_token` 不发——边缘按请求头里的 token 认人。
+        // 回 `{id}`，与 RPC 同一个读法。拿不到（超时 / 4xx / 5xx / 解析不动）就往下走原来那条。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_name", name)
+                put("p_url", url)
+                put("p_subscribe_url", subscribeUrl)
+                put("p_kind", kind)
+                put("p_summary", summary)
+                put("p_author", author)
+                put("p_author_id", authorId)
+            }.toString()
+            val edgeId = edgeWrite.postJson("/api/v1/airport-entries", edgePayload, proof)
+                ?.let { text ->
+                    runCatching {
+                        json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
+                    }.getOrNull()
+                }
+            if (edgeId != null && edgeId > 0L) {
+                // 与下面成功那一支同一个副作用：刚写的条目还不在投影里，这段时间直接问后端。
+                markAirportWritten()
+                return edgeId
+            }
+        }
         val payload = buildJsonObject {
             put("p_name", name)
             put("p_url", url)
@@ -4609,6 +4684,32 @@ class PlanRepository(
     suspend fun voteAirport(id: Long, voter: String, agree: Boolean): AirportVoteResult? {
         if (id <= 0L) return null
         val proof = callerToken()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `airport_vote` 现在整体 402，票写不进去。
+        // 只发 `p_id` / `p_agree`——`p_voter` / `p_token` 边缘不看，人按请求头认。回包
+        // `{agrees,disagrees,mine,approved}` 与 RPC 同一形状，所以读法与下面那支一样。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_id", id)
+                put("p_agree", agree)
+            }.toString()
+            val edgeAnswer = edgeWrite.postJson("/api/v1/airport-votes", edgePayload, proof)
+                ?.let { text ->
+                    runCatching {
+                        val o = json.parseToJsonElement(text).jsonObject
+                        AirportVoteResult(
+                            agrees = o["agrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                            disagrees = o["disagrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                            mine = o["mine"]?.jsonPrimitive?.booleanOrNull,
+                            approved = o["approved"]?.jsonPrimitive?.booleanOrNull == true,
+                        )
+                    }.getOrNull()
+                }
+            if (edgeAnswer != null) {
+                // 与下面成功那一支同一个副作用：机场快照里没有 `mine`，按钮亮不亮全靠它。
+                MySnapshotVotes.markAirportVote(voter, id, edgeAnswer.mine ?: agree)
+                return edgeAnswer
+            }
+        }
         val payload = buildJsonObject {
             put("p_id", id)
             put("p_voter", voter)
@@ -4637,6 +4738,30 @@ class PlanRepository(
     suspend fun rateAirport(id: Long, voter: String, stars: Int): AirportRatingResult? {
         if (id <= 0L) return null
         val proof = callerToken()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `airport_rate` 现在整体 402，分打不进去。
+        // 只发 `p_id` / `p_stars`；回包 `{stars,rating_count,my_stars}` 与 RPC 同一形状，读法照抄下面那支。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_id", id)
+                put("p_stars", stars)
+            }.toString()
+            val edgeAnswer = edgeWrite.postJson("/api/v1/airport-ratings", edgePayload, proof)
+                ?.let { text ->
+                    runCatching {
+                        val o = json.parseToJsonElement(text).jsonObject
+                        AirportRatingResult(
+                            stars = o["stars"]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: 0f,
+                            ratingCount = o["rating_count"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                            myStars = o["my_stars"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                        )
+                    }.getOrNull()
+                }
+            if (edgeAnswer != null) {
+                // 与下面成功那一支同一个副作用：本机记一笔，快照路径上星数才亮着。
+                MySnapshotVotes.markAirportStars(voter, id, edgeAnswer.myStars.takeIf { it in 1..5 } ?: stars)
+                return edgeAnswer
+            }
+        }
         val payload = buildJsonObject {
             put("p_id", id)
             put("p_voter", voter)
@@ -4666,6 +4791,23 @@ class PlanRepository(
     suspend fun airportSubscription(id: Long, voter: String): AirportSubscription? {
         if (id <= 0L) return null
         val proof = callerToken()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `airport_subscription` 现在整体 402，取不出链接。
+        // 回包 `{unlocked, subscribe_url}`。**`subscribe_url` 是空串也算成功**：投影里没有这一列的老条目
+        // 边缘就回空串，那不是失败——为了一个空串退回 402 的 Supabase，只会多等一次超时。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject { put("p_id", id) }.toString()
+            val edgeAnswer = edgeWrite.postJson("/api/v1/airport-subscriptions", edgePayload, proof)
+                ?.let { text ->
+                    runCatching {
+                        val o = json.parseToJsonElement(text).jsonObject
+                        AirportSubscription(
+                            unlocked = o["unlocked"]?.jsonPrimitive?.booleanOrNull == true,
+                            subscribeUrl = o["subscribe_url"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        )
+                    }.getOrNull()
+                }
+            if (edgeAnswer != null) return edgeAnswer
+        }
         val payload = buildJsonObject {
             put("p_id", id)
             put("p_voter", voter)
@@ -4753,6 +4895,36 @@ class PlanRepository(
     ): Long? {
         if (name.isBlank()) return null
         val proof = callerToken()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `crowd_airport_add` 现在整体 402，一团也发不出去。
+        // 参数名照客户端本来在发的 `p_*`。回包 `{"id":n,"group_id":null}`——`group_id` 恒为 null 是**如实**
+        // 的：合买群在聊天域，不在 D1，这里不编一个出来，客户端原本就只读 `id`。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_name", name)
+                put("p_url", url)
+                put("p_share", share)
+                put("p_summary", summary)
+                put("p_target", target.coerceIn(1, 999))
+                put("p_author", author)
+                put("p_author_id", authorId)
+                put("p_period", period)
+                if (total != null) put("p_total", total)
+                put("p_details", details)
+                put("p_make_group", makeGroup)
+            }.toString()
+            val edgeId = edgeWrite.postJson("/api/v1/crowd-airports", edgePayload, proof)
+                ?.let { text ->
+                    runCatching {
+                        json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
+                    }.getOrNull()
+                }
+            if (edgeId != null && edgeId > 0L) {
+                // 与下面成功那一支同样的两笔本机记录：投影里没有「这团是我发起的」，也还没进快照。
+                MySnapshotVotes.markCrowdCreated(authorId, edgeId)
+                markCrowdWritten()
+                return edgeId
+            }
+        }
         val payload = buildJsonObject {
             put("p_name", name)
             put("p_url", url)
@@ -4789,6 +4961,30 @@ class PlanRepository(
     suspend fun pledgeCrowdAirport(id: Long, owner: String = ""): CrowdPledgeResult? {
         if (id <= 0L) return null
         val proof = callerToken()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `crowd_airport_pledge` 现在整体 402，认不了筹。
+        // 只发 `p_id`。回包 `{joined,target,status,pledged,group_id}`，读法与下面那支一样；
+        // 被拒（已关闭 / 自己发起的 / 不存在）答案是 `pledged: false`，那不是网络失败，照样返回。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject { put("p_id", id) }.toString()
+            val edgeAnswer = edgeWrite.postJson("/api/v1/crowd-airport-pledges", edgePayload, proof)
+                ?.let { text ->
+                    runCatching {
+                        val o = json.parseToJsonElement(text).jsonObject
+                        CrowdPledgeResult(
+                            joined = o["joined"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                            target = o["target"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                            status = o["status"]?.jsonPrimitive?.contentOrNull.orEmpty().ifBlank { "open" },
+                            pledged = o["pledged"]?.jsonPrimitive?.booleanOrNull == true,
+                            groupId = o["group_id"]?.jsonPrimitive?.longOrNull,
+                        )
+                    }.getOrNull()
+                }
+            if (edgeAnswer != null) {
+                // 与下面成功那一支一样：只记「认上了」，被拒的那一笔不写成本机认过。
+                if (edgeAnswer.pledged) MySnapshotVotes.markCrowdPledge(owner, id)
+                return edgeAnswer
+            }
+        }
         val payload = buildJsonObject {
             put("p_id", id)
             put("p_owner", owner)
@@ -4867,6 +5063,23 @@ class PlanRepository(
     ): Long? {
         if (airportId <= 0L || body.isBlank()) return null
         val proof = callerToken()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `airport_comment_add` 现在整体 402，评论发不出去。
+        // `p_target` 照旧发字符串 id，`p_author` 只是署名（认人仍看请求头 token）。回**裸数字**评论 id，
+        // 与 RPC 同一个读法；解析不动 / 不是正数就往下面那条走。`p_author_id` 不发——边缘忽略它。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_target", airportId.toString())
+                put("p_body", body)
+                put("p_author", author)
+                put("p_model", deviceModel)
+                put("p_system", systemName)
+                if (replyTo > 0L) put("p_parent", replyTo)
+            }.toString()
+            val edgeId = edgeWrite.postJson("/api/v1/airport-comments", edgePayload, proof)
+                ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull() }
+                ?.takeIf { it > 0L }
+            if (edgeId != null) return edgeId
+        }
         val payload = buildJsonObject {
             put("p_target", airportId.toString())
             put("p_body", body)
