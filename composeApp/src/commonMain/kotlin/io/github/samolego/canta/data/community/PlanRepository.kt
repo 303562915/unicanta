@@ -2330,6 +2330,11 @@ class PlanRepository(
         androidId: String = "",
     ): UserProfile? {
         if (token.isEmpty()) return null
+        // 身份先问 Cloudflare（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `identity_bind` 现在整体 402，
+        // 新装机拿不到号码就等于「能看不能写」。边缘答不上来（超时 / 非 2xx / 解析不动）才走下面那条。
+        if (EDGE_WRITE_ENABLED) {
+            identifyViaEdge(token, deviceKey)?.let { return it }
+        }
         val body = buildJsonObject {
             put("p_token", token)
             put("p_device_key", deviceKey)
@@ -2364,6 +2369,42 @@ class PlanRepository(
             rpc("identity_bind", legacy)?.let { return parseProfile(it) }
         }
         return null
+    }
+
+    /**
+     * 身份绑定的 Cloudflare 那一路：`POST /api/v1/identity-bind`。
+     *
+     * 只认 `userId`（纯数字，可能被当字符串发，所以走文本再 `toLongOrNull`，不用 `toLong()`）：
+     * 解析不动、不是正数、或者这次根本没答，都答 null，让 [identify] 继续走 Supabase 的
+     * `identity_bind`。`derived` / `via` 只写日志——`derived=true` 表示这个号码是边缘按 token
+     * 推出来的（还没落回 `canta_users`），对客户端来说与真号没有区别，不参与任何判断。
+     *
+     * `displayName` 与 `hasAvatar`：边缘现在只回名字，没有头像标记，所以 `hasAvatar` 一律 false。
+     * 这正是 `SettingsViewModel` 里「后端没这个标记」那一支的输入——它会按身份号去图床探一次头像，
+     * 有就补上直链，不会把设过头像的人误锁掉。
+     */
+    private suspend fun identifyViaEdge(token: String, deviceKey: String): UserProfile? {
+        val body = buildJsonObject {
+            put("token", token)
+            // 空串不发：边缘把缺省当成「没有设备键」，发空串只会让它多判一次。
+            if (deviceKey.isNotEmpty()) put("deviceKey", deviceKey)
+        }.toString()
+        val text = edgeWrite.postJson("/api/v1/identity-bind", body) ?: return null
+        val o = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
+        val raw = (o["userId"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        val userId = raw.toLongOrNull() ?: return null
+        if (userId <= 0L) return null
+        // via / derived 只进日志：derived=true 说的是号码是边缘按 token 推出来的（还没落回
+        // `canta_users`），对客户端来说与真号没有区别，不参与任何判断。
+        val via = (o["via"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty().ifEmpty { "?" }
+        val derived = (o["derived"] as? JsonPrimitive)?.booleanOrNull == true
+        LogUtils.i(LogUtils.ROUTE_TAG, "身份 · Cloudflare identity-bind #$userId（via=$via，derived=$derived）")
+        return UserProfile(
+            token = token,
+            userId = userId,
+            name = (o["displayName"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+            hasAvatar = false,
+        )
     }
 
     /**
@@ -3020,6 +3061,16 @@ class PlanRepository(
     }
 
     /**
+     * 写路径的 Cloudflare 备胎（见 [EdgeWrite] / [EDGE_WRITE_ENABLED]）。
+     *
+     * 只给 [identify] / [comment] / [deleteComment] / [likeComment] 四处用：`lazy` 是为了让
+     * 不开边缘的那些页面（快照、列表）一行都不碰它。
+     */
+    private val edgeWrite: EdgeWrite by lazy {
+        EdgeWrite(client, EDGE_API_BASE_URL)
+    }
+
+    /**
      * The thread of one plan, newest first.
      *
      * A backend that predates the shared comment table only knows `plan_comments_for`: falling back
@@ -3136,6 +3187,26 @@ class PlanRepository(
     ): Long? {
         if (target.isEmpty() || body.isBlank()) return null
         val proof = callerToken()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `comment_add` 现在整体 402，写不进去。
+        // 参数名就用客户端本来在发的 `p_*`，后端一份不用改；`p_author` / `p_author_id` 不发——
+        // 边缘按请求头里的 token 认作者，自报的名字它不看。返回的是**裸数字 id**，与 `comment_add`
+        // 一样，所以 `longOrNull` 两边通用。拿不到（超时 / 4xx / 5xx / 解析不动）就往下面那条走。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_kind", kind)
+                put("p_target", target)
+                put("p_body", body)
+                put("p_model", deviceModel)
+                put("p_system", systemName)
+                if (replyTo > 0L) put("p_parent", replyTo)
+            }.toString()
+            val added = edgeWrite.postJson("/api/v1/comments", edgePayload, proof)
+                ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull() }
+            if (added != null && added > 0L) {
+                dropSnapshotCaches()
+                return added
+            }
+        }
         val payload = buildJsonObject {
             put("p_kind", kind)
             put("p_target", target)
@@ -3235,6 +3306,15 @@ class PlanRepository(
         // The token is the proof; the number only narrows the match. A comment written before the
         // number arrived is signed with the token, and must still be deletable.
         if (id <= 0L || token.isEmpty()) return false
+        // 先试边缘（`DELETE /api/v1/comments`，id 放正文里的 `p_id`）。它认的是请求头里的 token，
+        // 所以 `p_owner` 不用发。返回 `true` 才算删掉；`false` / 拿不到都继续走 Supabase 那条，
+        // 于是「这次删不动」的语义与以前一模一样（调用方只看这个 Boolean）。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject { put("p_id", id.toString()) }.toString()
+            val removed = edgeWrite.deleteJson("/api/v1/comments", edgePayload, token)
+                ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() }
+            if (removed == true) return true
+        }
         val body = buildJsonObject {
             put("p_id", id)
             put("p_owner", owner)
@@ -3257,6 +3337,18 @@ class PlanRepository(
     suspend fun likeComment(id: Long, voter: String, liked: Boolean): CommentLikes? {
         if (id <= 0L || voter.isEmpty()) return null
         val proof = callerToken()
+        // 先试边缘（`POST /api/v1/comments/like`）：返回体 `{"likes":3,"liked":true}` 与
+        // `comment_like` 那一段**同一形状**，所以还是走 [parseCommentLikes]，调用方拿到的
+        // [CommentLikes] 语义不变（服务端现在的计数 + 状态）。拿不到 / 解析不动就回 Supabase。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_id", id.toString())
+                put("p_liked", liked)
+            }.toString()
+            edgeWrite.postJson("/api/v1/comments/like", edgePayload, proof)
+                ?.let(::parseCommentLikes)
+                ?.let { return it }
+        }
         val body = buildJsonObject {
             put("p_id", id)
             put("p_voter", voter)
