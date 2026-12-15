@@ -8,7 +8,20 @@
 
 ---
 
-## 0. 先确认额度真的回来了（10 秒）
+## 0. **不要先探额度** —— 直接把迁移打出去
+
+2026-12-16 实测：这个 gate 在重置边缘是「**放一次、再拒**」。一条
+`select count(*) from d1_migrations` 过去了（`rows_read = 11`），紧接着的
+`select name from d1_migrations` 又被 `code 7500` 拒掉。
+
+所以**别拿探针去测额度** —— 探针本身就在烧那点预算，而预算正是迁移要用的。
+正确做法：跳过探针，直接做第 1 步；迁移 run 的日志会告诉你额度回来了没有
+（成功还是那句 `D1 free-tier daily read limit is exhausted`）。
+
+**知道这件事之前**，那次探针唯一的收获是读到了线上状态：`d1_migrations` 里当时有 **11 份**，
+即 `0012`–`0030` 共 19 份未落库。这个数字已经记在任务书里，不用再读一次。
+
+**如果非要确认**，就读那一个值，别连读第二条：
 
 ```powershell
 $tok = (Get-Content session-tasks/.cf-d1-token.local -Raw).Trim()
@@ -19,9 +32,7 @@ Invoke-RestMethod -Uri "https://api.cloudflare.com/client/v4/accounts/$acct/d1/d
   -Body '{"sql":"select count(*) as n from d1_migrations"}' -Proxy $env:HTTPS_PROXY | ConvertTo-Json -Depth 5
 ```
 
-**预期**：`success: true`，`rows_read > 0`。
-**不对时**：还是 `code 7500` 就说明没到零点（或账号级别另有上限），**停下等**，别重试 ——
-这个 gate 连 `CREATE TABLE` 都拒，重试没有任何用（2026-12-16 实测：空库也一样被拒）。
+`n` 是 11 就说明还没落库；`n` 是 30 就说明已经补完了。
 
 ## 1. 让迁移落到真 D1
 
