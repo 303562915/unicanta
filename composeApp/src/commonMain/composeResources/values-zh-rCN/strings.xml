@@ -1539,6 +1539,7 @@
     <string name="rec_submit_offline">社区后端没连上，提交没发出去。</string>
     <string name="rec_submitted">已提交，等大家投票</string>
     <string name="rec_submit_failed">没发出去：检查一下网络再试</string>
+    <string name="rec_submit_duplicate">%1$s 已经在推荐列表里了，不用重复提交</string>
     <string name="rec_vote_offline">社区后端没连上，投票没发出去。</string>
     <string name="rec_vote_failed">没投上：%1$s</string>
     <string name="rec_check_network">检查一下网络再试</string>

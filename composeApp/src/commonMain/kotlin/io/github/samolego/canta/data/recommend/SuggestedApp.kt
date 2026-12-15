@@ -163,6 +163,19 @@ fun githubProjectUrl(text: String): String? {
     return "https://github.com/$owner/$repo"
 }
 
+/**
+ * 两个链接指的是不是**同一个项目**：比较用的键。
+ *
+ * 推荐目录（打包 JSON）与社区条目（`recommend_suggestions`）是两份数据，同一条东西可能两边都有：
+ * 目录里写了 FlClash，社区里又有人提了一次 FlClash。界面要认得出"这是同一个"，不能因为大小写、
+ * `www.`、末尾斜杠、`.git`、`/releases` 这类写法差异就把同一条画成两条。
+ *
+ * [githubProjectUrl] 认得的链接一律折算成项目根再小写；不认得的（`t.me`、App Store 那几条）退回
+ * 去空白、去末尾斜杠、小写——**不猜**，猜错了会把两条不相干的东西合并掉。
+ */
+fun recommendProjectKey(url: String): String =
+    (githubProjectUrl(url) ?: url.trim()).trimEnd('/').lowercase()
+
 /** The account a [githubProjectUrl] belongs to, which is the author the form pre-fills. */
 fun githubOwnerOf(url: String): String =
     GITHUB_PROJECT.matchEntire(url.trim())?.groupValues?.getOrNull(1).orEmpty()

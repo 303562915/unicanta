@@ -1604,6 +1604,7 @@
     <string name="rec_submit_offline">Community backend unreachable — the submission wasn't sent.</string>
     <string name="rec_submitted">Submitted — waiting for votes</string>
     <string name="rec_submit_failed">Not sent: check the network and retry</string>
+    <string name="rec_submit_duplicate">%1$s is already recommended — no need to file it again</string>
     <string name="rec_vote_offline">Community backend unreachable — the vote wasn't sent.</string>
     <string name="rec_vote_failed">Vote didn't go through: %1$s</string>
     <string name="rec_check_network">check the network and retry</string>

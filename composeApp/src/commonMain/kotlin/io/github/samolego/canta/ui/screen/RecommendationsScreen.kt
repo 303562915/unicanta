@@ -102,6 +102,7 @@ import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.recommend.appliedQueueFingerprint
 import io.github.samolego.canta.data.recommend.githubOwnerOf
 import io.github.samolego.canta.data.recommend.githubProjectUrl
+import io.github.samolego.canta.data.recommend.recommendProjectKey
 import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.data.recommend.RecommendedApp
 import io.github.samolego.canta.data.recommend.SuggestedApp
@@ -161,6 +162,7 @@ import io.github.samolego.canta.generated.resources.rec_settled_wait
 import io.github.samolego.canta.generated.resources.rec_share_part
 import io.github.samolego.canta.generated.resources.rec_submit
 import io.github.samolego.canta.generated.resources.rec_submit_failed
+import io.github.samolego.canta.generated.resources.rec_submit_duplicate
 import io.github.samolego.canta.generated.resources.rec_submit_offline
 import io.github.samolego.canta.generated.resources.rec_submitted
 import io.github.samolego.canta.generated.resources.rec_submitting
@@ -347,6 +349,7 @@ fun RecommendationsScreen(
     val txtSubmitOffline = stringResource(Res.string.rec_submit_offline)
     val txtSubmitted = stringResource(Res.string.rec_submitted)
     val txtSubmitFailed = stringResource(Res.string.rec_submit_failed)
+    val txtSubmitDuplicate = stringResource(Res.string.rec_submit_duplicate)
     val txtVoteOffline = stringResource(Res.string.rec_vote_offline)
     val txtVoteFailed = stringResource(Res.string.rec_vote_failed)
     val txtCheckNetwork = stringResource(Res.string.rec_check_network)
@@ -483,8 +486,10 @@ fun RecommendationsScreen(
     val byCategory = remember(loaded, suggested) {
         val shipped = loaded?.apps.orEmpty()
         val pinned = suggested.filter { it.applied }.map { it.asPinned() }
+        // 同一条东西两边都有时只留一条（目录那条）：比较用 [recommendProjectKey]，
+        // 大小写、`www.`、末尾斜杠、`.git` 的写法差异不算两条。
         (shipped + pinned)
-            .distinctBy { it.url.trim().trimEnd('/').lowercase() }
+            .distinctBy { recommendProjectKey(it.url) }
             .groupBy { it.category }
     }
     val allGroups = remember(byCategory) {
@@ -512,6 +517,17 @@ fun RecommendationsScreen(
         scope.launch {
             submitting = true
             submitError = null
+            // 同一个项目只收一条：目录里已经有了（FlClash 就是这样，目录一条、社区又提了一条），
+            // 或者社区里已经有人提过，就别再插一行。后端也挡一道
+            // （见 `recommend_suggestion_add`），这里先挡是为了不白跑一趟网络，并当场说清是哪一条。
+            val key = recommendProjectKey(url)
+            val listed = loaded?.apps?.firstOrNull { recommendProjectKey(it.url) == key }
+                ?: suggested.firstOrNull { recommendProjectKey(it.url) == key }
+            if (listed != null) {
+                submitting = false
+                submitError = txtSubmitDuplicate.replace("%1\$s", listed.name)
+                return@launch
+            }
             val id = repo.addSuggestedApp(
                 name = name,
                 url = url,
@@ -670,7 +686,14 @@ fun RecommendationsScreen(
             if (shown == TAB_VOTE) {
                 // 已上榜的从投票队列里移走：票已经够了、决定已经下了，再在这里列一次只是在请人
                 // 对一件定下来的事重投一次。上榜的那条在上面的推荐列表里（featured 组）出现。
-                val queue = remember(suggested) { suggested.filter { !it.applied } }
+                // 目录里已经收了的项目同样不进来：那一条已经"在列表里了"，再投一次就是重复收录
+                // （FlClash 就是目录一条、社区又提一条）。同一项目在队列里也只留最早的那一条。
+                val queue = remember(suggested, loaded) {
+                    val listed = loaded?.apps.orEmpty().map { recommendProjectKey(it.url) }.toSet()
+                    suggested.filter { !it.applied }
+                        .filter { recommendProjectKey(it.url) !in listed }
+                        .distinctBy { recommendProjectKey(it.url) }
+                }
                 // The queue on its own page: what others filed, one line each, and the form that adds
                 // one. Nothing of the catalog here — this half is a list to work through.
                 LazyColumn(
