@@ -1,0 +1,104 @@
+name: ☁️ Cloudflare D1 ops
+
+# 只读的 Cloudflare 运维入口：本机没有 CF 凭据（wrangler 的 OAuth 是短期的），
+# 而仓库的 Actions 里有 `CLOUDFLARE_D1_TOKEN` / `CLOUDFLARE_API_TOKEN`。
+#
+# 用途：
+#   list      —— 账号下有哪些库、各多少表（先分清哪个是 unicanta-edge、哪个是图床的元数据库）
+#   analytics —— 按库看 D1 的 rows read / rows written，定位是哪一份在烧免费额度
+#   query     —— 对指定库跑**只读** SQL（select / with / pragma / explain），用来数表和行
+#
+# 明确不支持写：额度烧穿时写的也是错的；要改 schema 走 `edge-d1-migrate.yml`，要改数据走迁移文件。
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "动作"
+        type: choice
+        options: [list, analytics, query]
+        default: list
+      database_id:
+        description: "D1 数据库 id（query 用）"
+        type: string
+        required: false
+      sql:
+        description: "只读 SQL（query 用）"
+        type: string
+        required: false
+      days:
+        description: "analytics 回看天数"
+        type: string
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ACTION: ${{ inputs.action }}
+          DATABASE_ID: ${{ inputs.database_id }}
+          SQL: ${{ inputs.sql }}
+          DAYS: ${{ inputs.days }}
+        run: |
+          set -euo pipefail
+
+          # 账号 id 在 edge/README.md 里是公开事实；vars 没配时用这个，别让整步因为缺变量红掉。
+          ACCT="${CF_ACCOUNT_ID:-b26f72da84a182f2702ae1e1b175c467}"
+          API="https://api.cloudflare.com/client/v4/accounts/$ACCT"
+          AUTH="Authorization: Bearer ${CF_TOKEN:?no Cloudflare token in this repo}"
+
+          case "$ACTION" in
+            list)
+              echo "--- D1 databases in account $ACCT ---"
+              curl -sS -H "$AUTH" "$API/d1/database" > /tmp/d1-list.json
+              jq -r '.errors[]? | "API error: \(.code) \(.message)"' /tmp/d1-list.json
+              jq -r '.result[] | "\(.uuid)\t\(.name)\ttables=\(.num_tables)"' /tmp/d1-list.json
+              ;;
+
+            analytics)
+              FROM=$(date -u -d "-${DAYS:-3} days" +%F)
+              TO=$(date -u +%F)
+              echo "--- d1Analytics $FROM .. $TO ---"
+              # 账号级 D1 指标按库拆开：这一张表就能回答「8.42M 行读是谁烧的」。
+              jq -n --arg acct "$ACCT" --arg from "$FROM" --arg to "$TO" '{
+                query: "query($acct:String!,$from:String!,$to:String!){viewer{accounts(filter:{accountTag:$acct}){d1AnalyticsAdaptiveGroups(limit:300,filter:{date_geq:$from,date_leq:$to},orderBy:[rowsRead_DESC]){dimensions{databaseId date} sum{rowsRead rowsWritten}}}}}",
+                variables: {acct:$acct, from:$from, to:$to}
+              }' \
+                | curl -sS -X POST "https://api.cloudflare.com/client/v4/graphql" \
+                    -H "$AUTH" -H "Content-Type: application/json" --data-binary @- \
+                | { tee /tmp/d1-analytics.json | jq -r '.errors[]? | "graphql error: \(.message)"'; } \
+                && jq -r '
+                     .data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]?
+                     | "\(.dimensions.date)\t\(.dimensions.databaseId)\tread=\(.sum.rowsRead)\twritten=\(.sum.rowsWritten)"
+                   ' /tmp/d1-analytics.json
+              ;;
+
+            query)
+              test -n "${DATABASE_ID:-}" || { echo "database_id is required" >&2; exit 1; }
+              test -n "${SQL:-}" || { echo "sql is required" >&2; exit 1; }
+              LOW=$(printf '%s' "$SQL" | tr '[:upper:]' '[:lower:]' | tr -s ' \n\t' ' ')
+              case "$LOW" in
+                select*|with*|pragma*|explain*) ;;
+                *) echo "read-only: SQL must start with select/with/pragma/explain" >&2; exit 1 ;;
+              esac
+              echo "--- query $DATABASE_ID ---"
+              jq -n --arg q "$SQL" '{sql:$q}' \
+                | curl -sS -X POST "$API/d1/database/$DATABASE_ID/query" \
+                    -H "$AUTH" -H "Content-Type: application/json" --data-binary @- \
+                | { tee /tmp/d1-query.json | jq -r '.errors[]? | "API error: \(.code) \(.message)"'; } \
+                && jq -r '.result[]? | .results[]? | @json' /tmp/d1-query.json
+              ;;
+
+            *)
+              echo "unknown action: $ACTION" >&2
+              exit 1
+              ;;
+          esac
