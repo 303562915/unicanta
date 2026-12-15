@@ -1,5 +1,6 @@
 package io.github.samolego.canta.data.community
 
+import io.ktor.client.HttpClient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.booleanOrNull
@@ -26,6 +27,17 @@ class LevelFixRepository(private val repository: PlanRepository) {
      * 只能走实例（`PlanRepository` 里也是这么用的）。
      */
     private val JSON = Json { ignoreUnknownKeys = true }
+
+    /**
+     * 写路径的 Cloudflare 备胎（见 [EdgeWrite] / [EDGE_WRITE_ENABLED]）。
+     *
+     * 自己拿一份裸 [HttpClient]：`PlanRepository` 的 client 是 `private`，为了这里把它放开会让
+     * 两个仓储缠在一起。纯 POST + 读正文，不需要那套 RPC 配置（与 `AppMirror` 同一写法）；
+     * `lazy` 是为了不投票的页面一行都不碰它。
+     */
+    private val edgeWrite: EdgeWrite by lazy {
+        EdgeWrite(HttpClient(), EDGE_API_BASE_URL)
+    }
 
     /**
      * 这个包的级别修正，通过的排前面；null = 这次没问到（断网、后端还没有这个函数）。
@@ -100,6 +112,18 @@ class LevelFixRepository(private val repository: PlanRepository) {
         if (id <= 0L) return LevelFixResult.Failed("这条提案没有 id", network = false)
         if (voter.isEmpty()) return LevelFixResult.Failed("本机还没有身份", network = false)
         val proof = repository.callerTokenForLevelFix()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `level_fix_vote` 整体 402。
+        // 回包 `{agrees,disagrees,applied,needed}` 与 RPC 同一形状，所以复用 [parseVote]；
+        // 提案不存在时边缘回 JSON `null`，读不出来就是 null，正好落回下面那条 RPC。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_id", id)
+                put("p_agree", agree)
+            }.toString()
+            val edgeVote = edgeWrite.postJson("/api/v1/level-fixes/vote", edgePayload, proof)
+                ?.let(::parseVote)
+            if (edgeVote != null) return LevelFixResult.Ok(edgeVote)
+        }
         val payload = buildJsonObject {
             put("p_id", id)
             put("p_voter", voter)
@@ -107,15 +131,7 @@ class LevelFixRepository(private val repository: PlanRepository) {
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         val text = repository.voteLevelFix(payload) ?: return repository.failureReason()
-        val vote = runCatching {
-            val o = JSON.parseToJsonElement(text).jsonObject
-            LevelFixVote(
-                agrees = o["agrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                disagrees = o["disagrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                applied = o["applied"]?.jsonPrimitive?.booleanOrNull == true,
-                needed = o["needed"]?.jsonPrimitive?.longOrNull?.toInt() ?: LevelFix.VOTES_NEEDED,
-            )
-        }.getOrNull()
+        val vote = parseVote(text)
         return if (vote == null) {
             LevelFixResult.Failed("后端没接受这一票", network = false)
         } else {
@@ -162,6 +178,21 @@ class LevelFixRepository(private val repository: PlanRepository) {
         }
         if (voter.isEmpty()) return LevelFixResult.Failed("本机还没有身份", network = false)
         val proof = repository.callerTokenForLevelFix()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `level_fix_ballot_vote_v2` 整体 402。
+        // 回包 `{pkg,needed,share,applied,votes,mine}` 比 RPC 多一个 `pkg`，[parseBallots] 读的键
+        // 一个不少，所以**复用**它，页面拿到的 [LevelBallots] 语义不变。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_pkg", packageName)
+                put("p_dimension", dimension)
+                put("p_choice", choice)
+                put("p_note", note)
+                put("p_name", name)
+            }.toString()
+            val edgeBallots = edgeWrite.postJson("/api/v1/level-fix-ballots", edgePayload, proof)
+                ?.let(::parseBallotsText)
+            if (edgeBallots != null) return LevelFixResult.Ok(edgeBallots)
+        }
         val payload = buildJsonObject {
             put("p_pkg", packageName)
             put("p_dimension", dimension)
@@ -173,10 +204,7 @@ class LevelFixRepository(private val repository: PlanRepository) {
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         val text = repository.voteLevelFixBallot(payload) ?: return repository.failureReason()
-        val parsed = runCatching {
-            val element = JSON.parseToJsonElement(text)
-            if (element is JsonNull) null else parseBallots(element)
-        }.getOrNull()
+        val parsed = parseBallotsText(text)
         return if (parsed == null) {
             LevelFixResult.Failed("后端没接受这一票（选项不合法或被限速）", network = false)
         } else {
@@ -302,6 +330,28 @@ class LevelFixRepository(private val repository: PlanRepository) {
             }
         }.getOrNull()
     }
+
+    /**
+     * `level_fix_vote` 与边缘 `/api/v1/level-fixes/vote` 是同一个回包，所以共用一份解析。
+     *
+     * 边缘在「提案不存在」时回字面量 `null`：`jsonObject` 读不动它，这里就答 null，
+     * 调用方据此回 Supabase（与改之前 `vote()` 里那段内联解析逐字一致）。
+     */
+    private fun parseVote(text: String): LevelFixVote? = runCatching {
+        val o = JSON.parseToJsonElement(text).jsonObject
+        LevelFixVote(
+            agrees = o["agrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            disagrees = o["disagrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            applied = o["applied"]?.jsonPrimitive?.booleanOrNull == true,
+            needed = o["needed"]?.jsonPrimitive?.longOrNull?.toInt() ?: LevelFix.VOTES_NEEDED,
+        )
+    }.getOrNull()
+
+    /** 一段正文 → [LevelBallots]；`level_fix_ballot_vote_v2` 与边缘那条共用（`null` 正文答 null）。 */
+    private fun parseBallotsText(text: String): LevelBallots? = runCatching {
+        val element = JSON.parseToJsonElement(text)
+        if (element is JsonNull) null else parseBallots(element)
+    }.getOrNull()
 
     /** 三个维度的答复；字段都可缺省，后端没给就按 0 画。 */
     private fun parseBallots(element: kotlinx.serialization.json.JsonElement): LevelBallots? = runCatching {

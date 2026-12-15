@@ -3,6 +3,7 @@ package io.github.samolego.canta.util
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.community.BED_SCORES_URL
+import io.github.samolego.canta.data.community.COMMUNITY_SNAPSHOT_BASE_URL
 import io.github.samolego.canta.data.community.GITHUB_SCORES_URL
 import io.github.samolego.canta.data.community.PAGES_SCORES_URL
 import io.github.samolego.canta.generated.resources.Res
@@ -331,6 +332,33 @@ private val compactJson = Json
 private val lenientJson = Json { ignoreUnknownKeys = true }
 
 /**
+ * `update_report` 走不走边缘：**默认开**。
+ *
+ * 为什么开：Supabase 数据面整体 402（`exceed_egress_quota`），这张表 2026-12-10 之后零写入，
+ * 群里说「装不上」时连 stage / outcome / detail 都查不到。边缘那条 `POST /api/v1/update-reports`
+ * 不经过 Supabase，也不吃东西上的身份 token。
+ *
+ * 关掉它不会变差：`Telemetry.sendUpdateReport` 只是少了一次尝试，随后**原样**走今天的 `update_report` RPC
+ * （那一支一行没删）。命名照 `EDGE_WRITE_ENABLED`。
+ */
+const val EDGE_TELEMETRY_ENABLED: Boolean = true
+
+/**
+ * 边缘那条上报的入口：与社区写路径同一个 Pages 域名，只是路径不同。
+ *
+ * 不另立地址：换域名时改 [COMMUNITY_SNAPSHOT_BASE_URL] 一处即可。
+ */
+private const val EDGE_UPDATE_REPORT_URL: String = COMMUNITY_SNAPSHOT_BASE_URL + "/api/v1/update-reports"
+
+/**
+ * 边缘那一路最多等这么久，与 `EdgeWrite` 同一量级。
+ *
+ * 本类的 [HttpClient] 是裸 `HttpClient()`（没装 `HttpTimeout`），不套这一层的话，一次上报
+ * 撞上不回的边缘就会把界面挂在安装/下载那一步上。等不到就直接回 Supabase 那趟。
+ */
+private const val EDGE_UPDATE_REPORT_TIMEOUT_MS = 10_000L
+
+/**
  * Opt-in anonymous package-safety telemetry: fire-and-forget, no identifiers,
  * no retries, nothing persisted. Events are queued in memory and sent
  * [TelemetryConfig.DEBOUNCE] after the last one, or on [flush].
@@ -468,7 +496,11 @@ class Telemetry(
     }
 
     /**
-     * Posts one [UpdateReport] to the backend's `update_report` RPC and returns whether it landed.
+     * Posts one [UpdateReport] to the backend and returns whether it landed.
+     *
+     * 先走边缘的 `POST /api/v1/update-reports`（见 [EDGE_TELEMETRY_ENABLED]）：Supabase 数据面整体
+     * 402，`update_report` 从 2026-12-10 起零写入。边缘那趟拿不到（超时 / 非 2xx / 业务拒绝 /
+     * 正文解析不动）就**原样**走下面的 `update_report` RPC —— 那一支一行没删，开关关掉时也是它。
      *
      * Deliberately **not** behind [isEnabled]: the package-data opt-in is about sharing which system
      * packages a person removed, and this report carries none of that — it is this app's own updater
@@ -479,9 +511,14 @@ class Telemetry(
      * was offline is not worth carrying into the next start, and nobody waits for the answer.
      */
     suspend fun sendUpdateReport(report: UpdateReport): Boolean {
+        // 同一份正文两边共用：边缘收 `{"payload":"<JSON 字符串>"}`，Supabase 的 RPC 也收这个形状。
         val body = JsonObject(
             mapOf("payload" to JsonPrimitive(compactJson.encodeToString(report)))
         ).toString()
+        if (postUpdateReportToEdge(body)) {
+            LogUtils.i(TAG, "Sent update report via edge ${report.stage}/${report.outcome} ${report.code}")
+            return true
+        }
         return try {
             val response = client.post(TelemetryConfig.BASE_URL + "update_report") {
                 rpcHeaders()
@@ -503,6 +540,38 @@ class Telemetry(
             LogUtils.w(TAG, "Update report dropped: $e")
             false
         }
+    }
+
+    /**
+     * 把 [body] 发到边缘那条上报，写进去了才答 true。
+     *
+     * 只用这一个 client、不另建：边缘是**候选快路径**，拿不到由调用方回 Supabase 那趟，
+     * 所以这里既不重试也不记失败（会跟一次成功的回退打架）。
+     *
+     * 边缘的业务拒绝是 `200 {"ok":false,"reason":"…"}`：那是 200 但没写进去，按失败处理。
+     * 正文里没有 `ok` 字段（回的是写入后的行）算成功。
+     */
+    private suspend fun postUpdateReportToEdge(body: String): Boolean {
+        if (!EDGE_TELEMETRY_ENABLED) return false
+        val text = try {
+            withTimeoutOrNull(EDGE_UPDATE_REPORT_TIMEOUT_MS) {
+                val response = client.post(EDGE_UPDATE_REPORT_URL) {
+                    // 这条端点不需要身份 token，只发正文与类型。
+                    header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                    setBody(body)
+                }
+                if (response.status.isSuccess()) response.bodyAsText() else null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        if (text == null) return false
+        return runCatching {
+            lenientJson.parseToJsonElement(text).jsonObject["ok"]
+                ?.jsonPrimitive?.booleanOrNull ?: true
+        }.getOrDefault(false)
     }
 
     /**

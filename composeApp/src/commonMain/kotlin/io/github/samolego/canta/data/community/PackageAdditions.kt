@@ -1,5 +1,6 @@
 package io.github.samolego.canta.data.community
 
+import io.ktor.client.HttpClient
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -89,6 +90,17 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
     private val JSON = Json { ignoreUnknownKeys = true }
 
     /**
+     * 写路径的 Cloudflare 备胎（见 [EdgeWrite] / [EDGE_WRITE_ENABLED]）。
+     *
+     * 自己拿一份裸 [HttpClient]：`PlanRepository` 的 client 是 `private`，为此把它放开会让两个仓储
+     * 缠在一起。纯 POST + 读正文，不需要那套 RPC 配置（与 `AppMirror` 同一写法）；`lazy` 是为了
+     * 不进这一屏的页面一行都不碰它。
+     */
+    private val edgeWrite: EdgeWrite by lazy {
+        EdgeWrite(HttpClient(), EDGE_API_BASE_URL)
+    }
+
+    /**
      * 这个包在总库里的档案；null = 没有，或者这次没问到。
      *
      * [viewer] 是本机身份号，答复里的 `mine` 按它标出本机投过哪一票。
@@ -172,6 +184,22 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
         if (id <= 0L) return LevelFixResult.Failed("这条上报没有 id", network = false)
         if (voter.isEmpty()) return LevelFixResult.Failed("本机还没有身份", network = false)
         val proof = repository.callerTokenForLevelFix()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `package_addition_vote` 整体 402。
+        // 回包形状同 `package_addition_get`（多一个 `share`，模型里没有，[parse] 不读它），
+        // 所以**复用** [parse]；上报不存在时边缘回字面量 `null`，读不动就落回下面那条 RPC。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_id", id)
+                put("p_agree", agree)
+            }.toString()
+            val edgeAddition = edgeWrite.postJson("/api/v1/package-addition-votes", edgePayload, proof)
+                ?.let(::parseReply)
+            if (edgeAddition != null) {
+                // 与下面成功分支同一笔记忆：投影里没有 `mine`，不记的话投完再看这一屏又变「还没投」。
+                MyPostVotes.markPackageAdditionVote(edgeAddition.id, agree)
+                return LevelFixResult.Ok(edgeAddition)
+            }
+        }
         val payload = buildJsonObject {
             put("p_id", id)
             put("p_voter", voter)
@@ -179,10 +207,7 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         val text = repository.votePackageAddition(payload) ?: return repository.failureReason()
-        val parsed = runCatching {
-            val element = JSON.parseToJsonElement(text)
-            if (element is JsonNull) null else parse(element)
-        }.getOrNull()
+        val parsed = parseReply(text)
         return if (parsed == null) {
             LevelFixResult.Failed("后端没接受这一票", network = false)
         } else {
@@ -191,6 +216,12 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
             LevelFixResult.Ok(parsed)
         }
     }
+
+    /** 一段正文 → [PackageAddition]；`package_addition_vote` 与边缘那条共用（`null` 正文答 null）。 */
+    private fun parseReply(text: String): PackageAddition? = runCatching {
+        val element = JSON.parseToJsonElement(text)
+        if (element is JsonNull) null else parse(element)
+    }.getOrNull()
 
     /** 一行答复；字段都可缺省，后端还没推这张表时页面按"没有"画。 */
     private fun parse(element: kotlinx.serialization.json.JsonElement): PackageAddition? = runCatching {
