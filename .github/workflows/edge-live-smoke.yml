@@ -1,0 +1,65 @@
+name: 🩻 Edge live smoke
+
+# 线上边缘 API 的逐域验收：读侧 14 个端点 + 身份 bind/resolve/收养 + 隐私（响应不许回显凭据）。
+#
+# 为什么要有它：这套东西的验收口径是「每域读写/身份/隐私都有证据」，人工敲 curl 一次一次贴不现实，
+# 而且 13 个快照 + 评论 + 十几条写路由很容易漏。这个 workflow 把每一项变成一条断言，跑完给一张表。
+#
+# **默认只读**：`--write` 会真的往线上 D1 写探针行，CI 里不开。要验写侧就在本机跑
+# `node edge/scripts/verify-edge-live.mjs --write`，它跑完会打印清理用的 SQL。
+#
+# 触发：
+#   * 每天 UTC 00:20（北京 08:20）—— 排在 `🧱 Edge D1 migrate`（00:07）之后，迁移补完就验一遍；
+#   * 迁移工作流成功之后（workflow_run）；
+#   * 手动 dispatch。
+#
+# 判定：只有**真正的失败**才非零退出。额度耗尽时所有端点都是 503，脚本会归成 `QUOTA` 并 exit 0 ——
+# 那是账号额度，不是代码坏了，不该把 CI 弄红（2026-12-15 就撞过一次）。
+
+on:
+  workflow_run:
+    workflows: ["🧱 Edge D1 migrate"]
+    types: [completed]
+  schedule:
+    - cron: "20 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-live-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Verify live edge API
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Syntax gate
+        run: node --check edge/scripts/verify-edge-live.mjs
+
+      - name: Verify (read-only)
+        # 迁移工作流是「撞额度也 exit 0」的，所以这里不能只看它成功与否 —— 脚本自己会把
+        # 503 归成 QUOTA，真正失败（4xx/5xx/形状不对）才红。
+        if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+        run: node edge/scripts/verify-edge-live.mjs
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### 🩻 Edge live smoke"
+            echo ""
+            echo "只读验收：14 个快照端点 + 评论读 + 身份 bind/resolve/收养 + 隐私断言。"
+            echo ""
+            echo "写侧（12 条路由）不在 CI 里跑：\`--write\` 会真写线上 D1，只在本机验。"
+            echo "额度耗尽时全部显示 \`QUOTA\` 且 exit 0 —— 那是账号额度，不是代码问题。"
+          } >> "$GITHUB_STEP_SUMMARY"

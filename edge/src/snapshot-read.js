@@ -55,9 +55,13 @@ function missing() {
  */
 const STALE_TTL_SECONDS = 6 * 60 * 60;
 
-// 快照读数在 colo 里记住 60 秒：count(*) 与 manifest 都不便宜，而 60 秒远比客户端 12 小时
-// 的新鲜度预算紧，读到的仍是「刚刚还是这个数」。
-const MANIFEST_TTL_MS = 60 * 1000;
+// `count(*)` 是整表扫描。原来每个请求都扫一遍 —— 2026-12-15 那 8.3M 行读里就有它一份。
+//
+// 60 秒 → 30 分钟的理由：这些 `*_snapshot` 投影表**只在刷新任务跑的时候才变**，而刷新是两小时一轮
+// （`edge-snapshot-refresh.yml`）。也就是说这 30 分钟里 `count(*)` 的答案根本不会变，重扫纯属烧额度。
+// 代价是：万一某次刷新写到一半断掉（表里多几行、清单没更新），最长 30 分钟内仍会按「上次那个结论」放行。
+// 这个窗口比客户端 12 小时的新鲜度预算小得多，而受益是每个 colo 的扫描次数降到 1/30。
+const MANIFEST_TTL_MS = 30 * 60 * 1000;
 // 按 D1 绑定分桶：同一个 isolate 里 `env.DB` 是稳定的，测试里每个 FakeD1 各算一份，
 // 不会把上一份的结论串过来。
 const manifestMemo = new WeakMap();

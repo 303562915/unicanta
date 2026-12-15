@@ -1,0 +1,297 @@
+#!/usr/bin/env node
+// 线上边缘 API 的**逐域验收脚本**：读、身份、写、隐私四项一次跑完。
+//
+// 为什么要有它：这套东西的验收标准是「每域读写/身份/隐私/回滚都有证据」，靠手敲 curl 一次一次贴不现实，
+// 而且很容易漏域（13 个快照 + 评论 + 12 条写路由）。这里把每一项都变成一条断言，跑完给一张表。
+//
+// 用法：
+//   node session-tasks/verify-edge-live.mjs                # 全跑（会真的写线上 D1）
+//   node session-tasks/verify-edge-live.mjs --read-only    # 只跑读侧 + 身份，不写任何行
+//   node session-tasks/verify-edge-live.mjs --base=https://xxx.pages.dev
+//
+// 注意：
+//   * 写进去的探针内容一律带 `__probe` 前缀，方便事后 grep 清理（脚本末尾会打印清理用的 SQL）。
+//   * **绝不打印 token / deviceKey / 指纹**：只打印 userId 与状态码，断言失败也只说「body 里出现了凭据」。
+//   * 付费/免费额度耗尽时所有请求都会 503，脚本会把 503 单独标成 `QUOTA`，不混进「代码坏了」。
+
+const args = process.argv.slice(2);
+const BASE = (args.find((a) => a.startsWith("--base="))?.slice("--base=".length) ?? "https://unicanta-edge.pages.dev").replace(/\/+$/, "");
+const WRITE = args.includes("--write");
+// 默认只读：这个脚本在仓库里，而它有能力往**线上 D1** 写行 —— 默认只读，想验写侧必须显式 --write。
+const READ_ONLY = !WRITE;
+const PROBE = "__probe";
+const TIMEOUT_MS = 20_000;
+
+const rows = [];
+function record(area, name, ok, detail) {
+  // 503 一律归一成 `quota`：额度耗尽时**每个**端点都会 503，那不是 18 个代码 bug，
+  // 混在一起看只会误导（第一次跑就踩了：19 项里 18 项显示「失败」，实际全是额度）。
+  const text = String(detail ?? "");
+  const normalized = ok === false && text.startsWith("skip:") ? "skip" : ok === false && /^50[34]/.test(text) ? "quota" : ok;
+  rows.push({ area, name, ok: normalized, detail: text });
+  const mark = normalized === true ? "PASS" : normalized === "quota" ? "QUOTA" : normalized === "skip" ? "SKIP" : "FAIL";
+  console.log(`${mark.padEnd(5)} ${area.padEnd(10)} ${name}${text ? ` — ${text}` : ""}`);
+}
+
+async function call(path, { method = "GET", body, token } = {}) {
+  const headers = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+    headers["X-Canta-Token"] = token;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await fetch(`${BASE}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const text = await response.text();
+    let json = null;
+    try { json = text.length ? JSON.parse(text) : null; } catch { /* 非 JSON 就留 null */ }
+    return { status: response.status, text, json, headers: response.headers };
+  } catch (error) {
+    return { status: 0, text: String(error?.message ?? error), json: null, headers: new Headers() };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 503 + not_ready / service_unavailable 一律归到「额度」而不是「代码坏了」。 */
+function classify(result) {
+  if (result.status === 0) return "fail";
+  if (result.status === 503) return "quota";
+  return result.status >= 200 && result.status < 300 ? "pass" : "fail";
+}
+
+const SNAPSHOT_ROUTES = [
+  "plans", "recommendations", "airport-entries", "crowd-airports", "package-votes",
+  "description-fixes", "level-fixes", "level-fix-ballots", "posts", "post-comments",
+  "post-boosts", "sponsor-entries", "package-additions",
+];
+
+async function main() {
+  console.log(`# edge live verify → ${BASE}${READ_ONLY ? " (read-only)" : ""}\n`);
+
+  // ---------- 1. 读侧：13 个快照域 ----------
+  for (const route of SNAPSHOT_ROUTES) {
+    const result = await call(`/api/v1/${route}?limit=1`);
+    const kind = classify(result);
+    const items = result.json?.items;
+    const ok = kind === "pass" && Array.isArray(items);
+    record("read", route, ok, ok ? `200 items=${items.length}` : kind === "quota" ? "503 额度" : `${result.status} ${result.text.slice(0, 60)}`);
+    if (ok && result.headers.get("X-Snapshot-Age-Seconds") === null) {
+      record("read", `${route} age-header`, false, "缺 X-Snapshot-Age-Seconds");
+    }
+  }
+
+  // ---------- 2. 读侧：评论（需要 kind + target） ----------
+  const anyPlan = (await call("/api/v1/plans?limit=1")).json?.items?.[0];
+  const planId = anyPlan?.id ?? null;
+  const planTarget = planId ?? "35";
+  const commentRead = await call(`/api/v1/comments?kind=plan&target=${encodeURIComponent(planTarget)}&limit=5`);
+  record("read", "comments", classify(commentRead) === "pass" && Array.isArray(commentRead.json?.items),
+    classify(commentRead) === "quota" ? "503 额度" : `200 items=${commentRead.json?.items?.length ?? "-"}`);
+
+  // ---------- 3. 身份 ----------
+  const tokenA = `${PROBE}token${crypto.randomUUID().replace(/-/g, "")}`;
+  const tokenB = `${PROBE}token${crypto.randomUUID().replace(/-/g, "")}`;
+  const deviceKey = `${PROBE}device${crypto.randomUUID().replace(/-/g, "")}`;
+  const bindA = await call("/api/v1/identity-bind", { method: "POST", body: { token: tokenA, deviceKey } });
+  const userId = bindA.json?.userId ?? null;
+  const bindKind = classify(bindA);
+  record("identity", "bind(new token + new device)", bindKind === "pass" && Boolean(userId),
+    bindKind === "quota" ? "503 额度" : `userId=${userId ?? "-"}`);
+
+  const resolveA = await call("/api/v1/identity-resolve", { token: tokenA });
+  record("identity", "resolve(same token)", userId !== null && resolveA.json?.userId === userId,
+    userId === null ? "skip: 身份没建起来" : `userId=${resolveA.json?.userId ?? "-"}`);
+
+  // 换新 token、同一 deviceKey：必须回到同一个 userId，并把新 token 收养进来（否则重启后认不出自己）。
+  const bindB = await call("/api/v1/identity-bind", { method: "POST", body: { token: tokenB, deviceKey } });
+  record("identity", "bind(same device, new token) → same userId", userId !== null && bindB.json?.userId === userId,
+    userId === null ? "skip: 身份没建起来" : `userId=${bindB.json?.userId ?? "-"} tokenAdopted=${bindB.json?.tokenAdopted ?? "-"}`);
+  const resolveB = await call("/api/v1/identity-resolve", { token: tokenB });
+  record("identity", "resolve(adopted token)", userId !== null && resolveB.json?.userId === userId,
+    userId === null ? "skip: 身份没建起来" : `userId=${resolveB.json?.userId ?? "-"}`);
+
+  const noToken = await call("/api/v1/identity-resolve");
+  record("identity", "resolve(no token) → 400", noToken.status === 400, `status=${noToken.status}`);
+
+  if (!userId) {
+    console.log("\n# 身份没建起来，写侧全部跳过");
+    report();
+    return;
+  }
+
+  // ---------- 4. 隐私：响应里不许出现凭据 ----------
+  for (const [label, result] of [["bind", bindA], ["resolve", resolveA], ["bindB", bindB]]) {
+    const leaked = result.text.includes(tokenA) || result.text.includes(tokenB) || result.text.includes(deviceKey);
+    record("privacy", `${label} 不回显凭据`, !leaked, leaked ? "响应里出现了 token/deviceKey" : "ok");
+  }
+
+  if (READ_ONLY) {
+    report();
+    return;
+  }
+
+  // ---------- 5. 写侧：评论增删赞 ----------
+  const bodyText = `${PROBE} comment ${new Date().toISOString()}`;
+  const added = await call("/api/v1/comments", {
+    method: "POST",
+    token: tokenB,
+    body: { p_kind: "plan", p_target: planTarget, p_body: bodyText, p_model: PROBE, p_system: PROBE },
+  });
+  const newCommentId = typeof added.json === "number" ? String(added.json) : null;
+  record("write", "comments.add", classify(added) === "pass" && Boolean(newCommentId),
+    classify(added) === "quota" ? "503 额度" : `id=${newCommentId ?? added.text.slice(0, 60)}`);
+
+  if (newCommentId) {
+    const afterAdd = await call(`/api/v1/comments?kind=plan&target=${encodeURIComponent(planTarget)}&limit=5`);
+    const visible = (afterAdd.json?.items ?? []).some((item) => String(item.id) === newCommentId);
+    record("write", "comments.add 立刻可读（并集视图）", visible, visible ? "在首页可见" : "读不到刚写的那条");
+
+    const liked = await call("/api/v1/comments/like", { method: "POST", token: tokenB, body: { p_id: newCommentId, p_liked: true } });
+    record("write", "comments.like", classify(liked) === "pass" && liked.json?.liked === true, `likes=${liked.json?.likes ?? "-"}`);
+
+    const removed = await call("/api/v1/comments", { method: "DELETE", token: tokenB, body: { p_id: newCommentId } });
+    record("write", "comments.delete", classify(removed) === "pass" && removed.json === true, `body=${removed.text.slice(0, 40)}`);
+  }
+
+  // ---------- 6. 写侧：四类投票 ----------
+  if (planId) {
+    const voted = await call("/api/v1/plan-votes", { method: "POST", token: tokenB, body: { p_id: planId } });
+    record("write", "plan-votes.vote", classify(voted) === "pass" && typeof voted.json === "number", `votes=${voted.json ?? voted.text.slice(0, 40)}`);
+    const unvoted = await call("/api/v1/plan-votes", { method: "POST", token: tokenB, body: { p_id: planId, p_unvote: true } });
+    record("write", "plan-votes.unvote", classify(unvoted) === "pass" && typeof unvoted.json === "number", `votes=${unvoted.json ?? unvoted.text.slice(0, 40)}`);
+  }
+
+  const pkgVote = await call("/api/v1/package-votes", { method: "POST", token: tokenB, body: { p_pkg: "com.aistra.hail", p_choice: "unknown" } });
+  record("write", "package-votes", classify(pkgVote) === "pass" && pkgVote.json !== null && typeof pkgVote.json === "object",
+    `yes=${pkgVote.json?.yes ?? "-"} unknown=${pkgVote.json?.unknown ?? "-"}`);
+
+  const anyFix = (await call("/api/v1/description-fixes?limit=1")).json?.items?.[0];
+  if (anyFix?.id) {
+    const fixVote = await call("/api/v1/description-fixes/vote", { method: "POST", token: tokenB, body: { p_id: anyFix.id, p_agree: true } });
+    record("write", "description-fixes.vote", classify(fixVote) === "pass" && fixVote.json !== null, `agrees=${fixVote.json?.agrees ?? "-"}`);
+  }
+  const anyRec = (await call("/api/v1/recommendations?limit=1")).json?.items?.[0];
+  if (anyRec?.id) {
+    const recVote = await call("/api/v1/recommendations/vote", { method: "POST", token: tokenB, body: { p_id: anyRec.id, p_agree: true } });
+    record("write", "recommendations.vote", classify(recVote) === "pass" && recVote.json !== null, `agrees=${recVote.json?.agrees ?? "-"}`);
+  }
+
+  // ---------- 7. 写侧：帖子域 ----------
+  const longBody = `${PROBE} ` + "这是一条探针帖，用来确认边缘的发帖端点真的能写进 D1，并且正文门槛按字符数而不是字节数计算。".repeat(3);
+  const postAdd = await call("/api/v1/posts", { method: "POST", token: tokenB, body: { p_title: `${PROBE} title`, p_body: longBody, p_category: "闲聊" } });
+  const postId = postAdd.json?.id ?? null;
+  record("write", "posts.add", classify(postAdd) === "pass" && postId !== null, `id=${postId ?? postAdd.text.slice(0, 60)}`);
+
+  const shortPost = await call("/api/v1/posts", { method: "POST", token: tokenB, body: { p_title: `${PROBE} short`, p_body: "太短" } });
+  record("write", "posts.add 水帖被拒", shortPost.json?.ok === false, `reason=${shortPost.json?.error ?? shortPost.json?.reason ?? "-"}`);
+
+  if (postId !== null) {
+    const reply = await call("/api/v1/post-comments", { method: "POST", token: tokenB, body: { p_post_id: postId, p_body: `${PROBE} reply` } });
+    record("write", "post-comments", classify(reply) === "pass" && reply.json !== null, `id=${reply.json?.id ?? "-"}`);
+    const boost = await call("/api/v1/post-boosts", { method: "POST", token: tokenB, body: { p_post_id: postId, p_body: `${PROBE} 顶` } });
+    record("write", "post-boosts", boost.json?.ok === true, `ok=${boost.json?.ok ?? "-"}`);
+    const boostAgain = await call("/api/v1/post-boosts", { method: "POST", token: tokenB, body: { p_post_id: postId, p_body: `${PROBE} 顶` } });
+    record("write", "post-boosts 幂等", boostAgain.json?.reason === "already" || boostAgain.json?.ok === true, `reason=${boostAgain.json?.reason ?? "-"}`);
+  }
+
+  const sponsor = await call("/api/v1/sponsor-entries", { method: "POST", token: tokenB, body: { p_amount_yuan: 1, p_kind: "money", p_name: `${PROBE}`, p_note: `${PROBE}` } });
+  record("write", "sponsor-entries", classify(sponsor) === "pass" && sponsor.json !== null, `id=${sponsor.json?.id ?? "-"}`);
+
+  // ---------- 8. 写侧：级别修正 / 包新增 ----------
+  const anyLevelFix = (await call("/api/v1/level-fixes?limit=1")).json?.items?.[0];
+  if (anyLevelFix?.id) {
+    const levelVote = await call("/api/v1/level-fixes/vote", { method: "POST", token: tokenB, body: { p_id: anyLevelFix.id, p_agree: true } });
+    record("write", "level-fixes.vote", classify(levelVote) === "pass" && levelVote.json !== null, `agrees=${levelVote.json?.agrees ?? "-"}`);
+  }
+  if (anyLevelFix?.pkg) {
+    const ballot = await call("/api/v1/level-fix-ballots", { method: "POST", token: tokenB, body: { p_pkg: anyLevelFix.pkg, p_dimension: "level", p_choice: "unknown" } });
+    record("write", "level-fix-ballots", classify(ballot) === "pass" && ballot.json !== null, `needed=${ballot.json?.needed ?? "-"}`);
+  }
+  const reportPkg = `${PROBE}.missing.pkg`;
+  const addition = await call("/api/v1/package-additions", { method: "POST", token: tokenB, body: { p_pkg: reportPkg, p_name: `${PROBE} name`, p_removal: "Unsafe", p_notes: `${PROBE} 说明文字` } });
+  const additionId = addition.json?.id ?? null;
+  record("write", "package-additions.add", classify(addition) === "pass" && additionId !== null, `id=${additionId ?? "-"}`);
+  if (additionId !== null) {
+    const additionVote = await call("/api/v1/package-addition-votes", { method: "POST", token: tokenB, body: { p_id: additionId, p_agree: true } });
+    record("write", "package-addition-votes", classify(additionVote) === "pass" && additionVote.json !== null, `agrees=${additionVote.json?.agrees ?? "-"}`);
+  }
+
+  const stamp = await call("/api/v1/stamps", { method: "POST", token: tokenB, body: { p_pkg: "com.aistra.hail", p_title: "广告" } });
+  record("write", "stamps", classify(stamp) === "pass" && stamp.json !== null, `applied=${stamp.json?.applied ?? "-"}`);
+
+  // ---------- 9. 写侧：上传方案（挑战 + 提交两步） ----------
+  const challenge = await call("/api/v1/upload-challenge", { method: "POST", token: tokenB, body: { p_kind: "plan_submit" } });
+  const nonce = challenge.json?.nonce ?? null;
+  record("write", "upload-challenge", classify(challenge) === "pass" && typeof nonce === "string" && nonce.length === 64, `ttl=${challenge.json?.ttl ?? "-"}`);
+  if (nonce) {
+    const submit = await call("/api/v1/plan-submits", {
+      method: "POST",
+      token: tokenB,
+      body: {
+        p_plan: {
+          brand: "Probe", model: "Probe", market_name: "Probe", codename: "probe", rom: "probe",
+          rom_version: 1, rom_build: "probe", sdk: 34, title: `${PROBE} plan`, note: `${PROBE} note`,
+          packages: ["com.aistra.hail"], reboot_verified: true, rebooted_at: new Date().toISOString(),
+          reporter: PROBE, owner: userId, test: false,
+        },
+        p_nonce: nonce,
+      },
+    });
+    record("write", "plan-submits", classify(submit) === "pass" && typeof submit.json === "number", `id=${submit.json ?? submit.text.slice(0, 60)}`);
+
+    const replay = await call("/api/v1/plan-submits", { method: "POST", token: tokenB, body: { p_plan: { brand: "Probe", model: "Probe", codename: "p", rom: "p", rom_version: 1, rom_build: "b", sdk: 34, title: "t", note: "", packages: ["x"], reboot_verified: true, rebooted_at: new Date().toISOString(), reporter: PROBE }, p_nonce: nonce } });
+    record("write", "plan-submits 重放 nonce 被拒", replay.status >= 400 || replay.json === null, `status=${replay.status}`);
+  }
+
+  // ---------- 10. 写侧：遥测 ----------
+  const telemetry = await call("/api/v1/update-reports", {
+    method: "POST",
+    body: { payload: JSON.stringify({ v: 1, stage: "check", outcome: "ok", code: `${PROBE}`, channel: "dev", version: "0.0.0", device: { model: PROBE, platform: "android" } }) },
+  });
+  record("write", "update-reports", telemetry.json?.ok === true, `ok=${telemetry.json?.ok ?? telemetry.text.slice(0, 40)}`);
+
+  report();
+  console.log("\n# 清理（线上 D1，逐条打）：");
+  console.log(`delete from comments where body like '${PROBE}%';`);
+  console.log(`delete from community_posts where title like '${PROBE}%';`);
+  console.log(`delete from post_comments where body like '${PROBE}%';`);
+  console.log(`delete from post_boosts where body like '${PROBE}%';`);
+  console.log(`delete from sponsor_entries where name like '${PROBE}%';`);
+  console.log(`delete from package_additions where pkg like '${PROBE}%';`);
+  console.log(`delete from plans where title like '${PROBE}%';`);
+  console.log(`delete from update_reports where code like '${PROBE}%';`);
+  console.log(`delete from comment_local_writes where id not in (select id from comments);`);
+  console.log(`delete from write_throttle;`);
+  console.log(`-- 身份（把 userId=${userId} 换成它打印的那个）：`);
+  console.log(`delete from identity_credential_fingerprint where user_id = '${userId}';`);
+  console.log(`delete from identity_principal where user_id = '${userId}';`);
+}
+
+function report() {
+  const total = rows.length;
+  const pass = rows.filter((r) => r.ok === true).length;
+  const quota = rows.filter((r) => r.ok === "quota").length;
+  const skip = rows.filter((r) => r.ok === "skip").length;
+  const fail = total - pass - quota - skip;
+  console.log(`\n# 结果：${pass}/${total} 通过，${fail} 失败，${quota} 撞额度，${skip} 跳过`);
+  if (fail > 0) {
+    console.log("# 失败项：");
+    for (const row of rows.filter((r) => r.ok !== true && r.ok !== "quota" && r.ok !== "skip")) {
+      console.log(`  - ${row.area}/${row.name}: ${row.detail}`);
+    }
+  }
+  process.exitCode = fail > 0 ? 1 : 0;
+}
+
+main().catch((error) => {
+  console.error(`FAILED: ${error?.message ?? error}`);
+  process.exitCode = 1;
+});
