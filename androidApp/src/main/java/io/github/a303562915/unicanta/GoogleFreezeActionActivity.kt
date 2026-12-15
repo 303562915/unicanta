@@ -39,11 +39,12 @@ class GoogleFreezeActionActivity : Activity() {
         private const val DEDUPE_MS = 1500L
 
         /**
-         * 上一次开始执行的时刻（`elapsedRealtime`）。磁贴面板收起的过程中被再点一下、或者系统把
-         * 一次点击派发成两次，都会开出第二个 Activity；两个实例各读一次状态再取反的结果可能相反
-         * ——先解冻、再被第二个实例冻回去，就是用户说的"解冻了又自动冻结上"。
+         * 上一次开始执行的时刻（`elapsedRealtime`，`0` = 这一次开机还没执行过任何动作）。
+         *
+         * 磁贴面板收起的过程中被再点一下、或者系统把一次点击派发成两次，都会开出第二个 Activity；
+         * 两个实例各读一次状态再取反的结果可能相反——先解冻、再被第二个实例冻回去，就是用户说的
+         * "解冻了又自动冻结上"。
          */
-        /** 0 = 这一次开机还没执行过任何动作。 */
         private val lastActionAt = AtomicLong(0L)
     }
 
@@ -70,7 +71,10 @@ class GoogleFreezeActionActivity : Activity() {
                     return@runBlocking
                 }
                 val requested = requestedAction()
-                val freeze = requested ?: run {
+                // 磁贴没带方向（旧版磁贴，或别的地方直接启动这个页面）才读一次状态反推。
+                val freeze = if (requested != null) {
+                    requested
+                } else {
                     val suspended = when (handler) {
                         is AndroidCantaHandler -> handler.suspendedPackages(packages)
                         else -> runCatching { DhizukuPrivilege.suspendedAmong(packages) }
@@ -113,9 +117,17 @@ class GoogleFreezeActionActivity : Activity() {
      * 收到 `ACTION_SCREEN_OFF` 就整组再冻回来——那正是"解冻完又自己冻上"的另一半来源，所以在
      * toast 里直接说清楚，别让用户以为解冻没生效。
      */
-    private fun autoFreezeOnLockScreen(): Boolean = runCatching {
-        (application as CantaApplication).dependencies.settings.autoFreezeGoogleFlow.first()
-    }.getOrDefault(false)
+    private suspend fun autoFreezeOnLockScreen(): Boolean {
+        val app = application as? CantaApplication ?: return false
+        val settings = app.dependencies.settings
+        // `runCatching` 的 lambda 不是 suspend 的，`first()` 得直接包在 try 里。
+        return try {
+            settings.autoFreezeGoogleFlow.first()
+        } catch (error: Exception) {
+            LogUtils.w(TAG, "could not read autoFreezeGoogle: ${error.message.orEmpty()}")
+            false
+        }
+    }
 
     /** 有 Shizuku 用 Shizuku，否则 Dhizuku；都没有返回 null。 */
     private fun suspendHandler(): CantaHandler? {
