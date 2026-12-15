@@ -27,7 +27,7 @@
 `admin_*`（10 个）、`purge_*`（5 个）、`healthz`、`canta_user_name_max`。
 这些是控制台手工操作与保留期清理，跑在数据库侧，没有客户端调用。
 
-## 3. 已迁：写（52 条路由）
+## 3. 已迁：写（58 条路由）
 
 | 域 | 路由 | 迁移 |
 |---|---|---|
@@ -45,7 +45,8 @@
 | 通知 | `/inbox-seen` | `0018` |
 | 自己的内容 | `/post-likes`、`/post-deletes`、`/post-comment-deletes`、`/plan-note`、`/plan-deletes`、`/posts`（带 `p_id` 改帖） | `0025` |
 | 恢复码 | `/identity-code`、`/identity-code/recover` | `0026` |
-| 卸载清单 | `/deletion-sync`、`/deletion-get` | `0028` |
+| 卸载清单 | `/deletion-sync`、`/deletion-get` | `0028` `0030` |
+| 分享方案 | `/shared-plans`、`/shared-plans/add`、`/shared-plans/vote` | `0029` |
 | 遥测 | `/update-reports` | `0012` |
 | 诊断遥测 | `/crash-reports`、`/tweak-reports`、`/operation-failures`、`/telemetry-challenges`、`/telemetry-events` | `0027` |
 
@@ -68,7 +69,11 @@
 这些**服务端已经能用了**，但客户端仍在调 Supabase 的 RPC，所以从 App 的角度看还没生效。
 不要把它们算成已完成，也不要算成未迁。
 
-**目前没有**：所有边缘已有的读写路由，客户端都已经接上（诊断遥测 `2421d1fb`、卸载清单 `5ed6fb03`）。
+| 域 | 路由 | 客户端还差什么 |
+|---|---|---|
+| 分享方案 | `/shared-plans*` | `SharedPlanStore` 还在打 `rest/v1/rpc/`，要换地址**并且补鉴权头** —— `CommunityRpc.post` 现在只发 `apikey` + `content-type`，`list()` 连 `p_token` 都不带。读口做成允许匿名就是为了它先能活 |
+
+其余所有边缘已有的读写路由，客户端都已接上（诊断遥测 `2421d1fb`、卸载清单 `5ed6fb03`）。
 
 两处判法值得记住，别在下次接线时踩：
 - 诊断遥测的成功判法是 **2xx 且 `ok !== false`** —— 业务拒绝是 `200 {ok:false}`，当成功会静默丢数据。
@@ -80,7 +85,6 @@
 | 函数 | 影响 | 备注 |
 |---|---|---|
 
-| `shared_plan_add` / `shared_plan_vote` / `shared_plans` | 分享方案 | **另一个会话正在做**，刻意不碰 |
 | `airport_detail_set` / `level_fix_mark_published` / `package_addition_mark_published` | 管理侧发布/改详情 | 没有客户端调用点，属运维 |
 | `comment_outbox_*` | 上游 outbox 的 claim/ack/nack | 由 `comment-sync.js` 的 GET/ACK 路径承担 |
 | `plan_comment` | 老的「方案评论数」 | 已由 `/comments` 的 count 覆盖，名字不同 |
@@ -97,9 +101,9 @@
 
 | 层 | 位置 | 现在 |
 |---|---|---|
-| 分支/参数绑定 | `edge/src/*.test.js`（vitest） | 25 文件 / 794 用例 |
-| SQL / 约束 / 视图 | `edge/scripts/verify-writes-sqlite.mjs`（真 `node:sqlite`） | 122 条断言 |
+| 分支/参数绑定 | `edge/src/*.test.js`（vitest） | 26 文件 / 832 用例 |
+| SQL / 约束 / 视图 | `edge/scripts/verify-writes-sqlite.mjs`（真 `node:sqlite`） | 131 条断言 |
 | 线上真实读写 | `edge/scripts/verify-edge-live.mjs`（默认只读） | 23 条只读；`--write` 另跑写侧 |
-| 迁移幂等 | CI 逐份真重放 | 27 份重放 + 1 份已知一次性（共 28 份） |
+| 迁移幂等 | CI 逐份真重放 | 29 份重放 + 1 份已知一次性（共 30 份） |
 | 隐私 | 上述脚本里的「不回显凭据」断言 + `0021`/`0024` 的口径 | 全过 |
 | 回滚 | `edge/ROLLBACK.md` + `EDGE_WRITE_KILL` | 4 条测试钉住 |

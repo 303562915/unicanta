@@ -593,6 +593,18 @@ async function main() {
     const voteAgain = await send(env, "/api/v1/shared-plans/vote", { method: "POST", token: TOKEN, body: { p_id: sharedId } });
     check("重复投票不翻倍", Number(voteAgain.json?.recommends) === Number(vote.json?.recommends), `recommends=${voteAgain.json?.recommends}`);
   }
+  // ---------- 0030 的边界：名单上限必须在**真引擎**上也咬住 ----------
+  // 只在 FakeD1 层钉边界是不够的：那条 `json_array_length(...) <= 2000` 是 SQL CHECK，
+  // 替身不跑 SQL 就永远不会证明它存在。
+  const bigList = Array.from({ length: 2000 }, (_, i) => `probe.big.${i}`);
+  const bigSync = await send(env, "/api/v1/deletion-sync", { method: "POST", token: TOKEN, body: { p_uninstall: bigList } });
+  check("名单 2000 条能过（旧上限 200 之上）", bigSync.status === 200 && bigSync.json === true, `status=${bigSync.status}`);
+  const bigStored = db.rawOne("select json_array_length(uninstall_json) as n from deletion_records where owner = ?", userId);
+  check("2000 条真的整份落库", Number(bigStored?.n) === 2000, `n=${bigStored?.n}`);
+  const tooBig = await send(env, "/api/v1/deletion-sync", { method: "POST", token: TOKEN, body: { p_uninstall: [...bigList, "probe.one.more"] } });
+  check("2001 条被拒且 body 带 max", tooBig.status === 400 && tooBig.json?.max === 2000, `${tooBig.status} ${JSON.stringify(tooBig.json ?? null).slice(0, 60)}`);
+  const bigLeft = db.rawOne("select json_array_length(uninstall_json) as n from deletion_records where owner = ?", userId);
+  check("被拒那次没有覆盖已存的 2000 条", Number(bigLeft?.n) === 2000, `n=${bigLeft?.n}`);
   // ---------- 读侧：视图与清单自洽 ----------
   for (const kind of ["plans", "posts", "postComments", "sponsorEntries", "packageAdditions"]) {
     const route = kind;
