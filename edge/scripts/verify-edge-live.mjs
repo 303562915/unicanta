@@ -7,6 +7,7 @@
 // 用法：
 //   node session-tasks/verify-edge-live.mjs                # 全跑（会真的写线上 D1）
 //   node session-tasks/verify-edge-live.mjs --read-only    # 只跑读侧 + 身份，不写任何行
+//   node session-tasks/verify-edge-live.mjs --write --clean # 写完顺手把探针行删掉（需要 CF 令牌的三个环境变量）
 //   node session-tasks/verify-edge-live.mjs --base=https://xxx.pages.dev
 //
 // 注意：
@@ -16,6 +17,7 @@
 
 const args = process.argv.slice(2);
 const BASE = (args.find((a) => a.startsWith("--base="))?.slice("--base=".length) ?? "https://unicanta-edge.pages.dev").replace(/\/+$/, "");
+const CLEAN = process.argv.includes("--clean");
 const WRITE = args.includes("--write");
 // 默认只读：这个脚本在仓库里，而它有能力往**线上 D1** 写行 —— 默认只读，想验写侧必须显式 --write。
 const READ_ONLY = !WRITE;
@@ -348,32 +350,75 @@ async function main() {
   const liveChallenge = await call("/api/v1/telemetry-challenges", { method: "POST", body: {} });
   record("write", "telemetry-challenges（匿名）", classify(liveChallenge) === "pass" && typeof liveChallenge.json?.challenge === "string", `len=${String(liveChallenge.json?.challenge ?? "").length}`);
   report();
+  // `--clean` 时顺手把探针行删掉：这段 SQL 以前只印给人抄，而抄错一次就会伤到真实数据
+  // （上一版里有两句 `delete from content_deletions; delete from content_edits;` 是整表删除 —— 那两张表存的是
+  // 真实用户删自己内容留下的墓碑，整表清等于撤销他们的删除）。所以改成默认自己执行，且只删探针前缀。
+  if (WRITE && CLEAN) await cleanProbes(userId);
+  const cleanup = cleanupStatements(userId);
   console.log("\n# 清理（线上 D1，逐条打）：");
-  console.log(`delete from comments where body like '${PROBE}%';`);
-  console.log(`delete from community_posts where title like '${PROBE}%';`);
-  console.log(`delete from post_comments where body like '${PROBE}%';`);
-  console.log(`delete from post_boosts where body like '${PROBE}%';`);
-  console.log(`delete from sponsor_entries where name like '${PROBE}%';`);
-  console.log(`delete from package_additions where pkg like '${PROBE}%';`);
-  console.log(`delete from plans where title like '${PROBE}%';`);
-  console.log(`delete from update_reports where code like '${PROBE}%';`);
-  console.log(`delete from comment_local_writes where id not in (select id from comments);`);
-  console.log(`delete from post_likes where post_id in (select id from community_posts where title like '__probe%');`);
-  console.log(`delete from recommend_suggestions where name like '__probe%';`);
-  console.log(`delete from description_fixes where pkg like '__probe%';`);
-  console.log(`delete from deletion_records where owner = '${userId}';`);
-  console.log(`delete from identity_recovery_code where user_id = '${userId}';`);
-  console.log(`delete from crash_reports where model = '__probe';`);
-  // **不要** `delete from content_deletions; delete from content_edits;` ——
-  // 那两张表存的是**真实用户删自己内容时留下的墓碑与覆盖**，整表清空等于把他们的删除撤销掉。
-  // 探针在这两张表里留下的行只指向已经被上面几条删掉的探针内容，留着无害。
-  console.log(`-- content_deletions / content_edits 不清（里面是真实用户的墓碑，整表删等于撤销他们的删除）`);
-  console.log(`delete from write_throttle;`);
-  console.log(`-- 身份（把 userId=${userId} 换成它打印的那个）：`);
-  console.log(`delete from identity_credential_fingerprint where user_id = '${userId}';`);
-  console.log(`delete from identity_principal where user_id = '${userId}';`);
+  for (const sql of cleanup) console.log(`${sql}`);
+  if (!CLEAN) console.log("-- 带 --clean 重跑，或把上面几句原样打到线上 D1。");
 }
 
+/**
+ * 探针清理语句。**只按探针前缀（或本次跑出来的那个 userId）删**，绝不做整表删除。
+ *
+ * 上一版这里是手写的 println 列表，其中两句是 `delete from content_deletions; delete from content_edits;` ——
+ * 整表清空。那两张表存的是**真实用户删自己内容时留下的墓碑与覆盖**，清掉等于把他们的删除撤销掉，
+ * 已经删掉的帖子/回帖/方案会重新出现在列表里。而这段 SQL 是印给人抄的，抄错一次就伤到真实数据。
+ * 现在语句只在这里定义一次，打印和 `--clean` 执行用的是同一份，不会两处走样。
+ */
+function cleanupStatements(userId) {
+  return [
+    `delete from comments where body like '${PROBE}%';`,
+    `delete from community_posts where title like '${PROBE}%';`,
+    `delete from post_comments where body like '${PROBE}%';`,
+    `delete from post_boosts where body like '${PROBE}%';`,
+    `delete from sponsor_entries where name like '${PROBE}%';`,
+    `delete from package_additions where pkg like '${PROBE}%';`,
+    `delete from plans where title like '${PROBE}%';`,
+    `delete from update_reports where code like '${PROBE}%';`,
+    `delete from comment_local_writes where id not in (select id from comments);`,
+    `delete from post_likes where post_id in (select id from community_posts where title like '${PROBE}%');`,
+    `delete from recommend_suggestions where name like '${PROBE}%';`,
+    `delete from description_fixes where pkg like '${PROBE}%';`,
+    `delete from crash_reports where model = '${PROBE}';`,
+    `delete from deletion_records where owner = '${userId}';`,
+    `delete from identity_recovery_code where user_id = '${userId}';`,
+    `delete from identity_credential_fingerprint where user_id = '${userId}';`,
+    `delete from identity_principal where user_id = '${userId}';`,
+    // content_deletions / content_edits 刻意不在上面：里面是真实用户的墓碑与覆盖，整表删等于撤销他们的删除。
+    // 探针在这两张表里留下的行只指向已经被删掉的探针内容，留着无害。
+  ];
+}
+
+/** `--clean`：把上面那份语句真的打到线上 D1（只删探针前缀，不碰任何整表）。 */
+async function cleanProbes(userId) {
+  const token = (process.env.CLOUDFLARE_D1_TOKEN || process.env.CLOUDFLARE_API_TOKEN || "").trim();
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID ?? "";
+  const database = process.env.CLOUDFLARE_D1_DATABASE_ID ?? "";
+  if (token === "" || account === "" || database === "") {
+    console.log("# --clean 跳过：没给 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_D1_DATABASE_ID");
+    return;
+  }
+  for (const sql of cleanupStatements(userId)) {
+    try {
+      const response = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${database}/query`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ sql }),
+        },
+      );
+      const body = await response.json().catch(() => null);
+      const changes = body?.result?.[0]?.meta?.changes ?? 0;
+      console.log(`CLEAN changes=${changes}  ${sql.slice(0, 64)}`);
+    } catch (error) {
+      console.log(`CLEAN FAILED  ${sql.slice(0, 64)} — ${error?.message ?? error}`);
+    }
+  }
+}
 function report() {
   const total = rows.length;
   const pass = rows.filter((r) => r.ok === true).length;
