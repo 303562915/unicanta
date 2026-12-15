@@ -13,7 +13,8 @@
 
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
 
 import worker from "../src/index.js";
 import { hmacFingerprint } from "../src/identity.js";
@@ -22,6 +23,11 @@ const SYNC_SECRET = "fixture-sync-secret-with-more-than-32-characters";
 const HMAC_SECRET = "fixture-identity-hmac-secret-at-least-32-chars";
 const TOKEN = "probe0123456789abcdef0123456789abcdef";
 const DEVICE = "probe-device-key-value";
+
+// 按**脚本自身位置**锚定迁移目录，而不是 cwd：本地从仓库根跑（`node edge/scripts/...`）与 CI 里从
+// `edge/` 跑（`working-directory: edge`）都必须找到同一份目录。写成 `resolve("edge/migrations")`
+// 在 CI 里会变成 `edge/edge/migrations` —— 2026-12-16 这个 job 第一次跑就是这么红的。
+const MIGRATIONS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "migrations");
 
 let failures = 0;
 let checks = 0;
@@ -122,7 +128,7 @@ function splitStatements(sql) {
 }
 
 function applyMigrations(db) {
-  const dir = resolve("edge/migrations");
+  const dir = MIGRATIONS_DIR;
   const files = readdirSync(dir).filter((name) => name.endsWith(".sql")).sort();
   for (const name of files) {
     const statements = splitStatements(readFileSync(resolve(dir, name), "utf8"));
@@ -166,7 +172,7 @@ async function main() {
   // 再放一遍：除了 0004 之外都必须幂等。
   let replayOk = 0;
   let replayed = 0;
-  const dir = resolve("edge/migrations");
+  const dir = MIGRATIONS_DIR;
   for (const name of readdirSync(dir).filter((n) => n.endsWith(".sql")).sort()) {
     if (name === "0004_airport_subscription.sql") continue;
     replayed += 1;
