@@ -1,0 +1,93 @@
+# 回灌计划（Cloudflare → Supabase）
+
+> 状态：**设计，未实施**。Supabase 数据面从 2026-12-10 起整体 402（`exceed_egress_quota`），
+> 所以这份东西现在**一行都跑不了**，写下来是为了不把"该想清楚的事"留给将来手忙脚乱的时候。
+
+## 1. 为什么需要它
+
+用户的口径是「除聊天以外全部迁到 Cloudflare」，而**老版本客户端只读 Supabase**。
+Supabase 恢复那天，会出现两个方向的缺口：
+
+| 缺口 | 现象 | 这一份管不管 |
+|---|---|---|
+| 新内容只进了 D1 | 老客户端看不到 402 期间产生的一切（评论/投票/帖子/机场/积分） | **管**，见第 3 节 |
+| 新用户只在 D1 | 老客户端（和聊天）不知道这个人存在 | 已由 `identity-mirror.js` 在建号时 best-effort 回写，**不在**本文件范围 |
+| D1 里的投影是 Supabase 的副本 | 恢复后投影会重新灌，覆盖的是副本不是权威 | 不需要动：投影本来就该跟着上游走 |
+
+## 2. 铁律：**CF 的 id 不要往 Supabase 里塞**
+
+边缘的自铸 id 是 `毫秒×1000 + 随机三位`（16 位，≈1.8e15）；Supabase 那边多是 `bigserial`。
+两边 id 空间不同源，硬塞只有两个结果：撞上历史行，或者把对方的序列顶到天上。
+
+所以回灌一律**让 Supabase 自己分配 id**，然后在 CF 侧记一张映射表：
+
+```sql
+-- 0029（未实现）
+CREATE TABLE IF NOT EXISTS supabase_id_map (
+  domain    TEXT NOT NULL,              -- 'comment' | 'plan' | 'post' | ...
+  local_id  TEXT NOT NULL,
+  remote_id TEXT NOT NULL,
+  pushed_at TEXT NOT NULL,
+  PRIMARY KEY (domain, local_id)
+) STRICT;
+```
+
+有了它，回灌就是幂等的：推过的行下次直接跳过，重跑不会产生第二份。
+
+## 3. 顺序（有依赖，不能随便换）
+
+1. **身份**：先确保每个 CF principal 在 `canta_users` 里有行。否则后面所有带 `owner`/`author_id` 的行
+   都会指向一个不存在的人。`identity-mirror.js` 已经在做，回灌只需**补历史**（402 之前建号、之后没再开过 App 的人）。
+2. **评论**（`comments` 里 `source_system='edge'` 的那些）：`community_comments` 的 `author_id` 是文本身份号，
+   不依赖序列，所以它是最容易验证的一批。**先拿它跑通整条链路**。
+3. **投票**：`plan_votes` / `package_votes` / `description_fix_votes` / `recommend_votes`。
+   主键是 `(目标, 投票人)`，天然幂等 —— 但见第 5 节的**双计陷阱**。
+4. **帖子域**：`community_posts` / `post_comments` / `post_boosts` / `sponsor_entries`。
+5. **机场**：`airport_entries` / `airport_votes` / `airport_ratings` / `crowd_airports`。
+6. **积分**：`points_ledger` —— **最后做**，因为它是账本，任何一次重复都会让余额永久偏移。
+
+## 4. 不要回灌的东西
+
+- 13 张 `*_snapshot` 投影（它们是 Supabase 的副本，回灌等于把副本推回原件）。
+- `write_throttle` / `comment_events_processed` / `snapshot_metadata`（边缘自己的一次性状态）。
+- `content_deletions` / `content_edits` 这类**墓碑与覆盖表**：它们只在边缘有意义，回灌要把效果落成
+  「删掉那一行」或「改成新值」，而不是把墓碑搬过去。
+- `identity_recovery_code` / `identity_ban_fingerprint`：只存指纹，且 Supabase 那边的封禁表结构不同。
+
+## 5. 双计陷阱（最需要先想清楚的一条）
+
+现在所有并集视图都是「**投影基线 + 本机增量**」：
+
+```sql
+-- 0015/0023/0025 里的口径，简化版
+SELECT ... (snapshot.agrees + local.agrees) AS agrees FROM ...
+```
+
+这在 402 期间是对的。**一旦把本机投票回灌进 Supabase，同一票就会被算两次**（上游基线里已经有了，
+本地还加一遍）。所以在跑第 3 步之前必须先决定：
+
+- **方案 A（推荐）**：回灌**不改**视图，但在回灌成功后把本机那几行标记成 `pushed = 1`，
+  视图改成 `WHERE pushed = 0` 才算增量。改视图要按列对比（见 `0025` 的注释：`CREATE VIEW` 不允许改列名映射）。
+- **方案 B**：不回灌投票，只回灌内容（评论/帖子/机场/积分流水）。老客户端看到的票数会偏低，但不会错。
+
+选 A 要多一次迁移 + 一次视图重定义；选 B 是最小风险。**这个决定必须由用户拍板**，不要默默选一个。
+
+## 6. 执行形态
+
+不建议写进 Worker：那不是它的职责，而且需要 Management API 的 PAT（不该放进 Worker secret）。
+
+建议做成一次性 GitHub Actions 工作流（`edge-backfill.yml`，`workflow_dispatch` 带 `domain` 与 `dry_run`）：
+
+1. 从 D1 读出「未回灌」的行（`supabase_id_map` 里没有的）；
+2. 用 Management API 的 `POST /v1/projects/{ref}/database/query` **整包发一次**（多语句是隐式事务，
+   见仓库 `AGENTS.md` 第 10.1 节），带 `RETURNING id`；
+3. 把返回的 `(local_id, remote_id)` 写进 `supabase_id_map`；
+4. 每批上限 200 行，失败就整批回滚重来（幂等靠第 2 节的映射表）。
+
+`dry_run` 只打印将要执行的 SQL 与行数，不写库 —— 第一次务必先 dry run。
+
+## 7. 回灌之后要复查的三件事
+
+1. 并集视图没有双计（第 5 节）。
+2. `🩻 Edge live smoke` 与 `node edge/scripts/verify-edge-live.mjs --write` 都还绿 —— 回灌不应该改变边缘的读结果。
+3. Supabase 侧的 `plans` / `community_comments` 行数与 `supabase_id_map` 的行数对得上（逐域核对）。
