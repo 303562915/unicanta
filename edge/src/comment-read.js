@@ -1,4 +1,7 @@
 const ALLOWED_KINDS = new Set(["plan", "app", "recommend", "airport"]);
+// 两种写入权威：'supabase' 是同步来的影子行，'edge' 是 CF 直写进 `comments` 的行。
+// 视图只产出这两个值，别的一律当坏行（下面仍然抛 invalid_shadow_row）。
+const ALLOWED_SOURCE_SYSTEMS = new Set(["supabase", "edge"]);
 const MAX_TARGET_LENGTH = 200;
 const DEFAULT_LIMIT = 30;
 const MAX_LIMIT = 100;
@@ -78,17 +81,21 @@ function parseQuery(url) {
   return { kind, target, limit, before };
 }
 
+// 查的是视图 `comments_visible`（迁移 0009），不是单张表：视图已经把「Supabase 影子」与
+// 「CF 直写（0007 的 comments）」union 到同一组列、滤掉墓碑、并把 source_system 归一成
+// 'supabase' / 'edge'。这里不再按 source_system 过滤 —— 再过滤就等于把本地写入又藏起来，
+// 那正是这次要修的 bug。列的清单与顺序必须与视图逐字一致。
 const FIRST_PAGE_SQL = `
   SELECT source_system, source_id, source_id_order, parent_source_id, kind, target, author, device_model, system_name, body, created_at, created_at_order, deleted_at
-  FROM community_comments_shadow
-  WHERE source_system = 'supabase' AND kind = ? AND target = ? AND deleted_at IS NULL
+  FROM comments_visible
+  WHERE kind = ? AND target = ? AND deleted_at IS NULL
   ORDER BY created_at_order DESC, source_id_order DESC
   LIMIT ?
 `;
 const NEXT_PAGE_SQL = `
   SELECT source_system, source_id, source_id_order, parent_source_id, kind, target, author, device_model, system_name, body, created_at, created_at_order, deleted_at
-  FROM community_comments_shadow
-  WHERE source_system = 'supabase' AND kind = ? AND target = ? AND deleted_at IS NULL
+  FROM comments_visible
+  WHERE kind = ? AND target = ? AND deleted_at IS NULL
     AND (created_at_order < ? OR (created_at_order = ? AND source_id_order < ?))
   ORDER BY created_at_order DESC, source_id_order DESC
   LIMIT ?
@@ -143,7 +150,7 @@ export async function readComments(request, env) {
 
     const hasMore = result.results.length > query.limit;
     const visible = result.results.slice(0, query.limit).map((row) => {
-      if (row.source_system !== "supabase" ||
+      if (!ALLOWED_SOURCE_SYSTEMS.has(row.source_system) ||
           typeof row.source_id !== "string" || !/^[1-9][0-9]*$/.test(row.source_id) || row.source_id.length > 128 ||
           !/^\d{128}$/.test(row.source_id_order) || row.source_id_order !== row.source_id.padStart(128, "0") ||
           !ALLOWED_KINDS.has(row.kind) || typeof row.target !== "string" || row.target.length === 0 ||

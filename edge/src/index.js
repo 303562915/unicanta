@@ -1,5 +1,6 @@
 import { applyCommentEvents } from "./comment-events.js";
-import { identityBind, identityResolve } from "./identity.js";
+import { identityBind, identityBindPublic, identityResolve, identityResolvePublic } from "./identity.js";
+import { commentWrite } from "./comment-write.js";
 import { readComments } from "./comment-read.js";
 import { writeReadiness, renewReadiness } from "./comment-readiness.js";
 import { runCommentSync } from "./comment-sync.js";
@@ -87,7 +88,24 @@ export default {
       });
     }
 
+    // 公开身份口：客户端拿不到 SYNC_SECRET，而 Supabase 的数据面是 402（`identity_bind` 全挂），
+    // 所以这两条必须是公开的。它们只认 token 本身，按来源 IP 限速，封禁在这里就能拒。
+    if (url.pathname === "/api/v1/identity-bind") {
+      return identityBindPublic(request, env);
+    }
+
+    if (url.pathname === "/api/v1/identity-resolve") {
+      return identityResolvePublic(request, env);
+    }
+
+    if (url.pathname === "/api/v1/comments/like") {
+      return commentWrite(request, env);
+    }
+
     if (url.pathname === "/api/v1/comments") {
+      // 写侧先试；GET/HEAD 返回 null（不接管），读侧照旧走 readiness 闸门 + 游标分页。
+      const written = await commentWrite(request, env);
+      if (written) return written;
       return readComments(request, env);
     }
 

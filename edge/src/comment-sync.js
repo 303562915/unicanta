@@ -143,7 +143,18 @@ export async function runCommentSync(env, options = {}) {
   const envelopes = claimed.map(toEnvelope);
   const tick = { skipped: false, claimed: envelopes.length, applied: 0, duplicates: 0, failed: 0 };
 
-  for (const chunk of chunkEnvelopes(envelopes)) {
+  // 本地权威保护：D1 已经是评论的权威写入点，comment_local_writes 里出现过的 id 不能再被 Supabase
+  // 的旧值覆盖回来。这些事件直接 ack（settle）而不是 nack，否则它们会被无限重放。
+  let pending = envelopes;
+  const localIds = await localAuthorityIds(env, envelopes.map((event) => event.eventId));
+  if (localIds.size > 0) {
+    const shadowed = envelopes.filter((event) => localIds.has(event.eventId));
+    pending = envelopes.filter((event) => !localIds.has(event.eventId));
+    tick.skippedLocal = shadowed.length;
+    await confirm(env, fetchImpl, rpcHeaders, shadowed.map((event) => event.eventId), workerId);
+  }
+
+  for (const chunk of chunkEnvelopes(pending)) {
     if (chunk.oversized) {
       // One unappliably large event: release it with a code instead of stalling the queue behind it.
       tick.failed += 1;
@@ -173,6 +184,27 @@ export async function runCommentSync(env, options = {}) {
   }
 
   return tick;
+}
+
+/**
+ * 哪些 id 已经由边缘自己写过（comment_local_writes）。
+ *
+ * 读不到就当空集合：0007 还没上、或 DB 绑的是旧库时，行为和这一层不存在时一样，
+ * 不会因为一张附表让整轮同步失败。
+ */
+async function localAuthorityIds(env, ids) {
+  if (ids.length === 0) return new Set();
+  if (typeof env?.DB?.prepare !== "function") return new Set();
+  try {
+    const placeholders = ids.map(() => "?").join(", ");
+    const result = await env.DB.prepare(`SELECT id FROM comment_local_writes WHERE id IN (${placeholders})`)
+      .bind(...ids)
+      .all();
+    const rows = Array.isArray(result?.results) ? result.results : [];
+    return new Set(rows.map((row) => String(row.id)));
+  } catch {
+    return new Set();
+  }
 }
 
 async function confirm(env, fetchImpl, rpcHeaders, ids, workerId) {
