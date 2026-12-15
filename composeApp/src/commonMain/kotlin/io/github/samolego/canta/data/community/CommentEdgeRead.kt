@@ -52,6 +52,21 @@ const val COMMUNITY_SNAPSHOT_BASE_URL: String = "https://unicanta-edge.pages.dev
  */
 const val PLAN_SNAPSHOT_CACHE_KEY: String = "community:snapshot:plans"
 
+/** 机场列表（`airport-entries`）快照的落盘键；键里同样不带身份，规矩与 [PLAN_SNAPSHOT_CACHE_KEY] 一致。 */
+const val AIRPORT_SNAPSHOT_CACHE_KEY: String = "community:snapshot:airports"
+
+/** 众筹机场（`crowd-airports`）快照的落盘键；同上。 */
+const val CROWD_AIRPORT_SNAPSHOT_CACHE_KEY: String = "community:snapshot:crowd-airports"
+
+/**
+ * 推荐条目（`recommendations`）快照的落盘键；同上。
+ *
+ * 与另外几个键的区别只有一个：这片投影里的票数与 `applied` **随时在变**（别人也在投），
+ * 而它又是静态导入的，所以 [PlanRepository.suggestedApps] 不把「有缓存」当「可以不刷」——
+ * 见那边 `suggestionSnapshotReadAt` 的 TTL。
+ */
+const val RECOMMENDATION_SNAPSHOT_CACHE_KEY: String = "community:snapshot:recommendations"
+
 /**
  * 走边缘时要多少条：边缘的上限就是 100（`comment-read.js` 的 `MAX_LIMIT`），要多了直接 400。
  *

@@ -262,6 +262,33 @@ private const val SNAPSHOT_TIMEOUT_MS = 15_000L
 private const val SNAPSHOT_BED_TIMEOUT_MS = 6_000L
 
 /**
+ * 公开快照一次要多少行：Pages 那条投影的上限就是 100（要多了直接 400），所以取上限，
+ * 剩下靠 `before` 游标由 [PublicSnapshotAdapter.refresh] 翻完。
+ */
+private const val SNAPSHOT_PAGE_LIMIT = 100
+
+/**
+ * 一个投影字段当**可空**数字读：缺格、null、不是数字都给 null。
+ *
+ * 与 [snapshotLong] 的分工：「没填」和「填了 0」在金额、群号这类字段上不是一回事——众筹整单总价
+ * 空着就不画那一格，总价 0 是「免费」；群号 0 更是根本不存在的群。拿 0 顶替「没填」会凭空画出一个
+ * 错的数字。只给这两格用，所以留在这个文件里而不是放进 `PublicSnapshotAdapter.kt` 的公共助手。
+ */
+private fun JsonObject.optionalSnapshotLong(key: String): Long? =
+    (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.toLongOrNull()
+
+private fun JsonObject.optionalSnapshotDouble(key: String): Double? =
+    (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.toDoubleOrNull()
+
+/**
+ * 某份 CF 快照是不是「这次运行里刚读到过」（[SNAPSHOT_CACHE_TTL_MS] 之内）。
+ *
+ * `readAt == 0` = 还没读过，一律算不新鲜（先去刷一次）。见机场那两处 `airportSnapshotReadAt`。
+ */
+private fun snapshotFresh(readAt: Long): Boolean =
+    readAt != 0L && currentTimeMillis() - readAt < SNAPSHOT_CACHE_TTL_MS
+
+/**
  * 把几个源各自的失败原因拼成一句短话，给「路线」日志用。
  *
  * 例：`图床=超时或连不上 / Pages=HTTP 404 / GitHub raw=内容为空`。一个都没记下来
@@ -779,6 +806,33 @@ class PlanRepository(
 
     /** [suggestionCache] 的填充时间，配合 [SNAPSHOT_CACHE_TTL_MS] 判过期。 */
     private var suggestionCachedAt: Long = 0L
+
+    /**
+     * [edgeSuggestionSnapshot] 上一次**从 CF 真读到**的时间，0 = 这次运行还没读到过。
+     *
+     * 为什么不「有缓存就一直用」：那片投影是静态导入的，票数、`applied`、新提交的条目都要等下一次
+     * 导入才变；只要缓存命中有内容就返回，这一页就会永远停在第一次读到的那份上。所以只有
+     * [SNAPSHOT_CACHE_TTL_MS] 之内算「刚读过」，过了就重新刷一次（刷不到再走原来的路）。
+     */
+    private var suggestionSnapshotReadAt: Long = 0L
+
+    /**
+     * 最近一次**推荐条目写入**（提交 / 投票）的时间，0 = 这次运行还没写过。
+     *
+     * 与 [planWrittenRecently] 同一个理由：CF 那份是静态导入，刚投的那一票、刚提的那一条都还不在
+     * 里面。写完之后 [PLAN_WRITE_FRESH_MS] 之内 [suggestedApps] 直接问后端，页面才立刻反映自己
+     * 刚做的事，而不是等下一次导入。
+     */
+    private var suggestionWrittenAt: Long = 0L
+
+    /** 记下「刚写过推荐条目」，让接下来那一小段时间的读绕过 CF 快照。 */
+    private fun markSuggestionWritten() {
+        suggestionWrittenAt = currentTimeMillis()
+    }
+
+    /** [PLAN_WRITE_FRESH_MS] 之内写过推荐条目：这次读要跳过 CF 快照。 */
+    private val suggestionWrittenRecently: Boolean
+        get() = suggestionWrittenAt != 0L && currentTimeMillis() - suggestionWrittenAt < PLAN_WRITE_FRESH_MS
 
     /**
      * 上一次「两个源都读不到」的时间（单调递增的本机时钟）。
@@ -2600,6 +2654,134 @@ class PlanRepository(
         }
     }.getOrNull()
 
+    // ------------------------------------------------- public snapshot reads (airports / crowd)
+
+    /**
+     * 机场 / 众筹两份快照上一次**从 CF 真读到**的时间，0 = 这次运行还没读到过。
+     *
+     * 为什么不「有缓存就一直用」：这两片投影也是静态导入的，票数、认筹人数、新分享的条目都要等下一次
+     * 导入才变；只要缓存命中有内容就返回，机场票数就会永远停在第一次读到的那份上。所以只有
+     * [SNAPSHOT_CACHE_TTL_MS] 之内算「刚读过」，过了就重新刷一次（刷不到再用本机那份）。
+     */
+    private var airportSnapshotReadAt: Long = 0L
+
+    private var crowdSnapshotReadAt: Long = 0L
+
+    /**
+     * 机场列表的公开快照快源：Pages 上的 D1 投影（`GET /api/v1/airport-entries`）。
+     *
+     * 与 [edgeSnapshot] 同一个类、同一个规矩：惰性构造、复用本仓储的 [client]，开关
+     * [AIRPORT_SNAPSHOT_READ_ENABLED] 关着时一次请求都不发，[airports] 的行为与没有这段代码一致。
+     *
+     * 读到的行**覆盖不了**「我投过什么 / 我打了几星 / 这条有没有订阅链接」这三格：投影里没有它们
+     * （前两格本来就只有后端按 token 现算得出来），所以走这条路时它们退回模型默认值，见
+     * [decodeAirportSnapshotPage]。
+     */
+    private val edgeAirportSnapshot: PublicSnapshotAdapter<CommunityAirport> by lazy {
+        PublicSnapshotAdapter(
+            client = client,
+            baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
+            route = "/api/v1/airport-entries",
+            enabled = { AIRPORT_SNAPSHOT_READ_ENABLED },
+            readCache = { ScreenCache.get(AIRPORT_SNAPSHOT_CACHE_KEY) },
+            writeCache = { rows -> ScreenCache.put(AIRPORT_SNAPSHOT_CACHE_KEY, rows) },
+            decodePage = ::decodeAirportSnapshotPage,
+            combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
+        )
+    }
+
+    /** 众筹机场的公开快照快源（`GET /api/v1/crowd-airports`）；规矩与 [edgeAirportSnapshot] 一致。 */
+    private val edgeCrowdAirportSnapshot: PublicSnapshotAdapter<CrowdAirport> by lazy {
+        PublicSnapshotAdapter(
+            client = client,
+            baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
+            route = "/api/v1/crowd-airports",
+            enabled = { CROWD_AIRPORT_SNAPSHOT_READ_ENABLED },
+            readCache = { ScreenCache.get(CROWD_AIRPORT_SNAPSHOT_CACHE_KEY) },
+            writeCache = { rows -> ScreenCache.put(CROWD_AIRPORT_SNAPSHOT_CACHE_KEY, rows) },
+            decodePage = ::decodeCrowdAirportSnapshotPage,
+            combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
+        )
+    }
+
+    /**
+     * 一行 `airport-entries` 投影 → [CommunityAirport]。
+     *
+     * 只读投影里真有的那几列（`id,name,url,summary,kind,author,author_id,created_at,approved,
+     * agrees,disagrees,stars,rating_count,detail`）；投影里没有 `mine` / `my_stars` /
+     * `has_subscription`，这三格留模型默认值，**不编造**。
+     *
+     * `id` 在投影里是 JSON 字符串，[snapshotLong] 两种形状都吃得下。
+     */
+    private fun decodeAirportSnapshotPage(text: String): List<CommunityAirport>? = runCatching {
+        snapshotItems(text)?.map { row ->
+            val id = row.snapshotLong("id")
+            if (id <= 0L) throw IllegalArgumentException("invalid airport id")
+            CommunityAirport(
+                id = id,
+                name = row.snapshotText("name"),
+                // 与 [parseAirport] 同一把尺子：认不出的 kind 按机场画。
+                kind = row.snapshotText("kind").ifBlank { "airport" },
+                url = row.snapshotText("url"),
+                summary = row.snapshotText("summary"),
+                author = row.snapshotText("author"),
+                authorId = row.snapshotText("author_id"),
+                createdAt = row.snapshotText("created_at"),
+                agrees = row.snapshotInt("agrees"),
+                disagrees = row.snapshotInt("disagrees"),
+                stars = row.snapshotDouble("stars").toFloat(),
+                ratingCount = row.snapshotInt("rating_count"),
+                approved = row.snapshotBool("approved"),
+                detail = decodeAirportDetailSnapshot(row["detail"]),
+            )
+        }
+    }.getOrNull()
+
+    /** 投影里那一格 `detail` 已经是解析好的对象；缺格、是 null 就是空详情（卡片照样画得出来）。 */
+    private fun decodeAirportDetailSnapshot(element: kotlinx.serialization.json.JsonElement?): AirportDetail {
+        val o = element as? JsonObject ?: return AirportDetail()
+        return AirportDetail(
+            price = o.snapshotText("price"),
+            traffic = o.snapshotText("traffic"),
+            speed = o.snapshotText("speed"),
+            devices = o.snapshotText("devices"),
+            protocols = o.snapshotText("protocols"),
+            note = o.snapshotText("note"),
+        )
+    }
+
+    /**
+     * 一行 `crowd-airports` 投影 → [CrowdAirport]。
+     *
+     * 投影里有的列都能落进模型（`total_price`→[CrowdAirport.groupTotal]、`group_id`→
+     * [CrowdAirport.groupId]）；没有的是 `pledged` / `mine` 两格「这个身份认过没有」，与机场那边
+     * `mine` 同理，留模型默认值。`updated_at` 在模型里没有对位，丢掉。
+     */
+    private fun decodeCrowdAirportSnapshotPage(text: String): List<CrowdAirport>? = runCatching {
+        snapshotItems(text)?.map { row ->
+            val id = row.snapshotLong("id")
+            if (id <= 0L) throw IllegalArgumentException("invalid crowd airport id")
+            CrowdAirport(
+                id = id,
+                name = row.snapshotText("name"),
+                url = row.snapshotText("url"),
+                share = row.snapshotText("share"),
+                summary = row.snapshotText("summary"),
+                author = row.snapshotText("author"),
+                authorId = row.snapshotText("author_id"),
+                createdAt = row.snapshotText("created_at"),
+                // 缺 `target` 时用模型默认值（10 人成团），不写成 0——0 在界面上会读成「人数够了」。
+                target = row.optionalSnapshotLong("target")?.toInt() ?: 10,
+                joined = row.snapshotInt("joined"),
+                status = row.snapshotText("status").ifBlank { "open" },
+                period = row.snapshotText("period"),
+                groupTotal = row.optionalSnapshotDouble("total_price"),
+                details = row.snapshotText("details"),
+                groupId = row.optionalSnapshotLong("group_id"),
+            )
+        }
+    }.getOrNull()
+
     private val commentEdgeRead: CommentEdgeRead by lazy {
         CommentEdgeRead(client, COMMENT_EDGE_BASE_URL)
     }
@@ -3150,6 +3332,69 @@ class PlanRepository(
         )
     }
 
+    // --------------------------------------------- public snapshot reads (recommendations)
+
+    /**
+     * 推荐条目的公开快照快源：Pages 上的 D1 投影（`GET /api/v1/recommendations`）。
+     *
+     * 与 [edgeSnapshot] 同一个类、同一个规矩：惰性构造、复用本仓储的 [client]，开关
+     * [RECOMMENDATION_SNAPSHOT_READ_ENABLED] 关着时一次请求都不发，[suggestedApps] 的行为与没有
+     * 这段代码完全一致。投影的字段与模型的差异见 [decodeRecommendationSnapshotPage]。
+     */
+    private val edgeSuggestionSnapshot: PublicSnapshotAdapter<SuggestedApp> by lazy {
+        PublicSnapshotAdapter(
+            client = client,
+            baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
+            route = "/api/v1/recommendations",
+            enabled = { RECOMMENDATION_SNAPSHOT_READ_ENABLED },
+            readCache = { ScreenCache.get(RECOMMENDATION_SNAPSHOT_CACHE_KEY) },
+            writeCache = { rows -> ScreenCache.put(RECOMMENDATION_SNAPSHOT_CACHE_KEY, rows) },
+            decodePage = ::decodeRecommendationSnapshotPage,
+            combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
+        )
+    }
+
+    /**
+     * 一行 `recommendations` 投影 → [SuggestedApp]。
+     *
+     * 投影（`edge/src/snapshot-read.js` 的 `ROUTES.recommendations`）带的是
+     * `id,name,url,category,summary,license,author,author_id,icon,applied,created_at,updated_at,
+     * agrees,disagrees`。逐格核对过，能落进模型的落进去，落不进的**不编造**：
+     *
+     *  - `mine`：投影里没有，留 `null`。它答的是「这台手机投过什么」，只有后端按 token 才算得出来；
+     *    走这条路时投票按钮不会点亮（见 [suggestedApps] 的注释，这也是开关还关着的原因之一）。
+     *  - `needed` / `share`：投影里没有这两格，用模型自带的常量（45 / 0.8）。这与后端
+     *    `private.recommend_votes_needed()` = 45 一致；门槛哪天变了，要么改 [SuggestedApp] 的常量，
+     *    要么让投影把这两格带出来。
+     *  - `updated_at`：模型里没有对位字段，丢掉。
+     *
+     * `id` 在投影里是 JSON 字符串（边缘把大整数当字符串发），[snapshotLong] 两种形状都吃得下；
+     * 没有 id 的行既不能按 id 合并也不能投票，直接跳过。整页一行可用都没有时答 null：
+     * 空列表不是一次成功的读取，交给调用方会把页面画成空的。
+     */
+    private fun decodeRecommendationSnapshotPage(text: String): List<SuggestedApp>? = runCatching {
+        snapshotItems(text)?.mapNotNull { row ->
+            val id = row.snapshotLong("id")
+            if (id <= 0L) return@mapNotNull null
+            SuggestedApp(
+                id = id,
+                name = row.snapshotText("name"),
+                url = row.snapshotText("url"),
+                category = row.snapshotText("category"),
+                summary = row.snapshotText("summary"),
+                license = row.snapshotText("license"),
+                icon = row.snapshotText("icon"),
+                author = row.snapshotText("author"),
+                authorId = row.snapshotText("author_id"),
+                createdAt = row.snapshotText("created_at"),
+                agrees = row.snapshotInt("agrees"),
+                disagrees = row.snapshotInt("disagrees"),
+                mine = null,
+                applied = row.snapshotBool("applied"),
+            )
+        }?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
     /**
      * Every app the community proposed for the recommendations page, accepted ones first — null
      * when nothing could be read (no snapshot yet **and** the backend is unreachable).
@@ -3170,8 +3415,32 @@ class PlanRepository(
      *
      * **注意**：这不是「省掉一次请求」，而是让这一页在后端慢/挂的时候**仍然有内容**。
      * 真要省调用次数，得让客户端自己记住投过什么 —— 那是另一个改动，别在这里顺手做。
+     *
+     * ## 2026-12-15：CF 公开快照排在这一切之前
+     *
+     * 开关 [RECOMMENDATION_SNAPSHOT_READ_ENABLED]（**默认关**）打开后，先读 Pages 上那份 D1 投影：
+     * 本机 [ScreenCache] 上那份（[SNAPSHOT_CACHE_TTL_MS] 之内算刚读过）→ 没有就刷新一次 →
+     * 仍然没有就照旧走下面「打包 JSON / 三源快照 → rpc」。所以这一路**要么给出非空列表，要么
+     * 立刻退回原来的路**，不会因为快照这一层把页面画空。
+     *
+     * 投影里没有 `mine`，所以走 CF 那条路时投票按钮不点亮；开关还关着就是为了这个。
      */
     suspend fun suggestedApps(viewer: String = ""): List<SuggestedApp>? {
+        if (RECOMMENDATION_SNAPSHOT_READ_ENABLED && !suggestionWrittenRecently) {
+            if (currentTimeMillis() - suggestionSnapshotReadAt < SNAPSHOT_CACHE_TTL_MS) {
+                edgeSuggestionSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
+                    markAnswered()
+                    return cached
+                }
+            }
+            edgeSuggestionSnapshot.refresh(limit = SNAPSHOT_PAGE_LIMIT)
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { loaded ->
+                    suggestionSnapshotReadAt = currentTimeMillis()
+                    markAnswered()
+                    return loaded
+                }
+        }
         val snapshot = offlineSuggestions()
         val body = buildJsonObject { put("p_voter", viewer) }.toString()
         val text = rpc("recommend_suggestions", body)
@@ -3307,7 +3576,11 @@ class PlanRepository(
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
         // 推荐条目是另外那一份快照（suggestionCache），一起作废。
-        if (id != null) dropSnapshotCaches()
+        if (id != null) {
+            dropSnapshotCaches()
+            // CF 那份是静态导入：刚提的这条还没进去，这一小段时间直接问后端。
+            markSuggestionWritten()
+        }
         return id
     }
 
@@ -3327,6 +3600,9 @@ class PlanRepository(
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         val text = rpc("recommend_suggestion_vote", payload) ?: return null
+        // 这一票也还没进 CF 那份静态投影（那边要等下一次导入）：写完之后 [PLAN_WRITE_FRESH_MS] 的
+        // 窗口里让 [suggestedApps] 直接问后端，票数与 applied 才对得上。
+        markSuggestionWritten()
         return runCatching {
             val o = json.parseToJsonElement(text).jsonObject
             SuggestedAppVote(
@@ -3785,6 +4061,31 @@ class PlanRepository(
      * 说「一条都没有」。
      */
     suspend fun airports(viewer: String = ""): List<CommunityAirport>? {
+        // 公开快照快源（开关 [AIRPORT_SNAPSHOT_READ_ENABLED] 默认关）：本机 ScreenCache 上那份 →
+        // CF 刷新 → 都拿不到才走原来的 `airport_entries`。
+        //
+        // **拿不到 ≠ 没有机场**：`cached()` / `refresh()` 在超时、非 200、太旧、解析不动时都答 null，
+        // 空表也一律放行不下去，于是这一趟继续问后端/快照链——页面不会因为这一层而变成空的。
+        // 本机那份只在「刚读过」（[SNAPSHOT_CACHE_TTL_MS]）时直接用，否则先刷一次：见
+        // [airportSnapshotReadAt]。
+        if (AIRPORT_SNAPSHOT_READ_ENABLED) {
+            if (snapshotFresh(airportSnapshotReadAt)) {
+                edgeAirportSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
+                    markAnswered()
+                    return cached
+                }
+            }
+            edgeAirportSnapshot.refresh(limit = SNAPSHOT_PAGE_LIMIT)?.takeIf { it.isNotEmpty() }?.let { loaded ->
+                airportSnapshotReadAt = currentTimeMillis()
+                markAnswered()
+                return loaded
+            }
+            // 刷新没成功（这条路不报错，只答 null）仍然退回本机那份：它不是空的，比让这一趟白跑好。
+            edgeAirportSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
+                markAnswered()
+                return cached
+            }
+        }
         // token 一起发：列表里的「我投过什么」要和投票时写的身份对得上，否则自己投过的
         // 显示成没投过，明明评过还取不出订阅。
         val proof = callerToken()
@@ -3912,6 +4213,24 @@ class PlanRepository(
      * 「一条都没有」——后者会让人以为这个功能坏了。
      */
     suspend fun crowdAirports(viewer: String = ""): List<CrowdAirport>? {
+        // 与 [airports] 同一套顺序与同一套「拿不到就退原路」：快照给不出任何一条时照旧问后端。
+        if (CROWD_AIRPORT_SNAPSHOT_READ_ENABLED) {
+            if (snapshotFresh(crowdSnapshotReadAt)) {
+                edgeCrowdAirportSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
+                    markAnswered()
+                    return cached
+                }
+            }
+            edgeCrowdAirportSnapshot.refresh(limit = SNAPSHOT_PAGE_LIMIT)?.takeIf { it.isNotEmpty() }?.let { loaded ->
+                crowdSnapshotReadAt = currentTimeMillis()
+                markAnswered()
+                return loaded
+            }
+            edgeCrowdAirportSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
+                markAnswered()
+                return cached
+            }
+        }
         val proof = callerToken()
         val body = buildJsonObject {
             put("p_viewer", viewer)
