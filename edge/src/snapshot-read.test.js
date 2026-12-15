@@ -73,8 +73,19 @@ const rowsByTable = {
 
 const TABLE_NAMES = Object.keys(rowsByTable);
 
+// 0015 的并集视图 → 它 union 的那张投影表。数据查询走视图（投影 ∪ 本地写行），清单校验仍走投影表 ——
+// 所以这个 FakeD1 必须能分清「查视图」和「查投影表」，否则「视图多出行、清单仍 ready」这条根本测不出来。
+const VIEWS = {
+  plans_visible: "plans_snapshot",
+  package_additions_visible: "package_additions_snapshot",
+  posts_visible: "posts_snapshot",
+  post_comments_visible: "post_comments_snapshot",
+  post_boosts_visible: "post_boosts_snapshot",
+  sponsor_entries_visible: "sponsor_entries_snapshot",
+};
+
 class FakeD1 {
-  constructor({ rows = rowsByTable, rowCountMismatch = false, emptyTables = [] } = {}) { this.rows = rows; this.rowCountMismatch = rowCountMismatch; this.emptyTables = new Set(emptyTables); this.calls = []; }
+  constructor({ rows = rowsByTable, rowCountMismatch = false, emptyTables = [], localRows = {} } = {}) { this.rows = rows; this.rowCountMismatch = rowCountMismatch; this.emptyTables = new Set(emptyTables); this.localRows = localRows; this.calls = []; }
   tableForDomain(domain) {
     return ({
       plans: "plans_snapshot",
@@ -113,8 +124,12 @@ class FakeD1 {
       },
       async all() {
         db.calls.push({ sql, args });
-        const table = TABLE_NAMES.find((name) => sql.includes(name));
-        let rows = db.emptyTables.has(table) ? [] : [...(db.rows[table] ?? [])];
+        // 视图名先认：`FROM plans_visible` 里不含任何投影表名，认不出来就会被当成「空表」。
+        const viewName = Object.keys(VIEWS).find((name) => sql.includes(name));
+        const table = viewName ? VIEWS[viewName] : TABLE_NAMES.find((name) => sql.includes(name));
+        const projected = db.emptyTables.has(table) ? [] : [...(db.rows[table] ?? [])];
+        // 视图 = 投影行 + 本地写行；`localRows` 里的行是「视图已经合成好的形状」（含 source_id_order）。
+        let rows = viewName ? [...projected, ...(db.localRows[viewName] ?? [])] : projected;
         let argIndex = 0;
         // Take the bound value once per filter, never inside the predicate: reading args[argIndex++]
         // in the callback advances the cursor for every candidate row, so a multi-row table would
@@ -487,6 +502,197 @@ describe("public snapshot read routes", () => {
       "/api/v1/level-fixes",
     ]) {
       expect((await request(path, "POST")).status).toBe(405);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// 0015：读回并集。视图 = 投影 ∪ D1 直写行；数据查询走视图，清单校验走投影表。
+// 本地 id 是「毫秒 ×1000 + 三位随机数」（16 位十进制），所以本地行天然排在最前 —— 与写侧一致。
+// ---------------------------------------------------------------------------------------------
+const LOCAL_PLAN_ID = "1760000000000001";
+const LOCAL_POST_A = "1760000000000010";
+const LOCAL_POST_B = "1760000000000011";
+const LOCAL_REPLY = "1760000000000020";
+const LOCAL_BOOST = "1760000000000030";
+const LOCAL_SPONSOR = "1760000000000040";
+const LOCAL_ADDITION = "1760000000000050";
+const ORDER = (id) => id.padStart(128, "0");
+
+const localRows = {
+  plans_visible: [
+    {
+      id: LOCAL_PLAN_ID, source_id_order: ORDER(LOCAL_PLAN_ID), title: "本机方案", note: "",
+      brand: "LocalBrand", model: "LocalModel", codename: "lc", rom: "hyperos", rom_version: 3,
+      rom_build: "lb", sdk: 36, market_name: "Local Phone", packages_json: '["pkg.local"]',
+      owner: "10007", owner_name: "本机用户", created_at: "2026-12-16T00:00:00.000000Z",
+      rebooted_at: "2026-12-16T00:00:00.000000Z", is_test: 0, votes: 1, comments: 2,
+      snapshot_generation: "local",
+    },
+  ],
+  package_additions_visible: [
+    {
+      id: LOCAL_ADDITION, source_id_order: ORDER(LOCAL_ADDITION), pkg: "pkg.local", name: "本机上报",
+      removal: "Advanced", notes: "本机上报的缺包", author: "我", author_id: "10007", applied: 0,
+      published: 0, applied_at: null, published_at: null, agrees: 1, disagrees: 0,
+      created_at: "2026-12-16T00:00:00.000000Z", updated_at: "2026-12-16T00:00:00.000000Z",
+      snapshot_generation: "local",
+    },
+  ],
+  posts_visible: [
+    {
+      id: LOCAL_POST_B, source_id_order: ORDER(LOCAL_POST_B), title: "本机帖 B", body: "b".repeat(120),
+      excerpt: "b".repeat(120), author: "我", author_id: "10007", pinned: 0, locked: 0, category: "闲聊",
+      tags_json: '["local"]', created_at: "2026-12-16T00:00:01.000000Z",
+      updated_at: "2026-12-16T00:00:01.000000Z", comments: 1, likes: 0, snapshot_generation: "local",
+    },
+    {
+      id: LOCAL_POST_A, source_id_order: ORDER(LOCAL_POST_A), title: "本机帖 A", body: "a".repeat(120),
+      excerpt: "a".repeat(120), author: "我", author_id: "10007", pinned: 0, locked: 0, category: "求助",
+      tags_json: "[]", created_at: "2026-12-16T00:00:00.000000Z",
+      updated_at: "2026-12-16T00:00:00.000000Z", comments: 0, likes: 0, snapshot_generation: "local",
+    },
+  ],
+  post_comments_visible: [
+    {
+      id: LOCAL_REPLY, source_id_order: ORDER(LOCAL_REPLY), post_id: "30", body: "本机回帖",
+      author: "我", author_id: "10007", reply_to_id: null, reply_to_author: "",
+      created_at: "2026-12-16T00:00:00.000000Z", snapshot_generation: "local",
+    },
+  ],
+  post_boosts_visible: [
+    {
+      id: LOCAL_BOOST, source_id_order: ORDER(LOCAL_BOOST), post_id: "30", body: "顶",
+      author: "我", author_id: "10007", created_at: "2026-12-16T00:00:00.000000Z",
+      snapshot_generation: "local",
+    },
+  ],
+  sponsor_entries_visible: [
+    {
+      id: LOCAL_SPONSOR, source_id_order: ORDER(LOCAL_SPONSOR), owner: "10007", name: "",
+      amount_yuan: 20, amount_exact: 20.8, token_count: 0, kind: "money", anonymous: 1,
+      created_at: "2026-12-16T00:00:00.000000Z", snapshot_generation: "local",
+    },
+  ],
+};
+
+describe("write-readback union (0015)", () => {
+  it.each([
+    ["plans", "/api/v1/plans", ["10", "9", "8"]],
+    ["package additions", "/api/v1/package-additions", ["57", "56", "55"]],
+    ["community posts", "/api/v1/posts", ["30", "20", "10"]],
+    ["post replies", "/api/v1/post-comments", ["9", "8", "7"]],
+    ["post boosts", "/api/v1/post-boosts", ["4", "3", "2"]],
+    ["sponsor wall", "/api/v1/sponsor-entries", ["34", "33", "32"]],
+  ])("serves the %s view as the old projection when nothing was written locally", async (_label, path, ids) => {
+    const db = new FakeD1();
+    const body = await (await request(`${path}?limit=10`, "GET", db)).json();
+    // 回归：本地表空时，视图与投影逐行、逐序一致。
+    expect(body.items.map((row) => row.id)).toEqual(ids);
+    expect(body.nextBefore).toBeNull();
+    // 数据查询走视图，清单的 count(*) 仍然只对投影表跑。
+    const dataSql = db.calls.filter((call) => call.sql.includes("LIMIT ?")).map((call) => call.sql);
+    expect(dataSql).toHaveLength(1);
+    expect(dataSql[0]).toMatch(/_visible/);
+    expect(dataSql[0]).not.toMatch(/_snapshot/);
+    const counts = db.calls.filter((call) => call.sql.includes("count(*) AS n"));
+    expect(counts).toHaveLength(1);
+    expect(counts[0].sql).toMatch(/_snapshot/);
+    expect(counts[0].sql).not.toMatch(/_visible/);
+  });
+
+  it("puts a locally written row at the top and keeps the response shape identical", async () => {
+    const db = new FakeD1({ localRows });
+    const body = await (await request("/api/v1/posts?limit=10", "GET", db)).json();
+    expect(body.items.map((row) => row.id)).toEqual([LOCAL_POST_B, LOCAL_POST_A, "30", "20", "10"]);
+
+    const localItem = body.items[0];
+    const projectedItem = body.items.at(-1);
+    // 两种来源给客户端的字段形状必须一致，否则客户端要按来源分叉。
+    expect(Object.keys(localItem).sort()).toEqual(Object.keys(projectedItem).sort());
+    expect(localItem.tags).toEqual(["local"]);
+    expect(typeof localItem.pinned).toBe("boolean");
+    expect(localItem).not.toHaveProperty("tags_json");
+
+    const plans = await (await request("/api/v1/plans?limit=10", "GET", new FakeD1({ localRows }))).json();
+    expect(plans.items.map((row) => row.id)).toEqual([LOCAL_PLAN_ID, "10", "9", "8"]);
+    expect(plans.items[0]).toMatchObject({ packages: ["pkg.local"], isTest: false, votes: 1, comments: 2, owner_name: "本机用户" });
+  });
+
+  it("pages across both sources without skipping or repeating a row", async () => {
+    // limit=1：每一页都跨在「本地行 → 投影行」的缝上，游标必须真的接着上一页的 order 往下走。
+    for (const [path, expected] of [
+      ["/api/v1/plans", [LOCAL_PLAN_ID, "10", "9", "8"]],
+      ["/api/v1/posts", [LOCAL_POST_B, LOCAL_POST_A, "30", "20", "10"]],
+      ["/api/v1/post-comments", [LOCAL_REPLY, "9", "8", "7"]],
+      ["/api/v1/package-additions", [LOCAL_ADDITION, "57", "56", "55"]],
+    ]) {
+      let cursor = null;
+      const seen = [];
+      for (let page = 0; page < 12; page += 1) {
+        const suffix = cursor ? `&before=${encodeURIComponent(cursor)}` : "";
+        const body = await (await request(`${path}?limit=1${suffix}`, "GET", new FakeD1({ localRows }))).json();
+        seen.push(...body.items.map((row) => row.id));
+        cursor = body.nextBefore;
+        if (cursor === null) break;
+      }
+      expect(seen).toEqual(expected);
+      expect(new Set(seen).size).toBe(seen.length);
+    }
+  });
+
+  it("applies the filters over the union, not just over the projection", async () => {
+    const db = new FakeD1({ localRows });
+    const chat = await (await request("/api/v1/posts?category=闲聊", "GET", db)).json();
+    expect(chat.items.map((row) => row.id)).toEqual([LOCAL_POST_B, "30", "10"]);
+    const help = await (await request(`/api/v1/posts?category=${encodeURIComponent("求助")}`, "GET", db)).json();
+    expect(help.items.map((row) => row.id)).toEqual([LOCAL_POST_A, "20"]);
+
+    const thread = await (await request("/api/v1/post-comments?post=30", "GET", db)).json();
+    expect(thread.items.map((row) => row.id)).toEqual([LOCAL_REPLY, "9", "8"]);
+    // 别的楼的本地回帖不能漏进来。
+    const other = await (await request("/api/v1/post-comments?post=20", "GET", db)).json();
+    expect(other.items.map((row) => row.id)).toEqual(["7"]);
+
+    const boosts = await (await request("/api/v1/post-boosts?post=30", "GET", db)).json();
+    expect(boosts.items.map((row) => row.id)).toEqual([LOCAL_BOOST, "3"]);
+
+    const byPkg = await (await request("/api/v1/package-additions?package=pkg.local", "GET", db)).json();
+    expect(byPkg.items.map((row) => row.id)).toEqual([LOCAL_ADDITION]);
+    expect(byPkg.items[0]).toMatchObject({ applied: false, published: false, agrees: 1, disagrees: 0 });
+  });
+
+  it("keeps the local sponsor row anonymous and never widens it", async () => {
+    const wall = await (await request("/api/v1/sponsor-entries?limit=10", "GET", new FakeD1({ localRows }))).json();
+    expect(wall.items.map((row) => row.id)).toEqual([LOCAL_SPONSOR, "34", "33", "32"]);
+    expect(wall.items[0]).toMatchObject({ name: "", anonymous: true, amount_yuan: 20, amount_exact: 20.8, token_count: 0 });
+    expect(wall.items[0]).not.toHaveProperty("note");
+    expect(wall.items[0]).not.toHaveProperty("hidden");
+  });
+
+  it("stays ready while the view has more rows than the manifest, and still fails closed on a real mismatch", async () => {
+    // 投影 3 行 = row_count 3，视图 4 行：清单只核投影表，所以整域仍然 ready。
+    const db = new FakeD1({ localRows });
+    const ok = await request("/api/v1/plans?limit=10", "GET", db);
+    expect(ok.status).toBe(200);
+    const counts = db.calls.filter((call) => call.sql.includes("count(*) AS n"));
+    expect(counts).toHaveLength(1);
+    expect(counts[0].sql).toContain("FROM plans_snapshot");
+    // 反过来：投影真对不上时，本地行不能把闸门顶开。
+    for (const path of ["/api/v1/plans", "/api/v1/posts", "/api/v1/post-comments", "/api/v1/post-boosts", "/api/v1/sponsor-entries", "/api/v1/package-additions"]) {
+      const broken = await request(path, "GET", new FakeD1({ localRows, rowCountMismatch: true }));
+      expect(broken.status).toBe(503);
+      expect(await broken.json()).toEqual({ error: "not_ready" });
+    }
+  });
+
+  it("leaves the domains that were not given a view on their projection table", async () => {
+    for (const path of ["/api/v1/recommendations", "/api/v1/airport-entries", "/api/v1/crowd-airports",
+      "/api/v1/package-votes", "/api/v1/description-fixes", "/api/v1/level-fixes", "/api/v1/level-fix-ballots"]) {
+      const db = new FakeD1();
+      expect((await request(path, "GET", db)).status).toBe(200);
+      const dataSql = db.calls.filter((call) => call.sql.includes("LIMIT ?")).map((call) => call.sql);
+      expect(dataSql.every((sql) => sql.includes("_snapshot") && !sql.includes("_visible"))).toBe(true);
     }
   });
 });

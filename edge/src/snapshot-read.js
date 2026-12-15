@@ -191,10 +191,15 @@ const ADDITION_PARAMS = ["limit", "before", "package"];
 
 // Every row is projected from explicit columns, never `SELECT *`: the source tables carry voter and
 // device columns, and those names must not be able to reach a response just because a schema grew.
+//
+// `table` 是投影表：清单校验（`readyManifest` 的 `count(*)`）只认它。`view` 是 0015 建的并集视图
+// （投影 ∪ D1 直写），数据查询走它。两者不能合并成一个字段：本地写入会让视图比投影多出若干行，
+// 拿视图去核 `row_count` 会让整个域 fail-closed —— 那正是这层要修的 bug 的一种。
 const ROUTES = {
   plans: {
     domain: "plans",
     table: "plans_snapshot",
+    view: "plans_visible",
     select: `id,title,note,brand,model,codename,rom,rom_version,rom_build,sdk,market_name,packages_json,owner,owner_name,created_at,rebooted_at,is_test,votes,comments`,
     orderBy: "source_id_order DESC",
     params: SNAPSHOT_PARAMS,
@@ -263,6 +268,7 @@ const ROUTES = {
   posts: {
     domain: "posts",
     table: "posts_snapshot",
+    view: "posts_visible",
     select: `id,title,body,substr(body,1,200) AS excerpt,author,author_id,pinned,locked,category,tags_json,created_at,updated_at,comments,likes`,
     orderBy: "source_id_order DESC",
     params: POSTS_PARAMS,
@@ -272,6 +278,7 @@ const ROUTES = {
   postComments: {
     domain: "post_comments",
     table: "post_comments_snapshot",
+    view: "post_comments_visible",
     select: `id,post_id,body,author,author_id,reply_to_id,reply_to_author,created_at`,
     orderBy: "source_id_order DESC",
     params: REPLY_PARAMS,
@@ -282,6 +289,7 @@ const ROUTES = {
   postBoosts: {
     domain: "post_boosts",
     table: "post_boosts_snapshot",
+    view: "post_boosts_visible",
     select: `id,post_id,body,author,author_id,created_at`,
     orderBy: "source_id_order DESC",
     params: BOOST_PARAMS,
@@ -292,6 +300,7 @@ const ROUTES = {
   sponsorEntries: {
     domain: "sponsor_entries",
     table: "sponsor_entries_snapshot",
+    view: "sponsor_entries_visible",
     select: `id,owner,name,amount_yuan,amount_exact,token_count,kind,anonymous,created_at`,
     orderBy: "source_id_order DESC",
     params: SPONSOR_PARAMS,
@@ -300,6 +309,7 @@ const ROUTES = {
   packageAdditions: {
     domain: "package_additions",
     table: "package_additions_snapshot",
+    view: "package_additions_visible",
     select: `id,pkg,name,removal,notes,author,author_id,applied,published,applied_at,published_at,agrees,disagrees,created_at,updated_at`,
     orderBy: "source_id_order DESC",
     params: ADDITION_PARAMS,
@@ -374,6 +384,7 @@ export async function readSnapshot(request, env, kind) {
       if (hit) return hit;
     }
 
+    // 清单只核投影表：`row_count` 是「这一代灌进来多少行」，本地写入不进那个数。
     const manifest = await readyManifest(env.DB, route.domain, route.table);
     if (!manifest) return unavailable(request);
     // HEAD answers the same readiness question with no body; it never scans the snapshot itself.
@@ -421,9 +432,20 @@ export async function readSnapshot(request, env, kind) {
       binds.push(before.padStart(128, "0"));
     }
     const where = filters.length ? `WHERE ${filters.join(" AND ")}` : "";
-    const sql = `SELECT ${route.select}, source_id_order FROM ${route.table} ${where} ORDER BY ${route.orderBy} LIMIT ?`;
-    const statement = env.DB.prepare(sql).bind(...binds, limit + 1);
-    const result = await statement.all();
+    // 数据查询走并集视图（0015）：投影行 + 本机刚写进来的行，同一组列、同一个 `source_id_order` 键。
+    // 视图的列名/顺序与投影表逐字相同，所以下面这些 `WHERE` / `ORDER BY` 一个字都不用改。
+    const source = route.view ?? route.table;
+    const sql = `SELECT ${route.select}, source_id_order FROM ${source} ${where} ORDER BY ${route.orderBy} LIMIT ?`;
+    let result;
+    try {
+      result = await env.DB.prepare(sql).bind(...binds, limit + 1).all();
+    } catch (error) {
+      // 0015 还没应用时视图不存在。这个顺序问题是真实存在的：代码先上、迁移在额度恢复后才跑，
+      // 而「视图不存在」不该把整个域变成 503 —— 退回投影表即可，只是暂时看不见本机刚写的行。
+      if (!route.view) throw error;
+      const fallbackSql = `SELECT ${route.select}, source_id_order FROM ${route.table} ${where} ORDER BY ${route.orderBy} LIMIT ?`;
+      result = await env.DB.prepare(fallbackSql).bind(...binds, limit + 1).all();
+    }
     if (!result || !Array.isArray(result.results)) return unavailable(request);
 
     const hasMore = result.results.length > limit;
