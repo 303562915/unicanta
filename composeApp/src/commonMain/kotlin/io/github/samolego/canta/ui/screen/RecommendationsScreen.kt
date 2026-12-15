@@ -7,6 +7,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -49,7 +51,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -178,7 +183,6 @@ import io.github.samolego.canta.generated.resources.rec_vote_failed
 import io.github.samolego.canta.generated.resources.rec_vote_offline
 import io.github.samolego.canta.generated.resources.share_empty
 import io.github.samolego.canta.ui.component.BottomBarItem
-import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
 import io.github.samolego.canta.ui.component.FloatingPillBar
 import io.github.samolego.canta.ui.component.PostImageCache
@@ -189,7 +193,6 @@ import io.github.samolego.canta.ui.component.rememberRememberedGridState
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
-import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
@@ -1538,6 +1541,7 @@ private val ComposerCategories = listOf(
  * comes alive, because "open source, on GitHub" is the only promise the list makes and a form that
  * accepts anything would break it on the first submission.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SuggestComposerDialog(
     submitting: Boolean,
@@ -1557,26 +1561,26 @@ private fun SuggestComposerDialog(
     val normalized = githubProjectUrl(url)
     val canSend = normalized != null && name.trim().isNotEmpty() && !submitting && setupGate.ready
 
-    CantaDialog(
+    // 表单从**下面滑上来**，和这一页第三格「分享方案」那张同一个形态：两处都是"填一份东西交上去"，
+    // 一个是居中的弹窗、一个是底表，读起来像两套设计。
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = stringResource(Res.string.rec_suggest),
-        widthFraction = WIDE_DIALOG_WIDTH,
-        scrollable = true,
-        buttons = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
-            Button(
-                enabled = canSend,
-                onClick = {
-                    if (!setupGate.ready) return@Button
-                    onSubmit(name.trim(), normalized.orEmpty(), summary.trim(), category, license.trim())
-                },
-            ) { Text(
-                    stringResource(
-                        if (submitting) Res.string.rec_submitting else Res.string.rec_submit,
-                    ),
-                ) }
-        },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = scheme.surfaceContainer,
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp)
+                .padding(bottom = 24.dp),
+        ) {
+        Text(
+            text = stringResource(Res.string.rec_suggest),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
         // 差哪一步先摆出来：藏在灰按钮里没人看得懂。
         if (!setupGate.ready) {
             Text(
@@ -1686,6 +1690,27 @@ private fun SuggestComposerDialog(
         if (error != null) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = error, style = MaterialTheme.typography.labelSmall, color = scheme.error)
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                Text(stringResource(Res.string.cancel))
+            }
+            Button(
+                enabled = canSend,
+                onClick = {
+                    if (!setupGate.ready) return@Button
+                    onSubmit(name.trim(), normalized.orEmpty(), summary.trim(), category, license.trim())
+                },
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(stringResource(if (submitting) Res.string.rec_submitting else Res.string.rec_submit))
+            }
+        }
         }
     }
 }
