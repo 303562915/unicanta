@@ -331,10 +331,13 @@ fun PlanDetailScreen(
 
     // 上一次进入这一页画出来的那一份：先画它，网络回来再顶掉（见 [PlanDetailSnapshot]）。
     val cacheKey = planDetailCacheKey(planId)
+    // 评论列表单独缓存：换身份也不会泄漏 likes/authorId 权限状态；comments 本身只含公开文本。
+    val cachedComments = remember(planId) { ScreenCache.get<List<PlanComment>>("screen:comments:plan:$planId") }
     val cached = remember(planId) { ScreenCache.get<PlanDetailSnapshot>(cacheKey) }
+    val initialComments = cached?.comments?.takeIf { it.isNotEmpty() } ?: cachedComments.orEmpty()
     var plan by remember(planId) { mutableStateOf(cached?.plan) }
     var ranking by remember(planId) { mutableStateOf(cached?.ranking.orEmpty()) }
-    var comments by remember(planId) { mutableStateOf(cached?.comments.orEmpty()) }
+    var comments by remember(planId) { mutableStateOf(initialComments) }
     // 有缓存就不挂 loading 骨架：那一屏刚才还在，再转一圈只会让人以为页面没进来。
     var loading by remember(planId) { mutableStateOf(cached == null) }
     var draft by remember { mutableStateOf("") }
@@ -478,9 +481,9 @@ fun PlanDetailScreen(
         val commentsOk = repository.lastError == null && !repository.lastFailureWasNetwork
         commentsUnavailable = !commentsOk
         if (commentsOk) {
-            // 就地合并：点赞数、回复没变的那些评论沿用旧实例，评论区不整块重画。
             val merged = stableMerge(comments, freshComments) { it.id }
             if (merged !== comments) comments = merged
+            ScreenCache.put("screen:comments:plan:$planId", merged)
             loadError = null
         } else {
             // 失败时保留屏幕上那份（第一次进来就是缓存）：把已经看到的评论清成「还没有评论」，
@@ -502,7 +505,10 @@ fun PlanDetailScreen(
         val commentsOk = repository.lastError == null && !repository.lastFailureWasNetwork
         commentsUnavailable = !commentsOk
         // 失败就留着页面上（和缓存里）那份：刚发出去的那条不能因为一次断网消失。
-        if (commentsOk) comments = fresh
+        if (commentsOk) {
+            comments = fresh
+            ScreenCache.put("screen:comments:plan:$planId", fresh)
+        }
     }
 
     // Asked once the plan is known, because the question is about its package set. A backend that

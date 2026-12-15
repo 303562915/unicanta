@@ -556,12 +556,18 @@ fun AppDetailScreen(
     // 顶上去。这一页每次被导航进来都是新的 Composable 实例，`remember` 跟着一起没了，所以快照
     // 不能放在这里。
     val cacheKey = appDetailCacheKey(packageName)
+    // 单独一格跨身份缓存评论列表：它不含点赞状态/作者权限标记，所以身份换了也不泄漏私有数据。
+    // ScreenCache 读盘同步发生在首帧前，断网重启时先显示上次成功拿到的评论。
+    val cachedComments = remember(packageName) {
+        ScreenCache.get<List<PlanComment>>("screen:comments:app:$packageName")
+    }
     // 没有后端时不用缓存：快照里存的都是社区内容，这一屏不会画它们。
     val cached = remember(packageName, repository) {
         if (repository == null) null else ScreenCache.get<AppDetailSnapshot>(cacheKey)
     }
+    val initialComments = cached?.comments?.takeIf { it.isNotEmpty() } ?: cachedComments.orEmpty()
     var reviews by remember { mutableStateOf<List<AppReview>>(emptyList()) }
-    var comments by remember(packageName) { mutableStateOf(cached?.comments.orEmpty()) }
+    var comments by remember(packageName) { mutableStateOf(initialComments) }
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var submitFailed by remember { mutableStateOf(false) }
@@ -600,7 +606,7 @@ fun AppDetailScreen(
     var stamp by remember(packageName) { mutableStateOf<StampSummary?>(null) }
     var commentsLoading by remember(packageName, voter, repository) { mutableStateOf(false) }
     var commentsLoadFailed by remember(packageName, voter, repository) { mutableStateOf(false) }
-    var commentsInitiallyLoaded by remember(packageName, voter, repository) { mutableStateOf(cached?.comments != null) }
+    var commentsInitiallyLoaded by remember(packageName, voter, repository) { mutableStateOf(initialComments.isNotEmpty()) }
     var votesInitialLoad by remember(packageName, profile, repository) { mutableStateOf(false) }
     var voteLoadFailed by remember(packageName, profile, repository) { mutableStateOf(false) }
     var voteLoading by remember(packageName, profile, repository) { mutableStateOf(false) }
@@ -652,6 +658,10 @@ fun AppDetailScreen(
                 widerPlans = widerPlans,
             ),
         )
+        if (comments.isNotEmpty()) {
+            // ScreenCache 持久化到本机；冷启动后先画上次成功取得的评论，再让网络结果更新。
+            ScreenCache.put("screen:comments:app:$packageName", comments)
+        }
     }
 
     // 详情缓存的键。带机型与身份：这两样在首帧之后才异步到位，只按包名分份会让「空机型 + 空身份」

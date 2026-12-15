@@ -1,5 +1,6 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.util.LogUtils
@@ -2585,6 +2586,9 @@ class PlanRepository(
                 // 但 CommentEdgeRead 自己的内存缓存会直接返回，不会发请求也不会触发别的状态更新。
                 // 统一在仓储出口标记本次评论读取成功，调用方才能接受这份有效列表。
                 markAnswered()
+                // 列表页/详情页的 ScreenCache 在首帧就会先读到磁盘；把这个刚成功取到的源列表
+                // 也持久化，下一次启动即使断网，也有最近一次看到的评论，不需要重新问 Supabase。
+                ScreenCache.put("screen:comments:$kind:$target", edge)
                 // 边缘没有本机点赞状态（`liked`）与作者身份号，这两样在它那边一律是中性值；
                 // 返回的是同一个 [PlanComment] 列表，调用方照旧按原来的缓存键存。
                 return edge
