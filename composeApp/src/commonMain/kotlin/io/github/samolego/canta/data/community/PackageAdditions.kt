@@ -100,7 +100,13 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
         //
         // 拿不到 ≠ 没有这个包：那一层在超时、非 200、太旧、解析不动、空表、筛不出这个 pkg 时都答
         // null，于是这一趟继续问后端，页面不会因为这一层把「总库里有没有它」判成没有。
-        repository.packageAdditionSnapshot(pkg)?.let { return it }
+        //
+        // 投影里也没有 `mine`（见 `PlanRepository.decodePackageAdditionSnapshotPage`），所以那一格
+        // 由本机记忆补：记过就用记忆，没记过保持 `null`（=「不知道」，按钮不点亮，而不是画成投了反对）。
+        repository.packageAdditionSnapshot(pkg)?.let { row ->
+            val mine = MyPostVotes.packageAdditionMine(row.id)
+            return if (mine == null) row else row.copy(mine = mine)
+        }
         val body = buildJsonObject {
             put("p_pkg", pkg)
             put("p_voter", viewer)
@@ -154,6 +160,9 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
         return if (parsed == null) {
             LevelFixResult.Failed("后端没接受这条（包名、档位或说明不合格，或被限速）", network = false)
         } else {
+            // 后端把提交人顺手算成一票认同，所以这一笔也记进本机记忆：投影里没有 `mine` 那一格，
+            // 不记的话提交完再看这一屏，按钮会显示成「还没投」。
+            MyPostVotes.markPackageAdditionVote(parsed.id, true)
             LevelFixResult.Ok(parsed)
         }
     }
@@ -177,6 +186,8 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
         return if (parsed == null) {
             LevelFixResult.Failed("后端没接受这一票", network = false)
         } else {
+            // 这一票真写进去了才记：投影里没有 `mine`，快照读回来时靠本机记忆补（见 [MyPostVotes]）。
+            MyPostVotes.markPackageAdditionVote(parsed.id, agree)
             LevelFixResult.Ok(parsed)
         }
     }

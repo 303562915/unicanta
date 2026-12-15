@@ -312,6 +312,25 @@ class PostStore(private val rpc: CommunityRpc) {
             .takeIf { it.isNotEmpty() }
     }
 
+    /**
+     * 把本机记忆里的那两格叠到投影的一行上（[CommunityPost.mineLike] / [CommunityPost.mine]）。
+     *
+     * 投影是匿名公开的，这两格本来就没有（见 [decodePostSnapshotPage]），真值只有后端按 token 算得出来；
+     * 这台设备自己点过的那几笔由 [MyPostVotes] 记着。
+     *
+     * **叠在读出去那一层，不叠在解码里**：解码结果会整份落进 [ScreenCache]（`community:snapshot:posts`），
+     * 把「我赞过没」写进缓存之后，换号或清掉本机记忆时那份缓存会把上一个人的赞读给新号。
+     * 缓存里永远只有投影本来的样子，叠多少完全看当下这一份记忆。
+     *
+     * 只加不减（`||`）：投影这一路恒为 false，加不上去就是原样；哪天投影真带上真值，也不会被记忆抹掉。
+     */
+    private fun withMyVotes(row: CommunityPost): CommunityPost {
+        val liked = MyPostVotes.postLiked(row.id)
+        val mine = MyPostVotes.postMine(row.id)
+        if ((!liked || row.mineLike) && (!mine || row.mine)) return row
+        return row.copy(mineLike = row.mineLike || liked, mine = row.mine || mine)
+    }
+
     // ---------------------------------------------------------------- 读
 
     /**
@@ -334,7 +353,8 @@ class PostStore(private val rpc: CommunityRpc) {
             if (rows != null) {
                 // 排序照 `posts_list` 的 `order by pinned desc, created_at desc`：投影只按 id 倒序发，
                 // 置顶帖不会自己浮上来。`created_at` 在投影里是定宽 UTC（`...Z`），字典序即时间序。
-                val page = rows.sortedWith(
+                // 先叠本机记忆再排序：两格观察者状态不参与排序，但这样一律只走一遍列表。
+                val page = rows.map(::withMyVotes).sortedWith(
                     compareByDescending<CommunityPost> { it.pinned }
                         .thenByDescending { it.createdAt }
                         .thenByDescending { it.id },
@@ -446,6 +466,8 @@ class PostStore(private val rpc: CommunityRpc) {
         // 写成功才记：投影要等下一轮导入才有这一帖，接下来这一小段时间的列表读直接问后端，
         // 用户发完帖回列表才看得到自己的帖子（见 [SNAPSHOT_WRITE_FRESH_MS]）。
         markPostWritten()
+        // 投影里没有 `mine`：这一笔记在本机，快照读回来时由 [withMyVotes] 贴回去。
+        MyPostVotes.markPostMine(newId)
         return newId
     }
 
@@ -512,6 +534,8 @@ class PostStore(private val rpc: CommunityRpc) {
         // 赞数变了：投影里那两格（`likes` / `mine_like`）要等下一轮导入，这一小段时间列表读直接
         // 问后端，刚点的赞立刻亮（见 [SNAPSHOT_WRITE_FRESH_MS]）。
         markPostWritten()
+        // 后端刚给出的 `mine_like` 就是这台手机的答案：记一笔，投影那一路（没有这一格）靠它。
+        MyPostVotes.markPostLiked(postId, mineLike)
         return likes to mineLike
     }
 
@@ -544,7 +568,11 @@ class PostStore(private val rpc: CommunityRpc) {
         val ok = answer["ok"]?.jsonPrimitive?.booleanOrNull == true
         // 发成功才记：投影里的 boost 要等下一轮导入，这一小段时间该域读直接问后端
         // （见 [SNAPSHOT_WRITE_FRESH_MS]）。
-        if (ok) markBoostWritten()
+        if (ok) {
+            markBoostWritten()
+            // 投影里没有「这条我 boost 过」这一格：记在本机（一人一帖只有一条，见 [MyPostVotes]）。
+            MyPostVotes.markPostBoosted(postId)
+        }
         return ok
     }
 
@@ -666,8 +694,14 @@ class PostStore(private val rpc: CommunityRpc) {
     /** 一行帖子：字段缺了就退回默认值，老回答仍然画得出来。 */
     private fun parsePost(element: JsonElement): CommunityPost {
         val o = element.jsonObject
+        val id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L
+        // 观察者状态那两格单独取成可空的：**后端发了就以它为准**（那是真值），只有这一趟压根没发
+        // （老部署、或者这一条不在回答里）才落到本机记忆上。写成 `== true` 会把「缺格」与
+        // 「false」压成同一个值，那就没法知道该不该回落了。
+        val answeredMineLike = o["mine_like"]?.jsonPrimitive?.booleanOrNull
+        val answeredMine = o["mine"]?.jsonPrimitive?.booleanOrNull
         return CommunityPost(
-            id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
+            id = id,
             title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             excerpt = o["excerpt"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             body = o["body"]?.jsonPrimitive?.contentOrNull.orEmpty(),
@@ -678,8 +712,8 @@ class PostStore(private val rpc: CommunityRpc) {
             locked = o["locked"]?.jsonPrimitive?.booleanOrNull == true,
             comments = o["comments"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
             likes = o["likes"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-            mineLike = o["mine_like"]?.jsonPrimitive?.booleanOrNull == true,
-            mine = o["mine"]?.jsonPrimitive?.booleanOrNull == true,
+            mineLike = answeredMineLike ?: MyPostVotes.postLiked(id),
+            mine = answeredMine ?: MyPostVotes.postMine(id),
             category = o["category"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             // 分类色：Discourse 那边每个分类自带一格 `#RRGGBB`。老部署不返回这个键，
             // 读不到就落空串，页面退回按名字哈希的兜底色（见 `categoryColorOf`）。
@@ -734,8 +768,9 @@ class PostStore(private val rpc: CommunityRpc) {
      * comments,likes`，逐格核对过。落不进模型的三格**不编造**：
      *
      *  - `mine_like` / `mine`：投影里没有，也推不出来 —— 它答的是「这台手机赞过什么 / 这条是不是
-     *    我发的」，只有后端按 token 才算。这里留 `false`（= 「没赞过 / 不是我的」）；
-     *    列表页因此不会点亮自己赞过的那颗心，详情页仍然以 `post_get` 的答案为准（那条路没变）。
+     *    我发的」，只有后端按 token 才算。这里留 `false`（= 投影本来的样子）；「我赞过没」由
+     *    [MyPostVotes] 记着，[withMyVotes] 在读出去那一层叠上去。**不在这里叠**：解码结果整份落进
+     *    [ScreenCache]，把观察者状态写进缓存，换号之后就会读成上一个人的。
      *  - `category_color`：投影里没有，`posts_list` 也不发；空串 → 页面按分类名哈希取兜底色。
      *
      * `tags` 边缘已经 `JSON.parse(tags_json)` 成真数组；形状不对就退回空表（与 [parsePost] 同一把尺子）。

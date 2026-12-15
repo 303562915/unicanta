@@ -52,10 +52,9 @@ const val AIRPORT_SNAPSHOT_READ_ENABLED: Boolean = true
 const val CROWD_AIRPORT_SNAPSHOT_READ_ENABLED: Boolean = true
 
 /**
- * 社区帖子 / 回帖 / 顶一下 / 赞助墙 / 包新增上报这五片投影的读开关，**一律默认 false**。
+ * 社区帖子 / 回帖 / 顶一下 / 赞助墙 / 包新增上报这五片投影的读开关，现在**都开着**。
  *
- * 上面四个域能开着，是因为它们「读错了只会旧一点」；这五个域不一样，原因有三条，缺一条都够把
- * 开关按在 false 上：
+ * 这三条以前是把它们按在 false 上的理由，打开时逐条都对过：
  *
  *  1. **写路径还在 Supabase。** 发帖、回帖、boost、点赞、赞助、提交包新增走的都是 RPC
  *     （`post_add` / `post_comment_add` / `post_boost_add` / `post_like` / `sponsor_add` /
@@ -65,19 +64,27 @@ const val CROWD_AIRPORT_SNAPSHOT_READ_ENABLED: Boolean = true
  *     D1 里那份 `snapshot_metadata.generation` 换一轮，读到的才是新的。中间这半小时里，
  *     投影给的是一份**不含刚写那一条**的列表——用户刚发完帖子回列表，找不到自己的帖子，
  *     表现得就像「发帖失败了」。
- *  3. 所以这五个域都配了一个「刚写过」窗口（见 [SNAPSHOT_WRITE_FRESH_MS]）：写成功之后那一小段
- *     时间里的该域读直接问后端，投影只在前端空闲的时候才用。写窗口只解决**本机**刚做的事；
- *     别人刚做的事仍然要等下一轮导入——这是可以接受的（用户看不到「别人刚发的帖」不会以为
- *     自己失败），但要开开关之前先想清楚这一点。
+ *  3. **投影里没有观察者状态。** `mine_like` / `mine` 这些格子本来只有后端按 token 现算得出来，
+ *     匿名公开投影不该有、也不可能有。
  *
- * 关着的时候，[PostStore] / [SponsorStore] / [PackageAdditionsRepository] 里那条快照分支一行都
- * 不执行：不发请求、不读缓存，读到的内容与没有这套代码时完全一致。
+ * 第 1、2 条靠**写窗口**解决（见 [SNAPSHOT_WRITE_FRESH_MS]）：写成功之后那一小段时间里该域的读
+ * 直接问后端，投影只在前端空闲的时候才用。写窗口只解决**本机**刚做的事；别人刚做的事仍然要等下一轮
+ * 导入——这是可以接受的（用户看不到「别人刚发的帖」不会以为自己失败）。
+ *
+ * 第 3 条靠 [MyPostVotes]（这台设备的**本机**记录）解决：[PostStore] / `PackageAdditionsRepository`
+ * 在写操作成功之后记一笔，快照读回来时叠到每一行上，没记录的行保持投影原样。两条规矩：
+ *
+ *  - 只有真的写成功才记，失败不记；
+ *  - 换设备、清数据、重装之后记录就没了，那时按钮显示为「没投过」而不是「投了反对」。
+ *
+ * 五个域里**赞助墙**其实没有观察者状态（`SponsorEntry` 只有榜上的公开字段，「我赞助过哪几笔」
+ * 走的是另一个 RPC `sponsor_mine`，从来不读投影），所以它只是打开了这一层读快照，不用本机记忆。
  */
-const val POSTS_SNAPSHOT_READ_ENABLED: Boolean = false
-const val POST_COMMENTS_SNAPSHOT_READ_ENABLED: Boolean = false
-const val POST_BOOSTS_SNAPSHOT_READ_ENABLED: Boolean = false
-const val SPONSOR_SNAPSHOT_READ_ENABLED: Boolean = false
-const val PACKAGE_ADDITIONS_SNAPSHOT_READ_ENABLED: Boolean = false
+const val POSTS_SNAPSHOT_READ_ENABLED: Boolean = true
+const val POST_COMMENTS_SNAPSHOT_READ_ENABLED: Boolean = true
+const val POST_BOOSTS_SNAPSHOT_READ_ENABLED: Boolean = true
+const val SPONSOR_SNAPSHOT_READ_ENABLED: Boolean = true
+const val PACKAGE_ADDITIONS_SNAPSHOT_READ_ENABLED: Boolean = true
 
 /** Pages endpoint for public snapshot projections. */
 const val COMMUNITY_SNAPSHOT_BASE_URL: String = "https://unicanta-edge.pages.dev"
