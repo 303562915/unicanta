@@ -149,7 +149,8 @@ class TelemetryTest {
         assertEquals("abcd", first["sig"]!!.jsonPrimitive.content)
         assertTrue(first["x"]!!.jsonPrimitive.int >= 0)
         // The key is build-generated (see TelemetryEndpoints), so assert against it, not a literal.
-        assertEquals(TelemetryConfig.PUBLISHABLE_KEY, records[0].headers["apikey"])
+        // 边缘那一趟（`/api/v1/telemetry-challenges`）也会进 records，但它不带 apikey —— 这里只验 Supabase 那一趟。
+        assertEquals(TelemetryConfig.PUBLISHABLE_KEY, records.first { !it.url.encodedPath.contains("/api/v1/") }.headers["apikey"])
     }
 
     @Test
@@ -271,9 +272,12 @@ class TelemetryTest {
         val t = Telemetry(HttpClient(engine), "web", CoroutineScope(Job()), { true })
         t.queue(events(2))
         t.flush()
-        assertEquals(1, engine.requestHistory.size)
+        // 边缘探测（`/api/v1/telemetry-challenges`）也会发一次请求，所以只数打 Supabase 的那些 ——
+        // 这条用例要证明的是「500 就丢掉、不重试」，不是「总共只发一个请求」。
+        fun supabaseCalls() = engine.requestHistory.count { !it.url.encodedPath.contains("/api/v1/") }
+        assertEquals(1, supabaseCalls())
         t.flush() // nothing left to retry
-        assertEquals(1, engine.requestHistory.size)
+        assertEquals(1, supabaseCalls())
     }
 
     @Test
