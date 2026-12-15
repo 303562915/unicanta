@@ -57,8 +57,7 @@ actual object SimCarrierConfig {
             val bundle = buildBundle(normalizedCountry, normalizedName)
             check(!bundle.isEmpty) { "nothing to write" }
             val isub = isubSnapshot()
-            overrideConfig(loader, subId, bundle)
-            awaitConfigApplied(loader, subId, bundle, isub)
+            writeAndVerify(loader, subId, bundle, isub)
             mergeSavedOverride(subId, normalizedCountry, normalizedName)
             if (normalizedName != null) scheduleCarrierNameSync(subId, normalizedName)
         }.fold({ SimWrite.Ok }, { failure ->
@@ -71,14 +70,35 @@ actual object SimCarrierConfig {
         runCatching {
             val loader = configLoader() ?: error("carrier_config service unavailable")
             val isub = isubSnapshot()
-            overrideConfig(loader, subId, null)
-            awaitConfigApplied(loader, subId, null, isub)
+            writeAndVerify(loader, subId, null, isub)
             clearSavedOverride(subId)
             scheduleCarrierNameSync(subId, null)
         }.fold({ SimWrite.Ok }, { failure ->
             LogUtils.w(TAG, "overrideConfig($subId, null) failed: $failure")
             SimWrite.Refused(failure.message ?: failure.toString())
         })
+    }
+
+    /**
+     * Writes the override and confirms the framework publishes it back. On some OEM builds the
+     * first (temporary) route returns without error yet leaves the config untouched, so a failed
+     * readback is answered with one more persistent write before reporting failure.
+     */
+    private suspend fun writeAndVerify(loader: Any, subId: Int, bundle: PersistableBundle?, isub: IsubSnapshot?) {
+        overrideConfig(loader, subId, bundle)
+        notifyConfigChanged(loader, subId)
+        val first = runCatching {
+            awaitConfigApplied(loader, subId, bundle, isub) { notifyConfigChanged(loader, subId) }
+        }
+        if (first.isSuccess) return
+        LogUtils.w(TAG, "first write did not stick (subId=$subId), retrying persistent: ${first.exceptionOrNull()}")
+        runCatching { withShellPermissionIdentity { invokePlatformOverride(subId, bundle, persistent = true) } }
+            .onFailure { delegatedFailure ->
+                LogUtils.w(TAG, "persistent delegated retry failed: $delegatedFailure")
+                runCatching { invokeLoaderOverride(loader, subId, bundle, persistent = true) }
+            }
+        notifyConfigChanged(loader, subId)
+        awaitConfigApplied(loader, subId, bundle, isub) { notifyConfigChanged(loader, subId) }
     }
 
     actual suspend fun requestAccess(): Boolean = suspendCancellableCoroutine { continuation ->
@@ -139,7 +159,8 @@ actual object SimCarrierConfig {
                 val bundle = buildBundle(country, name)
                 val isub = isubSnapshot()
                 overrideConfig(loader, subId, bundle)
-                awaitConfigApplied(loader, subId, bundle, isub)
+                notifyConfigChanged(loader, subId)
+                awaitConfigApplied(loader, subId, bundle, isub) { notifyConfigChanged(loader, subId) }
                 scheduleCarrierNameSync(subId, name?.takeIf { it.isNotBlank() })
             }.onFailure {
                     complete = false
@@ -287,12 +308,24 @@ actual object SimCarrierConfig {
         return result
     }
 
-    private suspend fun awaitConfigApplied(loader: Any, subId: Int, expected: PersistableBundle?, isub: IsubSnapshot?) {
+    private suspend fun awaitConfigApplied(
+        loader: Any,
+        subId: Int,
+        expected: PersistableBundle?,
+        isub: IsubSnapshot?,
+        refresh: () -> Unit = {},
+    ) {
         val expectedCountry = expected?.getString(KEY_COUNTRY_ISO)
         val expectedName = expected?.getString(KEY_NAME)
         var lastCountry: String? = null
         var lastName: String? = null
         repeat(18) { attempt ->
+            if (attempt > 0) {
+                delay(250L)
+                // CarrierConfigLoader caches per-phone snapshots; without this the readback keeps
+                // returning the pre-write config, which looks like "the write did nothing".
+                refresh()
+            }
             val actual = currentConfig(loader, subId, isub)
             lastCountry = actual["国家码"]
             lastName = actual["运营商名称"]
@@ -304,10 +337,7 @@ actual object SimCarrierConfig {
             }
             if (expected == null) {
                 if (lastCountry.isNullOrBlank() && lastName.isNullOrBlank()) return
-                if (attempt < 17) {
-                    delay(250L)
-                    return@repeat
-                }
+                if (attempt < 17) return@repeat
                 throw IllegalStateException(
                     "carrier_config 仍有覆盖未清除：country=${lastCountry ?: "(empty)"}/carrier=${lastName ?: "(empty)"}"
                 )
@@ -319,16 +349,26 @@ actual object SimCarrierConfig {
             // Country ISO is the key the framework always publishes back; the carrier name may
             // only reach SubscriptionInfo/SPN through the separate brand sync below, so it must
             // not turn a successfully written override into a failure.
-            if (countryApplied && !nameApplied) {
+            if (countryApplied && !nameApplied && attempt >= 4) {
                 LogUtils.w(TAG, "carrier name not yet reflected (subId=$subId, expected=$expectedName, actual=$lastName)")
                 return
             }
-            if (attempt < 17) delay(250L)
         }
         throw IllegalStateException(
             "carrier_config 未写入期望值：期望 country=${expectedCountry ?: "(none)"}/carrier=${expectedName ?: "(none)"}，" +
                 "实际 country=${lastCountry ?: "(empty)"}/carrier=${lastName ?: "(empty)"}"
         )
+    }
+
+    /** Tells the telephony stack the config for [subId] changed, so the next read is not cached. */
+    private fun notifyConfigChanged(loader: Any, subId: Int) {
+        runCatching {
+            val method = loader.javaClass.methods.firstOrNull {
+                it.name == "notifyConfigChangedForSubId" &&
+                    it.parameterTypes.contentEquals(arrayOf(Int::class.javaPrimitiveType))
+            } ?: return
+            invokeReflectively(method, loader, subId)
+        }.onFailure { LogUtils.w(TAG, "notifyConfigChangedForSubId($subId) failed: $it") }
     }
 
     private fun dumpsysConfig(subId: Int, isub: IsubSnapshot?): Map<String, String> {
