@@ -43,7 +43,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.writePixels
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -408,20 +410,37 @@ private fun SharePlanIconCollage(apps: List<SharedPlanApp>, fallback: String) {
 }
 
 /**
- * 一格应用图标：把 [SharedPlanApp.iconPixels] 的 ARGB 像素写进一张 64×64 的 [ImageBitmap]。
+ * 把 [SharedPlanApp.iconPixels] 的 ARGB 像素画进一张 64×64 的 [ImageBitmap]。
  *
- * 用 `writePixels` 而不是逐像素 `drawRect`：后者一张图 4096 次绘制调用，一屏四格就是一万六，
- * 滑动时肉眼可见掉帧。
+ * common 的 `ImageBitmap` 只有 `readPixels` / `toPixelMap`，**没有** `writePixels`（那是 Android 侧
+ * 扩展，desktop 编译直接 Unresolved reference），所以走 `Canvas(bitmap)` 逐像素 `drawRect`。
+ *
+ * 4096 次绘制只发生在 `remember(app.icon)` 的首次计算里，不在每帧路径上；同一行相邻且同色的像素
+ * 合并成一个 run 再画——应用图标底色大片相同，实际调用数能砍掉一大半。
  */
+private fun pixelsToIconBitmap(pixels: IntArray): ImageBitmap {
+    val side = SHARED_PLAN_ICON_SIDE
+    val bitmap = ImageBitmap(side, side)
+    val canvas = Canvas(bitmap)
+    val paint = Paint()
+    for (y in 0 until side) {
+        var x = 0
+        while (x < side) {
+            val color = pixels[y * side + x]
+            var end = x + 1
+            while (end < side && pixels[y * side + end] == color) end++
+            paint.color = Color(color)
+            canvas.drawRect(x.toFloat(), y.toFloat(), end.toFloat(), y + 1f, paint)
+            x = end
+        }
+    }
+    return bitmap
+}
+
 @Composable
 private fun SharedPlanAppIcon(app: SharedPlanApp, fallback: String, size: Dp) {
     val bitmap = remember(app.icon) {
-        val pixels = app.iconPixels ?: return@remember null
-        runCatching {
-            ImageBitmap(SHARED_PLAN_ICON_SIDE, SHARED_PLAN_ICON_SIDE).apply {
-                writePixels(pixels)
-            }
-        }.getOrNull()
+        runCatching { app.iconPixels?.let { pixelsToIconBitmap(it) } }.getOrNull()
     }
     Box(
         modifier = Modifier

@@ -35,7 +35,10 @@ const val SHARED_PLAN_ICON_SIDE = 64
 data class SharedPlanApp(
     @SerialName("package") val packageName: String = "",
     val name: String = "",
-    /** 64×64 PNG base64；方案卡左边拼成 2×2 小图。 */
+    /**
+     * 图标：`icon64:<边长>:<base64>`，内容是原始 ARGB 字节（见 [SHARED_PLAN_ICON_PREFIX]）。
+     * 方案卡左边按这个拼成 2×2 小图；空串表示分享时没拿到图标，格子退回首字母。
+     */
     val icon: String = "",
 ) {
     /** 界面上怎么叫它：有名字用名字，没有就退回包名。 */
