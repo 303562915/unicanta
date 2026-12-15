@@ -169,6 +169,10 @@ const ADDITION_SNAPSHOT_SQL = `
   SELECT id, pkg, name, removal, notes, author, applied, published, agrees, disagrees
     FROM package_additions_snapshot WHERE id = ?
 `;
+const ADDITION_LOCAL_SQL = `
+  SELECT id, pkg, name, removal, notes, author, applied, published
+    FROM package_additions WHERE id = ?
+`;
 const ADDITION_VOTE_UPSERT_SQL = `
   INSERT INTO package_addition_votes (addition_id, voter, agree, created_at) VALUES (?, ?, ?, ?)
   ON CONFLICT(addition_id, voter) DO UPDATE SET agree = excluded.agree, created_at = excluded.created_at
@@ -565,15 +569,34 @@ async function writeBallot(env, identity, parsed, now) {
  * 而门槛是 1 票 + 60%，现算与 Supabase 里那条 UPDATE 的结论一致。
  */
 async function writeAdditionVote(env, identity, parsed, now) {
-  const addition = await env.DB.prepare(ADDITION_SNAPSHOT_SQL).bind(parsed.id).first();
-  if (!addition) return literalReply("null");
+  // 先查投影（从 Supabase 灌进来的历史条目），查不到再查**本机写进去的那张表** ——
+  // 0014 之后 `POST /api/v1/package-additions` 会把新上报写到 D1，如果这里只查投影，
+  // 用户刚上报完一条就给它投票会得到 `null`（「查不到这条」），那条上报永远凑不满票。
+  // 这个洞是 `edge/scripts/verify-writes-sqlite.mjs` 在真实 SQLite 上跑出来的，FakeD1 看不出来。
+  let addition = await env.DB.prepare(ADDITION_SNAPSHOT_SQL).bind(parsed.id).first();
+  let baselineAgrees = 0;
+  let baselineDisagrees = 0;
+  if (addition) {
+    baselineAgrees = Number(addition.agrees ?? 0);
+    baselineDisagrees = Number(addition.disagrees ?? 0);
+  } else {
+    try {
+      addition = await env.DB.prepare(ADDITION_LOCAL_SQL).bind(parsed.id).first();
+    } catch {
+      // 0014 还没应用：本地表不存在，等价于「查不到」。
+      addition = null;
+    }
+    if (!addition) return literalReply("null");
+    // 本机建的那条没有基线：提交人自己的那一票由 content-write 记进 `package_addition_votes`，
+    // 下面的计数已经包含它，这里不再叠基线，否则会重复算一票。
+  }
 
   await env.DB.prepare(ADDITION_VOTE_UPSERT_SQL)
     .bind(parsed.id, identity.userId, parsed.agree ? 1 : 0, canonicalUtc(now)).run();
 
   const counts = await env.DB.prepare(ADDITION_VOTE_COUNTS_SQL).bind(parsed.id).first();
-  const agrees = Number(addition.agrees ?? 0) + Number(counts?.agrees ?? 0);
-  const disagrees = Number(addition.disagrees ?? 0) + Number(counts?.disagrees ?? 0);
+  const agrees = baselineAgrees + Number(counts?.agrees ?? 0);
+  const disagrees = baselineDisagrees + Number(counts?.disagrees ?? 0);
   const shareOk = agrees * ADDITION_SHARE_DENOMINATOR >= Math.max(agrees + disagrees, 1) * ADDITION_SHARE_NUMERATOR;
 
   let mine = null;

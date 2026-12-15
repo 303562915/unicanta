@@ -1,0 +1,341 @@
+#!/usr/bin/env node
+// 用**真实 SQLite**（Node 内置 `node:sqlite`，与 D1 同引擎）把整套写侧 + 读回跑一遍。
+//
+// 为什么需要它：`edge/src/*.test.js` 用的是 FakeD1 替身 —— 它只证明「分支与参数绑定对不对」，
+// **不证明 SQL 语法、约束、类型、视图能不能查**。而线上 D1 是人工逐条打 API、没有事务，
+// 这类错误在 CI 里是绿、上线才炸。这个脚本把 FakeD1 换成真引擎，一次跑完全链路：
+//
+//   迁移(0001..0015) → 身份 bind/resolve → 评论增删赞 → 四类投票 → 帖子域 → 遥测
+//   → 级别修正 → 缺包/印章/方案提交 → 读回去（`0015` 的并集视图）
+//
+// 用法：node edge/scripts/verify-writes-sqlite.mjs
+// 依赖：只依赖 Node 内置模块，不需要 node_modules、不需要网络、不碰线上 D1。
+
+import { DatabaseSync } from "node:sqlite";
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import worker from "../src/index.js";
+import { hmacFingerprint } from "../src/identity.js";
+
+const SYNC_SECRET = "fixture-sync-secret-with-more-than-32-characters";
+const HMAC_SECRET = "fixture-identity-hmac-secret-at-least-32-chars";
+const TOKEN = "probe0123456789abcdef0123456789abcdef";
+const DEVICE = "probe-device-key-value";
+
+let failures = 0;
+let checks = 0;
+function check(name, ok, detail = "") {
+  checks += 1;
+  if (!ok) failures += 1;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
+}
+
+/**
+ * D1 的最小替身：SQLite 真引擎 + D1 的 `prepare().bind().first()/all()/run()` 形状。
+ *
+ * 两个刻意的差异要在注释里写清，免得以后有人拿它当 Oracle：
+ *   * 没有多语句 / 没有事务控制（线上也一样，D1 的 HTTP 接口一条语句一次请求）；
+ *   * `RETURNING` 之类的高级用法照 SQLite 原生行为走，不模拟 D1 的参数上限。
+ */
+class SqliteD1 {
+  constructor() {
+    this.db = new DatabaseSync(":memory:");
+    this.db.exec("PRAGMA foreign_keys = ON");
+  }
+
+  prepare(sql) {
+    const db = this.db;
+    let bound = [];
+    const run = (mode) => {
+      // 失败时把语句打出来：这些模块自己会把 D1 异常吞成 503，不打日志就只能看到「service_unavailable」。
+      try {
+      const statement = db.prepare(sql);
+      if (mode === "all" || mode === "first") {
+        const rows = statement.all(...bound);
+        return mode === "first" ? (rows[0] ?? null) : { results: rows, success: true };
+      }
+      // D1 的 `run()` 对 `RETURNING` 是**会回结果行**的，而 node:sqlite 的 `run()` 只回 changes。
+      // 线上 `write_throttle` 就是 `INSERT … ON CONFLICT … RETURNING count`，所以这里必须对齐，
+      // 否则替身会把「限速计数」读成空、把正常请求判成 503。
+      if (/\breturning\b/i.test(sql)) {
+        const rows = statement.all(...bound);
+        return { results: rows, success: true, meta: { changes: rows.length } };
+      }
+      const info = statement.run(...bound);
+      return { results: [], success: true, meta: { changes: Number(info.changes), last_row_id: Number(info.lastInsertRowid) } };
+      } catch (error) {
+        console.error(`SQL FAILED (${mode}): ${error.message}\n  → ${sql.replace(/\s+/g, " ").slice(0, 200)}`);
+        throw error;
+      }
+    };
+    return {
+      // 让 batch 能判断该走 all() 还是 run()（D1 的批处理里混着 SELECT 与 INSERT）。
+      sql,
+      bind(...values) {
+        // SQLite 不认 undefined；D1 也不认。参数里出现 undefined 是调用方的 bug，直接炸出来。
+        bound = values.map((value) => {
+          if (value === undefined) throw new Error(`undefined binding in: ${sql}`);
+          if (typeof value === "boolean") return value ? 1 : 0;
+          return value;
+        });
+        return this;
+      },
+      async first() { return run("first"); },
+      async all() { return run("all"); },
+      async run() { return run("run"); },
+    };
+  }
+
+  exec(sql) { this.db.exec(sql); }
+
+  /**
+   * `env.DB.batch()` 在 D1 上是**数据库对象**上的方法（不是 prepared statement 上的），
+   * 而且它是一个隐式事务。这里的模块只用到「几条语句一起跑」，所以按顺序 await 即可 ——
+   * 这只是替身，不模拟 D1 的事务语义。
+   */
+  async batch(statements) {
+    const results = [];
+    for (const statement of statements) {
+      // 读写分开处理：对 INSERT 调 `all()` 在 node:sqlite 上拿不到 `meta.changes`，
+      // 而 `comment-write.js` 正是靠 `results[0].meta.changes === 1` 判「写进去了」——
+      // 不分开就会误判成失败、换 id 重试三次，最后 503。
+      const sql = String(statement?.sql ?? "");
+      const isRead = /^\s*(select|with)\b/i.test(sql) && !/\breturning\b/i.test(sql);
+      results.push(isRead ? await statement.all() : await statement.run());
+    }
+    return results;
+  }
+  /** 直连真相库：验收断言要数组，而不是 D1 的 `{results}` 形状。 */
+  rawAll(sql, ...params) { return this.db.prepare(sql).all(...params); }
+  rawOne(sql, ...params) { return this.db.prepare(sql).get(...params) ?? null; }
+}
+
+function splitStatements(sql) {
+  return sql
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*--/.test(line))
+    .join("\n")
+    .split(";")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+}
+
+function applyMigrations(db) {
+  const dir = resolve("edge/migrations");
+  const files = readdirSync(dir).filter((name) => name.endsWith(".sql")).sort();
+  for (const name of files) {
+    const statements = splitStatements(readFileSync(resolve(dir, name), "utf8"));
+    for (const statement of statements) {
+      try {
+        db.exec(statement);
+      } catch (error) {
+        throw new Error(`${name}: ${error.message}\n  → ${statement.slice(0, 160)}`);
+      }
+    }
+  }
+  return files.length;
+}
+
+function jsonRequest(path, { method = "GET", body, token } = {}) {
+  const headers = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+    headers["X-Comment-Sync-Secret"] = SYNC_SECRET;
+  }
+  return new Request(`https://edge.test${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+async function send(env, path, options) {
+  const response = await worker.fetch(jsonRequest(path, options), env);
+  const text = await response.text();
+  let json = null;
+  try { json = text.length ? JSON.parse(text) : null; } catch { /* 非 JSON */ }
+  return { status: response.status, json, text };
+}
+
+async function main() {
+  const db = new SqliteD1();
+  const count = applyMigrations(db);
+  check(`迁移可全量应用（${count} 份）`, true);
+  // 再放一遍：除了 0004 之外都必须幂等。
+  let replayOk = 0;
+  let replayed = 0;
+  const dir = resolve("edge/migrations");
+  for (const name of readdirSync(dir).filter((n) => n.endsWith(".sql")).sort()) {
+    if (name === "0004_airport_subscription.sql") continue;
+    replayed += 1;
+    try {
+      for (const s of splitStatements(readFileSync(resolve(dir, name), "utf8"))) db.exec(s);
+      replayOk += 1;
+    } catch (error) {
+      check(`迁移幂等 ${name}`, false, error.message);
+    }
+  }
+  check(`迁移幂等（重放 ${replayed} 份）`, replayOk === replayed, `${replayOk}/${replayed}`);
+
+  const env = { DB: db, SYNC_SECRET, IDENTITY_HMAC_SECRET: HMAC_SECRET, READINESS_RENEW_WHEN_SOURCE_DOWN: "true" };
+  check("D1 替身具备 prepare/batch", typeof db.prepare === "function" && typeof db.batch === "function", `${typeof db.prepare}/${typeof db.batch}`);
+
+  // ---------- 身份 ----------
+  const tokenFp = await hmacFingerprint(HMAC_SECRET, "token", TOKEN);
+  const bind = await send(env, "/api/v1/identity-bind", { method: "POST", body: { token: TOKEN, deviceKey: DEVICE } });
+  const userId = bind.json?.userId ?? null;
+  check("identity-bind 建号", bind.status === 200 && Boolean(userId), `userId=${userId}`);
+
+  const resolved = await send(env, "/api/v1/identity-resolve", { token: TOKEN });
+  check("identity-resolve 认得同一个号", resolved.json?.userId === userId);
+
+  // 换新 token、同一 deviceKey：要回到同一个号，并把新 token 收养进来。
+  const token2 = `${TOKEN}9`;
+  const bind2 = await send(env, "/api/v1/identity-bind", { method: "POST", body: { token: token2, deviceKey: DEVICE } });
+  check("同一 device 换新 token → 同一个号", bind2.json?.userId === userId, `tokenAdopted=${bind2.json?.tokenAdopted}`);
+  const resolve2 = await send(env, "/api/v1/identity-resolve", { token: token2 });
+  check("收养后的 token 能解析出同一个号", resolve2.json?.userId === userId);
+
+  const principal = db.rawOne("select user_id, display_name from identity_principal where user_id = ?", userId);
+  check("principal 落库", principal?.user_id === userId);
+  const fps = db.rawOne("select count(*) as n from identity_credential_fingerprint where user_id = ?", userId);
+  check("指纹落库（token + token2 + device）", Number(fps?.n) === 3, `n=${fps?.n}`);
+  const plaintext = db.rawOne("select count(*) as n from identity_credential_fingerprint where fingerprint like 'probe%'");
+  check("D1 里没有明文凭据", Number(plaintext?.n) === 0);
+
+  // ---------- 评论：增 → 读回 → 赞 → 删 ----------
+  const added = await send(env, "/api/v1/comments", {
+    method: "POST",
+    token: TOKEN,
+    body: { p_kind: "plan", p_target: "35", p_body: "真实 SQLite 探针评论", p_model: "ProbePhone", p_system: "ProbeOS" },
+  });
+  const commentId = typeof added.json === "number" ? String(added.json) : null;
+  check("comments.add 落库", added.status === 200 && Boolean(commentId), `id=${commentId}`);
+
+  const readBack = db.rawAll(
+    "select source_system, source_id, source_id_order, body from comments_visible where kind = 'plan' and target = '35' order by source_id_order desc limit 5",
+  );
+  const visible = readBack.find((row) => row.source_id === commentId);
+  check("comments_visible 能查到刚写的那行", Boolean(visible), `rows=${readBack.length}`);
+  check("source_id_order 是 128 位补零", visible?.source_id_order === commentId.padStart(128, "0"));
+
+  const like = await send(env, "/api/v1/comments/like", { method: "POST", token: TOKEN, body: { p_id: commentId, p_liked: true } });
+  check("comments.like 返回 {likes,liked}", like.json?.liked === true && Number(like.json?.likes) === 1, `likes=${like.json?.likes}`);
+  const likeAgain = await send(env, "/api/v1/comments/like", { method: "POST", token: TOKEN, body: { p_id: commentId, p_liked: true } });
+  check("重复点赞幂等", Number(likeAgain.json?.likes) === 1, `likes=${likeAgain.json?.likes}`);
+
+  const del = await send(env, "/api/v1/comments", { method: "DELETE", token: TOKEN, body: { p_id: commentId } });
+  check("comments.delete 返回 true", del.json === true);
+  const gone = db.rawAll("select source_id from comments_visible where source_id = ?", commentId);
+  check("墓碑后视图不再返回", gone.length === 0);
+  const audit = db.rawOne("select op from comment_local_writes where id = ?", commentId);
+  check("本地权威审计记为 delete", audit?.op === "delete");
+
+  // ---------- 四类投票 ----------
+  const planVote = await send(env, "/api/v1/plan-votes", { method: "POST", token: TOKEN, body: { p_id: "35" } });
+  check("plan-votes 返回票数", planVote.status === 200 && typeof planVote.json === "number", `votes=${planVote.json}`);
+  const planVoteAgain = await send(env, "/api/v1/plan-votes", { method: "POST", token: TOKEN, body: { p_id: "35" } });
+  check("同边再投不重复计票", planVoteAgain.json === planVote.json, `${planVoteAgain.json}`);
+  const planUnvote = await send(env, "/api/v1/plan-votes", { method: "POST", token: TOKEN, body: { p_id: "35", p_unvote: true } });
+  check("撤票后减一", Number(planUnvote.json) === Number(planVote.json) - 1, `votes=${planUnvote.json}`);
+
+  const pkgVote = await send(env, "/api/v1/package-votes", { method: "POST", token: TOKEN, body: { p_pkg: "com.aistra.hail", p_choice: "unknown" } });
+  check("package-votes 三态", pkgVote.status === 200 && pkgVote.json?.unknown === 1 && pkgVote.json?.yes === 0, JSON.stringify(pkgVote.json?.systems ?? null));
+
+  const fixVote = await send(env, "/api/v1/description-fixes/vote", { method: "POST", token: TOKEN, body: { p_id: "1", p_agree: true } });
+  check("description-fixes.vote 目标不存在时答 null", fixVote.status === 200 && fixVote.json === null);
+  const recVote = await send(env, "/api/v1/recommendations/vote", { method: "POST", token: TOKEN, body: { p_id: "1", p_agree: true } });
+  check("recommendations.vote 目标不存在时答 null", recVote.status === 200 && recVote.json === null);
+
+  // ---------- 帖子域 ----------
+  const longBody = "真实 SQLite 探针帖，确认发帖端点能落库，并且正文门槛按字符数而不是字节数计算。".repeat(3);
+  const post = await send(env, "/api/v1/posts", { method: "POST", token: TOKEN, body: { p_title: "probe title", p_body: longBody, p_category: "闲聊" } });
+  const postId = post.json?.id ?? null;
+  check("posts.add 落库", post.status === 200 && postId !== null, `id=${postId}`);
+  const shortPost = await send(env, "/api/v1/posts", { method: "POST", token: TOKEN, body: { p_title: "probe", p_body: "太短" } });
+  check("正文 ≤100 字符被拒", shortPost.json?.ok === false, shortPost.json?.error ?? "");
+
+  if (postId !== null) {
+    const reply = await send(env, "/api/v1/post-comments", { method: "POST", token: TOKEN, body: { p_post_id: postId, p_body: "探针回帖" } });
+    check("post-comments 落库", reply.status === 200 && reply.json?.id != null, `id=${reply.json?.id}`);
+    const boost = await send(env, "/api/v1/post-boosts", { method: "POST", token: TOKEN, body: { p_post_id: postId, p_body: "顶" } });
+    check("post-boosts 落库", boost.json?.ok === true);
+    const boostAgain = await send(env, "/api/v1/post-boosts", { method: "POST", token: TOKEN, body: { p_post_id: postId, p_body: "顶" } });
+    check("顶帖幂等（一人一帖一条）", boostAgain.json?.reason === "already" || boostAgain.json?.ok === true, `reason=${boostAgain.json?.reason}`);
+    const postVisible = db.rawAll("select id from posts_visible where id = ?", String(postId));
+    check("posts_visible 能查到本机写的帖", postVisible.length === 1);
+  }
+
+  const sponsor = await send(env, "/api/v1/sponsor-entries", { method: "POST", token: TOKEN, body: { p_amount_yuan: 1, p_kind: "money", p_name: "probe", p_note: "probe" } });
+  check("sponsor-entries 落库", sponsor.status === 200 && sponsor.json?.id != null, `id=${sponsor.json?.id}`);
+
+  // ---------- 遥测 ----------
+  const telemetry = await send(env, "/api/v1/update-reports", {
+    method: "POST",
+    body: { payload: JSON.stringify({ v: 1, stage: "install", outcome: "failed", code: "REFUSED_ALL_ROUTES", channel: "dev", version: "4.3.48", device: { model: "Probe", platform: "android" } }) },
+  });
+  check("update-reports 落库", telemetry.json?.ok === true);
+  const failureRow = db.rawOne("select reports from update_failure_summary limit 1");
+  check("update_failure_summary 视图可查", Number(failureRow?.reports) >= 1, `reports=${failureRow?.reports}`);
+
+  // ---------- 级别修正 / 缺包 / 印章 / 方案提交 ----------
+  const ballot = await send(env, "/api/v1/level-fix-ballots", { method: "POST", token: TOKEN, body: { p_pkg: "com.aistra.hail", p_dimension: "level", p_choice: "unknown" } });
+  check("level-fix-ballots 落库", ballot.status === 200 && ballot.json?.mine?.level === "unknown", `needed=${ballot.json?.needed}`);
+
+  const addition = await send(env, "/api/v1/package-additions", { method: "POST", token: TOKEN, body: { p_pkg: "probe.missing.pkg", p_name: "Probe", p_removal: "Unsafe", p_notes: "探针说明文字" } });
+  const additionId = addition.json?.id ?? null;
+  check("package-additions.add 落库", addition.status === 200 && additionId !== null, `id=${additionId}`);
+  if (additionId !== null) {
+    const additionVote = await send(env, "/api/v1/package-addition-votes", { method: "POST", token: TOKEN, body: { p_id: additionId, p_agree: true } });
+    check("package-addition-votes 落库", additionVote.status === 200 && additionVote.json?.agrees >= 1, `agrees=${additionVote.json?.agrees}`);
+    const additionVisible = db.rawAll("select id from package_additions_visible where pkg = 'probe.missing.pkg'");
+    check("package_additions_visible 能查到本机写的那条", additionVisible.length === 1);
+  }
+
+  const stamp = await send(env, "/api/v1/stamps", { method: "POST", token: TOKEN, body: { p_pkg: "com.aistra.hail", p_title: "广告" } });
+  check("stamps 落库", stamp.status === 200 && Array.isArray(stamp.json?.counts), `total=${stamp.json?.total}`);
+
+  const challenge = await send(env, "/api/v1/upload-challenge", { method: "POST", token: TOKEN, body: { p_kind: "plan_submit" } });
+  const nonce = challenge.json?.nonce ?? null;
+  check("upload-challenge 发 nonce", typeof nonce === "string" && nonce.length === 64);
+  if (nonce) {
+    const planBody = {
+      brand: "Probe", model: "Probe", market_name: "Probe", codename: "probe", rom: "probe",
+      rom_version: 1, rom_build: "probe", sdk: 34, title: "probe plan", note: "探针方案",
+      packages: ["com.aistra.hail"], reboot_verified: true, rebooted_at: new Date().toISOString(),
+      reporter: "probe", owner: userId, test: false,
+    };
+    const submit = await send(env, "/api/v1/plan-submits", { method: "POST", token: TOKEN, body: { p_plan: planBody, p_nonce: nonce } });
+    const planId = typeof submit.json === "number" ? String(submit.json) : null;
+    check("plan-submits 落库", submit.status === 200 && planId !== null, `id=${planId}`);
+    const planVisible = planId ? db.rawAll("select id from plans_visible where id = ?", planId) : [];
+    check("plans_visible 能查到本机提交的方案", planVisible.length === 1);
+    const replay = await send(env, "/api/v1/plan-submits", { method: "POST", token: TOKEN, body: { p_plan: planBody, p_nonce: nonce } });
+    check("重放 nonce 被拒", replay.status >= 400 || replay.json === null, `status=${replay.status}`);
+  }
+
+  // ---------- 读侧：视图与清单自洽 ----------
+  for (const kind of ["plans", "posts", "postComments", "sponsorEntries", "packageAdditions"]) {
+    const route = kind;
+    void route;
+  }
+  const viewCount = db.rawOne("select (select count(*) from plans_visible) as plans, (select count(*) from posts_visible) as posts");
+  check("并集视图可查（plans/posts）", Number(viewCount?.plans) >= 1 && Number(viewCount?.posts) >= 1, JSON.stringify(viewCount));
+
+  // ---------- 隐私：响应里不许出现凭据 ----------
+  for (const [label, payload] of [["bind", bind], ["resolve", resolved], ["bind2", bind2]]) {
+    const text = JSON.stringify(payload.json ?? {});
+    check(`隐私 ${label} 不回显凭据`, !text.includes(TOKEN) && !text.includes(token2) && !text.includes(DEVICE));
+  }
+  void tokenFp;
+
+  console.log(`\n# 结果：${checks - failures}/${checks} 通过，${failures} 失败`);
+  process.exitCode = failures > 0 ? 1 : 0;
+}
+
+main().catch((error) => {
+  console.error(`\nFAILED: ${error?.message ?? error}`);
+  process.exitCode = 1;
+});
