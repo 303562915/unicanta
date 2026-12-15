@@ -261,13 +261,38 @@ async function bannedUserId(env, userId) {
  *
  * A banned id answers `403 {"error":"banned"}` here, so every path — token, fresh device, device
  * winner, race loser — is gated in one place.
+ *
+ * `tokenAdopted` is only present on the "device already bound" path, where it says whether this
+ * request's token now resolves to the answered principal. Other paths keep the older, smaller shape
+ * so a client that predates the field sees exactly what it used to.
  */
-async function answerIdentity(env, userId, via, derived) {
+async function answerIdentity(env, userId, via, derived, tokenAdopted) {
   if (await bannedUserId(env, userId)) return replyJson({ error: "banned" }, 403);
-  return replyJson(
-    { userId, displayName: await displayNameOf(env, userId), source: "cloudflare", via, derived },
-    200,
-  );
+  const body = { userId, displayName: await displayNameOf(env, userId), source: "cloudflare", via, derived };
+  if (tokenAdopted !== undefined) body.tokenAdopted = tokenAdopted;
+  return replyJson(body, 200);
+}
+
+/**
+ * Point this token fingerprint at `userId` — but never move one that is already bound.
+ *
+ * Returns true when the token is (now) resolvable as this principal, including the "it already was"
+ * case, which is what makes a repeated bind report `changes=0` instead of erroring. Returns false when
+ * the fingerprint already belongs to someone else: a device must not steal a credential, because that
+ * would silently move a person's whole account onto this phone.
+ *
+ * `created_at` / `last_seen_at` are the 24-character form 0005 CHECKs (`…sssZ`, exactly what
+ * `Date.now()` -> `toISOString()` produces) — not the 27-digit microsecond form `comments` uses.
+ */
+async function adoptToken(env, { fingerprint, userId, now }) {
+  const existing = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(fingerprint).first();
+  if (existing) return existing.kind === "token" && existing.user_id === userId;
+
+  await env.DB.prepare(FINGERPRINT_INSERT_SQL).bind(fingerprint, userId, "token", now, now).run();
+  // `ON CONFLICT(fingerprint) DO NOTHING` says nothing about who won a race, so re-read and answer
+  // from the stored row: if another principal claimed it first, this bind adopted nothing.
+  const written = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(fingerprint).first();
+  return Boolean(written) && written.kind === "token" && written.user_id === userId;
 }
 
 /** Same order as the comment routes: `CF-Connecting-IP`, then the first `x-forwarded-for` hop. */
@@ -347,8 +372,11 @@ export async function resolveIdentity(request, env) {
  *
  * Semantics copied from `public.identity_bind` in `20261119110000_device_identity.sql`, minus
  * everything that returns a credential:
- *   * device key already bound -> the token that got there first wins. The caller's new token is
- *     *not* recorded, exactly like Supabase's caller dropping it; the answer is the owner's id.
+ *   * device key already bound -> the device decides who this is. The token in this request is then
+ *     adopted into that principal (`tokenAdopted: true`) so it stays resolvable: the client keeps its
+ *     own new token, and resolve only knows tokens, so dropping it here meant "who am I" was lost on
+ *     the next launch. A token already bound to *another* principal is left where it is and the
+ *     answer says `tokenAdopted: false` instead of silently moving someone's credential.
  *   * fresh device key -> bound to the fingerprint of the current token, then the identity is
  *     returned. Two installs racing: the insert that wins is what the loser re-reads, so both get
  *     the same answer.
@@ -357,12 +385,12 @@ export async function resolveIdentity(request, env) {
  * One addition Supabase also had: a banned id answers `403 {"error":"banned"}` and no row is written,
  * so a banned device cannot acquire a fresh identity through either route.
  *
- * The response is `{ userId, displayName, source: "cloudflare", via, derived }` and never contains the
- * token, the device key, a fingerprint or a hash. `source` tells the client this is a shadow identity
- * that Supabase does not know about yet; `derived` is `false` when `userId` is the real
- * `canta_users.id` (aliased by the import) and `true` when it is the shadow id `deriveUserId`
- * produced. Nothing else about the id changes: an alias hit and an alias miss both answer the same
- * principal, one row per token either way.
+ * The response is `{ userId, displayName, source: "cloudflare", via, derived }` — plus `tokenAdopted`
+ * on the device-hit path — and never contains the token, the device key, a fingerprint or a hash.
+ * `source` tells the client this is a shadow identity that Supabase does not know about yet; `derived`
+ * is `false` when `userId` is the real `canta_users.id` (aliased by the import) and `true` when it is
+ * the shadow id `deriveUserId` produced. Nothing else about the id changes: an alias hit and an alias
+ * miss both answer the same principal, one row per token either way.
  */
 export async function identityBind(request, env) {
   return bindHandler(request, env, { allowHeaderCredential: false });
@@ -463,13 +491,23 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
     if (deviceFingerprint) {
       const existing = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(deviceFingerprint).first();
       if (existing?.kind === "device_key") {
-        // The token that reached this device first wins; the one in this request is dropped.
+        // The device decides who this is; the token it brought is this install's own credential and
+        // has to become resolvable, or the next `identity-resolve` (token only) forgets the user.
+        const tokenAdopted = await adoptToken(env, {
+          fingerprint: tokenFingerprint,
+          userId: existing.user_id,
+          now,
+        });
         await touch(env, { fingerprint: deviceFingerprint, userId: existing.user_id, now });
+        // Only touch the token row when it really is this principal's: touching someone else's row
+        // would be a write on a credential this request does not own.
+        if (tokenAdopted) await touch(env, { fingerprint: tokenFingerprint, userId: existing.user_id, now });
         return answerIdentity(
           env,
           existing.user_id,
           "device",
           !(await aliasPresent(env, existing.user_id)),
+          tokenAdopted,
         );
       }
 

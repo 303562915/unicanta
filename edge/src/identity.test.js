@@ -221,16 +221,19 @@ describe("POST /internal/v1/identity-bind", () => {
     expect(second.status).toBe(200);
     expect(secondBody.userId).toBe(firstBody.userId);
     expect(secondBody.via).toBe("device");
-    // The loser's token is not recorded: only the device binding plus the winner's token exist.
-    expect(db.fingerprints.size).toBe(2);
+    expect(secondBody.tokenAdopted).toBe(true);
+    // The device decides who this is, and the new token is adopted into the same principal (so a
+    // later token-only resolve still finds the user): device key + both tokens, one principal.
+    expect(db.fingerprints.size).toBe(3);
     const kinds = [...db.fingerprints.values()].map((row) => row.kind).sort();
-    expect(kinds).toEqual(["device_key", "token"]);
+    expect(kinds).toEqual(["device_key", "token", "token"]);
     const storedTokens = [...db.fingerprints.values()].filter((row) => row.kind === "token");
-    expect(storedTokens).toHaveLength(1);
-    expect(storedTokens[0].user_id).toBe(firstBody.userId);
-    // And repeat binding is still one row.
-    await bind({ token: TOKEN_B, deviceKey: DEVICE_KEY }, configured(db));
-    expect(db.fingerprints.size).toBe(2);
+    expect(storedTokens).toHaveLength(2);
+    for (const row of storedTokens) expect(row.user_id).toBe(firstBody.userId);
+    // And repeat binding is still one row each.
+    const again = await (await bind({ token: TOKEN_B, deviceKey: DEVICE_KEY }, configured(db))).json();
+    expect(again.userId).toBe(firstBody.userId);
+    expect(db.fingerprints.size).toBe(3);
     expect(db.principals.size).toBe(1);
   });
 
@@ -562,10 +565,12 @@ describe("public identity routes", () => {
     const second = await (await publicBind({ token: TOKEN_B, deviceKey: DEVICE_KEY }, configured(db))).json();
     expect(second.userId).toBe(first.userId);
     expect(second.via).toBe("device");
+    expect(second.tokenAdopted).toBe(true);
     expect(db.principals.size).toBe(1);
-    // The loser's token is still not recorded: only the winner's token plus the device key.
+    // The device decides who this is, and the second token is adopted into that same principal.
     const tokens = [...db.fingerprints.values()].filter((row) => row.kind === "token");
-    expect(tokens).toHaveLength(1);
+    expect(tokens).toHaveLength(2);
+    for (const row of tokens) expect(row.user_id).toBe(first.userId);
   });
 
   it("refuses a banned identity with 403 and writes nothing", async () => {
@@ -660,5 +665,92 @@ describe("public identity routes", () => {
     expect(body.userId).toBe(deriveUserId(await hmacFingerprint(HMAC_SECRET, "token", TOKEN_A)));
     expect(body.derived).toBe(true);
     expect(db.principals.size).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Token adoption on a known device.
+//
+// The client generates its own token and binds with a stable device key. Answering only the device
+// owner's id and keeping none of the new token's fingerprints left the client holding a credential
+// D1 had never seen, so the next token-only resolve answered 404 ("who am I" lost after a restart).
+// CF never returns a plaintext token, so the fix is to register the token, not to hand one back.
+// ---------------------------------------------------------------------------------------------
+
+class AdoptionD1 extends PublicD1 {
+  /** How many fingerprint rows an INSERT actually created — `changes` at the row level. */
+  tokenRowsWritten = 0;
+
+  apply(sql, args) {
+    const before = this.fingerprints.size;
+    super.apply(sql, args);
+    if (!sql.includes("INSERT INTO identity_credential_fingerprint")) return;
+    const row = this.fingerprints.get(args[0]);
+    if (this.fingerprints.size > before && row?.kind === "token") this.tokenRowsWritten += 1;
+  }
+}
+
+describe("token adoption on a known device", () => {
+  it("registers the new token under the device's principal", async () => {
+    const db = new AdoptionD1();
+    const owner = await (await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db))).json();
+
+    const response = await publicBind({ token: TOKEN_B, deviceKey: DEVICE_KEY }, configured(db));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.userId).toBe(owner.userId);
+    expect(body.via).toBe("device");
+    expect(body.tokenAdopted).toBe(true);
+
+    const tokenFingerprint = await hmacFingerprint(HMAC_SECRET, "token", TOKEN_B);
+    expect(db.fingerprints.get(tokenFingerprint).user_id).toBe(owner.userId);
+    expect(db.tokenRowsWritten).toBe(2); // TOKEN_A on the first bind, TOKEN_B now
+    expect(db.principals.size).toBe(1);
+  });
+
+  it("is idempotent: a repeat bind creates no row", async () => {
+    const db = new AdoptionD1();
+    await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db));
+    await publicBind({ token: TOKEN_B, deviceKey: DEVICE_KEY }, configured(db));
+    const rows = db.fingerprints.size;
+    const writes = db.tokenRowsWritten;
+
+    const again = await publicBind({ token: TOKEN_B, deviceKey: DEVICE_KEY }, configured(db));
+    expect(again.status).toBe(200);
+    expect((await again.json()).tokenAdopted).toBe(true);
+    expect(db.fingerprints.size).toBe(rows);
+    expect(db.tokenRowsWritten).toBe(writes); // nothing inserted -> the upsert reported changes=0
+    expect(db.principals.size).toBe(1);
+  });
+
+  it("never steals a token that already belongs to another principal", async () => {
+    const db = new AdoptionD1();
+    const owner = await (await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db))).json();
+    const other = await (await publicBind({ token: TOKEN_B }, configured(db))).json();
+    expect(other.userId).not.toBe(owner.userId);
+
+    const response = await publicBind({ token: TOKEN_B, deviceKey: DEVICE_KEY }, configured(db));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.userId).toBe(owner.userId);
+    expect(body.tokenAdopted).toBe(false);
+
+    // The other principal's credential row was not rewritten, and still resolves to them.
+    const tokenFingerprint = await hmacFingerprint(HMAC_SECRET, "token", TOKEN_B);
+    expect(db.fingerprints.get(tokenFingerprint).user_id).toBe(other.userId);
+    const resolved = await identityResolvePublic(publicResolveRequest(TOKEN_B), configured(db));
+    expect(resolved.status).toBe(200);
+    expect((await resolved.json()).userId).toBe(other.userId);
+  });
+
+  it("makes the adopted token resolve to the same user afterwards", async () => {
+    const db = new AdoptionD1();
+    const owner = await (await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db))).json();
+    const adopted = await (await publicBind({ token: TOKEN_B, deviceKey: DEVICE_KEY }, configured(db))).json();
+    expect(adopted.userId).toBe(owner.userId);
+
+    const resolved = await identityResolvePublic(publicResolveRequest(TOKEN_B), configured(db));
+    expect(resolved.status).toBe(200);
+    expect((await resolved.json()).userId).toBe(owner.userId);
   });
 });
