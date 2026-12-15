@@ -1290,20 +1290,19 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
 
     // A newer build than the one installed, for the marker that leads the way to it: the Settings
     // entry in the bar, the 关于 row on that page, and the check card inside it. Same release page
-    // as the poll above (no API quota), read once per resume, and only while the automatic path is
-    // off — with it on, the APK is fetched and installed without anyone having to be led anywhere.
+    // as the poll above (no API quota), read once per resume — and again on every channel switch,
+    // because this answer belongs to the channel rather than to the app.
     //
-    // This one says "a newer build is published", not "something happened": it is a fact about the
-    // installed APK, so it goes out when the app is actually replaced — not when a page is looked
-    // at — and a read that failed leaves it exactly as it was instead of switching the guide off.
-    // A build that came from F-Droid is left alone too: its signature is the store's, so this
-    // repo's APK could not replace it and the marker would only point at a dead end.
+    // 这里**不能**因为「自动下载更新」开着就整段跳过（以前就是这样，`autoInstallUpdates` 是提前
+    // return 的条件之一）。那条早退的后果不是"少一个点"，而是"红点永远停在别的通道的结论上"：
+    // 自动下载开着时没有任何人再重算它，于是装着最新开发版、通道也选了开发版的人，红点照旧亮着
+    // （红点还会落盘，重启也不掉）。红点说的是事实——有没有比手上这份新的发布——与谁去下无关。
     var updateAvailable by remember { mutableStateOf(false) }
     // 红点跨进程保持：冷启动先读上次记住的「有更新」，别让一次失败的检测把它抹掉——
     // 「不更新到最新版就不取消」靠的是它，而不是每次 resume 都得检测成功才亮。
     LaunchedEffect(Unit) { updateAvailable = deps.settings.updateDotVisibleFlow.first() }
-    LaunchedEffect(updateChannel, autoInstallUpdates, countTick) {
-        if (updateChannel == null || autoInstallUpdates) return@LaunchedEffect
+    LaunchedEffect(updateChannel, countTick) {
+        if (updateChannel == null) return@LaunchedEffect
         if (platform.isInstalledFromFdroid()) return@LaunchedEffect
         val channel = if (updateChannel == "dev") UpdateChannel.DEVELOPMENT else UpdateChannel.STABLE
         val release = try {
@@ -1317,6 +1316,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         }
         if (release != null) {
             val newer = release.isNewerThanInstalled()
+            LogUtils.i(
+                LogUtils.UPDATE_TAG,
+                "红点：${if (channel == UpdateChannel.DEVELOPMENT) "dev" else "stable"} " +
+                    "${updateLabel(release)} → ${if (newer) "有更新" else "已是最新"}",
+            )
             updateAvailable = newer
             deps.settings.setUpdateDotVisible(newer)
         }
