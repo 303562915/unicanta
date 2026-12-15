@@ -111,7 +111,10 @@ jobs:
         run: |
           set -euo pipefail
           skipped=0
-          for file in edge/migrations/*.sql; do
+          # 整个 job 的 working-directory 是 edge/，所以这里是 migrations/ 而不是 edge/migrations/。
+          # （第一次写成了 edge/migrations/*.sql，glob 没匹配到，bash 把字面量 `*.sql` 传下去，
+          #  wrangler 报「Unable to read SQL text file」，整步直接红 —— 这次修的就是这个路径。）
+          for file in migrations/*.sql; do
             case "$(basename "$file")" in
               0004_airport_subscription.sql)
                 echo "→ $(basename "$file"): skip (ALTER TABLE ADD COLUMN is one-shot in SQLite)"
