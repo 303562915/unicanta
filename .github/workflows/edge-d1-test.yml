@@ -100,7 +100,29 @@ jobs:
         run: npx wrangler d1 migrations apply "$EDGE_DB_NAME" --local --config "$WRANGLER_CI"
 
       - name: Re-apply migrations to prove idempotency
-        run: npx wrangler d1 migrations apply "$EDGE_DB_NAME" --local --config "$WRANGLER_CI"
+        # 这一步以前是「再跑一次 `wrangler d1 migrations apply`」，看着绿，其实是**假绿**：
+        # wrangler 读 `d1_migrations` 台账，第二遍直接答 `No migrations to apply!`，SQL 一条都没重放。
+        # 于是「迁移是不是幂等」从来没被验证过 —— 而线上 D1 恰恰是靠人工逐条打 API 的，没有事务，
+        # 幂等是唯一的安全网。这里改成绕开台账、逐文件真重放。
+        #
+        # 唯一的例外是 `0004_airport_subscription.sql`：它是 `ALTER TABLE … ADD COLUMN`，
+        # SQLite 没有 `ADD COLUMN IF NOT EXISTS`，天生不能跑第二遍（线上同理，它已经在 `d1_migrations` 里了）。
+        # 其余每一份都必须是「跑几遍结果都一样」。
+        run: |
+          set -euo pipefail
+          skipped=0
+          for file in edge/migrations/*.sql; do
+            case "$(basename "$file")" in
+              0004_airport_subscription.sql)
+                echo "→ $(basename "$file"): skip (ALTER TABLE ADD COLUMN is one-shot in SQLite)"
+                skipped=$((skipped + 1))
+                continue
+                ;;
+            esac
+            echo "→ replaying $(basename "$file")"
+            npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --file "$file"
+          done
+          echo "replayed everything except ${skipped} known one-shot migration(s)"
 
       - name: Assert schema shape and closed-by-default readiness
         run: |
@@ -116,7 +138,18 @@ jobs:
                            'posts_snapshot','post_comments_snapshot','sponsor_entries_snapshot',
                            'package_additions_snapshot','posts_snapshot_category_idx',
                            'post_comments_snapshot_post_idx','package_additions_snapshot_removal_idx',
-                           'post_boosts_snapshot','post_boosts_snapshot_post_idx');
+                           'post_boosts_snapshot','post_boosts_snapshot_post_idx',
+                           -- 0007..0015 的写侧权威表与并集视图：这些是 D1 作为写入权威的落点，
+                           -- 缺任何一个都不该让 CI 绿（历史上视图被人改坏是不会报错的）。
+                           'comments','comment_likes','write_throttle','comment_local_writes','comments_visible',
+                           'identity_principal_alias',
+                           'plan_votes','package_votes','description_fix_votes','recommend_votes',
+                           'community_posts','post_comments','post_boosts','sponsor_entries',
+                           'update_reports','update_failure_summary',
+                           'level_fixes','level_fix_votes','level_fix_ballots','package_addition_votes',
+                           'package_additions','package_stamp_votes','package_stamps','upload_nonce','plans',
+                           'plans_visible','package_additions_visible','posts_visible',
+                           'post_comments_visible','post_boosts_visible','sponsor_entries_visible');
           " > "$RUNNER_TEMP/schema.json"
           npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command '
             SELECT count(*) AS n FROM comment_readiness_metadata;
@@ -155,6 +188,38 @@ jobs:
               "package_additions_snapshot_removal_idx",
               "post_boosts_snapshot",
               "post_boosts_snapshot_post_idx",
+              // 0007..0015：写侧权威表 + 并集视图。缺任何一个都不该绿。
+              "comments",
+              "comment_likes",
+              "write_throttle",
+              "comment_local_writes",
+              "comments_visible",
+              "identity_principal_alias",
+              "plan_votes",
+              "package_votes",
+              "description_fix_votes",
+              "recommend_votes",
+              "community_posts",
+              "post_comments",
+              "post_boosts",
+              "sponsor_entries",
+              "update_reports",
+              "update_failure_summary",
+              "level_fixes",
+              "level_fix_votes",
+              "level_fix_ballots",
+              "package_addition_votes",
+              "package_additions",
+              "package_stamp_votes",
+              "package_stamps",
+              "upload_nonce",
+              "plans",
+              "plans_visible",
+              "package_additions_visible",
+              "posts_visible",
+              "post_comments_visible",
+              "post_boosts_visible",
+              "sponsor_entries_visible",
             ];
             const present = new Set(rows(`${process.env.RUNNER_TEMP}/schema.json`).map((row) => row.name));
             const missing = required.filter((name) => !present.has(name));
@@ -169,6 +234,25 @@ jobs:
             }
             console.log(`schema objects present (${required.length}); readiness rows: 0`);
           '
+
+      - name: Prove the write-side tables and union views are queryable
+        run: |
+          set -euo pipefail
+          # 对象「存在」不等于「能查」：视图里一句被改坏的相关子查询、或某列名写错，只有真跑一次才暴露。
+          # 这一步就是那句真跑 —— wrangler 对 SQL 错误会非零退出，所以这里不需要额外解析。
+          npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --command "
+            SELECT (SELECT count(*) FROM comments)                AS comments,
+                   (SELECT count(*) FROM comments_visible)        AS comments_visible,
+                   (SELECT count(*) FROM plans)                   AS plans,
+                   (SELECT count(*) FROM plans_visible)           AS plans_visible,
+                   (SELECT count(*) FROM community_posts)         AS posts,
+                   (SELECT count(*) FROM posts_visible)           AS posts_visible,
+                   (SELECT count(*) FROM package_additions)       AS additions,
+                   (SELECT count(*) FROM package_additions_visible) AS additions_visible,
+                   (SELECT count(*) FROM update_reports)          AS reports,
+                   (SELECT count(*) FROM update_failure_summary)  AS failures,
+                   (SELECT count(*) FROM write_throttle)          AS throttle;
+          "
 
       - name: Assert shadow constraints reject bad rows
         run: |
