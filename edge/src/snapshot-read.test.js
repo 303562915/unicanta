@@ -44,6 +44,31 @@ const rowsByTable = {
     { pkg: "pkg.a", dimension: "system", choice: "yes", votes: 4, source_id_order: "2".padStart(128, "0"), snapshot_generation: "g2" },
     { pkg: "pkg.b", dimension: "impact", choice: "bootloop", votes: 2, source_id_order: "1".padStart(128, "0"), snapshot_generation: "g2" },
   ],
+  posts_snapshot: [
+    { id: "30", source_id_order: "30".padStart(128, "0"), title: "post thirty", body: "x".repeat(260), excerpt: "x".repeat(200), author: "A", author_id: "10003", pinned: 1, locked: 0, category: "闲聊", tags_json: '["tag1","tag2"]', created_at: "2026-12-15T00:00:00.000000Z", updated_at: "2026-12-15T00:00:00.000000Z", comments: 2, likes: 9, snapshot_generation: "g3" },
+    { id: "20", source_id_order: "20".padStart(128, "0"), title: "post twenty", body: "short body", excerpt: "short body", author: "B", author_id: "10004", pinned: 0, locked: 1, category: "求助", tags_json: "[]", created_at: "2026-12-14T00:00:00.000000Z", updated_at: "2026-12-14T00:00:00.000000Z", comments: 1, likes: 0, snapshot_generation: "g3" },
+    { id: "10", source_id_order: "10".padStart(128, "0"), title: "post ten", body: "third body", excerpt: "third body", author: "C", author_id: "10005", pinned: 0, locked: 0, category: "闲聊", tags_json: "[]", created_at: "2026-12-13T00:00:00.000000Z", updated_at: "2026-12-13T00:00:00.000000Z", comments: 0, likes: 1, snapshot_generation: "g3" },
+  ],
+  post_comments_snapshot: [
+    { id: "9", source_id_order: "9".padStart(128, "0"), post_id: "30", body: "top level reply", author: "B", author_id: "10004", reply_to_id: null, reply_to_author: "", created_at: "2026-12-15T00:00:00.000000Z", snapshot_generation: "g3" },
+    { id: "8", source_id_order: "8".padStart(128, "0"), post_id: "30", body: "nested reply", author: "C", author_id: "10005", reply_to_id: "9", reply_to_author: "B", created_at: "2026-12-15T01:00:00.000000Z", snapshot_generation: "g3" },
+    { id: "7", source_id_order: "7".padStart(128, "0"), post_id: "20", body: "other thread", author: "A", author_id: "10003", reply_to_id: null, reply_to_author: "", created_at: "2026-12-14T00:00:00.000000Z", snapshot_generation: "g3" },
+  ],
+  post_boosts_snapshot: [
+    { id: "4", source_id_order: "4".padStart(128, "0"), post_id: "15", body: "顶一下", author: "A", author_id: "10003", created_at: "2026-12-15T00:00:00.000000Z", snapshot_generation: "g3" },
+    { id: "3", source_id_order: "3".padStart(128, "0"), post_id: "30", body: "cc", author: "B", author_id: "10004", created_at: "2026-12-14T00:00:00.000000Z", snapshot_generation: "g3" },
+    { id: "2", source_id_order: "2".padStart(128, "0"), post_id: "20", body: "up", author: "C", author_id: "10005", created_at: "2026-12-13T00:00:00.000000Z", snapshot_generation: "g3" },
+  ],
+  sponsor_entries_snapshot: [
+    { id: "34", source_id_order: "34".padStart(128, "0"), owner: "10003", name: "Alice", amount_yuan: 10, amount_exact: 10.8, token_count: 0, kind: "money", anonymous: 0, created_at: "2026-12-15T00:00:00.000000Z", snapshot_generation: "g3" },
+    { id: "33", source_id_order: "33".padStart(128, "0"), owner: "10004", name: "", amount_yuan: 0, amount_exact: 0, token_count: 6000, kind: "ai", anonymous: 1, created_at: "2026-12-14T00:00:00.000000Z", snapshot_generation: "g3" },
+    { id: "32", source_id_order: "32".padStart(128, "0"), owner: "10005", name: "#10005", amount_yuan: 6, amount_exact: 6.66, token_count: 0, kind: "money", anonymous: 0, created_at: "2026-12-13T00:00:00.000000Z", snapshot_generation: "g3" },
+  ],
+  package_additions_snapshot: [
+    { id: "57", source_id_order: "57".padStart(128, "0"), pkg: "pkg.new", name: "New App", removal: "Recommended", notes: "why it should be listed", author: "A", author_id: "10003", applied: 1, published: 0, applied_at: "2026-12-15T00:00:00.000000Z", published_at: null, agrees: 3, disagrees: 0, created_at: "2026-12-15T00:00:00.000000Z", updated_at: "2026-12-15T00:00:00.000000Z", snapshot_generation: "g3" },
+    { id: "56", source_id_order: "56".padStart(128, "0"), pkg: "pkg.old", name: "Old App", removal: "Advanced", notes: "another report", author: "B", author_id: "10004", applied: 1, published: 1, applied_at: "2026-12-14T00:00:00.000000Z", published_at: "2026-12-14T00:00:00.000000Z", agrees: 2, disagrees: 1, created_at: "2026-12-14T00:00:00.000000Z", updated_at: "2026-12-14T00:00:00.000000Z", snapshot_generation: "g3" },
+    { id: "55", source_id_order: "55".padStart(128, "0"), pkg: "pkg.unsafe", name: "Risky App", removal: "Unsafe", notes: "bootloop on boot", author: "C", author_id: "10005", applied: 1, published: 0, applied_at: "2026-12-13T00:00:00.000000Z", published_at: null, agrees: 1, disagrees: 0, created_at: "2026-12-13T00:00:00.000000Z", updated_at: "2026-12-13T00:00:00.000000Z", snapshot_generation: "g3" },
+  ],
 };
 
 const TABLE_NAMES = Object.keys(rowsByTable);
@@ -60,6 +85,11 @@ class FakeD1 {
       description_fixes: "description_fixes_snapshot",
       level_fixes: "level_fixes_snapshot",
       level_fix_ballots: "level_fix_ballots_snapshot",
+      posts: "posts_snapshot",
+      post_comments: "post_comments_snapshot",
+      post_boosts: "post_boosts_snapshot",
+      sponsor_entries: "sponsor_entries_snapshot",
+      package_additions: "package_additions_snapshot",
     })[domain];
   }
   prepare(sql) {
@@ -90,7 +120,7 @@ class FakeD1 {
         // in the callback advances the cursor for every candidate row, so a multi-row table would
         // compare row 2 against the LIMIT bind and silently filter everything out.
         const takeArg = () => args[argIndex++];
-        for (const field of ["category", "brand", "model", "rom", "pkg"]) {
+        for (const field of ["category", "brand", "model", "rom", "pkg", "post_id"]) {
           if (sql.includes(`${field} = ?`)) {
             const wanted = takeArg();
             rows = rows.filter((row) => row[field] === wanted);
@@ -130,6 +160,11 @@ describe("public snapshot read routes", () => {
     ["description fixes", "/api/v1/description-fixes", { id: "30", pkg: "pkg.a", body: "fixed body", applied: true, agrees: 4 }],
     ["level fixes", "/api/v1/level-fixes", { id: "75", pkg: "pkg.a", removal: "Advanced", notes: { en: "note a", zh: "说明" } }],
     ["level fix ballots", "/api/v1/level-fix-ballots", { pkg: "pkg.a", dimension: "level", choice: "Recommended", votes: 5 }],
+    ["community posts", "/api/v1/posts", { id: "30", title: "post thirty", pinned: true, locked: false, tags: ["tag1", "tag2"], comments: 2, likes: 9 }],
+    ["post replies", "/api/v1/post-comments", { id: "9", post_id: "30", body: "top level reply", reply_to_id: null }],
+    ["post boosts", "/api/v1/post-boosts", { id: "4", post_id: "15", body: "顶一下" }],
+    ["sponsor wall", "/api/v1/sponsor-entries", { id: "34", name: "Alice", amount_yuan: 10, amount_exact: 10.8, anonymous: false }],
+    ["package additions", "/api/v1/package-additions", { id: "57", pkg: "pkg.new", removal: "Recommended", applied: true, published: false, agrees: 3 }],
   ])("serves a D1-bound %s projection", async (_label, path, expected) => {
     const db = new FakeD1();
     const response = await request(`${path}?limit=2`, "GET", db);
@@ -140,7 +175,10 @@ describe("public snapshot read routes", () => {
     expect(body.nextBefore).toBeTruthy();
     expect(db.calls.some((call) => call.sql.includes("snapshot_metadata") && call.args.length === 1)).toBe(true);
     expect(db.calls.some((call) => call.sql.includes("LIMIT ?"))).toBe(true);
-    expect(JSON.stringify(body)).not.toMatch(/token|device_key|voter/i);
+    // `token_count` is a public number on the sponsor wall (the wall prints "6000 token"), so that one
+    // route is probed for credentials only; every other route must not even contain the word.
+    const forbidden = path === "/api/v1/sponsor-entries" ? /device_key|voter|"token"/i : /token|device_key|voter/i;
+    expect(JSON.stringify(body)).not.toMatch(forbidden);
     // The age of this copy travels in headers, so the client can refuse a stale projection.
     expect(response.headers.get("X-Snapshot-Generated-At")).toBe("2026-12-15T08:00:00.000000Z");
     const age = Number(response.headers.get("X-Snapshot-Age-Seconds"));
@@ -163,6 +201,11 @@ describe("public snapshot read routes", () => {
       ["pkg.a/level/Recommended", "pkg.a/system/yes", "pkg.b/impact/bootloop"],
       (item) => `${item.pkg}/${item.dimension}/${item.choice}`,
     ],
+    ["community posts", "/api/v1/posts", ["30", "20", "10"]],
+    ["post replies", "/api/v1/post-comments", ["9", "8", "7"]],
+    ["post boosts", "/api/v1/post-boosts", ["4", "3", "2"]],
+    ["sponsor wall", "/api/v1/sponsor-entries", ["34", "33", "32"]],
+    ["package additions", "/api/v1/package-additions", ["57", "56", "55"]],
   ])("paginates every %s row exactly once", async (_label, path, expectedIds, keyOf = (item) => item.id) => {
     const db = new FakeD1();
     let cursor = null;
@@ -207,6 +250,11 @@ describe("public snapshot read routes", () => {
     ["description fixes", "/api/v1/description-fixes"],
     ["level fixes", "/api/v1/level-fixes"],
     ["level fix ballots", "/api/v1/level-fix-ballots"],
+    ["community posts", "/api/v1/posts"],
+    ["post replies", "/api/v1/post-comments"],
+    ["post boosts", "/api/v1/post-boosts"],
+    ["sponsor wall", "/api/v1/sponsor-entries"],
+    ["package additions", "/api/v1/package-additions"],
   ])("returns an empty legal %s snapshot as an empty list", async (_name, path) => {
     const tableByPath = {
       "/api/v1/plans": "plans_snapshot",
@@ -217,6 +265,11 @@ describe("public snapshot read routes", () => {
       "/api/v1/description-fixes": "description_fixes_snapshot",
       "/api/v1/level-fixes": "level_fixes_snapshot",
       "/api/v1/level-fix-ballots": "level_fix_ballots_snapshot",
+      "/api/v1/posts": "posts_snapshot",
+      "/api/v1/post-comments": "post_comments_snapshot",
+      "/api/v1/post-boosts": "post_boosts_snapshot",
+      "/api/v1/sponsor-entries": "sponsor_entries_snapshot",
+      "/api/v1/package-additions": "package_additions_snapshot",
     };
     const rows = { ...rowsByTable, [tableByPath[path]]: [] };
     const response = await request(path, "GET", new FakeD1({ rows }));
@@ -308,8 +361,91 @@ describe("public snapshot read routes", () => {
     expect(next.nextBefore).toBeNull();
   });
 
+  it("keeps the 0006 routes honest: parsed tags, a null reply target, and tight whitelists", async () => {
+    const db = new FakeD1();
+
+    // Posts: `tags_json` never leaves as a column, `pinned`/`locked` are JSON booleans, and the card
+    // excerpt is derived server-side next to the full body.
+    const posts = await (await request("/api/v1/posts", "GET", db)).json();
+    const byPost = new Map(posts.items.map((row) => [row.id, row]));
+    expect(byPost.get("30").tags).toEqual(["tag1", "tag2"]);
+    expect(byPost.get("20").tags).toEqual([]);
+    expect(byPost.get("30").pinned).toBe(true);
+    expect(byPost.get("20").locked).toBe(true);
+    expect(byPost.get("30").excerpt).toHaveLength(200);
+    expect(db.calls.some((call) => call.sql.includes("substr(body,1,200) AS excerpt"))).toBe(true);
+    expect(byPost.get("30").body).toHaveLength(260);
+    expect(byPost.get("30")).not.toHaveProperty("tags_json");
+    expect(JSON.stringify(posts)).not.toMatch(/token|device_key|voter|actor/i);
+
+    // Replies: `?post=` scopes one thread, and "answers the post itself" survives as null.
+    const boosts = await (await request("/api/v1/post-boosts?post=30", "GET", db)).json();
+    expect(boosts.items.map((row) => row.id)).toEqual(["3"]);
+    expect(boosts.items[0].body).toBe("cc");
+
+    const replies = await (await request("/api/v1/post-comments?post=30", "GET", db)).json();
+    expect(replies.items.map((row) => row.id)).toEqual(["9", "8"]);
+    const replyById = new Map(replies.items.map((row) => [row.id, row]));
+    expect(replyById.get("9").reply_to_id).toBeNull();
+    expect(replyById.get("8").reply_to_id).toBe("9");
+    expect(replyById.get("8").reply_to_author).toBe("B");
+
+    // Sponsor wall: the anonymous row's name is already blank, and the note never came across.
+    const wall = await (await request("/api/v1/sponsor-entries", "GET", db)).json();
+    const byId = new Map(wall.items.map((row) => [row.id, row]));
+    expect(byId.get("33").name).toBe("");
+    expect(byId.get("33").anonymous).toBe(true);
+    expect(byId.get("34").anonymous).toBe(false);
+    expect(byId.get("34").amount_exact).toBe(10.8);
+    expect(byId.get("34").amount_yuan).toBe(10);
+    for (const row of wall.items) {
+      expect(typeof row.anonymous).toBe("boolean");
+      expect(row).not.toHaveProperty("note");
+      expect(row).not.toHaveProperty("hidden");
+    }
+
+    // Package additions: the applied/published pair is boolean on the wire, and the submitter's
+    // free-text device note is not part of the projection at all.
+    const additions = await (await request("/api/v1/package-additions", "GET", db)).json();
+    const byAddition = new Map(additions.items.map((row) => [row.id, row]));
+    expect(byAddition.get("57").applied).toBe(true);
+    expect(byAddition.get("57").published).toBe(false);
+    expect(byAddition.get("56").published).toBe(true);
+    expect(byAddition.get("57").agrees).toBe(3);
+    for (const row of additions.items) {
+      expect(row).not.toHaveProperty("device");
+      expect(typeof row.applied).toBe("boolean");
+      expect(typeof row.published).toBe("boolean");
+    }
+    const filtered = await (await request("/api/v1/package-additions?package=pkg.new", "GET", db)).json();
+    expect(filtered.items.map((row) => row.id)).toEqual(["57"]);
+  });
+
+  it("keeps the 0006 parameter whitelists per route", async () => {
+    // Each new route accepts exactly the filters its table can answer. An accepted-but-ignored filter
+    // would look like "no rows" to the caller, so everything else is a 400.
+    expect((await request("/api/v1/posts?category=闲聊", "GET")).status).toBe(200);
+    expect((await request("/api/v1/posts?post=30", "GET")).status).toBe(400);
+    expect((await request("/api/v1/posts?package=pkg.a", "GET")).status).toBe(400);
+
+    expect((await request("/api/v1/post-comments?post=30", "GET")).status).toBe(200);
+    expect((await request("/api/v1/post-comments?category=闲聊", "GET")).status).toBe(400);
+    expect((await request("/api/v1/post-boosts?post=15", "GET")).status).toBe(200);
+    expect((await request("/api/v1/post-boosts?category=闲聊", "GET")).status).toBe(400);
+    expect((await request("/api/v1/post-comments?post=abc", "GET")).status).toBe(400);
+
+    expect((await request("/api/v1/sponsor-entries?package=pkg.a", "GET")).status).toBe(400);
+    expect((await request("/api/v1/sponsor-entries?post=1", "GET")).status).toBe(400);
+    expect((await request("/api/v1/sponsor-entries?limit=2", "GET")).status).toBe(200);
+
+    expect((await request("/api/v1/package-additions?package=pkg.new", "GET")).status).toBe(200);
+    expect((await request("/api/v1/package-additions?author=10003", "GET")).status).toBe(400);
+  });
+
   it("fails closed on every new kind when the manifest is missing or disagrees", async () => {
-    for (const path of ["/api/v1/package-votes", "/api/v1/description-fixes", "/api/v1/level-fixes", "/api/v1/level-fix-ballots"]) {
+    for (const path of ["/api/v1/package-votes", "/api/v1/description-fixes", "/api/v1/level-fixes", "/api/v1/level-fix-ballots",
+      "/api/v1/posts", "/api/v1/post-comments", "/api/v1/post-boosts", "/api/v1/sponsor-entries",
+      "/api/v1/package-additions"]) {
       const mismatch = await request(path, "GET", new FakeD1({ rowCountMismatch: true }));
       expect(mismatch.status).toBe(503);
       expect(await mismatch.json()).toEqual({ error: "not_ready" });
@@ -347,6 +483,11 @@ describe("public snapshot read routes", () => {
       "/api/v1/description-fixes",
       "/api/v1/level-fixes",
       "/api/v1/level-fix-ballots",
+      "/api/v1/posts",
+      "/api/v1/post-comments",
+      "/api/v1/post-boosts",
+      "/api/v1/sponsor-entries",
+      "/api/v1/package-additions",
     ]) {
       expect((await request(path, "POST")).status).toBe(405);
     }

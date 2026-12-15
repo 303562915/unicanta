@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Refresh the eight public D1 snapshots from Supabase, then republish the manifest.
+ * Refresh the thirteen public D1 snapshots from Supabase, then republish the manifest.
  *
  * Why this exists
  * ---------------
- * `edge/migrations/0002` … `0004` project non-chat public content into D1, and the read routes
+ * `edge/migrations/0002` … `0006` project non-chat public content into D1, and the read routes
  * (`edge/src/snapshot-read.js`) publish `X-Snapshot-Age-Seconds` from `snapshot_metadata.loaded_at`.
  * The client drops a snapshot older than its freshness budget and reads Supabase instead, so a
  * projection that was imported once and then left alone degrades into "the static import went stale
@@ -15,10 +15,11 @@
  * -------------------------------------
  * 1. **Read Supabase, write D1, nothing else.** Every statement is either a `select` against the
  *    public projection surface (or the public content tables plus their vote counts) or a write
- *    against one of the nine D1 tables. No chat table, no `canta_users`, no `canta_device_keys`, no
- *    token, no `voter`, no `voter_name`, no device fingerprint column is ever selected — every
- *    source query below is an explicit column list, never `select *`.
- * 2. **`loaded_at` is the commit marker.** Nothing is written to `snapshot_metadata` until all eight
+ *    against one of the fourteen D1 tables (thirteen domains plus the manifest). No chat table, no
+ *    `canta_users`, no `canta_device_keys`, no token, no `voter`, no `voter_name`, no like `actor`,
+ *    no device fingerprint column is ever selected — every source query below is an explicit column
+ *    list, never `select *`.
+ * 2. **`loaded_at` is the commit marker.** Nothing is written to `snapshot_metadata` until all thirteen
  *    domains have been applied *and* every live row count has been re-read and matches the source.
  *    A failure halfway leaves the old `loaded_at` in place, so the published age keeps growing and
  *    the client falls back to the source. A half-applied generation must never be advertised as
@@ -517,6 +518,185 @@ const DOMAINS = [
       ),
     }),
   },
+  {
+    domain: "posts",
+    table: "posts_snapshot",
+    key: ["id"],
+    columns: [
+      "id", "source_id_order", "title", "body", "author", "author_id", "pinned", "locked",
+      "category", "tags_json", "created_at", "updated_at", "comments", "likes",
+      "snapshot_generation",
+    ],
+    // The two counts are the only thing `post_likes` / `post_comments` contribute: neither the like
+    // `actor` nor a per-reply device column is selected, and the reply text lives in its own domain.
+    sourceSql: `
+      select p.id, p.title, p.body, coalesce(p.author, '') as author,
+             coalesce(p.author_id, '') as author_id, p.pinned, p.locked,
+             coalesce(p.category, '') as category, to_jsonb(p.tags)::text as tags_json,
+             ${utc("p.created_at")} as created_at,
+             ${utc("p.updated_at")} as updated_at,
+             (select count(*) from public.post_comments c where c.post_id = p.id) as comments,
+             (select count(*) from public.post_likes l where l.post_id = p.id) as likes
+        from public.community_posts p
+       order by p.id`,
+    map: (r) => ({
+      id: text(r.id),
+      source_id_order: idOrder(r.id),
+      title: text(r.title),
+      body: text(r.body),
+      author: text(r.author),
+      author_id: text(r.author_id),
+      pinned: bit(r.pinned),
+      locked: bit(r.locked),
+      category: text(r.category),
+      tags_json: text(r.tags_json),
+      created_at: text(r.created_at),
+      updated_at: text(r.updated_at),
+      comments: int(r.comments),
+      likes: int(r.likes),
+    }),
+  },
+  {
+    domain: "post_comments",
+    table: "post_comments_snapshot",
+    key: ["id"],
+    columns: [
+      "id", "source_id_order", "post_id", "body", "author", "author_id", "reply_to_id",
+      "reply_to_author", "created_at", "snapshot_generation",
+    ],
+    // `reply_to_id` stays nullable: a top-level reply answers the post, not another reply.
+    sourceSql: `
+      select c.id, c.post_id, c.body, coalesce(c.author, '') as author,
+             coalesce(c.author_id, '') as author_id, c.reply_to_id,
+             coalesce(c.reply_to_author, '') as reply_to_author,
+             ${utc("c.created_at")} as created_at
+        from public.post_comments c
+       order by c.id`,
+    map: (r) => ({
+      id: text(r.id),
+      source_id_order: idOrder(r.id),
+      post_id: text(r.post_id),
+      body: text(r.body),
+      author: text(r.author),
+      author_id: text(r.author_id),
+      reply_to_id: optText(r.reply_to_id),
+      reply_to_author: text(r.reply_to_author),
+      created_at: text(r.created_at),
+    }),
+  },
+  {
+    domain: "post_boosts",
+    table: "post_boosts_snapshot",
+    key: ["id"],
+    columns: [
+      "id", "source_id_order", "post_id", "body", "author", "author_id", "created_at",
+      "snapshot_generation",
+    ],
+    // One short public line per (post, identity) — `post_boosts_for(post_id)` serves exactly these
+    // columns to anyone, and nothing here identifies a device or a token.
+    sourceSql: `
+      select b.id, b.post_id, b.body, coalesce(b.author, '') as author,
+             coalesce(b.author_id, '') as author_id,
+             ${utc("b.created_at")} as created_at
+        from public.post_boosts b
+       order by b.id`,
+    map: (r) => ({
+      id: text(r.id),
+      source_id_order: idOrder(r.id),
+      post_id: text(r.post_id),
+      body: text(r.body),
+      author: text(r.author),
+      author_id: text(r.author_id),
+      created_at: text(r.created_at),
+    }),
+  },
+  {
+    domain: "sponsor_entries",
+    table: "sponsor_entries_snapshot",
+    key: ["id"],
+    columns: [
+      "id", "source_id_order", "owner", "name", "amount_yuan", "amount_exact", "token_count",
+      "kind", "anonymous", "created_at", "snapshot_generation",
+    ],
+    // Mirrors `public.sponsor_wall()`'s public row: the amount pair it emits (`floor` + exact), the
+    // token count, and the name exactly as the wall draws it — anonymous entries arrive as an empty
+    // string here, and a nameless entry falls back to the public display name, then to `#<owner>`.
+    // `private.social_name` only reads a display name (the same one `plans.owner_name` publishes); no
+    // token, device key or credential column is touched. Hidden rows are excluded: a withdrawn
+    // sponsorship must disappear from the projection, not sit there invisible.
+    sourceSql: `
+      select e.id, coalesce(e.owner, '') as owner,
+             case
+               when e.anonymous then ''
+               when btrim(e.name) <> '' then btrim(e.name)
+               when btrim(e.owner) <> '' then
+                 coalesce(nullif(private.social_name(e.owner), ''), '#' || btrim(e.owner))
+               else ''
+             end as name,
+             floor(e.amount_yuan)::bigint as amount_yuan,
+             e.amount_yuan::float8 as amount_exact,
+             e.token_count, e.kind, e.anonymous,
+             ${utc("e.created_at")} as created_at
+        from public.sponsor_entries e
+       where not e.hidden
+       order by e.id`,
+    map: (r) => ({
+      id: text(r.id),
+      source_id_order: idOrder(r.id),
+      owner: text(r.owner),
+      name: text(r.name),
+      amount_yuan: int(r.amount_yuan),
+      amount_exact: num(r.amount_exact) ?? 0,
+      token_count: int(r.token_count),
+      kind: text(r.kind),
+      anonymous: bit(r.anonymous),
+      created_at: text(r.created_at),
+    }),
+  },
+  {
+    domain: "package_additions",
+    table: "package_additions_snapshot",
+    key: ["id"],
+    columns: [
+      "id", "source_id_order", "pkg", "name", "removal", "notes", "author", "author_id",
+      "applied", "published", "applied_at", "published_at", "agrees", "disagrees", "created_at",
+      "updated_at", "snapshot_generation",
+    ],
+    // Tally only: `package_addition_votes.voter` stays in Supabase. `device` is deliberately absent —
+    // it is free text a submitter typed, and free text can carry personal detail.
+    sourceSql: `
+      select a.id, a.pkg, a.name, a.removal, a.notes,
+             coalesce(a.author, '') as author, coalesce(a.author_id, '') as author_id,
+             a.applied, a.published,
+             ${utc("a.applied_at")} as applied_at,
+             ${utc("a.published_at")} as published_at,
+             (select count(*) from public.package_addition_votes v
+               where v.addition_id = a.id and v.agree) as agrees,
+             (select count(*) from public.package_addition_votes v
+               where v.addition_id = a.id and not v.agree) as disagrees,
+             ${utc("a.created_at")} as created_at,
+             ${utc("a.updated_at")} as updated_at
+        from public.package_additions a
+       order by a.id`,
+    map: (r) => ({
+      id: text(r.id),
+      source_id_order: idOrder(r.id),
+      pkg: text(r.pkg),
+      name: text(r.name),
+      removal: text(r.removal),
+      notes: text(r.notes),
+      author: text(r.author),
+      author_id: text(r.author_id),
+      applied: bit(r.applied),
+      published: bit(r.published),
+      applied_at: optText(r.applied_at),
+      published_at: optText(r.published_at),
+      agrees: int(r.agrees),
+      disagrees: int(r.disagrees),
+      created_at: text(r.created_at),
+      updated_at: text(r.updated_at),
+    }),
+  },
 ];
 
 const COMPARE = new Map(DOMAINS.map((d) => [d.domain, d.columns.filter((c) => c !== "snapshot_generation")]));
@@ -747,7 +927,7 @@ async function refresh() {
 
   if (!DRY_RUN) {
     const loadedAt = await publishManifest(summaries);
-    console.log(`manifest: eight domains now stamped ${loadedAt}`);
+    console.log(`manifest: thirteen domains now stamped ${loadedAt}`);
   } else {
     console.log("dry run: manifest left untouched");
   }
@@ -816,7 +996,7 @@ async function verify() {
     throw new Error(`snapshot manifest does not match the projections (${problems.length} problem(s))`);
   }
   console.log("");
-  console.log("all eight domains: live count(*) == snapshot_metadata.row_count");
+  console.log("all thirteen domains: live count(*) == snapshot_metadata.row_count");
 }
 
 // ---------------------------------------------------------------------------------------------

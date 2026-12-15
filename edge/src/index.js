@@ -100,6 +100,11 @@ export default {
       ["/api/v1/description-fixes", "descriptionFixes"],
       ["/api/v1/level-fixes", "levelFixes"],
       ["/api/v1/level-fix-ballots", "levelFixBallots"],
+      ["/api/v1/posts", "posts"],
+      ["/api/v1/post-comments", "postComments"],
+      ["/api/v1/post-boosts", "postBoosts"],
+      ["/api/v1/sponsor-entries", "sponsorEntries"],
+      ["/api/v1/package-additions", "packageAdditions"],
     ]);
     const snapshotKind = snapshotRoutes.get(url.pathname);
     if (snapshotKind) return readSnapshot(request, env, snapshotKind);

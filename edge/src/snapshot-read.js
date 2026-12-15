@@ -61,6 +61,14 @@ function parseLimit(url) {
 // unfiltered rows. The first four are the 0002 shapes and keep the exact set they shipped with.
 const SNAPSHOT_PARAMS = ["limit", "before", "category", "brand", "model", "rom", "romVersion", "package"];
 const PACKAGE_PARAMS = ["limit", "before", "package"];
+// 0006 shapes. Each one lists only the filters its table can actually answer: a post list understands
+// `category`, a reply list understands `post`, the sponsor wall understands neither, and the package
+// addition list understands `package`. An unknown key is a 400 rather than a silently ignored filter.
+const POSTS_PARAMS = ["limit", "before", "category"];
+const REPLY_PARAMS = ["limit", "before", "post"];
+const BOOST_PARAMS = ["limit", "before", "post"];
+const SPONSOR_PARAMS = ["limit", "before"];
+const ADDITION_PARAMS = ["limit", "before", "package"];
 
 // Every row is projected from explicit columns, never `SELECT *`: the source tables carry voter and
 // device columns, and those names must not be able to reach a response just because a schema grew.
@@ -129,6 +137,54 @@ const ROUTES = {
     orderBy: "source_id_order DESC",
     params: PACKAGE_PARAMS,
     packageColumn: "pkg",
+  },
+  // Community posts. `excerpt` is derived here (the first 200 characters, exactly like `posts_list`)
+  // because the list screen draws that and the detail screen draws `body`; publishing both means the
+  // client never has to decide how many characters a card is allowed to show.
+  posts: {
+    domain: "posts",
+    table: "posts_snapshot",
+    select: `id,title,body,substr(body,1,200) AS excerpt,author,author_id,pinned,locked,category,tags_json,created_at,updated_at,comments,likes`,
+    orderBy: "source_id_order DESC",
+    params: POSTS_PARAMS,
+    filters: { category: "category" },
+  },
+  // Replies to a post. `reply_to_id` is null for a top-level reply and is published as null, never 0.
+  postComments: {
+    domain: "post_comments",
+    table: "post_comments_snapshot",
+    select: `id,post_id,body,author,author_id,reply_to_id,reply_to_author,created_at`,
+    orderBy: "source_id_order DESC",
+    params: REPLY_PARAMS,
+    filters: { post: "post_id" },
+  },
+  // 「顶一下」lines attached to a post. Public on the source (`post_boosts_for`), one row per
+  // (post, identity), and only the public author name / public author id are projected.
+  postBoosts: {
+    domain: "post_boosts",
+    table: "post_boosts_snapshot",
+    select: `id,post_id,body,author,author_id,created_at`,
+    orderBy: "source_id_order DESC",
+    params: BOOST_PARAMS,
+    filters: { post: "post_id" },
+  },
+  // The sponsor wall: amounts and token counts are public on the source RPC, names arrive already
+  // shaped (an anonymous entry's name is an empty string). No note, no hidden row, no owner token.
+  sponsorEntries: {
+    domain: "sponsor_entries",
+    table: "sponsor_entries_snapshot",
+    select: `id,owner,name,amount_yuan,amount_exact,token_count,kind,anonymous,created_at`,
+    orderBy: "source_id_order DESC",
+    params: SPONSOR_PARAMS,
+  },
+  // Packages people reported as missing from the catalogue, with the agree/disagree tally folded in.
+  packageAdditions: {
+    domain: "package_additions",
+    table: "package_additions_snapshot",
+    select: `id,pkg,name,removal,notes,author,author_id,applied,published,applied_at,published_at,agrees,disagrees,created_at,updated_at`,
+    orderBy: "source_id_order DESC",
+    params: ADDITION_PARAMS,
+    filters: { package: "pkg" },
   },
 };
 
@@ -206,6 +262,18 @@ export async function readSnapshot(request, env, kind) {
       // no caller-supplied column name ever reaches the SQL text.
       const pkg = url.searchParams.get("package");
       if (pkg) { filters.push(`${route.packageColumn} = ?`); binds.push(pkg); }
+    } else if (route.filters) {
+      // 0006 shapes: `param → column` is fixed in the route config, so the SQL identifier always comes
+      // from this file and never from the query string. Values are bound as parameters.
+      for (const [param, column] of Object.entries(route.filters)) {
+        const value = url.searchParams.get(param);
+        if (!value) continue;
+        // `post` addresses a row by upstream id; anything non-numeric cannot match and is a 400 so the
+        // caller does not read "no rows" as "that post has no replies".
+        if (param === "post" && !/^[1-9][0-9]{0,18}$/.test(value)) return json({ error: "invalid_query" }, 400);
+        filters.push(`${column} = ?`);
+        binds.push(value);
+      }
     }
     if (before !== null) {
       filters.push("source_id_order < ?");
@@ -239,6 +307,14 @@ export async function readSnapshot(request, env, kind) {
       }
       if (kind === "recommendations") return { ...publicRow, applied: Boolean(publicRow.applied) };
       if (kind === "descriptionFixes") return { ...publicRow, applied: Boolean(publicRow.applied) };
+      if (kind === "posts") {
+        const { tags_json, pinned, locked, ...rest } = publicRow;
+        return { ...rest, tags: JSON.parse(tags_json), pinned: Boolean(pinned), locked: Boolean(locked) };
+      }
+      if (kind === "sponsorEntries") return { ...publicRow, anonymous: Boolean(publicRow.anonymous) };
+      if (kind === "packageAdditions") {
+        return { ...publicRow, applied: Boolean(publicRow.applied), published: Boolean(publicRow.published) };
+      }
       if (kind === "levelFixes") {
         const { notes_json, applied, system_app, ...rest } = publicRow;
         // `system_app` stays tri-state: null means nobody judged it yet, which is not the same as
