@@ -267,7 +267,11 @@ jobs:
             -F "folder=${FOLDER}" \
             -F "overwrite=1" || true)
           echo "$RESP"
-          URL=$(printf '%s' "$RESP" | jq -r '.url // empty' 2>/dev/null)
+          # `|| true` 不能省：runner 的 `bash -e` 叠上 `set -o pipefail` 之后，图床回非 JSON（例如 500 的
+          # `error code: 1101`）会让 jq 非零退出，整步当场死掉 —— 下面那段「失败只 warning、不阻断发布」
+          # 的兜底就永远走不到。2026-12-16 就是这样：dev 已经发到 1774，却因为这一行让整轮判红，
+          # 连带 pages.yml 的 workflow_run 被跳过，下载页的 development.json 停在 1764。
+          URL=$(printf '%s' "$RESP" | jq -r '.url // empty' 2>/dev/null || true)
           if [ -z "$URL" ]; then
             echo "::warning::image bed mirror failed for $APK — the notice will carry the GitHub link only"
             echo "file=" >> "$GITHUB_OUTPUT"
