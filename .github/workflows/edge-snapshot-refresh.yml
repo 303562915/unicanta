@@ -1,0 +1,80 @@
+name: 🔄 Edge snapshot refresh
+
+# The D1 public snapshots are read-only projections of Supabase, and the read routes publish their
+# age as `X-Snapshot-Age-Seconds` (computed from `snapshot_metadata.loaded_at`). The client refuses a
+# snapshot older than its freshness budget and reads Supabase instead, so an import that is only done
+# once degrades into "the static snapshot went stale overnight" — correct but pointless. This is the
+# missing writer for that gap.
+#
+# 每一次运行做两件事，顺序不能换：
+#   1. 读 Supabase（管理 SQL 通道，直连）→ 写 D1 的八张投影表 + `snapshot_metadata`；
+#   2. 只读核对：八张表的 `count(*)` 必须等于清单里的 `row_count`，不一致就失败。
+#
+# 失败语义：任何一步非 2xx / 行数对不上，整轮以非零退出，**且不会把 `loaded_at` 推到当前时间**，
+# 于是 age 自然变老、客户端退走真源，而不是把半截数据当成新数据发出去。
+#
+# 凭据：`secrets.SUPABASE_ACCESS_TOKEN`（管理 PAT）与 `secrets.CLOUDFLARE_D1_TOKEN`（D1 Edit，
+# 回退到 `CLOUDFLARE_API_TOKEN`）。源码里没有任何 token，脚本只从环境变量读。
+#
+# 口径与取舍写在 `session-tasks/edge-snapshot-refresh.md`（本地），脚本头部也有一份。
+
+on:
+  schedule:
+    # GitHub 的 cron 最小粒度是 5 分钟，且高峰期可能被推迟十几分钟；30 分钟一次足够把
+    # `loaded_at` 保持在客户端 12 小时的预算之内，即使连续几轮被推迟也不会掉出窗口。
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "只读演练：打印每个 domain 的插入/更新/删除数，不写任何一行"
+        type: boolean
+        default: false
+
+# 绝不并发：两轮同时写同一批表会在 keyset 分页键和 row_count 上互相踩。排队的一轮等前一轮跑完。
+concurrency:
+  group: edge-snapshot-refresh
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    name: 🧊 Supabase → D1 public snapshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+
+      # 零依赖脚本：不 npm install、不 wrangler，只用 node 内置模块打 HTTP。先做语法检查，
+      # 免得一个手误把整轮刷新的时间浪费在第一次请求上。
+      - name: Syntax check
+        run: node --check edge/scripts/refresh-snapshots.mjs
+
+      - name: Refresh snapshots
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          SUPABASE_PROJECT_REF: axuhfogeovtsbxokqccf
+          CLOUDFLARE_ACCOUNT_ID: b26f72da84a182f2702ae1e1b175c467
+          CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            node edge/scripts/refresh-snapshots.mjs --dry-run
+          else
+            node edge/scripts/refresh-snapshots.mjs
+          fi
+
+      # 只读核对：走独立的进程再读一次 D1，确认写进去的东西和清单一致。刷新步骤失败时这一步不会
+      # 执行（默认语义），所以它永远不会把失败伪装成成功。
+      - name: Verify row counts against the manifest
+        env:
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: b26f72da84a182f2702ae1e1b175c467
+          CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
+        run: node edge/scripts/refresh-snapshots.mjs --verify
