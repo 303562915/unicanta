@@ -835,6 +835,35 @@ class PlanRepository(
         get() = suggestionWrittenAt != 0L && currentTimeMillis() - suggestionWrittenAt < PLAN_WRITE_FRESH_MS
 
     /**
+     * 最近一次**机场 / 众筹写入**（提交机场、发团）的时间，0 = 这次运行还没写过。
+     *
+     * 与 [suggestionWrittenAt] 同一个理由，但对象不同：D1 里那两份投影是每 30 分钟从 Supabase
+     * 刷一次，所以刚提交的机场、刚发起的团在那之前**根本不在投影里**。用户提交完回到列表，
+     * 看到的是一份不含自己那条的列表——很像「提交失败了」。写完之后 [PLAN_WRITE_FRESH_MS] 之内
+     * [airports] / [crowdAirports] 直接问后端，页面立刻反映自己刚做的事。
+     */
+    private var airportWrittenAt: Long = 0L
+    private var crowdWrittenAt: Long = 0L
+
+    /** 记下「刚提交过机场」，让接下来那一小段时间的读绕过 CF 快照。 */
+    private fun markAirportWritten() {
+        airportWrittenAt = currentTimeMillis()
+    }
+
+    /** 记下「刚发起过众筹团」，同上。 */
+    private fun markCrowdWritten() {
+        crowdWrittenAt = currentTimeMillis()
+    }
+
+    /** [PLAN_WRITE_FRESH_MS] 之内提交过机场：这次读要跳过 CF 快照。 */
+    private val airportWrittenRecently: Boolean
+        get() = airportWrittenAt != 0L && currentTimeMillis() - airportWrittenAt < PLAN_WRITE_FRESH_MS
+
+    /** [PLAN_WRITE_FRESH_MS] 之内发起过众筹团：这次读要跳过 CF 快照。 */
+    private val crowdWrittenRecently: Boolean
+        get() = crowdWrittenAt != 0L && currentTimeMillis() - crowdWrittenAt < PLAN_WRITE_FRESH_MS
+
+    /**
      * 上一次「两个源都读不到」的时间（单调递增的本机时钟）。
      *
      * 2026-11-26 加：快照从「兜底」变成了 [plansAll] / [plansFor] 的**首选来源**，于是它从
@@ -4167,7 +4196,7 @@ class PlanRepository(
         // 空表也一律放行不下去，于是这一趟继续问后端/快照链——页面不会因为这一层而变成空的。
         // 本机那份只在「刚读过」（[SNAPSHOT_CACHE_TTL_MS]）时直接用，否则先刷一次：见
         // [airportSnapshotReadAt]。
-        if (AIRPORT_SNAPSHOT_READ_ENABLED) {
+        if (AIRPORT_SNAPSHOT_READ_ENABLED && !airportWrittenRecently) {
             // 这一路拿到的行里没有「我投过什么 / 我打了几星」（投影是匿名公开的），所以每一条出口
             // 都先过 [overlayMyAirportVotes]：本机记过的那几笔贴上去，没记过的保持投影原样。
             if (snapshotFresh(airportSnapshotReadAt)) {
@@ -4234,9 +4263,13 @@ class PlanRepository(
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         val text = rpc("airport_add", payload) ?: return null
-        return runCatching {
+        val newId = runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
+        // 刚提交的机场只有等下一次 D1 刷新才会进投影（现在是每 30 分钟一轮），这一小段时间里
+        // 让 [airports] 直接问后端，否则用户提交完回列表看不到自己那一条，会以为没提交上。
+        if (newId != null) markAirportWritten()
+        return newId
     }
 
     /** 认同 / 不认同一条机场，回答投完之后的三个数。 */
@@ -4330,7 +4363,7 @@ class PlanRepository(
      */
     suspend fun crowdAirports(viewer: String = ""): List<CrowdAirport>? {
         // 与 [airports] 同一套顺序与同一套「拿不到就退原路」：快照给不出任何一条时照旧问后端。
-        if (CROWD_AIRPORT_SNAPSHOT_READ_ENABLED) {
+        if (CROWD_AIRPORT_SNAPSHOT_READ_ENABLED && !crowdWrittenRecently) {
             // 出口同样先过 [overlayMyCrowdVotes]：投影里没有「认没认过、是不是我发起的」。
             if (snapshotFresh(crowdSnapshotReadAt)) {
                 edgeCrowdAirportSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
@@ -4407,7 +4440,11 @@ class PlanRepository(
         }.getOrNull()
         // 发起成功才记「这团是我发起的」：众筹投影里 `mine` 那一格决定还给不给认筹按钮
         // （`CrowdAirport.joinable`），少了它，自己发的团在快照路径上会显示成可以认筹。
-        if (newId != null) MySnapshotVotes.markCrowdCreated(authorId, newId)
+        if (newId != null) {
+            MySnapshotVotes.markCrowdCreated(authorId, newId)
+            // 同 [addAirport]：新团要等下一轮 D1 刷新才进投影，这段时间直接问后端。
+            markCrowdWritten()
+        }
         return newId
     }
 
