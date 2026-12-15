@@ -435,9 +435,11 @@ async function codeRecover(request, env) {
     // 那就是每次换一个口令都开一个新桶、`failures` 永远停在 1，5 次锁定**形同不存在**。
     // 而找回口令这条路恰恰绝大多数请求都不带 token（口令就是钥匙）。现在：
     //   带了 token → 按那根 token 记；没带 → 按来源 IP 的 SHA-256 记（不存明文 IP，与限速表同一口径）。
-    const subject = tokenFingerprint
-      ? `req:${tokenFingerprint.slice(0, SUBJECT_HEX_LENGTH)}`
-      : `ip:${await ipSubject(request)}`;
+    // 前缀仍然是 `req:` —— 0026 那条 CHECK 写死了 `length(subject) = 20 AND substr(subject,1,4) = 'req:'`，
+    // 换成别的前缀会被真引擎当场拒（FakeD1 不跑 CHECK，所以只有真 SQLite 那层能抓到）。
+    const subject = `req:${tokenFingerprint
+      ? tokenFingerprint.slice(0, SUBJECT_HEX_LENGTH)
+      : await ipSubject(request)}`;
     const attempt = await env.DB.prepare(ATTEMPT_SELECT_SQL).bind(subject).first();
     if (attempt?.locked_until) {
       const until = Date.parse(String(attempt.locked_until));
