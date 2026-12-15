@@ -64,13 +64,6 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     data object DeletionList : Screen("deletion-list")
     data object Rules : Screen("rules")
 
-    /**
-     * 分享方案：把「这台手机留着用哪些软件」列出来分享，别人照着装、点推荐。
-     *
-     * 与 [Rules] 不是一回事：那边是**要卸掉什么**（`plans`），这边是**留着用什么**
-     * （`shared_plans`，见 `20261215160000_shared_plans.sql`）。它是底栏的一格。
-     */
-    data object Share : Screen("share")
     data object Tweaks : Screen("tweaks")
     /** SIM 国家码与运营商覆盖页，由工具页入口打开。 */
     data object SimCountry : Screen("sim-country")

@@ -99,6 +99,8 @@ import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.cache.stableMerge
 import io.github.samolego.canta.data.community.PlanRepository
+import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.community.SharedPlanStore
 import io.github.samolego.canta.data.recommend.appliedQueueFingerprint
 import io.github.samolego.canta.data.recommend.githubOwnerOf
 import io.github.samolego.canta.data.recommend.githubProjectUrl
@@ -124,6 +126,7 @@ import io.github.samolego.canta.generated.resources.recommend_empty
 import io.github.samolego.canta.generated.resources.recommend_switch_grid
 import io.github.samolego.canta.generated.resources.recommend_switch_list
 import io.github.samolego.canta.generated.resources.recommend_tab_list
+import io.github.samolego.canta.generated.resources.recommend_tab_share
 import io.github.samolego.canta.generated.resources.recommend_tab_vote
 import io.github.samolego.canta.generated.resources.recommend_title
 import io.github.samolego.canta.generated.resources.Res
@@ -221,6 +224,9 @@ private const val TAB_LIST = 0
 
 /** The second half: the community's queue — the form that files one, and the votes it collects. */
 private const val TAB_VOTE = 1
+
+/** 第三格：分享方案——别人整套留着用的是什么，自己也能晒一份。 */
+private const val TAB_SHARE = 2
 
 /**
  * 社区条目被包成目录卡片（[SuggestedApp.asPinned]）时 id 的前缀。
@@ -342,6 +348,15 @@ fun RecommendationsScreen(
     onVoteQueueSeen: (String) -> Unit = {},
     /** 名字与头像设过了没有：没设过提交键灰掉（见 [IdentitySetup]）。 */
     setupGate: IdentitySetup = IdentitySetup.UNSET,
+    /**
+     * 第三格「分享方案」的数据层。null 时那一格只说一句「还没有人分享过」（老后端 / 桌面测试）。
+     */
+    shareStore: SharedPlanStore? = null,
+    /** 分享时写进去的机型与 ROM：读的人好判断能不能照抄。 */
+    shareModel: String = "",
+    shareRom: String = "",
+    /** 本机已装应用：分享表单从这里勾清单。 */
+    loadApps: suspend () -> List<AppInfo> = { emptyList() },
 ) {
     val scope = rememberCoroutineScope()
     // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
@@ -398,7 +413,7 @@ fun RecommendationsScreen(
 
     // 四格也能左右滑：点标签换一格，手指左右滑也换。`tabs` 只管手势，`tab` 仍然是"现在看的是哪一格"——
     // 顶栏那个版式按钮、投票那一格的点、以及各分支的判断都还读 `tab`，滑动只负责把它改掉。
-    val tabs = rememberPagerState(initialPage = tab, pageCount = { 2 })
+    val tabs = rememberPagerState(initialPage = tab, pageCount = { 3 })
     // 两个方向必须分开写，否则会互相打断：以前是 `currentPage` 一变就写回 `tab`，而 `tab` 一变又
     // `animateScrollToPage`——翻页动画走到一半，`currentPage` 先跳到目标页，写回 `tab`，于是又起一次
     // 动画去同一个地方，前一次被取消。手指离开时动画已经没人推了，页面就停在两张中间。
@@ -579,6 +594,7 @@ fun RecommendationsScreen(
     // SectionHeader 里。
     val listTabLabel = stringResource(Res.string.recommend_tab_list)
     val voteTabLabel = stringResource(Res.string.recommend_tab_vote)
+    val shareTabLabel = stringResource(Res.string.recommend_tab_share)
 
     val (dock, dockScroll) = rememberDockVisibility()
     LaunchedEffect(tab) { dock.show() }
@@ -733,6 +749,26 @@ fun RecommendationsScreen(
                     }
                     item(key = "community-foot") { CommunityFoot(inset = 16.dp) }
                 }
+            } else if (shown == TAB_SHARE) {
+                // 第三格：分享方案。清单与表单都在 [SharePlanSection] 里（含从下往上滑出来的
+                // 那份表单），这一页只把身份、机型与"本机装了哪些"传下去。
+                val store = shareStore
+                if (store == null) {
+                    Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+                        CommunityHint(text = stringResource(Res.string.share_empty), inset = 16.dp)
+                    }
+                } else {
+                    SharePlanSection(
+                        store = store,
+                        platform = platform,
+                        author = author,
+                        authorId = authorId,
+                        model = shareModel,
+                        rom = shareRom,
+                        loadApps = loadApps,
+                        modifier = Modifier.padding(padding),
+                    )
+                }
             } else if (asGrid) {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = MinCellWidth),
@@ -834,8 +870,17 @@ fun RecommendationsScreen(
                             tab == TAB_VOTE,
                             dot = newApplied > 0,
                         ),
+                        // 第三格「分享」：别人晒的一整套软件清单，自己也能晒一份。它和上面两格
+                        // 读的是同一件事（哪些应用值得装），所以留在这条底栏上，不占主底栏。
+                        BottomBarItem("share", FlGlyphs.upload, shareTabLabel, tab == TAB_SHARE),
                     ),
-                    onSelect = { key -> tab = if (key == "vote") TAB_VOTE else TAB_LIST },
+                    onSelect = { key ->
+                        tab = when (key) {
+                            "vote" -> TAB_VOTE
+                            "share" -> TAB_SHARE
+                            else -> TAB_LIST
+                        }
+                    },
                 )
             }
         }

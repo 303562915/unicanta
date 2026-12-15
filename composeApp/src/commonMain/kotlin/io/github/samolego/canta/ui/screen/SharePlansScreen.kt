@@ -8,11 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -21,13 +21,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,29 +65,26 @@ import io.github.samolego.canta.generated.resources.share_recommend
 import io.github.samolego.canta.generated.resources.share_recommended_n
 import io.github.samolego.canta.generated.resources.share_send
 import io.github.samolego.canta.generated.resources.share_sender_none
-import io.github.samolego.canta.generated.resources.share_sent
 import io.github.samolego.canta.generated.resources.share_send_failed
+import io.github.samolego.canta.generated.resources.share_sent
 import io.github.samolego.canta.generated.resources.share_share_mine
-import io.github.samolego.canta.generated.resources.share_title
-import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.shortStamp
-import io.github.samolego.canta.ui.fl.FlTopBar
 import io.github.samolego.canta.ui.fl.FlText
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * 「分享方案」这一页：别人把这台手机上留着用的软件列出来分享，看的人照着装、点一下推荐。
+ * 推荐页的第三格：**分享方案**——别人把这台手机留着用的软件列出来，看的人照着装、点一下推荐。
+ *
+ * 为什么在这条底栏上而不是主底栏：这一格和「目录」「投票」读的是同一件事——哪些应用值得装。
+ * 目录是"值得装什么"，投票是"还有谁想加"，分享是"别人一整套是怎么配的"。放到主底栏会变成
+ * 一个和推荐页平行的独立页，三件事被拆到两个地方。
  *
  * 与「方案」那一页不是一回事：那边是**要卸掉什么**（`plans`），这边是**留着用什么**
- * （`shared_plans`）。底栏这一格是用户自己按出来的：他要的是一个"我能把自己的软件组合晒出去"
- * 的地方，不是一个卸载清单。
- *
- * 这一版是**骨架**：列表、分享（从本机已装应用里勾）、推荐，三件事都通了；评论、收藏、按机型
- * 过滤这些留给后面加。
+ * （`shared_plans`，见 `20261215160000_shared_plans.sql`）。
  */
 @Composable
-fun SharePlansScreen(
+fun SharePlanSection(
     store: SharedPlanStore,
     platform: CantaPlatform,
     /** 这台手机的显示名（分享时记在作者那一栏）。 */
@@ -97,6 +96,7 @@ fun SharePlansScreen(
     rom: String = "",
     /** 本机已装应用：分享时从这里挑。 */
     loadApps: suspend () -> List<AppInfo>,
+    modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
     val txtSent = stringResource(Res.string.share_sent)
@@ -107,7 +107,7 @@ fun SharePlansScreen(
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var reloads by remember { mutableIntStateOf(0) }
-    var composerOpen by remember { mutableStateOf(false) }
+    var sheetOpen by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var sendError by remember { mutableStateOf<String?>(null) }
     var votingId by remember { mutableStateOf(0L) }
@@ -126,102 +126,92 @@ fun SharePlansScreen(
         loading = false
     }
 
-    Scaffold(
-        topBar = {
-            FlTopBar(
-                title = stringResource(Res.string.share_title),
-                subtitle = if (plans.isEmpty()) null else stringResource(Res.string.share_apps_n, plans.size),
-            )
-        },
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item(key = "share-hero") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(Res.string.share_hint),
-                        style = FlText.footnote,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Button(
-                        onClick = {
-                            sendError = null
-                            composerOpen = true
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(Res.string.share_share_mine))
-                    }
-                }
-            }
-
-            if (loading && plans.isEmpty()) {
-                item(key = "share-loading") {
-                    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
-            }
-
-            val error = loadError
-            if (error != null && plans.isEmpty()) {
-                item(key = "share-error") {
-                    Text(
-                        text = stringResource(Res.string.share_load_error, error),
-                        style = FlText.footnote,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-
-            if (!loading && plans.isEmpty() && error == null) {
-                item(key = "share-empty") {
-                    Text(
-                        text = stringResource(Res.string.share_empty),
-                        style = FlText.footnote,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            items(plans, key = { "share-${it.id}" }) { plan ->
-                SharedPlanCard(
-                    plan = plan,
-                    voting = votingId == plan.id,
-                    canVote = voter.isNotEmpty(),
-                    onVote = {
-                        if (votingId == 0L) {
-                            votingId = plan.id
-                            scope.launch {
-                                val fresh = store.vote(plan.id, voter)
-                                votingId = 0L
-                                if (fresh == null) {
-                                    platform.showMessage(txtFailed.replace("%1\$s", store.lastError ?: ""))
-                                } else {
-                                    reloads++
-                                }
-                            }
-                        }
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "share-entry") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(Res.string.share_hint),
+                    style = FlText.footnote,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // 与投票那一格的「+ 推荐应用」同一个形态：一行入口，点开是从下面滑上来的表单。
+                ShareEntryRow(
+                    label = stringResource(Res.string.share_share_mine),
+                    onClick = {
+                        sendError = null
+                        sheetOpen = true
                     },
                 )
             }
         }
+
+        if (loading && plans.isEmpty()) {
+            item(key = "share-loading") {
+                Box(modifier = Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                }
+            }
+        }
+
+        val error = loadError
+        if (error != null && plans.isEmpty()) {
+            item(key = "share-error") {
+                Text(
+                    text = stringResource(Res.string.share_load_error, error),
+                    style = FlText.footnote,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+
+        if (!loading && plans.isEmpty() && error == null) {
+            item(key = "share-empty") {
+                Text(
+                    text = stringResource(Res.string.share_empty),
+                    style = FlText.footnote,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        items(plans, key = { "share-${it.id}" }) { plan ->
+            SharedPlanCard(
+                plan = plan,
+                voting = votingId == plan.id,
+                canVote = voter.isNotEmpty(),
+                onVote = {
+                    if (votingId == 0L) {
+                        votingId = plan.id
+                        scope.launch {
+                            val fresh = store.vote(plan.id, voter)
+                            votingId = 0L
+                            if (fresh == null) {
+                                platform.showMessage(txtFailed.replace("%1\$s", store.lastError ?: ""))
+                            } else {
+                                reloads++
+                            }
+                        }
+                    }
+                },
+            )
+        }
     }
 
-    if (composerOpen) {
-        ShareComposerDialog(
+    if (sheetOpen) {
+        SharePlanSheet(
             sending = sending,
             error = sendError,
             model = model,
             rom = rom,
-            onDismiss = { if (!sending) composerOpen = false },
+            onDismiss = { if (!sending) sheetOpen = false },
             onSubmit = { title, summary, picked ->
                 if (picked.isEmpty()) {
                     sendError = txtNeedApps
-                    return@ShareComposerDialog
+                    return@SharePlanSheet
                 }
                 scope.launch {
                     sending = true
@@ -237,7 +227,7 @@ fun SharePlansScreen(
                     )
                     sending = false
                     if (id != null) {
-                        composerOpen = false
+                        sheetOpen = false
                         reloads++
                         platform.showMessage(txtSent)
                     } else {
@@ -247,6 +237,33 @@ fun SharePlansScreen(
             },
             loadApps = loadApps,
         )
+    }
+}
+
+/** 「分享我的方案」那一行入口：一个加号 + 两行说明，与投票那一格的入口同一个样子。 */
+@Composable
+private fun ShareEntryRow(label: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(scheme.surfaceContainerLow)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(scheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = "+", color = scheme.onPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.padding(start = 10.dp))
+        Text(text = label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -280,9 +297,11 @@ private fun SharedPlanCard(
                     color = scheme.primary,
                 )
             }
-            val where = listOf(plan.author.ifBlank { stringResource(Res.string.share_sender_none) }, plan.model, plan.rom)
-                .filter { it.isNotBlank() }
-                .joinToString(" · ")
+            val where = listOf(
+                plan.author.ifBlank { stringResource(Res.string.share_sender_none) },
+                plan.model,
+                plan.rom,
+            ).filter { it.isNotBlank() }.joinToString(" · ")
             Text(
                 text = where + if (plan.createdAt.isBlank()) "" else " · " + shortStamp(plan.createdAt),
                 style = FlText.footnote,
@@ -325,13 +344,14 @@ private fun SharedPlanCard(
 }
 
 /**
- * 分享的表单：名字、一句话，加上从本机已装应用里勾一份清单。
+ * 分享表单：**从下面滑上来**（同页其它表单也是这么开的），名字 + 一句话 + 从本机已装应用里勾清单。
  *
- * 清单是这一页的主体，所以它不是"再点一层"：搜索框 + 一列勾选框就在这张卡里，勾了几个一直写在
- * 按钮旁边。
+ * 清单是这一页的主体，所以它不是"再点一层"：搜索框 + 一列勾选框就在这张表里，勾了几个一直写在
+ * 提交键旁边。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShareComposerDialog(
+private fun SharePlanSheet(
     sending: Boolean,
     error: String?,
     model: String,
@@ -341,6 +361,7 @@ private fun ShareComposerDialog(
     loadApps: suspend () -> List<AppInfo>,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var title by remember { mutableStateOf("") }
     var summary by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
@@ -358,125 +379,138 @@ private fun ShareComposerDialog(
 
     val shown = remember(apps, query) {
         val needle = query.trim()
-        if (needle.isEmpty()) apps else apps.filter { it.name.contains(needle, true) || it.packageName.contains(needle, true) }
+        if (needle.isEmpty()) {
+            apps
+        } else {
+            apps.filter { it.name.contains(needle, true) || it.packageName.contains(needle, true) }
+        }
     }
 
-    CantaDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = stringResource(Res.string.share_share_mine),
-        widthFraction = 0.94f,
-        buttons = {
-            TextButton(onClick = onDismiss, enabled = !sending) { Text(stringResource(Res.string.cancel)) }
-            TextButton(
-                onClick = { onSubmit(title.trim(), summary.trim(), apps.filter { it.packageName in picked }) },
-                enabled = !sending && title.isNotBlank(),
-            ) {
-                Text(stringResource(Res.string.share_send))
-            }
-        },
+        sheetState = sheetState,
+        containerColor = scheme.surfaceContainer,
     ) {
-        OutlinedTextField(
-            value = title,
-            onValueChange = { title = it.take(40) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text(stringResource(Res.string.share_field_title)) },
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = summary,
-            onValueChange = { summary = it.take(120) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text(stringResource(Res.string.share_field_summary)) },
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(Res.string.share_pick_apps),
-                style = MaterialTheme.typography.labelLarge,
-                color = scheme.onSurface,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = stringResource(Res.string.share_picked_n, picked.size),
-                style = FlText.footnote,
-                color = scheme.primary,
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text(stringResource(Res.string.share_pick_search)) },
-        )
-        Spacer(Modifier.height(6.dp))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(260.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(scheme.surfaceContainer)
-                .verticalScroll(rememberScrollState()),
+                .padding(horizontal = 18.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (loading) {
-                Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                }
-            } else {
-                shown.forEachIndexed { index, app ->
-                    if (index > 0) HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.3f))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                picked = if (app.packageName in picked) {
-                                    picked - app.packageName
-                                } else {
-                                    picked + app.packageName
+            Text(
+                text = stringResource(Res.string.share_share_mine),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it.take(40) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(stringResource(Res.string.share_field_title)) },
+            )
+            OutlinedTextField(
+                value = summary,
+                onValueChange = { summary = it.take(120) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(stringResource(Res.string.share_field_summary)) },
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(Res.string.share_pick_apps),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = stringResource(Res.string.share_picked_n, picked.size),
+                    style = FlText.footnote,
+                    color = scheme.primary,
+                )
+            }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(stringResource(Res.string.share_pick_search)) },
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(300.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(scheme.surfaceContainer)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                if (loading) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    }
+                } else {
+                    shown.forEachIndexed { index, app ->
+                        if (index > 0) HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.3f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    picked = if (app.packageName in picked) {
+                                        picked - app.packageName
+                                    } else {
+                                        picked + app.packageName
+                                    }
                                 }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = app.packageName in picked,
+                                onCheckedChange = { on ->
+                                    picked = if (on) picked + app.packageName else picked - app.packageName
+                                },
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = app.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = app.packageName,
+                                    fontSize = 10.sp,
+                                    color = scheme.outline,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = app.packageName in picked,
-                            onCheckedChange = { on ->
-                                picked = if (on) picked + app.packageName else picked - app.packageName
-                            },
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = app.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = app.packageName,
-                                fontSize = 10.sp,
-                                color = scheme.outline,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
                         }
                     }
                 }
             }
-        }
-        if (model.isNotBlank() || rom.isNotBlank()) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = listOf(model, rom).filter { it.isNotBlank() }.joinToString(" · "),
-                style = FlText.footnote,
-                color = scheme.outline,
-            )
-        }
-        if (error != null) {
-            Spacer(Modifier.height(8.dp))
-            Text(text = error, style = MaterialTheme.typography.labelSmall, color = scheme.error)
+            if (model.isNotBlank() || rom.isNotBlank()) {
+                Text(
+                    text = listOf(model, rom).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = FlText.footnote,
+                    color = scheme.outline,
+                )
+            }
+            if (error != null) {
+                Text(text = error, style = MaterialTheme.typography.labelSmall, color = scheme.error)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = onDismiss, enabled = !sending, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(Res.string.cancel))
+                }
+                Button(
+                    onClick = { onSubmit(title.trim(), summary.trim(), apps.filter { it.packageName in picked }) },
+                    enabled = !sending && title.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(Res.string.share_send))
+                }
+            }
         }
     }
 }

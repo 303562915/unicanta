@@ -111,7 +111,6 @@ import io.github.samolego.canta.generated.resources.tab_messages
 import io.github.samolego.canta.generated.resources.tab_mine
 import io.github.samolego.canta.generated.resources.tab_posts
 import io.github.samolego.canta.generated.resources.tab_rules
-import io.github.samolego.canta.generated.resources.tab_share
 import io.github.samolego.canta.generated.resources.tab_tweaks
 import io.github.samolego.canta.generated.resources.vpn_notice_never
 import io.github.samolego.canta.generated.resources.vpn_notice_open
@@ -189,7 +188,6 @@ import io.github.samolego.canta.ui.screen.RecommendDetailScreen
 import io.github.samolego.canta.ui.screen.RecommendationsScreen
 import io.github.samolego.canta.ui.screen.UploaderProfileScreen
 import io.github.samolego.canta.ui.screen.SafetyRulesScreen
-import io.github.samolego.canta.ui.screen.SharePlansScreen
 import io.github.samolego.canta.ui.screen.updateLabel
 import io.github.samolego.canta.ui.update.UpdateCenter
 import io.github.samolego.canta.ui.screen.UpdateChannel
@@ -1631,35 +1629,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
-            backPreviewComposable(route = Screen.Share.route) {
-                // 分享方案：写出去的清单签在这台手机的身份上，机型与 ROM 一起带过去（读的人
-                // 好判断照抄不照抄）。应用清单现扫一遍——它是"我现在留着什么"，缓存下来的旧表
-                // 会把刚卸掉的软件又分享出去。
-                var shareAuthor by remember { mutableStateOf("") }
-                var shareIdentity by remember { mutableStateOf("") }
-                var shareModel by remember { mutableStateOf("") }
-                var shareRom by remember { mutableStateOf("") }
-                LaunchedEffect(Unit) {
-                    shareAuthor = DeviceIdentity.displayName(deps.settings)
-                    val identity = DeviceIdentity.current(deps.settings)
-                    shareIdentity = identity.owner.ifEmpty { identity.token }
-                    runCatching { handler.deviceProfile() }.getOrNull()?.let { profile ->
-                        shareModel = profile.displayModel
-                        shareRom = listOf(profile.rom, profile.romBuild)
-                            .filter { it.isNotBlank() }
-                            .joinToString(" ")
-                    }
-                }
-                SharePlansScreen(
-                    store = sharedPlanStore,
-                    platform = platform,
-                    author = shareAuthor,
-                    authorId = shareIdentity,
-                    model = shareModel,
-                    rom = shareRom,
-                    loadApps = { handler.loadApps() },
-                )
-            }
             backPreviewComposable(route = Screen.Tweaks.route) {
                 TweaksScreen(
                     handler = handler,
@@ -1696,10 +1665,19 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 // so the page opens the way it was left rather than resetting to the grid.
                 var recommendAuthor by remember { mutableStateOf("") }
                 var recommendIdentity by remember { mutableStateOf("") }
+                // 分享方案要写机型与 ROM：读的人靠这两个字段判断这份清单能不能照抄。
+                var recommendModel by remember { mutableStateOf("") }
+                var recommendRom by remember { mutableStateOf("") }
                 LaunchedEffect(Unit) {
                     recommendAuthor = DeviceIdentity.displayName(deps.settings)
                     val identity = DeviceIdentity.current(deps.settings)
                     recommendIdentity = identity.owner.ifEmpty { identity.token }
+                    runCatching { handler.deviceProfile() }.getOrNull()?.let { profile ->
+                        recommendModel = profile.displayModel
+                        recommendRom = listOf(profile.rom, profile.romBuild)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" ")
+                    }
                 }
                 val listMode by settingsViewModel.recommendationsListMode.collectAsStateWithLifecycle()
                 RecommendationsScreen(
@@ -1734,6 +1712,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     // 名字/头像没设完：推荐能看能投，但提交不了新条目。
                     setupGate = setupGate,
+                    // 第三格「分享方案」：撮在这条底栏上（目录 / 投票 / 分享三格一件事）。
+                    shareStore = sharedPlanStore,
+                    shareModel = recommendModel,
+                    shareRom = recommendRom,
+                    loadApps = { handler.loadApps() },
                 )
             }
             backPreviewComposable(route = Screen.RecommendDetail.route) { entry ->
@@ -3553,8 +3536,7 @@ private val BOTTOM_BAR_ROUTES = setOf(
 private object BarKey {
     const val HOME = "home"
     const val PLANS = "plans"
-    /** 分享方案那一格：把自己留着用的一套软件晒出去。 */
-    const val SHARE = "share"
+
     const val POSTS = "posts"
     const val TWEAKS = "tweaks"
     const val MESSAGES = "messages"
@@ -3587,8 +3569,7 @@ private fun bottomBarItems(
     // 冻结池不占底栏，它从首页右上角菜单进（见 [Screen.FrozenPool]）。
     add(BottomBarItem(BarKey.HOME, FlGlyphs.dashboard, stringResource(Res.string.tab_home), route == Screen.Main.route))
     add(BottomBarItem(BarKey.PLANS, FlGlyphs.rules, stringResource(Res.string.tab_rules), route == Screen.Rules.route))
-    // 第三格「分享」= 分享方案：把自己留着用的一套软件晒出去，别人照着装。
-    add(BottomBarItem(BarKey.SHARE, FlGlyphs.profiles, stringResource(Res.string.tab_share), route == Screen.Share.route))
+
     if (showTweaks) {
         add(BottomBarItem(BarKey.TWEAKS, FlGlyphs.tools, stringResource(Res.string.tab_tweaks), route == Screen.Tweaks.route))
     }
@@ -3641,7 +3622,6 @@ private fun onBottomBarSelect(
     when (key) {
         BarKey.HOME -> navController.navigateSingleTop(Screen.Main.route)
         BarKey.PLANS -> navController.navigateSingleTop(Screen.Rules.route)
-        BarKey.SHARE -> navController.navigateSingleTop(Screen.Share.route)
         BarKey.TWEAKS -> navController.navigateSingleTop(Screen.Tweaks.route)
         BarKey.POSTS -> navController.navigateSingleTop(Screen.Posts.route)
         BarKey.MESSAGES -> navController.navigateSingleTop(Screen.Messages.route)
@@ -3658,7 +3638,6 @@ private fun onBottomBarSelect(
 private fun barSlotKeys(showTweaks: Boolean, showPosts: Boolean): Set<String> = buildSet {
     add(BarKey.HOME)
     add(BarKey.PLANS)
-    add(BarKey.SHARE)
     add(BarKey.MESSAGES)
     add(BarKey.SETTINGS)
     if (showTweaks) add(BarKey.TWEAKS)
@@ -3669,7 +3648,6 @@ private fun barSlotKeys(showTweaks: Boolean, showPosts: Boolean): Set<String> = 
 private val BAR_SLOT_ROUTES = mapOf(
     BarKey.HOME to Screen.Main.route,
     BarKey.PLANS to Screen.Rules.route,
-    BarKey.SHARE to Screen.Share.route,
     BarKey.TWEAKS to Screen.Tweaks.route,
     BarKey.POSTS to Screen.Posts.route,
     BarKey.MESSAGES to Screen.Messages.route,

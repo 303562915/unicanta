@@ -7,7 +7,7 @@ class AppBarSlotOrderTest {
     @Test
     fun prioritizesLitSlotsAndPreservesOrderWithinEachGroup() {
         assertEquals(
-            listOf("home", "settings", "plans", "messages", "posts", "tweaks", "share"),
+            listOf("home", "settings", "plans", "messages", "posts", "tweaks"),
             AppBarSlotOrder.litFirst(
                 saved = "posts|home|settings|plans|tweaks|messages",
                 litSlots = setOf("home", "settings", "plans", "messages"),
@@ -18,7 +18,7 @@ class AppBarSlotOrderTest {
     @Test
     fun addsMissingSlotsAndMovesThemBehindTheLitSlots() {
         assertEquals(
-            listOf("plans", "home", "messages", "settings", "posts", "share", "tweaks"),
+            listOf("plans", "home", "messages", "settings", "posts", "tweaks"),
             AppBarSlotOrder.litFirst(
                 saved = "posts|plans",
                 litSlots = setOf("home", "plans", "messages", "settings"),
