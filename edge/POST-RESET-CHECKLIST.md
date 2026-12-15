@@ -34,6 +34,17 @@ Invoke-RestMethod -Uri "https://api.cloudflare.com/client/v4/accounts/$acct/d1/d
 
 `n` 是 11 就说明还没落库；`n` 是 30 就说明已经补完了。
 
+### 0.1 怎么判断额度回没回来（不花本地预算）
+
+**dispatch 一次 `🧱 Edge D1 migrate`，看结论**：
+
+| 结论 | 含义 |
+|---|---|
+| `failure` + `::error::D1 额度耗尽，迁移未应用` | 还没回来。**这就是它的正常形状**，2026-12-15 23:33Z 实测过一次 |
+| `success` + 日志里有 `pending: …` / `applied and recorded` | 回来了，而且迁移已经打上去了 |
+
+这条比本地探针好：不占额度、有审计记录、成功的话顺便就把活干了。
+
 ## 1. 让迁移落到真 D1
 
 优先让 CI 做（它有幂等台账，只打没打过的）：
