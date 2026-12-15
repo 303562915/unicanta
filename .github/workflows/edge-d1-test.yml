@@ -152,7 +152,12 @@ jobs:
                            'level_fixes','level_fix_votes','level_fix_ballots','package_addition_votes',
                            'package_additions','package_stamp_votes','package_stamps','upload_nonce','plans',
                            'plans_visible','package_additions_visible','posts_visible',
-                           'post_comments_visible','post_boosts_visible','sponsor_entries_visible');
+                           'post_comments_visible','post_boosts_visible','sponsor_entries_visible',
+                           -- 0016 机场域 + 0017 账号资料：同样一个都不许缺。
+                           'airport_entries','airport_votes','airport_ratings',
+                           'crowd_airports','crowd_airport_pledges',
+                           'airport_entries_visible','crowd_airports_visible',
+                           'identity_profile');
           " > "$RUNNER_TEMP/schema.json"
           npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command '
             SELECT count(*) AS n FROM comment_readiness_metadata;
@@ -223,6 +228,14 @@ jobs:
               "post_comments_visible",
               "post_boosts_visible",
               "sponsor_entries_visible",
+              "airport_entries",
+              "airport_votes",
+              "airport_ratings",
+              "crowd_airports",
+              "crowd_airport_pledges",
+              "airport_entries_visible",
+              "crowd_airports_visible",
+              "identity_profile",
             ];
             const present = new Set(rows(`${process.env.RUNNER_TEMP}/schema.json`).map((row) => row.name));
             const missing = required.filter((name) => !present.has(name));
@@ -254,7 +267,11 @@ jobs:
                    (SELECT count(*) FROM package_additions_visible) AS additions_visible,
                    (SELECT count(*) FROM update_reports)          AS reports,
                    (SELECT count(*) FROM update_failure_summary)  AS failures,
-                   (SELECT count(*) FROM write_throttle)          AS throttle;
+                   (SELECT count(*) FROM write_throttle)          AS throttle,
+                   (SELECT count(*) FROM airport_entries)         AS airports,
+                   (SELECT count(*) FROM airport_entries_visible) AS airports_visible,
+                   (SELECT count(*) FROM crowd_airports_visible)  AS crowd_visible,
+                   (SELECT count(*) FROM identity_profile)        AS profiles;
           "
 
       - name: Assert shadow constraints reject bad rows
