@@ -37,7 +37,9 @@ jobs:
     timeout-minutes: 15
     env:
       CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      # 仓库里没有 `CLOUDFLARE_ACCOUNT_ID` 这个 variable（只有两个 secret），所以给默认值 ——
+      # 与 `apply-d1-migrations.mjs` 里那个默认值同一个号。它不是密钥，就是账号 UUID。
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
       CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
     steps:
       - uses: actions/checkout@v4
