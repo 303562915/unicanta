@@ -70,6 +70,7 @@ import io.github.samolego.canta.generated.resources.about_contributors
 import io.github.samolego.canta.generated.resources.about_coolapk
 import io.github.samolego.canta.generated.resources.about_latest_download
 import io.github.samolego.canta.generated.resources.about_download_mirror
+import io.github.samolego.canta.generated.resources.about_download_upstream
 import io.github.samolego.canta.generated.resources.about_telemetry_guide_short
 import io.github.samolego.canta.generated.resources.about_qq_group
 import io.github.samolego.canta.generated.resources.about_qq_group_copied
@@ -161,7 +162,7 @@ private val COOLAPK_SCHEMES = listOf(
 
 /**
  * 下载页的国内镜像：同一个下载页的 Cloudflare 图床副本，国内直连比 GitHub Pages 稳。
- * 原地址仍然是 `DOWNLOAD_PAGE_URL`（卡片头部那行），所以展开区里只列镜像这一条。
+ * 展开区两条并列：原地址（`DOWNLOAD_PAGE_URL`）在上，这条在下。
  */
 private const val DOWNLOAD_MIRROR_URL =
     "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/download/index.html"
@@ -512,9 +513,9 @@ private fun AppHero(onOpenTelemetryGuide: () -> Unit = {}) {
 
 
 /**
- * 「最新版本下载」：一行标题，点一下就地展开下载地址和最近一版更新说明。
- * 原地址使用下载页（`IO`），不再拼 GitHub releases 地址；展开区里只列国内镜像，
- * 因为原地址就写在标题下面那一行，重复一次没有意义。
+ * 「最新版本下载」：一行标题，点一下就地展开两条下载地址和最近一版更新说明。
+ * 折叠时**只留标题**——地址在展开区里逐条列，压一行在标题下面只是重复（用户原话：
+ * 「没点开就显示的那个取消掉，因为原地址本来就有」）。展开区先原地址、后国内镜像。
  */
 @Composable
 private fun LatestDownloadCard(
@@ -547,18 +548,17 @@ private fun LatestDownloadCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = DOWNLOAD_PAGE_URL,
-                    style = FlText.caption2,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
             ExpandIcon(expanded = expanded)
         }
         if (expanded) {
             Spacer(Modifier.height(6.dp))
+            DownloadRouteRow(
+                label = stringResource(Res.string.about_download_upstream),
+                url = DOWNLOAD_PAGE_URL,
+                onClick = { onOpenUrl(DOWNLOAD_PAGE_URL) },
+            )
+            Spacer(Modifier.height(2.dp))
             DownloadRouteRow(
                 label = stringResource(Res.string.about_download_mirror),
                 url = DOWNLOAD_MIRROR_URL,
