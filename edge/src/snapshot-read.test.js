@@ -53,13 +53,26 @@ class FakeD1 {
         const table = ["plans_snapshot", "recommendations_snapshot", "airport_entries_snapshot", "crowd_airports_snapshot"].find((name) => sql.includes(name));
         let rows = db.emptyTables.has(table) ? [] : [...(db.rows[table] ?? [])];
         let argIndex = 0;
+        // Take the bound value once per filter, never inside the predicate: reading args[argIndex++]
+        // in the callback advances the cursor for every candidate row, so a multi-row table would
+        // compare row 2 against the LIMIT bind and silently filter everything out.
+        const takeArg = () => args[argIndex++];
         for (const field of ["category", "brand", "model", "rom"]) {
-          if (sql.includes(`${field} = ?`)) rows = rows.filter((row) => row[field] === args[argIndex++]);
+          if (sql.includes(`${field} = ?`)) {
+            const wanted = takeArg();
+            rows = rows.filter((row) => row[field] === wanted);
+          }
         }
-        if (sql.includes("rom_version = ?")) rows = rows.filter((row) => row.rom_version === args[argIndex++]);
-        if (sql.includes("instr(packages_json, ?)")) rows = rows.filter((row) => row.packages_json.includes(args[argIndex++]));
+        if (sql.includes("rom_version = ?")) {
+          const wanted = takeArg();
+          rows = rows.filter((row) => row.rom_version === wanted);
+        }
+        if (sql.includes("instr(packages_json, ?)")) {
+          const wanted = takeArg();
+          rows = rows.filter((row) => row.packages_json.includes(wanted));
+        }
         if (sql.includes("source_id_order < ?")) {
-          const before = args[argIndex++];
+          const before = takeArg();
           rows = rows.filter((row) => row.source_id_order < before);
         }
         const limit = args[argIndex];

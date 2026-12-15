@@ -194,8 +194,11 @@ describe("edge worker starter", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 
+  // `/api/v1/plans` now has a real snapshot route, so the unimplemented-path case uses the chat
+  // domain, which the edge deliberately never serves and 0002_public_snapshots.sql rejects in its
+  // manifest CHECK. It must stay 501 + no-store: "not implemented" is not a cacheable answer.
   it("explicitly rejects unimplemented API paths without caching", async () => {
-    const response = await request("/api/v1/plans");
+    const response = await request("/api/v1/messages");
 
     expect(response.status).toBe(501);
     expect(await response.json()).toEqual({
