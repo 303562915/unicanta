@@ -2583,7 +2583,6 @@ class PlanRepository(
                 note = row.snapshotText("note"),
                 brand = row.snapshotText("brand"),
                 model = row.snapshotText("model"),
-                codename = row.snapshotText("codename"),
                 rom = row.snapshotText("rom"),
                 romVersion = row.snapshotInt("rom_version"),
                 romBuild = row.snapshotText("rom_build"),
