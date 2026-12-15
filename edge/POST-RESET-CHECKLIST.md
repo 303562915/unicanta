@@ -1,0 +1,104 @@
+# 额度重置后的验收清单
+
+> 只在一个场景下用：D1 免费额度把 `exceeded daily row read limit` 打成常态之后，**UTC 零点**额度重置，
+> 需要把积压的迁移与「从没在真 D1 上跑过」的写侧一次性验掉。
+> 上一次这种窗口是 2026-12-16 00:00 UTC（北京 08:00），积压 `0012`–`0030` 共 19 份迁移。
+
+按顺序做，**每一步都有「预期」和「不对时怎么办」**。不要跳步：后一步的结论依赖前一步。
+
+---
+
+## 0. 先确认额度真的回来了（10 秒）
+
+```powershell
+$tok = (Get-Content session-tasks/.cf-d1-token.local -Raw).Trim()
+$acct = 'b26f72da84a182f2702ae1e1b175c467'
+$db = '3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b'
+Invoke-RestMethod -Uri "https://api.cloudflare.com/client/v4/accounts/$acct/d1/database/$db/query" `
+  -Method Post -Headers @{ Authorization = "Bearer $tok"; 'Content-Type' = 'application/json' } `
+  -Body '{"sql":"select count(*) as n from d1_migrations"}' -Proxy $env:HTTPS_PROXY | ConvertTo-Json -Depth 5
+```
+
+**预期**：`success: true`，`rows_read > 0`。
+**不对时**：还是 `code 7500` 就说明没到零点（或账号级别另有上限），**停下等**，别重试 ——
+这个 gate 连 `CREATE TABLE` 都拒，重试没有任何用（2026-12-16 实测：空库也一样被拒）。
+
+## 1. 让迁移落到真 D1
+
+优先让 CI 做（它有幂等台账，只打没打过的）：
+
+```powershell
+gh workflow run edge-d1-migrate.yml
+```
+
+等它跑完，然后：
+
+```powershell
+gh run list --workflow edge-d1-migrate.yml --limit 1 --json databaseId,conclusion --jq '.[0]'
+gh run view <databaseId> --log | Select-String -Pattern 'FAILED|pending|applied'
+```
+
+**预期**：`conclusion: success` 且日志里没有 `FAILED` 行。
+
+**红在哪一句怎么办**：先看 `edge/ROLLBACK.md` 第 4 节的「可逆性」表 ——
+- 纯加法迁移（`0001`/`0002`/`0005`–`0014`/`0016`–`0021`/`0023`/`0024`/`0026`–`0029`）失败只是「少一张表」，修好再跑即可；
+- 重建型（`0003`/`0015`/`0022`/`0025`/`0030`）失败要按它们各自的头注释恢复（旧表还在 `*_v2` 里）。
+
+## 2. 迁移真的到位了吗（对象数）
+
+```powershell
+gh workflow run edge-d1-test.yml   # 它的 schema 断言会列出 91 个对象
+```
+
+**预期**：`schema objects present (91); readiness rows: 0`，没有 `missing D1 objects`。
+
+## 3. 只读验收（自动，别手敲）
+
+`🩻 Edge live smoke` 会在迁移成功后自动跑（也可以 `gh workflow run edge-live-smoke.yml`）。
+
+**预期**：`# 结果：N/N 通过，0 失败，0 撞额度`，其中 N 现在是 23。
+之前的常态是 `1/19 通过、15 撞额度` —— 如果还是那样，说明第 0 步没真过。
+
+## 4. 写侧验收（**这一份只有人工能跑**）
+
+```powershell
+node edge/scripts/verify-edge-live.mjs --write
+```
+
+它会在线上真的写探针行（内容一律带 `__probe` 前缀），跑完**打印清理用的 SQL**。
+
+**预期**：约 55 条断言全 PASS。重点看这几条（它们以前从没在真 D1 上跑过）：
+
+| 断言 | 它证明什么 |
+|---|---|
+| `comments.add` → 立刻可读 | 0009 的并集视图在真 D1 上成立 |
+| `给刚提交的条目投票` | 0023 + `vote-write` 的本地基线 |
+| `identity-code 找回同一个号` | 0026 指纹与收养链路 |
+| `deletion-sync` / `deletion-get` | 0028 + 0030 的 CHECK（`json_array_length`） |
+| `crash-reports（匿名）` | 0027 不碰任何凭据 |
+| `profile-avatar` / `profile-bio` / `follow` | 0024 |
+| `shared-plans*` | 0029 |
+
+**不对时**：脚本会把失败项逐条列出来，且**不会**把额度问题算成失败（归 `QUOTA`）。
+
+## 5. 清掉探针行
+
+脚本末尾打印的那段 SQL 逐条打到 D1（`delete from comments where body like '__probe%'` 等）。
+
+**为什么必须做**：探针行会进并集视图，别人看社区时会看到一堆 `__probe` 内容。
+
+## 6. 收尾
+
+```powershell
+gh release view dev --json name    # 确认用户能装到含最新客户端的那一版
+git fetch origin master; git rev-list --left-right --count HEAD...origin/master   # 应为 0 0
+```
+
+然后更新 `session-tasks/nonchat-cloudflare-master-plan.md` 记下「真 D1 第一次全绿」的时间点与对象数。
+
+---
+
+## 一句话总结
+
+**第 0 步过不去，后面全是白费**，而这个 gate 连 `CREATE TABLE` 都拒 —— 别用「换个库预演」绕它
+（2026-12-16 试过，空库一样被拒，见任务书第十六波）。
