@@ -388,6 +388,48 @@ async function main() {
   check("inbox-seen 写水位", seen.status === 200 && seen.json?.ok === true, JSON.stringify(seen.json ?? {}).slice(0, 60));
   const seenRow = db.rawOne("select seen_at from inbox_seen where user_id = ?", userId);
   check("inbox_seen 落库", typeof seenRow?.seen_at === "string" && seenRow.seen_at.length === 27);
+  // ---------- 兑换中心（0020） ----------
+  const account0 = await send(env, "/api/v1/points-account", { method: "POST", token: TOKEN, body: {} });
+  check("points-account 初始余额 0", account0.status === 200 && Number(account0.json?.balance) === 0, `balance=${account0.json?.balance}`);
+
+  const checkIn = await send(env, "/api/v1/points-check-in", { method: "POST", token: TOKEN, body: {} });
+  check("签到 +10", checkIn.status === 200 && Number(checkIn.json?.balance) === 10 && checkIn.json?.checked_in_today === true,
+    `balance=${checkIn.json?.balance} awarded=${checkIn.json?.awarded}`);
+  const checkInAgain = await send(env, "/api/v1/points-check-in", { method: "POST", token: TOKEN, body: {} });
+  check("同一天再签不重复加分", Number(checkInAgain.json?.balance) === 10, `balance=${checkInAgain.json?.balance} already=${checkInAgain.json?.already}`);
+
+  const publish = await send(env, "/api/v1/point-offers/publish", {
+    method: "POST", token: TOKEN,
+    body: { p_title: "probe offer", p_detail: "探针商品", p_price: 5, p_codes: "PROBE-CODE-1", p_kind: "other" },
+  });
+  const offerId = publish.json?.id ?? null;
+  check("发布兑换码", publish.status === 200 && offerId !== null, `id=${offerId} codes=${publish.json?.codes}`);
+
+  const shelf = await send(env, "/api/v1/point-offers", { method: "POST", token: TOKEN, body: {} });
+  check("货架能查到刚上架的", Array.isArray(shelf.json?.offers) && shelf.json.offers.some((o) => String(o.id) === String(offerId)),
+    `offers=${shelf.json?.offers?.length}`);
+
+  if (offerId !== null) {
+    // 买家必须是**另一个人**：原文第三条拒绝理由就是「自己挂的」，同一个人既发布又兑换是设计上的拒绝，
+    // 不是 bug（第一版探针就栽在这，看到 ok:false 先怀疑代码，其实规则是对的）。
+    const buyerToken = `${TOKEN}-buyer`;
+    const buyerBind = await send(env, "/api/v1/identity-bind", { method: "POST", body: { token: buyerToken, deviceKey: `${DEVICE}-buyer` } });
+    const buyerId = buyerBind.json?.userId ?? null;
+    check("买家建号成功（另一个人）", Boolean(buyerId) && buyerId !== userId, `buyer=${buyerId}`);
+    // 买家先签到拿 10 分，才有钱兑换 5 分的商品。
+    const buyerCheckIn = await send(env, "/api/v1/points-check-in", { method: "POST", token: buyerToken, body: {} });
+    check("买家签到拿到 10 分", Number(buyerCheckIn.json?.balance) === 10, `balance=${buyerCheckIn.json?.balance}`);
+    const redeem = await send(env, "/api/v1/point-offers/redeem", { method: "POST", token: buyerToken, body: { p_offer_id: offerId } });
+    check("兑换成功并拿到码", redeem.status === 200 && redeem.json?.ok === true && redeem.json?.code === "PROBE-CODE-1",
+      `ok=${redeem.json?.ok} code=${redeem.json?.code}`);
+    check("兑换后余额扣到 5", Number(redeem.json?.balance) === 5, `balance=${redeem.json?.balance}`);
+    const again = await send(env, "/api/v1/point-offers/redeem", { method: "POST", token: buyerToken, body: { p_offer_id: offerId } });
+    check("码发完后不能再兑（余额不会变负）", again.json?.ok === false, `error=${again.json?.error}`);
+    const mine = await send(env, "/api/v1/point-my-codes", { method: "POST", token: buyerToken, body: {} });
+    check("我的码里有一条", Array.isArray(mine.json) && mine.json.length === 1, `len=${Array.isArray(mine.json) ? mine.json.length : "-"}`);
+    const ledger = db.rawOne("select sum(delta) as total, count(*) as rows from points_ledger where user_id = ?", buyerId);
+    check("买家账本自洽（10 签到 - 5 兑换 = 5）", Number(ledger?.total) === 5, `total=${ledger?.total} rows=${ledger?.rows}`);
+  }
   // ---------- 读侧：视图与清单自洽 ----------
   for (const kind of ["plans", "posts", "postComments", "sponsorEntries", "packageAdditions"]) {
     const route = kind;

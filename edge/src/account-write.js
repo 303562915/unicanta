@@ -12,10 +12,11 @@
 //   GET  /api/v1/ban-status    ← `ban_status`：回 `{banned, user_id, name, reason, at}`。
 //       原文还回 `token` / `device_key`，这里**故意不回**（见 banStatus 的注释）。
 //
-// 明文 token / device_key 不进 D1、不进日志、不回包：0005 的指纹表是凭据唯一的落点，这里复用
-// `identity.js` 的 `hmacFingerprint` / `deriveUserId` / `resolveIdentity`，一个字节都不改它。
+// 明文 token / device_key 不进 D1、不进日志、不回包：0005 / 0021 的指纹表是凭据唯一的落点，这里复用
+// `identity.js` 的 `hmacFingerprint` / `deriveUserId` / `resolveIdentity` / `bannedFingerprint`，一个字节都不改它。
 
 import {
+  bannedFingerprint,
   deriveUserId,
   hmacFingerprint,
   identityConfigured,
@@ -359,6 +360,8 @@ async function profileName(request, env) {
  * `status.token.ifEmpty { token }` / `status.deviceKey.ifEmpty { deviceKeyNow }` —— 缺这两个键
  * 它就用自己手上的那对，离线档案照样生效。所以本机将不再因为一次读请求而回显任何凭据。
  * `identity_ban` 里也本来就没有 token / device_key（0005 的隐私边界）：命中按 user_id 判。
+ * 只填了 token / device_key 的那些封禁（Supabase `canta_bans` 允许）判的是 0021 的指纹表，
+ * 那里同样只有指纹，回包依旧不带任何凭据。
  */
 async function banStatus(request, env) {
   // 客户端现在调这条是 `POST` + body `{"p_token":…,"p_device_key":…}`（`PlanRepository.banStatus` 走
@@ -366,6 +369,8 @@ async function banStatus(request, env) {
   // 下面的逻辑、限速、隐私口径全都复用同一条路。
   //
   // 今后把客户端改成 `GET + 头` 更好（token 不进 body），但只要它还是 POST，这里就不能 405。
+  // 指纹封禁要两个凭据：POST 带 `p_device_key`，GET/HEAD 只有头里的 token（原文的 p_device_key 默认为空）。
+  let deviceKey = "";
   if (request.method === "POST") {
     const parsed = await readJson(request);
     if (parsed.tooLarge) return reply({ error: "payload_too_large" }, 413);
@@ -375,6 +380,10 @@ async function banStatus(request, env) {
       return reply({ error: "invalid_body", field: "body" }, 400);
     }
     const bodyToken = [payload.p_token, payload.token].find((value) => typeof value === "string" && value.trim().length > 0);
+    const bodyDeviceKey = [payload.p_device_key, payload.deviceKey].find(
+      (value) => typeof value === "string" && value.trim().length > 0,
+    );
+    deviceKey = bodyDeviceKey === undefined ? "" : bodyDeviceKey.trim();
     const headers = new Headers(request.headers);
     if (headers.get("Authorization") === null && headers.get("X-Canta-Token") === null && bodyToken) {
       headers.set("Authorization", `Bearer ${String(bodyToken).trim()}`);
@@ -404,6 +413,31 @@ async function banStatus(request, env) {
     if (retryAfter > 0) return reply({ error: "rate_limited", retryAfter }, 429, { "Retry-After": String(retryAfter) });
   } catch {
     // 限速表挂了不挡住这个读口：答案本身只是一句「封没封」，比缺一个封禁答案安全得多。
+  }
+
+  // 按凭据指纹记的封禁（0021）：Supabase 的 `canta_bans` 可以只填 token 或 device_key，那种行
+  // `identity_ban` 永远命中不了。原文 `ban_status` 不看身份，所以这一步必须在「认不出身份就答 false」
+  // 之前 —— 只封了设备的人换了新 token 也要在这里看到 banned。
+  try {
+    const fingerprints = [
+      await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "token", token),
+      deviceKey === "" ? null : await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "device_key", deviceKey),
+    ];
+    const fingerprintBan = await bannedFingerprint(env, fingerprints);
+    if (fingerprintBan) {
+      const principal = identity ? await env.DB.prepare(PRINCIPAL_SELECT_SQL).bind(identity.userId).first() : null;
+      // 回包照旧不带 token / device_key / 指纹：客户端用自己的那一对补（`BanRecord.matches`）。
+      // user_id 允许是空串 —— 一行封禁可能不属于任何已解析的号，原文也允许。
+      return reply({
+        banned: true,
+        user_id: identity ? String(identity.userId) : "",
+        name: String(principal?.display_name ?? ""),
+        reason: String(fingerprintBan.reason ?? ""),
+        at: String(fingerprintBan.created_at ?? ""),
+      }, 200);
+    }
+  } catch {
+    return reply({ error: "identity_not_configured" }, 503);
   }
 
   // 认不出的 token 不可能被封：`identity_ban` 是按身份号记的，没有号就没有可命中的行。

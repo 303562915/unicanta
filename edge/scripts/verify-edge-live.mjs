@@ -133,7 +133,23 @@ async function main() {
     record("privacy", `${label} 不回显凭据`, !leaked, leaked ? "响应里出现了 token/deviceKey" : "ok");
   }
 
+  // ---------- 4.5 身份相关读侧：通知与称号 ----------
+  // 这两块是「查询时现算」，最怕的是它们依赖的表/索引在线上没建。额度耗尽时归 QUOTA，不遮住真问题。
+  const inboxList = await call("/api/v1/inbox", { token: tokenB });
+  record("read", "inbox", classify(inboxList) === "pass" && Array.isArray(inboxList.json),
+    classify(inboxList) === "quota" ? "503 额度" : `200 items=${Array.isArray(inboxList.json) ? inboxList.json.length : "-"}`);
+  const inboxSummary = await call("/api/v1/inbox-summary", { token: tokenB });
+  record("read", "inbox-summary", classify(inboxSummary) === "pass" && inboxSummary.json !== null && "total" in inboxSummary.json,
+    classify(inboxSummary) === "quota" ? "503 额度" : `200 total=${inboxSummary.json?.total ?? "-"}`);
+  const titles = await call(`/api/v1/titles?owner=${encodeURIComponent(userId)}`);
+  record("read", "titles", classify(titles) === "pass" && Array.isArray(titles.json?.items) && titles.json.items.length === 7,
+    classify(titles) === "quota" ? "503 额度" : `200 items=${titles.json?.items?.length ?? "-"}`);
+  const progress = await call("/api/v1/title-progress", { token: tokenB });
+  record("read", "title-progress", classify(progress) === "pass" && progress.json !== null && "comments" in progress.json,
+    classify(progress) === "quota" ? "503 额度" : `200 comments=${progress.json?.comments ?? "-"}`);
+
   if (READ_ONLY) {
+    console.log("\n# 身份与读侧走完（只读模式不再继续）");
     report();
     return;
   }

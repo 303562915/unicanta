@@ -159,7 +159,10 @@ jobs:
                            'airport_entries_visible','crowd_airports_visible',
                            'identity_profile',
                            -- 0018 通知水位 + 0019 称号。视图/表都在真引擎上查过，这里只保证它们没被漏建。
-                           'inbox_seen','title_grant','title_read_cache');
+                           'inbox_seen','title_grant','title_read_cache',
+                           -- 0020 兑换中心 + 0021 指纹封禁。
+                           'points_ledger','points_checkins','point_offers','point_offer_codes',
+                           'identity_ban_fingerprint');
           " > "$RUNNER_TEMP/schema.json"
           npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command '
             SELECT count(*) AS n FROM comment_readiness_metadata;
@@ -241,6 +244,11 @@ jobs:
               "inbox_seen",
               "title_grant",
               "title_read_cache",
+              "points_ledger",
+              "points_checkins",
+              "point_offers",
+              "point_offer_codes",
+              "identity_ban_fingerprint",
             ];
             const present = new Set(rows(`${process.env.RUNNER_TEMP}/schema.json`).map((row) => row.name));
             const missing = required.filter((name) => !present.has(name));
@@ -278,7 +286,10 @@ jobs:
                    (SELECT count(*) FROM crowd_airports_visible)  AS crowd_visible,
                    (SELECT count(*) FROM identity_profile)        AS profiles,
                    (SELECT count(*) FROM inbox_seen)              AS inbox_seen,
-                   (SELECT count(*) FROM title_grant)             AS title_grants;
+                   (SELECT count(*) FROM title_grant)             AS title_grants,
+                   (SELECT count(*) FROM points_ledger)           AS points_ledger,
+                   (SELECT count(*) FROM point_offer_codes)       AS offer_codes,
+                   (SELECT count(*) FROM identity_ban_fingerprint) AS ban_fingerprints;
           "
 
       - name: Assert shadow constraints reject bad rows

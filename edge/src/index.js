@@ -10,6 +10,7 @@ import { runCommentSync } from "./comment-sync.js";
 import { reconcileComments } from "./comment-reconcile.js";
 import { readInbox } from "./inbox-read.js";
 import { levelfixWrite } from "./levelfix-write.js";
+import { pointsWrite } from "./points-write.js";
 import { postWrite } from "./post-write.js";
 import { readSnapshot } from "./snapshot-read.js";
 import { telemetryWrite } from "./telemetry-write.js";
@@ -211,6 +212,14 @@ export default {
     if (url.pathname === "/api/v1/titles" || url.pathname === "/api/v1/title-progress") {
       const titled = await readTitles(request, env);
       if (titled) return titled;
+    }
+
+    // 兑换中心（0020）：积分账本 / 货架 / 发布兑换码 / 兑换 / 我的码 / 签到。
+    // 用前缀匹配而不是逐个列路径：这一域的路由还在长（签到就是后补的），
+    // 漏列一条的表现是「404 或落到快照表的 405」，不好查。
+    if (url.pathname.startsWith("/api/v1/point")) {
+      const spent = await pointsWrite(request, env);
+      if (spent) return spent;
     }
 
     const snapshotRoutes = new Map([

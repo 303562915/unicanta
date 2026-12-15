@@ -473,3 +473,108 @@ describe("ban status", () => {
     expect(put.status).toBe(405);
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// 0021 的指纹封禁：Supabase 的 `private.canta_bans` 可以只填 token 或 device_key，那种行
+// `identity_ban`（按 user_id 记）永远命中不了，所以 `ban-status` 还要按请求里两个凭据的指纹查一次。
+// ---------------------------------------------------------------------------------------------
+
+class FingerprintBanD1 extends FakeD1 {
+  /** 指纹 -> 那一行；键永远是 hmacFingerprint 的 64 位十六进制结果。 */
+  fingerprintBans = new Map();
+
+  exec(sql, args) {
+    // 必须先认更长的名字：`FROM identity_ban` 是 `FROM identity_ban_fingerprint` 的前缀，
+    // 父类会把指纹当 user_id 去查，永远查不到。
+    if (sql.includes("identity_ban_fingerprint")) {
+      const row = this.fingerprintBans.get(String(args[0]));
+      return { rows: row ? [row] : [], changes: 0 };
+    }
+    return super.exec(sql, args);
+  }
+
+  async ban(kind, value, reason = "社区违规：探针", at = "2026-12-16T00:00:00.000Z") {
+    const fingerprint = await hmacFingerprint(SECRET, kind, value);
+    this.fingerprintBans.set(fingerprint, {
+      kind: kind === "device_key" ? "device" : "token",
+      reason,
+      created_at: at,
+    });
+    return fingerprint;
+  }
+}
+
+const DEVICE_KEY = "fixture-device-key-value";
+
+describe("ban status with a fingerprint ban (0021)", () => {
+  it("answers the ban recorded against the token fingerprint, without echoing any credential", async () => {
+    const db = new FingerprintBanD1();
+    db.seedIdentity({ displayName: "被封的人" });
+    const fingerprint = await db.ban("token", TOKEN);
+
+    const response = await call(db, BAN_STATUS, { method: "GET" });
+    const json = await response.json();
+    expect(response.status).toBe(200);
+    expect(json).toEqual({
+      banned: true,
+      user_id: USER_ID,
+      name: "被封的人",
+      reason: "社区违规：探针",
+      at: "2026-12-16T00:00:00.000Z",
+    });
+    // 隐私红线（`BANNED_REPLY`）：不回 token / device_key，连指纹也不回。
+    expect(Object.keys(json)).not.toContain("token");
+    expect(Object.keys(json)).not.toContain("device_key");
+    const text = JSON.stringify(json);
+    expect(text).not.toContain(TOKEN);
+    expect(text).not.toContain(DEVICE_KEY);
+    expect(text).not.toContain(fingerprint);
+  });
+
+  it("answers a device ban even though the token is brand new and resolves to nobody", async () => {
+    // 这是本轮的核心：只封了设备的人换 token 重装，`identity_ban` 一个号都命中不了，
+    // 只有按请求里的 device_key 指纹才能判出来。原文 `ban_status` 也不看身份。
+    const db = new FingerprintBanD1();
+    const deviceFingerprint = await db.ban("device_key", DEVICE_KEY, "封的是这台机器", "2026-12-16T00:00:00.000Z");
+
+    const response = await call(db, BAN_STATUS, {
+      method: "POST",
+      token: UNBOUND_TOKEN,
+      body: { p_token: UNBOUND_TOKEN, p_device_key: DEVICE_KEY },
+    });
+    const json = await response.json();
+    expect(response.status).toBe(200);
+    expect(json.banned).toBe(true);
+    expect(json.reason).toBe("封的是这台机器");
+    // 认不出身份，所以号是空串（客户端 `BanStatus.userId` 允许空）；凭据与指纹都不回。
+    expect(json.user_id).toBe("");
+    expect(Object.keys(json)).not.toContain("device_key");
+    const text = JSON.stringify(json);
+    expect(text).not.toContain(DEVICE_KEY);
+    expect(text).not.toContain(UNBOUND_TOKEN);
+    expect(text).not.toContain(deviceFingerprint);
+  });
+
+  it("answers {banned:false} while 0021 is not applied", async () => {
+    // 漏跑一次迁移不能把这条读口变成 503：表不在就当「没被封」，与现在线上一致。
+    class BanTablePendingD1 extends FakeD1 {
+      exec(sql, args) {
+        if (sql.includes("identity_ban_fingerprint")) throw new Error("no such table: identity_ban_fingerprint");
+        return super.exec(sql, args);
+      }
+    }
+    const db = new BanTablePendingD1();
+    db.seedIdentity();
+    const response = await call(db, BAN_STATUS, { method: "GET" });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ banned: false });
+  });
+
+  it("keeps answering the user-id ban from identity_ban", async () => {
+    // 两条判断都要在：指纹那一步不命中也得继续按号判（这里一个指纹都没封）。
+    const db = new FingerprintBanD1({ banned: true });
+    db.seedIdentity();
+    const response = await call(db, BAN_STATUS, { method: "GET" });
+    expect((await response.json()).banned).toBe(true);
+  });
+});

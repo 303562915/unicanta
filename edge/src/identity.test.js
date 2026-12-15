@@ -754,3 +754,132 @@ describe("token adoption on a known device", () => {
     expect((await resolved.json()).userId).toBe(owner.userId);
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// 按凭据指纹记的封禁（migrations/0021）。
+//
+// Supabase 的 `private.canta_bans` 一行封一个目标，可以只填 token 或 device_key；0005 的
+// `identity_ban` 只按 user_id 判，所以那些行搬过来本来完全无效 —— 只填 token 的封禁在这里查不到
+// 任何人，被封的人换个 token 重装又能拿到一个新身份。这张表就是那些行的落点。
+//
+// 下面最重要的一条是「同一台设备换个新 token 仍被拒」：那是这轮要修的真问题。
+// ---------------------------------------------------------------------------------------------
+
+class FingerprintBanD1 extends PublicD1 {
+  /** 指纹 -> 那一行。键是 `hmacFingerprint` 的结果，永远是 64 位十六进制，不是明文凭据。 */
+  fingerprintBans = new Map();
+
+  prepare(sql) {
+    // 先认更长的那个名字：`FROM identity_ban` 是 `FROM identity_ban_fingerprint` 的前缀，父类会抢走，
+    // 然后拿指纹去 user_id 集合里查，永远查不到。
+    if (sql.includes("identity_ban_fingerprint")) {
+      const db = this;
+      let args = [];
+      const statement = {
+        bind(...values) {
+          args = values;
+          return statement;
+        },
+        async first() {
+          db.statements.push({ sql, args });
+          return db.fingerprintBans.get(String(args[0])) ?? null;
+        },
+        _sql: sql,
+        _args: () => args,
+      };
+      return statement;
+    }
+    return super.prepare(sql);
+  }
+
+  /** 封一个凭据：只把它的指纹记进这张表，与运营侧写 D1 的方式一致。 */
+  async ban(kind, value, reason = "社区违规：探针") {
+    const fingerprint = await hmacFingerprint(HMAC_SECRET, kind, value);
+    this.fingerprintBans.set(fingerprint, {
+      kind: kind === "device_key" ? "device" : "token",
+      reason,
+      created_at: "2026-12-16T00:00:00.000Z",
+    });
+    return fingerprint;
+  }
+}
+
+describe("fingerprint bans (0021)", () => {
+  it("refuses a bind whose token fingerprint is banned, and writes nothing", async () => {
+    const db = new FingerprintBanD1();
+    const fingerprint = await db.ban("token", TOKEN_A);
+
+    const response = await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db));
+    const text = await response.text();
+    expect(response.status).toBe(403);
+    expect(JSON.parse(text)).toEqual({ error: "banned" });
+    // 封禁先于写入：图谱里一行都没有，所以这次请求没留下任何能解析的新身份。
+    expect(db.principals.size).toBe(0);
+    expect(db.fingerprints.size).toBe(0);
+    // 回包与绑定参数里都不出现明文凭据，也不出现指纹本身。
+    expect(text).not.toContain(TOKEN_A);
+    expect(text).not.toContain(DEVICE_KEY);
+    expect(text).not.toContain(fingerprint);
+    for (const value of db.boundStrings()) {
+      expect(value).not.toContain(TOKEN_A);
+      expect(value).not.toContain(DEVICE_KEY);
+    }
+  });
+
+  it("still refuses the same device when it comes back with a brand new token", async () => {
+    const db = new FingerprintBanD1();
+    const owner = await (await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db))).json();
+    expect(db.fingerprints.size).toBe(2); // token + device
+
+    // 只封设备指纹，就按运营封「换号重装的人」的那种记法。
+    await db.ban("device_key", DEVICE_KEY, "社区违规：换号重装");
+
+    const response = await publicBind({ token: TOKEN_C, deviceKey: DEVICE_KEY }, configured(db));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "banned" });
+    // 新 token 没有被收养，一个 principal 还是那一个：重装也拿不到身份。
+    expect(db.fingerprints.size).toBe(2);
+    expect(db.principals.size).toBe(1);
+    const tokens = [...db.fingerprints.values()].filter((row) => row.kind === "token");
+    expect(tokens).toHaveLength(1);
+    expect(tokens[0].user_id).toBe(owner.userId);
+  });
+
+  it("refuses a resolve whose token fingerprint is banned", async () => {
+    const db = new FingerprintBanD1();
+    await publicBind({ token: TOKEN_A }, configured(db));
+    await db.ban("token", TOKEN_A);
+
+    const response = await identityResolvePublic(publicResolveRequest(TOKEN_A), configured(db));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "banned" });
+  });
+
+  it("lets the same credential through once its ban row is gone", async () => {
+    const db = new FingerprintBanD1();
+    const fingerprint = await db.ban("token", TOKEN_A);
+    expect((await publicBind({ token: TOKEN_A }, configured(db))).status).toBe(403);
+
+    db.fingerprintBans.delete(fingerprint);
+    const after = await publicBind({ token: TOKEN_A }, configured(db));
+    expect(after.status).toBe(200);
+    expect((await after.json()).userId).toBe(deriveUserId(await hmacFingerprint(HMAC_SECRET, "token", TOKEN_A)));
+  });
+
+  it("binds as usual while 0021 is not applied", async () => {
+    // 一次漏跑的迁移不能变成全员登不上：表不在就当「没被封」，与这张表存在之前的行为一致。
+    class BanTablePendingD1 extends PublicD1 {
+      prepare(sql) {
+        if (sql.includes("identity_ban_fingerprint")) throw new Error("no such table: identity_ban_fingerprint");
+        return super.prepare(sql);
+      }
+    }
+    const db = new BanTablePendingD1();
+    const response = await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db));
+    expect(response.status).toBe(200);
+    expect((await response.json()).userId).toBe(deriveUserId(await hmacFingerprint(HMAC_SECRET, "token", TOKEN_A)));
+
+    const resolved = await identityResolvePublic(publicResolveRequest(TOKEN_A), configured(db));
+    expect(resolved.status).toBe(200);
+  });
+});

@@ -88,6 +88,11 @@ const ALIAS_BY_USER_SQL = `
 const BAN_SELECT_SQL = `
   SELECT user_id FROM identity_ban WHERE user_id = ?
 `;
+// 0005 的 `identity_ban` 只认 user_id，而 Supabase 的封禁可以只填 token / device_key。0021 是那一半的
+// 落点：按凭据指纹记，主键等值查（没有别的访问路径，所以不扫表）。
+const BAN_FINGERPRINT_SELECT_SQL = `
+  SELECT kind, reason, created_at FROM identity_ban_fingerprint WHERE fingerprint = ?
+`;
 // Public-route budget: 30 requests per minute per IP per bucket. `write_throttle` comes from
 // migrations/0007; the UPSERT is the same one `comment-write.js` runs, fixed window aligned to 60 s.
 const PUBLIC_WINDOW_SECONDS = 60;
@@ -262,6 +267,31 @@ async function aliasPresent(env, userId) {
 async function bannedUserId(env, userId) {
   const row = await env.DB.prepare(BAN_SELECT_SQL).bind(userId).first();
   return Boolean(row);
+}
+
+/**
+ * 命中 `identity_ban_fingerprint` 的那一行（0021），没有就 null。
+ *
+ * 为什么按指纹判：Supabase 一行封禁可以只填 token 或 device_key，而 `identity_ban` 只认 user_id。
+ * 只按号判的话那类封禁在边缘完全无效，被封的人换个 token 重装就能拿到新身份；指纹是这两个凭据在
+ * D1 里唯一的形状，所以命中判的就是这张表。每个指纹各查一次主键等值。
+ *
+ * 表不存在（0021 没应用）或查询报错一律当「没被封」：这条判断是新增的收紧，一次迁移没跑不该把
+ * 整条身份路径变成 503（那等于全员登不上，比漏放一个封禁糟得多）。
+ *
+ * 导出给 `account-write.js` 的 ban-status 用：同一个判读口径只能有一份。
+ */
+export async function bannedFingerprint(env, fingerprints) {
+  try {
+    for (const fingerprint of fingerprints) {
+      if (!fingerprint) continue;
+      const row = await env.DB.prepare(BAN_FINGERPRINT_SELECT_SQL).bind(fingerprint).first();
+      if (row) return row;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -500,6 +530,13 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
   };
 
   try {
+    // 封禁先于任何写入判（0021）：token 与 deviceKey 的指纹各查一次，任一命中就拒，一行都不写。
+    // 同一台设备换个新 token 也一样被拒 —— 设备指纹还在这张表里，这正是它存在的理由。
+    // 表不存在时 bannedFingerprint 答 null（= 没被封），所以这里不会把一次漏跑的迁移变成 503。
+    if (await bannedFingerprint(env, [tokenFingerprint, deviceFingerprint])) {
+      return replyJson({ error: "banned" }, 403);
+    }
+
     // The alias lookup runs first: an imported person has to keep the id the rest of the data
     // (comments, plans, bans) is keyed by, or a cutover would split them into two accounts.
     //
@@ -642,8 +679,14 @@ async function resolveHandler(request, env, { publicRoute }) {
 
   // Only the public route enforces the ban list here: the internal one is a service probe, and its
   // answer shape must stay exactly what it was (the importer's sample check relies on it).
-  if (publicRoute && (await bannedUserId(env, identity.userId))) {
-    return replyJson({ error: "banned" }, 403);
+  //
+  // 两条都判：先判按凭据指纹记的封禁（0021，只填了 token 的那些行只有它能命中），再判按 user_id 记的
+  // `identity_ban`。指纹在这里重算一次是故意的 —— `resolveIdentity` 的回包形状是两个字段的契约，
+  // 不能为了少算一次 HMAC 往里加字段。
+  if (publicRoute) {
+    const tokenFingerprint = await hmacFingerprint(secretOf(env), "token", credentialFromRequest(request));
+    if (await bannedFingerprint(env, [tokenFingerprint])) return replyJson({ error: "banned" }, 403);
+    if (await bannedUserId(env, identity.userId)) return replyJson({ error: "banned" }, 403);
   }
 
   return replyJson(
