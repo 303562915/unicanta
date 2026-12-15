@@ -492,3 +492,89 @@ describe("public snapshot read routes", () => {
     }
   });
 });
+
+// D1 读不出来时（额度烧穿 / 故障 / 迁移没跑）不该把整条读路径变成 503：
+// 边缘缓存里那份几分钟前的完整响应还能用。见 `snapshot-read.js` 的 `unavailable`。
+describe("stale fallback when D1 is unreadable", () => {
+  // 只让 `first()`（读 snapshot_metadata）就炸：这正是「额度用尽」在 D1 上的表现。
+  class UnreadableD1 {
+    prepare() {
+      const self = {
+        bind() { return self; },
+        async first() { throw new Error("exceeded daily row read limit"); },
+        async all() { throw new Error("exceeded daily row read limit"); },
+      };
+      return self;
+    }
+  }
+
+  function installCache() {
+    const store = new Map();
+    const puts = [];
+    globalThis.caches = {
+      default: {
+        async match(req) { return store.get(String(req.url)) ?? undefined; },
+        async put(req, res) { puts.push(String(req.url)); store.set(String(req.url), res); },
+      },
+    };
+    return { store, puts };
+  }
+
+  it("answers from the stashed copy instead of 503 when the metadata read throws", async () => {
+    const cache = installCache();
+    try {
+      // 先用好的 DB 读一次，让这一层把结果留一份。
+      const good = await request("/api/v1/plans?limit=2", "GET", new FakeD1());
+      expect(good.status).toBe(200);
+      expect(cache.puts.some((url) => url.includes("__stale=1"))).toBe(true);
+
+      // 同一个路径再来一次，这次 D1 读不出来。
+      const stale = await request("/api/v1/plans?limit=2", "GET", new UnreadableD1());
+      expect(stale.status).toBe(200);
+      expect(stale.headers.get("X-Snapshot-Stale")).toBe("1");
+      // 年龄要按存下来的绝对时间现算，不能沿用存的时候那个数字。
+      expect(stale.headers.get("X-Snapshot-Age-Seconds")).not.toBeNull();
+      const body = await stale.json();
+      expect(body.items).toHaveLength(2);
+      expect(body.items[0].id).toBe("10");
+    } finally {
+      delete globalThis.caches;
+    }
+  });
+
+  it("still fails closed when nothing was stashed", async () => {
+    installCache();
+    try {
+      const response = await request("/api/v1/plans?limit=2", "GET", new UnreadableD1());
+      expect(response.status).toBe(503);
+      expect((await response.json()).error).toBe("not_ready");
+    } finally {
+      delete globalThis.caches;
+    }
+  });
+
+  it("does not let a stashed copy outlive the client's freshness budget", async () => {
+    const cache = installCache();
+    try {
+      await request("/api/v1/plans?limit=2", "GET", new FakeD1());
+      // 把存下来的那份改成 13 小时前生成的：客户端预算是 12 小时，它会自己拒绝。
+      const key = [...cache.store.keys()].find((url) => url.includes("__stale=1"));
+      const stored = cache.store.get(key);
+      const oldAt = new Date(Date.now() - 13 * 60 * 60 * 1000).toISOString();
+      cache.store.set(key, new Response(await stored.text(), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "X-Snapshot-Generated-At": oldAt,
+        },
+      }));
+
+      const stale = await request("/api/v1/plans?limit=2", "GET", new UnreadableD1());
+      expect(stale.status).toBe(200);
+      expect(Number(stale.headers.get("X-Snapshot-Age-Seconds"))).toBeGreaterThan(12 * 60 * 60);
+    } finally {
+      delete globalThis.caches;
+    }
+  });
+});
+

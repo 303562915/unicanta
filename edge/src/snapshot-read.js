@@ -42,6 +42,78 @@ function missing() {
   return json({ error: "not_ready" }, 503);
 }
 
+/**
+ * 「这次读不出来」时先试着退回上一次读到的那份。
+ *
+ * 为什么需要这层：2026-12-15 把 D1 免费额度的「每日读取行数」烧穿之后，14 个端点在几十分钟里全部
+ * 503 —— 客户端于是回落 Supabase（那边 402），社区从「内容有点旧」直接变成「什么都没有」。
+ * 而边缘缓存里明明还躺着几分钟前那份完整响应，没有任何理由不用。
+ *
+ * 只做降级，不做加速：命中就带上 `X-Snapshot-Stale: 1` 与原来那份的年龄头，客户端的 12 小时预算
+ * 照旧生效（太旧它自己会拒绝）；没有命中才回到 503。缓存读写全程吞异常 —— 缓存是加分项，
+ * 它自己坏了不能把读路径一起拖下去。
+ */
+const STALE_TTL_SECONDS = 6 * 60 * 60;
+
+function staleKey(request) {
+  const url = new URL(request.url);
+  url.searchParams.set("__stale", "1");
+  return new Request(url.toString(), { method: "GET" });
+}
+
+function cacheAvailable() {
+  return typeof caches !== "undefined" && Boolean(caches?.default);
+}
+
+async function rememberStale(request, response) {
+  if (!cacheAvailable()) return;
+  try {
+    const body = await response.clone().text();
+    const loadedAt = response.headers.get("X-Snapshot-Generated-At") ?? "";
+    await caches.default.put(
+      staleKey(request),
+      new Response(body, {
+        status: 200,
+        headers: {
+          ...SNAPSHOT_HEADERS,
+          // 这份是给「下次读不出来」用的，所以要活得比正常边缘缓存久得多。
+          "Cache-Control": `public, max-age=0, s-maxage=${STALE_TTL_SECONDS}`,
+          // 只留**绝对**的生成时间，不留算好的年龄：年龄必须等到用的时候现算，
+          // 否则一份 5 分钟前存的响应会在 3 小时后还宣称自己 5 分钟新。
+          ...(loadedAt ? { "X-Snapshot-Generated-At": loadedAt } : {}),
+        },
+      }),
+    );
+  } catch {
+    // 缓存写不进去不影响这次响应。
+  }
+}
+
+async function unavailable(request) {
+  if (request && cacheAvailable()) {
+    try {
+      const hit = await caches.default.match(staleKey(request));
+      if (hit) {
+        const body = await hit.text();
+        const loadedAt = hit.headers.get("X-Snapshot-Generated-At") ?? "";
+        return new Response(request.method === "HEAD" ? null : body, {
+          status: 200,
+          headers: {
+            ...SNAPSHOT_HEADERS,
+            // 年龄按「存下来的绝对时间」现算，客户端的 12 小时预算照旧生效：
+            // 太旧它自己会拒绝，而不是被一份老数据骗成「还是新的」。
+            ...generatedHeaders({ loaded_at: loadedAt }),
+            "X-Snapshot-Stale": "1",
+          },
+        });
+      }
+    } catch {
+      // 读缓存失败就当没有。
+    }
+  }
+  return missing();
+}
+
 function validateCursor(raw) {
   if (raw === null) return null;
   if (!/^[1-9][0-9]{0,37}$/.test(raw)) return false;
@@ -221,7 +293,7 @@ export async function readSnapshot(request, env, kind) {
     return json({ error: "method_not_allowed" }, 405);
   }
   const route = ROUTES[kind];
-  if (!route || !env.DB?.prepare) return missing();
+  if (!route || !env.DB?.prepare) return unavailable(request);
 
   const url = new URL(request.url);
   const limit = parseLimit(url);
@@ -234,7 +306,7 @@ export async function readSnapshot(request, env, kind) {
 
   try {
     const manifest = await readyManifest(env.DB, route.domain, route.table);
-    if (!manifest) return missing();
+    if (!manifest) return unavailable(request);
     // HEAD answers the same readiness question with no body; it never scans the snapshot itself.
     if (request.method === "HEAD") {
       return new Response(null, { status: 200, headers: { ...SNAPSHOT_HEADERS, ...generatedHeaders(manifest) } });
@@ -283,7 +355,7 @@ export async function readSnapshot(request, env, kind) {
     const sql = `SELECT ${route.select}, source_id_order FROM ${route.table} ${where} ORDER BY ${route.orderBy} LIMIT ?`;
     const statement = env.DB.prepare(sql).bind(...binds, limit + 1);
     const result = await statement.all();
-    if (!result || !Array.isArray(result.results)) return missing();
+    if (!result || !Array.isArray(result.results)) return unavailable(request);
 
     const hasMore = result.results.length > limit;
     const visibleRows = result.results.slice(0, limit);
@@ -328,11 +400,15 @@ export async function readSnapshot(request, env, kind) {
       }
       return publicRow;
     });
-    return new Response(
+    const response = new Response(
       JSON.stringify({ items, nextBefore: hasMore ? cursorOf(visibleRows.at(-1)) : null }),
       { status: 200, headers: { ...SNAPSHOT_HEADERS, ...generatedHeaders(manifest) } },
     );
+    // 留一份长命的给「下一次读不出来」用（见 `unavailable`）。HEAD 不占这份缓存。
+    await rememberStale(request, response);
+    return response;
   } catch {
-    return missing();
+    return unavailable(request);
   }
 }
+
