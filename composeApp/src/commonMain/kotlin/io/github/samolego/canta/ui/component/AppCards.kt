@@ -58,6 +58,7 @@ import io.github.samolego.canta.generated.resources.tab_messages
 import io.github.samolego.canta.generated.resources.tab_mine
 import io.github.samolego.canta.generated.resources.tab_posts
 import io.github.samolego.canta.generated.resources.tab_rules
+import io.github.samolego.canta.generated.resources.tab_share
 import io.github.samolego.canta.generated.resources.tab_tweaks
 import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -443,7 +444,7 @@ private data class BarSlot(
 
 /** Stable slot keys shared by the settings preview and the actual navigation bar. */
 object AppBarSlotOrder {
-    val defaults = listOf("home", "plans", "tweaks", "posts", "messages", "settings")
+    val defaults = listOf("home", "plans", "share", "tweaks", "posts", "messages", "settings")
 
     fun merge(saved: String): List<String> {
         val available = defaults.toSet()
@@ -477,6 +478,8 @@ fun AppBarSlotsCard(
     val preview = listOf(
         BarSlot("home", FlGlyphs.dashboard, stringResource(Res.string.tab_home), lit = true, onToggle = null),
         BarSlot("plans", FlGlyphs.rules, stringResource(Res.string.tab_rules), lit = true, onToggle = null),
+        // 分享方案：固定点亮，位置在「方案」右边，不提供开关（这一格就是用户要加的）。
+        BarSlot("share", FlGlyphs.profiles, stringResource(Res.string.tab_share), lit = true, onToggle = null),
         BarSlot(
             "tweaks",
             FlGlyphs.tools,
