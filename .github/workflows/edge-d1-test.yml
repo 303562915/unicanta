@@ -523,3 +523,29 @@ jobs:
             VALUES ('1', printf('%0128d', 1), 'pkg.x', 'X', 'Vip', '', '', '', 0, 0, NULL, NULL, 0, 0,
               '2026-12-15T00:00:00.000000Z', '2026-12-15T00:00:00.000000Z', 'g1');
           "
+  sqlite:
+    # 用**真实 SQLite**（Node 内置 `node:sqlite`，与 D1 同引擎）把整条写侧跑一遍。
+    #
+    # 为什么单开一个 job：上面的 `test` job 用 node 20（`node:sqlite` 在 20 上不存在），而这一层
+    # 恰恰是 FakeD1 证明不了的东西 —— SQL 语法、STRICT/CHECK、视图能不能查。2026-12-16 它第一次跑
+    # 就抓到一个真 bug：给本机新上报的缺包投票返回 `null`（只查了投影表）。
+    name: 🧬 Real SQLite write path
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: edge
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+
+      - name: Syntax gate
+        run: node --check scripts/verify-writes-sqlite.mjs
+
+      - name: Apply every migration, then drive the whole write path
+        # 不需要 npm install / wrangler：脚本只依赖 Node 内置模块（node:sqlite），
+        # 也不碰网络与线上 D1。
+        run: node scripts/verify-writes-sqlite.mjs
