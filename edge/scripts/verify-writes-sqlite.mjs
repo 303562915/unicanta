@@ -575,6 +575,21 @@ async function main() {
   const got = await send(env, `/api/v1/deletion-get?owner=${encodeURIComponent(userId)}`);
   check("deletion-get 匿名能读公开的那份", Array.isArray(got.json) && got.json.length === 1 && got.json[0]?.is_public === true,
     `len=${Array.isArray(got.json) ? got.json.length : "-"}`);
+
+  // 私密那份：匿名读不到，本人（带 token）读得到。这条是隐私口径的核心，必须钉在真引擎上。
+  const privateSync = await send(env, "/api/v1/deletion-sync", {
+    method: "POST", token: TOKEN,
+    body: { p_uninstall: ["probe.private"], p_is_public: false },
+  });
+  check("私密名单也写进去了", privateSync.json === true);
+  const anonymousRead = await send(env, `/api/v1/deletion-get?owner=${encodeURIComponent(userId)}`);
+  check("匿名读私密名单 → 空数组（不是 500、也不是泄漏）",
+    Array.isArray(anonymousRead.json) && anonymousRead.json.length === 0,
+    `len=${Array.isArray(anonymousRead.json) ? anonymousRead.json.length : "-"}`);
+  const ownerRead = await send(env, `/api/v1/deletion-get?owner=${encodeURIComponent(userId)}`, { token: TOKEN });
+  check("本人带 token 读得到自己那份私密名单",
+    Array.isArray(ownerRead.json) && ownerRead.json.length === 1 && ownerRead.json[0]?.is_public === false,
+    `len=${Array.isArray(ownerRead.json) ? ownerRead.json.length : "-"}`);
   // ---------- 分享方案（0029） ----------
   const sharedAdd = await send(env, "/api/v1/shared-plans/add", {
     method: "POST", token: TOKEN,
