@@ -161,6 +161,46 @@ class PostStore(private val rpc: CommunityRpc) {
      */
     private var boostsSupported: Boolean? = null
 
+    // -------------------------------------------------- 写路径的 Cloudflare 备胎
+
+    /**
+     * 写路径的边缘通道（见 [EdgeWrite] / [EDGE_WRITE_ENABLED]）。
+     *
+     * 复用 [CommunityRpc.httpClient]：帖子域这四条（赞 / 改 / 删 / 删回帖）以前全走 Supabase，
+     * 而那边整体 402。`lazy` 是为了让只读列表的页面不构造它。
+     */
+    private val edgeWrite: EdgeWrite by lazy {
+        EdgeWrite(rpc.httpClient, EDGE_API_BASE_URL)
+    }
+
+    /**
+     * 一条「自己的帖子内容」在边缘上写一次，回答要不要当成已经写完了；`null` = 这一趟没轮到边缘。
+     *
+     * 与 [edgeWrite] 那条 `postJson` 的差别只有一条：**403 也算答案**。「只有作者本人能改 / 删」
+     * 就是 403 + `{ok:false,error:"…"}`（见 `edge/src/post-write.js` 的 `forbidden`）。把它当网络
+     * 失败退回 Supabase（那边 402）只会把那句话吞掉，所以这里当场把 `error` 写进 [lastError] 并
+     * 落定成 `false`。2xx 里的 `{ok:false,error}`（「这个帖子不在了」这类业务拒绝）同样只报不退回。
+     */
+    private suspend fun edgeWroteOwnContent(path: String, payload: String, proof: String): Boolean? =
+        when (val edge = rpc.httpClient.edgePostChecked(path, payload, proof)) {
+            is EdgePostResult.Ok -> {
+                val answer = runCatching { json.parseToJsonElement(edge.text).jsonObject }.getOrNull()
+                if (answer == null) {
+                    null
+                } else {
+                    answer["error"]?.jsonPrimitive?.contentOrNull
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { lastError = it }
+                    answer["ok"]?.jsonPrimitive?.booleanOrNull == true
+                }
+            }
+            is EdgePostResult.Refused -> {
+                lastError = edge.error
+                false
+            }
+            EdgePostResult.Miss -> null
+        }
+
     // -------------------------------------------------- 公开快照（读）
 
     /**
@@ -525,7 +565,14 @@ class PostStore(private val rpc: CommunityRpc) {
             put("p_like", like)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc.post("post_like", payload) ?: return null
+        // 先试边缘（`POST /api/v1/post-likes`，回 `{likes, mine_like}` 与 RPC 同形）：Supabase 那条
+        // 整体 402。业务拒绝（帖子不在了）是 200 + `{ok:false,error}`，下面那段解析同一条都认。
+        val edgeText = if (EDGE_WRITE_ENABLED) {
+            edgeWrite.postJson("/api/v1/post-likes", payload, proof)
+        } else {
+            null
+        }
+        val text = edgeText ?: rpc.post("post_like", payload) ?: return null
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
         if (answer["ok"]?.jsonPrimitive?.booleanOrNull == false) return null
@@ -616,6 +663,16 @@ class PostStore(private val rpc: CommunityRpc) {
             put("p_id", id)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
+        // 先试边缘（`POST /api/v1/post-deletes`，回 `{ok:true}`）。越权是 403 + 一句话：
+        // [edgeWroteOwnContent] 已经把那句写进 [lastError] 并落定，这里不再退回 Supabase。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeOk = edgeWroteOwnContent("/api/v1/post-deletes", payload, proof)
+            if (edgeOk != null) {
+                // 删掉的那条在投影里还会挂到下一轮导入，这一小段时间列表读直接问后端。
+                if (edgeOk) markPostWritten()
+                return edgeOk
+            }
+        }
         val text = rpc.post("post_delete", payload) ?: return false
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
@@ -637,6 +694,15 @@ class PostStore(private val rpc: CommunityRpc) {
             put("p_id", id)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
+        // 先试边缘（`POST /api/v1/post-comment-deletes`），与 [delete] 同一套：403 只报不退回。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeOk = edgeWroteOwnContent("/api/v1/post-comment-deletes", payload, proof)
+            if (edgeOk != null) {
+                // 删掉的这一楼在投影里还会留到下一轮导入，这一小段时间回帖域的读直接问后端。
+                if (edgeOk) markCommentWritten()
+                return edgeOk
+            }
+        }
         val text = rpc.post("post_comment_delete", payload) ?: return false
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
@@ -680,6 +746,17 @@ class PostStore(private val rpc: CommunityRpc) {
             putJsonArray("p_tags") { tags.forEach { tag -> add(JsonPrimitive(tag)) } }
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
+        // 先试边缘（`POST /api/v1/posts` **带 `p_id`** 就是改帖，回 `{ok:true,id}`）：同一个路径、
+        // 同一组字段，body 一个字不用改。越权 403 = `只有作者本人能改`，只报不退回（见
+        // [edgeWroteOwnContent]）；锁住的帖是 200 + `{ok:false,error:"这条帖子已经锁了，改不了"}`。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeOk = edgeWroteOwnContent("/api/v1/posts", payload, proof)
+            if (edgeOk != null) {
+                // 改过的标题/正文在投影里还是旧的，这一小段时间列表读直接问后端。
+                if (edgeOk) markPostWritten()
+                return edgeOk
+            }
+        }
         val text = rpc.post("post_update", payload) ?: return false
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }

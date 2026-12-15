@@ -561,6 +561,29 @@ class SocialRepository(
         runCatching { identityToken() }.getOrDefault("").trim()
 
     /**
+     * 写路径的 Cloudflare 备胎（见 [EdgeWrite] / [EDGE_WRITE_ENABLED]）。
+     *
+     * 关注、签名、头像标记、主页与两张关注列表这六条都先试它：Supabase 那几条整体 402。
+     * 复用本仓储已有的 [client]，纯 POST + 读正文，不需要另一套 RPC 配置；`lazy` 是为了让
+     * 完全不碰社交页的那些调用一行都不构造它。
+     */
+    private val edgeWrite: EdgeWrite by lazy {
+        EdgeWrite(client, EDGE_API_BASE_URL)
+    }
+
+    /**
+     * 边缘这一趟答上了：把上一次留下的失败痕迹清成「答上了」。
+     *
+     * 与 [rpc] 成功那一支三件事一模一样。必须做：边缘成功时下面那条 `rpc` 一行都不发，
+     * 残留的 [lastError] 会把一份刚拿到手的主页 / 关注列表判成「没读到」。
+     */
+    private fun markAnswered() {
+        lastFailureWasNetwork = false
+        lastError = null
+        BackendHealth.reportReachable()
+    }
+
+    /**
      * 上一次调用为什么失败：服务端拒绝时是它自己那句话（函数不存在、参数被否、密钥不对），
      * 网络失败时是 null，由 [lastFailureWasNetwork] 说明。上一次调用成功则也是 null。
      */
@@ -653,6 +676,17 @@ class SocialRepository(
             put("p_follow", follow)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
+        // 先试边缘（`POST /api/v1/follow`，回 `{following, followers}`）：`following` 就是答案，
+        // 与 `follow_set` 同一个键，所以 [followingFrom] 一行不用改。认不出身份时边缘回 200 +
+        // `following:false`（与原文同形），也就是「这次没关注上」，不算失败。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeFollow = edgeWrite.postJson("/api/v1/follow", body, proof)
+                ?.let { followingFrom(it) }
+            if (edgeFollow != null) {
+                markAnswered()
+                return edgeFollow
+            }
+        }
         val text = rpc("follow_set", body) ?: return false
         return followingFrom(text) ?: false
     }
@@ -670,7 +704,17 @@ class SocialRepository(
             put("p_owner", owner)
             put("p_viewer", viewer)
         }.toString()
-        val text = rpc("user_profile", body) ?: return null
+        // 先试边缘（`POST /api/v1/user-profile` 收同一份 `p_owner` / `p_viewer`）：回一行，键与
+        // `user_profile` 相同，所以下面这段解析一行都不改。两处差异按「读不到就降级」处理，
+        // **不改模型字段的类型**：`codename` 只有本人那份才有、`has_password` 只在「真」时出现
+        // （发本人的是自己的 `false`），`android_id` / `device_key` / `ip_region` 边缘一律不下发
+        // —— 它们本来就走 [textOf] / [flagOf] 的缺省值。
+        val edgeText = if (EDGE_WRITE_ENABLED) {
+            edgeWrite.postJson("/api/v1/user-profile", body, callerToken())?.also { markAnswered() }
+        } else {
+            null
+        }
+        val text = edgeText ?: rpc("user_profile", body) ?: return null
         val row = firstRowOf(text) ?: return null
         val who = row.textOf("owner")
         if (who.isEmpty()) return null
@@ -716,6 +760,17 @@ class SocialRepository(
             put("p_bio", bio)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
+        // 先试边缘（`POST /api/v1/profile-bio`）——它回的是**裸布尔**，不是对象：
+        // [booleanFrom] 两种形状都认，所以解析不用另写一份。边缘只认请求头里的 token，
+        // 发过去的 `p_owner` 它不用（改不到别人身上）。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeBio = edgeWrite.postJson("/api/v1/profile-bio", body, proof)
+                ?.let { booleanFrom(it, "profile_set_bio") }
+            if (edgeBio != null) {
+                markAnswered()
+                return edgeBio
+            }
+        }
         val text = rpc("profile_set_bio", body) ?: return false
         return booleanFrom(text, "profile_set_bio") ?: false
     }
@@ -1755,6 +1810,16 @@ class SocialRepository(
         val proof = callerToken()
         if (proof.isEmpty()) return false
         val body = buildJsonObject { put("p_token", proof) }.toString()
+        // 先试边缘（`POST /api/v1/profile-avatar`，正文可以为空对象）：回**裸** `true` / `false`。
+        // 原文认不出 token 时回 false 而不是报错，边缘照抄；所以 false 不当失败，也不回退。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeAvatar = edgeWrite.postJson("/api/v1/profile-avatar", body, proof)
+                ?.let { scalarOf(it)?.booleanOrNull }
+            if (edgeAvatar != null) {
+                markAnswered()
+                return edgeAvatar
+            }
+        }
         return rpc("profile_mark_avatar", body)
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
     }
@@ -2113,6 +2178,24 @@ class SocialRepository(
     ): PeopleResult {
         if (owner.isEmpty()) return PeopleResult.Success(emptyList())
         val body = buildJsonObject { put("p_owner", owner) }.toString()
+        // 先试边缘（`/api/v1/followers` / `/api/v1/following`，POST 收同一份 `p_owner`）：
+        // 回**裸数组**，每行就是 `owner` / `name` / `created_at` / `follows_me` / `i_follow`，
+        // 与 `followers_of` / `following_of` 逐键相同 —— 所以 [peopleOf] 一份解析两边共用。
+        // 拿不到（401 / 400 / 超时 / 连不上）就是 null，下面照旧是今天那次 [call]。
+        val edgePath = when (name) {
+            "followers_of" -> "/api/v1/followers"
+            "following_of" -> "/api/v1/following"
+            else -> null
+        }
+        val edgeText = if (EDGE_WRITE_ENABLED && edgePath != null) {
+            edgeWrite.postJson(edgePath, body, callerToken())
+        } else {
+            null
+        }
+        if (edgeText != null) {
+            markAnswered()
+            return PeopleResult.Success(peopleOf(edgeText, iFollow, followsMe))
+        }
         val response = call(name, body)
         val text = when (response) {
             is Call.Ok -> {
@@ -2140,7 +2223,17 @@ class SocialRepository(
                 return PeopleResult.NetworkFailure
             }
         }
-        return PeopleResult.Success(rowsOf(text).mapNotNull { row ->
+        return PeopleResult.Success(peopleOf(text, iFollow, followsMe))
+    }
+
+    /**
+     * 一张关注列表的解析：`followers_of` / `following_of` 的 RPC 回包与边缘那两个 GET 逐键相同，
+     * 所以两边共用这一份（原来这段写在 [peopleResult] 里，接边缘时原样搬出来）。
+     *
+     * [iFollow] / [followsMe] 是**这一趟的方向**，只在后端没给该列时兜底。
+     */
+    private fun peopleOf(text: String, iFollow: Boolean, followsMe: Boolean): List<SocialPerson> =
+        rowsOf(text).mapNotNull { row ->
             // 后端把身份号放在 `owner` 列（followers_of / following_of 都是），`id` 只作旧字段兜底：
             // 早先这里只读 `id`，拿到空串，于是所有人都被下面的空判断丢掉——关注列表、可拉进群的
             // 名单、可私聊的人全成了空的。
@@ -2156,8 +2249,7 @@ class SocialRepository(
                 // 关注时间在 `created_at`，`since` 是同一个意思的旧名。
                 since = row.textOf("created_at").ifBlank { row.textOf("since") },
             )
-        })
-    }
+        }
 
     /** 一行 `conversations_for`；连 id 都没有的行没法再问消息，丢掉。 */
     private fun conversationOf(row: JsonObject): Conversation? {

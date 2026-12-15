@@ -16,6 +16,7 @@ import { profileWrite } from "./profile-write.js";
 import { postWrite } from "./post-write.js";
 import { readSnapshot } from "./snapshot-read.js";
 import { submitWrite } from "./submit-write.js";
+import { telemetryExtraWrite } from "./telemetry-extra.js";
 import { telemetryWrite } from "./telemetry-write.js";
 import { readTitles } from "./title-read.js";
 import { voteWrite } from "./vote-write.js";
@@ -64,7 +65,12 @@ function killedDomains(env) {
 function domainOfPath(pathname) {
   if (pathname === "/api/v1/identity-bind" || pathname === "/api/v1/identity-resolve") return "identity";
   if (pathname === "/api/v1/comments" || pathname === "/api/v1/comments/like") return "comments";
-  if (pathname === "/api/v1/update-reports") return "telemetry";
+  if (pathname === "/api/v1/update-reports"
+    || pathname === "/api/v1/crash-reports"
+    || pathname === "/api/v1/tweak-reports"
+    || pathname === "/api/v1/operation-failures"
+    || pathname === "/api/v1/telemetry-challenges"
+    || pathname === "/api/v1/telemetry-events") return "telemetry";
   if (pathname.startsWith("/api/v1/level-fix") || pathname === "/api/v1/package-addition-votes") return "levelfix";
   if (
     pathname === "/api/v1/plan-votes"
@@ -205,6 +211,18 @@ export default {
     }
 
     // 更新诊断上报（0012）：Supabase 402 之后 `update_report` 零写入，用户报「装不上」时没有证据。
+    // 遥测扩展（0027）：崩溃 / 调整 / 操作失败 / 挑战 + 事件批次。全部匿名，只以散列记限速 key。
+    if (
+      url.pathname === "/api/v1/crash-reports"
+      || url.pathname === "/api/v1/tweak-reports"
+      || url.pathname === "/api/v1/operation-failures"
+      || url.pathname === "/api/v1/telemetry-challenges"
+      || url.pathname === "/api/v1/telemetry-events"
+    ) {
+      const reported = await telemetryExtraWrite(request, env);
+      if (reported) return reported;
+    }
+
     if (url.pathname === "/api/v1/update-reports") {
       const written = await telemetryWrite(request, env);
       if (written) return written;

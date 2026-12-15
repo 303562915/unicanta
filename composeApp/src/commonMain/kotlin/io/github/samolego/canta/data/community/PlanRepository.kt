@@ -107,6 +107,75 @@ private const val INBOX_EDGE_KINDS = "reply,plan_comment,comment_heart,plan_hear
 private const val INBOX_EDGE_MAX_PER_SOURCE = 50
 private const val INBOX_EDGE_MAX_OFFSET = 1000
 
+/** 边缘写一次最多等这么久：与 [EdgeWrite] 里那个 10 秒同一个口径（它是 private，这里另立一个）。 */
+private const val EDGE_OWN_CONTENT_TIMEOUT_MS = 10_000L
+
+/**
+ * 一次边缘写的三种结局。
+ *
+ * 与 [EdgeWrite.postJson] 的区别只有一条：**403 也交回来**。那个方法把非 2xx 一律当「边缘没答」，
+ * 而「只有作者本人能改 / 删」正是 403 + `{ok:false,error:"…"}`（见 `edge/src/post-write.js` 的
+ * `forbidden`）——把它当网络失败退回 Supabase（那边整体 402），用户就永远看不到那句话。
+ * 401（没带凭据）、5xx、超时、连不上仍然是 [Miss]：那些本来就该走回原来的路。
+ */
+internal sealed interface EdgePostResult {
+    /** 2xx：正文原样交回。 */
+    class Ok(val text: String) : EdgePostResult
+
+    /** 403：边缘答了「不行」，[error] 就是它那句话，**不要**退回 Supabase。 */
+    class Refused(val error: String) : EdgePostResult
+
+    /** 没答（或者答的东西这一层用不上）：调用方照旧走 Supabase。 */
+    data object Miss : EdgePostResult
+}
+
+/**
+ * 边缘写一次，**把 403 也当成一种答案**。
+ *
+ * 为什么不放进 [EdgeWrite]：那个文件被别的域依赖，这一轮不动它（与 [PlanRepository] 里 `edgeGet`
+ * 同一个理由）。头和 token 的处理跟 `EdgeWrite.send` 逐字一致：`Authorization: Bearer` 与
+ * `X-Canta-Token` 都发；token 为空就一个都不带——那种请求边缘必然 401，正好落回 [EdgePostResult.Miss]。
+ */
+internal suspend fun HttpClient.edgePostChecked(
+    path: String,
+    body: String,
+    token: String,
+): EdgePostResult = try {
+    // 超时（TimeoutCancellationException）由 withTimeoutOrNull 自己收掉，这里拿到 null。
+    withTimeoutOrNull(EDGE_OWN_CONTENT_TIMEOUT_MS) {
+        val response = post(EDGE_API_BASE_URL + path) {
+            header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+            val proof = token.trim()
+            if (proof.isNotEmpty()) {
+                header(HttpHeaders.Authorization, "Bearer $proof")
+                header("X-Canta-Token", proof)
+            }
+            setBody(body)
+        }
+        val text = runCatching { response.bodyAsText() }.getOrDefault("")
+        when {
+            response.status.isSuccess() ->
+                if (text.isBlank()) EdgePostResult.Miss else EdgePostResult.Ok(text)
+            // 403 是边缘自己的业务拒绝（越权 / 封号），正文里带着那句人话，不是「没答」。
+            response.status.value == 403 -> EdgePostResult.Refused(edgeRefusalOf(text))
+            else -> EdgePostResult.Miss
+        }
+    } ?: EdgePostResult.Miss
+} catch (cancelled: CancellationException) {
+    // 调用方取消（页面关掉、协程被替掉）不是「边缘没答」，得照原样往上传。
+    throw cancelled
+} catch (_: Exception) {
+    EdgePostResult.Miss
+}
+
+/** 403 正文里那句人话：`{ok:false,error:"只有作者本人能改"}` 取 `error`，取不到退回原文 / 状态码。 */
+private fun edgeRefusalOf(text: String): String {
+    val message = runCatching {
+        Json.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.contentOrNull
+    }.getOrNull().orEmpty().trim()
+    return message.ifBlank { text.trim().take(200) }.ifBlank { "HTTP 403" }
+}
+
 /** GitHub 对没有 User-Agent 的匿名请求直接回 403，所以这条必须有；仓库名沿用这个名字。 */
 private const val GITHUB_USER_AGENT = "UniCanta"
 
@@ -2249,6 +2318,31 @@ class PlanRepository(
             put("p_owner", owner)
             put("p_token", token)
         }.toString()
+        // 先试边缘（`POST /api/v1/plan-deletes`，成功回**裸** `true`，与 RPC 同形）。
+        // 「不是作者本人」是 403 + 一句话：**不是网络失败**，别退回 Supabase（那边 402），
+        // 把那句话留在 [lastError] 上让页面显示；拿不到 / 读不动才落到下面那一行。
+        if (EDGE_WRITE_ENABLED) {
+            when (val edge = client.edgePostChecked("/api/v1/plan-deletes", body, token)) {
+                is EdgePostResult.Ok -> {
+                    val written = runCatching {
+                        json.parseToJsonElement(edge.text).jsonPrimitive.booleanOrNull
+                    }.getOrNull()
+                    if (written != null) {
+                        if (written) {
+                            dropSnapshotCaches()
+                            markPlanWritten()
+                        }
+                        return written
+                    }
+                }
+                is EdgePostResult.Refused -> {
+                    lastFailureWasNetwork = false
+                    lastError = edge.error
+                    return false
+                }
+                EdgePostResult.Miss -> Unit
+            }
+        }
         val deleted = rpc("plan_delete", body)
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
         // 删掉的那条还在快照里，下一次读别再把它拿回来。
@@ -2274,6 +2368,30 @@ class PlanRepository(
             put("p_token", token)
             put("p_note", note)
         }.toString()
+        // 先试边缘（`POST /api/v1/plan-note`，成功回**裸** `true`）：与 [delete] 同一套口径，
+        // 越权 403 的那句话直接落到 [lastError] 上，不回退 Supabase。
+        if (EDGE_WRITE_ENABLED) {
+            when (val edge = client.edgePostChecked("/api/v1/plan-note", body, token)) {
+                is EdgePostResult.Ok -> {
+                    val written = runCatching {
+                        json.parseToJsonElement(edge.text).jsonPrimitive.booleanOrNull
+                    }.getOrNull()
+                    if (written != null) {
+                        if (written) {
+                            dropSnapshotCaches()
+                            markPlanWritten()
+                        }
+                        return written
+                    }
+                }
+                is EdgePostResult.Refused -> {
+                    lastFailureWasNetwork = false
+                    lastError = edge.error
+                    return false
+                }
+                EdgePostResult.Miss -> Unit
+            }
+        }
         val written = rpc("plan_set_note", body)
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
         // 备注也写在快照里，改完要让缓存作废。
@@ -2563,6 +2681,19 @@ class PlanRepository(
      */
     suspend fun profile(token: String): UserProfile? {
         if (token.isEmpty()) return null
+        // 先试边缘（`POST /api/v1/profile`，首见建号）：回包与 RPC 同形（`id` 是 JSON **数字**，
+        // [parseProfile] 认的就是 `id.longOrNull`）。边缘**不回 token**（「不回显凭据」是硬红线），
+        // 所以像 [setName] 那样把手里这把补上，别让调用方拿到一个没有凭据的 [UserProfile]。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeProfile = edgeWrite.postJson(
+                "/api/v1/profile",
+                buildJsonObject { put("p_token", token) }.toString(),
+                token,
+            )
+                ?.let(::parseProfile)
+                ?.let { parsed -> if (parsed.token.isEmpty()) parsed.copy(token = token) else parsed }
+            if (edgeProfile != null) return edgeProfile
+        }
         val text = rpc("profile_get", buildJsonObject { put("p_token", token) }.toString()) ?: return null
         return parseProfile(text)
     }
@@ -2615,6 +2746,14 @@ class PlanRepository(
             put("p_token", token)
             put("p_device_key", deviceKey)
         }.toString()
+        // 先试边缘（`POST /api/v1/identity-code`）：那个端点只认这几个键，多余的一个都会 400，
+        // 所以照发同一份 body。回包里有 `id`（数字）与 `name`，**没有** token —— 补上手里这把。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeProfile = edgeWrite.postJson("/api/v1/identity-code", body, token)
+                ?.let(::parseProfile)
+                ?.let { parsed -> if (parsed.token.isEmpty()) parsed.copy(token = token) else parsed }
+            if (edgeProfile != null) return edgeProfile
+        }
         return rpc("identity_code_set", body)?.let { parseProfile(it) }
     }
 
@@ -2630,6 +2769,14 @@ class PlanRepository(
             put("p_code", code)
             put("p_device_key", deviceKey)
         }.toString()
+        // 先试边缘（`POST /api/v1/identity-code/recover`）：这条**不要求 token**（原文签名就只有
+        // 口令 + 设备键），所以这一支一个鉴权头都不带。回包同样没有 token：认回之后边缘把本机的
+        // `device_key` 指到那个身份上，本地那把 token 原样留着是对的，别编一个出来。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeProfile = edgeWrite.postJson("/api/v1/identity-code/recover", body)
+                ?.let(::parseProfile)
+            if (edgeProfile != null) return edgeProfile
+        }
         return rpc("identity_code_recover", body)?.let { parseProfile(it) }
     }
 
@@ -3831,7 +3978,14 @@ class PlanRepository(
             put("p_author_id", authorId)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc("description_fix_add", payload) ?: return null
+        // 先试边缘（`POST /api/v1/description-fixes`，回 `{id}`）：Supabase 那条整体 402。
+        // 代价与形状与 `description_fix_vote` 同一个口径：拿不到就落回下面那一行。
+        val edgeText = if (EDGE_WRITE_ENABLED) {
+            edgeWrite.postJson("/api/v1/description-fixes", payload, proof)
+        } else {
+            null
+        }
+        val text = edgeText ?: rpc("description_fix_add", payload) ?: return null
         val id = runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
@@ -4143,7 +4297,14 @@ class PlanRepository(
             put("p_author_id", authorId)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc("recommend_suggestion_add", payload) ?: return null
+        // 先试边缘（`POST /api/v1/recommendations`，回 `{id}`）：Supabase 那条整体 402。
+        // 项目地址不是 GitHub 时会 400 + `{error,message}`，那种也算「边缘没给」→ 落回下面那一行。
+        val edgeText = if (EDGE_WRITE_ENABLED) {
+            edgeWrite.postJson("/api/v1/recommendations", payload, proof)
+        } else {
+            null
+        }
+        val text = edgeText ?: rpc("recommend_suggestion_add", payload) ?: return null
         val id = runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()

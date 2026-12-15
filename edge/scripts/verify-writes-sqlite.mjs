@@ -533,6 +533,35 @@ async function main() {
   check("用恢复码找回同一个号", recovered.status === 200 && String(recovered.json?.id) === String(userId), `id=${recovered.json?.id}`);
   const wrong = await send(env, "/api/v1/identity-code/recover", { method: "POST", body: { p_code: "definitely-wrong-code" } });
   check("错误恢复码被拒", wrong.status === 404 || wrong.status === 429, `status=${wrong.status}`);
+  // ---------- 诊断遥测（0027）：全部匿名 ----------
+  const crash = await send(env, "/api/v1/crash-reports", {
+    method: "POST",
+    body: { payload: JSON.stringify({ v: 1, signature: "probe-sig-" + "x".repeat(40), stack: "at probe", os: "android", model: "Probe", codename: "probe", cantaVersion: "0.0.0", crashedAt: "2026-12-16T00:00:00Z" }) },
+  });
+  check("crash-reports 落库", crash.status === 200 && crash.json?.ok === true, JSON.stringify(crash.json ?? null).slice(0, 60));
+  const tweak = await send(env, "/api/v1/tweak-reports", {
+    method: "POST",
+    body: { payload: JSON.stringify({ v: 1, stage: "run", outcome: "failed", code: "PROBE", tweak: "probe", level: "root", diagnostics: "probe", output: "probe", cantaVersion: "0.0.0", model: "Probe", codename: "probe" }) },
+  });
+  check("tweak-reports 落库", tweak.status === 200 && tweak.json?.ok === true, JSON.stringify(tweak.json ?? null).slice(0, 60));
+  const opFail = await send(env, "/api/v1/operation-failures", {
+    method: "POST",
+    body: { payload: JSON.stringify({ v: 1, kind: "uninstall", pkg: "probe.pkg", message: "探针失败", reason: "probe", advice: "probe", appVersion: "0.0.0", cantaVersion: "0.0.0", model: "Probe", codename: "probe", privilege: "shizuku" }) },
+  });
+  check("operation-failures 落库", opFail.status === 200 && opFail.json?.ok === true, JSON.stringify(opFail.json ?? null).slice(0, 60));
+
+  // 挑战 + 事件：两步必须成对。PoW 由客户端算，这里故意不算，只为验证「挑战用一次就废」。
+  const telemetryChallenge = await send(env, "/api/v1/telemetry-challenges", { method: "POST", body: {} });
+  check("telemetry-challenges 发挑战", telemetryChallenge.status === 200 && typeof telemetryChallenge.json?.challenge === "string" && telemetryChallenge.json.challenge.length === 64,
+    `challenge=${String(telemetryChallenge.json?.challenge ?? "").slice(0, 8)}…`);
+  if (typeof telemetryChallenge.json?.challenge === "string") {
+    const reused = await send(env, "/api/v1/telemetry-events", {
+      method: "POST",
+      body: { payload: JSON.stringify({ v: 1, events: [] }), challenge: telemetryChallenge.json.challenge, sig: telemetryChallenge.json.sig, x: 0 },
+    });
+    check("事件批次被拒时也不烧挑战（空 events）", reused.json?.ok === false, `reason=${reused.json?.reason}`);
+  }
+  check("遥测表里没有任何凭据列", db.rawAll("select name from pragma_table_info('crash_reports') where name in ('token','device_key','fingerprint','ip')").length === 0);
   // ---------- 读侧：视图与清单自洽 ----------
   for (const kind of ["plans", "posts", "postComments", "sponsorEntries", "packageAdditions"]) {
     const route = kind;
