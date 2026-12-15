@@ -539,6 +539,12 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
   const answer = async (userId, via, derived, tokenAdopted) => {
     const response = await answerIdentity(env, userId, via, derived, tokenAdopted);
     if (!allowHeaderCredential || response.status !== 200) return response;
+    // 每次成功的公开 bind 都镜像一次。**试过按「新 token 才镜像」收窄，收不了**，理由记在这里：
+    // `derived` 是「这个号是从指纹派生的影子号」——只在边缘建过号的人**每次**都是 true，不是「刚建的号」；
+    // `tokenAdopted` 只在「往已有 principal 上挂新 token」时为 true，而**新建号那次根本不走收养**。
+    // 两个标志都表达不出「这次请求登记了一根 Supabase 从没见过的 token」。
+    // 要真收窄得再加一处「镜像过没有」的标记（一次 D1 写）；收益只是老用户每次启动少一次外网往返，
+    // 而 Supabase 402 时它只有几百毫秒。留给回灌一轮一起做，见 `edge/BACKFILL.md`。
     try {
       const mirrored = await mirrorIdentityToSupabase(env, token, deviceKey);
       if (mirrored.ok !== true && mirrored.skipped === undefined) {
