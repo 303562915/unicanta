@@ -404,3 +404,82 @@ describe("title read failure modes", () => {
     expect(call.args[9]).toBe(CEILING);
   });
 });
+
+// 0022 之后影子表带 `author_id`：称号里的评论条数/页面数 = 本地行 ∪ 影子行（按 id / 页面去重）。
+describe("shadow comments by author_id (0022)", () => {
+  class ShadowTitlesD1 extends FakeTitlesD1 {
+    constructor(options = {}) {
+      super(options);
+      this.shadow = options.shadow ?? { comments: 0, targets: 0 };
+      this.shadowFailure = options.shadowFailure === true;
+      this.shadowBinds = [];
+    }
+
+    prepare(sql) {
+      if (!sql.includes("AS extra_comments")) return super.prepare(sql);
+      const db = this;
+      let args = [];
+      return {
+        bind(...values) { args = values; return this; },
+        async first() {
+          db.calls.push({ sql, args });
+          db.shadowBinds.push(args);
+          if (db.shadowFailure) throw new Error("fixture shadow failure");
+          return { extra_comments: db.shadow.comments, extra_targets: db.shadow.targets };
+        },
+        async all() { return { results: [] }; },
+        async run() { return { success: true, meta: { changes: 0 } }; },
+      };
+    }
+  }
+
+  async function shadowDb({ entry = {}, shadow = {}, shadowFailure = false } = {}) {
+    const fingerprints = new Map([[await fingerprintOf(TOKEN), { user_id: USER, kind: "token" }]]);
+    return new ShadowTitlesD1({
+      activity: new Map([[USER, { ...EMPTY, ...entry }]]),
+      fingerprints,
+      shadow,
+      shadowFailure,
+    });
+  }
+
+  it("adds the shadow increment on top of the local subset and crosses the reviewer threshold", async () => {
+    const db = await shadowDb({ entry: { comments: 4, targets: 2 }, shadow: { comments: 6, targets: 3 } });
+    const { body } = await get(db, `/api/v1/titles?owner=${USER}`);
+    expect(body.comments).toBe(10);
+    expect(body.targets).toBe(5);
+    // 4+6 条、2+3 个页面：刚好到「评价者」。
+    expect(itemOf(body, "reviewer_10")).toMatchObject({ have: true, value: 10 });
+    expect(db.shadowBinds[0]).toEqual([USER, USER, USER]);
+  });
+
+  it("counts a shadow row once, never twice", async () => {
+    // 同一个 id 既在本地又在影子：增量那条 SQL 用 NOT EXISTS 按 id 排掉；页面按 kind+target 排掉。
+    const db = await shadowDb({ entry: { comments: 10, targets: 5 }, shadow: {} });
+    await get(db, `/api/v1/titles?owner=${USER}`);
+    const [, , extraBinds] = db.shadowBinds[0];
+    expect(extraBinds).toBe(USER);
+    const shadowSql = db.calls.find((call) => call.sql.includes("AS extra_comments")).sql;
+    expect(shadowSql.match(/NOT EXISTS/g)).toHaveLength(2);
+    expect(shadowSql.match(/author_id = \?/g)).toHaveLength(3);
+    expect(shadowSql).toContain("c.id = s.source_id");
+    expect(shadowSql).toContain("c.kind = s.kind AND c.target = s.target");
+  });
+
+  it("falls back to the local-only count when the shadow table cannot be read", async () => {
+    const db = await shadowDb({ entry: { comments: 9, targets: 5 }, shadowFailure: true });
+    const { status, body } = await get(db, `/api/v1/titles?owner=${USER}`);
+    // 影子是投影：读不出来只该少算（退回 0022 之前的口径），不该 503。
+    expect(status).toBe(200);
+    expect(body.comments).toBe(9);
+    expect(itemOf(body, "reviewer_10").have).toBe(false);
+  });
+
+  it("ignores shadow rows whose author_id is unknown", async () => {
+    // 「author_id = ? 」等值本身就排掉了空串行：认不出人的影子行不进任何人的称号。
+    const db = await shadowDb({ entry: { comments: 0 }, shadow: { comments: 0, targets: 0 } });
+    const { body } = await get(db, `/api/v1/titles?owner=${USER}`);
+    expect(body.comments).toBe(0);
+    expect(body.items.every((item) => item.have === false)).toBe(true);
+  });
+});

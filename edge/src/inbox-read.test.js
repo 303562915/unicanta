@@ -78,7 +78,11 @@ function allComments(t) {
 }
 
 function mineComments(t) {
-  return allComments(t).filter((row) => (row.source === "local" ? row.authorId === ME : row.author === MY_NAME));
+  return allComments(t).filter((row) => {
+    if (row.source === "local") return row.authorId === ME;
+    // 影子行优先按 author_id 认，只有认不出（空串）的历史行才退回显示名。
+    return row.authorId ? row.authorId === ME : row.author === MY_NAME;
+  });
 }
 
 function mineIds(t) {
@@ -560,5 +564,37 @@ describe("inbox read over D1 tables", () => {
     expect(page.headers.get("Cache-Control")).toBe("private, no-store");
     const summary = await call(db, "/api/v1/inbox-summary");
     expect(summary.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+});
+
+// 0022 之后影子行带 `author_id`：认「我的评论」优先按 id，显示名只兜底认不出 id 的历史行。
+describe("my comments resolve by identity first", () => {
+  it("still finds a shadow comment written before I changed my display name", async () => {
+    const db = await setup();
+    // 改名之前在上游写的：名字是旧的，身份号还是我。
+    db.t.shadow.push({ id: "9301", kind: "plan", target: "56", parent: null, author: "旧名字", authorId: ME, body: "改名前写的", createdAt: stamp(55) });
+    db.t.shadow.push({ id: "9302", kind: "plan", target: "56", parent: "9301", author: "小红", body: "回我改名前的评论", createdAt: stamp(56) });
+    const { body } = await call(db, "/api/v1/inbox?kind=reply");
+    expect(body.map((row) => row.src_id)).toContain(9302);
+  });
+
+  it("does not claim a same-name shadow row that carries someone else's author_id", async () => {
+    const db = await setup();
+    // 同名不同人：名字一样、身份号不是我的 → 不许认成我的（只按名字判定就会串号）。
+    db.t.shadow.push({ id: "9401", kind: "plan", target: "56", parent: null, author: MY_NAME, authorId: OTHER2, body: "别人的评论", createdAt: stamp(57) });
+    db.t.shadow.push({ id: "9402", kind: "plan", target: "56", parent: "9401", author: "小红", body: "回别人的评论", createdAt: stamp(58) });
+    const { body } = await call(db, "/api/v1/inbox?kind=reply");
+    expect(body.map((row) => row.src_id)).not.toContain(9402);
+    // 它在方案评论那一栏里（回的是别人的评论，不是回我的）。
+    const planComments = await call(db, "/api/v1/inbox?kind=plan_comment");
+    expect(planComments.body.map((row) => row.src_id)).toContain(9402);
+  });
+
+  it("guards the display-name fallback behind an empty author_id", async () => {
+    const db = await setup();
+    await call(db, "/api/v1/inbox?kind=all");
+    const statements = db.calls.map((entry) => entry.sql).join("\n");
+    expect(statements).toContain("author_id = (SELECT who FROM ctx)");
+    expect(statements).toContain("author_id = '' AND author = (SELECT nm FROM ctx)");
   });
 });

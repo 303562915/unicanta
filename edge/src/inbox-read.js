@@ -25,8 +25,8 @@
  *   * `before`：跨类合并后的游标（`created_at < before`），给「往下翻一屏」用。
  *
  * D1 里没有 `canta_users`，所以「我」只有两件事可认：`identity_principal.user_id`（数字身份号，
- * 本地写入的行都按它存 author_id/voter/owner）与 `identity_principal.display_name`（影子评论只有
- * 名字，没有 id —— 那是上游表的结构，不是这里的选择）。
+ * 本地写入的行都按它存 author_id/voter/owner）与 `identity_principal.display_name`（0022 之前同步进来的
+ * 影子评论只有名字，没有 id）。影子行现在优先按 `author_id` 认，显示名只兜底认不出 id 的那批老行。
  */
 import { identityConfigured, resolveIdentity, IdentityNotConfiguredError } from "./identity.js";
 
@@ -167,15 +167,21 @@ const CTX_PAGE = "ctx(who, nm, cur) AS (VALUES (?, ?, ?))";
 const CTX_SUMMARY =
   "ctx(who, nm, cur_reply, cur_plan_comment, cur_heart, cur_plan_heart, cur_post_reply, cur_post_boost) AS (VALUES (?, ?, ?, ?, ?, ?, ?, ?))";
 
-/** 我写的评论：本地权威行按 author_id，上游影子行只能按显示名（影子表没有 author_id 列）。 */
+/**
+ * 我写的评论：本地权威行按 `author_id`；上游影子行**优先也按 `author_id`**（0022 才补上这一列），
+ * 认不出身份号的老影子行（`author_id = ''`）才退回按显示名等值 —— 改名认不出、同名串号的毛病
+ * 只落在没有 id 的那批历史行上，新同步进来的行按 id 认。
+ */
 const MINE = `mine(id, kind, target, body) AS (
     SELECT id, kind, target, body FROM comments
      WHERE author_id = (SELECT who FROM ctx) AND deleted_at IS NULL
     UNION ALL
     SELECT source_id, kind, target, body FROM community_comments_shadow
      WHERE source_system = 'supabase' AND deleted_at IS NULL
-       AND (SELECT nm FROM ctx) <> ''
-       AND author = (SELECT nm FROM ctx)
+       AND (
+         author_id = (SELECT who FROM ctx)
+         OR ((SELECT nm FROM ctx) <> '' AND author_id = '' AND author = (SELECT nm FROM ctx))
+       )
   )`;
 
 /** 我传的方案：本地提交在 `plans`，上游投影在 `plans_snapshot`，按 owner 等值收窄。 */

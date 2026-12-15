@@ -14,14 +14,16 @@
 //   * `private.title_progress` 原文 `revoke all from public`，只有内部 security definer 函数能调 ——
 //     没有匿名入口。所以这条要求身份：没 token 或 token 认不出都是 401，`?owner=` 与身份不一致是 403。
 //
-// 两处**有意的偏义**（都写在 session-tasks/edge-title-read.md 里）：
-//   1. 评论条数/覆盖页面数只数 `comments`（0007，带 author_id）。影子表 `community_comments_shadow`
-//      只同步了 `author`（显示名，见 Supabase 的 comment_outbox payload），没有 author_id —— 按名字对齐
-//      等于猜人，所以不猜，宁可少算。历史评论回填 author_id 之后这两个数自然补齐，SQL 不用改。
+// 两处**有意的偏义**：
+//   1. 评论条数/覆盖页面数 = 本地权威表 `comments` ∪ 上游影子 `community_comments_shadow`，按 id
+//      （页面按 kind+target）去重。影子在 0022 之前只有显示名、没有 `author_id`，那时这里只能数本地行，
+//      老用户的评论白丢；0022 补上 `author_id` 之后影子行按 id 计入，认不出的（`author_id = ''`）仍然不算。
+//      去重是保险：本地写只进 `comments`，影子只进上游事件，两边 id 空间本来不交汇（见档案里的探针）。
 //   2. 元老那条原文要 `min(canta_users.id) + 499`（整表聚合）。这里算一次落 `title_read_cache`，
 //      之后每请求只读一行；见 ceiling() 的注释。
 //
-// 成本：每次请求 2 条语句（边界值 1 行 + 计数 1 行），每条都带等值条件。空 owner 直接 0 条语句。
+// 成本：每次请求 3 条语句（边界值 1 行 + 本地计数 1 行 + 影子增量 1 行），每条都带等值条件。
+// 空 owner 直接 0 条语句。
 
 import { resolveIdentity } from "./identity.js";
 
@@ -110,6 +112,22 @@ const COUNTS_SQL = `
                AND (expires_at IS NULL OR expires_at > ?)) AS staff,
     EXISTS (SELECT 1 FROM identity_principal
              WHERE user_id = ? AND cast(user_id AS INTEGER) <= ?) AS founder
+`;
+
+// 影子表的增量：只算「本地 `comments` 里没有的那部分」，加在 COUNTS_SQL 的两个数上就是并集。
+// 拆成独立一条语句有两个原因：COUNTS_SQL 的绑定位次一个都不动（写侧/读侧都按它对齐），
+// 以及影子是投影 —— 读不出来只该少算（退回只数本地行的老口径），不该让称号页 503。
+const SHADOW_COUNTS_SQL = `
+  SELECT
+    (SELECT count(*) FROM community_comments_shadow s
+       WHERE s.author_id = ? AND s.deleted_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.id = s.source_id)) AS extra_comments,
+    (SELECT count(*) FROM (
+       SELECT DISTINCT s.kind, s.target FROM community_comments_shadow s
+        WHERE s.author_id = ? AND s.deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM comments c
+                           WHERE c.author_id = ? AND c.deleted_at IS NULL
+                             AND c.kind = s.kind AND c.target = s.target))) AS extra_targets
 `;
 
 // `title_progress` 的 `manual` 是标题数组（原文 `jsonb_agg(x.title order by x.granted_at)`）。
@@ -329,6 +347,19 @@ async function loadCounts(env, owner, now) {
   };
 }
 
+async function loadShadowCounts(env, owner) {
+  try {
+    const row = await env.DB.prepare(SHADOW_COUNTS_SQL).bind(owner, owner, owner).first();
+    return {
+      comments: Math.max(0, Number(row?.extra_comments ?? 0) || 0),
+      targets: Math.max(0, Number(row?.extra_targets ?? 0) || 0),
+    };
+  } catch {
+    // 影子表还没有 author_id 列 / 读不出来：退回「只数本地行」，与 0022 之前的答案一致。
+    return { comments: 0, targets: 0 };
+  }
+}
+
 async function loadGrants(env, owner, now) {
   try {
     const result = await env.DB.prepare(GRANTS_SQL).bind(owner, now).all();
@@ -434,6 +465,9 @@ export async function readTitles(request, env) {
     } catch {
       return jsonResponse({ error: "read_failed" }, 503);
     }
+    // 影子行作为增量并进来（同 id / 同页面已经在上面的数里出现过的不再计）。
+    const shadow = await loadShadowCounts(env, owner);
+    counts = { ...counts, comments: counts.comments + shadow.comments, targets: counts.targets + shadow.targets };
   }
 
   if (route === "progress") {
