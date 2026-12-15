@@ -110,6 +110,10 @@ main().catch((error) => {
   if (isQuota(error)) {
     console.log(`::warning::D1 free-tier daily read limit is exhausted; will retry on the next run (resets at 00:00 UTC).`);
     console.log(`detail: ${error.message}`);
+    // **不能 exit 0。** 2026-12-15 实测：额度耗尽时这条分支让 run 显示 success，
+    // 而 `d1_migrations` 一份都没多 —— 「绿的、什么都没做」比红更坏，人扫一眼 run 列表会以为迁移到位了。
+    // 75 = EX_TEMPFAIL（sysexits.h）：调用方据此区分「暂时做不了」与「真失败」。
+    process.exitCode = 75;
     return;
   }
   console.error(`FAILED: ${error.message}`);

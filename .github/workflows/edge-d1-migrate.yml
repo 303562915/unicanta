@@ -57,7 +57,17 @@ jobs:
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             node edge/scripts/apply-d1-migrations.mjs --dry-run
           else
-            node edge/scripts/apply-d1-migrations.mjs
+            set +e
+          node edge/scripts/apply-d1-migrations.mjs
+          code=$?
+          set -e
+          if [ "$code" = "75" ]; then
+            # 额度耗尽 = **迁移没应用**。脚本用 75（EX_TEMPFAIL）区分它与真失败，
+            # 这里刻意把它标成失败而不是绿：绿的、什么都没做，人扫 run 列表会以为迁移到位了。
+            echo "::error::D1 额度耗尽，迁移未应用（不是成功）。UTC 零点重置后重跑本工作流。"
+            exit 1
+          fi
+          exit $code
           fi
 
       - name: Note in summary
