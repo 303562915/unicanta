@@ -1,5 +1,7 @@
 import { applyCommentEvents } from "./comment-events.js";
 import { identityBind, identityBindPublic, identityResolve, identityResolvePublic } from "./identity.js";
+import { accountWrite } from "./account-write.js";
+import { airportWrite } from "./airport-write.js";
 import { commentWrite } from "./comment-write.js";
 import { contentWrite } from "./content-write.js";
 import { readComments } from "./comment-read.js";
@@ -165,6 +167,31 @@ export default {
       || url.pathname === "/api/v1/upload-challenge"
     ) {
       const written = await contentWrite(request, env);
+      if (written) return written;
+    }
+
+    // 账号资料（0017）：改名与「我被封了吗」。`profile-name` 是客户端真正调的那个改名 RPC。
+    if (
+      url.pathname === "/api/v1/user-login"
+      || url.pathname === "/api/v1/profile-name"
+      || url.pathname === "/api/v1/ban-status"
+    ) {
+      const handled = await accountWrite(request, env);
+      if (handled) return handled;
+    }
+
+    // 机场域（0016）：加条目 / 投票 / 评分 / 订阅 / 众筹加条目 / 众筹参与 / 机场评论。
+    // 必须排在 snapshotRoutes 之前 —— `airport-entries` 与 `crowd-airports` 就在那张表里。
+    if (
+      url.pathname === "/api/v1/airport-entries"
+      || url.pathname === "/api/v1/airport-votes"
+      || url.pathname === "/api/v1/airport-ratings"
+      || url.pathname === "/api/v1/airport-subscriptions"
+      || url.pathname === "/api/v1/crowd-airports"
+      || url.pathname === "/api/v1/crowd-airport-pledges"
+      || url.pathname === "/api/v1/airport-comments"
+    ) {
+      const written = await airportWrite(request, env);
       if (written) return written;
     }
 

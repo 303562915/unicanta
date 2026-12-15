@@ -322,6 +322,48 @@ async function main() {
     check("重放 nonce 被拒", replay.status >= 400 || replay.json === null, `status=${replay.status}`);
   }
 
+  // ---------- 账号资料（0017） ----------
+  const login = await send(env, "/api/v1/user-login", { method: "POST", token: TOKEN, body: { p_model: "ProbePhone", p_codename: "probe" } });
+  check("user-login 回裸身份号", login.status === 200 && typeof login.json === "number", `id=${login.json}`);
+  const profileRow = db.rawOne("select model, codename from identity_profile where user_id = ?", userId);
+  check("user-login 把机型写进 identity_profile", profileRow?.model === "ProbePhone", JSON.stringify(profileRow));
+
+  const rename = await send(env, "/api/v1/profile-name", { method: "POST", token: TOKEN, body: { p_name: "探针名字" } });
+  check("profile-name 回 {id,name}", rename.status === 200 && rename.json?.name === "探针名字", JSON.stringify(rename.json));
+  const renamed = db.rawOne("select display_name from identity_principal where user_id = ?", userId);
+  check("改名落到 identity_principal.display_name", renamed?.display_name === "探针名字");
+
+  const banGet = await send(env, "/api/v1/ban-status", { token: TOKEN });
+  check("ban-status（GET+头）答 banned:false", banGet.status === 200 && banGet.json?.banned === false);
+  const banPost = await send(env, "/api/v1/ban-status", { method: "POST", body: { p_token: TOKEN } });
+  check("ban-status（POST+body，客户端现有形状）也答 200", banPost.status === 200 && banPost.json?.banned === false, `status=${banPost.status}`);
+  check("ban-status 不回显凭据", !JSON.stringify(banPost.json ?? {}).includes(TOKEN));
+
+  // ---------- 机场域（0016） ----------
+  const entry = await send(env, "/api/v1/airport-entries", { method: "POST", token: TOKEN, body: { p_name: "probe airport", p_url: "https://probe.example", p_kind: "vpn", p_summary: "探针机场" } });
+  const entryId = entry.json?.id ?? null;
+  check("airport-entries.add 落库", entry.status === 200 && entryId !== null, `id=${entryId}`);
+  if (entryId !== null) {
+    const entryVisible = db.rawAll("select id from airport_entries_visible where id = ?", String(entryId));
+    check("airport_entries_visible 能查到刚加的机场", entryVisible.length === 1);
+    const vote = await send(env, "/api/v1/airport-votes", { method: "POST", token: TOKEN, body: { p_id: entryId, p_agree: true } });
+    check("airport-votes 落库", vote.status === 200 && Number(vote.json?.agrees) >= 1, JSON.stringify(vote.json));
+    const rate = await send(env, "/api/v1/airport-ratings", { method: "POST", token: TOKEN, body: { p_id: entryId, p_stars: 4 } });
+    check("airport-ratings 落库", rate.status === 200 && Number(rate.json?.stars) > 0, JSON.stringify(rate.json));
+    const sub = await send(env, "/api/v1/airport-subscriptions", { method: "POST", token: TOKEN, body: { p_id: entryId } });
+    check("airport-subscriptions 答 unlocked 字段", sub.status === 200 && typeof sub.json?.unlocked === "boolean", JSON.stringify(sub.json));
+    const comment = await send(env, "/api/v1/airport-comments", { method: "POST", token: TOKEN, body: { p_target: String(entryId), p_body: "探针机场评论", p_model: "ProbePhone", p_system: "ProbeOS" } });
+    check("airport-comments 落库（复用 comments 表）", comment.status === 200 && typeof comment.json === "number", `id=${comment.json}`);
+  }
+  const crowd = await send(env, "/api/v1/crowd-airports", { method: "POST", token: TOKEN, body: { p_name: "probe crowd", p_target: 5, p_period: "month", p_total: 30 } });
+  const crowdId = crowd.json?.id ?? null;
+  check("crowd-airports.add 落库", crowd.status === 200 && crowdId !== null, `id=${crowdId}`);
+  if (crowdId !== null) {
+    const crowdVisible = db.rawAll("select id from crowd_airports_visible where id = ?", String(crowdId));
+    check("crowd_airports_visible 能查到刚发的众筹", crowdVisible.length === 1);
+    const pledge = await send(env, "/api/v1/crowd-airport-pledges", { method: "POST", token: TOKEN, body: { p_id: crowdId } });
+    check("crowd-airport-pledges 落库", pledge.status === 200 && pledge.json?.pledged === true, JSON.stringify(pledge.json));
+  }
   // ---------- 读侧：视图与清单自洽 ----------
   for (const kind of ["plans", "posts", "postComments", "sponsorEntries", "packageAdditions"]) {
     const route = kind;

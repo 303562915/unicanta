@@ -7,13 +7,21 @@
 // crosses into D1 is an HMAC-SHA-256 fingerprint keyed by a Worker secret, and the only thing that
 // comes back out is a user id plus a display name.
 //
-// Nothing here reads or writes a Supabase row. The `/internal/v1/*` routes stay behind `SYNC_SECRET`;
-// `identityBindPublic` / `identityResolvePublic` are the same handlers for the phone itself, guarded
-// by a per-IP budget and the ban list instead of a shared secret (Supabase answers 402 for the whole
-// data plane, so `public.identity_bind` is gone and the phone has to come here).
+// The internal routes stay behind `SYNC_SECRET`; `identityBindPublic` / `identityResolvePublic` are the
+// same handlers for the phone itself, guarded by a per-IP budget and the ban list instead of a shared
+// secret (Supabase answers 402 for the whole data plane, so `public.identity_bind` is gone and the
+// phone has to come here).
+//
+// One deliberate exception to "no Supabase here": after a *public* bind succeeds, the same token is
+// reported to `identity_bind` once as a best-effort mirror (`identity-mirror.js`), so a person
+// registered on this side also exists in `canta_users` when Supabase comes back. The plaintext token
+// only ever lives in that request's memory: it is never stored in D1 and never logged.
+//
 // The three operations are idempotent: `hmacFingerprint` is a pure function of (secret, kind, value),
 // `resolveIdentity` only reads, and `identityBind` writes with `ON CONFLICT ... DO NOTHING` and then
 // re-reads the winner, so a repeated call cannot create a second row or a second user id.
+
+import { mirrorIdentityToSupabase } from "./identity-mirror.js";
 
 /** Supabase refuses tokens shorter than 8 (`identity_bind`, `user_login`, `identity_code_set`). */
 export const TOKEN_MIN_LENGTH = 8;
@@ -470,6 +478,27 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
   const deviceFingerprint = deviceKey === "" ? null : await hmacFingerprint(secret, "device_key", deviceKey);
   const now = new Date().toISOString();
 
+  /**
+   * 成功回号后的唯一出口：先答，再（仅公开口）顺手把同一个 token 报到 Supabase。
+   *
+   * 为什么放在 answerIdentity 外面：它是所有 200 的汇合点，镜像只需要接一次，不必在每个分支里散写。
+   * 为什么只对公开口做：内部口是运维/同步调用，往 Supabase 灌写入不是它的职责。
+   * 镜像的任何结果都不改这个 Response —— 失败只写一行 warn，且不带 token。
+   */
+  const answer = async (userId, via, derived, tokenAdopted) => {
+    const response = await answerIdentity(env, userId, via, derived, tokenAdopted);
+    if (!allowHeaderCredential || response.status !== 200) return response;
+    try {
+      const mirrored = await mirrorIdentityToSupabase(env, token, deviceKey);
+      if (mirrored.ok !== true && mirrored.skipped === undefined) {
+        console.warn("[identity] supabase mirror failed", mirrored.reason);
+      }
+    } catch {
+      // 镜像层自己保证不抛；这里再兜一层，免得把一次建号变成 503。
+    }
+    return response;
+  };
+
   try {
     // The alias lookup runs first: an imported person has to keep the id the rest of the data
     // (comments, plans, bans) is keyed by, or a cutover would split them into two accounts.
@@ -502,8 +531,7 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
         // Only touch the token row when it really is this principal's: touching someone else's row
         // would be a write on a credential this request does not own.
         if (tokenAdopted) await touch(env, { fingerprint: tokenFingerprint, userId: existing.user_id, now });
-        return answerIdentity(
-          env,
+        return answer(
           existing.user_id,
           "device",
           !(await aliasPresent(env, existing.user_id)),
@@ -521,7 +549,7 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
       if (!claimed) return replyJson({ error: "bind_failed" }, 503);
       if (claimed.user_id !== userId) {
         await touch(env, { fingerprint: deviceFingerprint, userId: claimed.user_id, now });
-        return answerIdentity(env, claimed.user_id, "device", !(await aliasPresent(env, claimed.user_id)));
+        return answer(claimed.user_id, "device", !(await aliasPresent(env, claimed.user_id)));
       }
     }
 
@@ -541,8 +569,7 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
     if (!written || written.user_id !== userId) {
       // Someone else claimed this fingerprint between the read and the write: their answer stands.
       return written
-        ? answerIdentity(
-            env,
+        ? answer(
             written.user_id,
             deviceFingerprint ? "device" : "token",
             !(await aliasPresent(env, written.user_id)),
@@ -551,7 +578,7 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
     }
 
     await touch(env, { userId, now });
-    return answerIdentity(env, userId, deviceFingerprint ? "device" : "token", derived);
+    return answer(userId, deviceFingerprint ? "device" : "token", derived);
   } catch {
     // Never echo the D1 exception: it can carry SQL text and bound values.
     return replyJson({ error: "bind_failed" }, 503);

@@ -82,6 +82,9 @@ const VIEWS = {
   post_comments_visible: "post_comments_snapshot",
   post_boosts_visible: "post_boosts_snapshot",
   sponsor_entries_visible: "sponsor_entries_snapshot",
+  // 0016：机场域也能写了（加条目 / 投票 / 评分 / 订阅），所以它也走并集视图。
+  airport_entries_visible: "airport_entries_snapshot",
+  crowd_airports_visible: "crowd_airports_snapshot",
 };
 
 class FakeD1 {
@@ -490,14 +493,12 @@ describe("public snapshot read routes", () => {
 
   it("rejects writes", async () => {
     // `/api/v1/package-votes`（0010 投票）、`/api/v1/posts`、`/api/v1/post-comments`、
-    // `/api/v1/post-boosts`、`/api/v1/sponsor-entries`（0011 帖子域）都不在这张表里：
-    // 它们的 POST 由 vote-write.js / post-write.js 接管，写语义各有自己的套件。
+    // `/api/v1/post-boosts`、`/api/v1/sponsor-entries`（0011 帖子域）、`/api/v1/airport-entries`、
+    // `/api/v1/crowd-airports`（0016 机场域）都不在这张表里：它们的 POST 由各自的写模块接管。
     // 这里要证明的是「纯读的快照路由不接写」。
     for (const path of [
       "/api/v1/plans",
       "/api/v1/recommendations",
-      "/api/v1/airport-entries",
-      "/api/v1/crowd-airports",
       "/api/v1/description-fixes",
       "/api/v1/level-fixes",
     ]) {
@@ -687,7 +688,8 @@ describe("write-readback union (0015)", () => {
   });
 
   it("leaves the domains that were not given a view on their projection table", async () => {
-    for (const path of ["/api/v1/recommendations", "/api/v1/airport-entries", "/api/v1/crowd-airports",
+    // 机场那两条 0016 起有视图了，所以不在这张表里。
+    for (const path of ["/api/v1/recommendations",
       "/api/v1/package-votes", "/api/v1/description-fixes", "/api/v1/level-fixes", "/api/v1/level-fix-ballots"]) {
       const db = new FakeD1();
       expect((await request(path, "GET", db)).status).toBe(200);

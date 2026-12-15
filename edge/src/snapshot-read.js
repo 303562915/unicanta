@@ -218,6 +218,9 @@ const ROUTES = {
   airportEntries: {
     domain: "airport_entries",
     table: "airport_entries_snapshot",
+    // 0016 之后机场也能**写**（加条目 / 投票 / 评分 / 订阅），所以数据查询走并集视图；
+    // 清单校验仍然只核投影表（`row_count` 是「这一代从 Supabase 灌进来多少行」）。
+    view: "airport_entries_visible",
     select: `id,name,url,summary,kind,author,author_id,created_at,approved,has_subscription,agrees,disagrees,stars,rating_count,detail_json`,
     orderBy: "source_id_order DESC",
     params: SNAPSHOT_PARAMS,
@@ -225,6 +228,7 @@ const ROUTES = {
   crowdAirports: {
     domain: "crowd_airports",
     table: "crowd_airports_snapshot",
+    view: "crowd_airports_visible",
     select: `id,name,url,summary,share,author,author_id,target,status,created_at,updated_at,period,total_price,details,group_id,joined`,
     orderBy: "source_id_order DESC",
     params: SNAPSHOT_PARAMS,
