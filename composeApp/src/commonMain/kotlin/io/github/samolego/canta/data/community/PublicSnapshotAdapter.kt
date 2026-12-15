@@ -5,6 +5,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -41,8 +42,27 @@ class PublicSnapshotAdapter<T>(
      * 让调用方退回真正的数据源，而不是一直喂一份越来越旧的列表。
      */
     private val maxAgeSeconds: Long = DEFAULT_MAX_AGE_SECONDS,
+    /**
+     * 整次 [refresh] 的总时间预算，**包含**所有分页与最后的 [writeCache]。
+     *
+     * 为什么需要：`refresh()` 是串行分页，方案 450 行 / limit 100 = 5 页，每页各有一次单页超时。
+     * 网络差的时候 5 × 单页超时才是真实最坏耗时（旧值 12 s × 5 = 60 s），而方案首屏是**同步等**
+     * 这次刷新的——一个人等 60 秒等于这次刷新把首屏拖垮。所以除了单页超时，还要有一道总闸：
+     * 超预算就当这次没读到（返回 null），调用方保留本机旧快照，继续走它后面的真源。
+     */
+    private val totalBudgetMs: Long = DEFAULT_TOTAL_BUDGET_MS,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+
+    /**
+     * 同一个实例同时只允许一次 [refresh] 在跑。
+     *
+     * 为什么需要：一屏上好几个 `LaunchedEffect` 会同时触发刷新，它们会各自走完 5 页、再分别
+     * `writeCache`，后写的覆盖先写的（同一份 `ScreenCache`）。这里用 `tryLock` 而不是 `withLock`：
+     * **后到的调用直接放弃，不排队**——它要的答案正在被前一个调用拿，让它再等一轮总预算毫无意义，
+     * 它自己往下走（GitHub 快照 → `plans_for`）反而更快。非阻塞锁，不占线程。
+     */
+    private val refreshLock = Mutex()
 
     fun cached(): List<T>? = readCache()
 
@@ -51,54 +71,74 @@ class PublicSnapshotAdapter<T>(
         val base = baseUrl.trim().trimEnd('/')
         if (base.isEmpty() || limit !in 1..100) return null
 
-        return try {
-            var before: String? = null
-            val collected = mutableListOf<T>()
-            var pageCount = 0
-            while (true) {
-                var ageSeconds: Long? = null
-                val text = withTimeoutOrNull(PAGE_TIMEOUT_MS) {
-                    val response = client.get("$base$route") {
-                        parameter("limit", limit)
-                        if (before != null) parameter("before", before)
-                    }
-                    if (response.status.value != 200) {
-                        null
-                    } else {
-                        ageSeconds = response.headers[AGE_HEADER]?.toLongOrNull()
-                        response.bodyAsText()
-                    }
-                } ?: return null
-
-                // 太旧 = 这次不算读到：既不用它，也不覆盖本机那份（本机那份可能同样是旧的，
-                // 但覆盖只会让它更旧，没有任何好处）。
-                val age = ageSeconds
-                if (age != null && age > maxAgeSeconds) return null
-
-                val root = json.parseToJsonElement(text).jsonObject
-                val page = decodePage(text) ?: return null
-                collected += page
-                val cursor = root["nextBefore"]?.let { (it as? JsonPrimitive)?.contentOrNull }
-                if (cursor.isNullOrEmpty()) break
-                // A repeating cursor means the server is not advancing: keep the last known-good snapshot.
-                if (cursor == before) return null
-                before = cursor
-                pageCount += 1
-                if (pageCount > MAX_PAGES) return null
-            }
-
-            val full = combine(cached().orEmpty(), collected)
-            writeCache(full)
-            full
+        // 抢不到就是「这一轮已经有别人在读了」：当成没读到，不排队、不覆盖缓存。
+        if (!refreshLock.tryLock()) return null
+        try {
+            return withTimeoutOrNull(totalBudgetMs) { fetchAll(base, limit) }
         } catch (e: CancellationException) {
+            // 调用方取消（离开屏幕 / 换机型）必须照原样抛出去，不能当成「读失败」。
             throw e
         } catch (_: Exception) {
             null
+        } finally {
+            refreshLock.unlock()
         }
     }
 
+    /** 走完所有游标页并落缓存；null 表示这一轮什么都没读到，调用方保留手上那份。 */
+    private suspend fun fetchAll(base: String, limit: Int): List<T>? {
+        var before: String? = null
+        val collected = mutableListOf<T>()
+        var pageCount = 0
+        while (true) {
+            var ageSeconds: Long? = null
+            val text = withTimeoutOrNull(PAGE_TIMEOUT_MS) {
+                val response = client.get("$base$route") {
+                    parameter("limit", limit)
+                    if (before != null) parameter("before", before)
+                }
+                if (response.status.value != 200) {
+                    null
+                } else {
+                    ageSeconds = response.headers[AGE_HEADER]?.toLongOrNull()
+                    response.bodyAsText()
+                }
+            } ?: return null
+
+            // 太旧 = 这次不算读到：既不用它，也不覆盖本机那份（本机那份可能同样是旧的，
+            // 但覆盖只会让它更旧，没有任何好处）。
+            val age = ageSeconds
+            if (age != null && age > maxAgeSeconds) return null
+
+            val root = json.parseToJsonElement(text).jsonObject
+            val page = decodePage(text) ?: return null
+            collected += page
+            val cursor = root["nextBefore"]?.let { (it as? JsonPrimitive)?.contentOrNull }
+            if (cursor.isNullOrEmpty()) break
+            // A repeating cursor means the server is not advancing: keep the last known-good snapshot.
+            if (cursor == before) return null
+            before = cursor
+            pageCount += 1
+            if (pageCount > MAX_PAGES) return null
+        }
+
+        // 只有整轮都读到了才落缓存：让半份列表盖掉本机那份，比留着旧的更糟。
+        val full = combine(cached().orEmpty(), collected)
+        writeCache(full)
+        return full
+    }
+
     private companion object {
-        const val PAGE_TIMEOUT_MS = 12_000L
+        /**
+         * 单页超时。旧值 12 s 是「一次刷新最坏 5 页 × 12 s = 60 s」的来源，而首屏是同步等它的。
+         * 6 s 对一次 D1 查询 + 一页 JSON 已经宽松；真正慢到 6 s 还没回声的，多等那 6 s 也拿不到。
+         * 总闸由 [totalBudgetMs] 兜着，单页超时只是让「某一页卡死」不至于把总预算一次吃光。
+         */
+        const val PAGE_TIMEOUT_MS = 6_000L
+
+        /** 默认总预算 20 s：够走完 5 页正常分页，又不到「首屏被拖住」的程度。 */
+        const val DEFAULT_TOTAL_BUDGET_MS = 20_000L
+
         const val MAX_PAGES = 1000
 
         /** 服务端算好的「这份快照多旧」，单位秒。 */
