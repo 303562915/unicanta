@@ -542,7 +542,9 @@ actual object SimCarrierConfig {
             failures += "delegated persistent" to cause
         } ?: return
 
-        val details = failures.joinToString("; ") { (route, failure) -> "$route=${failure.message}" }
+        val details = failures.joinToString("; ") { (route, failure) ->
+            "$route=${failure.javaClass.simpleName}: ${failure.message}"
+        }
         throw IllegalStateException("CarrierConfig override failed: $details", failures.last().second)
     }
 

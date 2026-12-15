@@ -2,6 +2,7 @@ package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.AlertDialog
@@ -11,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.sim.SimCarrierConfig
 import io.github.samolego.canta.core.sim.SimCardInfo
 import io.github.samolego.canta.core.sim.SimSlots
@@ -22,6 +24,8 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.sim_saved
 import io.github.samolego.canta.generated.resources.sim_read_failed
 import io.github.samolego.canta.generated.resources.sim_failed
+import io.github.samolego.canta.generated.resources.sim_failed_detail_title
+import io.github.samolego.canta.generated.resources.sim_copy_detail
 import io.github.samolego.canta.generated.resources.sim_reset_done
 import io.github.samolego.canta.generated.resources.sim_reset
 import io.github.samolego.canta.generated.resources.sim_reset_confirm
@@ -64,7 +68,7 @@ private object SimOperationState {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SimCountryScreen(onNavigateBack: () -> Unit) {
+fun SimCountryScreen(onNavigateBack: () -> Unit, platform: CantaPlatform) {
     val coroutineScope = rememberCoroutineScope()
     var selectedSlot by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedSimCard by remember { mutableStateOf<SimCardInfo?>(null) }
@@ -86,6 +90,9 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
     var statusIsError by remember { mutableStateOf(false) }
     var pendingStatusMessage by remember { mutableStateOf<String?>(null) }
     var resetTarget by remember { mutableStateOf<SimCardInfo?>(null) }
+    // Full text of the last failure, so the banner can offer a copyable detail instead of the
+    // two truncated lines it has room for.
+    var errorDetail by remember { mutableStateOf<String?>(null) }
     val savedText = stringResource(Res.string.sim_saved)
     val resetDoneText = stringResource(Res.string.sim_reset_done)
     val noRuntimeText = stringResource(Res.string.sim_need_runtime)
@@ -107,8 +114,10 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
     }
     fun refreshSimCards() { refreshTrigger++ }
 
-    LaunchedEffect(statusMessage) {
+    LaunchedEffect(statusMessage, statusIsError) {
         val message = statusMessage ?: return@LaunchedEffect
+        // Failures stay until dismissed: they carry the copyable diagnosis.
+        if (statusIsError) return@LaunchedEffect
         kotlinx.coroutines.delay(2800)
         if (statusMessage == message) statusMessage = null
     }
@@ -147,7 +156,10 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
                 try { when (val result = withContext(Dispatchers.IO) { SimCarrierConfig.apply(sim.subId, countryCode, carrierName) }) {
                     SimWrite.Ok -> { slotDrafts[sim.slot] = currentDraft(); pendingStatusMessage = savedText; refreshSimCards() }
                     is SimWrite.Refused -> error(result.message)
-                } } catch (e: Exception) { statusIsError = true; statusMessage = failedPrefix + (e.message ?: e.toString()) }
+                } } catch (e: Exception) {
+                    val text = failedPrefix + (e.message ?: e.toString())
+                    statusIsError = true; statusMessage = text; errorDetail = text
+                }
                 finally { SimOperationState.end(); isApplyingConfig = false; activeAction = null }
             }
         }
@@ -158,7 +170,10 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
             try { when (val result = withContext(Dispatchers.IO) { SimCarrierConfig.reset(sim.subId) }) {
                 SimWrite.Ok -> { pendingStatusMessage = resetDoneText; refreshSimCards(); slotDrafts.remove(sim.slot); selectedCountryCode = ""; customCountryCode = ""; isCustomCountryCode = false; selectedCarrier = null; customCarrierName = "" }
                 is SimWrite.Refused -> error(result.message)
-            } } catch (e: Exception) { statusIsError = true; statusMessage = failedPrefix + (e.message ?: e.toString()) }
+            } } catch (e: Exception) {
+                val text = failedPrefix + (e.message ?: e.toString())
+                statusIsError = true; statusMessage = text; errorDetail = text
+            }
             finally { SimOperationState.end(); isApplyingConfig = false; activeAction = null }
         }
     }
@@ -186,9 +201,36 @@ fun SimCountryScreen(onNavigateBack: () -> Unit) {
                     Spacer(Modifier.height(16.dp))
                 }
             }
-            SoftStatusBanner(statusMessage, statusIsError, { statusMessage = null }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 72.dp))
+            SoftStatusBanner(statusMessage, statusIsError, {
+                if (statusIsError && statusMessage != null) errorDetail = statusMessage else statusMessage = null
+            }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 72.dp))
             ActionButtons(effectiveSim, selectedCountryCode, isCustomCountryCode, customCountryCode, selectedCarrier, customCarrierName, isApplyingConfig, activeAction, { resetTarget = it }, saveSim, Modifier.align(Alignment.BottomCenter))
         }
+    }
+    errorDetail?.let { detail ->
+        AlertDialog(
+            onDismissRequest = { errorDetail = null },
+            title = { Text(stringResource(Res.string.sim_failed_detail_title)) },
+            text = {
+                SelectionContainer {
+                    Text(detail, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    platform.copyToClipboard(detail)
+                    errorDetail = null
+                    statusMessage = null
+                }) {
+                    Text(stringResource(Res.string.sim_copy_detail))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { errorDetail = null }) {
+                    Text(stringResource(Res.string.common_cancel))
+                }
+            },
+        )
     }
     resetTarget?.let { sim ->
         AlertDialog(

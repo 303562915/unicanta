@@ -1627,6 +1627,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             backPreviewComposable(route = Screen.SimCountry.route) {
                 SimCountryScreen(
                     onNavigateBack = { navController.navigateUp() },
+                    platform = platform,
                 )
             }
             backPreviewComposable(route = Screen.Audio.route) { backStackEntry ->

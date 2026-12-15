@@ -3441,6 +3441,8 @@
     <string name="sim_need_runtime">Shizuku 沒有在執行。先把它（或 Stellar / Sui）啟動起來再回來。</string>
     <string name="sim_need_permission">Shizuku 還沒授權給本應用。</string>
     <string name="sim_grant">去授權</string>
+    <string name="sim_failed_detail_title">失敗詳情</string>
+    <string name="sim_copy_detail">複製</string>
     <string name="sim_choose_sim">選擇 SIM 卡</string>
     <string name="sim_choose_country">選擇國碼</string>
     <string name="sim_choose_carrier">選擇電信商</string>
