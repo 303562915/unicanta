@@ -43,12 +43,13 @@ import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.cache.stableMerge
+import io.github.samolego.canta.data.community.CdkAccount
+import io.github.samolego.canta.data.community.CdkCheckIn
 import io.github.samolego.canta.data.community.CdkStore
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.recommend.PointOffer
 import io.github.samolego.canta.data.recommend.PointOrder
 import io.github.samolego.canta.data.recommend.PointRedeemResult
-import io.github.samolego.canta.data.recommend.PointsAccount
 import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
@@ -102,7 +103,7 @@ import io.github.samolego.canta.generated.resources.store_tab_offers
 import io.github.samolego.canta.generated.resources.store_tab_redeemed
 import io.github.samolego.canta.generated.resources.store_title
 import io.github.samolego.canta.generated.resources.chat_got_it
-import io.github.samolego.canta.generated.resources.store_checkin_button
+import io.github.samolego.canta.generated.resources.cdk_checkin_button
 import io.github.samolego.canta.generated.resources.store_composer_note
 import io.github.samolego.canta.generated.resources.store_copy_content
 import io.github.samolego.canta.generated.resources.store_earned
@@ -138,7 +139,9 @@ import io.github.samolego.canta.generated.resources.store_wallet_checked_in
 import io.github.samolego.canta.generated.resources.store_wallet_claimed
 import io.github.samolego.canta.generated.resources.store_wallet_flow
 import io.github.samolego.canta.generated.resources.store_wallet_not_checked_in
+import io.github.samolego.canta.generated.resources.store_wallet_retry
 import io.github.samolego.canta.generated.resources.store_wallet_streak
+import io.github.samolego.canta.generated.resources.store_wallet_unavailable
 import io.github.samolego.canta.generated.resources.store_yours
 import org.jetbrains.compose.resources.stringResource
 
@@ -181,7 +184,8 @@ private fun storeCacheKey(who: String): String = "screen:store:$who"
  *  2. **我的兑换**——钱包、我兑换的（订单 + 交付内容）、CDK 我的码。
  *  3. **我发布的**——钱包、发布入口、我挂的商品（卖出去几份、进账多少）、自己发布的 CDK。
  *
- * **钱包三个 tab 都在最上面，状态只有一份**：切 tab 不该把余额和签到重来一遍。
+ * **钱包三个 tab 都在最上面，状态只有一份**：切 tab 不该把余额和签到重来一遍。这一份也只从一个地方读
+ * （`CdkStore.account()`，走边缘），CDK 那一块共用同一个对象，所以整页只有一个余额、一枚签到键。
  *
  * 钱本身的来路没变：每天进来领 10 分（后端按天幂等，刷新不会刷分）；谁都能挂一件（订阅、邀请码、
  * 账号），兑换的人扣分、挂的人全额得分；CDK 码池一次贴一批码，兑换时取一个没用过的，取到的码在
@@ -217,7 +221,16 @@ internal fun StoreScreen(
     // 底部胶囊栏随滚动收起/展开：往下滑藏起来，往上滑出来（与主底栏同一套）。
     val (dock, dockScroll) = rememberDockVisibility()
 
-    var account by remember { mutableStateOf<PointsAccount?>(null) }
+    // 钱包只有一份，而且只从边缘那一趟来（`CdkStore.account()`）：余额、签到状态、奖励值都读它。
+    // 以前这三处各走各的（`pointsAccount` / `pointShelf` / `points_check_in` 都是 Supabase 那条整体
+    // 402 的死路，同一块 CDK 又自己读边缘），于是同一页会出现两个余额、两枚「签到 +10」。
+    var wallet by remember(who) { mutableStateOf<CdkAccount?>(null) }
+    /** 第一趟还在路上：这一段画「…」，不画「暂时读不到」（还没失败，说读不到也是假话）。 */
+    var walletReading by remember(who) { mutableStateOf(true) }
+    /** 读不到时的一句理由，边缘那句话优先。 */
+    var walletError by remember { mutableStateOf<String?>(null) }
+    /** 点一次「重试」+1；CDK 那一块兑换完也靠它把同一份钱包刷一遍。 */
+    var walletKey by remember { mutableIntStateOf(0) }
     // 上一屏画出来的那一份（见 [ScreenCache]）：**在 state 初始化时就摆上**，和方案详情、消息页一样。
     // 以前是"先 `loading = true`，再用 `LaunchedEffect(who)` 补缓存"，那一帧的转圈是躲不掉的：
     // 缓存明明在内存里，第一帧还是画了 `CircularProgressIndicator`，身份晚到一点就多转几百毫秒。
@@ -237,7 +250,6 @@ internal fun StoreScreen(
     var offerBusy by remember { mutableStateOf(false) }
     var offerError by remember { mutableStateOf<String?>(null) }
     var redeemed by remember { mutableStateOf<PointRedeemResult?>(null) }
-    var checkedIn by remember { mutableStateOf(false) }
     // 0 商城商品、1 我的兑换、2 我发布的。默认停在商城商品：进商城第一件事是看能换什么。
     var tab by remember { mutableIntStateOf(0) }
     // 三个 tab 共用一条列表状态，所以切过去要回顶部，否则落点还是上一份货架的滚动位置。
@@ -270,16 +282,32 @@ internal fun StoreScreen(
     val txtOfferOffline = stringResource(Res.string.store_offer_offline)
     val txtListed = stringResource(Res.string.store_listed)
     val txtOfferFailed = stringResource(Res.string.store_offer_failed)
-    // 每天进来领 10 分：后端按天幂等，重复进来只回答 already。
-    LaunchedEffect(repository, who) {
-        val repo = repository ?: return@LaunchedEffect
-        if (who.isEmpty()) return@LaunchedEffect
-        val result = repo.checkIn(who)
-        if (result != null) {
-            checkedIn = true
-            if (result.awarded > 0) {
-                platform.showMessage(txtDailyLogin.replace("%1\$d", result.awarded.toString()))
-                reloadKey++
+    // 余额 / 签到状态 / 奖励值：一趟读完，签到只把回包折进同一份（不再另发一条，也不各读各的）。
+    // 先读后签：已经签过就不再白跑这一趟，后端按天幂等，重复进来只会回答 already。
+    LaunchedEffect(cdk, who, walletKey) {
+        val store = cdk
+        // 没数据层 / 没身份时也别画 0：说清楚是哪一种没读到。
+        if (store == null) {
+            walletError = txtOffline
+            walletReading = false
+            return@LaunchedEffect
+        }
+        if (who.isEmpty()) {
+            walletError = txtNoIdentity
+            walletReading = false
+            return@LaunchedEffect
+        }
+        walletReading = true
+        val acct = store.account()
+        // 刷新失败时留着上一次读到的那份：那一份是真的，抹掉只会把已经看见的余额换成「读不到」。
+        wallet = acct ?: wallet
+        walletError = if (acct == null) store.lastError ?: txtCheckNetwork else null
+        walletReading = false
+        if (acct != null && !acct.checkedInToday) {
+            val claim = store.checkIn() ?: return@LaunchedEffect
+            wallet = mergeCheckIn(acct, claim)
+            if (claim.awarded > 0) {
+                platform.showMessage(txtDailyLogin.replace("%1\$d", claim.awarded.toString()))
             }
         }
     }
@@ -293,7 +321,6 @@ internal fun StoreScreen(
         // 身份还没认出来就先去请求，只会拿一个空 `who` 换回一份空货架，白跑一趟。
         if (who.isEmpty()) return@LaunchedEffect
         if (offers.isEmpty()) loading = true
-        account = repo.pointsAccount(who) ?: account
         repo.pointShelf(who)?.let { shelf ->
             balance = shelf.balance
             // 就地合并：价格、库存没变的商品沿用旧实例，货架不整块重画。
@@ -315,23 +342,27 @@ internal fun StoreScreen(
         }
     }
 
+    // 页面上的签到按钮只有 WalletCard 那一枚（三个 tab 都在顶上，位置固定）：签完把回包折进同一份钱包，
+    // 不再拉第二遍——余额不会出现「卡片 20 / 下面 30」那种瞬间。
     val checkIn: () -> Unit = {
-        val repo = repository
-        if (repo == null) {
+        val store = cdk
+        if (store == null) {
             platform.showMessage(txtOffline)
         } else if (who.isEmpty()) {
             platform.showMessage(txtNoIdentity)
         } else if (busyKey == null) {
             busyKey = "checkin"
             scope.launch {
-                val result = repo.checkIn(who)
+                val claim = store.checkIn()
                 busyKey = null
-                if (result == null) {
-                    platform.showMessage(txtCheckinFailed.replace("%1\$s", repo.lastError ?: txtCheckNetwork))
+                if (claim == null) {
+                    platform.showMessage(txtCheckinFailed.replace("%1\$s", store.lastError ?: txtCheckNetwork))
                 } else {
-                    checkedIn = true
-                    if (result.awarded > 0) platform.showMessage(txtCheckinAwarded.replace("%1\$d", result.awarded.toString()))
-                    reloadKey++
+                    wallet = mergeCheckIn(wallet, claim)
+                    // `already` 时一分没加：按钮换成「已签」，但不谎报 +10。
+                    if (!claim.already && claim.awarded > 0) {
+                        platform.showMessage(txtCheckinAwarded.replace("%1\$d", claim.awarded.toString()))
+                    }
                 }
             }
         }
@@ -376,11 +407,12 @@ internal fun StoreScreen(
                 // 钱包在三个 tab 里都是第一块，写一份就够：它读的是同一份状态（余额、今天领没领）。
                 item(key = "wallet") {
                     WalletCard(
-                        account = account,
-                        balance = balance,
-                        checkedIn = checkedIn || account?.checkedInToday == true,
+                        wallet = wallet,
+                        reading = walletReading,
+                        error = walletError,
                         busy = busyKey == "checkin",
                         onCheckIn = checkIn,
+                        onRetry = { walletKey++ },
                         inset = 16.dp,
                     )
                 }
@@ -423,6 +455,9 @@ internal fun StoreScreen(
                                 authorId = who,
                                 setupGate = setupGate,
                                 pane = CdkPane.SHOP,
+                                // 顶上的 WalletCard 已经有一份钱包：这一块共用它，不再自己读一遍余额。
+                                wallet = wallet,
+                                onWalletChanged = { walletKey++ },
                             )
                         }
 
@@ -473,6 +508,9 @@ internal fun StoreScreen(
                                 authorId = who,
                                 setupGate = setupGate,
                                 pane = CdkPane.REDEEMED,
+                                // 三个 tab 用的是同一个 item key，钱包也必须是同一份，否则切 tab 会换个数。
+                                wallet = wallet,
+                                onWalletChanged = { walletKey++ },
                             )
                         }
                     }
@@ -519,6 +557,8 @@ internal fun StoreScreen(
                                 authorId = who,
                                 setupGate = setupGate,
                                 pane = CdkPane.MINE,
+                                wallet = wallet,
+                                onWalletChanged = { walletKey++ },
                             )
                         }
 
@@ -612,17 +652,28 @@ internal fun StoreScreen(
     }
 }
 
-/** 钱包卡：余额、今天领没领、连签几天，以及"这些分哪来的"。 */
+/**
+ * 钱包卡：余额、今天领没领、连签几天，以及"这些分哪来的"。
+ *
+ * 四个数字全从宿主那一份 [CdkAccount] 来（与下面 CDK 那一块是同一个对象），所以同一页只有一个月亮。
+ * 「读不到」必须画成「读不到」：以前 `account()` 没答时这里画的是 `0`，那是假话。
+ */
 @Composable
 private fun WalletCard(
-    account: PointsAccount?,
-    balance: Long,
-    checkedIn: Boolean,
+    wallet: CdkAccount?,
+    /** 第一趟还在路上：画「…」，不画「暂时读不到」。 */
+    reading: Boolean,
+    /** 读不到时的一句理由（边缘原话优先）。 */
+    error: String?,
     busy: Boolean,
     onCheckIn: () -> Unit,
+    /** 读不到时的那枚「重试」：只重读钱包这一趟。 */
+    onRetry: () -> Unit,
     inset: Dp,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // 取一份本地 val：下面 `buildString` 里要用它的字段，走智能转换比读可空更稳。
+    val acct = wallet
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -633,53 +684,98 @@ private fun WalletCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.Bottom) {
+            if (acct == null) {
+                // 没读到就没有余额：说一句「暂时读不到」，不摆一个 0 出来（与 CDK 那一块同一个口径）。
                 Text(
-                    text = balance.toString(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.primary,
+                    text = if (reading) "…" else stringResource(Res.string.store_wallet_unavailable),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.width(4.dp))
+                if (!reading) {
+                    Text(
+                        text = error ?: stringResource(Res.string.store_check_network),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = acct.balance.toString(),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.primary,
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(Res.string.store_points),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
                 Text(
-                    text = stringResource(Res.string.store_points),
+                    text = buildString {
+                        append(
+                            if (acct.checkedInToday) {
+                                stringResource(Res.string.store_wallet_checked_in, acct.reward)
+                            } else {
+                                stringResource(Res.string.store_wallet_not_checked_in)
+                            },
+                        )
+                        if (acct.streak > 1) append(stringResource(Res.string.store_wallet_streak, acct.streak))
+                        if (acct.earned > 0 || acct.spent > 0) {
+                            append(stringResource(Res.string.store_wallet_flow, acct.earned, acct.spent))
+                        }
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
-                text = buildString {
-                    append(
-                        if (checkedIn) {
-                        stringResource(Res.string.store_wallet_checked_in, account?.reward ?: 10)
-                    }
-                        else stringResource(Res.string.store_wallet_not_checked_in),
-                    )
-                    val streak = account?.streak ?: 0
-                    if (streak > 1) append(stringResource(Res.string.store_wallet_streak, streak))
-                    val earned = account?.earned ?: 0
-                    val spent = account?.spent ?: 0
-                    if (earned > 0 || spent > 0) append(stringResource(Res.string.store_wallet_flow, earned, spent))
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
         Spacer(modifier = Modifier.width(8.dp))
-        Button(onClick = onCheckIn, enabled = !busy && !checkedIn) {
-            Text(
-                when {
-                    checkedIn -> stringResource(Res.string.store_wallet_claimed)
-                    busy -> "…"
-                    else -> stringResource(Res.string.store_checkin_button)
-                },
-            )
+        if (acct == null) {
+            // 读不到时不摆签到键：不知道今天签没签，按下去只会再换来一句「没成功」。
+            if (!reading) {
+                TextButton(onClick = onRetry) { Text(stringResource(Res.string.store_wallet_retry)) }
+            }
+        } else {
+            Button(onClick = onCheckIn, enabled = !busy && !acct.checkedInToday) {
+                Text(
+                    when {
+                        acct.checkedInToday -> stringResource(Res.string.store_wallet_claimed)
+                        busy -> "…"
+                        // 「+N」用钱包里那个数，不写死 10：后端改了奖励这里要跟着变。
+                        else -> stringResource(Res.string.cdk_checkin_button, acct.reward)
+                    },
+                )
+            }
         }
     }
 }
+
+/**
+ * 签到的回包里就有余额、连签与奖励：就地折进同一份钱包，不再拉第二遍。
+ *
+ * 两个数字打架，恰恰就发生在这种「签完再另外读一遍」的间隙里。`earned` / `spent` 只在没读过钱包
+ * 时未知，那时卡片不画「收到/花掉」那半句，不编一个 0 出来。
+ */
+private fun mergeCheckIn(wallet: CdkAccount?, claim: CdkCheckIn): CdkAccount = CdkAccount(
+    balance = claim.balance,
+    earned = wallet?.earned ?: 0L,
+    spent = wallet?.spent ?: 0L,
+    reward = claim.reward.takeIf { it > 0 } ?: wallet?.reward ?: 10,
+    checkedInToday = true,
+    streak = claim.streak.takeIf { it > 0 } ?: wallet?.streak ?: 0,
+    todayPoints = claim.awarded.takeIf { it > 0 } ?: wallet?.todayPoints ?: 0,
+)
 
 /** 一行能点的入口：加号、标题、一句说明。 */
 @Composable

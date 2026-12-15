@@ -1432,10 +1432,12 @@
     <string name="store_kind_other">Other</string>
     <string name="store_points">points</string>
     <string name="store_wallet_checked_in">Claimed +%1$d today</string>
-    <string name="store_wallet_not_checked_in">Not claimed yet — tap +10 on the right</string>
+    <string name="store_wallet_not_checked_in">Not claimed yet — tap the button on the right</string>
     <string name="store_wallet_streak"> · %1$d-day streak</string>
     <string name="store_wallet_flow"> · received %1$d / spent %2$d</string>
     <string name="store_wallet_claimed">Claimed</string>
+<string name="store_wallet_unavailable">Balance unavailable right now</string>
+<string name="store_wallet_retry">Retry</string>
     <string name="store_checkin_button">Check in +10</string>
     <string name="store_mine_label">Mine</string>
     <string name="store_offer_price">%1$d points</string>

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.data.community.CdkAccount
 import io.github.samolego.canta.data.community.CdkCode
 import io.github.samolego.canta.data.community.CdkOffer
 import io.github.samolego.canta.data.community.CdkRedeemResult
@@ -149,11 +150,11 @@ internal enum class CdkPane {
  *
  * 各段与 [pane] 的对应（每一段都是本文件里的一个私有 composable，不复制粘贴）：
  *
- *  1. **余额 + 签到** [CdkBalanceBar]——[CdkPane.ALL] 画整条；[CdkPane.SHOP] 只画签到那半条
- *     （`showBalance = false`）。签到 +10；兑换扣买家的分、全额进卖家账（平台不抽成）。
- *     为什么商城页也要画签到：那里顶上的 `WalletCard` 走的是 `PlanRepository` 的 Supabase 那趟
- *     （`pointsAccount` / `points_check_in`），数据面 402 时余额恒为 0、签到永远失败；只有 CDK 这条
- *     先打边缘是通的。数字不重复画，是免得同一页两个余额打架。
+ *  1. **余额 + 签到** [CdkBalanceBar]——[CdkPane.ALL] 画整条；[CdkPane.SHOP] 只在没有宿主钱包时
+ *     画签到那半条（`showBalance = false`）。签到 +10；兑换扣买家的分、全额进卖家账（平台不抽成）。
+ *     商城页现在的做法是**宿主持有钱包**：顶上 `WalletCard` 读一次 `CdkStore.account()`，把同一份
+ *     [CdkAccount] 传进来（[wallet]），这一块只借那份余额给「分够不够」用，**不再自己发一趟、
+ *     也不画第二枚签到键**。以前两边各读一遍、各画一个数字，同一页就出现两个余额。
  *  2. **发布码** [CdkEntryRow] + `publishNote`——`ALL` 与 [CdkPane.MINE]。
  *  3. **可兑换的码**——`ALL` 与 [CdkPane.SHOP]；`SHOP` 里只列别人挂的（`offers.filter { !it.mine }`），
  *     自己挂的归「我发布的」那一栏，不在两处重复出现。
@@ -186,6 +187,13 @@ internal fun CdkCenterSection(
     setupGate: IdentitySetup = IdentitySetup.UNSET,
     /** 画哪一侧：商城页两个 tab 各传一侧（见 [CdkPane]）。默认 [CdkPane.ALL] 即老布局。 */
     pane: CdkPane = CdkPane.ALL,
+    /**
+     * 宿主已经有一份钱包（商城页顶上的 `WalletCard`）：给了就共用它——这一块不再自己读
+     * `points_account`，也不画签到键（整页只留宿主那一枚）。
+     */
+    wallet: CdkAccount? = null,
+    /** 兑换成功之后让宿主把同一份钱包刷一次：余额是同一个数，不能一边扣了另一边还停在旧值。 */
+    onWalletChanged: (() -> Unit)? = null,
 ) {
     val txtOfflineNote = stringResource(Res.string.cdk_offline_note)
     val scope = rememberCoroutineScope()
@@ -203,6 +211,8 @@ internal fun CdkCenterSection(
     val txtCheckInAwarded = stringResource(Res.string.cdk_checkin_awarded)
 
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
+    /** 宿主领着钱包（商城页顶上的 `WalletCard`）：这一块只借余额，不读、不画签到。 */
+    val hosted = onWalletChanged != null
 
     var balance by remember(store) { mutableStateOf<Long?>(null) }
     /** 今天签过没有：初值来自 `account()` 的 `checked_in_today`，签完就地变 true（不用重量一遍）。 */
@@ -223,6 +233,8 @@ internal fun CdkCenterSection(
     /** 上架成功后留在标题下面的一句话：「已上架 N 个码」。 */
     var publishNote by remember { mutableStateOf<String?>(null) }
     var redeemed by remember { mutableStateOf<CdkRedeemResult?>(null) }
+    /** 「分够不够」用的那一个数：宿主那份优先，没宿主才用自己读的。null = 不知道（不画成 0）。 */
+    val shownBalance: Long? = if (hosted) wallet?.balance else balance
 
     LaunchedEffect(store, who, reloadKey) {
         val s = store
@@ -232,10 +244,13 @@ internal fun CdkCenterSection(
         }
         if (offers.isEmpty()) loading = true
         // 余额与「今天签过没有」一次拿到：`points_account` 两条都在回包里。
-        s.account()?.let { account ->
-            balance = account.balance
-            checkedIn = account.checkedInToday
-            if (account.reward > 0) reward = account.reward
+        // 宿主已经有这份钱包时不再发这一趟：同一页发两遍同样的请求，只换来两个可能不同步的数字。
+        if (!hosted) {
+            s.account()?.let { account ->
+                balance = account.balance
+                checkedIn = account.checkedInToday
+                if (account.reward > 0) reward = account.reward
+            }
         }
         val shelf = s.offers()
         if (shelf != null) {
@@ -267,6 +282,8 @@ internal fun CdkCenterSection(
                 else -> {
                     redeemed = result
                     reloadKey++
+                    // 余额是同一个数：宿主那张卡也要跟着扣，否则一页两个数字立刻错开。
+                    onWalletChanged?.invoke()
                 }
             }
         }
@@ -312,9 +329,9 @@ internal fun CdkCenterSection(
         modifier = modifier.fillMaxWidth().padding(horizontal = CdkInset),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // 余额 + 签到：老布局整条；商城页那一侧只画签到（余额由顶上的 WalletCard 画，同一页两个数字
-        // 打架只会像 bug，而 WalletCard 那条路是 Supabase 的 402，见文件头）。
-        if (pane == CdkPane.ALL || pane == CdkPane.SHOP) {
+        // 余额 + 签到：老布局整条；商城页那一侧不画了——余额与签到键都在顶上那张 WalletCard 上，
+        // 宿主传了 [wallet] 就说明那里已经有（同一份）。这一块再画一次就是两个数字、两枚签到键。
+        if (!hosted && (pane == CdkPane.ALL || pane == CdkPane.SHOP)) {
             CdkBalanceBar(
                 balance = balance ?: 0L,
                 loading = loading && balance == null,
@@ -363,7 +380,7 @@ internal fun CdkCenterSection(
                 else -> shelfOffers.forEach { offer ->
                     CdkOfferCard(
                         offer = offer,
-                        balance = balance ?: 0L,
+                        balance = shownBalance,
                         busy = busyKey == "redeem:${offer.id}",
                         canAct = who.isNotEmpty() && busyKey == null,
                         onRedeem = { redeem(offer) },
@@ -406,7 +423,7 @@ internal fun CdkCenterSection(
                 else -> mineOffers.forEach { offer ->
                     CdkOfferCard(
                         offer = offer,
-                        balance = balance ?: 0L,
+                        balance = shownBalance,
                         // 自己挂的不可能兑换自己：卡上走的是 offer.mine 那一支，按钮根本不出现。
                         busy = false,
                         canAct = false,
@@ -479,7 +496,7 @@ internal fun CdkCenterSection(
 private fun CdkBalanceBar(
     balance: Long,
     loading: Boolean,
-    /** 画不画那个数字：商城页顶上已经有 `WalletCard` 画余额，它那份是 Supabase 的 402 死路，只画签到。 */
+    /** 画不画那个数字：[CdkPane.SHOP] 只在没有宿主钱包时才画（那种形态下这一块自己读、自己签）。 */
     showBalance: Boolean,
     /** 今天签过了没有：按钮据此变「今天已签」并灰掉。 */
     checkedIn: Boolean,
@@ -646,13 +663,14 @@ private fun CdkLoadingRow() {
 @Composable
 private fun CdkOfferCard(
     offer: CdkOffer,
-    balance: Long,
+    /** 我的余额；null = 没读到。没读到就只是不标红价格，不按 0 判「分不够」。 */
+    balance: Long?,
     busy: Boolean,
     canAct: Boolean,
     onRedeem: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val short = balance < offer.price
+    val short = balance != null && balance < offer.price
     Column(
         modifier = Modifier
             .fillMaxWidth()

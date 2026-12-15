@@ -1367,10 +1367,12 @@
     <string name="store_kind_other">其它</string>
     <string name="store_points">积分</string>
     <string name="store_wallet_checked_in">今天已领 +%1$d</string>
-    <string name="store_wallet_not_checked_in">今天还没领，点右边 +10</string>
+    <string name="store_wallet_not_checked_in">今天还没领，点右边签到</string>
     <string name="store_wallet_streak"> · 连签 %1$d 天</string>
     <string name="store_wallet_flow"> · 收到 %1$d / 花掉 %2$d</string>
     <string name="store_wallet_claimed">已领</string>
+<string name="store_wallet_unavailable">暂时读不到余额</string>
+<string name="store_wallet_retry">重试</string>
     <string name="store_checkin_button">签到 +10</string>
     <string name="store_mine_label">我挂的</string>
     <string name="store_offer_price">%1$d 积分</string>

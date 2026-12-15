@@ -169,6 +169,47 @@ class FakeReadD1 {
   }
 }
 
+describe("远端总闸 EDGE_WRITE_KILL", () => {
+  // 一个写域上线后行为不对时，除了回滚部署没有第二个刹车。这几条钉住闸的口径：
+  // 关掉的域当场 503、读口不受影响、`all` 也不会把人挡在白屏前。
+  it("kills the named write domain only", async () => {
+    const env = { EDGE_WRITE_KILL: "comments" };
+    const killed = await request("/api/v1/comments", "POST", {}, env);
+    expect(killed.status).toBe(503);
+    expect(await killed.json()).toEqual({ error: "write_disabled", domain: "comments" });
+  });
+
+  it("does not touch reads, and does not touch other domains", async () => {
+    const env = { EDGE_WRITE_KILL: "comments" };
+    // 读口不是写路径，`domainOfPath` 认不出来，闸对它无效。
+    // 断言看**错误码**而不是状态码：没有 D1 的测试环境里读口本来就答 503，用状态码会误判。
+    expect((await (await request("/api/v1/plans", "GET", {}, env)).json()).error).not.toBe("write_disabled");
+    // 别的写域照旧。
+    expect((await (await request("/api/v1/points-check-in", "POST", {}, env)).json()).error).not.toBe("write_disabled");
+  });
+
+  it("accepts a list and `all`, and still leaves reads alone under `all`", async () => {
+    const list = { EDGE_WRITE_KILL: "points, posts" };
+    expect((await request("/api/v1/points-check-in", "POST", {}, list)).status).toBe(503);
+    expect((await request("/api/v1/posts", "POST", {}, list)).status).toBe(503);
+
+    const all = { EDGE_WRITE_KILL: "all" };
+    const post = await request("/api/v1/posts", "POST", {}, all);
+    expect(post.status).toBe(503);
+    expect((await post.json()).domain).toBe("posts");
+    // GET/HEAD 一律不走闸：`all` 也不该把读口关掉。
+    expect((await (await request("/api/v1/titles?owner=1", "GET", {}, all)).json()).error).not.toBe("write_disabled");
+  });
+
+  it("is a no-op when the variable is empty or missing", async () => {
+    for (const env of [{}, { EDGE_WRITE_KILL: "" }, { EDGE_WRITE_KILL: "   " }]) {
+      const response = await request("/api/v1/points-check-in", "POST", {}, env);
+      // 没配闸就该走到真正的处理逻辑（这里没有 D1，所以是 503 service_unavailable 而不是 write_disabled）。
+      const body = await response.json();
+      expect(body.error).not.toBe("write_disabled");
+    }
+  });
+});
 describe("edge worker starter", () => {
   it("serves health with a public cache policy", async () => {
     const response = await request("/health");
