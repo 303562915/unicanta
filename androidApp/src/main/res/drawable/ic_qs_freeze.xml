@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  下拉磁贴图标：未冻结（点一下会冻结）。
+  线稿雪花：单一 alpha、24dp 网格，系统给 QS 图标上色时会整体 tint，
+  所以这里只给白色、不留彩色，也不再引用 mipmap 的应用图标（那个在面板里会画成一块方块）。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12,2.8V21.2
+            M4.03,7.4L19.97,16.6
+            M19.97,7.4L4.03,16.6
+            M12,7.1L9.4,4.5
+            M12,7.1L14.6,4.5
+            M12,16.9L9.4,19.5
+            M12,16.9L14.6,19.5" />
+</vector>

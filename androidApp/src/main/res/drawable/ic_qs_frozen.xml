@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  下拉磁贴图标：已冻结（整组都暂停着，点一下会解冻）。
+  实心六角雪花，和 ic_qs_freeze 的线稿同一套比例：不用读文字也能看出状态翻了。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2.5L13.8,8.88L20.23,7.25L15.6,12L20.23,16.75L13.8,15.12L12,21.5L10.2,15.12L3.77,16.75L8.4,12L3.77,7.25L10.2,8.88Z" />
+</vector>

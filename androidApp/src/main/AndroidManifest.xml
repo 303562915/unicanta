@@ -130,7 +130,7 @@
         <service
             android:name=".GoogleFreezeTileService"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@drawable/ic_qs_freeze"
             android:label="@string/tile_google_freeze"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
