@@ -2081,6 +2081,52 @@ class PlanRepository(
         )
     }
 
+    /** 服务端签的挑战是 64 位 hex；短了、长了、带别的字符都说明读歪了，按失败回退。 */
+    private val planNoncePattern = Regex("^[0-9a-fA-F]{64}$")
+
+    /**
+     * 边缘那条**两步**提交：`POST /api/v1/upload-challenge` 换 nonce，再用它 `POST /api/v1/plan-submits`。
+     *
+     * **两步都成才答 id**；任意一步失败（非 2xx / 超时 / 正文读不动 / nonce 不是 64 位 hex / id ≤ 0）
+     * 就答 null，调用方据此把整条回退到 Supabase 的「取挑战 → `plan_submit`」。
+     *
+     * 这正是与 [uploadChallenge] 分开写的理由：这里拿到的 nonce **只活在这个函数的栈上**，答 null 的
+     * 那一刻它已经没了，绝不会被拿去打 `plan_submit`——那一趟的 nonce 只由 [uploadChallenge] 从
+     * Supabase 取。反过来说，边缘拿了 nonce 却半路失败，就整条当没发生过。
+     *
+     * 身份只走请求头（[EdgeWrite] 发 `Authorization: Bearer` + `X-Canta-Token`），所以正文里**不**带
+     * `p_token`：边缘不读它，Supabase 那一趟照旧自己带。
+     */
+    private suspend fun submitViaEdge(
+        plan: kotlinx.serialization.json.JsonElement,
+        planId: Long,
+        proof: String,
+    ): Long? {
+        val nonce = edgeWrite.postJson(
+            "/api/v1/upload-challenge",
+            buildJsonObject { put("p_kind", "plan_submit") }.toString(),
+            proof,
+        )?.let { text ->
+            runCatching {
+                json.parseToJsonElement(text).jsonObject["nonce"]?.jsonPrimitive?.contentOrNull
+            }.getOrNull()
+        }?.trim()?.takeIf { planNoncePattern.matches(it) } ?: return null
+        val id = edgeWrite.postJson(
+            "/api/v1/plan-submits",
+            buildJsonObject {
+                put("p_plan", plan)
+                put("p_nonce", nonce)
+                // 带 id = 改自己那条（票数与评论保留），不带 = 新建；与下面 RPC 那一份同一个语义。
+                if (planId > 0L) put("p_id", planId)
+            }.toString(),
+            proof,
+        )?.let { text ->
+            runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull()
+        }
+        // 边缘回的是**裸十进制 bigint**，与 RPC 同形；0 / 负数不是 id，按失败回退。
+        return id?.takeIf { it > 0L }
+    }
+
     /**
      * 一次性的上传挑战：服务端签发、绑来源 IP、5 分钟过期，提交时用一次就作废。
      *
@@ -2140,19 +2186,26 @@ class PlanRepository(
             put("test", test)
         }.toString()
         val proof = callerToken()
-        // 先取服务端的挑战：同一份提交被截获重放时，这个 nonce 在第一次提交里已经作废。
-        val challenge = uploadChallenge()
-        val id = rpc(
-            "plan_submit",
-            buildJsonObject {
-                put("p_plan", Json.parseToJsonElement(body))
-                if (proof.isNotEmpty()) put("p_token", proof)
-                if (challenge != null) put("p_nonce", challenge)
-                // 带 id = 更新这条已有的方案（票数与评论保留），不带 = 新建。
-                if (planId > 0L) put("p_id", planId)
-            }.toString(),
-        )
-            ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.longOrNull }.getOrNull() }
+        val plan = Json.parseToJsonElement(body)
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `upload_challenge` / `plan_submit` 整体 402。
+        // 两步都在 [submitViaEdge] 里，两步都成才算数；它答 null 就整条走下面那套原样序列——
+        // 边缘那个 nonce 是那个函数的局部变量，答 null 时已经随栈消失，不会被拿来打 `plan_submit`。
+        val edgeId = if (EDGE_WRITE_ENABLED) submitViaEdge(plan, planId, proof) else null
+        val id = edgeId ?: run {
+            // 先取服务端的挑战：同一份提交被截获重放时，这个 nonce 在第一次提交里已经作废。
+            val challenge = uploadChallenge()
+            rpc(
+                "plan_submit",
+                buildJsonObject {
+                    put("p_plan", plan)
+                    if (proof.isNotEmpty()) put("p_token", proof)
+                    if (challenge != null) put("p_nonce", challenge)
+                    // 带 id = 更新这条已有的方案（票数与评论保留），不带 = 新建。
+                    if (planId > 0L) put("p_id", planId)
+                }.toString(),
+            )
+                ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.longOrNull }.getOrNull() }
+        }
         // 自己刚写进去的这条，下一份快照里才有；不清缓存的话列表要等 TTL 才认得它。
         // 再记一次"刚写过"，让这一小段时间里的列表读直接问后端（见 [PLAN_WRITE_FRESH_MS]）。
         if (id != null) {
