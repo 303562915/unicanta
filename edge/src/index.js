@@ -6,6 +6,7 @@ import { writeReadiness, renewReadiness } from "./comment-readiness.js";
 import { runCommentSync } from "./comment-sync.js";
 import { reconcileComments } from "./comment-reconcile.js";
 import { readSnapshot } from "./snapshot-read.js";
+import { voteWrite } from "./vote-write.js";
 
 const HEALTH_HEADERS = {
   "Cache-Control": "public, max-age=30, s-maxage=60",
@@ -107,6 +108,18 @@ export default {
       const written = await commentWrite(request, env);
       if (written) return written;
       return readComments(request, env);
+    }
+
+    // 投票写侧（0010）：D1 是权威写入点。POST 归这里；GET/HEAD 返回 null（不接管），
+    // 于是 `/api/v1/package-votes` 的读请求照旧落到下面的快照路由表。
+    if (
+      url.pathname === "/api/v1/plan-votes"
+      || url.pathname === "/api/v1/package-votes"
+      || url.pathname === "/api/v1/description-fixes/vote"
+      || url.pathname === "/api/v1/recommendations/vote"
+    ) {
+      const written = await voteWrite(request, env);
+      if (written) return written;
     }
 
     const snapshotRoutes = new Map([

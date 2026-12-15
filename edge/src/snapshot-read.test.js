@@ -474,12 +474,13 @@ describe("public snapshot read routes", () => {
   });
 
   it("rejects writes", async () => {
+    // `/api/v1/package-votes` 不在这张表里：0010 起 POST 那条路径是投票写侧（vote-write.js 接管），
+    // 它的写语义有自己的套件（vote-write.test.js）。这里要证明的是「纯读的快照路由不接写」。
     for (const path of [
       "/api/v1/plans",
       "/api/v1/recommendations",
       "/api/v1/airport-entries",
       "/api/v1/crowd-airports",
-      "/api/v1/package-votes",
       "/api/v1/description-fixes",
       "/api/v1/level-fixes",
       "/api/v1/level-fix-ballots",
