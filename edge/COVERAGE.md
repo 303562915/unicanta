@@ -27,7 +27,7 @@
 `admin_*`（10 个）、`purge_*`（5 个）、`healthz`、`canta_user_name_max`。
 这些是控制台手工操作与保留期清理，跑在数据库侧，没有客户端调用。
 
-## 3. 已迁：写（50 条路由）
+## 3. 已迁：写（52 条路由）
 
 | 域 | 路由 | 迁移 |
 |---|---|---|
@@ -45,6 +45,7 @@
 | 通知 | `/inbox-seen` | `0018` |
 | 自己的内容 | `/post-likes`、`/post-deletes`、`/post-comment-deletes`、`/plan-note`、`/plan-deletes`、`/posts`（带 `p_id` 改帖） | `0025` |
 | 恢复码 | `/identity-code`、`/identity-code/recover` | `0026` |
+| 卸载清单 | `/deletion-sync`、`/deletion-get` | `0028` |
 | 遥测 | `/update-reports` | `0012` |
 | 诊断遥测 | `/crash-reports`、`/tweak-reports`、`/operation-failures`、`/telemetry-challenges`、`/telemetry-events` | `0027` |
 
@@ -69,13 +70,15 @@
 
 | 域 | 路由 | 客户端还差什么 |
 |---|---|---|
-| 诊断遥测 | 上面五条 | `util/Telemetry.kt` 三处 `sendXxxReport` + `sendChunk` 的两步（challenge → events）改成「边缘优先、`ok!==false` 才算成功」。**判法反了会静默丢数据**：边缘的业务拒绝是 `200 {ok:false}` |
+| 卸载清单 | `/deletion-sync`、`/deletion-get` | `PlanRepository` 里那两处还调 Supabase。边缘侧 `p_owner` 与身份不一致会回 `false`（老库影子号场景要读 `identity_principal_alias` 才兼容） |
+
+（诊断遥测已于 `2421d1fb` 接上：`util/Telemetry.kt` 五处改成「先打边缘、失败回落」，
+判法是 **2xx 且 `ok !== false`** —— 业务拒绝是 `200 {ok:false}`，当成功会静默丢数据。）
 
 ## 5. 未迁（真缺口，按价值排序）
 
 | 函数 | 影响 | 备注 |
 |---|---|---|
-| `deletion_get` / `deletion_sync` | 卸载记录同步 | 用途未确认：可能属于本机功能而非社区 |
 
 | `shared_plan_add` / `shared_plan_vote` / `shared_plans` | 分享方案 | **另一个会话正在做**，刻意不碰 |
 | `airport_detail_set` / `level_fix_mark_published` / `package_addition_mark_published` | 管理侧发布/改详情 | 没有客户端调用点，属运维 |
@@ -94,9 +97,9 @@
 
 | 层 | 位置 | 现在 |
 |---|---|---|
-| 分支/参数绑定 | `edge/src/*.test.js`（vitest） | 24 文件 / 774 用例 |
-| SQL / 约束 / 视图 | `edge/scripts/verify-writes-sqlite.mjs`（真 `node:sqlite`） | 118 条断言 |
+| 分支/参数绑定 | `edge/src/*.test.js`（vitest） | 25 文件 / 794 用例 |
+| SQL / 约束 / 视图 | `edge/scripts/verify-writes-sqlite.mjs`（真 `node:sqlite`） | 122 条断言 |
 | 线上真实读写 | `edge/scripts/verify-edge-live.mjs`（默认只读） | 23 条只读；`--write` 另跑写侧 |
-| 迁移幂等 | CI 逐份真重放 | 26 份重放 + 1 份已知一次性（共 27 份） |
+| 迁移幂等 | CI 逐份真重放 | 27 份重放 + 1 份已知一次性（共 28 份） |
 | 隐私 | 上述脚本里的「不回显凭据」断言 + `0021`/`0024` 的口径 | 全过 |
 | 回滚 | `edge/ROLLBACK.md` + `EDGE_WRITE_KILL` | 4 条测试钉住 |
