@@ -1,5 +1,5 @@
 {
-  "version": 15,
+  "version": 16,
   "updated": "2026-12-15",
   "apps": [
     {
@@ -111,6 +111,7 @@
       "mark": "IX",
       "accent": "#7C3AED",
       "url": "https://github.com/wxxsfxyzm/InstallerX-Revived",
+      "icon": "files/recommend_icons/installerx.png",
       "replacesPackages": [
         "com.android.packageinstaller",
         "com.google.android.packageinstaller",
@@ -162,15 +163,20 @@
     },
     {
       "id": "stellar",
-      "name": "Stellar",
+      "name": "AppMarket",
       "author": "HSSkyBoy",
       "category": "store",
       "license": "Apache-2.0",
-      "mark": "S",
-      "accent": "#6366F1",
+      "mark": "A",
+      "accent": "#FF7A23",
       "featured": true,
       "url": "https://github.com/HSSkyBoy/AppMarket",
       "icon": "files/recommend_icons/stellar.png",
+      "aliases": [
+        "APPMarket",
+        "Stellar",
+        "应用市场"
+      ],
       "replacesPackages": [
         "com.hihonor.appmarket",
         "com.huawei.appmarket",

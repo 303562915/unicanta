@@ -87,6 +87,7 @@ import io.github.samolego.canta.data.community.CommunityRpc
 import io.github.samolego.canta.data.community.LevelFixRepository
 import io.github.samolego.canta.data.community.OfficialGroups
 import io.github.samolego.canta.data.community.PlanRepository
+import io.github.samolego.canta.data.community.SharedPlanStore
 import io.github.samolego.canta.data.community.PostStore
 import io.github.samolego.canta.data.community.ConversationCache
 import io.github.samolego.canta.data.community.SocialRepository
@@ -110,6 +111,7 @@ import io.github.samolego.canta.generated.resources.tab_messages
 import io.github.samolego.canta.generated.resources.tab_mine
 import io.github.samolego.canta.generated.resources.tab_posts
 import io.github.samolego.canta.generated.resources.tab_rules
+import io.github.samolego.canta.generated.resources.tab_share
 import io.github.samolego.canta.generated.resources.tab_tweaks
 import io.github.samolego.canta.generated.resources.vpn_notice_never
 import io.github.samolego.canta.generated.resources.vpn_notice_open
@@ -187,6 +189,7 @@ import io.github.samolego.canta.ui.screen.RecommendDetailScreen
 import io.github.samolego.canta.ui.screen.RecommendationsScreen
 import io.github.samolego.canta.ui.screen.UploaderProfileScreen
 import io.github.samolego.canta.ui.screen.SafetyRulesScreen
+import io.github.samolego.canta.ui.screen.SharePlansScreen
 import io.github.samolego.canta.ui.screen.updateLabel
 import io.github.samolego.canta.ui.update.UpdateCenter
 import io.github.samolego.canta.ui.screen.UpdateChannel
@@ -456,6 +459,11 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     // 称号：目录与判定都在后端 `titles_for`，这里只管取。与上面几个仓储同一种构造。
     val titleStore = remember {
         TitleStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
+    }
+    // 分享方案：把自己留下的一套软件晒出去。同样是自己的文件、自己的 RPC（`shared_plans` 那三个
+    // 函数），不往 PlanRepository 里挤。
+    val sharedPlanStore = remember {
+        SharedPlanStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
     // 实时聊天：服务端在 messages 上挂的 INSERT 触发器往 `chat:<会话号>` 广播一声，这里订阅它。
     // 网页版没有 websocket 引擎，构造得出来但连不上，聊天页会退回轮询（见 ChatScreen.liveSource）。
@@ -1618,6 +1626,35 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     savedPlans = deps.savedPlans,
                     platform = platform,
                     onNavigateBack = { navController.navigateUp() },
+                )
+            }
+            backPreviewComposable(route = Screen.Share.route) {
+                // 分享方案：写出去的清单签在这台手机的身份上，机型与 ROM 一起带过去（读的人
+                // 好判断照抄不照抄）。应用清单现扫一遍——它是"我现在留着什么"，缓存下来的旧表
+                // 会把刚卸掉的软件又分享出去。
+                var shareAuthor by remember { mutableStateOf("") }
+                var shareIdentity by remember { mutableStateOf("") }
+                var shareModel by remember { mutableStateOf("") }
+                var shareRom by remember { mutableStateOf("") }
+                LaunchedEffect(Unit) {
+                    shareAuthor = DeviceIdentity.displayName(deps.settings)
+                    val identity = DeviceIdentity.current(deps.settings)
+                    shareIdentity = identity.owner.ifEmpty { identity.token }
+                    runCatching { handler.deviceProfile() }.getOrNull()?.let { profile ->
+                        shareModel = profile.displayModel
+                        shareRom = listOf(profile.rom, profile.romBuild)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" ")
+                    }
+                }
+                SharePlansScreen(
+                    store = sharedPlanStore,
+                    platform = platform,
+                    author = shareAuthor,
+                    authorId = shareIdentity,
+                    model = shareModel,
+                    rom = shareRom,
+                    loadApps = { handler.loadApps() },
                 )
             }
             backPreviewComposable(route = Screen.Tweaks.route) {
@@ -3513,6 +3550,8 @@ private val BOTTOM_BAR_ROUTES = setOf(
 private object BarKey {
     const val HOME = "home"
     const val PLANS = "plans"
+    /** 分享方案那一格：把自己留着用的一套软件晒出去。 */
+    const val SHARE = "share"
     const val POSTS = "posts"
     const val TWEAKS = "tweaks"
     const val MESSAGES = "messages"
@@ -3545,6 +3584,8 @@ private fun bottomBarItems(
     // 冻结池不占底栏，它从首页右上角菜单进（见 [Screen.FrozenPool]）。
     add(BottomBarItem(BarKey.HOME, FlGlyphs.dashboard, stringResource(Res.string.tab_home), route == Screen.Main.route))
     add(BottomBarItem(BarKey.PLANS, FlGlyphs.rules, stringResource(Res.string.tab_rules), route == Screen.Rules.route))
+    // 第三格「分享」= 分享方案：把自己留着用的一套软件晒出去，别人照着装。
+    add(BottomBarItem(BarKey.SHARE, FlGlyphs.profiles, stringResource(Res.string.tab_share), route == Screen.Share.route))
     if (showTweaks) {
         add(BottomBarItem(BarKey.TWEAKS, FlGlyphs.tools, stringResource(Res.string.tab_tweaks), route == Screen.Tweaks.route))
     }
@@ -3597,6 +3638,7 @@ private fun onBottomBarSelect(
     when (key) {
         BarKey.HOME -> navController.navigateSingleTop(Screen.Main.route)
         BarKey.PLANS -> navController.navigateSingleTop(Screen.Rules.route)
+        BarKey.SHARE -> navController.navigateSingleTop(Screen.Share.route)
         BarKey.TWEAKS -> navController.navigateSingleTop(Screen.Tweaks.route)
         BarKey.POSTS -> navController.navigateSingleTop(Screen.Posts.route)
         BarKey.MESSAGES -> navController.navigateSingleTop(Screen.Messages.route)
@@ -3613,6 +3655,7 @@ private fun onBottomBarSelect(
 private fun barSlotKeys(showTweaks: Boolean, showPosts: Boolean): Set<String> = buildSet {
     add(BarKey.HOME)
     add(BarKey.PLANS)
+    add(BarKey.SHARE)
     add(BarKey.MESSAGES)
     add(BarKey.SETTINGS)
     if (showTweaks) add(BarKey.TWEAKS)
@@ -3623,6 +3666,7 @@ private fun barSlotKeys(showTweaks: Boolean, showPosts: Boolean): Set<String> = 
 private val BAR_SLOT_ROUTES = mapOf(
     BarKey.HOME to Screen.Main.route,
     BarKey.PLANS to Screen.Rules.route,
+    BarKey.SHARE to Screen.Share.route,
     BarKey.TWEAKS to Screen.Tweaks.route,
     BarKey.POSTS to Screen.Posts.route,
     BarKey.MESSAGES to Screen.Messages.route,
