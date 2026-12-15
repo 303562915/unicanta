@@ -46,6 +46,11 @@ jobs:
       - name: Syntax gate
         run: node --check edge/scripts/verify-edge-live.mjs
 
+      - name: 每条部署过的路由都得在（404 说明函数没打进 bundle）
+        # Pages 按文件名挂路径：文件写错目录或没进 bundle，部署时不报错、运行时才 404。
+        # 这条只看「不是 404」，不看业务对不对（业务在下面那条里）。
+        run: node edge/scripts/verify-edge-routes.mjs
+
       - name: Verify (read-only)
         # 迁移工作流是「撞额度也 exit 0」的，所以这里不能只看它成功与否 —— 脚本自己会把
         # 503 归成 QUOTA，真正失败（4xx/5xx/形状不对）才红。
