@@ -167,7 +167,7 @@ actual object SimCarrierConfig {
         val command = "CLASSPATH=${quote(apk)} app_process /system/bin " +
             "io.github.samolego.canta.core.sim.SimCarrierConfigRootWriter " +
             "${quote(subId.toString())} ${quote(country)} ${quote(carrier)}"
-        val result = RootShell.run(command, timeoutMs = 30_000L)
+        val result = RootShell.session.run(command, timeoutMs = 30_000L)
         if (result.exitCode != 0 || !result.stdout.contains("OK")) {
             error(
                 "exit=${result.exitCode} " +
