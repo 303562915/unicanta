@@ -28,6 +28,31 @@ import kotlinx.serialization.json.jsonObject
 const val COMMENT_EDGE_READ_ENABLED: Boolean = true
 
 /**
+ * 公开快照 API 每域独立启用。
+ *
+ * 方案（plans）先开：D1 里已经有 450 行、`snapshot_metadata` 的 row_count 与实表相等，Pages 上
+ * `GET /api/v1/plans` 实测 200，且 [PlanRepository.plansFor] 只在这份快照**筛得到本机方案**时才用，
+ * 筛不出来照旧走 GitHub 快照与 `plans_for`，所以失败不会把页面变成空的。
+ *
+ * 其余三域先关：客户端还没有接线，开了也只有一个没人调的对象。
+ */
+const val PLAN_SNAPSHOT_READ_ENABLED: Boolean = true
+const val RECOMMENDATION_SNAPSHOT_READ_ENABLED: Boolean = false
+const val AIRPORT_SNAPSHOT_READ_ENABLED: Boolean = false
+const val CROWD_AIRPORT_SNAPSHOT_READ_ENABLED: Boolean = false
+
+/** Pages endpoint for public snapshot projections. */
+const val COMMUNITY_SNAPSHOT_BASE_URL: String = "https://unicanta-edge.pages.dev"
+
+/**
+ * 公开方案快照在本机的落盘键（[ScreenCache]）。
+ *
+ * 键里不带身份：这份数据是匿名的公开投影，谁读都是同一份；带上身份反而会在换号后白丢一次缓存。
+ * 开关关着时这个键只会被读，不会写。
+ */
+const val PLAN_SNAPSHOT_CACHE_KEY: String = "community:snapshot:plans"
+
+/**
  * 走边缘时要多少条：边缘的上限就是 100（`comment-read.js` 的 `MAX_LIMIT`），要多了直接 400。
  *
  * 评论线程现在是一次读全量（页面不做分页），所以取上限：常见的线程一页就够，超过 100 条的

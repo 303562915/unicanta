@@ -675,7 +675,6 @@ data class UserProfile(
     /** 后端带回来的「是否设过头像」；没这个字段的老后端当没设过。 */
     val hasAvatar: Boolean = false,
 )
-
 /**
  * Reads and writes the community plans for the caller's own device. Matching is exact on model,
  * codename, ROM and ROM version: a plan for another build is worthless and potentially harmful,
@@ -734,7 +733,6 @@ class PlanRepository(
     private val suggestionBedUrl: String = BED_SUGGESTIONS_URL,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
-
     /**
      * 快照读成功过一次就记着，别每次进列表都重新拉一遍几百 KB。
      *
@@ -1381,6 +1379,22 @@ class PlanRepository(
     suspend fun plansFor(profile: DeviceProfile?, fresh: Boolean = false): List<CommunityPlan> {
         profile ?: return emptyList()
 
+        if (PLAN_SNAPSHOT_READ_ENABLED && !fresh && !planWrittenRecently) {
+            edgeSnapshot.cached()?.let { cached ->
+                val matching = mineFor(cached, profile)
+                if (matching.isNotEmpty()) {
+                    markAnswered()
+                    return matching
+                }
+            }
+            edgeSnapshot.refresh(limit = 100)?.let { loaded ->
+                val matching = mineFor(loaded, profile)
+                if (matching.isNotEmpty()) {
+                    markAnswered()
+                    return matching
+                }
+            }
+        }
         // **先在 GitHub 快照里本地筛**，筛不出来才问后端。方向与 [plansAll] 同一个理由：
         // `plans_for` 实测 88 次调用读掉 12,192 个数据块，而它要回答的问题只是
         // 「哪些方案是给这台机型的」——快照里 model / rom / rom_version / rom_build 都在，
@@ -2538,14 +2552,55 @@ class PlanRepository(
     /** 这个包在总库里有没有档案（`package_addition_get`）；null 表示没有，或者这次没问到。 */
     suspend fun packageAddition(body: String): String? = rpc("package_addition_get", body)
 
-    // ---------------------------------------------------------------- comments
+    // ---------------------------------------------------------------- public snapshot reads (plans)
 
     /**
-     * 评论的**可选**快源：Cloudflare 边缘那份 D1 影子表（见 [CommentEdgeRead]）。
+     * 「这台机器的方案」的公开快照快源：Cloudflare Pages 上的 D1 投影（`GET /api/v1/plans`）。
      *
-     * 惰性构造、复用本仓储已有的 [client]：不新增客户端、不加依赖，[COMMENT_EDGE_READ_ENABLED]
-     * 关着的时候这个对象根本不会被创建，也不会有人调它。
+     * 惰性构造、复用本仓储已有的 [client]。开关 [PLAN_SNAPSHOT_READ_ENABLED] 关着时一次请求都不发，
+     * 读方案的行为与没有这段代码完全一致。
      */
+    private val edgeSnapshot: PublicSnapshotAdapter<CommunityPlan> by lazy {
+        PublicSnapshotAdapter(
+            client = client,
+            baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
+            route = "/api/v1/plans",
+            enabled = { PLAN_SNAPSHOT_READ_ENABLED },
+            readCache = { ScreenCache.get(PLAN_SNAPSHOT_CACHE_KEY) },
+            writeCache = { plans -> ScreenCache.put(PLAN_SNAPSHOT_CACHE_KEY, plans) },
+            decodePage = ::decodePlanSnapshotPage,
+            combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
+        )
+    }
+
+    private fun decodePlanSnapshotPage(text: String): List<CommunityPlan>? = runCatching {
+        snapshotItems(text)?.map { row ->
+            val id = row.snapshotLong("id")
+            if (id <= 0L) throw IllegalArgumentException("invalid plan id")
+            CommunityPlan(
+                id = id,
+                title = row.snapshotText("title"),
+                note = row.snapshotText("note"),
+                brand = row.snapshotText("brand"),
+                model = row.snapshotText("model"),
+                codename = row.snapshotText("codename"),
+                rom = row.snapshotText("rom"),
+                romVersion = row.snapshotInt("rom_version"),
+                romBuild = row.snapshotText("rom_build"),
+                sdk = row.snapshotInt("sdk"),
+                marketName = row.snapshotText("market_name"),
+                packages = row["packages"]?.jsonArray?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty(),
+                owner = row.snapshotText("owner"),
+                uploader = row.snapshotText("owner_name"),
+                createdAt = row.snapshotText("created_at"),
+                rebootedAt = row.snapshotText("rebooted_at"),
+                votes = row.snapshotInt("votes"),
+                comments = row.snapshotInt("comments"),
+                isTest = row.snapshotBool("isTest"),
+            )
+        }
+    }.getOrNull()
+
     private val commentEdgeRead: CommentEdgeRead by lazy {
         CommentEdgeRead(client, COMMENT_EDGE_BASE_URL)
     }

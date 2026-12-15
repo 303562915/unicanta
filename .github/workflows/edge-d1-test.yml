@@ -108,7 +108,9 @@ jobs:
           npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command "
             SELECT name FROM sqlite_schema
              WHERE name IN ('comment_events_processed','community_comments_shadow','comment_readiness_metadata',
-                           'comment_shadow_thread_idx','comment_shadow_parent_idx');
+                           'comment_shadow_thread_idx','comment_shadow_parent_idx',
+                           'plans_snapshot','recommendations_snapshot','airport_entries_snapshot',
+                           'crowd_airports_snapshot','snapshot_metadata','plans_snapshot_model_idx');
           " > "$RUNNER_TEMP/schema.json"
           npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command '
             SELECT count(*) AS n FROM comment_readiness_metadata;
@@ -127,6 +129,12 @@ jobs:
               "comment_readiness_metadata",
               "comment_shadow_thread_idx",
               "comment_shadow_parent_idx",
+              "plans_snapshot",
+              "recommendations_snapshot",
+              "airport_entries_snapshot",
+              "crowd_airports_snapshot",
+              "snapshot_metadata",
+              "plans_snapshot_model_idx",
             ];
             const present = new Set(rows(`${process.env.RUNNER_TEMP}/schema.json`).map((row) => row.name));
             const missing = required.filter((name) => !present.has(name));
@@ -253,3 +261,64 @@ jobs:
       # Every command above carries --local and this workflow holds no
       # Cloudflare credentials, so a green run can only mean the local
       # Miniflare/SQLite D1 shim accepted the schema and the suite passed.
+
+      - name: Assert public snapshot tables start empty and reject bad rows
+        run: |
+          set -euo pipefail
+          # The snapshot read routes fail closed on a missing manifest, so CI must prove the
+          # migration ships them empty and that STRICT/CHECK actually bites. A rejection only
+          # counts when the message is a constraint error, so a broken wrangler call cannot
+          # masquerade as a pass.
+          expect_rejection() {
+            local label="$1" sql="$2" output status
+            set +e
+            output="$(npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --command "$sql" 2>&1)"
+            status=$?
+            set -e
+            if [ "$status" -eq 0 ]; then
+              echo "::error::$label was accepted but should have been rejected"
+              exit 1
+            fi
+            case "$output" in
+              *CHECK*|*constraint*) echo "$label rejected as expected" ;;
+              *) echo "::error::$label failed for an unexpected reason:"; echo "$output"; exit 1 ;;
+            esac
+          }
+          npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command '
+            SELECT (SELECT count(*) FROM plans_snapshot) AS plans,
+                   (SELECT count(*) FROM recommendations_snapshot) AS recs,
+                   (SELECT count(*) FROM airport_entries_snapshot) AS airports,
+                   (SELECT count(*) FROM crowd_airports_snapshot) AS crowd,
+                   (SELECT count(*) FROM snapshot_metadata) AS manifest;
+          ' > "$RUNNER_TEMP/snapshots.json"
+          cat "$RUNNER_TEMP/snapshots.json"
+          node -e '
+            const fs = require("fs");
+            const raw = fs.readFileSync(`${process.env.RUNNER_TEMP}/snapshots.json`, "utf8");
+            const rows = JSON.parse(raw.slice(raw.indexOf("["))).flatMap((entry) => entry.results || []);
+            const row = rows[0] || {};
+            const nonZero = Object.entries(row).filter(([, value]) => Number(value) !== 0);
+            if (nonZero.length) {
+              console.error(`snapshot tables must start empty, got ${JSON.stringify(row)}`);
+              process.exit(1);
+            }
+            console.log("snapshot tables and manifest start empty, read routes stay closed");
+          '
+          expect_rejection "non-numeric snapshot id" "
+            INSERT INTO plans_snapshot (id, source_id_order, title, note, brand, model, codename, rom,
+              rom_version, rom_build, sdk, market_name, packages_json, owner, owner_name, created_at,
+              rebooted_at, is_test, votes, comments, snapshot_generation)
+            VALUES ('abc', printf('%0128d', 1), 't', '', 'X', 'M', 'c', 'rom', 1, '', 34, '', '[]', '', '',
+              '2026-12-15T00:00:00.000000Z', '2026-12-15T00:00:00.000000Z', 0, 0, 0, 'g1');
+          "
+          expect_rejection "non-JSON packages_json" "
+            INSERT INTO plans_snapshot (id, source_id_order, title, note, brand, model, codename, rom,
+              rom_version, rom_build, sdk, market_name, packages_json, owner, owner_name, created_at,
+              rebooted_at, is_test, votes, comments, snapshot_generation)
+            VALUES ('1', printf('%0128d', 1), 't', '', 'X', 'M', 'c', 'rom', 1, '', 34, '', 'not-json', '', '',
+              '2026-12-15T00:00:00.000000Z', '2026-12-15T00:00:00.000000Z', 0, 0, 0, 'g1');
+          "
+          expect_rejection "chat domain in snapshot manifest" "
+            INSERT INTO snapshot_metadata (domain, generation, row_count, source_updated_at, loaded_at)
+            VALUES ('messages', 'g1', 0, '2026-12-15T00:00:00.000000Z', '2026-12-15T00:00:00.000000Z');
+          "

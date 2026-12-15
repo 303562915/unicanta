@@ -3,6 +3,7 @@ import { readComments } from "./comment-read.js";
 import { writeReadiness, renewReadiness } from "./comment-readiness.js";
 import { runCommentSync } from "./comment-sync.js";
 import { reconcileComments } from "./comment-reconcile.js";
+import { readSnapshot } from "./snapshot-read.js";
 
 const HEALTH_HEADERS = {
   "Cache-Control": "public, max-age=30, s-maxage=60",
@@ -76,6 +77,15 @@ export default {
     if (url.pathname === "/api/v1/comments") {
       return readComments(request, env);
     }
+
+    const snapshotRoutes = new Map([
+      ["/api/v1/plans", "plans"],
+      ["/api/v1/recommendations", "recommendations"],
+      ["/api/v1/airport-entries", "airportEntries"],
+      ["/api/v1/crowd-airports", "crowdAirports"],
+    ]);
+    const snapshotKind = snapshotRoutes.get(url.pathname);
+    if (snapshotKind) return readSnapshot(request, env, snapshotKind);
 
     if (url.pathname === "/api/v1/meta") {
       if (request.method !== "GET" && request.method !== "HEAD") {

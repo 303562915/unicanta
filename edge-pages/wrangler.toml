@@ -1,0 +1,10 @@
+name = "unicanta-edge"
+compatibility_date = "2026-12-14"
+pages_build_output_dir = "public"
+
+# Same D1 as the Worker: one projection, two front doors. The read gate lives in the database,
+# so both doors fail closed together.
+[[d1_databases]]
+binding = "DB"
+database_name = "unicanta-edge"
+database_id = "3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b"
