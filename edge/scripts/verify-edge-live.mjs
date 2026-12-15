@@ -364,7 +364,10 @@ async function main() {
   console.log(`delete from deletion_records where owner = '${userId}';`);
   console.log(`delete from identity_recovery_code where user_id = '${userId}';`);
   console.log(`delete from crash_reports where model = '__probe';`);
-  console.log(`delete from content_deletions; delete from content_edits;`);
+  // **不要** `delete from content_deletions; delete from content_edits;` ——
+  // 那两张表存的是**真实用户删自己内容时留下的墓碑与覆盖**，整表清空等于把他们的删除撤销掉。
+  // 探针在这两张表里留下的行只指向已经被上面几条删掉的探针内容，留着无害。
+  console.log(`-- content_deletions / content_edits 不清（里面是真实用户的墓碑，整表删等于撤销他们的删除）`);
   console.log(`delete from write_throttle;`);
   console.log(`-- 身份（把 userId=${userId} 换成它打印的那个）：`);
   console.log(`delete from identity_credential_fingerprint where user_id = '${userId}';`);
