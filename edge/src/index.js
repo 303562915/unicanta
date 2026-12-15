@@ -5,6 +5,7 @@ import { readComments } from "./comment-read.js";
 import { writeReadiness, renewReadiness } from "./comment-readiness.js";
 import { runCommentSync } from "./comment-sync.js";
 import { reconcileComments } from "./comment-reconcile.js";
+import { postWrite } from "./post-write.js";
 import { readSnapshot } from "./snapshot-read.js";
 import { voteWrite } from "./vote-write.js";
 
@@ -119,6 +120,18 @@ export default {
       || url.pathname === "/api/v1/recommendations/vote"
     ) {
       const written = await voteWrite(request, env);
+      if (written) return written;
+    }
+
+    // 帖子域写侧（0011）：D1 是权威写入点。POST 归这里；GET/HEAD 返回 null（不接管），
+    // 于是这四个路径的读请求照旧落到下面的快照路由表。
+    if (
+      url.pathname === "/api/v1/posts"
+      || url.pathname === "/api/v1/post-comments"
+      || url.pathname === "/api/v1/post-boosts"
+      || url.pathname === "/api/v1/sponsor-entries"
+    ) {
+      const written = await postWrite(request, env);
       if (written) return written;
     }
 

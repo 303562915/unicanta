@@ -14,7 +14,15 @@
   ],
   "vars": { "READINESS_RENEW_WHEN_SOURCE_DOWN": "true" },
   "triggers": {
-    "crons": ["*/2 * * * *"]
+    // 原来是 `*/2`：一天 720 轮。2026-12-15 实测把 D1 免费额度的「每日读取行数」(5,000,000)
+    // 烧穿了 —— 那一刻起所有端点都 fail-closed（`/api/v1/plans` 直接 503 not_ready），
+    // 要等 UTC 零点才恢复。而这一刻 Supabase 是 402，同步与对账本来就什么都做不了，
+    // 等于拿额度换空转。
+    //
+    // 现在 10 分钟一轮：`comment-read.js` 的 `MAX_RECONCILE_AGE_MS` 是 15 分钟，
+    // 10 < 15 所以评论读的闸门不会因此关掉；读取量降到 1/5。
+    // 要回到 2 分钟必须先把 D1 升到付费（或把对账改成不扫全表）。
+    "crons": ["*/10 * * * *"]
   },
   "observability": {
     "enabled": true
