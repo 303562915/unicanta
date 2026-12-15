@@ -108,6 +108,15 @@ gh api repos/303562915/unicanta/releases \
 判据是"发布日期 + `prerelease=false`"，不是版本号有没有涨：同一天即使 `version_name` 又变了，也不追加第二个稳定版。
 稳定版发布后 `pages.yml` / `docs.yml` 会随 `release: published` 触发，这是预期行为，不用手动补。
 
+**连续 push 会让开发版一次都发不出来（2026-12-15 实测）。** `development-release.yml` 用固定 group
+`development-release-master` + `cancel-in-progress: false`，实际语义是：①还在**排队**的 run 会被下一次 push
+直接顶掉并标 `cancelled`（一个 job 都没起）；②**已经在跑**的 run 会跑完，但它前面那道
+`Skip publication if this is no longer master HEAD` 已经为假，于是 `Publish rolling prerelease` /
+`Prune old development APKs` / `Mirror APK to the image bed` 全部 **skipped**。净效果：多人/多会话每隔
+一两分钟推一次时，**编译验证一直有，发布一次都没有**（`dev` 停在旧 build_number 上，用户拿不到新包）。
+所以：要真的让用户装上，先让其它会话停手，等某一轮跑到 HEAD 且发布步骤真的执行；自己还有未提交的改动，
+就排在它发布成功之后再推，别去顶那一轮。
+
 ---
 
 ## 3. 标准工作流：推送、监控、修复与复验

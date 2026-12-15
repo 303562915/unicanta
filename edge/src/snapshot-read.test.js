@@ -39,7 +39,7 @@ class FakeD1 {
         if (sql.includes("snapshot_metadata")) {
           const table = db.tableForDomain(args[0]);
           const count = db.emptyTables.has(table) ? 0 : (db.rows[table]?.length ?? 0);
-          return { generation: "g1", row_count: db.rowCountMismatch ? count + 1 : count };
+          return { generation: "g1", row_count: db.rowCountMismatch ? count + 1 : count, loaded_at: "2026-12-15T08:00:00.000000Z" };
         }
         if (sql.includes("count(*) AS n")) {
           const table = ["plans_snapshot", "recommendations_snapshot", "airport_entries_snapshot", "crowd_airports_snapshot"].find((name) => sql.includes(name));
@@ -104,6 +104,12 @@ describe("public snapshot read routes", () => {
     expect(db.calls.some((call) => call.sql.includes("snapshot_metadata") && call.args.length === 1)).toBe(true);
     expect(db.calls.some((call) => call.sql.includes("LIMIT ?"))).toBe(true);
     expect(JSON.stringify(body)).not.toMatch(/token|device_key|voter/i);
+    // The age of this copy travels in headers, so the client can refuse a stale projection.
+    expect(response.headers.get("X-Snapshot-Generated-At")).toBe("2026-12-15T08:00:00.000000Z");
+    const age = Number(response.headers.get("X-Snapshot-Age-Seconds"));
+    expect(Number.isInteger(age)).toBe(true);
+    expect(age).toBeGreaterThanOrEqual(0);
+    expect(body).not.toHaveProperty("generatedAt");
   });
 
   it.each([

@@ -6,7 +6,7 @@
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 30;
 const SNAPSHOT_SQL = `
-  SELECT generation, row_count FROM snapshot_metadata WHERE domain = ?
+  SELECT generation, row_count, loaded_at FROM snapshot_metadata WHERE domain = ?
 `;
 
 // Public, identity-free projections: safe for a shared cache, and cheap to revalidate.
@@ -18,6 +18,24 @@ const SNAPSHOT_HEADERS = {
 
 function json(value, status = 200) {
   return new Response(JSON.stringify(value), { status, headers: SNAPSHOT_HEADERS });
+}
+
+/**
+ * How old this copy is, carried in headers rather than in the body.
+ *
+ * The client refuses a snapshot older than its own freshness budget and falls back to the source, so
+ * an un-refreshed projection degrades into "read the real thing" instead of "read stale content
+ * forever". The age in seconds is computed here, against the edge's own clock, so the client never has
+ * to parse a timestamp. Keeping both out of the JSON body also keeps body-shape assertions honest.
+ */
+function generatedHeaders(manifest) {
+  const at = typeof manifest.loaded_at === "string" ? manifest.loaded_at : "";
+  if (!at) return {};
+  const loadedAt = Date.parse(at);
+  const ageSeconds = Number.isFinite(loadedAt) ? Math.max(0, Math.floor((Date.now() - loadedAt) / 1000)) : null;
+  const headers = { "X-Snapshot-Generated-At": at };
+  if (ageSeconds !== null) headers["X-Snapshot-Age-Seconds"] = String(ageSeconds);
+  return headers;
 }
 
 function missing() {
@@ -65,12 +83,18 @@ const ROUTES = {
   },
 };
 
-/** Check that the snapshot was fully loaded and its live row count still matches the manifest. */
-async function isReady(db, domain, table) {
+/**
+ * Check that the snapshot was fully loaded and its live row count still matches the manifest.
+ *
+ * Returns the manifest when the projection is trustworthy, or null when it is not. The manifest is
+ * handed back (not just a boolean) so the caller can publish how old this copy is.
+ */
+async function readyManifest(db, domain, table) {
   const manifest = await db.prepare(SNAPSHOT_SQL).bind(domain).first();
-  if (!manifest || typeof manifest.generation !== "string" || !Number.isInteger(manifest.row_count)) return false;
+  if (!manifest || typeof manifest.generation !== "string" || !Number.isInteger(manifest.row_count)) return null;
   const count = await db.prepare(`SELECT count(*) AS n FROM ${table}`).first();
-  return Number(count?.n) === manifest.row_count;
+  if (Number(count?.n) !== manifest.row_count) return null;
+  return manifest;
 }
 
 export async function readSnapshot(request, env, kind) {
@@ -90,9 +114,12 @@ export async function readSnapshot(request, env, kind) {
   if (before === false) return json({ error: "invalid_query" }, 400);
 
   try {
-    if (!(await isReady(env.DB, route.domain, route.table))) return missing();
+    const manifest = await readyManifest(env.DB, route.domain, route.table);
+    if (!manifest) return missing();
     // HEAD answers the same readiness question with no body; it never scans the snapshot itself.
-    if (request.method === "HEAD") return new Response(null, { status: 200, headers: SNAPSHOT_HEADERS });
+    if (request.method === "HEAD") {
+      return new Response(null, { status: 200, headers: { ...SNAPSHOT_HEADERS, ...generatedHeaders(manifest) } });
+    }
     const filters = [];
     const binds = [];
     if (kind === "recommendations") {
@@ -137,7 +164,10 @@ export async function readSnapshot(request, env, kind) {
       if (kind === "recommendations") return { ...publicRow, applied: Boolean(publicRow.applied) };
       return publicRow;
     });
-    return json({ items, nextBefore: hasMore ? String(visibleRows.at(-1)?.id ?? "") : null });
+    return new Response(
+      JSON.stringify({ items, nextBefore: hasMore ? String(visibleRows.at(-1)?.id ?? "") : null }),
+      { status: 200, headers: { ...SNAPSHOT_HEADERS, ...generatedHeaders(manifest) } },
+    );
   } catch {
     return missing();
   }

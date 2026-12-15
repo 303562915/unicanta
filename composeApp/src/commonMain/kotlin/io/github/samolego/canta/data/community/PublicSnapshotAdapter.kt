@@ -32,6 +32,15 @@ class PublicSnapshotAdapter<T>(
     private val writeCache: (List<T>) -> Unit,
     private val decodePage: (String) -> List<T>?,
     private val combine: (List<T>, List<T>) -> List<T>,
+    /**
+     * Refuse a projection older than this. 服务端把「这份快照有多旧」放在 `X-Snapshot-Age-Seconds`
+     * 里，用它的时钟算，客户端不解析时间戳。
+     *
+     * 为什么需要：D1 里那份是从管理 SQL 导进去的静态快照，还没有增量同步。别人刚提交的方案
+     * 只有等下一次导入才出现，所以「多久没更新」必须能被读到——超过这个预算就当这次没读到，
+     * 让调用方退回真正的数据源，而不是一直喂一份越来越旧的列表。
+     */
+    private val maxAgeSeconds: Long = DEFAULT_MAX_AGE_SECONDS,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -47,13 +56,24 @@ class PublicSnapshotAdapter<T>(
             val collected = mutableListOf<T>()
             var pageCount = 0
             while (true) {
+                var ageSeconds: Long? = null
                 val text = withTimeoutOrNull(PAGE_TIMEOUT_MS) {
                     val response = client.get("$base$route") {
                         parameter("limit", limit)
                         if (before != null) parameter("before", before)
                     }
-                    if (response.status.value == 200) response.bodyAsText() else null
+                    if (response.status.value != 200) {
+                        null
+                    } else {
+                        ageSeconds = response.headers[AGE_HEADER]?.toLongOrNull()
+                        response.bodyAsText()
+                    }
                 } ?: return null
+
+                // 太旧 = 这次不算读到：既不用它，也不覆盖本机那份（本机那份可能同样是旧的，
+                // 但覆盖只会让它更旧，没有任何好处）。
+                val age = ageSeconds
+                if (age != null && age > maxAgeSeconds) return null
 
                 val root = json.parseToJsonElement(text).jsonObject
                 val page = decodePage(text) ?: return null
@@ -80,6 +100,12 @@ class PublicSnapshotAdapter<T>(
     private companion object {
         const val PAGE_TIMEOUT_MS = 12_000L
         const val MAX_PAGES = 1000
+
+        /** 服务端算好的「这份快照多旧」，单位秒。 */
+        const val AGE_HEADER = "X-Snapshot-Age-Seconds"
+
+        /** 12 小时：比一次正常导入的间隔宽松，又不至于把一份过夜未更新的列表当成现况。 */
+        const val DEFAULT_MAX_AGE_SECONDS = 12L * 60L * 60L
     }
 }
 
