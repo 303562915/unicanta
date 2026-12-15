@@ -285,6 +285,68 @@ async function main() {
   });
   record("write", "update-reports", telemetry.json?.ok === true, `ok=${telemetry.json?.ok ?? telemetry.text.slice(0, 40)}`);
 
+  // ---------- 11. 自己的内容（0025） ----------
+  const anyPost = (await call("/api/v1/posts?limit=1")).json?.items?.[0];
+  if (anyPost?.id != null) {
+    const liked = await call("/api/v1/post-likes", { method: "POST", token: tokenB, body: { p_post_id: anyPost.id, p_like: true } });
+    record("write", "post-likes", classify(liked) === "pass" && liked.json?.mine_like === true, `likes=${liked.json?.likes ?? "-"}`);
+    const unliked = await call("/api/v1/post-likes", { method: "POST", token: tokenB, body: { p_post_id: anyPost.id, p_like: false } });
+    record("write", "post-likes 取消", unliked.json?.mine_like === false, `likes=${unliked.json?.likes ?? "-"}`);
+  }
+  const notePlan = (await call("/api/v1/plans?limit=1")).json?.items?.[0];
+  if (notePlan?.id != null) {
+    // 只有作者本人能改备注；不是我的话这里应当拿到 403（那也是「路由通了」的证据）。
+    const note = await call("/api/v1/plan-note", { method: "POST", token: tokenB, body: { p_id: notePlan.id, p_note: `${PROBE} note` } });
+    record("write", "plan-note", note.status === 200 || note.status === 403, `status=${note.status} body=${note.text.slice(0, 30)}`);
+  }
+
+  // ---------- 12. 资料与关注（0024） ----------
+  const avatar = await call("/api/v1/profile-avatar", { method: "POST", token: tokenB, body: {} });
+  record("write", "profile-avatar", classify(avatar) === "pass" && avatar.json === true, `body=${JSON.stringify(avatar.json)}`);
+  const bio = await call("/api/v1/profile-bio", { method: "POST", token: tokenB, body: { p_bio: `${PROBE} 签名` } });
+  record("write", "profile-bio", classify(bio) === "pass" && bio.json === true, `body=${JSON.stringify(bio.json)}`);
+  const follow = await call("/api/v1/follow", { method: "POST", token: tokenB, body: { p_target: planTarget, p_follow: false } });
+  record("write", "follow（取关一个不存在的目标是幂等成功）", classify(follow) === "pass" && follow.json !== null, `body=${JSON.stringify(follow.json ?? null).slice(0, 40)}`);
+
+  // ---------- 13. 提交口（0023） ----------
+  const recSubmit = await call("/api/v1/recommendations", {
+    method: "POST", token: tokenB,
+    body: { p_name: `${PROBE} app`, p_url: `https://github.com/${PROBE}/probe`, p_summary: PROBE, p_category: "tools" },
+  });
+  record("write", "recommendations 提交", classify(recSubmit) === "pass" && recSubmit.json?.id != null, `id=${recSubmit.json?.id ?? "-"}`);
+  const fixSubmit = await call("/api/v1/description-fixes", {
+    method: "POST", token: tokenB,
+    body: { p_pkg: `${PROBE}.pkg`, p_body: `${PROBE} 描述修正正文`, p_note: PROBE },
+  });
+  record("write", "description-fixes 提交", classify(fixSubmit) === "pass" && fixSubmit.json?.id != null, `id=${fixSubmit.json?.id ?? "-"}`);
+
+  // ---------- 14. 恢复码（0026）：只存指纹，回包不许回显 ----------
+  const recoveryCode = `${PROBE}-recovery-code`;
+  const codeSet = await call("/api/v1/identity-code", { method: "POST", token: tokenB, body: { p_code: recoveryCode, p_device_key: deviceKey } });
+  record("write", "identity-code 设码", classify(codeSet) === "pass" && String(codeSet.json?.id ?? "") === String(userId),
+    classify(codeSet) === "quota" ? "503 额度" : `id=${codeSet.json?.id ?? "-"}`);
+  record("privacy", "设码响应不回显恢复码", !codeSet.text.includes(recoveryCode), codeSet.text.includes(recoveryCode) ? "响应里出现了恢复码" : "ok");
+  const recovered = await call("/api/v1/identity-code/recover", { method: "POST", body: { p_code: recoveryCode, p_device_key: `${deviceKey}-probe2` } });
+  record("write", "identity-code 找回同一个号", classify(recovered) === "pass" && String(recovered.json?.id ?? "") === String(userId),
+    classify(recovered) === "quota" ? "503 额度" : `id=${recovered.json?.id ?? "-"}`);
+
+  // ---------- 15. 卸载清单（0028） ----------
+  const delSync = await call("/api/v1/deletion-sync", {
+    method: "POST", token: tokenB,
+    body: { p_uninstall: [`${PROBE}.one`, `${PROBE}.two`], p_frozen: [`${PROBE}.three`], p_is_public: true, p_model: PROBE },
+  });
+  record("write", "deletion-sync", classify(delSync) === "pass" && delSync.json === true, `body=${JSON.stringify(delSync.json)}`);
+  const delGet = await call(`/api/v1/deletion-get?owner=${encodeURIComponent(userId)}`);
+  record("write", "deletion-get", classify(delGet) === "pass" && Array.isArray(delGet.json), `len=${Array.isArray(delGet.json) ? delGet.json.length : "-"}`);
+
+  // ---------- 16. 诊断遥测（0027）：全部匿名 ----------
+  const crash = await call("/api/v1/crash-reports", {
+    method: "POST",
+    body: { payload: JSON.stringify({ v: 1, signature: `${PROBE}-sig`, stack: "at probe", os: "android", model: PROBE, cantaVersion: "0.0.0", crashedAt: "2026-12-16T00:00:00Z" }) },
+  });
+  record("write", "crash-reports（匿名）", classify(crash) === "pass" && crash.json?.ok === true, `ok=${crash.json?.ok ?? "-"}`);
+  const liveChallenge = await call("/api/v1/telemetry-challenges", { method: "POST", body: {} });
+  record("write", "telemetry-challenges（匿名）", classify(liveChallenge) === "pass" && typeof liveChallenge.json?.challenge === "string", `len=${String(liveChallenge.json?.challenge ?? "").length}`);
   report();
   console.log("\n# 清理（线上 D1，逐条打）：");
   console.log(`delete from comments where body like '${PROBE}%';`);
@@ -296,6 +358,13 @@ async function main() {
   console.log(`delete from plans where title like '${PROBE}%';`);
   console.log(`delete from update_reports where code like '${PROBE}%';`);
   console.log(`delete from comment_local_writes where id not in (select id from comments);`);
+  console.log(`delete from post_likes where post_id in (select id from community_posts where title like '__probe%');`);
+  console.log(`delete from recommend_suggestions where name like '__probe%';`);
+  console.log(`delete from description_fixes where pkg like '__probe%';`);
+  console.log(`delete from deletion_records where owner = '${userId}';`);
+  console.log(`delete from identity_recovery_code where user_id = '${userId}';`);
+  console.log(`delete from crash_reports where model = '__probe';`);
+  console.log(`delete from content_deletions; delete from content_edits;`);
   console.log(`delete from write_throttle;`);
   console.log(`-- 身份（把 userId=${userId} 换成它打印的那个）：`);
   console.log(`delete from identity_credential_fingerprint where user_id = '${userId}';`);

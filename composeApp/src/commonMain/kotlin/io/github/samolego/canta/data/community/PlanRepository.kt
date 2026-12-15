@@ -2431,6 +2431,35 @@ class PlanRepository(
                 put("p_codename", profile.device)
             }
         }.toString()
+        // 先试边缘（`POST /api/v1/deletion-sync`）：整份名单一次发过去，一人一行、全量覆盖，与原文同义。
+        // body 里的 `p_token` 边缘不看，凭据只从请求头来，所以 token 仍要显式给。
+        //
+        //  * `true`：写进去了。
+        //  * `false`：**业务拒绝**（`p_owner` 与边缘认出的身份对不上），200 里的裸布尔 —— 不是网络失败，
+        //    直接交回去，别回退 Supabase：那边 402 只会更慢，还会把这句真话换成一句 402。清掉残留错误，
+        //    页面就会退到「请检查身份」那句提示。
+        //  * 403（封号）是 [EdgePostResult.Refused]，同上不回退；400（名单超过 200 条）算「没答」，
+        //    落回下面那一行 —— 客户端**不截断**名单，宁可让这次失败暴露出来。
+        if (EDGE_WRITE_ENABLED) {
+            when (val edge = client.edgePostChecked("/api/v1/deletion-sync", body, token)) {
+                is EdgePostResult.Ok -> {
+                    val accepted = runCatching {
+                        json.parseToJsonElement(edge.text).jsonPrimitive.booleanOrNull
+                    }.getOrNull()
+                    // 回的不是裸布尔 = 这一层用不上，照旧走下面那条 RPC。
+                    if (accepted != null) {
+                        markAnswered()
+                        return accepted
+                    }
+                }
+                is EdgePostResult.Refused -> {
+                    lastFailureWasNetwork = false
+                    lastError = edge.error
+                    return false
+                }
+                EdgePostResult.Miss -> Unit
+            }
+        }
         return rpc("deletion_sync", body)
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
     }
@@ -2446,7 +2475,20 @@ class PlanRepository(
             put("p_owner", owner)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val response = try {
+        // 先试边缘（`GET /api/v1/deletion-get?owner=…`）：回的也是**数组**（0/1 行、键名逐字相同），
+        // 所以下面那段解析一行不用改。两件事别弄错：
+        //  * 空的 `[]` 是**正常结果**：可见性口径是「公开的谁都能读，私密的只有本人」，匿名读一份私密
+        //    记录就是这个空数组 —— 按「没有记录」交回去，**不回落** Supabase（回落只会再慢一趟问出
+        //    同一个答案）。
+        //  * null（400 / 401 / 5xx / 超时 / 连不上）才是「边缘没答」，走原来那行 `callWithRetry`。
+        // 凭据只认请求头，所以仍然要带：本人那份私密只有带 token 才读得到。
+        val edgeText = edgeGet(
+            path = "/api/v1/deletion-get",
+            query = listOf("owner" to owner),
+            token = proof,
+        )
+        // 显式标 [Call]：两边的类型都得是同一个，别让推断去猜。
+        val response: Call = edgeText?.let { Call.Ok(it) } ?: try {
             callWithRetry("deletion_get", body)
         } catch (cancelled: CancellationException) {
             throw cancelled
