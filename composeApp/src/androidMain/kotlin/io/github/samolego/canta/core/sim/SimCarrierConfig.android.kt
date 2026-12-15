@@ -20,6 +20,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import io.github.samolego.canta.core.shizuku.ShizukuShell
+import io.github.samolego.canta.core.root.RootShell
+import io.github.samolego.canta.core.root.rootMayBeAvailable
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import kotlin.coroutines.resume
 
@@ -91,9 +93,9 @@ actual object SimCarrierConfig {
     }
 
     /**
-     * Final fallback, same order as Nrfr: direct loader → delegated shell identity → persistent →
-     * instrumentation running under the shell identity. Only reached when the readback still shows
-     * the previous configuration.
+     * Write order, mirroring Nrfr and then dealing with Android 13+'s shell ban:
+     * direct loader → delegated shell identity → persistent → root `app_process` → instrumentation.
+     * Only reached when the readback still shows the previous configuration.
      */
     private suspend fun writeAndVerify(loader: Any, subId: Int, bundle: PersistableBundle?, isub: IsubSnapshot?) {
         overrideConfig(loader, subId, bundle)
@@ -117,16 +119,61 @@ actual object SimCarrierConfig {
             LogUtils.w(TAG, "persistent retry did not stick (subId=$subId): ${second.message}")
         }
 
+        // Android 13+ rejects shell callers and the app uid lacks MODIFY_PHONE_STATE, so root is the
+        // only identity that can still write. Do this before instrumentation: it is both faster and
+        // the only route that can actually succeed on such builds.
+        val rootResult = runCatching { writeAsRoot(subId, bundle) }
+        if (rootResult.isSuccess) {
+            notifyConfigChanged(loader, subId)
+            runCatching {
+                awaitConfigApplied(loader, subId, bundle, isub, attempts = 40) { notifyConfigChanged(loader, subId) }
+            }.onSuccess {
+                LogUtils.i(TAG, "root write applied (subId=$subId)")
+                return
+            }.onFailure { LogUtils.w(TAG, "root write did not stick (subId=$subId): ${it.message}") }
+        } else {
+            LogUtils.w(TAG, "root write unavailable: ${rootResult.exceptionOrNull()?.message}")
+        }
+
         val context = appContext ?: error("Application context unavailable")
-        if (!SimCarrierConfigRunner.overrideConfig(context, subId, bundle)) {
-            throw IllegalStateException(
-                "carrier_config 未写入期望值，且无法启动后台写入服务（subId=$subId）。" +
-                    "请确认 Shizuku 仍在运行、授权未过期后重试。"
+        if (SimCarrierConfigRunner.overrideConfig(context, subId, bundle)) {
+            LogUtils.i(TAG, "instrumentation write started (subId=$subId)")
+            notifyConfigChanged(loader, subId)
+            runCatching {
+                awaitConfigApplied(loader, subId, bundle, isub, attempts = 40) { notifyConfigChanged(loader, subId) }
+            }.onSuccess { return }
+        }
+
+        val rootNote = rootResult.exceptionOrNull()?.message?.let { "；root 写入：$it" } ?: "；root 写入：已执行但回读未变"
+        throw IllegalStateException(
+            "carrier_config 未写入期望值（subId=$subId）。" +
+                "Android 13+ 禁止 shell 身份改写运营商配置，应用自身也没有 MODIFY_PHONE_STATE" +
+                "$rootNote。给 Canta 授予 root 后再试。"
+        )
+    }
+
+    /** Runs the write through `su` + `app_process`, which is neither shell nor the app uid. */
+    private suspend fun writeAsRoot(subId: Int, bundle: PersistableBundle?) {
+        val context = appContext ?: error("Application context unavailable")
+        if (!rootMayBeAvailable(context.packageManager)) error("没有可用的 root")
+        val apk = context.applicationInfo.sourceDir
+        val country = bundle?.getString(KEY_COUNTRY_ISO) ?: "-"
+        val carrier = if (bundle?.getBoolean(KEY_NAME_OVERRIDE, false) == true) {
+            bundle.getString(KEY_NAME) ?: "-"
+        } else {
+            "-"
+        }
+        fun quote(value: String) = "'" + value.replace("'", "'\\''") + "'"
+        val command = "CLASSPATH=${quote(apk)} app_process /system/bin " +
+            "io.github.samolego.canta.core.sim.SimCarrierConfigRootWriter " +
+            "${quote(subId.toString())} ${quote(country)} ${quote(carrier)}"
+        val result = RootShell.run(command, timeoutMs = 30_000L)
+        if (result.exitCode != 0 || !result.stdout.contains("OK")) {
+            error(
+                "exit=${result.exitCode} " +
+                    result.stderr.ifBlank { result.stdout }.trim().take(300)
             )
         }
-        LogUtils.i(TAG, "instrumentation write started (subId=$subId)")
-        notifyConfigChanged(loader, subId)
-        awaitConfigApplied(loader, subId, bundle, isub, attempts = 80) { notifyConfigChanged(loader, subId) }
     }
 
     actual suspend fun requestAccess(): Boolean = suspendCancellableCoroutine { continuation ->
