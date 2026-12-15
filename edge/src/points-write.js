@@ -716,6 +716,14 @@ async function redeemOffer(env, identity, parsed, now) {
 
   // 到这里钱已经动了。后面任何一步失败都要退：退款流水 + 放回码（顺序无所谓，都要做完）。
   try {
+    // **顺序是有意的：先扣库存，再把钱给卖家。**
+    //
+    // 反过来的话有一条会凭空造分的路径：卖家先 +price，然后扣库存失败（并发买走最后一件）→
+    // 走到下面的退款分支，那里只把买家的钱退回，**没有人把卖家那笔收回来** → 账本上平白多出 price 分。
+    // 连退款也救不了，因为 `refundRedeem` 只认买家。
+    // 换成先扣库存：库存这步失败时卖家还没被记账，退款 + 放回码就把两边都还原了。
+    const stocked = await env.DB.prepare(OFFER_STOCK_SQL).bind(claimedAt, parsed.offerId).run();
+    if (Number(stocked?.meta?.changes ?? 0) !== 1) throw new Error("stock race");
     const sellerId = String(offer.seller_id ?? "");
     // 卖家拿全款：这套积分只在用户之间转，平台不抽成（原函数同一句注释）。
     if (sellerId !== "" && sellerId !== buyer) {
@@ -723,8 +731,6 @@ async function redeemOffer(env, identity, parsed, now) {
         .bind(sellerId, price, "sold", ref, claimedAt)
         .run();
     }
-    const stocked = await env.DB.prepare(OFFER_STOCK_SQL).bind(claimedAt, parsed.offerId).run();
-    if (Number(stocked?.meta?.changes ?? 0) !== 1) throw new Error("stock race");
   } catch {
     await refundRedeem(env, { buyer, price, ref, now: Date.now() });
     await releaseCode(env, codeId, buyer);

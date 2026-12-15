@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // 兑换中心写侧（edge/src/points-write.js）的套件，与其余 edge 测试一样用 vitest（CI 跑 `npm test`）。
 //
 // FakeD1 和 comment-write.test.js / post-write.test.js 里那个同源，是「协议/状态机替身」，不是 SQLite
@@ -489,6 +490,20 @@ describe("point-offers/publish", () => {
   });
 });
 
+describe("兑换的记账顺序（不能凭空造分）", () => {
+  // 这里**故意读源码**而不是跑并发：要复现的场景是「卖家已 +price，随后扣库存失败」，
+  // 而失败路径只退买家、没人收卖家那笔 → 账本平白多出 price 分。构造这个竞态需要让
+  // `UPDATE point_offers SET stock = stock - 1` 在卖家记账之后返回 changes=0，
+  // 替身上没有这个钩子，造出来的绿也是假的。所以改为把**顺序**本身钉住。
+  it("先扣库存、再给卖家记账", async () => {
+    const source = readFileSync(new URL("./points-write.js", import.meta.url), "utf8");
+    const stockAt = source.indexOf("OFFER_STOCK_SQL).bind(claimedAt");
+    const creditAt = source.indexOf("LEDGER_CREDIT_SQL)\n        .bind(sellerId");
+    expect(stockAt).toBeGreaterThan(-1);
+    expect(creditAt).toBeGreaterThan(-1);
+    expect(stockAt).toBeLessThan(creditAt);
+  });
+});
 describe("point-offers/redeem", () => {
   it("认不出身份回 401（照骨架，不是 200）", async () => {
     const db = new FakeD1();
