@@ -796,6 +796,7 @@ fun AppDetailScreen(
             commentsLoadFailed = false
             AppDetailCache.putComments(cacheTag, mergedComments)
         } else if (commentsLoading && comments.isEmpty() && cached?.comments.isNullOrEmpty()) {
+            commentsLoading = false
             commentsLoadFailed = true
         }
         if (fixesOk && fetchedFixes != null) descriptionFixes = fetchedFixes
