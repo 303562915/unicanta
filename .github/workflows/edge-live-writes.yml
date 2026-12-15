@@ -1,0 +1,71 @@
+name: 🧪 Edge live writes
+
+# 写侧验收：12 条写路由在**线上 D1** 上真的跑一遍，跑完自己把探针行删掉。
+#
+# 为什么单独一个 workflow：`🩻 Edge live smoke` 是只读的（不碰 D1、只要公开 URL），
+# 而写侧验收以前**只有人工能跑** —— 一旦没人记得跑，"写侧在真引擎上成不成立"就没有证据。
+# 这里把它变成可重复、可审计、跑完不留垃圾的一条链。
+#
+# 为什么敢让它定时跑：探针内容一律带 `__probe` 前缀，`--clean` 只按这个前缀（或本次跑出来的那个 userId）
+# 删，**没有任何整表删除**（`content_deletions` / `content_edits` 存的是真实用户的墓碑，刻意不碰）。
+# 语句只有一份来源 `cleanupStatements()`，打印和执行的完全一致。
+#
+# 触发：
+#   * 每天 UTC 00:35（北京 08:35）—— 排在 `🧱 Edge D1 migrate`（00:07）与 `🩻 Edge live smoke`（00:20）之后，
+#     迁移落地了才有写侧可验；
+#   * 手动 dispatch。
+#
+# 判定：真失败才红；额度耗尽时脚本归成 `QUOTA` 并 exit 0 —— 那是账号额度，不是代码坏了。
+# 但 `--clean` 一旦因为缺凭据被跳过，**必须红**：否则探针行会一天一天攒在线上。
+
+on:
+  schedule:
+    - cron: "35 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-live-writes
+  cancel-in-progress: false
+
+jobs:
+  writes:
+    name: Verify live edge write routes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Syntax gate
+        run: node --check edge/scripts/verify-edge-live.mjs
+
+      - name: 凭据必须在（否则 --clean 会空跑，探针行会攒下来）
+        run: |
+          test -n "$CLOUDFLARE_D1_TOKEN" || { echo "::error::没有 CLOUDFLARE_D1_TOKEN / CLOUDFLARE_API_TOKEN，写侧验收会写完删不掉，先配 secret"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::没有 CLOUDFLARE_ACCOUNT_ID（repo variable）"; exit 1; }
+
+      - name: 写侧验收 + 清理
+        # `--clean` 与打印用的是同一份语句（`cleanupStatements()`）：只按 `__probe` 前缀和本次 userId 删。
+        run: node edge/scripts/verify-edge-live.mjs --write --clean
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### 🧪 Edge live writes"
+            echo ""
+            echo "线上 D1 的写侧验收（12 条写路由 + 身份链路），跑完自己清掉探针行。"
+            echo ""
+            echo "额度耗尽时显示 \`QUOTA\` 且 exit 0 —— 那是账号额度，不是代码问题。"
+            echo "清理只按 \`__probe\` 前缀与本次 userId 删，没有整表删除。"
+          } >> "$GITHUB_STEP_SUMMARY"
