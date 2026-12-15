@@ -48,7 +48,7 @@ class GoogleFreezeTileService : TileService() {
         // 取反，于是面板收起期间又被点一下（或系统把 onClick 派发两次）就有两个 Activity 并行：
         // 第一个解冻完，第二个读到"已经解冻"→ 反过来把整组再次冻上，用户看到的就是"解冻了又
         // 自动冻回去"。方向传给 Activity 之后重复触发是幂等的，不会翻转。
-        collapseTo(GoogleFreezeActionActivity::class.java, suspend = lastKnownFrozen?.not())
+        collapseTo(GoogleFreezeActionActivity::class.java, targetSuspend = lastKnownFrozen?.not())
     }
 
     // 长按**没有**回调：`android.service.quicksettings.TileService` 没有 onLongClick（写过一版，
@@ -57,14 +57,27 @@ class GoogleFreezeTileService : TileService() {
     /**
      * 把面板收起并启动 [activity]；Android 14 起要求走 PendingIntent。
      *
-     * @param suspend 目标动作：`true` 冻结、`false` 解冻、`null` 让 Activity 自己按当前状态判断。
+     * @param targetSuspend 目标动作：`true` 冻结、`false` 解冻、`null` 让 Activity 自己按当前状态判断。
      */
-    private fun collapseTo(activity: Class<*>, suspend: Boolean? = null) {
+    private fun collapseTo(activity: Class<*>, targetSuspend: Boolean? = null) {
         val intent = Intent(this, activity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (suspend != null) intent.putExtra(GoogleFreezeActionActivity.EXTRA_SUSPEND, suspend)
+        if (targetSuspend != null) intent.putExtra(GoogleFreezeActionActivity.EXTRA_SUSPEND, targetSuspend)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // requestCode 按方向分开、并且 FLAG_UPDATE_CURRENT：extras 不参与 PendingIntent 的
+            // 匹配，同一个 requestCode 会原样复用上一次那个 intent（里头的方向还是上一次的），
+            // 于是"这次点了冻结、跑出来的却是解冻"。
+            val requestCode = when (targetSuspend) {
+                true -> 1
+                false -> 2
+                null -> 0
+            }
             startActivityAndCollapse(
-                PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+                PendingIntent.getActivity(
+                    this,
+                    requestCode,
+                    intent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
             )
         } else {
             @Suppress("DEPRECATION")
