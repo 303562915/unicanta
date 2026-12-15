@@ -91,45 +91,55 @@ actual object SimCarrierConfig {
     }
 
     /**
-     * Write order, mirroring Nrfr and then dealing with Android 13+'s shell ban:
-     * direct loader → delegated shell identity → persistent → root `app_process` → instrumentation.
-     * Only reached when the readback still shows the previous configuration.
+     * Write order, mirroring Nrfr: direct loader → delegated shell identity → persistent, and when
+     * every in-process route is refused, the self-targeted instrumentation (Nrfr's own fallback for
+     * ROMs that ban shell callers). A refusal must never short-circuit that fallback.
      */
     private suspend fun writeAndVerify(loader: Any, subId: Int, bundle: PersistableBundle?, isub: IsubSnapshot?) {
-        overrideConfig(loader, subId, bundle)
-        notifyConfigChanged(loader, subId)
-        runCatching {
-            awaitConfigApplied(loader, subId, bundle, isub) { notifyConfigChanged(loader, subId) }
-        }.onSuccess { return }
-            .onFailure { first ->
-                LogUtils.w(TAG, "first write did not stick (subId=$subId): ${first.message}")
-            }
-
-        runCatching { withShellPermissionIdentity { invokePlatformOverride(subId, bundle, persistent = true) } }
-            .onFailure { LogUtils.w(TAG, "persistent delegated retry failed: $it") }
-        notifyConfigChanged(loader, subId)
-        runCatching {
-            awaitConfigApplied(loader, subId, bundle, isub) { notifyConfigChanged(loader, subId) }
-        }.onSuccess {
-            LogUtils.i(TAG, "persistent retry applied (subId=$subId)")
-            return
-        }.onFailure { second ->
-            LogUtils.w(TAG, "persistent retry did not stick (subId=$subId): ${second.message}")
+        val primary = runCatching { overrideConfig(loader, subId, bundle) }
+        primary.exceptionOrNull()?.let {
+            LogUtils.w(TAG, "in-process override routes failed (subId=$subId): ${it.message}")
         }
 
-        val context = appContext ?: error("Application context unavailable")
-        if (SimCarrierConfigRunner.overrideConfig(context, subId, bundle)) {
+        if (primary.isSuccess) {
+            notifyConfigChanged(loader, subId)
+            runCatching {
+                awaitConfigApplied(loader, subId, bundle, isub) { notifyConfigChanged(loader, subId) }
+            }.onSuccess { return }
+                .onFailure { first ->
+                    LogUtils.w(TAG, "first write did not stick (subId=$subId): ${first.message}")
+                }
+
+            runCatching { withShellPermissionIdentity { invokePlatformOverride(subId, bundle, persistent = true) } }
+                .onFailure { LogUtils.w(TAG, "persistent delegated retry failed: $it") }
+            notifyConfigChanged(loader, subId)
+            runCatching {
+                awaitConfigApplied(loader, subId, bundle, isub) { notifyConfigChanged(loader, subId) }
+            }.onSuccess {
+                LogUtils.i(TAG, "persistent retry applied (subId=$subId)")
+                return
+            }.onFailure { second ->
+                LogUtils.w(TAG, "persistent retry did not stick (subId=$subId): ${second.message}")
+            }
+        }
+
+        // Nrfr's fallback for exactly this error: run the write from a self-targeted instrumentation
+        // started through the shell identity.
+        val context = appContext
+        val started = context != null && SimCarrierConfigRunner.overrideConfig(context, subId, bundle)
+        if (started) {
             LogUtils.i(TAG, "instrumentation write started (subId=$subId)")
             notifyConfigChanged(loader, subId)
             runCatching {
                 awaitConfigApplied(loader, subId, bundle, isub, attempts = 60) { notifyConfigChanged(loader, subId) }
             }.onSuccess { return }
+                .onFailure { LogUtils.w(TAG, "instrumentation write did not stick (subId=$subId): ${it.message}") }
+        } else {
+            LogUtils.w(TAG, "instrumentation could not be started (subId=$subId)")
         }
 
-        throw IllegalStateException(
-            "carrier_config 未写入期望值（subId=$subId）。" +
-                "Android 13+ 会拒绝 shell 身份改写运营商配置，若委托 shell 权限也被拒，" +
-                "把 Canta 加到 Shizuku 的白名单后重试。"
+        throw primary.exceptionOrNull() ?: IllegalStateException(
+            "carrier_config 未写入期望值：写入通道和后台写入服务都没有让系统接受这次覆盖（subId=$subId）"
         )
     }
 
