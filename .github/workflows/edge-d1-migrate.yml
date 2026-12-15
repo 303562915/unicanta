@@ -10,6 +10,11 @@ name: 🧱 Edge D1 migrate
 # 只做 apply，不做任何 schema 内容判断 —— 判断在迁移文件自己身上（全 IF NOT EXISTS / drop+create）。
 
 on:
+  # 新迁移一进仓库就立刻打，别等第二天的定时 —— 只在**改了 migrations 目录**时触发，
+  # 平时推代码不会跑。撞上额度耗尽时脚本会降级成 warning（exit 0），所以这条不会把 CI 弄红。
+  push:
+    paths:
+      - "edge/migrations/**"
   schedule:
     # 00:07 UTC = 北京 08:07：UTC 零点重置额度之后 7 分钟。GitHub 的 cron 可能被推迟十几分钟，
     # 无所谓，脚本是幂等的，晚了也只是晚一点补上。
