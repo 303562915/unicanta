@@ -2046,6 +2046,11 @@
     <string name="cdk_success_body">%1$s · %2$d 积分 · 余额 %3$d</string>
     <string name="cdk_success_note">这个码只发给了你，卖家和你各有一份记录；它不会再发给第二个人。</string>
     <string name="cdk_no_content">卖家没写交付内容，去社区里找他吧。</string>
+    <string name="cdk_checkin_button">签到 +%1$d</string>
+    <string name="cdk_checkin_done">今天已签</string>
+    <string name="cdk_checkin_awarded">签到 +%1$d 积分</string>
+    <string name="cdk_checkin_failed">签到没成功：%1$s</string>
+    <string name="cdk_checkin_note">每天签到 +%1$d 积分</string>
     <string name="df_offline_latest">网络没通，没拉到最新的一版</string>
     <string name="df_offline_send">没有连上社区后端，修正没发出去。</string>
     <string name="df_send_failed">没发出去：%1$s</string>

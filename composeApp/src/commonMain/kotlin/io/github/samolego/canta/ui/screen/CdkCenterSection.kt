@@ -52,6 +52,11 @@ import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.cdk_check_network
+import io.github.samolego.canta.generated.resources.cdk_checkin_awarded
+import io.github.samolego.canta.generated.resources.cdk_checkin_button
+import io.github.samolego.canta.generated.resources.cdk_checkin_done
+import io.github.samolego.canta.generated.resources.cdk_checkin_failed
+import io.github.samolego.canta.generated.resources.cdk_checkin_note
 import io.github.samolego.canta.generated.resources.cdk_code_copied
 import io.github.samolego.canta.generated.resources.cdk_codes_empty
 import io.github.samolego.canta.generated.resources.cdk_composer_body
@@ -144,9 +149,11 @@ internal enum class CdkPane {
  *
  * 各段与 [pane] 的对应（每一段都是本文件里的一个私有 composable，不复制粘贴）：
  *
- *  1. **余额** [CdkBalanceBar]——**只在 [CdkPane.ALL]**。签到 +10；兑换扣买家的分、全额进卖家账
- *     （平台不抽成）。商城页三个 tab 顶部已经有 `WalletCard` 画同一个余额（`pointsAccount` /
- *     `pointShelf`），这里再画一条就是同一页两个余额。
+ *  1. **余额 + 签到** [CdkBalanceBar]——[CdkPane.ALL] 画整条；[CdkPane.SHOP] 只画签到那半条
+ *     （`showBalance = false`）。签到 +10；兑换扣买家的分、全额进卖家账（平台不抽成）。
+ *     为什么商城页也要画签到：那里顶上的 `WalletCard` 走的是 `PlanRepository` 的 Supabase 那趟
+ *     （`pointsAccount` / `points_check_in`），数据面 402 时余额恒为 0、签到永远失败；只有 CDK 这条
+ *     先打边缘是通的。数字不重复画，是免得同一页两个余额打架。
  *  2. **发布码** [CdkEntryRow] + `publishNote`——`ALL` 与 [CdkPane.MINE]。
  *  3. **可兑换的码**——`ALL` 与 [CdkPane.SHOP]；`SHOP` 里只列别人挂的（`offers.filter { !it.mine }`），
  *     自己挂的归「我发布的」那一栏，不在两处重复出现。
@@ -192,10 +199,17 @@ internal fun CdkCenterSection(
     val txtPublishOffline = stringResource(Res.string.cdk_publish_offline)
     val txtPublishFailed = stringResource(Res.string.cdk_publish_failed)
     val txtListedN = stringResource(Res.string.cdk_listed_n)
+    val txtCheckInFailed = stringResource(Res.string.cdk_checkin_failed)
+    val txtCheckInAwarded = stringResource(Res.string.cdk_checkin_awarded)
 
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
 
     var balance by remember(store) { mutableStateOf<Long?>(null) }
+    /** 今天签过没有：初值来自 `account()` 的 `checked_in_today`，签完就地变 true（不用重量一遍）。 */
+    var checkedIn by remember(store) { mutableStateOf(false) }
+    /** 一次签到给多少分：按钮上的「+N」用它；后端没写就用 10。 */
+    var reward by remember(store) { mutableIntStateOf(10) }
+    var checkInBusy by remember { mutableStateOf(false) }
     var offers by remember(store) { mutableStateOf<List<CdkOffer>>(emptyList()) }
     var codes by remember(store) { mutableStateOf<List<CdkCode>>(emptyList()) }
     var loading by remember(store) { mutableStateOf(true) }
@@ -217,7 +231,12 @@ internal fun CdkCenterSection(
             return@LaunchedEffect
         }
         if (offers.isEmpty()) loading = true
-        s.balance()?.let { balance = it }
+        // 余额与「今天签过没有」一次拿到：`points_account` 两条都在回包里。
+        s.account()?.let { account ->
+            balance = account.balance
+            checkedIn = account.checkedInToday
+            if (account.reward > 0) reward = account.reward
+        }
         val shelf = s.offers()
         if (shelf != null) {
             offers = shelf
@@ -253,6 +272,37 @@ internal fun CdkCenterSection(
         }
     }
 
+    // 签到：余额条上那枚按钮。回包 `already` 时不算错、也不提示加分，只把按钮换成「今天已签」。
+    val checkIn: () -> Unit = checkIn@{
+        val s = store
+        if (s == null) {
+            platform.showMessage(txtOfflineNote)
+            return@checkIn
+        }
+        if (checkInBusy) return@checkIn
+        checkInBusy = true
+        scope.launch {
+            val result = s.checkIn()
+            checkInBusy = false
+            when {
+                result == null ->
+                    platform.showMessage(txtCheckInFailed.replace("%1\$s", s.lastError ?: txtCheckNetwork))
+
+                // 今天以前就签过：一分没加，按钮照样变「今天已签」，但不谎报「+10」。
+                result.already -> {
+                    checkedIn = true
+                    balance = result.balance
+                }
+
+                else -> {
+                    checkedIn = true
+                    balance = result.balance
+                    platform.showMessage(txtCheckInAwarded.replace("%1\$d", result.awarded.toString()))
+                }
+            }
+        }
+    }
+
     // 「我发布的」那一栏：自己挂的（卖家视角，卡上显示「你的」「已兑 N」）。
     // 「商城商品」那一栏：只列别人挂的——自己挂的归发布侧，不在两处重复出现。
     val mineOffers = offers.filter { it.mine }
@@ -262,9 +312,18 @@ internal fun CdkCenterSection(
         modifier = modifier.fillMaxWidth().padding(horizontal = CdkInset),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // 余额只在老布局画：商城页三个 tab 顶部已经有 WalletCard 画同一个余额。
-        if (pane == CdkPane.ALL) {
-            CdkBalanceBar(balance = balance ?: 0L, loading = loading && balance == null)
+        // 余额 + 签到：老布局整条；商城页那一侧只画签到（余额由顶上的 WalletCard 画，同一页两个数字
+        // 打架只会像 bug，而 WalletCard 那条路是 Supabase 的 402，见文件头）。
+        if (pane == CdkPane.ALL || pane == CdkPane.SHOP) {
+            CdkBalanceBar(
+                balance = balance ?: 0L,
+                loading = loading && balance == null,
+                showBalance = pane == CdkPane.ALL,
+                checkedIn = checkedIn,
+                checkInBusy = checkInBusy,
+                reward = reward,
+                onCheckIn = checkIn,
+            )
         }
 
         if (pane == CdkPane.ALL || pane == CdkPane.MINE) {
@@ -415,9 +474,20 @@ internal fun CdkCenterSection(
     }
 }
 
-/** 余额条：数字、单位，和这一套积分怎么转的一句话。 */
+/** 余额条：数字、单位、这一套积分怎么转的一句话，和「签到」那一枚按钮。 */
 @Composable
-private fun CdkBalanceBar(balance: Long, loading: Boolean) {
+private fun CdkBalanceBar(
+    balance: Long,
+    loading: Boolean,
+    /** 画不画那个数字：商城页顶上已经有 `WalletCard` 画余额，它那份是 Supabase 的 402 死路，只画签到。 */
+    showBalance: Boolean,
+    /** 今天签过了没有：按钮据此变「今天已签」并灰掉。 */
+    checkedIn: Boolean,
+    checkInBusy: Boolean,
+    /** 一天多少分，按钮上的「+N」。 */
+    reward: Int,
+    onCheckIn: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -428,32 +498,55 @@ private fun CdkBalanceBar(balance: Long, loading: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.Bottom) {
+            if (showBalance) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = balance.toString(),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.primary,
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(Res.string.cdk_points),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
                 Text(
-                    text = balance.toString(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.primary,
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = stringResource(Res.string.cdk_points),
+                    text = stringResource(Res.string.cdk_points_note),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                Text(
+                    text = stringResource(Res.string.cdk_checkin_note, reward),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
-                text = stringResource(Res.string.cdk_points_note),
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
         if (loading) {
             Spacer(modifier = Modifier.width(8.dp))
             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+        } else {
+            Spacer(modifier = Modifier.width(8.dp))
+            // 签到失败要让人知道结果（项目约定：该让用户知道的结果弹 toast，不是只写日志），
+            // 所以这里只负责开关，提示在 [CdkCenterSection] 的 `checkIn` 里。
+            Button(onClick = onCheckIn, enabled = !checkInBusy && !checkedIn) {
+                Text(
+                    when {
+                        checkedIn -> stringResource(Res.string.cdk_checkin_done)
+                        checkInBusy -> "…"
+                        else -> stringResource(Res.string.cdk_checkin_button, reward)
+                    },
+                )
+            }
         }
     }
 }

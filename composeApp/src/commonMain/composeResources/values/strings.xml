@@ -2110,6 +2110,11 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="cdk_success_body">%1$s · %2$d points · balance %3$d</string>
     <string name="cdk_success_note">Only you got this code; both you and the seller keep a record, and it won't go to anyone else.</string>
     <string name="cdk_no_content">The seller didn't write any content — ask them in the community.</string>
+    <string name="cdk_checkin_button">Check in +%1$d</string>
+    <string name="cdk_checkin_done">Checked in today</string>
+    <string name="cdk_checkin_awarded">Checked in +%1$d points</string>
+    <string name="cdk_checkin_failed">Check-in failed: %1$s</string>
+    <string name="cdk_checkin_note">Daily check-in +%1$d points</string>
     <string name="df_offline_latest">Network is down — couldn't fetch the latest version</string>
     <string name="df_offline_send">Community backend unreachable — the fix wasn't sent.</string>
     <string name="df_send_failed">Not sent: %1$s</string>

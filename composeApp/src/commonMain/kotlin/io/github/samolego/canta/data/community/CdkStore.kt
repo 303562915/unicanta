@@ -1,5 +1,14 @@
 package io.github.samolego.canta.data.community
 
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -9,6 +18,24 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+
+/** 边缘那趟最多等多久：与 [EdgeWrite] 同一个数，等不到就回 Supabase 那趟。 */
+private const val CDK_EDGE_TIMEOUT_MS = 10_000L
+
+/** 后端没在回包里写 `reward` 时的一天签到分（`private.point_checkin_reward()` 目前 10）。 */
+private const val CDK_CHECK_IN_REWARD = 10
+
+/**
+ * 边缘那六条路由（全部 `POST`、body 与 Supabase 函数同一份 `p_*` 键）。
+ *
+ * 常量摆在这里而不是散在六个方法里：路径写错不会有编译错误，只会静默落回 402 的那条 RPC。
+ */
+private const val ACCOUNT_PATH = "/api/v1/points-account"
+private const val CHECK_IN_PATH = "/api/v1/points-check-in"
+private const val OFFERS_PATH = "/api/v1/point-offers"
+private const val PUBLISH_PATH = "/api/v1/point-offers/publish"
+private const val REDEEM_PATH = "/api/v1/point-offers/redeem"
+private const val MY_CODES_PATH = "/api/v1/point-my-codes"
 
 /**
  * 我取走的一个码：哪件商品、什么标题、码本身、什么时候取的。
@@ -71,10 +98,44 @@ data class CdkRedeemResult(
 )
 
 /**
- * CDK 兑换中心的数据层：一个 [CommunityRpc] 加四个 RPC，没有本地缓存。
+ * 钱包 + 今天的签到状态（`points_account` 逐键对应）。
+ *
+ * [checkedInToday] 是余额条那枚签到按钮的初值：缺了它，签完再进页面按钮又会变回「签到 +10」。
+ */
+data class CdkAccount(
+    val balance: Long,
+    val earned: Long,
+    val spent: Long,
+    /** 一天签到给多少分。 */
+    val reward: Int,
+    val checkedInToday: Boolean,
+    val streak: Int,
+    val todayPoints: Int,
+)
+
+/**
+ * 一次签到的结果。
+ *
+ * [already] 为 true = 今天以前就签过了：一分没加（[awarded] 为 0），页面只把按钮换成「今天已签」，
+ * 不能提示「+10」。 [balance] 是回包里的余额，签完直接拿它刷余额条，不必再拉一遍钱包。
+ */
+data class CdkCheckIn(
+    val awarded: Int,
+    val balance: Long,
+    val already: Boolean,
+    /** 一天多少分；按钮上的「+N」用它。 */
+    val reward: Int,
+    val streak: Int,
+)
+
+/**
+ * CDK 兑换中心的数据层：一个 [CommunityRpc] 加六个 RPC，没有本地缓存。
  *
  * 为什么不塞进 `PlanRepository`：那个类一千七百多行，推荐页的新块各自成文件各自有自己的仓储，
  * 两个文件同时改它必然撞车（`CommunityRpc` 的注释里也是这么说的）。
+ *
+ * **每一个方法都是「先打边缘、拿不到就原样落回 Supabase RPC」**（见 [fetch]）：Supabase 数据面
+ * 整体 402，边缘那六条线上验过；但边缘挂了 / 限速 / 超时 / 正文解析不动时，行为与今天一个字不差。
  *
  * 失败语义与 `PlanRepository` 一致：被拒或根本没通，写方法返回 null，理由留在 [lastError]
  * （后端自己的一句话）或 [lastFailureWasNetwork]（没答过，多半是代理 / 网络）。读方法返回空表，
@@ -83,9 +144,17 @@ data class CdkRedeemResult(
 class CdkStore(private val rpc: CommunityRpc) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** 上一次调用为什么没成：后端的一句话（拒绝）或 null（网络没通）。原样透出去给页面用。 */
+    /**
+     * 边缘上一趟非 2xx 正文里的 `message`（后端写给用户的那句话）。
+     *
+     * 只在「退回 RPC 也没成」时才拿出来用：Supabase 那边 402 的正文是一段配额错误，用户看不懂，
+     * 而边缘这句「没认出身份，登录一下再来」是他能照着做的。
+     */
+    private var edgeRefusal: String? = null
+
+    /** 上一次调用为什么没成：边缘那句话优先，其次后端的一句话（拒绝）或 null（网络没通）。原样透出去给页面用。 */
     val lastError: String?
-        get() = rpc.lastError
+        get() = edgeRefusal ?: rpc.lastError
 
     /** 上一次失败是不是"根本没答"，而不是"答了但拒绝"。 */
     val lastFailureWasNetwork: Boolean
@@ -98,19 +167,58 @@ class CdkStore(private val rpc: CommunityRpc) {
     /**
      * 我的积分余额。认不出身份时后端答 0，这里也就是 0，不是 null。
      *
-     * 走 `points_account`：它的 `balance` 与 `point_offers` 里那份是同一个数，但只读钱的时候
-     * 不必把整个货架拉下来。
+     * 只是 [account] 的一半：只读钱的时候不必把连签、今日分也一起带出去。
      */
-    suspend fun balance(): Long? {
+    suspend fun balance(): Long? = account()?.balance
+
+    /**
+     * 钱包 + 今天的签到状态。
+     *
+     * 走 `points_account`：它的 `balance` 与 `point_offers` 里那份是同一个数，但余额条还要
+     * 「今天签过没有」，那也只有这一条答得出来。
+     */
+    suspend fun account(): CdkAccount? {
         val proof = rpc.token()
         val body = buildJsonObject {
             put("p_owner", "")
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc.post("points_account", body) ?: return null
-        return runCatching {
-            json.parseToJsonElement(text).jsonObject["balance"]?.jsonPrimitive?.longOrNull ?: 0L
-        }.getOrNull()
+        return fetch(ACCOUNT_PATH, "points_account", body, proof) { text ->
+            val o = json.parseToJsonElement(text).jsonObject
+            CdkAccount(
+                balance = o["balance"]?.jsonPrimitive?.longOrNull ?: 0L,
+                earned = o["earned"]?.jsonPrimitive?.longOrNull ?: 0L,
+                spent = o["spent"]?.jsonPrimitive?.longOrNull ?: 0L,
+                reward = o["reward"]?.jsonPrimitive?.longOrNull?.toInt() ?: CDK_CHECK_IN_REWARD,
+                checkedInToday = o["checked_in_today"]?.jsonPrimitive?.booleanOrNull == true,
+                streak = o["streak"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                todayPoints = o["today_points"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            )
+        }
+    }
+
+    /**
+     * 今天的签到：一天一次。同一天再调**不加分**，回包说 [CdkCheckIn.already]。
+     *
+     * 没有它，新用户余额永远是 0，兑换这条路搬过来也是死的。身份只认请求头（body 里的
+     * `p_token` 是 Supabase 那条兜底用的），认不出来时边缘答 401、RPC 答 null，这里就是 null。
+     */
+    suspend fun checkIn(): CdkCheckIn? {
+        val proof = rpc.token()
+        val body = buildJsonObject {
+            put("p_owner", "")
+            if (proof.isNotEmpty()) put("p_token", proof)
+        }.toString()
+        return fetch(CHECK_IN_PATH, "points_check_in", body, proof) { text ->
+            val o = json.parseToJsonElement(text).jsonObject
+            CdkCheckIn(
+                awarded = o["awarded"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                balance = o["balance"]?.jsonPrimitive?.longOrNull ?: 0L,
+                already = o["already"]?.jsonPrimitive?.booleanOrNull == true,
+                reward = o["reward"]?.jsonPrimitive?.longOrNull?.toInt() ?: CDK_CHECK_IN_REWARD,
+                streak = o["streak"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            )
+        }
     }
 
     /**
@@ -125,10 +233,9 @@ class CdkStore(private val rpc: CommunityRpc) {
             put("p_owner", "")
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc.post("point_offers", body) ?: return null
-        return runCatching {
+        return fetch(OFFERS_PATH, "point_offers", body, proof) { text ->
             json.parseToJsonElement(text).jsonObject["offers"]?.jsonArray?.map(::parseOffer).orEmpty()
-        }.getOrNull()
+        }
     }
 
     /**
@@ -156,21 +263,20 @@ class CdkStore(private val rpc: CommunityRpc) {
             put("p_owner", ownerName)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc.post("point_offer_publish_codes", body) ?: return null
-        return runCatching {
+        return fetch(PUBLISH_PATH, "point_offer_publish_codes", body, proof) { text ->
             val o = json.parseToJsonElement(text).jsonObject
             CdkPublishResult(
                 id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
                 codes = o["codes"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
             )
-        }.getOrNull()
+        }
     }
 
     /**
      * 兑换一件商品：买家扣分、卖家全额到账、有码池的话从池子里取走一个码。
      *
-     * 拒绝（分不够、码已经发完了、自己挂的、已下架）不是网络失败：后端把理由写在 `error` 里，
-     * 这里原样带回去给页面显示。
+     * 拒绝（分不够、码已经发完了、自己挂的、已下架）不是网络失败：边缘与 RPC 都是
+     * **200 + `{ok:false,error}`**，这里原样带回去给页面显示。
      */
     suspend fun redeem(offerId: Long): CdkRedeemResult? {
         if (offerId <= 0L) return null
@@ -180,8 +286,7 @@ class CdkStore(private val rpc: CommunityRpc) {
             put("p_owner", "")
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc.post("point_offer_redeem", body) ?: return null
-        return runCatching {
+        return fetch(REDEEM_PATH, "point_offer_redeem", body, proof) { text ->
             val o = json.parseToJsonElement(text).jsonObject
             CdkRedeemResult(
                 ok = o["ok"]?.jsonPrimitive?.booleanOrNull == true,
@@ -194,7 +299,7 @@ class CdkStore(private val rpc: CommunityRpc) {
                 price = o["price"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
                 error = o["error"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             )
-        }.getOrNull()
+        }
     }
 
     /**
@@ -208,8 +313,7 @@ class CdkStore(private val rpc: CommunityRpc) {
         val body = buildJsonObject {
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc.post("point_my_codes", body) ?: return emptyList()
-        return runCatching {
+        return fetch(MY_CODES_PATH, "point_my_codes", body, proof) { text ->
             json.parseToJsonElement(text).jsonArray.map { element ->
                 val o = element.jsonObject
                 CdkCode(
@@ -220,7 +324,72 @@ class CdkStore(private val rpc: CommunityRpc) {
                     takenAt = o["taken_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 )
             }
-        }.getOrDefault(emptyList())
+        }.orEmpty()
+    }
+
+    /**
+     * 先打边缘，拿不到（null / 非 2xx / 超时 / 正文解析不动）再原样落回 Supabase 那条 RPC。
+     *
+     * [parse] 答 null 就是「这份正文解析不动」，也算没拿到，照样回落。两趟都没成答 null，
+     * 理由留在 [lastError]。为什么不抽到公共文件：`EdgeWrite` 这轮不动，跨文件复用会把两个域的
+     * 失败语义绑在一起（它答 null 也不写 `lastError`）。
+     */
+    private suspend fun <T> fetch(
+        path: String,
+        rpcName: String,
+        body: String,
+        token: String,
+        parse: (String) -> T?,
+    ): T? {
+        edgePost(path, body, token)?.let { text ->
+            runCatching { parse(text) }.getOrNull()?.let { return it }
+        }
+        val answer = rpc.post(rpcName, body) ?: return null
+        // RPC 这一趟答了：边缘上一趟留下的那句拒绝话不该再冒出来。
+        edgeRefusal = null
+        return runCatching { parse(answer) }.getOrNull()
+    }
+
+    /**
+     * 边缘的一次 `POST`：同一份 body，`Authorization: Bearer` + `X-Canta-Token` 两个头
+     * （与 [EdgeWrite] 同一套鉴权：请求头优先，body 里的 `p_token` 只是兜底）。
+     *
+     * **2xx 才答正文**；400 / 401 / 403 / 429 / 503、超时、连不上、读正文出错一律答 null，
+     * 唯一含义是「这一趟没拿到，请走原来那条 RPC」。非 2xx 正文里的 `message` 记进 [edgeRefusal]。
+     */
+    private suspend fun edgePost(path: String, body: String, token: String): String? {
+        edgeRefusal = null
+        return try {
+            // 超时（TimeoutCancellationException）由 withTimeoutOrNull 自己收掉，这里拿到 null。
+            withTimeoutOrNull(CDK_EDGE_TIMEOUT_MS) {
+                val response = rpc.httpClient.post(EDGE_API_BASE_URL + path) {
+                    header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                    val proof = token.trim()
+                    // token 为空就不带：那种请求边缘必然 401，正好落回 Supabase 那趟。
+                    if (proof.isNotEmpty()) {
+                        header(HttpHeaders.Authorization, "Bearer $proof")
+                        header("X-Canta-Token", proof)
+                    }
+                    setBody(body)
+                }
+                if (response.status.isSuccess()) {
+                    response.bodyAsText()
+                } else {
+                    // 非 2xx 的正文带 `message`（后端写给用户的一句话），别让页面显示一段 JSON。
+                    edgeRefusal = runCatching {
+                        json.parseToJsonElement(response.bodyAsText())
+                            .jsonObject["message"]?.jsonPrimitive?.contentOrNull
+                    }.getOrNull()?.takeIf { it.isNotBlank() }
+                    null
+                }
+            }?.takeIf { it.isNotBlank() }
+        } catch (e: CancellationException) {
+            // 调用方被取消（页面关掉、协程被替掉）不是「边缘没答」，得照原样往上传。
+            throw e
+        } catch (_: Exception) {
+            // 连不上、被挡、读响应体出错：都算「这次没拿到」。
+            null
+        }
     }
 
     /** 货架上的一件商品；字段缺了就退回默认值，老回答仍然画得出来（照 `PlanRepository.parsePointOffer` 的写法）。 */
