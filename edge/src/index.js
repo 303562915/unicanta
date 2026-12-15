@@ -1,6 +1,7 @@
 import { applyCommentEvents } from "./comment-events.js";
 import { identityBind, identityBindPublic, identityResolve, identityResolvePublic } from "./identity.js";
 import { commentWrite } from "./comment-write.js";
+import { contentWrite } from "./content-write.js";
 import { readComments } from "./comment-read.js";
 import { writeReadiness, renewReadiness } from "./comment-readiness.js";
 import { runCommentSync } from "./comment-sync.js";
@@ -151,6 +152,19 @@ export default {
       || url.pathname === "/api/v1/sponsor-entries"
     ) {
       const written = await postWrite(request, env);
+      if (written) return written;
+    }
+
+    // 用户产内容的写侧（0014）：包新增上报 / 印章 / 方案提交 / 上传挑战。
+    // **必须排在 snapshotRoutes 之前** —— `package-additions` 就在那张表里，
+    // 跑到那行会被 `readSnapshot` 吃掉，POST 会变成 405。
+    if (
+      url.pathname === "/api/v1/package-additions"
+      || url.pathname === "/api/v1/stamps"
+      || url.pathname === "/api/v1/plan-submits"
+      || url.pathname === "/api/v1/upload-challenge"
+    ) {
+      const written = await contentWrite(request, env);
       if (written) return written;
     }
 
