@@ -562,6 +562,19 @@ async function main() {
     check("事件批次被拒时也不烧挑战（空 events）", reused.json?.ok === false, `reason=${reused.json?.reason}`);
   }
   check("遥测表里没有任何凭据列", db.rawAll("select name from pragma_table_info('crash_reports') where name in ('token','device_key','fingerprint','ip')").length === 0);
+  // ---------- 卸载/冻结清单同步（0028） ----------
+  const sync = await send(env, "/api/v1/deletion-sync", {
+    method: "POST", token: TOKEN,
+    body: { p_uninstall: ["probe.one", "probe.two", "probe.one"], p_frozen: ["probe.three"], p_is_public: true, p_model: "Probe", p_rom: "HyperOS" },
+  });
+  check("deletion-sync 回裸 true", sync.status === 200 && sync.json === true, `body=${JSON.stringify(sync.json)}`);
+  const storedDeletion = db.rawOne("select uninstall_json, frozen_json, is_public from deletion_records where owner = ?", userId);
+  check("名单去重后落库", storedDeletion?.uninstall_json === '["probe.one","probe.two"]', String(storedDeletion?.uninstall_json));
+  const ownerMismatch = await send(env, "/api/v1/deletion-sync", { method: "POST", token: TOKEN, body: { p_owner: "999", p_uninstall: ["x"] } });
+  check("owner 与身份不一致时回 false（不写别人的行）", ownerMismatch.json === false, `body=${JSON.stringify(ownerMismatch.json)}`);
+  const got = await send(env, `/api/v1/deletion-get?owner=${encodeURIComponent(userId)}`);
+  check("deletion-get 匿名能读公开的那份", Array.isArray(got.json) && got.json.length === 1 && got.json[0]?.is_public === true,
+    `len=${Array.isArray(got.json) ? got.json.length : "-"}`);
   // ---------- 读侧：视图与清单自洽 ----------
   for (const kind of ["plans", "posts", "postComments", "sponsorEntries", "packageAdditions"]) {
     const route = kind;

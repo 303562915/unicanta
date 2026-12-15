@@ -4,6 +4,7 @@ import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.community.BED_SCORES_URL
 import io.github.samolego.canta.data.community.COMMUNITY_SNAPSHOT_BASE_URL
+import io.github.samolego.canta.data.community.EDGE_API_BASE_URL
 import io.github.samolego.canta.data.community.GITHUB_SCORES_URL
 import io.github.samolego.canta.data.community.PAGES_SCORES_URL
 import io.github.samolego.canta.generated.resources.Res
@@ -332,14 +333,14 @@ private val compactJson = Json
 private val lenientJson = Json { ignoreUnknownKeys = true }
 
 /**
- * `update_report` 走不走边缘：**默认开**。
+ * 诊断上报（更新 / 崩溃 / 工具 / 操作失败 / 遥测 challenge+record）走不走边缘：**默认开**。
  *
- * 为什么开：Supabase 数据面整体 402（`exceed_egress_quota`），这张表 2026-12-10 之后零写入，
- * 群里说「装不上」时连 stage / outcome / detail 都查不到。边缘那条 `POST /api/v1/update-reports`
- * 不经过 Supabase，也不吃东西上的身份 token。
+ * 为什么开：Supabase 数据面整体 402（`exceed_egress_quota`），`update_report` / `crash_report` /
+ * `tweak_report` / `operation_failure` / `record` 全是零写入，群里说「装不上」「闪退」「音频白名单用不了」
+ * 时连一行证据都查不到。边缘那五条路由不经过 Supabase，也不吃东西上的身份 token。
  *
- * 关掉它不会变差：`Telemetry.sendUpdateReport` 只是少了一次尝试，随后**原样**走今天的 `update_report` RPC
- * （那一支一行没删）。命名照 `EDGE_WRITE_ENABLED`。
+ * 关掉它不会变差：每个调用点只是少了一次尝试，随后**原样**走今天的 PostgREST RPC
+ * （那五支一行没删）。命名照 `EDGE_WRITE_ENABLED`。
  */
 const val EDGE_TELEMETRY_ENABLED: Boolean = true
 
@@ -361,6 +362,22 @@ private const val EDGE_UPDATE_REPORT_URL: String = COMMUNITY_SNAPSHOT_BASE_URL +
  * 本类的 [HttpClient] 是裸 `HttpClient()`（没装 `HttpTimeout`），所以这个超时只能自带。
  */
 private const val EDGE_UPDATE_REPORT_TIMEOUT_MS = 3_500L
+
+/**
+ * 其余五条边缘诊断路由最多等这么久。
+ *
+ * 与 [EDGE_UPDATE_REPORT_TIMEOUT_MS] 同值：它们同样是调用方 await 的上报，等不到就回 Supabase，
+ * 慢一条不该让界面多转几秒。`challenge` + `record` 各算一趟，最坏一次上报多花 7 秒 —— 但那是
+ * 「边缘连不上」的情形，正常只花一趟往返。
+ */
+private const val EDGE_DIAGNOSTIC_TIMEOUT_MS = 3_500L
+
+/** 诊断上报的五条边缘路由（都在同一个 Pages 域名下，见 [EDGE_API_BASE_URL]）。 */
+private const val EDGE_OPERATION_FAILURE_URL: String = EDGE_API_BASE_URL + "/api/v1/operation-failures"
+private const val EDGE_TWEAK_REPORT_URL: String = EDGE_API_BASE_URL + "/api/v1/tweak-reports"
+private const val EDGE_CRASH_REPORT_URL: String = EDGE_API_BASE_URL + "/api/v1/crash-reports"
+private const val EDGE_TELEMETRY_CHALLENGE_URL: String = EDGE_API_BASE_URL + "/api/v1/telemetry-challenges"
+private const val EDGE_TELEMETRY_EVENTS_URL: String = EDGE_API_BASE_URL + "/api/v1/telemetry-events"
 
 /**
  * Opt-in anonymous package-safety telemetry: fire-and-forget, no identifiers,
@@ -468,14 +485,24 @@ class Telemetry(
      * Posts one [FailureReport] to the backend's `operation_failure` RPC and returns whether it was
      * accepted. Gated by [isEnabled] like the events: with analytics off, nothing leaves the phone.
      *
+     * 先走边缘的 `POST /api/v1/operation-failures`（见 [EDGE_TELEMETRY_ENABLED]）：没拿到才回下面那趟 RPC。
+     * 边缘的**业务拒绝**（`200 {"ok":false}`）不回退 —— 回退到 402 只会更慢。
+     *
      * Not queued and not retried: a refusal that could not be reported while the phone was offline
      * is not worth carrying into the next start, and the user is never made to wait for it.
      */
     suspend fun sendFailureReport(report: FailureReport): Boolean {
         if (!isEnabled()) return false
+        // 同一份正文两趟共用：边缘收 `{"payload":"<JSON 字符串>"}`，Supabase 的 RPC 也收这个形状。
         val body = JsonObject(
             mapOf("payload" to JsonPrimitive(compactJson.encodeToString(report)))
         ).toString()
+        val edge = postDiagnosticToEdge(EDGE_OPERATION_FAILURE_URL, body, "Failure report")
+        if (edge == true) {
+            LogUtils.i(TAG, "Sent failure report via edge ${report.kind} ${report.pkg} (${report.status})")
+            return true
+        }
+        if (edge == false) return false
         return try {
             val response = client.post(TelemetryConfig.BASE_URL + "operation_failure") {
                 rpcHeaders()
@@ -579,18 +606,61 @@ class Telemetry(
     }
 
     /**
+     * 把 [body] 发到边缘的一条诊断上报（崩溃 / 工具 / 操作失败），答「写进去了 / 业务拒绝 / 没拿到」。
+     *
+     * 三态是必须的：边缘的**业务拒绝**是 `200 {"ok":false,"reason":"…"}`，不是 4xx。
+     * 把那种也当「没拿到」去回退，等于每次拒收都白等一趟 Supabase 的 402，所以它单独一支。
+     *
+     * 答 null＝这一趟白跑了（开关关掉 / 超时 / 非 2xx / 正文读不动），调用方原样走 PostgREST 那趟。
+     * 正文读不动也算没拿到：闪退现场只落盘一份，宁可多发一次也不能靠猜。
+     */
+    private suspend fun postDiagnosticToEdge(url: String, body: String, label: String): Boolean? {
+        if (!EDGE_TELEMETRY_ENABLED) return null
+        val text = try {
+            withTimeoutOrNull(EDGE_DIAGNOSTIC_TIMEOUT_MS) {
+                val response = client.post(url) {
+                    // 这几条端点都不吃东西上的身份 token，只发正文与类型。
+                    header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                    setBody(body)
+                }
+                if (response.status.isSuccess()) response.bodyAsText() else null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        val obj = runCatching { lenientJson.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
+        // 没有 `ok` 字段就当成功（`ok !== false` 的约定），`ok:false` 才是业务拒绝。
+        if ((obj["ok"] as? JsonPrimitive)?.booleanOrNull != false) return true
+        val reason = (obj["reason"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        LogUtils.w(TAG, "$label 边缘拒收：${reason.ifBlank { "ok=false" }}")
+        return false
+    }
+
+    /**
      * 把一次工具页操作的结果发到后端的 `tweak_report` RPC。
      *
      * 和 [sendUpdateReport] 一样不看 `isEnabled()`：那个开关管的是「卸了哪些系统包」，这条里只有
      * 这台机器自己的音频/场景属性、几个目录的文件名和工具自己的输出——没有包列表、没有身份。
      * 「音频白名单用不了」占了反馈的大头，没有这一条只能继续靠人描述屏幕。
      *
+     * 先走边缘的 `POST /api/v1/tweak-reports`（见 [EDGE_TELEMETRY_ENABLED]）：没拿到才回下面那趟 RPC。
+     * 边缘的业务拒绝（`200 {"ok":false}`）不回退。
+     *
      * 不入队、不重试：离线时没发出去就算了，没人等这个答案。
      */
     suspend fun sendTweakReport(report: TweakReport): Boolean {
+        // 同一份正文两趟共用。
         val body = JsonObject(
             mapOf("payload" to JsonPrimitive(compactJson.encodeToString(report)))
         ).toString()
+        val edge = postDiagnosticToEdge(EDGE_TWEAK_REPORT_URL, body, "Tweak report")
+        if (edge == true) {
+            LogUtils.i(TAG, "Sent tweak report via edge ${report.tweak}/${report.stage} ${report.code}")
+            return true
+        }
+        if (edge == false) return false
         return try {
             val response = client.post(TelemetryConfig.BASE_URL + "tweak_report") {
                 rpcHeaders()
@@ -621,12 +691,20 @@ class Telemetry(
      * 「卸了哪些系统包」，这条里只有这台机器自己的版本、系统、机型和堆栈），不入队、不重试。
      *
      * 与那两条不同的是**发送成功才删文件**：由调用方决定删不删（见 `PackageTelemetry.recordCrash`），
-     * 因为闪退现场只落盘那一份，发丢就再也拿不到了。
+     * 因为闪退现场只落盘那一份，发丢就再也拿不到了。所以边缘那趟只有**确认写入**才算 true；
+     * 业务拒绝（`200 {"ok":false}`）答 false 但**不回退** —— 回退到 402 只会白等一趟，文件留着下次再发。
      */
     suspend fun sendCrashReport(report: CrashReportPayload): Boolean {
+        // 同一份正文两趟共用。
         val body = JsonObject(
             mapOf("payload" to JsonPrimitive(compactJson.encodeToString(report)))
         ).toString()
+        val edge = postDiagnosticToEdge(EDGE_CRASH_REPORT_URL, body, "Crash report")
+        if (edge == true) {
+            LogUtils.i(TAG, "Sent crash report via edge ${report.signature.take(80)}")
+            return true
+        }
+        if (edge == false) return false
         return try {
             val response = client.post(TelemetryConfig.BASE_URL + "crash_report") {
                 rpcHeaders()
@@ -675,8 +753,83 @@ class Telemetry(
         return delivered
     }
 
+    /**
+     * 边缘那一份 challenge，拿不到就答 null（switch 关掉 / 超时 / 非 2xx / 缺 `challenge` 或 `sig`）。
+     *
+     * 它**一次性**：一次 `record` 之后作废，所以每次都现取，绝不缓存、绝不第二次用同一个。
+     * [Challenge] 两个字段都不是可空的，缺键解码就抛，正好落成 null → 调用方回 Supabase。
+     */
+    private suspend fun challengeFromEdge(): Challenge? {
+        if (!EDGE_TELEMETRY_ENABLED) return null
+        val text = try {
+            withTimeoutOrNull(EDGE_DIAGNOSTIC_TIMEOUT_MS) {
+                val response = client.post(EDGE_TELEMETRY_CHALLENGE_URL) {
+                    // 这条端点也不要身份，空正文即可。
+                    header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                    setBody("{}")
+                }
+                if (response.status.isSuccess()) response.bodyAsText() else null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        return runCatching { lenientJson.decodeFromString<Challenge>(text) }.getOrNull()
+            ?.takeIf { it.challenge.isNotBlank() && it.sig.isNotBlank() }
+    }
+
+    /**
+     * 边缘那一趟：取 challenge、对 [payload] 算 PoW、发 `record`。
+     *
+     * 答 null＝这一趟没拿到（取不到 challenge，或 record 超时 / 非 2xx / 正文读不动），调用方回 Supabase；
+     * 答 true / false 是边缘的**最终结论**。业务拒绝（`invalid_challenge` / `proof_of_work_failed`）
+     * 也在这两个里，**不拿同一个 challenge 再打一遍** —— 它已经作废了，重放只会再被拒一次。
+     *
+     * [payload] 必须是 Supabase 那趟用的**同一个串**：PoW 是对它算的，重新序列化一个字节就对不上。
+     */
+    private suspend fun recordOnEdge(payload: String, events: List<TelemetryEvent>): Boolean? {
+        val challenge = challengeFromEdge() ?: return null
+        val x = solvePow(challenge.challenge, payload, events.size)
+        val body = JsonObject(
+            mapOf(
+                "payload" to JsonPrimitive(payload),
+                "challenge" to JsonPrimitive(challenge.challenge),
+                "sig" to JsonPrimitive(challenge.sig),
+                "x" to JsonPrimitive(x),
+            )
+        ).toString()
+        val text = try {
+            withTimeoutOrNull(EDGE_DIAGNOSTIC_TIMEOUT_MS) {
+                val response = client.post(EDGE_TELEMETRY_EVENTS_URL) {
+                    header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                    setBody(body)
+                }
+                if (response.status.isSuccess()) response.bodyAsText() else null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        val obj = runCatching { lenientJson.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
+        if ((obj["ok"] as? JsonPrimitive)?.booleanOrNull == false) {
+            val reason = (obj["reason"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+            LogUtils.w(TAG, "Telemetry rejected on edge: ${reason.ifBlank { "ok=false" }}")
+            return false
+        }
+        val accepted = (obj["accepted"] as? JsonPrimitive)?.intOrNull ?: events.size
+        val types = events.groupingBy { it.event.wire }.eachCount()
+        LogUtils.i(TAG, "Sent $accepted telemetry events via edge $types")
+        return true
+    }
+
     private suspend fun sendChunk(device: DeviceContext, events: List<TelemetryEvent>): Boolean {
+        // 两趟共用同一个串：PoW 是对它算的，重新序列化就对不上了。
         val payload = buildPayload(device, events)
+        // 先打边缘；只有「没拿到」才往下走原来那一趟（那趟会自己向 Supabase 要一份新 challenge）。
+        recordOnEdge(payload, events)?.let { return it }
+
         val challengeResponse = client.post(TelemetryConfig.BASE_URL + "challenge") {
             rpcHeaders()
             setBody("{}")

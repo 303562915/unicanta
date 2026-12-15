@@ -172,7 +172,9 @@ jobs:
                            'identity_recovery_code','identity_recovery_attempt',
                            -- 0027 诊断遥测。
                            'crash_reports','tweak_reports','operation_failures',
-                           'telemetry_challenges','telemetry_events');
+                           'telemetry_challenges','telemetry_events',
+                           -- 0028 卸载清单同步。
+                           'deletion_records');
           " > "$RUNNER_TEMP/schema.json"
           npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command '
             SELECT count(*) AS n FROM comment_readiness_metadata;
@@ -275,6 +277,7 @@ jobs:
               "operation_failures",
               "telemetry_challenges",
               "telemetry_events",
+              "deletion_records",
             ];
             const present = new Set(rows(`${process.env.RUNNER_TEMP}/schema.json`).map((row) => row.name));
             const missing = required.filter((name) => !present.has(name));
@@ -324,7 +327,8 @@ jobs:
                    (SELECT count(*) FROM content_deletions)       AS tombstones,
                    (SELECT count(*) FROM identity_recovery_code)  AS recovery_codes,
                    (SELECT count(*) FROM crash_reports)           AS crashes,
-                   (SELECT count(*) FROM telemetry_events)        AS telemetry_events;
+                   (SELECT count(*) FROM telemetry_events)        AS telemetry_events,
+                   (SELECT count(*) FROM deletion_records)        AS deletion_records;
           "
 
       - name: Assert shadow constraints reject bad rows

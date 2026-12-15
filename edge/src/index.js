@@ -4,6 +4,7 @@ import { identityCodeWrite } from "./identity-code.js";
 import { accountWrite } from "./account-write.js";
 import { airportWrite } from "./airport-write.js";
 import { commentWrite } from "./comment-write.js";
+import { deletionSyncWrite } from "./deletion-sync.js";
 import { contentWrite } from "./content-write.js";
 import { readComments } from "./comment-read.js";
 import { writeReadiness, renewReadiness } from "./comment-readiness.js";
@@ -106,7 +107,8 @@ function domainOfPath(pathname) {
   // 0025：改/删自己的内容。
   if (pathname === "/api/v1/post-likes" || pathname === "/api/v1/post-deletes"
     || pathname === "/api/v1/post-comment-deletes") return "posts";
-  if (pathname === "/api/v1/plan-note" || pathname === "/api/v1/plan-deletes") return "content";
+  if (pathname === "/api/v1/plan-note" || pathname === "/api/v1/plan-deletes"
+    || pathname === "/api/v1/deletion-sync" || pathname === "/api/v1/deletion-get") return "content";
   // 0026：恢复码走身份域，与 bind/resolve 一起关。
   if (pathname === "/api/v1/identity-code" || pathname === "/api/v1/identity-code/recover") return "identity";
   if (pathname.startsWith("/api/v1/airport-") || pathname.startsWith("/api/v1/crowd-airport")) return "airport";
@@ -330,6 +332,12 @@ export default {
     if (url.pathname === "/api/v1/recommendations" || url.pathname === "/api/v1/description-fixes") {
       const submitted = await submitWrite(request, env);
       if (submitted) return submitted;
+    }
+
+    // 卸载/冻结清单同步（0028）：一人一行、每次全量覆盖。
+    if (url.pathname === "/api/v1/deletion-sync" || url.pathname === "/api/v1/deletion-get") {
+      const recorded = await deletionSyncWrite(request, env);
+      if (recorded) return recorded;
     }
 
     // 通知（0018）：查询时现算，不引入写入钩子。三条都只认请求头 token。
