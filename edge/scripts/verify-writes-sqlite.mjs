@@ -483,13 +483,66 @@ async function main() {
   const followers = await send(env, `/api/v1/followers?owner=${encodeURIComponent(peerId)}`, { token: TOKEN });
   check("followers 能查到刚关注的人", Array.isArray(followers.json) && followers.json.some((row) => String(row.owner) === String(userId)),
     `len=${Array.isArray(followers.json) ? followers.json.length : "-"}`);
+  // ---------- 自己的内容（0025）：点赞 / 改 / 删 ----------
+  if (postId !== null) {
+    const like = await send(env, "/api/v1/post-likes", { method: "POST", token: TOKEN, body: { p_post_id: postId, p_like: true } });
+    check("post-likes 点赞落库", like.status === 200 && like.json?.mine_like === true, JSON.stringify(like.json ?? null).slice(0, 60));
+    const likeAgain = await send(env, "/api/v1/post-likes", { method: "POST", token: TOKEN, body: { p_post_id: postId, p_like: true } });
+    check("重复点赞幂等（票数不翻倍）", Number(likeAgain.json?.likes) === Number(like.json?.likes), `likes=${likeAgain.json?.likes}`);
+    const unlike = await send(env, "/api/v1/post-likes", { method: "POST", token: TOKEN, body: { p_post_id: postId, p_like: false } });
+    check("取消点赞", unlike.json?.mine_like === false, `likes=${unlike.json?.likes}`);
+
+    const edited = await send(env, "/api/v1/posts", {
+      method: "POST", token: TOKEN,
+      body: { p_id: postId, p_title: "probe title v2", p_body: "改过的正文".repeat(20), p_category: "闲聊" },
+    });
+    check("改自己的帖", edited.status === 200 && edited.json?.ok === true, JSON.stringify(edited.json ?? null).slice(0, 60));
+    const editedRow = db.rawOne("select title from posts_visible where id = ?", String(postId));
+    check("改完能读回新标题", editedRow?.title === "probe title v2", `title=${editedRow?.title}`);
+
+    const deleted = await send(env, "/api/v1/post-deletes", { method: "POST", token: TOKEN, body: { p_id: postId } });
+    check("删自己的帖", deleted.status === 200 && deleted.json?.ok === true, JSON.stringify(deleted.json ?? null).slice(0, 60));
+    const afterDelete = db.rawAll("select id from posts_visible where id = ?", String(postId));
+    check("删完读不回（视图里消失）", afterDelete.length === 0, `rows=${afterDelete.length}`);
+  }
+
+  // 方案备注与删除：找一条我自己名下的方案（方案改/删都只认 owner）。
+  const myPlan = db.rawOne("select id from plans_visible where owner = ? limit 1", userId);
+  if (myPlan?.id) {
+    const note = await send(env, "/api/v1/plan-note", { method: "POST", token: TOKEN, body: { p_id: myPlan.id, p_note: "探针备注" } });
+    check("plan-note 回裸布尔", note.status === 200 && note.json === true, `body=${JSON.stringify(note.json)}`);
+    const planDel = await send(env, "/api/v1/plan-deletes", { method: "POST", token: TOKEN, body: { p_id: myPlan.id } });
+    check("删自己的方案", planDel.status === 200 && planDel.json === true, `body=${JSON.stringify(planDel.json)}`);
+    const planGone = db.rawAll("select id from plans_visible where id = ?", String(myPlan.id));
+    check("删完方案读不回", planGone.length === 0, `rows=${planGone.length}`);
+  }
+
+  // ---------- 恢复码（0026）：只存指纹 ----------
+  const CODE = "probe-recovery-code-123456";
+  const codeSet = await send(env, "/api/v1/identity-code", { method: "POST", token: TOKEN, body: { p_code: CODE, p_device_key: DEVICE } });
+  check("设恢复码回身份号", codeSet.status === 200 && String(codeSet.json?.id) === String(userId), `id=${codeSet.json?.id}`);
+  check("设码后 has_password 变真", codeSet.json?.has_password === true);
+  check("设码的响应不回显恢复码", !codeSet.text.includes(CODE));
+  const stored = db.rawOne("select code_fingerprint from identity_recovery_code where user_id = ?", userId);
+  check("库里存的是 64 位指纹", typeof stored?.code_fingerprint === "string" && /^[0-9a-f]{64}$/.test(stored.code_fingerprint));
+  const anyPlain = db.rawAll("select code_fingerprint from identity_recovery_code where code_fingerprint like ?", `%${CODE}%`);
+  check("库里查不到明文恢复码", anyPlain.length === 0);
+
+  // 换一台设备用码找回：必须回到同一个号。
+  const recovered = await send(env, "/api/v1/identity-code/recover", { method: "POST", body: { p_code: CODE, p_device_key: `${DEVICE}-new` } });
+  check("用恢复码找回同一个号", recovered.status === 200 && String(recovered.json?.id) === String(userId), `id=${recovered.json?.id}`);
+  const wrong = await send(env, "/api/v1/identity-code/recover", { method: "POST", body: { p_code: "definitely-wrong-code" } });
+  check("错误恢复码被拒", wrong.status === 404 || wrong.status === 429, `status=${wrong.status}`);
   // ---------- 读侧：视图与清单自洽 ----------
   for (const kind of ["plans", "posts", "postComments", "sponsorEntries", "packageAdditions"]) {
     const route = kind;
     void route;
   }
+  // 只断言「视图查得动」：具体某一行能不能读回，上面的每条写路径都各自断言过了。
+  // （早先这里要求 ≥1 行，但本脚本末尾会把探针帖与探针方案删掉，那个条件等于在赌执行顺序。）
   const viewCount = db.rawOne("select (select count(*) from plans_visible) as plans, (select count(*) from posts_visible) as posts");
-  check("并集视图可查（plans/posts）", Number(viewCount?.plans) >= 1 && Number(viewCount?.posts) >= 1, JSON.stringify(viewCount));
+  check("并集视图可查（plans/posts）", viewCount !== null && Number.isFinite(Number(viewCount?.plans)) && Number.isFinite(Number(viewCount?.posts)),
+    JSON.stringify(viewCount));
 
   // ---------- 隐私：响应里不许出现凭据 ----------
   for (const [label, payload] of [["bind", bind], ["resolve", resolved], ["bind2", bind2]]) {

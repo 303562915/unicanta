@@ -148,6 +148,17 @@ async function main() {
   record("read", "title-progress", classify(progress) === "pass" && progress.json !== null && "comments" in progress.json,
     classify(progress) === "quota" ? "503 额度" : `200 comments=${progress.json?.comments ?? "-"}`);
 
+  // 资料与关注（0024）：这三条都只读，且都以「已经认出身份」为前提。
+  const profile = await call("/api/v1/profile", { token: tokenB });
+  record("read", "profile", classify(profile) === "pass" && String(profile.json?.id ?? "") === String(userId),
+    classify(profile) === "quota" ? "503 额度" : `200 name=${profile.json?.name ?? "-"}`);
+  const userProfile = await call(`/api/v1/user-profile?owner=${encodeURIComponent(userId)}`, { token: tokenB });
+  record("read", "user-profile", classify(userProfile) === "pass" && userProfile.json !== null
+    && String(userProfile.json?.owner ?? "") === String(userId),
+    classify(userProfile) === "quota" ? "503 额度" : `200 self=${userProfile.json?.self ?? "-"}`);
+  const followers = await call(`/api/v1/followers?owner=${encodeURIComponent(userId)}`, { token: tokenB });
+  record("read", "followers", classify(followers) === "pass" && Array.isArray(followers.json),
+    classify(followers) === "quota" ? "503 额度" : `200 len=${Array.isArray(followers.json) ? followers.json.length : "-"}`);
   if (READ_ONLY) {
     console.log("\n# 身份与读侧走完（只读模式不再继续）");
     report();

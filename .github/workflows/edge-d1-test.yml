@@ -166,7 +166,10 @@ jobs:
                            -- 0023 提交口 + 0024 资料/关注。
                            'recommend_suggestions','description_fixes',
                            'recommendations_visible','description_fixes_visible',
-                           'identity_profile_extra','identity_follow');
+                           'identity_profile_extra','identity_follow',
+                           -- 0025 自己的内容 + 0026 恢复码（只存指纹）。
+                           'post_likes','content_deletions','content_edits',
+                           'identity_recovery_code','identity_recovery_attempt');
           " > "$RUNNER_TEMP/schema.json"
           npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command '
             SELECT count(*) AS n FROM comment_readiness_metadata;
@@ -259,6 +262,11 @@ jobs:
               "description_fixes_visible",
               "identity_profile_extra",
               "identity_follow",
+              "post_likes",
+              "content_deletions",
+              "content_edits",
+              "identity_recovery_code",
+              "identity_recovery_attempt",
             ];
             const present = new Set(rows(`${process.env.RUNNER_TEMP}/schema.json`).map((row) => row.name));
             const missing = required.filter((name) => !present.has(name));
@@ -303,7 +311,10 @@ jobs:
                    (SELECT count(*) FROM recommend_suggestions)   AS recommendations,
                    (SELECT count(*) FROM recommendations_visible) AS recommendations_visible,
                    (SELECT count(*) FROM description_fixes)       AS fixes,
-                   (SELECT count(*) FROM identity_follow)         AS follows;
+                   (SELECT count(*) FROM identity_follow)         AS follows,
+                   (SELECT count(*) FROM post_likes)              AS post_likes,
+                   (SELECT count(*) FROM content_deletions)       AS tombstones,
+                   (SELECT count(*) FROM identity_recovery_code)  AS recovery_codes;
           "
 
       - name: Assert shadow constraints reject bad rows

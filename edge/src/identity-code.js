@@ -1,0 +1,506 @@
+// 恢复码（0026）：`identity_code_set` / `identity_code_recover` 的 D1 版。
+//
+//   POST /api/v1/identity-code          ← public.identity_code_set     （设 / 换口令）
+//   POST /api/v1/identity-code/recover  ← public.identity_code_recover （用口令认回身份）
+//
+// 原文：server/supabase/migrations/20261207120000_identity_recovery.sql。Supabase 数据面整体 402
+// 之后这两条也是 0 写入 —— 现象是「换机 / 重装 / 清数据之后把身份找回来」这条路整个断掉，
+// 而客户端 `SettingsViewModel.setRecoveryCode` / `restoreWithRecoveryCode` 还在调它们。
+//
+// 口径逐条照原文，差别都写在旁边：
+//   * 口令长度：原文 `length(code) < 8` —— set 报错、recover 当「认不出」。这里两边都回 400
+//     `code_too_short`（太短的输入不消耗一次失败计数，也不写库）。
+//   * 口令已被别人占用：原文 `raise exception 'code taken'` → 409 `code_taken`，绝不抢过来。
+//   * 一次性还是可重复用：原文 `identity_code_recover` 只 `set last_used_at = now()`，不删、不设
+//     有效期 → **可重复用、无过期**，这里一致（`use_count` 只记账）。
+//   * 认回后把设备键指过去：原文 `on conflict (device_key) do update set token = ...` → 这里把
+//     device_key 的指纹行改指到被认回的 principal —— 这是「那台手机下次启动直接是本人」的来源。
+//   * 认回后把新 token 挂到老 principal 上：原文返回的是**老 token**（客户端存它）；边缘一个凭据
+//     都不回包，所以改成**把这次请求的 token 收养到老 principal 上**，复用 `identity.js` 的
+//     `adoptToken`（不另写一套）。
+//
+// ---------------------------------------------------------------- 隐私红线（这一轮的重点）
+//
+//   * 明文口令只在这一个请求的内存里过一遍：算完指纹就丢，不落库、不写日志、不回包；
+//   * 回包不含口令 / token / device_key / 任何指纹；日志只可能有固定的错误名（不带值）；
+//   * D1 里能查到的只有 64 位十六进制指纹 + 时间 + 次数（见 migrations/0026）。
+//
+// 身份来源：**请求头 token 优先**（`Authorization: Bearer` → `X-Canta-Token`）。body 里的
+// `p_token` / `token` 只在请求头没有时兜底 —— 它同样是「持有即身份」的凭据（不是自报字段），
+// 而原文的签名就是 `p_token` 参数，客户端 `PlanRepository.setRecoveryCode` 正是这么发的。
+// 认回那一条**不要求** token：原文 `identity_code_recover(p_code, p_device_key)` 本来就不带 token，
+// 口令就是那把钥匙；带了 token 就顺手收养进来，没带也能认回（设备键那条路让下次启动自动回本人）。
+
+import {
+  adoptToken,
+  aliasPresent,
+  bannedFingerprint,
+  bannedUserId,
+  DEVICE_KEY_STORED_LENGTH,
+  displayNameOf,
+  hmacFingerprint,
+  identityConfigured,
+  RECOVERY_CODE_STORED_LENGTH,
+  resolveIdentity,
+  TOKEN_MIN_LENGTH,
+} from "./identity.js";
+
+const SET_PATH = "/api/v1/identity-code";
+const RECOVER_PATH = "/api/v1/identity-code/recover";
+
+const MAX_BODY_BYTES = 8 * 1024;
+/** 原文 `if length(code) < 8`：更短的口令一步之差就是别人的身份。 */
+const CODE_MIN_LENGTH = 8;
+/** 连错几次就锁。原文没有这道闸（只有 IP 限速），这里补上：口令可以猜，猜中就是接管。 */
+const MAX_FAILURES = 5;
+const LOCK_SECONDS = 15 * 60;
+/** 失败计数键取 token 指纹的前 16 位（不可逆，且短到能当主键）。 */
+const SUBJECT_HEX_LENGTH = 16;
+
+const WINDOW_SECONDS = 60;
+/** 原文 `throttle_write('identity_code_set', 10, 60)` / `('identity_code_recover', 20, 60)`。 */
+const QUOTA = new Map([
+  ["identity_code_set", 10],
+  ["identity_code_recover", 20],
+]);
+
+const THROTTLE_SQL = `
+  INSERT INTO write_throttle (bucket, key, window_start, count)
+  VALUES (?, ?, ?, 1)
+  ON CONFLICT(bucket, key) DO UPDATE SET
+    count = CASE WHEN write_throttle.window_start = excluded.window_start
+                 THEN write_throttle.count + 1 ELSE 1 END,
+    window_start = excluded.window_start
+  RETURNING count
+`;
+
+// 设 / 换口令。user_id 是主键：一个身份同时只有一个活口令，换口令顺手把计数与锁定清干净。
+const CODE_UPSERT_SQL = `
+  INSERT INTO identity_recovery_code (user_id, code_fingerprint, created_at, updated_at, last_used_at, use_count)
+  VALUES (?, ?, ?, ?, NULL, 0)
+  ON CONFLICT(user_id) DO UPDATE SET
+    code_fingerprint = excluded.code_fingerprint,
+    updated_at = excluded.updated_at,
+    last_used_at = NULL,
+    use_count = 0
+`;
+// 认回：只按指纹等值查 —— 表上唯一的读路径。
+const CODE_OWNER_SQL = `
+  SELECT user_id FROM identity_recovery_code WHERE code_fingerprint = ?
+`;
+const CODE_TOUCH_SQL = `
+  UPDATE identity_recovery_code SET last_used_at = ?, use_count = use_count + 1 WHERE user_id = ?
+`;
+
+const ATTEMPT_SELECT_SQL = `
+  SELECT failures, locked_until FROM identity_recovery_attempt WHERE subject = ?
+`;
+const ATTEMPT_FAIL_SQL = `
+  INSERT INTO identity_recovery_attempt (subject, failures, first_at, last_at, locked_until)
+  VALUES (?, 1, ?, ?, NULL)
+  ON CONFLICT(subject) DO UPDATE SET
+    failures = identity_recovery_attempt.failures + 1,
+    last_at = excluded.last_at
+`;
+const ATTEMPT_LOCK_SQL = `
+  UPDATE identity_recovery_attempt SET locked_until = ? WHERE subject = ?
+`;
+const ATTEMPT_RESET_SQL = `DELETE FROM identity_recovery_attempt WHERE subject = ?`;
+
+// 设备键改指（原文 `identity_code_recover` 的 `on conflict (device_key) do update set token = ...`）。
+// `WHERE kind = 'device_key'`：这条语句永远不该把一条 token 行当成设备键挪走。
+const DEVICE_REBIND_SQL = `
+  INSERT INTO identity_credential_fingerprint (fingerprint, user_id, kind, created_at, last_seen_at)
+  VALUES (?, ?, 'device_key', ?, ?)
+  ON CONFLICT(fingerprint) DO UPDATE SET
+    user_id = excluded.user_id,
+    last_seen_at = excluded.last_seen_at
+   WHERE identity_credential_fingerprint.kind = 'device_key'
+`;
+// 设口令时顺手绑设备键：原文这里是 `on conflict (device_key) do nothing` —— **不抢**别的身份的
+// 设备（设口令不是「证明这台机器是我的」的动作，认回才是）。
+const DEVICE_BIND_SQL = `
+  INSERT INTO identity_credential_fingerprint (fingerprint, user_id, kind, created_at, last_seen_at)
+  VALUES (?, ?, 'device_key', ?, ?)
+  ON CONFLICT(fingerprint) DO NOTHING
+`;
+
+function reply(value, status, headers = {}) {
+  return new Response(value === null ? null : JSON.stringify(value), {
+    status,
+    headers: {
+      "Cache-Control": "no-store",
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      ...headers,
+    },
+  });
+}
+
+function hasD1(env) {
+  return Boolean(env) && typeof env.DB?.prepare === "function" && typeof env.DB?.batch === "function";
+}
+
+/** 0026 与 0007 / 0024 同一口径：27 位微秒定长。 */
+function canonicalUtc(now = Date.now()) {
+  const iso = new Date(now).toISOString();
+  return `${iso.slice(0, 19)}${iso.slice(19, 23)}000Z`;
+}
+
+async function readJson(request) {
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.byteLength > MAX_BODY_BYTES) return { tooLarge: true };
+  try {
+    return { value: JSON.parse(new TextDecoder().decode(bytes)) };
+  } catch {
+    return { invalid: true };
+  }
+}
+
+function clientIp(request) {
+  const direct = request.headers.get("CF-Connecting-IP");
+  if (typeof direct === "string" && direct.trim().length > 0) return direct.trim();
+  const forwarded = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
+  return forwarded.length > 0 ? forwarded : "unknown";
+}
+
+/** 与 identity.js 同一顺序：`Authorization: Bearer`，退回 `X-Canta-Token`。 */
+function headerToken(request) {
+  const authorization = request.headers.get("Authorization") ?? "";
+  const bearer = /^Bearer\s+([^\s]+)$/i.exec(authorization.trim());
+  if (bearer) return bearer[1];
+  const header = request.headers.get("X-Canta-Token");
+  return typeof header === "string" ? header.trim() : "";
+}
+
+/** 客户端发的是 Supabase 的参数名，这里再认一遍短名。 */
+function paramOf(payload, names) {
+  for (const name of names) {
+    const value = payload?.[name];
+    if (value !== undefined && value !== null) return value;
+  }
+  return undefined;
+}
+
+/**
+ * 口令规范化：`btrim`。返回 `{ value }` / `{ tooShort }` / `{ tooLong }` / `{ invalid }`。
+ *
+ * 上限 200 是 `identity.js` 的 `RECOVERY_CODE_STORED_LENGTH`（`KIND_LENGTHS` 里 recovery 那一格）
+ * —— `hmacFingerprint` 会按它截断，所以超长的口令必须先拒，否则「前 200 位相同的两个口令」会
+ * 撞成同一个指纹。原文没有上限，这一条是本侧多出来的，只影响病态输入。
+ */
+function normalizeCode(value) {
+  if (typeof value !== "string") return { invalid: true };
+  const trimmed = value.trim();
+  if (trimmed.length < CODE_MIN_LENGTH) return { tooShort: true };
+  if (trimmed.length > RECOVERY_CODE_STORED_LENGTH) return { tooLong: true };
+  return { value: trimmed };
+}
+
+/**
+ * 这个 body 只认这几个键（客户端 `PlanRepository` 发的 `p_code` / `p_token` / `p_device_key`）。
+ * 多给一个键就是调用方拿错了字段，直接 400 —— 与 `identity.js` 的 bind 同一个口径。
+ */
+const ALLOWED_KEYS = new Set(["p_code", "code", "p_token", "token", "p_device_key", "deviceKey"]);
+
+/** 公共的前半段：method / 限速 / D1 / secret / Content-Type / body / 键白名单。 */
+async function parseRequest(request, env, bucket) {
+  if (request.method !== "POST") {
+    return { response: reply({ error: "method_not_allowed" }, 405, { Allow: "POST" }) };
+  }
+  // 先限速再看凭据：这条口没有共享 secret，IP 预算是唯一拦在口令猜测前面的东西。
+  if (hasD1(env)) {
+    const retryAfter = await throttle(env, bucket, request);
+    if (retryAfter > 0) {
+      return { response: reply({ error: "rate_limited", retryAfter }, 429, { "Retry-After": String(retryAfter) }) };
+    }
+  }
+  if (!hasD1(env)) return { response: reply({ error: "service_unavailable" }, 503) };
+  if (!identityConfigured(env)) return { response: reply({ error: "identity_not_configured" }, 503) };
+
+  if (!(request.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/json")) {
+    return { response: reply({ error: "unsupported_media_type" }, 415) };
+  }
+  const body = await readJson(request);
+  if (body.tooLarge) return { response: reply({ error: "payload_too_large" }, 413) };
+  if (body.invalid) return { response: reply({ error: "invalid_json" }, 400) };
+  const payload = body.value;
+  if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+    return { response: reply({ error: "invalid_body", field: "body" }, 400) };
+  }
+  for (const key of Object.keys(payload)) {
+    if (!ALLOWED_KEYS.has(key)) return { response: reply({ error: "invalid_body", field: key }, 400) };
+  }
+  return { payload };
+}
+
+/**
+ * IP 预算。表坏了 / 缺席一律放行：这条口是「换机能找回身份」的唯一路径，一次漏跑的迁移不该变成
+ * 全员认不回（与 `identity.js` 的 `publicThrottle` 同一个取舍）。
+ */
+async function throttle(env, bucket, request) {
+  const max = QUOTA.get(bucket) ?? 0;
+  const windowStart = Math.floor(Date.now() / 1000 / WINDOW_SECONDS) * WINDOW_SECONDS;
+  try {
+    const row = await env.DB.prepare(THROTTLE_SQL).bind(bucket, `ip:${clientIp(request)}`, windowStart).first();
+    const count = Number(row?.count ?? 0);
+    if (count <= max) return 0;
+    return Math.max(1, windowStart + WINDOW_SECONDS - Math.floor(Date.now() / 1000));
+  } catch {
+    return 0;
+  }
+}
+
+/** 请求头优先、body 兜底。返回明文 token（只在这个请求的内存里）。 */
+function tokenOf(request, payload) {
+  const fromHeader = headerToken(request);
+  if (fromHeader !== "") return fromHeader;
+  const fromBody = paramOf(payload, ["p_token", "token"]);
+  return typeof fromBody === "string" ? fromBody.trim() : "";
+}
+
+/**
+ * 成功回包。`id` 是给客户端 `parseProfile` 的（它只认 JSON 数字的 `id`），`userId` 是身份域口径。
+ * 两者都不含任何凭据：口令、token、device_key、指纹一个都不出现。
+ */
+async function answer(env, { userId, via }) {
+  if (await bannedUserId(env, userId)) return reply({ error: "banned" }, 403);
+  const name = await displayNameOf(env, userId);
+  const derived = !(await aliasPresent(env, userId));
+  const body = {
+    userId,
+    displayName: name,
+    source: "cloudflare",
+    via,
+    derived,
+    name,
+    has_password: true,
+  };
+  // 20 位身份号超出 JS 安全整数；超出就不给 `id`，让客户端按 null 处理（宁可不画，也别画错号）。
+  const numeric = Number(userId);
+  if (Number.isSafeInteger(numeric) && numeric > 0) body.id = numeric;
+  return reply(body, 200);
+}
+
+// ---------------------------------------------------------------------------------------------
+// POST /api/v1/identity-code —— `identity_code_set`
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * 把当前身份绑到这个口令上。
+ *
+ * 原文三条分支：没设过 → 插入；设过且是同一个人 → 只更新 `last_used_at`；设过且是别人 →
+ * `raise exception 'code taken'`。这里一个 `UPSERT` 覆盖前两条（换口令 = 覆盖，见迁移注释），
+ * 第三条靠「先按指纹查owner」+ UNIQUE 约束的报错兜底（并发下也只会有一个赢家）。
+ *
+ * 回包：`{userId, displayName, source, via:"code", derived, id, name, has_password:true}`。
+ */
+async function codeSet(request, env) {
+  const parsed = await parseRequest(request, env, "identity_code_set");
+  if (parsed.response) return parsed.response;
+  const { payload } = parsed;
+
+  const token = tokenOf(request, payload);
+  if (token === "") return reply({ error: "identity_required" }, 401);
+  if (token.length < TOKEN_MIN_LENGTH) return reply({ error: "token_too_short" }, 400);
+
+  const code = normalizeCode(paramOf(payload, ["p_code", "code"]));
+  if (code.invalid) return reply({ error: "invalid_body", field: "p_code" }, 400);
+  if (code.tooShort) return reply({ error: "code_too_short" }, 400);
+  if (code.tooLong) return reply({ error: "code_too_long" }, 400);
+
+  const deviceKey = String(paramOf(payload, ["p_device_key", "deviceKey"]) ?? "")
+    .trim()
+    .slice(0, DEVICE_KEY_STORED_LENGTH);
+
+  const secret = env.IDENTITY_HMAC_SECRET;
+  const tokenFingerprint = await hmacFingerprint(secret, "token", token);
+  const deviceFingerprint = deviceKey === "" ? null : await hmacFingerprint(secret, "device_key", deviceKey);
+  const now = Date.now();
+  // 两种时间格式必须分清：0026 两张新表是 27 位微秒（`canonicalUtc`），而 0005 的
+  // `identity_credential_fingerprint` CHECK 的是 24 位（`toISOString()`）—— 混用会被 CHECK 拒。
+  const stamp = canonicalUtc(now);
+  const fingerprintStamp = new Date(now).toISOString();
+
+  try {
+    // 封禁先判：被封的凭据不许再挂一把新钥匙（与 bind 同一个顺序）。
+    if (await bannedFingerprint(env, [tokenFingerprint, deviceFingerprint])) {
+      return reply({ error: "banned" }, 403);
+    }
+
+    // 原文 `select id, name from canta_users where token = p_token` → 认不出就是 'unknown identity'。
+    const identity = await resolveIdentity(tokenRequest(token), env);
+    if (!identity) return reply({ error: "unknown_identity" }, 400);
+    const userId = String(identity.userId);
+
+    // 这个口令是不是已经属于别人。原文明写「绝不能抢过来」，所以先查再写。
+    const codeFingerprint = await hmacFingerprint(secret, "recovery", code.value);
+    const owner = await env.DB.prepare(CODE_OWNER_SQL).bind(codeFingerprint).first();
+    if (owner && String(owner.user_id) !== userId) return reply({ error: "code_taken" }, 409);
+
+    await env.DB.prepare(CODE_UPSERT_SQL).bind(userId, codeFingerprint, stamp, stamp).run();
+
+    // 原文顺手把设备键也绑上：设了口令之后，同一台手机即使锚点丢了，device_key 还在就能认回。
+    // 0005 那张表的 created_at / last_seen_at 是 24 位，用 `fingerprintStamp` 而不是上面的 27 位。
+    if (deviceFingerprint) {
+      await env.DB.prepare(DEVICE_BIND_SQL)
+        .bind(deviceFingerprint, userId, fingerprintStamp, fingerprintStamp)
+        .run();
+    }
+
+    return await answer(env, { userId, via: "code" });
+  } catch {
+    // 并发下 UNIQUE(code_fingerprint) 可能在这里炸：那时这个口令已经属于**别人**，答案与上面一致。
+    // 注意要再比一次 user_id —— 刚写进去的就是自己那一行，那种失败不是「被别人占了」，
+    // 而是别的语句出了错，落到下面的 write_failed。
+    try {
+      const codeFingerprint = await hmacFingerprint(secret, "recovery", code.value);
+      const owner = await env.DB.prepare(CODE_OWNER_SQL).bind(codeFingerprint).first();
+      if (owner) {
+        const identity = await resolveIdentity(tokenRequest(token), env);
+        if (identity && String(owner.user_id) !== String(identity.userId)) {
+          return reply({ error: "code_taken" }, 409);
+        }
+      }
+    } catch {
+      // 连查都查不动：落到下面那句。
+    }
+    // 不把 D1 异常回包：它可能带上 SQL 与绑定值。
+    return reply({ error: "write_failed" }, 503);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// POST /api/v1/identity-code/recover —— `identity_code_recover`
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * 用口令认回身份。
+ *
+ * 顺序：锁定 → 指纹 → 查行 → 没收养 / 改指设备 → 记账。
+ * 认不出来一律 404 `code_not_found`（原文 `return null`），并且**计入一次失败**；连错 5 次锁 15 分钟，
+ * 锁着的时候直接 429（不比对口令、也不改计数）。
+ *
+ * 认出来之后做三件事（都是原文有的）：
+ *   1. 这次请求的 token 挂到被认回的 principal 上（`adoptToken(..., move: true)`）；
+ *   2. 请求里的 device_key 改指到这个 principal → 那台手机下次启动直接是本人；
+ *   3. `last_used_at` / `use_count` 记账，失败计数清掉。
+ */
+async function codeRecover(request, env) {
+  const parsed = await parseRequest(request, env, "identity_code_recover");
+  if (parsed.response) return parsed.response;
+  const { payload } = parsed;
+
+  const code = normalizeCode(paramOf(payload, ["p_code", "code"]));
+  if (code.invalid) return reply({ error: "invalid_body", field: "p_code" }, 400);
+  if (code.tooShort) return reply({ error: "code_too_short" }, 400);
+  if (code.tooLong) return reply({ error: "code_too_long" }, 400);
+
+  const token = tokenOf(request, payload);
+  if (token !== "" && token.length < TOKEN_MIN_LENGTH) return reply({ error: "token_too_short" }, 400);
+
+  const deviceKey = String(paramOf(payload, ["p_device_key", "deviceKey"]) ?? "")
+    .trim()
+    .slice(0, DEVICE_KEY_STORED_LENGTH);
+
+  const secret = env.IDENTITY_HMAC_SECRET;
+  const now = Date.now();
+  // 与 codeSet 同一个理由：0026 的表是 27 位，0005 的指纹表是 24 位。
+  const stamp = canonicalUtc(now);
+  const fingerprintStamp = new Date(now).toISOString();
+
+  try {
+    const tokenFingerprint = token === "" ? null : await hmacFingerprint(secret, "token", token);
+    const deviceFingerprint = deviceKey === "" ? null : await hmacFingerprint(secret, "device_key", deviceKey);
+    const codeFingerprint = await hmacFingerprint(secret, "recovery", code.value);
+
+    if (await bannedFingerprint(env, [tokenFingerprint, deviceFingerprint])) {
+      return reply({ error: "banned" }, 403);
+    }
+
+    // 锁定先判：锁着的时候连比对都不做（省一次查表，也让暴力破解拿不到任何时间差信号）。
+    // 键取这次请求那根 token 的指纹前 16 位；没带 token 时退化成口令指纹的前 16 位（极少见，
+    // 只用来保证「同一个键错一次就记一次」，不做任何跨请求的关联）。
+    const subject = `req:${(tokenFingerprint ?? codeFingerprint).slice(0, SUBJECT_HEX_LENGTH)}`;
+    const attempt = await env.DB.prepare(ATTEMPT_SELECT_SQL).bind(subject).first();
+    if (attempt?.locked_until) {
+      const until = Date.parse(String(attempt.locked_until));
+      if (Number.isFinite(until) && until > now) {
+        const retryAfter = Math.max(1, Math.ceil((until - now) / 1000));
+        return reply({ error: "too_many_attempts", retryAfter }, 429, { "Retry-After": String(retryAfter) });
+      }
+      // 锁过期：整行清掉，重新从 0 开始数。
+      await env.DB.prepare(ATTEMPT_RESET_SQL).bind(subject).run();
+    }
+
+    const owner = await env.DB.prepare(CODE_OWNER_SQL).bind(codeFingerprint).first();
+    if (!owner) {
+      await env.DB.prepare(ATTEMPT_FAIL_SQL).bind(subject, stamp, stamp).run();
+      const after = await env.DB.prepare(ATTEMPT_SELECT_SQL).bind(subject).first();
+      const failures = Number(after?.failures ?? 1);
+      if (failures >= MAX_FAILURES) {
+        await env.DB.prepare(ATTEMPT_LOCK_SQL).bind(canonicalUtc(now + LOCK_SECONDS * 1000), subject).run();
+      }
+      // 口令错和口令还没设过是同一个答案（原文都 return null）：多一种答案就等于多一次探测。
+      return reply({ error: "code_not_found", attemptsLeft: Math.max(0, MAX_FAILURES - failures) }, 404);
+    }
+
+    const userId = String(owner.user_id);
+
+    // ① 这次请求的 token 挂到老 principal 上。已经绑在**这个**号上时 `adoptToken` 直接回 true；
+    //    绑在派生影子号上时才靠 move 改指（那条路只有这里能走）。
+    if (tokenFingerprint !== null) {
+      await adoptToken(env, { fingerprint: tokenFingerprint, userId, now: new Date(now).toISOString(), move: true });
+    }
+    // ② 设备键改指：原文 `on conflict (device_key) do update set token = excluded.token`。
+    if (deviceFingerprint) {
+      await env.DB.prepare(DEVICE_REBIND_SQL)
+        .bind(deviceFingerprint, userId, fingerprintStamp, fingerprintStamp)
+        .run();
+    }
+    // ③ 记账并把失败计数清干净。
+    await env.DB.prepare(CODE_TOUCH_SQL).bind(stamp, userId).run();
+    await env.DB.prepare(ATTEMPT_RESET_SQL).bind(subject).run();
+
+    return await answer(env, { userId, via: "recovery" });
+  } catch {
+    return reply({ error: "recover_failed" }, 503);
+  }
+}
+
+/** 只带一个 Authorization 头的最小 Request：让 `resolveIdentity` 认 body 里那根 token。 */
+function tokenRequest(token) {
+  return new Request("https://edge.internal/api/v1/identity-resolve", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// 入口
+// ---------------------------------------------------------------------------------------------
+
+/** `POST /api/v1/identity-code`。返回 null = 这条路径不归我（别的 method 由这里回 405）。 */
+export async function identityCodeSet(request, env) {
+  const { pathname } = new URL(request.url);
+  if (pathname !== SET_PATH) return null;
+  return codeSet(request, env);
+}
+
+/** `POST /api/v1/identity-code/recover`。 */
+export async function identityCodeRecover(request, env) {
+  const { pathname } = new URL(request.url);
+  if (pathname !== RECOVER_PATH) return null;
+  return codeRecover(request, env);
+}
+
+/**
+ * 两条路由一个入口：接线只需 `const written = await identityCodeWrite(request, env); if (written) return written;`
+ * 未知路径回 null，把请求让给后面的路由表。
+ */
+export async function identityCodeWrite(request, env) {
+  const { pathname } = new URL(request.url);
+  if (pathname === SET_PATH) return codeSet(request, env);
+  if (pathname === RECOVER_PATH) return codeRecover(request, env);
+  return null;
+}

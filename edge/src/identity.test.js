@@ -883,3 +883,353 @@ describe("fingerprint bans (0021)", () => {
     expect(resolved.status).toBe(200);
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// 恢复码（migrations/0026）。
+//
+// 原文：server/supabase/migrations/20261207120000_identity_recovery.sql（bcrypt + canta_users）。
+// 边缘只存指纹：`hmacFingerprint(secret, "recovery", code)`。下面每条都盯两件事 —— 分支对不对，
+// 以及「明文口令有没有在某个地方留下来」（D1 参数、回包、控制台，三处都断言）。
+//
+// RecoveryD1 只补两张新表（0026）的读写与两条「改指」语句，其余仍走父类的状态机。
+// ---------------------------------------------------------------------------------------------
+
+import { identityCodeRecover, identityCodeSet, identityCodeWrite } from "./identity-code.js";
+
+// 明显是假值的口令：任何一条断言里出现它们都说明口令泄露了。
+const CODE_A = "fixture-recovery-code-alpha-0001";
+const CODE_B = "fixture-recovery-code-beta-0002";
+const WRONG_CODE = "fixture-recovery-code-wrong-9999";
+
+class RecoveryD1 extends FingerprintBanD1 {
+  /** user_id -> 一行 `identity_recovery_code`（一个身份只有一行）。 */
+  codes = new Map();
+  /** subject -> 一行 `identity_recovery_attempt`。 */
+  attempts = new Map();
+
+  prepare(sql) {
+    if (sql.includes("identity_recovery_code") || sql.includes("identity_recovery_attempt")) {
+      return this.recoveryStatement(sql);
+    }
+    return super.prepare(sql);
+  }
+
+  recoveryStatement(sql) {
+    const db = this;
+    let args = [];
+    const statement = {
+      bind(...values) {
+        args = values;
+        return statement;
+      },
+      async first() {
+        db.statements.push({ sql, args });
+        return db.selectRecovery(sql, args);
+      },
+      async run() {
+        db.statements.push({ sql, args });
+        db.apply(sql, args);
+        return { success: true, meta: { changes: 1 } };
+      },
+      _sql: sql,
+      _args: () => args,
+    };
+    return statement;
+  }
+
+  selectRecovery(sql, args) {
+    if (sql.includes("SELECT user_id FROM identity_recovery_code")) {
+      for (const row of this.codes.values()) {
+        if (row.code_fingerprint === args[0]) return { user_id: row.user_id };
+      }
+      return null;
+    }
+    if (sql.includes("SELECT failures, locked_until FROM identity_recovery_attempt")) {
+      const row = this.attempts.get(String(args[0]));
+      return row ? { failures: row.failures, locked_until: row.locked_until } : null;
+    }
+    return null;
+  }
+
+  apply(sql, args) {
+    if (sql.includes("INSERT INTO identity_recovery_code")) {
+      const [userId, codeFingerprint, createdAt, updatedAt] = args;
+      this.codes.set(userId, {
+        user_id: userId,
+        code_fingerprint: codeFingerprint,
+        created_at: createdAt,
+        updated_at: updatedAt,
+        last_used_at: null,
+        use_count: 0,
+      });
+      return;
+    }
+    if (sql.includes("UPDATE identity_recovery_code")) {
+      const [stamp, userId] = args;
+      const row = this.codes.get(userId);
+      if (row) {
+        row.last_used_at = stamp;
+        row.use_count += 1;
+      }
+      return;
+    }
+    if (sql.includes("INSERT INTO identity_recovery_attempt")) {
+      const [subject, firstAt, lastAt] = args;
+      const row = this.attempts.get(subject);
+      if (row) {
+        row.failures += 1;
+        row.last_at = lastAt;
+      } else {
+        this.attempts.set(subject, {
+          subject, failures: 1, first_at: firstAt, last_at: lastAt, locked_until: null,
+        });
+      }
+      return;
+    }
+    if (sql.includes("UPDATE identity_recovery_attempt")) {
+      const [until, subject] = args;
+      const row = this.attempts.get(subject);
+      if (row) row.locked_until = until;
+      return;
+    }
+    if (sql.includes("DELETE FROM identity_recovery_attempt")) {
+      this.attempts.delete(String(args[0]));
+      return;
+    }
+    // 设备键：`('device_key', ?, ?)` 只出现在 0026 的两条插入里（设口令 do nothing / 认回 do update）。
+    if (sql.includes("'device_key', ?, ?")) {
+      const [fingerprint, userId, createdAt, lastSeenAt] = args;
+      const row = this.fingerprints.get(fingerprint);
+      if (!row) {
+        this.fingerprints.set(fingerprint, {
+          fingerprint, user_id: userId, kind: "device_key", created_at: createdAt, last_seen_at: lastSeenAt,
+        });
+      } else if (row.kind === "device_key" && sql.includes("DO UPDATE SET")) {
+        row.user_id = userId;
+        row.last_seen_at = lastSeenAt;
+      }
+      return;
+    }
+    // token 改指（`adoptToken` 的 move 分支，只有恢复码那条路会走）。
+    if (sql.includes("SET user_id = ?")) {
+      const [userId, lastSeenAt, fingerprint] = args;
+      const row = this.fingerprints.get(fingerprint);
+      if (row && row.kind === "token") {
+        row.user_id = userId;
+        row.last_seen_at = lastSeenAt;
+      }
+      return;
+    }
+    super.apply(sql, args);
+  }
+}
+
+function codeRequest(path, { body, token, ip = PUBLIC_IP } = {}) {
+  const headers = { "Content-Type": "application/json", "CF-Connecting-IP": ip };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return new Request(`https://edge.test${path}`, {
+    method: "POST",
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+const setCode = (body, env, options = {}) => identityCodeSet(codeRequest("/api/v1/identity-code", { body, ...options }), env);
+const recoverCode = (body, env, options = {}) => identityCodeRecover(codeRequest("/api/v1/identity-code/recover", { body, ...options }), env);
+
+/** 建一个号、给它设好恢复码，返回那个号。 */
+async function seededCode(db, { token = TOKEN_A, deviceKey = DEVICE_KEY, code = CODE_A } = {}) {
+  const owner = await (await publicBind({ token, deviceKey }, configured(db))).json();
+  const response = await setCode({ p_code: code, p_device_key: deviceKey }, configured(db), { token });
+  expect(response.status).toBe(200);
+  return owner.userId;
+}
+
+describe("recovery codes (0026)", () => {
+  it("设码：D1 里只有 64 位指纹，回包与绑定参数里都没有明文", async () => {
+    const db = new RecoveryD1();
+    const owner = await (await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db))).json();
+
+    const response = await setCode({ p_code: CODE_A, p_device_key: DEVICE_KEY }, configured(db), { token: TOKEN_A });
+    const text = await response.text();
+    expect(response.status).toBe(200);
+    const body = JSON.parse(text);
+    expect(body.userId).toBe(owner.userId);
+    expect(body.has_password).toBe(true);
+    expect(body.via).toBe("code");
+
+    // 一个身份一行，存的是口令的 HMAC 指纹。
+    expect(db.codes.size).toBe(1);
+    const [row] = [...db.codes.values()];
+    expect(row.user_id).toBe(owner.userId);
+    expect(row.code_fingerprint).toBe(await hmacFingerprint(HMAC_SECRET, "recovery", CODE_A));
+    // 回包 / D1 参数里都不出现明文口令，也不出现 token、设备键、指纹。
+    for (const secret of [CODE_A, TOKEN_A, DEVICE_KEY, row.code_fingerprint]) {
+      expect(text).not.toContain(secret);
+    }
+    for (const value of db.boundStrings()) expect(value).not.toContain(CODE_A);
+  });
+
+  it("设了再改：旧口令立刻失效，表里还是一行", async () => {
+    const db = new RecoveryD1();
+    const userId = await seededCode(db);
+    const changed = await setCode({ p_code: CODE_B }, configured(db), { token: TOKEN_A });
+    expect(changed.status).toBe(200);
+
+    expect(db.codes.size).toBe(1);
+    const [row] = [...db.codes.values()];
+    expect(row.code_fingerprint).toBe(await hmacFingerprint(HMAC_SECRET, "recovery", CODE_B));
+    expect(row.code_fingerprint).not.toBe(await hmacFingerprint(HMAC_SECRET, "recovery", CODE_A));
+
+    // 老口令已经不在表里 —— 认回来是「没认出来」，不是「认成了别人」。
+    const old = await recoverCode({ p_code: CODE_A }, configured(db), { token: TOKEN_B });
+    expect(old.status).toBe(404);
+    const fresh = await recoverCode({ p_code: CODE_B }, configured(db), { token: TOKEN_B });
+    expect(fresh.status).toBe(200);
+    expect((await fresh.json()).userId).toBe(userId);
+  });
+
+  it("用正确口令找回：新设备的 token 拿到同一个号，设备键也改指过去", async () => {
+    const db = new RecoveryD1();
+    const ownerId = await seededCode(db);
+
+    // 换机：这台自己生成 token，绑出来是**另一个**影子号。
+    const fresh = await (await publicBind({ token: TOKEN_C, deviceKey: OTHER_DEVICE_KEY }, configured(db))).json();
+    expect(fresh.userId).not.toBe(ownerId);
+
+    const recovered = await recoverCode({ p_code: CODE_A, p_device_key: OTHER_DEVICE_KEY }, configured(db), { token: TOKEN_C });
+    expect(recovered.status).toBe(200);
+    const body = await recovered.json();
+    expect(body.userId).toBe(ownerId);
+    expect(body.via).toBe("recovery");
+    expect(body.has_password).toBe(true);
+
+    // 新 token 现在解析成老号（复用 adoptToken 的 move 分支）。
+    const tokenFingerprint = await hmacFingerprint(HMAC_SECRET, "token", TOKEN_C);
+    expect(db.fingerprints.get(tokenFingerprint).user_id).toBe(ownerId);
+    const resolved = await identityResolvePublic(publicResolveRequest(TOKEN_C), configured(db));
+    expect((await resolved.json()).userId).toBe(ownerId);
+
+    // 设备键跟着改指：下次启动即便不带口令，也是本人。
+    const deviceFingerprint = await hmacFingerprint(HMAC_SECRET, "device_key", OTHER_DEVICE_KEY);
+    expect(db.fingerprints.get(deviceFingerprint).user_id).toBe(ownerId);
+    const reboot = await (await publicBind({ token: TOKEN_C, deviceKey: OTHER_DEVICE_KEY }, configured(db))).json();
+    expect(reboot.userId).toBe(ownerId);
+
+    // 记账：用了一次、最近使用时间有值、失败计数清零。
+    const [row] = [...db.codes.values()];
+    expect(row.use_count).toBe(1);
+    expect(row.last_used_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
+    expect(db.attempts.size).toBe(0);
+  });
+
+  it("错误口令：404、记一次失败，且明文不落库", async () => {
+    const db = new RecoveryD1();
+    await seededCode(db);
+
+    const response = await recoverCode({ p_code: WRONG_CODE, p_device_key: OTHER_DEVICE_KEY }, configured(db), { token: TOKEN_C });
+    expect(response.status).toBe(404);
+    const body = await response.json();
+    expect(body.error).toBe("code_not_found");
+    expect(body.attemptsLeft).toBe(4);
+
+    // 失败记在请求 token 的指纹前缀上（不可逆），不是明文、也不是号。
+    const subject = `req:${(await hmacFingerprint(HMAC_SECRET, "token", TOKEN_C)).slice(0, 16)}`;
+    expect(db.attempts.get(subject).failures).toBe(1);
+    expect(db.attempts.get(subject).locked_until).toBe(null);
+    for (const key of db.attempts.keys()) expect(key).not.toContain(TOKEN_C);
+    for (const value of db.boundStrings()) expect(value).not.toContain(WRONG_CODE);
+  });
+
+  it("连错 5 次锁 15 分钟：第 6 次直接 429，锁着的时候连正确口令都不再比对", async () => {
+    const db = new RecoveryD1();
+    await seededCode(db);
+
+    for (let index = 0; index < 4; index += 1) {
+      const wrong = await recoverCode({ p_code: WRONG_CODE }, configured(db), { token: TOKEN_C });
+      expect(wrong.status).toBe(404);
+    }
+    const fifth = await recoverCode({ p_code: WRONG_CODE }, configured(db), { token: TOKEN_C });
+    expect(fifth.status).toBe(404);
+    expect((await fifth.json()).attemptsLeft).toBe(0);
+
+    const locked = await recoverCode({ p_code: CODE_A }, configured(db), { token: TOKEN_C });
+    expect(locked.status).toBe(429);
+    const body = await locked.json();
+    expect(body.error).toBe("too_many_attempts");
+    expect(body.retryAfter).toBeGreaterThan(0);
+    expect(locked.headers.get("Retry-After")).toBe(String(body.retryAfter));
+
+    // 另一台设备（另一根 token）有自己的计数，不受牵连。
+    const other = await recoverCode({ p_code: CODE_A }, configured(db), { token: TOKEN_B, ip: "198.51.100.9" });
+    expect(other.status).toBe(200);
+  });
+
+  it("没设过口令的人找回：404，不是 403 也不是 500", async () => {
+    const db = new RecoveryD1();
+    await publicBind({ token: TOKEN_A }, configured(db));
+    const response = await recoverCode({ p_code: CODE_A }, configured(db), { token: TOKEN_C });
+    expect(response.status).toBe(404);
+    expect((await response.json()).error).toBe("code_not_found");
+    expect(db.codes.size).toBe(0);
+  });
+
+  it("口令已被别的身份占用：409 code_taken，一行都不改", async () => {
+    const db = new RecoveryD1();
+    await seededCode(db);
+    await publicBind({ token: TOKEN_B }, configured(db));
+    const [before] = [...db.codes.values()];
+
+    const taken = await setCode({ p_code: CODE_A }, configured(db), { token: TOKEN_B });
+    expect(taken.status).toBe(409);
+    expect(await taken.json()).toEqual({ error: "code_taken" });
+    expect(db.codes.size).toBe(1);
+    expect([...db.codes.values()][0].user_id).toBe(before.user_id);
+  });
+
+  it("没有任何口令经控制台漏出去", async () => {
+    const db = new RecoveryD1();
+    await seededCode(db);
+    const written = [];
+    const originals = { log: console.log, warn: console.warn, error: console.error, info: console.info };
+    for (const key of Object.keys(originals)) {
+      console[key] = (...parts) => { written.push(parts.map((part) => String(part)).join(" ")); };
+    }
+    try {
+      await recoverCode({ p_code: WRONG_CODE }, configured(db), { token: TOKEN_C });
+      await recoverCode({ p_code: CODE_A, p_device_key: OTHER_DEVICE_KEY }, configured(db), { token: TOKEN_C });
+      await setCode({ p_code: CODE_B }, configured(db), { token: TOKEN_A });
+    } finally {
+      Object.assign(console, originals);
+    }
+    const logs = written.join("\n");
+    expect(logs).not.toContain(CODE_A);
+    expect(logs).not.toContain(CODE_B);
+    expect(logs).not.toContain(WRONG_CODE);
+  });
+
+  it("没带 token 设码 → 401；认不出的 token → 400；太短的口令 → 400", async () => {
+    const db = new RecoveryD1();
+    await publicBind({ token: TOKEN_A }, configured(db));
+
+    expect((await setCode({ p_code: CODE_A }, configured(db))).status).toBe(401);
+    const unknown = await setCode({ p_code: CODE_A }, configured(db), { token: TOKEN_C });
+    expect(unknown.status).toBe(400);
+    expect(await unknown.json()).toEqual({ error: "unknown_identity" });
+
+    const shortCode = await setCode({ p_code: "short" }, configured(db), { token: TOKEN_A });
+    expect(shortCode.status).toBe(400);
+    expect(await shortCode.json()).toEqual({ error: "code_too_short" });
+    expect(db.codes.size).toBe(0);
+  });
+
+  it("入口只认这两条路径，别的路径让给后面的路由表", async () => {
+    const db = new RecoveryD1();
+    const env = configured(db);
+    expect(await identityCodeWrite(new Request("https://edge.test/api/v1/nope"), env)).toBeNull();
+    expect(await identityCodeSet(new Request("https://edge.test/api/v1/identity-code/recover"), env)).toBeNull();
+    const get = await identityCodeWrite(new Request("https://edge.test/api/v1/identity-code", { method: "GET" }), env);
+    expect(get.status).toBe(405);
+    expect(get.headers.get("Allow")).toBe("POST");
+  });
+});

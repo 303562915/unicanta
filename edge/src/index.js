@@ -1,5 +1,6 @@
 import { applyCommentEvents } from "./comment-events.js";
 import { identityBind, identityBindPublic, identityResolve, identityResolvePublic } from "./identity.js";
+import { identityCodeWrite } from "./identity-code.js";
 import { accountWrite } from "./account-write.js";
 import { airportWrite } from "./airport-write.js";
 import { commentWrite } from "./comment-write.js";
@@ -96,6 +97,12 @@ function domainOfPath(pathname) {
   ) return "account";
   // 0023 的两个提交口。它们同时也是快照读路径，但总闸只拦非 GET，所以读不受影响。
   if (pathname === "/api/v1/recommendations" || pathname === "/api/v1/description-fixes") return "submit";
+  // 0025：改/删自己的内容。
+  if (pathname === "/api/v1/post-likes" || pathname === "/api/v1/post-deletes"
+    || pathname === "/api/v1/post-comment-deletes") return "posts";
+  if (pathname === "/api/v1/plan-note" || pathname === "/api/v1/plan-deletes") return "content";
+  // 0026：恢复码走身份域，与 bind/resolve 一起关。
+  if (pathname === "/api/v1/identity-code" || pathname === "/api/v1/identity-code/recover") return "identity";
   if (pathname.startsWith("/api/v1/airport-") || pathname.startsWith("/api/v1/crowd-airport")) return "airport";
   if (pathname.startsWith("/api/v1/point")) return "points";
   return null;
@@ -180,6 +187,12 @@ export default {
       return identityResolvePublic(request, env);
     }
 
+    // 恢复码（0026）：设码与用码找回。只存 HMAC 指纹，明文只在这次请求的内存里。
+    if (url.pathname === "/api/v1/identity-code" || url.pathname === "/api/v1/identity-code/recover") {
+      const coded = await identityCodeWrite(request, env);
+      if (coded) return coded;
+    }
+
     if (url.pathname === "/api/v1/comments/like") {
       return commentWrite(request, env);
     }
@@ -227,6 +240,10 @@ export default {
       || url.pathname === "/api/v1/post-comments"
       || url.pathname === "/api/v1/post-boosts"
       || url.pathname === "/api/v1/sponsor-entries"
+      // 0025：点赞帖子、删帖、删回帖。
+      || url.pathname === "/api/v1/post-likes"
+      || url.pathname === "/api/v1/post-deletes"
+      || url.pathname === "/api/v1/post-comment-deletes"
     ) {
       const written = await postWrite(request, env);
       if (written) return written;
@@ -240,6 +257,11 @@ export default {
       || url.pathname === "/api/v1/stamps"
       || url.pathname === "/api/v1/plan-submits"
       || url.pathname === "/api/v1/upload-challenge"
+      // 0025：改/删自己的方案与备注。`/api/v1/plans` 同时是快照读的第一条路由，
+      // 所以这一段必须排在 `snapshotRoutes` 之前 —— contentWrite 对 GET 返回 null，读照旧交出去。
+      || url.pathname === "/api/v1/plans"
+      || url.pathname === "/api/v1/plan-note"
+      || url.pathname === "/api/v1/plan-deletes"
     ) {
       const written = await contentWrite(request, env);
       if (written) return written;

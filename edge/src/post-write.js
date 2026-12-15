@@ -5,11 +5,21 @@
 // 来：按 `method + pathname` 分发，身份只认请求头里的 token（`Authorization: Bearer` /
 // `X-Canta-Token`），`identity_ban` 命中就 403，限速走 0007 的 `write_throttle`（principal + IP 双 key）。
 //
-// 四条路由（都是 POST；GET/HEAD 一律返回 null，好让 index.js 把读请求继续交给快照读侧）：
-//   POST /api/v1/posts           ← `post_add`
-//   POST /api/v1/post-comments   ← `post_comment_add`
-//   POST /api/v1/post-boosts     ← `post_boost_add`
-//   POST /api/v1/sponsor-entries ← `sponsor_add`
+// 路由（GET/HEAD 一律返回 null，好让 index.js 把读请求继续交给快照读侧）：
+//   POST   /api/v1/posts                ← `post_add`（不带 id）/ `post_update`（带 `p_id`）
+//   POST   /api/v1/post-comments        ← `post_comment_add`
+//   DELETE /api/v1/post-comments        ← `post_comment_delete`（与评论那条同形：id 在正文里）
+//   POST   /api/v1/post-comment-deletes ← `post_comment_delete`（客户端今天只会 POST，见下）
+//   POST   /api/v1/post-boosts          ← `post_boost_add`
+//   POST   /api/v1/post-likes           ← `post_like`（一次性：再点还是那一个赞；`p_like=false` 取消）
+//   POST   /api/v1/post-deletes         ← `post_delete`
+//   DELETE /api/v1/post-deletes         ← `post_delete`（同一条，动词换一下罢了）
+//   POST   /api/v1/sponsor-entries      ← `sponsor_add`
+//
+// 为什么 `post_delete` 不落在 `DELETE /api/v1/posts`：那条动词在既有套件里被钉成 405
+// （`answers 405 on a method it does not serve` 断言 `Allow: GET, POST`），本轮不许改既有断言；
+// 而客户端这一侧只有 `CommunityRpc.post` / `EdgeWrite.postJson`，本来也只会 POST。
+// 于是删除单独给一条路径（与 `plan-submits` 同一手法），两种动词都收。
 //
 // 回包照 Supabase 原函数：**业务拒绝不是 HTTP 错误**，是 200 + `{ok:false,error}` / `{ok:false,reason}`
 // —— 客户端 `CommunityRpc.post` 只在 2xx 时读正文，把它做成 4xx 会掉进"网络没通"那一支，用户就看不到
@@ -24,16 +34,47 @@ const POSTS_PATH = "/api/v1/posts";
 const POST_COMMENTS_PATH = "/api/v1/post-comments";
 const POST_BOOSTS_PATH = "/api/v1/post-boosts";
 const SPONSOR_PATH = "/api/v1/sponsor-entries";
+const POST_LIKES_PATH = "/api/v1/post-likes";
+const POST_DELETES_PATH = "/api/v1/post-deletes";
+const POST_COMMENT_DELETES_PATH = "/api/v1/post-comment-deletes";
 
-// 路径 → 动作 + 限速桶。桶名沿用 Supabase 的 `private.throttle_write('<bucket>', max, 60)`。
+// 路径 → 动词 → 动作 + 限速桶。桶名沿用 Supabase 的 `private.throttle_write('<bucket>', max, 60)`。
+// `allow` 是 405 时回的 `Allow` 头：POSTS / POST_COMMENTS 同时是读路径，所以要带上 GET。
 const ROUTES = new Map([
-  [POSTS_PATH, { action: "post", bucket: "post_add" }],
-  [POST_COMMENTS_PATH, { action: "comment", bucket: "post_comment_add" }],
-  [POST_BOOSTS_PATH, { action: "boost", bucket: "post_boost_add" }],
-  [SPONSOR_PATH, { action: "sponsor", bucket: "sponsor_add" }],
+  [POSTS_PATH, {
+    allow: "GET, POST",
+    post: { action: "post", bucket: "post_add" },
+  }],
+  [POST_COMMENTS_PATH, {
+    allow: "GET, POST, DELETE",
+    post: { action: "comment", bucket: "post_comment_add" },
+    delete: { action: "commentDelete", bucket: "post_comment_delete" },
+  }],
+  [POST_COMMENT_DELETES_PATH, {
+    allow: "POST",
+    post: { action: "commentDelete", bucket: "post_comment_delete" },
+  }],
+  [POST_BOOSTS_PATH, {
+    allow: "GET, POST",
+    post: { action: "boost", bucket: "post_boost_add" },
+  }],
+  [POST_LIKES_PATH, {
+    allow: "POST",
+    post: { action: "like", bucket: "post_like" },
+  }],
+  [POST_DELETES_PATH, {
+    allow: "POST, DELETE",
+    post: { action: "postDelete", bucket: "post_delete" },
+    delete: { action: "postDelete", bucket: "post_delete" },
+  }],
+  [SPONSOR_PATH, {
+    allow: "GET, POST",
+    post: { action: "sponsor", bucket: "sponsor_add" },
+  }],
 ]);
 
-// 额度照 Supabase 原函数：`post_add` 3、`post_comment_add` 20、`sponsor_add` 6，每分钟；
+// 额度照 Supabase 原函数：`post_add` 3、`post_comment_add` 20、`sponsor_add` 6、`post_like` 40、
+// `post_update` / `post_delete` 各 10、`post_comment_delete` 20，每分钟；
 // 「顶一下」的 `post_boost_add` 原文不在本地，取与 `post_like` 同档的 40。
 const WINDOW_SECONDS = 60;
 const QUOTA = new Map([
@@ -41,6 +82,10 @@ const QUOTA = new Map([
   ["post_comment_add", 20],
   ["post_boost_add", 40],
   ["sponsor_add", 6],
+  ["post_like", 40],
+  ["post_update", 10],
+  ["post_delete", 10],
+  ["post_comment_delete", 20],
 ]);
 
 // 长度口径逐个对齐 Supabase 的 left()/CHECK：标题 120、正文 8000、署名 60、分类 20、标签 5×20；
@@ -126,6 +171,55 @@ const SPONSOR_INSERT_SQL = `
   VALUES (?, ?, ?, ?, 0, ?, ?, ?, 0, 'edge', ?)
 `;
 
+// ---------------------------------------------------------------- 0025：自己的内容
+// 存在性、作者、锁与赞数一律从并集视图读：那一条 `WHERE NOT EXISTS 墓碑` 就在视图里，
+// 用它等于「删掉的帖子对写侧也当不存在」（不然删完还能往里回帖）。
+const POST_VIEW_SQL = `SELECT v.author_id AS author_id, v.locked AS locked, v.likes AS likes
+  FROM posts_visible AS v WHERE v.id = ?`;
+const COMMENT_VIEW_SQL = `SELECT v.author_id AS author_id, v.post_id AS post_id
+  FROM post_comments_visible AS v WHERE v.id = ?`;
+
+// 本机行是硬删（与 Supabase 原函数一致）；投影那一支删不掉，靠墓碑在读的时候滤掉。
+const POST_LOCAL_DELETE_SQL = `DELETE FROM community_posts WHERE id = ? AND author_id = ?`;
+const COMMENT_LOCAL_DELETE_SQL = `DELETE FROM post_comments WHERE id = ? AND author_id = ?`;
+const POST_UPDATE_SQL = `
+  UPDATE community_posts
+     SET title = ?, body = ?, author = ?, category = ?, tags_json = ?, updated_at = ?
+   WHERE id = ? AND author_id = ?
+`;
+// 回帖与顶帖跟着帖子走（原表是 FK cascade）。本机两张表没有外键，这里显式清。
+const POST_LIKES_PURGE_SQL = `DELETE FROM post_likes WHERE post_id = ?`;
+const POST_BOOSTS_PURGE_SQL = `DELETE FROM post_boosts WHERE post_id = ?`;
+
+// 一人一帖一个赞：主键就是幂等点，第二次 changes=0。取消就是删这一行。
+const LIKE_INSERT_SQL = `
+  INSERT INTO post_likes (post_id, actor, origin, created_at) VALUES (?, ?, 'local', ?)
+  ON CONFLICT(post_id, actor) DO NOTHING
+`;
+const LIKE_DELETE_SQL = `DELETE FROM post_likes WHERE post_id = ? AND actor = ?`;
+
+const TOMBSTONE_SQL = `
+  INSERT OR IGNORE INTO content_deletions (kind, id, author_id, created_at) VALUES (?, ?, ?, ?)
+`;
+const TOMBSTONE_LOOKUP_SQL = `SELECT d.id AS id FROM content_deletions AS d WHERE d.kind = ? AND d.id = ?`;
+// 删帖连它的回帖一起墓碑（本地与投影两支各一句）：删完那条帖子进不去，里面的楼层也不该再被列出来。
+const TOMBSTONE_LOCAL_COMMENTS_SQL = `
+  INSERT OR IGNORE INTO content_deletions (kind, id, author_id, created_at)
+  SELECT 'post_comment', c.id, '', ? FROM post_comments c WHERE c.post_id = ?
+`;
+const TOMBSTONE_SNAPSHOT_COMMENTS_SQL = `
+  INSERT OR IGNORE INTO content_deletions (kind, id, author_id, created_at)
+  SELECT 'post_comment', c.id, '', ? FROM post_comments_snapshot c WHERE c.post_id = ?
+`;
+// 投影里那一行改不了（整表覆盖），把新值放覆盖表，视图 json_extract 盖上去。
+const EDIT_UPSERT_SQL = `
+  INSERT INTO content_edits (kind, id, payload_json, author_id, updated_at) VALUES ('post', ?, ?, ?, ?)
+  ON CONFLICT(kind, id) DO UPDATE SET
+    payload_json = excluded.payload_json,
+    author_id = excluded.author_id,
+    updated_at = excluded.updated_at
+`;
+
 function reply(value, status, headers = {}) {
   return new Response(value === null ? null : JSON.stringify(value), {
     status,
@@ -156,6 +250,15 @@ function literalReply(literal, status = 200) {
 /** 业务拒绝：200 + `{ok:false,...}`，与原函数一样（客户端只在 2xx 时读正文）。 */
 function refusal(body) {
   return reply({ ok: false, ...body }, 200);
+}
+
+/**
+ * 越权：403，不是 404（藏不藏都藏不住 —— 帖子自己在列表里，作者是谁一眼就看到）。
+ * 身上也带上 `{ok:false,error}`：客户端这一轮只会把非 2xx 当「边缘没答」回落 Supabase，
+ * 但日志与将来直接读正文的调用方还能看到那句话。
+ */
+function forbidden(message) {
+  return reply({ ok: false, error: message }, 403);
 }
 
 function hasD1(env) {
@@ -261,6 +364,9 @@ const PARAM_ALIASES = {
   tags: ["p_tags"],
   postId: ["p_post_id"],
   replyToId: ["p_reply_to_id"],
+  // 0025：改帖 / 删帖 / 删回帖都按 `p_id` 认目标；`p_like` 只有点赞那条用。
+  id: ["p_id"],
+  like: ["p_like"],
   amount: ["p_amount_yuan", "p_amount"],
   kind: ["p_kind"],
   name: ["p_name"],
@@ -331,8 +437,16 @@ function parsePostPayload(payload) {
     }
     tags = normalizeTags(payload.tags);
   }
+  // `p_id` 有值 = 改自己已有的一条（`post_update`），没有 = 新发（`post_add`）。两条路字段同形，
+  // 只有「标题不能空」的时机不同，所以在入口处按这一个键分流。
+  let id = null;
+  if (payload.id !== undefined && payload.id !== null) {
+    id = parseId(payload.id);
+    if (!id) return { field: "id" };
+  }
   return {
     value: {
+      id,
       title: leftChars((payload.title ?? "").trim(), MAX_TITLE_LENGTH),
       // 正文只截不 trim：btrim 只用在 100 字门槛那一次判断上，存下去的是原文（与原函数一致）。
       body: leftChars(payload.body ?? "", MAX_POST_BODY_LENGTH),
@@ -341,6 +455,22 @@ function parsePostPayload(payload) {
       tags,
     },
   };
+}
+
+/** 点赞：`p_post_id` + `p_like`（缺省就是 `true`，原函数的默认值）。 */
+function parseLikePayload(payload) {
+  const postId = parseId(payload.postId);
+  if (!postId) return { field: "postId" };
+  const like = parseBool(payload.like);
+  if (like === null) return { field: "like" };
+  return { value: { postId, like: like !== false } };
+}
+
+/** 删帖 / 删回帖：只认目标 id（原函数签名就是 `(p_id, p_token)`）。 */
+function parseDeletePayload(payload) {
+  const id = parseId(payload.id);
+  if (!id) return { field: "id" };
+  return { value: { id } };
 }
 
 function parseCommentPayload(payload) {
@@ -416,9 +546,12 @@ function parseSponsorPayload(payload) {
 
 /**
  * 目标帖子：本机权威表优先，其次投影。投影表可能还没建（0011 只建本机那张），读失败当没有。
+ * 墓碑先查：删掉的帖子对本机行是硬删，对投影那一行只是一行墓碑，必须在这里当成不存在。
  * 返回 `{id, locked}` 或 null。
  */
 async function findPost(env, postId) {
+  const deleted = await baselineFirst(env, TOMBSTONE_LOOKUP_SQL, ["post", postId]);
+  if (deleted) return null;
   const local = await baselineFirst(env, POST_LOCAL_SQL, [postId]);
   if (local) return local;
   return baselineFirst(env, POST_SNAPSHOT_SQL, [postId]);
@@ -555,19 +688,128 @@ async function addSponsorEntry(env, identity, parsed, now) {
 }
 
 /**
- * 四条写路由的入口。
+ * 点赞 / 取消点赞：`{likes, mine_like}`；认不出身份、帖子不在了都是 `{ok:false,error}`。
  *
- * 返回 null 表示「这条请求不归我」：只有这四个路径上的 GET/HEAD 会这样，好让 index.js 把读请求
- * （快照读侧）照旧交出去。
+ * 一次性还是可取消：**两边都行** —— 原表主键是 (post_id, actor)，`p_like = true` 是 INSERT … DO
+ * NOTHING（再点还是那一个赞），`false` 是删这一行。
+ *
+ * 赞数口径与视图一致（投影基线 + 本机新行）：先读视图拿到基线，再按这次真正变动了多少加减 ——
+ * 只读一次，不必关心「重复点赞 changes=0」到底是本来就有还是被并发插了。
+ */
+async function likePost(env, identity, parsed, now) {
+  const target = await baselineFirst(env, POST_VIEW_SQL, [parsed.postId]);
+  if (!target) return refusal({ error: "这个帖子不在了" });
+
+  let delta = 0;
+  if (parsed.like) {
+    const result = await env.DB.prepare(LIKE_INSERT_SQL)
+      .bind(parsed.postId, identity.userId, canonicalUtc(now))
+      .run();
+    delta = Number(result?.meta?.changes ?? 0) === 1 ? 1 : 0;
+  } else {
+    const result = await env.DB.prepare(LIKE_DELETE_SQL).bind(parsed.postId, identity.userId).run();
+    delta = Number(result?.meta?.changes ?? 0) === 1 ? -1 : 0;
+  }
+
+  // `mine_like` 就是这次请求之后的状态：赞成功（或本来就赞过）是 true，取消是 false。
+  return reply({ likes: Math.max(0, Number(target.likes ?? 0) + delta), mine_like: parsed.like }, 200);
+}
+
+/**
+ * 改帖：只有作者本人能改，锁住的不给改（`post_update` 的两条闸）。
+ *
+ * 与发帖的差别（逐条照原文）：**没有 100 字门槛**（正文只 `left(…, 8000)`）、没有 60 秒一帖的闸
+ * （改成 10 次/分钟）、不动 `author_id`、保留 `created_at`、刷 `updated_at`。
+ *
+ * 本机行直接改；投影里的历史帖改不动（整表覆盖），新值放进 `content_edits`，由 0025 的视图盖上去。
+ */
+async function updatePost(env, identity, parsed, now) {
+  // 原函数顺序：先标题空，再看帖子在不在，然后作者、锁。
+  if (parsed.title === "") return refusal({ error: "标题不能空" });
+
+  const target = await baselineFirst(env, POST_VIEW_SQL, [parsed.id]);
+  if (!target) return refusal({ error: "这个帖子不在了" });
+  if (String(target.author_id ?? "") !== String(identity.userId)) {
+    return forbidden("只有作者本人能改");
+  }
+  if (Number(target.locked ?? 0) === 1) return refusal({ error: "这条帖子已经锁了，改不了" });
+
+  const updatedAt = canonicalUtc(now);
+  const tagsJson = JSON.stringify(parsed.tags);
+  const local = await env.DB.prepare(POST_UPDATE_SQL).bind(
+    parsed.title, parsed.body, parsed.author, parsed.category, tagsJson, updatedAt,
+    parsed.id, identity.userId,
+  ).run();
+
+  if (Number(local?.meta?.changes ?? 0) === 0) {
+    // 本机没有这一行 = 投影里的历史帖：值放覆盖表（缺一格就不覆盖，视图用 coalesce）。
+    const payload = JSON.stringify({
+      title: parsed.title,
+      body: parsed.body,
+      author: parsed.author,
+      category: parsed.category,
+      tags_json: tagsJson,
+      updated_at: updatedAt,
+    });
+    await env.DB.prepare(EDIT_UPSERT_SQL).bind(parsed.id, payload, identity.userId, updatedAt).run();
+  }
+
+  return reply({ ok: true, id: Number(parsed.id) }, 200);
+}
+
+/**
+ * 删一帖：只有作者本人能删，回帖与赞跟着走（原表是 FK cascade）。
+ *
+ * 本机行硬删（与原函数一致）；再写一行墓碑挡投影那一支 —— `posts_snapshot` 下一轮导入还会把它
+ * 带回来，不挡就是「删完还在列表里」。
+ */
+async function deletePost(env, identity, parsed, now) {
+  const target = await baselineFirst(env, POST_VIEW_SQL, [parsed.id]);
+  if (!target) return refusal({ error: "这个帖子不在了" });
+  if (String(target.author_id ?? "") !== String(identity.userId)) {
+    return forbidden("只有作者本人能删");
+  }
+
+  const createdAt = canonicalUtc(now);
+  await env.DB.prepare(POST_LOCAL_DELETE_SQL).bind(parsed.id, identity.userId).run();
+  await env.DB.prepare(POST_LIKES_PURGE_SQL).bind(parsed.id).run();
+  await env.DB.prepare(POST_BOOSTS_PURGE_SQL).bind(parsed.id).run();
+  // 楼层一起带走：帖子进不去了，那些回复不该再出现在 `/api/v1/post-comments` 的任何一页里。
+  await env.DB.prepare(TOMBSTONE_LOCAL_COMMENTS_SQL).bind(createdAt, parsed.id).run();
+  await env.DB.prepare(TOMBSTONE_SNAPSHOT_COMMENTS_SQL).bind(createdAt, parsed.id).run();
+  await env.DB.prepare(TOMBSTONE_SQL).bind("post", parsed.id, identity.userId, createdAt).run();
+
+  return reply({ ok: true }, 200);
+}
+
+/** 删一条回帖：只有作者本人能删；本机行硬删 + 墓碑（挡投影那一支）。 */
+async function deletePostComment(env, identity, parsed, now) {
+  const target = await baselineFirst(env, COMMENT_VIEW_SQL, [parsed.id]);
+  if (!target) return refusal({ error: "这条回帖不在了" });
+  if (String(target.author_id ?? "") !== String(identity.userId)) {
+    return forbidden("只有作者本人能删");
+  }
+
+  const createdAt = canonicalUtc(now);
+  await env.DB.prepare(COMMENT_LOCAL_DELETE_SQL).bind(parsed.id, identity.userId).run();
+  await env.DB.prepare(TOMBSTONE_SQL).bind("post_comment", parsed.id, identity.userId, createdAt).run();
+
+  return reply({ ok: true }, 200);
+}
+
+/**
+ * 帖子域写路由的入口。
+ *
+ * 返回 null 表示「这条请求不归我」：GET/HEAD、以及不认识的路径。GET/HEAD 一律交出去，
+ * 好让 index.js 把读请求（快照读侧）照旧接走。
  */
 export async function postWrite(request, env) {
   const { pathname } = new URL(request.url);
-  const route = ROUTES.get(pathname);
-  if (!route) return null;
+  const entry = ROUTES.get(pathname);
+  if (!entry) return null;
   if (request.method === "GET" || request.method === "HEAD") return null;
-  if (request.method !== "POST") {
-    return reply({ error: "method_not_allowed" }, 405, { Allow: "GET, POST" });
-  }
+  const route = entry[request.method.toLowerCase()];
+  if (!route) return reply({ error: "method_not_allowed" }, 405, { Allow: entry.allow });
 
   if (!hasD1(env)) return reply({ error: "service_unavailable" }, 503);
   if (!identityConfigured(env)) return reply({ error: "identity_not_configured" }, 503);
@@ -604,12 +846,19 @@ export async function postWrite(request, env) {
       ? parseCommentPayload(payload)
       : route.action === "boost"
         ? parseBoostPayload(payload)
-        : parseSponsorPayload(payload);
+        : route.action === "like"
+          ? parseLikePayload(payload)
+          : route.action === "sponsor"
+            ? parseSponsorPayload(payload)
+            : parseDeletePayload(payload);
   if (validated.field) return invalid(validated.field);
 
   const now = Date.now();
+  // 改帖与发帖同一个路径，但额度是两条：原文 `post_add` 3/min（防刷屏）、`post_update` 10/min
+  // （改字不是刷屏，但也不能不设防 —— 一个人能把同一帖反复改来触发别人的刷新）。
+  const bucket = route.action === "post" && validated.value.id ? "post_update" : route.bucket;
   try {
-    const retryAfter = await throttle(env, route.bucket, [
+    const retryAfter = await throttle(env, bucket, [
       `principal:${identity.userId}`,
       `ip:${clientIp(request)}`,
     ], now);
@@ -619,9 +868,17 @@ export async function postWrite(request, env) {
   }
 
   try {
-    if (route.action === "post") return await addPost(env, identity, validated.value, now);
+    // `p_id` 有值 = 改帖，没有 = 新发（同一个路径、同一组字段，这是客户端现在唯一的形状）。
+    if (route.action === "post") {
+      return validated.value.id
+        ? await updatePost(env, identity, validated.value, now)
+        : await addPost(env, identity, validated.value, now);
+    }
     if (route.action === "comment") return await addPostComment(env, identity, validated.value, now);
     if (route.action === "boost") return await addPostBoost(env, identity, validated.value, now);
+    if (route.action === "like") return await likePost(env, identity, validated.value, now);
+    if (route.action === "postDelete") return await deletePost(env, identity, validated.value, now);
+    if (route.action === "commentDelete") return await deletePostComment(env, identity, validated.value, now);
     return await addSponsorEntry(env, identity, validated.value, now);
   } catch {
     return reply({ error: "write_failed" }, 503);

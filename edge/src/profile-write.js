@@ -22,12 +22,12 @@
 // ---------------------------------------------------------------- 隐私口径（本轮验收重点）
 //
 // 原文 `user_profile` 把 `android_id`（ANDROID_ID）与 `device_key`（设备键前 16 位）**发给所有人**，
-// 还公开 `has_password`。这三样在边缘一律不下发，一条分支都不给：
+// 还公开 `has_password`。前两样在边缘一律不下发，一条分支都不给：
 //   * `android_id` / `device_key` 是设备指纹，0011 的「硬红线」是「token / device_key / 指纹一个字节
 //     都不许出现在任何响应里」，这里没有例外，本人也没有；
-//   * `has_password` 在 D1 没有数据面（原文查 `private.identity_codes`，边缘不存恢复码哈希），
-//     答 false 等于对设过密码的人说假话 —— 所以这个键干脆不回（客户端 `flagOf` 读不到就是 null，
-//     与 false 同义）。
+//   * `has_password` 从 0026 起有了数据面（`identity_recovery_code` 里有没有这个人），所以它不再
+//     恒缺席：真的设过就带 `true`，没设过只在本人档案里带 `false`（别人的档案不带这个键）。
+//     早先「干脆不回」是因为 D1 根本没有恢复码表 —— 答 false 等于对设过的人说假话。
 // 公开的是能给别人看的东西：名字、签名、有没有设过头像、四项计数、称号、机型（型号名）。
 //
 // 「本人 vs 别人」的差异（`publicProfileBody`）：本人额外拿到 `self: true` 与 `codename`
@@ -153,6 +153,13 @@ const SHADOW_COMMENTS_SQL = `
   SELECT (SELECT count(*) FROM community_comments_shadow s
            WHERE s.author_id = ? AND s.deleted_at IS NULL
              AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.id = s.source_id)) AS extra
+`;
+
+// 「设过恢复码没有」：原文 `user_profile` 是 `exists (select 1 from private.identity_codes c
+// where c.token = utoken)`；本侧同一件事 = `identity_recovery_code` 里有没有这个人（0026）。
+// 只回答「有没有这一行」，**不读指纹也不下发**：那张表里能被读出来的列（指纹）一个都不出这个函数。
+const RECOVERY_CODE_EXISTS_SQL = `
+  SELECT 1 AS present FROM identity_recovery_code WHERE user_id = ? LIMIT 1
 `;
 
 // 两条关注边。`i_follow` = viewer 关注了 owner；`follows_me` = owner 关注了 viewer。
@@ -563,10 +570,14 @@ async function profileGet(request, env) {
 /**
  * 一行主页。差异只有一处：`self` 为真时多 `codename` 与 `self` 标记（见文件头隐私口径）。
  *
- * **不下发** `android_id` / `device_key` / `has_password` / `ip_region`：
- * 前两个是设备指纹（硬红线），第三个 D1 没有数据面，第四个 D1 没有地理库。
+ * **不下发** `android_id` / `device_key` / `ip_region`：前两个是设备指纹（硬红线），第三个 D1 没有地理库。
+ *
+ * `has_password` = 「这个人设过恢复码没有」（`identity_recovery_code` 里有没有他，0026）。
+ * 口径：真的设过 → 恒带 `true`（本人与别人都带，客户端 `UserProfileScreen` 那枚「设过」标就靠它）；
+ * 没设过 → 只在本人档案里显式带 `false`，别人的档案干脆不带这个键（读不到 = false）。
+ * 为什么别人那份不带 false：既有口径是「别人的主页不给这一项」，不带键既不放宽也不说假话。
  */
-function publicProfileBody({ owner, name, createdAt, bio, hasAvatar, counts, edges, titles, device, self }) {
+function publicProfileBody({ owner, name, createdAt, bio, hasAvatar, counts, edges, titles, device, self, hasPassword }) {
   const body = {
     owner,
     name,
@@ -586,6 +597,8 @@ function publicProfileBody({ owner, name, createdAt, bio, hasAvatar, counts, edg
     self,
   };
   if (self) body.codename = String(device?.codename ?? "");
+  if (hasPassword) body.has_password = true;
+  else if (self) body.has_password = false;
   return body;
 }
 
@@ -654,6 +667,15 @@ async function userProfile(request, env) {
     shadowComments = 0;
   }
 
+  // 「设过恢复码没有」。同样单独跑：0026 还没应用时退化成「没设过」（不带这个键），
+  // 一次漏跑的迁移不该让整页主页 503。
+  let hasPassword = false;
+  try {
+    hasPassword = Boolean(await env.DB.prepare(RECOVERY_CODE_EXISTS_SQL).bind(who).first());
+  } catch {
+    hasPassword = false;
+  }
+
   const titles = await titlesOf(env, who);
 
   return reply(publicProfileBody({
@@ -676,6 +698,7 @@ async function userProfile(request, env) {
     titles,
     device,
     self: isSelf,
+    hasPassword,
   }), 200);
 }
 

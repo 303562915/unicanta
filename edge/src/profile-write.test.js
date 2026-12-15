@@ -667,3 +667,84 @@ describe("profile-write / 隐私红线", () => {
     expect(dump).toContain(NEW_FP);
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// `has_password`（0026）：原先边缘恒不回这个键（D1 没有恢复码数据面），客户端
+// `UserProfileScreen` 那枚「设过密码」标因此永远不亮。0026 之后它就是
+// `identity_recovery_code` 里有没有这个人。
+// ---------------------------------------------------------------------------------------------
+
+class RecoveryCodeD1 extends FakeD1 {
+  /** 设过恢复码的身份号集合；`identity_recovery_code` 里有没有他就看它。 */
+  recoveryCodes = new Set();
+
+  exec(sql, args) {
+    if (sql.includes("FROM identity_recovery_code")) {
+      this.calls.push({ sql, args });
+      return { rows: this.recoveryCodes.has(String(args[0])) ? [{ present: 1 }] : [], changes: 0 };
+    }
+    return super.exec(sql, args);
+  }
+}
+
+/** 与 `seeded()` 同一套种法，只是换成本类的实例。 */
+async function seededWithRecoveryCode() {
+  const db = new RecoveryCodeD1();
+  db.fingerprints.set(ALICE_FP, { fingerprint: ALICE_FP, user_id: ALICE, kind: "token" });
+  db.fingerprints.set(BOB_FP, { fingerprint: BOB_FP, user_id: BOB, kind: "token" });
+  db.principals.set(ALICE, {
+    user_id: ALICE, display_name: "Alice", created_at: "2026-12-01T00:00:00.000Z", last_seen_at: "",
+  });
+  db.principals.set(BOB, {
+    user_id: BOB, display_name: "Bob", created_at: "2026-12-02T00:00:00.000Z", last_seen_at: "",
+  });
+  db.devices.set(ALICE, { model: "PKX110", codename: "aston" });
+  db.devices.set(BOB, { model: "SM-F9710", codename: "q7q" });
+  return db;
+}
+
+describe("profile-write / has_password（0026）", () => {
+  it("设过恢复码的人：本人与别人都是 true；没设过只有本人带 false", async () => {
+    const db = await seededWithRecoveryCode();
+
+    // 还没设：本人 false，别人的档案干脆不带这个键（既有口径：别人的主页少这一项）。
+    const mineBefore = await send(db, `/api/v1/user-profile?owner=${ALICE}`, { token: ALICE_TOKEN });
+    expect(mineBefore.body.has_password).toBe(false);
+    const theirsBefore = await send(db, `/api/v1/user-profile?owner=${ALICE}`, { token: BOB_TOKEN });
+    expect(theirsBefore.body).not.toHaveProperty("has_password");
+
+    // 设过之后：说的是真话 —— 本人和别人看到的都是 true。
+    db.recoveryCodes.add(ALICE);
+    const mine = await send(db, `/api/v1/user-profile?owner=${ALICE}`, { token: ALICE_TOKEN });
+    expect(mine.body.has_password).toBe(true);
+    const theirs = await send(db, `/api/v1/user-profile?owner=${ALICE}`, { token: BOB_TOKEN });
+    expect(theirs.body.has_password).toBe(true);
+
+    // 这一格只是「有没有一行」，指纹与凭据一个都不出现在回包里。
+    for (const text of [mine.text, theirs.text]) {
+      expect(text).not.toContain(ALICE_TOKEN);
+      expect(text).not.toContain("code_fingerprint");
+      expect(text).not.toContain("device_key");
+    }
+  });
+
+  it("0026 还没应用时退化成「没设过」，不让主页 503", async () => {
+    class RecoveryTablePendingD1 extends RecoveryCodeD1 {
+      exec(sql, args) {
+        if (sql.includes("FROM identity_recovery_code")) {
+          throw new Error("no such table: identity_recovery_code");
+        }
+        return super.exec(sql, args);
+      }
+    }
+    const db = new RecoveryTablePendingD1();
+    db.fingerprints.set(ALICE_FP, { fingerprint: ALICE_FP, user_id: ALICE, kind: "token" });
+    db.principals.set(ALICE, {
+      user_id: ALICE, display_name: "Alice", created_at: "2026-12-01T00:00:00.000Z", last_seen_at: "",
+    });
+
+    const mine = await send(db, `/api/v1/user-profile?owner=${ALICE}`, { token: ALICE_TOKEN });
+    expect(mine.status).toBe(200);
+    expect(mine.body.has_password).toBe(false);
+  });
+});

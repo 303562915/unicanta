@@ -34,6 +34,12 @@ class FakeD1 {
     this.nonces = new Map(); // nonce -> { ip, issued_at, used_at }
     this.plans = new Map(); // id -> 行
     this.throttle = new Map();
+    // 0025：投影里的方案、删除墓碑、说明覆盖值、方案票与方案评论。
+    this.plansSnapshot = new Map();
+    this.tombstones = new Set();
+    this.edits = new Map();
+    this.planVotes = new Map();
+    this.planComments = new Map();
   }
 
   prepare(sql) {
@@ -83,6 +89,67 @@ class FakeD1 {
       const count = previous && Number(previous.window_start) === Number(windowStart) ? previous.count + 1 : 1;
       this.throttle.set(id, { window_start: Number(windowStart), count });
       return { rows: [{ count }], changes: 1 };
+    }
+
+    // ------------------------------------------------ 0025：自己方案的改 / 删
+    // 必须排在下面「UPDATE plans SET」那一支之前：`plan_set_note` 改的也是 plans.note。
+    if (sql.includes("FROM plans_visible AS v")) {
+      const id = args[0];
+      if (this.tombstones.has(`plan\u0000${id}`)) return { rows: [], changes: 0 };
+      const local = this.plans.get(id);
+      const snapshot = this.plansSnapshot.get(id);
+      const row = local ?? snapshot;
+      if (!row) return { rows: [], changes: 0 };
+      const override = this.edits.get(`plan\u0000${id}`);
+      const note = override ? JSON.parse(override.payload_json).note : row.note;
+      return { rows: [{ owner: row.owner, note }], changes: 0 };
+    }
+    if (sql.includes("UPDATE plans SET note = ?")) {
+      const [note, id, owner] = args;
+      const row = this.plans.get(id);
+      if (!row || row.owner !== owner) return { rows: [], changes: 0 };
+      row.note = note;
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("DELETE FROM plans WHERE id = ?")) {
+      const [id, owner] = args;
+      const row = this.plans.get(id);
+      if (!row || row.owner !== owner) return { rows: [], changes: 0 };
+      this.plans.delete(id);
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("DELETE FROM plan_votes")) {
+      let changes = 0;
+      for (const key of [...this.planVotes.keys()]) {
+        if (!key.startsWith(`${args[0]}\u0000`)) continue;
+        this.planVotes.delete(key);
+        changes += 1;
+      }
+      return { rows: [], changes };
+    }
+    if (sql.includes("UPDATE comments SET deleted_at")) {
+      const [deletedAt, target] = args;
+      let changes = 0;
+      for (const [key, row] of this.planComments.entries()) {
+        if (row.target !== target || row.deleted_at) continue;
+        row.deleted_at = deletedAt;
+        void key;
+        changes += 1;
+      }
+      return { rows: [], changes };
+    }
+    if (sql.includes("INSERT OR IGNORE INTO content_deletions")) {
+      // 这一支只会写 kind = 'plan'（SQL 里是字面量），参数是 (id, author_id, created_at)。
+      const [id] = args;
+      const key = `plan\u0000${id}`;
+      if (this.tombstones.has(key)) return { rows: [], changes: 0 };
+      this.tombstones.add(key);
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("INSERT INTO content_edits")) {
+      const [id, payloadJson, authorId, updatedAt] = args;
+      this.edits.set(`plan\u0000${id}`, { payload_json: payloadJson, author_id: authorId, updated_at: updatedAt });
+      return { rows: [], changes: 1 };
     }
 
     // ------------------------------------------------ 包新增
@@ -271,15 +338,33 @@ class FakeD1 {
     }
   }
 
-  /** 预置一条本地方案行（测更新 / 越权）。 */
-  seedPlan({ id = "1800000000000001", owner = USER_ID, title = "老标题" } = {}) {
+  /** 预置一条本地方案行（测更新 / 越权 / 改说明 / 删方案）。 */
+  seedPlan({ id = "1800000000000001", owner = USER_ID, title = "老标题", note = "" } = {}) {
     this.plans.set(id, {
       id, brand: "samsung", model: "SM-F9710", market_name: "", codename: "f97", rom: "oneui",
-      rom_version: 16, rom_build: "16.0.3", sdk: 36, title, note: "", packages_json: "[]",
+      rom_version: 16, rom_build: "16.0.3", sdk: 36, title, note, packages_json: "[]",
       reboot_verified: 1, rebooted_at: utcMicros(Date.now()), reporter: owner, owner, is_test: 0,
       proof_level: "self-reported", submit_ip: IP, created_at: utcMicros(Date.now()), updated_at: utcMicros(Date.now()),
     });
     return id;
+  }
+
+  /** 预置一条投影里的老方案（0025 的「改/删投影那一支」用例）。 */
+  seedPlanSnapshot({ id = "42", owner = USER_ID, note = "老说明" } = {}) {
+    this.plansSnapshot.set(id, { id, owner, note, title: "投影里的方案" });
+    return id;
+  }
+
+  /** 预置方案票与方案评论（测删方案的级联）。 */
+  seedPlanSideRows(planId, { votes = 3, comments = 2 } = {}) {
+    for (let index = 0; index < votes; index += 1) {
+      this.planVotes.set(`${planId}\u0000voter-${index}`, { plan_id: planId });
+    }
+    for (let index = 0; index < comments; index += 1) {
+      const id = `18000000000010${index}${index}`;
+      this.planComments.set(id, { id, kind: "plan", target: planId, deleted_at: null });
+    }
+    return this;
   }
 }
 
@@ -303,6 +388,9 @@ const ADDITIONS = "/api/v1/package-additions";
 const STAMPS = "/api/v1/stamps";
 const PLANS = "/api/v1/plan-submits";
 const CHALLENGE = "/api/v1/upload-challenge";
+const PLAN_NOTE = "/api/v1/plan-note";
+const PLANS_PATH = "/api/v1/plans";
+const PLAN_DELETES = "/api/v1/plan-deletes";
 
 const addition = (overrides = {}) => ({
   p_pkg: "com.example.bloat",
@@ -791,5 +879,208 @@ describe("content write — 路由边界", () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "identity_not_configured" });
     expect(db.stampVotes.size).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------- 0025：改自己方案的说明（原 `plan_set_note`）
+describe("content write — 改方案的说明", () => {
+  it("refuses an unauthenticated write before touching D1", async () => {
+    const db = new FakeD1();
+    const id = db.seedPlan();
+    const response = await call(db, PLAN_NOTE, { token: null, body: { p_id: Number(id), p_note: "新说明" } });
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "identity_required" });
+    expect(db.plans.get(id).note).toBe("");
+  });
+
+  it("refuses a banned principal", async () => {
+    const db = new FakeD1({ banned: true });
+    const id = db.seedPlan();
+    const response = await call(db, PLAN_NOTE, { body: { p_id: Number(id), p_note: "新说明" } });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "banned" });
+    expect(db.plans.get(id).note).toBe("");
+  });
+
+  it("rejects a missing plan id and names the field", async () => {
+    const db = new FakeD1();
+    for (const body of [{}, { p_id: "0" }, { p_id: "abc" }]) {
+      const response = await call(db, PLAN_NOTE, { body });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "invalid_body", field: "planId" });
+    }
+  });
+
+  it("改自己本机提交的方案：回裸布尔 true，说明就地更新", async () => {
+    const db = new FakeD1();
+    const id = db.seedPlan({ owner: USER_ID });
+
+    const response = await call(db, PLAN_NOTE, {
+      body: { p_id: Number(id), p_owner: USER_ID, p_token: TOKEN, p_note: " 重启后等两分钟 " },
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("true");
+    // 说明只截不 trim（原文 `left(coalesce(p_note,''), 2000)`）。
+    expect(db.plans.get(id).note).toBe(" 重启后等两分钟 ");
+    // 凭据一个字节都不落库。
+    expect(JSON.stringify(db.plans.get(id))).not.toContain(TOKEN);
+  });
+
+  it("改投影里的老方案：值落覆盖表（视图 coalesce 盖回去）", async () => {
+    const db = new FakeD1();
+    const id = db.seedPlanSnapshot({ owner: USER_ID });
+
+    const response = await call(db, PLAN_NOTE, { body: { p_id: Number(id), p_owner: USER_ID, p_note: "投影方案的新说明" } });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("true");
+    expect(JSON.parse(db.edits.get(`plan\u0000${id}`).payload_json)).toEqual({ note: "投影方案的新说明" });
+    // 投影行本身没被碰（它是整表覆盖的只读投影）。
+    expect(db.plansSnapshot.get(id).note).toBe("老说明");
+  });
+
+  it("越权改别人的方案回 403，说明不动", async () => {
+    const db = new FakeD1();
+    const theirs = db.seedPlan({ id: "1800000000000077", owner: OTHER_ID });
+
+    const response = await call(db, PLAN_NOTE, { body: { p_id: Number(theirs), p_note: "抢改" } });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ ok: false, error: "只有作者本人能改" });
+    expect(db.plans.get(theirs).note).toBe("");
+  });
+
+  it("自报号码不是本人：403（原文回 false，这里按越权语义收紧），说明不动", async () => {
+    const db = new FakeD1();
+    const id = db.seedPlan({ owner: USER_ID });
+
+    const response = await call(db, PLAN_NOTE, { body: { p_id: Number(id), p_owner: OTHER_ID, p_note: "借号改" } });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ ok: false, error: "只有作者本人能改" });
+    expect(db.plans.get(id).note).toBe("");
+  });
+
+  it("方案不存在：照原文回 false（不是 404）", async () => {
+    const db = new FakeD1();
+    const response = await call(db, PLAN_NOTE, { body: { p_id: 43, p_owner: USER_ID, p_note: "给谁写的" } });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("false");
+  });
+
+  it("rate limits the 21st note write in the same minute", async () => {
+    const db = new FakeD1();
+    const id = db.seedPlan();
+    for (let index = 0; index < 20; index += 1) {
+      const ok = await call(db, PLAN_NOTE, { body: { p_id: Number(id), p_note: `第 ${index} 版` } });
+      expect(ok.status).toBe(200);
+    }
+
+    const limited = await call(db, PLAN_NOTE, { body: { p_id: Number(id), p_note: "第 21 版" } });
+    expect(limited.status).toBe(429);
+    expect((await limited.json()).error).toBe("rate_limited");
+  });
+});
+
+// ---------------------------------------------------------------- 0025：删自己方案（原 `plan_delete`）
+describe("content write — 删自己的方案", () => {
+  it("refuses an unauthenticated delete", async () => {
+    const db = new FakeD1();
+    const id = db.seedPlan();
+    const response = await call(db, PLANS_PATH, { method: "DELETE", token: null, body: { p_id: Number(id) } });
+
+    expect(response.status).toBe(401);
+    expect(db.plans.size).toBe(1);
+  });
+
+  it("refuses a banned principal", async () => {
+    const db = new FakeD1({ banned: true });
+    const id = db.seedPlan();
+    const response = await call(db, PLANS_PATH, { method: "DELETE", body: { p_id: Number(id) } });
+
+    expect(response.status).toBe(403);
+    expect(db.plans.size).toBe(1);
+  });
+
+  it("rejects a missing plan id", async () => {
+    const db = new FakeD1();
+    const response = await call(db, PLANS_PATH, { method: "DELETE", body: {} });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_body", field: "planId" });
+  });
+
+  it("删自己本机提交的方案：回裸布尔 true，行没了，票与评论跟着走，墓碑写下了", async () => {
+    const db = new FakeD1();
+    const id = db.seedPlan({ owner: USER_ID });
+    db.seedPlanSideRows(id);
+
+    const response = await call(db, PLANS_PATH, { method: "DELETE", body: { p_id: Number(id), p_owner: USER_ID } });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("true");
+    expect(db.plans.has(id)).toBe(false);
+    expect(db.planVotes.size).toBe(0);
+    expect([...db.planComments.values()].every((row) => row.deleted_at !== null)).toBe(true);
+    expect(db.tombstones.has(`plan\u0000${id}`)).toBe(true);
+  });
+
+  it("删投影里的老方案：只写墓碑（投影那一行删不掉）", async () => {
+    const db = new FakeD1();
+    const id = db.seedPlanSnapshot({ owner: USER_ID });
+
+    const response = await call(db, PLANS_PATH, { method: "DELETE", body: { p_id: Number(id), p_owner: USER_ID } });
+
+    expect(await response.text()).toBe("true");
+    expect(db.tombstones.has(`plan\u0000${id}`)).toBe(true);
+    expect(db.plansSnapshot.has(id)).toBe(true);
+  });
+
+  it("越权删别人的方案回 403（不是 404），行还在", async () => {
+    const db = new FakeD1();
+    const theirs = db.seedPlan({ id: "1800000000000077", owner: OTHER_ID });
+
+    const response = await call(db, PLANS_PATH, { method: "DELETE", body: { p_id: Number(theirs) } });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ ok: false, error: "只有作者本人能删" });
+    expect(db.plans.has(theirs)).toBe(true);
+    expect(db.tombstones.size).toBe(0);
+  });
+
+  it("方案不存在：照原文回 false（不是 404）", async () => {
+    const db = new FakeD1();
+    const response = await call(db, PLANS_PATH, { method: "DELETE", body: { p_id: 43 } });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("false");
+  });
+
+  it("POST /api/v1/plan-deletes 与 DELETE 同一条（客户端只有 postJson 也能调）", async () => {
+    const db = new FakeD1();
+    const id = db.seedPlan();
+
+    const response = await call(db, PLAN_DELETES, { body: { p_id: Number(id) } });
+    expect(await response.text()).toBe("true");
+    expect(db.plans.has(id)).toBe(false);
+  });
+});
+
+describe("0025 路由边界（方案侧）", () => {
+  it("GET /api/v1/plans 交回读侧（返回 null），PUT 回 405 且 Allow 是 GET, DELETE", async () => {
+    const db = new FakeD1();
+    const read = await contentWrite(new Request(`https://edge.test${PLANS_PATH}`, { method: "GET" }), env(db));
+    expect(read).toBeNull();
+
+    const response = await contentWrite(new Request(`https://edge.test${PLANS_PATH}`, { method: "PUT" }), env(db));
+    expect(response.status).toBe(405);
+    expect(response.headers.get("Allow")).toBe("GET, DELETE");
+  });
+
+  it("既有的 POST 路径上不认识 PUT 还是回 405 且 Allow 是 POST", async () => {
+    const db = new FakeD1();
+    const response = await contentWrite(new Request(`https://edge.test${PLAN_NOTE}`, { method: "PUT" }), env(db));
+    expect(response.status).toBe(405);
+    expect(response.headers.get("Allow")).toBe("POST");
   });
 });

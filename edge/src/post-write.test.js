@@ -37,6 +37,10 @@ class FakeD1 {
     this.boostsSnapshot = new Set();
     this.sponsorsSnapshot = new Map();
     this.throttle = new Map();
+    // 0025：点赞行、删除墓碑、投影行的编辑覆盖值。
+    this.likes = new Map();
+    this.tombstones = new Set();
+    this.edits = new Map();
   }
 
   prepare(sql) {
@@ -89,6 +93,131 @@ class FakeD1 {
       const count = previous && Number(previous.window_start) === Number(windowStart) ? previous.count + 1 : 1;
       this.throttle.set(id, { window_start: Number(windowStart), count });
       return { rows: [{ count }], changes: 1 };
+    }
+    // ------------------------------------------------ 0025：幻灯片墓碑 / 覆盖 / 点赞
+    // 这几支必须排在下面那些表分支**之前**：`FROM post_comments_visible` 也包含 `FROM post_comments`。
+    if (sql.includes("FROM content_deletions AS d")) {
+      const [kind, id] = args;
+      return { rows: this.tombstones.has(`${kind}\u0000${id}`) ? [{ id }] : [], changes: 0 };
+    }
+    if (sql.includes("SELECT 'post_comment', c.id, '', ? FROM post_comments c")) {
+      const [createdAt, postId] = args;
+      let changes = 0;
+      for (const row of this.comments.values()) {
+        if (row.post_id !== postId) continue;
+        const key = `post_comment\u0000${row.id}`;
+        if (this.tombstones.has(key)) continue;
+        this.tombstones.add(key);
+        changes += 1;
+      }
+      void createdAt;
+      return { rows: [], changes };
+    }
+    if (sql.includes("SELECT 'post_comment', c.id, '', ? FROM post_comments_snapshot c")) {
+      const [createdAt, postId] = args;
+      let changes = 0;
+      for (const row of this.commentsSnapshot.values()) {
+        if (row.post_id !== postId) continue;
+        const key = `post_comment\u0000${row.id}`;
+        if (this.tombstones.has(key)) continue;
+        this.tombstones.add(key);
+        changes += 1;
+      }
+      void createdAt;
+      return { rows: [], changes };
+    }
+    if (sql.includes("INSERT OR IGNORE INTO content_deletions (kind, id, author_id, created_at) VALUES")) {
+      const [kind, id] = args;
+      const key = `${kind}\u0000${id}`;
+      if (this.tombstones.has(key)) return { rows: [], changes: 0 };
+      this.tombstones.add(key);
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("FROM posts_visible AS v")) {
+      const id = args[0];
+      const local = this.posts.get(id);
+      const snapshot = this.postsSnapshot.get(id);
+      if (this.tombstones.has(`post\u0000${id}`) || (!local && !snapshot)) return { rows: [], changes: 0 };
+      const mine = [...this.likes.keys()].filter((key) => key.startsWith(`${id}\u0000`)).length;
+      return {
+        rows: [{
+          author_id: local ? local.author_id : snapshot.author_id,
+          locked: local ? local.locked : snapshot.locked,
+          likes: Number(snapshot?.likes ?? 0) + mine,
+        }],
+        changes: 0,
+      };
+    }
+    if (sql.includes("FROM post_comments_visible AS v")) {
+      const id = args[0];
+      if (this.tombstones.has(`post_comment\u0000${id}`)) return { rows: [], changes: 0 };
+      const local = this.comments.get(id);
+      if (local) return { rows: [{ author_id: local.author_id, post_id: local.post_id }], changes: 0 };
+      const snapshot = this.commentsSnapshot.get(id);
+      if (!snapshot) return { rows: [], changes: 0 };
+      return {
+        rows: [{ author_id: snapshot.author_id ?? USER_ID, post_id: snapshot.post_id }],
+        changes: 0,
+      };
+    }
+    if (sql.includes("INSERT INTO post_likes")) {
+      const [postId, actor] = args;
+      const key = `${postId}\u0000${actor}`;
+      if (this.likes.has(key)) return { rows: [], changes: 0 };
+      this.likes.set(key, { post_id: postId, actor, origin: "local" });
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("DELETE FROM post_likes")) {
+      // 两条形状：带 actor 的取消点赞，和不带 actor 的「删帖时整帖清赞」。
+      const [postId, actor] = args;
+      if (actor === undefined) {
+        let changes = 0;
+        for (const key of [...this.likes.keys()]) {
+          if (!key.startsWith(`${postId}\u0000`)) continue;
+          this.likes.delete(key);
+          changes += 1;
+        }
+        return { rows: [], changes };
+      }
+      const key = `${postId}\u0000${actor}`;
+      if (!this.likes.has(key)) return { rows: [], changes: 0 };
+      this.likes.delete(key);
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("DELETE FROM post_boosts")) {
+      let changes = 0;
+      for (const [key, row] of [...this.boosts.entries()]) {
+        if (row.post_id !== args[0]) continue;
+        this.boosts.delete(key);
+        changes += 1;
+      }
+      return { rows: [], changes };
+    }
+    if (sql.includes("DELETE FROM community_posts")) {
+      const [id, authorId] = args;
+      const row = this.posts.get(id);
+      if (!row || row.author_id !== authorId) return { rows: [], changes: 0 };
+      this.posts.delete(id);
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("DELETE FROM post_comments")) {
+      const [id, authorId] = args;
+      const row = this.comments.get(id);
+      if (!row || row.author_id !== authorId) return { rows: [], changes: 0 };
+      this.comments.delete(id);
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("UPDATE community_posts")) {
+      const [title, body, author, category, tagsJson, updatedAt, id, authorId] = args;
+      const row = this.posts.get(id);
+      if (!row || row.author_id !== authorId) return { rows: [], changes: 0 };
+      Object.assign(row, { title, body, author, category, tags_json: tagsJson, updated_at: updatedAt });
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("INSERT INTO content_edits")) {
+      const [id, payloadJson, authorId, updatedAt] = args;
+      this.edits.set(`post\u0000${id}`, { payload_json: payloadJson, author_id: authorId, updated_at: updatedAt });
+      return { rows: [], changes: 1 };
     }
     if (sql.includes("max(created_at) AS last_post")) {
       const authorId = args[0];
@@ -184,14 +313,30 @@ class FakeD1 {
   }
 
   /** 投影里的一条帖子（历史帖子只有这一份）。 */
-  seedSnapshotPost(id, { locked = 0, comments = 0 } = {}) {
-    this.postsSnapshot.set(id, { id, locked, comments });
+  seedSnapshotPost(id, { locked = 0, comments = 0, authorId = USER_ID, likes = 0 } = {}) {
+    this.postsSnapshot.set(id, { id, locked, comments, author_id: authorId, likes });
     return id;
   }
 
-  /** 投影里的一层楼（用于引用回复）。 */
-  seedSnapshotComment(id, { postId = "7", author = "老楼" } = {}) {
-    this.commentsSnapshot.set(id, { id, post_id: postId, author });
+  /** 投影里的一层楼（用于引用回复）。`authorId` 是删回帖那几条用例的主角。 */
+  seedSnapshotComment(id, { postId = "7", author = "老楼", authorId = USER_ID } = {}) {
+    this.commentsSnapshot.set(id, { id, post_id: postId, author, author_id: authorId });
+    return id;
+  }
+
+  /** 预置一条「已经被删掉」的墓碑（用来验「删掉的帖子不能再点赞/回帖」）。 */
+  seedTombstone(kind, id) {
+    this.tombstones.add(`${kind}\u0000${id}`);
+    return id;
+  }
+
+  /** 直接铺一行本地帖子（测改/删别人的帖子，顺带省掉每分钟 3 帖的闸）。 */
+  seedLocalPost({ id = "1800000000000042", authorId = USER_ID, title = "老标题", body = "老正文", locked = 0 } = {}) {
+    this.posts.set(id, {
+      id, title, body, author: "某人", author_id: authorId, category: "", tags_json: "[]",
+      pinned: 0, locked, origin: "local",
+      created_at: utcMicros(Date.now()), updated_at: utcMicros(Date.now()),
+    });
     return id;
   }
 
@@ -236,6 +381,9 @@ const POSTS = "/api/v1/posts";
 const COMMENTS = "/api/v1/post-comments";
 const BOOSTS = "/api/v1/post-boosts";
 const SPONSORS = "/api/v1/sponsor-entries";
+const LIKES = "/api/v1/post-likes";
+const POST_DELETES = "/api/v1/post-deletes";
+const COMMENT_DELETES = "/api/v1/post-comment-deletes";
 
 // 一条刚好超过 100 字符的正文（发帖门槛是「必须大于 100 字符」）。
 const LONG_BODY = "字".repeat(101);
@@ -736,5 +884,416 @@ describe("sponsor wall entries", () => {
     expect(limited.status).toBe(429);
     expect((await limited.json()).error).toBe("rate_limited");
     expect(db.sponsors.size).toBe(6);
+  });
+});
+
+// ---------------------------------------------------------------- 0025：点赞（原 `post_like`）
+describe("liking a post", () => {
+  it("refuses an unauthenticated like before touching D1", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7");
+    const response = await call(db, LIKES, { token: null, body: { p_post_id: 7 } });
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "identity_required" });
+    expect(db.likes.size).toBe(0);
+  });
+
+  it("refuses a banned principal", async () => {
+    const db = new FakeD1({ banned: true });
+    db.seedSnapshotPost("7");
+    const response = await call(db, LIKES, { body: { p_post_id: 7 } });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "banned" });
+    expect(db.likes.size).toBe(0);
+  });
+
+  it("rejects a missing post id and an unreadable p_like, naming the field", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7");
+    for (const [body, field] of [
+      [{}, "postId"],
+      [{ p_post_id: "0" }, "postId"],
+      [{ p_post_id: "abc" }, "postId"],
+      [{ p_post_id: 7, p_like: "不是布尔" }, "like"],
+    ]) {
+      const response = await call(db, LIKES, { body });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "invalid_body", field });
+    }
+    expect(db.likes.size).toBe(0);
+  });
+
+  it("answers 这个帖子不在了 for a post nobody knows and for one already deleted", async () => {
+    const db = new FakeD1();
+    const unknown = await call(db, LIKES, { body: { p_post_id: 999 } });
+    expect(unknown.status).toBe(200);
+    expect(await unknown.json()).toEqual({ ok: false, error: "这个帖子不在了" });
+
+    db.seedSnapshotPost("7");
+    db.seedTombstone("post", "7");
+    const removed = await call(db, LIKES, { body: { p_post_id: 7 } });
+    expect(await removed.json()).toEqual({ ok: false, error: "这个帖子不在了" });
+    expect(db.likes.size).toBe(0);
+  });
+
+  it("记录一人一赞：再点一次还是那一个，回答 {likes, mine_like}", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7");
+
+    const first = await call(db, LIKES, { body: { p_post_id: 7 } });
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ likes: 1, mine_like: true });
+    expect(db.likes.size).toBe(1);
+
+    const again = await call(db, LIKES, { body: { p_post_id: 7, p_like: true } });
+    expect(await again.json()).toEqual({ likes: 1, mine_like: true });
+    expect(db.likes.size).toBe(1);
+  });
+
+  it("p_like=false 取消点赞（可取消，不是一次性）", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7");
+    await call(db, LIKES, { body: { p_post_id: 7 } });
+
+    const canceled = await call(db, LIKES, { body: { p_post_id: 7, p_like: false } });
+    expect(await canceled.json()).toEqual({ likes: 0, mine_like: false });
+    expect(db.likes.size).toBe(0);
+
+    // 已经没赞了再取消：不报错，也不动计数。
+    const twice = await call(db, LIKES, { body: { p_post_id: 7, p_like: false } });
+    expect(await twice.json()).toEqual({ likes: 0, mine_like: false });
+  });
+
+  it("赞数是投影基线加上本机新行（与视图同一口径）", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7", { likes: 5 });
+
+    const liked = await call(db, LIKES, { body: { p_post_id: 7 } });
+    expect((await liked.json()).likes).toBe(6);
+
+    // 另一个身份再赞一次：基线 5 + 本机两行。
+    const other = await call(db, LIKES, { token: OTHER_TOKEN, body: { p_post_id: 7 } });
+    expect((await other.json()).likes).toBe(7);
+    expect(db.likes.size).toBe(2);
+
+    const canceled = await call(db, LIKES, { token: OTHER_TOKEN, body: { p_post_id: 7, p_like: false } });
+    expect((await canceled.json()).likes).toBe(6);
+  });
+
+  it("本机发的帖也能赞（likes 从 0 起算）", async () => {
+    const db = new FakeD1();
+    const created = await (await call(db, POSTS, { body: { p_title: "标题", p_body: LONG_BODY } })).json();
+
+    const liked = await call(db, LIKES, { body: { p_post_id: created.id } });
+    expect(await liked.json()).toEqual({ likes: 1, mine_like: true });
+  });
+
+  it("rate limits the 41st like in the same minute", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7");
+    for (let index = 0; index < 40; index += 1) {
+      const ok = await call(db, LIKES, { body: { p_post_id: 7 } });
+      expect(ok.status).toBe(200);
+    }
+
+    const limited = await call(db, LIKES, { body: { p_post_id: 7 } });
+    expect(limited.status).toBe(429);
+    expect((await limited.json()).error).toBe("rate_limited");
+  });
+});
+
+// ---------------------------------------------------------------- 0025：改帖（原 `post_update`）
+describe("editing a post", () => {
+  it("refuses an unauthenticated edit and a banned principal", async () => {
+    const anonymousDb = new FakeD1();
+    const id = anonymousDb.seedLocalPost();
+    const anonymous = await call(anonymousDb, POSTS, { token: null, body: { p_id: Number(id), p_title: "新标题" } });
+    expect(anonymous.status).toBe(401);
+    expect(anonymousDb.posts.get(id).title).toBe("老标题");
+
+    const bannedDb = new FakeD1({ banned: true });
+    const bannedId = bannedDb.seedLocalPost();
+    const banned = await call(bannedDb, POSTS, { body: { p_id: Number(bannedId), p_title: "新标题" } });
+    expect(banned.status).toBe(403);
+    expect(bannedDb.posts.get(bannedId).title).toBe("老标题");
+  });
+
+  it("rejects a malformed id / title / tags and names the field", async () => {
+    const db = new FakeD1();
+    const id = db.seedLocalPost();
+    for (const [body, field] of [
+      [{ p_id: "abc", p_title: "新标题" }, "id"],
+      [{ p_id: Number(id), p_title: 42 }, "title"],
+      [{ p_id: Number(id), p_title: "新标题", p_tags: "不是数组" }, "tags"],
+    ]) {
+      const response = await call(db, POSTS, { body });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "invalid_body", field });
+    }
+    expect(db.posts.get(id).title).toBe("老标题");
+  });
+
+  it("answers 标题不能空 without touching the row", async () => {
+    const db = new FakeD1();
+    const id = db.seedLocalPost();
+    const response = await call(db, POSTS, { body: { p_id: Number(id), p_title: "   " } });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: false, error: "标题不能空" });
+    expect(db.posts.get(id).title).toBe("老标题");
+  });
+
+  it("改帖没有 100 字门槛：短正文照样改得进去（那道闸只管发帖）", async () => {
+    const db = new FakeD1();
+    const id = db.seedLocalPost();
+    const response = await call(db, POSTS, {
+      body: { p_id: Number(id), p_title: "新标题", p_body: "短", p_author: "某人", p_category: "闲聊", p_tags: [" 标签 ", "标签"] },
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, id: Number(id) });
+    // 改完能读回：标题/正文就地更新，identity 不动，标签按发帖同一套规则归整。
+    expect(db.posts.get(id)).toMatchObject({
+      title: "新标题", body: "短", author_id: USER_ID, category: "闲聊",
+    });
+    expect(JSON.parse(db.posts.get(id).tags_json)).toEqual(["标签"]);
+  });
+
+  it("越权改别人的帖回 403（不是 404），行一个字都不动", async () => {
+    const db = new FakeD1();
+    const theirs = db.seedLocalPost({ authorId: OTHER_ID });
+
+    const response = await call(db, POSTS, { body: { p_id: Number(theirs), p_title: "抢改" } });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ ok: false, error: "只有作者本人能改" });
+    expect(db.posts.get(theirs).title).toBe("老标题");
+  });
+
+  it("answers 这个帖子不在了 for an id nobody knows", async () => {
+    const db = new FakeD1();
+    const response = await call(db, POSTS, { body: { p_id: 1800000000000099, p_title: "新标题" } });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: false, error: "这个帖子不在了" });
+  });
+
+  it("refuses a locked post", async () => {
+    const db = new FakeD1();
+    const id = db.seedLocalPost({ locked: 1 });
+    const response = await call(db, POSTS, { body: { p_id: Number(id), p_title: "新标题" } });
+
+    expect(await response.json()).toEqual({ ok: false, error: "这条帖子已经锁了，改不了" });
+    expect(db.posts.get(id).title).toBe("老标题");
+  });
+
+  it("改投影里的历史帖：值落覆盖表（视图那边 coalesce 盖回去）", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7", { authorId: USER_ID });
+
+    const response = await call(db, POSTS, { body: { p_id: 7, p_title: "改过的标题", p_body: "改过的正文" } });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, id: 7 });
+
+    const edit = db.edits.get("post\u00007");
+    expect(edit.author_id).toBe(USER_ID);
+    expect(JSON.parse(edit.payload_json)).toMatchObject({ title: "改过的标题", body: "改过的正文" });
+    // 投影行没被碰（它是整表覆盖的只读投影）。
+    expect(db.postsSnapshot.get("7").title).toBeUndefined();
+  });
+
+  it("rate limits the 11th edit in the same minute", async () => {
+    const db = new FakeD1();
+    const id = db.seedLocalPost();
+    for (let index = 0; index < 10; index += 1) {
+      const ok = await call(db, POSTS, { body: { p_id: Number(id), p_title: `第 ${index} 次` } });
+      expect(ok.status).toBe(200);
+    }
+
+    const limited = await call(db, POSTS, { body: { p_id: Number(id), p_title: "第 11 次" } });
+    expect(limited.status).toBe(429);
+  });
+});
+
+// ---------------------------------------------------------------- 0025：删帖（原 `post_delete`）
+describe("deleting a post", () => {
+  it("refuses an unauthenticated delete and a banned principal", async () => {
+    const anonymousDb = new FakeD1();
+    const id = anonymousDb.seedLocalPost();
+    const anonymous = await call(anonymousDb, POST_DELETES, { token: null, body: { p_id: Number(id) } });
+    expect(anonymous.status).toBe(401);
+    expect(anonymousDb.posts.size).toBe(1);
+
+    const bannedDb = new FakeD1({ banned: true });
+    const bannedId = bannedDb.seedLocalPost();
+    const banned = await call(bannedDb, POST_DELETES, { body: { p_id: Number(bannedId) } });
+    expect(banned.status).toBe(403);
+    expect(bannedDb.posts.size).toBe(1);
+  });
+
+  it("rejects a missing id", async () => {
+    const db = new FakeD1();
+    const response = await call(db, POST_DELETES, { body: {} });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_body", field: "id" });
+  });
+
+  it("越权删别人的帖回 403（不是 404），行还在", async () => {
+    const db = new FakeD1();
+    const theirs = db.seedLocalPost({ authorId: OTHER_ID });
+
+    const response = await call(db, POST_DELETES, { body: { p_id: Number(theirs) } });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ ok: false, error: "只有作者本人能删" });
+    expect(db.posts.has(theirs)).toBe(true);
+    expect(db.tombstones.size).toBe(0);
+  });
+
+  it("删自己的帖：行没了、赞清了、回帖一起进墓碑", async () => {
+    const db = new FakeD1();
+    const created = await (await call(db, POSTS, { body: { p_title: "标题", p_body: LONG_BODY } })).json();
+    const reply = await (await call(db, COMMENTS, { body: { p_post_id: created.id, p_body: "一楼" } })).json();
+    await call(db, LIKES, { body: { p_post_id: created.id } });
+
+    const response = await call(db, POST_DELETES, { body: { p_id: created.id } });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+
+    // 删完读不回：本机行没了，墓碑写下了，点赞与回帖都被带走。
+    expect(db.posts.has(String(created.id))).toBe(false);
+    expect(db.tombstones.has(`post\u0000${created.id}`)).toBe(true);
+    expect(db.likes.size).toBe(0);
+    expect(db.tombstones.has(`post_comment\u0000${reply.id}`)).toBe(true);
+  });
+
+  it("删投影里的历史帖：只写墓碑（投影那一行删不掉）", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7", { authorId: USER_ID });
+
+    const response = await call(db, POST_DELETES, { body: { p_id: 7 } });
+    expect(await response.json()).toEqual({ ok: true });
+    expect(db.tombstones.has("post\u00007")).toBe(true);
+    expect(db.postsSnapshot.has("7")).toBe(true);
+  });
+
+  it("answers 这个帖子不在了 for an unknown id", async () => {
+    const db = new FakeD1();
+    const response = await call(db, POST_DELETES, { body: { p_id: 1800000000000099 } });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: false, error: "这个帖子不在了" });
+  });
+
+  it("删完的帖不能再回帖（墓碑对写侧也生效）", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7", { authorId: USER_ID });
+    await call(db, POST_DELETES, { body: { p_id: 7 } });
+
+    const reply = await call(db, COMMENTS, { body: { p_post_id: 7, p_body: "还能回吗" } });
+    expect(await reply.json()).toEqual({ ok: false, error: "这个帖子不在了" });
+    expect(db.comments.size).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------- 0025：删回帖（原 `post_comment_delete`）
+describe("deleting a reply", () => {
+  it("refuses an unauthenticated delete and a banned principal", async () => {
+    const anonymousDb = new FakeD1();
+    const created = await (await call(anonymousDb, POSTS, { body: { p_title: "标题", p_body: LONG_BODY } })).json();
+    const reply = await (await call(anonymousDb, COMMENTS, { body: { p_post_id: created.id, p_body: "一楼" } })).json();
+    const anonymous = await call(anonymousDb, COMMENT_DELETES, { token: null, body: { p_id: reply.id } });
+    expect(anonymous.status).toBe(401);
+    expect(anonymousDb.comments.size).toBe(1);
+
+    const bannedDb = new FakeD1({ banned: true });
+    const banned = await call(bannedDb, COMMENT_DELETES, { body: { p_id: reply.id } });
+    expect(banned.status).toBe(403);
+  });
+
+  it("rejects a missing id", async () => {
+    const db = new FakeD1();
+    const response = await call(db, COMMENT_DELETES, { body: {} });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_body", field: "id" });
+  });
+
+  it("越权删别人的回帖回 403，楼层还在", async () => {
+    const db = new FakeD1();
+    const post = await (await call(db, POSTS, { body: { p_title: "标题", p_body: LONG_BODY } })).json();
+    const theirs = await (await call(db, COMMENTS, { token: OTHER_TOKEN, body: { p_post_id: post.id, p_body: "别人的楼" } })).json();
+
+    const response = await call(db, COMMENT_DELETES, { body: { p_id: theirs.id } });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ ok: false, error: "只有作者本人能删" });
+    expect(db.comments.has(String(theirs.id))).toBe(true);
+  });
+
+  it("删自己的回帖：行没了、墓碑写下了（删完读不回）", async () => {
+    const db = new FakeD1();
+    const post = await (await call(db, POSTS, { body: { p_title: "标题", p_body: LONG_BODY } })).json();
+    const reply = await (await call(db, COMMENTS, { body: { p_post_id: post.id, p_body: "一楼" } })).json();
+
+    const response = await call(db, COMMENT_DELETES, { body: { p_id: reply.id } });
+    expect(await response.json()).toEqual({ ok: true });
+    expect(db.comments.has(String(reply.id))).toBe(false);
+    expect(db.tombstones.has(`post_comment\u0000${reply.id}`)).toBe(true);
+  });
+
+  it("删投影里的历史回帖：只写墓碑", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7");
+    db.seedSnapshotComment("31", { postId: "7", authorId: USER_ID });
+
+    const response = await call(db, COMMENT_DELETES, { body: { p_id: 31 } });
+    expect(await response.json()).toEqual({ ok: true });
+    expect(db.tombstones.has("post_comment\u000031")).toBe(true);
+    expect(db.commentsSnapshot.has("31")).toBe(true);
+  });
+
+  it("answers 这条回帖不在了 for an unknown id", async () => {
+    const db = new FakeD1();
+    const response = await call(db, COMMENT_DELETES, { body: { p_id: 1800000000000099 } });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: false, error: "这条回帖不在了" });
+  });
+});
+
+describe("0025 路由边界", () => {
+  it("DELETE /api/v1/post-comments 也是删回帖（与评论那条同形）", async () => {
+    const db = new FakeD1();
+    const post = await (await call(db, POSTS, { body: { p_title: "标题", p_body: LONG_BODY } })).json();
+    const reply = await (await call(db, COMMENTS, { body: { p_post_id: post.id, p_body: "一楼" } })).json();
+
+    const response = await call(db, COMMENTS, { method: "DELETE", body: { p_id: reply.id } });
+    expect(await response.json()).toEqual({ ok: true });
+    expect(db.comments.has(String(reply.id))).toBe(false);
+  });
+
+  it("DELETE /api/v1/post-deletes 与 POST 同一条", async () => {
+    const db = new FakeD1();
+    const id = db.seedLocalPost();
+
+    const response = await call(db, POST_DELETES, { method: "DELETE", body: { p_id: Number(id) } });
+    expect(await response.json()).toEqual({ ok: true });
+    expect(db.posts.has(id)).toBe(false);
+  });
+
+  it("POST /api/v1/posts 不带 p_id 仍然走发帖（这条路径两种动作用同一个路径）", async () => {
+    const db = new FakeD1();
+    const response = await call(db, POSTS, { body: { p_title: "标题", p_body: LONG_BODY } });
+
+    expect((await response.json()).id).toBeGreaterThan(0);
+    expect(db.posts.size).toBe(1);
+  });
+
+  it("仍不认识的新路径一律返回 null", async () => {
+    const db = new FakeD1();
+    for (const path of ["/api/v1/post-likes/1", "/api/v1/post-likes2", "/api/v1/post-delete"]) {
+      expect(await postWrite(new Request(`https://edge.test${path}`, { method: "POST" }), env(db))).toBeNull();
+    }
   });
 });

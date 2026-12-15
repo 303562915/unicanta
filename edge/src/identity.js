@@ -54,6 +54,13 @@ const FINGERPRINT_INSERT_SQL = `
 const FINGERPRINT_TOUCH_SQL = `
   UPDATE identity_credential_fingerprint SET last_seen_at = ? WHERE fingerprint = ?
 `;
+// 「把已经绑过的 token 改指到另一个 principal」。只有恢复码那条路用它（0026）：口令是用户自己设的
+// 那把钥匙，认出来就等于本人，而这台新机的 token 此前已经绑在派生影子号上了。
+// `WHERE kind = 'token'` 是硬条件：这条语句永远不该把一条 device_key 行当成 token 挪走。
+const FINGERPRINT_MOVE_SQL = `
+  UPDATE identity_credential_fingerprint SET user_id = ?, last_seen_at = ?
+   WHERE fingerprint = ? AND kind = 'token'
+`;
 const PRINCIPAL_SELECT_SQL = `
   SELECT user_id, display_name FROM identity_principal WHERE user_id = ?
 `;
@@ -241,13 +248,14 @@ async function readJson(request) {
   }
 }
 
-async function displayNameOf(env, userId) {
+/** 导出给 `identity-code.js`：恢复码那条路的回包形状自己定，但名字的读法只能有一份。 */
+export async function displayNameOf(env, userId) {
   const row = await env.DB.prepare(PRINCIPAL_SELECT_SQL).bind(userId).first();
   return row?.display_name ?? "";
 }
 
 /** Whether this id is a real imported one. Answers the `derived` flag; a read, never a write. */
-async function aliasPresent(env, userId) {
+export async function aliasPresent(env, userId) {
   try {
     const row = await env.DB.prepare(ALIAS_BY_USER_SQL).bind(userId).first();
     return Boolean(row);
@@ -264,7 +272,7 @@ async function aliasPresent(env, userId) {
  * banned person is only recognised once their token maps to a real id. A shadow (derived) id can be
  * banned as well, for an identity that only ever existed on this side.
  */
-async function bannedUserId(env, userId) {
+export async function bannedUserId(env, userId) {
   const row = await env.DB.prepare(BAN_SELECT_SQL).bind(userId).first();
   return Boolean(row);
 }
@@ -321,11 +329,24 @@ async function answerIdentity(env, userId, via, derived, tokenAdopted) {
  *
  * `created_at` / `last_seen_at` are the 24-character form 0005 CHECKs (`…sssZ`, exactly what
  * `Date.now()` -> `toISOString()` produces) — not the 27-digit microsecond form `comments` uses.
+ *
+ * 导出给 `identity-code.js`（0026）：恢复码找回本质上就是「把一个新 token 挂到已有 principal 上」，
+ * 这段逻辑只能有一份 —— 尤其是「不许抢别人凭据」与「回读才知道谁赢了」这两条。`move` 只有恢复码
+ * 那条路传 true（见下面那段注释），bind 的两次调用一个字都没改。
  */
-async function adoptToken(env, { fingerprint, userId, now }) {
+export async function adoptToken(env, { fingerprint, userId, now, move = false }) {
   const existing = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(fingerprint).first();
-  if (existing) return existing.kind === "token" && existing.user_id === userId;
-
+  if (existing) {
+    if (existing.kind !== "token") return false;
+    if (existing.user_id === userId) return true;
+    // 已经挂在**别的** principal 上。bind 那条路只回 false（一根凭据不许被偷走）；恢复码那条路
+    // 是唯一例外：调用方已经用用户自己设的口令证明了「这就是本人」，而这台新机的 token 此前
+    // 绑在派生影子号上，不改指的话「换机找回」等于认回一个自己都拿不到的号。
+    if (!move) return false;
+    await env.DB.prepare(FINGERPRINT_MOVE_SQL).bind(userId, now, fingerprint).run();
+    const moved = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(fingerprint).first();
+    return Boolean(moved) && moved.kind === "token" && moved.user_id === userId;
+  }
   await env.DB.prepare(FINGERPRINT_INSERT_SQL).bind(fingerprint, userId, "token", now, now).run();
   // `ON CONFLICT(fingerprint) DO NOTHING` says nothing about who won a race, so re-read and answer
   // from the stored row: if another principal claimed it first, this bind adopted nothing.

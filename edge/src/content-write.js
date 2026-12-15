@@ -6,11 +6,16 @@
 // （`Authorization: Bearer` / `X-Canta-Token`），`identity_ban` 命中就 403，限速走 0007 的
 // `write_throttle`（principal + IP 双 key 各记一次）。identity.js 只 import，不改。
 //
-// 四条路由（都是 POST；GET/HEAD 一律返回 null，好让 index.js 把读请求继续交给快照读侧）：
+// 四条路由（GET/HEAD 一律返回 null，好让 index.js 把读请求继续交给快照读侧）：
 //   POST /api/v1/package-additions  ← `package_addition_add`（与快照读同路径，POST 归这里）
 //   POST /api/v1/stamps             ← `stamp_vote`（新路径，没有读侧）
 //   POST /api/v1/plan-submits       ← `plan_submit`（新路径：`/api/v1/plans` 是快照读）
 //   POST /api/v1/upload-challenge   ← `upload_challenge`（上面那条的前置，签发一次性挑战）
+//
+// 0025 追加的两条「改/删自己方案」：
+//   POST /api/v1/plan-note          ← `plan_set_note`（只改说明，签名里是裸布尔）
+//   DELETE /api/v1/plans            ← `plan_delete`（`/api/v1/plans` 同时是快照读，GET 归读侧）
+//   POST /api/v1/plan-deletes       ← `plan_delete`（客户端今天只有 `CommunityRpc.post`，见 post-write.js）
 //
 // 关于「工作量证明」：原函数里**没有** PoW。`plan_submit` 的防刷是挑战 nonce ——
 // `upload_challenge(p_kind)` 签一个绑来源 IP、5 分钟过期、用一次即作废的字符串，提交时带
@@ -24,22 +29,33 @@ const ADDITION_PATH = "/api/v1/package-additions";
 const STAMP_PATH = "/api/v1/stamps";
 const PLAN_PATH = "/api/v1/plan-submits";
 const CHALLENGE_PATH = "/api/v1/upload-challenge";
+const PLAN_NOTE_PATH = "/api/v1/plan-note";
+const PLANS_PATH = "/api/v1/plans";
+const PLAN_DELETES_PATH = "/api/v1/plan-deletes";
 
-// 路径 → 动作 + 限速桶。桶名沿用 Supabase 的 `private.throttle_write('<bucket>', max, 60)`。
+// 路径 → 动词 → 动作 + 限速桶。桶名沿用 Supabase 的 `private.throttle_write('<bucket>', max, 60)`。
+// `allow` 是 405 时回的 `Allow` 头：`/api/v1/plans` 同时是快照读路径，DELETE 归这里、GET 归读侧。
 const ROUTES = new Map([
-  [ADDITION_PATH, { action: "addition", bucket: "package_addition_add" }],
-  [STAMP_PATH, { action: "stamp", bucket: "stamp_vote" }],
-  [PLAN_PATH, { action: "plan", bucket: "plan_submit" }],
-  [CHALLENGE_PATH, { action: "challenge", bucket: "upload_challenge" }],
+  [ADDITION_PATH, { allow: "POST", post: { action: "addition", bucket: "package_addition_add" } }],
+  [STAMP_PATH, { allow: "POST", post: { action: "stamp", bucket: "stamp_vote" } }],
+  [PLAN_PATH, { allow: "POST", post: { action: "plan", bucket: "plan_submit" } }],
+  [CHALLENGE_PATH, { allow: "POST", post: { action: "challenge", bucket: "upload_challenge" } }],
+  [PLAN_NOTE_PATH, { allow: "POST", post: { action: "planNote", bucket: "plan_set_note" } }],
+  [PLANS_PATH, { allow: "GET, DELETE", delete: { action: "planDelete", bucket: "plan_delete" } }],
+  [PLAN_DELETES_PATH, { allow: "POST", post: { action: "planDelete", bucket: "plan_delete" } }],
 ]);
 
 // 额度照原函数：package_addition_add 5、stamp_vote 20、plan_submit 5、upload_challenge 30，每分钟。
+// `plan_set_note` / `plan_delete` 原文没有 `throttle_write`（那两条是手工推的老函数），按「找不到就
+// 20/min」的口径补上；两个桶分开记，改说明不该把删方案的额度用掉。
 const WINDOW_SECONDS = 60;
 const QUOTA = new Map([
   ["package_addition_add", 5],
   ["stamp_vote", 20],
   ["plan_submit", 5],
   ["upload_challenge", 30],
+  ["plan_set_note", 20],
+  ["plan_delete", 20],
 ]);
 
 // ---------------------------------------------------------------- 包新增上报
@@ -217,6 +233,28 @@ const PLAN_UPDATE_SQL = `
   WHERE id = ? AND owner = ?
 `;
 
+// ---------------------------------------------------------------- 0025：改 / 删自己的方案
+// 归属一律读并集视图（`plans_visible` 已经滤掉墓碑），这样「本机提交的新方案」与「投影里的老方案」
+// 走同一段判断。本机行能直接改/删；投影那一支改不了也删不掉（整表覆盖），只能落覆盖表 + 墓碑。
+const PLAN_VIEW_SQL = `SELECT v.owner AS owner, v.note AS note FROM plans_visible AS v WHERE v.id = ?`;
+const PLAN_SET_NOTE_SQL = `UPDATE plans SET note = ? WHERE id = ? AND owner = ?`;
+const PLAN_LOCAL_DELETE_SQL = `DELETE FROM plans WHERE id = ? AND owner = ?`;
+// 删方案带走它的票与评论（原表是 FK cascade；D1 这边两张表没有外键）。
+const PLAN_VOTES_PURGE_SQL = `DELETE FROM plan_votes WHERE plan_id = ?`;
+const PLAN_COMMENTS_TOMBSTONE_SQL = `
+  UPDATE comments SET deleted_at = ? WHERE kind = 'plan' AND target = ? AND deleted_at IS NULL
+`;
+const PLAN_TOMBSTONE_SQL = `
+  INSERT OR IGNORE INTO content_deletions (kind, id, author_id, created_at) VALUES ('plan', ?, ?, ?)
+`;
+const PLAN_NOTE_EDIT_SQL = `
+  INSERT INTO content_edits (kind, id, payload_json, author_id, updated_at) VALUES ('plan', ?, ?, ?, ?)
+  ON CONFLICT(kind, id) DO UPDATE SET
+    payload_json = excluded.payload_json,
+    author_id = excluded.author_id,
+    updated_at = excluded.updated_at
+`;
+
 function reply(value, status, headers = {}) {
   return new Response(value === null ? null : JSON.stringify(value), {
     status,
@@ -332,6 +370,23 @@ function invalid(field) {
 }
 
 /**
+ * 越权：403，不是 404。客户端这一轮会把非 2xx 当「边缘没答」回落 Supabase，
+ * 但那是这条路径设计上的降级方向（与 `plan-submits` 改别人的方案同一口径），不是丢信息。
+ */
+function forbidden(message) {
+  return reply({ ok: false, error: message }, 403);
+}
+
+/** 基线读失败当空：视图缺一行不该让这次写 503（与 post-write.js 的 `baselineFirst` 同一口径）。 */
+async function firstOrNull(env, sql, params) {
+  try {
+    return await env.DB.prepare(sql).bind(...params).first();
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 本地 id 用「毫秒 ×1000 + 三位随机数」：16 位十进制，客户端当 long 读得动，
  * 又远高于 Supabase bigserial 的当前量级，回灌时不会撞号（与 comment-write.js 同一做法）。
  */
@@ -366,6 +421,9 @@ const PARAM_ALIASES = {
   nonce: ["p_nonce"],
   planId: ["p_id"],
   kind: ["p_kind"],
+  // 0025：方案说明与归属。`p_owner` 只是自报号码（原文要和秘密一起对上），identity 只认请求头 token。
+  note: ["p_note"],
+  owner: ["p_owner"],
 };
 
 function normalizePayload(payload) {
@@ -507,6 +565,47 @@ function parsePlanPayload(payload, now) {
       bootAt: canonicalUtc(bootMs),
       planId,
       nonce: typeof payload.nonce === "string" ? payload.nonce.trim() : "",
+    },
+  };
+}
+
+/**
+ * 改自己方案的说明：`p_id` + `p_note`（客户端同时带着 `p_owner` / `p_token`）。
+ *
+ * 原文只改 `note`、只截 2000 字；`p_owner` 与 `p_token` 两样必须同时对上 `canta_users` 那一行。
+ * 这里秘密换成请求头 token（身份的唯一来源），`p_owner` 只作一致性核对：对不上就是别人的号码，
+ * 按原文口径什么也不改。`p_token` 一律不读、不存、不回显。
+ */
+function parsePlanNotePayload(payload) {
+  const planId = parseId(payload.planId);
+  if (!planId) return { field: "planId" };
+  if (payload.note !== undefined && payload.note !== null && typeof payload.note !== "string") {
+    return { field: "note" };
+  }
+  if (payload.owner !== undefined && payload.owner !== null && typeof payload.owner !== "string") {
+    return { field: "owner" };
+  }
+  return {
+    value: {
+      planId,
+      owner: typeof payload.owner === "string" && payload.owner.trim() !== "" ? payload.owner.trim() : null,
+      // 原文是 `left(coalesce(p_note,''), 2000)`：只截不 trim，空串也是合法值（清空说明）。
+      note: String(payload.note ?? "").slice(0, MAX_PLAN_NOTE_LENGTH),
+    },
+  };
+}
+
+/** 删自己方案：只认 `p_id`（外加可选的自报 `p_owner`，作用同 [parsePlanNotePayload]）。 */
+function parsePlanDeletePayload(payload) {
+  const planId = parseId(payload.planId);
+  if (!planId) return { field: "planId" };
+  if (payload.owner !== undefined && payload.owner !== null && typeof payload.owner !== "string") {
+    return { field: "owner" };
+  }
+  return {
+    value: {
+      planId,
+      owner: typeof payload.owner === "string" && payload.owner.trim() !== "" ? payload.owner.trim() : null,
     },
   };
 }
@@ -808,17 +907,66 @@ async function submitPlan(env, identity, parsed, request, now) {
 }
 
 /**
- * 四条写路由的入口。
+ * 改自己方案的说明：成功回**裸布尔** `true`（客户端 `jsonPrimitive.booleanOrNull`）。
  *
- * 返回 null 表示「这条请求不归我」：`/api/v1/package-additions` 上的 GET/HEAD 会这样
- * （读请求继续交给快照读侧），未知路径也一样。
+ * 只有 `note` 能动：标题、包列表、重启结论都是上传那一刻的事实，事后改等于换一份方案。
+ * 本机提交的方案直接 UPDATE；投影里的老方案改不动（整表覆盖），新值放 `content_edits`，
+ * 由 0025 的 `plans_visible` 用 coalesce 盖上去 —— 否则老方案的说明永远改不了。
+ */
+async function setPlanNote(env, identity, parsed, now) {
+  // 原文是「号码 + 秘密都对上才算」：自报号码不是本人，就当越权（403，与删方案同一口径）。
+  if (parsed.owner !== null && parsed.owner !== String(identity.userId)) return forbidden("只有作者本人能改");
+
+  const updated = await env.DB.prepare(PLAN_SET_NOTE_SQL)
+    .bind(parsed.note, parsed.planId, identity.userId)
+    .run();
+  if (Number(updated?.meta?.changes ?? 0) > 0) return literalReply("true");
+
+  // 本机没有这一行：要么是投影里的老方案（作者还是本人），要么根本不存在/不是他的。
+  const visible = await firstOrNull(env, PLAN_VIEW_SQL, [parsed.planId]);
+  if (!visible) return literalReply("false");
+  if (String(visible.owner ?? "") !== String(identity.userId)) return forbidden("只有作者本人能改");
+
+  const updatedAt = canonicalUtc(now);
+  await env.DB.prepare(PLAN_NOTE_EDIT_SQL)
+    .bind(parsed.planId, JSON.stringify({ note: parsed.note }), identity.userId, updatedAt)
+    .run();
+  return literalReply("true");
+}
+
+/**
+ * 删自己方案：成功回裸布尔 `true`。
+ *
+ * 本机行硬删（与原函数一致），票与方案评论跟着走（原表 FK cascade）；投影里那一支删不掉，
+ * 写一行墓碑，`plans_visible` 两支都按它过滤 —— 这是「删完读不回」的实现。
+ */
+async function deletePlan(env, identity, parsed, now) {
+  if (parsed.owner !== null && parsed.owner !== String(identity.userId)) return forbidden("只有作者本人能删");
+
+  const visible = await firstOrNull(env, PLAN_VIEW_SQL, [parsed.planId]);
+  if (!visible) return literalReply("false");
+  if (String(visible.owner ?? "") !== String(identity.userId)) return forbidden("只有作者本人能删");
+
+  const createdAt = canonicalUtc(now);
+  await env.DB.prepare(PLAN_LOCAL_DELETE_SQL).bind(parsed.planId, identity.userId).run();
+  await env.DB.prepare(PLAN_VOTES_PURGE_SQL).bind(parsed.planId).run();
+  await env.DB.prepare(PLAN_COMMENTS_TOMBSTONE_SQL).bind(createdAt, parsed.planId).run();
+  await env.DB.prepare(PLAN_TOMBSTONE_SQL).bind(parsed.planId, identity.userId, createdAt).run();
+  return literalReply("true");
+}
+
+/**
+ * 写路由的入口。
+ *
+ * 返回 null 表示「这条请求不归我」：GET/HEAD（读请求继续交给快照读侧）、未知路径。
  */
 export async function contentWrite(request, env) {
   const { pathname } = new URL(request.url);
-  const route = ROUTES.get(pathname);
-  if (!route) return null;
+  const entry = ROUTES.get(pathname);
+  if (!entry) return null;
   if (request.method === "GET" || request.method === "HEAD") return null;
-  if (request.method !== "POST") return reply({ error: "method_not_allowed" }, 405, { Allow: "POST" });
+  const route = entry[request.method.toLowerCase()];
+  if (!route) return reply({ error: "method_not_allowed" }, 405, { Allow: entry.allow });
 
   if (!hasD1(env)) return reply({ error: "service_unavailable" }, 503);
   if (!identityConfigured(env)) return reply({ error: "identity_not_configured" }, 503);
@@ -854,6 +1002,8 @@ export async function contentWrite(request, env) {
   if (route.action === "addition") validated = parseAdditionPayload(payload);
   else if (route.action === "stamp") validated = parseStampPayload(payload);
   else if (route.action === "plan") validated = parsePlanPayload(payload, now);
+  else if (route.action === "planNote") validated = parsePlanNotePayload(payload);
+  else if (route.action === "planDelete") validated = parsePlanDeletePayload(payload);
   else validated = { value: { kind: payload.kind } };
   if (validated.field) return invalid(validated.field);
   // 内容不成立：照原函数安静回 null（不是 4xx，客户端读的是正文）。
@@ -873,6 +1023,8 @@ export async function contentWrite(request, env) {
     if (route.action === "addition") return await addAddition(env, identity, validated.value, now);
     if (route.action === "stamp") return await writeStamp(env, identity, validated.value, now);
     if (route.action === "plan") return await submitPlan(env, identity, validated.value, request, now);
+    if (route.action === "planNote") return await setPlanNote(env, identity, validated.value, now);
+    if (route.action === "planDelete") return await deletePlan(env, identity, validated.value, now);
     return await issueChallenge(env, request, validated.value, now);
   } catch {
     return reply({ error: "write_failed" }, 503);
