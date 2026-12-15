@@ -361,6 +361,8 @@ fun RecommendationsScreen(
     shareRom: String = "",
     /** 本机已装应用：分享表单从这里勾清单。 */
     loadApps: suspend () -> List<AppInfo> = { emptyList() },
+    /** 与刚才那批 AppInfo 对应的图标流；装机清单卡片要画真实应用图标。 */
+    loadIcons: suspend () -> Map<String, androidx.compose.ui.graphics.ImageBitmap> = { emptyMap() },
 ) {
     val scope = rememberCoroutineScope()
     // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
@@ -770,6 +772,7 @@ fun RecommendationsScreen(
                         model = shareModel,
                         rom = shareRom,
                         loadApps = loadApps,
+                        loadIcons = loadIcons,
                         modifier = Modifier.padding(padding),
                     )
                 }

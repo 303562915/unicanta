@@ -1,6 +1,10 @@
 package io.github.samolego.canta.data.community
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import io.github.samolego.canta.data.app.AppInfo
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -13,6 +17,16 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /**
+ * 清单里 `icon` 的格式：`icon64:<边长>:<base64>`，内容是 `边长²` 个 ARGB 字节（每像素 4 字节：
+ * A、R、G、B）。写在这里而不是 UI 里，是因为**写入端**（[SharedPlanStore.add]）与**读取端**
+ * （方案卡上的拼图）必须用同一个约定，改一处忘了另一处就会静默崩成色块。
+ */
+const val SHARED_PLAN_ICON_PREFIX = "icon64:"
+
+/** 图标边长（像素）：64 足够 30dp 的格子用，再大就是白白放大 RPC。 */
+const val SHARED_PLAN_ICON_SIDE = 64
+
+/**
  * 一份分享出去的方案里的一行：装的是什么。
  *
  * 只留包名与当时看到的显示名——读的人照着装，名字变了也不会认错包。
@@ -21,9 +35,38 @@ import kotlinx.serialization.json.put
 data class SharedPlanApp(
     @SerialName("package") val packageName: String = "",
     val name: String = "",
+    /** 64×64 PNG base64；方案卡左边拼成 2×2 小图。 */
+    val icon: String = "",
 ) {
     /** 界面上怎么叫它：有名字用名字，没有就退回包名。 */
     val label: String get() = name.ifBlank { packageName }
+
+    /**
+     * 图标解码后的 ARGB 像素（[SHARED_PLAN_ICON_SIDE]²，每像素一个 Int）；没有图标或格式不对时
+     * 为 null，格子退回首字母。
+     *
+     * 解码放在这里而不是 composable 里：卡片每次重组都要用它，放在数据类上就能 `remember(icon)`
+     * 只算一次。
+     */
+    @OptIn(ExperimentalEncodingApi::class)
+    val iconPixels: IntArray?
+        get() {
+            if (!icon.startsWith(SHARED_PLAN_ICON_PREFIX)) return null
+            val rest = icon.removePrefix(SHARED_PLAN_ICON_PREFIX)
+            val side = rest.substringBefore(':').toIntOrNull() ?: return null
+            if (side != SHARED_PLAN_ICON_SIDE) return null
+            val bytes = runCatching { Base64.decode(rest.substringAfter(':')) }.getOrNull() ?: return null
+            val expected = side * side * 4
+            if (bytes.size != expected) return null
+            return IntArray(side * side) { index ->
+                val i = index * 4
+                val a = bytes[i].toInt() and 0xff
+                val r = bytes[i + 1].toInt() and 0xff
+                val g = bytes[i + 2].toInt() and 0xff
+                val b = bytes[i + 3].toInt() and 0xff
+                (a shl 24) or (r shl 16) or (g shl 8) or b
+            }
+        }
 }
 
 /**
@@ -66,6 +109,38 @@ data class SharedPlan(
 class SharedPlanStore(private val rpc: CommunityRpc) {
 
     private val json = Json { ignoreUnknownKeys = true }
+
+    /**
+     * 把 `AppInfo.icon` 缩成 64×64 的 ARGB×4096 像素并 base64。
+     *
+     * 为什么自己定格式而不是 PNG：commonMain 里**没有**图片编码器（只有
+     * `decodeToImageBitmap()` 解码），Android / desktop 各要一套 `expect/actual`；而这份数据只要
+     * 自家客户端读得回来。64×64 ARGB 原始像素 16 KB，base64 后约 22 KB，一屏几份不算贵；后端
+     * `shared_plan_add` 会把超过 24 KB 的 `icon` 丢掉（见迁移）。
+     *
+     * 采样是自己做的最近邻缩放：`toPixelMap()` 在 commonMain 可用，`drawImage` 缩放要按平台
+     * 各写一遍，不值当。
+     */
+    @OptIn(ExperimentalEncodingApi::class)
+    private fun iconPayload(bitmap: ImageBitmap?): String {
+        if (bitmap == null) return ""
+        val side = 64
+        val pixels = bitmap.toPixelMap()
+        val argb = ByteArray(side * side * 4)
+        for (y in 0 until side) {
+            val sy = (y * bitmap.height / side).coerceIn(0, bitmap.height - 1)
+            for (x in 0 until side) {
+                val sx = (x * bitmap.width / side).coerceIn(0, bitmap.width - 1)
+                val color = pixels[sx, sy]
+                val i = (y * side + x) * 4
+                argb[i] = (color.alpha * 255).toInt().toByte()
+                argb[i + 1] = (color.red * 255).toInt().toByte()
+                argb[i + 2] = (color.green * 255).toInt().toByte()
+                argb[i + 3] = (color.blue * 255).toInt().toByte()
+            }
+        }
+        return "$SHARED_PLAN_ICON_PREFIX$side:${Base64.encode(argb)}"
+    }
 
     /** 上一次为什么没成：后端的一句话，或 null（网络没通）。 */
     val lastError: String? get() = rpc.lastError
@@ -117,6 +192,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
                             buildJsonObject {
                                 put("package", app.packageName)
                                 put("name", app.name)
+                                put("icon", iconPayload(app.icon))
                             },
                         )
                     }

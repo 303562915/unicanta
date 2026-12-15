@@ -1,5 +1,6 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,13 +42,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.writePixels
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.community.SharedPlan
+import io.github.samolego.canta.data.community.SHARED_PLAN_ICON_SIDE
+import io.github.samolego.canta.data.community.SharedPlanApp
 import io.github.samolego.canta.data.community.SharedPlanStore
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
@@ -56,7 +63,9 @@ import io.github.samolego.canta.generated.resources.share_empty
 import io.github.samolego.canta.generated.resources.share_field_summary
 import io.github.samolego.canta.generated.resources.share_field_title
 import io.github.samolego.canta.generated.resources.share_hint
+import io.github.samolego.canta.generated.resources.share_icon_fallback
 import io.github.samolego.canta.generated.resources.share_load_error
+import io.github.samolego.canta.generated.resources.share_my_plan
 import io.github.samolego.canta.generated.resources.share_need_apps
 import io.github.samolego.canta.generated.resources.share_pick_apps
 import io.github.samolego.canta.generated.resources.share_pick_search
@@ -96,6 +105,8 @@ fun SharePlanSection(
     rom: String = "",
     /** 本机已装应用：分享时从这里挑。 */
     loadApps: suspend () -> List<AppInfo>,
+    /** 对应 [loadApps] 那一批应用图标（同一个 CantaHandler.loadIcons 流），按包名补回 AppInfo.icon。 */
+    loadIcons: suspend () -> Map<String, ImageBitmap> = { emptyMap() },
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -181,6 +192,9 @@ fun SharePlanSection(
         items(plans, key = { "share-${it.id}" }) { plan ->
             SharedPlanCard(
                 plan = plan,
+                viewerId = voter,
+                fallback = stringResource(Res.string.share_icon_fallback),
+                myPlanLabel = stringResource(Res.string.share_my_plan),
                 voting = votingId == plan.id,
                 canVote = voter.isNotEmpty(),
                 onVote = {
@@ -236,6 +250,7 @@ fun SharePlanSection(
                 }
             },
             loadApps = loadApps,
+            loadIcons = loadIcons,
         )
     }
 }
@@ -267,10 +282,16 @@ private fun ShareEntryRow(label: String, onClick: () -> Unit) {
     }
 }
 
-/** 一张分享卡：标题、作者与机型、一句话、清单摘要，右下角一颗「推荐」。 */
+/**
+ * 方案卡按参考图做成「左侧应用拼图 + 右侧标题 / 数量，下一行分享者，底行时间和推荐数」。
+ * 拼图里的 icon 是分享时存入 `shared_plans.apps[].icon` 的 64×64 RGBA base64。
+ */
 @Composable
 private fun SharedPlanCard(
     plan: SharedPlan,
+    viewerId: String,
+    fallback: String,
+    myPlanLabel: String,
     voting: Boolean,
     canVote: Boolean,
     onVote: () -> Unit,
@@ -278,62 +299,77 @@ private fun SharedPlanCard(
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(24.dp),
         color = scheme.surfaceContainerLow,
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SharePlanIconCollage(plan.apps.take(4), fallback)
+                Spacer(Modifier.size(12.dp))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = plan.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.size(8.dp))
+                        Text(
+                            text = plan.appCount.toString(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = scheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(scheme.surface)
+                                .padding(horizontal = 18.dp, vertical = 7.dp),
+                        )
+                    }
+                    if (plan.summary.isNotBlank()) {
+                        Text(
+                            text = plan.summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = plan.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    text = if (plan.authorId.isNotBlank() && plan.authorId == viewerId) myPlanLabel
+                    else plan.author.ifBlank { stringResource(Res.string.share_sender_none) },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = stringResource(Res.string.share_apps_n, plan.appCount),
-                    style = FlText.footnote,
-                    color = scheme.primary,
-                )
             }
-            val where = listOf(
-                plan.author.ifBlank { stringResource(Res.string.share_sender_none) },
-                plan.model,
-                plan.rom,
-            ).filter { it.isNotBlank() }.joinToString(" · ")
-            Text(
-                text = where + if (plan.createdAt.isBlank()) "" else " · " + shortStamp(plan.createdAt),
-                style = FlText.footnote,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (plan.summary.isNotBlank()) {
-                Text(
-                    text = plan.summary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurface,
-                )
-            }
-            Text(
-                text = plan.apps.joinToString("、") { it.label },
-                style = FlText.footnote,
-                color = scheme.onSurfaceVariant,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis,
-            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = stringResource(Res.string.share_recommended_n, plan.recommends),
+                    text = listOf(plan.model, plan.rom).filter { it.isNotBlank() }.joinToString(" · ")
+                        .ifBlank { if (plan.createdAt.isBlank()) "" else shortStamp(plan.createdAt) },
+                    style = FlText.footnote,
+                    color = scheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "👍 ${plan.recommends}",
                     style = FlText.footnote,
                     color = if (plan.mine) scheme.primary else scheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.size(14.dp))
                 if (voting) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                 } else {
-                    // 投过之后按钮就灰着不动：一台机器对一份清单只算一票，再点也不会有第二票。
                     TextButton(onClick = onVote, enabled = canVote && !plan.mine) {
                         Text(stringResource(Res.string.share_recommend))
                     }
@@ -343,8 +379,76 @@ private fun SharedPlanCard(
     }
 }
 
+/** 2×2 应用图标拼图：每格圆角，方案只有一两个应用时自动居中在左上。 */
+@Composable
+private fun SharePlanIconCollage(apps: List<SharedPlanApp>, fallback: String) {
+    val imageSize = 30.dp
+    val gap = 2.dp
+    val all = apps.take(4)
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        for (row in 0 until 2) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                for (column in 0 until 2) {
+                    val index = row * 2 + column
+                    val app = all.getOrNull(index)
+                    if (app == null) {
+                        Box(
+                            modifier = Modifier
+                                .size(imageSize)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainer),
+                        )
+                    } else {
+                        SharedPlanAppIcon(app = app, fallback = fallback, size = imageSize)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /**
- * 分享表单：**从下面滑上来**（同页其它表单也是这么开的），名字 + 一句话 + 从本机已装应用里勾清单。
+ * 一格应用图标：把 [SharedPlanApp.iconPixels] 的 ARGB 像素写进一张 64×64 的 [ImageBitmap]。
+ *
+ * 用 `writePixels` 而不是逐像素 `drawRect`：后者一张图 4096 次绘制调用，一屏四格就是一万六，
+ * 滑动时肉眼可见掉帧。
+ */
+@Composable
+private fun SharedPlanAppIcon(app: SharedPlanApp, fallback: String, size: Dp) {
+    val bitmap = remember(app.icon) {
+        val pixels = app.iconPixels ?: return@remember null
+        runCatching {
+            ImageBitmap(SHARED_PLAN_ICON_SIDE, SHARED_PLAN_ICON_SIDE).apply {
+                writePixels(pixels)
+            }
+        }.getOrNull()
+    }
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(7.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = app.label,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            Text(
+                text = app.label.take(1).ifBlank { fallback.take(1) },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * 分享表单：**从下面滑上来**（同页其它表单也是这么开的），名字 + 一句话 + 从本机已装应用里勾清单.
  *
  * 清单是这一页的主体，所以它不是"再点一层"：搜索框 + 一列勾选框就在这张表里，勾了几个一直写在
  * 提交键旁边。
@@ -359,6 +463,7 @@ private fun SharePlanSheet(
     onDismiss: () -> Unit,
     onSubmit: (String, String, List<AppInfo>) -> Unit,
     loadApps: suspend () -> List<AppInfo>,
+    loadIcons: suspend () -> Map<String, ImageBitmap>,
 ) {
     val scheme = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -370,9 +475,11 @@ private fun SharePlanSheet(
     var picked by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     LaunchedEffect(Unit) {
-        apps = runCatching { loadApps() }
-            .getOrDefault(emptyList())
+        val loaded = runCatching { loadApps() }.getOrDefault(emptyList())
+        val icons = runCatching { loadIcons() }.getOrDefault(emptyMap())
+        apps = loaded
             .filter { !it.isUninstalled }
+            .map { app -> app.copy(icon = icons[app.packageName] ?: app.icon) }
             .sortedBy { it.name.lowercase() }
         loading = false
     }

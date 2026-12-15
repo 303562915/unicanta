@@ -1717,6 +1717,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     shareModel = recommendModel,
                     shareRom = recommendRom,
                     loadApps = { handler.loadApps() },
+                    loadIcons = {
+                        handler.loadIcons().toList().associate { (packageName, icon) -> packageName to icon }
+                    },
                 )
             }
             backPreviewComposable(route = Screen.RecommendDetail.route) { entry ->

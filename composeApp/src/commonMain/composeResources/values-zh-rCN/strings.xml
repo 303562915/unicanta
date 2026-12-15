@@ -1559,6 +1559,8 @@
     <string name="share_apps_n">%1$d 个软件</string>
     <string name="share_need_apps">至少挑一个软件</string>
     <string name="share_sender_none">匿名</string>
+    <string name="share_my_plan">我的方案</string>
+    <string name="share_icon_fallback">暂无应用图标</string>
     <string name="rec_vote_offline">社区后端没连上，投票没发出去。</string>
     <string name="rec_vote_failed">没投上：%1$s</string>
     <string name="rec_check_network">检查一下网络再试</string>

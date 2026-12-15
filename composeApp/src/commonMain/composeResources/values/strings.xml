@@ -1624,6 +1624,8 @@
     <string name="share_apps_n">%1$d apps</string>
     <string name="share_need_apps">Pick at least one app</string>
     <string name="share_sender_none">Someone</string>
+    <string name="share_my_plan">My plan</string>
+    <string name="share_icon_fallback">No app icons yet</string>
     <string name="rec_vote_offline">Community backend unreachable — the vote wasn't sent.</string>
     <string name="rec_vote_failed">Vote didn't go through: %1$s</string>
     <string name="rec_check_network">check the network and retry</string>
