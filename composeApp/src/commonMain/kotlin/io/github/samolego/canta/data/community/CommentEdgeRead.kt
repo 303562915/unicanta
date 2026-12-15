@@ -51,7 +51,7 @@ const val COMMENT_EDGE_BASE_URL: String = "https://unicanta-edge.pages.dev"
  * 比 Supabase 的 30 秒短得多：它是**可选的快源**，等不到就回 Supabase 那趟，用户最多晚一点看到
  * 评论；反过来，边缘卡住 30 秒会让一个本来 1 秒就能出评论的页面白等半分钟。
  */
-private const val EDGE_READ_TIMEOUT_MS = 3_000L
+private const val EDGE_READ_TIMEOUT_MS = 12_000L
 
 /**
  * 评论的**只读**替代源：Cloudflare 边缘那份 D1 影子表（`GET /api/v1/comments`）。
@@ -73,6 +73,15 @@ class CommentEdgeRead(
     private val base: String = baseUrl.trim().trimEnd('/')
 
     /**
+     * 上一次成功读到的线程，按「kind + target」记一份。
+     *
+     * 为什么要记：边缘一次请求在 4G 上要 DNS + TLS + 往返，几百毫秒到几秒；同一页反复进出
+     * （返回再点回来、配置变化触发重组）没有理由每次都重来。只有**成功**的结果才进这里，
+     * 失败一律不记，所以它永远不会把「没拿到」固化成「空」。
+     */
+    private val cache = HashMap<String, List<PlanComment>>()
+
+    /**
      * 读一种 kind、一个 target 下的评论，最新在前（边缘的排序是 `created_at DESC, id DESC`）。
      *
      * 返回 null 的所有情形见类注释；调用方据此决定「用这份」还是「照旧问 Supabase」。
@@ -81,6 +90,7 @@ class CommentEdgeRead(
         if (base.isEmpty() || kind.isEmpty() || target.isEmpty()) return null
         // 边缘对 limit 的接受范围是 1..100：越界的请求必然 400，那就干脆不发。
         if (limit < 1 || limit > COMMENT_EDGE_READ_LIMIT) return null
+        cache["$kind\u0000$target"]?.let { return it }
 
         val text = try {
             // 超时（TimeoutCancellationException）由 withTimeoutOrNull 自己收掉，这里拿到 null。
@@ -104,7 +114,9 @@ class CommentEdgeRead(
             null
         } ?: return null
 
-        return parsePage(text)
+        val page = parsePage(text) ?: return null
+        cache["$kind\u0000$target"] = page
+        return page
     }
 
     /**
