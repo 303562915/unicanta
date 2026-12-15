@@ -2561,6 +2561,15 @@ class PlanRepository(
 
     suspend fun vote(planId: Long, voter: String): Int? {
         val proof = callerToken()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `plan_vote` 现在整体 402，票写不进去。
+        // 回包是**裸数字**票数，与 RPC 同一个读法（`longOrNull`），所以 `Int?` 的语义一个字没变；
+        // `p_voter` 不用发——边缘按请求头里的 token 认人。拿不到 / 解析不动就往下走原来那条。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject { put("p_id", planId) }.toString()
+            val edgeVotes = edgeWrite.postJson("/api/v1/plan-votes", edgePayload, proof)
+                ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull?.toInt() }.getOrNull() }
+            if (edgeVotes != null) return edgeVotes
+        }
         val body = buildJsonObject {
             put("p_id", planId)
             put("p_voter", voter)
@@ -2581,6 +2590,17 @@ class PlanRepository(
      */
     suspend fun unvote(planId: Long, voter: String): Int? {
         val proof = callerToken()
+        // 先试边缘：撤票走**同一个**端点，多一个 `p_unvote=true`（见 `edge/src/vote-write.js`），
+        // 回包仍是裸数字票数。拿不到就往下走 `plan_unvote`。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_id", planId)
+                put("p_unvote", true)
+            }.toString()
+            val edgeVotes = edgeWrite.postJson("/api/v1/plan-votes", edgePayload, proof)
+                ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull?.toInt() }.getOrNull() }
+            if (edgeVotes != null) return edgeVotes
+        }
         val body = buildJsonObject {
             put("p_id", planId)
             put("p_voter", voter)
@@ -2622,6 +2642,24 @@ class PlanRepository(
         if (voter.isEmpty()) return null
         // 凭据要在 buildJsonObject 之前取：那个 lambda 不是 suspend，里面调不了 callerToken()。
         val proof = callerToken()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `package_vote_choice` 整体 402。
+        // 回包 `{yes,no,all_yes,all_no,unknown,all_unknown,systems{系统:{yes,no,unknown}}}`
+        // 与 RPC 同一形状，所以**复用 [parseVotes]**，调用方拿到的 [PackageVotes] 语义不变。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_pkg", pkg)
+                put("p_choice", verdict.wire)
+                put("p_brand", profile?.brand.orEmpty())
+                put("p_model", profile?.model.orEmpty())
+                put("p_codename", profile?.device.orEmpty())
+                put("p_rom", profile?.rom.orEmpty())
+                put("p_rom_version", profile?.romVersion ?: 0)
+                put("p_sdk", profile?.sdk ?: 0)
+            }.toString()
+            val edgeVotes = edgeWrite.postJson("/api/v1/package-votes", edgePayload, proof)
+                ?.let(::parseVotes)
+            if (edgeVotes != null) return edgeVotes
+        }
         val body = buildJsonObject {
             put("p_pkg", pkg)
             put("p_voter", voter)
@@ -3621,6 +3659,18 @@ class PlanRepository(
     suspend fun voteDescriptionFix(id: Long, voter: String, agree: Boolean): DescriptionFixVote? {
         if (id <= 0L || voter.isEmpty()) return null
         val proof = callerToken()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `description_fix_vote` 整体 402。
+        // 回包 `{agrees,disagrees,applied}` 与 RPC 同一形状；修正不在投影里时边缘回 JSON `null`，
+        // [parseDescriptionFixVote] 读不出来就是 null，正好落回下面那条 RPC。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_id", id)
+                put("p_agree", agree)
+            }.toString()
+            val edgeVote = edgeWrite.postJson("/api/v1/description-fixes/vote", edgePayload, proof)
+                ?.let(::parseDescriptionFixVote)
+            if (edgeVote != null) return edgeVote
+        }
         val payload = buildJsonObject {
             put("p_id", id)
             put("p_voter", voter)
@@ -3628,15 +3678,18 @@ class PlanRepository(
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         val text = rpc("description_fix_vote", payload) ?: return null
-        return runCatching {
-            val o = json.parseToJsonElement(text).jsonObject
-            DescriptionFixVote(
-                agrees = o["agrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                disagrees = o["disagrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                applied = o["applied"]?.jsonPrimitive?.booleanOrNull == true,
-            )
-        }.getOrNull()
+        return parseDescriptionFixVote(text)
     }
+
+    /** `description_fix_vote` 与边缘 `/api/v1/description-fixes/vote` 是同一个回包，所以共用一份解析。 */
+    private fun parseDescriptionFixVote(text: String): DescriptionFixVote? = runCatching {
+        val o = json.parseToJsonElement(text).jsonObject
+        DescriptionFixVote(
+            agrees = o["agrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            disagrees = o["disagrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            applied = o["applied"]?.jsonPrimitive?.booleanOrNull == true,
+        )
+    }.getOrNull()
 
     /** One row of [descriptionFixes], with every field optional: an old answer stays readable. */
     private fun parseDescriptionFix(element: kotlinx.serialization.json.JsonElement): DescriptionFix {
@@ -3922,6 +3975,20 @@ class PlanRepository(
     suspend fun voteSuggestedApp(id: Long, voter: String, agree: Boolean): SuggestedAppVote? {
         if (id <= 0L || voter.isEmpty()) return null
         val proof = callerToken()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `recommend_suggestion_vote` 整体 402。
+        // 回包 `{agrees,disagrees,applied}` 与 RPC 同一形状，共用 [parseSuggestedAppVote]；
+        // 条目不在投影里时边缘回 JSON `null`，解析不出来就落回下面那条 RPC。
+        // 这一支**不**写 [markSuggestionWritten] / [MySnapshotVotes]：边缘只是候选写通道，
+        // 本机记账与快照新鲜度仍旧只由 RPC 那条成功路径负责。
+        if (EDGE_WRITE_ENABLED) {
+            val edgePayload = buildJsonObject {
+                put("p_id", id)
+                put("p_agree", agree)
+            }.toString()
+            val edgeVote = edgeWrite.postJson("/api/v1/recommendations/vote", edgePayload, proof)
+                ?.let(::parseSuggestedAppVote)
+            if (edgeVote != null) return edgeVote
+        }
         val payload = buildJsonObject {
             put("p_id", id)
             put("p_voter", voter)
@@ -3932,20 +3999,23 @@ class PlanRepository(
         // 这一票也还没进 CF 那份静态投影（那边要等下一次导入）：写完之后 [PLAN_WRITE_FRESH_MS] 的
         // 窗口里让 [suggestedApps] 直接问后端，票数与 applied 才对得上。
         markSuggestionWritten()
-        val answer = runCatching {
-            val o = json.parseToJsonElement(text).jsonObject
-            SuggestedAppVote(
-                agrees = o["agrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                disagrees = o["disagrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                applied = o["applied"]?.jsonPrimitive?.booleanOrNull == true,
-            )
-        }.getOrNull() ?: return null
+        val answer = parseSuggestedAppVote(text) ?: return null
         // 挑明了「我投过这一条」：推荐投影里没有 `mine`，投票按钮与红点里「关我事」都靠这笔本机
         // 记录（[MySnapshotVotes]）。回包解析不动（getOrNull 为 null）就不写：那一票是不是收下了
         // 没有答案，不猜。
         MySnapshotVotes.markRecommendVote(voter, id, agree)
         return answer
     }
+
+    /** `recommend_suggestion_vote` 与边缘 `/api/v1/recommendations/vote` 是同一个回包，共用一份解析。 */
+    private fun parseSuggestedAppVote(text: String): SuggestedAppVote? = runCatching {
+        val o = json.parseToJsonElement(text).jsonObject
+        SuggestedAppVote(
+            agrees = o["agrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            disagrees = o["disagrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            applied = o["applied"]?.jsonPrimitive?.booleanOrNull == true,
+        )
+    }.getOrNull()
 
     /** One row of [suggestedApps], with every field optional: an old answer stays readable. */
     private fun parseSuggestedApp(element: kotlinx.serialization.json.JsonElement): SuggestedApp {
