@@ -176,6 +176,7 @@ import io.github.samolego.canta.generated.resources.rec_upvote
 import io.github.samolego.canta.generated.resources.rec_vote_ended
 import io.github.samolego.canta.generated.resources.rec_vote_failed
 import io.github.samolego.canta.generated.resources.rec_vote_offline
+import io.github.samolego.canta.generated.resources.share_empty
 import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
