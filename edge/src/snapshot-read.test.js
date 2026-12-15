@@ -527,6 +527,10 @@ describe("stale fallback when D1 is unreadable", () => {
       expect(good.status).toBe(200);
       expect(cache.puts.some((url) => url.includes("__stale=1"))).toBe(true);
 
+      // 清掉边缘缓存那份（正常 5 分钟就过期）：这里验的是它过期之后、D1 也读不出来时，
+      // 还能不能退回留底那一份。
+      for (const url of [...cache.store.keys()]) if (!url.includes("__stale=1")) cache.store.delete(url);
+
       // 同一个路径再来一次，这次 D1 读不出来。
       const stale = await request("/api/v1/plans?limit=2", "GET", new UnreadableD1());
       expect(stale.status).toBe(200);
@@ -536,6 +540,23 @@ describe("stale fallback when D1 is unreadable", () => {
       const body = await stale.json();
       expect(body.items).toHaveLength(2);
       expect(body.items[0].id).toBe("10");
+    } finally {
+      delete globalThis.caches;
+    }
+  });
+
+  it("answers a repeat from the colo cache without touching D1", async () => {
+    installCache();
+    try {
+      const first = await request("/api/v1/plans?limit=2", "GET", new FakeD1());
+      expect(first.status).toBe(200);
+      const firstIds = (await first.json()).items.map((item) => item.id);
+
+      // 第二份 DB 拿不到任何一行（一碰就抛）：命中缓存时连 count(*) 都不该跑。
+      const second = await request("/api/v1/plans?limit=2", "GET", new UnreadableD1());
+      expect(second.status).toBe(200);
+      expect(second.headers.get("X-Snapshot-Stale")).toBeNull();
+      expect((await second.json()).items.map((item) => item.id)).toEqual(firstIds);
     } finally {
       delete globalThis.caches;
     }
@@ -556,6 +577,8 @@ describe("stale fallback when D1 is unreadable", () => {
     const cache = installCache();
     try {
       await request("/api/v1/plans?limit=2", "GET", new FakeD1());
+      // 同上：把正常那份边缘缓存清掉，只留 6 小时那份留底。
+      for (const url of [...cache.store.keys()]) if (!url.includes("__stale=1")) cache.store.delete(url);
       // 把存下来的那份改成 13 小时前生成的：客户端预算是 12 小时，它会自己拒绝。
       const key = [...cache.store.keys()].find((url) => url.includes("__stale=1"));
       const stored = cache.store.get(key);

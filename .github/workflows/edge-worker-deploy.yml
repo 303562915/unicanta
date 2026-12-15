@@ -1,0 +1,73 @@
+name: 🚀 Deploy edge worker
+
+# 把 `edge/` 这份 Worker 部署到线上 `unicanta-edge`。
+#
+# 为什么要有它：本仓库不在本地构建，而线上 Worker 之前只能靠维护者本机 `wrangler deploy`
+# —— 那意味着「改完必须有人守着」和「本机 OAuth 一过期就没人能发」（2026-12-15 就过了一次：
+# 当天要修的是 D1 读放大，本地 OAuth 12:25Z 已经失效，线上一直是旧代码）。
+#
+# 只做 workflow_dispatch：这是一条会改线上代码的路，不跟 push 绑定。
+# 部署前先跑 `edge/` 的整套单测（含 FakeD1 契约），红了就不发。
+#
+# 凭据：`secrets.CLOUDFLARE_API_TOKEN` 需要 `Workers Scripts:Edit`（+ 已有的 D1 权限），
+# `vars.CLOUDFLARE_ACCOUNT_ID` 缺省用 edge/README.md 里公开的账号 id。
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "只打包不发布（wrangler deploy --dry-run）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-worker-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy unicanta-edge
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: edge
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "20"
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Tests
+        # 部署前必须绿：这些用例覆盖请求校验、幂等意图与读路径的缓存/降级分支。
+        run: npm test
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_D1_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            npx wrangler deploy --dry-run
+          else
+            npx wrangler deploy
+          fi
+
+      - name: Note in summary
+        if: always()
+        run: |
+          {
+            echo "### 🚀 unicanta-edge"
+            echo ""
+            echo "- dry_run: \`${{ inputs.dry_run }}\`"
+            echo "- 触发提交: \`${{ github.sha }}\`"
+            echo ""
+            echo "部署成功后用 \`☁️ Cloudflare D1 ops\`（action=analytics）看 reads/written 有没有降下来。"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -55,6 +55,52 @@ function missing() {
  */
 const STALE_TTL_SECONDS = 6 * 60 * 60;
 
+// 快照读数在 colo 里记住 60 秒：count(*) 与 manifest 都不便宜，而 60 秒远比客户端 12 小时
+// 的新鲜度预算紧，读到的仍是「刚刚还是这个数」。
+const MANIFEST_TTL_MS = 60 * 1000;
+// 按 D1 绑定分桶：同一个 isolate 里 `env.DB` 是稳定的，测试里每个 FakeD1 各算一份，
+// 不会把上一份的结论串过来。
+const manifestMemo = new WeakMap();
+// 正常响应的边缘缓存：Workers 的响应不会被 CDN 自动缓存，得自己 put。
+const RESPONSE_TTL_SECONDS = 300;
+
+/** 命中就直接返回（`caches.default` 的 TTL 由写进去那份的 Cache-Control 决定）。 */
+async function cacheGet(request) {
+  if (!cacheAvailable()) return null;
+  try {
+    return (await caches.default.match(cacheKey(request))) ?? null;
+  } catch {
+    return null; // 缓存是加分项，它自己坏了不能把读路径拖下去
+  }
+}
+
+async function cachePut(request, response) {
+  if (!cacheAvailable()) return;
+  try {
+    const body = await response.clone().text();
+    await caches.default.put(
+      cacheKey(request),
+      new Response(body, {
+        status: 200,
+        headers: {
+          ...SNAPSHOT_HEADERS,
+          "Cache-Control": `public, max-age=0, s-maxage=${RESPONSE_TTL_SECONDS}`,
+          ...(response.headers.get("X-Snapshot-Generated-At")
+            ? { "X-Snapshot-Generated-At": response.headers.get("X-Snapshot-Generated-At") }
+            : {}),
+        },
+      }),
+    );
+  } catch {
+    // 同上：写不进去不影响这次响应。
+  }
+}
+
+function cacheKey(request) {
+  // 只缓存 GET；同一 URL 就是同一份数据，查询串里的过滤条件本来就该分开命中。
+  return new Request(request.url, { method: "GET" });
+}
+
 function staleKey(request) {
   const url = new URL(request.url);
   url.searchParams.set("__stale", "1");
@@ -64,6 +110,7 @@ function staleKey(request) {
 function cacheAvailable() {
   return typeof caches !== "undefined" && Boolean(caches?.default);
 }
+
 
 async function rememberStale(request, response) {
   if (!cacheAvailable()) return;
@@ -281,11 +328,27 @@ function cursorOf(row) {
  * handed back (not just a boolean) so the caller can publish how old this copy is.
  */
 async function readyManifest(db, domain, table) {
+  const now = Date.now();
+  let perDb = manifestMemo.get(db);
+  if (!perDb) {
+    perDb = new Map();
+    manifestMemo.set(db, perDb);
+  }
+  const memo = perDb.get(table);
+  if (memo && memo.expires > now) return memo.manifest;
+
   const manifest = await db.prepare(SNAPSHOT_SQL).bind(domain).first();
-  if (!manifest || typeof manifest.generation !== "string" || !Number.isInteger(manifest.row_count)) return null;
-  const count = await db.prepare(`SELECT count(*) AS n FROM ${table}`).first();
-  if (Number(count?.n) !== manifest.row_count) return null;
-  return manifest;
+  let verified = null;
+  if (manifest && typeof manifest.generation === "string" && Number.isInteger(manifest.row_count)) {
+    const count = await db.prepare(`SELECT count(*) AS n FROM ${table}`).first();
+    if (Number(count?.n) === manifest.row_count) verified = manifest;
+  }
+  // 一次 count(*) 是整表扫描。原来每个请求都扫一遍：2026-12-15 那 8.3M 行读就是这么来的。
+  // 每个 colo 的 isolate 各自记 60 秒：最多一分钟扫一次，请求再多也不放大。
+  // 不成立的结果不记：库真出问题时下一请求要能重新判断，而不是被这 60 秒按在 503 上。
+  if (verified) perDb.set(table, { manifest: verified, expires: now + MANIFEST_TTL_MS });
+  else perDb.delete(table);
+  return verified;
 }
 
 export async function readSnapshot(request, env, kind) {
@@ -305,6 +368,12 @@ export async function readSnapshot(request, env, kind) {
   if (before === false) return json({ error: "invalid_query" }, 400);
 
   try {
+    // 先看这个 colo 有没有几分钟前那份：命中就完全不碰 D1（`count(*)` 与翻页都不跑）。
+    if (request.method === "GET") {
+      const hit = await cacheGet(request);
+      if (hit) return hit;
+    }
+
     const manifest = await readyManifest(env.DB, route.domain, route.table);
     if (!manifest) return unavailable(request);
     // HEAD answers the same readiness question with no body; it never scans the snapshot itself.
@@ -406,6 +475,8 @@ export async function readSnapshot(request, env, kind) {
     );
     // 留一份长命的给「下一次读不出来」用（见 `unavailable`）。HEAD 不占这份缓存。
     await rememberStale(request, response);
+    // 再留一份短的给正常的重复请求：这一份才是把 D1 读量压下去的那层。
+    if (request.method === "GET") await cachePut(request, response);
     return response;
   } catch {
     return unavailable(request);
