@@ -1,5 +1,6 @@
 package io.github.samolego.canta.data.community
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.booleanOrNull
@@ -21,7 +22,11 @@ import kotlinx.serialization.json.put
  * 后端：`public.package_additions` / `package_addition_*`（见
  * `server/supabase/migrations/20261129200000_package_additions.sql`）。
  * 通过之后由 `bloat-corrections.yml` 合并进 `site/bloat/bloat_extra.json`，手机下一次核对名单时看到。
+ *
+ * `@Serializable`：这一份要进 `ScreenCache`（公开投影那条路把整张 `package_additions` 落盘），
+ * 而 `ScreenCache.put` 是 reified 的、要靠生成的序列化器，没有它这里编不过。
  */
+@Serializable
 data class PackageAddition(
     val id: Long,
     val pkg: String,
@@ -55,6 +60,17 @@ data class PackageAddition(
 
         /** 说明至少这么长：一两个字（"垃圾"）不算说明，后端也按这个门槛收。 */
         const val NOTES_MIN = 4
+
+        /**
+         * 通过门槛：几票认同就算收进库里。
+         *
+         * 与后端 `private.package_addition_needed()` 同步——线上那个函数体现在是 `select 1`
+         * （2026-12-15 查 `pg_get_functiondef` 核过；此前这里写 3 是错的）。这一格
+         * **后端每次回答都会带**（`package_addition_get` 的 `needed`），只有公开投影那条路
+         * 没有它；那条路算「还差几票」时只能用这个常量，所以后端哪天改了门槛，这边要么跟着改，
+         * 要么让投影把这一格一起下发。
+         */
+        const val VOTES_NEEDED = 1
     }
 }
 
@@ -79,6 +95,12 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
      */
     suspend fun state(pkg: String, viewer: String = ""): PackageAddition? {
         if (pkg.isEmpty()) return null
+        // 公开快照快源（开关 [PACKAGE_ADDITIONS_SNAPSHOT_READ_ENABLED] 打开）：本机 ScreenCache →
+        // CF 刷新 → 拿不到才问原来的 `package_addition_get`。
+        //
+        // 拿不到 ≠ 没有这个包：那一层在超时、非 200、太旧、解析不动、空表、筛不出这个 pkg 时都答
+        // null，于是这一趟继续问后端，页面不会因为这一层把「总库里有没有它」判成没有。
+        repository.packageAdditionSnapshot(pkg)?.let { return it }
         val body = buildJsonObject {
             put("p_pkg", pkg)
             put("p_voter", viewer)
@@ -175,7 +197,7 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
             disagrees = o["disagrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
             applied = o["applied"]?.jsonPrimitive?.booleanOrNull == true,
             published = o["published"]?.jsonPrimitive?.booleanOrNull == true,
-            needed = o["needed"]?.jsonPrimitive?.longOrNull?.toInt() ?: 3,
+            needed = o["needed"]?.jsonPrimitive?.longOrNull?.toInt() ?: PackageAddition.VOTES_NEEDED,
             mine = o["mine"]?.jsonPrimitive?.booleanOrNull,
         )
     }.getOrNull()

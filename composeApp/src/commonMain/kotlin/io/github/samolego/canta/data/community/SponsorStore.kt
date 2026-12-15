@@ -1,5 +1,7 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.data.cache.ScreenCache
+import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.booleanOrNull
@@ -12,6 +14,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import kotlin.math.floor
 
 /**
  * 榜上的一位赞助者。
@@ -123,10 +126,139 @@ class SponsorStore(private val rpc: CommunityRpc) {
     val functionMissing: Boolean
         get() = rpc.functionMissing
 
+    // -------------------------------------------------- 公开快照（读）
+
+    /**
+     * 最近一次**赞助域写入**（记一笔 / 摘掉一笔）的时刻，0 = 这次运行还没写过。
+     *
+     * 见 [SNAPSHOT_WRITE_FRESH_MS]：投影每 30 分钟才刷一次，刚记的那一笔还在 Supabase 里；
+     * 这一小段时间的榜单直接问后端，用户赞助完立刻在榜上看到自己。
+     */
+    private var sponsorWrittenAt: Long = 0L
+
+    /** 上一次**从 CF 真读到**赞助墙的时刻，配合 [SNAPSHOT_READ_FRESH_MS] 判要不要再刷一次。 */
+    private var sponsorSnapshotReadAt: Long = 0L
+
+    /** 记下「刚写过赞助榜」。 */
+    private fun markSponsorWritten() {
+        sponsorWrittenAt = currentTimeMillis()
+    }
+
+    /**
+     * 赞助墙的公开快照快源：Pages 上的 D1 投影（`GET /api/v1/sponsor-entries`）。
+     *
+     * 惰性构造、复用 [CommunityRpc.httpClient]，开关 [SPONSOR_SNAPSHOT_READ_ENABLED] 关着时一次请求
+     * 都不发，[wall] 的行为与没有这段代码完全一致。
+     */
+    private val edgeSponsorSnapshot: PublicSnapshotAdapter<SponsorEntry> by lazy {
+        PublicSnapshotAdapter(
+            client = rpc.httpClient,
+            baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
+            route = "/api/v1/sponsor-entries",
+            enabled = { SPONSOR_SNAPSHOT_READ_ENABLED },
+            readCache = { ScreenCache.get(SPONSOR_SNAPSHOT_CACHE_KEY) },
+            writeCache = { rows -> ScreenCache.put(SPONSOR_SNAPSHOT_CACHE_KEY, rows) },
+            decodePage = ::decodeSponsorSnapshotPage,
+            combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
+        )
+    }
+
+    /**
+     * 榜的快照：本机那份（刚读过才直接用）→ CF 刷新 → 刷不到就退回本机那份。
+     *
+     * 三个出口都可能答 null，「没答上来」一律让调用方继续问后端；空表也一路 null
+     * （`.takeIf { it.isNotEmpty() }`）—— 一份空的投影不是「还没人赞助」。
+     */
+    private suspend fun sponsorSnapshotRows(): List<SponsorEntry>? {
+        if (snapshotReadIsFresh(sponsorSnapshotReadAt)) {
+            edgeSponsorSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        edgeSponsorSnapshot.refresh(limit = SNAPSHOT_ROWS_PER_PAGE)
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { loaded ->
+                sponsorSnapshotReadAt = currentTimeMillis()
+                return loaded
+            }
+        return edgeSponsorSnapshot.cached()?.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * 把投影里的行拼回一份 [SponsorWall]。
+     *
+     * 逐格核对过 `server/supabase/migrations/20261201234000_sponsor_wall_social_name.sql`：
+     *
+     *  - `entries`：投影每行就是 `entries` 里的一行（`name` 那边已经按榜上的规矩整过：匿名 → 空串、
+     *    没署名的回退显示名再回退 `#<owner>`），所以**不需要**客户端再判一次匿名。
+     *  - `total_yuan` / `total_exact`：后端是 `floor(sum(amount_yuan))` 与 `sum(amount_yuan)`，只算
+     *    `kind = 'money'` 且未隐藏的行；投影里 `amount_exact` 就是 `amount_yuan` 的 float8 版、
+     *    且已经排除隐藏行，所以在这里求和是同一件事。
+     *  - `count` / `money_count` / `ai_count`：后端是三个 `count(*)`，等于投影里对应行的条数。
+     *  - **条数上限**：后端 `entries` 有 `limit private.sponsor_wall_max()`。那个值已核过——
+     *    线上函数体就是 `select 200`（2026-12-15 查 `pg_get_functiondef`），所以这里按同一个数
+     *    截断，榜尾不会比后端多。总额与三个计数仍按全表算（它们本来就是全表算的）。
+     */
+    private fun wallFromSnapshot(rows: List<SponsorEntry>): SponsorWall {
+        val money = rows.filter { it.kind == "money" }
+        val totalExact = money.sumOf { it.amountExact }
+        return SponsorWall(
+            totalYuan = floor(totalExact).toLong(),
+            totalExact = totalExact,
+            count = rows.size,
+            moneyCount = money.size,
+            aiCount = rows.count { it.kind == "ai" },
+            // 排序照后端那句 `order by (kind = 'money') desc, amount_yuan desc, token_count desc,
+            // created_at desc`：投影按 id 倒序发，不重排的话榜会变成「谁先赞助谁在前」。
+            entries = rows.sortedWith(SPONSOR_WALL_ORDER).take(SPONSOR_WALL_MAX),
+        )
+    }
+
+    /**
+     * 一行 `sponsor_entries` 投影 → [SponsorEntry]。
+     *
+     * 投影带 `id,owner,name,amount_yuan,amount_exact,token_count,kind,anonymous,created_at`，
+     * 与 `sponsor_wall()` 的行逐格对齐，没有落不进的格子。`kind` 空串按 `money` 画（与
+     * [parseEntry] 同一把尺子），没有 id 的行跳过。
+     */
+    private fun decodeSponsorSnapshotPage(text: String): List<SponsorEntry>? = runCatching {
+        snapshotItems(text)?.mapNotNull { row ->
+            val id = row.snapshotLong("id")
+            if (id <= 0L) return@mapNotNull null
+            val amountYuan = row.snapshotInt("amount_yuan")
+            SponsorEntry(
+                id = id,
+                owner = row.snapshotText("owner"),
+                name = row.snapshotText("name"),
+                amountYuan = amountYuan,
+                amountExact = row.snapshotDouble("amount_exact").takeIf { it > 0.0 } ?: amountYuan.toDouble(),
+                tokenCount = row.snapshotInt("token_count"),
+                kind = row.snapshotText("kind").ifBlank { "money" },
+                anonymous = row.snapshotBool("anonymous"),
+                createdAt = row.snapshotText("created_at"),
+            )
+        }?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
     /**
      * 榜单。失败时返回 null，让页面分清"榜是空的"和"没拉到"——一个刚上线的榜很可能是真的空的。
      */
     suspend fun wall(): SponsorWall? {
+        // 公开快照快源（开关 [SPONSOR_SNAPSHOT_READ_ENABLED] 打开）：本机 ScreenCache → CF 刷新 →
+        // 都拿不到才走原来的 `sponsor_wall`。刚记过一笔就跳过这一层（见 [SNAPSHOT_WRITE_FRESH_MS]）。
+        //
+        // 拿不到 ≠ 还没人赞助：`sponsorSnapshotRows()` 在超时、非 200、太旧、解析不动、空表时都答
+        // null，于是这一趟继续问后端，页面不会因为这一层变成空的。
+        if (SPONSOR_SNAPSHOT_READ_ENABLED && !snapshotWrittenRecently(sponsorWrittenAt)) {
+            val rows = sponsorSnapshotRows()
+            if (rows != null) {
+                val wall = wallFromSnapshot(rows)
+                if (wall.entries.isNotEmpty()) {
+                    // 快照路径不发 rpc：不主动清掉上一次的失败痕迹，页面会拿旧理由把这份榜判成
+                    // 「没拉到」（与 `PlanRepository.markAnswered()` 同一个理由）。
+                    rpc.clearFailure()
+                    return wall
+                }
+            }
+        }
         val text = rpc.post("sponsor_wall", "{}") ?: return null
         return runCatching {
             val o = json.parseToJsonElement(text).jsonObject
@@ -169,13 +301,17 @@ class SponsorStore(private val rpc: CommunityRpc) {
         // 后端认不出身份 / 打赏金额记成 0 时回的是 JSON `null`：那不是"网络没通"，
         // 让它落到 null 之后上层会拿 lastError（此时为空）说"检查网络"，把人指错方向。
         if (text.trim() == "null") return null
-        return runCatching {
+        val result = runCatching {
             val o = json.parseToJsonElement(text).jsonObject
             SponsorAddResult(
                 id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
                 duplicate = o["duplicate"]?.jsonPrimitive?.booleanOrNull == true,
             )
         }.getOrNull()
+        // 真记上了一笔（不是「24 小时内同一笔」）才记「刚写过」：投影里还没有它，接下来这一小段
+        // 时间的榜直接问后端，用户赞助完立刻能看到自己（见 [SNAPSHOT_WRITE_FRESH_MS]）。
+        if (result != null && !result.duplicate) markSponsorWritten()
+        return result
     }
 
     /** 把一笔从榜上摘掉（只能摘自己的）。true = 摘掉了。 */
@@ -188,9 +324,12 @@ class SponsorStore(private val rpc: CommunityRpc) {
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         val text = rpc.post("sponsor_hide", body) ?: return false
-        return runCatching {
+        val ok = runCatching {
             json.parseToJsonElement(text).jsonPrimitive.booleanOrNull == true
         }.getOrDefault(false)
+        // 摘掉的那一笔在投影里还会挂到下一轮导入，这一小段时间的榜直接问后端。
+        if (ok) markSponsorWritten()
+        return ok
     }
 
     /** 我提交过的（含撤掉的），最近的在前。 */
@@ -233,6 +372,29 @@ class SponsorStore(private val rpc: CommunityRpc) {
         )
     }
 }
+
+/**
+ * 榜上那几行的排序：与 `sponsor_wall()` 的 `order by (kind = 'money') desc, amount_yuan desc,
+ * token_count desc, created_at desc` 逐项对齐。
+ *
+ * 为什么必须自己排：投影是按 `source_id_order DESC`（即 id 倒序）发的，直接照那个顺序画会变成
+ * 「谁先赞助谁排前面」，与线上的榜完全不同。
+ */
+private val SPONSOR_WALL_ORDER: Comparator<SponsorEntry> =
+    compareByDescending<SponsorEntry> { it.kind == "money" }
+        .thenByDescending { it.amountExact }
+        .thenByDescending { it.tokenCount }
+        .thenByDescending { it.createdAt }
+
+/**
+ * 榜上最多几条。
+ *
+ * 后端那句是 `limit private.sponsor_wall_max()`，而线上那个函数体就是 `select 200`
+ * （2026-12-15 查 `pg_get_functiondef('private.sponsor_wall_max()'::regprocedure)` 核过，
+ * 迁移文件里没有它）。所以快照这条路按同一个数截断，榜尾不会比后端多出几行；后端哪天改了这个数，
+ * 这边要么跟着改，要么让 `sponsor_wall` 把它一起下发。
+ */
+private const val SPONSOR_WALL_MAX = 200
 
 /**
  * 金额写成页面上的样子：整数不带小数点（`¥10`），有角有分才补上（`¥8.8`、`¥8.85`）。

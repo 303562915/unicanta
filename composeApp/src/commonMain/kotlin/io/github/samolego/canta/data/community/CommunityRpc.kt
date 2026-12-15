@@ -51,6 +51,26 @@ class CommunityRpc(
     suspend fun token(): String = runCatching { identityToken() }.getOrDefault("").trim()
 
     /**
+     * 公开快照读（[PublicSnapshotAdapter]）复用的那一个 `HttpClient`。
+     *
+     * 只给它用：真正的写/读 RPC 必须走 [post]，那里带着 apikey、超时和「被拒 / 没通」的区分。
+     * 快照那条路是匿名 GET，不该被 RPC 的失败状态影响，也不该影响 RPC 的状态。
+     */
+    val httpClient: HttpClient get() = client
+
+    /**
+     * 这一次读成功了：把上一次留下的失败痕迹清掉。
+     *
+     * 快照路径**不发 rpc**，所以不主动清的话，`lastError` / `lastFailureWasNetwork` 会保持上一次
+     * 调用的残留值，页面就拿着一个旧理由把一份刚拿到手的列表判成「没读到」。这与
+     * `PlanRepository.markAnswered()` 是同一个理由。
+     */
+    fun clearFailure() {
+        lastError = null
+        lastFailureWasNetwork = false
+    }
+
+    /**
      * 调一次 `POST baseUrl + name`。成功返回响应正文；被拒返回 null 并把理由写进 [lastError]；
      * 根本没通返回 null 并把 [lastFailureWasNetwork] 置 true。
      *

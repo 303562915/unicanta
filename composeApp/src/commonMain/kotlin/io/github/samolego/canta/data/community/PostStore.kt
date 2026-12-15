@@ -1,5 +1,7 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.data.cache.ScreenCache
+import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -70,8 +72,18 @@ data class CommunityPost(
  * 缺省退默认值：老后端（没有这两列）的回答里根本没有这两个键，解析回来就是 0L / ""，
  * 页面按"不是回复"画，不会因为一个字段缺失整条帖子画不出来。
  */
+@Serializable
 data class PostComment(
     val id: Long = 0L,
+    /**
+     * 这条回帖挂在哪条帖子下。
+     *
+     * `post_get` 的回答里**没有**这个键（那一段的上下文就是这条帖子），所以从后端那条路回来时
+     * 它是 0L；公开投影（`post_comments`）是按整张表发的，每行都带 `post_id`，靠它在本机筛出
+     * 属于某条帖子的那几行。加这一格而不是另造一个「回帖 + 帖子号」的包装类型，是为了让缓存里
+     * 存的就是 [PostComment] 本身，[ScreenCache] 不必多认一种形状。
+     */
+    val postId: Long = 0L,
     val body: String = "",
     val author: String = "",
     val authorId: String = "",
@@ -149,6 +161,157 @@ class PostStore(private val rpc: CommunityRpc) {
      */
     private var boostsSupported: Boolean? = null
 
+    // -------------------------------------------------- 公开快照（读）
+
+    /**
+     * 三个域各自「刚写过」的时刻，0 = 这次运行还没写过。
+     *
+     * 为什么分三个而不是一个：[POSTS_SNAPSHOT_READ_ENABLED] 那三个开关是按域给的，写窗口也得按域算
+     * —— 刚点赞一次不该让回帖列表也绕开投影，那等于白白多问后端一次。
+     */
+    private var postWrittenAt: Long = 0L
+    private var commentWrittenAt: Long = 0L
+    private var boostWrittenAt: Long = 0L
+
+    /** 三个域各自「从 CF 真读到过」的时刻，配合 [SNAPSHOT_READ_FRESH_MS] 判要不要再刷一次。 */
+    private var postSnapshotReadAt: Long = 0L
+    private var commentSnapshotReadAt: Long = 0L
+    private var boostSnapshotReadAt: Long = 0L
+
+    /** 记下「刚写过帖子域」（发帖 / 改帖 / 删帖 / 点赞成功之后），见 [snapshotWrittenRecently]。 */
+    private fun markPostWritten() {
+        postWrittenAt = currentTimeMillis()
+    }
+
+    /** 记下「刚写过回帖域」（回帖 / 删回帖成功之后）。 */
+    private fun markCommentWritten() {
+        commentWrittenAt = currentTimeMillis()
+    }
+
+    /** 记下「刚写过 boost 域」（发 / 撤成功之后）。 */
+    private fun markBoostWritten() {
+        boostWrittenAt = currentTimeMillis()
+    }
+
+    /**
+     * 帖子列表的公开快照快源：Pages 上的 D1 投影（`GET /api/v1/posts`）。
+     *
+     * 惰性构造、复用 [CommunityRpc.httpClient]，开关 [POSTS_SNAPSHOT_READ_ENABLED] 关着时一次请求
+     * 都不发，[list] 的行为与没有这段代码完全一致。
+     */
+    private val edgePostSnapshot: PublicSnapshotAdapter<CommunityPost> by lazy {
+        PublicSnapshotAdapter(
+            client = rpc.httpClient,
+            baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
+            route = "/api/v1/posts",
+            enabled = { POSTS_SNAPSHOT_READ_ENABLED },
+            readCache = { ScreenCache.get(POSTS_SNAPSHOT_CACHE_KEY) },
+            writeCache = { rows -> ScreenCache.put(POSTS_SNAPSHOT_CACHE_KEY, rows) },
+            decodePage = ::decodePostSnapshotPage,
+            combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
+        )
+    }
+
+    /** 回帖的公开快照快源（`GET /api/v1/post-comments`）；规矩与 [edgePostSnapshot] 一致。 */
+    private val edgePostCommentSnapshot: PublicSnapshotAdapter<PostComment> by lazy {
+        PublicSnapshotAdapter(
+            client = rpc.httpClient,
+            baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
+            route = "/api/v1/post-comments",
+            enabled = { POST_COMMENTS_SNAPSHOT_READ_ENABLED },
+            readCache = { ScreenCache.get(POST_COMMENTS_SNAPSHOT_CACHE_KEY) },
+            writeCache = { rows -> ScreenCache.put(POST_COMMENTS_SNAPSHOT_CACHE_KEY, rows) },
+            decodePage = ::decodePostCommentSnapshotPage,
+            combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
+        )
+    }
+
+    /** boost 的公开快照快源（`GET /api/v1/post-boosts`）；规矩与 [edgePostSnapshot] 一致。 */
+    private val edgePostBoostSnapshot: PublicSnapshotAdapter<PostBoost> by lazy {
+        PublicSnapshotAdapter(
+            client = rpc.httpClient,
+            baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
+            route = "/api/v1/post-boosts",
+            enabled = { POST_BOOSTS_SNAPSHOT_READ_ENABLED },
+            readCache = { ScreenCache.get(POST_BOOSTS_SNAPSHOT_CACHE_KEY) },
+            writeCache = { rows -> ScreenCache.put(POST_BOOSTS_SNAPSHOT_CACHE_KEY, rows) },
+            decodePage = ::decodePostBoostSnapshotPage,
+            combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
+        )
+    }
+
+    /**
+     * 帖子列表这一步的快照：本机那份（刚读过才直接用）→ CF 刷新 → 刷不到就退回本机那份。
+     *
+     * 三个出口都可能答 null，null 的意思是「这一层没给东西，往上走原来的路」。**空表也一路 null**
+     * （`.takeIf { it.isNotEmpty() }`）：一份空的投影不是「社区里没有帖子」，是这一层没答上来。
+     */
+    private suspend fun postSnapshotRows(): List<CommunityPost>? {
+        if (snapshotReadIsFresh(postSnapshotReadAt)) {
+            edgePostSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        edgePostSnapshot.refresh(limit = SNAPSHOT_ROWS_PER_PAGE)
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { loaded ->
+                postSnapshotReadAt = currentTimeMillis()
+                return loaded
+            }
+        // 刷新没成功（这条路不报错，只答 null）仍然退回本机那份：它不是空的，比让这一趟白跑好。
+        return edgePostSnapshot.cached()?.takeIf { it.isNotEmpty() }
+    }
+
+    /** 回帖快照的整表读；规矩与 [postSnapshotRows] 相同，只是多记一个自己的 `readAt`。 */
+    private suspend fun commentSnapshotRows(): List<PostComment>? {
+        if (snapshotReadIsFresh(commentSnapshotReadAt)) {
+            edgePostCommentSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        edgePostCommentSnapshot.refresh(limit = SNAPSHOT_ROWS_PER_PAGE)
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { loaded ->
+                commentSnapshotReadAt = currentTimeMillis()
+                return loaded
+            }
+        return edgePostCommentSnapshot.cached()?.takeIf { it.isNotEmpty() }
+    }
+
+    /** boost 快照的整表读；同上。 */
+    private suspend fun boostSnapshotRows(): List<PostBoost>? {
+        if (snapshotReadIsFresh(boostSnapshotReadAt)) {
+            edgePostBoostSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        edgePostBoostSnapshot.refresh(limit = SNAPSHOT_ROWS_PER_PAGE)
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { loaded ->
+                boostSnapshotReadAt = currentTimeMillis()
+                return loaded
+            }
+        return edgePostBoostSnapshot.cached()?.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * 一条帖子的回帖，从快照里筛；没开开关 / 刚写过 / 没拿到 / 这条帖子一行都没有 → null。
+     *
+     * 排序与条数照 `post_get` 的 SQL：`order by created_at asc, id asc limit 200` —— 快照按 id 倒序
+     * 发（`source_id_order DESC`），不重排的话楼层会整个倒过来。
+     */
+    private suspend fun commentsFromSnapshot(postId: Long): List<PostComment>? {
+        if (!POST_COMMENTS_SNAPSHOT_READ_ENABLED || snapshotWrittenRecently(commentWrittenAt)) return null
+        val rows = commentSnapshotRows() ?: return null
+        return rows.filter { it.postId == postId }
+            .sortedWith(compareBy<PostComment>({ it.createdAt }, { it.id }))
+            .take(POST_COMMENT_PAGE_LIMIT)
+            .takeIf { it.isNotEmpty() }
+    }
+
+    /** 一条帖子的 boost，从快照里筛；规矩与 [commentsFromSnapshot] 相同（只不过 boost 没有条数上限）。 */
+    private suspend fun boostsFromSnapshot(postId: Long): List<PostBoost>? {
+        if (!POST_BOOSTS_SNAPSHOT_READ_ENABLED || snapshotWrittenRecently(boostWrittenAt)) return null
+        val rows = boostSnapshotRows() ?: return null
+        return rows.filter { it.postId == postId }
+            .sortedWith(compareBy<PostBoost>({ it.createdAt }, { it.id }))
+            .takeIf { it.isNotEmpty() }
+    }
+
     // ---------------------------------------------------------------- 读
 
     /**
@@ -159,6 +322,32 @@ class PostStore(private val rpc: CommunityRpc) {
      */
     suspend fun list(offset: Int = 0, limit: Int = 20): List<CommunityPost>? {
         lastError = null
+        // 公开快照快源（开关 [POSTS_SNAPSHOT_READ_ENABLED] 打开）：本机 ScreenCache → CF 刷新 →
+        // 都拿不到才走原来的 `posts_list`。
+        //
+        // **只在第一页用**：投影按 id 倒序发一份完整列表，没有 offset 语义；拿它硬凑第 2 页会在
+        // 「快照里少一条 / 多一条」时与第 1 页错位（同一帖画两次、或漏一条）。翻页一律回后端。
+        // 拿不到 ≠ 没有帖子：`postSnapshotRows()` 在超时、非 200、太旧、解析不动、空表时都答 null，
+        // 于是这一趟继续走 `posts_list`，页面不会因为这一层变成空的。
+        if (POSTS_SNAPSHOT_READ_ENABLED && offset <= 0 && !snapshotWrittenRecently(postWrittenAt)) {
+            val rows = postSnapshotRows()
+            if (rows != null) {
+                // 排序照 `posts_list` 的 `order by pinned desc, created_at desc`：投影只按 id 倒序发，
+                // 置顶帖不会自己浮上来。`created_at` 在投影里是定宽 UTC（`...Z`），字典序即时间序。
+                val page = rows.sortedWith(
+                    compareByDescending<CommunityPost> { it.pinned }
+                        .thenByDescending { it.createdAt }
+                        .thenByDescending { it.id },
+                ).take(limit.coerceIn(1, 50))
+                if (page.isNotEmpty()) {
+                    // 快照路径不发 rpc：不主动清掉上一次的失败痕迹，页面会拿旧理由把这份列表判成
+                    // 「没读到」（与 `PlanRepository.markAnswered()` 同一个理由）。
+                    rpc.clearFailure()
+                    lastError = null
+                    return page
+                }
+            }
+        }
         val proof = rpc.token()
         val payload = buildJsonObject {
             put("p_offset", offset.coerceAtLeast(0))
@@ -187,7 +376,12 @@ class PostStore(private val rpc: CommunityRpc) {
         return runCatching {
             val answer = json.parseToJsonElement(text).jsonObject
             val post = answer["post"]?.jsonObject?.let(::parsePost) ?: return@runCatching null
-            val comments = answer["comments"]?.jsonArray?.map(::parseComment).orEmpty()
+            // 后端顺手带回来的那一份（`post_get` 的 `comments`），快照拿不到时就用它。
+            val liveComments = answer["comments"]?.jsonArray?.map(::parseComment).orEmpty()
+            // 回帖域：本机 ScreenCache → CF 刷新 → 上面那份。这一格**帖子行本身不走投影**：详情页
+            // 的「删自己的帖 / 点赞状态」靠 `mine` / `mine_like`，投影里没有也推不出来，用投影顶替
+            // 会让作者看不到自己的删除入口。
+            val comments = commentsFromSnapshot(id) ?: liveComments
             // Boost 单独拉一次：它挂在另一张表上，塞进 `post_get` 就得改那个已经在线上跑的
             // 函数（返回结构一变，老客户端全得跟着动）。这里多一次很小的请求，换的是
             // "详情页只有一个函数可能坏"。
@@ -196,7 +390,10 @@ class PostStore(private val rpc: CommunityRpc) {
             // 时，这段会让每次进详情都白打一个必失败的请求 —— AGENTS 15.3 的方向是降请求量。
             // 只有"确实拿到了 JSON 数组"才算支持；网络断（`rpc.post` 返回 null）不改判定，
             // 下次照旧试。
-            val boosts = if (boostsSupported == false) {
+            val snapshotBoosts = boostsFromSnapshot(id)
+            val boosts = if (snapshotBoosts != null) {
+                snapshotBoosts
+            } else if (boostsSupported == false) {
                 emptyList()
             } else {
                 val attempt = runCatching {
@@ -245,7 +442,11 @@ class PostStore(private val rpc: CommunityRpc) {
         val text = rpc.post("post_add", payload) ?: return null
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
-        return answer["id"]?.jsonPrimitive?.longOrNull
+        val newId = answer["id"]?.jsonPrimitive?.longOrNull ?: return null
+        // 写成功才记：投影要等下一轮导入才有这一帖，接下来这一小段时间的列表读直接问后端，
+        // 用户发完帖回列表才看得到自己的帖子（见 [SNAPSHOT_WRITE_FRESH_MS]）。
+        markPostWritten()
+        return newId
     }
 
     /**
@@ -283,6 +484,9 @@ class PostStore(private val rpc: CommunityRpc) {
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
         if (answer["ok"]?.jsonPrimitive?.booleanOrNull == false) return null
+        // 回帖成功：投影里的回帖要等下一轮导入，接下来这一小段时间该域的读直接问后端，
+        // 用户回完帖立刻能看到自己那一楼（见 [SNAPSHOT_WRITE_FRESH_MS]）。
+        markCommentWritten()
         return answer["comments"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0
     }
 
@@ -305,6 +509,9 @@ class PostStore(private val rpc: CommunityRpc) {
         if (answer["ok"]?.jsonPrimitive?.booleanOrNull == false) return null
         val likes = answer["likes"]?.jsonPrimitive?.longOrNull?.toInt() ?: return null
         val mineLike = answer["mine_like"]?.jsonPrimitive?.booleanOrNull == true
+        // 赞数变了：投影里那两格（`likes` / `mine_like`）要等下一轮导入，这一小段时间列表读直接
+        // 问后端，刚点的赞立刻亮（见 [SNAPSHOT_WRITE_FRESH_MS]）。
+        markPostWritten()
         return likes to mineLike
     }
 
@@ -334,7 +541,11 @@ class PostStore(private val rpc: CommunityRpc) {
             "no_identity" -> lastError = "认不出身份，boost 记不上"
             "no_post" -> lastError = "这条帖子不在了"
         }
-        return answer["ok"]?.jsonPrimitive?.booleanOrNull == true
+        val ok = answer["ok"]?.jsonPrimitive?.booleanOrNull == true
+        // 发成功才记：投影里的 boost 要等下一轮导入，这一小段时间该域读直接问后端
+        // （见 [SNAPSHOT_WRITE_FRESH_MS]）。
+        if (ok) markBoostWritten()
+        return ok
     }
 
     /**
@@ -360,7 +571,9 @@ class PostStore(private val rpc: CommunityRpc) {
             "forbidden" -> lastError = "只能撤掉自己发的 boost"
             "no_identity" -> lastError = "认不出身份，撤不了这条 boost"
         }
-        return answer["ok"]?.jsonPrimitive?.booleanOrNull == true
+        val ok = answer["ok"]?.jsonPrimitive?.booleanOrNull == true
+        if (ok) markBoostWritten()
+        return ok
     }
 
     /**
@@ -378,7 +591,11 @@ class PostStore(private val rpc: CommunityRpc) {
         val text = rpc.post("post_delete", payload) ?: return false
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
-        return answer["ok"]?.jsonPrimitive?.booleanOrNull == true
+        val ok = answer["ok"]?.jsonPrimitive?.booleanOrNull == true
+        // 删掉的那条在投影里还会挂到下一轮导入，这一小段时间列表读直接问后端，
+        // 用户删完回列表就看不到它了（见 [SNAPSHOT_WRITE_FRESH_MS]）。
+        if (ok) markPostWritten()
+        return ok
     }
 
     /**
@@ -395,7 +612,10 @@ class PostStore(private val rpc: CommunityRpc) {
         val text = rpc.post("post_comment_delete", payload) ?: return false
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
-        return answer["ok"]?.jsonPrimitive?.booleanOrNull == true
+        val ok = answer["ok"]?.jsonPrimitive?.booleanOrNull == true
+        // 删掉的这一楼在投影里还会留到下一轮导入，这一小段时间回帖域的读直接问后端。
+        if (ok) markCommentWritten()
+        return ok
     }
 
     /**
@@ -435,7 +655,10 @@ class PostStore(private val rpc: CommunityRpc) {
         val text = rpc.post("post_update", payload) ?: return false
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
-        return answer["ok"]?.jsonPrimitive?.booleanOrNull == true
+        val ok = answer["ok"]?.jsonPrimitive?.booleanOrNull == true
+        // 改过的标题/正文在投影里还是旧的，这一小段时间列表读直接问后端。
+        if (ok) markPostWritten()
+        return ok
     }
 
     // ---------------------------------------------------------------- 解析
@@ -500,4 +723,102 @@ class PostStore(private val rpc: CommunityRpc) {
             createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
         )
     }
+
+    // ---------------------------------------------------------------- 快照解析
+
+    /**
+     * 一行 `posts` 投影 → [CommunityPost]。
+     *
+     * 投影（`edge/src/snapshot-read.js` 的 `ROUTES.posts`）带的是
+     * `id,title,body,excerpt,author,author_id,pinned,locked,category,tags,created_at,updated_at,
+     * comments,likes`，逐格核对过。落不进模型的三格**不编造**：
+     *
+     *  - `mine_like` / `mine`：投影里没有，也推不出来 —— 它答的是「这台手机赞过什么 / 这条是不是
+     *    我发的」，只有后端按 token 才算。这里留 `false`（= 「没赞过 / 不是我的」）；
+     *    列表页因此不会点亮自己赞过的那颗心，详情页仍然以 `post_get` 的答案为准（那条路没变）。
+     *  - `category_color`：投影里没有，`posts_list` 也不发；空串 → 页面按分类名哈希取兜底色。
+     *
+     * `tags` 边缘已经 `JSON.parse(tags_json)` 成真数组；形状不对就退回空表（与 [parsePost] 同一把尺子）。
+     * 没有 id 的行既不能按 id 合并也不能翻页，直接跳过；整页一行可用的都没有时答 null —— 空列表
+     * 不是一次成功的读取，交给调用方会把页面画成空的。
+     */
+    private fun decodePostSnapshotPage(text: String): List<CommunityPost>? = runCatching {
+        snapshotItems(text)?.mapNotNull { row ->
+            val id = row.snapshotLong("id")
+            if (id <= 0L) return@mapNotNull null
+            CommunityPost(
+                id = id,
+                title = row.snapshotText("title"),
+                excerpt = row.snapshotText("excerpt"),
+                body = row.snapshotText("body"),
+                author = row.snapshotText("author"),
+                authorId = row.snapshotText("author_id"),
+                createdAt = row.snapshotText("created_at"),
+                pinned = row.snapshotBool("pinned"),
+                locked = row.snapshotBool("locked"),
+                comments = row.snapshotInt("comments"),
+                likes = row.snapshotInt("likes"),
+                mineLike = false,
+                mine = false,
+                category = row.snapshotText("category"),
+                categoryColor = "",
+                tags = (row["tags"] as? JsonArray)
+                    ?.mapNotNull { element -> (element as? JsonPrimitive)?.contentOrNull }
+                    ?.filter { it.isNotBlank() }
+                    .orEmpty(),
+            )
+        }?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
+    /**
+     * 一行 `post_comments` 投影 → [PostComment]。
+     *
+     * 投影带 `id,post_id,body,author,author_id,reply_to_id,reply_to_author,created_at`，与 `post_get`
+     * 回答里的那几格一一对得上（多一格 `post_id`，见 [PostComment.postId]）；`reply_to_id` 是
+     * 「字符串或 null」，`snapshotLong` 把 null 落成 0L，与后端那条路的 `longOrNull` 一致。
+     */
+    private fun decodePostCommentSnapshotPage(text: String): List<PostComment>? = runCatching {
+        snapshotItems(text)?.mapNotNull { row ->
+            val id = row.snapshotLong("id")
+            if (id <= 0L) return@mapNotNull null
+            PostComment(
+                id = id,
+                postId = row.snapshotLong("post_id"),
+                body = row.snapshotText("body"),
+                author = row.snapshotText("author"),
+                authorId = row.snapshotText("author_id"),
+                createdAt = row.snapshotText("created_at"),
+                replyToId = row.snapshotLong("reply_to_id"),
+                replyToAuthor = row.snapshotText("reply_to_author"),
+            )
+        }?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
+    /**
+     * 一行 `post_boosts` 投影 → [PostBoost]。
+     *
+     * 投影带 `id,post_id,body,author,author_id,created_at`，与 [PostBoost] 逐格对齐，没有落不进的格子。
+     */
+    private fun decodePostBoostSnapshotPage(text: String): List<PostBoost>? = runCatching {
+        snapshotItems(text)?.mapNotNull { row ->
+            val id = row.snapshotLong("id")
+            if (id <= 0L) return@mapNotNull null
+            PostBoost(
+                id = id,
+                postId = row.snapshotLong("post_id"),
+                author = row.snapshotText("author"),
+                authorId = row.snapshotText("author_id"),
+                body = row.snapshotText("body"),
+                createdAt = row.snapshotText("created_at"),
+            )
+        }?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
 }
+
+/**
+ * 一条帖子的回帖最多画几条：与 `post_get` 的 SQL 里那句 `limit 200` 是同一个数。
+ *
+ * 快照是整表发的，不自己截就会把后端特意收住的 200 条上限绕过——线程长到几千楼时，详情页会一次
+ * 画几千行，而那 200 条是后端定下的口径。
+ */
+private const val POST_COMMENT_PAGE_LIMIT = 200

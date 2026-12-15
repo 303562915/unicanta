@@ -2626,14 +2626,132 @@ class PlanRepository(
      *
      * [body] 由 [PackageAdditionsRepository] 拼，这里只转发：那一路的参数（包名、名字、档位、
      * 说明、机型、署名、凭据）与别处不同，塞进这个仓储签名只会更长。
+     *
+     * 成功（拿到一段正文）之后记一笔「刚写过」：公开投影是 30 分钟一轮的导入，刚上报的这条还不在
+     * 里面，接下来 [SNAPSHOT_WRITE_FRESH_MS] 之内这一域的读直接问后端 —— 用户提交完回到那一屏，
+     * 才看得到「还差几票」而不是「总库里没有这个包」。
      */
-    suspend fun addPackageAddition(body: String): String? = rpc("package_addition_add", body)
+    suspend fun addPackageAddition(body: String): String? =
+        rpc("package_addition_add", body)?.also { markPackageAdditionWritten() }
 
-    /** 给一条新增包上报投票（`package_addition_vote`），返回投完之后的整份状态。 */
-    suspend fun votePackageAddition(body: String): String? = rpc("package_addition_vote", body)
+    /** 给一条新增包上报投票（`package_addition_vote`），返回投完之后的整份状态。同上记「刚写过」。 */
+    suspend fun votePackageAddition(body: String): String? =
+        rpc("package_addition_vote", body)?.also { markPackageAdditionWritten() }
 
     /** 这个包在总库里有没有档案（`package_addition_get`）；null 表示没有，或者这次没问到。 */
     suspend fun packageAddition(body: String): String? = rpc("package_addition_get", body)
+
+    // ------------------------------------------- public snapshot reads (package additions)
+
+    /**
+     * 最近一次**包新增上报域写入**（上报 / 投票）的时刻，0 = 这次运行还没写过。
+     *
+     * 与 [suggestionWrittenAt] 同一个理由：投影里还没有刚写的那一条，所以写完之后
+     * [SNAPSHOT_WRITE_FRESH_MS] 之内这一域直接问后端。
+     */
+    private var packageAdditionWrittenAt: Long = 0L
+
+    /** 上一次**从 CF 真读到**包新增投影的时刻，配合 [SNAPSHOT_READ_FRESH_MS] 判要不要再刷一次。 */
+    private var packageAdditionSnapshotReadAt: Long = 0L
+
+    /** 记下「刚写过包新增上报」。 */
+    private fun markPackageAdditionWritten() {
+        packageAdditionWrittenAt = currentTimeMillis()
+    }
+
+    /**
+     * 包新增上报的公开快照快源：Pages 上的 D1 投影（`GET /api/v1/package-additions`）。
+     *
+     * 与 [edgeSnapshot] 同一个类、同一个规矩：惰性构造、复用本仓储的 [client]，开关
+     * [PACKAGE_ADDITIONS_SNAPSHOT_READ_ENABLED] 关着时一次请求都不发，[packageAdditionSnapshot]
+     * 直接答 null，读这一路的行为与没有这段代码完全一致。
+     */
+    private val edgePackageAdditionSnapshot: PublicSnapshotAdapter<PackageAddition> by lazy {
+        PublicSnapshotAdapter(
+            client = client,
+            baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
+            route = "/api/v1/package-additions",
+            enabled = { PACKAGE_ADDITIONS_SNAPSHOT_READ_ENABLED },
+            readCache = { ScreenCache.get(PACKAGE_ADDITIONS_SNAPSHOT_CACHE_KEY) },
+            writeCache = { rows -> ScreenCache.put(PACKAGE_ADDITIONS_SNAPSHOT_CACHE_KEY, rows) },
+            decodePage = ::decodePackageAdditionSnapshotPage,
+            combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
+        )
+    }
+
+    /**
+     * 这个包在公开投影里的档案；null = 这一层没答上来（或者本来就没开、刚写过、筛不出这个包），
+     * 调用方接着问 `package_addition_get`。
+     *
+     * 一次读整张表再在本机按 `pkg` 筛：边缘那条路由支持 `?package=`，但那样就得给每个包分一个
+     * 落盘键（[ScreenCache] 没有淘汰），而这张表是几十行的量级。
+     */
+    suspend fun packageAdditionSnapshot(pkg: String): PackageAddition? {
+        if (!PACKAGE_ADDITIONS_SNAPSHOT_READ_ENABLED) return null
+        if (pkg.isEmpty() || packageAdditionWrittenRecently) return null
+        val rows = packageAdditionSnapshotRows() ?: return null
+        return rows.firstOrNull { it.pkg == pkg }?.also {
+            // 这条路一个请求都不发，残留的错误状态会把「查到了」判成「没查到」（见 [markAnswered]）。
+            markAnswered()
+        }
+    }
+
+    /** [SNAPSHOT_WRITE_FRESH_MS] 之内写过包新增上报：这一域的读直接问后端。 */
+    private val packageAdditionWrittenRecently: Boolean
+        get() = snapshotWrittenRecently(packageAdditionWrittenAt)
+
+    /** 投影整表读：本机那份（刚读过才直接用）→ CF 刷新 → 刷不到就退回本机那份。 */
+    private suspend fun packageAdditionSnapshotRows(): List<PackageAddition>? {
+        if (snapshotReadIsFresh(packageAdditionSnapshotReadAt)) {
+            edgePackageAdditionSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        edgePackageAdditionSnapshot.refresh(limit = SNAPSHOT_ROWS_PER_PAGE)
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { loaded ->
+                packageAdditionSnapshotReadAt = currentTimeMillis()
+                return loaded
+            }
+        return edgePackageAdditionSnapshot.cached()?.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * 一行 `package_additions` 投影 → [PackageAddition]。
+     *
+     * 投影（`edge/src/snapshot-read.js` 的 `ROUTES.packageAdditions`）带的是
+     * `id,pkg,name,removal,notes,author,author_id,applied,published,applied_at,published_at,agrees,
+     * disagrees,created_at,updated_at`，与 `package_addition_get` 的行对齐；落不进模型的三格
+     * **不编造**：
+     *
+     *  - `device`：投影**有意不收**（提交人手输的自由文本，可能带个人信息，见
+     *    `edge/scripts/refresh-snapshots.mjs` 那段注释），这里留空串 —— 页面上那一格不显示机型。
+     *  - `needed`：投影里没有门槛那一格，用 [PackageAddition.VOTES_NEEDED]（后端此刻就是 3）。
+     *  - `mine`：投影里没有，也推不出来 —— 它答的是「这台手机投过哪一票」，只有后端按身份现算。
+     *    这里留 `null`（= 「不知道」），按钮不点亮，而不是画成「投了反对」。
+     *
+     * `author_id` / `applied_at` / `published_at` / `updated_at` 模型里没有对位字段，丢掉。
+     * 没有 id 的行既不能合并也不能投票，跳过；整页一行可用的都没有时答 null。
+     */
+    private fun decodePackageAdditionSnapshotPage(text: String): List<PackageAddition>? = runCatching {
+        snapshotItems(text)?.mapNotNull { row ->
+            val id = row.snapshotLong("id")
+            if (id <= 0L) return@mapNotNull null
+            PackageAddition(
+                id = id,
+                pkg = row.snapshotText("pkg"),
+                name = row.snapshotText("name"),
+                removal = row.snapshotText("removal"),
+                notes = row.snapshotText("notes"),
+                author = row.snapshotText("author"),
+                device = "",
+                agrees = row.snapshotInt("agrees"),
+                disagrees = row.snapshotInt("disagrees"),
+                applied = row.snapshotBool("applied"),
+                published = row.snapshotBool("published"),
+                needed = PackageAddition.VOTES_NEEDED,
+                mine = null,
+            )
+        }?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
 
     // ---------------------------------------------------------------- public snapshot reads (plans)
 

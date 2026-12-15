@@ -1,5 +1,6 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
@@ -50,6 +51,34 @@ const val RECOMMENDATION_SNAPSHOT_READ_ENABLED: Boolean = true
 const val AIRPORT_SNAPSHOT_READ_ENABLED: Boolean = true
 const val CROWD_AIRPORT_SNAPSHOT_READ_ENABLED: Boolean = true
 
+/**
+ * 社区帖子 / 回帖 / 顶一下 / 赞助墙 / 包新增上报这五片投影的读开关，**一律默认 false**。
+ *
+ * 上面四个域能开着，是因为它们「读错了只会旧一点」；这五个域不一样，原因有三条，缺一条都够把
+ * 开关按在 false 上：
+ *
+ *  1. **写路径还在 Supabase。** 发帖、回帖、boost、点赞、赞助、提交包新增走的都是 RPC
+ *     （`post_add` / `post_comment_add` / `post_boost_add` / `post_like` / `sponsor_add` /
+ *     `package_addition_add` …），写完那一刻数据只在 Supabase 里。投影是**另一份拷贝**，
+ *     要等下一轮导入才看得见。
+ *  2. **投影每 30 分钟才刷一次。** `edge/scripts/refresh-snapshots.mjs` 由外部 cron 打，
+ *     D1 里那份 `snapshot_metadata.generation` 换一轮，读到的才是新的。中间这半小时里，
+ *     投影给的是一份**不含刚写那一条**的列表——用户刚发完帖子回列表，找不到自己的帖子，
+ *     表现得就像「发帖失败了」。
+ *  3. 所以这五个域都配了一个「刚写过」窗口（见 [SNAPSHOT_WRITE_FRESH_MS]）：写成功之后那一小段
+ *     时间里的该域读直接问后端，投影只在前端空闲的时候才用。写窗口只解决**本机**刚做的事；
+ *     别人刚做的事仍然要等下一轮导入——这是可以接受的（用户看不到「别人刚发的帖」不会以为
+ *     自己失败），但要开开关之前先想清楚这一点。
+ *
+ * 关着的时候，[PostStore] / [SponsorStore] / [PackageAdditionsRepository] 里那条快照分支一行都
+ * 不执行：不发请求、不读缓存，读到的内容与没有这套代码时完全一致。
+ */
+const val POSTS_SNAPSHOT_READ_ENABLED: Boolean = false
+const val POST_COMMENTS_SNAPSHOT_READ_ENABLED: Boolean = false
+const val POST_BOOSTS_SNAPSHOT_READ_ENABLED: Boolean = false
+const val SPONSOR_SNAPSHOT_READ_ENABLED: Boolean = false
+const val PACKAGE_ADDITIONS_SNAPSHOT_READ_ENABLED: Boolean = false
+
 /** Pages endpoint for public snapshot projections. */
 const val COMMUNITY_SNAPSHOT_BASE_URL: String = "https://unicanta-edge.pages.dev"
 
@@ -75,6 +104,76 @@ const val CROWD_AIRPORT_SNAPSHOT_CACHE_KEY: String = "community:snapshot:crowd-a
  * 见那边 `suggestionSnapshotReadAt` 的 TTL。
  */
 const val RECOMMENDATION_SNAPSHOT_CACHE_KEY: String = "community:snapshot:recommendations"
+
+/** 社区帖子的落盘键（`posts`）；键里同样不带身份，规矩与 [PLAN_SNAPSHOT_CACHE_KEY] 一致。 */
+const val POSTS_SNAPSHOT_CACHE_KEY: String = "community:snapshot:posts"
+
+/**
+ * 回帖（`post_comments`）的落盘键。
+ *
+ * 一整张 `post_comments` 落在**一个**键下，按 `post_id` 在本机筛：`?post=` 那条过滤能让一次只
+ * 拉一个帖子，但那样就得给每个帖子分一个键，进出越多帖子盘上越长（`ScreenCache` 没有淘汰）。
+ * 社区现在的回帖量是几十页 JSON 的量级，一份全量换来「一个键、一份缓存、不用淘汰」，划算。
+ */
+const val POST_COMMENTS_SNAPSHOT_CACHE_KEY: String = "community:snapshot:post-comments"
+
+/** 顶一下（`post_boosts`）的落盘键；分片策略与 [POST_COMMENTS_SNAPSHOT_CACHE_KEY] 相同。 */
+const val POST_BOOSTS_SNAPSHOT_CACHE_KEY: String = "community:snapshot:post-boosts"
+
+/**
+ * 赞助墙（`sponsor_entries`）的落盘键。
+ *
+ * 这片投影的名字**已经是榜上那个样子**（匿名的人到客户端就是空串、没署名的回退到显示名再回退
+ * `#<owner>`，见 `edge/scripts/refresh-snapshots.mjs` 的那段 SQL），所以它跟
+ * `sponsor_wall()` 的行逐格对得上，不需要客户端再判一次匿名。
+ */
+const val SPONSOR_SNAPSHOT_CACHE_KEY: String = "community:snapshot:sponsor-entries"
+
+/** 包新增上报（`package_additions`）的落盘键；按 `pkg` 在本机筛，理由同上。 */
+const val PACKAGE_ADDITIONS_SNAPSHOT_CACHE_KEY: String = "community:snapshot:package-additions"
+
+/**
+ * 一次 `refresh` 走多少行一页：边缘的上限就是 100（`snapshot-read.js` 的 `MAX_LIMIT`），
+ * 要多了直接 400。
+ *
+ * 与 `PlanRepository` 里的 `SNAPSHOT_PAGE_LIMIT` 同值、同义，但**另立一份**：那个是文件私有常量，
+ * 两个域哪天要各走各的页大小，不必为了一个数字去改另一个文件。
+ */
+internal const val SNAPSHOT_ROWS_PER_PAGE: Int = 100
+
+/**
+ * 本机那份快照算「刚读过」多久。与 `PlanRepository.SNAPSHOT_CACHE_TTL_MS` 同值（5 分钟）。
+ *
+ * 过了这个窗口就重新走一次 CF：投影是静态导入的，票数、条数、applied 都会变；「有缓存就一直用」
+ * 会让这一页永远停在第一次读到的那份上。
+ */
+internal const val SNAPSHOT_READ_FRESH_MS: Long = 300_000L
+
+/**
+ * 刚写过一个域之后，多久之内该域的读直接问后端（不走投影）。与 `PlanRepository.PLAN_WRITE_FRESH_MS`
+ * 同值（90 秒）。
+ *
+ * 90 秒对应「一个投影刷新周期的零头」，够覆盖「写完之后回到列表 / 再进一次详情」这几步；再长就会
+ * 让一次正常的、别人也参与了的刷新一直被绕开。
+ */
+internal const val SNAPSHOT_WRITE_FRESH_MS: Long = 90_000L
+
+/**
+ * 这份快照是不是「这次运行里刚读到过」（[SNAPSHOT_READ_FRESH_MS] 之内）。
+ *
+ * [readAt] 由调用方记（每域一个 `var`），0 表示还没读到过 —— 那时**不算**刚读过，要真去刷一次。
+ */
+internal fun snapshotReadIsFresh(readAt: Long): Boolean =
+    readAt != 0L && currentTimeMillis() - readAt < SNAPSHOT_READ_FRESH_MS
+
+/**
+ * 这个域是不是刚被写过（[writtenAt] 在 [SNAPSHOT_WRITE_FRESH_MS] 之内）。
+ *
+ * 为真时该域的读**直接问后端**，别用投影：投影是 30 分钟一轮的导入，刚写的那条根本还不在里面，
+ * 用它等于让用户「发完帖回列表找不到自己的帖子」。
+ */
+internal fun snapshotWrittenRecently(writtenAt: Long): Boolean =
+    writtenAt != 0L && currentTimeMillis() - writtenAt < SNAPSHOT_WRITE_FRESH_MS
 
 /**
  * 走边缘时要多少条：边缘的上限就是 100（`comment-read.js` 的 `MAX_LIMIT`），要多了直接 400。
