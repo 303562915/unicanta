@@ -258,6 +258,20 @@ class LevelFixRepository(private val repository: PlanRepository) {
             put("p_name", name)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `stamp_vote` 整体 402。
+        // 与下面那条 RPC **同一份 body**——边缘只认请求头里的 token，`p_voter` / `p_token` 不读，
+        // 所以一份串两处共用；回包 `{counts,applied,applied_votes,needed,share_needed,total}`
+        // 比 RPC 多 `share` / `total`，[parseStamps] 读的键一个不少，直接复用它。
+        // 拿不到 / 非 2xx / 解析不动（含边缘答字面量 `null`）都往下走原来那条。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeSummary = edgeWrite.postJson("/api/v1/stamps", payload, proof)
+                ?.let(::parseStampsReply)
+            if (edgeSummary != null) {
+                // 与下面成功分支一样塞进缓存：详情页不用再问一趟。
+                StampCache.put(packageName, edgeSummary)
+                return LevelFixResult.Ok(edgeSummary)
+            }
+        }
         val text = repository.voteStamp(payload) ?: return repository.failureReason()
         val parsed = runCatching {
             val element = JSON.parseToJsonElement(text)
@@ -271,6 +285,12 @@ class LevelFixRepository(private val repository: PlanRepository) {
             LevelFixResult.Ok(parsed)
         }
     }
+
+    /** 一段正文 → [StampSummary]；`stamp_vote` 与边缘 `/api/v1/stamps` 共用（`null` 正文答 null）。 */
+    private fun parseStampsReply(text: String): StampSummary? = runCatching {
+        val element = JSON.parseToJsonElement(text)
+        if (element is JsonNull) null else parseStamps(element)
+    }.getOrNull()
 
     /**
      * 印章那一路的答复；字段都可缺省，后端还没推新表时页面就当「没人盖过」画。

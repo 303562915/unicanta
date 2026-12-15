@@ -164,6 +164,21 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
             put("p_author_id", authorId)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `package_addition_add` 整体 402。
+        // 与下面那条 RPC **同一份 body**——边缘只认请求头里的 token，`p_token` 它不读，所以
+        // 一份串两处共用；回包与 `package_addition_get` 同形（14 键），直接复用 [parseReply]。
+        // 拿不到 / 非 2xx / 解析不动（含边缘答字面量 `null`）都往下走原来那条。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeAddition = edgeWrite.postJson("/api/v1/package-additions", payload, proof)
+                ?.let(::parseReply)
+            if (edgeAddition != null) {
+                // 与下面成功分支同一笔记忆：投影里没有 `mine`，不记的话提交完再看这一屏会是「还没投」。
+                // 唯一少掉的是 `packageAdditionWrittenAt` 那一笔（`PlanRepository` 里是 private），
+                // 所以紧接的一屏仍按投影画；原来那条路在 402 下本来就一个字都写不进去。
+                MyPostVotes.markPackageAdditionVote(edgeAddition.id, true)
+                return LevelFixResult.Ok(edgeAddition)
+            }
+        }
         val text = repository.addPackageAddition(payload) ?: return repository.failureReason()
         val parsed = runCatching {
             val element = JSON.parseToJsonElement(text)
