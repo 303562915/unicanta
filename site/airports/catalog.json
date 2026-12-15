@@ -1,7 +1,7 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-14T19:38:17.604Z",
- "count": 69,
+ "updatedAt": "2026-12-15T23:28:15.880Z",
+ "count": 70,
  "entries": [
   {
    "name": "69云",
@@ -2689,6 +2689,70 @@
      "speed": "",
      "devices": "",
      "price": 388,
+     "period": "once"
+    }
+   ],
+   "promo": null,
+   "signupUrl": ""
+  },
+  {
+   "name": "三 三毛2",
+   "slug": "smjc2",
+   "plans": [
+    {
+     "name": "中大流量套餐",
+     "trafficGb": 500,
+     "speed": "",
+     "devices": "",
+     "price": 29.9,
+     "period": "year"
+    },
+    {
+     "name": "小流量套餐",
+     "trafficGb": 120,
+     "speed": "",
+     "devices": "",
+     "price": 12.99,
+     "period": "year"
+    },
+    {
+     "name": "中流量套餐",
+     "trafficGb": 200,
+     "speed": "",
+     "devices": "",
+     "price": 19.99,
+     "period": "year"
+    },
+    {
+     "name": "大流量套餐",
+     "trafficGb": 1200,
+     "speed": "",
+     "devices": "",
+     "price": 5,
+     "period": "month"
+    },
+    {
+     "name": "超大流量套餐",
+     "trafficGb": 3000,
+     "speed": "",
+     "devices": "",
+     "price": 8,
+     "period": "month"
+    },
+    {
+     "name": "轻量套餐",
+     "trafficGb": 5,
+     "speed": "",
+     "devices": "",
+     "price": 3,
+     "period": "year"
+    },
+    {
+     "name": "不限时套餐",
+     "trafficGb": 1000,
+     "speed": "",
+     "devices": "",
+     "price": 25.99,
      "period": "once"
     }
    ],
