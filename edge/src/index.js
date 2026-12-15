@@ -83,6 +83,10 @@ export default {
       ["/api/v1/recommendations", "recommendations"],
       ["/api/v1/airport-entries", "airportEntries"],
       ["/api/v1/crowd-airports", "crowdAirports"],
+      ["/api/v1/package-votes", "packageVotes"],
+      ["/api/v1/description-fixes", "descriptionFixes"],
+      ["/api/v1/level-fixes", "levelFixes"],
+      ["/api/v1/level-fix-ballots", "levelFixBallots"],
     ]);
     const snapshotKind = snapshotRoutes.get(url.pathname);
     if (snapshotKind) return readSnapshot(request, env, snapshotKind);

@@ -22,12 +22,45 @@ const rowsByTable = {
     { id: "2", source_id_order: "2".padStart(128, "0"), name: "crowd2", url: "", summary: "", share: "", author: "B", author_id: "10004", target: 3, status: "active", created_at: "2026-12-14T00:00:00.000000Z", updated_at: "2026-12-14T00:00:00.000000Z", period: "month", total_price: 40, details: "", group_id: null, joined: 2, snapshot_generation: "g1" },
     { id: "3", source_id_order: "3".padStart(128, "0"), name: "crowd3", url: "", summary: "", share: "", author: "C", author_id: "10005", target: 5, status: "funded", created_at: "2026-12-13T00:00:00.000000Z", updated_at: "2026-12-13T00:00:00.000000Z", period: "month", total_price: 50, details: "", group_id: null, joined: 5, snapshot_generation: "g1" },
   ],
+  // Aggregates have no upstream id to sort on, so `source_id_order` is the page key itself: the row
+  // the API returns first carries the highest value (3 -> 1 in the fixture below).
+  package_votes_snapshot: [
+    { pkg: "pkg.a", source_id_order: "3".padStart(128, "0"), yes_votes: 5, no_votes: 2, unknown_votes: 1, total_votes: 8, snapshot_generation: "g2" },
+    { pkg: "pkg.b", source_id_order: "2".padStart(128, "0"), yes_votes: 0, no_votes: 3, unknown_votes: 0, total_votes: 3, snapshot_generation: "g2" },
+    { pkg: "pkg.c", source_id_order: "1".padStart(128, "0"), yes_votes: 1, no_votes: 0, unknown_votes: 0, total_votes: 1, snapshot_generation: "g2" },
+  ],
+  description_fixes_snapshot: [
+    { id: "30", source_id_order: "3".padStart(128, "0"), pkg: "pkg.a", body: "fixed body", note: "", author: "A", author_id: "10003", applied: 1, agrees: 4, disagrees: 1, created_at: "2026-12-15T00:00:00.000000Z", updated_at: "2026-12-15T00:00:00.000000Z", snapshot_generation: "g2" },
+    { id: "20", source_id_order: "2".padStart(128, "0"), pkg: "pkg.b", body: "second body", note: "why", author: "B", author_id: "10004", applied: 0, agrees: 0, disagrees: 0, created_at: "2026-12-14T00:00:00.000000Z", updated_at: "2026-12-14T00:00:00.000000Z", snapshot_generation: "g2" },
+    { id: "10", source_id_order: "1".padStart(128, "0"), pkg: "pkg.a", body: "third body", note: "", author: "C", author_id: "10005", applied: 0, agrees: 2, disagrees: 0, created_at: "2026-12-13T00:00:00.000000Z", updated_at: "2026-12-13T00:00:00.000000Z", snapshot_generation: "g2" },
+  ],
+  level_fixes_snapshot: [
+    { id: "75", source_id_order: "3".padStart(128, "0"), pkg: "pkg.a", removal: "Advanced", impact: "", system_app: 1, notes_json: '{"en":"note a","zh":"说明"}', author: "A", author_id: "10003", applied: 0, applied_at: null, superseded_at: null, created_at: "2026-12-15T00:00:00.000000Z", updated_at: "2026-12-15T00:00:00.000000Z", agrees: 2, disagrees: 0, snapshot_generation: "g2" },
+    { id: "70", source_id_order: "2".padStart(128, "0"), pkg: "pkg.b", removal: "Unsafe", impact: "bootloop", system_app: 0, notes_json: '{}', author: "B", author_id: "10004", applied: 1, applied_at: "2026-12-15T00:00:00.000000Z", superseded_at: null, created_at: "2026-12-14T00:00:00.000000Z", updated_at: "2026-12-14T00:00:00.000000Z", agrees: 1, disagrees: 0, snapshot_generation: "g2" },
+    { id: "35", source_id_order: "1".padStart(128, "0"), pkg: "pkg.a", removal: "Recommended", impact: "", system_app: null, notes_json: '{}', author: "C", author_id: "10005", applied: 0, applied_at: null, superseded_at: null, created_at: "2026-12-13T00:00:00.000000Z", updated_at: "2026-12-13T00:00:00.000000Z", agrees: 1, disagrees: 0, snapshot_generation: "g2" },
+  ],
+  level_fix_ballots_snapshot: [
+    { pkg: "pkg.a", dimension: "level", choice: "Recommended", votes: 5, source_id_order: "3".padStart(128, "0"), snapshot_generation: "g2" },
+    { pkg: "pkg.a", dimension: "system", choice: "yes", votes: 4, source_id_order: "2".padStart(128, "0"), snapshot_generation: "g2" },
+    { pkg: "pkg.b", dimension: "impact", choice: "bootloop", votes: 2, source_id_order: "1".padStart(128, "0"), snapshot_generation: "g2" },
+  ],
 };
+
+const TABLE_NAMES = Object.keys(rowsByTable);
 
 class FakeD1 {
   constructor({ rows = rowsByTable, rowCountMismatch = false, emptyTables = [] } = {}) { this.rows = rows; this.rowCountMismatch = rowCountMismatch; this.emptyTables = new Set(emptyTables); this.calls = []; }
   tableForDomain(domain) {
-    return ({ plans: "plans_snapshot", recommendations: "recommendations_snapshot", airport_entries: "airport_entries_snapshot", crowd_airports: "crowd_airports_snapshot" })[domain];
+    return ({
+      plans: "plans_snapshot",
+      recommendations: "recommendations_snapshot",
+      airport_entries: "airport_entries_snapshot",
+      crowd_airports: "crowd_airports_snapshot",
+      package_votes: "package_votes_snapshot",
+      description_fixes: "description_fixes_snapshot",
+      level_fixes: "level_fixes_snapshot",
+      level_fix_ballots: "level_fix_ballots_snapshot",
+    })[domain];
   }
   prepare(sql) {
     const db = this;
@@ -42,7 +75,7 @@ class FakeD1 {
           return { generation: "g1", row_count: db.rowCountMismatch ? count + 1 : count, loaded_at: "2026-12-15T08:00:00.000000Z" };
         }
         if (sql.includes("count(*) AS n")) {
-          const table = ["plans_snapshot", "recommendations_snapshot", "airport_entries_snapshot", "crowd_airports_snapshot"].find((name) => sql.includes(name));
+          const table = TABLE_NAMES.find((name) => sql.includes(name));
           const count = db.emptyTables.has(table) ? 0 : (db.rows[table]?.length ?? 0);
           return { n: db.rowCountMismatch ? count - 1 : count };
         }
@@ -50,14 +83,14 @@ class FakeD1 {
       },
       async all() {
         db.calls.push({ sql, args });
-        const table = ["plans_snapshot", "recommendations_snapshot", "airport_entries_snapshot", "crowd_airports_snapshot"].find((name) => sql.includes(name));
+        const table = TABLE_NAMES.find((name) => sql.includes(name));
         let rows = db.emptyTables.has(table) ? [] : [...(db.rows[table] ?? [])];
         let argIndex = 0;
         // Take the bound value once per filter, never inside the predicate: reading args[argIndex++]
         // in the callback advances the cursor for every candidate row, so a multi-row table would
         // compare row 2 against the LIMIT bind and silently filter everything out.
         const takeArg = () => args[argIndex++];
-        for (const field of ["category", "brand", "model", "rom"]) {
+        for (const field of ["category", "brand", "model", "rom", "pkg"]) {
           if (sql.includes(`${field} = ?`)) {
             const wanted = takeArg();
             rows = rows.filter((row) => row[field] === wanted);
@@ -93,6 +126,10 @@ describe("public snapshot read routes", () => {
     ["recommendations", "/api/v1/recommendations", { id: "58", name: "rec58", agrees: 1, disagrees: 0 }],
     ["airport entries", "/api/v1/airport-entries", { id: "72", name: "airport72", detail: { traffic: "100G" }, approved: true }],
     ["crowd airports", "/api/v1/crowd-airports", { id: "3", name: "crowd3", target: 5 }],
+    ["package votes", "/api/v1/package-votes", { pkg: "pkg.a", yes_votes: 5, no_votes: 2, unknown_votes: 1, total_votes: 8 }],
+    ["description fixes", "/api/v1/description-fixes", { id: "30", pkg: "pkg.a", body: "fixed body", applied: true, agrees: 4 }],
+    ["level fixes", "/api/v1/level-fixes", { id: "75", pkg: "pkg.a", removal: "Advanced", notes: { en: "note a", zh: "说明" } }],
+    ["level fix ballots", "/api/v1/level-fix-ballots", { pkg: "pkg.a", dimension: "level", choice: "Recommended", votes: 5 }],
   ])("serves a D1-bound %s projection", async (_label, path, expected) => {
     const db = new FakeD1();
     const response = await request(`${path}?limit=2`, "GET", db);
@@ -117,14 +154,23 @@ describe("public snapshot read routes", () => {
     ["recommendations", "/api/v1/recommendations", ["58", "57", "56"]],
     ["airport entries", "/api/v1/airport-entries", ["72", "71", "70"]],
     ["crowd airports", "/api/v1/crowd-airports", ["3", "2", "1"]],
-  ])("paginates every %s row exactly once", async (_label, path, expectedIds) => {
+    ["package votes", "/api/v1/package-votes", ["pkg.a", "pkg.b", "pkg.c"], (item) => item.pkg],
+    ["description fixes", "/api/v1/description-fixes", ["30", "20", "10"]],
+    ["level fixes", "/api/v1/level-fixes", ["75", "70", "35"]],
+    [
+      "level fix ballots",
+      "/api/v1/level-fix-ballots",
+      ["pkg.a/level/Recommended", "pkg.a/system/yes", "pkg.b/impact/bootloop"],
+      (item) => `${item.pkg}/${item.dimension}/${item.choice}`,
+    ],
+  ])("paginates every %s row exactly once", async (_label, path, expectedIds, keyOf = (item) => item.id) => {
     const db = new FakeD1();
     let cursor = null;
     const seen = [];
     for (let page = 0; page < 10; page += 1) {
       const suffix = cursor ? `&before=${encodeURIComponent(cursor)}` : "";
       const body = await (await request(`${path}?limit=2${suffix}`, "GET", db)).json();
-      seen.push(...body.items.map((item) => item.id));
+      seen.push(...body.items.map(keyOf));
       cursor = body.nextBefore;
       if (cursor === null) break;
     }
@@ -157,8 +203,21 @@ describe("public snapshot read routes", () => {
     ["recommendations", "/api/v1/recommendations"],
     ["airport entries", "/api/v1/airport-entries"],
     ["crowd airports", "/api/v1/crowd-airports"],
+    ["package votes", "/api/v1/package-votes"],
+    ["description fixes", "/api/v1/description-fixes"],
+    ["level fixes", "/api/v1/level-fixes"],
+    ["level fix ballots", "/api/v1/level-fix-ballots"],
   ])("returns an empty legal %s snapshot as an empty list", async (_name, path) => {
-    const tableByPath = { "/api/v1/plans": "plans_snapshot", "/api/v1/recommendations": "recommendations_snapshot", "/api/v1/airport-entries": "airport_entries_snapshot", "/api/v1/crowd-airports": "crowd_airports_snapshot" };
+    const tableByPath = {
+      "/api/v1/plans": "plans_snapshot",
+      "/api/v1/recommendations": "recommendations_snapshot",
+      "/api/v1/airport-entries": "airport_entries_snapshot",
+      "/api/v1/crowd-airports": "crowd_airports_snapshot",
+      "/api/v1/package-votes": "package_votes_snapshot",
+      "/api/v1/description-fixes": "description_fixes_snapshot",
+      "/api/v1/level-fixes": "level_fixes_snapshot",
+      "/api/v1/level-fix-ballots": "level_fix_ballots_snapshot",
+    };
     const rows = { ...rowsByTable, [tableByPath[path]]: [] };
     const response = await request(path, "GET", new FakeD1({ rows }));
     expect(response.status).toBe(200);
@@ -175,6 +234,80 @@ describe("public snapshot read routes", () => {
     expect(plans.items.every((row) => row.model === "M" && row.brand === "X")).toBe(true);
   });
 
+  it("applies the package filter to the aggregate and fix routes, and only that", async () => {
+    const db = new FakeD1();
+    const votes = await (await request("/api/v1/package-votes?package=pkg.a", "GET", db)).json();
+    expect(votes.items).toHaveLength(1);
+    expect(votes.items[0].pkg).toBe("pkg.a");
+    expect(votes.items[0].unknown_votes).toBe(1);
+
+    const fixes = await (await request("/api/v1/description-fixes?package=pkg.a", "GET", db)).json();
+    expect(fixes.items.map((row) => row.id)).toEqual(["30", "10"]);
+
+    const levels = await (await request("/api/v1/level-fixes?package=pkg.a", "GET", db)).json();
+    expect(levels.items.map((row) => row.id)).toEqual(["75", "35"]);
+
+    const ballots = await (await request("/api/v1/level-fix-ballots?package=pkg.a", "GET", db)).json();
+    expect(ballots.items.map((row) => `${row.dimension}/${row.choice}`)).toEqual(["level/Recommended", "system/yes"]);
+  });
+
+  it("keeps each route's parameter whitelist tight", async () => {
+    // The aggregate routes understand `package` only; a plan-shaped filter must not be accepted and
+    // silently ignored, because an ignored filter looks like "no rows" to the caller.
+    for (const path of ["/api/v1/package-votes", "/api/v1/description-fixes", "/api/v1/level-fixes", "/api/v1/level-fix-ballots"]) {
+      expect((await request(`${path}?brand=X`, "GET")).status).toBe(400);
+      expect((await request(`${path}?romVersion=4`, "GET")).status).toBe(400);
+      expect((await request(`${path}?voter=abc`, "GET")).status).toBe(400);
+      expect((await request(`${path}?package=pkg.a&limit=1`, "GET")).status).toBe(200);
+    }
+    // ...and the older routes keep the set they shipped with.
+    expect((await request("/api/v1/plans?brand=X", "GET")).status).toBe(200);
+    expect((await request("/api/v1/recommendations?category=video", "GET")).status).toBe(200);
+  });
+
+  it("keeps system_app tri-state and parses level-fix notes server-side", async () => {
+    const body = await (await request("/api/v1/level-fixes", "GET")).json();
+    const byId = new Map(body.items.map((row) => [row.id, row]));
+    expect(byId.get("75").system_app).toBe(true);
+    expect(byId.get("70").system_app).toBe(false);
+    // "nobody judged it yet" must survive as null instead of collapsing into false.
+    expect(byId.get("35").system_app).toBeNull();
+    expect(byId.get("75").notes).toEqual({ en: "note a", zh: "说明" });
+    expect(byId.get("70").notes).toEqual({});
+    expect(byId.get("70").applied).toBe(true);
+    expect(byId.get("75").applied).toBe(false);
+    expect(byId.get("75")).not.toHaveProperty("notes_json");
+    expect(JSON.stringify(body)).not.toMatch(/token|device_key|voter/i);
+  });
+
+  it("derives the page cursor from the page key, not from an entity id", async () => {
+    // These tables page on `source_id_order`, so the cursor has to come from that same column:
+    // returning `id` here (30/20/10) would ask D1 for rows below 30 padded, i.e. an empty page.
+    const body = await (await request("/api/v1/description-fixes?limit=2", "GET")).json();
+    expect(body.items.map((row) => row.id)).toEqual(["30", "20"]);
+    expect(body.nextBefore).toBe("2");
+    const next = await (await request("/api/v1/description-fixes?limit=2&before=2", "GET")).json();
+    expect(next.items.map((row) => row.id)).toEqual(["10"]);
+    expect(next.nextBefore).toBeNull();
+  });
+
+  it("fails closed on every new kind when the manifest is missing or disagrees", async () => {
+    for (const path of ["/api/v1/package-votes", "/api/v1/description-fixes", "/api/v1/level-fixes", "/api/v1/level-fix-ballots"]) {
+      const mismatch = await request(path, "GET", new FakeD1({ rowCountMismatch: true }));
+      expect(mismatch.status).toBe(503);
+      expect(await mismatch.json()).toEqual({ error: "not_ready" });
+
+      const missingManifest = new FakeD1();
+      const originalPrepare = missingManifest.prepare.bind(missingManifest);
+      missingManifest.prepare = (sql) => {
+        const statement = originalPrepare(sql);
+        if (!sql.includes("snapshot_metadata")) return statement;
+        return { ...statement, async first() { return null; } };
+      };
+      expect((await request(path, "GET", missingManifest)).status).toBe(503);
+    }
+  });
+
   it("rejects unknown fields/keys, invalid cursors and oversized pages", async () => {
     expect((await request("/api/v1/plans?token=secret")).status).toBe(400);
     expect((await request("/api/v1/recommendations?limit=101")).status).toBe(400);
@@ -188,7 +321,16 @@ describe("public snapshot read routes", () => {
   });
 
   it("rejects writes", async () => {
-    for (const path of ["/api/v1/plans", "/api/v1/recommendations", "/api/v1/airport-entries", "/api/v1/crowd-airports"]) {
+    for (const path of [
+      "/api/v1/plans",
+      "/api/v1/recommendations",
+      "/api/v1/airport-entries",
+      "/api/v1/crowd-airports",
+      "/api/v1/package-votes",
+      "/api/v1/description-fixes",
+      "/api/v1/level-fixes",
+      "/api/v1/level-fix-ballots",
+    ]) {
       expect((await request(path, "POST")).status).toBe(405);
     }
   });

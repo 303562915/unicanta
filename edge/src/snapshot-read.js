@@ -56,32 +56,95 @@ function parseLimit(url) {
   return n <= MAX_LIMIT ? n : null;
 }
 
+// Query parameters a route may read. Each route lists its own set instead of sharing one global
+// allow-list: a page that only understands `package` must not silently accept `?brand=` and answer
+// unfiltered rows. The first four are the 0002 shapes and keep the exact set they shipped with.
+const SNAPSHOT_PARAMS = ["limit", "before", "category", "brand", "model", "rom", "romVersion", "package"];
+const PACKAGE_PARAMS = ["limit", "before", "package"];
+
+// Every row is projected from explicit columns, never `SELECT *`: the source tables carry voter and
+// device columns, and those names must not be able to reach a response just because a schema grew.
 const ROUTES = {
   plans: {
     domain: "plans",
     table: "plans_snapshot",
     select: `id,title,note,brand,model,codename,rom,rom_version,rom_build,sdk,market_name,packages_json,owner,owner_name,created_at,rebooted_at,is_test,votes,comments`,
     orderBy: "source_id_order DESC",
+    params: SNAPSHOT_PARAMS,
   },
   recommendations: {
     domain: "recommendations",
     table: "recommendations_snapshot",
     select: `id,name,url,category,summary,license,author,author_id,icon,applied,created_at,updated_at,agrees,disagrees`,
     orderBy: "source_id_order DESC",
+    params: SNAPSHOT_PARAMS,
   },
   airportEntries: {
     domain: "airport_entries",
     table: "airport_entries_snapshot",
     select: `id,name,url,summary,kind,author,author_id,created_at,approved,agrees,disagrees,stars,rating_count,detail_json`,
     orderBy: "source_id_order DESC",
+    params: SNAPSHOT_PARAMS,
   },
   crowdAirports: {
     domain: "crowd_airports",
     table: "crowd_airports_snapshot",
     select: `id,name,url,summary,share,author,author_id,target,status,created_at,updated_at,period,total_price,details,group_id,joined`,
     orderBy: "source_id_order DESC",
+    params: SNAPSHOT_PARAMS,
+  },
+  // "Can this package be removed?" — three counts per package, no voter and no device column.
+  packageVotes: {
+    domain: "package_votes",
+    table: "package_votes_snapshot",
+    select: `pkg,yes_votes,no_votes,unknown_votes,total_votes`,
+    orderBy: "source_id_order DESC",
+    params: PACKAGE_PARAMS,
+    packageColumn: "pkg",
+  },
+  // Community rewrites of an app description, with the accept/reject tally folded in.
+  descriptionFixes: {
+    domain: "description_fixes",
+    table: "description_fixes_snapshot",
+    select: `id,pkg,body,note,author,author_id,applied,agrees,disagrees,created_at,updated_at`,
+    orderBy: "source_id_order DESC",
+    params: PACKAGE_PARAMS,
+    packageColumn: "pkg",
+  },
+  // Level-fix proposals (level / impact / system-app judgement) with their vote tally.
+  levelFixes: {
+    domain: "level_fixes",
+    table: "level_fixes_snapshot",
+    select: `id,pkg,removal,impact,system_app,notes_json,author,author_id,applied,applied_at,superseded_at,created_at,updated_at,agrees,disagrees`,
+    orderBy: "source_id_order DESC",
+    params: PACKAGE_PARAMS,
+    packageColumn: "pkg",
+  },
+  // The ballot side: how many people picked each choice per package and dimension. Counts only —
+  // the source keeps who voted and under which display name, and none of that is projected here.
+  levelFixBallots: {
+    domain: "level_fix_ballots",
+    table: "level_fix_ballots_snapshot",
+    select: `pkg,dimension,choice,votes`,
+    orderBy: "source_id_order DESC",
+    params: PACKAGE_PARAMS,
+    packageColumn: "pkg",
   },
 };
+
+/**
+ * The page cursor for a row, derived from the same column the `before` filter compares against.
+ *
+ * This used to read `row.id`, which only works while the entity id *is* the sort key (0002's
+ * snapshots). Aggregates have no such id, so the cursor is taken from `source_id_order` and its
+ * zero-padding stripped: the client gets an opaque number, and the next page is guaranteed to
+ * continue exactly where this one stopped.
+ */
+function cursorOf(row) {
+  const raw = typeof row?.source_id_order === "string" ? row.source_id_order : "";
+  const trimmed = raw.replace(/^0+(?=\d)/, "");
+  return trimmed || "0";
+}
 
 /**
  * Check that the snapshot was fully loaded and its live row count still matches the manifest.
@@ -108,7 +171,7 @@ export async function readSnapshot(request, env, kind) {
   const limit = parseLimit(url);
   if (limit === null) return json({ error: "invalid_query" }, 400);
 
-  const allowed = new Set(["limit", "before", "category", "brand", "model", "rom", "romVersion", "package"]);
+  const allowed = new Set(route.params);
   for (const [key] of url.searchParams) if (!allowed.has(key)) return json({ error: "invalid_query" }, 400);
   const before = validateCursor(url.searchParams.get("before"));
   if (before === false) return json({ error: "invalid_query" }, 400);
@@ -138,6 +201,11 @@ export async function readSnapshot(request, env, kind) {
       }
       const pkg = url.searchParams.get("package");
       if (pkg) { filters.push("instr(packages_json, ?) > 0"); binds.push(pkg); }
+    } else if (route.packageColumn) {
+      // Aggregates and per-package rows: an exact `pkg =` match, and only the configured column, so
+      // no caller-supplied column name ever reaches the SQL text.
+      const pkg = url.searchParams.get("package");
+      if (pkg) { filters.push(`${route.packageColumn} = ?`); binds.push(pkg); }
     }
     if (before !== null) {
       filters.push("source_id_order < ?");
@@ -162,10 +230,22 @@ export async function readSnapshot(request, env, kind) {
         return { ...rest, detail: JSON.parse(detail_json), approved: Boolean(approved) };
       }
       if (kind === "recommendations") return { ...publicRow, applied: Boolean(publicRow.applied) };
+      if (kind === "descriptionFixes") return { ...publicRow, applied: Boolean(publicRow.applied) };
+      if (kind === "levelFixes") {
+        const { notes_json, applied, system_app, ...rest } = publicRow;
+        // `system_app` stays tri-state: null means nobody judged it yet, which is not the same as
+        // "judged as not a system app", so it must not collapse into `false`.
+        return {
+          ...rest,
+          notes: JSON.parse(notes_json),
+          applied: Boolean(applied),
+          system_app: system_app === null || system_app === undefined ? null : Boolean(system_app),
+        };
+      }
       return publicRow;
     });
     return new Response(
-      JSON.stringify({ items, nextBefore: hasMore ? String(visibleRows.at(-1)?.id ?? "") : null }),
+      JSON.stringify({ items, nextBefore: hasMore ? cursorOf(visibleRows.at(-1)) : null }),
       { status: 200, headers: { ...SNAPSHOT_HEADERS, ...generatedHeaders(manifest) } },
     );
   } catch {

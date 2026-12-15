@@ -110,7 +110,9 @@ jobs:
              WHERE name IN ('comment_events_processed','community_comments_shadow','comment_readiness_metadata',
                            'comment_shadow_thread_idx','comment_shadow_parent_idx',
                            'plans_snapshot','recommendations_snapshot','airport_entries_snapshot',
-                           'crowd_airports_snapshot','snapshot_metadata','plans_snapshot_model_idx');
+                           'crowd_airports_snapshot','snapshot_metadata','plans_snapshot_model_idx',
+                           'package_votes_snapshot','description_fixes_snapshot','level_fixes_snapshot',
+                           'level_fix_ballots_snapshot','description_fixes_snapshot_pkg_idx');
           " > "$RUNNER_TEMP/schema.json"
           npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command '
             SELECT count(*) AS n FROM comment_readiness_metadata;
@@ -135,6 +137,11 @@ jobs:
               "crowd_airports_snapshot",
               "snapshot_metadata",
               "plans_snapshot_model_idx",
+              "package_votes_snapshot",
+              "description_fixes_snapshot",
+              "level_fixes_snapshot",
+              "level_fix_ballots_snapshot",
+              "description_fixes_snapshot_pkg_idx",
             ];
             const present = new Set(rows(`${process.env.RUNNER_TEMP}/schema.json`).map((row) => row.name));
             const missing = required.filter((name) => !present.has(name));
@@ -289,6 +296,10 @@ jobs:
                    (SELECT count(*) FROM recommendations_snapshot) AS recs,
                    (SELECT count(*) FROM airport_entries_snapshot) AS airports,
                    (SELECT count(*) FROM crowd_airports_snapshot) AS crowd,
+                   (SELECT count(*) FROM package_votes_snapshot) AS package_votes,
+                   (SELECT count(*) FROM description_fixes_snapshot) AS description_fixes,
+                   (SELECT count(*) FROM level_fixes_snapshot) AS level_fixes,
+                   (SELECT count(*) FROM level_fix_ballots_snapshot) AS level_fix_ballots,
                    (SELECT count(*) FROM snapshot_metadata) AS manifest;
           ' > "$RUNNER_TEMP/snapshots.json"
           cat "$RUNNER_TEMP/snapshots.json"
@@ -321,4 +332,14 @@ jobs:
           expect_rejection "chat domain in snapshot manifest" "
             INSERT INTO snapshot_metadata (domain, generation, row_count, source_updated_at, loaded_at)
             VALUES ('messages', 'g1', 0, '2026-12-15T00:00:00.000000Z', '2026-12-15T00:00:00.000000Z');
+          "
+          # An aggregate whose counts do not add up is a corrupt projection, not a smaller one.
+          expect_rejection "self-contradicting package vote tally" "
+            INSERT INTO package_votes_snapshot
+              (pkg, source_id_order, yes_votes, no_votes, unknown_votes, total_votes, snapshot_generation)
+            VALUES ('pkg.x', printf('%0128d', 1), 3, 1, 1, 99, 'g1');
+          "
+          expect_rejection "short page key on the ballot tally" "
+            INSERT INTO level_fix_ballots_snapshot (pkg, dimension, choice, votes, source_id_order, snapshot_generation)
+            VALUES ('pkg.x', 'level', 'Unsafe', 1, '7', 'g1');
           "
