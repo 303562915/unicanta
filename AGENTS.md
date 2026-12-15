@@ -553,6 +553,18 @@ code：检查 `UpdateFailure`（RATE_LIMITED/TIMEOUT/NETWORK/SERVER/NO_RELEASE/M
    哪条装上）；安装会换进程，故 `UpdateLogFile.android.kt` 追加到 `filesDir/update-log.txt`（> 256 KB 截到
    400 行），带 `·上次` 的条目来自它，展开复制即 `update_reports.detail`。
 
+**红点（`updateDotVisible`）只能说当前通道的事**（2026-12-15 修，`a760e056`）：
+
+- 唯一写入点是 `CantaApp.kt` 里那段 `LaunchedEffect(updateChannel, countTick)`，读下载页 JSON、比
+  `isNewerThanInstalled()`、写内存 + 落盘。日志页里的一行 `红点：dev 4.3.48 (dev 1731) → 有更新/已是最新`
+  就是它的结论（`UPDATE_TAG`）。
+- **不要把 `autoInstallUpdates` 放回提前 return 的条件**。以前是 `if (updateChannel == null || autoInstallUpdates) return`，
+  后果是「自动下载更新」开着时红点永不重算：在稳定通道亮过一次、落盘 `true` 之后，人切到开发版、甚至装上最新
+  开发版，红点还原样亮着，重启也不掉 —— 用户原话「我选的开发版，还是有红点」。红点说的是「有没有比手上这份
+  新的发布」，与谁去下无关。
+- 通道切换（`settings.updateChannel`）会让这段 effect 重启；`AboutScreen` 那边同一时刻调
+  `updateCenter.onChannelChanged()` 清下载状态，两件事互不替代。
+
 ### 12.6 安装通道顺序：Q+ 上 `pm` 读不了 FUSE（2026-11-28）
 
 `pm install` 由 **system_server** 执行，Android 10 起 SELinux 禁它读 FUSE（`avc: denied … tclass=file`），
