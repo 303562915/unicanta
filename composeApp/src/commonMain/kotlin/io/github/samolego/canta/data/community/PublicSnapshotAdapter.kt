@@ -73,8 +73,10 @@ class PublicSnapshotAdapter<T>(
 
         // 抢不到就是「这一轮已经有别人在读了」：当成没读到，不排队、不覆盖缓存。
         if (!refreshLock.tryLock()) return null
-        try {
-            return withTimeoutOrNull(totalBudgetMs) { fetchAll(base, limit) }
+        // `try` 整体要当返回值：块体函数的末尾没有别的 return，写成 `try { return … }` 会被判
+        // 「Missing return statement」（2026-12-15 上过 master 一次）。
+        return try {
+            withTimeoutOrNull(totalBudgetMs) { fetchAll(base, limit) }
         } catch (e: CancellationException) {
             // 调用方取消（离开屏幕 / 换机型）必须照原样抛出去，不能当成「读失败」。
             throw e
