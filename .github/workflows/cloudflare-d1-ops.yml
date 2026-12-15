@@ -69,7 +69,7 @@ jobs:
               echo "--- d1Analytics $FROM .. $TO ---"
               # 账号级 D1 指标按库拆开：这一张表就能回答「8.42M 行读是谁烧的」。
               jq -n --arg acct "$ACCT" --arg from "$FROM" --arg to "$TO" '{
-                query: "query($acct:String!,$from:String!,$to:String!){viewer{accounts(filter:{accountTag:$acct}){d1AnalyticsAdaptiveGroups(limit:300,filter:{date_geq:$from,date_leq:$to},orderBy:[rowsRead_DESC]){dimensions{databaseId date} sum{rowsRead rowsWritten}}}}}",
+                query: "query($acct:String!,$from:String!,$to:String!){viewer{accounts(filter:{accountTag:$acct}){d1AnalyticsAdaptiveGroups(limit:300,filter:{date_geq:$from,date_leq:$to}){dimensions{databaseId date} sum{rowsRead rowsWritten}}}}}",
                 variables: {acct:$acct, from:$from, to:$to}
               }' \
                 | curl -sS -X POST "https://api.cloudflare.com/client/v4/graphql" \
