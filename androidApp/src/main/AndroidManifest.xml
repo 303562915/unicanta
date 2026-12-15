@@ -52,6 +52,12 @@
     <uses-feature android:name="android.hardware.touchscreen"
         android:required="false" />
 
+    <!-- 运营商配置写入的最后一条路径（照 Nrfr）：普通 shell 委托被 ROM 拒绝时，由这个
+         instrumentation 进程在 shell 权限身份下调用 CarrierConfigManager.overrideConfig。 -->
+    <instrumentation
+        android:name="io.github.samolego.canta.core.sim.SimCarrierConfigInstrumentation"
+        android:targetPackage="${applicationId}" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"

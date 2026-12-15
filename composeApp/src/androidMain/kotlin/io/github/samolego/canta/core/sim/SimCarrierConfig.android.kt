@@ -37,8 +37,19 @@ actual object SimCarrierConfig {
     private val appContext: Context? get() = SimCarrierEnv.appContext
     private val hiddenApisAllowed: Boolean by lazy {
         runCatching {
-            HiddenApiBypass.addHiddenApiExemptions("Lcom/android/internal/telephony/", "Landroid/telephony/", "Landroid/app/")
+            // Nrfr exempts everything ("L" and "I"). Exempting only a few package prefixes is not
+            // equivalent: the telephony registerer and framework internals live outside them, and
+            // a blocked lookup silently degrades into the no-op ServiceManager fallback below.
+            val allClasses = HiddenApiBypass.addHiddenApiExemptions("L")
+            val interfaces = runCatching { HiddenApiBypass.addHiddenApiExemptions("I") }.getOrDefault(false)
+            allClasses || interfaces
         }.getOrDefault(false)
+    }
+
+    init {
+        // Nrfr does this in every entry point's init; doing it once here is enough because the
+        // exemption list is process-wide and append-only.
+        runCatching { HiddenApiBypass.addHiddenApiExemptions("L", "I") }
     }
 
     actual suspend fun slots(): SimSlots = withContext(Dispatchers.IO) {
@@ -80,25 +91,42 @@ actual object SimCarrierConfig {
     }
 
     /**
-     * Writes the override and confirms the framework publishes it back. On some OEM builds the
-     * first (temporary) route returns without error yet leaves the config untouched, so a failed
-     * readback is answered with one more persistent write before reporting failure.
+     * Final fallback, same order as Nrfr: direct loader → delegated shell identity → persistent →
+     * instrumentation running under the shell identity. Only reached when the readback still shows
+     * the previous configuration.
      */
     private suspend fun writeAndVerify(loader: Any, subId: Int, bundle: PersistableBundle?, isub: IsubSnapshot?) {
         overrideConfig(loader, subId, bundle)
         notifyConfigChanged(loader, subId)
-        val first = runCatching {
+        runCatching {
             awaitConfigApplied(loader, subId, bundle, isub) { notifyConfigChanged(loader, subId) }
-        }
-        if (first.isSuccess) return
-        LogUtils.w(TAG, "first write did not stick (subId=$subId), retrying persistent: ${first.exceptionOrNull()}")
-        runCatching { withShellPermissionIdentity { invokePlatformOverride(subId, bundle, persistent = true) } }
-            .onFailure { delegatedFailure ->
-                LogUtils.w(TAG, "persistent delegated retry failed: $delegatedFailure")
-                runCatching { invokeLoaderOverride(loader, subId, bundle, persistent = true) }
+        }.onSuccess { return }
+            .onFailure { first ->
+                LogUtils.w(TAG, "first write did not stick (subId=$subId): ${first.message}")
             }
+
+        runCatching { withShellPermissionIdentity { invokePlatformOverride(subId, bundle, persistent = true) } }
+            .onFailure { LogUtils.w(TAG, "persistent delegated retry failed: $it") }
         notifyConfigChanged(loader, subId)
-        awaitConfigApplied(loader, subId, bundle, isub) { notifyConfigChanged(loader, subId) }
+        runCatching {
+            awaitConfigApplied(loader, subId, bundle, isub) { notifyConfigChanged(loader, subId) }
+        }.onSuccess {
+            LogUtils.i(TAG, "persistent retry applied (subId=$subId)")
+            return
+        }.onFailure { second ->
+            LogUtils.w(TAG, "persistent retry did not stick (subId=$subId): ${second.message}")
+        }
+
+        val context = appContext ?: error("Application context unavailable")
+        if (!SimCarrierConfigRunner.overrideConfig(context, subId, bundle)) {
+            throw IllegalStateException(
+                "carrier_config 未写入期望值，且无法启动后台写入服务（subId=$subId）。" +
+                    "请确认 Shizuku 仍在运行、授权未过期后重试。"
+            )
+        }
+        LogUtils.i(TAG, "instrumentation write started (subId=$subId)")
+        notifyConfigChanged(loader, subId)
+        awaitConfigApplied(loader, subId, bundle, isub, attempts = 80) { notifyConfigChanged(loader, subId) }
     }
 
     actual suspend fun requestAccess(): Boolean = suspendCancellableCoroutine { continuation ->
@@ -313,13 +341,15 @@ actual object SimCarrierConfig {
         subId: Int,
         expected: PersistableBundle?,
         isub: IsubSnapshot?,
+        attempts: Int = 18,
         refresh: () -> Unit = {},
     ) {
         val expectedCountry = expected?.getString(KEY_COUNTRY_ISO)
         val expectedName = expected?.getString(KEY_NAME)
+        val lastAttempt = attempts - 1
         var lastCountry: String? = null
         var lastName: String? = null
-        repeat(18) { attempt ->
+        repeat(attempts) { attempt ->
             if (attempt > 0) {
                 delay(250L)
                 // CarrierConfigLoader caches per-phone snapshots; without this the readback keeps
@@ -329,7 +359,7 @@ actual object SimCarrierConfig {
             val actual = currentConfig(loader, subId, isub)
             lastCountry = actual["国家码"]
             lastName = actual["运营商名称"]
-            if (actual.isEmpty() && attempt >= 8) {
+            if (actual.isEmpty() && attempt >= minOf(8, lastAttempt)) {
                 // No readable snapshot at all on this ROM: the write call itself already
                 // succeeded, so report success instead of a failure we cannot substantiate.
                 LogUtils.w(TAG, "carrier_config readback unavailable (subId=$subId); assuming applied")
@@ -337,7 +367,7 @@ actual object SimCarrierConfig {
             }
             if (expected == null) {
                 if (lastCountry.isNullOrBlank() && lastName.isNullOrBlank()) return
-                if (attempt < 17) return@repeat
+                if (attempt < lastAttempt) return@repeat
                 throw IllegalStateException(
                     "carrier_config 仍有覆盖未清除：country=${lastCountry ?: "(empty)"}/carrier=${lastName ?: "(empty)"}"
                 )
@@ -356,7 +386,8 @@ actual object SimCarrierConfig {
         }
         throw IllegalStateException(
             "carrier_config 未写入期望值：期望 country=${expectedCountry ?: "(none)"}/carrier=${expectedName ?: "(none)"}，" +
-                "实际 country=${lastCountry ?: "(empty)"}/carrier=${lastName ?: "(empty)"}"
+                "实际 country=${lastCountry ?: "(empty)"}/carrier=${lastName ?: "(empty)"}" +
+                "（subId=$subId）"
         )
     }
 
@@ -653,15 +684,20 @@ actual object SimCarrierConfig {
             .invoke(null, ShizukuBinderWrapper(binder))
     }.onFailure { LogUtils.w(TAG, "carrier_config service unavailable: $it") }.getOrNull()
 
-    /** Android Q+ exposes the carrier-config binder through TelephonyFrameworkInitializer.
-     * Keep the Shizuku service lookup as a compatibility fallback for older/vendor builds. */
+    /** Android Q+ exposes the carrier-config binder through TelephonyFrameworkInitializer. */
     private fun carrierConfigBinder(): IBinder {
-        return runCatching {
+        val fromRegisterer = runCatching {
             val initializer = Class.forName("android.telephony.TelephonyFrameworkInitializer")
             val manager = initializer.getMethod("getTelephonyServiceManager").invoke(null)
             val registerer = manager.javaClass.getMethod("getCarrierConfigServiceRegisterer").invoke(manager)
-            registerer.javaClass.getMethod("get").invoke(registerer) as IBinder
-        }.getOrElse { service(SERVICE) }
+            registerer.javaClass.getMethod("get").invoke(registerer) as? IBinder
+        }.onFailure { LogUtils.w(TAG, "carrier config registerer unavailable: $it") }.getOrNull()
+        if (fromRegisterer != null) return fromRegisterer
+        // Older/vendor builds may only publish it through ServiceManager. Nrfr never falls back
+        // silently: a binder that answers but ignores calls looks exactly like "the write worked".
+        LogUtils.w(TAG, "falling back to ServiceManager for $SERVICE")
+        return runCatching { service(SERVICE) }
+            .getOrElse { error("carrier_config 服务不可用：${it.message ?: it}") }
     }
 
     private fun service(name: String): IBinder = ShizukuServices.service(name)
