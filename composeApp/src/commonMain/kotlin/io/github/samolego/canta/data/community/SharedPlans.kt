@@ -5,10 +5,19 @@ import androidx.compose.ui.graphics.toPixelMap
 import io.github.samolego.canta.data.app.AppInfo
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -25,6 +34,25 @@ const val SHARED_PLAN_ICON_PREFIX = "icon64:"
 
 /** 图标边长（像素）：64 足够 30dp 的格子用，再大就是白白放大 RPC。 */
 const val SHARED_PLAN_ICON_SIDE = 64
+
+/**
+ * `mine` 的宽松读法：布尔读不出来就按数字读（`0` / `1`）。
+ *
+ * 边缘那份是从 SQLite 读的，`mine` 可能落成 `0` / `1`；`Boolean` 硬读一个 `0` 会抛，整条数组
+ * 就跟着解析失败，界面变成「一份都没有」。所以读不动布尔就退回数字，再读不动才当 false。
+ */
+internal object LooseBooleanSerializer : KSerializer<Boolean> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("io.github.samolego.canta.LooseBoolean", PrimitiveKind.BOOLEAN)
+
+    override fun deserialize(decoder: Decoder): Boolean {
+        val input = decoder as? JsonDecoder ?: return decoder.decodeBoolean()
+        val primitive = input.decodeJsonElement() as? JsonPrimitive ?: return false
+        return primitive.booleanOrNull ?: (primitive.longOrNull?.let { it != 0L } ?: false)
+    }
+
+    override fun serialize(encoder: Encoder, value: Boolean) = encoder.encodeBoolean(value)
+}
 
 /**
  * 一份分享出去的方案里的一行：装的是什么。
@@ -94,6 +122,7 @@ data class SharedPlan(
     /** 有多少人点过「推荐」。 */
     val recommends: Int = 0,
     /** 这台手机投过没有：灯亮着的那一颗就是「推荐过了」。 */
+    @Serializable(with = LooseBooleanSerializer::class)
     val mine: Boolean = false,
 ) {
     val appCount: Int get() = apps.size
@@ -112,6 +141,16 @@ data class SharedPlan(
 class SharedPlanStore(private val rpc: CommunityRpc) {
 
     private val json = Json { ignoreUnknownKeys = true }
+
+    /**
+     * 边缘那三条（见 [EdgeWrite] / [EDGE_WRITE_ENABLED]）：与 RPC 同一个 client，不多开连接。
+     *
+     * 只认 2xx，其余一律答 null —— 正好是「这次没拿到，走原来那趟」的意思；`lazy` 是为了
+     * 开关关着时一行都不碰它。
+     */
+    private val edgeWrite: EdgeWrite by lazy {
+        EdgeWrite(rpc.httpClient, EDGE_API_BASE_URL)
+    }
 
     /**
      * 把 `AppInfo.icon` 缩成 64×64 的 ARGB×4096 像素并 base64。
@@ -161,6 +200,18 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
      */
     suspend fun list(viewer: String = ""): List<SharedPlan>? {
         val body = buildJsonObject { put("p_voter", viewer) }.toString()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：原 `shared_plans` 这阵子整体 402，榜读不下来。
+        // 凭据只放请求头（[EdgeWrite] 那两个头读）；匿名也读得动，带了 token 才可能把这台手机
+        // 投过的标成 `mine=true`，所以这一趟必须带上 [CommunityRpc.token]。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeText = edgeWrite.postJson("/api/v1/shared-plans", body, rpc.token())
+            if (edgeText != null) {
+                val plans = runCatching {
+                    json.decodeFromString(ListSerializer(SharedPlan.serializer()), edgeText)
+                }.getOrNull()
+                if (plans != null) return plans
+            }
+        }
         val text = rpc.post("shared_plans", body) ?: return null
         return runCatching {
             json.decodeFromString(ListSerializer(SharedPlan.serializer()), text)
@@ -207,7 +258,12 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             put("p_rom", rom)
             if (token.isNotEmpty()) put("p_token", token)
         }.toString()
-        val text = rpc.post("shared_plan_add", body) ?: return null
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：原 `shared_plan_add` 这阵子整体 402，一贴也发不出去。
+        // 正文原样共用（边缘只认请求头里的 token）。**200 + 字面量 `null` 是业务拒绝**（标题空 /
+        // 清单清洗后为空），不是没打通：拿到正文就不再回退，下面那行解析会如实答 null。
+        val text = (if (EDGE_WRITE_ENABLED) edgeWrite.postJson("/api/v1/shared-plans/add", body, token) else null)
+            ?: rpc.post("shared_plan_add", body)
+            ?: return null
         return runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
@@ -226,7 +282,11 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             put("p_voter", voter)
             if (token.isNotEmpty()) put("p_token", token)
         }.toString()
-        val text = rpc.post("shared_plan_vote", body) ?: return null
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：原 `shared_plan_vote` 这阵子整体 402，票写不进去。
+        // **200 + 字面量 `null` 是「方案不存在」**，不是没打通：拿到正文就不再回退，如实答 null。
+        val text = (if (EDGE_WRITE_ENABLED) edgeWrite.postJson("/api/v1/shared-plans/vote", body, token) else null)
+            ?: rpc.post("shared_plan_vote", body)
+            ?: return null
         return runCatching {
             json.parseToJsonElement(text).jsonObject["recommends"]?.jsonPrimitive?.longOrNull?.toInt()
         }.getOrNull()
