@@ -18,13 +18,17 @@
 //       CLOUDFLARE_D1_DATABASE_ID。
 
 import { readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
 
 const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || "b26f72da84a182f2702ae1e1b175c467";
 const DATABASE_ID = process.env.CLOUDFLARE_D1_DATABASE_ID || "3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b";
 const TOKEN = (process.env.CLOUDFLARE_D1_TOKEN || process.env.CLOUDFLARE_API_TOKEN || "").trim();
 const DRY_RUN = process.argv.includes("--dry-run");
-const MIGRATIONS_DIR = resolve("edge/migrations");
+// 按**脚本自身位置**锚定，而不是 cwd：CI 从仓库根跑（`node edge/scripts/...`），本地也可能 `cd edge` 后跑。
+// 写成 `resolve("edge/migrations")` 在 `edge/` 里会变成 `edge/edge/migrations` —— 和 `verify-writes-sqlite.mjs`
+// 踩过的是同一个坑（那次是 CI 红的）。
+const MIGRATIONS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "migrations");
 
 // 免费额度耗尽时 D1 会对**所有**查询回这句话。这不是迁移写错了，等到 UTC 零点自然能跑，
 // 所以这一种要按「今天先放过」处理，别把 CI 天天弄红。
