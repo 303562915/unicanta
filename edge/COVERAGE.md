@@ -27,7 +27,7 @@
 `admin_*`（10 个）、`purge_*`（5 个）、`healthz`、`canta_user_name_max`。
 这些是控制台手工操作与保留期清理，跑在数据库侧，没有客户端调用。
 
-## 3. 已迁：写（45 条路由）
+## 3. 已迁：写（50 条路由）
 
 | 域 | 路由 | 迁移 |
 |---|---|---|
@@ -46,6 +46,7 @@
 | 自己的内容 | `/post-likes`、`/post-deletes`、`/post-comment-deletes`、`/plan-note`、`/plan-deletes`、`/posts`（带 `p_id` 改帖） | `0025` |
 | 恢复码 | `/identity-code`、`/identity-code/recover` | `0026` |
 | 遥测 | `/update-reports` | `0012` |
+| 诊断遥测 | `/crash-reports`、`/tweak-reports`、`/operation-failures`、`/telemetry-challenges`、`/telemetry-events` | `0027` |
 
 ## 4. 已迁：读
 
@@ -61,12 +62,21 @@
   plan_hearts_for_owner`、`titles_for`、`inbox_*`、`points_*`、`user_profile`、`profile_get`、
   `banned_identities`。
 
+## 4.5 边缘已就绪但客户端还没接
+
+这些**服务端已经能用了**，但客户端仍在调 Supabase 的 RPC，所以从 App 的角度看还没生效。
+不要把它们算成已完成，也不要算成未迁。
+
+| 域 | 路由 | 客户端还差什么 |
+|---|---|---|
+| 诊断遥测 | 上面五条 | `util/Telemetry.kt` 三处 `sendXxxReport` + `sendChunk` 的两步（challenge → events）改成「边缘优先、`ok!==false` 才算成功」。**判法反了会静默丢数据**：边缘的业务拒绝是 `200 {ok:false}` |
+
 ## 5. 未迁（真缺口，按价值排序）
 
 | 函数 | 影响 | 备注 |
 |---|---|---|
 | `deletion_get` / `deletion_sync` | 卸载记录同步 | 用途未确认：可能属于本机功能而非社区 |
-| `crash_report` / `tweak_report` / `operation_failure` / `record` / `challenge` / `pow_*` | 崩溃与操作遥测、防滥用的 PoW | 只有 `update_report` 迁了 |
+
 | `shared_plan_add` / `shared_plan_vote` / `shared_plans` | 分享方案 | **另一个会话正在做**，刻意不碰 |
 | `airport_detail_set` / `level_fix_mark_published` / `package_addition_mark_published` | 管理侧发布/改详情 | 没有客户端调用点，属运维 |
 | `comment_outbox_*` | 上游 outbox 的 claim/ack/nack | 由 `comment-sync.js` 的 GET/ACK 路径承担 |
@@ -84,9 +94,9 @@
 
 | 层 | 位置 | 现在 |
 |---|---|---|
-| 分支/参数绑定 | `edge/src/*.test.js`（vitest） | 23 文件 / 727 用例 |
-| SQL / 约束 / 视图 | `edge/scripts/verify-writes-sqlite.mjs`（真 `node:sqlite`） | 112 条断言 |
+| 分支/参数绑定 | `edge/src/*.test.js`（vitest） | 24 文件 / 774 用例 |
+| SQL / 约束 / 视图 | `edge/scripts/verify-writes-sqlite.mjs`（真 `node:sqlite`） | 118 条断言 |
 | 线上真实读写 | `edge/scripts/verify-edge-live.mjs`（默认只读） | 23 条只读；`--write` 另跑写侧 |
-| 迁移幂等 | CI 逐份真重放 | 25 份重放 + 1 份已知一次性（共 26 份） |
+| 迁移幂等 | CI 逐份真重放 | 26 份重放 + 1 份已知一次性（共 27 份） |
 | 隐私 | 上述脚本里的「不回显凭据」断言 + `0021`/`0024` 的口径 | 全过 |
 | 回滚 | `edge/ROLLBACK.md` + `EDGE_WRITE_KILL` | 4 条测试钉住 |
