@@ -1,0 +1,789 @@
+// 级别修正 + 包新增写侧（edge/src/levelfix-write.js）的套件，与其余 edge 测试一样用 vitest（CI 跑 `npm test`）。
+//
+// FakeD1 和 comment-write.test.js / vote-write.test.js 里那个同源，是「协议/状态机替身」，不是 SQLite
+// 模拟器：它只证明 Worker 的分支与参数绑定，不证明真实 D1 的 SQL 语法、约束、事务或并发。
+import { describe, expect, it } from "vitest";
+
+import { hmacFingerprint } from "./identity.js";
+import { levelfixWrite } from "./levelfix-write.js";
+
+const SECRET = "fixture-identity-hmac-secret-with-more-than-32-characters";
+const TOKEN = "fixture-token-0123456789";
+const OTHER_TOKEN = "fixture-token-other-987654321";
+const USER_ID = "10003";
+const OTHER_ID = "10009";
+const IP = "203.0.113.7";
+
+const FINGERPRINT = await hmacFingerprint(SECRET, "token", TOKEN);
+const OTHER_FINGERPRINT = await hmacFingerprint(SECRET, "token", OTHER_TOKEN);
+
+function utcMicros(ms) {
+  const iso = new Date(ms).toISOString();
+  return `${iso.slice(0, 19)}${iso.slice(19, 23)}000Z`;
+}
+
+const SEP = "\u0000";
+
+class FakeD1 {
+  constructor({ banned = false } = {}) {
+    this.banned = banned;
+    this.throttle = new Map();
+    this.fixVotes = new Map();
+    this.ballots = new Map();
+    this.localFixes = new Map();
+    this.additionVotes = new Map();
+    this.snapshotFixes = new Map();
+    this.snapshotBallots = new Map();
+    this.additions = new Map();
+  }
+
+  prepare(sql) {
+    const db = this;
+    let args = [];
+    return {
+      bind(...values) {
+        args = values;
+        return this;
+      },
+      async first() {
+        return db.exec(sql, args).rows[0] ?? null;
+      },
+      async run() {
+        const result = db.exec(sql, args);
+        return { success: true, meta: { changes: result.changes } };
+      },
+      async all() {
+        return { results: db.exec(sql, args).rows };
+      },
+      _sql: sql,
+      _args: () => args,
+    };
+  }
+
+  async batch(statements) {
+    return statements.map((statement) => {
+      const result = this.exec(statement._sql, statement._args());
+      return { success: true, meta: { changes: result.changes }, results: result.rows };
+    });
+  }
+
+  exec(sql, args) {
+    if (sql.includes("FROM identity_ban")) {
+      return { rows: this.banned ? [{ user_id: USER_ID }] : [], changes: 0 };
+    }
+    if (sql.includes("identity_credential_fingerprint")) {
+      if (args[0] === FINGERPRINT) return { rows: [{ user_id: USER_ID, display_name: "", kind: "token" }], changes: 0 };
+      if (args[0] === OTHER_FINGERPRINT) return { rows: [{ user_id: OTHER_ID, display_name: "", kind: "token" }], changes: 0 };
+      return { rows: [], changes: 0 };
+    }
+    if (sql.includes("INSERT INTO write_throttle")) {
+      const [bucket, key, windowStart] = args;
+      const id = `${bucket}${SEP}${key}`;
+      const previous = this.throttle.get(id);
+      const count = previous && Number(previous.window_start) === Number(windowStart) ? previous.count + 1 : 1;
+      this.throttle.set(id, { window_start: Number(windowStart), count });
+      return { rows: [{ count }], changes: 1 };
+    }
+
+    if (sql.includes("INSERT INTO level_fix_votes")) {
+      const [fixId, voter, agree, createdAt] = args;
+      this.fixVotes.set(`${fixId}${SEP}${voter}`, { fix_id: fixId, voter, agree, created_at: createdAt });
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("FROM level_fix_votes")) {
+      const rows = [...this.fixVotes.values()].filter((row) => row.fix_id === args[0]);
+      // SQLite 的 `sum()` 在空集上是 NULL，不是 0：调用方的 `?? 0` 就是为这个写的。
+      if (rows.length === 0) return { rows: [{ agrees: null, disagrees: null }], changes: 0 };
+      return {
+        rows: [{
+          agrees: rows.filter((row) => row.agree === 1).length,
+          disagrees: rows.filter((row) => row.agree === 0).length,
+        }],
+        changes: 0,
+      };
+    }
+
+    if (sql.includes("INSERT INTO level_fix_ballots")) {
+      const [pkg, dimension, choice, voter, voterName, note, createdAt, updatedAt] = args;
+      const key = `${pkg}${SEP}${dimension}${SEP}${voter}`;
+      const existing = this.ballots.get(key);
+      const keptName = voterName !== "" ? voterName : (existing?.voter_name ?? "");
+      let keptNote = existing?.note ?? "";
+      if (choice === "unknown") keptNote = "";
+      else if (dimension === "level" && note !== "") keptNote = note;
+      this.ballots.set(key, {
+        pkg,
+        dimension,
+        choice,
+        voter,
+        voter_name: keptName,
+        note: keptNote,
+        created_at: existing?.created_at ?? createdAt,
+        updated_at: updatedAt,
+      });
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("FROM level_fix_ballots_snapshot")) {
+      const rows = [...this.snapshotBallots.values()].filter((row) => row.pkg === args[0])
+        .map(({ dimension, choice, votes }) => ({ dimension, choice, votes }));
+      return { rows, changes: 0 };
+    }
+    if (sql.includes("FROM level_fix_ballots")) {
+      const pkg = args[0];
+      const scoped = [...this.ballots.values()].filter((row) => row.pkg === pkg);
+      if (sql.includes("GROUP BY dimension, choice")) {
+        const groups = new Map();
+        for (const row of scoped) {
+          const key = `${row.dimension}${SEP}${row.choice}`;
+          groups.set(key, (groups.get(key) ?? 0) + 1);
+        }
+        return {
+          rows: [...groups.entries()].map(([key, votes]) => {
+            const [dimension, choice] = key.split(SEP);
+            return { dimension, choice, votes };
+          }),
+          changes: 0,
+        };
+      }
+      if (sql.includes("voter = ?")) {
+        const rows = scoped.filter((row) => row.voter === args[1])
+          .map(({ dimension, choice }) => ({ dimension, choice }));
+        return { rows, changes: 0 };
+      }
+      const note = scoped
+        .filter((row) => row.dimension === "level" && row.choice !== "unknown" && row.note !== "")
+        .sort((left, right) => (left.updated_at < right.updated_at ? 1 : -1))[0];
+      return { rows: note ? [{ note: note.note }] : [], changes: 0 };
+    }
+
+    if (sql.includes("INSERT INTO level_fixes")) {
+      const [id, pkg, removal, impact, systemApp, note, appliedAt, createdAt, updatedAt] = args;
+      this.localFixes.set(id, {
+        id, pkg, removal, impact, system_app: systemApp, note, applied: 1,
+        applied_at: appliedAt, superseded_at: null, created_at: createdAt, updated_at: updatedAt,
+      });
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("UPDATE level_fixes SET impact")) {
+      const [impact, systemApp, updatedAt, pkg, removal] = args;
+      let changes = 0;
+      for (const row of this.localFixes.values()) {
+        if (row.pkg === pkg && row.removal === removal && row.applied === 1 && row.superseded_at === null) {
+          row.impact = impact;
+          row.system_app = systemApp;
+          row.updated_at = updatedAt;
+          changes += 1;
+        }
+      }
+      return { rows: [], changes };
+    }
+    if (sql.includes("UPDATE level_fixes SET superseded_at")) {
+      const [stamp, updatedAt, pkg, rowId] = args;
+      let changes = 0;
+      for (const row of this.localFixes.values()) {
+        if (row.pkg === pkg && row.id !== rowId && row.superseded_at === null) {
+          row.superseded_at = stamp;
+          row.updated_at = updatedAt;
+          changes += 1;
+        }
+      }
+      return { rows: [], changes };
+    }
+    if (sql.includes("FROM level_fixes_snapshot")) {
+      if (sql.includes("count(*) AS applied")) {
+        const applied = [...this.snapshotFixes.values()].filter((row) => row.pkg === args[0] && row.applied === 1).length;
+        return { rows: [{ applied }], changes: 0 };
+      }
+      if (sql.includes("WHERE id = ?")) {
+        const row = this.snapshotFixes.get(args[0]);
+        return { rows: row ? [row] : [], changes: 0 };
+      }
+      const row = [...this.snapshotFixes.values()].find((entry) => entry.pkg === args[0] && entry.applied === 1);
+      return { rows: row ? [{ applied: 1 }] : [], changes: 0 };
+    }
+    if (sql.includes("FROM level_fixes")) {
+      if (sql.includes("count(*) AS applied")) {
+        const applied = [...this.localFixes.values()].filter((row) => row.pkg === args[0] && row.applied === 1).length;
+        return { rows: [{ applied }], changes: 0 };
+      }
+      if (sql.includes("WHERE id = ?")) {
+        const row = this.localFixes.get(args[0]);
+        return { rows: row ? [row] : [], changes: 0 };
+      }
+      const row = [...this.localFixes.values()].find((entry) => entry.pkg === args[0] && entry.applied === 1);
+      return { rows: row ? [{ applied: 1 }] : [], changes: 0 };
+    }
+
+    if (sql.includes("FROM package_additions_snapshot")) {
+      const row = this.additions.get(args[0]);
+      return { rows: row ? [row] : [], changes: 0 };
+    }
+    if (sql.includes("INSERT INTO package_addition_votes")) {
+      const [additionId, voter, agree, createdAt] = args;
+      this.additionVotes.set(`${additionId}${SEP}${voter}`, {
+        addition_id: additionId, voter, agree, created_at: createdAt,
+      });
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("FROM package_addition_votes")) {
+      if (sql.includes("sum(CASE")) {
+        const rows = [...this.additionVotes.values()].filter((row) => row.addition_id === args[0]);
+        if (rows.length === 0) return { rows: [{ agrees: null, disagrees: null }], changes: 0 };
+        return {
+          rows: [{
+            agrees: rows.filter((row) => row.agree === 1).length,
+            disagrees: rows.filter((row) => row.agree === 0).length,
+          }],
+          changes: 0,
+        };
+      }
+      const row = [...this.additionVotes.values()]
+        .find((entry) => entry.addition_id === args[0] && entry.voter === args[1]);
+      return { rows: row ? [{ agree: row.agree }] : [], changes: 0 };
+    }
+
+    return { rows: [], changes: 0 };
+  }
+
+  /** 投影基线：`level_fixes_snapshot` 的一条提案（上游历史）。 */
+  seedSnapshotFix(id, { pkg = "com.example.app", removal = "Expert", applied = 0, agrees = 0, disagrees = 0 } = {}) {
+    this.snapshotFixes.set(id, { id, pkg, removal, applied, agrees, disagrees });
+  }
+
+  /** 投影基线：`level_fix_ballots_snapshot` 的合计（`{level: {Expert: 29}, impact: {...}}`）。 */
+  seedSnapshotBallots(pkg, byDimension) {
+    for (const [dimension, choices] of Object.entries(byDimension)) {
+      for (const [choice, votes] of Object.entries(choices)) {
+        this.snapshotBallots.set(`${pkg}${SEP}${dimension}${SEP}${choice}`, { pkg, dimension, choice, votes });
+      }
+    }
+  }
+
+  /** 投影：`package_additions_snapshot` 的一条上报。 */
+  seedAddition(id, overrides = {}) {
+    this.additions.set(id, {
+      id,
+      pkg: "com.example.missing",
+      name: "Missing App",
+      removal: "Recommended",
+      notes: "名单里没有这个包",
+      author: "tester",
+      applied: 0,
+      published: 0,
+      agrees: 1,
+      disagrees: 0,
+      ...overrides,
+    });
+  }
+}
+
+function env(db, overrides = {}) {
+  return { DB: db, IDENTITY_HMAC_SECRET: SECRET, ...overrides };
+}
+
+function call(db, path, { method = "POST", token = TOKEN, body, ip = IP, opts = {}, contentType = "application/json" } = {}) {
+  const headers = {};
+  if (contentType !== null) headers["Content-Type"] = contentType;
+  if (token !== null) headers.Authorization = `Bearer ${token}`;
+  if (ip !== null) headers["CF-Connecting-IP"] = ip;
+  const request = new Request(`https://edge.test${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return levelfixWrite(request, env(db, opts));
+}
+
+const FIX_VOTE = "/api/v1/level-fixes/vote";
+const BALLOT = "/api/v1/level-fix-ballots";
+const ADDITION_VOTE = "/api/v1/package-addition-votes";
+
+describe("level fix votes", () => {
+  it("refuses an unauthenticated vote before touching D1", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotFix("7", { pkg: "com.example.app" });
+    const response = await call(db, FIX_VOTE, { token: null, body: { p_id: 7, p_voter: USER_ID } });
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "identity_required" });
+    expect(db.fixVotes.size).toBe(0);
+  });
+
+  it("refuses a banned principal", async () => {
+    const db = new FakeD1({ banned: true });
+    db.seedSnapshotFix("7");
+    const response = await call(db, FIX_VOTE, { body: { p_id: 7 } });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "banned" });
+    expect(db.fixVotes.size).toBe(0);
+  });
+
+  it("rejects a missing or malformed id and names the field", async () => {
+    const db = new FakeD1();
+    for (const body of [{}, { p_id: "0" }, { p_id: "abc" }, { p_id: -3 }]) {
+      const response = await call(db, FIX_VOTE, { body });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "invalid_body", field: "id" });
+    }
+    expect(db.fixVotes.size).toBe(0);
+  });
+
+  it("rejects an unreadable p_agree", async () => {
+    const db = new FakeD1();
+    const response = await call(db, FIX_VOTE, { body: { p_id: 7, p_agree: "maybe" } });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_body", field: "agree" });
+  });
+
+  it("answers the projected baseline plus the local vote with today's parameter names", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotFix("7", { pkg: "com.example.app", agrees: 3, disagrees: 1 });
+
+    const response = await call(db, FIX_VOTE, { body: { p_id: 7, p_voter: OTHER_ID, p_agree: true } });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ agrees: 4, disagrees: 1, applied: false, needed: 30 });
+    // 身份只认请求头：body 里的 p_voter 不进票。
+    expect([...db.fixVotes.values()][0]).toMatchObject({ fix_id: "7", voter: USER_ID, agree: 1 });
+  });
+
+  it("accepts the short parameter names too", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotFix("7", { agrees: 3 });
+
+    const response = await call(db, FIX_VOTE, { body: { id: 7, agree: false } });
+
+    expect(await response.json()).toEqual({ agrees: 3, disagrees: 1, applied: false, needed: 30 });
+  });
+
+  it("counts the same side twice as one vote", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotFix("7", { agrees: 3 });
+    await call(db, FIX_VOTE, { body: { p_id: 7, p_agree: true } });
+    const again = await call(db, FIX_VOTE, { body: { p_id: 7, p_agree: true } });
+
+    expect(await again.json()).toEqual({ agrees: 4, disagrees: 0, applied: false, needed: 30 });
+    expect(db.fixVotes.size).toBe(1);
+  });
+
+  it("switches sides in place instead of adding a second vote", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotFix("7", { agrees: 3, disagrees: 1 });
+    await call(db, FIX_VOTE, { body: { p_id: 7, p_agree: true } });
+    const flipped = await call(db, FIX_VOTE, { body: { p_id: 7, p_agree: false } });
+
+    expect(await flipped.json()).toEqual({ agrees: 3, disagrees: 2, applied: false, needed: 30 });
+    expect(db.fixVotes.size).toBe(1);
+    expect([...db.fixVotes.values()][0].agree).toBe(0);
+  });
+
+  it("answers JSON null when the proposal is not in the projection", async () => {
+    const db = new FakeD1();
+    const response = await call(db, FIX_VOTE, { body: { p_id: 424242 } });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("null");
+    expect(db.fixVotes.size).toBe(0);
+  });
+
+  it("reports applied from the projection and raises needed by 10 per accepted row", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotFix("7", { pkg: "com.example.app", applied: 1, agrees: 30 });
+
+    const response = await call(db, FIX_VOTE, { body: { p_id: 7, p_agree: true } });
+
+    expect(await response.json()).toEqual({ agrees: 31, disagrees: 0, applied: true, needed: 40 });
+  });
+
+  it("rate limits the 21st vote in the same minute", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotFix("7");
+    for (let index = 0; index < 20; index += 1) {
+      const ok = await call(db, FIX_VOTE, { body: { p_id: 7 } });
+      expect(ok.status).toBe(200);
+    }
+
+    const limited = await call(db, FIX_VOTE, { body: { p_id: 7 } });
+    expect(limited.status).toBe(429);
+    const body = await limited.json();
+    expect(body.error).toBe("rate_limited");
+    expect(body.retryAfter).toBeGreaterThanOrEqual(1);
+    expect(body.retryAfter).toBeLessThanOrEqual(60);
+  });
+
+  it("rate limits on the IP key even when the principal keeps changing", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotFix("7");
+    for (let index = 0; index < 20; index += 1) {
+      const token = index % 2 === 0 ? TOKEN : OTHER_TOKEN;
+      const ok = await call(db, FIX_VOTE, { body: { p_id: 7 }, token });
+      expect(ok.status).toBe(200);
+    }
+
+    const limited = await call(db, FIX_VOTE, { body: { p_id: 7 } });
+    expect(limited.status).toBe(429);
+  });
+});
+
+describe("level fix ballots", () => {
+  const PKG = "com.example.app";
+
+  it("refuses an unauthenticated ballot", async () => {
+    const db = new FakeD1();
+    const response = await call(db, BALLOT, {
+      token: null,
+      body: { p_pkg: PKG, p_dimension: "level", p_choice: "Expert" },
+    });
+
+    expect(response.status).toBe(401);
+    expect(db.ballots.size).toBe(0);
+  });
+
+  it("refuses a banned principal", async () => {
+    const db = new FakeD1({ banned: true });
+    const response = await call(db, BALLOT, {
+      body: { p_pkg: PKG, p_dimension: "level", p_choice: "Expert" },
+    });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "banned" });
+    expect(db.ballots.size).toBe(0);
+  });
+
+  it("rejects a bad package, dimension or dimension/choice pair", async () => {
+    const db = new FakeD1();
+    const cases = [
+      [{ p_dimension: "level", p_choice: "Expert" }, "pkg"],
+      [{ p_pkg: "  ", p_dimension: "level", p_choice: "Expert" }, "pkg"],
+      [{ p_pkg: "a".repeat(201), p_dimension: "level", p_choice: "Expert" }, "pkg"],
+      [{ p_pkg: PKG, p_dimension: "mood", p_choice: "Expert" }, "dimension"],
+      [{ p_pkg: PKG, p_dimension: "level" }, "choice"],
+      // `breaks` 是 impact 的选项，不是 level 的。
+      [{ p_pkg: PKG, p_dimension: "level", p_choice: "breaks" }, "choice"],
+      [{ p_pkg: PKG, p_dimension: "system", p_choice: "Recommended" }, "choice"],
+      [{ p_pkg: PKG, p_dimension: "impact", p_choice: 1 }, "choice"],
+    ];
+    for (const [body, field] of cases) {
+      const response = await call(db, BALLOT, { body });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "invalid_body", field });
+    }
+    expect(db.ballots.size).toBe(0);
+  });
+
+  it("answers the three-dimension state after the first ballot", async () => {
+    const db = new FakeD1();
+    const response = await call(db, BALLOT, {
+      body: {
+        p_pkg: PKG,
+        p_dimension: "level",
+        p_choice: "Expert",
+        p_note: "删了会丢相机算法",
+        p_voter: OTHER_ID,
+        p_name: "阿蒙",
+      },
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      pkg: PKG,
+      needed: 30,
+      share: 0.7,
+      applied: false,
+      votes: { level: { Expert: 1 }, impact: {}, system: {} },
+      mine: { level: "Expert" },
+    });
+    expect([...db.ballots.values()][0]).toMatchObject({
+      pkg: PKG, dimension: "level", choice: "Expert", voter: USER_ID, voter_name: "阿蒙",
+      note: "删了会丢相机算法",
+    });
+  });
+
+  it("keeps one vote per dimension and switches it in place", async () => {
+    const db = new FakeD1();
+    await call(db, BALLOT, { body: { pkg: PKG, dimension: "level", choice: "Advanced" } });
+    const flipped = await call(db, BALLOT, { body: { p_pkg: PKG, p_dimension: "level", p_choice: "Expert" } });
+
+    expect((await flipped.json()).votes).toEqual({ level: { Expert: 1 }, impact: {}, system: {} });
+    expect(db.ballots.size).toBe(1);
+    expect([...db.ballots.values()][0].choice).toBe("Expert");
+  });
+
+  it("counts the same choice twice as one vote", async () => {
+    const db = new FakeD1();
+    await call(db, BALLOT, { body: { p_pkg: PKG, p_dimension: "impact", p_choice: "bootloop" } });
+    const again = await call(db, BALLOT, { body: { p_pkg: PKG, p_dimension: "impact", p_choice: "bootloop" } });
+
+    expect((await again.json()).votes.impact).toEqual({ bootloop: 1 });
+    expect(db.ballots.size).toBe(1);
+  });
+
+  it("accepts unknown in every dimension and drops the note attached to it", async () => {
+    const db = new FakeD1();
+    for (const dimension of ["level", "impact", "system"]) {
+      const response = await call(db, BALLOT, {
+        body: { p_pkg: PKG, p_dimension: dimension, p_choice: "unknown", p_note: "不敢断定" },
+      });
+      expect(response.status).toBe(200);
+      expect((await response.json()).votes[dimension]).toEqual({ unknown: 1 });
+    }
+    for (const row of db.ballots.values()) expect(row.note).toBe("");
+  });
+
+  it("adds the projected tally so a ballot does not restart the count at 1", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotBallots(PKG, { level: { Expert: 4 }, impact: { breaks: 2 }, system: { yes: 3 } });
+
+    const response = await call(db, BALLOT, { body: { p_pkg: PKG, p_dimension: "level", p_choice: "Expert" } });
+
+    const body = await response.json();
+    expect(body.votes).toEqual({ level: { Expert: 5 }, impact: { breaks: 2 }, system: { yes: 3 } });
+    expect(body.mine).toEqual({ level: "Expert" });
+  });
+
+  it("settles the level dimension at 30 votes and carries impact and system app along", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotBallots(PKG, { level: { Expert: 29 }, impact: { breaks: 5 }, system: { yes: 4 } });
+
+    const response = await call(db, BALLOT, {
+      body: { p_pkg: PKG, p_dimension: "level", p_choice: "Expert", p_note: "会掉相机" },
+    });
+
+    const body = await response.json();
+    expect(body.applied).toBe(true);
+    // 结算后门槛抬高 10（原函数也是跑完 settle 再取 state）。
+    expect(body.needed).toBe(40);
+    const settled = [...db.localFixes.values()];
+    expect(settled).toHaveLength(1);
+    expect(settled[0]).toMatchObject({
+      pkg: PKG, removal: "Expert", impact: "breaks", system_app: 1, note: "会掉相机", applied: 1,
+    });
+  });
+
+  it("does not settle below the 30 vote bar", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotBallots(PKG, { level: { Expert: 10 } });
+
+    const body = await (await call(db, BALLOT, {
+      body: { p_pkg: PKG, p_dimension: "level", p_choice: "Expert" },
+    })).json();
+
+    expect(body.applied).toBe(false);
+    expect(body.needed).toBe(30);
+    expect(db.localFixes.size).toBe(0);
+  });
+
+  it("does not settle when the winner misses the 70% share", async () => {
+    const db = new FakeD1();
+    // 30 票 Expert 对 20 票 Advanced：30/(50)=60%，过不了 70%。
+    db.seedSnapshotBallots(PKG, { level: { Advanced: 20 } });
+    for (let index = 0; index < 29; index += 1) {
+      db.ballots.set(`${PKG}${SEP}level${SEP}seed${index}`, {
+        pkg: PKG, dimension: "level", choice: "Expert", voter: `seed${index}`,
+        voter_name: "", note: "", created_at: utcMicros(Date.now()), updated_at: utcMicros(Date.now()),
+      });
+    }
+
+    const body = await (await call(db, BALLOT, {
+      body: { p_pkg: PKG, p_dimension: "level", p_choice: "Expert" },
+    })).json();
+
+    expect(body.votes.level).toEqual({ Advanced: 20, Expert: 30 });
+    expect(body.applied).toBe(false);
+    expect(db.localFixes.size).toBe(0);
+  });
+
+  it("rate limits the 31st ballot in the same minute", async () => {
+    const db = new FakeD1();
+    for (let index = 0; index < 30; index += 1) {
+      const ok = await call(db, BALLOT, { body: { p_pkg: PKG, p_dimension: "system", p_choice: "yes" } });
+      expect(ok.status).toBe(200);
+    }
+
+    const limited = await call(db, BALLOT, { body: { p_pkg: PKG, p_dimension: "system", p_choice: "no" } });
+    expect(limited.status).toBe(429);
+    expect((await limited.json()).error).toBe("rate_limited");
+  });
+});
+
+describe("package addition votes", () => {
+  it("refuses an unauthenticated vote", async () => {
+    const db = new FakeD1();
+    db.seedAddition("11");
+    const response = await call(db, ADDITION_VOTE, { token: null, body: { p_id: 11, p_agree: true } });
+
+    expect(response.status).toBe(401);
+    expect(db.additionVotes.size).toBe(0);
+  });
+
+  it("refuses a banned principal", async () => {
+    const db = new FakeD1({ banned: true });
+    db.seedAddition("11");
+    const response = await call(db, ADDITION_VOTE, { body: { p_id: 11 } });
+
+    expect(response.status).toBe(403);
+    expect(db.additionVotes.size).toBe(0);
+  });
+
+  it("rejects a missing id", async () => {
+    const db = new FakeD1();
+    const response = await call(db, ADDITION_VOTE, { body: { p_agree: true } });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_body", field: "id" });
+  });
+
+  it("answers the whole upstream row shape after the vote", async () => {
+    const db = new FakeD1();
+    db.seedAddition("11", { applied: 1, agrees: 1, disagrees: 0, published: 0 });
+
+    const response = await call(db, ADDITION_VOTE, { body: { p_id: 11, p_voter: OTHER_ID, p_agree: true } });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      id: "11",
+      pkg: "com.example.missing",
+      name: "Missing App",
+      removal: "Recommended",
+      notes: "名单里没有这个包",
+      author: "tester",
+      device: "",
+      applied: true,
+      published: false,
+      agrees: 2,
+      disagrees: 0,
+      mine: true,
+      needed: 1,
+      share: 0.6,
+    });
+    expect([...db.additionVotes.values()][0]).toMatchObject({ addition_id: "11", voter: USER_ID, agree: 1 });
+  });
+
+  it("counts the same side twice as one vote", async () => {
+    const db = new FakeD1();
+    db.seedAddition("11", { agrees: 1 });
+    await call(db, ADDITION_VOTE, { body: { p_id: 11, p_agree: true } });
+    const again = await call(db, ADDITION_VOTE, { body: { id: 11, agree: true } });
+
+    const body = await again.json();
+    expect(body.agrees).toBe(2);
+    expect(db.additionVotes.size).toBe(1);
+  });
+
+  it("switches to a no vote in place", async () => {
+    const db = new FakeD1();
+    // 上报时提交人自投一票、门槛是 1，所以上游那条本来就是 applied；反对票不该把它撤回。
+    db.seedAddition("11", { agrees: 1, applied: 1 });
+    await call(db, ADDITION_VOTE, { body: { p_id: 11, p_agree: true } });
+    const flipped = await call(db, ADDITION_VOTE, { body: { p_id: 11, p_agree: false } });
+
+    const body = await flipped.json();
+    expect(body.agrees).toBe(1);
+    expect(body.disagrees).toBe(1);
+    expect(body.mine).toBe(false);
+    expect(body.applied).toBe(true);
+    expect(db.additionVotes.size).toBe(1);
+  });
+
+  it("settles a pending addition once the votes cross the bar", async () => {
+    const db = new FakeD1();
+    db.seedAddition("11", { agrees: 0, applied: 0 });
+
+    const body = await (await call(db, ADDITION_VOTE, { body: { p_id: 11, p_agree: true } })).json();
+
+    expect(body.agrees).toBe(1);
+    expect(body.applied).toBe(true);
+  });
+
+  it("answers JSON null when the addition is not in the projection", async () => {
+    const db = new FakeD1();
+    const response = await call(db, ADDITION_VOTE, { body: { p_id: 999 } });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("null");
+    expect(db.additionVotes.size).toBe(0);
+  });
+
+  it("rate limits the 21st vote in the same minute", async () => {
+    const db = new FakeD1();
+    db.seedAddition("11");
+    for (let index = 0; index < 20; index += 1) {
+      const ok = await call(db, ADDITION_VOTE, { body: { p_id: 11, p_agree: index % 2 === 0 } });
+      expect(ok.status).toBe(200);
+    }
+
+    const limited = await call(db, ADDITION_VOTE, { body: { p_id: 11, p_agree: true } });
+    expect(limited.status).toBe(429);
+  });
+});
+
+describe("dispatch", () => {
+  it("does not claim a path it does not serve", async () => {
+    const db = new FakeD1();
+    // `/api/v1/level-fixes` 的提交（level_fix_add）本轮没做：必须返回 null，读侧照旧。
+    expect(await call(db, "/api/v1/level-fixes", { body: { p_pkg: "com.example.app" } })).toBeNull();
+    expect(await call(db, "/api/v1/comments", { body: {} })).toBeNull();
+    expect(await call(db, "/api/v1/level-fix-ballots/extra", { body: {} })).toBeNull();
+  });
+
+  it("leaves GET and HEAD to the snapshot reader", async () => {
+    const db = new FakeD1();
+    for (const path of [FIX_VOTE, BALLOT, ADDITION_VOTE]) {
+      expect(await call(db, path, { method: "GET", body: undefined })).toBeNull();
+      expect(await call(db, path, { method: "HEAD", body: undefined })).toBeNull();
+    }
+    expect(db.ballots.size).toBe(0);
+    expect(db.fixVotes.size).toBe(0);
+    expect(db.additionVotes.size).toBe(0);
+  });
+
+  it("rejects other methods with 405 and an Allow header", async () => {
+    const db = new FakeD1();
+    for (const path of [FIX_VOTE, BALLOT, ADDITION_VOTE]) {
+      const response = await call(db, path, { method: "PUT", body: {} });
+      expect(response.status).toBe(405);
+      expect(response.headers.get("Allow")).toBe("POST");
+    }
+  });
+
+  it("refuses a non-JSON content type", async () => {
+    const db = new FakeD1();
+    const response = await call(db, BALLOT, {
+      contentType: "text/plain",
+      body: { p_pkg: "com.example.app", p_dimension: "level", p_choice: "Expert" },
+    });
+
+    expect(response.status).toBe(415);
+    expect(await response.json()).toEqual({ error: "unsupported_media_type" });
+  });
+
+  it("rejects oversized and malformed bodies", async () => {
+    const db = new FakeD1();
+    const big = await call(db, BALLOT, { body: { p_pkg: "a".repeat(9 * 1024) } });
+    expect(big.status).toBe(413);
+    expect(await big.json()).toEqual({ error: "payload_too_large" });
+
+    const request = new Request(`https://edge.test${BALLOT}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOKEN}`, "CF-Connecting-IP": IP },
+      body: "{not json",
+    });
+    const malformed = await levelfixWrite(request, env(db));
+    expect(malformed.status).toBe(400);
+    expect(await malformed.json()).toEqual({ error: "invalid_json" });
+  });
+
+  it("answers 503 when the identity secret is missing", async () => {
+    const db = new FakeD1();
+    const response = await call(db, BALLOT, {
+      opts: { IDENTITY_HMAC_SECRET: "" },
+      body: { p_pkg: "com.example.app", p_dimension: "level", p_choice: "Expert" },
+    });
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "identity_not_configured" });
+    expect(db.ballots.size).toBe(0);
+  });
+});

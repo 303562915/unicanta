@@ -1,0 +1,66 @@
+name: 🧱 Edge D1 migrate
+
+# 把 `edge/migrations/*.sql` 里还没应用过的迁移打到线上 D1。
+#
+# 为什么要有这个 workflow：本仓库不允许本地构建，改线上库只有「走 Cloudflare API」一条路；
+# 手工做一是每次都要人守着，二是撞上 D1 免费额度耗尽（2026-12-15 发生过：每日读取行数
+# 5,000,000 被烧穿，UTC 零点才恢复）就得等零点再补一次。这里每天 UTC 00:07（北京 08:07，
+# 额度重置后 7 分钟）自动跑一次，幂等：已经记录在 `d1_migrations` 里的文件会跳过。
+#
+# 只做 apply，不做任何 schema 内容判断 —— 判断在迁移文件自己身上（全 IF NOT EXISTS / drop+create）。
+
+on:
+  schedule:
+    # 00:07 UTC = 北京 08:07：UTC 零点重置额度之后 7 分钟。GitHub 的 cron 可能被推迟十几分钟，
+    # 无所谓，脚本是幂等的，晚了也只是晚一点补上。
+    - cron: "7 0 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "只列出待应用的迁移，不写入"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-d1-migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Apply pending migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Syntax gate
+        # 先证明脚本本身能解析：语法错误要在这里红，而不是在「已经动了一半数据库」之后红。
+        run: node --check edge/scripts/apply-d1-migrations.mjs
+
+      - name: Apply
+        env:
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            node edge/scripts/apply-d1-migrations.mjs --dry-run
+          else
+            node edge/scripts/apply-d1-migrations.mjs
+          fi
+
+      - name: Note in summary
+        if: always()
+        run: |
+          {
+            echo "### Edge D1 migrate"
+            echo ""
+            echo "待应用的迁移见上一步输出；已记录在 \`d1_migrations\` 的文件会被跳过。"
+            echo "额度耗尽时这一步会以 warning 结束并等下一轮 —— 那是账号额度，不是迁移写错了。"
+          } >> "$GITHUB_STEP_SUMMARY"

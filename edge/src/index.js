@@ -5,8 +5,10 @@ import { readComments } from "./comment-read.js";
 import { writeReadiness, renewReadiness } from "./comment-readiness.js";
 import { runCommentSync } from "./comment-sync.js";
 import { reconcileComments } from "./comment-reconcile.js";
+import { levelfixWrite } from "./levelfix-write.js";
 import { postWrite } from "./post-write.js";
 import { readSnapshot } from "./snapshot-read.js";
+import { telemetryWrite } from "./telemetry-write.js";
 import { voteWrite } from "./vote-write.js";
 
 const HEALTH_HEADERS = {
@@ -109,6 +111,23 @@ export default {
       const written = await commentWrite(request, env);
       if (written) return written;
       return readComments(request, env);
+    }
+
+    // 更新诊断上报（0012）：Supabase 402 之后 `update_report` 零写入，用户报「装不上」时没有证据。
+    if (url.pathname === "/api/v1/update-reports") {
+      const written = await telemetryWrite(request, env);
+      if (written) return written;
+    }
+
+    // 级别修正与包新增投票（0013）。`level-fix-ballots` 是读写同路：POST 归写侧，
+    // GET/HEAD 返回 null（不接管），照旧落到下面的快照路由表。
+    if (
+      url.pathname === "/api/v1/level-fixes/vote"
+      || url.pathname === "/api/v1/level-fix-ballots"
+      || url.pathname === "/api/v1/package-addition-votes"
+    ) {
+      const written = await levelfixWrite(request, env);
+      if (written) return written;
     }
 
     // 投票写侧（0010）：D1 是权威写入点。POST 归这里；GET/HEAD 返回 null（不接管），

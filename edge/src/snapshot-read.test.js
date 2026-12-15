@@ -485,7 +485,6 @@ describe("public snapshot read routes", () => {
       "/api/v1/crowd-airports",
       "/api/v1/description-fixes",
       "/api/v1/level-fixes",
-      "/api/v1/level-fix-ballots",
       "/api/v1/package-additions",
     ]) {
       expect((await request(path, "POST")).status).toBe(405);
