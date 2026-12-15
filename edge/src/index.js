@@ -110,7 +110,7 @@ function domainOfPath(pathname) {
     || pathname === "/api/v1/post-comment-deletes") return "posts";
   if (pathname === "/api/v1/shared-plans" || pathname === "/api/v1/shared-plans/add"
     || pathname === "/api/v1/shared-plans/vote") return "sharedplans";
-  if (pathname === "/api/v1/plan-note" || pathname === "/api/v1/plan-deletes"
+  if (pathname === "/api/v1/plans" || pathname === "/api/v1/plan-note" || pathname === "/api/v1/plan-deletes"
     || pathname === "/api/v1/deletion-sync" || pathname === "/api/v1/deletion-get") return "content";
   // 0026：恢复码走身份域，与 bind/resolve 一起关。
   if (pathname === "/api/v1/identity-code" || pathname === "/api/v1/identity-code/recover") return "identity";

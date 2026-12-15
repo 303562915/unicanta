@@ -616,6 +616,28 @@ async function main() {
   check("并集视图可查（plans/posts）", viewCount !== null && Number.isFinite(Number(viewCount?.plans)) && Number.isFinite(Number(viewCount?.posts)),
     JSON.stringify(viewCount));
 
+  // ---------- 隐私：**整库**扫一遍，不许有任何一列存着明文凭据 ----------
+  // 这一条以前只在一批一次性探针里做过，现在钉进 CI：拿真实 SQLite 的 `sqlite_master` 逐表 `select *`，
+  // 把每一格字符串化后找明文 token / deviceKey / 恢复码。任何人加了一张「顺手存一下凭据」的表都会在这里红。
+  const tableNames = db.rawAll("select name from sqlite_master where type = 'table' and name not like 'sqlite_%'").map((row) => row.name);
+  const needles = [TOKEN, DEVICE, CODE, `${TOKEN}-buyer`, `${TOKEN}-peer`];
+  let scannedTables = 0;
+  let scannedCells = 0;
+  const leaks = [];
+  for (const table of tableNames) {
+    scannedTables += 1;
+    for (const row of db.rawAll(`select * from "${table}"`)) {
+      for (const [column, value] of Object.entries(row)) {
+        if (typeof value !== "string" || value.length === 0) continue;
+        scannedCells += 1;
+        for (const needle of needles) {
+          if (value.includes(needle)) leaks.push(`${table}.${column}`);
+        }
+      }
+    }
+  }
+  check(`整库扫不到明文凭据（${scannedTables} 张表 / ${scannedCells} 格）`, leaks.length === 0,
+    leaks.length === 0 ? "hits=0" : `泄漏在 ${[...new Set(leaks)].join(", ")}`);
   // ---------- 隐私：响应里不许出现凭据 ----------
   for (const [label, payload] of [["bind", bind], ["resolve", resolved], ["bind2", bind2]]) {
     const text = JSON.stringify(payload.json ?? {});

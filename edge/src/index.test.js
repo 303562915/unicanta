@@ -210,6 +210,92 @@ describe("远端总闸 EDGE_WRITE_KILL", () => {
     }
   });
 });
+describe("总闸覆盖面", () => {
+  // 这个用例的目的不是「测总闸能不能关」，而是**测它关得全不全**：
+  // 新加一条写路由却忘了登记 `domainOfPath`，止血时就会发现关不掉、只能回滚部署。
+  // 所以下面这张表必须与 `index.js` 的写路由一一对应 —— 加路由时一起加。
+  const WRITE_PATHS = [
+    "/api/v1/identity-bind",
+    "/api/v1/identity-resolve",
+    "/api/v1/identity-code",
+    "/api/v1/identity-code/recover",
+    "/api/v1/comments",
+    "/api/v1/comments/like",
+    "/api/v1/update-reports",
+    "/api/v1/level-fixes/vote",
+    "/api/v1/level-fix-ballots",
+    "/api/v1/package-addition-votes",
+    "/api/v1/plan-votes",
+    "/api/v1/package-votes",
+    "/api/v1/description-fixes/vote",
+    "/api/v1/recommendations/vote",
+    "/api/v1/posts",
+    "/api/v1/post-comments",
+    "/api/v1/post-boosts",
+    "/api/v1/sponsor-entries",
+    "/api/v1/post-likes",
+    "/api/v1/post-deletes",
+    "/api/v1/post-comment-deletes",
+    "/api/v1/package-additions",
+    "/api/v1/stamps",
+    "/api/v1/plan-submits",
+    "/api/v1/upload-challenge",
+    "/api/v1/plans",
+    "/api/v1/plan-note",
+    "/api/v1/plan-deletes",
+    "/api/v1/user-login",
+    "/api/v1/profile-name",
+    "/api/v1/profile-avatar",
+    "/api/v1/profile-bio",
+    "/api/v1/follow",
+    "/api/v1/airport-entries",
+    "/api/v1/airport-votes",
+    "/api/v1/airport-ratings",
+    "/api/v1/airport-subscriptions",
+    "/api/v1/crowd-airports",
+    "/api/v1/crowd-airport-pledges",
+    "/api/v1/airport-comments",
+    "/api/v1/recommendations",
+    "/api/v1/description-fixes",
+    "/api/v1/points-account",
+    "/api/v1/points-check-in",
+    "/api/v1/point-offers",
+    "/api/v1/point-offers/publish",
+    "/api/v1/point-offers/redeem",
+    "/api/v1/point-my-codes",
+    "/api/v1/shared-plans",
+    "/api/v1/shared-plans/add",
+    "/api/v1/shared-plans/vote",
+    "/api/v1/deletion-sync",
+    "/api/v1/crash-reports",
+    "/api/v1/tweak-reports",
+    "/api/v1/operation-failures",
+    "/api/v1/telemetry-challenges",
+    "/api/v1/telemetry-events",
+  ];
+
+  it("kills every write route under `all`", async () => {
+    const env = { EDGE_WRITE_KILL: "all" };
+    const missed = [];
+    for (const path of WRITE_PATHS) {
+      const response = await request(path, "POST", {}, env);
+      const body = await response.json().catch(() => ({}));
+      if (response.status !== 503 || body.error !== "write_disabled") missed.push(`${path} -> ${response.status} ${body.error}`);
+    }
+    expect(missed).toEqual([]);
+  });
+
+  it("leaves every read route alone under `all`", async () => {
+    // 读口一律不走闸（全站一起关等于所有人白屏）。这里只验「没被 write_disabled 挡掉」，
+    // 至于它自己因为没 D1 而回 503 service_unavailable，是另一回事。
+    for (const path of ["/api/v1/plans", "/api/v1/posts", "/api/v1/airport-entries", "/api/v1/comments?kind=plan&target=1",
+      "/api/v1/titles?owner=1", "/api/v1/inbox", "/api/v1/profile", "/api/v1/followers?owner=1", "/health"]) {
+      const response = await request(path, "GET", {}, { EDGE_WRITE_KILL: "all" });
+      const body = await response.json().catch(() => ({}));
+      expect(body.error).not.toBe("write_disabled");
+    }
+  });
+});
 describe("edge worker starter", () => {
   it("serves health with a public cache policy", async () => {
     const response = await request("/health");
