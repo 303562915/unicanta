@@ -1,4 +1,5 @@
 import { applyCommentEvents } from "./comment-events.js";
+import { identityBind, identityResolve } from "./identity.js";
 import { readComments } from "./comment-read.js";
 import { writeReadiness, renewReadiness } from "./comment-readiness.js";
 import { runCommentSync } from "./comment-sync.js";
@@ -58,6 +59,18 @@ export default {
         return renewReadiness(env).then((result) => jsonResponse(result, 200, NO_STORE_HEADERS));
       }
       return writeReadiness(request, env);
+    }
+
+    // Identity shadow: private D1 fingerprint mapping. Same service gate as the comment routes, and
+    // no `/api/v1/*` equivalent — nothing public may reveal whether a token exists. Both routes do
+    // nothing until IDENTITY_HMAC_SECRET is configured, and neither participates in any read or
+    // write path yet (see IDENTITY.md).
+    if (url.pathname === "/internal/v1/identity-bind") {
+      return identityBind(request, env);
+    }
+
+    if (url.pathname === "/internal/v1/identity-resolve") {
+      return identityResolve(request, env);
     }
 
     if (url.pathname === "/health") {

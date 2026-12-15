@@ -189,6 +189,60 @@ jobs:
             VALUES ('supabase','007','7','1','1');
           "
 
+      - name: Assert the private identity tables start empty and reject bad rows
+        run: |
+          set -euo pipefail
+          # migrations/0005 is the private half of the identity mapping. FakeD1 cannot prove STRICT,
+          # CHECK or index shape, so the real local D1 shim does. A rejection counts only when the
+          # message is a constraint/STRICT error, so a broken wrangler call cannot pass as a check.
+          expect_identity_rejection() {
+            local label="$1" sql="$2" output status
+            set +e
+            output="$(npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --command "$sql" 2>&1)"
+            status=$?
+            set -e
+            if [ "$status" -eq 0 ]; then
+              echo "::error::$label was accepted but should have been rejected"
+              exit 1
+            fi
+            case "$output" in
+              *CHECK*|*constraint*|*STRICT*) echo "$label rejected as expected" ;;
+              *) echo "::error::$label failed for an unexpected reason:"; echo "$output"; exit 1 ;;
+            esac
+          }
+          npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command '
+            SELECT (SELECT count(*) FROM identity_principal) AS principals,
+                   (SELECT count(*) FROM identity_credential_fingerprint) AS credentials,
+                   (SELECT count(*) FROM identity_ban) AS bans;
+          ' > "$RUNNER_TEMP/identity.json"
+          cat "$RUNNER_TEMP/identity.json"
+          node -e '
+            const fs = require("fs");
+            const raw = fs.readFileSync(`${process.env.RUNNER_TEMP}/identity.json`, "utf8");
+            const rows = JSON.parse(raw.slice(raw.indexOf("["))).flatMap((entry) => entry.results || []);
+            const row = rows[0] || {};
+            const nonZero = Object.entries(row).filter(([, value]) => Number(value) !== 0);
+            if (nonZero.length) {
+              console.error(`identity tables must start empty, got ${JSON.stringify(row)}`);
+              process.exit(1);
+            }
+            console.log("private identity tables start empty; no shadow identity exists yet");
+          '
+          expect_identity_rejection "uppercase credential fingerprint" "
+            INSERT INTO identity_credential_fingerprint (fingerprint, user_id, kind, created_at, last_seen_at)
+            VALUES ('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA','1','token',
+                    '2026-12-15T00:00:00.000Z','2026-12-15T00:00:00.000Z');
+          "
+          expect_identity_rejection "unknown credential kind" "
+            INSERT INTO identity_credential_fingerprint (fingerprint, user_id, kind, created_at, last_seen_at)
+            VALUES ('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','1','password',
+                    '2026-12-15T00:00:00.000Z','2026-12-15T00:00:00.000Z');
+          "
+          expect_identity_rejection "non-numeric user id" "
+            INSERT INTO identity_principal (user_id, display_name, created_at, last_seen_at)
+            VALUES ('ab12','','2026-12-15T00:00:00.000Z','2026-12-15T00:00:00.000Z');
+          "
+
       - name: Worker unit tests (FakeD1 protocol suite)
         run: npm test
 
