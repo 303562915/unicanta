@@ -234,7 +234,10 @@ function reply(value, status, headers = {}) {
  * （原函数就是安静返回 null，客户端据此说"后端没接受"）。包成对象客户端就读不出来了。
  */
 function literalReply(literal, status = 200) {
-  return new Response(literal, {
+  // 一律先转成字符串再当 body：WebIDL 会把 Number 隐式转换，但那属于实现细节 —— 万一运行时改成
+  // 拒绝非字符串 body，`plan-submits` 那种「回裸 bigint」就会 500，而客户端会把它当成「边缘没答」
+  // 整条回退去 Supabase，同一份方案就被写了两次。
+  return new Response(typeof literal === "string" ? literal : String(literal), {
     status,
     headers: {
       "Cache-Control": "private, no-store",

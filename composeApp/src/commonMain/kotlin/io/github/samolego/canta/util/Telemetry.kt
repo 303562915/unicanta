@@ -351,12 +351,16 @@ const val EDGE_TELEMETRY_ENABLED: Boolean = true
 private const val EDGE_UPDATE_REPORT_URL: String = COMMUNITY_SNAPSHOT_BASE_URL + "/api/v1/update-reports"
 
 /**
- * 边缘那一路最多等这么久，与 `EdgeWrite` 同一量级。
+ * 边缘那一路最多等这么久。
  *
- * 本类的 [HttpClient] 是裸 `HttpClient()`（没装 `HttpTimeout`），不套这一层的话，一次上报
- * 撞上不回的边缘就会把界面挂在安装/下载那一步上。等不到就直接回 Supabase 那趟。
+ * 比 `EdgeWrite` 的 10 秒短得多，因为**这条上报是调用方 await 的**：`UpdateCenter` 在
+ * `state = Checking/Downloading` 之前就 `recordUpdate(...)`，而国内网络打 `pages.dev` 常见的是
+ * 「连不上也不 RST」—— 等 10 秒意味着「检查更新」在界面上多转 10 秒。3.5 秒足够一次正常 POST，
+ * 等不到就直接回 Supabase 那趟。
+ *
+ * 本类的 [HttpClient] 是裸 `HttpClient()`（没装 `HttpTimeout`），所以这个超时只能自带。
  */
-private const val EDGE_UPDATE_REPORT_TIMEOUT_MS = 10_000L
+private const val EDGE_UPDATE_REPORT_TIMEOUT_MS = 3_500L
 
 /**
  * Opt-in anonymous package-safety telemetry: fire-and-forget, no identifiers,
