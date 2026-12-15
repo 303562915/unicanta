@@ -27,7 +27,7 @@
 `admin_*`（10 个）、`purge_*`（5 个）、`healthz`、`canta_user_name_max`。
 这些是控制台手工操作与保留期清理，跑在数据库侧，没有客户端调用。
 
-## 3. 已迁：写（37 条路由）
+## 3. 已迁：写（45 条路由）
 
 | 域 | 路由 | 迁移 |
 |---|---|---|
@@ -43,6 +43,8 @@
 | 资料 | `/profile-avatar`、`/profile-bio`、`/follow` | `0024` |
 | 兑换 | `/points-account`、`/points-check-in`、`/point-offers`、`/point-offers/publish`、`/point-offers/redeem`、`/point-my-codes` | `0020` |
 | 通知 | `/inbox-seen` | `0018` |
+| 自己的内容 | `/post-likes`、`/post-deletes`、`/post-comment-deletes`、`/plan-note`、`/plan-deletes`、`/posts`（带 `p_id` 改帖） | `0025` |
+| 恢复码 | `/identity-code`、`/identity-code/recover` | `0026` |
 | 遥测 | `/update-reports` | `0012` |
 
 ## 4. 已迁：读
@@ -63,10 +65,6 @@
 
 | 函数 | 影响 | 备注 |
 |---|---|---|
-| `post_like` | **点赞帖子点了没反应** | 顶帖（`post-boosts`）已迁，点赞还没 |
-| `plan_set_note` / `plan_delete` | 改/删自己的方案备注 | |
-| `post_update` / `post_delete` / `post_comment_delete` | 编辑/删除自己的帖子与回帖 | |
-| `identity_code_set` / `identity_code_recover` | 恢复码（换机找回身份） | D1 里没有恢复码表；`user_profile.has_password` 因此恒 false |
 | `deletion_get` / `deletion_sync` | 卸载记录同步 | 用途未确认：可能属于本机功能而非社区 |
 | `crash_report` / `tweak_report` / `operation_failure` / `record` / `challenge` / `pow_*` | 崩溃与操作遥测、防滥用的 PoW | 只有 `update_report` 迁了 |
 | `shared_plan_add` / `shared_plan_vote` / `shared_plans` | 分享方案 | **另一个会话正在做**，刻意不碰 |
@@ -86,9 +84,9 @@
 
 | 层 | 位置 | 现在 |
 |---|---|---|
-| 分支/参数绑定 | `edge/src/*.test.js`（vitest） | 23 文件 / 661 用例 |
-| SQL / 约束 / 视图 | `edge/scripts/verify-writes-sqlite.mjs`（真 `node:sqlite`） | 95 条断言 |
-| 线上真实读写 | `edge/scripts/verify-edge-live.mjs`（默认只读） | 19 条；`--write` 另跑 12 条 |
-| 迁移幂等 | CI 逐份真重放 | 23 份重放 + 1 份已知一次性 |
+| 分支/参数绑定 | `edge/src/*.test.js`（vitest） | 23 文件 / 727 用例 |
+| SQL / 约束 / 视图 | `edge/scripts/verify-writes-sqlite.mjs`（真 `node:sqlite`） | 112 条断言 |
+| 线上真实读写 | `edge/scripts/verify-edge-live.mjs`（默认只读） | 23 条只读；`--write` 另跑写侧 |
+| 迁移幂等 | CI 逐份真重放 | 25 份重放 + 1 份已知一次性（共 26 份） |
 | 隐私 | 上述脚本里的「不回显凭据」断言 + `0021`/`0024` 的口径 | 全过 |
 | 回滚 | `edge/ROLLBACK.md` + `EDGE_WRITE_KILL` | 4 条测试钉住 |
