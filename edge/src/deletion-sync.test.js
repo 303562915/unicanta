@@ -229,12 +229,12 @@ describe("deletion_sync write", () => {
     expect(db.rows.size).toBe(0);
   });
 
-  it("answers 400 for more than 200 packages, a 201-character name, or a non-string entry", async () => {
+  it("answers 400 for more than 2000 packages, a 201-character name, or a non-string entry", async () => {
     const db = await boundDb();
-    const many = Array.from({ length: 201 }, (_, i) => `com.foo.p${i}`);
+    const many = Array.from({ length: 2001 }, (_, i) => `com.foo.p${i}`);
     const tooMany = await send(db, SYNC, { body: syncBody({ p_uninstall: many }), token: TOKEN });
     expect(tooMany.status).toBe(400);
-    expect(tooMany.json).toEqual({ error: "invalid_body", field: "uninstall" });
+    expect(tooMany.json).toEqual({ error: "invalid_body", field: "uninstall", max: 2000 });
 
     const tooLong = await send(db, SYNC, { body: syncBody({ p_frozen: ["a".repeat(201)] }), token: TOKEN });
     expect(tooLong.status).toBe(400);
@@ -378,5 +378,41 @@ describe("deletion_get read", () => {
     );
     expect(response.status).toBe(503);
     expect(db.rows.size).toBe(0);
+  });
+});
+
+// 0030：名单上限 200 → 2000。Supabase 原文没有条数上限，200 会让「装过 200+ 应用」的正常
+// 用户点同步就 400，所以这里钉住三条边界（上限之上 / 上限 / 旧上限之上）。
+describe("deletion_sync list limit (0030)", () => {
+  const packages = (count) => Array.from({ length: count }, (_, i) => `com.foo.p${i}`);
+
+  it("rejects 2001 packages and states the limit in the 400 body", async () => {
+    const db = await boundDb();
+    const result = await send(db, SYNC, { body: syncBody({ p_uninstall: packages(2001) }), token: TOKEN });
+    expect(result.status).toBe(400);
+    expect(result.json).toEqual({ error: "invalid_body", field: "uninstall", max: 2000 });
+    // frozen 同一条上限、同样报上限。
+    const frozen = await send(db, SYNC, { body: syncBody({ p_frozen: packages(2001) }), token: TOKEN });
+    expect(frozen.status).toBe(400);
+    expect(frozen.json).toEqual({ error: "invalid_body", field: "frozen", max: 2000 });
+    expect(db.rows.size).toBe(0);
+  });
+
+  it("accepts exactly 2000 packages and writes the whole list", async () => {
+    const db = await boundDb();
+    const list = packages(2000);
+    const result = await send(db, SYNC, { body: syncBody({ p_uninstall: list }), token: TOKEN });
+    expect(result.status).toBe(200);
+    expect(result.text).toBe("true");
+    expect(JSON.parse(db.rows.get(USER).uninstall_json)).toEqual(list);
+  });
+
+  it("accepts 201 packages (above the old limit of 200)", async () => {
+    const db = await boundDb();
+    const list = packages(201);
+    const result = await send(db, SYNC, { body: syncBody({ p_uninstall: list }), token: TOKEN });
+    expect(result.status).toBe(200);
+    expect(result.text).toBe("true");
+    expect(JSON.parse(db.rows.get(USER).uninstall_json)).toHaveLength(201);
   });
 });

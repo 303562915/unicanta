@@ -1,0 +1,491 @@
+// 分享方案域：D1 是权威写入点（Supabase 数据面整体 402，`shared_plans` / `shared_plan_add` /
+// `shared_plan_vote` 三个函数调用不通，推荐页第三格「分享方案」整块是死的：拉不到、发不了、投不了）。
+//
+// 骨架与 `post-write.js` / `vote-write.js` / `submit-write.js` 一致：按 `method + pathname` 分发，
+// 身份只认请求头里的 token（`Authorization: Bearer` / `X-Canta-Token`），`identity_ban` 命中就 403，
+// 限速走 0007 的 `write_throttle`（principal + IP 双 key 各记一次）。`identity.js` 只 import，不改。
+//
+// 三条路由（都是 POST；GET/HEAD 返回 null，把「这条路径上的读」让回去）：
+//   POST /api/v1/shared-plans       ← `shared_plans`（读整张榜；客户端本来就是 POST + 正文）
+//   POST /api/v1/shared-plans/add   ← `shared_plan_add`（发布一份清单）
+//   POST /api/v1/shared-plans/vote  ← `shared_plan_vote`（投一票「推荐」）
+//
+// 原文：`server/supabase/migrations/20261215160000_shared_plans.sql`。字段、截断口径、排序、
+// 可见性、返回形状逐条照它，差别只有三处（都写在下面各自的注释里）：
+//
+//  1. **身份**：原文 `coalesce(private.identity_of(p_token), p_voter/p_author_id 自报)`，边缘没有
+//     `identity_of`，所以只认请求头 token，正文里的 `p_voter` / `p_author_id` / `p_token` 一律不采用。
+//  2. **列表不强制身份**：原文 `p_voter` 是客户端自报（只影响 `mine` 那一格）。边缘这条允许匿名读，
+//     `mine` 只在带了 token 时才可能为真 —— 强制 401 会把「列表拉不到」这个正在修的问题原样留着。
+//     发布与投票照原文必须是认得出的身份（401）。
+//  3. **图标前缀**：原文只收 `RGBA64:64x64:%`，而客户端发的是 `icon64:64:`（`SharedPlans.kt` 的
+//     `SHARED_PLAN_ICON_PREFIX`），所以线上 Supabase 那边**每一份清单的图标都被丢掉了**。这里两个
+//     前缀都收，客户端真正发的那个才画得出来。
+//
+// 清单字段照原文存一个 JSON 数组（`apps_json`），并额外加了「整份清单的图标总预算」——见 ICON_BUDGET
+// 那段注释：D1 的单条 SQL 语句有长度上限，40 个应用 × 22 KB 图标的 JSON 一条语句塞不进去。
+
+import { identityConfigured, resolveIdentity } from "./identity.js";
+
+const LIST_PATH = "/api/v1/shared-plans";
+const ADD_PATH = "/api/v1/shared-plans/add";
+const VOTE_PATH = "/api/v1/shared-plans/vote";
+
+// 路径 → 动作 + 限速桶 + 要不要身份。桶名沿用 Supabase 的 `private.throttle_write('<bucket>', max, 60)`。
+// `shared_plans`（读）在原文里不限速；这条端点是个 POST，所以按读口给 20/min（见任务口径）。
+const ROUTES = new Map([
+  [LIST_PATH, { action: "list", bucket: "shared_plans", identityRequired: false }],
+  [ADD_PATH, { action: "add", bucket: "shared_plan_add", identityRequired: true }],
+  [VOTE_PATH, { action: "vote", bucket: "shared_plan_vote", identityRequired: true }],
+]);
+
+const WINDOW_SECONDS = 60;
+// 额度照原文：`shared_plan_add` 5、`shared_plan_vote` 30，每分钟；读口 20。
+const QUOTA = new Map([
+  ["shared_plans", 20],
+  ["shared_plan_add", 5],
+  ["shared_plan_vote", 30],
+]);
+
+// 长度口径逐条对齐原文的 `left(btrim(...), n)`：超长是**截断**（不是拒绝），空标题 / 空清单才是拒绝。
+const MAX_TITLE_LENGTH = 60;
+const MAX_SUMMARY_LENGTH = 300;
+const MAX_AUTHOR_LENGTH = 60;
+const MAX_MODEL_LENGTH = 60;
+const MAX_ROM_LENGTH = 60;
+const MAX_PACKAGE_LENGTH = 120;
+const MAX_APP_NAME_LENGTH = 60;
+// 原文 `length(icon) <= 24000`：64×64 ARGB 原始像素 base64 后约 21.8 KB，留一点余量。
+const MAX_APP_ICON_LENGTH = 24000;
+const MAX_APPS = 300;
+// 原文 `limit 60`：一屏能读完的份数。
+const MAX_PLANS = 60;
+const MAX_ID_LENGTH = 20;
+const ID_ATTEMPTS = 3;
+// 正文上限：40 个应用 × 22 KB 图标 ≈ 900 KB，所以给到 4 MB（其余写侧只有几 KB，别照抄它们的 8 KB）。
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
+
+// 「超长」与「截断」的分界：10 倍上限以内按原文截断（客户端表单可能只是没数清），超过就是别的东西
+// （比如把整份 JSON 塞进 p_title），按请求体畸形回 400 —— 静默截断成 60 字反而更难查。
+const HARD_TITLE_LENGTH = MAX_TITLE_LENGTH * 10;
+const HARD_SUMMARY_LENGTH = MAX_SUMMARY_LENGTH * 10;
+const HARD_AUTHOR_LENGTH = MAX_AUTHOR_LENGTH * 10;
+
+/**
+ * 整份清单的图标总预算（字符数）。
+ *
+ * 为什么需要：D1 的单条 SQL 语句有长度上限（约 100 KB），而这条端点把整份清单当一个 JSON 参数绑进
+ * 一条 INSERT。客户端每个图标约 21.8 KB，10 个应用就是 218 KB —— 不设预算的话「发布」在真实数据上
+ * 必然 500/503，而 FakeD1 与单元测试看不出来。
+ *
+ * 为什么是 48 KB：方案卡只画 `apps.take(4)` 的四宫格（`SharePlansScreen.kt` 的 `SharePlanIconCollage`），
+ * 48 KB 刚好放得下两个图标，四宫格不会整块退回首字母；剩下的应用照常入库，只是图标记空串 ——
+ * 与原文「超限图标丢掉」同一个处理（`case when … else '' end`）。
+ */
+const ICON_BUDGET = 48000;
+
+// 客户端真正发的图标格式（`SharedPlans.kt` 的 `SHARED_PLAN_ICON_PREFIX` = `icon64:`，后面跟边长），
+// 以及原文那个从未匹配上的老前缀（留着，免得别的端真发过）。
+const ICON_PREFIXES = ["icon64:", "RGBA64:64x64:"];
+
+const THROTTLE_SQL = `
+  INSERT INTO write_throttle (bucket, key, window_start, count)
+  VALUES (?, ?, ?, 1)
+  ON CONFLICT(bucket, key) DO UPDATE SET
+    count = CASE WHEN write_throttle.window_start = excluded.window_start
+                 THEN write_throttle.count + 1 ELSE 1 END,
+    window_start = excluded.window_start
+  RETURNING count
+`;
+const BAN_SQL = `SELECT user_id FROM identity_ban WHERE user_id = ?`;
+
+// 读整张榜：排序与原文一致（推荐数多的在前，同分按时间新的在前），每行带上 `recommends` 与 `mine`。
+// 推荐数是现算的相关子查询（SQLite 没有 LATERAL，也没有窗口函数之外的好写法；分享清单只有几十份，
+// 一次全表扫过去比「先查 top60 再逐条查票」少一次往返）。
+const LIST_SQL = `
+  SELECT s.id AS id, s.title AS title, s.summary AS summary, s.apps_json AS apps_json,
+         s.author AS author, s.author_id AS author_id, s.model AS model, s.rom AS rom,
+         s.created_at AS created_at,
+         (SELECT count(*) FROM shared_plan_votes v WHERE v.plan_id = s.id) AS recommends,
+         CASE WHEN ? = '' THEN 0 ELSE EXISTS (
+           SELECT 1 FROM shared_plan_votes v WHERE v.plan_id = s.id AND v.voter = ?
+         ) END AS mine
+    FROM shared_plans s
+   ORDER BY recommends DESC, s.created_at DESC
+   LIMIT ${MAX_PLANS}
+`;
+
+const PLAN_EXISTS_SQL = `SELECT 1 AS one FROM shared_plans WHERE id = ?`;
+const PLAN_INSERT_SQL = `
+  INSERT INTO shared_plans (
+    id, title, summary, apps_json, author, author_id, model, rom, created_at, updated_at, origin
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local')
+`;
+
+// 主键 `(plan_id, voter)` 就是幂等的全部：第二次投同一票 changes=0，票数不会翻倍（与原文
+// `on conflict (plan_id, voter) do nothing` 同一个语义）。原文也没有撤票/改票的入口。
+const VOTE_INSERT_SQL = `
+  INSERT INTO shared_plan_votes (plan_id, voter, created_at) VALUES (?, ?, ?)
+  ON CONFLICT(plan_id, voter) DO NOTHING
+`;
+const VOTE_COUNT_SQL = `SELECT count(*) AS recommends FROM shared_plan_votes WHERE plan_id = ?`;
+
+function reply(value, status, headers = {}) {
+  return new Response(value === null ? null : JSON.stringify(value), {
+    status,
+    headers: {
+      "Cache-Control": "private, no-store",
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      ...headers,
+    },
+  });
+}
+
+/**
+ * 字面量回包：原文认不出身份 / 标题空 / 清单空 / 目标不存在时都回 SQL `null`，客户端
+ * （`SharedPlans.kt` 的 `add` / `vote`）就是拿 `null` 当「没发出去 / 没投上」。
+ */
+function literalReply(literal, status = 200) {
+  return new Response(literal, {
+    status,
+    headers: {
+      "Cache-Control": "private, no-store",
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+function hasD1(env) {
+  return Boolean(env) && typeof env.DB?.prepare === "function" && typeof env.DB?.batch === "function";
+}
+
+/** 与 comment-write.js / vote-write.js 同一个格式：UTC 六位微秒定长（27 位）。 */
+function canonicalUtc(now = Date.now()) {
+  const iso = new Date(now).toISOString();
+  return `${iso.slice(0, 19)}${iso.slice(19, 23)}000Z`;
+}
+
+/** 本地 id：毫秒 ×1000 + 三位随机数（与 comment-write.js / submit-write.js 同一做法）。 */
+function newLocalId(now = Date.now()) {
+  const random = crypto.getRandomValues(new Uint32Array(1))[0] % 1000;
+  return String(now * 1000 + random);
+}
+
+/** `allowEmpty`：读口允许空正文（客户端可能只发 POST 不带 body），写口照旧当畸形。 */
+async function readJson(request, { allowEmpty = false } = {}) {
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.byteLength === 0) return allowEmpty ? { value: {} } : { invalid: true };
+  if (bytes.byteLength > MAX_BODY_BYTES) return { tooLarge: true };
+  try {
+    return { value: JSON.parse(new TextDecoder().decode(bytes)) };
+  } catch {
+    return { invalid: true };
+  }
+}
+
+/** 数字 id 同时接受 JSON 数字与十进制字符串；不合法返回 null。 */
+function parseId(value) {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return String(value);
+  if (typeof value === "string" && /^[1-9][0-9]{0,19}$/.test(value) && value.length <= MAX_ID_LENGTH) return value;
+  return null;
+}
+
+/** 按**字符**截断（与 PostgreSQL 的 `left()` 一致）：`slice` 会把代理对劈开。 */
+function leftChars(value, max) {
+  const chars = Array.from(String(value ?? ""));
+  return chars.length <= max ? chars.join("") : chars.slice(0, max).join("");
+}
+
+function charCount(value) {
+  return Array.from(String(value ?? "")).length;
+}
+
+/** 照 `left(btrim(coalesce(x, '')), n)`：非字符串当空串，两头空白去掉，再截断。 */
+function text(value, limit) {
+  return leftChars(String(value ?? "").trim(), limit);
+}
+
+function clientIp(request) {
+  const direct = request.headers.get("CF-Connecting-IP");
+  if (typeof direct === "string" && direct.trim().length > 0) return direct.trim();
+  const forwarded = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
+  return forwarded.length > 0 ? forwarded : "unknown";
+}
+
+async function isBanned(env, userId) {
+  const row = await env.DB.prepare(BAN_SQL).bind(userId).first();
+  return Boolean(row);
+}
+
+/**
+ * 两条 key 各记一份：principal 与来源 IP。任一超限即拒，返回 retryAfter 秒数；未超限返回 0。
+ * 两条都记（而不是超了就提前返回），否则换身份继续刷时 IP 计数永远不会累加。
+ * 匿名读没有 principal，只剩 IP 一条 —— 别把空 principal 当 key，那会变成一个全世界共用的桶。
+ */
+async function throttle(env, bucket, keys, now) {
+  const max = QUOTA.get(bucket) ?? 0;
+  const windowStart = Math.floor(now / 1000 / WINDOW_SECONDS) * WINDOW_SECONDS;
+  let retryAfter = 0;
+  for (const key of keys) {
+    const row = await env.DB.prepare(THROTTLE_SQL).bind(bucket, key, windowStart).first();
+    if (Number(row?.count ?? 0) > max && retryAfter === 0) {
+      retryAfter = Math.max(1, windowStart + WINDOW_SECONDS - Math.floor(now / 1000));
+    }
+  }
+  return retryAfter;
+}
+
+function invalid(field) {
+  return reply({ error: "invalid_body", field }, 400);
+}
+
+/**
+ * 客户端发的是 Supabase 的函数式参数名（`p_title` / `p_summary` / `p_apps` / `p_author` / `p_model` /
+ * `p_rom` / `p_id` / `p_voter` / `p_token`），这三条端点自己用短名。做一层别名映射，端点就能直接顶替
+ * 那三个 RPC：客户端只改 URL，正文一个字不用动（见 `SharedPlans.kt` 的 `list` / `add` / `vote`）。
+ *
+ * `p_voter` / `p_author_id` / `p_token` 照旧允许出现，但**不采用**：身份只认请求头里的 token。
+ */
+const PARAM_ALIASES = {
+  title: ["p_title"],
+  summary: ["p_summary"],
+  apps: ["p_apps"],
+  author: ["p_author"],
+  model: ["p_model"],
+  rom: ["p_rom"],
+  id: ["p_id"],
+  voter: ["p_voter"],
+};
+
+function normalizePayload(payload) {
+  if (payload === null || typeof payload !== "object" || Array.isArray(payload)) return payload;
+  const normalized = { ...payload };
+  for (const [canonical, aliases] of Object.entries(PARAM_ALIASES)) {
+    if (normalized[canonical] !== undefined && normalized[canonical] !== null) continue;
+    const alias = aliases.find((name) => normalized[name] !== undefined && normalized[name] !== null);
+    if (alias !== undefined) normalized[canonical] = normalized[alias];
+  }
+  return normalized;
+}
+
+/**
+ * 清单：只认数组；每项取 `package` / `name` / `icon`，包名空的丢掉，最多 300 项 —— 逐条照原文
+ * 那段 `jsonb_agg(jsonb_build_object(...) … limit 300)`。
+ *
+ * 与原文唯一的差别是图标预算：见 ICON_BUDGET。
+ */
+function cleanApps(rawApps) {
+  if (rawApps !== undefined && rawApps !== null && !Array.isArray(rawApps)) return { field: "apps" };
+  const source = Array.isArray(rawApps) ? rawApps : [];
+  const items = [];
+  let budget = ICON_BUDGET;
+  for (const entry of source) {
+    if (items.length >= MAX_APPS) break;
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const pkg = text(entry.package, MAX_PACKAGE_LENGTH);
+    if (pkg === "") continue;
+    let icon = "";
+    const rawIcon = typeof entry.icon === "string" ? entry.icon.trim() : "";
+    if (rawIcon !== ""
+        && rawIcon.length <= MAX_APP_ICON_LENGTH
+        && rawIcon.length <= budget
+        && ICON_PREFIXES.some((prefix) => rawIcon.startsWith(prefix))) {
+      icon = rawIcon;
+      budget -= rawIcon.length;
+    }
+    items.push({ package: pkg, name: text(entry.name, MAX_APP_NAME_LENGTH), icon });
+  }
+  return { value: items };
+}
+
+/**
+ * 发布的入参。原文顺序：先 `left(btrim(p_title), 60)`，空标题回 null；再清洗清单，清洗完是空数组
+ * 也回 null。所以在解析层只做「类型 + 硬上限」，真正的拒绝留给 `addPlan`（回的是 SQL null，
+ * 不是 400 —— 客户端那一支就是「没发出去」）。
+ */
+function parseAddPayload(payload) {
+  for (const key of ["title", "summary", "author", "model", "rom"]) {
+    if (payload[key] !== undefined && payload[key] !== null && typeof payload[key] !== "string") {
+      return { field: key };
+    }
+  }
+  if (charCount(String(payload.title ?? "").trim()) > HARD_TITLE_LENGTH) return { field: "title" };
+  if (charCount(String(payload.summary ?? "").trim()) > HARD_SUMMARY_LENGTH) return { field: "summary" };
+  if (charCount(String(payload.author ?? "").trim()) > HARD_AUTHOR_LENGTH) return { field: "author" };
+  if (charCount(String(payload.model ?? "").trim()) > HARD_AUTHOR_LENGTH) return { field: "model" };
+  if (charCount(String(payload.rom ?? "").trim()) > HARD_AUTHOR_LENGTH) return { field: "rom" };
+
+  const apps = cleanApps(payload.apps);
+  if (apps.field) return { field: apps.field };
+
+  return {
+    value: {
+      title: text(payload.title, MAX_TITLE_LENGTH),
+      summary: text(payload.summary, MAX_SUMMARY_LENGTH),
+      author: text(payload.author, MAX_AUTHOR_LENGTH),
+      model: text(payload.model, MAX_MODEL_LENGTH),
+      rom: text(payload.rom, MAX_ROM_LENGTH),
+      apps: apps.value,
+    },
+  };
+}
+
+/** 投票的入参：只认目标 id（原文签名 `(p_id, p_voter, p_token)`），`p_voter` 不采用。 */
+function parseVotePayload(payload) {
+  const id = parseId(payload.id);
+  if (!id) return { field: "id" };
+  return { value: { id } };
+}
+
+/** 一行 → 客户端 `SharedPlan` 的形状（键名逐条对齐 `SharedPlans.kt` 的 `@SerialName`）。 */
+function planJson(row) {
+  let apps = [];
+  try {
+    const parsed = JSON.parse(String(row.apps_json ?? "[]"));
+    if (Array.isArray(parsed)) apps = parsed;
+  } catch {
+    // 有 CHECK 挡着，这里只是「万一」：读不动的清单当空，不让整张榜 503。
+  }
+  return {
+    id: Number(row.id),
+    title: String(row.title ?? ""),
+    summary: String(row.summary ?? ""),
+    apps,
+    author: String(row.author ?? ""),
+    author_id: String(row.author_id ?? ""),
+    model: String(row.model ?? ""),
+    rom: String(row.rom ?? ""),
+    created_at: String(row.created_at ?? ""),
+    recommends: Number(row.recommends ?? 0),
+    // 客户端这一格是 Kotlin `Boolean`：SQLite 给的是 0/1，直接照搬会被反序列化成 `false` 或报错。
+    mine: Number(row.mine ?? 0) === 1,
+  };
+}
+
+/** 读整张榜：`[]` 是「现在一份都没有」，与原文 `coalesce(jsonb_agg(...), '[]')` 一致。 */
+async function listPlans(env, identity) {
+  const voter = identity ? identity.userId : "";
+  const result = await env.DB.prepare(LIST_SQL).bind(voter, voter).all();
+  const rows = result?.results ?? [];
+  return reply(rows.map(planJson), 200);
+}
+
+/**
+ * 发一份清单：`{id}` / `null`（标题空、清单空）。
+ *
+ * 重复发布的语义照原文：**不去重**。同一个人把同一份清单发三次就是三份，各自独立计票 ——
+ * 原文的 `shared_plan_add` 里没有任何唯一约束或改写分支（与 0023 那两条提交口不一样）。
+ */
+async function addPlan(env, identity, parsed, now) {
+  if (parsed.title === "") return literalReply("null");
+  if (parsed.apps.length === 0) return literalReply("null");
+
+  const stamp = canonicalUtc(now);
+  const appsJson = JSON.stringify(parsed.apps);
+  for (let attempt = 0; attempt < ID_ATTEMPTS; attempt += 1) {
+    const id = newLocalId(now);
+    try {
+      const result = await env.DB.prepare(PLAN_INSERT_SQL).bind(
+        id, parsed.title, parsed.summary, appsJson, parsed.author, identity.userId,
+        parsed.model, parsed.rom, stamp, stamp,
+      ).run();
+      if (Number(result?.meta?.changes ?? 0) === 1) return reply({ id: Number(id) }, 200);
+    } catch {
+      // id 撞了或约束拒绝：换个随机尾巴重试，超次数就报失败（不吞成 200）。
+    }
+  }
+  return reply({ error: "write_failed" }, 503);
+}
+
+/**
+ * 投一票「推荐」：`{recommends}`（这一份现在的推荐数）/ `null`（清单不存在）。
+ *
+ * 语义照原文：**一台机器一份清单一票**（主键 `(plan_id, voter)`），重复点不翻倍，也没有「改成不推荐」
+ * 的入口；原文同样**不禁止投自己**（没有 `author_id <> voter` 那道闸），所以自己给自己投会算一票。
+ */
+async function votePlan(env, identity, parsed, now) {
+  const target = await env.DB.prepare(PLAN_EXISTS_SQL).bind(parsed.id).first();
+  if (!target) return literalReply("null");
+
+  await env.DB.prepare(VOTE_INSERT_SQL)
+    .bind(parsed.id, identity.userId, canonicalUtc(now)).run();
+  const total = await env.DB.prepare(VOTE_COUNT_SQL).bind(parsed.id).first();
+  return reply({ recommends: Number(total?.recommends ?? 0) }, 200);
+}
+
+/**
+ * 三条路由的入口。
+ *
+ * 返回 null 表示「这条请求不归我」：不认识的路径，以及这三条路径上的 GET/HEAD（好让 index.js
+ * 把读请求照旧交给后面的分支处理）。
+ */
+export async function sharedPlanWrite(request, env) {
+  const { pathname } = new URL(request.url);
+  const route = ROUTES.get(pathname);
+  if (!route) return null;
+  if (request.method === "GET" || request.method === "HEAD") return null;
+  if (request.method !== "POST") return reply({ error: "method_not_allowed" }, 405, { Allow: "POST" });
+
+  if (!hasD1(env)) return reply({ error: "service_unavailable" }, 503);
+  if (!identityConfigured(env)) return reply({ error: "identity_not_configured" }, 503);
+
+  // 读口容忍空正文（只是读，凭什么非得带 JSON）；写口照旧：类型不对就是畸形请求。
+  if (route.identityRequired
+      && !request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) {
+    return reply({ error: "unsupported_media_type" }, 415);
+  }
+
+  const parsedBody = await readJson(request, { allowEmpty: !route.identityRequired });
+  if (parsedBody.tooLarge) return reply({ error: "payload_too_large" }, 413);
+  if (parsedBody.invalid) return reply({ error: "invalid_json" }, 400);
+  const payload = normalizePayload(parsedBody.value);
+  if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+    return reply({ error: "invalid_body", field: "body" }, 400);
+  }
+
+  let identity = null;
+  try {
+    identity = await resolveIdentity(request, env);
+  } catch {
+    return reply({ error: "identity_not_configured" }, 503);
+  }
+  if (!identity && route.identityRequired) return reply({ error: "identity_required" }, 401);
+
+  // 带了 token 才判得了封禁；匿名读没有身份可判，也判不出什么。
+  if (identity) {
+    try {
+      if (await isBanned(env, identity.userId)) return reply({ error: "banned" }, 403);
+    } catch {
+      // 封禁表读不出来就当没封：写侧不该因为一张附表挂掉而整片读不了。
+    }
+  }
+
+  const validated = route.action === "add"
+    ? parseAddPayload(payload)
+    : route.action === "vote"
+      ? parseVotePayload(payload)
+      : { value: {} };
+  if (validated.field) return invalid(validated.field);
+
+  const now = Date.now();
+  try {
+    const keys = identity
+      ? [`principal:${identity.userId}`, `ip:${clientIp(request)}`]
+      : [`ip:${clientIp(request)}`];
+    const retryAfter = await throttle(env, route.bucket, keys, now);
+    if (retryAfter > 0) return reply({ error: "rate_limited", retryAfter }, 429);
+  } catch {
+    return reply({ error: "service_unavailable" }, 503);
+  }
+
+  try {
+    if (route.action === "list") return await listPlans(env, identity);
+    if (route.action === "add") return await addPlan(env, identity, validated.value, now);
+    return await votePlan(env, identity, validated.value, now);
+  } catch {
+    // 读口失败说「服务不可用」，写口才说「写失败」：读侧那句话别让用户以为自己在发布。
+    return reply({ error: route.action === "list" ? "service_unavailable" : "write_failed" }, 503);
+  }
+}

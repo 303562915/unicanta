@@ -575,6 +575,24 @@ async function main() {
   const got = await send(env, `/api/v1/deletion-get?owner=${encodeURIComponent(userId)}`);
   check("deletion-get 匿名能读公开的那份", Array.isArray(got.json) && got.json.length === 1 && got.json[0]?.is_public === true,
     `len=${Array.isArray(got.json) ? got.json.length : "-"}`);
+  // ---------- 分享方案（0029） ----------
+  const sharedAdd = await send(env, "/api/v1/shared-plans/add", {
+    method: "POST", token: TOKEN,
+    body: { p_title: "probe share", p_summary: "探针清单", p_apps: [{ package: "probe.one", name: "Probe One", icon: "" }, { package: "probe.two", name: "Probe Two", icon: "" }] },
+  });
+  const sharedId = sharedAdd.json?.id ?? null;
+  check("shared-plans/add 落库", sharedAdd.status === 200 && sharedId !== null, `id=${sharedId}`);
+  if (sharedId !== null) {
+    const list = await send(env, "/api/v1/shared-plans", { method: "POST", token: TOKEN, body: {} });
+    const mine = Array.isArray(list.json) ? list.json.find((row) => String(row.id) === String(sharedId)) : null;
+    check("分享方案列表能查到刚发布的", Boolean(mine), `len=${Array.isArray(list.json) ? list.json.length : "-"}`);
+    check("清单读取 apps 是数组且 mine 是布尔", Array.isArray(mine?.apps) && typeof mine?.mine === "boolean",
+      `apps=${mine?.apps?.length} mine=${typeof mine?.mine}`);
+    const vote = await send(env, "/api/v1/shared-plans/vote", { method: "POST", token: TOKEN, body: { p_id: sharedId } });
+    check("分享方案投票", vote.status === 200 && Number(vote.json?.recommends) >= 1, `recommends=${vote.json?.recommends}`);
+    const voteAgain = await send(env, "/api/v1/shared-plans/vote", { method: "POST", token: TOKEN, body: { p_id: sharedId } });
+    check("重复投票不翻倍", Number(voteAgain.json?.recommends) === Number(vote.json?.recommends), `recommends=${voteAgain.json?.recommends}`);
+  }
   // ---------- 读侧：视图与清单自洽 ----------
   for (const kind of ["plans", "posts", "postComments", "sponsorEntries", "packageAdditions"]) {
     const route = kind;

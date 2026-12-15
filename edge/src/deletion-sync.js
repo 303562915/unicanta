@@ -29,9 +29,13 @@ import { identityConfigured, resolveIdentity } from "./identity.js";
 const DELETION_SYNC_PATH = "/api/v1/deletion-sync";
 const DELETION_GET_PATH = "/api/v1/deletion-get";
 
-// 名单条数上限照 0014 的方案域口径（`MAX_PLAN_PACKAGES`），同一份「这台手机卸了什么」的东西
-// 不该有两套上限。单个包名长度照 0014 的 200 字符（Android 包名远短于此，200 是防垃圾）。
-const MAX_PACKAGES = 200;
+// 名单条数上限 2000：Supabase 原文那两列是 `text[]`，**没有条数上限**；200 会让「装过 200 个
+// 以上应用」的正常用户点同步就 400（0030 之前的回归）。2000 够宽，又不至于让单行 JSON 无限膨胀；
+// 表级 CHECK 同一口径（`0030_deletion_list_limit.sql`）。注意这一格已经与方案域的
+// `MAX_PLAN_PACKAGES`（200）分开了：那边是「一份方案里要卸哪些」，这边是「这台手机装过多少」，
+// 本来就不是同一个数量级。
+// 单个包名长度照 0014 的 200 字符（Android 包名远短于此，200 是防垃圾）。
+const MAX_PACKAGES = 2000;
 const MAX_PACKAGE_NAME_LENGTH = 200;
 
 // 设备信息的长度照 0014 的同一组常量：brand 60 / rom 60 / model 80 / codename 80。
@@ -42,7 +46,8 @@ const MAX_CODENAME_LENGTH = 80;
 const MAX_ROM_VERSION = 100000;
 const MAX_OWNER_LENGTH = 20;
 
-// 200 个包名 × 200 字符是理论上限，实际上一份名单常见在几 KB。8 KB（其它写侧的值）不够用。
+// 一份名单常见在几 KB（几百个包名）；8 KB（其它写侧的值）不够用，所以放到 64 KB。
+// 2000 条 × 常用的二三十字符约 30–60 KB，宽名单接近这个上限时先撞 413 而不是 400 —— 见档案里的风险段。
 const MAX_BODY_BYTES = 64 * 1024;
 
 // 原文这条函数**没有**限速（它不在 20261122120000_write_throttle 那九个里）。按任务书取 20/min，
@@ -187,7 +192,7 @@ function parseBool(value) {
 }
 
 /**
- * 名单规范化：只收字符串、去空白、丢空串、按首次出现去重、上限 200 条、单条上限 200 字符。
+ * 名单规范化：只收字符串、去空白、丢空串、按首次出现去重、上限 2000 条、单条上限 200 字符。
  *
  * 原文把数组原样存下去，没有去重；这里去重是因为**同一份名单回读时不该出现重名**（客户端界面
  * 按包名列，重名就是重复行），而客户端本来送的就是去重后的已安装列表，两种口径在真实输入上一致。
@@ -227,9 +232,12 @@ function parseWritePayload(payload) {
     }
   }
   const uninstall = normalizeList(payload.uninstall);
-  if (uninstall.field || uninstall.tooLong || uninstall.tooMany) return { field: "uninstall" };
+  if (uninstall.field || uninstall.tooLong) return { field: "uninstall" };
+  // 超量时把上限一起带出去：客户端要能显示「超过 2000 条」，只回 field 它说不出数字。
+  if (uninstall.tooMany) return { field: "uninstall", max: MAX_PACKAGES };
   const frozen = normalizeList(payload.frozen);
-  if (frozen.field || frozen.tooLong || frozen.tooMany) return { field: "frozen" };
+  if (frozen.field || frozen.tooLong) return { field: "frozen" };
+  if (frozen.tooMany) return { field: "frozen", max: MAX_PACKAGES };
   const romVersion = parseRomVersion(payload.romVersion);
   if (romVersion.field) return { field: "romVersion" };
   return {
@@ -308,7 +316,13 @@ async function writeDeletion(request, env) {
   if (!identity) return jsonResponse({ error: "identity_required" }, 401);
 
   const parsed = parseWritePayload(payload);
-  if (parsed.field) return jsonResponse({ error: "invalid_body", field: parsed.field }, 400);
+  if (parsed.field) {
+    // `max` 只在「条数超限」时出现（其它 400 没有上限可报），字段名与形状不动。
+    const body = parsed.max === undefined
+      ? { error: "invalid_body", field: parsed.field }
+      : { error: "invalid_body", field: parsed.field, max: parsed.max };
+    return jsonResponse(body, 400);
+  }
 
   try {
     if (await isBanned(env, identity.userId)) return jsonResponse({ error: "banned" }, 403);

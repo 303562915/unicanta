@@ -16,6 +16,7 @@ import { pointsWrite } from "./points-write.js";
 import { profileWrite } from "./profile-write.js";
 import { postWrite } from "./post-write.js";
 import { readSnapshot } from "./snapshot-read.js";
+import { sharedPlanWrite } from "./shared-plan-write.js";
 import { submitWrite } from "./submit-write.js";
 import { telemetryExtraWrite } from "./telemetry-extra.js";
 import { telemetryWrite } from "./telemetry-write.js";
@@ -107,6 +108,8 @@ function domainOfPath(pathname) {
   // 0025：改/删自己的内容。
   if (pathname === "/api/v1/post-likes" || pathname === "/api/v1/post-deletes"
     || pathname === "/api/v1/post-comment-deletes") return "posts";
+  if (pathname === "/api/v1/shared-plans" || pathname === "/api/v1/shared-plans/add"
+    || pathname === "/api/v1/shared-plans/vote") return "sharedplans";
   if (pathname === "/api/v1/plan-note" || pathname === "/api/v1/plan-deletes"
     || pathname === "/api/v1/deletion-sync" || pathname === "/api/v1/deletion-get") return "content";
   // 0026：恢复码走身份域，与 bind/resolve 一起关。
@@ -332,6 +335,16 @@ export default {
     if (url.pathname === "/api/v1/recommendations" || url.pathname === "/api/v1/description-fixes") {
       const submitted = await submitWrite(request, env);
       if (submitted) return submitted;
+    }
+
+    // 分享方案（0029）：列表 / 发布 / 投票。读口允许匿名（`mine` 恒 false），写口要身份。
+    if (
+      url.pathname === "/api/v1/shared-plans"
+      || url.pathname === "/api/v1/shared-plans/add"
+      || url.pathname === "/api/v1/shared-plans/vote"
+    ) {
+      const shared = await sharedPlanWrite(request, env);
+      if (shared) return shared;
     }
 
     // 卸载/冻结清单同步（0028）：一人一行、每次全量覆盖。
