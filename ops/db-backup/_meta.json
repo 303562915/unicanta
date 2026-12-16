@@ -1,8 +1,29 @@
 {
-  "_about": "User-contributed community content, exported from the Supabase project by .github/workflows/db-backup.yml. Identity, device and telemetry tables are deliberately excluded — see the workflow header for the exact list.",
-  "project_ref": "axuhfogeovtsbxokqccf",
-  "exported_at": "2026-12-16T12:07:21.033672+00:00",
+  "_about": "User-contributed community content, exported from Cloudflare D1 (public *_visible projections plus local authoritative rows) by .github/workflows/db-backup.yml. Identity, device and telemetry tables are deliberately excluded — see the workflow header for the exact list.",
+  "source": "cloudflare-d1",
+  "d1_database_id": "3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b",
+  "exported_at": "2026-12-16T15:31:21.795072Z",
   "tables": {
+    "plans": 470,
+    "plan_votes": 14850,
+    "comments": 1155,
+    "recommendations": 58,
+    "description_fixes": 159,
+    "level_fixes": 5,
+    "airport_entries": 78,
+    "crowd_airports": 0
+  },
+  "digests": {
+    "plans": "b8093850b2eeab1d",
+    "plan_votes": "ae3df2929cb545ea",
+    "comments": "496e7bea8cec0f54",
+    "recommendations": "d19192eb6e48a64f",
+    "description_fixes": "1757be8e05e84afa",
+    "level_fixes": "17027096179cf0af",
+    "airport_entries": "45ba4f2600b089b8",
+    "crowd_airports": "4f53cda18c2baa0c"
+  },
+  "previous_counts": {
     "plans": 450,
     "plan_votes": 14836,
     "comments": 1112,
@@ -12,24 +33,8 @@
     "airport_entries": 78,
     "crowd_airports": 1
   },
-  "digests": {
-    "plans": "f3fc0da291b06d2e",
-    "plan_votes": "d683c7834333fb09",
-    "comments": "fede212c697a5fa8",
-    "recommendations": "dac1bbcb57029ff3",
-    "description_fixes": "5c018e75b45b78cf",
-    "level_fixes": "566c74e35af191c6",
-    "airport_entries": "8acb1811c0699fe5",
-    "crowd_airports": "aeef816097b0ecbb"
-  },
-  "previous_counts": {
-    "plans": 450,
-    "plan_votes": 14836,
-    "comments": 1082,
-    "recommendations": 58,
-    "description_fixes": 159,
-    "level_fixes": 5,
-    "airport_entries": 72,
-    "crowd_airports": 1
+  "gaps": {
+    "plan_votes": "D1 只保存本机增量 plan_votes；历史逐人票不在 D1。归档沿用上一版历史行并叠加本机增量，不伪造逐人票。",
+    "package_scores": "D1 的 package_scores_snapshot 是全局聚合，与 site/db/package_scores.json 的按 ROM 分组形状/口径不同；本轮不改该文件。"
   }
 }
