@@ -1,6 +1,6 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-15T23:28:15.880Z",
+ "updatedAt": "2026-12-16T11:04:46.375Z",
  "count": 73,
  "entries": [
   {
@@ -933,6 +933,78 @@
    "signupUrl": ""
   },
   {
+   "name": "飞喵云",
+   "slug": "feimiaoyun",
+   "plans": [
+    {
+     "name": "一口喵粮-100G/月",
+     "trafficGb": 100,
+     "speed": "",
+     "devices": "",
+     "price": 9.88,
+     "period": "month"
+    },
+    {
+     "name": "小份喵粮-200G/月",
+     "trafficGb": 200,
+     "speed": "",
+     "devices": "",
+     "price": 18,
+     "period": "month"
+    },
+    {
+     "name": "中份猫粮-500G",
+     "trafficGb": 500,
+     "speed": "",
+     "devices": "",
+     "price": 39,
+     "period": "month"
+    },
+    {
+     "name": "⚡️大份猫粮-1000G/月",
+     "trafficGb": 1000,
+     "speed": "",
+     "devices": "",
+     "price": 58,
+     "period": "month"
+    },
+    {
+     "name": "⚡️⚡️特大份猫粮-2000G/月",
+     "trafficGb": 2000,
+     "speed": "",
+     "devices": "",
+     "price": 99,
+     "period": "month"
+    },
+    {
+     "name": "不限时-100G",
+     "trafficGb": 100,
+     "speed": "",
+     "devices": "",
+     "price": 25,
+     "period": "once"
+    },
+    {
+     "name": "不限时-200G",
+     "trafficGb": 200,
+     "speed": "",
+     "devices": "",
+     "price": 45,
+     "period": "once"
+    },
+    {
+     "name": "独享定制套餐",
+     "trafficGb": 0,
+     "speed": "",
+     "devices": "",
+     "price": 100,
+     "period": "month"
+    }
+   ],
+   "promo": null,
+   "signupUrl": "https://feimiaoyun.xyz/#/register?code=d6BwB4fz"
+  },
+  {
    "name": "FlyingBird 飞鸟机场",
    "slug": "feiniao",
    "plans": [
@@ -1039,6 +1111,13 @@
    ],
    "promo": null,
    "signupUrl": ""
+  },
+  {
+   "name": "Flybit",
+   "slug": "flybit",
+   "plans": [],
+   "promo": null,
+   "signupUrl": "https://goflybit.com/register?code=hLwwykpF4z"
   },
   {
    "name": "FSCloud",
@@ -1515,6 +1594,62 @@
     "note": "🔥 KTM双十一限时特惠！ 一年一度双十一优惠来袭，感谢大家一直以来的支持！ 🎁 专属 💰 IEPL 套餐专享 8 折优惠！ 下单时输入 20% 优惠！ 📌 活动详情 • 优惠内容：8 折优惠 • 适用范围：仅限 IEPL 套餐 •"
    },
    "signupUrl": ""
+  },
+  {
+   "name": "快雷GO",
+   "slug": "kuaileigo",
+   "plans": [
+    {
+     "name": "小包",
+     "trafficGb": 150,
+     "speed": "200Mbps",
+     "devices": "2 台",
+     "price": 20,
+     "period": "month"
+    },
+    {
+     "name": "中包",
+     "trafficGb": 300,
+     "speed": "500Mbps",
+     "devices": "3 台",
+     "price": 36,
+     "period": "month"
+    },
+    {
+     "name": "大包",
+     "trafficGb": 800,
+     "speed": "1000Mbps",
+     "devices": "10 台",
+     "price": 60,
+     "period": "month"
+    },
+    {
+     "name": "旗舰包",
+     "trafficGb": 3000,
+     "speed": "1000Mbps",
+     "devices": "100 台",
+     "price": 195,
+     "period": "month"
+    },
+    {
+     "name": "流量包 300G",
+     "trafficGb": 0,
+     "speed": "1000Mbps",
+     "devices": "10 台",
+     "price": 139,
+     "period": "once"
+    },
+    {
+     "name": "流量包 1000G",
+     "trafficGb": 0,
+     "speed": "1000Mbps",
+     "devices": "10 台",
+     "price": 269,
+     "period": "once"
+    }
+   ],
+   "promo": null,
+   "signupUrl": "https://www.kuaileigo.top/register?code=lzcqIIzs"
   },
   {
    "name": "Kuromis 库洛米机场",
@@ -2254,6 +2389,62 @@
    "signupUrl": "https://v2.nanoport.xyz/app#/register?code=LPslMroN"
   },
   {
+   "name": "念云",
+   "slug": "nianyun",
+   "plans": [
+    {
+     "name": "轻薄体验装",
+     "trafficGb": 10,
+     "speed": "500 Mbps",
+     "devices": "2 台",
+     "price": 3,
+     "period": "month"
+    },
+    {
+     "name": "小而美",
+     "trafficGb": 150,
+     "speed": "1500 Mbps",
+     "devices": "5 台",
+     "price": 12,
+     "period": "month"
+    },
+    {
+     "name": "恰到好",
+     "trafficGb": 200,
+     "speed": "2000 Mbps",
+     "devices": "5 台",
+     "price": 18,
+     "period": "month"
+    },
+    {
+     "name": "大满足",
+     "trafficGb": 300,
+     "speed": "2500 Mbps",
+     "devices": "5 台",
+     "price": 26,
+     "period": "month"
+    },
+    {
+     "name": "大满足Pro",
+     "trafficGb": 500,
+     "speed": "3000 Mbps",
+     "devices": "8 台",
+     "price": 48,
+     "period": "month"
+    },
+    {
+     "name": "长情伴",
+     "trafficGb": 1000,
+     "speed": "2500 Mbps",
+     "devices": "4 台",
+     "price": 89,
+     "period": "once"
+    }
+   ],
+   "promo": null,
+   "signupUrl": "https://xnyun.wiki/#register?code=D6Cc4RiM"
+  },
+  {
    "name": "NIVA Network",
    "slug": "niva",
    "plans": [
@@ -2904,6 +3095,46 @@
    "signupUrl": "https://ph.xn--7xv510d.xyz/#/register?code=M8gvPtz7"
   },
   {
+   "name": "特朗普云",
+   "slug": "telangpuyun",
+   "plans": [
+    {
+     "name": "110G 轻享版",
+     "trafficGb": 110,
+     "speed": "1Gbps，高峰不限速",
+     "devices": "",
+     "price": 15,
+     "period": "month"
+    },
+    {
+     "name": "200G 极速版",
+     "trafficGb": 200,
+     "speed": "1Gbps，高峰不限速",
+     "devices": "",
+     "price": 26,
+     "period": "month"
+    },
+    {
+     "name": "300G 尊享版",
+     "trafficGb": 300,
+     "speed": "1Gbps，高峰不限速",
+     "devices": "",
+     "price": 38,
+     "period": "month"
+    },
+    {
+     "name": "500G 旗舰版",
+     "trafficGb": 500,
+     "speed": "1Gbps，高峰不限速",
+     "devices": "",
+     "price": 55,
+     "period": "month"
+    }
+   ],
+   "promo": null,
+   "signupUrl": "https://4uhlhl.alinode.top/index.php/#/register?code=A9NUEBNI"
+  },
+  {
    "name": "TTCLOUD",
    "slug": "ttcloud",
    "plans": [],
@@ -3515,41 +3746,6 @@
    ],
    "promo": null,
    "signupUrl": ""
-  },
-  {
-   "name": "Flybit",
-   "slug": "flybit",
-   "plans": [],
-   "promo": null,
-   "signupUrl": "https://goflybit.com/register?code=hLwwykpF4z"
-  },
-  {
-   "name": "飞喵云",
-   "slug": "feimiaoyun",
-   "plans": [],
-   "promo": null,
-   "signupUrl": "https://feimiaoyun.xyz/#/register?code=d6BwB4fz"
-  },
-  {
-   "name": "特朗普云",
-   "slug": "telangpuyun",
-   "plans": [],
-   "promo": null,
-   "signupUrl": "https://4uhlhl.alinode.top/index.php/#/register?code=A9NUEBNI"
-  },
-  {
-   "name": "快雷GO",
-   "slug": "kuaileigo",
-   "plans": [],
-   "promo": null,
-   "signupUrl": "https://www.kuaileigo.top/register?code=lzcqIIzs"
-  },
-  {
-   "name": "念云",
-   "slug": "nianyun",
-   "plans": [],
-   "promo": null,
-   "signupUrl": "https://xnyun.wiki/#register?code=D6Cc4RiM"
   }
  ]
 }
