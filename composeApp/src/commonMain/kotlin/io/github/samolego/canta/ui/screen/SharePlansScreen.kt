@@ -87,6 +87,7 @@ import io.github.samolego.canta.generated.resources.share_tab_comments
 import io.github.samolego.canta.generated.resources.share_tab_likes
 import io.github.samolego.canta.generated.resources.share_apps_n
 import io.github.samolego.canta.generated.resources.share_empty
+import io.github.samolego.canta.generated.resources.share_mine_empty
 import io.github.samolego.canta.generated.resources.share_field_summary
 import io.github.samolego.canta.generated.resources.share_field_title
 import io.github.samolego.canta.generated.resources.share_action
@@ -145,6 +146,8 @@ fun SharePlanSection(
     loadIcons: suspend () -> Map<String, ImageBitmap> = { emptyMap() },
     /** 点开一份方案：整页看清单与投票（见 [Screen.SharedPlan]）。 */
     onOpenPlan: (Long) -> Unit = {},
+    /** 只留下自己分享的清单：「我的应用推荐」复用这一块，不再写一套列表与表单。 */
+    mineOnly: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -178,12 +181,23 @@ fun SharePlanSection(
 
     // 搜索：标题、分享者、一句话、清单里的软件名，任一命中就算。这一页一屏往往只有几条，
     // 但清单本身可能有上百个软件，「我想找有没有人分享某个软件」是这里唯一的检索路径。
-    val shownPlans = remember(plans, query) {
-        val needle = query.trim()
-        if (needle.isEmpty()) {
+    val ownPlans = remember(plans, voter, author, mineOnly) {
+        if (!mineOnly) {
             plans
         } else {
             plans.filter { plan ->
+                // 新数据带 author_id；极老的行没写 id 时，才退回显示名，避免把同名的人误认成自己。
+                (voter.isNotBlank() && plan.authorId == voter) ||
+                    (plan.authorId.isBlank() && author.isNotBlank() && plan.author == author)
+            }
+        }
+    }
+    val shownPlans = remember(ownPlans, query) {
+        val needle = query.trim()
+        if (needle.isEmpty()) {
+            ownPlans
+        } else {
+            ownPlans.filter { plan ->
                 plan.title.contains(needle, true) ||
                     plan.author.contains(needle, true) ||
                     plan.summary.contains(needle, true) ||
@@ -260,7 +274,11 @@ fun SharePlanSection(
             item(key = "share-empty") {
                 Text(
                     text = stringResource(
-                        if (plans.isEmpty()) Res.string.share_empty else Res.string.share_search_empty,
+                        when {
+                            mineOnly && ownPlans.isEmpty() -> Res.string.share_mine_empty
+                            plans.isEmpty() -> Res.string.share_empty
+                            else -> Res.string.share_search_empty
+                        },
                     ),
                     style = FlText.footnote,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

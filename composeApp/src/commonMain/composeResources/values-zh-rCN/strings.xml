@@ -910,6 +910,7 @@
     <string name="tab_mine">我的</string>
     <string name="page_mine">我的</string>
     <string name="mine_plans">我的方案</string>
+    <string name="my_recommendations_title">我的应用推荐</string>
     <string name="mine_favorites">收藏</string>
     <string name="mine_store">商城</string>
     <string name="mine_titles">称号</string>
@@ -1559,6 +1560,7 @@
     <string name="share_sent">已分享</string>
     <string name="share_send_failed">没发出去：%1$s</string>
     <string name="share_empty">还没有人分享过方案</string>
+    <string name="share_mine_empty">你还没有分享过应用推荐。点右上角「分享方案」，从这台手机的应用里选一份。</string>
     <string name="share_load_error">分享方案拉不到：%1$s</string>
     <string name="share_recommend">推荐</string>
     <string name="share_recommended_n">%1$d 人推荐</string>
