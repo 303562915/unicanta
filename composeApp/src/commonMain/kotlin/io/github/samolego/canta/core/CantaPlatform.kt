@@ -246,6 +246,18 @@ interface CantaPlatform {
     suspend fun pickTextFile(mimeTypes: List<String> = listOf("application/json", "text/plain")): String? = null
 
     /**
+     * 让用户挑一个小米 bugreport 压缩包（`bugreport-*.zip`），平台层解开嵌套 zip 拿到里面的
+     * `bugreport-*.txt`，逐行回调给 [onLine]（Android 上在 IO 线程）。全程流式读，不把整份日志
+     * 塞进内存。
+     *
+     * @return true = 读到了并全部交给 [onLine]；false = 取消、超时、打不开或者平台没有这个能力。
+     */
+    suspend fun readBugreportLines(
+        mimeTypes: List<String> = listOf("*/*"),
+        onLine: (String) -> Unit,
+    ): Boolean = false
+
+    /**
      * 让用户自己挑保存位置，把 [content] 写成 [fileName]；返回写到哪里（给用户看的一句话），
      * 取消、超时或者平台没有这个能力都回答 null。
      *

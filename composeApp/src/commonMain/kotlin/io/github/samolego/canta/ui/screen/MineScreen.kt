@@ -43,6 +43,7 @@ import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.ah_title
+import io.github.samolego.canta.generated.resources.battery_title
 import io.github.samolego.canta.generated.resources.mine_about
 import io.github.samolego.canta.generated.resources.mine_favorites
 import io.github.samolego.canta.generated.resources.mine_plan_count
@@ -166,6 +167,8 @@ fun MineScreen(
     onOpenFrozen: () -> Unit = {},
     /** 打开遥测组件管理：查看并卸载预置的厂商遥测组件。 */
     onOpenTelemetryGuide: () -> Unit = {},
+    /** 打开电池健康：选小米 bugreport 测电池容量与健康度，看历史记录。 */
+    onOpenBatteryHealth: () -> Unit = {},
     /** 打开称号页：全部称号、获得条件，以及自己的进度（见 `TitlesScreen`）。 */
     onOpenTitles: () -> Unit = {},
     /** 还没打开过的回复数；大于 0 时「我的方案」那行点一个红点，提醒去消息页看。 */
@@ -285,6 +288,11 @@ fun MineScreen(
 
             // 上半截：我的方案、收藏、商城 —— 都是"我有什么"这类内容入口，并进一张卡、用发丝线隔开。
             AppLinkGroup {
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.droplet,
+                    title = stringResource(Res.string.battery_title),
+                    onClick = onOpenBatteryHealth,
+                )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.requests,
                     title = stringResource(Res.string.mine_plans),

@@ -30,6 +30,12 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     data object Settings : Screen("settings")
 
     /**
+     * 电池健康：选小米 bugreport 压缩包解析电池容量 / 循环次数 / 健康度，结果上传到服务器，
+     * 页面下面列自己的历史记录。从 [Mine] 进，不占底栏。
+     */
+    data object BatteryHealth : Screen("battery-health")
+
+    /**
      * "我的"：这个安装自己的身份，以及只有它自己知道的那些东西（评论、方案）。
      *
      * 底栏那个齿轮进的是这一页 —— 用户说的"把设置改为我的"改的就是这个入口。

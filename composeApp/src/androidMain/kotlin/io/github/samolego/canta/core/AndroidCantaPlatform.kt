@@ -75,9 +75,14 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.BufferedInputStream
+import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
+import java.io.InputStreamReader
+import java.util.zip.ZipInputStream
 import java.util.concurrent.atomic.AtomicLong
 import java.security.MessageDigest
 import java.util.zip.ZipFile
@@ -279,6 +284,12 @@ class AndroidCantaPlatform(
     /** 正在等哪一次挑文件的结果；同一时刻只会有一个。 */
     private var pendingTextFile: CompletableDeferred<String?>? = null
 
+    /** 小米 bugreport 压缩包选择器（电池健康测量用）；同样只能在 [attachActivity] 里注册。 */
+    private var bugreportFilePicker: ActivityResultLauncher<Array<String>>? = null
+
+    /** 正在等哪一次 bugreport 选择结果（拿到的是 Uri，随后再流式解压）。 */
+    private var pendingBugreportFile: CompletableDeferred<Uri?>? = null
+
     /** 「保存到」挑选器（导出到用户选的位置用）：同样只能在 [attachActivity] 里注册。 */
     private var saveFileLauncher: ActivityResultLauncher<String>? = null
 
@@ -364,6 +375,14 @@ class AndroidCantaPlatform(
                 waiting?.complete(text)
             }
         }
+        // 电池健康：挑一个小米 bugreport 压缩包，先只把 Uri 交回来，解压在 readBugreportLines 里流式做。
+        bugreportFilePicker = activity.registerForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uri ->
+            val waiting = pendingBugreportFile
+            pendingBugreportFile = null
+            waiting?.complete(uri)
+        }
         // 导出名单 / 恢复脚本：系统的「存储到」界面，用户自己决定放哪里（U 盘、网盘挂载、
         // 随便哪个文件夹），而不是只能落在 Download/Canta 里。
         saveFileLauncher = activity.registerForActivityResult(
@@ -427,6 +446,9 @@ class AndroidCantaPlatform(
         pendingNotifyPermission = null
         textFilePicker = null
         pendingTextFile = null
+        bugreportFilePicker = null
+        pendingBugreportFile?.complete(null)
+        pendingBugreportFile = null
         saveFileLauncher = null
         pendingSaveFile = null
         pendingSaveContent = ""
@@ -471,6 +493,67 @@ class AndroidCantaPlatform(
             pendingTextFile = null
         }
         return text
+    }
+
+    /**
+     * 电池健康测量：挑一个小米 bugreport 压缩包，流式解开两层 zip（外层 zip → 内层 bugreport-*.zip
+     * → bugreport-*.txt），把文本逐行交给 [onLine]。参考项目 Ozx-68102/XiaomiLog2Battery 的
+     * `BatteryProcessor` 就是这两层，这里不把整份日志读进内存。
+     */
+    override suspend fun readBugreportLines(
+        mimeTypes: List<String>,
+        onLine: (String) -> Unit,
+    ): Boolean {
+        val launcher = bugreportFilePicker ?: return false
+        val waiting = CompletableDeferred<Uri?>()
+        pendingBugreportFile = waiting
+        withContext(Dispatchers.Main) { launcher.launch(mimeTypes.toTypedArray()) }
+        val uri = withTimeoutOrNull(180_000L) { waiting.await() }
+        if (pendingBugreportFile === waiting) {
+            pendingBugreportFile = null
+        }
+        if (uri == null) return false
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    openBugreportText(input)?.use { reader ->
+                        var lines = 0
+                        var reachedEnd = false
+                        while (lines < 5_000_000) {
+                            val line = reader.readLine()
+                            if (line == null) {
+                                reachedEnd = true
+                                break
+                            }
+                            onLine(line)
+                            lines += 1
+                        }
+                        reachedEnd
+                    }
+                } ?: false
+            }.getOrDefault(false)
+        }
+    }
+
+    /** 从外层 bugreport zip 解到内层 zip，再解出 txt；流式读取，只认 `bugreport*` 开头的条目。 */
+    private fun openBugreportText(input: InputStream): BufferedReader? {
+        val outer = ZipInputStream(BufferedInputStream(input))
+        while (true) {
+            val entry = outer.nextEntry ?: break
+            if (entry.isDirectory) continue
+            val name = entry.name.substringAfterLast('/')
+            if (!name.startsWith("bugreport") || !name.endsWith(".zip")) continue
+            val inner = ZipInputStream(BufferedInputStream(outer))
+            while (true) {
+                val innerEntry = inner.nextEntry ?: break
+                if (innerEntry.isDirectory) continue
+                val innerName = innerEntry.name.substringAfterLast('/')
+                if (!innerName.startsWith("bugreport") || !innerName.endsWith(".txt")) continue
+                return BufferedReader(InputStreamReader(inner, Charsets.UTF_8))
+            }
+            return null
+        }
+        return null
     }
 
     /**

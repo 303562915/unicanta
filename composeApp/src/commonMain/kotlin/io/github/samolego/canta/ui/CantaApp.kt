@@ -88,6 +88,7 @@ import io.github.samolego.canta.data.community.LevelFixRepository
 import io.github.samolego.canta.data.community.OfficialGroups
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.SharedPlanStore
+import io.github.samolego.canta.data.battery.BatteryHealthStore
 import io.github.samolego.canta.data.community.PostStore
 import io.github.samolego.canta.data.community.ConversationCache
 import io.github.samolego.canta.data.community.SocialRepository
@@ -154,6 +155,7 @@ import io.github.samolego.canta.ui.navigation.Screen
 import io.github.samolego.canta.ui.screen.AboutScreen
 import io.github.samolego.canta.ui.screen.AirportDetailScreen
 import io.github.samolego.canta.ui.screen.AirportHubScreen
+import io.github.samolego.canta.ui.screen.BatteryHealthScreen
 import io.github.samolego.canta.ui.screen.AirportTabState
 import io.github.samolego.canta.ui.screen.AppDetailScreen
 import io.github.samolego.canta.ui.screen.AudioWhitelistScreen
@@ -463,6 +465,10 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     // 函数），不往 PlanRepository 里挤。
     val sharedPlanStore = remember {
         SharedPlanStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
+    }
+    // 电池健康：解析结果上传与历史记录，走边缘 `/api/v1/battery-reports`，身份是同一个 token。
+    val batteryHealthStore = remember {
+        BatteryHealthStore(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
     }
     // 实时聊天：服务端在 messages 上挂的 INSERT 触发器往 `chat:<会话号>` 广播一声，这里订阅它。
     // 网页版没有 websocket 引擎，构造得出来但连不上，聊天页会退回轮询（见 ChatScreen.liveSource）。
@@ -2352,6 +2358,16 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             launchSingleTop = true
                         }
                     },
+                    onOpenBatteryHealth = {
+                        navController.navigate(Screen.BatteryHealth.route) { launchSingleTop = true }
+                    },
+                )
+            }
+            backPreviewComposable(route = Screen.BatteryHealth.route) {
+                BatteryHealthScreen(
+                    platform = platform,
+                    store = batteryHealthStore,
+                    onNavigateBack = { navController.navigateUp() },
                 )
             }
             backPreviewComposable(route = Screen.Titles.route) { entry ->

@@ -3,6 +3,7 @@ import { identityBind, identityBindPublic, identityResolve, identityResolvePubli
 import { identityCodeWrite } from "./identity-code.js";
 import { accountWrite } from "./account-write.js";
 import { airportWrite } from "./airport-write.js";
+import { batteryHealth } from "./battery-health.js";
 import { commentWrite } from "./comment-write.js";
 import { deletionSyncWrite } from "./deletion-sync.js";
 import { contentWrite } from "./content-write.js";
@@ -124,6 +125,7 @@ function domainOfPath(pathname) {
   if (pathname === "/api/v1/identity-code" || pathname === "/api/v1/identity-code/recover") return "identity";
   if (pathname.startsWith("/api/v1/airport-") || pathname.startsWith("/api/v1/crowd-airport")) return "airport";
   if (pathname.startsWith("/api/v1/point")) return "points";
+  if (pathname === "/api/v1/battery-reports") return "battery";
   return null;
 }
 function ifNoneMatchMatches(header, etag) {
@@ -356,6 +358,12 @@ export default {
     if (url.pathname === "/api/v1/recommendations" || url.pathname === "/api/v1/description-fixes") {
       const submitted = await submitWrite(request, env);
       if (submitted) return submitted;
+    }
+
+    // 电池健康上报与历史（0040）：POST 上传一条解析结果，GET 拉自己的历史。
+    if (url.pathname === "/api/v1/battery-reports") {
+      const battery = await batteryHealth(request, env);
+      if (battery) return battery;
     }
 
     // 分享方案（0029）：列表 / 发布 / 投票。读口允许匿名（`mine` 恒 false），写口要身份。

@@ -3457,4 +3457,27 @@
     <string name="ps_hint_idle">輸入關鍵詞搜尋貼文</string>
     <string name="ps_hint_empty">沒有命中</string>
     <string name="ps_placeholder">搜尋正文、作者或樓層號</string>
+    <string name="battery_title">電池健康</string>
+    <string name="battery_hint">選擇一個小米日誌壓縮包（bugreport-*.zip，在「設定 → 服務與回饋 → 日誌」裡產生，或撥號盤輸入 *#*#284#*#*）。App 會從日誌讀出電池資料，自動上傳到伺服器，歷史記錄顯示在下面。</string>
+    <string name="battery_pick">選擇小米日誌（bugreport）</string>
+    <string name="battery_parsing">正在讀取日誌…</string>
+    <string name="battery_uploading">正在上傳…</string>
+    <string name="battery_read_failed">沒讀到日誌（已取消，或不是小米 bugreport 壓縮包）。</string>
+    <string name="battery_parse_failed">沒有從這份日誌裡讀到完整的電池資料。</string>
+    <string name="battery_uploaded">已上傳到伺服器</string>
+    <string name="battery_upload_failed">上傳失敗</string>
+    <string name="battery_no_identity">還沒有身分，稍後再試</string>
+    <string name="battery_history">歷史記錄</string>
+    <string name="battery_history_empty">還沒有記錄</string>
+    <string name="battery_history_failed">歷史記錄讀取失敗</string>
+    <string name="battery_health">電池健康度</string>
+    <string name="battery_estimated">預估容量</string>
+    <string name="battery_last_learned">最近學習容量</string>
+    <string name="battery_min_learned">最小學習容量</string>
+    <string name="battery_max_learned">最大學習容量</string>
+    <string name="battery_design">設計容量</string>
+    <string name="battery_hardware">滿充容量</string>
+    <string name="battery_cycles">循環次數</string>
+    <string name="battery_cycle_unit">次</string>
+    <string name="battery_log_time">日誌時間</string>
 </resources>

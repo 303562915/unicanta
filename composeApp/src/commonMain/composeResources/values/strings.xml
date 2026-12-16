@@ -3748,4 +3748,27 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="ps_hint_idle">Type to search posts</string>
     <string name="ps_hint_empty">Nothing matches here</string>
     <string name="ps_placeholder">Search text, author, or floor</string>
+    <string name="battery_title">Battery health</string>
+    <string name="battery_hint">Pick a Xiaomi bugreport zip (bugreport-*.zip, generated from Settings → Services &amp; feedback → Logs or dialer code *#*#284#*#*). The app reads the battery fields from the log, uploads the result to the server, and keeps your history below.</string>
+    <string name="battery_pick">Pick Xiaomi bugreport</string>
+    <string name="battery_parsing">Reading log…</string>
+    <string name="battery_uploading">Uploading…</string>
+    <string name="battery_read_failed">Could not read the log (cancelled, or not a Xiaomi bugreport zip).</string>
+    <string name="battery_parse_failed">No complete battery data in this log.</string>
+    <string name="battery_uploaded">Uploaded to server</string>
+    <string name="battery_upload_failed">Upload failed</string>
+    <string name="battery_no_identity">No identity yet, try again later</string>
+    <string name="battery_history">History</string>
+    <string name="battery_history_empty">No records yet</string>
+    <string name="battery_history_failed">Could not load history</string>
+    <string name="battery_health">Battery health</string>
+    <string name="battery_estimated">Estimated capacity</string>
+    <string name="battery_last_learned">Last learned capacity</string>
+    <string name="battery_min_learned">Min learned capacity</string>
+    <string name="battery_max_learned">Max learned capacity</string>
+    <string name="battery_design">Design capacity</string>
+    <string name="battery_hardware">Full-charge capacity</string>
+    <string name="battery_cycles">Cycle count</string>
+    <string name="battery_cycle_unit">cycles</string>
+    <string name="battery_log_time">Log time</string>
 </resources>
