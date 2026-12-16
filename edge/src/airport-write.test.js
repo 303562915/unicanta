@@ -163,7 +163,12 @@ class FakeD1 {
     if (sql.includes("INSERT INTO airport_votes")) {
       const [entryId, voter, agree, createdAt] = args;
       const key = `${entryId}\u0000${voter}`;
-      this.votes.set(key, { entry_id: entryId, voter, agree: Number(agree), created_at: createdAt });
+      const previous = this.votes.get(key);
+      // ON CONFLICT 只更新 agree / created_at；0044 的基线标记不能被新写入抹掉。
+      this.votes.set(key, {
+        entry_id: entryId, voter, agree: Number(agree), created_at: createdAt,
+        baseline_agree: previous ? previous.baseline_agree ?? null : null,
+      });
       return { rows: [], changes: 1 };
     }
     if (sql.includes("AS voted")) {
@@ -176,8 +181,10 @@ class FakeD1 {
       const rows = [...this.votes.values()].filter((row) => row.entry_id === String(args[0]));
       return {
         rows: [{
-          agrees: rows.filter((row) => row.agree === 1).length,
-          disagrees: rows.filter((row) => row.agree === 0).length,
+          agrees: rows.filter((row) => row.agree === 1).length
+            - rows.filter((row) => row.baseline_agree === 1).length,
+          disagrees: rows.filter((row) => row.agree === 0).length
+            - rows.filter((row) => row.baseline_agree === 0).length,
         }],
         changes: 0,
       };
@@ -186,15 +193,23 @@ class FakeD1 {
     // ---- 星 ----
     if (sql.includes("INSERT INTO airport_ratings")) {
       const [entryId, voter, stars, createdAt] = args;
-      this.ratings.set(`${entryId}\u0000${voter}`, {
+      const key = `${entryId}\u0000${voter}`;
+      const previous = this.ratings.get(key);
+      this.ratings.set(key, {
         entry_id: entryId, voter, stars: Number(stars), created_at: createdAt,
+        baseline_stars: previous ? previous.baseline_stars ?? null : null,
       });
       return { rows: [], changes: 1 };
     }
     if (sql.includes("FROM airport_ratings")) {
       const rows = [...this.ratings.values()].filter((row) => row.entry_id === String(args[0]));
+      const baseline = rows.filter((row) => row.baseline_stars !== null && row.baseline_stars !== undefined);
       return {
-        rows: [{ stars_sum: rows.reduce((total, row) => total + Number(row.stars), 0), rating_count: rows.length }],
+        rows: [{
+          stars_sum: rows.reduce((total, row) => total + Number(row.stars), 0)
+            - baseline.reduce((total, row) => total + Number(row.baseline_stars), 0),
+          rating_count: rows.length - baseline.length,
+        }],
         changes: 0,
       };
     }
@@ -245,12 +260,23 @@ class FakeD1 {
       const [crowdId, owner, createdAt] = args;
       const key = `${crowdId}\u0000${owner}`;
       const existing = this.pledges.has(key);
-      this.pledges.set(key, { crowd_id: crowdId, owner, created_at: createdAt });
+      // ON CONFLICT DO NOTHING：已有行（可能是导入的基线行）原样保留。
+      if (!existing) {
+        this.pledges.set(key, {
+          crowd_id: crowdId, owner, created_at: createdAt, baseline_present: 0,
+        });
+      }
       return { rows: [], changes: existing ? 0 : 1 };
     }
     if (sql.includes("FROM crowd_airport_pledges")) {
       const rows = [...this.pledges.values()].filter((row) => row.crowd_id === String(args[0]));
-      return { rows: [{ joined: rows.length }], changes: 0 };
+      return {
+        rows: [{
+          joined: rows.length
+            - rows.filter((row) => Number(row.baseline_present ?? 0) === 1).length,
+        }],
+        changes: 0,
+      };
     }
 
     // ---- 机场评论（与评论域共用 comments 表）----
@@ -570,6 +596,29 @@ describe("voting on an airport", () => {
     expect(db.votes.size).toBe(1);
   });
 
+  it("deducts imported baseline votes so a legacy row is not counted twice (0044)", async () => {
+    const db = new FakeD1();
+    // 快照基线已经包含这个老用户的 1 票；导入 local 后只打 baseline_agree 标记。
+    db.seedSnapshotEntry("5", { agrees: 3, disagrees: 1, approved: 1 });
+    db.votes.set(`5\u0000${USER_ID}`, {
+      entry_id: "5", voter: USER_ID, agree: 1, created_at: utcMicros(Date.now()), baseline_agree: 1,
+    });
+
+    // 同一方向再投：local 当前值 = baseline 旧值，净增量 0，票数保持 3 / 1。
+    const same = await (await call(db, VOTES, { body: { p_id: 5, p_agree: true } })).json();
+    expect(same).toEqual({ agrees: 3, disagrees: 1, mine: true, approved: true });
+    expect(db.votes.get(`5\u0000${USER_ID}`).baseline_agree).toBe(1);
+
+    // 反向改票：快照里那一票搬到对面 → 3-1=2 认同、1+1=2 不认同。
+    const flipped = await (await call(db, VOTES, { body: { p_id: 5, p_agree: false } })).json();
+    expect(flipped).toMatchObject({ agrees: 2, disagrees: 2, mine: false });
+    expect(db.votes.get(`5\u0000${USER_ID}`)).toMatchObject({ agree: 0, baseline_agree: 1 });
+
+    // 另一个身份的新票是纯增量。
+    const fresh = await (await call(db, VOTES, { token: OTHER_TOKEN, body: { p_id: 5, p_agree: true } })).json();
+    expect(fresh).toMatchObject({ agrees: 3, disagrees: 2, mine: true });
+  });
+
   it("settles at 45 votes and 80% agreement, like private.airport_settle", async () => {
     // 基线 44 认同 / 11 不认同（55 票、80%），这一票把它推过线。
     const passing = new FakeD1();
@@ -640,6 +689,24 @@ describe("rating an airport", () => {
     expect(answer).toEqual({ stars: 4.33, rating_count: 3, my_stars: 5 });
   });
 
+  it("deducts imported baseline stars from both count and sum (0044)", async () => {
+    const db = new FakeD1();
+    // 快照基线：2 人平均 4 星（含这个老用户的 4 星旧评分）。
+    db.seedSnapshotEntry("5", { stars: 4, ratingCount: 2 });
+    db.ratings.set(`5\u0000${USER_ID}`, {
+      entry_id: "5", voter: USER_ID, stars: 4, created_at: utcMicros(Date.now()), baseline_stars: 4,
+    });
+
+    // 老用户改评 5 星：人数仍是 2，(4×2 + 5 − 4) / 2 = 4.5。
+    const changed = await (await call(db, RATINGS, { body: { p_id: 5, p_stars: 5 } })).json();
+    expect(changed).toEqual({ stars: 4.5, rating_count: 2, my_stars: 5 });
+    expect(db.ratings.get(`5\u0000${USER_ID}`)).toMatchObject({ stars: 5, baseline_stars: 4 });
+
+    // 新用户打 1 星：人数 3，(9 + 1) / 3 = 3.33（local 净增量 = 5-4 + 1 = 2）。
+    const fresh = await (await call(db, RATINGS, { token: OTHER_TOKEN, body: { p_id: 5, p_stars: 1 } })).json();
+    expect(fresh).toEqual({ stars: 3.33, rating_count: 3, my_stars: 1 });
+  });
+
   it("treats a second rating from the same identity as a change", async () => {
     const db = new FakeD1();
     const id = (await (await call(db, ENTRIES, { body: { p_name: "改分" } })).json()).id;
@@ -689,6 +756,19 @@ describe("the subscription link", () => {
     expect(await other.json()).toEqual({ unlocked: false, subscribe_url: "" });
 
     await call(db, RATINGS, { token: OTHER_TOKEN, body: { p_id: id, p_stars: 5 } });
+    expect(await (await call(db, SUBSCRIPTIONS, { token: OTHER_TOKEN, body: { p_id: id } })).json())
+      .toEqual({ unlocked: true, subscribe_url: "https://example.com/sub" });
+  });
+
+  it("unlocks on an imported baseline vote or rating, which is a local row (0044)", async () => {
+    const db = new FakeD1();
+    const id = (await (await call(db, ENTRIES, {
+      body: { p_name: "有订阅的", p_subscribe_url: "https://example.com/sub" },
+    })).json()).id;
+    // 导入自 Supabase 的旧票：没有走过本机写入，但 local 表里有这一行。
+    db.votes.set(`${id}\u0000${OTHER_ID}`, {
+      entry_id: String(id), voter: OTHER_ID, agree: 1, created_at: utcMicros(Date.now()), baseline_agree: 1,
+    });
     expect(await (await call(db, SUBSCRIPTIONS, { token: OTHER_TOKEN, body: { p_id: id } })).json())
       .toEqual({ unlocked: true, subscribe_url: "https://example.com/sub" });
   });
@@ -819,6 +899,23 @@ describe("pledging to a crowd buy", () => {
     const second = await (await call(db, PLEDGES, { token: OTHER_TOKEN, body: { p_id: id } })).json();
     expect(second).toEqual({ joined: 2, target: 2, status: "funded", pledged: true, group_id: null });
     expect(db.crowds.get(String(id)).status).toBe("funded");
+  });
+
+  it("deducts imported baseline pledges so legacy pledges are not counted twice (0044)", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotCrowd("7", { target: 9, joined: 8 });
+    db.pledges.set(`7\u0000${USER_ID}`, {
+      crowd_id: "7", owner: USER_ID, created_at: utcMicros(Date.now()), baseline_present: 1,
+    });
+
+    // 老用户旧认筹已在快照 joined=8 里：重复点不新增、也不能把它推成 funded。
+    const again = await (await call(db, PLEDGES, { body: { p_id: 7 } })).json();
+    expect(again).toEqual({ joined: 8, target: 9, status: "open", pledged: true, group_id: null });
+    expect(db.pledges.get(`7\u0000${USER_ID}`).baseline_present).toBe(1);
+
+    // 新身份认筹才是真正的第 9 人。
+    const fresh = await (await call(db, PLEDGES, { token: OTHER_TOKEN, body: { p_id: 7 } })).json();
+    expect(fresh).toEqual({ joined: 9, target: 9, status: "funded", pledged: true, group_id: null });
   });
 
   it("adds the projection baseline for a crowd that came from Supabase", async () => {

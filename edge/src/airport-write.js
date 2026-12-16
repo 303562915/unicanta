@@ -21,8 +21,12 @@
 // 才 400；原函数用 `raise exception` 的那两处（官网 / 订阅链接协议、父评论不存在）同样是 400，
 // 并带上 `message` —— 客户端 `CommunityRpc.post` 就是从 4xx 正文的 `message` 里取理由给表单看的。
 //
-// 票数 / 星数沿用 vote-write 的口径：**快照基线 + 本机新行**。历史票拆不回逐个人，所以
-// `airport_entries_snapshot.agrees` 是基线，加上本机 `airport_votes` 里这条机场的行数就是总数。
+// 票数 / 星数 / 认筹数与 0044 的读回视图同一口径：**快照基线 + 当前 local 聚合 − 基线 local 行**。
+// 快照基线已经包含 Supabase 时代的旧逐人票/星/认筹；这些旧行导入本机表时只打 baseline 标记
+// （`baseline_agree` / `baseline_stars` / `baseline_present`），所以计数时必须把属于快照基线的
+// local 行减掉，否则同一票会被算两次。本机新写的行没有基线标记，仍是纯增量。
+// 订阅解锁（`SUBSCRIPTION_SEEN_SQL`）依旧只按 local 表看有没有这个人的票或星：旧行导入后
+// 老用户本机有行，自然解锁；标记不影响「看没看过」。
 //
 // 机场评论不建新表：写进 0007 的 `comments`（它的 kind 白名单本来就含 'airport'），与评论域共用
 // 一条读链路和一份审计；`comment_local_writes` 同时记一行，免得 `comment-sync.js` 下次把它当成
@@ -164,17 +168,25 @@ const VOTE_UPSERT_SQL = `
   INSERT INTO airport_votes (entry_id, voter, agree, created_at) VALUES (?, ?, ?, ?)
   ON CONFLICT(entry_id, voter) DO UPDATE SET agree = excluded.agree, created_at = excluded.created_at
 `;
+// 返回的是「local 净增量」：当前 local 票数减去属于快照基线的 local 票数。
+// agrees 减 baseline_agree = 1 的行，disagrees 减 baseline_agree = 0 的行；用户改票时
+// `agree` 被覆盖、`baseline_agree` 保留旧值，净增量正好是这次改票的影响。
 const VOTE_COUNTS_SQL = `
-  SELECT sum(CASE WHEN agree = 1 THEN 1 ELSE 0 END) AS agrees,
-         sum(CASE WHEN agree = 0 THEN 1 ELSE 0 END) AS disagrees
+  SELECT coalesce(sum(CASE WHEN agree = 1 THEN 1 ELSE 0 END), 0)
+           - coalesce(sum(CASE WHEN baseline_agree = 1 THEN 1 ELSE 0 END), 0) AS agrees,
+         coalesce(sum(CASE WHEN agree = 0 THEN 1 ELSE 0 END), 0)
+           - coalesce(sum(CASE WHEN baseline_agree = 0 THEN 1 ELSE 0 END), 0) AS disagrees
     FROM airport_votes WHERE entry_id = ?
 `;
 const RATING_UPSERT_SQL = `
   INSERT INTO airport_ratings (entry_id, voter, stars, created_at) VALUES (?, ?, ?, ?)
   ON CONFLICT(entry_id, voter) DO UPDATE SET stars = excluded.stars, created_at = excluded.created_at
 `;
+// 同样返回「local 净增量」：当前星和 / 行数减去基线星和 / 基线行数。
+// 用户改分时 `stars` 被覆盖、`baseline_stars` 保留旧值，净增量正好是旧分→新分的差。
 const RATING_SUM_SQL = `
-  SELECT coalesce(sum(stars), 0) AS stars_sum, count(*) AS rating_count
+  SELECT coalesce(sum(stars), 0) - coalesce(sum(baseline_stars), 0) AS stars_sum,
+         count(*) - count(baseline_stars) AS rating_count
     FROM airport_ratings WHERE entry_id = ?
 `;
 // 解锁门槛：这个身份给这条投过票，或者打过分（`airport_subscription` 原文的两个 exists）。
@@ -219,7 +231,11 @@ const PLEDGE_INSERT_SQL = `
   INSERT INTO crowd_airport_pledges (crowd_id, owner, created_at) VALUES (?, ?, ?)
   ON CONFLICT(crowd_id, owner) DO NOTHING
 `;
-const PLEDGE_COUNT_SQL = `SELECT count(*) AS joined FROM crowd_airport_pledges WHERE crowd_id = ?`;
+// 认筹净增量：当前 local 认筹数减去属于快照基线的 local 认筹数（`baseline_present = 1`）。
+const PLEDGE_COUNT_SQL = `
+  SELECT count(*) - coalesce(sum(baseline_present), 0) AS joined
+    FROM crowd_airport_pledges WHERE crowd_id = ?
+`;
 
 // 父评论可能在本地 `comments`，也可能只在上游影子表里（机场评论在 Supabase 时代就有人写过）。
 // 两边都按 (id, kind, target) 找，并且与原函数一样把「回复的回复」摊到线程根。
@@ -631,7 +647,7 @@ async function addEntry(env, identity, parsed, now) {
   return reply({ error: "write_failed" }, 503);
 }
 
-/** 认同 / 不认同：`{agrees, disagrees, mine, approved}`，票数 = 投影基线 + 本机票。 */
+/** 认同 / 不认同：`{agrees, disagrees, mine, approved}`，票数 = 投影基线 + local 净增量（0044 基线抵扣）。 */
 async function writeVote(env, identity, parsed, now) {
   const target = await findEntry(env, parsed.id);
   if (!target) return literalReply("null");
@@ -660,7 +676,8 @@ async function writeVote(env, identity, parsed, now) {
 
 /**
  * 打星：`{stars, rating_count, my_stars}`。平均分是加权合并，不是相加：
- * `(基线均分 × 基线人数 + 本机星数和) / 总人数`，否则 2 人 4.0 星 + 1 人 5 星会算成 9 星。
+ * `(基线均分 × 基线人数 + local 星和 − 基线 local 星和) / 总人数`，否则 2 人 4.0 星 + 1 人 5 星会算成 9 星。
+ * `rating_count` 同样要减掉属于基线的 local 行数（0044）。
  */
 async function writeRating(env, identity, parsed, now) {
   const target = await findEntry(env, parsed.id);
@@ -768,7 +785,7 @@ async function addPledge(env, identity, parsed, now) {
 
   const mine = await env.DB.prepare(PLEDGE_COUNT_SQL).bind(parsed.id).first();
   const localCount = Number(mine?.joined ?? 0);
-  // 本机那团的人数就是本机认筹数；认领过的投影团要叠加投影基线。
+  // localCount 已是净增量（0044）：认领过的投影团叠加投影基线，基线旧认筹不会重复计。
   const joined = (base === null || base === undefined ? 0 : Number(base.joined_count ?? 0)) + localCount;
   const target = Number(local?.target ?? base?.target ?? 0);
 

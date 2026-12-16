@@ -531,6 +531,82 @@ async function main() {
     const pledge = await send(env, "/api/v1/crowd-airport-pledges", { method: "POST", token: TOKEN, body: { p_id: crowdId } });
     check("crowd-airport-pledges 落库", pledge.status === 200 && pledge.json?.pledged === true, JSON.stringify(pledge.json));
   }
+  // ---------- 0044：机场旧逐人行的基线抵扣（真 SQLite 视图） ----------
+  {
+    const stamp = "2026-12-16T00:00:00.000000Z";
+    const order = "9".repeat(128);
+    db.rawAll(
+      `INSERT INTO airport_entries_snapshot
+         (id, source_id_order, name, url, summary, kind, author, author_id, created_at, approved,
+          agrees, disagrees, stars, rating_count, detail_json, snapshot_generation)
+       VALUES ('99001', ?, 'probe baseline airport', '', '', 'airport', 'probe', '70001', ?, 0,
+               2, 1, 4, 2, '{}', 'probe')`, order, stamp,
+    );
+    db.rawAll(
+      `INSERT INTO airport_votes (entry_id, voter, agree, created_at, baseline_agree)
+       VALUES ('99001', '70001', 1, ?, 1)`, stamp,
+    );
+    db.rawAll(
+      `INSERT INTO airport_ratings (entry_id, voter, stars, created_at, baseline_stars)
+       VALUES ('99001', '70001', 4, ?, 4)`, stamp,
+    );
+    const same = db.rawOne("select agrees, disagrees, rating_count, stars from airport_entries_visible where id = '99001'");
+    check("0044：导入基线行不改视图票数 / 星数（不重复计）",
+      Number(same?.agrees) === 2 && Number(same?.disagrees) === 1
+        && Number(same?.rating_count) === 2 && Number(same?.stars) === 4,
+      JSON.stringify(same));
+
+    db.rawAll("update airport_votes set agree = 0 where entry_id = '99001' and voter = '70001'");
+    db.rawAll("update airport_ratings set stars = 5 where entry_id = '99001' and voter = '70001'");
+    const changed = db.rawOne("select agrees, disagrees, rating_count, stars from airport_entries_visible where id = '99001'");
+    check("0044：基线用户改票 / 改分只产生差值（1v1 → 2v2，4 星均分 → 4.5）",
+      Number(changed?.agrees) === 1 && Number(changed?.disagrees) === 2
+        && Number(changed?.rating_count) === 2 && Number(changed?.stars) === 4.5,
+      JSON.stringify(changed));
+
+    db.rawAll(
+      `INSERT INTO airport_votes (entry_id, voter, agree, created_at, baseline_agree)
+       VALUES ('99001', '70002', 1, ?, NULL)`, stamp,
+    );
+    db.rawAll(
+      `INSERT INTO airport_ratings (entry_id, voter, stars, created_at, baseline_stars)
+       VALUES ('99001', '70002', 1, ?, NULL)`, stamp,
+    );
+    const fresh = db.rawOne("select agrees, disagrees, rating_count, stars from airport_entries_visible where id = '99001'");
+    check("0044：非基线新行照常计入（3 人 3.33 星）",
+      Number(fresh?.agrees) === 2 && Number(fresh?.disagrees) === 2
+        && Number(fresh?.rating_count) === 3 && Number(fresh?.stars) === 3.33,
+      JSON.stringify(fresh));
+
+    const seenOld = db.rawOne(
+      `select (select count(*) from airport_votes where entry_id = '99001' and voter = '70001') as voted,
+              (select count(*) from airport_ratings where entry_id = '99001' and voter = '70001') as rated`,
+    );
+    check("0044：SUBSCRIPTION_SEEN_SQL 只看 local 表，导入后的老用户能命中",
+      Number(seenOld?.voted) === 1 && Number(seenOld?.rated) === 1, JSON.stringify(seenOld));
+
+    db.rawAll(
+      `INSERT INTO crowd_airports_snapshot
+         (id, source_id_order, name, url, summary, share, author, author_id, target, status,
+          created_at, updated_at, period, total_price, details, group_id, joined, snapshot_generation)
+       VALUES ('99002', ?, 'probe baseline crowd', '', '', '', 'probe', '70001', 9, 'open',
+               ?, ?, '', NULL, '', NULL, 8, 'probe')`, order, stamp, stamp,
+    );
+    db.rawAll(
+      "INSERT INTO crowd_airport_pledges (crowd_id, owner, created_at, baseline_present) VALUES ('99002', '70001', ?, 1)",
+      stamp,
+    );
+    const pledgeSame = db.rawOne("select joined, status from crowd_airports_visible where id = '99002'");
+    check("0044：认筹基线行不重复计（joined 8 / open）",
+      Number(pledgeSame?.joined) === 8 && pledgeSame?.status === "open", JSON.stringify(pledgeSame));
+    db.rawAll(
+      "INSERT INTO crowd_airport_pledges (crowd_id, owner, created_at, baseline_present) VALUES ('99002', '70002', ?, 0)",
+      stamp,
+    );
+    const pledgeFresh = db.rawOne("select joined, status from crowd_airports_visible where id = '99002'");
+    check("0044：新认筹是第 9 人并推成 funded（9 / funded）",
+      Number(pledgeFresh?.joined) === 9 && pledgeFresh?.status === "funded", JSON.stringify(pledgeFresh));
+  }
   // ---------- 称号（0019）与通知（0018） ----------
   const titles = await send(env, `/api/v1/titles?owner=${encodeURIComponent(userId)}`, { token: TOKEN });
   check("titles 返回 7 项称号", titles.status === 200 && Array.isArray(titles.json?.items) && titles.json.items.length === 7,
