@@ -2,6 +2,7 @@ package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -515,13 +516,16 @@ private fun CompactField(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(10.dp)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(text = label, style = FlText.footnote, color = scheme.onSurfaceVariant)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(shape)
                 .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
+                // 一圈淡描边：只靠底色时，浅色主题下这块与页面几乎同色，看起来"根本没有框"。
+                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.7f), shape)
                 .padding(horizontal = 12.dp, vertical = 9.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -662,14 +666,8 @@ private fun SharePlanSheet(
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Checkbox(
-                                checked = app.packageName in picked,
-                                onCheckedChange = { on ->
-                                    picked = if (on) picked + app.packageName else picked - app.packageName
-                                },
-                            )
-                            // 应用图标：这里是"挑软件"的正式列表，没有图标就只剩一串包名，
-                            // 认不出是哪个应用。图标由 `loadIcons` 一次性补进 AppInfo。
+                            // 图标 + 名字在左、选择框在右：整行都可点，框只表达"选没选"。
+                            // 框放最左边的话每一行都从方框开始，读起来像一张表格而不是一份清单。
                             val icon = app.icon
                             Box(
                                 modifier = Modifier
@@ -709,6 +707,12 @@ private fun SharePlanSheet(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            Checkbox(
+                                checked = app.packageName in picked,
+                                onCheckedChange = { on ->
+                                    picked = if (on) picked + app.packageName else picked - app.packageName
+                                },
+                            )
                         }
                     }
                 }
