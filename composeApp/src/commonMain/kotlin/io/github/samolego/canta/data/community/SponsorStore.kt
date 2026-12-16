@@ -113,6 +113,9 @@ data class SponsorAddResult(val id: Long, val duplicate: Boolean)
  */
 class SponsorStore(private val rpc: CommunityRpc) {
     private val json = Json { ignoreUnknownKeys = true }
+  /** 边缘写口。`sponsor_add` 在边缘有落点（`POST /api/v1/sponsor-entries`），只是客户端一直没接。 */
+  private val edgeWrite: EdgeWrite by lazy { EdgeWrite(rpc.httpClient, EDGE_API_BASE_URL) }
+
 
     /** 上一次调用为什么没成：后端的一句话（拒绝）或 null（网络没通）。 */
     val lastError: String?
@@ -297,6 +300,27 @@ class SponsorStore(private val rpc: CommunityRpc) {
             put("p_owner", "")
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
+        // **先打边缘**（`POST /api/v1/sponsor-entries` ← `sponsor_add`）。
+        //
+        // 这条以前只有 `rpc.post("sponsor_add")`，而 Supabase 数据面整体 402 —— 也就是「打赏 / 挂名」
+        // 这个动作一直是坏的，页面只会说"检查网络"。边缘侧的落点、限速（6/分）、`anonymous` 与
+        // `p_amount_yuan` 的别名映射都在，只是客户端没接。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeText = edgeWrite.postJson("/api/v1/sponsor-entries", body, proof)
+            if (edgeText != null) {
+                // 与原文同一套回包语义：认不出身份 / 金额记成 0 时正文是 JSON `null`。
+                if (edgeText.trim() == "null") return null
+                // 回包同形：`{"id":…,"duplicate":…}`（线上实测：重复提交回 `duplicate:true` + 同一个 id）。
+                runCatching {
+                    val o = json.parseToJsonElement(edgeText).jsonObject
+                    return SponsorAddResult(
+                        id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
+                        duplicate = o["duplicate"]?.jsonPrimitive?.booleanOrNull ?: false,
+                    )
+                }
+            }
+            // 边缘没答（网络 / 5xx）才回落老路；业务拒绝上面已经 return 了。
+        }
         val text = rpc.post("sponsor_add", body) ?: return null
         // 后端认不出身份 / 打赏金额记成 0 时回的是 JSON `null`：那不是"网络没通"，
         // 让它落到 null 之后上层会拿 lastError（此时为空）说"检查网络"，把人指错方向。
