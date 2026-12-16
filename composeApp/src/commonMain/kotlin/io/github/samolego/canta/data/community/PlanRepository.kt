@@ -3012,6 +3012,25 @@ class PlanRepository(
     }
 
     /**
+     * 这台机器在**同一个系统版本**上已经传过的方案，最新的在前。
+     *
+     * 用户的话就是口径：「同一个系统版本再传一次，应该更新那一条，不是又长出一条」——
+     * 票数与评论都挂在原来那条上，新建一条等于把它们留在旧行，同一个版本还会在列表里并列
+     * 两份。所以上传前先问这里：命中就拿最新那条的 id 去 `plan_submit`（`p_id` 分支原地更新），
+     * 多余的旧行由调用方按「这个版本只留一条」处理。
+     *
+     * 尺子：`owner` 是自己、机型与 ROM 系列相同（[plansFor] 已经这么筛过），这里再收到
+     * **版本号 + build 字符串都相同**。双方都没报 build（老客户端 / 老方案）时按主版本认 ——
+     * 那时区分不出点更新，硬分开只会把同一台机器的历史拆成两条。
+     */
+    suspend fun ownPlansForBuild(profile: DeviceProfile, owner: String): List<CommunityPlan> {
+        if (owner.isEmpty()) return emptyList()
+        return plansFor(profile)
+            .filter { it.owner == owner && it.sameRomBuildAs(profile) }
+            .sortedByDescending { it.id }
+    }
+
+    /**
      * Deletes the plans this install already uploaded with exactly the same package set.
      *
      * Uploading the same set twice is a retry, not a second plan: without this the list ends up
@@ -6254,6 +6273,20 @@ private fun sameRomFamily(a: String, b: String): Boolean {
     }
     val ga = group(a) ?: return false
     return ga == group(b)
+}
+
+/**
+ * 这一条方案是不是「这台机器、这个系统版本」上传的：ROM 同名、版本号相同、build 字符串相同。
+ *
+ * 双方都没报 build（老客户端 / 老方案）时只按主版本认：那时区分不出点更新，硬分开只会把
+ * 同一台机器的历史拆成两条。一方报了、另一方没报就不算 —— 无法确认是同一个 build，
+ * 拿它去覆盖会把旧行的 `rom_build` 改成新的，那是凭空改事实。
+ */
+private fun CommunityPlan.sameRomBuildAs(profile: DeviceProfile): Boolean {
+    if (!rom.equals(profile.rom, ignoreCase = true)) return false
+    if (romVersion != profile.romVersion) return false
+    if (romBuild.isBlank() && profile.romBuild.isBlank()) return true
+    return romBuild.equals(profile.romBuild, ignoreCase = true)
 }
 
 @Suppress("unused")

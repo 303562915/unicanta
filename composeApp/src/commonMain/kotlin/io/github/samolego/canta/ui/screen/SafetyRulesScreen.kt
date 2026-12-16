@@ -1171,8 +1171,26 @@ fun SafetyRulesScreen(
                         // copy is removed first, so the list keeps one row per package set. Editing
                         // (planId > 0) skips this — it updates the row in place, and deleting it
                         // first would throw away its votes and comments.
-                        if (request.planId <= 0L) {
-                            repo.deleteOwnDuplicates(target, owner, identity.token, packages)
+                        // 同一个系统版本再传一次 = **更新那一条**：票数与评论留在原地，列表里也不会
+                        // 出现两份「同一台机器、同一个版本」。同版本的其它旧行（以前建出来的）
+                        // 一并删掉 ——「这个版本只留一条」就是这一段存在的全部理由。
+                        //
+                        // 只有「没有同版本的行」时才退回旧的两条规矩：同包列表的重传删掉旧那条，
+                        // 其余情况新建。编辑（`planId > 0`）一律跳过，它本来就在原地改。
+                        var submitTo = request.planId
+                        if (submitTo <= 0L) {
+                            val own = repo.ownPlansForBuild(target, owner)
+                            val keep = own.firstOrNull()
+                            if (keep != null) {
+                                submitTo = keep.id
+                                own.drop(1).forEach { stale ->
+                                    if (repo.delete(stale.id, owner, identity.token)) {
+                                        invalidateOwnerPlanCaches(owner)
+                                    }
+                                }
+                            } else {
+                                repo.deleteOwnDuplicates(target, owner, identity.token, packages)
+                            }
                         }
                         val id = repo.submit(
                             profile = target,
@@ -1182,7 +1200,7 @@ fun SafetyRulesScreen(
                             rebootedAt = Clock.System.now().toString(),
                             reporter = owner,
                             owner = owner,
-                            planId = request.planId,
+                            planId = submitTo,
                         )
                         uploading = false
                         upload = null

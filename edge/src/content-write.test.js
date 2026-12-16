@@ -276,6 +276,19 @@ class FakeD1 {
     }
 
     // ------------------------------------------------ 方案
+    // 「同一台机器的同一个系统版本」已经传过的那一条（不带 `p_id` 时的替换支）。
+    if (sql.includes("SELECT id FROM plans")) {
+      const [owner, model, rom, romVersion, romBuild] = args;
+      const same = (left, right) => String(left ?? "").toLowerCase() === String(right ?? "").toLowerCase();
+      const rows = [...this.plans.values()]
+        .filter((row) => row.owner === owner
+          && same(row.model, model)
+          && same(row.rom, rom)
+          && Number(row.rom_version) === Number(romVersion)
+          && same(row.rom_build, romBuild))
+        .sort((a, b) => (b.id.length - a.id.length) || (a.id < b.id ? 1 : -1));
+      return { rows: rows.slice(0, 1).map((row) => ({ id: row.id })), changes: 0 };
+    }
     if (sql.includes("SELECT owner FROM plans")) {
       const row = this.plans.get(args[0]);
       return { rows: row ? [{ owner: row.owner }] : [], changes: 0 };
@@ -780,6 +793,34 @@ describe("content write — 上传方案", () => {
     expect(db.plans.get(id)).toMatchObject({ title: "新标题", owner: USER_ID });
   });
 
+  it("replaces the plan of the same build instead of adding a second row", async () => {
+    const db = new FakeD1();
+    const first = await call(db, PLANS, { body: planBody() });
+    const firstId = await first.text();
+
+    const again = await call(db, PLANS, {
+      body: planBody({ plan: { title: "第二次精简", packages: ["com.samsung.android.app.spage"] } }),
+    });
+
+    expect(again.status).toBe(200);
+    // 同一个 id = 原地更新：票数与评论都留在原来那条上。
+    expect(await again.text()).toBe(firstId);
+    expect(db.plans.size).toBe(1);
+    expect(db.plans.get(firstId)).toMatchObject({ title: "第二次精简", owner: USER_ID });
+    expect(JSON.parse(db.plans.get(firstId).packages_json)).toHaveLength(1);
+  });
+
+  it("keeps one row per build, so a different build is still a second plan", async () => {
+    const db = new FakeD1();
+    const first = await call(db, PLANS, { body: planBody() });
+    const firstId = await first.text();
+
+    const other = await call(db, PLANS, { body: planBody({ plan: { rom_build: "16.0.9" } }) });
+    expect(other.status).toBe(200);
+    expect(await other.text()).not.toBe(firstId);
+    expect(db.plans.size).toBe(2);
+  });
+
   it("refuses to update somebody else's plan, and says so when it is gone", async () => {
     const db = new FakeD1();
     const theirs = db.seedPlan({ id: "1800000000000077", owner: OTHER_ID });
@@ -797,11 +838,15 @@ describe("content write — 上传方案", () => {
   it("rate limits the 6th submit in the same minute", async () => {
     const db = new FakeD1();
     for (let index = 0; index < 5; index += 1) {
-      const ok = await call(db, PLANS, { body: planBody({ plan: { title: `方案 ${index}` } }) });
+      // 每次换一个 build：同一个系统版本的重复提交会原地更新（见上一条用例），
+      // 这一条要的是 5 次**真正的写入**，都用同一个 build 只会把它们合并成一条。
+      const ok = await call(db, PLANS, {
+        body: planBody({ plan: { title: `方案 ${index}`, rom_build: `16.0.${index}` } }),
+      });
       expect(ok.status).toBe(200);
     }
 
-    const limited = await call(db, PLANS, { body: planBody({ plan: { title: "第 6 份" } }) });
+    const limited = await call(db, PLANS, { body: planBody({ plan: { title: "第 6 份", rom_build: "16.1.0" } }) });
     expect(limited.status).toBe(429);
     expect((await limited.json()).error).toBe("rate_limited");
     expect(db.plans.size).toBe(5);

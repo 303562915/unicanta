@@ -204,6 +204,18 @@ const NONCE_CONSUME_SQL = `
 `;
 
 const PLAN_OWNER_SQL = `SELECT owner FROM plans WHERE id = ?`;
+// 「这台机器、这个系统版本」已经传过的那一条（不带 `p_id` 时用）：同一个人、同一机型、
+// 同一 ROM、同一版本号、同一 build 只该有一条 —— 票数与评论都挂在原来那条上，
+// 再插一条等于把同一个版本的排名拆成两半。
+const PLAN_SAME_BUILD_SQL = `
+SELECT id FROM plans
+ WHERE owner = ?1
+   AND lower(model) = lower(?2)
+   AND lower(rom) = lower(?3)
+   AND rom_version = ?4
+   AND lower(rom_build) = lower(?5)
+ ORDER BY length(id) DESC, id DESC
+ LIMIT 1`;
 const PLAN_INSERT_SQL = `
   INSERT INTO plans (
     id, brand, model, market_name, codename, rom, rom_version, rom_build, sdk, title, note,
@@ -961,6 +973,24 @@ async function submitPlan(env, identity, parsed, request, now) {
       parsed.planId, owner,
     ).run();
     return literalReply(parsed.planId);
+  }
+
+  // 不带 `p_id` 时先看「同一台机器的同一个系统版本」是不是已经有一条：命中就原地更新，
+  // 不再插一条新的。客户端新版本会自己带 `p_id`（见 `ownPlansForBuild`），这一支是给
+  // 老客户端 / 别的入口兜底的 —— 否则同一个版本在列表里会并列两份，票数也各算各的。
+  const sameBuild = await env.DB.prepare(PLAN_SAME_BUILD_SQL)
+    .bind(owner, parsed.model ?? "", parsed.rom ?? "", parsed.romVersion ?? 0, parsed.romBuild ?? "")
+    .first();
+  if (sameBuild) {
+    await env.DB.prepare(PLAN_UPDATE_SQL).bind(
+      parsed.brand, parsed.model, parsed.marketName, parsed.codename, parsed.rom,
+      parsed.romVersion, parsed.romBuild, parsed.sdk, parsed.title, parsed.note,
+      packagesJson, parsed.bootAt, parsed.reporter,
+      parsed.isTest === null ? null : (parsed.isTest ? 1 : 0),
+      proofLevel, ip.slice(0, MAX_IP_LENGTH), stamp,
+      String(sameBuild.id), owner,
+    ).run();
+    return literalReply(String(sameBuild.id));
   }
 
   for (let attempt = 0; attempt < ID_ATTEMPTS; attempt += 1) {
