@@ -105,15 +105,33 @@ function record(overrides = {}) {
   };
 }
 
-function request(method, { token = TOKEN_A, body, query = "" } = {}) {
+function request(method, { token = TOKEN_A, body, query = "", path = "/api/v1/battery-reports" } = {}) {
   const headers = { "CF-Connecting-IP": "203.0.113.7" };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  return new Request(`https://edge.test/api/v1/battery-reports${query}`, {
+  return new Request(`https://edge.test${path}${query}`, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+}
+
+function insertRow(db, userId, overrides = {}) {
+  const r = record(overrides);
+  db.db.prepare(`
+    INSERT INTO battery_reports (
+      user_id, log_capture_time, phone_brand, nickname, system_version,
+      estimated_battery_capacity, last_learned_battery_capacity,
+      min_learned_battery_capacity, max_learned_battery_capacity,
+      design_capacity, hardware_capacity, cycle_count, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    userId, r.log_capture_time, r.phone_brand, r.nickname, r.system_version,
+    r.estimated_battery_capacity, r.last_learned_battery_capacity,
+    r.min_learned_battery_capacity, r.max_learned_battery_capacity,
+    r.design_capacity, r.hardware_capacity, r.cycle_count,
+    "2026-12-16T00:00:00.000Z", "2026-12-16T00:00:00.000Z",
+  );
 }
 
 async function setup() {
@@ -206,5 +224,70 @@ describe("battery health reports", () => {
     const banned = await batteryHealth(request("POST", { body: record() }), env);
     expect(banned.status).toBe(403);
     expect(db.rowCount("battery_reports")).toBe(0);
+  });
+
+  it("ranks reports of the same model and similar cycle count", async () => {
+    const { db, env } = await setup();
+    const percentOf = (capacity) => ({
+      last_learned_battery_capacity: capacity,
+      min_learned_battery_capacity: capacity,
+      max_learned_battery_capacity: capacity,
+      hardware_capacity: capacity,
+      design_capacity: 5000,
+    });
+
+    // mine: 3428/5000 = 68.56%，1691 次
+    insertRow(db, USER_A, { log_capture_time: 1_766_000_000, cycle_count: 1691, ...percentOf(3428) });
+    insertRow(db, USER_B, { nickname: "shennong", log_capture_time: 1_766_100_000, cycle_count: 1687, ...percentOf(3274) });
+    insertRow(db, USER_B, { nickname: "shennong", log_capture_time: 1_766_200_000, cycle_count: 1690, ...percentOf(3481) });
+    // 循环差超过 10%（也不在 ±100 内）：不计入
+    insertRow(db, USER_B, { nickname: "shennong", log_capture_time: 1_766_300_000, cycle_count: 2500, ...percentOf(4000) });
+    // 别的机型：不计入
+    insertRow(db, USER_B, { nickname: "houji", log_capture_time: 1_766_400_000, cycle_count: 1690, ...percentOf(4000) });
+
+    const response = await batteryHealth(request("GET", { path: "/api/v1/battery-ranking" }), env);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.total).toBe(3);
+    expect(body.rank).toBe(2);
+    expect(body.my_health).toBe(68.56);
+    expect(body.average_health).toBe(67.89);
+    expect(body.beat_percent).toBe(66.67);
+    expect(body.cycle_min).toBe(1522);
+    expect(body.cycle_max).toBe(1860);
+    expect(body.recent.map((row) => row.log_capture_time)).toEqual([1_766_200_000, 1_766_100_000, 1_766_000_000]);
+    expect(body.recent[0].user_id).toBeUndefined();
+  });
+
+  it("does not count the only report as better than itself (floating point order)", async () => {
+    const { db, env } = await setup();
+    insertRow(db, USER_A, {
+      log_capture_time: 1_766_000_000,
+      cycle_count: 100,
+      last_learned_battery_capacity: 5228,
+      min_learned_battery_capacity: 5228,
+      max_learned_battery_capacity: 5228,
+      hardware_capacity: 5228,
+      design_capacity: 4996,
+    });
+    const response = await batteryHealth(request("GET", { path: "/api/v1/battery-ranking" }), env);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.total).toBe(1);
+    expect(body.rank).toBe(1);
+    expect(body.beat_percent).toBe(100);
+  });
+
+  it("answers no_report without a report and refuses ranking writes", async () => {
+    const { env } = await setup();
+    const none = await batteryHealth(request("GET", { path: "/api/v1/battery-ranking" }), env);
+    expect(none.status).toBe(404);
+    expect((await none.json()).error).toBe("no_report");
+
+    const post = await batteryHealth(
+      request("POST", { path: "/api/v1/battery-ranking", body: record() }),
+      env,
+    );
+    expect(post.status).toBe(405);
   });
 });

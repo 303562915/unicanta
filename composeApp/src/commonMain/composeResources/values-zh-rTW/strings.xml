@@ -3480,4 +3480,23 @@
     <string name="battery_cycles">循環次數</string>
     <string name="battery_cycle_unit">次</string>
     <string name="battery_log_time">日誌時間</string>
+    <string name="battery_tab_reports">我的報告</string>
+    <string name="battery_tab_ranking">我的排名</string>
+    <string name="battery_report_title">電池健康報告</string>
+    <string name="battery_charging_cycles">充電循環</string>
+    <string name="battery_detail_title">報告詳情</string>
+    <string name="battery_detail_brand">品牌</string>
+    <string name="battery_detail_model">機型代號</string>
+    <string name="battery_detail_system">系統版本</string>
+    <string name="battery_rank_found">找到 同機型 且 相近循環 的報告 %1$d 份</string>
+    <string name="battery_rank_compare">平均健康度 %1$s，你的健康度 %2$s</string>
+    <string name="battery_rank_position">排在第 %1$d 位，等於或超過了 %2$s 的報告</string>
+    <string name="battery_rank_recent">以下是最近的 %1$d 份報告</string>
+    <string name="battery_no_report">還沒有報告，先測一份</string>
+    <string name="battery_rank_failed">排名讀取失敗</string>
+    <string name="battery_retry">重試</string>
+    <string name="battery_notes_title">說明</string>
+    <string name="battery_note_capacity">容量單位為 mAh，資料來自系統日誌裡的電池健康資訊。</string>
+    <string name="battery_note_health">電池健康度 =（上次 / 最小 / 最大學習容量 + 滿充容量）的平均值 ÷ 設計容量，可能超過 100%。</string>
+    <string name="battery_note_ranking">排名只統計同機型、循環次數相差 10% 以內的報告。</string>
 </resources>

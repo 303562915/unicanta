@@ -125,7 +125,7 @@ function domainOfPath(pathname) {
   if (pathname === "/api/v1/identity-code" || pathname === "/api/v1/identity-code/recover") return "identity";
   if (pathname.startsWith("/api/v1/airport-") || pathname.startsWith("/api/v1/crowd-airport")) return "airport";
   if (pathname.startsWith("/api/v1/point")) return "points";
-  if (pathname === "/api/v1/battery-reports") return "battery";
+  if (pathname === "/api/v1/battery-reports" || pathname === "/api/v1/battery-ranking") return "battery";
   return null;
 }
 function ifNoneMatchMatches(header, etag) {
@@ -360,8 +360,8 @@ export default {
       if (submitted) return submitted;
     }
 
-    // 电池健康上报与历史（0040）：POST 上传一条解析结果，GET 拉自己的历史。
-    if (url.pathname === "/api/v1/battery-reports") {
+    // 电池健康上报、历史与排名（0040/0041）：POST 上传一条解析结果，GET 拉自己的历史 / 排名。
+    if (url.pathname === "/api/v1/battery-reports" || url.pathname === "/api/v1/battery-ranking") {
       const battery = await batteryHealth(request, env);
       if (battery) return battery;
     }

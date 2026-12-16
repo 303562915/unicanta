@@ -50,6 +50,21 @@ data class BatteryRecord(
         get() = if (design_capacity > 0) (averageCapacity / design_capacity * 100.0).coerceAtLeast(0.0) else 0.0
 }
 
+/** 刚解析/上传的一条记录也能直接拿详情页来画（id / created_at 由服务器补齐前先留默认值）。 */
+fun BatteryRecord.toHistoryRow(): BatteryHistoryRow = BatteryHistoryRow(
+    log_capture_time = log_capture_time,
+    estimated_battery_capacity = estimated_battery_capacity,
+    last_learned_battery_capacity = last_learned_battery_capacity,
+    min_learned_battery_capacity = min_learned_battery_capacity,
+    max_learned_battery_capacity = max_learned_battery_capacity,
+    phone_brand = phone_brand,
+    nickname = nickname,
+    system_version = system_version,
+    design_capacity = design_capacity,
+    cycle_count = cycle_count,
+    hardware_capacity = hardware_capacity,
+)
+
 /** 服务器返回的一条历史记录（比上传多 id / created_at / updated_at）。 */
 @Serializable
 data class BatteryHistoryRow(
@@ -81,6 +96,25 @@ private data class BatteryUploadRequest(val v: Int = 1, val record: BatteryRecor
 
 @Serializable
 private data class BatteryHistoryResponse(val records: List<BatteryHistoryRow> = emptyList())
+
+@Serializable
+private data class BatteryErrorResponse(val error: String = "")
+
+/** 「我的排名」：同机型 + 相近循环（±10%，至少 ±100 次）的报告里的统计与我最近 50 份。 */
+@Serializable
+data class BatteryRanking(
+    val model: String = "",
+    val phone_brand: String = "",
+    val cycle_count: Int = 0,
+    val cycle_min: Int = 0,
+    val cycle_max: Int = 0,
+    val my_health: Double = 0.0,
+    val total: Int = 0,
+    val average_health: Double = 0.0,
+    val rank: Int = 0,
+    val beat_percent: Double = 0.0,
+    val recent: List<BatteryHistoryRow> = emptyList(),
+)
 
 /** 上传与历史记录。身份是请求头里的 token，归属由服务端按 token 解析出的 user_id 决定。 */
 class BatteryHealthStore(
@@ -154,6 +188,56 @@ class BatteryHealthStore(
             return null
         }
         return decoded.records
+    }
+
+    /**
+     * 我的排名：服务端取这个身份最近一条报告，在「同机型 + 相近循环」里排名。
+     * 还没有任何报告时 `lastError = "no_report"` 并返回 null。
+     */
+    suspend fun ranking(): BatteryRanking? {
+        lastError = null
+        val proof = token()
+        if (proof == null) {
+            lastError = "no_identity"
+            return null
+        }
+        val pair = try {
+            withTimeoutOrNull(10_000L) {
+                val response = client.get("$base/api/v1/battery-ranking") {
+                    header(HttpHeaders.Authorization, "Bearer $proof")
+                    header("X-Canta-Token", proof)
+                }
+                when {
+                    response.status.value == 404 -> Pair(404, response.bodyAsText())
+                    response.status.isSuccess() -> Pair(200, response.bodyAsText())
+                    else -> Pair(response.status.value, "")
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        if (pair == null) {
+            lastError = "network"
+            return null
+        }
+        if (pair.first == 404) {
+            // 只有后端明确回 `{"error":"no_report"}` 才是「还没测过」；路由没部署等 404 不算。
+            val error = runCatching { json.decodeFromString<BatteryErrorResponse>(pair.second).error }.getOrNull()
+            lastError = if (error == "no_report") "no_report" else "bad_response"
+            return null
+        }
+        if (pair.first != 200 || pair.second.isBlank()) {
+            lastError = "network"
+            return null
+        }
+        val decoded = runCatching { json.decodeFromString<BatteryRanking>(pair.second) }.getOrNull()
+        if (decoded == null) {
+            lastError = "bad_response"
+            return null
+        }
+        return decoded
     }
 }
 

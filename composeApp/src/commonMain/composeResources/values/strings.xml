@@ -3771,4 +3771,23 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="battery_cycles">Cycle count</string>
     <string name="battery_cycle_unit">cycles</string>
     <string name="battery_log_time">Log time</string>
+    <string name="battery_tab_reports">My reports</string>
+    <string name="battery_tab_ranking">My ranking</string>
+    <string name="battery_report_title">Battery health report</string>
+    <string name="battery_charging_cycles">Charge cycles</string>
+    <string name="battery_detail_title">Report details</string>
+    <string name="battery_detail_brand">Brand</string>
+    <string name="battery_detail_model">Model code</string>
+    <string name="battery_detail_system">System version</string>
+    <string name="battery_rank_found">Found %1$d reports with the same model and similar cycles</string>
+    <string name="battery_rank_compare">Average health %1$s, your health %2$s</string>
+    <string name="battery_rank_position">Ranked #%1$d, equal to or better than %2$s of reports</string>
+    <string name="battery_rank_recent">The most recent %1$d reports</string>
+    <string name="battery_no_report">No report yet — measure one first</string>
+    <string name="battery_rank_failed">Could not load ranking</string>
+    <string name="battery_retry">Retry</string>
+    <string name="battery_notes_title">Notes</string>
+    <string name="battery_note_capacity">Capacities are in mAh and come from the battery health section of the system log.</string>
+    <string name="battery_note_health">Battery health = average of last / min / max learned capacity and full-charge capacity ÷ design capacity. It can exceed 100%.</string>
+    <string name="battery_note_ranking">Ranking counts reports with the same model and a cycle count within 10%.</string>
 </resources>
