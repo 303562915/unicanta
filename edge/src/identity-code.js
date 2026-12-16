@@ -44,6 +44,9 @@ import {
   resolveIdentity,
   TOKEN_MIN_LENGTH,
 } from "./identity.js";
+// 纯 JS bcrypt（bcryptjs 3.0.2，已去掉 Node `crypto` 回退），只用于校验 0051 导入的历史
+// `$2a$` 记录；Workers / Pages 无需 nodejs_compat 即可打包。
+import { compareSync } from "./vendor/bcryptjs.js";
 
 const SET_PATH = "/api/v1/identity-code";
 const RECOVER_PATH = "/api/v1/identity-code/recover";
@@ -91,6 +94,15 @@ const CODE_OWNER_SQL = `
 const CODE_TOUCH_SQL = `
   UPDATE identity_recovery_code SET last_used_at = ?, use_count = use_count + 1 WHERE user_id = ?
 `;
+
+// 0051：旧 bcrypt 记录（来自 Supabase private.identity_codes）。只在 0026 指纹查不到时读；
+// 逐行 bcrypt 校验（盐不同，没有可等值索引的等价键）。表里只有哈希 + user_id + 时间，没有明文 / token。
+const LEGACY_ROWS_SQL = `
+  SELECT code_hash, user_id, created_at FROM identity_recovery_code_legacy ORDER BY created_at DESC
+`;
+// 旧码校验成功 → 同批事务里删掉这个身份的全部旧 bcrypt 行，并 upsert 0026 的新指纹行。
+// 旧行一旦被消费，同一条 bcrypt 记录不可能再被消费第二次；之后走 0026 的新码语义（可重复用、计数）。
+const LEGACY_DELETE_USER_SQL = `DELETE FROM identity_recovery_code_legacy WHERE user_id = ?`;
 
 const ATTEMPT_SELECT_SQL = `
   SELECT failures, locked_until FROM identity_recovery_attempt WHERE subject = ?
@@ -206,6 +218,34 @@ function normalizeCode(value) {
   if (trimmed.length < CODE_MIN_LENGTH) return { tooShort: true };
   if (trimmed.length > RECOVERY_CODE_STORED_LENGTH) return { tooLong: true };
   return { value: trimmed };
+}
+
+/**
+ * 历史 bcrypt 恢复码校验（0051）。
+ *
+ * 返回命中行的 `{ userId, createdAt }`，没命中 / 表不存在 / 查询失败都返回 null —— 0051 没应用时
+ * 不能把现有 0026 的恢复路径一起打挂。明文 code 只在这个请求的内存里交给 bcrypt 比较，
+ * 不落库、不写日志、不进任何回包与错误消息。
+ */
+async function findLegacyOwner(env, code) {
+  let rows;
+  try {
+    const result = await env.DB.prepare(LEGACY_ROWS_SQL).all();
+    rows = result?.results ?? [];
+  } catch {
+    return null;
+  }
+  for (const row of rows) {
+    if (typeof row?.code_hash !== "string" || typeof row?.user_id !== "string") continue;
+    let matches = false;
+    try {
+      matches = compareSync(code, row.code_hash);
+    } catch {
+      matches = false;
+    }
+    if (matches) return { userId: row.user_id, createdAt: String(row.created_at ?? "") };
+  }
+  return null;
 }
 
 /**
@@ -351,6 +391,14 @@ async function codeSet(request, env) {
 
     await env.DB.prepare(CODE_UPSERT_SQL).bind(userId, codeFingerprint, stamp, stamp).run();
 
+    // 换口令 = 覆盖：新码设好后，这个身份的旧 bcrypt 记录也立即失效（0026 的「一个身份只有一个
+    // 活口令」口径）。0051 未应用 / 清理失败都不影响设码本身：下次设码或旧码成功恢复会再清。
+    try {
+      await env.DB.prepare(LEGACY_DELETE_USER_SQL).bind(userId).run();
+    } catch {
+      // 老库还没有 identity_recovery_code_legacy。
+    }
+
     // 原文顺手把设备键也绑上：设了口令之后，同一台手机即使锚点丢了，device_key 还在就能认回。
     // 0005 那张表的 created_at / last_seen_at 是 24 位，用 `fingerprintStamp` 而不是上面的 27 位。
     if (deviceFingerprint) {
@@ -451,7 +499,31 @@ async function codeRecover(request, env) {
       await env.DB.prepare(ATTEMPT_RESET_SQL).bind(subject).run();
     }
 
-    const owner = await env.DB.prepare(CODE_OWNER_SQL).bind(codeFingerprint).first();
+    let owner = await env.DB.prepare(CODE_OWNER_SQL).bind(codeFingerprint).first();
+    if (!owner) {
+      // 新指纹查不到 → 再认历史 bcrypt（0051）。只有旧用户会走到这里，新码路径零变化。
+      const legacy = await findLegacyOwner(env, code.value);
+      if (legacy) {
+        // 这个旧码的 HMAC 指纹已经属于别的身份（别人在 D1 设了同一把新码）：绝不抢过来。
+        const fingerprintOwner = await env.DB.prepare(CODE_OWNER_SQL).bind(codeFingerprint).first();
+        if (fingerprintOwner && String(fingerprintOwner.user_id) !== legacy.userId) {
+          return reply({ error: "code_taken" }, 409);
+        }
+        // 原子消费 + 升级：同一个事务里删掉该身份的所有旧 bcrypt 行，并 upsert 0026 的新指纹行。
+        // 旧行从此不存在（不能重放）；之后的请求走新指纹行，沿用 0026 的「可重复用、use_count 记账」。
+        // 旧行没有 created_at 时退回本次时间（迁移 CHECK 保证导入行一定有合法时间）。
+        await env.DB.batch([
+          env.DB.prepare(LEGACY_DELETE_USER_SQL).bind(legacy.userId),
+          env.DB.prepare(CODE_UPSERT_SQL).bind(
+            legacy.userId,
+            codeFingerprint,
+            legacy.createdAt || stamp,
+            stamp,
+          ),
+        ]);
+        owner = { user_id: legacy.userId };
+      }
+    }
     if (!owner) {
       await env.DB.prepare(ATTEMPT_FAIL_SQL).bind(subject, stamp, stamp).run();
       const after = await env.DB.prepare(ATTEMPT_SELECT_SQL).bind(subject).first();
