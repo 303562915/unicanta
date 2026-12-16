@@ -13,6 +13,7 @@ import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
@@ -466,7 +467,7 @@ class TelemetryTest {
     )
 
     @Test
-    fun overallScoresComeFromEdgeFirst() = runTest {
+    fun overallScoresComeFromEdgeFirst() = runBlocking {
         val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
             paths += request.url.toString()
@@ -488,7 +489,7 @@ class TelemetryTest {
     }
 
     @Test
-    fun emptyEdgeScoresIsSuccessAndSkipsSupabase() = runTest {
+    fun emptyEdgeScoresIsSuccessAndSkipsSupabase() = runBlocking {
         val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
             paths += request.url.toString()
@@ -508,7 +509,7 @@ class TelemetryTest {
     }
 
     @Test
-    fun edgeScoresFailureFallsBackToSupabase() = runTest {
+    fun edgeScoresFailureFallsBackToSupabase() = runBlocking {
         val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
             paths += request.url.toString()
@@ -529,7 +530,7 @@ class TelemetryTest {
     }
 
     @Test
-    fun malformedEdgeScoresFallsBackToSupabase() = runTest {
+    fun malformedEdgeScoresFallsBackToSupabase() = runBlocking {
         val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
             paths += request.url.toString()

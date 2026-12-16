@@ -6,6 +6,10 @@ name: 🗃️ Community DB backup
 # description_fixes（描述修正）、level_fixes（档位修正）这些表是用户一条条攒出来的，库里丢了
 # 就是永久损失——代码可以重编，这些写不回来。Supabase 免费档的自动备份只是短周期，不能当存档。
 #
+# 数据源（2026-12-16 起）：默认路径「📤 Dump the community tables」只读 Cloudflare D1 HTTP API
+# （公开 *_visible 视图 + D1 本机权威增量，见 .github/scripts/d1-backup-export.py），不再调用
+# Supabase 导出公开内容；workflow_dispatch 的 backup_source=supabase 保留旧 Management API 路径作对照。
+#
 # 只导"该留的"，不导"不该进公开仓库的"（仓库是 public，这一点决定了下面这份名单）：
 #   * 不含 canta_users / canta_device_keys / update_reports / operation_failures 等身份、设备、
 #     遥测表——里面是 token、ip、机型与失败明细，导出来等于把用户的设备指纹公开。
@@ -60,6 +64,13 @@ on:
         description: "只跑导出、不提交（看形状用）"
         type: boolean
         default: false
+      backup_source:
+        description: "备份数据源：d1（默认）或 supabase（旧路径，保留对照）"
+        type: choice
+        options:
+          - d1
+          - supabase
+        default: d1
 
 permissions:
   # contents: 提交快照；actions: 下面那步主动 dispatch pages.yml（见「补一次部署」）。
@@ -151,17 +162,37 @@ jobs:
           fetch-depth: 0
 
       # ---------------------------------------------------------------- 导出
-      # 走 Management API，和 apply-sql.yml / bloat-corrections.yml 同一条路子：
-      # 仓库里只有 SUPABASE_ACCESS_TOKEN，没有 service key。
-      # 一整段 SQL 一次发出去（simple query protocol 下是隐式事务），回的是一个 JSON 对象。
+      # 默认走 Cloudflare D1 HTTP API（只读 SELECT，见 .github/scripts/d1-backup-export.py）。
+      # workflow_dispatch 的 backup_source=supabase 保留旧的 Supabase Management API 路径作对照。
+      # 旧路径一整段 SQL 一次发出去（simple query protocol 下是隐式事务），回的是一个 JSON 对象。
       - name: 📤 Dump the community tables
         id: delta
         if: ${{ steps.guard.outputs.skip != 'true' }}
         env:
+          BACKUP_SOURCE: ${{ inputs.backup_source || 'd1' }}
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: b26f72da84a182f2702ae1e1b175c467
+          CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_REF: axuhfogeovtsbxokqccf
         run: |
           set -euo pipefail
+          if [ "$BACKUP_SOURCE" != "supabase" ]; then
+            # 默认：只读 Cloudflare D1 的 *_visible 投影 + 本机权威增量，拼成旧 Merge 脚本认识的 delta。
+            # D1 没有服务端时间游标；这一轮失败时不会写任何文件，下一轮重新全量读取可见状态即可。
+            # 导出脚本只发 SELECT；隐私白名单（不碰身份/设备/遥测/聊天/订阅链接）在脚本头注明。
+            echo "备份源：Cloudflare D1（默认）"
+            python3 .github/scripts/d1-backup-export.py \
+              --archive-dir "$OUT_DIR" \
+              --delta-out /tmp/delta.json \
+              --counts-out /tmp/plan_vote_counts.json
+            SNAPSHOT_AT=$(jq -r '.snapshot_at' /tmp/delta.json)
+            echo "snapshot_at=$SNAPSHOT_AT" >> "$GITHUB_OUTPUT"
+            echo "snapshot_at=$SNAPSHOT_AT"
+            jq -r '"D1 导出：plans=\(.dump.plans|length) plan_votes=\(.dump.plan_votes|length) comments=\(.dump.comments|length) recommendations=\(.dump.recommendations|length) description_fixes=\(.dump.description_fixes|length) level_fixes=\(.dump.level_fixes|length) airports=\(.dump.airport_entries|length) crowds=\(.dump.crowd_airports|length)"' /tmp/delta.json
+            exit 0
+          fi
+          echo "备份源：Supabase（旧路径，仅对照）"
           # 数据库端只返回上次游标之后变动的主键及对应行；时间游标在成功落地后推进。
           SQL='select private.db_backup_delta_incremental() as dump'
           echo "--- querying time-based delta ---"
@@ -321,6 +352,7 @@ jobs:
         if: ${{ steps.guard.outputs.skip != 'true' }}
         env:
           DRY_RUN: ${{ inputs.dry_run }}
+          BACKUP_SOURCE: ${{ inputs.backup_source || 'd1' }}
           SNAPSHOT_AT: ${{ steps.delta.outputs.snapshot_at }}
         run: |
           set -euo pipefail
@@ -444,17 +476,37 @@ jobs:
 
           print(f'指纹有变化，写文件。变了的是：{changed_tables or "全量（首次或旧格式）"}')
 
-          meta = {
-              '_about': 'User-contributed community content, exported from the Supabase project by '
-                        '.github/workflows/db-backup.yml. Identity, device and telemetry tables are '
-                        'deliberately excluded — see the workflow header for the exact list.',
-              'project_ref': os.environ.get('PROJECT_REF', 'axuhfogeovtsbxokqccf'),
-              'exported_at': os.environ.get('SNAPSHOT_AT') or datetime.datetime.now(datetime.timezone.utc)
-                                      .isoformat(timespec='seconds').replace('+00:00', 'Z'),
-              'tables': counts,
-              'digests': digests,
-              'previous_counts': previous,
-          }
+          source = os.environ.get('BACKUP_SOURCE', 'd1')
+          exported_at = os.environ.get('SNAPSHOT_AT') or datetime.datetime.now(datetime.timezone.utc) \
+                                      .isoformat(timespec='seconds').replace('+00:00', 'Z')
+          if source == 'supabase':
+              meta = {
+                  '_about': 'User-contributed community content, exported from the Supabase project by '
+                            '.github/workflows/db-backup.yml. Identity, device and telemetry tables are '
+                            'deliberately excluded — see the workflow header for the exact list.',
+                  'project_ref': os.environ.get('PROJECT_REF', 'axuhfogeovtsbxokqccf'),
+                  'exported_at': exported_at,
+                  'tables': counts,
+                  'digests': digests,
+                  'previous_counts': previous,
+              }
+          else:
+              meta = {
+                  '_about': 'User-contributed community content, exported from Cloudflare D1 (public '
+                            '*_visible projections plus local authoritative rows) by '
+                            '.github/workflows/db-backup.yml. Identity, device and telemetry tables are '
+                            'deliberately excluded — see the workflow header for the exact list.',
+                  'source': 'cloudflare-d1',
+                  'd1_database_id': '3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b',
+                  'exported_at': exported_at,
+                  'tables': counts,
+                  'digests': digests,
+                  'previous_counts': previous,
+                  'gaps': {
+                      'plan_votes': 'D1 只保存本机增量 plan_votes；历史逐人票不在 D1。归档沿用上一版历史行并叠加本机增量，不伪造逐人票。',
+                      'package_scores': 'D1 的 package_scores_snapshot 是全局聚合，与 site/db/package_scores.json 的按 ROM 分组形状/口径不同；本轮不改该文件。',
+                  },
+              }
           with open(f'{out}/_meta.json', 'w', encoding='utf-8') as f:
               json.dump(meta, f, ensure_ascii=False, indent=2)
               f.write('\n')
@@ -487,6 +539,12 @@ jobs:
               delta = counts[t] - previous[t]
               sign = f'+{delta}' if delta > 0 else ('—' if delta == 0 else str(delta))
               lines.append(f'| {labels[t]} | {counts[t]} | {previous[t]} | {sign} | `{digests[t]}` |')
+          if source != 'supabase':
+              lines += [
+                  '',
+                  '> D1 备注：plan_votes 的历史逐人票不在 D1，归档 = 上一版历史基线行 + D1 本机增量；'
+                  '`package_scores` 的按 ROM 分组快照本轮保持原样。',
+              ]
           lines += [
               '',
               '恢复：把对应 JSON 读回库里的那张表（`plans` 需要先补齐 `owner` 对应的 `canta_users` 行，',
@@ -523,6 +581,15 @@ jobs:
               k = str(v.get('plan_id'))
               vote_count[k] = vote_count.get(k, 0) + 1
 
+          # D1 默认路径：plans_visible.votes 已经给出「快照基线 + 本机票」的聚合数，
+          # 历史逐人票不在 D1（归档 plan_votes 只保留上一版历史行 + 本机增量），所以票数优先用这份聚合。
+          # Supabase 旧路径没有这个文件，回退到按 plan_votes 逐行计数。
+          try:
+              with open('/tmp/plan_vote_counts.json', encoding='utf-8') as f:
+                  d1_vote_counts = json.load(f)
+          except Exception:
+              d1_vote_counts = {}
+
           # 只算方案评论（kind = 'plan'），与 RPC 里那句
           # `count(*) from community_comments where kind='plan' and target=p.id` 同一个口径。
           comment_count = {}
@@ -543,7 +610,7 @@ jobs:
                   'title': p['title'],
                   'note': p.get('note') or '',
                   'packages': p.get('packages') or [],
-                  'votes': vote_count.get(pid, 0),
+                  'votes': int(d1_vote_counts[pid]) if pid in d1_vote_counts else vote_count.get(pid, 0),
                   # 客户端优先读这份快照后，评论数必须在这里就算好 ——
                   # 少了它卡片上的评论角标会一直是 0（plans_all 是后端算的，快照没人算）。
                   'comments': comment_count.get(pid, 0),
@@ -754,7 +821,9 @@ jobs:
       # 失败只记 warning：图床是镜像，仓库那份才是权威，不能因为镜像没传上就把备份变红。
       # 地址 / Token / 根目录从 ImageBed.kt 读，不在这里另抄一份。
       - name: ⏭️ Advance time cursor
-        if: ${{ steps.guard.outputs.skip != 'true' && !inputs.dry_run }}
+        # 只有旧的 Supabase 路径有数据库端时间游标；默认 D1 路径没有游标可推进（每轮只读可见状态）。
+        # 任一步失败都会让本步不执行，因此「错误不推进游标」保持不变。
+        if: ${{ steps.guard.outputs.skip != 'true' && !inputs.dry_run && inputs.backup_source == 'supabase' }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_REF: axuhfogeovtsbxokqccf
