@@ -46,6 +46,11 @@ data class SuggestedApp(
     val needed: Int = VOTES_NEEDED,
     /** Share of all votes that has to agree; the backend's number, not a guess. */
     val shareNeeded: Float = SHARE_NEEDED,
+    /**
+     * 当前查看者的 `mine` 是否由服务端（带 token 的边缘读）明确给出。
+     * false = 旧边缘 / 公开静态快照缺这一格，客户端继续按本机记忆叠加。
+     */
+    val mineKnown: Boolean = false,
 ) {
     val votes: Int get() = agrees + disagrees
 

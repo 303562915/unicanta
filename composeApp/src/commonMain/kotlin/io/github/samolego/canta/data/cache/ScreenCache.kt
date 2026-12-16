@@ -125,6 +125,23 @@ object ScreenCache {
         scheduleFlush()
     }
 
+    /**
+     * 丢掉所有以 [prefix] 开头的键（内存那份与盘上文本一起），用来清掉「同一对象下按查看者分格」
+     * 的一组评论缓存：调用方只知道 kind + target、不知道（也不该逐个枚举）线上出现过哪些 viewer。
+     * 前缀比较作用在版本化之后的槽位上，与 [get]/[put]/[remove] 同一套映射。
+     */
+    fun removeWithPrefix(prefix: String) {
+        if (prefix.isEmpty()) return
+        val slotPrefix = versioned(prefix)
+        val slots = (entries.keys + texts.keys).filter { it.startsWith(slotPrefix) }
+        if (slots.isEmpty()) return
+        slots.forEach { slot ->
+            entries.remove(slot)
+            texts.remove(slot)
+        }
+        scheduleFlush()
+    }
+
     /** 全扔：退出登录、清数据这类场景。 */
     fun clear() {
         entries.clear()

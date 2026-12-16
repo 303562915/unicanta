@@ -1,7 +1,6 @@
 package io.github.samolego.canta.data.community
 
 import io.github.samolego.canta.data.cache.ScreenCache
-import io.github.samolego.canta.util.DeviceIdentity
 import kotlinx.serialization.Serializable
 
 /**
@@ -104,10 +103,10 @@ object MyPostVotes {
      * 取法与界面喂给 `PlanRepository` 的 `viewer` / `voter` 完全一致：
      * `identity.owner.ifEmpty { identity.token }`。见这个对象顶上「身份从哪来」那段。
      */
-    private fun viewer(): String {
-        val identity = DeviceIdentity.remembered() ?: return ""
-        return identity.owner.ifEmpty { identity.token }.trim()
-    }
+    private fun viewer(): String = rememberedViewerKey()
+
+    /** 读口可显式给查看者（仓储已知道当前 viewer 时）；空串沿用进程记住的那份。 */
+    private fun viewerOr(input: String): String = input.trim().ifEmpty { viewer() }
 
     /**
      * 记一笔并落盘；值没变就什么都不做（叠加与重复点击都会走到这里，没必要反复写文件）。
@@ -185,20 +184,20 @@ object MyPostVotes {
     // ---------------------------------------------------------------- 读：叠加快照之前
 
     /** 我赞过这条帖子没有；本机没有记录 = `false`（= 还没赞过，不是「赞过又取消」）。 */
-    fun postLiked(id: Long): Boolean =
-        read(KIND_POST_LIKE, viewer(), id) == YES
+    fun postLiked(id: Long, forViewer: String = ""): Boolean =
+        read(KIND_POST_LIKE, viewerOr(forViewer), id) == YES
 
     /** 这条帖子是不是我发的；本机没有记录 = `false`。 */
-    fun postMine(id: Long): Boolean =
-        read(KIND_POST_MINE, viewer(), id) == YES
+    fun postMine(id: Long, forViewer: String = ""): Boolean =
+        read(KIND_POST_MINE, viewerOr(forViewer), id) == YES
 
     /** 我 boost 过这条帖子没有；本机没有记录 = `false`。 */
-    fun postBoosted(id: Long): Boolean =
-        read(KIND_POST_BOOST, viewer(), id) == YES
+    fun postBoosted(id: Long, forViewer: String = ""): Boolean =
+        read(KIND_POST_BOOST, viewerOr(forViewer), id) == YES
 
     /** 我赞过这条回帖没有；本机没有记录 = `false`（目前没有调用点，见 [markPostCommentLiked]）。 */
-    fun postCommentLiked(id: Long): Boolean =
-        read(KIND_POST_COMMENT_LIKE, viewer(), id) == YES
+    fun postCommentLiked(id: Long, forViewer: String = ""): Boolean =
+        read(KIND_POST_COMMENT_LIKE, viewerOr(forViewer), id) == YES
 
     /**
      * 我在一条包新增上报上投了什么：`true` 认同、`false` 不认同、`null` 本机没有记录。
@@ -206,8 +205,8 @@ object MyPostVotes {
      * 与 [postLiked] 那几对不同：`PackageAddition.mine` 本来就是 `Boolean?`，`null` 是「不知道」，
      * 所以这里也把三者分开——没记录时保持投影原样（按钮不点亮），而不是画成投了反对。
      */
-    fun packageAdditionMine(id: Long): Boolean? =
-        when (read(KIND_PACKAGE_ADDITION_VOTE, viewer(), id)) {
+    fun packageAdditionMine(id: Long, forViewer: String = ""): Boolean? =
+        when (read(KIND_PACKAGE_ADDITION_VOTE, viewerOr(forViewer), id)) {
             YES -> true
             NO -> false
             else -> null

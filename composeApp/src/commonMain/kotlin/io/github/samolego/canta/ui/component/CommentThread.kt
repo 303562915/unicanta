@@ -100,6 +100,7 @@ import io.github.samolego.canta.data.community.COMMENT_KIND_AIRPORT
 import io.github.samolego.canta.data.community.COMMENT_KIND_RECOMMEND
 import io.github.samolego.canta.data.community.CommentOrder
 import io.github.samolego.canta.data.community.CommentThread
+import io.github.samolego.canta.data.community.commentThreadsDiskCacheKeyFor
 import io.github.samolego.canta.data.community.FIRST_REPLY_BATCH
 import io.github.samolego.canta.data.community.MyComment
 import io.github.samolego.canta.data.community.PlanComment
@@ -433,14 +434,19 @@ fun CommentOrderRow(
 private data class CommentThreadsSnapshot(val threads: List<CommentThread>)
 
 /**
- * 快照的键：带上被评论的对象，一个对象一格。
+ * 快照的键：带上被评论的对象（kind + target）、查看者与独立的 threads 变体，一个对象每人一格。
  *
  * 评论是"这个应用 / 这个方案"底下的话，两个对象共用一格会把别人家那几条画到这里来。
- * 对象未知（空串）时返回 null：那时既不读也不写，空串那一格会被所有页面串用。
- * 键的惯例见 [ScreenCache]：`"screen:comments:<包名或方案号>"`。
+ * `liked` / 作者态是按身份算的，不带查看者会让换号后的首帧先画出上一个人的红心。
+ * 这个快照的类型与页面/仓储写的 `List<PlanComment>` 不同，所以键里再带一个 threads 变体段，
+ * 防止两种数据互相覆盖或读回类型不匹配。
+ * 对象或 kind 未知（空串）时返回 null：那时既不读也不写，空串那一格会被所有页面串用。
+ * 键的惯例见 [ScreenCache]；实际格式由 [commentThreadsDiskCacheKeyFor] 统一给出（匿名单独一格，
+ * 带 token 但 viewer 为空时不落盘）。
  */
-private fun commentThreadsCacheKey(target: String): String? =
-    if (target.isEmpty()) null else "screen:comments:$target"
+private fun commentThreadsCacheKey(kind: String, target: String, viewer: String, token: String): String? =
+    if (kind.isEmpty() || target.isEmpty()) null
+    else commentThreadsDiskCacheKeyFor(kind, target, viewer, token)
 
 /**
  * 一条评论的卡片外壳：圆角 14dp，**不带阴影**（推荐详情页要求"卡片不要阴影"，只靠一层容器色分开）。
@@ -523,6 +529,12 @@ fun LazyListScope.commentThreads(
      * 调用点行为完全不变**——缓存只在有人认领这一格、并且说了"还没到"的时候才起作用。
      */
     cacheTarget: String = "",
+    /** 被评论对象的种类（plan/app/airport/recommend）；与 [cacheTarget] 一起组成缓存键。 */
+    cacheKind: String = "",
+    /** 当前查看者的身份号；空串 = 匿名，匿名与不同查看者各占一格。 */
+    cacheViewer: String = "",
+    /** 当前请求的 token：有 token 但 viewer 为空时不落盘，避免把按 token 算出的 liked 写进匿名格。 */
+    cacheToken: String = "",
     /**
      * 上层这一批评论还没到——**不是**"到了，但没有"。
      *
@@ -544,7 +556,7 @@ fun LazyListScope.commentThreads(
     /** 每条评论右上角是否画那颗「…」（见 [CommentRow.moreMenu]）。 */
     moreMenu: Boolean = false,
 ) {
-    val cacheKey = commentThreadsCacheKey(cacheTarget)
+    val cacheKey = commentThreadsCacheKey(cacheKind, cacheTarget, cacheViewer, cacheToken)
     // 这一批还没到（`loading`）而上一次画过同一个对象的那批还在：先把上次那批判出来占着位置，
     // 上层把网络的那一批交下来时再顶掉。页面自己那份快照在"头一帧"同样是空的，这一层是垫背。
     val drawn = if (loading && threads.isEmpty() && cacheKey != null) {

@@ -66,29 +66,38 @@ class PlanCache(private val storage: AppBlobStorage) {
         blob
     }
 
+    /**
+     * 这份盘缓存只存匿名公开内容：`myVote` 是按查看者算的，不能跟着方案列表跨号落盘。
+     * 读旧文件时同样剥掉，换了号也不会读到上一个人的票态。
+     */
+    private fun anonymousPlans(plans: List<CommunityPlan>): List<CommunityPlan> =
+        if (plans.any { it.myVote != null }) plans.map { it.copy(myVote = null) } else plans
+
     /** The cached plans for [profile]; empty when nothing was cached for this device. */
     suspend fun read(profile: DeviceProfile): List<CommunityPlan> {
         val blob = ensureLoaded()
         val stored = blob.device
-        return when {
-            stored == profile.cacheKey() -> blob.plans
-            // Written before the build was part of the key: still this phone's own list.
-            stored == profile.legacyCacheKey() -> blob.plans
-            else -> emptyList()
-        }
+        return anonymousPlans(
+            when {
+                stored == profile.cacheKey() -> blob.plans
+                // Written before the build was part of the key: still this phone's own list.
+                stored == profile.legacyCacheKey() -> blob.plans
+                else -> emptyList()
+            },
+        )
     }
 
     /** Replaces this phone's cached plans with [plans], leaving the widest scope's copy alone. */
     suspend fun write(profile: DeviceProfile, plans: List<CommunityPlan>) {
-        update { it.copy(device = profile.cacheKey(), plans = plans) }
+        update { it.copy(device = profile.cacheKey(), plans = anonymousPlans(plans)) }
     }
 
     /** The cached "every model" list — the default scope the page opens with; empty when never written. */
-    suspend fun readAll(): List<CommunityPlan> = ensureLoaded().all
+    suspend fun readAll(): List<CommunityPlan> = anonymousPlans(ensureLoaded().all)
 
     /** Replaces the "every model" copy with [plans], leaving this phone's list alone. */
     suspend fun writeAll(plans: List<CommunityPlan>) {
-        update { it.copy(all = plans) }
+        update { it.copy(all = anonymousPlans(plans)) }
     }
 
     /**

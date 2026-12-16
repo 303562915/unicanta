@@ -78,6 +78,8 @@ class LevelFixRepository(private val repository: PlanRepository) {
         val text = repository.edgeReadJson(
             path = "/api/v1/level-fixes",
             query = listOf("package" to packageName),
+            // 0050 起带 token 时每行多一个 `mine`（导入的旧票也能答出来）。
+            token = repository.callerTokenForLevelFix(),
         ) ?: return null
         val items = snapshotItems(text) ?: return null
         // 服务端已经按 `?package=` 筛过，这里再比一次 `pkg`：别把另一条提案当成这个包的。
@@ -115,7 +117,7 @@ class LevelFixRepository(private val repository: PlanRepository) {
             createdAt = row.snapshotText("created_at"),
             agrees = row.snapshotInt("agrees"),
             disagrees = row.snapshotInt("disagrees"),
-            mine = null,
+            mine = row["mine"]?.jsonPrimitive?.booleanOrNull,
             applied = row.snapshotBool("applied"),
             superseded = row.snapshotText("superseded_at").isNotEmpty(),
             needed = LevelFix.VOTES_NEEDED,
@@ -259,9 +261,12 @@ class LevelFixRepository(private val repository: PlanRepository) {
         val text = repository.edgeReadJson(
             path = "/api/v1/level-fix-ballots",
             query = listOf("package" to packageName),
+            // 0050 起带 token 时每行多一个 `mine`（{dimension: choice}，导入的旧票也在内）。
+            token = repository.callerTokenForLevelFix(),
         ) ?: return null
         val items = snapshotItems(text) ?: return null
         val votes = mutableMapOf<String, MutableMap<String, Int>>()
+        var mine: Map<String, String> = emptyMap()
         for (row in items) {
             if (row.snapshotText("pkg") != packageName) continue
             val dimension = row.snapshotText("dimension")
@@ -269,10 +274,16 @@ class LevelFixRepository(private val repository: PlanRepository) {
             // 维度 / 选项都是后端约束过的枚举；空串只可能是形状不对的行，跳过而不是画一格 0 票。
             if (dimension.isEmpty() || choice.isEmpty()) continue
             votes.getOrPut(dimension) { mutableMapOf() }[choice] = row.snapshotInt("votes")
+            row["mine"]?.let { element ->
+                runCatching {
+                    element.jsonObject.mapValues { (_, value) -> value.jsonPrimitive.contentOrNull.orEmpty() }
+                        .filterValues { it.isNotEmpty() }
+                }.getOrNull()?.let { if (it.isNotEmpty()) mine = it }
+            }
         }
         return LevelBallots(
             votes = votes,
-            mine = emptyMap(),
+            mine = mine,
             needed = LevelFix.VOTES_NEEDED,
             shareNeeded = LevelFix.SHARE_NEEDED,
             applied = cachedLevelFixes(packageName).any { it.applied },

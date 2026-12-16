@@ -504,6 +504,16 @@ fun SafetyRulesScreen(
     var pendingDelete by remember { mutableStateOf<CommunityPlan?>(null) }
     // Plans this install already liked: the button keeps its filled state, the count stays put.
     var liked by remember { mutableStateOf(setOf<Long>()) }
+    // 边缘带 token 读回来的 `my_vote`（含导入的旧逐人票）是这一页点亮的真值：
+    // 明确的 true/false 更新本地 liked；`null`（旧边缘 / 静态快照）保留本轮点击留下的状态。
+    LaunchedEffect(plans) {
+        val known = plans.filter { it.myVote != null }
+        if (known.isNotEmpty()) {
+            val serverLiked = known.filter { it.myVote == true }.map { it.id }.toSet()
+            val unknownIds = plans.filter { it.myVote == null }.map { it.id }.toSet()
+            liked = liked.filter { it in unknownIds } + serverLiked
+        }
+    }
     // The install's own identity: a token created once, plus the number the backend gave it.
     var identity by remember { mutableStateOf(Identity("")) }
 
@@ -525,7 +535,13 @@ fun SafetyRulesScreen(
     // 列表一变就记进这次运行的快照（返回时画的是它）。空表不记：清空是换范围的中间态，
     // 把空表写进去等于下次返回时依旧从空白开始。
     LaunchedEffect(plans, listScopeKey) {
-        if (plans.isNotEmpty()) ScopeListSnapshot.put(listScopeKey, plans)
+        // 这一份进程内快照跨页面实例、但不按查看者分格：把个人票态剥掉，换号不会串票。
+        if (plans.isNotEmpty()) {
+            ScopeListSnapshot.put(
+                listScopeKey,
+                if (plans.any { it.myVote != null }) plans.map { it.copy(myVote = null) } else plans,
+            )
+        }
     }
 
     val apps = appListViewModel.apps
@@ -838,7 +854,7 @@ fun SafetyRulesScreen(
                 if (votes == null) {
                     liked = liked + plan.id
                 } else {
-                    plans = plans.map { if (it.id == plan.id) it.copy(votes = votes) else it }
+                    plans = plans.map { if (it.id == plan.id) it.copy(votes = votes, myVote = false) else it }
                     persistPlans(plans)
                 }
             }
@@ -850,7 +866,7 @@ fun SafetyRulesScreen(
                     liked = liked - plan.id
                     return@launch
                 }
-                plans = plans.map { if (it.id == plan.id) it.copy(votes = votes) else it }
+                plans = plans.map { if (it.id == plan.id) it.copy(votes = votes, myVote = true) else it }
                 // 这一票也要进缓存：不然退出再进来，先画出来的还是投票之前那一份票数。
                 persistPlans(plans)
             }

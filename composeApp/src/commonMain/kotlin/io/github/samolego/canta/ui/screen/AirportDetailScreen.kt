@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.community.CommentOrder
+import io.github.samolego.canta.data.community.COMMENT_KIND_AIRPORT
 import io.github.samolego.canta.data.community.FIRST_REPLY_BATCH
 import io.github.samolego.canta.data.community.NEXT_REPLY_BATCH
 import io.github.samolego.canta.data.community.PlanComment
@@ -249,7 +250,7 @@ fun AirportDetailScreen(
     var priceEntry by remember(airportId) { mutableStateOf<CatalogAirport?>(null) }
 
     // 评论：与推荐条目、方案详情页同一套。
-    var comments by remember(airportId) { mutableStateOf<List<PlanComment>>(emptyList()) }
+    var comments by remember(airportId, who) { mutableStateOf<List<PlanComment>>(emptyList()) }
     var commentsLoading by remember(airportId) { mutableStateOf(true) }
     var commentsError by remember(airportId) { mutableStateOf<String?>(null) }
     var reloadKey by remember(airportId) { mutableIntStateOf(0) }
@@ -1042,8 +1043,11 @@ fun AirportDetailScreen(
                                 }
                             },
                             onLike = like,
-                            // 这一格按机场 id 分格：首帧网络还没到，先垫上一次那批。
+                            // 这一格按机场 id + 查看者分格：首帧网络还没到，先垫上一次那批。
+                            cacheKind = COMMENT_KIND_AIRPORT,
                             cacheTarget = airportId.toString(),
+                            cacheViewer = who,
+                            cacheToken = token,
                             loading = commentsLoading,
                             // 从评论列表点进来的那一条：位置由 rememberCommentAnchorHighlight 滚过去，
                             // 亮度交给它闪两下。

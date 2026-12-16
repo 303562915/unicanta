@@ -90,6 +90,10 @@ import io.github.samolego.canta.data.cache.stableMerge
 import kotlinx.serialization.Serializable
 import io.github.samolego.canta.data.community.AppNoteStore
 import io.github.samolego.canta.data.community.AppReview
+import io.github.samolego.canta.data.community.COMMENT_KIND_APP
+import io.github.samolego.canta.data.community.commentCacheAllowed
+import io.github.samolego.canta.data.community.commentCacheViewerSegment
+import io.github.samolego.canta.data.community.commentDiskCacheKeyFor
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.DescriptionFix
 import io.github.samolego.canta.data.community.PackageAdditionsRepository
@@ -265,10 +269,12 @@ private data class AppDetailSnapshot(
 /**
  * 这一屏在进程缓存里的槽位。
  *
- * 只按包名分份：本机身份（这一页的 `voter`）是这台设备自己生成的，换身份意味着清数据重装，那时
- * 进程也重启了，缓存跟着没。把 voter 拼进键反而会在身份还没读出来的第一帧查不中，又退回「先空白」。
+ * 键里带查看者：快照里的评论含 `liked` / 作者态，这些都是按身份算的；只按包名分份会让换号后的
+ * 首帧先画出上一个人的红心。匿名单独一格（[commentCacheViewerSegment]）。
  */
-private fun appDetailCacheKey(packageName: String) = "screen:appdetail:$packageName"
+private fun appDetailCacheKey(packageName: String, viewer: String, token: String): String? =
+    if (!commentCacheAllowed(viewer, token)) null
+    else "screen:appdetail:$packageName:${commentCacheViewerSegment(viewer)}"
 
 /**
  * 详情抽屉那几个读接口的「新鲜期」。
@@ -555,19 +561,20 @@ fun AppDetailScreen(
     // 这个包上一次画出来的那一份（进程级，见 [ScreenCache]）：有它就先画它，网络回来的那一版再
     // 顶上去。这一页每次被导航进来都是新的 Composable 实例，`remember` 跟着一起没了，所以快照
     // 不能放在这里。
-    val cacheKey = appDetailCacheKey(packageName)
-    // 单独一格跨身份缓存评论列表：它不含点赞状态/作者权限标记，所以身份换了也不泄漏私有数据。
+    val cacheKey = appDetailCacheKey(packageName, voter, token)
+    // 单独一格按查看者隔离缓存评论列表（匿名单独一格）：换号首帧不会读到旧 liked/作者态。
     // ScreenCache 读盘同步发生在首帧前，断网重启时先显示上次成功拿到的评论。
-    val cachedComments = remember(packageName) {
-        ScreenCache.get<List<PlanComment>>("screen:comments:app:$packageName")
+    val commentsCacheKey = commentDiskCacheKeyFor(COMMENT_KIND_APP, packageName, voter, token)
+    val cachedComments = remember(commentsCacheKey) {
+        commentsCacheKey?.let { ScreenCache.get<List<PlanComment>>(it) }
     }
     // 没有后端时不用缓存：快照里存的都是社区内容，这一屏不会画它们。
-    val cached = remember(packageName, repository) {
-        if (repository == null) null else ScreenCache.get<AppDetailSnapshot>(cacheKey)
+    val cached = remember(cacheKey, repository) {
+        if (repository == null || cacheKey == null) null else ScreenCache.get<AppDetailSnapshot>(cacheKey)
     }
     val initialComments = cached?.comments?.takeIf { it.isNotEmpty() } ?: cachedComments.orEmpty()
     var reviews by remember { mutableStateOf<List<AppReview>>(emptyList()) }
-    var comments by remember(packageName) { mutableStateOf(initialComments) }
+    var comments by remember(packageName, voter) { mutableStateOf(initialComments) }
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var submitFailed by remember { mutableStateOf(false) }
@@ -647,20 +654,22 @@ fun AppDetailScreen(
      * 发评论、删评论之后也走这里：否则下次进来先画出来的还是改动之前那一份，看着像回退。
      */
     fun saveToCache() {
-        ScreenCache.put(
-            cacheKey,
-            AppDetailSnapshot(
-                votes = votes,
-                mine = mine,
-                comments = comments,
-                fixes = descriptionFixes,
-                relatedPlans = relatedPlans,
-                widerPlans = widerPlans,
-            ),
-        )
+        cacheKey?.let { key ->
+            ScreenCache.put(
+                key,
+                AppDetailSnapshot(
+                    votes = votes,
+                    mine = mine,
+                    comments = comments,
+                    fixes = descriptionFixes,
+                    relatedPlans = relatedPlans,
+                    widerPlans = widerPlans,
+                ),
+            )
+        }
         if (comments.isNotEmpty()) {
-            // ScreenCache 持久化到本机；冷启动后先画上次成功取得的评论，再让网络结果更新。
-            ScreenCache.put("screen:comments:app:$packageName", comments)
+            // ScreenCache 持久化到本机；按查看者分格，冷启动后先画上次成功取得的评论，再让网络结果更新。
+            commentsCacheKey?.let { ScreenCache.put(it, comments) }
         }
     }
 
@@ -1277,8 +1286,11 @@ fun AppDetailScreen(
                     threads = threads,
                     me = author,
                     // 评论线程自己那一格缓存：这一页有页面级快照，但评论是它单独一批拉回来的，
-                    // 换了机型/视野重进时先垫上一次那批，省一次空白。
+                    // 换了机型/视野重进时先垫上一次那批，省一次空白；按查看者隔离，避免换号串 liked。
+                    cacheKind = COMMENT_KIND_APP,
                     cacheTarget = packageName,
+                    cacheViewer = voter,
+                    cacheToken = token,
                     expanded = expandedThreads,
                     shownReplies = shownReplies,
                     onShowMoreReplies = { key ->

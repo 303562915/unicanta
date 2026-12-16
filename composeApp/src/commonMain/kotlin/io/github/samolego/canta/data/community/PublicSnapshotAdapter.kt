@@ -1,9 +1,13 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.data.cache.ScreenCache
+import io.github.samolego.canta.util.DeviceIdentity
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
@@ -13,6 +17,32 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+
+/** 当前进程记住的查看者键：有身份号用号，否则退回本机 token；还没读到身份时为 null。 */
+internal fun rememberedViewerKey(): String =
+    DeviceIdentity.remembered()?.let { identity -> identity.owner.ifEmpty { identity.token }.trim() }.orEmpty()
+
+/** 快照落盘键的查看者段：匿名（空串）单独一格，其余带 `v:` 前缀，避免与 anon 撞键。 */
+internal fun snapshotCacheViewerSegment(viewer: String): String {
+    val trimmed = viewer.trim()
+    return if (trimmed.isEmpty()) "anon" else "v:$trimmed"
+}
+
+/** 带 token 却不知道 viewer 时不缓存：响应可能已按该 token 算好了个人票态。 */
+internal fun snapshotCacheAllowed(viewer: String, token: String): Boolean =
+    !(viewer.isBlank() && token.isNotBlank())
+
+/** 在快照落盘基础键后追加查看者段；用 NUL 分隔，任何 target / 身份字符都不会撞出前缀。 */
+internal fun snapshotCacheKeyForSegment(base: String, segment: String): String = "$base\u0000$segment"
+
+/** 某份按 viewer 分格的快照的基础键前缀，用于写成功后一次清掉所有查看者变体。 */
+internal fun snapshotCachePrefix(base: String): String = "$base\u0000"
+
+/** 写成功后作废一份快照：旧的无查看者基础键与所有 viewer/anon 变体一起清掉。 */
+internal fun invalidateSnapshotCache(base: String) {
+    ScreenCache.remove(base)
+    ScreenCache.removeWithPrefix(snapshotCachePrefix(base))
+}
 
 /**
  * [PublicSnapshotAdapter.refreshResult] 的结果。
@@ -42,10 +72,15 @@ class PublicSnapshotAdapter<T>(
     private val baseUrl: String,
     private val route: String,
     private val enabled: () -> Boolean,
-    private val readCache: () -> List<T>?,
-    private val writeCache: (List<T>) -> Unit,
+    /** 传入本次的查看者段（`anon` / `v:<id>`）；调用方据此拼 viewer 隔离的 ScreenCache 键。 */
+    private val readCache: (String) -> List<T>?,
+    private val writeCache: (String, List<T>) -> Unit,
     private val decodePage: (String) -> List<T>?,
     private val combine: (List<T>, List<T>) -> List<T>,
+    /** 本次边缘读的凭据；默认空 = 匿名读，不改变旧路由的行为。 */
+    private val token: suspend () -> String = { "" },
+    /** 当前查看者（身份号或本机 token）；token 非空而查看者为空时不读写任何落盘缓存。 */
+    private val viewer: () -> String = { "" },
     /**
      * Refuse a projection older than this. 服务端把「这份快照有多旧」放在 `X-Snapshot-Age-Seconds`
      * 里，用它的时钟算，客户端不解析时间戳。
@@ -77,7 +112,26 @@ class PublicSnapshotAdapter<T>(
      */
     private val refreshLock = Mutex()
 
-    fun cached(): List<T>? = readCache()
+    /**
+     * 读当前查看者的那份缓存；带 token 却认不出查看者时不读（返回 null），
+     * 不把另一份可能按别人算出来的 `my_vote` / `mine` 当成自己的。
+     */
+    suspend fun cached(viewerOverride: String? = null): List<T>? {
+        val proof = tokenOrEmpty()
+        val segment = segmentFor(viewerOverride, proof) ?: return null
+        return readCache(segment)
+    }
+
+    /** 取凭据并吞掉失败：读路径最坏退回匿名，与各仓储的 `callerToken` 同一口径。 */
+    private suspend fun tokenOrEmpty(): String =
+        runCatching { token() }.getOrDefault("").trim()
+
+    /** 本次缓存的查看者段；null = 有 token 但查看者未知，响应可用但不读不写缓存。 */
+    private fun segmentFor(viewerOverride: String?, proof: String): String? {
+        val who = (viewerOverride ?: viewer()).trim()
+        if (!snapshotCacheAllowed(who, proof)) return null
+        return snapshotCacheViewerSegment(who)
+    }
 
     /**
      * 把这份投影的每一页读回来，合并进 [writeCache]。
@@ -90,8 +144,12 @@ class PublicSnapshotAdapter<T>(
      * 兼容旧调用方：成功返回列表（可能为空），失败返回 null；
      * 需要把「成功空列表」与「失败」分开时用 [refreshResult]。
      */
-    suspend fun refresh(limit: Int = 100, extraParams: Map<String, String> = emptyMap()): List<T>? =
-        when (val result = refreshResult(limit, extraParams)) {
+    suspend fun refresh(
+        limit: Int = 100,
+        extraParams: Map<String, String> = emptyMap(),
+        viewerOverride: String? = null,
+    ): List<T>? =
+        when (val result = refreshResult(limit, extraParams, viewerOverride)) {
             is SnapshotRefreshResult.Success -> result.rows
             SnapshotRefreshResult.Unavailable -> null
         }
@@ -103,17 +161,22 @@ class PublicSnapshotAdapter<T>(
     suspend fun refreshResult(
         limit: Int = 100,
         extraParams: Map<String, String> = emptyMap(),
+        viewerOverride: String? = null,
     ): SnapshotRefreshResult<T> {
         if (!enabled()) return SnapshotRefreshResult.Unavailable
         val base = baseUrl.trim().trimEnd('/')
         if (base.isEmpty() || limit !in 1..100) return SnapshotRefreshResult.Unavailable
+
+        // 凭据与查看者每轮取一次：同一个 refresh 的所有分页都按同一个身份读、写同一格缓存。
+        val proof = tokenOrEmpty()
+        val segment = segmentFor(viewerOverride, proof)
 
         // 抢不到就是「这一轮已经有别人在读了」：当成没读到，不排队、不覆盖缓存。
         if (!refreshLock.tryLock()) return SnapshotRefreshResult.Unavailable
         // `try` 整体要当返回值：块体函数的末尾没有别的 return，写成 `try { return … }` 会被判
         // 「Missing return statement」（2026-12-15 上过 master 一次）。
         return try {
-            val rows = withTimeoutOrNull(totalBudgetMs) { fetchAll(base, limit, extraParams) }
+            val rows = withTimeoutOrNull(totalBudgetMs) { fetchAll(base, limit, extraParams, proof, segment) }
             if (rows == null) SnapshotRefreshResult.Unavailable else SnapshotRefreshResult.Success(rows)
         } catch (e: CancellationException) {
             // 调用方取消（离开屏幕 / 换机型）必须照原样抛出去，不能当成「读失败」。
@@ -126,7 +189,13 @@ class PublicSnapshotAdapter<T>(
     }
 
     /** 走完所有游标页并落缓存；null 表示这一轮什么都没读到，调用方保留手上那份。非 null 可以是空列表。 */
-    private suspend fun fetchAll(base: String, limit: Int, extraParams: Map<String, String> = emptyMap()): List<T>? {
+    private suspend fun fetchAll(
+        base: String,
+        limit: Int,
+        extraParams: Map<String, String> = emptyMap(),
+        proof: String = "",
+        segment: String? = null,
+    ): List<T>? {
         var before: String? = null
         val collected = mutableListOf<T>()
         var pageCount = 0
@@ -138,6 +207,11 @@ class PublicSnapshotAdapter<T>(
                     if (before != null) parameter("before", before)
                     // 每一页都带：翻页只挪 `before`，过滤条件不能丢，否则第二页会把整表都倒出来。
                     extraParams.forEach { (name, value) -> parameter(name, value) }
+                    // token 为空就不带，匿名读保持旧形状；边缘只有认出 token 才会回个人票态。
+                    if (proof.isNotEmpty()) {
+                        header(HttpHeaders.Authorization, "Bearer $proof")
+                        header("X-Canta-Token", proof)
+                    }
                 }
                 if (response.status.value != 200) {
                     null
@@ -165,8 +239,11 @@ class PublicSnapshotAdapter<T>(
         }
 
         // 只有整轮都读到了才落缓存：让半份列表盖掉本机那份，比留着旧的更糟。
-        val full = combine(cached().orEmpty(), collected)
-        writeCache(full)
+        // 没有可用的查看者格（带 token 但 viewer 未知）时既不读旧缓存也不写缓存，
+        // 响应仍照常交回调用方，只是不留下可能被下一个号读到的个性化数据。
+        val existing = if (segment != null) readCache(segment).orEmpty() else emptyList()
+        val full = combine(existing, collected)
+        if (segment != null) writeCache(segment, full)
         return full
     }
 

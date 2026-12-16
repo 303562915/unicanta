@@ -416,15 +416,10 @@ private const val SNAPSHOT_RETRY_BACKOFF_MS = 60_000L
 private const val SNAPSHOT_CACHE_TTL_MS = 300_000L
 
 /**
- * 自己刚写过方案之后，多久之内读列表**直接问后端、不碰快照**。
+ * 自己刚写过方案之后，多久之内「快照与后端都没答上」仍允许退回离线快照。
  *
- * [dropSnapshotCaches] 只能作废内存里那份，重新从网上拿到的仍然是**上一份**快照 —— 快照由
- * `db-backup.yml` 生成，实测约 8 分钟一轮（2026-12-07：`⏱️ 最小间隔守卫`）。所以「写完立刻
- * 能看到」不能只靠它。
- *
- * 90 秒是个折中：够覆盖「提交 → 回到列表 → 切范围 → 再下拉一次」这一串，又不会让一次写入把
- * 后面十几分钟的列表请求全变成后端查询。只有**方案本身**的写入（提交 / 改备注 / 删除）置位，
- * 投票不算 —— 投一票的代价和「看见自己刚传的那条」不是一回事。
+ * 方案读路径始终先把边缘快照放第一位（`plans_visible` 已即时并集本机写入），写窗口不再用来
+ * 绕开快照 —— 绕开只会去问已经 402 的 Supabase RPC。这个时间只影响失败后的最后一道兜底。
  */
 private const val PLAN_WRITE_FRESH_MS = 90_000L
 
@@ -485,6 +480,12 @@ data class CommunityPlan(
      * never stands in for something the row does not have.
      */
     val sdk: Int = 0,
+    /**
+     * 服务端按本机 token 认出的查看者算出来的「我这一票还在不在」：
+     * `true` 投过且仍生效，`false` 没投过 / 已撤回，`null` = 旧边缘没给这一格（或匿名读）。
+     * 导入的旧逐人票也在服务端按 active 语义答出来，所以老用户的按钮能在这里点亮。
+     */
+    val myVote: Boolean? = null,
 ) {
     /**
      * What the card shows next to the avatar: the uploader's name, or the identity number
@@ -831,6 +832,8 @@ class PlanRepository(
      * [delete] / [setNote] / [deleteComment] 那几条本来就把 token 当必填参数收，不受这个默认值影响。
      */
     private val identityToken: suspend () -> String = { "" },
+    /** 当前查看者的快照缓存键；默认取进程记住的身份（有号用号，否则 token）。 */
+    private val viewerKey: () -> String = { rememberedViewerKey() },
 /**
      * 后端整个不通时，社区方案从 GitHub 读。
      *
@@ -896,18 +899,19 @@ class PlanRepository(
     /**
      * 最近一次**方案写入**（提交 / 改备注 / 删除）的时间，0 = 这次运行还没写过。
      *
-     * 见 [PLAN_WRITE_FRESH_MS]：窗口内 [plansFor] / [plansAll] 跳过快照直接查后端。
-     * 不加锁：这个值只当「近似判据」用，并发下读到旧值最坏的后果是多读一次快照，
-     * 不会给出错误答案 —— 为它去抢 [plansSnapshotLock] 反而会把列表读串行化。
+     * 见 [PLAN_WRITE_FRESH_MS]：方案读路径始终优先边缘快照（`plans_visible` 已并集本机写行），
+     * 这个时间只决定「快照与后端都没答上时是否退回落盘快照」。不加锁：这个值只当「近似判据」用，
+     * 并发下读到旧值最坏的后果是多读一次快照，不会给出错误答案 —— 为它去抢 [plansSnapshotLock]
+     * 反而会把列表读串行化。
      */
     private var planWrittenAt: Long = 0L
 
-    /** 记下「刚写过方案」，让接下来那一小段时间的列表读绕过快照。 */
+    /** 记下「刚写过方案」。 */
     private fun markPlanWritten() {
         planWrittenAt = currentTimeMillis()
     }
 
-    /** [PLAN_WRITE_FRESH_MS] 之内写过方案：这次读列表要跳过快照。 */
+    /** [PLAN_WRITE_FRESH_MS] 之内写过方案：快照与后端都没答上时仍允许退回离线快照。 */
     private val planWrittenRecently: Boolean
         get() = planWrittenAt != 0L && currentTimeMillis() - planWrittenAt < PLAN_WRITE_FRESH_MS
 
@@ -928,51 +932,15 @@ class PlanRepository(
     private var suggestionSnapshotReadAt: Long = 0L
 
     /**
-     * 最近一次**推荐条目写入**（提交 / 投票）的时间，0 = 这次运行还没写过。
-     *
-     * 与 [planWrittenRecently] 同一个理由：CF 那份是静态导入，刚投的那一票、刚提的那一条都还不在
-     * 里面。写完之后 [PLAN_WRITE_FRESH_MS] 之内 [suggestedApps] 直接问后端，页面才立刻反映自己
-     * 刚做的事，而不是等下一次导入。
+     * 推荐域写成功后作废本机有效标记与落盘/内存快照缓存：下一次读必须重新问 D1
+     * （`recommendations_visible` 已即时并集本机写入）；边缘不可用时仍走原有离线/后端回落。
      */
-    private var suggestionWrittenAt: Long = 0L
-
-    /** 记下「刚写过推荐条目」，让接下来那一小段时间的读绕过 CF 快照。 */
-    private fun markSuggestionWritten() {
-        suggestionWrittenAt = currentTimeMillis()
+    private fun invalidateRecommendationSnapshot() {
+        suggestionSnapshotReadAt = 0L
+        suggestionCache = null
+        suggestionCachedAt = 0L
+        invalidateSnapshotCache(RECOMMENDATION_SNAPSHOT_CACHE_KEY)
     }
-
-    /** [PLAN_WRITE_FRESH_MS] 之内写过推荐条目：这次读要跳过 CF 快照。 */
-    private val suggestionWrittenRecently: Boolean
-        get() = suggestionWrittenAt != 0L && currentTimeMillis() - suggestionWrittenAt < PLAN_WRITE_FRESH_MS
-
-    /**
-     * 最近一次**机场 / 众筹写入**（提交机场、发团）的时间，0 = 这次运行还没写过。
-     *
-     * 与 [suggestionWrittenAt] 同一个理由，但对象不同：D1 里那两份投影是每 30 分钟从 Supabase
-     * 刷一次，所以刚提交的机场、刚发起的团在那之前**根本不在投影里**。用户提交完回到列表，
-     * 看到的是一份不含自己那条的列表——很像「提交失败了」。写完之后 [PLAN_WRITE_FRESH_MS] 之内
-     * [airports] / [crowdAirports] 直接问后端，页面立刻反映自己刚做的事。
-     */
-    private var airportWrittenAt: Long = 0L
-    private var crowdWrittenAt: Long = 0L
-
-    /** 记下「刚提交过机场」，让接下来那一小段时间的读绕过 CF 快照。 */
-    private fun markAirportWritten() {
-        airportWrittenAt = currentTimeMillis()
-    }
-
-    /** 记下「刚发起过众筹团」，同上。 */
-    private fun markCrowdWritten() {
-        crowdWrittenAt = currentTimeMillis()
-    }
-
-    /** [PLAN_WRITE_FRESH_MS] 之内提交过机场：这次读要跳过 CF 快照。 */
-    private val airportWrittenRecently: Boolean
-        get() = airportWrittenAt != 0L && currentTimeMillis() - airportWrittenAt < PLAN_WRITE_FRESH_MS
-
-    /** [PLAN_WRITE_FRESH_MS] 之内发起过众筹团：这次读要跳过 CF 快照。 */
-    private val crowdWrittenRecently: Boolean
-        get() = crowdWrittenAt != 0L && currentTimeMillis() - crowdWrittenAt < PLAN_WRITE_FRESH_MS
 
     /**
      * 上一次「两个源都读不到」的时间（单调递增的本机时钟）。
@@ -1045,6 +1013,11 @@ class PlanRepository(
         snapshotCachedAt = 0L
         suggestionCache = null
         suggestionCachedAt = 0L
+        // 边缘方案快照是本机落盘的那份按 viewer 分格的缓存：三份路由实例（整表 / 我的 / 按机型）
+        // 写后都要作废旧内容，否则刚写的方案或票会被写前缓存盖住。
+        invalidateSnapshotCache(PLAN_SNAPSHOT_CACHE_KEY)
+        invalidateSnapshotCache(PLANS_BY_OWNER_SNAPSHOT_CACHE_KEY)
+        invalidateSnapshotCache(PLANS_FOR_MODEL_SNAPSHOT_CACHE_KEY)
     }
 
     /**
@@ -1586,8 +1559,7 @@ class PlanRepository(
      *  立刻反映自己刚做的改动，而快照是 `db-backup.yml` 约 8 分钟一轮才更新一份，等它等于
      *  用户刚传的方案半天不出现、刚删的半天还挂着。
      *
-     *  除了调用方显式传 [fresh]，刚写过方案的那 [PLAN_WRITE_FRESH_MS] 里也自动跳过快照：
-     *  提交成功后界面会切一次范围、重建一次列表，那些重读都走默认参数，靠这里兜住。
+     *  默认读路径始终优先边缘快照：`plans_visible` 已把本机新写的行并集进来，写后无需绕开。
      */
     suspend fun plansFor(profile: DeviceProfile?, fresh: Boolean = false): List<CommunityPlan> {
         profile ?: return emptyList()
@@ -1856,8 +1828,23 @@ class PlanRepository(
         //
         // 代价只有一个：别人刚发的方案最多晚一轮（约 8 分钟）才出现在这里。这是**可以接受**的
         // ——这一趟只负责"有哪些方案、各多少票"，自己的投票在本地先更新、后台再同步。
-        // **自己刚写的那一条不算「别人」**：写完之后 [PLAN_WRITE_FRESH_MS] 内这一趟跳过快照直接
-        // 查库，否则「提交完切到全部机型看不见自己」会一直等到下一轮快照。
+        // 现在快照永远优先读（`plans_visible` 已含本机写行），写窗口只在失败后兜底退回落盘快照。
+        // 以前这里带 `planWrittenRecently` 条件绕开快照，402 时反而把刚写的方案藏了起来。
+        // 边缘整表快照优先：带 token 读时每行带 `my_vote`，方案列表的旧逐人票
+        // 才能在「全部机型」范围也点亮；不可用再退离线静态快照（图床 → Pages → GitHub raw）。
+        if (PLAN_SNAPSHOT_READ_ENABLED) {
+            edgeSnapshot.cached()?.let { cached ->
+                markAnswered()
+                return cached.take(limit)
+            }
+            when (val edge = edgeSnapshot.refreshResult(limit = SNAPSHOT_ROWS_PER_PAGE)) {
+                is SnapshotRefreshResult.Success -> {
+                    markAnswered()
+                    return edge.rows.take(limit)
+                }
+                SnapshotRefreshResult.Unavailable -> Unit
+            }
+        }
         val snapshot = offlinePlans()
         if (snapshot.isNotEmpty()) {
             // 与 [plansFor] 同一条规矩：快照命中也要清掉错误状态，否则上一次任何一次失败
@@ -1932,8 +1919,7 @@ class PlanRepository(
         // 后端那句 `limit greatest(1, least(coalesce(p_limit, 5), 20))`，本地照抄同一个尺子。
         val capped = limit.coerceIn(1, 20)
 
-        // 刚写过方案时也躲开快照：否则「我传的方案证明了这些包能卸」在自己手机上的
-        // 应用详情页要等下一轮快照才出现（见 [PLAN_WRITE_FRESH_MS]）。
+        // 始终优先离线 / 边缘快照；后端只作为快照不可用时的回落。
         val snapshot = offlinePlans()
         if (snapshot.isNotEmpty()) return coverageFrom(snapshot, packages, capped)
 
@@ -1942,7 +1928,7 @@ class PlanRepository(
             put("p_limit", limit)
         }.toString()
         val text = rpc("plan_device_coverage", body) ?: run {
-            // 绕过快照的那一趟后端没答上：退回快照算一遍，别把「刚传过的那几条」从页面上抹掉。
+            // 后端没答上：退回快照再算一遍，保留页面上已有的覆盖信息。
             val fallback = if (planWrittenRecently) offlinePlans() else emptyList()
             if (fallback.isNotEmpty()) return coverageFrom(fallback, packages, capped)
             return emptyList()
@@ -2323,11 +2309,11 @@ class PlanRepository(
      */
     private suspend fun planFromEdge(id: Long): CommunityPlan? {
         if (!PLAN_SNAPSHOT_READ_ENABLED) return null
-        // token 留空：这条读是匿名的公开投影，边缘那一支连请求头都不看。
+        // 带本机 token：边缘认出查看者后才会给这一行补 `my_vote`（含导入的旧票）。
         val text = edgeGet(
             path = "/api/v1/plans",
             query = listOf("id" to id.toString(), "limit" to "1"),
-            token = "",
+            token = callerToken(),
         ) ?: return null
         // 用 [decodePlanSnapshotPage]（不是 `parsePlan`）：边缘那一份行形状是驼峰 + `packages` 数组，
         // 与 Supabase 的 `plan_get` 行（`is_test` / `packages` 文本数组）不同；两者各有各的解码器。
@@ -2365,6 +2351,7 @@ class PlanRepository(
             romBuild = o["rom_build"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             // The API level the uploader ran; absent on a deployment that predates the column.
             sdk = o["sdk"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            myVote = o["my_vote"]?.let { (it as? JsonPrimitive)?.booleanOrNull },
         )
     }
 
@@ -2493,8 +2480,8 @@ class PlanRepository(
             )
                 ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.longOrNull }.getOrNull() }
         }
-        // 自己刚写进去的这条，下一份快照里才有；不清缓存的话列表要等 TTL 才认得它。
-        // 再记一次"刚写过"，让这一小段时间里的列表读直接问后端（见 [PLAN_WRITE_FRESH_MS]）。
+        // 自己刚写进去的这条立刻在 `plans_visible` 里；清掉快照缓存让下一次读拿到新投影。
+        // 写窗口不再绕开快照（见 [PLAN_WRITE_FRESH_MS]）。
         if (id != null) {
             dropSnapshotCaches()
             markPlanWritten()
@@ -2789,7 +2776,7 @@ class PlanRepository(
         // 身份先问 Cloudflare（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `identity_bind` 现在整体 402，
         // 新装机拿不到号码就等于「能看不能写」。边缘答不上来（超时 / 非 2xx / 解析不动）才走下面那条。
         if (EDGE_WRITE_ENABLED) {
-            identifyViaEdge(token, deviceKey)?.let { return it }
+            identifyViaEdge(token, deviceKey, profile)?.let { return it }
         }
         val body = buildJsonObject {
             put("p_token", token)
@@ -2839,11 +2826,28 @@ class PlanRepository(
      * 这正是 `SettingsViewModel` 里「后端没这个标记」那一支的输入——它会按身份号去图床探一次头像，
      * 有就补上直链，不会把设过头像的人误锁掉。
      */
-    private suspend fun identifyViaEdge(token: String, deviceKey: String): UserProfile? {
+    private suspend fun identifyViaEdge(token: String, deviceKey: String, profile: DeviceProfile?): UserProfile? {
         val body = buildJsonObject {
             put("token", token)
             // 空串不发：边缘把缺省当成「没有设备键」，发空串只会让它多判一次。
             if (deviceKey.isNotEmpty()) put("deviceKey", deviceKey)
+            // 0045 设备 / 属地元数据的持续同步：只发真实读到的字段；没读到/unknown 不发，
+            // 边缘按「这次不知道」保留已有值。
+            profile?.let { p ->
+                p.brand.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+                    ?.let { put("brand", it) }
+                p.model.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+                    ?.let { put("model", it) }
+                p.device.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+                    ?.let { put("codename", it) }
+                p.rom.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+                    ?.let { put("rom", it) }
+                if (p.romVersion > 0) put("rom_version", p.romVersion)
+                p.romBuild.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+                    ?.let { put("rom_build", it) }
+                p.marketName.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+                    ?.let { put("market_name", it) }
+            }
         }.toString()
         val text = edgeWrite.postJson("/api/v1/identity-bind", body) ?: return null
         val o = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
@@ -3045,18 +3049,20 @@ class PlanRepository(
      * 认出来之后后端会把当前设备的 device_key 重新指到这个身份上，所以那台手机下次启动
      * 直接就是本人，不必每次输口令。null = 没认出来（口令错、口令还没设过、断网）。
      */
-    suspend fun restoreWithCode(code: String, deviceKey: String = ""): UserProfile? {
+    suspend fun restoreWithCode(code: String, deviceKey: String = "", token: String = ""): UserProfile? {
         if (code.length < DeviceIdentity.RECOVERY_CODE_MIN) return null
         val body = buildJsonObject {
             put("p_code", code)
             put("p_device_key", deviceKey)
         }.toString()
-        // 先试边缘（`POST /api/v1/identity-code/recover`）：这条**不要求 token**（原文签名就只有
-        // 口令 + 设备键），所以这一支一个鉴权头都不带。回包同样没有 token：认回之后边缘把本机的
-        // `device_key` 指到那个身份上，本地那把 token 原样留着是对的，别编一个出来。
+        // 先试边缘（`POST /api/v1/identity-code/recover`）：口令就是钥匙（body 不带 token，
+        // Supabase 回退分支的签名只收 code + deviceKey），但边缘这一支要带上本机 token 请求头：
+        // 启动时 syncName 已把本机 token 绑到派生影子号上，只有把 token 一起发来，边缘才能在认回
+        // 旧身份时 `adoptToken(move = true)` 把它改指过去；否则恢复回包是旧号、按 token 读写却仍是影子号。
+        // 回包同样没有 token：本机那把 token 原样留着是对的，别编一个出来。
         if (EDGE_WRITE_ENABLED) {
-            val edgeProfile = edgeWrite.postJson("/api/v1/identity-code/recover", body)
-                ?.let(::parseProfile)
+            val edgeProfile = edgeWrite.postJson("/api/v1/identity-code/recover", body, token)
+                ?.let { parseProfile(it) }
             if (edgeProfile != null) return edgeProfile
         }
         return rpc("identity_code_recover", body)?.let { parseProfile(it) }
@@ -3076,6 +3082,17 @@ class PlanRepository(
             val edgePayload = buildJsonObject {
                 put("p_model", profile?.model.orEmpty())
                 put("p_codename", profile?.device.orEmpty())
+                profile?.let { p ->
+                    p.brand.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+                        ?.let { put("p_brand", it) }
+                    p.rom.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+                        ?.let { put("p_rom", it) }
+                    if (p.romVersion > 0) put("p_rom_version", p.romVersion)
+                    p.romBuild.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+                        ?.let { put("p_rom_build", it) }
+                    p.marketName.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+                        ?.let { put("p_market_name", it) }
+                }
             }.toString()
             val edgeId = edgeWrite.postJson("/api/v1/user-login", edgePayload, token)
                 ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull() }
@@ -3140,7 +3157,10 @@ class PlanRepository(
             val edgePayload = buildJsonObject { put("p_id", planId) }.toString()
             val edgeVotes = edgeWrite.postJson("/api/v1/plan-votes", edgePayload, proof)
                 ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull?.toInt() }.getOrNull() }
-            if (edgeVotes != null) return edgeVotes
+            if (edgeVotes != null) {
+                dropSnapshotCaches()
+                return edgeVotes
+            }
         }
         val body = buildJsonObject {
             put("p_id", planId)
@@ -3171,7 +3191,10 @@ class PlanRepository(
             }.toString()
             val edgeVotes = edgeWrite.postJson("/api/v1/plan-votes", edgePayload, proof)
                 ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull?.toInt() }.getOrNull() }
-            if (edgeVotes != null) return edgeVotes
+            if (edgeVotes != null) {
+                dropSnapshotCaches()
+                return edgeVotes
+            }
         }
         val body = buildJsonObject {
             put("p_id", planId)
@@ -3329,16 +3352,15 @@ class PlanRepository(
      * [body] 由 [PackageAdditionsRepository] 拼，这里只转发：那一路的参数（包名、名字、档位、
      * 说明、机型、署名、凭据）与别处不同，塞进这个仓储签名只会更长。
      *
-     * 成功（拿到一段正文）之后记一笔「刚写过」：公开投影是 30 分钟一轮的导入，刚上报的这条还不在
-     * 里面，接下来 [SNAPSHOT_WRITE_FRESH_MS] 之内这一域的读直接问后端 —— 用户提交完回到那一屏，
-     * 才看得到「还差几票」而不是「总库里没有这个包」。
+     * 写成功后读路径仍优先走边缘投影（`package_additions_visible` 已即时并集本机写入），
+     * 不再用写窗口绕开投影去问 402 的 RPC。
      */
     suspend fun addPackageAddition(body: String): String? =
-        rpc("package_addition_add", body)?.also { markPackageAdditionWritten() }
+        rpc("package_addition_add", body)?.also { invalidatePackageAdditionSnapshot() }
 
-    /** 给一条新增包上报投票（`package_addition_vote`），返回投完之后的整份状态。同上记「刚写过」。 */
+    /** 给一条新增包上报投票（`package_addition_vote`），返回投完之后的整份状态。读路径同 [addPackageAddition]。 */
     suspend fun votePackageAddition(body: String): String? =
-        rpc("package_addition_vote", body)?.also { markPackageAdditionWritten() }
+        rpc("package_addition_vote", body)?.also { invalidatePackageAdditionSnapshot() }
 
     /** 这个包在总库里有没有档案（`package_addition_get`）；null 表示没有，或者这次没问到。 */
     suspend fun packageAddition(body: String): String? = rpc("package_addition_get", body)
@@ -3346,19 +3368,14 @@ class PlanRepository(
     // ------------------------------------------- public snapshot reads (package additions)
 
     /**
-     * 最近一次**包新增上报域写入**（上报 / 投票）的时刻，0 = 这次运行还没写过。
-     *
-     * 与 [suggestionWrittenAt] 同一个理由：投影里还没有刚写的那一条，所以写完之后
-     * [SNAPSHOT_WRITE_FRESH_MS] 之内这一域直接问后端。
+     * 上一次**从 CF 真读到**包新增投影的时刻，配合 [SNAPSHOT_READ_FRESH_MS] 判要不要再刷一次。
      */
-    private var packageAdditionWrittenAt: Long = 0L
-
-    /** 上一次**从 CF 真读到**包新增投影的时刻，配合 [SNAPSHOT_READ_FRESH_MS] 判要不要再刷一次。 */
     private var packageAdditionSnapshotReadAt: Long = 0L
 
-    /** 记下「刚写过包新增上报」。 */
-    private fun markPackageAdditionWritten() {
-        packageAdditionWrittenAt = currentTimeMillis()
+    /** 包新增上报域写成功后作废本机有效标记与落盘快照缓存，下一次读必须重新问 D1。 */
+    internal fun invalidatePackageAdditionSnapshot() {
+        packageAdditionSnapshotReadAt = 0L
+        invalidateSnapshotCache(PACKAGE_ADDITIONS_SNAPSHOT_CACHE_KEY)
     }
 
     /**
@@ -3374,46 +3391,46 @@ class PlanRepository(
             baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
             route = "/api/v1/package-additions",
             enabled = { PACKAGE_ADDITIONS_SNAPSHOT_READ_ENABLED },
-            readCache = { ScreenCache.get(PACKAGE_ADDITIONS_SNAPSHOT_CACHE_KEY) },
-            writeCache = { rows -> ScreenCache.put(PACKAGE_ADDITIONS_SNAPSHOT_CACHE_KEY, rows) },
+            readCache = { seg -> ScreenCache.get(snapshotCacheKeyForSegment(PACKAGE_ADDITIONS_SNAPSHOT_CACHE_KEY, seg)) },
+            writeCache = { seg, rows -> ScreenCache.put(snapshotCacheKeyForSegment(PACKAGE_ADDITIONS_SNAPSHOT_CACHE_KEY, seg), rows) },
             decodePage = ::decodePackageAdditionSnapshotPage,
             combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
+            token = { callerToken() },
+            viewer = { viewerKey() },
         )
     }
 
     /**
-     * 这个包在公开投影里的档案；null = 这一层没答上来（或者本来就没开、刚写过、筛不出这个包），
-     * 调用方接着问 `package_addition_get`。
+     * 这个包在公开投影里的档案；null = 这一层没答上来（或者本来就没开、筛不出这个包），
+     * 调用方接着问 `package_addition_get`。写后也优先读投影：`package_additions_visible`
+     * 已把本机写入即时并集进来，不再用写窗口绕开它。
      *
      * 一次读整张表再在本机按 `pkg` 筛：边缘那条路由支持 `?package=`，但那样就得给每个包分一个
      * 落盘键（[ScreenCache] 没有淘汰），而这张表是几十行的量级。
      */
-    suspend fun packageAdditionSnapshot(pkg: String): PackageAddition? {
+    suspend fun packageAdditionSnapshot(pkg: String, viewer: String = ""): PackageAddition? {
         if (!PACKAGE_ADDITIONS_SNAPSHOT_READ_ENABLED) return null
-        if (pkg.isEmpty() || packageAdditionWrittenRecently) return null
-        val rows = packageAdditionSnapshotRows() ?: return null
+        if (pkg.isEmpty()) return null
+        val rows = packageAdditionSnapshotRows(viewer) ?: return null
         return rows.firstOrNull { it.pkg == pkg }?.also {
             // 这条路一个请求都不发，残留的错误状态会把「查到了」判成「没查到」（见 [markAnswered]）。
             markAnswered()
         }
     }
 
-    /** [SNAPSHOT_WRITE_FRESH_MS] 之内写过包新增上报：这一域的读直接问后端。 */
-    private val packageAdditionWrittenRecently: Boolean
-        get() = snapshotWrittenRecently(packageAdditionWrittenAt)
-
     /** 投影整表读：本机那份（刚读过才直接用）→ CF 刷新 → 刷不到就退回本机那份。 */
-    private suspend fun packageAdditionSnapshotRows(): List<PackageAddition>? {
+    private suspend fun packageAdditionSnapshotRows(viewer: String = ""): List<PackageAddition>? {
+        val override = viewer.ifBlank { null }
         if (snapshotReadIsFresh(packageAdditionSnapshotReadAt)) {
-            edgePackageAdditionSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { return it }
+            edgePackageAdditionSnapshot.cached(viewerOverride = override)?.takeIf { it.isNotEmpty() }?.let { return it }
         }
-        edgePackageAdditionSnapshot.refresh(limit = SNAPSHOT_ROWS_PER_PAGE)
+        edgePackageAdditionSnapshot.refresh(limit = SNAPSHOT_ROWS_PER_PAGE, viewerOverride = override)
             ?.takeIf { it.isNotEmpty() }
             ?.let { loaded ->
                 packageAdditionSnapshotReadAt = currentTimeMillis()
                 return loaded
             }
-        return edgePackageAdditionSnapshot.cached()?.takeIf { it.isNotEmpty() }
+        return edgePackageAdditionSnapshot.cached(viewerOverride = override)?.takeIf { it.isNotEmpty() }
     }
 
     /**
@@ -3438,6 +3455,7 @@ class PlanRepository(
         val rows = items.mapNotNull { row ->
             val id = row.snapshotLong("id")
             if (id <= 0L) return@mapNotNull null
+            val mineElement = row["mine"]
             PackageAddition(
                 id = id,
                 pkg = row.snapshotText("pkg"),
@@ -3451,7 +3469,8 @@ class PlanRepository(
                 applied = row.snapshotBool("applied"),
                 published = row.snapshotBool("published"),
                 needed = PackageAddition.VOTES_NEEDED,
-                mine = null,
+                mine = (mineElement as? JsonPrimitive)?.booleanOrNull,
+                mineKnown = mineElement != null,
             )
         }
         if (items.isEmpty()) emptyList() else rows.ifEmpty { null }
@@ -3480,10 +3499,12 @@ class PlanRepository(
             baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
             route = "/api/v1/plans",
             enabled = { PLAN_SNAPSHOT_READ_ENABLED },
-            readCache = { ScreenCache.get(PLANS_BY_OWNER_SNAPSHOT_CACHE_KEY) },
-            writeCache = { plans -> ScreenCache.put(PLANS_BY_OWNER_SNAPSHOT_CACHE_KEY, plans) },
+            readCache = { seg -> ScreenCache.get(snapshotCacheKeyForSegment(PLANS_BY_OWNER_SNAPSHOT_CACHE_KEY, seg)) },
+            writeCache = { seg, plans -> ScreenCache.put(snapshotCacheKeyForSegment(PLANS_BY_OWNER_SNAPSHOT_CACHE_KEY, seg), plans) },
             decodePage = ::decodePlanSnapshotPage,
             combine = { _, newer -> newer },
+            token = { callerToken() },
+            viewer = { viewerKey() },
         )
     }
 
@@ -3499,10 +3520,12 @@ class PlanRepository(
             baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
             route = "/api/v1/plans",
             enabled = { PLAN_SNAPSHOT_READ_ENABLED },
-            readCache = { ScreenCache.get(PLAN_SNAPSHOT_CACHE_KEY) },
-            writeCache = { plans -> ScreenCache.put(PLAN_SNAPSHOT_CACHE_KEY, plans) },
+            readCache = { seg -> ScreenCache.get(snapshotCacheKeyForSegment(PLAN_SNAPSHOT_CACHE_KEY, seg)) },
+            writeCache = { seg, plans -> ScreenCache.put(snapshotCacheKeyForSegment(PLAN_SNAPSHOT_CACHE_KEY, seg), plans) },
             decodePage = ::decodePlanSnapshotPage,
             combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
+            token = { callerToken() },
+            viewer = { viewerKey() },
         )
     }
 
@@ -3524,10 +3547,12 @@ class PlanRepository(
             baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
             route = "/api/v1/plans",
             enabled = { PLAN_SNAPSHOT_READ_ENABLED },
-            readCache = { ScreenCache.get(PLANS_FOR_MODEL_SNAPSHOT_CACHE_KEY) },
-            writeCache = { plans -> ScreenCache.put(PLANS_FOR_MODEL_SNAPSHOT_CACHE_KEY, plans) },
+            readCache = { seg -> ScreenCache.get(snapshotCacheKeyForSegment(PLANS_FOR_MODEL_SNAPSHOT_CACHE_KEY, seg)) },
+            writeCache = { seg, plans -> ScreenCache.put(snapshotCacheKeyForSegment(PLANS_FOR_MODEL_SNAPSHOT_CACHE_KEY, seg), plans) },
             decodePage = ::decodePlanSnapshotPage,
             combine = { _, newer -> newer },
+            token = { callerToken() },
+            viewer = { viewerKey() },
         )
     }
 
@@ -3554,6 +3579,7 @@ class PlanRepository(
                 votes = row.snapshotInt("votes"),
                 comments = row.snapshotInt("comments"),
                 isTest = row.snapshotBool("isTest"),
+                myVote = row["my_vote"]?.let { (it as? JsonPrimitive)?.booleanOrNull },
             )
         }
     }.getOrNull()
@@ -3571,6 +3597,18 @@ class PlanRepository(
 
     private var crowdSnapshotReadAt: Long = 0L
 
+    /** 机场域写成功后作废本机有效标记与落盘快照缓存，下一次读必须重新问 D1。 */
+    private fun invalidateAirportSnapshot() {
+        airportSnapshotReadAt = 0L
+        invalidateSnapshotCache(AIRPORT_SNAPSHOT_CACHE_KEY)
+    }
+
+    /** 众筹域写成功后作废本机有效标记与落盘快照缓存，下一次读必须重新问 D1。 */
+    private fun invalidateCrowdSnapshot() {
+        crowdSnapshotReadAt = 0L
+        invalidateSnapshotCache(CROWD_AIRPORT_SNAPSHOT_CACHE_KEY)
+    }
+
     /**
      * 机场列表的公开快照快源：Pages 上的 D1 投影（`GET /api/v1/airport-entries`）。
      *
@@ -3587,8 +3625,8 @@ class PlanRepository(
             baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
             route = "/api/v1/airport-entries",
             enabled = { AIRPORT_SNAPSHOT_READ_ENABLED },
-            readCache = { ScreenCache.get(AIRPORT_SNAPSHOT_CACHE_KEY) },
-            writeCache = { rows -> ScreenCache.put(AIRPORT_SNAPSHOT_CACHE_KEY, rows) },
+            readCache = { _ -> ScreenCache.get(AIRPORT_SNAPSHOT_CACHE_KEY) },
+            writeCache = { _, rows -> ScreenCache.put(AIRPORT_SNAPSHOT_CACHE_KEY, rows) },
             decodePage = ::decodeAirportSnapshotPage,
             combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
         )
@@ -3601,8 +3639,8 @@ class PlanRepository(
             baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
             route = "/api/v1/crowd-airports",
             enabled = { CROWD_AIRPORT_SNAPSHOT_READ_ENABLED },
-            readCache = { ScreenCache.get(CROWD_AIRPORT_SNAPSHOT_CACHE_KEY) },
-            writeCache = { rows -> ScreenCache.put(CROWD_AIRPORT_SNAPSHOT_CACHE_KEY, rows) },
+            readCache = { _ -> ScreenCache.get(CROWD_AIRPORT_SNAPSHOT_CACHE_KEY) },
+            writeCache = { _, rows -> ScreenCache.put(CROWD_AIRPORT_SNAPSHOT_CACHE_KEY, rows) },
             decodePage = ::decodeCrowdAirportSnapshotPage,
             combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
         )
@@ -3767,6 +3805,9 @@ class PlanRepository(
     ): List<SuggestedApp> {
         if (viewer.isBlank() || rows.isEmpty()) return rows
         return rows.map { row ->
+            // 边缘带 token 认出了查看者、明确给出了 mine（包括明确的 null = 没投）就以服务端为准；
+            // 只有旧边缘 / 公开快照缺这一格时才退回本机记忆，保持老回到路的叠加行为。
+            if (row.mineKnown) return@map row
             val mine = MySnapshotVotes.recommendMine(viewer, row.id) ?: return@map row
             if (row.mine == mine) row else row.copy(mine = mine)
         }
@@ -3829,13 +3870,18 @@ class PlanRepository(
                 // 列表页/详情页的 ScreenCache 在首帧就会先读到磁盘；把这个刚成功取到的源列表
                 // 也持久化，下一次启动即使断网，也有最近一次看到的评论，不需要重新问 Supabase。
                 //
+                // 键按查看者隔离（匿名单独一格）：`liked` / 作者态是按身份算的，只按 kind + target
+                // 落盘会让换号后的首帧画出上一个人的红心。带着 token 却不知道 viewer 时不落盘。
+                //
                 // **空列表不落盘，并把旧的那份丢掉**：一次空的 200 可能只是「这一屏确实还没有评论」，
                 // 也可能是恰好撞上中间状态；存下来之后冷启动首帧就会先画这份空，看起来就是
                 // 「评论没了」而且重进也不恢复。真空的代价只是下次再问一次。
-                if (edge.isEmpty()) {
-                    ScreenCache.remove("screen:comments:$kind:$target")
-                } else {
-                    ScreenCache.put("screen:comments:$kind:$target", edge)
+                commentDiskCacheKeyFor(kind, target, viewer, proof)?.let { cacheKey ->
+                    if (edge.isEmpty()) {
+                        ScreenCache.remove(cacheKey)
+                    } else {
+                        ScreenCache.put(cacheKey, edge)
+                    }
                 }
                 // 边缘带回了 replies 与 liked（liked 按请求头 token 认出的当前查看者算）；
                 // 仍然没有作者身份号（authorId 保持空白，不在读口暴露）。
@@ -4050,6 +4096,7 @@ class PlanRepository(
             if (removed == true) {
                 // 删完同样要让下一次读拿到新的：那条路只有 id，所以整份丢。
                 commentEdgeRead.invalidateAll()
+                dropSnapshotCaches()
                 return true
             }
         }
@@ -4060,7 +4107,10 @@ class PlanRepository(
         }.toString()
         val removed = rpc("comment_delete", body)
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
-        if (removed) commentEdgeRead.invalidateAll()
+        if (removed) {
+            commentEdgeRead.invalidateAll()
+            dropSnapshotCaches()
+        }
         return removed
     }
 
@@ -4502,7 +4552,8 @@ class PlanRepository(
         val text = edgeGet(
             path = "/api/v1/description-fixes",
             query = listOf("package" to packageName),
-            token = "",
+            // 0050 起票表有历史逐人记录：带 token 时每行多一个 `mine`（旧票也能点亮）。
+            token = callerToken(),
         ) ?: return null
         val items = snapshotItems(text) ?: return null
         // 服务端按 `?package=` 筛选过了；这里再比一次，免得把另一条修正行的 `pkg` 当成这个包的。
@@ -4643,10 +4694,12 @@ class PlanRepository(
             baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
             route = "/api/v1/recommendations",
             enabled = { RECOMMENDATION_SNAPSHOT_READ_ENABLED },
-            readCache = { ScreenCache.get(RECOMMENDATION_SNAPSHOT_CACHE_KEY) },
-            writeCache = { rows -> ScreenCache.put(RECOMMENDATION_SNAPSHOT_CACHE_KEY, rows) },
+            readCache = { seg -> ScreenCache.get(snapshotCacheKeyForSegment(RECOMMENDATION_SNAPSHOT_CACHE_KEY, seg)) },
+            writeCache = { seg, rows -> ScreenCache.put(snapshotCacheKeyForSegment(RECOMMENDATION_SNAPSHOT_CACHE_KEY, seg), rows) },
             decodePage = ::decodeRecommendationSnapshotPage,
             combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
+            token = { callerToken() },
+            viewer = { viewerKey() },
         )
     }
 
@@ -4687,7 +4740,8 @@ class PlanRepository(
                 createdAt = row.snapshotText("created_at"),
                 agrees = row.snapshotInt("agrees"),
                 disagrees = row.snapshotInt("disagrees"),
-                mine = null,
+                mine = row["mine"]?.let { (it as? JsonPrimitive)?.booleanOrNull },
+                mineKnown = row.containsKey("mine"),
                 applied = row.snapshotBool("applied"),
             )
         }
@@ -4726,14 +4780,17 @@ class PlanRepository(
      * 那时按钮显示成「还没投」，而不是「投了反对」。补不到的行仍然是 `null`。
      */
     suspend fun suggestedApps(viewer: String = ""): List<SuggestedApp>? {
-        if (RECOMMENDATION_SNAPSHOT_READ_ENABLED && !suggestionWrittenRecently) {
+        // 写后仍优先读边缘：D1 投影已把本机写入并集进来，写窗口若绕开它只会去问 402 的 RPC。
+        // 只有边缘确定不可用（Unavailable）才落回下面的离线快照 / Supabase。
+        if (RECOMMENDATION_SNAPSHOT_READ_ENABLED) {
+            val cacheViewer = viewer.ifBlank { null }
             if (currentTimeMillis() - suggestionSnapshotReadAt < SNAPSHOT_CACHE_TTL_MS) {
-                edgeSuggestionSnapshot.cached()?.let { cached ->
+                edgeSuggestionSnapshot.cached(viewerOverride = cacheViewer)?.let { cached ->
                     markAnswered()
                     return overlayMyRecommendVotes(viewer, cached)
                 }
             }
-            when (val edge = edgeSuggestionSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT)) {
+            when (val edge = edgeSuggestionSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT, viewerOverride = cacheViewer)) {
                 is SnapshotRefreshResult.Success -> {
                     // 边缘整轮成功（包括空列表）就是答案，不再回落离线快照 / Supabase。
                     suggestionSnapshotReadAt = currentTimeMillis()
@@ -4886,11 +4943,9 @@ class PlanRepository(
         val id = runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
-        // 推荐条目是另外那一份快照（suggestionCache），一起作废。
+        // 推荐条目是另外那一份快照（suggestionCache + D1 投影缓存），一起作废。
         if (id != null) {
-            dropSnapshotCaches()
-            // CF 那份是静态导入：刚提的这条还没进去，这一小段时间直接问后端。
-            markSuggestionWritten()
+            invalidateRecommendationSnapshot()
         }
         return id
     }
@@ -4907,8 +4962,8 @@ class PlanRepository(
         // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `recommend_suggestion_vote` 整体 402。
         // 回包 `{agrees,disagrees,applied}` 与 RPC 同一形状，共用 [parseSuggestedAppVote]；
         // 条目不在投影里时边缘回 JSON `null`，解析不出来就落回下面那条 RPC。
-        // 这一支**不**写 [markSuggestionWritten] / [MySnapshotVotes]：边缘只是候选写通道，
-        // 本机记账与快照新鲜度仍旧只由 RPC 那条成功路径负责。
+        // 成功的那一支会作废快照缓存并记一笔本机记录；读路径不再靠写窗口，
+        // 边缘投影与 recommendations_visible 已即时包含本机写入。
         if (EDGE_WRITE_ENABLED) {
             val edgePayload = buildJsonObject {
                 put("p_id", id)
@@ -4916,7 +4971,12 @@ class PlanRepository(
             }.toString()
             val edgeVote = edgeWrite.postJson("/api/v1/recommendations/vote", edgePayload, proof)
                 ?.let(::parseSuggestedAppVote)
-            if (edgeVote != null) return edgeVote
+            if (edgeVote != null) {
+                invalidateRecommendationSnapshot()
+                // 边缘成功也记本机一笔：旧边缘/离线回退时仍能靠本机记录点亮这一票。
+                MySnapshotVotes.markRecommendVote(voter, id, agree)
+                return edgeVote
+            }
         }
         val payload = buildJsonObject {
             put("p_id", id)
@@ -4925,9 +4985,8 @@ class PlanRepository(
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         val text = rpc("recommend_suggestion_vote", payload) ?: return null
-        // 这一票也还没进 CF 那份静态投影（那边要等下一次导入）：写完之后 [PLAN_WRITE_FRESH_MS] 的
-        // 窗口里让 [suggestedApps] 直接问后端，票数与 applied 才对得上。
-        markSuggestionWritten()
+        // 票数 / applied 变了：作废本机投影缓存，下一次读重新问 D1。
+        invalidateRecommendationSnapshot()
         val answer = parseSuggestedAppVote(text) ?: return null
         // 挑明了「我投过这一条」：推荐投影里没有 `mine`，投票按钮与红点里「关我事」都靠这笔本机
         // 记录（[MySnapshotVotes]）。回包解析不动（getOrNull 为 null）就不写：那一票是不是收下了
@@ -5405,7 +5464,9 @@ class PlanRepository(
         // 空表也一律放行不下去，于是这一趟继续问后端/快照链——页面不会因为这一层而变成空的。
         // 本机那份只在「刚读过」（[SNAPSHOT_CACHE_TTL_MS]）时直接用，否则先刷一次：见
         // [airportSnapshotReadAt]。
-        if (AIRPORT_SNAPSHOT_READ_ENABLED && !airportWrittenRecently) {
+        // 写后仍优先读边缘：`airports_visible` 已把本机写入并集进来，写窗口若绕开它只会去问 402 的 RPC。
+        // 只有边缘确定不可用（Unavailable 且无可用本机缓存）才落回后端 / 离线快照链。
+        if (AIRPORT_SNAPSHOT_READ_ENABLED) {
             // 这一路拿到的行里没有「我投过什么 / 我打了几星」（投影是匿名公开的），所以每一条出口
             // 都先过 [overlayMyAirportVotes]：本机记过的那几笔贴上去，没记过的保持投影原样。
             if (snapshotFresh(airportSnapshotReadAt)) {
@@ -5485,8 +5546,7 @@ class PlanRepository(
                     }.getOrNull()
                 }
             if (edgeId != null && edgeId > 0L) {
-                // 与下面成功那一支同一个副作用：刚写的条目还不在投影里，这段时间直接问后端。
-                markAirportWritten()
+                invalidateAirportSnapshot()
                 return edgeId
             }
         }
@@ -5504,9 +5564,8 @@ class PlanRepository(
         val newId = runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
-        // 刚提交的机场只有等下一次 D1 刷新才会进投影（现在是每 30 分钟一轮），这一小段时间里
-        // 让 [airports] 直接问后端，否则用户提交完回列表看不到自己那一条，会以为没提交上。
-        if (newId != null) markAirportWritten()
+        // 刚提交的机场立刻在 `airports_visible` 里，读路径仍优先走边缘投影；写后作废旧缓存。
+        if (newId != null) invalidateAirportSnapshot()
         return newId
     }
 
@@ -5537,6 +5596,7 @@ class PlanRepository(
             if (edgeAnswer != null) {
                 // 与下面成功那一支同一个副作用：机场快照里没有 `mine`，按钮亮不亮全靠它。
                 MySnapshotVotes.markAirportVote(voter, id, edgeAnswer.mine ?: agree)
+                invalidateAirportSnapshot()
                 return edgeAnswer
             }
         }
@@ -5561,6 +5621,7 @@ class PlanRepository(
         // （[MySnapshotVotes]）。失败（text 为 null、或者回包解析不动）一个字节都不写——把没投上的
         // 一票记成投过，比不记更糟。
         MySnapshotVotes.markAirportVote(voter, id, answer.mine ?: agree)
+        invalidateAirportSnapshot()
         return answer
     }
 
@@ -5589,6 +5650,7 @@ class PlanRepository(
             if (edgeAnswer != null) {
                 // 与下面成功那一支同一个副作用：本机记一笔，快照路径上星数才亮着。
                 MySnapshotVotes.markAirportStars(voter, id, edgeAnswer.myStars.takeIf { it in 1..5 } ?: stars)
+                invalidateAirportSnapshot()
                 return edgeAnswer
             }
         }
@@ -5610,6 +5672,7 @@ class PlanRepository(
         // 同 [voteAirport]：服务端收下了才记。`my_stars` 缺格（老后端）时用这次提交的星数，
         // 那正是服务端刚接受的值；越界的星数 [MySnapshotVotes.markAirportStars] 自己会丢掉。
         MySnapshotVotes.markAirportStars(voter, id, answer.myStars.takeIf { it in 1..5 } ?: stars)
+        invalidateAirportSnapshot()
         return answer
     }
 
@@ -5668,7 +5731,8 @@ class PlanRepository(
      */
     suspend fun crowdAirports(viewer: String = ""): List<CrowdAirport>? {
         // 与 [airports] 同一套顺序与同一套「拿不到就退原路」：快照给不出任何一条时照旧问后端。
-        if (CROWD_AIRPORT_SNAPSHOT_READ_ENABLED && !crowdWrittenRecently) {
+        // 写后仍优先读边缘：`crowd_airports_visible` 已把本机写入并集进来，写窗口不再绕开投影。
+        if (CROWD_AIRPORT_SNAPSHOT_READ_ENABLED) {
             // 出口同样先过 [overlayMyCrowdVotes]：投影里没有「认没认过、是不是我发起的」。
             if (snapshotFresh(crowdSnapshotReadAt)) {
                 edgeCrowdAirportSnapshot.cached()?.let { cached ->
@@ -5753,9 +5817,9 @@ class PlanRepository(
                     }.getOrNull()
                 }
             if (edgeId != null && edgeId > 0L) {
-                // 与下面成功那一支同样的两笔本机记录：投影里没有「这团是我发起的」，也还没进快照。
+                // 与下面成功那一支同样的本机记录：投影里没有「这团是我发起的」。
                 MySnapshotVotes.markCrowdCreated(authorId, edgeId)
-                markCrowdWritten()
+                invalidateCrowdSnapshot()
                 return edgeId
             }
         }
@@ -5781,8 +5845,8 @@ class PlanRepository(
         // （`CrowdAirport.joinable`），少了它，自己发的团在快照路径上会显示成可以认筹。
         if (newId != null) {
             MySnapshotVotes.markCrowdCreated(authorId, newId)
-            // 同 [addAirport]：新团要等下一轮 D1 刷新才进投影，这段时间直接问后端。
-            markCrowdWritten()
+            // 新团立刻在 `crowd_airports_visible` 里，读路径仍优先走边缘投影；写后作废旧缓存。
+            invalidateCrowdSnapshot()
         }
         return newId
     }
@@ -5815,7 +5879,10 @@ class PlanRepository(
                 }
             if (edgeAnswer != null) {
                 // 与下面成功那一支一样：只记「认上了」，被拒的那一笔不写成本机认过。
-                if (edgeAnswer.pledged) MySnapshotVotes.markCrowdPledge(owner, id)
+                if (edgeAnswer.pledged) {
+                    MySnapshotVotes.markCrowdPledge(owner, id)
+                    invalidateCrowdSnapshot()
+                }
                 return edgeAnswer
             }
         }
@@ -5837,7 +5904,10 @@ class PlanRepository(
         }.getOrNull() ?: return null
         // 后端明确答了「认上了」才记：被拒（已关闭 / 自己发起的 / 不存在）时它答 pledged = false，
         // 那一笔不能写成本机认过（[MySnapshotVotes] 只有「认过」一种值）。
-        if (answer.pledged) MySnapshotVotes.markCrowdPledge(owner, id)
+        if (answer.pledged) {
+            MySnapshotVotes.markCrowdPledge(owner, id)
+            invalidateCrowdSnapshot()
+        }
         return answer
     }
 
@@ -5880,7 +5950,7 @@ class PlanRepository(
      */
     suspend fun airportComments(airportId: Long, viewer: String = ""): List<PlanComment> {
         if (airportId <= 0L) return emptyList()
-        // 边缘那一支的缓存键与 `commentsFor` 同一套（`screen:comments:<kind>:<target>`），
+        // 边缘那一支的缓存键与 `commentsFor` 同一套（按 kind + target + viewer 隔离），
         // 空列表不落盘：一次空的 200 可能只是「这一屏确实还没有评论」。
         if (COMMENT_EDGE_READ_ENABLED) {
             val proof = callerToken()
@@ -5889,10 +5959,12 @@ class PlanRepository(
             )
                 ?.let { edge ->
                     markAnswered()
-                    if (edge.isEmpty()) {
-                        ScreenCache.remove("screen:comments:$COMMENT_KIND_AIRPORT:$airportId")
-                    } else {
-                        ScreenCache.put("screen:comments:$COMMENT_KIND_AIRPORT:$airportId", edge)
+                    commentDiskCacheKeyFor(COMMENT_KIND_AIRPORT, airportId.toString(), viewer, proof)?.let { cacheKey ->
+                        if (edge.isEmpty()) {
+                            ScreenCache.remove(cacheKey)
+                        } else {
+                            ScreenCache.put(cacheKey, edge)
+                        }
                     }
                     return edge
                 }

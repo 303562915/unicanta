@@ -47,6 +47,8 @@ data class PackageAddition(
     val needed: Int,
     /** 本机投的是哪一票；null = 还没投。 */
     val mine: Boolean?,
+    /** `mine` 是否由服务端明确给出；false = 旧边缘 / 公开快照缺这一格，读口继续按本机记忆叠加。 */
+    val mineKnown: Boolean = false,
 ) {
     companion object {
         /**
@@ -113,10 +115,12 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
         // 拿不到 ≠ 没有这个包：那一层在超时、非 200、太旧、解析不动、空表、筛不出这个 pkg 时都答
         // null，于是这一趟继续问后端，页面不会因为这一层把「总库里有没有它」判成没有。
         //
-        // 投影里也没有 `mine`（见 `PlanRepository.decodePackageAdditionSnapshotPage`），所以那一格
-        // 由本机记忆补：记过就用记忆，没记过保持 `null`（=「不知道」，按钮不点亮，而不是画成投了反对）。
-        repository.packageAdditionSnapshot(pkg)?.let { row ->
-            val mine = MyPostVotes.packageAdditionMine(row.id)
+        // 边缘带 token 时已按查看者给出 `mine`（含导入旧票）；旧边缘缺这一格时才由本机记忆补，
+        // 没记过保持 `null`（=「不知道」，按钮不点亮，而不是画成投了反对）。
+        repository.packageAdditionSnapshot(pkg, viewer)?.let { row ->
+            // 服务端已明确给出 mine（包括 null = 没投）时以它为准；旧边缘缺格才退回本机记忆。
+            if (row.mineKnown) return row
+            val mine = MyPostVotes.packageAdditionMine(row.id, viewer)
             return if (mine == null) row else row.copy(mine = mine)
         }
         val body = buildJsonObject {
@@ -173,9 +177,9 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
                 ?.let(::parseReply)
             if (edgeAddition != null) {
                 // 与下面成功分支同一笔记忆：投影里没有 `mine`，不记的话提交完再看这一屏会是「还没投」。
-                // 唯一少掉的是 `packageAdditionWrittenAt` 那一笔（`PlanRepository` 里是 private），
-                // 所以紧接的一屏仍按投影画；原来那条路在 402 下本来就一个字都写不进去。
+                // 读路径同样优先走边缘投影：`package_additions_visible` 已即时并集本机写入。
                 MyPostVotes.markPackageAdditionVote(edgeAddition.id, true)
+                repository.invalidatePackageAdditionSnapshot()
                 return LevelFixResult.Ok(edgeAddition)
             }
         }
@@ -212,6 +216,7 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
             if (edgeAddition != null) {
                 // 与下面成功分支同一笔记忆：投影里没有 `mine`，不记的话投完再看这一屏又变「还没投」。
                 MyPostVotes.markPackageAdditionVote(edgeAddition.id, agree)
+                repository.invalidatePackageAdditionSnapshot()
                 return LevelFixResult.Ok(edgeAddition)
             }
         }
@@ -256,6 +261,7 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
             published = o["published"]?.jsonPrimitive?.booleanOrNull == true,
             needed = o["needed"]?.jsonPrimitive?.longOrNull?.toInt() ?: PackageAddition.VOTES_NEEDED,
             mine = o["mine"]?.jsonPrimitive?.booleanOrNull,
+            mineKnown = o.containsKey("mine"),
         )
     }.getOrNull()
 }

@@ -92,6 +92,10 @@ import io.github.samolego.canta.data.community.AppNoteStore
 import io.github.samolego.canta.data.community.BannedUsers
 import io.github.samolego.canta.data.community.CommentOrder
 import io.github.samolego.canta.data.community.CommentThread
+import io.github.samolego.canta.data.community.COMMENT_KIND_PLAN
+import io.github.samolego.canta.data.community.commentCacheAllowed
+import io.github.samolego.canta.data.community.commentCacheViewerSegment
+import io.github.samolego.canta.data.community.commentDiskCacheKeyFor
 import io.github.samolego.canta.data.community.DeviceCoverage
 import io.github.samolego.canta.data.community.FIRST_REPLY_BATCH
 import io.github.samolego.canta.data.community.NEXT_REPLY_BATCH
@@ -258,13 +262,14 @@ private data class PlanDetailSnapshot(
 )
 
 /**
- * 快照的键：带上方案编号，一个方案一格，不同方案绝不互相顶。
+ * 快照的键：带上方案编号与查看者，一个方案每人一格，不同方案、不同身份绝不互相顶。
  *
- * 严格说评论里的 `liked` 是「谁在看」的答案，这一格还属于某个身份；身份没进键，是因为身份由
- * 这台设备生成，换身份等于清数据重装、进程也跟着重来，那时这份内存缓存早就没了。
- * 键的惯例见 [ScreenCache]：`"screen:<页面>:<身份或编号>"`。
+ * 评论里的 `liked` / `authorId` 是「谁在看」的答案，换号后不能拿上一个人的快照垫首帧。
+ * 键的惯例见 [ScreenCache]：`"screen:<页面>:<编号>:<查看者>"`。
  */
-private fun planDetailCacheKey(planId: Long): String = "screen:plandetail:$planId"
+private fun planDetailCacheKey(planId: Long, viewer: String, token: String): String? =
+    if (!commentCacheAllowed(viewer, token)) null
+    else "screen:plandetail:$planId:${commentCacheViewerSegment(viewer)}"
 
 /**
  * One community plan, opened from the plans list — or from a share code somebody pasted.
@@ -330,14 +335,17 @@ fun PlanDetailScreen(
     val scope = rememberCoroutineScope()
 
     // 上一次进入这一页画出来的那一份：先画它，网络回来再顶掉（见 [PlanDetailSnapshot]）。
-    val cacheKey = planDetailCacheKey(planId)
-    // 评论列表单独缓存：换身份也不会泄漏 likes/authorId 权限状态；comments 本身只含公开文本。
-    val cachedComments = remember(planId) { ScreenCache.get<List<PlanComment>>("screen:comments:plan:$planId") }
-    val cached = remember(planId) { ScreenCache.get<PlanDetailSnapshot>(cacheKey) }
+    val cacheKey = planDetailCacheKey(planId, owner, token)
+    // 评论列表单独缓存：按查看者隔离（匿名单独一格），换号首帧不会读到旧 liked/作者态。
+    val commentsCacheKey = commentDiskCacheKeyFor(COMMENT_KIND_PLAN, planId.toString(), owner, token)
+    val cachedComments = remember(commentsCacheKey) {
+        commentsCacheKey?.let { ScreenCache.get<List<PlanComment>>(it) }
+    }
+    val cached = remember(cacheKey) { cacheKey?.let { ScreenCache.get<PlanDetailSnapshot>(it) } }
     val initialComments = cached?.comments?.takeIf { it.isNotEmpty() } ?: cachedComments.orEmpty()
     var plan by remember(planId) { mutableStateOf(cached?.plan) }
     var ranking by remember(planId) { mutableStateOf(cached?.ranking.orEmpty()) }
-    var comments by remember(planId) { mutableStateOf(initialComments) }
+    var comments by remember(planId, owner) { mutableStateOf(initialComments) }
     // 有缓存就不挂 loading 骨架：那一屏刚才还在，再转一圈只会让人以为页面没进来。
     var loading by remember(planId) { mutableStateOf(cached == null) }
     var draft by remember { mutableStateOf("") }
@@ -440,13 +448,27 @@ fun PlanDetailScreen(
     val draftKey = "plan:$planId"
 
     LaunchedEffect(planId) {
-        // A plan voted for before opening the page is already liked: the device remembers,
-        // because `plan_vote` never says who voted.
-        notes?.ensureReady()
-        liked = notes?.likedPlans?.value?.contains(planId) == true
         // Something half-typed last time comes back rather than being lost: leaving the page to
         // check a package name is exactly when a comment gets interrupted.
+        notes?.ensureReady()
         draft = notes?.draftOf(draftKey) ?: ""
+    }
+
+    // 方案票态：边缘带 token 读回来的 `myVote`（含导入的旧逐人票）是服务端真值，
+    // 明确给出 true/false 时同步 liked 与 AppNoteStore；旧边缘/静态快照缺格（null）才退回本机记忆。
+    LaunchedEffect(planId, plan?.myVote) {
+        notes?.ensureReady()
+        when (plan?.myVote) {
+            true -> {
+                liked = true
+                notes?.markPlanLiked(planId)
+            }
+            false -> {
+                liked = false
+                notes?.markPlanUnliked(planId)
+            }
+            null -> liked = notes?.likedPlans?.value?.contains(planId) == true
+        }
     }
 
     // Written back as it is typed, not on the way out: leaving through the system back gesture,
@@ -455,7 +477,7 @@ fun PlanDetailScreen(
         notes?.setDraft(draftKey, draft)
     }
 
-    LaunchedEffect(planId, profile) {
+    LaunchedEffect(planId, profile, owner) {
         // 有缓存就先把缓存画着，只有真的什么都没有时才挂上 loading。
         if (plan == null) loading = true
         val all = repository.plansFor(profile)
@@ -483,7 +505,7 @@ fun PlanDetailScreen(
         if (commentsOk) {
             val merged = stableMerge(comments, freshComments) { it.id }
             if (merged !== comments) comments = merged
-            ScreenCache.put("screen:comments:plan:$planId", merged)
+            commentsCacheKey?.let { ScreenCache.put(it, merged) }
             loadError = null
         } else {
             // 失败时保留屏幕上那份（第一次进来就是缓存）：把已经看到的评论清成「还没有评论」，
@@ -495,9 +517,10 @@ fun PlanDetailScreen(
 
     // 这一屏每变一次（刷新回来、投了票、改了说明、点了赞）都写回缓存，下次进来先画它。
     // 写的就是「屏幕上现在这一份」：请求失败时它和屏幕一样没动，所以失败不会把缓存抹掉。
-    LaunchedEffect(planId, plan, ranking, comments, coverage) {
+    LaunchedEffect(cacheKey, plan, ranking, comments, coverage) {
         val current = plan ?: return@LaunchedEffect
-        ScreenCache.put(cacheKey, PlanDetailSnapshot(current, ranking, comments, coverage))
+        val key = cacheKey ?: return@LaunchedEffect
+        ScreenCache.put(key, PlanDetailSnapshot(current, ranking, comments, coverage))
     }
 
     val reloadComments: suspend () -> Unit = {
@@ -507,7 +530,7 @@ fun PlanDetailScreen(
         // 失败就留着页面上（和缓存里）那份：刚发出去的那条不能因为一次断网消失。
         if (commentsOk) {
             comments = fresh
-            ScreenCache.put("screen:comments:plan:$planId", fresh)
+            commentsCacheKey?.let { ScreenCache.put(it, fresh) }
         }
     }
 
@@ -631,7 +654,7 @@ fun PlanDetailScreen(
                         liked = true
                         notes?.markPlanLiked(current.id)
                     } else {
-                        plan = current.copy(votes = votes)
+                        plan = current.copy(votes = votes, myVote = false)
                     }
                 }
             } else {
@@ -643,7 +666,7 @@ fun PlanDetailScreen(
                         liked = false
                         notes?.markPlanUnliked(current.id)
                     } else {
-                        plan = current.copy(votes = votes)
+                        plan = current.copy(votes = votes, myVote = true)
                     }
                 }
             }
@@ -1449,7 +1472,10 @@ private fun PlanDetailContent(
             // 头像走的是同一条路：不给就维持原来的不可点。
             onOpenProfile = { comment -> onOpenUploader?.invoke(comment.authorId) },
             // 让评论线程也认领自己这一格：首帧网络那批还没到（loading）时，先拿上一次画过的垫上。
+            cacheKind = COMMENT_KIND_PLAN,
             cacheTarget = planId.toString(),
+            cacheViewer = owner,
+            cacheToken = token,
             loading = loading,
         )
     }

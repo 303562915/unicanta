@@ -481,7 +481,8 @@ class SettingsViewModel(
         val trimmed = code.trim()
         if (trimmed.length < DeviceIdentity.RECOVERY_CODE_MIN) return false
         val repo = repository ?: return false
-        val remote = repo.restoreWithCode(trimmed, deviceKey) ?: return false
+        val token = DeviceIdentity.ensure(settingsStore)
+        val remote = repo.restoreWithCode(trimmed, deviceKey, token) ?: return false
         if (remote.token.isNotEmpty()) settingsStore.setIdentityToken(remote.token)
         if (remote.userId > 0) settingsStore.setIdentityUserId(remote.userId)
         if (remote.name.isNotEmpty()) settingsStore.setUserName(remote.name)

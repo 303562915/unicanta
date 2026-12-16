@@ -1,5 +1,6 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
@@ -70,13 +71,13 @@ const val CROWD_AIRPORT_SNAPSHOT_READ_ENABLED: Boolean = true
  *  3. **投影里没有观察者状态。** `mine_like` / `mine` 这些格子本来只有后端按 token 现算得出来，
  *     匿名公开投影不该有、也不可能有。
  *
- * 第 1、2 条靠**写窗口**解决（见 [SNAPSHOT_WRITE_FRESH_MS]）：写成功之后那一小段时间里该域的读
- * 直接问后端，投影只在前端空闲的时候才用。写窗口只解决**本机**刚做的事；别人刚做的事仍然要等下一轮
- * 导入——这是可以接受的（用户看不到「别人刚发的帖」不会以为自己失败）。
+ * 第 1、2 条由 **D1 并集视图**解决：`*_visible` 视图把本机写入即时并进投影，写成功后该域的读
+ * **始终优先走边缘快照**，不再靠「写后 N 秒绕开投影」——那个窗口会让刚写的内容读不到，还会把读
+ * 推到已经 402 的 Supabase RPC。只有边缘确定不可用（返回 Unavailable / null / 失败）时才保留
+ * 既有的 Supabase / 静态回退。本机写入由并集视图即时可见；别人刚做的事仍要等下一轮投影同步。
  *
- * **帖子列表是例外**（2026-12-16）：它的写与读落在同一张 D1 —— `posts_visible` 是「投影 ∪ 本机
- * 写行」的并集视图，刚发的那条立刻读得到，于是 `PostStore.list` **不再看**这个写窗口。以前那 90 秒
- * 窗口等于「发完帖回列表先绕开投影、去问 402 的 `posts_list`」，界面就是一片空白。
+ * **帖子 / 回帖 / boost 三个域**（2026-12-16 起）：`posts_visible` / `post_comments_visible` /
+ * `post_boosts_visible` 都是「投影 ∪ 本机写行」的并集视图，刚写的行立刻读得到，读路径统一不看写窗口。
  * `post_boost_hidden_overlay`（0034）同理：撤掉的历史 boost 由视图滤掉，不必再靠窗口躲开投影。
  *
  * 第 3 条靠 [MyPostVotes]（这台设备的**本机**记录）解决：[PostStore] / `PackageAdditionsRepository`
@@ -210,30 +211,12 @@ internal const val SNAPSHOT_ROWS_PER_PAGE: Int = 100
 internal const val SNAPSHOT_READ_FRESH_MS: Long = 300_000L
 
 /**
- * 刚写过一个域之后，多久之内该域的读直接问后端（不走投影）。与 `PlanRepository.PLAN_WRITE_FRESH_MS`
- * 同值（90 秒）。
- *
- * 90 秒对应「一个投影刷新周期的零头」，够覆盖「写完之后回到列表 / 再进一次详情」这几步；再长就会
- * 让一次正常的、别人也参与了的刷新一直被绕开。
- */
-internal const val SNAPSHOT_WRITE_FRESH_MS: Long = 90_000L
-
-/**
  * 这份快照是不是「这次运行里刚读到过」（[SNAPSHOT_READ_FRESH_MS] 之内）。
  *
  * [readAt] 由调用方记（每域一个 `var`），0 表示还没读到过 —— 那时**不算**刚读过，要真去刷一次。
  */
 internal fun snapshotReadIsFresh(readAt: Long): Boolean =
     readAt != 0L && currentTimeMillis() - readAt < SNAPSHOT_READ_FRESH_MS
-
-/**
- * 这个域是不是刚被写过（[writtenAt] 在 [SNAPSHOT_WRITE_FRESH_MS] 之内）。
- *
- * 为真时该域的读**直接问后端**，别用投影：投影是 30 分钟一轮的导入，刚写的那条根本还不在里面，
- * 用它等于让用户「发完帖回列表找不到自己的帖子」。
- */
-internal fun snapshotWrittenRecently(writtenAt: Long): Boolean =
-    writtenAt != 0L && currentTimeMillis() - writtenAt < SNAPSHOT_WRITE_FRESH_MS
 
 /**
  * 走边缘时要多少条：边缘的上限就是 100（`comment-read.js` 的 `MAX_LIMIT`），要多了直接 400。
@@ -260,6 +243,60 @@ const val COMMENT_EDGE_BASE_URL: String = "https://unicanta-edge.pages.dev"
  * 评论；反过来，边缘卡住 30 秒会让一个本来 1 秒就能出评论的页面白等半分钟。
  */
 private const val EDGE_READ_TIMEOUT_MS = 20_000L
+
+/**
+ * 评论磁盘缓存（[ScreenCache]）的键按「kind + target + 变体 + 查看者」分格。
+ *
+ * 边缘返回的 `liked` 是当前查看者的答案，`authorId` / `authorRemoved` 也只在有身份时有意义；
+ * 只按 `kind + target` 落盘会让换号后的第一帧先画出上一个人的红心或作者态。查看者段与匿名段
+ * 用 `v:<id>` / `anon` 区分，中间用 NUL 分隔，避免 target 里的 `:`（推荐条目是 URL）造成前缀串号。
+ * 列表（`List<PlanComment>`）与线程快照（`CommentThreadsSnapshot`）类型不同，再各占一个变体段，
+ * 防止互相覆盖或读回类型不匹配。
+ * 前缀固定以 NUL 结尾，[CommentEdgeRead.invalidate] 据此一次清掉该评论下所有查看者、所有变体。
+ */
+internal const val COMMENT_DISK_CACHE_ROOT: String = "screen:comments\u0000"
+internal const val COMMENT_CACHE_ANON: String = "anon"
+internal const val COMMENT_DISK_CACHE_LIST: String = "list"
+internal const val COMMENT_DISK_CACHE_THREADS: String = "threads"
+
+/** 查看者段：空白一律归到匿名格，其余带 `v:` 前缀，保证 `anon` 不会与某个真实身份号撞键。 */
+internal fun commentCacheViewerSegment(viewer: String): String {
+    val trimmed = viewer.trim()
+    return if (trimmed.isEmpty()) COMMENT_CACHE_ANON else "v:$trimmed"
+}
+
+/** 带着 token 却不知道 viewer 时不允许落盘：响应可能已按该 token 算好了个性化的 `liked`。 */
+internal fun commentCacheAllowed(viewer: String, token: String): Boolean =
+    !(viewer.isBlank() && token.isNotBlank())
+
+internal fun commentDiskCacheKeyPrefix(kind: String, target: String): String =
+    "$COMMENT_DISK_CACHE_ROOT$kind\u0000$target\u0000"
+
+internal fun commentDiskCacheKey(
+    kind: String,
+    target: String,
+    viewer: String,
+    variant: String = COMMENT_DISK_CACHE_LIST,
+): String = commentDiskCacheKeyPrefix(kind, target) + variant + "\u0000" + commentCacheViewerSegment(viewer)
+
+/** `CommentThread` 的线程快照与评论列表类型不同，使用独立变体键。 */
+internal fun commentThreadsDiskCacheKey(kind: String, target: String, viewer: String): String =
+    commentDiskCacheKey(kind, target, viewer, COMMENT_DISK_CACHE_THREADS)
+
+/**
+ * 落盘前的键：带着 token 却不知道 viewer 时返回 null，不把可能按别人算出来的 `liked` 写进
+ * 匿名格（与内存缓存的「只带 token 却认不出 viewer 时不缓存」同一口径）。
+ */
+internal fun commentDiskCacheKeyFor(
+    kind: String,
+    target: String,
+    viewer: String,
+    token: String,
+    variant: String = COMMENT_DISK_CACHE_LIST,
+): String? = if (commentCacheAllowed(viewer, token)) commentDiskCacheKey(kind, target, viewer, variant) else null
+
+internal fun commentThreadsDiskCacheKeyFor(kind: String, target: String, viewer: String, token: String): String? =
+    commentDiskCacheKeyFor(kind, target, viewer, token, COMMENT_DISK_CACHE_THREADS)
 
 /**
  * 评论的**只读**替代源：Cloudflare 边缘那份 D1 影子表（`GET /api/v1/comments`）。
@@ -298,24 +335,30 @@ class CommentEdgeRead(
     private val cache = HashMap<String, List<PlanComment>>()
 
     /**
-     * 丢掉一种 kind + 一个 target 下的**所有查看者**缓存。
+     * 丢掉一种 kind + 一个 target 下的**所有查看者**缓存（内存那份 + 磁盘上 [ScreenCache] 的
+     * 所有 viewer/anon 变体）。
      *
      * **写完、删完、点赞完评论必须调**。这份缓存装的是「上一次读到的列表」，它不会因为别处写了
      * 一行就自己变新；不清的后果正是**自己刚发的评论不出现**——页面写完重新读，命中的还是写之前
      * 那份，界面上看起来就是发送失败，其实只是拿到了一份旧的。点赞同理会把旧 `liked` 留住。
      * 进程重启才会好，所以这种问题特别像「过一会儿就好了」。
+     *
+     * 磁盘那一份按 viewer 分格放，这里用键前缀把该评论的所有查看者（含匿名格）一起清掉，
+     * 不能只清当前查看者那一格，否则换号后首帧还会读到旧红心。
      */
     fun invalidate(kind: String, target: String) {
         val prefix = "$kind\u0000$target\u0000"
         cache.keys.filter { it.startsWith(prefix) }.forEach { cache.remove(it) }
+        ScreenCache.removeWithPrefix(commentDiskCacheKeyPrefix(kind, target))
     }
 
     /**
      * 全丢。删评论那条路只有 id、没有 kind/target，没法精确失效；评论总量也就几十条一份，
-     * 全丢的代价只是下一次读多问一趟。
+     * 全丢的代价只是下一次读多问一趟。磁盘上所有评论的 viewer 变体一并清掉。
      */
     fun invalidateAll() {
         cache.clear()
+        ScreenCache.removeWithPrefix(COMMENT_DISK_CACHE_ROOT)
     }
 
     /**
@@ -340,8 +383,8 @@ class CommentEdgeRead(
         val proof = token.trim()
         // 键的第三段：有 viewer 号用它；两边都空 = 匿名；只带 token 却认不出 viewer 时不缓存。
         val cacheKey = when {
-            viewer.isNotBlank() -> "$kind\u0000$target\u0000v:$viewer"
-            proof.isEmpty() -> "$kind\u0000$target\u0000anon"
+            viewer.isNotBlank() -> "$kind\u0000$target\u0000${commentCacheViewerSegment(viewer)}"
+            proof.isEmpty() -> "$kind\u0000$target\u0000$COMMENT_CACHE_ANON"
             else -> null
         }
         if (cacheKey != null) {

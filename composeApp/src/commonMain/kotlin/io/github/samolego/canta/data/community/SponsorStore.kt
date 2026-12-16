@@ -131,20 +131,13 @@ class SponsorStore(private val rpc: CommunityRpc) {
 
     // -------------------------------------------------- 公开快照（读）
 
-    /**
-     * 最近一次**赞助域写入**（记一笔 / 摘掉一笔）的时刻，0 = 这次运行还没写过。
-     *
-     * 见 [SNAPSHOT_WRITE_FRESH_MS]：投影每 30 分钟才刷一次，刚记的那一笔还在 Supabase 里；
-     * 这一小段时间的榜单直接问后端，用户赞助完立刻在榜上看到自己。
-     */
-    private var sponsorWrittenAt: Long = 0L
-
     /** 上一次**从 CF 真读到**赞助墙的时刻，配合 [SNAPSHOT_READ_FRESH_MS] 判要不要再刷一次。 */
     private var sponsorSnapshotReadAt: Long = 0L
 
-    /** 记下「刚写过赞助榜」。 */
-    private fun markSponsorWritten() {
-        sponsorWrittenAt = currentTimeMillis()
+    /** 赞助域写成功后作废本机有效标记与落盘快照缓存，下一次读必须重新问 D1。 */
+    private fun invalidateSponsorSnapshot() {
+        sponsorSnapshotReadAt = 0L
+        ScreenCache.remove(SPONSOR_SNAPSHOT_CACHE_KEY)
     }
 
     /**
@@ -159,8 +152,8 @@ class SponsorStore(private val rpc: CommunityRpc) {
             baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
             route = "/api/v1/sponsor-entries",
             enabled = { SPONSOR_SNAPSHOT_READ_ENABLED },
-            readCache = { ScreenCache.get(SPONSOR_SNAPSHOT_CACHE_KEY) },
-            writeCache = { rows -> ScreenCache.put(SPONSOR_SNAPSHOT_CACHE_KEY, rows) },
+            readCache = { _ -> ScreenCache.get(SPONSOR_SNAPSHOT_CACHE_KEY) },
+            writeCache = { _, rows -> ScreenCache.put(SPONSOR_SNAPSHOT_CACHE_KEY, rows) },
             decodePage = ::decodeSponsorSnapshotPage,
             combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
         )
@@ -249,11 +242,12 @@ class SponsorStore(private val rpc: CommunityRpc) {
      */
     suspend fun wall(): SponsorWall? {
         // 公开快照快源（开关 [SPONSOR_SNAPSHOT_READ_ENABLED] 打开）：本机 ScreenCache → CF 刷新 →
-        // 都拿不到才走原来的 `sponsor_wall`。刚记过一笔就跳过这一层（见 [SNAPSHOT_WRITE_FRESH_MS]）。
+        // 都拿不到才走原来的 `sponsor_wall`。写后也优先走这一层：`sponsor_entries_visible`
+        // 已即时并集本机写入，写窗口若绕开它只会去问 402 的 RPC。
         //
         // 拿不到 ≠ 还没人赞助：`sponsorSnapshotRows()` 只有在超时、非 200、太旧、解析不动（且没有可用
         // 的非空本机缓存）时才答 null；边缘 200 空列表是成功答案，返回空榜、不再回落 Supabase。
-        if (SPONSOR_SNAPSHOT_READ_ENABLED && !snapshotWrittenRecently(sponsorWrittenAt)) {
+        if (SPONSOR_SNAPSHOT_READ_ENABLED) {
             val rows = sponsorSnapshotRows()
             if (rows != null) {
                 // 快照路径不发 rpc：不主动清掉上一次的失败痕迹，页面会拿旧理由把这份榜判成
@@ -311,12 +305,16 @@ class SponsorStore(private val rpc: CommunityRpc) {
                 // 与原文同一套回包语义：认不出身份 / 金额记成 0 时正文是 JSON `null`。
                 if (edgeText.trim() == "null") return null
                 // 回包同形：`{"id":…,"duplicate":…}`（线上实测：重复提交回 `duplicate:true` + 同一个 id）。
-                runCatching {
+                val edgeResult = runCatching {
                     val o = json.parseToJsonElement(edgeText).jsonObject
-                    return SponsorAddResult(
+                    SponsorAddResult(
                         id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
                         duplicate = o["duplicate"]?.jsonPrimitive?.booleanOrNull ?: false,
                     )
+                }.getOrNull()
+                if (edgeResult != null) {
+                    invalidateSponsorSnapshot()
+                    return edgeResult
                 }
             }
             // 边缘没答（网络 / 5xx）才回落老路；业务拒绝上面已经 return 了。
@@ -332,9 +330,8 @@ class SponsorStore(private val rpc: CommunityRpc) {
                 duplicate = o["duplicate"]?.jsonPrimitive?.booleanOrNull == true,
             )
         }.getOrNull()
-        // 真记上了一笔（不是「24 小时内同一笔」）才记「刚写过」：投影里还没有它，接下来这一小段
-        // 时间的榜直接问后端，用户赞助完立刻能看到自己（见 [SNAPSHOT_WRITE_FRESH_MS]）。
-        if (result != null && !result.duplicate) markSponsorWritten()
+        // 写成功后读路径仍优先走边缘投影（立即包含这一笔）；作废旧缓存让下一次读真正去 D1。
+        if (result != null) invalidateSponsorSnapshot()
         return result
     }
 
@@ -355,7 +352,7 @@ class SponsorStore(private val rpc: CommunityRpc) {
                 val edgeOk = runCatching {
                     json.parseToJsonElement(edgeText).jsonPrimitive.booleanOrNull == true
                 }.getOrDefault(false)
-                if (edgeOk) markSponsorWritten()
+                if (edgeOk) invalidateSponsorSnapshot()
                 return edgeOk
             }
         }
@@ -363,8 +360,8 @@ class SponsorStore(private val rpc: CommunityRpc) {
         val ok = runCatching {
             json.parseToJsonElement(text).jsonPrimitive.booleanOrNull == true
         }.getOrDefault(false)
-        // 摘掉的那一笔在投影里还会挂到下一轮导入，这一小段时间的榜直接问后端。
-        if (ok) markSponsorWritten()
+        // 摘掉的那一笔在投影视图里立刻消失；作废旧缓存让下一次读真正去 D1。
+        if (ok) invalidateSponsorSnapshot()
         return ok
     }
 
