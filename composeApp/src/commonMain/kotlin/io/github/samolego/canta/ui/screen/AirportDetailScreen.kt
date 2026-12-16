@@ -253,7 +253,7 @@ fun AirportDetailScreen(
     var commentsLoading by remember(airportId) { mutableStateOf(true) }
     var commentsError by remember(airportId) { mutableStateOf<String?>(null) }
     var reloadKey by remember(airportId) { mutableIntStateOf(0) }
-    var order by remember(airportId) { mutableStateOf(CommentOrder.NEWEST) }
+    var order by remember(airportId) { mutableStateOf(CommentOrder.HEARTED) }
     var expandedThreads by remember(airportId) { mutableStateOf(setOf<Long>()) }
     var shownReplies by remember(airportId) { mutableStateOf(mapOf<Long, Int>()) }
     var replyTo by remember(airportId) { mutableStateOf<PlanComment?>(null) }

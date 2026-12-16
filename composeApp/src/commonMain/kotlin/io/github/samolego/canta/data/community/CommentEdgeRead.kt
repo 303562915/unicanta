@@ -381,8 +381,8 @@ class CommentEdgeRead(
      * 把 200 的正文解析成评论列表；形状不对或者只是半页，就答 null。
      *
      * 只读 `items` 里 `comment-read.js` 明确定义的那几个字段。D1 里没有的列
-     * （`likes` / `liked` / `replies` / `author_id`，以及后端还没上的 `rating` / `dislikes` /
-     * `level` / `author_removed`）按中性默认值留空：页面照常画这一行，只是不显示赞数与作者身份号。
+     * （`liked` / `replies` / `author_id`，以及后端还没上的 `rating` / `dislikes` /
+     * `level` / `author_removed`）按中性默认值留空；`likes` 由边缘按 `comment_likes` 现算带回来。
      */
     private fun parsePage(text: String): List<PlanComment>? {
         val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
@@ -403,7 +403,7 @@ class CommentEdgeRead(
                 replyTo = o.number("parentId"),
                 authorId = "",
                 replies = 0,
-                likes = 0,
+                likes = o.number("likes").toInt(),
                 liked = false,
                 deviceModel = o.text("deviceModel"),
                 systemName = o.text("systemName"),

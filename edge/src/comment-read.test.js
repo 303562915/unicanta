@@ -110,7 +110,7 @@ describe("comment read over comments_visible", () => {
     expect(body.items.map((item) => item.id)).toEqual(["11", "1755300000000001"]);
     const shapes = new Set(body.items.map((item) => Object.keys(item).sort().join(",")));
     expect(shapes.size).toBe(1);
-    expect([...shapes][0]).toBe("author,body,createdAt,deviceModel,id,kind,parentId,systemName,target");
+    expect([...shapes][0]).toBe("author,body,createdAt,deviceModel,id,kind,likes,parentId,systemName,target");
     expect(body.items[1]).toEqual({
       id: "1755300000000001",
       parentId: null,
@@ -121,6 +121,7 @@ describe("comment read over comments_visible", () => {
       systemName: "fixture-system",
       body: "edge-1755300000000001",
       createdAt: "2026-12-14T12:00:00.000002Z",
+      likes: 0,
     });
   });
 

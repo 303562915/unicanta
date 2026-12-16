@@ -113,14 +113,16 @@ function parseQuery(url) {
 // 'supabase' / 'edge'。这里不再按 source_system 过滤 —— 再过滤就等于把本地写入又藏起来，
 // 那正是这次要修的 bug。列的清单与顺序必须与视图逐字一致。
 const FIRST_PAGE_SQL = `
-  SELECT source_system, source_id, source_id_order, parent_source_id, kind, target, author, device_model, system_name, body, created_at, created_at_order, deleted_at
+  SELECT source_system, source_id, source_id_order, parent_source_id, kind, target, author, device_model, system_name, body, created_at, created_at_order, deleted_at,
+         (SELECT count(*) FROM comment_likes l WHERE l.comment_id = comments_visible.source_id) AS likes
   FROM comments_visible
   WHERE kind = ? AND target = ? AND deleted_at IS NULL
   ORDER BY created_at_order DESC, source_id_order DESC
   LIMIT ?
 `;
 const NEXT_PAGE_SQL = `
-  SELECT source_system, source_id, source_id_order, parent_source_id, kind, target, author, device_model, system_name, body, created_at, created_at_order, deleted_at
+  SELECT source_system, source_id, source_id_order, parent_source_id, kind, target, author, device_model, system_name, body, created_at, created_at_order, deleted_at,
+         (SELECT count(*) FROM comment_likes l WHERE l.comment_id = comments_visible.source_id) AS likes
   FROM comments_visible
   WHERE kind = ? AND target = ? AND deleted_at IS NULL
     AND (created_at_order < ? OR (created_at_order = ? AND source_id_order < ?))
@@ -463,6 +465,7 @@ export async function readComments(request, env) {
         systemName: row.system_name,
         body: row.body,
         createdAt: row.created_at,
+        likes: Number(row.likes ?? 0),
         createdAtOrder: row.created_at_order,
         sourceIdOrder: row.source_id_order,
       };
