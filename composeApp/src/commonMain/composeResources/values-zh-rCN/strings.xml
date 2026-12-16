@@ -1544,7 +1544,9 @@
     <string name="rec_submit_duplicate">%1$s 已经在推荐列表里了，不用重复提交</string>
     <string name="recommend_tab_share">分享</string>
     <string name="share_title">分享方案</string>
-    <string name="share_hint">把你这台手机留着用的软件列出来分享，别人能照着配一套；看到喜欢的也能点一下推荐。</string>
+    <string name="share_action">分享方案</string>
+    <string name="share_search_hint">搜方案或软件</string>
+    <string name="share_search_empty">没有匹配的方案</string>
     <string name="share_share_mine">分享我的方案</string>
     <string name="share_field_title">给这份方案起个名字</string>
     <string name="share_field_summary">一句话说说这套路子</string>

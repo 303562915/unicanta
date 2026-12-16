@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -26,7 +27,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,7 +65,9 @@ import io.github.samolego.canta.generated.resources.share_apps_n
 import io.github.samolego.canta.generated.resources.share_empty
 import io.github.samolego.canta.generated.resources.share_field_summary
 import io.github.samolego.canta.generated.resources.share_field_title
-import io.github.samolego.canta.generated.resources.share_hint
+import io.github.samolego.canta.generated.resources.share_action
+import io.github.samolego.canta.generated.resources.share_search_empty
+import io.github.samolego.canta.generated.resources.share_search_hint
 import io.github.samolego.canta.generated.resources.share_icon_fallback
 import io.github.samolego.canta.generated.resources.share_load_error
 import io.github.samolego.canta.generated.resources.share_my_plan
@@ -80,6 +83,10 @@ import io.github.samolego.canta.generated.resources.share_send_failed
 import io.github.samolego.canta.generated.resources.share_sent
 import io.github.samolego.canta.generated.resources.share_share_mine
 import io.github.samolego.canta.ui.component.shortStamp
+import io.github.samolego.canta.ui.fl.FlGlyphIcon
+import io.github.samolego.canta.ui.fl.FlGlyphs
+import io.github.samolego.canta.ui.fl.FlSearchField
+import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlText
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -124,6 +131,7 @@ fun SharePlanSection(
     var sending by remember { mutableStateOf(false) }
     var sendError by remember { mutableStateOf<String?>(null) }
     var votingId by remember { mutableStateOf(0L) }
+    var query by remember { mutableStateOf("") }
 
     val voter = authorId.ifEmpty { author }
 
@@ -139,26 +147,64 @@ fun SharePlanSection(
         loading = false
     }
 
+    // 搜索：标题、分享者、一句话、清单里的软件名，任一命中就算。这一页一屏往往只有几条，
+    // 但清单本身可能有上百个软件，「我想找有没有人分享某个软件」是这里唯一的检索路径。
+    val shownPlans = remember(plans, query) {
+        val needle = query.trim()
+        if (needle.isEmpty()) {
+            plans
+        } else {
+            plans.filter { plan ->
+                plan.title.contains(needle, true) ||
+                    plan.author.contains(needle, true) ||
+                    plan.summary.contains(needle, true) ||
+                    plan.apps.any { it.label.contains(needle, true) }
+            }
+        }
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item(key = "share-entry") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(Res.string.share_hint),
-                    style = FlText.footnote,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // 顶部一行：搜索框在左，占满；「分享方案」在右，是这一页唯一的写入口。
+        item(key = "share-search") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FlSearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = stringResource(Res.string.share_search_hint),
                 )
-                // 与投票那一格的「+ 推荐应用」同一个形态：一行入口，点开是从下面滑上来的表单。
-                ShareEntryRow(
-                    label = stringResource(Res.string.share_share_mine),
-                    onClick = {
-                        sendError = null
-                        sheetOpen = true
-                    },
-                )
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clickable {
+                            sendError = null
+                            sheetOpen = true
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    FlGlyphIcon(
+                        glyph = FlGlyphs.add,
+                        size = 15.dp,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                    )
+                    Text(
+                        text = stringResource(Res.string.share_action),
+                        style = FlText.footnote,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
             }
         }
 
@@ -181,17 +227,19 @@ fun SharePlanSection(
             }
         }
 
-        if (!loading && plans.isEmpty() && error == null) {
+        if (!loading && shownPlans.isEmpty() && error == null) {
             item(key = "share-empty") {
                 Text(
-                    text = stringResource(Res.string.share_empty),
+                    text = stringResource(
+                        if (plans.isEmpty()) Res.string.share_empty else Res.string.share_search_empty,
+                    ),
                     style = FlText.footnote,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
 
-        items(plans, key = { "share-${it.id}" }) { plan ->
+        items(shownPlans, key = { "share-${it.id}" }) { plan ->
             SharedPlanCard(
                 plan = plan,
                 viewerId = voter,
@@ -257,36 +305,9 @@ fun SharePlanSection(
     }
 }
 
-/** 「分享我的方案」那一行入口：一个加号 + 两行说明，与投票那一格的入口同一个样子。 */
-@Composable
-private fun ShareEntryRow(label: String, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(scheme.surfaceContainerLow)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(26.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(scheme.primary),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(text = "+", color = scheme.onPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.padding(start = 10.dp))
-        Text(text = label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-    }
-}
-
 /**
  * 方案卡按参考图做成「左侧应用拼图 + 右侧标题 / 数量，下一行分享者，底行时间和推荐数」。
- * 拼图里的 icon 是分享时存入 `shared_plans.apps[].icon` 的 64×64 RGBA base64。
+ * 拼图里的 icon 是分享时存入 `shared_plans.apps[].icon` 的 `icon64:` 数据。
  */
 @Composable
 private fun SharedPlanCard(
@@ -363,12 +384,25 @@ private fun SharedPlanCard(
                     color = scheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.weight(1f))
-                Text(
-                    text = "👍 ${plan.recommends}",
-                    style = FlText.footnote,
-                    color = if (plan.mine) scheme.primary else scheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.size(14.dp))
+                // 推荐数：一颗星的图标 + 数字，不再用 emoji（emoji 在深色主题下是彩色的，
+                // 跟这一套线性图标格格不入，而且不同系统字体里长得不一样）。
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    FlGlyphIcon(
+                        glyph = FlGlyphs.star,
+                        size = 14.dp,
+                        tint = if (plan.mine) scheme.primary else scheme.onSurfaceVariant,
+                        fill = if (plan.mine) 1f else 0f,
+                    )
+                    Text(
+                        text = plan.recommends.toString(),
+                        style = FlText.footnote,
+                        color = if (plan.mine) scheme.primary else scheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.size(10.dp))
                 if (voting) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                 } else {
@@ -467,6 +501,42 @@ private fun SharedPlanAppIcon(app: SharedPlanApp, fallback: String, size: Dp) {
 }
 
 /**
+ * 紧凑输入框：一行标签 + 一块圆角底色，不用 `OutlinedTextField`。
+ *
+ * 那个组件的浮动 label、描边和内建的 56dp 高度是给"一屏一两个表单"设计的；这张表里三四个框
+ * 叠在一起就成了大方块堆，用户原话「太大了，太丑了」。这里高度由内容决定（一行字 + 18dp 内边距）。
+ */
+@Composable
+private fun CompactField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(text = label, style = FlText.footnote, color = scheme.onSurfaceVariant)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = FlText.subheadline.copy(color = scheme.onSurface),
+                singleLine = true,
+                cursorBrush = SolidColor(scheme.primary),
+            )
+        }
+    }
+}
+
+/**
  * 分享表单：**从下面滑上来**（同页其它表单也是这么开的），名字 + 一句话 + 从本机已装应用里勾清单.
  *
  * 清单是这一页的主体，所以它不是"再点一层"：搜索框 + 一列勾选框就在这张表里，勾了几个一直写在
@@ -494,13 +564,18 @@ private fun SharePlanSheet(
     var picked by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     LaunchedEffect(Unit) {
-        val loaded = runCatching { loadApps() }.getOrDefault(emptyList())
-        val icons = runCatching { loadIcons() }.getOrDefault(emptyMap())
-        apps = loaded
+        // 两拍：清单先出来（几十毫秒），图标随后一次性补上（渲染几十上百张图要一两秒）。
+        // 合成一拍的话，表单打开后是转圈等到图标画完才见到列表——用户会以为卡住了。
+        apps = runCatching { loadApps() }
+            .getOrDefault(emptyList())
             .filter { !it.isUninstalled }
-            .map { app -> app.copy(icon = icons[app.packageName] ?: app.icon) }
             .sortedBy { it.name.lowercase() }
         loading = false
+        // 图标必须排在 loadApps 之后：Android 侧 loadIcons() 读的是上一次 loadApps 落下的包表。
+        val icons = runCatching { loadIcons() }.getOrDefault(emptyMap())
+        if (icons.isNotEmpty()) {
+            apps = apps.map { app -> app.copy(icon = icons[app.packageName] ?: app.icon) }
+        }
     }
 
     val shown = remember(apps, query) {
@@ -529,19 +604,17 @@ private fun SharePlanSheet(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
-            OutlinedTextField(
+            // 两个输入框都用紧凑自绘，不用 `OutlinedTextField`：那个的浮动 label + 描边 + 内建
+            // 56dp 高度在这张表里太占地方，一行字配一个大方框就是"太丑"的来源。
+            CompactField(
                 value = title,
                 onValueChange = { title = it.take(40) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(stringResource(Res.string.share_field_title)) },
+                label = stringResource(Res.string.share_field_title),
             )
-            OutlinedTextField(
+            CompactField(
                 value = summary,
                 onValueChange = { summary = it.take(120) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(stringResource(Res.string.share_field_summary)) },
+                label = stringResource(Res.string.share_field_summary),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -555,17 +628,15 @@ private fun SharePlanSheet(
                     color = scheme.primary,
                 )
             }
-            OutlinedTextField(
+            CompactField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(stringResource(Res.string.share_pick_search)) },
+                label = stringResource(Res.string.share_pick_search),
             )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(300.dp)
+                    .height(260.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(scheme.surfaceContainer)
                     .verticalScroll(rememberScrollState()),
@@ -596,6 +667,32 @@ private fun SharePlanSheet(
                                     picked = if (on) picked + app.packageName else picked - app.packageName
                                 },
                             )
+                            // 应用图标：这里是"挑软件"的正式列表，没有图标就只剩一串包名，
+                            // 认不出是哪个应用。图标由 `loadIcons` 一次性补进 AppInfo。
+                            val icon = app.icon
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(scheme.surfaceVariant),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (icon != null) {
+                                    Image(
+                                        bitmap = icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                } else {
+                                    Text(
+                                        text = app.name.take(1),
+                                        fontSize = 10.sp,
+                                        color = scheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.size(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = app.name,
