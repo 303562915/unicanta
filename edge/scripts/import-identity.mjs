@@ -441,6 +441,8 @@ async function readSource(since = "") {
   const principalRows = await readPages("canta_users (principal)", SOURCE_PAGE_SIZE, (limit, offset) => `
     select id::text as id,
            coalesce(name, '') as name,
+           coalesce(model, '') as model,
+           coalesce(codename, '') as codename,
            ${utc("created_at")} as created_at,
            ${utc("last_seen_at")} as last_seen_at,
            coalesce((extract(epoch from created_at) * 1000)::bigint, 0) as created_at_ms
@@ -457,6 +459,23 @@ async function readSource(since = "") {
     last_seen_at: timestampOf(row.last_seen_at, "last_seen_at", index),
     created_at_ms: optionalMillisOf(row.created_at_ms),
   }));
+
+  // 机型档案（identity_profile）：Supabase 的 model / codename 以前没在 import 里搬，
+  // 结果 D1 的「有型号」只剩 CF 时代新写的几百行，日报一换数据源就会掉一大截。
+  // 只对非空字段做补填（见 PROFILE_CONFLICT），不会用旧的 Supabase 值盖掉 CF 侧更新的值。
+  const profiles = [];
+  principalRows.forEach((row, index) => {
+    const model = String(row.model ?? "").trim().slice(0, 80);
+    const codename = String(row.codename ?? "").trim().slice(0, 80);
+    if (model === "" && codename === "") return;
+    profiles.push({
+      user_id: userIdOf(row.id, index),
+      model,
+      codename,
+      // identity_profile 的 updated_at 是 27 位微秒形式（0017 的 CHECK）；源里是 24 位毫秒。
+      updated_at: timestampOf(row.last_seen_at, "last_seen_at", index).replace(/\.(\d{3})Z$/, ".$1000Z"),
+    });
+  });
 
   // Credential pass: tokens stay in this array and in `tokenOwner`; nothing else holds them.
   const credentialRows = await readPages("canta_users (token)", SOURCE_PAGE_SIZE, (limit, offset) => `
@@ -540,13 +559,14 @@ async function readSource(since = "") {
   );
   if (changedUsers !== null) say(`  --since: ${changedUsers} canta_users rows are in the delta`);
   say(
-    `  planned: principals=${principals.length} token fingerprints=${tokenValues.length}` +
+    `  planned: principals=${principals.length} profiles=${profiles.length}` +
+      ` token fingerprints=${tokenValues.length}` +
       ` device_key fingerprints=${deviceKeys.length} bans=${bans.length}` +
       ` | skipped: short tokens=${shortTokens}, token collisions=${tokenConflict},` +
       ` device keys without a known token=${deviceKeysWithoutUser}`,
   );
 
-  return { counts, changedUsers, principals, tokenValues, deviceKeys, bans };
+  return { counts, changedUsers, principals, profiles, tokenValues, deviceKeys, bans };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -571,6 +591,14 @@ const FINGERPRINT_CONFLICT = `ON CONFLICT(fingerprint) DO UPDATE SET
 
 const BAN_CONFLICT = `ON CONFLICT(user_id) DO UPDATE SET reason = excluded.reason
        WHERE identity_ban.reason <> excluded.reason`;
+
+// 机型档案：只补空位（CF 侧 user_login 写进来的值优先），有变化才写，重跑 changes=0。
+const PROFILE_CONFLICT = `ON CONFLICT(user_id) DO UPDATE SET
+         model = CASE WHEN identity_profile.model = '' THEN excluded.model ELSE identity_profile.model END,
+         codename = CASE WHEN identity_profile.codename = '' THEN excluded.codename ELSE identity_profile.codename END,
+         updated_at = excluded.updated_at
+       WHERE (identity_profile.model = '' AND excluded.model <> '')
+          OR (identity_profile.codename = '' AND excluded.codename <> '')`;
 
 // The real id is written once and then never moved: a source row that now points a token at a
 // different person must not silently re-key the identity (that is what `identity_conflict` is for on
@@ -972,6 +1000,14 @@ async function main() {
     columns: ["user_id", "display_name", "created_at", "last_seen_at"],
     rows: plan.principals,
     conflict: PRINCIPAL_CONFLICT,
+  });
+
+  await writeTable({
+    label: "identity_profile",
+    table: "identity_profile",
+    columns: ["user_id", "model", "codename", "updated_at"],
+    rows: plan.profiles,
+    conflict: PROFILE_CONFLICT,
   });
 
   // A token fingerprint row carries the principal's own timestamps: `created_at` = when this identity
