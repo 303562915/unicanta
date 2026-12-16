@@ -164,9 +164,12 @@ const ADDITION_SELF_VOTE_SQL = `
   VALUES (?, ?, 1, ?)
   ON CONFLICT(addition_id, voter) DO UPDATE SET agree = 1
 `;
+// 0050：相对快照的净增量 = 当前方向票 − 基线方向票（导入的历史票带着 baseline_agree）。
 const ADDITION_VOTE_COUNTS_SQL = `
-  SELECT sum(CASE WHEN agree = 1 THEN 1 ELSE 0 END) AS agrees,
-         sum(CASE WHEN agree = 0 THEN 1 ELSE 0 END) AS disagrees
+  SELECT coalesce(sum(CASE WHEN agree = 1 THEN 1 ELSE 0 END), 0)
+           - coalesce(sum(CASE WHEN baseline_agree = 1 THEN 1 ELSE 0 END), 0) AS agrees,
+         coalesce(sum(CASE WHEN agree = 0 THEN 1 ELSE 0 END), 0)
+           - coalesce(sum(CASE WHEN baseline_agree = 0 THEN 1 ELSE 0 END), 0) AS disagrees
     FROM package_addition_votes WHERE addition_id = ?
 `;
 const ADDITION_MINE_SQL = `SELECT agree FROM package_addition_votes WHERE addition_id = ? AND voter = ?`;

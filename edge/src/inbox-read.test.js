@@ -62,6 +62,13 @@ function tables() {
     boosts: [{ id: "8001", postId: "66", author: "小红", authorId: OTHER, body: "顶本地帖", createdAt: stamp(50) }],
     boostsSnapshot: [{ id: "8100", postId: "67", author: "小红", authorId: OTHER, body: "顶上游帖", createdAt: stamp(51) }],
     principals: { [ME]: MY_NAME, [OTHER]: "小红", [OTHER2]: "小刚" },
+    airports: [],
+    airportsSnapshot: [],
+    recommendations: [],
+    recommendationsSnapshot: [],
+    tombstones: [],
+    hiddenComments: [],
+    hiddenBoosts: [],
     seen: null,
     tokens: {},
   };
@@ -71,9 +78,10 @@ const byId = (rows) => new Map(rows.map((row) => [row.id, row]));
 
 /** 所有评论（本地 + 影子），附带 `source` 与「是不是我写的」。 */
 function allComments(t) {
+  const visible = (row) => !row.deletedAt && !row.deleted_at && !t.hiddenComments.includes(row.id);
   return [
-    ...t.comments.map((row) => ({ ...row, source: "local" })),
-    ...t.shadow.map((row) => ({ ...row, source: "shadow" })),
+    ...t.comments.filter(visible).map((row) => ({ ...row, source: "local" })),
+    ...t.shadow.filter(visible).map((row) => ({ ...row, source: "shadow" })),
   ];
 }
 
@@ -91,13 +99,15 @@ function mineIds(t) {
 
 function minePlans(t) {
   const merged = new Map();
-  for (const row of [...t.plans, ...t.plansSnapshot].filter((plan) => plan.owner === ME)) merged.set(row.id, row);
+  const visible = (plan) => plan.owner === ME && !t.tombstones.includes(`plan:${plan.id}`);
+  for (const row of [...t.plans, ...t.plansSnapshot].filter(visible)) merged.set(row.id, row);
   return merged;
 }
 
 function minePosts(t) {
   const merged = new Map();
-  for (const row of [...t.posts, ...t.postsSnapshot].filter((post) => post.authorId === ME)) merged.set(row.id, row);
+  const visible = (post) => post.authorId === ME && !t.tombstones.includes(`post:${post.id}`);
+  for (const row of [...t.posts, ...t.postsSnapshot].filter(visible)) merged.set(row.id, row);
   return merged;
 }
 
@@ -178,6 +188,7 @@ function planHeartRows(t) {
   const folded = new Map();
   for (const vote of t.votes) {
     if (!plans.has(vote.planId) || vote.voter === ME) continue;
+    if (vote.active === 0 || vote.active === false) continue;
     const entry = folded.get(vote.planId) ?? { likes: 0, lastAt: "", actor: "" };
     entry.likes += 1;
     if (vote.createdAt >= entry.lastAt) {
@@ -202,8 +213,12 @@ function planHeartRows(t) {
 
 function postKids(t, source) {
   const posts = minePosts(t);
+  const visible = (row) => source === "reply"
+    ? !t.tombstones.includes(`post_comment:${row.id}`)
+    : !t.hiddenBoosts.includes(row.id);
   const rows = source === "reply" ? [...t.postComments, ...t.postCommentsSnapshot] : [...t.boosts, ...t.boostsSnapshot];
   return rows
+    .filter(visible)
     .filter((row) => posts.has(row.postId) && row.authorId !== ME)
     .map((row) => ({
       src_id: row.id,
@@ -264,17 +279,35 @@ class FakeInboxD1 {
       if (sql.includes("FROM identity_principal WHERE user_id IN")) {
         return { results: args.map((id) => ({ k: id, name: db.t.principals[id] ?? "" })) };
       }
-      if (sql.includes("FROM recommendations_snapshot")) return { results: [] };
-      if (sql.includes("FROM airport_entries_snapshot")) return { results: [] };
-      if (sql.includes("FROM plans WHERE id IN") || sql.includes("FROM plans_snapshot WHERE id IN")) {
-        const plans = new Map([...db.t.plans, ...db.t.plansSnapshot].map((plan) => [plan.id, plan]));
-        const rows = args.filter((id) => plans.has(id)).map((id) => ({ k: id, title: plans.get(id).title, note: plans.get(id).note }));
-        return { results: rows.filter((row, index) => rows.findIndex((other) => other.k === row.k) === index) };
+      if (sql.includes("FROM airport_entries_snapshot WHERE id IN") || sql.includes("FROM airport_entries WHERE id IN")) {
+        const rows = new Map();
+        for (const row of [...db.t.airportsSnapshot, ...db.t.airports]) {
+          if (args.map(String).includes(String(row.id))) rows.set(String(row.id), row);
+        }
+        return { results: [...rows.values()].map((row) => ({ k: String(row.id), title: row.name, note: "" })) };
       }
-      if (sql.includes("FROM community_posts WHERE id IN") || sql.includes("FROM posts_snapshot WHERE id IN")) {
-        const posts = minePosts(db.t);
-        const rows = args.filter((id) => posts.has(id)).map((id) => ({ k: id, title: posts.get(id).title, note: "" }));
-        return { results: rows.filter((row, index) => rows.findIndex((other) => other.k === row.k) === index) };
+      if (sql.includes("FROM recommendations_snapshot WHERE url IN") || sql.includes("FROM recommend_suggestions WHERE url IN")) {
+        const rows = new Map();
+        for (const row of [...db.t.recommendationsSnapshot, ...db.t.recommendations]) {
+          if (args.map(String).includes(String(row.url))) rows.set(String(row.url), row);
+        }
+        return { results: [...rows.values()].map((row) => ({ k: String(row.url), title: row.name, ref: row.id })) };
+      }
+      if (sql.includes("FROM plans_visible WHERE id IN")) {
+        const plans = new Map([...db.t.plans, ...db.t.plansSnapshot]
+          .filter((plan) => !db.t.tombstones.includes(`plan:${plan.id}`))
+          .map((plan) => [String(plan.id), plan]));
+        const rows = [...new Set(args.map(String))].filter((id) => plans.has(id))
+          .map((id) => ({ k: id, title: plans.get(id).title, note: plans.get(id).note ?? "" }));
+        return { results: rows };
+      }
+      if (sql.includes("FROM posts_visible WHERE id IN")) {
+        const posts = new Map([...db.t.posts, ...db.t.postsSnapshot]
+          .filter((post) => !db.t.tombstones.includes(`post:${post.id}`))
+          .map((post) => [String(post.id), post]));
+        const rows = [...new Set(args.map(String))].filter((id) => posts.has(id))
+          .map((id) => ({ k: id, title: posts.get(id).title, note: "" }));
+        return { results: rows };
       }
       throw new Error(`unexpected sql: ${sql.slice(0, 120)}`);
     };
@@ -594,7 +627,93 @@ describe("my comments resolve by identity first", () => {
     const db = await setup();
     await call(db, "/api/v1/inbox?kind=all");
     const statements = db.calls.map((entry) => entry.sql).join("\n");
-    expect(statements).toContain("author_id = (SELECT who FROM ctx)");
-    expect(statements).toContain("author_id = '' AND author = (SELECT nm FROM ctx)");
+    expect(statements).toContain("s.author_id = (SELECT who FROM ctx)");
+    expect(statements).toContain("s.author_id = '' AND s.author = (SELECT nm FROM ctx)");
+  });
+});
+
+describe("inbox read / 可见性过滤（P1-5/P1-6）", () => {
+  it("drops a shadow reply hidden by comment_hidden_overlay from page and summary", async () => {
+    const db = await setup();
+    db.t.hiddenComments.push("9100");
+    const page = await call(db, "/api/v1/inbox?kind=reply");
+    expect(page.body.map((row) => row.src_id)).toEqual([9003]);
+    const summary = await call(db, "/api/v1/inbox-summary");
+    expect(summary.body.counts.reply).toBe(1);
+    expect(summary.body.replies).toBe(1);
+  });
+
+  it("stops counting hearts on a hidden shadow comment that was mine", async () => {
+    const db = await setup();
+    db.t.hiddenComments.push("9101");
+    const hearts = await call(db, "/api/v1/inbox?kind=comment_heart");
+    expect(hearts.body.map((row) => row.src_id)).toEqual([9001]);
+    const summary = await call(db, "/api/v1/inbox-summary");
+    expect(summary.body.counts.comment_heart).toBe(1);
+  });
+
+  it("does not derive plan_comment or plan_heart from a tombstoned plan", async () => {
+    const db = await setup();
+    db.t.tombstones.push("plan:56");
+    const comments = await call(db, "/api/v1/inbox?kind=plan_comment");
+    expect(comments.body.map((row) => row.src_id)).toEqual([9004]);
+    const hearts = await call(db, "/api/v1/inbox?kind=plan_heart");
+    expect(hearts.body.map((row) => [row.src_id, row.likes])).toEqual([[55, 2]]);
+    const summary = await call(db, "/api/v1/inbox-summary");
+    expect(summary.body.counts.plan_comment).toBe(1);
+    expect(summary.body.counts.plan_heart).toBe(1);
+  });
+
+  it("does not derive post_reply/post_boost from tombstoned posts or comments", async () => {
+    const db = await setup();
+    db.t.tombstones.push("post:66");
+    const replies = await call(db, "/api/v1/inbox?kind=post_reply");
+    expect(replies.body.map((row) => row.src_id)).toEqual([7100]);
+    const boosts = await call(db, "/api/v1/inbox?kind=post_boost");
+    expect(boosts.body.map((row) => row.src_id)).toEqual([8100]);
+    db.t.tombstones.push("post_comment:7100");
+    const after = await call(db, "/api/v1/inbox?kind=post_reply");
+    expect(after.body).toEqual([]);
+  });
+
+  it("drops a post boost hidden by post_boost_hidden_overlay", async () => {
+    const db = await setup();
+    db.t.hiddenBoosts.push("8100");
+    const boosts = await call(db, "/api/v1/inbox?kind=post_boost");
+    expect(boosts.body.map((row) => row.src_id)).toEqual([8001]);
+    const summary = await call(db, "/api/v1/inbox-summary");
+    expect(summary.body.counts.post_boost).toBe(1);
+  });
+
+  it("fills airport and recommendation titles from both local tables and snapshots", async () => {
+    const db = await setup();
+    db.t.airports.push({ id: "5", name: "本机机场" });
+    db.t.airportsSnapshot.push({ id: "4", name: "投影机场" });
+    db.t.recommendations.push({ id: "70", url: "https://local.example", name: "本机推荐" });
+    db.t.recommendationsSnapshot.push({ id: "71", url: "https://snap.example", name: "投影推荐" });
+    db.t.comments.push(
+      { id: "9501", kind: "airport", target: "4", parent: "9001", author: "小红", authorId: OTHER, body: "投影机场回复", createdAt: stamp(56) },
+      { id: "9502", kind: "airport", target: "5", parent: "9001", author: "小红", authorId: OTHER, body: "本机机场回复", createdAt: stamp(57) },
+      { id: "9503", kind: "recommend", target: "https://snap.example", parent: "9001", author: "小红", authorId: OTHER, body: "投影推荐回复", createdAt: stamp(58) },
+      { id: "9504", kind: "recommend", target: "https://local.example", parent: "9001", author: "小红", authorId: OTHER, body: "本机推荐回复", createdAt: stamp(59) },
+    );
+
+    const { body } = await call(db, "/api/v1/inbox?kind=reply");
+    const byId = new Map(body.map((row) => [row.src_id, row]));
+    expect(byId.get(9501).title).toBe("投影机场");
+    expect(byId.get(9502).title).toBe("本机机场");
+    expect(byId.get(9503)).toMatchObject({ title: "投影推荐", ref: 71 });
+    expect(byId.get(9504)).toMatchObject({ title: "本机推荐", ref: 70 });
+  });
+
+  it("reads the visibility-aware SQL sources", async () => {
+    const db = await setup();
+    await call(db, "/api/v1/inbox?kind=all");
+    const statements = db.calls.map((entry) => entry.sql).join("\n");
+    expect(statements).toContain("FROM plans_visible");
+    expect(statements).toContain("FROM posts_visible");
+    expect(statements).toContain("post_comments_visible");
+    expect(statements).toContain("post_boosts_visible");
+    expect(statements.match(/comment_hidden_overlay/g)?.length).toBeGreaterThanOrEqual(4);
   });
 });

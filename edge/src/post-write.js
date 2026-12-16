@@ -286,12 +286,14 @@ const POST_UPDATE_SQL = `
 const POST_LIKES_PURGE_SQL = `DELETE FROM post_likes WHERE post_id = ?`;
 const POST_BOOSTS_PURGE_SQL = `DELETE FROM post_boosts WHERE post_id = ?`;
 
-// 一人一帖一个赞：主键就是幂等点，第二次 changes=0。取消就是删这一行。
+// 一人一帖一个赞：主键就是幂等点。0050 起取消不再删行 —— 导入的旧赞带着 baseline_present，
+// 删掉会让「快照 − 基线」里的基线一起消失；取消只置 active = 0，重新赞置回 1。
+// 计数 = 快照 + sum(active − baseline_present)，重复点赞不会翻倍。
 const LIKE_INSERT_SQL = `
   INSERT INTO post_likes (post_id, actor, origin, created_at) VALUES (?, ?, 'local', ?)
-  ON CONFLICT(post_id, actor) DO NOTHING
+  ON CONFLICT(post_id, actor) DO UPDATE SET active = 1, created_at = excluded.created_at
 `;
-const LIKE_DELETE_SQL = `DELETE FROM post_likes WHERE post_id = ? AND actor = ?`;
+const LIKE_DELETE_SQL = `UPDATE post_likes SET active = 0 WHERE post_id = ? AND actor = ?`;
 
 const TOMBSTONE_SQL = `
   INSERT OR IGNORE INTO content_deletions (kind, id, author_id, created_at) VALUES (?, ?, ?, ?)
@@ -919,29 +921,29 @@ async function hideSponsorEntry(env, identity, parsed, now) {
 /**
  * 点赞 / 取消点赞：`{likes, mine_like}`；认不出身份、帖子不在了都是 `{ok:false,error}`。
  *
- * 一次性还是可取消：**两边都行** —— 原表主键是 (post_id, actor)，`p_like = true` 是 INSERT … DO
- * NOTHING（再点还是那一个赞），`false` 是删这一行。
- *
- * 赞数口径与视图一致（投影基线 + 本机新行）：先读视图拿到基线，再按这次真正变动了多少加减 ——
- * 只读一次，不必关心「重复点赞 changes=0」到底是本来就有还是被并发插了。
+ * 0050 起取消是 `active = 0`（保留旧赞的基线标记），重复点赞是 `active = 1` 幂等 UPSERT。
+ * 赞数直接回读 `posts_visible`（它的口径是「快照 + sum(active − baseline_present)」），
+ * 不再按 changes 做加减 —— 置 0 的行重放取消时 changes 仍是 1，靠它算会多减一次。
  */
 async function likePost(env, identity, parsed, now) {
   const target = await baselineFirst(env, POST_VIEW_SQL, [parsed.postId]);
   if (!target) return refusal({ error: "这个帖子不在了" });
 
-  let delta = 0;
   if (parsed.like) {
-    const result = await env.DB.prepare(LIKE_INSERT_SQL)
+    await env.DB.prepare(LIKE_INSERT_SQL)
       .bind(parsed.postId, identity.userId, canonicalUtc(now))
       .run();
-    delta = Number(result?.meta?.changes ?? 0) === 1 ? 1 : 0;
   } else {
-    const result = await env.DB.prepare(LIKE_DELETE_SQL).bind(parsed.postId, identity.userId).run();
-    delta = Number(result?.meta?.changes ?? 0) === 1 ? -1 : 0;
+    await env.DB.prepare(LIKE_DELETE_SQL).bind(parsed.postId, identity.userId).run();
   }
 
+  // 写后回读视图，按同一个口径回答（重复取消 / 重复点赞都不会让计数漂移）。
+  const after = await baselineFirst(env, POST_VIEW_SQL, [parsed.postId]);
   // `mine_like` 就是这次请求之后的状态：赞成功（或本来就赞过）是 true，取消是 false。
-  return reply({ likes: Math.max(0, Number(target.likes ?? 0) + delta), mine_like: parsed.like }, 200);
+  return reply({
+    likes: Math.max(0, Number(after?.likes ?? target.likes ?? 0)),
+    mine_like: parsed.like,
+  }, 200);
 }
 
 /**

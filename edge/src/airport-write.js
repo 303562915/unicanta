@@ -248,6 +248,10 @@ const COMMENT_PARENT_SHADOW_SQL = `
   SELECT source_id AS id, coalesce(parent_source_id, source_id) AS thread_root
     FROM community_comments_shadow
    WHERE source_id = ? AND kind = 'airport' AND target = ? AND deleted_at IS NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM comment_hidden_overlay o
+        WHERE o.source_system = 'supabase' AND o.source_id = community_comments_shadow.source_id
+     )
 `;
 const COMMENT_INSERT_SQL = `
   INSERT INTO comments (

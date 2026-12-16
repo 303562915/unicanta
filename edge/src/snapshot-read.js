@@ -232,6 +232,8 @@ const ROUTES = {
     view: "plans_visible",
     select: `id,title,note,brand,model,codename,rom,rom_version,rom_build,sdk,market_name,packages_json,owner,owner_name,created_at,rebooted_at,is_test,votes,comments`,
     orderBy: "source_id_order DESC",
+    // 带 token 时每行多一个 `my_vote`（true = 还在生效的我的票，含导入的历史票；false = 没有）。
+    mine: { table: "plan_votes", idColumn: "plan_id", whoColumn: "voter", field: "my_vote", mode: "active" },
     // 多一个 `owner`：只在这一条路由上（见 `PLAN_PARAMS`）。
     params: PLAN_PARAMS,
   },
@@ -244,6 +246,7 @@ const ROUTES = {
     select: `id,name,url,category,summary,license,author,author_id,icon,applied,created_at,updated_at,agrees,disagrees`,
     orderBy: "source_id_order DESC",
     params: SNAPSHOT_PARAMS,
+    mine: { table: "recommend_votes", idColumn: "suggestion_id", whoColumn: "voter", field: "mine", mode: "agree" },
   },
   airportEntries: {
     domain: "airport_entries",
@@ -289,6 +292,7 @@ const ROUTES = {
     orderBy: "source_id_order DESC",
     params: PACKAGE_PARAMS,
     packageColumn: "pkg",
+    mine: { table: "description_fix_votes", idColumn: "fix_id", whoColumn: "voter", field: "mine", mode: "agree" },
   },
   // Level-fix proposals (level / impact / system-app judgement) with their vote tally.
   levelFixes: {
@@ -301,6 +305,7 @@ const ROUTES = {
     orderBy: "source_id_order DESC",
     params: PACKAGE_PARAMS,
     packageColumn: "pkg",
+    mine: { table: "level_fix_votes", idColumn: "fix_id", whoColumn: "voter", field: "mine", mode: "agree" },
   },
   // The ballot side: how many people picked each choice per package and dimension. Counts only —
   // the source keeps who voted and under which display name, and none of that is projected here.
@@ -314,6 +319,7 @@ const ROUTES = {
     orderBy: "source_id_order DESC",
     params: PACKAGE_PARAMS,
     packageColumn: "pkg",
+    mine: { table: "level_fix_ballots", idColumn: "pkg", whoColumn: "voter", field: "mine", mode: "ballot", key: "pkg" },
   },
   // Community posts. `excerpt` is derived here (the first 200 characters, exactly like `posts_list`)
   // because the list screen draws that and the detail screen draws `body`; publishing both means the
@@ -329,6 +335,7 @@ const ROUTES = {
     // （`posts_snapshot.author_id` 与本地写表 `community_posts.author_id`），所以这一句
     // `WHERE author_id = ?` 对投影行和本机刚写的行一起生效。
     filters: { category: "category", author: "author_id" },
+    mine: { table: "post_likes", idColumn: "post_id", whoColumn: "actor", field: "mine_like", mode: "active" },
   },
   // Replies to a post. `reply_to_id` is null for a top-level reply and is published as null, never 0.
   postComments: {
@@ -370,6 +377,7 @@ const ROUTES = {
     orderBy: "source_id_order DESC",
     params: ADDITION_PARAMS,
     filters: { package: "pkg" },
+    mine: { table: "package_addition_votes", idColumn: "addition_id", whoColumn: "voter", field: "mine", mode: "agree" },
   },
 };
 
@@ -508,6 +516,40 @@ function verdictWire(canRemove) {
  * 这也是诚实的答案——那种票在边缘既读不到、也改不了，`null` 与「没投过」在界面上本来就是同一个
  * 待办（「去投一票」）。
  */
+/**
+ * 一批目标 → 这个身份在本机票表里的当前选择（0050 回灌后的历史票也能答出来）。
+ *
+ * mode：
+ *   * active：一行是否仍然有效（`active = 1`）→ 布尔；方案票 / 帖子赞用
+ *   * agree：当前方向（agree 1 → true，0 → false）；没有行 → null
+ *   * ballot：三维选票 → `{dimension: choice}`；没有行 → {}
+ * 表名 / 列名只来自 ROUTES 里的固定配置，绝不拼查询串。
+ */
+async function myMarksOf(env, spec, ids, viewer) {
+  const out = new Map();
+  for (const id of ids) {
+    if (spec.mode === "active") {
+      const row = await env.DB.prepare(
+        `SELECT 1 AS one FROM ${spec.table} WHERE ${spec.idColumn} = ? AND ${spec.whoColumn} = ? AND active = 1`,
+      ).bind(id, viewer).first();
+      out.set(id, Boolean(row));
+    } else if (spec.mode === "agree") {
+      const row = await env.DB.prepare(
+        `SELECT agree FROM ${spec.table} WHERE ${spec.idColumn} = ? AND ${spec.whoColumn} = ?`,
+      ).bind(id, viewer).first();
+      out.set(id, row ? Number(row.agree) === 1 : null);
+    } else if (spec.mode === "ballot") {
+      const result = await env.DB.prepare(
+        `SELECT dimension, choice FROM ${spec.table} WHERE ${spec.idColumn} = ? AND ${spec.whoColumn} = ?`,
+      ).bind(id, viewer).all();
+      const marks = {};
+      for (const row of result?.results ?? []) marks[String(row.dimension)] = String(row.choice);
+      out.set(id, marks);
+    }
+  }
+  return out;
+}
+
 async function myChoicesOf(env, pkgs, viewer) {
   const choices = new Map();
   for (const pkg of pkgs) {
@@ -533,8 +575,8 @@ export async function readSnapshot(request, env, kind) {
   const before = validateCursor(url.searchParams.get("before"));
   if (before === false) return json({ error: "invalid_query" }, 400);
 
-  // 只有声明了 `mineColumn` 的路由才认身份；别的路由连请求头都不看，行为与以前逐字相同。
-  const viewer = route.mineColumn ? await viewerOf(request, env) : null;
+  // 只有声明了 `mineColumn` / `mine` 的路由才认身份；别的路由连请求头都不看，行为与以前逐字相同。
+  const viewer = (route.mineColumn || route.mine) ? await viewerOf(request, env) : null;
 
   try {
     // 先看这个 colo 有没有几分钟前那份：命中就完全不碰 D1（`count(*)` 与翻页都不跑）。
@@ -700,6 +742,25 @@ export async function readSnapshot(request, env, kind) {
         }
       } catch {
         // 票表读不出来（0010 还没应用）：这一格不加，这一趟读本身照常答 200。
+      }
+    }
+    // 其余投票域的「我的票」：同样只在请求头带 token 且认得出身份时出现，读不出来就整格缺席。
+    if (viewer !== null && route.mine) {
+      try {
+        const spec = route.mine;
+        const keyField = spec.key ?? "id";
+        const ids = [...new Set(
+          items
+            .map((item) => item[keyField])
+            .filter((id) => typeof id === "string" && id.length > 0),
+        )];
+        const mine = await myMarksOf(env, spec, ids, viewer);
+        for (const item of items) {
+          const key = item[keyField];
+          if (key !== undefined && mine.has(key)) item[spec.field] = mine.get(key);
+        }
+      } catch {
+        // 表还没迁移 / 读失败：这一格整格缺席，不把「没问到」写成「没投过」。
       }
     }
     const response = new Response(

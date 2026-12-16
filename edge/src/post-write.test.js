@@ -144,7 +144,9 @@ class FakeD1 {
       const local = this.posts.get(id);
       const snapshot = this.postsSnapshot.get(id);
       if (this.tombstones.has(`post\u0000${id}`) || (!local && !snapshot)) return { rows: [], changes: 0 };
-      const mine = [...this.likes.keys()].filter((key) => key.startsWith(`${id}\u0000`)).length;
+      const mine = [...this.likes.values()]
+        .filter((row) => row.post_id === id)
+        .reduce((sum, row) => sum + row.active - row.baseline_present, 0);
       return {
         rows: [{
           author_id: local ? local.author_id : snapshot.author_id,
@@ -169,8 +171,18 @@ class FakeD1 {
     if (sql.includes("INSERT INTO post_likes")) {
       const [postId, actor] = args;
       const key = `${postId}\u0000${actor}`;
-      if (this.likes.has(key)) return { rows: [], changes: 0 };
-      this.likes.set(key, { post_id: postId, actor, origin: "local" });
+      const existing = this.likes.get(key);
+      this.likes.set(key, {
+        post_id: postId, actor, origin: existing?.origin ?? "local",
+        baseline_present: existing?.baseline_present ?? 0, active: 1,
+      });
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("UPDATE post_likes SET active = 0")) {
+      const [postId, actor] = args;
+      const row = this.likes.get(`${postId}\u0000${actor}`);
+      if (!row) return { rows: [], changes: 0 };
+      row.active = 0;
       return { rows: [], changes: 1 };
     }
     if (sql.includes("DELETE FROM post_likes")) {
@@ -1282,11 +1294,34 @@ describe("liking a post", () => {
 
     const canceled = await call(db, LIKES, { body: { p_post_id: 7, p_like: false } });
     expect(await canceled.json()).toEqual({ likes: 0, mine_like: false });
-    expect(db.likes.size).toBe(0);
+    // 0050：取消是 active = 0，行保留（基线标记不能丢）。
+    expect(db.likes.size).toBe(1);
+    expect([...db.likes.values()][0].active).toBe(0);
 
     // 已经没赞了再取消：不报错，也不动计数。
     const twice = await call(db, LIKES, { body: { p_post_id: 7, p_like: false } });
     expect(await twice.json()).toEqual({ likes: 0, mine_like: false });
+  });
+
+  it("导入的旧赞：重复赞不重复计数，取消减 1，重赞回到快照值", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7", { likes: 5 });
+    db.likes.set(`7\u0000${USER_ID}`, {
+      post_id: "7", actor: USER_ID, origin: "supabase", baseline_present: 1, active: 1,
+    });
+
+    const again = await call(db, LIKES, { body: { p_post_id: 7 } });
+    expect(await again.json()).toEqual({ likes: 5, mine_like: true });
+
+    const off = await call(db, LIKES, { body: { p_post_id: 7, p_like: false } });
+    expect(await off.json()).toEqual({ likes: 4, mine_like: false });
+
+    const offAgain = await call(db, LIKES, { body: { p_post_id: 7, p_like: false } });
+    expect(await offAgain.json()).toEqual({ likes: 4, mine_like: false });
+    expect(db.likes.size).toBe(1);
+
+    const back = await call(db, LIKES, { body: { p_post_id: 7 } });
+    expect(await back.json()).toEqual({ likes: 5, mine_like: true });
   });
 
   it("赞数是投影基线加上本机新行（与视图同一口径）", async () => {

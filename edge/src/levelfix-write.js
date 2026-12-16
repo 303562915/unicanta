@@ -116,9 +116,13 @@ const FIX_VOTE_UPSERT_SQL = `
   INSERT INTO level_fix_votes (fix_id, voter, agree, created_at) VALUES (?, ?, ?, ?)
   ON CONFLICT(fix_id, voter) DO UPDATE SET agree = excluded.agree, created_at = excluded.created_at
 `;
+// 0050：票数 = 快照基线 + 当前票 − 基线票。导入的旧行带着 baseline_agree，改票只改 agree，
+// 基线方向保留，净增量正好是这次改票的影响。
 const FIX_VOTE_COUNTS_SQL = `
-  SELECT sum(CASE WHEN agree = 1 THEN 1 ELSE 0 END) AS agrees,
-         sum(CASE WHEN agree = 0 THEN 1 ELSE 0 END) AS disagrees
+  SELECT coalesce(sum(CASE WHEN agree = 1 THEN 1 ELSE 0 END), 0)
+           - coalesce(sum(CASE WHEN baseline_agree = 1 THEN 1 ELSE 0 END), 0) AS agrees,
+         coalesce(sum(CASE WHEN agree = 0 THEN 1 ELSE 0 END), 0)
+           - coalesce(sum(CASE WHEN baseline_agree = 0 THEN 1 ELSE 0 END), 0) AS disagrees
     FROM level_fix_votes WHERE fix_id = ?
 `;
 
@@ -143,6 +147,14 @@ const BALLOT_LOCAL_COUNTS_SQL = `
 `;
 const BALLOT_SNAPSHOT_COUNTS_SQL = `
   SELECT dimension, choice, votes FROM level_fix_ballots_snapshot WHERE pkg = ?
+`;
+// 基线票：导入时已在快照里的那一档（baseline_choice）。改票后 baseline_choice 仍记旧档位，
+// 于是旧档位要减 1、新档位加 1（新档位由 BALLOT_LOCAL_COUNTS_SQL 的当前票补上）。
+const BALLOT_BASELINE_COUNTS_SQL = `
+  SELECT dimension, baseline_choice AS choice, count(*) AS votes
+    FROM level_fix_ballots
+   WHERE pkg = ? AND baseline_choice IS NOT NULL
+   GROUP BY dimension, baseline_choice
 `;
 const BALLOT_MINE_SQL = `SELECT dimension, choice FROM level_fix_ballots WHERE pkg = ? AND voter = ?`;
 // 下发的依据：这一档最近一条非空备注；「不知道」那几行不算。
@@ -215,8 +227,10 @@ const ADDITION_VOTE_UPSERT_SQL = `
   ON CONFLICT(addition_id, voter) DO UPDATE SET agree = excluded.agree, created_at = excluded.created_at
 `;
 const ADDITION_VOTE_COUNTS_SQL = `
-  SELECT sum(CASE WHEN agree = 1 THEN 1 ELSE 0 END) AS agrees,
-         sum(CASE WHEN agree = 0 THEN 1 ELSE 0 END) AS disagrees
+  SELECT coalesce(sum(CASE WHEN agree = 1 THEN 1 ELSE 0 END), 0)
+           - coalesce(sum(CASE WHEN baseline_agree = 1 THEN 1 ELSE 0 END), 0) AS agrees,
+         coalesce(sum(CASE WHEN agree = 0 THEN 1 ELSE 0 END), 0)
+           - coalesce(sum(CASE WHEN baseline_agree = 0 THEN 1 ELSE 0 END), 0) AS disagrees
     FROM package_addition_votes WHERE addition_id = ?
 `;
 const ADDITION_MINE_SQL = `SELECT agree FROM package_addition_votes WHERE addition_id = ? AND voter = ?`;
@@ -458,18 +472,24 @@ async function neededFor(env, pkg) {
   return NEEDED_BASE + NEEDED_STEP * applied;
 }
 
-/** 把快照合计与本机票合成「dimension → (choice → votes)」，分母只认已决票的地方由调用方过滤。 */
-function mergeBallotCounts(snapshotRows, localRows) {
+/**
+ * 把快照合计、本机当前票、本机基线票合成「dimension → (choice → votes)」：
+ * 快照 + 当前票 − 基线票。基线票就是导入时已经在快照里那一票；改票只改 choice，
+ * baseline_choice 保留旧值，净增量正好是旧档 −1、新档 +1。分母只认已决票的地方由调用方过滤。
+ */
+function mergeBallotCounts(snapshotRows, localRows, baselineRows = []) {
   const merged = new Map([
     ["level", new Map()],
     ["impact", new Map()],
     ["system", new Map()],
   ]);
-  for (const row of [...(snapshotRows ?? []), ...(localRows ?? [])]) {
-    const bucket = merged.get(String(row.dimension));
-    if (!bucket) continue;
-    const choice = String(row.choice);
-    bucket.set(choice, (bucket.get(choice) ?? 0) + Number(row.votes ?? 0));
+  for (const [rows, sign] of [[snapshotRows, 1], [localRows, 1], [baselineRows, -1]]) {
+    for (const row of rows ?? []) {
+      const bucket = merged.get(String(row.dimension));
+      if (!bucket) continue;
+      const choice = String(row.choice);
+      bucket.set(choice, (bucket.get(choice) ?? 0) + sign * Number(row.votes ?? 0));
+    }
   }
   return merged;
 }
@@ -648,11 +668,16 @@ async function writeBallot(env, identity, parsed, now) {
     parsed.pkg, parsed.dimension, parsed.choice, identity.userId, parsed.name, parsed.note, stamp, stamp,
   ).run();
 
-  const [localCounts, snapshotCounts] = await env.DB.batch([
+  const [localCounts, snapshotCounts, baselineCounts] = await env.DB.batch([
     env.DB.prepare(BALLOT_LOCAL_COUNTS_SQL).bind(parsed.pkg),
     env.DB.prepare(BALLOT_SNAPSHOT_COUNTS_SQL).bind(parsed.pkg),
+    env.DB.prepare(BALLOT_BASELINE_COUNTS_SQL).bind(parsed.pkg),
   ]);
-  const merged = mergeBallotCounts(snapshotCounts?.results ?? [], localCounts?.results ?? []);
+  const merged = mergeBallotCounts(
+    snapshotCounts?.results ?? [],
+    localCounts?.results ?? [],
+    baselineCounts?.results ?? [],
+  );
 
   await settleBallots(env, parsed.pkg, merged, now);
 

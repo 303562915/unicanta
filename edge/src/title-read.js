@@ -91,17 +91,14 @@ const CEILING_SEED_SQL = `
 
 // 判定需要的全部计数 + 元老/维护者两个布尔，一条语句拿完（5 个标量子查询 + 2 个 EXISTS）。
 //
-// 两个「方案数」「赞助数」都是两段相加：投影表（`*_snapshot`，Supabase 灌进来的）与本地权威表
-// （0014 的 `plans` / 0011 的 `sponsor_entries`）。原文只有一张表，这边两张，加起来才是原文那个数；
-// 与 0015 的 `*_visible` 视图同一口径（那两张视图不做去重，本地行与投影行不会重）。
+// 两个「方案数」「赞助数」都走对应的 `*_visible` 视图：投影表的 overlay/墓碑已经在视图里滤过，
+// 本地表也按 hidden / 墓碑口径收过。原文只有一张表，这边两张（本地权威 + 投影），视图替我们把
+// 删除、隐藏掉的行去掉，和客户端读到的可见内容保持同一口径。
 const COUNTS_SQL = `
   SELECT
-    (SELECT count(*) FROM sponsor_entries
-       WHERE owner = ? AND hidden = 0 AND anonymous = 0)
-    + (SELECT count(*) FROM sponsor_entries_snapshot
+    (SELECT count(*) FROM sponsor_entries_visible
        WHERE owner = ? AND anonymous = 0) AS sponsor,
-    (SELECT count(*) FROM plans WHERE owner = ?)
-    + (SELECT count(*) FROM plans_snapshot WHERE owner = ?) AS plans,
+    (SELECT count(*) FROM plans_visible WHERE owner = ?) AS plans,
     (SELECT count(*) FROM comments
        WHERE author_id = ? AND deleted_at IS NULL) AS comments,
     (SELECT count(*) FROM (
@@ -121,10 +118,14 @@ const SHADOW_COUNTS_SQL = `
   SELECT
     (SELECT count(*) FROM community_comments_shadow s
        WHERE s.author_id = ? AND s.deleted_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM comment_hidden_overlay o
+                          WHERE o.source_system = 'supabase' AND o.source_id = s.source_id)
          AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.id = s.source_id)) AS extra_comments,
     (SELECT count(*) FROM (
        SELECT DISTINCT s.kind, s.target FROM community_comments_shadow s
         WHERE s.author_id = ? AND s.deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM comment_hidden_overlay o
+                           WHERE o.source_system = 'supabase' AND o.source_id = s.source_id)
           AND NOT EXISTS (SELECT 1 FROM comments c
                            WHERE c.author_id = ? AND c.deleted_at IS NULL
                              AND c.kind = s.kind AND c.target = s.target))) AS extra_targets
@@ -332,8 +333,8 @@ async function founderCeiling(env) {
 async function loadCounts(env, owner, now) {
   const ceiling = await founderCeiling(env);
   const row = await env.DB.prepare(COUNTS_SQL).bind(
-    owner, owner, owner, owner, owner, owner,
-    owner, now,
+    owner, owner, owner, owner, owner,
+    now,
     owner, ceiling,
   ).first();
   if (!row) return NO_COUNTS;

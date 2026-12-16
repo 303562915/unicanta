@@ -176,30 +176,32 @@ const MINE = `mine(id, kind, target, body) AS (
     SELECT id, kind, target, body FROM comments
      WHERE author_id = (SELECT who FROM ctx) AND deleted_at IS NULL
     UNION ALL
-    SELECT source_id, kind, target, body FROM community_comments_shadow
-     WHERE source_system = 'supabase' AND deleted_at IS NULL
+    SELECT s.source_id, s.kind, s.target, s.body FROM community_comments_shadow s
+     WHERE s.source_system = 'supabase' AND s.deleted_at IS NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM comment_hidden_overlay o
+          WHERE o.source_system = 'supabase' AND o.source_id = s.source_id
+       )
        AND (
-         author_id = (SELECT who FROM ctx)
-         OR ((SELECT nm FROM ctx) <> '' AND author_id = '' AND author = (SELECT nm FROM ctx))
+         s.author_id = (SELECT who FROM ctx)
+         OR ((SELECT nm FROM ctx) <> '' AND s.author_id = '' AND s.author = (SELECT nm FROM ctx))
        )
   )`;
 
-/** 我传的方案：本地提交在 `plans`，上游投影在 `plans_snapshot`，按 owner 等值收窄。 */
+/** 我传的方案：本地提交在 `plans`，上游投影在 `plans_snapshot`，统一走 `plans_visible`（滤墓碑）。 */
 const MYPLAN = `myplan(id, title, note) AS (
-    SELECT id, max(title), max(note) FROM (
-      SELECT id, title, note FROM plans WHERE owner = (SELECT who FROM ctx)
-      UNION ALL
-      SELECT id, title, note FROM plans_snapshot WHERE owner = (SELECT who FROM ctx)
-    ) AS u GROUP BY id
+    SELECT id, max(title) AS title, max(note) AS note
+      FROM plans_visible
+     WHERE owner = (SELECT who FROM ctx)
+     GROUP BY id
   )`;
 
-/** 我发的帖：本地写在 `community_posts`，上游投影在 `posts_snapshot`。 */
+/** 我发的帖：本地写在 `community_posts`，上游投影在 `posts_snapshot`，统一走 `posts_visible`（滤墓碑）。 */
 const MYPOST = `mypost(id, title) AS (
-    SELECT id, max(title) FROM (
-      SELECT id, title FROM community_posts WHERE author_id = (SELECT who FROM ctx)
-      UNION ALL
-      SELECT id, title FROM posts_snapshot WHERE author_id = (SELECT who FROM ctx)
-    ) AS u GROUP BY id
+    SELECT id, max(title) AS title
+      FROM posts_visible
+     WHERE author_id = (SELECT who FROM ctx)
+     GROUP BY id
   )`;
 
 const BEFORE_FILTER = "(SELECT cur FROM ctx) IS NULL OR k.created_at < (SELECT cur FROM ctx)";
@@ -216,6 +218,10 @@ const REPLY_KIDS = `(
            '', coalesce(s.author, '')
       FROM community_comments_shadow s JOIN mine m ON m.id = s.parent_source_id
      WHERE s.source_system = 'supabase' AND s.deleted_at IS NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM comment_hidden_overlay o
+          WHERE o.source_system = 'supabase' AND o.source_id = s.source_id
+       )
        AND s.kind IS NOT NULL AND s.target IS NOT NULL
        AND coalesce(s.author, '') <> (SELECT nm FROM ctx)
   )`;
@@ -237,6 +243,10 @@ const PLAN_KIDS = `(
     SELECT s.source_id, s.target, s.body, s.created_at, '', coalesce(s.author, '')
       FROM myplan p CROSS JOIN community_comments_shadow s
      WHERE s.kind = 'plan' AND s.target = p.id AND s.source_system = 'supabase' AND s.deleted_at IS NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM comment_hidden_overlay o
+          WHERE o.source_system = 'supabase' AND o.source_id = s.source_id
+       )
        AND coalesce(s.author, '') <> (SELECT nm FROM ctx)
        AND NOT EXISTS (SELECT 1 FROM mine m WHERE m.id = s.parent_source_id)
   )`;
@@ -244,23 +254,15 @@ const PLAN_KIDS = `(
 const POST_KIDS = `(
     SELECT c.id AS src_id, c.post_id AS target, c.body AS body, c.created_at AS created_at,
            c.author_id AS actor, c.author AS author_name
-      FROM mypost p CROSS JOIN post_comments c
+      FROM mypost p CROSS JOIN post_comments_visible c
      WHERE c.post_id = p.id AND c.author_id <> (SELECT who FROM ctx)
-    UNION ALL
-    SELECT s.id, s.post_id, s.body, s.created_at, s.author_id, s.author
-      FROM mypost p CROSS JOIN post_comments_snapshot s
-     WHERE s.post_id = p.id AND s.author_id <> (SELECT who FROM ctx)
   )`;
 
 const POST_BOOSTS = `(
     SELECT b.id AS src_id, b.post_id AS target, b.body AS body, b.created_at AS created_at,
            b.author_id AS actor, b.author AS author_name
-      FROM mypost p CROSS JOIN post_boosts b
+      FROM mypost p CROSS JOIN post_boosts_visible b
      WHERE b.post_id = p.id AND b.author_id <> (SELECT who FROM ctx)
-    UNION ALL
-    SELECT s.id, s.post_id, s.body, s.created_at, s.author_id, s.author
-      FROM mypost p CROSS JOIN post_boosts_snapshot s
-     WHERE s.post_id = p.id AND s.author_id <> (SELECT who FROM ctx)
   )`;
 
 // ---------------------------------------------------------------- 分页查询（每类一条）
@@ -316,7 +318,7 @@ export const INBOX_SQL = Object.freeze({
     folded AS (
       SELECT v.plan_id AS src_id, count(*) AS likes, max(v.created_at) AS last_at
         FROM myplan p CROSS JOIN plan_votes v
-       WHERE v.plan_id = p.id AND v.voter <> (SELECT who FROM ctx)
+       WHERE v.plan_id = p.id AND v.active = 1 AND v.voter <> (SELECT who FROM ctx)
        GROUP BY v.plan_id
     )
     /* inbox-kind:plan_heart */
@@ -324,7 +326,7 @@ export const INBOX_SQL = Object.freeze({
            substr(coalesce(p.note, ''), 1, 200) AS body, '' AS parent_body,
            f.last_at AS created_at,
            (SELECT v2.voter FROM plan_votes v2
-             WHERE v2.plan_id = f.src_id AND v2.voter <> (SELECT who FROM ctx)
+             WHERE v2.plan_id = f.src_id AND v2.active = 1 AND v2.voter <> (SELECT who FROM ctx)
              ORDER BY v2.created_at DESC LIMIT 1) AS actor,
            '' AS author_name, coalesce(p.title, '') AS title,
            f.likes AS likes
@@ -395,7 +397,7 @@ export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST},
            count(*) AS total
       FROM (SELECT v.plan_id AS src_id, max(v.created_at) AS last_at
               FROM myplan p CROSS JOIN plan_votes v
-             WHERE v.plan_id = p.id AND v.voter <> (SELECT who FROM ctx)
+             WHERE v.plan_id = p.id AND v.active = 1 AND v.voter <> (SELECT who FROM ctx)
              GROUP BY v.plan_id) AS g
   ),
   c_post_reply AS (
@@ -442,17 +444,15 @@ export function summaryParams({ who, name = "", cursors = {} }) {
 
 const TITLE_SQL = Object.freeze({
   plan: `SELECT id AS k, title AS title, substr(coalesce(note, ''), 1, 200) AS note
-           FROM plans WHERE id IN (%s)
-         UNION ALL
-         SELECT id AS k, title AS title, substr(coalesce(note, ''), 1, 200) AS note
-           FROM plans_snapshot WHERE id IN (%s)`,
-  airport: `SELECT id AS k, name AS title, '' AS note FROM airport_entries_snapshot WHERE id IN (%s)`,
-  recommend: `SELECT url AS k, name AS title, id AS ref FROM recommendations_snapshot WHERE url IN (%s)`,
+           FROM plans_visible WHERE id IN (%s)`,
+  airport: `SELECT id AS k, name AS title, '' AS note FROM airport_entries_snapshot WHERE id IN (%s)
+            UNION ALL
+            SELECT id AS k, name AS title, '' AS note FROM airport_entries WHERE id IN (%s)`,
+  recommend: `SELECT url AS k, name AS title, id AS ref FROM recommendations_snapshot WHERE url IN (%s)
+              UNION ALL
+              SELECT url AS k, name AS title, id AS ref FROM recommend_suggestions WHERE url IN (%s)`,
   post: `SELECT id AS k, title AS title, '' AS note
-           FROM community_posts WHERE id IN (%s)
-         UNION ALL
-         SELECT id AS k, title AS title, '' AS note
-           FROM posts_snapshot WHERE id IN (%s)`,
+           FROM posts_visible WHERE id IN (%s)`,
 });
 
 const ACTOR_SQL = `SELECT user_id AS k, display_name AS name FROM identity_principal WHERE user_id IN (%s)`;
@@ -473,7 +473,11 @@ async function lookup(env, sql, keys) {
   const unique = [...new Set(keys.filter((key) => typeof key === "string" && key.length > 0))];
   if (unique.length === 0) return [];
   const marks = placeholders(unique.length);
-  const statement = env.DB.prepare(sql.split("%s").join(marks)).bind(...unique);
+  const parts = sql.split("%s");
+  // 一条查询里可能有多处 `%s`（例如机场标题 = 投影 ∪ 本地）：每处各绑一份同样的 key 列表。
+  const handle = parts.join(marks);
+  const params = parts.slice(1).flatMap(() => unique);
+  const statement = env.DB.prepare(handle).bind(...params);
   const result = await statement.all();
   return Array.isArray(result?.results) ? result.results : [];
 }

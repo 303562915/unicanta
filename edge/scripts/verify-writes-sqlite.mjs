@@ -1214,6 +1214,66 @@ async function main() {
   }
   void tokenFp;
 
+  // ---------- 0050：旧逐人票回灌后的基线代数（快照 + 本地增量 − 基线） ----------
+  // 真引擎上把「导入的旧票」铺进去，再走写端点：重复投不重复计数、取消旧票减 1、改票不丢旧方向。
+  {
+    const who = String(bind.json?.userId ?? "");
+    const stamp = "2026-12-01T00:00:00.000000Z";
+    const order128 = (id) => `${"0".repeat(128 - id.length)}${id}`;
+    const userId = who;
+    // 方案票：快照 votes=5，导入一行基线（该身份）；重复投保持 5，取消变 4，投回 5。
+    db.exec(`INSERT INTO plans_snapshot (id, source_id_order, title, note, brand, model, codename, rom, rom_version, rom_build, sdk, market_name, packages_json, owner, owner_name, created_at, rebooted_at, is_test, votes, comments, snapshot_generation) VALUES ('900001', '${order128("900001")}', 'legacy plan', '', '', '', '', '', 0, '', 0, '', '[]', '${userId}', '', '${stamp}', '', 0, 5, 0, 'legacy-fixture')`);
+    db.rawAll(`INSERT INTO plan_votes (plan_id, voter, created_at, baseline_present, active) VALUES ('900001', ?, ?, 1, 1)`, userId, stamp);
+    const again = await send(env, "/api/v1/plan-votes", { method: "POST", token: TOKEN, body: { p_id: "900001" } });
+    check("基线票重复投不重复计数", again.status === 200 && again.json === 5, `votes=${again.text}`);
+    const cancelOld = await send(env, "/api/v1/plan-votes", { method: "POST", token: TOKEN, body: { p_id: "900001", p_unvote: true } });
+    check("取消导入的旧票减 1", cancelOld.status === 200 && cancelOld.json === 4, `votes=${cancelOld.text}`);
+    const cancelAgain = await send(env, "/api/v1/plan-votes", { method: "POST", token: TOKEN, body: { p_id: "900001", p_unvote: true } });
+    check("重复取消旧票不继续减", cancelAgain.status === 200 && cancelAgain.json === 4, `votes=${cancelAgain.text}`);
+    const back = await send(env, "/api/v1/plan-votes", { method: "POST", token: TOKEN, body: { p_id: "900001" } });
+    check("重新投回旧票回到快照值", back.status === 200 && back.json === 5, `votes=${back.text}`);
+    const viewPlan = db.rawOne("SELECT votes FROM plans_visible WHERE id = '900001'");
+    check("plans_visible 计数与写回包一致", Number(viewPlan?.votes) === 5, `view=${viewPlan?.votes}`);
+    check("取消旧票后行仍在（基线标记不丢）", Number(db.rawOne("SELECT count(*) AS n FROM plan_votes WHERE plan_id = '900001'")?.n) === 1);
+
+    // 帖子赞：快照 likes=2 + 基线赞；重复赞 2，取消 1，再取消 1，重赞 2。
+    db.exec(`INSERT INTO posts_snapshot (id, source_id_order, title, body, author, author_id, pinned, locked, category, tags_json, created_at, updated_at, comments, likes, snapshot_generation) VALUES ('900002', '${order128("900002")}', 'legacy post', 'body', 'a', '1', 0, 0, 'c', '[]', '${stamp}', '${stamp}', 0, 2, 'legacy-fixture')`);
+    db.rawAll(`INSERT INTO post_likes (post_id, actor, origin, created_at, baseline_present, active) VALUES ('900002', ?, 'supabase', ?, 1, 1)`, userId, stamp);
+    const likeAgain = await send(env, "/api/v1/post-likes", { method: "POST", token: TOKEN, body: { p_post_id: "900002", p_like: true } });
+    check("基线赞重复点赞不重复计数", likeAgain.status === 200 && likeAgain.json?.likes === 2, JSON.stringify(likeAgain.json));
+    const unlikeOld = await send(env, "/api/v1/post-likes", { method: "POST", token: TOKEN, body: { p_post_id: "900002", p_like: false } });
+    check("取消导入的旧赞减 1", unlikeOld.status === 200 && unlikeOld.json?.likes === 1, JSON.stringify(unlikeOld.json));
+    const unlikeAgain = await send(env, "/api/v1/post-likes", { method: "POST", token: TOKEN, body: { p_post_id: "900002", p_like: false } });
+    check("重复取消旧赞不继续减", unlikeAgain.status === 200 && unlikeAgain.json?.likes === 1, JSON.stringify(unlikeAgain.json));
+    const relike = await send(env, "/api/v1/post-likes", { method: "POST", token: TOKEN, body: { p_post_id: "900002", p_like: true } });
+    check("重新赞回旧赞回到快照值", relike.status === 200 && relike.json?.likes === 2, JSON.stringify(relike.json));
+    check("posts_visible 赞数与写回包一致", Number(db.rawOne("SELECT likes FROM posts_visible WHERE id = '900002'")?.likes) === 2);
+
+    // 包投票：快照 yes=2/no=1/unknown=1；基线行 yes，本机改成 no：yes 1 / no 2 / unknown 1。
+    db.exec(`INSERT INTO package_votes_snapshot (pkg, source_id_order, yes_votes, no_votes, unknown_votes, total_votes, snapshot_generation) VALUES ('probe.legacy.pkg', '${order128("900003")}', 2, 1, 1, 4, 'legacy-fixture')`);
+    db.rawAll(`INSERT INTO package_votes (pkg, voter, can_remove, created_at, updated_at, baseline_present, baseline_can_remove) VALUES ('probe.legacy.pkg', ?, 1, ?, ?, 1, 1)`, userId, stamp, stamp);
+    const pkgChange = await send(env, "/api/v1/package-votes", { method: "POST", token: TOKEN, body: { p_pkg: "probe.legacy.pkg", p_choice: "no" } });
+    check("包投票改旧票方向：快照 + 当前 − 基线", pkgChange.status === 200 && pkgChange.json?.all_yes === 1 && pkgChange.json?.all_no === 2 && pkgChange.json?.all_unknown === 1, JSON.stringify(pkgChange.json));
+    const pkgView = db.rawOne("SELECT yes_votes, no_votes, unknown_votes, total_votes FROM package_votes_visible WHERE pkg = 'probe.legacy.pkg'");
+    check("package_votes_visible 与写回包同口径", Number(pkgView?.yes_votes) === 1 && Number(pkgView?.no_votes) === 2 && Number(pkgView?.total_votes) === 4, JSON.stringify(pkgView));
+
+    // 描述修正票：快照 agrees=10/disagrees=5；基线 agree=1，本机改 false：9 / 6。
+    db.exec(`INSERT INTO description_fixes_snapshot (id, source_id_order, pkg, body, note, author, author_id, applied, agrees, disagrees, created_at, updated_at, snapshot_generation) VALUES ('900004', '${order128("900004")}', 'probe.legacy.pkg', 'b', '', 'a', '1', 0, 10, 5, '${stamp}', '${stamp}', 'legacy-fixture')`);
+    db.rawAll(`INSERT INTO description_fix_votes (fix_id, voter, agree, created_at, baseline_agree) VALUES ('900004', ?, 1, ?, 1)`, userId, stamp);
+    const fixChange = await send(env, "/api/v1/description-fixes/vote", { method: "POST", token: TOKEN, body: { p_id: "900004", p_agree: false } });
+    check("描述修正改票：快照 + 当前 − 基线", fixChange.status === 200 && fixChange.json?.agrees === 9 && fixChange.json?.disagrees === 6, JSON.stringify(fixChange.json));
+    const fixView = db.rawOne("SELECT agrees, disagrees FROM description_fixes_visible WHERE id = '900004'");
+    check("description_fixes_visible 与写回包同口径", Number(fixView?.agrees) === 9 && Number(fixView?.disagrees) === 6, JSON.stringify(fixView));
+
+    // 三维选票：快照 level Expert=2；基线行 Expert，本机改 Advanced：Expert 1 / Advanced 1。
+    db.exec(`INSERT INTO level_fix_ballots_snapshot (pkg, dimension, choice, votes, source_id_order, snapshot_generation) VALUES ('probe.legacy.pkg', 'level', 'Expert', 2, '${order128("900005")}', 'legacy-fixture')`);
+    db.rawAll(`INSERT INTO level_fix_ballots (pkg, dimension, choice, voter, voter_name, note, created_at, updated_at, baseline_choice) VALUES ('probe.legacy.pkg', 'level', 'Expert', ?, '', '', ?, ?, 'Expert')`, userId, stamp, stamp);
+    const ballotChange = await send(env, "/api/v1/level-fix-ballots", { method: "POST", token: TOKEN, body: { p_pkg: "probe.legacy.pkg", p_dimension: "level", p_choice: "Advanced" } });
+    check("三维选票改票：旧档 −1、新档 +1", ballotChange.status === 200 && ballotChange.json?.votes?.level?.Expert === 1 && ballotChange.json?.votes?.level?.Advanced === 1, JSON.stringify(ballotChange.json?.votes?.level));
+    const ballotView = db.rawAll("SELECT choice, votes FROM level_fix_ballots_visible WHERE pkg = 'probe.legacy.pkg' AND dimension = 'level' ORDER BY choice");
+    check("level_fix_ballots_visible 与写回包同口径", ballotView.length === 2 && Number(ballotView.find((r) => r.choice === "Expert")?.votes) === 1 && Number(ballotView.find((r) => r.choice === "Advanced")?.votes) === 1, JSON.stringify(ballotView));
+  }
+
   console.log(`\n# 结果：${checks - failures}/${checks} 通过，${failures} 失败`);
   process.exitCode = failures > 0 ? 1 : 0;
 }

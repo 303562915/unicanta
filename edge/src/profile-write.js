@@ -151,16 +151,16 @@ const FOLLOW_STATE_SQL = `SELECT 1 AS hit FROM identity_follow WHERE follower = 
 const FANS_COUNT_SQL = `SELECT count(*) AS n FROM identity_follow WHERE followee = ?`;
 
 // 四项计数一次取完（都是等值收窄，没有一条整表扫）。口径与原函数对的不是同一张表，逐项说明：
-//   plans   原文 `plans where owner = who`；本侧 = 本地写(0014) ∪ 上游投影(0002)，同 title-read.js。
-//   votes   原文 `plan_votes ⋈ plans where plans.owner = who`；投影里票数是预聚合好的 `votes` 列。
+//   plans   原文 `plans where owner = who`；本侧走 `plans_visible`（本地 ∪ 投影，已滤掉
+//           `content_deletions(kind = 'plan')` 墓碑，与列表读同一口径）。
+//   votes   同一张 `plans_visible` 的 `votes` 列：投影基线 + 本地增量 − 基线（与 0050 一致），
+//           被删除的方案不再贡献票数，也不把看不见的方案的票算进主页。
 //   comments 原文 `community_comments where author_id = who`；本侧 = 本地(0007) ∪ 影子(0022)。
 //   followers / following 原文 `follows` 两张方向各 count 一次，这里同一张表两个方向。
 const COUNTS_SQL = `
   SELECT
-    (SELECT count(*) FROM plans WHERE owner = ?)
-    + (SELECT count(*) FROM plans_snapshot WHERE owner = ?) AS plans,
-    (SELECT count(*) FROM plan_votes v JOIN plans p ON p.id = v.plan_id WHERE p.owner = ?)
-    + (SELECT coalesce(sum(votes), 0) FROM plans_snapshot WHERE owner = ?) AS votes,
+    (SELECT count(*) FROM plans_visible WHERE owner = ?) AS plans,
+    (SELECT coalesce(sum(votes), 0) FROM plans_visible WHERE owner = ?) AS votes,
     (SELECT count(*) FROM comments WHERE author_id = ? AND deleted_at IS NULL) AS comments,
     (SELECT count(*) FROM identity_follow WHERE followee = ?) AS followers,
     (SELECT count(*) FROM identity_follow WHERE follower = ?) AS following
@@ -168,9 +168,12 @@ const COUNTS_SQL = `
 
 // 影子评论里「本地 `comments` 没有的那部分」。读不出来只该少算（退回只数本地行的老口径），
 // 不该让主页 503 —— 所以这条单独跑、单独吞异常（与 title-read.js 同一个写法）。
+// `comment_hidden_overlay` 盖住的影子评论不算：用户删掉/管理员按住的旧评论从主页计数里消失。
 const SHADOW_COMMENTS_SQL = `
   SELECT (SELECT count(*) FROM community_comments_shadow s
            WHERE s.author_id = ? AND s.deleted_at IS NULL
+             AND NOT EXISTS (SELECT 1 FROM comment_hidden_overlay o
+                              WHERE o.source_system = 'supabase' AND o.source_id = s.source_id)
              AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.id = s.source_id)) AS extra
 `;
 
@@ -677,7 +680,7 @@ async function userProfile(request, env) {
     principal = await env.DB.prepare(PRINCIPAL_SELECT_SQL).bind(who).first();
     // 原文 `uat is null` → `{}`（这个人不存在）。
     if (!principal) return reply({}, 200);
-    counts = await env.DB.prepare(COUNTS_SQL).bind(who, who, who, who, who, who, who).first();
+    counts = await env.DB.prepare(COUNTS_SQL).bind(who, who, who, who, who).first();
     edges = viewer === ""
       ? { i_follow: 0, follows_me: 0 }
       : await env.DB.prepare(EDGE_SQL).bind(viewer, who, who, viewer).first();

@@ -39,6 +39,7 @@ class FakeD1 {
     this.comments = new Map();
     this.audits = new Map();
     this.shadows = new Map();
+    this.hiddenShadows = new Set();
     this.throttle = new Map();
   }
 
@@ -304,6 +305,9 @@ class FakeD1 {
       const [id, target] = args;
       const row = this.shadows.get(String(id));
       if (!row || row.target !== String(target)) return { rows: [], changes: 0 };
+      if (sql.includes("comment_hidden_overlay") && this.hiddenShadows.has(String(id))) {
+        return { rows: [], changes: 0 };
+      }
       return { rows: [{ id: row.id, thread_root: row.parent_id ?? row.id }], changes: 0 };
     }
 
@@ -1005,6 +1009,22 @@ describe("commenting on an airport", () => {
       body: { p_target: "5", p_body: "回老楼", p_parent: 31 },
     })).json();
     expect(db.comments.get(String(commentId)).parent_id).toBe(shadow);
+  });
+
+  it("rejects a shadow parent that is hidden by comment_hidden_overlay", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotEntry("5", { name: "老机场" });
+    db.seedShadowComment("32", { target: "5" });
+    db.hiddenShadows.add("32");
+
+    const response = await call(db, COMMENTS, {
+      body: { p_target: "5", p_body: "回已隐藏的老楼", p_parent: 32 },
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "invalid_body", field: "parent", message: "parent comment not found",
+    });
+    expect(db.comments.size).toBe(0);
   });
 
   it("rejects a parent that belongs to nobody, with the原函数 sentence", async () => {

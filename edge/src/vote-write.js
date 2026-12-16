@@ -78,12 +78,17 @@ const RECOMMEND_BASELINE_SQL = `SELECT agrees, disagrees FROM recommendations_sn
 const RECOMMEND_LOCAL_SQL = `SELECT id FROM recommend_suggestions WHERE id = ?`;
 const FIX_LOCAL_SQL = `SELECT id FROM description_fixes WHERE id = ?`;
 
+// 0050：取消不再删行 —— 旧逐人行带着 baseline_present 标记（它已经计入快照），删掉会让
+// 「快照 − 基线」里的基线一起消失，计数减不掉。置 active = 0 保留标记，票数 = 快照 +
+// sum(active − baseline_present)；重复投 / 重新投只是把 active 置回 1，不会多出第二票。
 const PLAN_INSERT_SQL = `
   INSERT INTO plan_votes (plan_id, voter, created_at) VALUES (?, ?, ?)
-  ON CONFLICT(plan_id, voter) DO NOTHING
+  ON CONFLICT(plan_id, voter) DO UPDATE SET active = 1, created_at = excluded.created_at
 `;
-const PLAN_DELETE_SQL = `DELETE FROM plan_votes WHERE plan_id = ? AND voter = ?`;
-const PLAN_COUNT_SQL = `SELECT count(*) AS votes FROM plan_votes WHERE plan_id = ?`;
+const PLAN_DELETE_SQL = `UPDATE plan_votes SET active = 0 WHERE plan_id = ? AND voter = ?`;
+const PLAN_COUNT_SQL = `
+  SELECT coalesce(sum(active - baseline_present), 0) AS votes FROM plan_votes WHERE plan_id = ?
+`;
 
 const PACKAGE_UPSERT_SQL = `
   INSERT INTO package_votes (pkg, voter, can_remove, brand, model, codename, rom, rom_version, sdk,
@@ -100,16 +105,26 @@ const PACKAGE_UPSERT_SQL = `
     updated_at = excluded.updated_at
 `;
 // 三格合计共用一段 SELECT，作用域只差 WHERE：
-//   _ALL    整张表（对应 all_yes / all_no / all_unknown）
-//   _DEVICE 本机（model + rom + rom_version，对应 yes / no / unknown）
-//   _SYSTEMS 本机机型内按系统版本分组（对应 systems）
+//   _ALL    整张表（对应 all_yes / all_no / all_unknown）—— 返回「相对快照的净增量」，已减去
+//           0050 的基线行；快照里历史票的合计已经在 baseline 里，不能再加一遍
+//   _DEVICE 本机（model + rom + rom_version，对应 yes / no / unknown）—— 快照没有设备列，
+//           所以这里是当前本机票表的原始计数（历史行带着设备列一起回灌，正好补回设备明细）
+//   _SYSTEMS 本机机型内按系统版本分组（对应 systems）—— 同上，原始计数
 const PACKAGE_COUNT_COLUMNS = `
   count(*) AS total,
   sum(CASE WHEN can_remove = 1 THEN 1 ELSE 0 END) AS yes_votes,
   sum(CASE WHEN can_remove = 0 THEN 1 ELSE 0 END) AS no_votes,
   sum(CASE WHEN can_remove IS NULL THEN 1 ELSE 0 END) AS unknown_votes
 `;
-const PACKAGE_ALL_SQL = `SELECT ${PACKAGE_COUNT_COLUMNS} FROM package_votes WHERE pkg = ?`;
+const PACKAGE_DELTA_COLUMNS = `
+  coalesce(sum(CASE WHEN can_remove = 1 THEN 1 ELSE 0 END), 0)
+    - coalesce(sum(CASE WHEN baseline_present = 1 AND baseline_can_remove = 1 THEN 1 ELSE 0 END), 0) AS yes_votes,
+  coalesce(sum(CASE WHEN can_remove = 0 THEN 1 ELSE 0 END), 0)
+    - coalesce(sum(CASE WHEN baseline_present = 1 AND baseline_can_remove = 0 THEN 1 ELSE 0 END), 0) AS no_votes,
+  coalesce(sum(CASE WHEN can_remove IS NULL THEN 1 ELSE 0 END), 0)
+    - coalesce(sum(CASE WHEN baseline_present = 1 AND baseline_can_remove IS NULL THEN 1 ELSE 0 END), 0) AS unknown_votes
+`;
+const PACKAGE_ALL_SQL = `SELECT ${PACKAGE_DELTA_COLUMNS} FROM package_votes WHERE pkg = ?`;
 const PACKAGE_DEVICE_SQL = `
   SELECT ${PACKAGE_COUNT_COLUMNS} FROM package_votes
    WHERE pkg = ?
@@ -130,9 +145,13 @@ const FIX_UPSERT_SQL = `
   INSERT INTO description_fix_votes (fix_id, voter, agree, created_at) VALUES (?, ?, ?, ?)
   ON CONFLICT(fix_id, voter) DO UPDATE SET agree = excluded.agree, created_at = excluded.created_at
 `;
+// 同样返回「相对快照的净增量」：当前方向票数减去基线方向票数（基线方向保存在 baseline_agree，
+// 改票时 agree 被覆盖、baseline_agree 保留旧值，净增量正好是这次改票的影响）。
 const FIX_COUNTS_SQL = `
-  SELECT sum(CASE WHEN agree = 1 THEN 1 ELSE 0 END) AS agrees,
-         sum(CASE WHEN agree = 0 THEN 1 ELSE 0 END) AS disagrees
+  SELECT coalesce(sum(CASE WHEN agree = 1 THEN 1 ELSE 0 END), 0)
+           - coalesce(sum(CASE WHEN baseline_agree = 1 THEN 1 ELSE 0 END), 0) AS agrees,
+         coalesce(sum(CASE WHEN agree = 0 THEN 1 ELSE 0 END), 0)
+           - coalesce(sum(CASE WHEN baseline_agree = 0 THEN 1 ELSE 0 END), 0) AS disagrees
     FROM description_fix_votes WHERE fix_id = ?
 `;
 const RECOMMEND_UPSERT_SQL = `
@@ -140,8 +159,10 @@ const RECOMMEND_UPSERT_SQL = `
   ON CONFLICT(suggestion_id, voter) DO UPDATE SET agree = excluded.agree, created_at = excluded.created_at
 `;
 const RECOMMEND_COUNTS_SQL = `
-  SELECT sum(CASE WHEN agree = 1 THEN 1 ELSE 0 END) AS agrees,
-         sum(CASE WHEN agree = 0 THEN 1 ELSE 0 END) AS disagrees
+  SELECT coalesce(sum(CASE WHEN agree = 1 THEN 1 ELSE 0 END), 0)
+           - coalesce(sum(CASE WHEN baseline_agree = 1 THEN 1 ELSE 0 END), 0) AS agrees,
+         coalesce(sum(CASE WHEN agree = 0 THEN 1 ELSE 0 END), 0)
+           - coalesce(sum(CASE WHEN baseline_agree = 0 THEN 1 ELSE 0 END), 0) AS disagrees
     FROM recommend_votes WHERE suggestion_id = ?
 `;
 

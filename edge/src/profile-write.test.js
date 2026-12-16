@@ -48,6 +48,9 @@ class FakeD1 {
     this.planVotes = [];
     this.snapshotPlans = [];
     this.comments = [];
+    this.shadowComments = [];
+    this.hiddenShadowComments = new Set();
+    this.deletions = new Set();
     this.calls = [];
   }
 
@@ -248,11 +251,21 @@ class FakeD1 {
 
     // ---- 四项计数（`AS votes` 是本模块那条语句的独有标记；title-read 的计数用 `AS sponsor`）----
     if (sql.includes("AS votes")) {
-      const who = args[4];
-      const plans = this.plans.filter((plan) => plan.owner === who).length
-        + this.snapshotPlans.filter((plan) => plan.owner === who).length;
-      const votes = this.planVotes.filter((vote) => this.plans.some((plan) => plan.id === vote.plan_id && plan.owner === who)).length
-        + this.snapshotPlans.filter((plan) => plan.owner === who).reduce((sum, plan) => sum + plan.votes, 0);
+      // 新 SQL 全部走 `plans_visible`：plans / votes 各一个 owner 绑定，后面依次是 comments /
+      // followers / following 的作者/owner 绑定。
+      const who = args[0];
+      const visible = (plan) => !this.deletions.has(`plan:${plan.id}`);
+      const localPlans = this.plans.filter((plan) => plan.owner === who && visible(plan));
+      const snapshotPlans = this.snapshotPlans.filter((plan) => plan.owner === who && visible(plan));
+      const plans = localPlans.length + snapshotPlans.length;
+      // 票数口径照 `plans_visible`：快照基线 + 本地增量 − 基线；本机新方案只算 active=1。
+      const votes = snapshotPlans.reduce((sum, plan) => sum + Number(plan.votes ?? 0), 0)
+        + this.planVotes
+          .filter((vote) => snapshotPlans.some((plan) => plan.id === vote.plan_id))
+          .reduce((sum, vote) => sum + Number(vote.active ?? 1) - Number(vote.baseline_present ?? 0), 0)
+        + this.planVotes
+          .filter((vote) => localPlans.some((plan) => plan.id === vote.plan_id) && Number(vote.active ?? 1) === 1)
+          .length;
       const comments = this.comments.filter((row) => row.author_id === who && !row.deleted_at).length;
       return {
         rows: [{
@@ -265,8 +278,19 @@ class FakeD1 {
         changes: 0,
       };
     }
-    // 影子评论（本套件不关心，回 0）。
-    if (sql.includes("community_comments_shadow")) return { rows: [{ extra: 0 }], changes: 0 };
+    // 影子评论（本模块）：只统计未被 overlay 隐藏、且本地没有同 id 的那部分。
+    if (sql.includes("AS extra_comments")) {
+      return { rows: [{ extra_comments: 0, extra_targets: 0 }], changes: 0 };
+    }
+    if (sql.includes("community_comments_shadow")) {
+      const who = args[0];
+      const extra = this.shadowComments
+        .filter((row) => row.author_id === who && !row.deleted_at
+          && !this.hiddenShadowComments.has(String(row.source_id))
+          && !this.comments.some((comment) => String(comment.id) === String(row.source_id)))
+        .length;
+      return { rows: [{ extra }], changes: 0 };
+    }
     // title-read.js 的那几条：计数回空 → NO_COUNTS，授予表回空。
     if (sql.includes("AS sponsor")) return { rows: [], changes: 0 };
     if (sql.includes("FROM title_read_cache")) return { rows: [], changes: 0 };
@@ -674,6 +698,53 @@ describe("profile-write / followers_of & following_of", () => {
     const result = await send(db, "/api/v1/followers", { method: "POST", token: BOB_TOKEN, body: { p_owner: ALICE } });
     expect(result.status).toBe(200);
     expect((await send(db, `/api/v1/followers?owner=${BOB}`, { token: ALICE_TOKEN })).status).toBe(403);
+  });
+});
+
+describe("profile-write / 可见性计数（P1-6）", () => {
+  it("方案与票数只算 plans_visible，影子评论排除 comment_hidden_overlay", async () => {
+    const db = await seeded();
+    db.plans.push(
+      { id: "55", owner: ALICE, votes: 0 },
+      { id: "58", owner: ALICE, votes: 0 },
+    );
+    db.snapshotPlans.push(
+      { id: "56", owner: ALICE, votes: 5 },
+      { id: "57", owner: ALICE, votes: 10 },
+    );
+    db.planVotes.push(
+      { plan_id: "55", voter: BOB, active: 1 },
+      { plan_id: "55", voter: "10003", active: 0 },
+      { plan_id: "58", voter: BOB, active: 1 },
+      { plan_id: "56", voter: BOB, active: 1, baseline_present: 1 },
+      { plan_id: "56", voter: "10003", active: 1, baseline_present: 0 },
+      { plan_id: "57", voter: BOB, active: 1 },
+    );
+    db.deletions.add("plan:58");
+    db.deletions.add("plan:57");
+    db.comments.push(
+      { id: "9001", author_id: ALICE, deleted_at: null },
+      { id: "9002", author_id: ALICE, deleted_at: "2026-12-16T00:00:00.000000Z" },
+    );
+    db.shadowComments.push(
+      { source_id: "9101", author_id: ALICE },
+      { source_id: "9102", author_id: ALICE },
+      { source_id: "9103", author_id: ALICE, deleted_at: "2026-12-16T00:00:00.000000Z" },
+      { source_id: "9104", author_id: "10003" },
+    );
+    db.hiddenShadowComments.add("9102");
+
+    const result = await send(db, `/api/v1/user-profile?owner=${ALICE}`, { token: ALICE_TOKEN });
+    expect(result.status).toBe(200);
+    expect(result.body.plans).toBe(2);
+    // 55 的本机 active 票 1 + 56 的快照 5 + (基线行 1−1) + (本机新票 1−0) = 7；删除的 57/58 不算。
+    expect(result.body.votes).toBe(7);
+    // 本地 1 条 + 影子可见 9101；9102 被 overlay 按住、9103 已删、9104 是别人的。
+    expect(result.body.comments).toBe(2);
+
+    const statements = db.calls.map((call) => call.sql).join("\n");
+    expect(statements).toContain("FROM plans_visible WHERE owner = ?");
+    expect(statements).toContain("comment_hidden_overlay");
   });
 });
 

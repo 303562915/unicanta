@@ -95,17 +95,26 @@ class FakeD1 {
     if (sql.includes("INSERT INTO plan_votes")) {
       const [planId, voter, createdAt] = args;
       const key = `${planId}\u0000${voter}`;
-      if (this.planVotes.has(key)) return { rows: [], changes: 0 };
-      this.planVotes.set(key, { plan_id: planId, voter, created_at: createdAt });
+      const existing = this.planVotes.get(key);
+      // 0050：重复投 / 重新投只把 active 置回 1，baseline_present 保持不动。
+      this.planVotes.set(key, {
+        plan_id: planId, voter, created_at: createdAt,
+        baseline_present: existing?.baseline_present ?? 0, active: 1,
+      });
       return { rows: [], changes: 1 };
     }
-    if (sql.includes("DELETE FROM plan_votes")) {
+    if (sql.includes("SET active = 0 WHERE plan_id")) {
       const [planId, voter] = args;
-      return { rows: [], changes: this.planVotes.delete(`${planId}\u0000${voter}`) ? 1 : 0 };
+      const row = this.planVotes.get(`${planId}\u0000${voter}`);
+      if (!row) return { rows: [], changes: 0 };
+      row.active = 0;
+      return { rows: [], changes: 1 };
     }
     if (sql.includes("FROM plan_votes")) {
       const planId = args[0];
-      const votes = [...this.planVotes.values()].filter((row) => row.plan_id === planId).length;
+      const votes = [...this.planVotes.values()]
+        .filter((row) => row.plan_id === planId)
+        .reduce((sum, row) => sum + row.active - row.baseline_present, 0);
       return { rows: [{ votes }], changes: 0 };
     }
     if (sql.includes("FROM plans_snapshot")) {
@@ -123,6 +132,8 @@ class FakeD1 {
       const row = {
         pkg, voter, can_remove: canRemove, brand, model, codename, rom, rom_version: romVersion, sdk,
         created_at: existing?.created_at ?? createdAt, updated_at: updatedAt,
+        baseline_present: existing?.baseline_present ?? 0,
+        baseline_can_remove: existing?.baseline_can_remove ?? null,
       };
       this.packageVotes.set(key, row);
       return { rows: [], changes: 1 };
@@ -158,7 +169,21 @@ class FakeD1 {
         return { rows: [FakeD1.summarize(scoped)], changes: 0 };
       }
       const pkg = args[0];
-      return { rows: [FakeD1.summarize(rows.filter((row) => row.pkg === pkg))], changes: 0 };
+      const rowsForPkg = rows.filter((row) => row.pkg === pkg);
+      if (sql.includes("baseline_can_remove")) {
+        // 0050 的全机型合计：快照 + 当前票 − 基线票（按方向），返回净增量。
+        const delta = (pick, basePick) => rowsForPkg.filter(pick).length
+          - rowsForPkg.filter((row) => row.baseline_present === 1 && basePick(row.baseline_can_remove)).length;
+        return {
+          rows: [{
+            yes_votes: delta((row) => row.can_remove === 1, (v) => v === 1),
+            no_votes: delta((row) => row.can_remove === 0, (v) => v === 0),
+            unknown_votes: delta((row) => row.can_remove === null, (v) => v === null),
+          }],
+          changes: 0,
+        };
+      }
+      return { rows: [FakeD1.summarize(rowsForPkg)], changes: 0 };
     }
     if (sql.includes("INSERT INTO description_fix_votes")) {
       const [fixId, voter, agree, createdAt] = args;
@@ -170,8 +195,8 @@ class FakeD1 {
       const rows = [...this.fixVotes.values()].filter((row) => row.fix_id === fixId);
       return {
         rows: [{
-          agrees: rows.filter((row) => row.agree === 1).length,
-          disagrees: rows.filter((row) => row.agree === 0).length,
+          agrees: rows.filter((row) => row.agree === 1).length - rows.filter((row) => row.baseline_agree === 1).length,
+          disagrees: rows.filter((row) => row.agree === 0).length - rows.filter((row) => row.baseline_agree === 0).length,
         }],
         changes: 0,
       };
@@ -192,8 +217,8 @@ class FakeD1 {
       const rows = [...this.recommendVotes.values()].filter((row) => row.suggestion_id === suggestionId);
       return {
         rows: [{
-          agrees: rows.filter((row) => row.agree === 1).length,
-          disagrees: rows.filter((row) => row.agree === 0).length,
+          agrees: rows.filter((row) => row.agree === 1).length - rows.filter((row) => row.baseline_agree === 1).length,
+          disagrees: rows.filter((row) => row.agree === 0).length - rows.filter((row) => row.baseline_agree === 0).length,
         }],
         changes: 0,
       };
@@ -322,7 +347,30 @@ describe("plan votes", () => {
 
     expect(off.status).toBe(200);
     expect(await off.text()).toBe("41");
-    expect(db.planVotes.size).toBe(0);
+    // 0050：取消是置 active = 0，行保留（基线标记不能丢）。
+    expect(db.planVotes.size).toBe(1);
+    expect([...db.planVotes.values()][0].active).toBe(0);
+  });
+
+  it("取消导入的旧票减 1；重复投 / 重新投不重复计数", async () => {
+    const db = new FakeD1();
+    db.seedPlan("42", 41);
+    db.planVotes.set("42\u0000" + USER_ID, {
+      plan_id: "42", voter: USER_ID, created_at: utcMicros(Date.now()), baseline_present: 1, active: 1,
+    });
+
+    // 重复投同一票：基线 41 保持，不能变成 42。
+    const again = await call(db, PLAN, { body: { id: 42 } });
+    expect(await again.text()).toBe("41");
+
+    // 取消旧票：快照 41 − 1 = 40。
+    const off = await call(db, PLAN, { body: { id: 42, p_unvote: true } });
+    expect(await off.text()).toBe("40");
+
+    // 再投回来：回到快照值 41。
+    const back = await call(db, PLAN, { body: { id: 42 } });
+    expect(await back.text()).toBe("41");
+    expect(db.planVotes.size).toBe(1);
   });
 
   it("rate limits the 31st vote in the same minute", async () => {

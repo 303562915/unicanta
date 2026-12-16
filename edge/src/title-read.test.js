@@ -59,9 +59,10 @@ class FakeTitlesD1 {
         }
         if (sql.includes("AS sponsor")) {
           if (db.failCounts) throw new Error("fixture counts failure");
-          // 绑定顺序照 COUNTS_SQL：6 个 owner 系（含匿名/隐藏两个条件的分表）→ now → owner → ceiling。
-          const [s1, s2, p1, p2, c1, c2, g1, now, f1, ceiling] = args;
-          void s2; void p2; void c2;
+          // 绑定顺序照 COUNTS_SQL：5 个 owner 系（sponsor/plans/comments/targets/staff）→ now →
+          // founder 的 owner → ceiling。
+          const [s1, p1, c1, t1, g1, now, f1, ceiling] = args;
+          void c1; void t1;
           const owner = f1;
           const row = db.activity.get(owner) ?? EMPTY;
           return {
@@ -72,7 +73,7 @@ class FakeTitlesD1 {
             staff: row.staff ? 1 : 0,
             // 元老：原文 `u.id <= min(v.id) + 499`；边界值来自缓存那一行（null = 没人算）。
             founder: ceiling !== null && Number.isFinite(Number(ceiling)) && Number(owner) <= Number(ceiling) ? 1 : 0,
-            _binds: { s1, p1, c1, g1, now, ceiling },
+            _binds: { s1, p1, g1, now, ceiling },
           };
         }
         return null;
@@ -290,15 +291,19 @@ describe("per-title boundaries", () => {
   });
 
   it("does not let anonymous or hidden sponsors count", async () => {
-    // 这一条由 SQL 保证（`hidden = 0 AND anonymous = 0`），这里断言 SQL 里确实写了这两个条件。
+    // 可见口径由视图保证：本地 hidden / 投影 overlay 都已在 `sponsor_entries_visible` 里滤掉，
+    // 这里核对计数确实改走视图而不是直接读 shadow/snapshot 表。
     const db = await boundDb({ activity: activityOf({ entry: { sponsor: 1 } }) });
     await get(db, `/api/v1/titles?owner=${USER}`);
     const countsSql = db.calls.find((call) => call.sql.includes("AS sponsor")).sql;
-    expect(countsSql).toContain("hidden = 0 AND anonymous = 0");
-    expect(countsSql).toContain("sponsor_entries_snapshot");
+    expect(countsSql).toContain("sponsor_entries_visible");
+    expect(countsSql).toContain("anonymous = 0");
+    expect(countsSql).toContain("plans_visible");
+    expect(countsSql).not.toContain("sponsor_entries_snapshot");
+    expect(countsSql).not.toContain("plans_snapshot");
     expect(countsSql).toContain("deleted_at IS NULL");
     // 每个计数都带等值条件（性能硬要求：这两条路径不许整表扫）。
-    expect(countsSql.match(/owner = \?/g)).toHaveLength(5);
+    expect(countsSql.match(/owner = \?/g)).toHaveLength(3);
     expect(countsSql.match(/author_id = \?/g)).toHaveLength(2);
   });
 
@@ -397,11 +402,12 @@ describe("title read failure modes", () => {
     const db = await boundDb({ activity: activityOf() });
     await get(db, `/api/v1/titles?owner=${USER}`);
     const call = db.calls.find((entry) => entry.sql.includes("AS sponsor"));
-    // 9 个参数：owner×7（6 个 owner 系 + 1 个 founder 的 user_id）、now、ceiling。
-    expect(call.args).toHaveLength(10);
-    expect(call.args.slice(0, 7).every((value) => value === USER)).toBe(true);
-    expect(call.args[7]).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
-    expect(call.args[9]).toBe(CEILING);
+    // 8 个参数：owner×5（sponsor/plans/comments/targets/staff）、now、founder 的 owner、ceiling。
+    expect(call.args).toHaveLength(8);
+    expect(call.args.slice(0, 5).every((value) => value === USER)).toBe(true);
+    expect(call.args[5]).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
+    expect(call.args[6]).toBe(USER);
+    expect(call.args[7]).toBe(CEILING);
   });
 });
 
@@ -455,15 +461,18 @@ describe("shadow comments by author_id (0022)", () => {
 
   it("counts a shadow row once, never twice", async () => {
     // 同一个 id 既在本地又在影子：增量那条 SQL 用 NOT EXISTS 按 id 排掉；页面按 kind+target 排掉。
+    // 影子行被 `comment_hidden_overlay` 按住的同样不算（两条子查询各一条谓词）。
     const db = await shadowDb({ entry: { comments: 10, targets: 5 }, shadow: {} });
     await get(db, `/api/v1/titles?owner=${USER}`);
     const [, , extraBinds] = db.shadowBinds[0];
     expect(extraBinds).toBe(USER);
     const shadowSql = db.calls.find((call) => call.sql.includes("AS extra_comments")).sql;
-    expect(shadowSql.match(/NOT EXISTS/g)).toHaveLength(2);
+    expect(shadowSql.match(/NOT EXISTS/g)).toHaveLength(4);
     expect(shadowSql.match(/author_id = \?/g)).toHaveLength(3);
     expect(shadowSql).toContain("c.id = s.source_id");
     expect(shadowSql).toContain("c.kind = s.kind AND c.target = s.target");
+    expect(shadowSql.match(/comment_hidden_overlay/g)).toHaveLength(2);
+    expect(shadowSql).toContain("o.source_id = s.source_id");
   });
 
   it("falls back to the local-only count when the shadow table cannot be read", async () => {
