@@ -59,6 +59,9 @@ import kotlinx.serialization.Serializable
 import io.github.samolego.canta.data.community.BannedUsers
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.DeletionRecord
+import io.github.samolego.canta.data.community.DeletionRecordResult
+import io.github.samolego.canta.data.community.PlansByOwnerResult
+import io.github.samolego.canta.data.community.UserProfileResult
 import io.github.samolego.canta.data.community.MyComment
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.PlanSavedStore
@@ -86,6 +89,7 @@ import io.github.samolego.canta.ui.fl.FlText
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.banned_profile_title
+import io.github.samolego.canta.generated.resources.dr_load_failed
 import io.github.samolego.canta.generated.resources.up_action_failed
 import io.github.samolego.canta.generated.resources.up_back
 import io.github.samolego.canta.generated.resources.up_close
@@ -292,6 +296,8 @@ fun UserProfileScreen(
     var following by remember(owner, viewer) { mutableStateOf(cached?.following ?: false) }
     /** 同步到云端的卸载记录；null = 没同步、或这份不可见（本人能看自己的私密，别人只看公开）。 */
     var deletion by remember(owner, viewer) { mutableStateOf<DeletionRecord?>(null) }
+    /** 卸载记录这一次没读成：此时不能把它当成「没有同步」，也不能显示成 0 个。 */
+    var deletionFailed by remember(owner, viewer) { mutableStateOf(false) }
     var busy by remember(owner, viewer) { mutableStateOf(false) }
     // 名片分享：点开时弹会话选择，选完由对话框自己调接口。
     var sharing by remember(owner, viewer) { mutableStateOf(false) }
@@ -452,16 +458,15 @@ fun UserProfileScreen(
     // （`cached == null`）已经把「第一次进来什么都没有」那一格管住了。
     LaunchedEffect(owner, viewer) {
         problem = null
-        val fetched = social.userProfile(owner, viewer)
-        val uploaded = repository.plansByOwner(owner)
-        // 只看这一页自己的结果，不拿共享仓库的 lastError 当「主页没拉到」：
-        // 启动时的 chat_purge_images、后台会话轮询等还在走 Supabase（整体 402），它们和这里
-        // 并行跑时会往同一个 SocialRepository.lastError 里写旧错误。边缘这边其实已经把人
-        // 和数字拿回来了（fetched 非空），却被那份旧错误判成失败，整页于是退成名字=编号、
-        // 统计全 0 并挂出 402 红字。
-        val profileFailed = fetched == null && (social.lastError != null || social.lastFailureWasNetwork)
-        val worksFailed = uploaded.isEmpty() &&
-            (repository.lastError != null || repository.lastFailureWasNetwork)
+        // 每次判断都用这一趟自己带回来的结果：两个仓储的 lastError / lastFailureWasNetwork
+        // 是共享字段，同页并行的卸载记录、收藏、评论、后台会话请求都会改写它们，回读会把
+        // 「后端答了」误判成失败（或者把别人的错误挂到这一页）。
+        val profileResult = social.userProfileResult(owner, viewer)
+        val worksResult = repository.plansByOwnerResult(owner)
+        val fetched = (profileResult as? UserProfileResult.Success)?.profile
+        val uploaded = (worksResult as? PlansByOwnerResult.Success)?.plans.orEmpty()
+        val profileFailed = profileResult !is UserProfileResult.Success
+        val worksFailed = worksResult !is PlansByOwnerResult.Success
         if (!profileFailed) {
             profile = fetched
             following = fetched?.iFollow == true
@@ -473,21 +478,35 @@ fun UserProfileScreen(
             }
         }
         problem = when {
-            profileFailed && social.lastError != null -> txtSocialIncomplete.replace("%1\$s", social.lastError ?: "")
-            worksFailed && repository.lastError != null -> txtWorksFailed.replace("%1\$s", repository.lastError ?: "")
-            // 网络那一侧没有 error 文案，只有这一位布尔值说得清是不是请求没出去。
-            profileFailed && social.lastFailureWasNetwork -> txtOffline
+            profileResult is UserProfileResult.Failed ->
+                txtSocialIncomplete.replace("%1\$s", profileResult.reason)
+            worksResult is PlansByOwnerResult.Failed ->
+                txtWorksFailed.replace("%1\$s", worksResult.reason)
+            // 网络那一侧没有 error 文案，只有这一种结果说得清是不是请求没出去。
+            profileResult is UserProfileResult.NetworkFailure -> txtOffline
+            worksResult is PlansByOwnerResult.NetworkFailure -> txtOffline
             else -> null
         }
         loading = false
     }
 
-    // 同步到云端的卸载记录：`deletionGet` 内部带本机凭据，本人读得到自己的私密，别人只读到公开。
+    // 同步到云端的卸载记录：`deletionGetResult` 内部带本机凭据，本人读得到自己的私密，别人只读到公开。
     // 键上也要带 [viewer]：身份是异步读进来的，刚进页那一帧 viewer 还是空串，之后才变成号码。
     // 若只键 owner，身份一到 `remember(owner, viewer)` 就把 deletion 重置回 null，而这次 effect
     // 不会重跑，主页就永远停在「未同步」。带上 viewer，身份一到就重读一次。
     LaunchedEffect(owner, viewer) {
-        deletion = repository.deletionGet(owner)
+        deletionFailed = false
+        when (val result = repository.deletionGetResult(owner)) {
+            is DeletionRecordResult.Found -> deletion = result.record
+            DeletionRecordResult.Empty -> deletion = null
+            // 失败与「没有同步记录」分开：不保留上一次的记录，也不显示成 0。
+            DeletionRecordResult.NetworkFailure,
+            DeletionRecordResult.InvalidResponse,
+            is DeletionRecordResult.Failed -> {
+                deletion = null
+                deletionFailed = true
+            }
+        }
     }
 
     val shown = profile
@@ -544,7 +563,8 @@ fun UserProfileScreen(
                             following = shown?.following ?: 0,
                             followers = shown?.followers ?: 0,
                             // 同步到云端那份名单里的卸载数：别人看到的是他同步上来的，不代表最终。
-                            uninstalled = deletion?.uninstall?.size ?: 0,
+                            // 这一次没读成时给 null，显示成「—」而不是谎报 0。
+                            uninstalled = if (deletionFailed) null else (deletion?.uninstall?.size ?: 0),
                             onOpenFollowing = { onOpenFollows(false) },
                             onOpenFollowers = { onOpenFollows(true) },
                             onOpenUninstalled = { onOpenDeletion(owner) },
@@ -655,6 +675,7 @@ fun UserProfileScreen(
                 if (deletion != null || (viewer.isNotEmpty() && viewer == owner)) {
                     item(key = "deletion-record", span = { GridItemSpan(maxLineSpan) }) {
                         val record = deletion
+                        val recordFailed = deletionFailed
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -673,14 +694,23 @@ fun UserProfileScreen(
                                     color = scheme.onSurface,
                                 )
                                 Text(
-                                    text = record?.let { stringResource(Res.string.up_record_synced, it.counts) } ?: stringResource(Res.string.up_record_local),
+                                    text = when {
+                                        record != null -> stringResource(Res.string.up_record_synced, record.counts)
+                                        // 读失败不等于没同步：别让人以为去点一下同步就能解决。
+                                        recordFailed -> stringResource(Res.string.dr_load_failed)
+                                        else -> stringResource(Res.string.up_record_local)
+                                    },
                                     fontSize = 11.sp,
                                     color = scheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 2.dp),
                                 )
                             }
                             Text(
-                                text = if (record != null) stringResource(Res.string.up_view) else stringResource(Res.string.up_go_sync),
+                                text = if (record != null || recordFailed) {
+                                    stringResource(Res.string.up_view)
+                                } else {
+                                    stringResource(Res.string.up_go_sync)
+                                },
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = scheme.primary,
@@ -1076,7 +1106,7 @@ private fun ProfileStats(
     votes: Int,
     following: Int,
     followers: Int,
-    uninstalled: Int,
+    uninstalled: Int?,
     onOpenFollowing: () -> Unit,
     onOpenFollowers: () -> Unit,
     onOpenUninstalled: () -> Unit,
@@ -1094,7 +1124,8 @@ private fun ProfileStats(
             modifier = Modifier.weight(1f).clickable(onClick = onOpenFollowers),
         )
         ProfileStat(
-            value = uninstalled,
+            value = uninstalled ?: 0,
+            unknown = uninstalled == null,
             label = stringResource(Res.string.up_stat_uninstalled),
             modifier = Modifier.weight(1f).clickable(onClick = onOpenUninstalled),
         )
@@ -1102,11 +1133,11 @@ private fun ProfileStats(
 }
 
 @Composable
-private fun ProfileStat(value: Int, label: String, modifier: Modifier = Modifier) {
+private fun ProfileStat(value: Int, label: String, modifier: Modifier = Modifier, unknown: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = "$value",
+            text = if (unknown) "—" else "$value",
             style = FlText.headline,
             fontWeight = FontWeight.Bold,
             color = scheme.onSurface,

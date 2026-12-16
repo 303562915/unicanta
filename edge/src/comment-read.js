@@ -411,6 +411,83 @@ export function validReadiness(metadata, now = Date.now()) {
   return reconciledAt <= now && now - reconciledAt <= MAX_RECONCILE_AGE_MS;
 }
 
+function inClause(count) {
+  return Array.from({ length: count }, () => "?").join(", ");
+}
+
+function chunksOf(items, size) {
+  const out = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+/**
+ * 这一页评论的 `author_id`。`comments_visible` 的列序是读侧的隐式契约（0009/0022/0032 注释），
+ * 不往视图里加列，改按来源回底表取：影子表在 0022 有 author_id，本机 comments 表本来就有。
+ * 取不到/表坏了就答空串（作者认不出 → author_removed 只能是 null，不影响评论本身）。
+ */
+async function loadAuthorIds(env, rows) {
+  const ids = new Map();
+  const shadow = [...new Set(rows.filter((r) => r.source_system === "supabase").map((r) => String(r.source_id)))];
+  const local = [...new Set(rows.filter((r) => r.source_system === "edge").map((r) => String(r.source_id)))];
+  for (const chunk of chunksOf(shadow, 80)) {
+    const result = await env.DB.prepare(
+      `SELECT source_id, author_id FROM community_comments_shadow WHERE source_system = 'supabase' AND source_id IN (${inClause(chunk.length)})`,
+    ).bind(...chunk).all();
+    for (const row of result?.results ?? []) ids.set(`supabase:${String(row.source_id)}`, String(row.author_id ?? ""));
+  }
+  for (const chunk of chunksOf(local, 80)) {
+    const result = await env.DB.prepare(
+      `SELECT id, author_id FROM comments WHERE id IN (${inClause(chunk.length)})`,
+    ).bind(...chunk).all();
+    for (const row of result?.results ?? []) ids.set(`edge:${String(row.id)}`, String(row.author_id ?? ""));
+  }
+  return ids;
+}
+
+function addPackages(map, owner, text) {
+  let set = map.get(owner);
+  let parsed;
+  try { parsed = JSON.parse(text ?? "[]"); } catch { return; }
+  if (!Array.isArray(parsed)) return;
+  if (!set) { set = new Set(); map.set(owner, set); }
+  for (const value of parsed) if (typeof value === "string") set.add(value);
+}
+
+/**
+ * 「写这条 app 评论的人到底卸没卸这个包」需要的两份清单（原 `comments_for` 的 author_removed 口径）：
+ *  * 他任一非测试方案（plans_visible：Supabase 投影 + CF 新写，去掉删除/应用说明覆盖）
+ *  * 他的卸载记录（deletion_records：含未公开记录，只拿来判「这一个包在不在清单里」，不回传清单）
+ * 命中 → true；留过任一清单但没命中 → false；什么清单都没有/认不出人 → null。
+ */
+async function loadRemovalState(env, owners) {
+  const plans = new Map();
+  const deletions = new Map();
+  const hasPlan = new Set();
+  const hasDeletion = new Set();
+  for (const chunk of chunksOf(owners, 80)) {
+    const rows = await env.DB.prepare(
+      `SELECT owner, packages_json FROM plans_visible WHERE COALESCE(is_test, 0) = 0 AND owner IN (${inClause(chunk.length)})`,
+    ).bind(...chunk).all();
+    for (const row of rows?.results ?? []) {
+      const owner = String(row.owner ?? "");
+      if (owner === "") continue;
+      hasPlan.add(owner);
+      addPackages(plans, owner, row.packages_json);
+    }
+    const records = await env.DB.prepare(
+      `SELECT owner, uninstall_json FROM deletion_records WHERE owner IN (${inClause(chunk.length)})`,
+    ).bind(...chunk).all();
+    for (const row of records?.results ?? []) {
+      const owner = String(row.owner ?? "");
+      if (owner === "") continue;
+      hasDeletion.add(owner);
+      addPackages(deletions, owner, row.uninstall_json);
+    }
+  }
+  return { plans, deletions, hasPlan, hasDeletion };
+}
+
 export async function readComments(request, env) {
   if (request.method !== "GET") {
     return jsonResponse({ error: "method_not_allowed" }, 405, { Allow: "GET" });
@@ -444,7 +521,8 @@ export async function readComments(request, env) {
     if (!result || !Array.isArray(result.results)) return jsonResponse({ error: "read_failed" }, 503);
 
     const hasMore = result.results.length > query.limit;
-    const visible = result.results.slice(0, query.limit).map((row) => {
+    const pageRows = result.results.slice(0, query.limit);
+    for (const row of pageRows) {
       if (!ALLOWED_SOURCE_SYSTEMS.has(row.source_system) ||
           typeof row.source_id !== "string" || !/^[1-9][0-9]*$/.test(row.source_id) || row.source_id.length > 128 ||
           !/^\d{128}$/.test(row.source_id_order) || row.source_id_order !== row.source_id.padStart(128, "0") ||
@@ -454,6 +532,31 @@ export async function readComments(request, env) {
           typeof row.body !== "string" || !isCanonicalTimestamp(row.created_at) ||
           !isCanonicalTimestamp(row.created_at_order) || row.created_at_order !== row.created_at || row.deleted_at !== null) {
         throw new Error("invalid_shadow_row");
+      }
+    }
+    // 作者 id 与「删/未删」只是附加信息：附加查询失败时退回空串/null，不让整条线程 503。
+    let authorIds = new Map();
+    try { authorIds = await loadAuthorIds(env, pageRows); } catch { authorIds = new Map(); }
+    const appAuthors = new Set();
+    for (const row of pageRows) {
+      if (row.kind !== "app") continue;
+      const id = authorIds.get(`${row.source_system}:${String(row.source_id)}`);
+      if (id) appAuthors.add(id);
+    }
+    let removal = { plans: new Map(), deletions: new Map(), hasPlan: new Set(), hasDeletion: new Set() };
+    if (appAuthors.size > 0) {
+      try { removal = await loadRemovalState(env, [...appAuthors]); } catch {
+        removal = { plans: new Map(), deletions: new Map(), hasPlan: new Set(), hasDeletion: new Set() };
+      }
+    }
+    const visible = pageRows.map((row) => {
+      const authorId = authorIds.get(`${row.source_system}:${String(row.source_id)}`) ?? "";
+      let authorRemoved = null;
+      if (row.kind === "app" && authorId !== "") {
+        const inPlan = removal.plans.get(authorId)?.has(row.target) ?? false;
+        const inDeletion = removal.deletions.get(authorId)?.has(row.target) ?? false;
+        if (inPlan || inDeletion) authorRemoved = true;
+        else if (removal.hasPlan.has(authorId) || removal.hasDeletion.has(authorId)) authorRemoved = false;
       }
       return {
         id: String(row.source_id),
@@ -466,6 +569,7 @@ export async function readComments(request, env) {
         body: row.body,
         createdAt: row.created_at,
         likes: Number(row.likes ?? 0),
+        authorRemoved,
         createdAtOrder: row.created_at_order,
         sourceIdOrder: row.source_id_order,
       };

@@ -11,6 +11,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -407,7 +408,7 @@ class CommentEdgeRead(
                 liked = false,
                 deviceModel = o.text("deviceModel"),
                 systemName = o.text("systemName"),
-                authorRemoved = null,
+                authorRemoved = o.booleanOrNull("authorRemoved"),
                 rating = 0,
                 dislikes = 0,
                 disliked = false,
@@ -425,6 +426,10 @@ class CommentEdgeRead(
  */
 private fun JsonObject.text(key: String): String =
     (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
+
+/** 一个 JSON 字段当可空布尔读：缺格、null、不是布尔都给 null（app 评论的「删/未删」三态）。 */
+private fun JsonObject.booleanOrNull(key: String): Boolean? =
+    (this[key] as? JsonPrimitive)?.booleanOrNull
 
 /**
  * 一个 JSON 字段当数字读；缺格、null、不是数字都给 0。

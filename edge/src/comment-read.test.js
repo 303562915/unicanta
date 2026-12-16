@@ -41,9 +41,13 @@ const readyMetadata = () => ({
 });
 
 class FakeViewD1 {
-  constructor(rows, readiness = readyMetadata()) {
+  constructor(rows, readiness = readyMetadata(), extra = {}) {
     this.rows = rows;
     this.readiness = readiness;
+    this.authors = extra.authors ?? {};
+    this.localAuthors = extra.localAuthors ?? {};
+    this.plans = extra.plans ?? {};
+    this.deletions = extra.deletions ?? {};
     this.calls = [];
   }
 
@@ -59,15 +63,30 @@ class FakeViewD1 {
       },
       async all() {
         db.calls.push({ sql, args });
-        const [kind, target] = args;
-        // 视图已经滤掉墓碑；这里只做「kind/target + 游标 + 倒序」三段，与真实 SQL 等价。
-        const page = db.rows.filter((entry) => entry.kind === kind && entry.target === target && entry.deleted_at === null &&
-          (args.length !== 6 || entry.created_at_order < args[2] ||
-            (entry.created_at_order === args[3] && entry.source_id_order < args[4])));
-        // 定宽数字串与规范 UTC 微秒串的文本序就是时间序，和 SQL 的 ORDER BY 同义。
-        page.sort((a, b) => (a.created_at_order < b.created_at_order ? 1 : a.created_at_order > b.created_at_order ? -1 : 0) ||
-          (a.source_id_order < b.source_id_order ? 1 : a.source_id_order > b.source_id_order ? -1 : 0));
-        return { results: page.slice(0, args.at(-1)) };
+        if (sql.includes("FROM comments_visible")) {
+          const [kind, target] = args;
+          // 视图已经滤掉墓碑；这里只做「kind/target + 游标 + 倒序」三段，与真实 SQL 等价。
+          const page = db.rows.filter((entry) => entry.kind === kind && entry.target === target && entry.deleted_at === null &&
+            (args.length !== 6 || entry.created_at_order < args[2] ||
+              (entry.created_at_order === args[3] && entry.source_id_order < args[4])));
+          // 定宽数字串与规范 UTC 微秒串的文本序就是时间序，和 SQL 的 ORDER BY 同义。
+          page.sort((a, b) => (a.created_at_order < b.created_at_order ? 1 : a.created_at_order > b.created_at_order ? -1 : 0) ||
+            (a.source_id_order < b.source_id_order ? 1 : a.source_id_order > b.source_id_order ? -1 : 0));
+          return { results: page.slice(0, args.at(-1)) };
+        }
+        if (sql.includes("SELECT source_id, author_id FROM community_comments_shadow")) {
+          return { results: args.filter((id) => id in db.authors).map((id) => ({ source_id: id, author_id: db.authors[id] })) };
+        }
+        if (sql.includes("SELECT id, author_id FROM comments")) {
+          return { results: args.filter((id) => id in db.localAuthors).map((id) => ({ id, author_id: db.localAuthors[id] })) };
+        }
+        if (sql.includes("FROM plans_visible")) {
+          return { results: args.filter((owner) => owner in db.plans).map((owner) => ({ owner, packages_json: JSON.stringify(db.plans[owner]) })) };
+        }
+        if (sql.includes("FROM deletion_records")) {
+          return { results: args.filter((owner) => owner in db.deletions).map((owner) => ({ owner, uninstall_json: JSON.stringify(db.deletions[owner]) })) };
+        }
+        return { results: [] };
       },
     };
   }
@@ -110,7 +129,7 @@ describe("comment read over comments_visible", () => {
     expect(body.items.map((item) => item.id)).toEqual(["11", "1755300000000001"]);
     const shapes = new Set(body.items.map((item) => Object.keys(item).sort().join(",")));
     expect(shapes.size).toBe(1);
-    expect([...shapes][0]).toBe("author,body,createdAt,deviceModel,id,kind,likes,parentId,systemName,target");
+    expect([...shapes][0]).toBe("author,authorRemoved,body,createdAt,deviceModel,id,kind,likes,parentId,systemName,target");
     expect(body.items[1]).toEqual({
       id: "1755300000000001",
       parentId: null,
@@ -122,6 +141,7 @@ describe("comment read over comments_visible", () => {
       body: "edge-1755300000000001",
       createdAt: "2026-12-14T12:00:00.000002Z",
       likes: 0,
+      authorRemoved: null,
     });
   });
 
@@ -525,5 +545,62 @@ describe("comments?repliesTo= —— 「回复我的」", () => {
       expect((await callIdentity(db, query, { token: ID_TOKEN })).status).toBe(400);
     }
     expect((await read(new FakeViewD1(mixedRows()))).status).toBe(200);
+  });
+});
+
+describe("app 评论作者名后的「删 / 未删」—— author_removed 三态", () => {
+  const appUrl = "/api/v1/comments?kind=app&target=com.example.app";
+  const appRows = () => [
+    row("supabase", "101", "2026-12-14T12:00:00.000003Z", { kind: "app", target: "com.example.app" }),
+    row("edge", "1755300000000101", "2026-12-14T12:00:00.000002Z", { kind: "app", target: "com.example.app" }),
+  ];
+
+  async function call(db) {
+    const response = await readComments(new Request(`https://edge.test${appUrl}`), { DB: db });
+    return { status: response.status, body: await response.json() };
+  }
+
+  it("方案里有这个包 → true；本机评论的作者 id 也能取到", async () => {
+    const db = new FakeViewD1(appRows(), readyMetadata(), {
+      authors: { "101": "10003" },
+      localAuthors: { "1755300000000101": "10004" },
+      plans: { "10003": ["com.example.app"], "10004": ["com.other"] },
+    });
+    const { status, body } = await call(db);
+    expect(status).toBe(200);
+    expect(body.items.map((item) => item.authorRemoved)).toEqual([true, false]);
+    expect(body.items.every((item) => !("authorId" in item))).toBe(true);
+  });
+
+  it("只看卸载记录也能判 true（不需要方案）", async () => {
+    const db = new FakeViewD1(appRows(), readyMetadata(), {
+      authors: { "101": "10003" },
+      localAuthors: { "1755300000000101": "10004" },
+      deletions: { "10003": ["com.example.app"] },
+    });
+    const { body } = await call(db);
+    expect(body.items.map((item) => item.authorRemoved)).toEqual([true, null]);
+  });
+
+  it("有方案/记录但都没这个包 → false；什么清单都没有、认不出作者 → null", async () => {
+    const db = new FakeViewD1(appRows(), readyMetadata(), {
+      authors: { "101": "10003" },
+      plans: { "10003": ["com.other"] },
+    });
+    const { body } = await call(db);
+    expect(body.items.map((item) => item.authorRemoved)).toEqual([false, null]);
+  });
+
+  it("只有 kind=app 才给三态；其它 kind 恒为 null", async () => {
+    const db = new FakeViewD1([row("supabase", "101", "2026-12-14T12:00:00.000003Z")], readyMetadata(), {
+      authors: { "101": "10003" },
+      plans: { "10003": ["com.example.app", "com.other"] },
+    });
+    const plan = await read(new FakeViewD1([row("supabase", "101", "2026-12-14T12:00:00.000003Z")], readyMetadata(), {
+      authors: { "101": "10003" },
+      plans: { "10003": ["com.other"] },
+    }));
+    expect(plan.body.items[0].authorRemoved).toBeNull();
+    expect(db.rows[0].kind).toBe("plan");
   });
 });

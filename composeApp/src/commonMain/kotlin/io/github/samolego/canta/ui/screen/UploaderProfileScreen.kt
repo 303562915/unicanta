@@ -39,6 +39,7 @@ import io.github.samolego.canta.data.cache.ScreenCache
 import kotlinx.serialization.Serializable
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.PlanRepository
+import io.github.samolego.canta.data.community.PlansByOwnerResult
 import androidx.compose.ui.graphics.ImageBitmap
 import io.github.samolego.canta.ui.component.AuthorLabel
 import io.github.samolego.canta.ui.component.AvatarViewerDialog
@@ -97,14 +98,15 @@ fun UploaderProfileScreen(
     var plans by remember(owner) { mutableStateOf(cached?.plans) }
 
     LaunchedEffect(owner) {
-        val fetched = repository.plansByOwner(owner)
-        // 后端答了才替换屏幕上的那一份：`plansByOwner` 拉挂了给的也是空列表，照着画就等于因为
-        // 一次断网把看过的名单清空。没有缓存时仍然照旧退成空列表，下面那句「或者后端连不上」就是为它写的。
-        if (repository.lastError == null && !repository.lastFailureWasNetwork) {
-            plans = fetched
-            cacheKey?.let { key -> ScreenCache.put(key, UploaderProfileSnapshot(fetched)) }
-        } else if (plans == null) {
-            plans = fetched
+        // 只看这一趟自己带回来的结果，不回读共享的 lastError / lastFailureWasNetwork：
+        // 并行的其它方案请求会改写它们，把一次正常答下的空名单或非空名单判错。
+        when (val result = repository.plansByOwnerResult(owner)) {
+            is PlansByOwnerResult.Success -> {
+                plans = result.plans
+                cacheKey?.let { key -> ScreenCache.put(key, UploaderProfileSnapshot(result.plans)) }
+            }
+            // 没拿到时保留屏幕上的那一份；没有缓存时仍照旧退成空列表，下面那句就是为它写的。
+            else -> if (plans == null) plans = emptyList()
         }
     }
 

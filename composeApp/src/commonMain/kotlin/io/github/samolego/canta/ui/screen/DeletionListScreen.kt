@@ -47,6 +47,8 @@ import io.github.samolego.canta.data.app.DeletionSnapshot
 import io.github.samolego.canta.data.app.ImportedBackup
 import io.github.samolego.canta.data.history.OperationKind
 import io.github.samolego.canta.data.history.RestoreMode
+import io.github.samolego.canta.data.community.DeletionRecordResult
+import io.github.samolego.canta.data.community.DeletionSyncResult
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
@@ -229,15 +231,20 @@ fun DeletionListScreen(
         runCatching { currentSnapshot() }.getOrNull()?.let { snapshotSize = it.total }
     }
     // 进页读一次云端状态：本人能读到自己那份私密的，所以这里不区分公开/私密，只为对齐开关。
+    // 只按这一趟的类型化结果改开关：失败时既不把「读不到」当成私密，也不让共享 lastError 串进来。
     LaunchedEffect(owner) {
-        repository?.deletionGet(owner)?.let { synced = it.isPublic }
+        when (val result = repository?.deletionGetResult(owner)) {
+            is DeletionRecordResult.Found -> synced = result.record.isPublic
+            DeletionRecordResult.Empty -> synced = false
+            else -> Unit
+        }
     }
 
     val toggleSync: (Boolean) -> Unit = { enabled ->
         scope.launch {
             syncing = true
             val snapshot = runCatching { currentSnapshot() }.getOrNull() ?: DeletionSnapshot()
-            val ok = repository?.deletionSync(
+            val outcome = repository?.deletionSyncResult(
                 owner = owner,
                 token = token,
                 uninstall = snapshot.uninstall.map { it.packageName },
@@ -245,12 +252,17 @@ fun DeletionListScreen(
                 isPublic = enabled,
                 // 设备信息失败不影响同步本身：拿不到就只传名单（老行为）。
                 profile = runCatching { deviceProfile() }.getOrNull(),
-            ) == true
-            if (ok) {
-                synced = enabled
-                platform.showMessage(if (enabled) txtSynced else txtPrivate)
-            } else {
-                platform.showMessage(txtSyncFailed.replace("%1\$s", repository?.lastError ?: txtCheckIdentity))
+            )
+            when {
+                outcome is DeletionSyncResult.Answered && outcome.accepted -> {
+                    synced = enabled
+                    platform.showMessage(if (enabled) txtSynced else txtPrivate)
+                }
+                // 业务拒绝（身份对不上）没有理由，与网络失败共用「检查网络或身份」这句。
+                outcome is DeletionSyncResult.Failed -> platform.showMessage(
+                    txtSyncFailed.replace("%1\$s", outcome.reason.ifBlank { txtCheckIdentity }),
+                )
+                else -> platform.showMessage(txtSyncFailed.replace("%1\$s", txtCheckIdentity))
             }
             syncing = false
         }

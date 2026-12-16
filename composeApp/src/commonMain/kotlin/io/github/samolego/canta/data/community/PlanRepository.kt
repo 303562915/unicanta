@@ -552,6 +552,26 @@ sealed interface DeletionRecordResult {
     data class Failed(val reason: String) : DeletionRecordResult
 }
 
+/**
+ * 某个人方案列表的这次调用结果。
+ *
+ * 用来把「后端答了空列表」和「这次没拿到」分开：共享的 `lastError` / `lastFailureWasNetwork`
+ * 会被同一个仓储上并行的其它请求改写，页面不能靠回读它们判断这一趟成没成。
+ */
+sealed interface PlansByOwnerResult {
+    data class Success(val plans: List<CommunityPlan>) : PlansByOwnerResult
+    data object NetworkFailure : PlansByOwnerResult
+    data class Failed(val reason: String) : PlansByOwnerResult
+}
+
+/** 一次卸载记录同步的结果，语义与 [PlansByOwnerResult] 相同。 */
+sealed interface DeletionSyncResult {
+    /** 后端答了：`accepted` 为 false 是业务拒绝（身份对不上），不是网络失败。 */
+    data class Answered(val accepted: Boolean) : DeletionSyncResult
+    data class Failed(val reason: String) : DeletionSyncResult
+    data object NetworkFailure : DeletionSyncResult
+}
+
 data class DeletionRecord(
     val owner: String = "",
     val uninstall: List<String> = emptyList(),
@@ -1525,27 +1545,31 @@ class PlanRepository(
         return call(name, body)
     }
 
+    /** 把 [rpc] / 结果型读方法那三个分支的共享状态更新收在一处，语义保持逐字不变。 */
+    private fun recordCall(result: Call) {
+        when (result) {
+            is Call.Ok -> {
+                lastFailureWasNetwork = false
+                lastError = null
+                BackendHealth.reportReachable()
+            }
+            is Call.Refused -> {
+                lastFailureWasNetwork = false
+                lastError = result.reason
+                BackendHealth.reportRefusal(result.reason)
+            }
+            Call.Unreachable -> {
+                lastFailureWasNetwork = true
+                lastError = null
+                BackendHealth.reportUnreachable()
+            }
+        }
+    }
+
     private suspend fun rpc(name: String, body: String): String? {
-        return when (val result = backendCallWithRetry(name, body)) {
-        is Call.Ok -> {
-            lastFailureWasNetwork = false
-            lastError = null
-            BackendHealth.reportReachable()
-            result.text
-        }
-        is Call.Refused -> {
-            lastFailureWasNetwork = false
-            lastError = result.reason
-            BackendHealth.reportRefusal(result.reason)
-            null
-        }
-        Call.Unreachable -> {
-            lastFailureWasNetwork = true
-            lastError = null
-            BackendHealth.reportUnreachable()
-            null
-        }
-        }
+        val result = backendCallWithRetry(name, body)
+        recordCall(result)
+        return (result as? Call.Ok)?.text
     }
 
     /**
@@ -2217,8 +2241,17 @@ class PlanRepository(
      * 刚传完的 90 秒里跳过快照去问 Supabase，那边 402，于是页面同时出现「列表有数据」和
      * 「后端没有返回列表：exceed_egress_quota」两件事（2026-12-16 用户实录）。
      */
-    suspend fun plansByOwner(owner: String): List<CommunityPlan> {
-        if (owner.isEmpty()) return emptyList()
+    suspend fun plansByOwner(owner: String): List<CommunityPlan> =
+        (plansByOwnerResult(owner) as? PlansByOwnerResult.Success)?.plans.orEmpty()
+
+    /**
+     * 与 [plansByOwner] 同一条读取路径与快照口径，但把这一趟的成败直接带回来。
+     *
+     * 页面不该在这之后回读共享的 `lastError`：`deletionGetResult` / `planById` 等并行请求
+     * 会改写那两位，把「他真的没有方案」误判成「这次没拿到」，或者把旧错误挂到这一页。
+     */
+    suspend fun plansByOwnerResult(owner: String): PlansByOwnerResult {
+        if (owner.isEmpty()) return PlansByOwnerResult.Success(emptyList())
         if (PLAN_SNAPSHOT_READ_ENABLED) {
             // 适配器把整份缓存与这次读到的行合并后交回来；这里只留这一个人的行。
             val fromEdge = edgePlansByOwnerSnapshot
@@ -2228,14 +2261,22 @@ class PlanRepository(
             if (fromEdge.isNotEmpty()) {
                 // 这条路一个 Supabase 请求都没发，残留的错误状态会把「拿到了」判成「没拿到」。
                 markAnswered()
-                return fromEdge
+                return PlansByOwnerResult.Success(fromEdge)
             }
         }
-        val text = rpc("plans_by_owner", buildJsonObject { put("p_owner", owner) }.toString())
-            ?: return emptyList()
-        return runCatching {
-            json.parseToJsonElement(text).jsonArray.mapNotNull { parsePlan(it.jsonObject) }
-        }.getOrDefault(emptyList())
+        val body = buildJsonObject { put("p_owner", owner) }.toString()
+        val response = callWithRetry("plans_by_owner", body)
+        recordCall(response)
+        return when (response) {
+            is Call.Ok -> {
+                val plans = runCatching {
+                    json.parseToJsonElement(response.text).jsonArray.mapNotNull { parsePlan(it.jsonObject) }
+                }.getOrDefault(emptyList())
+                PlansByOwnerResult.Success(plans)
+            }
+            is Call.Refused -> PlansByOwnerResult.Failed(response.reason)
+            Call.Unreachable -> PlansByOwnerResult.NetworkFailure
+        }
     }
 
     /**
@@ -2566,8 +2607,23 @@ class PlanRepository(
         isPublic: Boolean,
         /** 这台手机是谁：别人点进这份记录时要按机型算安全标记，所以跟着名单一起传上去。 */
         profile: DeviceProfile? = null,
-    ): Boolean {
-        if (owner.isEmpty() || token.isEmpty()) return false
+    ): Boolean =
+        (deletionSyncResult(owner, token, uninstall, frozen, isPublic, profile) as? DeletionSyncResult.Answered)
+            ?.accepted == true
+
+    /**
+     * 与 [deletionSync] 同一条路径，但把这一趟的成败直接交回来，页面不用回读共享的
+     * `lastError`（并行的 `deletionGetResult` / `planById` 会把它改写）。
+     */
+    suspend fun deletionSyncResult(
+        owner: String,
+        token: String,
+        uninstall: List<String>,
+        frozen: List<String>,
+        isPublic: Boolean,
+        profile: DeviceProfile? = null,
+    ): DeletionSyncResult {
+        if (owner.isEmpty() || token.isEmpty()) return DeletionSyncResult.Answered(false)
         val body = buildJsonObject {
             put("p_owner", owner)
             put("p_token", token)
@@ -2601,19 +2657,29 @@ class PlanRepository(
                     // 回的不是裸布尔 = 这一层用不上，照旧走下面那条 RPC。
                     if (accepted != null) {
                         markAnswered()
-                        return accepted
+                        return DeletionSyncResult.Answered(accepted)
                     }
                 }
                 is EdgePostResult.Refused -> {
                     lastFailureWasNetwork = false
                     lastError = edge.error
-                    return false
+                    return DeletionSyncResult.Failed(edge.error)
                 }
                 EdgePostResult.Miss -> Unit
             }
         }
-        return rpc("deletion_sync", body)
-            ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
+        val response = callWithRetry("deletion_sync", body)
+        recordCall(response)
+        return when (response) {
+            is Call.Ok -> {
+                val accepted = runCatching {
+                    json.parseToJsonElement(response.text).jsonPrimitive.booleanOrNull
+                }.getOrNull() == true
+                DeletionSyncResult.Answered(accepted)
+            }
+            is Call.Refused -> DeletionSyncResult.Failed(response.reason)
+            Call.Unreachable -> DeletionSyncResult.NetworkFailure
+        }
     }
 
     /**

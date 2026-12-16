@@ -520,6 +520,19 @@ data class SocialUserProfile(
 }
 
 /**
+ * 一次主页读取的结局。
+ *
+ * [Success] 里仍可能是 null：后端正常答了「查不到这个人 / 那一行没有 owner」——这属于答上了，
+ * 不是失败。把这种「答了但没有」和网络 / 后端拒绝分开，页面就不必回读会被并行请求改写的
+ * [SocialRepository.lastError]。
+ */
+sealed interface UserProfileResult {
+    data class Success(val profile: SocialUserProfile?) : UserProfileResult
+    data object NetworkFailure : UserProfileResult
+    data class Failed(val reason: String) : UserProfileResult
+}
+
+/**
  * 社交那一层：关注、私聊、群聊。
  *
  * 和 [PlanRepository] 一样，这只是后端 RPC 的一层薄壳：一个方法一次调用，返回的东西在本地解析成
@@ -698,8 +711,14 @@ class SocialRepository(
      * false，页面按"没登录"处理。返回里没有 `owner` 的行（空对象、或者后端拿不到这个人）就是
      * null——那和"拉失败"在页面上是同一件事：画不出主页。
      */
-    suspend fun userProfile(owner: String, viewer: String = ""): SocialUserProfile? {
-        if (owner.isEmpty()) return null
+    suspend fun userProfile(owner: String, viewer: String = ""): SocialUserProfile? =
+        (userProfileResult(owner, viewer) as? UserProfileResult.Success)?.profile
+
+    /**
+     * 与 [userProfile] 同一条路径（先边缘、再 `user_profile` RPC），但把这一趟自己的成败带回来。
+     */
+    suspend fun userProfileResult(owner: String, viewer: String = ""): UserProfileResult {
+        if (owner.isEmpty()) return UserProfileResult.Success(null)
         val body = buildJsonObject {
             put("p_owner", owner)
             put("p_viewer", viewer)
@@ -714,7 +733,25 @@ class SocialRepository(
         } else {
             null
         }
-        val text = edgeText ?: rpc("user_profile", body) ?: return null
+        if (edgeText != null) return UserProfileResult.Success(userProfileOf(edgeText))
+        return when (val response = call("user_profile", body)) {
+            is Call.Ok -> {
+                record(response)
+                UserProfileResult.Success(userProfileOf(response.text))
+            }
+            is Call.Refused -> {
+                record(response)
+                UserProfileResult.Failed(response.reason)
+            }
+            Call.Unreachable -> {
+                record(response)
+                UserProfileResult.NetworkFailure
+            }
+        }
+    }
+
+    /** 把 `user_profile` 的一行（或边缘同形回包）解析成 [SocialUserProfile]；认不出就是 null。 */
+    private fun userProfileOf(text: String): SocialUserProfile? {
         val row = firstRowOf(text) ?: return null
         val who = row.textOf("owner")
         if (who.isEmpty()) return null
