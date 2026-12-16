@@ -3460,7 +3460,15 @@ class PlanRepository(
                 markAnswered()
                 // 列表页/详情页的 ScreenCache 在首帧就会先读到磁盘；把这个刚成功取到的源列表
                 // 也持久化，下一次启动即使断网，也有最近一次看到的评论，不需要重新问 Supabase。
-                ScreenCache.put("screen:comments:$kind:$target", edge)
+                //
+                // **空列表不落盘，并把旧的那份丢掉**：一次空的 200 可能只是「这一屏确实还没有评论」，
+                // 也可能是恰好撞上中间状态；存下来之后冷启动首帧就会先画这份空，看起来就是
+                // 「评论没了」而且重进也不恢复。真空的代价只是下次再问一次。
+                if (edge.isEmpty()) {
+                    ScreenCache.remove("screen:comments:$kind:$target")
+                } else {
+                    ScreenCache.put("screen:comments:$kind:$target", edge)
+                }
                 // 边缘没有本机点赞状态（`liked`）与作者身份号，这两样在它那边一律是中性值；
                 // 返回的是同一个 [PlanComment] 列表，调用方照旧按原来的缓存键存。
                 return edge

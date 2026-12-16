@@ -1,5 +1,6 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -206,7 +207,7 @@ const val COMMENT_EDGE_BASE_URL: String = "https://unicanta-edge.pages.dev"
  * 比 Supabase 的 30 秒短得多：它是**可选的快源**，等不到就回 Supabase 那趟，用户最多晚一点看到
  * 评论；反过来，边缘卡住 30 秒会让一个本来 1 秒就能出评论的页面白等半分钟。
  */
-private const val EDGE_READ_TIMEOUT_MS = 12_000L
+private const val EDGE_READ_TIMEOUT_MS = 20_000L
 
 /**
  * 评论的**只读**替代源：Cloudflare 边缘那份 D1 影子表（`GET /api/v1/comments`）。
@@ -245,8 +246,13 @@ class CommentEdgeRead(
         if (base.isEmpty() || kind.isEmpty() || target.isEmpty()) return null
         // 边缘对 limit 的接受范围是 1..100：越界的请求必然 400，那就干脆不发。
         if (limit < 1 || limit > COMMENT_EDGE_READ_LIMIT) return null
-        cache["$kind\u0000$target"]?.let { return it }
+        cache["$kind\u0000$target"]?.let { hit ->
+            LogUtils.i(LogUtils.ROUTE_TAG, "评论边缘 · $kind/$target 内存缓存 ${hit.size} 条")
+            return hit
+        }
 
+        val startedAt = currentTimeMillis()
+        var failure = ""
         val text = try {
             // 超时（TimeoutCancellationException）由 withTimeoutOrNull 自己收掉，这里拿到 null。
             withTimeoutOrNull(EDGE_READ_TIMEOUT_MS) {
@@ -259,18 +265,41 @@ class CommentEdgeRead(
                 }
                 // 只有 200 才是「一份可用的列表」。其余状态码（503 / 400 / 404 / 5xx）一律当作
                 // 没拿到：边缘的 503 是「影子表还没准备好」，不是「没有评论」。
-                if (response.status.value != 200) null else response.bodyAsText()
+                if (response.status.value != 200) {
+                    failure = "HTTP ${response.status.value}"
+                    null
+                } else {
+                    response.bodyAsText()
+                }
             }
         } catch (e: CancellationException) {
             // 调用方被取消（页面关掉、协程被替掉）不是「边缘没答」，得照原样往上传。
             throw e
         } catch (e: Exception) {
             // 连不上、被挡、读响应体出错：一律算「这次没拿到」，让调用方回 Supabase。
+            failure = e.toString().take(160)
             null
-        } ?: return null
+        }
+        val cost = currentTimeMillis() - startedAt
+        if (text == null) {
+            // 这一行是「用户说评论没了」时唯一能自证的证据：是超时、是 4xx/5xx、还是连接被挡。
+            LogUtils.w(
+                LogUtils.ROUTE_TAG,
+                "评论边缘 · $kind/$target 没拿到（${failure.ifEmpty { "超时 ${EDGE_READ_TIMEOUT_MS}ms" }}，${cost}ms）→ 回退 Supabase",
+            )
+            return null
+        }
 
-        val page = parsePage(text) ?: return null
-        cache["$kind\u0000$target"] = page
+        val page = parsePage(text)
+        if (page == null) {
+            LogUtils.w(LogUtils.ROUTE_TAG, "评论边缘 · $kind/$target 正文解析不动（${cost}ms）→ 回退 Supabase")
+            return null
+        }
+        // 空列表**不进缓存**：一次空的 200 可能是「这屏确实还没有评论」，也可能是恰好撞上一段中间
+        // 状态。把它当成成功结果记住，用户就会长时间停在「没有评论」上——而上面那段注释写的正是
+        // 「把没拿到说成没有评论，是这个功能唯一会真正伤到用户的地方」。
+        if (page.isNotEmpty()) cache["$kind\u0000$target"] = page
+        LogUtils.i(LogUtils.ROUTE_TAG, "评论边缘 · $kind/$target ${page.size} 条（${cost}ms）")
         return page
     }
 
