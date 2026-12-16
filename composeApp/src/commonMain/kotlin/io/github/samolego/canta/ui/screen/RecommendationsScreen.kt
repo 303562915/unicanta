@@ -113,6 +113,7 @@ import io.github.samolego.canta.data.recommend.recommendProjectKey
 import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.data.recommend.RecommendedApp
 import io.github.samolego.canta.data.recommend.SuggestedApp
+import io.github.samolego.canta.generated.resources.recommend_cat_ai
 import io.github.samolego.canta.generated.resources.recommend_cat_audio
 import io.github.samolego.canta.generated.resources.recommend_cat_browser
 import io.github.samolego.canta.generated.resources.recommend_cat_connect
@@ -122,6 +123,7 @@ import io.github.samolego.canta.generated.resources.recommend_cat_input
 import io.github.samolego.canta.generated.resources.recommend_cat_office
 import io.github.samolego.canta.generated.resources.recommend_cat_privacy
 import io.github.samolego.canta.generated.resources.recommend_cat_reading
+import io.github.samolego.canta.generated.resources.recommend_cat_root
 import io.github.samolego.canta.generated.resources.recommend_cat_store
 import io.github.samolego.canta.generated.resources.recommend_cat_system
 import io.github.samolego.canta.generated.resources.recommend_cat_video
@@ -1533,10 +1535,10 @@ private fun SuggestEntryRow(onClick: () -> Unit, inset: Dp = 6.dp) {
 
 /** The category keys, in the order the form lists them; mirrors [Recommendations.CATEGORIES]. */
 private val ComposerCategories = listOf(
+    "vpn", "ai", "root",
     "system", "store", "privacy", "files",
     "browser", "input", "office", "dev", "connect",
     "video", "audio", "reading",
-    "vpn",
 )
 
 /**
@@ -1868,6 +1870,8 @@ internal fun accentOf(accent: String, id: String): Color {
 @Composable
 internal fun categoryLabel(key: String): String = when (key) {
     "system" -> stringResource(Res.string.recommend_cat_system)
+    "ai" -> stringResource(Res.string.recommend_cat_ai)
+    "root" -> stringResource(Res.string.recommend_cat_root)
     "store" -> stringResource(Res.string.recommend_cat_store)
     "privacy" -> stringResource(Res.string.recommend_cat_privacy)
     "files" -> stringResource(Res.string.recommend_cat_files)

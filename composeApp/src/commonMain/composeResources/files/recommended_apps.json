@@ -1,6 +1,6 @@
 {
-  "version": 16,
-  "updated": "2026-12-15",
+  "version": 17,
+  "updated": "2026-12-16",
   "apps": [
     {
       "id": "via",
@@ -847,6 +847,110 @@
       "url": "https://github.com/boxproxy/box",
       "icon": "files/recommend_icons/box-for-root.png",
       "summary": "boxproxy 的 Android Root 透明代理模块，支持 Magisk / KernelSU / APatch，统一管理 Mihomo、sing-box、Xray 内核；需要 Root。"
+    },
+    {
+      "id": "dsh-go",
+      "packageName": "io.github.ccch1mneyyy.dsh_app",
+      "name": "DSH Go",
+      "author": "ccch1mneyyy",
+      "category": "ai",
+      "license": "AGPL-3.0",
+      "mark": "D",
+      "accent": "#2563EB",
+      "url": "https://github.com/ccch1mneyyy/dsh-Go",
+      "icon": "files/recommend_icons/dsh-go.png",
+      "summary": "把 DeepSeek Harness 装进口袋的社区非官方移动客户端：Android / iOS / 鸿蒙都能用，内置本机引擎，也能通过 SSH 或远程连接接着用电脑上的 DSH，还能接第三方模型、插件与 MCP。"
+    },
+    {
+      "id": "rikkahub",
+      "packageName": "me.rerere.rikkahub",
+      "name": "RikkaHub",
+      "author": "rikkahub",
+      "category": "ai",
+      "license": "AGPL-3.0",
+      "mark": "R",
+      "accent": "#0F172A",
+      "url": "https://github.com/rikkahub/rikkahub",
+      "icon": "files/recommend_icons/rikkahub.png",
+      "summary": "原生 Android 的多模型 LLM 客户端：OpenAI / Google / Anthropic 兼容渠道随手切，支持 MCP、Skills、联网搜索、图片与视频生成和 proot Linux 工作区，还能让 AI 操作手机。"
+    },
+    {
+      "id": "kelivo",
+      "packageName": "com.psyche.kelivo",
+      "name": "Kelivo",
+      "author": "Chevey339",
+      "category": "ai",
+      "license": "AGPL-3.0",
+      "mark": "K",
+      "accent": "#8B5CF6",
+      "url": "https://github.com/Chevey339/kelivo",
+      "icon": "files/recommend_icons/kelivo.png",
+      "summary": "Flutter 写的跨平台 LLM 客户端：OpenAI、Gemini、Claude、DeepSeek、OpenRouter 等渠道集中在一个 App 里，支持联网、MCP、Skills 和本地 Linux 沙盒工作区；聊天记录留在本机，可用 WebDAV / S3 备份。"
+    },
+    {
+      "id": "pocketpal",
+      "packageName": "com.pocketpalai",
+      "name": "PocketPal AI",
+      "author": "a-ghorbani",
+      "category": "ai",
+      "license": "MIT",
+      "mark": "P",
+      "accent": "#B45309",
+      "url": "https://github.com/a-ghorbani/pocketpal-ai",
+      "icon": "files/recommend_icons/pocketpal.png",
+      "summary": "把大模型直接装进手机的开源 AI 助手：下载模型后，离线聊天、语音和工具调用都在本机跑，无账号也不上传对话；只有开启在线搜索等可选功能时才联网。"
+    },
+    {
+      "id": "suntuner",
+      "packageName": "io.washy.sm8750.tuner",
+      "name": "SunTuner",
+      "author": "washyda",
+      "category": "root",
+      "license": "Apache-2.0",
+      "mark": "ST",
+      "accent": "#154631",
+      "url": "https://github.com/washyda/SunTuner",
+      "icon": "files/recommend_icons/suntuner.png",
+      "summary": "需要 Root 的骁龙旗舰调校工具：冷启动 CDT 降压、CPU 电压与频率锁定压力测试、兼容性诊断和崩溃日志查看；首个验证机型是一加 13（PJZ110），改动 CDT 前先备份。"
+    },
+    {
+      "id": "magisk",
+      "packageName": "com.topjohnwu.magisk",
+      "name": "Magisk",
+      "author": "topjohnwu",
+      "category": "root",
+      "license": "GPL-3.0",
+      "mark": "M",
+      "accent": "#00AF9C",
+      "url": "https://github.com/topjohnwu/Magisk",
+      "icon": "files/recommend_icons/magisk.png",
+      "summary": "老牌 Android Root 方案：修补 boot 镜像刷入，支持模块、Zygisk 和按应用授权，社区资料最全；适合想自己管理 root 权限、又需要大量现成模块的用户。"
+    },
+    {
+      "id": "kernelsu",
+      "packageName": "me.weishu.kernelsu",
+      "name": "KernelSU",
+      "author": "tiann",
+      "category": "root",
+      "license": "GPL-3.0",
+      "mark": "K",
+      "accent": "#8B5E3C",
+      "url": "https://github.com/tiann/KernelSU",
+      "icon": "files/recommend_icons/kernelsu.png",
+      "summary": "基于内核的 Root 方案：官方支持 GKI 2.0（内核 5.10+）设备，用 App Profile 按应用配置 root 权限，模块走可插拔的 metamodule 架构；需要设备使用匹配的内核。"
+    },
+    {
+      "id": "apatch",
+      "packageName": "me.bmax.apatch",
+      "name": "APatch",
+      "author": "bmax121",
+      "category": "root",
+      "license": "GPL-3.0",
+      "mark": "AP",
+      "accent": "#166534",
+      "url": "https://github.com/bmax121/APatch",
+      "icon": "files/recommend_icons/apatch.png",
+      "summary": "基于 KernelPatch 的内核 Root 方案：支持类 Magisk 的 APM 模块和内核级 KPM 模块，只支持 ARM64 与 3.18–6.12 内核；SuperKey 权限高于 root，务必保管好。"
     }
   ]
 }

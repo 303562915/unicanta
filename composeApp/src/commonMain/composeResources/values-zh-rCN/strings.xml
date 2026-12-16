@@ -707,6 +707,8 @@
     <string name="recommend_cat_audio">音乐与播客</string>
     <string name="recommend_cat_reading">阅读与漫画</string>
     <string name="recommend_cat_vpn">科学上网</string>
+    <string name="recommend_cat_ai">AI 工具</string>
+    <string name="recommend_cat_root">Root 工具</string>
     <string name="tweaks_run">执行</string>
     <string name="tweaks_running">正在执行：%1$s</string>
     <string name="tweaks_run_done">跑完了。</string>

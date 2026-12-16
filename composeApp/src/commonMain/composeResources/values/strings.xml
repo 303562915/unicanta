@@ -768,6 +768,8 @@
     <string name="recommend_cat_audio">Music and podcasts</string>
     <string name="recommend_cat_reading">Reading and comics</string>
     <string name="recommend_cat_vpn">Proxy and VPN</string>
+    <string name="recommend_cat_ai">AI tools</string>
+    <string name="recommend_cat_root">Root tools</string>
     <string name="tweaks_run">Run</string>
     <string name="tweaks_running">Running %1$s…</string>
     <string name="tweaks_run_done">Done.</string>
