@@ -57,6 +57,7 @@ import io.github.samolego.canta.generated.resources.share_comment_failed
 import io.github.samolego.canta.generated.resources.share_comment_hint
 import io.github.samolego.canta.generated.resources.share_comment_send
 import io.github.samolego.canta.generated.resources.share_comments_empty
+import io.github.samolego.canta.generated.resources.share_comments_load_error
 import io.github.samolego.canta.generated.resources.share_created_at
 import io.github.samolego.canta.generated.resources.share_created_by
 import io.github.samolego.canta.generated.resources.share_detail_title
@@ -137,6 +138,11 @@ fun SharedPlanDetailScreen(
     var voting by remember(planId) { mutableStateOf(false) }
     var tab by remember(planId) { mutableIntStateOf(TAB_APPS) }
     var comments by remember(planId) { mutableStateOf<List<SharedPlanComment>>(emptyList()) }
+    // 评论成功拉过一次没有：没拉过时 tab 上的数字先用榜单给的计数；拉成功之后以实际列表为准，
+    // 两者不一致（榜单计数旧了）也不至于「标签说 1 条、点进去 0 条」。
+    var commentsLoaded by remember(planId) { mutableStateOf(false) }
+    // 拉评论失败的原因：失败时不能显示成「还没有评论」，那是把没拿到说成没有。
+    var commentsError by remember(planId) { mutableStateOf<String?>(null) }
     var draft by remember(planId) { mutableStateOf("") }
     var sending by remember(planId) { mutableStateOf(false) }
     // 分享者身份号（关注按钮的目标）与「我关注了没有」：null = 还不知道 / 不适用，按钮不出现。
@@ -167,7 +173,16 @@ fun SharedPlanDetailScreen(
     // 评论按需拉：先看「应用」那一栏的人不必多等一次往返；点开「评论」或刚发完一条才读。
     LaunchedEffect(planId, tab, reloads) {
         if (tab != TAB_COMMENTS) return@LaunchedEffect
-        store.comments(planId)?.let { comments = it }
+        val loaded = store.comments(planId)
+        if (loaded != null) {
+            comments = loaded
+            commentsLoaded = true
+            commentsError = null
+        } else {
+            // 清单不在了（正文 null）或这次没拿到：都别显示成「还没有评论」。
+            commentsError = store.lastError ?: ""
+            commentsLoaded = false
+        }
     }
 
     Scaffold(
@@ -242,6 +257,7 @@ fun SharedPlanDetailScreen(
                 item(key = "detail-head") {
                     SharedPlanHeader(
                         plan = current,
+                        commentCount = if (commentsLoaded) comments.size else current.comments,
                         busy = voting,
                         canVote = voter.isNotEmpty() && !current.mine,
                         onVote = {
@@ -265,7 +281,7 @@ fun SharedPlanDetailScreen(
                     SharedPlanTabs(
                         selected = tab,
                         apps = current.appCount,
-                        comments = current.comments,
+                        comments = if (commentsLoaded) comments.size else current.comments,
                         likes = current.recommends,
                         onSelect = { tab = it },
                     )
@@ -289,10 +305,15 @@ fun SharedPlanDetailScreen(
                     TAB_COMMENTS -> {
                         if (comments.isEmpty()) {
                             item(key = "detail-comments-empty") {
+                                val loadFailure = commentsError
                                 Text(
-                                    text = stringResource(Res.string.share_comments_empty),
+                                    text = if (loadFailure != null) {
+                                        stringResource(Res.string.share_comments_load_error, loadFailure)
+                                    } else {
+                                        stringResource(Res.string.share_comments_empty)
+                                    },
                                     style = FlText.footnote,
-                                    color = scheme.onSurfaceVariant,
+                                    color = if (loadFailure != null) scheme.error else scheme.onSurfaceVariant,
                                     modifier = Modifier.padding(vertical = 12.dp),
                                 )
                             }
@@ -358,6 +379,8 @@ fun SharedPlanDetailScreen(
 @Composable
 private fun SharedPlanHeader(
     plan: SharedPlan,
+    /** 评论数：评论列表拉到之后以实际列表为准（见 [SharedPlanDetailScreen] 的 `commentsLoaded`）。 */
+    commentCount: Int,
     busy: Boolean,
     canVote: Boolean,
     onVote: () -> Unit,
@@ -466,7 +489,7 @@ private fun SharedPlanHeader(
                     tint = scheme.onSurfaceVariant,
                 )
                 Text(
-                    text = plan.comments.toString(),
+                    text = commentCount.toString(),
                     style = FlText.footnote,
                     color = scheme.onSurfaceVariant,
                 )

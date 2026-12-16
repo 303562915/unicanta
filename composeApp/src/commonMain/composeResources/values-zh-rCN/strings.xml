@@ -1576,6 +1576,7 @@
     <string name="share_following">已关注</string>
     <string name="share_source">来源 %1$s</string>
     <string name="share_comments_empty">还没有评论</string>
+    <string name="share_comments_load_error">评论拉不到：%1$s</string>
     <string name="share_comment_hint">说两句…</string>
     <string name="share_comment_send">发送</string>
     <string name="share_comment_failed">评论没发出去：%1$s</string>

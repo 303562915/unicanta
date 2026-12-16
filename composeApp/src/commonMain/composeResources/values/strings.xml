@@ -1641,6 +1641,7 @@
     <string name="share_following">Following</string>
     <string name="share_source">Source %1$s</string>
     <string name="share_comments_empty">No comments yet</string>
+    <string name="share_comments_load_error">Couldn't load comments: %1$s</string>
     <string name="share_comment_hint">Write something…</string>
     <string name="share_comment_send">Send</string>
     <string name="share_comment_failed">Comment not sent: %1$s</string>
