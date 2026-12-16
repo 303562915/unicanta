@@ -113,10 +113,12 @@ function parseQuery(url) {
 // 'supabase' / 'edge'。这里不再按 source_system 过滤 —— 再过滤就等于把本地写入又藏起来，
 // 那正是这次要修的 bug。列的清单与顺序必须与视图逐字一致。
 //
-// `replies` 与 Supabase `comments_for` 的口径一致（`parent_id = c.id` 的可见子评论数），
-// 但 D1 有 supabase 影子与本机两套 id 空间，所以子行必须与父行**同一来源**才匹配：
-// 只按文本等值会把另一套 id 空间里恰好同号的子评论串进来。墓碑不算，过滤条件显式写出
-// （视图本身已经滤了，这里再写一遍免得以后视图口径变了悄悄多算）。
+// `replies` 与客户端 [CommunityComments.threads] 的展示口径一致：客户端按「同一条线程（kind +
+// target）+ `parent_id == 父 id`」分组，不看来源。D1 里两套来源各有自己的 id 空间（主键分别是
+// `comments.id` 与 `community_comments_shadow.(source_system, source_id)`），但 `parent_id` 只有
+// 裸 id、不带来源标记，新回复（edge）可以挂在旧评论（shadow）父级下；只按同源子查询就会把这类
+// 跨源回复漏掉。这里直接查视图（视图已滤掉墓碑、overlay 隐藏行与非规范时间），按父 id 文本相等
+// 计数，与客户端看到的那一页同口径；墓碑条件仍显式写出，免得以后视图口径变了悄悄多算。
 // `liked` 只问当前查看者在 `comment_likes` 里有没有这一行；匿名（viewer 为 NULL）时
 // `l.voter = NULL` 永不为真 → false。`liked` 不是 author_id，不会带出任何作者身份。
 const THREAD_BASE_COLUMNS = `
@@ -124,7 +126,8 @@ const THREAD_BASE_COLUMNS = `
          (SELECT count(*) FROM comment_likes l WHERE l.comment_id = comments_visible.source_id) AS likes`;
 const THREAD_EXTRA_COLUMNS = `
          (SELECT count(*) FROM comments_visible r
-           WHERE r.source_system = comments_visible.source_system
+           WHERE r.kind = comments_visible.kind
+             AND r.target = comments_visible.target
              AND r.parent_source_id = comments_visible.source_id
              AND r.deleted_at IS NULL) AS replies,
          (SELECT count(*) FROM comment_likes l

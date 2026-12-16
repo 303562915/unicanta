@@ -102,9 +102,11 @@ class FakeViewD1 {
               if (!enriched) return row;
               return {
                 ...row,
-                // 同源 + 未删除的子评论数（SQL 子查询的等价口径）。
+                // 与客户端展示一致：同一条线程（kind + target）里 parent id 相等就算回复，
+                // 不限来源；墓碑（deleted_at 非空）与别的 kind/target 不算。
                 replies: db.rows.filter((child) => child.deleted_at === null &&
-                  child.source_system === entry.source_system &&
+                  child.kind === entry.kind &&
+                  child.target === entry.target &&
                   child.parent_source_id === entry.source_id).length,
                 liked: voter !== null && db.likes.some((like) =>
                   String(like.comment_id) === String(entry.source_id) && String(like.voter) === String(voter)) ? 1 : 0,
@@ -649,8 +651,10 @@ describe("app 评论作者名后的「删 / 未删」—— author_removed 三�
 });
 
 describe("thread read replies / liked（当前查看者）", () => {
-  // 父 11（supabase）下面：supabase 12 是回复、supabase 13 是墓碑、edge 1755300000000001 是跨源同号。
-  // 父 1755300000000002（edge）下面：edge 1755300000000003 是回复、supabase 14 是跨源同号。
+  // 父 11（supabase）下面：supabase 12 是同源回复、supabase 13 是墓碑、edge 1755300000000001 是
+  // 跨源回复（新回复挂在旧评论父级下，客户端会按 parentId 展示它）。父 1755300000000002（edge）
+  // 下面：edge 1755300000000003 是同源回复、supabase 14 是跨源回复。另有一条别的 kind 的回复，
+  // 客户端这条线程里看不到，计数也不该把它算进来。
   const likeRows = () => [
     row("supabase", "11", "2026-12-14T12:00:00.000005Z"),
     row("supabase", "12", "2026-12-14T12:00:00.000004Z", { parent_source_id: "11" }),
@@ -659,19 +663,25 @@ describe("thread read replies / liked（当前查看者）", () => {
     row("edge", "1755300000000002", "2026-12-14T12:00:00.000001Z"),
     row("edge", "1755300000000003", "2026-12-14T12:00:00.000000Z", { parent_source_id: "1755300000000002" }),
     row("supabase", "14", "2026-12-14T11:59:59.000000Z", { parent_source_id: "1755300000000002" }),
+    row("edge", "1755300000000004", "2026-12-14T12:00:00.000006Z", { kind: "app", parent_source_id: "11" }),
+    row("edge", "1755300000000005", "2026-12-14T12:00:00.000007Z", { target: "43", parent_source_id: "11" }),
   ];
 
-  it("counts replies within the same source and skips tombstones and other-source id collisions", async () => {
-    const { status, body } = await read(new FakeViewD1(likeRows()));
+  it("counts replies across sources within the thread and skips tombstones", async () => {
+    const db = new FakeViewD1(likeRows());
+    const { status, body } = await read(db);
     expect(status).toBe(200);
     const byId = new Map(body.items.map((item) => [item.id, item]));
-    expect(byId.get("11").replies).toBe(1);
+    expect(byId.get("11").replies).toBe(2);
     expect(byId.get("12").replies).toBe(0);
     expect(byId.get("1755300000000001").replies).toBe(0);
-    expect(byId.get("1755300000000002").replies).toBe(1);
+    expect(byId.get("1755300000000002").replies).toBe(2);
     expect(byId.get("1755300000000003").replies).toBe(0);
     expect(byId.get("14").replies).toBe(0);
     expect(body.items.every((item) => !("authorId" in item))).toBe(true);
+    const pageSql = db.calls.find((call) => call.sql.includes("AS replies") && call.sql.includes("ORDER BY"))?.sql;
+    expect(pageSql).toContain("r.deleted_at IS NULL");
+    expect(pageSql).not.toContain("r.source_system = comments_visible.source_system");
   });
 
   it("reports liked only for the viewer named by the request token", async () => {
