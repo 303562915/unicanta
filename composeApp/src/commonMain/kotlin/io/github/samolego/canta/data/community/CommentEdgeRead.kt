@@ -242,6 +242,26 @@ class CommentEdgeRead(
      *
      * 返回 null 的所有情形见类注释；调用方据此决定「用这份」还是「照旧问 Supabase」。
      */
+    /**
+     * 丢掉一种 kind + 一个 target 的那一份缓存。
+     *
+     * **写完、删完评论必须调**。这份缓存装的是「上一次读到的列表」，它不会因为别处写了一行就
+     * 自己变新；不清的后果正是**自己刚发的评论不出现**——页面写完重新读，命中的还是写之前那份，
+     * 界面上看起来就是发送失败，其实只是拿到了一份旧的。进程重启才会好，所以这种问题特别像
+     * 「过一会儿就好了」。
+     */
+    fun invalidate(kind: String, target: String) {
+        cache.remove("$kind\u0000$target")
+    }
+
+    /**
+     * 全丢。删评论那条路只有 id、没有 kind/target，没法精确失效；评论总量也就几十条一份，
+     * 全丢的代价只是下一次读多问一趟。
+     */
+    fun invalidateAll() {
+        cache.clear()
+    }
+
     suspend fun comments(kind: String, target: String, limit: Int): List<PlanComment>? {
         if (base.isEmpty() || kind.isEmpty() || target.isEmpty()) return null
         // 边缘对 limit 的接受范围是 1..100：越界的请求必然 400，那就干脆不发。

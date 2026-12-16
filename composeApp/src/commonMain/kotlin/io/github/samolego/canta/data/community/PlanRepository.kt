@@ -3564,6 +3564,9 @@ class PlanRepository(
                 ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull() }
             if (added != null && added > 0L) {
                 dropSnapshotCaches()
+                // 刚写进去的这一行必须让下面那次「重新读」看得见：不清就是读回旧列表，
+                // 自己发的评论不出现（见 [CommentEdgeRead.invalidate]）。
+                commentEdgeRead.invalidate(kind, target)
                 return added
             }
         }
@@ -3581,7 +3584,10 @@ class PlanRepository(
         rpc("comment_add", payload)?.let { text ->
             val id = runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull()
             // 评论数进了快照，写完要让它旧掉。
-            if (id != null) dropSnapshotCaches()
+            if (id != null) {
+                dropSnapshotCaches()
+                commentEdgeRead.invalidate(kind, target)
+            }
             return id
         }
         // 走到这里说明这次被拒了。后端的两种新拒绝是英文原文（限速、原样重复），
@@ -3673,15 +3679,21 @@ class PlanRepository(
             val edgePayload = buildJsonObject { put("p_id", id.toString()) }.toString()
             val removed = edgeWrite.deleteJson("/api/v1/comments", edgePayload, token)
                 ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() }
-            if (removed == true) return true
+            if (removed == true) {
+                // 删完同样要让下一次读拿到新的：那条路只有 id，所以整份丢。
+                commentEdgeRead.invalidateAll()
+                return true
+            }
         }
         val body = buildJsonObject {
             put("p_id", id)
             put("p_owner", owner)
             put("p_token", token)
         }.toString()
-        return rpc("comment_delete", body)
+        val removed = rpc("comment_delete", body)
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
+        if (removed) commentEdgeRead.invalidateAll()
+        return removed
     }
 
     /**
