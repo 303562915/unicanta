@@ -39,7 +39,11 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 20
+          # 24 而不是 20：`src/banned-identities-read.test.js` 用 `node:sqlite` 起真库跑排序与上限
+          # （FakeD1 回放写死的行，证不了 `ORDER BY … LIMIT`）。`node:sqlite` 是 Node 22.5+ 的内置
+          # 模块，20 上 import 阶段就 `No such built-in module`，整份文件 collect 失败 —— 看着像测试挂了，
+          # 其实一行断言都没跑（2026-12-16 撞过一次）。本文件下面那个 sqlite job 早就用 24，口径统一。
+          node-version: "24"
 
       - name: Resolve dependencies
         run: |
