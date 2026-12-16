@@ -1,0 +1,3207 @@
+[
+ {
+  "comment_id": 1006,
+  "created_at": "2026-12-03T10:46:21.057877Z",
+  "voter": "18976"
+ },
+ {
+  "comment_id": 1006,
+  "created_at": "2026-12-04T16:54:43.204228Z",
+  "voter": "20003"
+ },
+ {
+  "comment_id": 1007,
+  "created_at": "2026-12-08T14:31:57.226492Z",
+  "voter": "18189"
+ },
+ {
+  "comment_id": 1007,
+  "created_at": "2026-12-05T16:08:34.810601Z",
+  "voter": "20326"
+ },
+ {
+  "comment_id": 101,
+  "created_at": "2026-11-23T00:01:31.705003Z",
+  "voter": "10161"
+ },
+ {
+  "comment_id": 101,
+  "created_at": "2026-11-24T05:35:50.874627Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 101,
+  "created_at": "2026-11-22T23:40:56.283947Z",
+  "voter": "11488"
+ },
+ {
+  "comment_id": 101,
+  "created_at": "2026-11-24T09:04:20.758518Z",
+  "voter": "12648"
+ },
+ {
+  "comment_id": 101,
+  "created_at": "2026-11-25T11:04:48.868011Z",
+  "voter": "12823"
+ },
+ {
+  "comment_id": 101,
+  "created_at": "2026-11-25T02:48:17.029523Z",
+  "voter": "13341"
+ },
+ {
+  "comment_id": 101,
+  "created_at": "2026-12-02T02:36:31.281981Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 101,
+  "created_at": "2026-12-06T03:10:38.669852Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1011,
+  "created_at": "2026-12-02T02:36:55.750788Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 1012,
+  "created_at": "2026-12-01T11:03:00.040931Z",
+  "voter": "11034"
+ },
+ {
+  "comment_id": 1012,
+  "created_at": "2026-12-03T09:57:55.554016Z",
+  "voter": "14566"
+ },
+ {
+  "comment_id": 1016,
+  "created_at": "2026-12-09T03:53:27.651675Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1016,
+  "created_at": "2026-12-04T05:24:32.249410Z",
+  "voter": "19715"
+ },
+ {
+  "comment_id": 102,
+  "created_at": "2026-12-01T12:25:43.760904Z",
+  "voter": "18152"
+ },
+ {
+  "comment_id": 1021,
+  "created_at": "2026-12-01T15:09:32.873345Z",
+  "voter": "13814"
+ },
+ {
+  "comment_id": 1021,
+  "created_at": "2026-12-03T04:02:43.831980Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1021,
+  "created_at": "2026-12-10T22:02:10.777355Z",
+  "voter": "24590"
+ },
+ {
+  "comment_id": 1022,
+  "created_at": "2026-12-03T00:44:16.745147Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1022,
+  "created_at": "2026-12-10T14:23:58.272447Z",
+  "voter": "24332"
+ },
+ {
+  "comment_id": 1029,
+  "created_at": "2026-12-02T15:52:30.316261Z",
+  "voter": "16512"
+ },
+ {
+  "comment_id": 103,
+  "created_at": "2026-11-30T08:29:48.568522Z",
+  "voter": "13963"
+ },
+ {
+  "comment_id": 103,
+  "created_at": "2026-11-29T16:23:38.176512Z",
+  "voter": "16810"
+ },
+ {
+  "comment_id": 103,
+  "created_at": "2026-12-05T06:55:12.836845Z",
+  "voter": "20368"
+ },
+ {
+  "comment_id": 1030,
+  "created_at": "2026-12-03T16:27:30.529383Z",
+  "voter": "19502"
+ },
+ {
+  "comment_id": 1035,
+  "created_at": "2026-12-02T16:23:49.151882Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 1037,
+  "created_at": "2026-12-07T08:24:54.569812Z",
+  "voter": "11242"
+ },
+ {
+  "comment_id": 1037,
+  "created_at": "2026-12-10T03:23:29.840908Z",
+  "voter": "23807"
+ },
+ {
+  "comment_id": 104,
+  "created_at": "2026-12-07T14:21:05.708850Z",
+  "voter": "18746"
+ },
+ {
+  "comment_id": 1040,
+  "created_at": "2026-12-03T07:43:52.478715Z",
+  "voter": "12450"
+ },
+ {
+  "comment_id": 1043,
+  "created_at": "2026-12-04T17:54:15.058764Z",
+  "voter": "12112"
+ },
+ {
+  "comment_id": 105,
+  "created_at": "2026-11-24T05:29:03.724579Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 105,
+  "created_at": "2026-12-05T13:43:06.753175Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 108,
+  "created_at": "2026-11-24T05:21:30.981702Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 1081,
+  "created_at": "2026-12-08T16:23:10.758072Z",
+  "voter": "12415"
+ },
+ {
+  "comment_id": 1081,
+  "created_at": "2026-12-03T20:53:35.909662Z",
+  "voter": "12970"
+ },
+ {
+  "comment_id": 1081,
+  "created_at": "2026-12-03T05:18:46.933388Z",
+  "voter": "16810"
+ },
+ {
+  "comment_id": 1081,
+  "created_at": "2026-12-05T16:03:02.476257Z",
+  "voter": "18976"
+ },
+ {
+  "comment_id": 1081,
+  "created_at": "2026-12-03T01:19:10.167075Z",
+  "voter": "19127"
+ },
+ {
+  "comment_id": 1081,
+  "created_at": "2026-12-05T02:23:49.711694Z",
+  "voter": "20182"
+ },
+ {
+  "comment_id": 1088,
+  "created_at": "2026-12-09T05:13:37.777940Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1089,
+  "created_at": "2026-12-04T05:45:17.600749Z",
+  "voter": "14418"
+ },
+ {
+  "comment_id": 1096,
+  "created_at": "2026-12-10T03:28:15.744036Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1098,
+  "created_at": "2026-12-05T16:09:14.394108Z",
+  "voter": "13436"
+ },
+ {
+  "comment_id": 1102,
+  "created_at": "2026-12-04T04:22:40.033906Z",
+  "voter": "13672"
+ },
+ {
+  "comment_id": 114,
+  "created_at": "2026-11-22T12:00:54.346007Z",
+  "voter": "10543"
+ },
+ {
+  "comment_id": 1144,
+  "created_at": "2026-12-09T05:13:35.947168Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1145,
+  "created_at": "2026-12-07T08:01:06.405733Z",
+  "voter": "18860"
+ },
+ {
+  "comment_id": 1145,
+  "created_at": "2026-12-09T06:23:42.122920Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 115,
+  "created_at": "2026-11-23T15:29:40.620211Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 115,
+  "created_at": "2026-11-24T14:54:09.805460Z",
+  "voter": "11187"
+ },
+ {
+  "comment_id": 115,
+  "created_at": "2026-11-26T17:06:14.537982Z",
+  "voter": "14993"
+ },
+ {
+  "comment_id": 115,
+  "created_at": "2026-12-07T14:19:57.473397Z",
+  "voter": "18746"
+ },
+ {
+  "comment_id": 1164,
+  "created_at": "2026-12-08T06:42:37.773421Z",
+  "voter": "22159"
+ },
+ {
+  "comment_id": 1166,
+  "created_at": "2026-12-05T13:40:33.085337Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1171,
+  "created_at": "2026-12-04T05:45:17.984170Z",
+  "voter": "14418"
+ },
+ {
+  "comment_id": 1174,
+  "created_at": "2026-12-07T12:13:51.886877Z",
+  "voter": "21869"
+ },
+ {
+  "comment_id": 1178,
+  "created_at": "2026-12-09T13:21:26.088031Z",
+  "voter": "12879"
+ },
+ {
+  "comment_id": 1179,
+  "created_at": "2026-12-09T07:49:52.783275Z",
+  "voter": "22683"
+ },
+ {
+  "comment_id": 1179,
+  "created_at": "2026-12-08T16:20:27.905370Z",
+  "voter": "22785"
+ },
+ {
+  "comment_id": 1184,
+  "created_at": "2026-12-05T11:32:26.963653Z",
+  "voter": "20179"
+ },
+ {
+  "comment_id": 1185,
+  "created_at": "2026-12-07T10:02:01.426819Z",
+  "voter": "12063"
+ },
+ {
+  "comment_id": 1189,
+  "created_at": "2026-12-04T14:52:18.507391Z",
+  "voter": "11178"
+ },
+ {
+  "comment_id": 120,
+  "created_at": "2026-11-24T05:27:23.737974Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 120,
+  "created_at": "2026-11-26T14:38:37.356938Z",
+  "voter": "13891"
+ },
+ {
+  "comment_id": 120,
+  "created_at": "2026-11-30T00:23:19.625516Z",
+  "voter": "14979"
+ },
+ {
+  "comment_id": 1203,
+  "created_at": "2026-12-07T06:37:36.839153Z",
+  "voter": "20861"
+ },
+ {
+  "comment_id": 1203,
+  "created_at": "2026-12-08T05:24:11.421866Z",
+  "voter": "22345"
+ },
+ {
+  "comment_id": 1205,
+  "created_at": "2026-12-08T16:20:19.827245Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1209,
+  "created_at": "2026-12-07T06:06:40.212870Z",
+  "voter": "21635"
+ },
+ {
+  "comment_id": 121,
+  "created_at": "2026-12-02T02:41:24.006562Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 121,
+  "created_at": "2026-12-07T06:37:36.354924Z",
+  "voter": "20861"
+ },
+ {
+  "comment_id": 1211,
+  "created_at": "2026-12-04T23:43:28.409840Z",
+  "voter": "11286"
+ },
+ {
+  "comment_id": 1212,
+  "created_at": "2026-12-04T23:44:18.922065Z",
+  "voter": "11286"
+ },
+ {
+  "comment_id": 1215,
+  "created_at": "2026-12-09T02:37:16.721247Z",
+  "voter": "16387"
+ },
+ {
+  "comment_id": 1216,
+  "created_at": "2026-12-05T01:42:40.726119Z",
+  "voter": "19855"
+ },
+ {
+  "comment_id": 122,
+  "created_at": "2026-11-24T01:09:56.738661Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 1220,
+  "created_at": "2026-12-09T06:23:40.266321Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1222,
+  "created_at": "2026-12-05T06:06:08.998774Z",
+  "voter": "17634"
+ },
+ {
+  "comment_id": 1229,
+  "created_at": "2026-12-09T06:23:50.676773Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1235,
+  "created_at": "2026-12-05T09:47:19.719539Z",
+  "voter": "16411"
+ },
+ {
+  "comment_id": 124,
+  "created_at": "2026-11-24T05:35:56.030616Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 124,
+  "created_at": "2026-11-23T23:07:02.142367Z",
+  "voter": "12298"
+ },
+ {
+  "comment_id": 124,
+  "created_at": "2026-11-24T09:04:21.718799Z",
+  "voter": "12648"
+ },
+ {
+  "comment_id": 124,
+  "created_at": "2026-11-25T11:04:52.090439Z",
+  "voter": "12823"
+ },
+ {
+  "comment_id": 124,
+  "created_at": "2026-12-02T02:36:30.973480Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 124,
+  "created_at": "2026-12-06T03:10:36.820646Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1240,
+  "created_at": "2026-12-09T16:21:09.475382Z",
+  "voter": "23604"
+ },
+ {
+  "comment_id": 1242,
+  "created_at": "2026-12-08T09:50:50.755530Z",
+  "voter": "10414"
+ },
+ {
+  "comment_id": 1242,
+  "created_at": "2026-12-06T07:48:10.769886Z",
+  "voter": "14458"
+ },
+ {
+  "comment_id": 1246,
+  "created_at": "2026-12-08T12:49:00.976391Z",
+  "voter": "11242"
+ },
+ {
+  "comment_id": 1246,
+  "created_at": "2026-12-06T00:42:32.080803Z",
+  "voter": "15354"
+ },
+ {
+  "comment_id": 1246,
+  "created_at": "2026-12-05T16:10:14.949986Z",
+  "voter": "20742"
+ },
+ {
+  "comment_id": 125,
+  "created_at": "2026-11-24T15:53:39.957197Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 125,
+  "created_at": "2026-11-23T17:05:30.164100Z",
+  "voter": "10840"
+ },
+ {
+  "comment_id": 125,
+  "created_at": "2026-11-23T14:45:14.760038Z",
+  "voter": "12146"
+ },
+ {
+  "comment_id": 129,
+  "created_at": "2026-11-24T11:23:23.497572Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 130,
+  "created_at": "2026-11-24T05:10:11.649044Z",
+  "voter": "10840"
+ },
+ {
+  "comment_id": 130,
+  "created_at": "2026-12-03T00:41:13.373736Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 131,
+  "created_at": "2026-11-23T23:11:02.434789Z",
+  "voter": "12298"
+ },
+ {
+  "comment_id": 131,
+  "created_at": "2026-12-10T03:28:23.337643Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 131,
+  "created_at": "2026-12-05T16:22:40.590022Z",
+  "voter": "20731"
+ },
+ {
+  "comment_id": 1317,
+  "created_at": "2026-12-09T06:23:51.048833Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1319,
+  "created_at": "2026-12-07T10:48:35.724527Z",
+  "voter": "16512"
+ },
+ {
+  "comment_id": 1321,
+  "created_at": "2026-12-05T18:23:31.964007Z",
+  "voter": "11242"
+ },
+ {
+  "comment_id": 1324,
+  "created_at": "2026-12-09T02:47:39.062722Z",
+  "voter": "11578"
+ },
+ {
+  "comment_id": 1324,
+  "created_at": "2026-12-06T05:53:09.813958Z",
+  "voter": "21078"
+ },
+ {
+  "comment_id": 133,
+  "created_at": "2026-11-24T11:40:35.697441Z",
+  "voter": "11578"
+ },
+ {
+  "comment_id": 133,
+  "created_at": "2026-12-02T03:02:59.745472Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 135,
+  "created_at": "2026-11-24T05:21:27.063970Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 136,
+  "created_at": "2026-11-24T05:23:29.310093Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 136,
+  "created_at": "2026-11-24T05:20:10.744199Z",
+  "voter": "12450"
+ },
+ {
+  "comment_id": 136,
+  "created_at": "2026-11-28T00:01:20.882949Z",
+  "voter": "15692"
+ },
+ {
+  "comment_id": 136,
+  "created_at": "2026-12-02T08:47:30.759087Z",
+  "voter": "18746"
+ },
+ {
+  "comment_id": 1370,
+  "created_at": "2026-12-09T05:33:35.870303Z",
+  "voter": "22967"
+ },
+ {
+  "comment_id": 1373,
+  "created_at": "2026-12-07T08:12:37.447521Z",
+  "voter": "11242"
+ },
+ {
+  "comment_id": 140,
+  "created_at": "2026-11-23T12:27:32.118806Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 140,
+  "created_at": "2026-11-23T13:53:11.199596Z",
+  "voter": "11923"
+ },
+ {
+  "comment_id": 144,
+  "created_at": "2026-11-24T09:55:34.610525Z",
+  "voter": "11034"
+ },
+ {
+  "comment_id": 144,
+  "created_at": "2026-11-23T16:28:07.581321Z",
+  "voter": "12208"
+ },
+ {
+  "comment_id": 144,
+  "created_at": "2026-12-05T16:16:04.474376Z",
+  "voter": "20742"
+ },
+ {
+  "comment_id": 145,
+  "created_at": "2026-11-29T00:48:40.838217Z",
+  "voter": "10424"
+ },
+ {
+  "comment_id": 145,
+  "created_at": "2026-11-24T02:32:59.438872Z",
+  "voter": "12408"
+ },
+ {
+  "comment_id": 145,
+  "created_at": "2026-11-24T02:50:53.100238Z",
+  "voter": "12414"
+ },
+ {
+  "comment_id": 145,
+  "created_at": "2026-11-24T14:22:29.831237Z",
+  "voter": "12905"
+ },
+ {
+  "comment_id": 145,
+  "created_at": "2026-11-26T14:38:39.893449Z",
+  "voter": "13891"
+ },
+ {
+  "comment_id": 145,
+  "created_at": "2026-11-30T22:16:39.600497Z",
+  "voter": "17654"
+ },
+ {
+  "comment_id": 1455,
+  "created_at": "2026-12-07T06:26:24.773567Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 1460,
+  "created_at": "2026-12-06T16:13:40.585239Z",
+  "voter": "15826"
+ },
+ {
+  "comment_id": 1460,
+  "created_at": "2026-12-09T16:54:43.334029Z",
+  "voter": "19739"
+ },
+ {
+  "comment_id": 1466,
+  "created_at": "2026-12-09T05:58:36.457875Z",
+  "voter": "16533"
+ },
+ {
+  "comment_id": 1477,
+  "created_at": "2026-12-07T17:10:11.256965Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1478,
+  "created_at": "2026-12-07T04:56:08.261307Z",
+  "voter": "12045"
+ },
+ {
+  "comment_id": 1480,
+  "created_at": "2026-12-08T00:16:38.342461Z",
+  "voter": "22191"
+ },
+ {
+  "comment_id": 1483,
+  "created_at": "2026-12-07T12:54:39.203773Z",
+  "voter": "21869"
+ },
+ {
+  "comment_id": 1487,
+  "created_at": "2026-12-09T18:34:56.636908Z",
+  "voter": "22159"
+ },
+ {
+  "comment_id": 1489,
+  "created_at": "2026-12-07T10:45:55.507992Z",
+  "voter": "16512"
+ },
+ {
+  "comment_id": 149,
+  "created_at": "2026-11-26T17:22:25.396366Z",
+  "voter": "10362"
+ },
+ {
+  "comment_id": 1495,
+  "created_at": "2026-12-08T05:59:24.668588Z",
+  "voter": "22355"
+ },
+ {
+  "comment_id": 1496,
+  "created_at": "2026-12-07T19:13:58.520491Z",
+  "voter": "21760"
+ },
+ {
+  "comment_id": 150,
+  "created_at": "2026-12-08T16:22:23.198046Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1509,
+  "created_at": "2026-12-08T12:52:26.675776Z",
+  "voter": "22039"
+ },
+ {
+  "comment_id": 151,
+  "created_at": "2026-11-23T23:10:55.897448Z",
+  "voter": "12298"
+ },
+ {
+  "comment_id": 151,
+  "created_at": "2026-11-25T17:17:06.034076Z",
+  "voter": "13885"
+ },
+ {
+  "comment_id": 151,
+  "created_at": "2026-12-01T06:40:50.643056Z",
+  "voter": "17909"
+ },
+ {
+  "comment_id": 151,
+  "created_at": "2026-12-03T00:33:18.105930Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1511,
+  "created_at": "2026-12-07T17:09:38.288963Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1512,
+  "created_at": "2026-12-07T17:09:35.162676Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1513,
+  "created_at": "2026-12-07T17:09:32.488859Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1514,
+  "created_at": "2026-12-07T17:09:29.272175Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1515,
+  "created_at": "2026-12-07T17:09:26.616755Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1516,
+  "created_at": "2026-12-07T17:09:23.938287Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1517,
+  "created_at": "2026-12-07T17:10:35.667979Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1518,
+  "created_at": "2026-12-07T17:16:14.162169Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1519,
+  "created_at": "2026-12-07T17:18:19.205356Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1520,
+  "created_at": "2026-12-07T17:18:14.630137Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1523,
+  "created_at": "2026-12-08T07:12:24.861311Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 1523,
+  "created_at": "2026-12-08T08:22:06.767562Z",
+  "voter": "19199"
+ },
+ {
+  "comment_id": 1527,
+  "created_at": "2026-12-08T04:25:10.334399Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1528,
+  "created_at": "2026-12-08T04:25:39.090652Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1529,
+  "created_at": "2026-12-08T04:25:49.235348Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 153,
+  "created_at": "2026-12-03T11:38:00.233115Z",
+  "voter": "19398"
+ },
+ {
+  "comment_id": 1530,
+  "created_at": "2026-12-08T04:25:59.855145Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1531,
+  "created_at": "2026-12-08T04:26:19.719189Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1532,
+  "created_at": "2026-12-08T04:26:27.591151Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1533,
+  "created_at": "2026-12-08T04:26:36.025230Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1534,
+  "created_at": "2026-12-08T04:27:06.950994Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 1535,
+  "created_at": "2026-12-08T04:27:32.559390Z",
+  "voter": "21605"
+ },
+ {
+  "comment_id": 155,
+  "created_at": "2026-12-10T04:40:48.568119Z",
+  "voter": "14979"
+ },
+ {
+  "comment_id": 1583,
+  "created_at": "2026-12-08T16:20:16.890692Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 159,
+  "created_at": "2026-11-24T02:06:35.099037Z",
+  "voter": "11052"
+ },
+ {
+  "comment_id": 160,
+  "created_at": "2026-11-25T14:26:07.320156Z",
+  "voter": "10543"
+ },
+ {
+  "comment_id": 161,
+  "created_at": "2026-11-25T14:26:07.318262Z",
+  "voter": "10543"
+ },
+ {
+  "comment_id": 161,
+  "created_at": "2026-11-24T01:08:24.568604Z",
+  "voter": "12341"
+ },
+ {
+  "comment_id": 161,
+  "created_at": "2026-12-06T19:25:09.805407Z",
+  "voter": "21594"
+ },
+ {
+  "comment_id": 1621,
+  "created_at": "2026-12-10T15:52:09.528211Z",
+  "voter": "22732"
+ },
+ {
+  "comment_id": 163,
+  "created_at": "2026-11-27T17:07:44.864151Z",
+  "voter": "15585"
+ },
+ {
+  "comment_id": 164,
+  "created_at": "2026-11-24T05:28:21.033938Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 164,
+  "created_at": "2026-12-02T02:36:53.988913Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 165,
+  "created_at": "2026-12-09T13:23:11.794374Z",
+  "voter": "13430"
+ },
+ {
+  "comment_id": 167,
+  "created_at": "2026-12-07T19:15:27.835741Z",
+  "voter": "21760"
+ },
+ {
+  "comment_id": 1671,
+  "created_at": "2026-12-09T13:09:17.040869Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 168,
+  "created_at": "2026-11-30T05:11:27.390771Z",
+  "voter": "10840"
+ },
+ {
+  "comment_id": 1706,
+  "created_at": "2026-12-09T16:42:59.541165Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 1709,
+  "created_at": "2026-12-09T14:18:33.273039Z",
+  "voter": "13639"
+ },
+ {
+  "comment_id": 1709,
+  "created_at": "2026-12-10T15:26:34.250908Z",
+  "voter": "24372"
+ },
+ {
+  "comment_id": 174,
+  "created_at": "2026-11-24T04:17:57.708816Z",
+  "voter": "12489"
+ },
+ {
+  "comment_id": 1800,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1800,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1800,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 1800,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v4"
+ },
+ {
+  "comment_id": 1800,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v5"
+ },
+ {
+  "comment_id": 1801,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1801,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1801,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 1802,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1802,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1803,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1803,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1803,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 1803,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v4"
+ },
+ {
+  "comment_id": 1804,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1804,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1805,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1806,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1806,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1806,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 1806,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v4"
+ },
+ {
+  "comment_id": 1807,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1808,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1808,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1808,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 1808,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v4"
+ },
+ {
+  "comment_id": 1808,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v5"
+ },
+ {
+  "comment_id": 1808,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v6"
+ },
+ {
+  "comment_id": 1808,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v7"
+ },
+ {
+  "comment_id": 1808,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v8"
+ },
+ {
+  "comment_id": 1809,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1809,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1809,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 1809,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v4"
+ },
+ {
+  "comment_id": 1809,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v5"
+ },
+ {
+  "comment_id": 1810,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1810,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1811,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1811,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1811,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 1811,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v4"
+ },
+ {
+  "comment_id": 1811,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v5"
+ },
+ {
+  "comment_id": 1811,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v6"
+ },
+ {
+  "comment_id": 1812,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1812,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1813,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1814,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1814,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1814,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 1814,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v4"
+ },
+ {
+  "comment_id": 1814,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v5"
+ },
+ {
+  "comment_id": 1814,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v6"
+ },
+ {
+  "comment_id": 1814,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v7"
+ },
+ {
+  "comment_id": 1815,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1815,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1815,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 1816,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1817,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1817,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1817,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 1818,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1818,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1819,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1819,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1819,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 1819,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v4"
+ },
+ {
+  "comment_id": 1819,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v5"
+ },
+ {
+  "comment_id": 1819,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v6"
+ },
+ {
+  "comment_id": 182,
+  "created_at": "2026-11-24T03:25:31.739753Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 1820,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1820,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1820,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 1821,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1822,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1822,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1822,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 1822,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v4"
+ },
+ {
+  "comment_id": 1822,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v5"
+ },
+ {
+  "comment_id": 1822,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v6"
+ },
+ {
+  "comment_id": 1822,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v7"
+ },
+ {
+  "comment_id": 1823,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1823,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1823,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 1823,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v4"
+ },
+ {
+  "comment_id": 1824,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1824,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1825,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1825,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1826,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1827,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1827,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1827,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 1828,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1828,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1829,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v1"
+ },
+ {
+  "comment_id": 1829,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v2"
+ },
+ {
+  "comment_id": 1829,
+  "created_at": "2026-12-16T11:09:44.167944Z",
+  "voter": "vr_v3"
+ },
+ {
+  "comment_id": 188,
+  "created_at": "2026-11-24T03:34:14.946512Z",
+  "voter": "12233"
+ },
+ {
+  "comment_id": 189,
+  "created_at": "2026-11-24T15:47:22.450909Z",
+  "voter": "11052"
+ },
+ {
+  "comment_id": 189,
+  "created_at": "2026-11-29T16:03:58.043160Z",
+  "voter": "12450"
+ },
+ {
+  "comment_id": 189,
+  "created_at": "2026-11-25T13:30:49.763200Z",
+  "voter": "12879"
+ },
+ {
+  "comment_id": 189,
+  "created_at": "2026-11-30T03:44:56.396515Z",
+  "voter": "14289"
+ },
+ {
+  "comment_id": 189,
+  "created_at": "2026-12-09T14:11:28.871870Z",
+  "voter": "23431"
+ },
+ {
+  "comment_id": 191,
+  "created_at": "2026-11-30T03:27:38.505054Z",
+  "voter": "13101"
+ },
+ {
+  "comment_id": 193,
+  "created_at": "2026-11-24T05:22:12.841933Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 195,
+  "created_at": "2026-11-29T16:20:32.426803Z",
+  "voter": "16810"
+ },
+ {
+  "comment_id": 195,
+  "created_at": "2026-12-02T02:41:23.537578Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 195,
+  "created_at": "2026-12-03T00:48:09.971863Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 196,
+  "created_at": "2026-11-25T08:42:06.886224Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 196,
+  "created_at": "2026-12-03T15:04:52.146498Z",
+  "voter": "11578"
+ },
+ {
+  "comment_id": 196,
+  "created_at": "2026-11-24T08:07:13.431438Z",
+  "voter": "12613"
+ },
+ {
+  "comment_id": 196,
+  "created_at": "2026-11-29T16:22:46.836989Z",
+  "voter": "16810"
+ },
+ {
+  "comment_id": 196,
+  "created_at": "2026-12-02T02:37:44.079116Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 198,
+  "created_at": "2026-12-02T02:56:24.093089Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 206,
+  "created_at": "2026-11-24T06:24:23.438692Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 211,
+  "created_at": "2026-11-24T06:32:05.794753Z",
+  "voter": "12555"
+ },
+ {
+  "comment_id": 213,
+  "created_at": "2026-12-01T18:29:24.748141Z",
+  "voter": "15585"
+ },
+ {
+  "comment_id": 213,
+  "created_at": "2026-12-02T02:44:52.614372Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 213,
+  "created_at": "2026-12-04T11:57:49.341716Z",
+  "voter": "18796"
+ },
+ {
+  "comment_id": 214,
+  "created_at": "2026-11-24T06:42:11.047897Z",
+  "voter": "12555"
+ },
+ {
+  "comment_id": 214,
+  "created_at": "2026-11-27T15:40:15.055011Z",
+  "voter": "15531"
+ },
+ {
+  "comment_id": 214,
+  "created_at": "2026-11-29T06:50:58.021886Z",
+  "voter": "16615"
+ },
+ {
+  "comment_id": 214,
+  "created_at": "2026-12-02T07:58:24.563779Z",
+  "voter": "18701"
+ },
+ {
+  "comment_id": 214,
+  "created_at": "2026-12-02T16:20:20.625881Z",
+  "voter": "18976"
+ },
+ {
+  "comment_id": 215,
+  "created_at": "2026-11-30T19:30:53.255517Z",
+  "voter": "12347"
+ },
+ {
+  "comment_id": 215,
+  "created_at": "2026-11-24T06:45:50.735468Z",
+  "voter": "12555"
+ },
+ {
+  "comment_id": 215,
+  "created_at": "2026-12-02T02:47:15.448766Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 216,
+  "created_at": "2026-11-29T15:39:23.110815Z",
+  "voter": "12450"
+ },
+ {
+  "comment_id": 220,
+  "created_at": "2026-11-25T17:15:46.649992Z",
+  "voter": "13884"
+ },
+ {
+  "comment_id": 221,
+  "created_at": "2026-11-24T07:08:40.307531Z",
+  "voter": "12555"
+ },
+ {
+  "comment_id": 221,
+  "created_at": "2026-11-27T00:14:50.604406Z",
+  "voter": "15079"
+ },
+ {
+  "comment_id": 221,
+  "created_at": "2026-11-27T00:30:36.406212Z",
+  "voter": "15082"
+ },
+ {
+  "comment_id": 225,
+  "created_at": "2026-11-30T03:27:37.971965Z",
+  "voter": "13101"
+ },
+ {
+  "comment_id": 229,
+  "created_at": "2026-11-24T15:51:52.035393Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 229,
+  "created_at": "2026-11-26T03:53:17.754272Z",
+  "voter": "11923"
+ },
+ {
+  "comment_id": 229,
+  "created_at": "2026-11-28T18:53:36.264842Z",
+  "voter": "16312"
+ },
+ {
+  "comment_id": 229,
+  "created_at": "2026-12-02T03:10:54.324077Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 230,
+  "created_at": "2026-11-29T03:21:16.553544Z",
+  "voter": "10370"
+ },
+ {
+  "comment_id": 230,
+  "created_at": "2026-11-29T00:48:01.208120Z",
+  "voter": "10424"
+ },
+ {
+  "comment_id": 230,
+  "created_at": "2026-11-30T22:31:23.377991Z",
+  "voter": "17654"
+ },
+ {
+  "comment_id": 230,
+  "created_at": "2026-12-05T16:29:03.906845Z",
+  "voter": "20742"
+ },
+ {
+  "comment_id": 230,
+  "created_at": "2026-12-06T19:26:51.859000Z",
+  "voter": "21594"
+ },
+ {
+  "comment_id": 234,
+  "created_at": "2026-11-26T14:26:08.084249Z",
+  "voter": "12879"
+ },
+ {
+  "comment_id": 235,
+  "created_at": "2026-11-29T00:49:13.171392Z",
+  "voter": "10424"
+ },
+ {
+  "comment_id": 235,
+  "created_at": "2026-11-24T08:17:10.858868Z",
+  "voter": "12555"
+ },
+ {
+  "comment_id": 235,
+  "created_at": "2026-11-29T16:19:40.197736Z",
+  "voter": "16810"
+ },
+ {
+  "comment_id": 236,
+  "created_at": "2026-12-02T03:10:24.729423Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 238,
+  "created_at": "2026-11-24T13:03:43.351626Z",
+  "voter": "11660"
+ },
+ {
+  "comment_id": 241,
+  "created_at": "2026-12-09T06:23:46.490876Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 243,
+  "created_at": "2026-12-04T04:09:36.517875Z",
+  "voter": "17554"
+ },
+ {
+  "comment_id": 246,
+  "created_at": "2026-12-06T03:09:03.144158Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 248,
+  "created_at": "2026-12-09T05:06:10.375617Z",
+  "voter": "21785"
+ },
+ {
+  "comment_id": 250,
+  "created_at": "2026-11-24T15:26:54.951078Z",
+  "voter": "12918"
+ },
+ {
+  "comment_id": 251,
+  "created_at": "2026-11-29T00:50:31.483949Z",
+  "voter": "10424"
+ },
+ {
+  "comment_id": 251,
+  "created_at": "2026-11-24T18:38:04.973581Z",
+  "voter": "13112"
+ },
+ {
+  "comment_id": 251,
+  "created_at": "2026-12-02T03:02:58.017841Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 26,
+  "created_at": "2026-12-08T16:22:20.621902Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 260,
+  "created_at": "2026-12-01T13:59:50.973188Z",
+  "voter": "18189"
+ },
+ {
+  "comment_id": 261,
+  "created_at": "2026-11-29T00:46:47.268531Z",
+  "voter": "12261"
+ },
+ {
+  "comment_id": 261,
+  "created_at": "2026-11-28T22:06:07.716023Z",
+  "voter": "13963"
+ },
+ {
+  "comment_id": 263,
+  "created_at": "2026-12-02T02:36:50.005774Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 266,
+  "created_at": "2026-12-01T16:16:58.666474Z",
+  "voter": "18370"
+ },
+ {
+  "comment_id": 266,
+  "created_at": "2026-12-03T00:41:12.469990Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 267,
+  "created_at": "2026-11-30T14:57:15.077824Z",
+  "voter": "17497"
+ },
+ {
+  "comment_id": 269,
+  "created_at": "2026-11-24T15:50:26.367771Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 274,
+  "created_at": "2026-11-29T00:46:44.155185Z",
+  "voter": "12261"
+ },
+ {
+  "comment_id": 276,
+  "created_at": "2026-11-29T09:42:35.492335Z",
+  "voter": "10840"
+ },
+ {
+  "comment_id": 277,
+  "created_at": "2026-12-02T19:59:34.599661Z",
+  "voter": "18880"
+ },
+ {
+  "comment_id": 28,
+  "created_at": "2026-12-10T03:28:28.687620Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 281,
+  "created_at": "2026-11-24T16:29:06.863301Z",
+  "voter": "10370"
+ },
+ {
+  "comment_id": 281,
+  "created_at": "2026-11-24T18:36:54.170700Z",
+  "voter": "12491"
+ },
+ {
+  "comment_id": 285,
+  "created_at": "2026-11-24T17:00:52.093981Z",
+  "voter": "10927"
+ },
+ {
+  "comment_id": 287,
+  "created_at": "2026-11-24T17:11:04.071593Z",
+  "voter": "13057"
+ },
+ {
+  "comment_id": 287,
+  "created_at": "2026-11-29T16:23:35.244457Z",
+  "voter": "16810"
+ },
+ {
+  "comment_id": 287,
+  "created_at": "2026-12-05T06:55:13.447487Z",
+  "voter": "20368"
+ },
+ {
+  "comment_id": 288,
+  "created_at": "2026-11-24T17:16:51.728025Z",
+  "voter": "10042"
+ },
+ {
+  "comment_id": 288,
+  "created_at": "2026-11-25T05:47:08.356773Z",
+  "voter": "11977"
+ },
+ {
+  "comment_id": 288,
+  "created_at": "2026-12-05T10:03:26.958944Z",
+  "voter": "20471"
+ },
+ {
+  "comment_id": 292,
+  "created_at": "2026-11-29T16:19:39.713183Z",
+  "voter": "16810"
+ },
+ {
+  "comment_id": 293,
+  "created_at": "2026-12-01T10:45:30.919710Z",
+  "voter": "18086"
+ },
+ {
+  "comment_id": 31,
+  "created_at": "2026-11-21T12:07:25.224381Z",
+  "voter": "10762"
+ },
+ {
+  "comment_id": 31,
+  "created_at": "2026-11-23T14:56:59.781671Z",
+  "voter": "12146"
+ },
+ {
+  "comment_id": 31,
+  "created_at": "2026-11-24T05:17:41.712785Z",
+  "voter": "12148"
+ },
+ {
+  "comment_id": 31,
+  "created_at": "2026-11-24T08:28:33.163543Z",
+  "voter": "12337"
+ },
+ {
+  "comment_id": 31,
+  "created_at": "2026-12-06T03:07:56.233971Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 31,
+  "created_at": "2026-12-05T16:12:13.594696Z",
+  "voter": "20742"
+ },
+ {
+  "comment_id": 314,
+  "created_at": "2026-11-26T14:26:03.188320Z",
+  "voter": "12879"
+ },
+ {
+  "comment_id": 319,
+  "created_at": "2026-12-02T02:41:24.897414Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 319,
+  "created_at": "2026-12-07T06:37:35.402585Z",
+  "voter": "20861"
+ },
+ {
+  "comment_id": 32,
+  "created_at": "2026-11-24T05:22:28.087795Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 32,
+  "created_at": "2026-12-03T15:51:15.252294Z",
+  "voter": "19398"
+ },
+ {
+  "comment_id": 321,
+  "created_at": "2026-12-03T07:57:54.460000Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 321,
+  "created_at": "2026-12-02T19:59:54.847879Z",
+  "voter": "18880"
+ },
+ {
+  "comment_id": 322,
+  "created_at": "2026-11-25T04:25:25.283610Z",
+  "voter": "11649"
+ },
+ {
+  "comment_id": 322,
+  "created_at": "2026-11-26T14:26:07.045529Z",
+  "voter": "12879"
+ },
+ {
+  "comment_id": 325,
+  "created_at": "2026-11-25T13:20:35.124560Z",
+  "voter": "13672"
+ },
+ {
+  "comment_id": 33,
+  "created_at": "2026-11-20T16:38:09.412780Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 33,
+  "created_at": "2026-11-24T05:23:10.036872Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 33,
+  "created_at": "2026-11-24T05:10:17.027450Z",
+  "voter": "10840"
+ },
+ {
+  "comment_id": 33,
+  "created_at": "2026-11-23T03:19:40.918963Z",
+  "voter": "11578"
+ },
+ {
+  "comment_id": 33,
+  "created_at": "2026-11-28T00:14:56.220460Z",
+  "voter": "15692"
+ },
+ {
+  "comment_id": 33,
+  "created_at": "2026-12-01T16:17:14.014477Z",
+  "voter": "18370"
+ },
+ {
+  "comment_id": 33,
+  "created_at": "2026-12-03T00:41:30.555719Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 33,
+  "created_at": "2026-12-07T22:15:18.533503Z",
+  "voter": "22159"
+ },
+ {
+  "comment_id": 333,
+  "created_at": "2026-11-25T13:20:35.438444Z",
+  "voter": "13672"
+ },
+ {
+  "comment_id": 342,
+  "created_at": "2026-11-25T10:53:33.541400Z",
+  "voter": "10177"
+ },
+ {
+  "comment_id": 342,
+  "created_at": "2026-11-25T10:28:33.472031Z",
+  "voter": "12233"
+ },
+ {
+  "comment_id": 342,
+  "created_at": "2026-11-27T11:29:15.431485Z",
+  "voter": "15424"
+ },
+ {
+  "comment_id": 342,
+  "created_at": "2026-11-29T12:01:01.149636Z",
+  "voter": "16446"
+ },
+ {
+  "comment_id": 342,
+  "created_at": "2026-12-02T01:12:34.498413Z",
+  "voter": "18511"
+ },
+ {
+  "comment_id": 342,
+  "created_at": "2026-12-09T16:55:44.134450Z",
+  "voter": "19739"
+ },
+ {
+  "comment_id": 343,
+  "created_at": "2026-11-25T15:03:41.902407Z",
+  "voter": "12153"
+ },
+ {
+  "comment_id": 343,
+  "created_at": "2026-12-05T13:40:48.452230Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 346,
+  "created_at": "2026-12-10T10:41:18.090205Z",
+  "voter": "11644"
+ },
+ {
+  "comment_id": 346,
+  "created_at": "2026-11-29T14:04:42.560129Z",
+  "voter": "13948"
+ },
+ {
+  "comment_id": 346,
+  "created_at": "2026-11-26T17:34:36.926041Z",
+  "voter": "15001"
+ },
+ {
+  "comment_id": 346,
+  "created_at": "2026-12-09T03:53:39.354648Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 353,
+  "created_at": "2026-12-09T05:13:46.290107Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 354,
+  "created_at": "2026-11-26T14:26:06.261624Z",
+  "voter": "12879"
+ },
+ {
+  "comment_id": 355,
+  "created_at": "2026-12-04T13:56:48.114286Z",
+  "voter": "12879"
+ },
+ {
+  "comment_id": 361,
+  "created_at": "2026-11-27T02:05:02.667079Z",
+  "voter": "15119"
+ },
+ {
+  "comment_id": 361,
+  "created_at": "2026-11-29T16:19:54.883468Z",
+  "voter": "16810"
+ },
+ {
+  "comment_id": 361,
+  "created_at": "2026-11-30T04:28:07.884167Z",
+  "voter": "17174"
+ },
+ {
+  "comment_id": 364,
+  "created_at": "2026-11-26T14:26:21.687480Z",
+  "voter": "12879"
+ },
+ {
+  "comment_id": 369,
+  "created_at": "2026-12-05T03:56:24.378748Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 369,
+  "created_at": "2026-11-28T15:58:02.076470Z",
+  "voter": "16218"
+ },
+ {
+  "comment_id": 369,
+  "created_at": "2026-12-09T02:09:59.726315Z",
+  "voter": "18177"
+ },
+ {
+  "comment_id": 369,
+  "created_at": "2026-12-09T04:22:36.318228Z",
+  "voter": "18620"
+ },
+ {
+  "comment_id": 369,
+  "created_at": "2026-12-03T00:39:54.544641Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 371,
+  "created_at": "2026-11-28T12:45:38.313882Z",
+  "voter": "12849"
+ },
+ {
+  "comment_id": 371,
+  "created_at": "2026-11-29T16:23:09.517782Z",
+  "voter": "16810"
+ },
+ {
+  "comment_id": 373,
+  "created_at": "2026-12-09T13:09:13.718606Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 373,
+  "created_at": "2026-12-09T04:20:22.996902Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 377,
+  "created_at": "2026-11-29T17:27:49.568680Z",
+  "voter": "12450"
+ },
+ {
+  "comment_id": 380,
+  "created_at": "2026-11-26T00:16:45.617098Z",
+  "voter": "10370"
+ },
+ {
+  "comment_id": 381,
+  "created_at": "2026-11-27T14:44:22.551394Z",
+  "voter": "12555"
+ },
+ {
+  "comment_id": 382,
+  "created_at": "2026-12-09T06:23:48.906368Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 384,
+  "created_at": "2026-11-27T08:53:34.229893Z",
+  "voter": "14979"
+ },
+ {
+  "comment_id": 386,
+  "created_at": "2026-11-30T22:37:56.676853Z",
+  "voter": "17654"
+ },
+ {
+  "comment_id": 387,
+  "created_at": "2026-11-26T17:17:29.668959Z",
+  "voter": "10362"
+ },
+ {
+  "comment_id": 388,
+  "created_at": "2026-12-08T13:53:49.111438Z",
+  "voter": "11187"
+ },
+ {
+  "comment_id": 388,
+  "created_at": "2026-11-26T17:06:12.439325Z",
+  "voter": "14993"
+ },
+ {
+  "comment_id": 388,
+  "created_at": "2026-12-06T06:35:35.410108Z",
+  "voter": "17858"
+ },
+ {
+  "comment_id": 388,
+  "created_at": "2026-12-07T14:19:53.992143Z",
+  "voter": "18746"
+ },
+ {
+  "comment_id": 388,
+  "created_at": "2026-12-05T09:51:28.848412Z",
+  "voter": "18976"
+ },
+ {
+  "comment_id": 389,
+  "created_at": "2026-12-02T10:45:11.535807Z",
+  "voter": "16821"
+ },
+ {
+  "comment_id": 389,
+  "created_at": "2026-12-09T04:20:24.234467Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 39,
+  "created_at": "2026-11-20T16:38:19.028127Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 39,
+  "created_at": "2026-11-24T05:24:09.127487Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 39,
+  "created_at": "2026-11-23T03:19:25.726788Z",
+  "voter": "11578"
+ },
+ {
+  "comment_id": 39,
+  "created_at": "2026-11-28T00:05:57.316799Z",
+  "voter": "15692"
+ },
+ {
+  "comment_id": 39,
+  "created_at": "2026-12-02T03:59:17.512312Z",
+  "voter": "18596"
+ },
+ {
+  "comment_id": 393,
+  "created_at": "2026-11-27T09:02:33.609634Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 396,
+  "created_at": "2026-11-29T16:22:45.946200Z",
+  "voter": "16810"
+ },
+ {
+  "comment_id": 396,
+  "created_at": "2026-12-02T02:37:41.741077Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 400,
+  "created_at": "2026-11-30T11:25:33.897154Z",
+  "voter": "17339"
+ },
+ {
+  "comment_id": 400,
+  "created_at": "2026-12-01T16:16:55.614886Z",
+  "voter": "18370"
+ },
+ {
+  "comment_id": 400,
+  "created_at": "2026-12-03T00:41:10.239709Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 402,
+  "created_at": "2026-12-08T09:51:27.447441Z",
+  "voter": "10414"
+ },
+ {
+  "comment_id": 402,
+  "created_at": "2026-11-26T15:16:10.365623Z",
+  "voter": "12146"
+ },
+ {
+  "comment_id": 402,
+  "created_at": "2026-12-01T16:16:54.474076Z",
+  "voter": "18370"
+ },
+ {
+  "comment_id": 402,
+  "created_at": "2026-12-03T00:41:09.519421Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 403,
+  "created_at": "2026-11-27T13:06:14.435996Z",
+  "voter": "14064"
+ },
+ {
+  "comment_id": 403,
+  "created_at": "2026-12-09T18:26:45.177755Z",
+  "voter": "23695"
+ },
+ {
+  "comment_id": 404,
+  "created_at": "2026-11-28T00:01:19.438343Z",
+  "voter": "15692"
+ },
+ {
+  "comment_id": 405,
+  "created_at": "2026-11-30T03:27:30.257139Z",
+  "voter": "13101"
+ },
+ {
+  "comment_id": 405,
+  "created_at": "2026-11-30T11:23:38.458552Z",
+  "voter": "14289"
+ },
+ {
+  "comment_id": 405,
+  "created_at": "2026-11-30T02:40:48.034427Z",
+  "voter": "16957"
+ },
+ {
+  "comment_id": 405,
+  "created_at": "2026-12-05T16:22:37.317069Z",
+  "voter": "20731"
+ },
+ {
+  "comment_id": 405,
+  "created_at": "2026-12-06T06:55:16.736657Z",
+  "voter": "21119"
+ },
+ {
+  "comment_id": 405,
+  "created_at": "2026-12-10T12:16:01.114805Z",
+  "voter": "24171"
+ },
+ {
+  "comment_id": 41,
+  "created_at": "2026-12-02T02:57:31.940634Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 44,
+  "created_at": "2026-11-24T09:55:53.977502Z",
+  "voter": "11034"
+ },
+ {
+  "comment_id": 44,
+  "created_at": "2026-11-24T08:21:59.239873Z",
+  "voter": "12631"
+ },
+ {
+  "comment_id": 440,
+  "created_at": "2026-12-02T02:37:39.157153Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 441,
+  "created_at": "2026-12-06T06:55:02.096473Z",
+  "voter": "21119"
+ },
+ {
+  "comment_id": 45,
+  "created_at": "2026-11-23T03:20:05.867328Z",
+  "voter": "11578"
+ },
+ {
+  "comment_id": 45,
+  "created_at": "2026-12-02T17:25:17.947363Z",
+  "voter": "19006"
+ },
+ {
+  "comment_id": 45,
+  "created_at": "2026-12-10T03:28:29.241919Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 48,
+  "created_at": "2026-11-21T02:20:50.147759Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 487,
+  "created_at": "2026-12-04T12:05:10.838898Z",
+  "voter": "18796"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-11-30T23:39:04.693467Z",
+  "voter": "11966"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-01T06:57:20.003628Z",
+  "voter": "12063"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-08T16:23:06.355636Z",
+  "voter": "12415"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-07T03:50:50.098394Z",
+  "voter": "14979"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-06T15:52:21.527068Z",
+  "voter": "15826"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-11-30T17:51:43.005207Z",
+  "voter": "17574"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-01T08:46:02.607101Z",
+  "voter": "17638"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-01T06:56:55.674950Z",
+  "voter": "17934"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-09T03:53:31.201545Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-03T01:19:02.293212Z",
+  "voter": "19127"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-04T04:40:42.732895Z",
+  "voter": "19701"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-05T16:10:38.986220Z",
+  "voter": "20742"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-06T04:34:46.235762Z",
+  "voter": "20861"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-06T17:29:40.716897Z",
+  "voter": "21561"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-07T01:03:02.004963Z",
+  "voter": "21635"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-09T16:46:20.716738Z",
+  "voter": "21760"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-07T17:11:45.436095Z",
+  "voter": "22091"
+ },
+ {
+  "comment_id": 494,
+  "created_at": "2026-12-10T13:34:18.625335Z",
+  "voter": "24273"
+ },
+ {
+  "comment_id": 496,
+  "created_at": "2026-11-29T16:17:08.561952Z",
+  "voter": "16810"
+ },
+ {
+  "comment_id": 500,
+  "created_at": "2026-11-27T02:17:23.302570Z",
+  "voter": "12063"
+ },
+ {
+  "comment_id": 500,
+  "created_at": "2026-11-27T01:22:49.324321Z",
+  "voter": "15099"
+ },
+ {
+  "comment_id": 500,
+  "created_at": "2026-12-03T15:57:08.846676Z",
+  "voter": "18976"
+ },
+ {
+  "comment_id": 502,
+  "created_at": "2026-12-02T19:55:13.704323Z",
+  "voter": "18880"
+ },
+ {
+  "comment_id": 51,
+  "created_at": "2026-11-20T16:38:18.138278Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 51,
+  "created_at": "2026-11-24T05:24:07.414406Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 51,
+  "created_at": "2026-12-02T03:59:14.542682Z",
+  "voter": "18596"
+ },
+ {
+  "comment_id": 52,
+  "created_at": "2026-11-20T16:38:08.422343Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 52,
+  "created_at": "2026-11-24T05:23:08.560156Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 52,
+  "created_at": "2026-12-03T00:41:31.411306Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 55,
+  "created_at": "2026-11-23T01:58:07.903550Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 57,
+  "created_at": "2026-11-23T06:34:24.317620Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 57,
+  "created_at": "2026-11-22T12:32:20.170818Z",
+  "voter": "11242"
+ },
+ {
+  "comment_id": 57,
+  "created_at": "2026-11-24T11:45:52.696788Z",
+  "voter": "11578"
+ },
+ {
+  "comment_id": 57,
+  "created_at": "2026-11-28T18:52:52.339548Z",
+  "voter": "16312"
+ },
+ {
+  "comment_id": 57,
+  "created_at": "2026-12-02T02:35:28.260795Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 58,
+  "created_at": "2026-11-26T11:49:09.866185Z",
+  "voter": "12072"
+ },
+ {
+  "comment_id": 58,
+  "created_at": "2026-11-24T09:42:21.116012Z",
+  "voter": "12623"
+ },
+ {
+  "comment_id": 58,
+  "created_at": "2026-11-24T16:04:20.575010Z",
+  "voter": "13017"
+ },
+ {
+  "comment_id": 58,
+  "created_at": "2026-12-01T00:06:56.564455Z",
+  "voter": "17553"
+ },
+ {
+  "comment_id": 58,
+  "created_at": "2026-12-02T02:33:22.984708Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 59,
+  "created_at": "2026-11-20T16:38:17.251139Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 59,
+  "created_at": "2026-11-24T05:23:37.452629Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 59,
+  "created_at": "2026-11-23T03:19:20.335206Z",
+  "voter": "11578"
+ },
+ {
+  "comment_id": 59,
+  "created_at": "2026-11-23T06:28:24.997215Z",
+  "voter": "11774"
+ },
+ {
+  "comment_id": 59,
+  "created_at": "2026-12-06T15:47:13.682418Z",
+  "voter": "15826"
+ },
+ {
+  "comment_id": 59,
+  "created_at": "2026-12-01T07:11:20.825030Z",
+  "voter": "17805"
+ },
+ {
+  "comment_id": 59,
+  "created_at": "2026-12-02T08:48:04.742796Z",
+  "voter": "18746"
+ },
+ {
+  "comment_id": 59,
+  "created_at": "2026-12-07T21:43:56.333929Z",
+  "voter": "22162"
+ },
+ {
+  "comment_id": 63,
+  "created_at": "2026-11-20T16:39:46.737853Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 63,
+  "created_at": "2026-11-22T12:34:15.271694Z",
+  "voter": "11242"
+ },
+ {
+  "comment_id": 63,
+  "created_at": "2026-12-08T03:30:17.329178Z",
+  "voter": "22267"
+ },
+ {
+  "comment_id": 649,
+  "created_at": "2026-11-29T03:19:02.902713Z",
+  "voter": "12063"
+ },
+ {
+  "comment_id": 649,
+  "created_at": "2026-11-27T05:49:32.530358Z",
+  "voter": "15099"
+ },
+ {
+  "comment_id": 650,
+  "created_at": "2026-11-28T08:15:08.952820Z",
+  "voter": "12063"
+ },
+ {
+  "comment_id": 653,
+  "created_at": "2026-11-29T14:47:26.080624Z",
+  "voter": "12450"
+ },
+ {
+  "comment_id": 653,
+  "created_at": "2026-12-07T19:15:55.662559Z",
+  "voter": "21760"
+ },
+ {
+  "comment_id": 68,
+  "created_at": "2026-11-25T04:25:29.427010Z",
+  "voter": "11649"
+ },
+ {
+  "comment_id": 68,
+  "created_at": "2026-11-26T14:26:08.445877Z",
+  "voter": "12879"
+ },
+ {
+  "comment_id": 687,
+  "created_at": "2026-12-01T17:23:56.004500Z",
+  "voter": "18402"
+ },
+ {
+  "comment_id": 692,
+  "created_at": "2026-11-26T17:02:19.916221Z",
+  "voter": "14993"
+ },
+ {
+  "comment_id": 71,
+  "created_at": "2026-11-21T02:20:51.768900Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 74,
+  "created_at": "2026-11-22T02:07:55.068151Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 74,
+  "created_at": "2026-11-24T05:23:32.819903Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 74,
+  "created_at": "2026-11-22T16:51:56.070248Z",
+  "voter": "10970"
+ },
+ {
+  "comment_id": 74,
+  "created_at": "2026-11-23T03:19:18.343107Z",
+  "voter": "11578"
+ },
+ {
+  "comment_id": 74,
+  "created_at": "2026-12-06T00:42:53.283952Z",
+  "voter": "15354"
+ },
+ {
+  "comment_id": 756,
+  "created_at": "2026-11-27T02:26:41.627245Z",
+  "voter": "12063"
+ },
+ {
+  "comment_id": 756,
+  "created_at": "2026-12-08T04:54:59.225638Z",
+  "voter": "22238"
+ },
+ {
+  "comment_id": 765,
+  "created_at": "2026-12-04T11:17:59.535515Z",
+  "voter": "16825"
+ },
+ {
+  "comment_id": 765,
+  "created_at": "2026-11-30T22:42:32.257533Z",
+  "voter": "17654"
+ },
+ {
+  "comment_id": 765,
+  "created_at": "2026-12-08T16:22:26.477179Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 767,
+  "created_at": "2026-11-27T02:26:42.164485Z",
+  "voter": "12063"
+ },
+ {
+  "comment_id": 767,
+  "created_at": "2026-12-08T04:56:42.430525Z",
+  "voter": "22238"
+ },
+ {
+  "comment_id": 768,
+  "created_at": "2026-11-27T02:27:20.270511Z",
+  "voter": "12063"
+ },
+ {
+  "comment_id": 769,
+  "created_at": "2026-12-03T04:01:22.664100Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 770,
+  "created_at": "2026-12-02T02:40:06.820011Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 781,
+  "created_at": "2026-12-04T12:46:55.245425Z",
+  "voter": "19866"
+ },
+ {
+  "comment_id": 785,
+  "created_at": "2026-11-27T13:16:14.916402Z",
+  "voter": "14763"
+ },
+ {
+  "comment_id": 785,
+  "created_at": "2026-11-27T13:10:20.615707Z",
+  "voter": "15411"
+ },
+ {
+  "comment_id": 786,
+  "created_at": "2026-11-30T08:26:41.248994Z",
+  "voter": "13963"
+ },
+ {
+  "comment_id": 787,
+  "created_at": "2026-11-30T08:26:53.780933Z",
+  "voter": "13963"
+ },
+ {
+  "comment_id": 787,
+  "created_at": "2026-12-02T19:51:57.340937Z",
+  "voter": "18880"
+ },
+ {
+  "comment_id": 787,
+  "created_at": "2026-12-07T13:31:06.289691Z",
+  "voter": "21869"
+ },
+ {
+  "comment_id": 79,
+  "created_at": "2026-12-09T06:23:51.938424Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 793,
+  "created_at": "2026-11-28T08:55:43.333122Z",
+  "voter": "13976"
+ },
+ {
+  "comment_id": 793,
+  "created_at": "2026-11-27T13:16:15.839721Z",
+  "voter": "14763"
+ },
+ {
+  "comment_id": 794,
+  "created_at": "2026-11-28T04:25:06.630134Z",
+  "voter": "15424"
+ },
+ {
+  "comment_id": 796,
+  "created_at": "2026-12-07T06:26:29.134517Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 796,
+  "created_at": "2026-12-07T08:50:51.313410Z",
+  "voter": "11242"
+ },
+ {
+  "comment_id": 799,
+  "created_at": "2026-12-02T08:49:12.431831Z",
+  "voter": "18746"
+ },
+ {
+  "comment_id": 804,
+  "created_at": "2026-11-29T07:04:47.754792Z",
+  "voter": "16615"
+ },
+ {
+  "comment_id": 804,
+  "created_at": "2026-12-04T11:56:30.681121Z",
+  "voter": "18796"
+ },
+ {
+  "comment_id": 804,
+  "created_at": "2026-12-03T02:48:56.336674Z",
+  "voter": "18976"
+ },
+ {
+  "comment_id": 804,
+  "created_at": "2026-12-10T03:28:20.957532Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 816,
+  "created_at": "2026-12-04T16:56:58.574878Z",
+  "voter": "20003"
+ },
+ {
+  "comment_id": 820,
+  "created_at": "2026-12-02T07:57:44.519504Z",
+  "voter": "11483"
+ },
+ {
+  "comment_id": 820,
+  "created_at": "2026-11-28T06:37:03.652809Z",
+  "voter": "12063"
+ },
+ {
+  "comment_id": 820,
+  "created_at": "2026-12-04T04:42:52.336962Z",
+  "voter": "19701"
+ },
+ {
+  "comment_id": 820,
+  "created_at": "2026-12-10T14:48:08.105223Z",
+  "voter": "24372"
+ },
+ {
+  "comment_id": 824,
+  "created_at": "2026-12-02T02:36:54.482242Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 824,
+  "created_at": "2026-12-05T16:28:33.792776Z",
+  "voter": "20742"
+ },
+ {
+  "comment_id": 825,
+  "created_at": "2026-12-01T17:28:29.235411Z",
+  "voter": "16821"
+ },
+ {
+  "comment_id": 827,
+  "created_at": "2026-12-09T13:27:47.064392Z",
+  "voter": "12879"
+ },
+ {
+  "comment_id": 827,
+  "created_at": "2026-12-01T08:05:39.560064Z",
+  "voter": "17704"
+ },
+ {
+  "comment_id": 833,
+  "created_at": "2026-12-03T15:49:09.347714Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 833,
+  "created_at": "2026-12-02T06:30:57.891667Z",
+  "voter": "18395"
+ },
+ {
+  "comment_id": 838,
+  "created_at": "2026-11-28T08:41:34.213751Z",
+  "voter": "14418"
+ },
+ {
+  "comment_id": 838,
+  "created_at": "2026-12-03T03:53:15.894314Z",
+  "voter": "19197"
+ },
+ {
+  "comment_id": 839,
+  "created_at": "2026-11-29T06:37:17.647213Z",
+  "voter": "11383"
+ },
+ {
+  "comment_id": 84,
+  "created_at": "2026-11-21T15:04:35.005353Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 84,
+  "created_at": "2026-11-22T16:51:52.170023Z",
+  "voter": "10970"
+ },
+ {
+  "comment_id": 84,
+  "created_at": "2026-12-09T15:32:37.336594Z",
+  "voter": "23368"
+ },
+ {
+  "comment_id": 843,
+  "created_at": "2026-11-30T03:27:25.676859Z",
+  "voter": "13101"
+ },
+ {
+  "comment_id": 843,
+  "created_at": "2026-12-01T06:40:42.067104Z",
+  "voter": "17909"
+ },
+ {
+  "comment_id": 843,
+  "created_at": "2026-12-03T00:44:12.124119Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 843,
+  "created_at": "2026-12-05T16:22:25.870763Z",
+  "voter": "20731"
+ },
+ {
+  "comment_id": 843,
+  "created_at": "2026-12-10T14:22:42.352973Z",
+  "voter": "24332"
+ },
+ {
+  "comment_id": 854,
+  "created_at": "2026-11-30T11:15:18.926289Z",
+  "voter": "10854"
+ },
+ {
+  "comment_id": 854,
+  "created_at": "2026-11-29T03:41:33.787358Z",
+  "voter": "16440"
+ },
+ {
+  "comment_id": 854,
+  "created_at": "2026-12-03T04:07:37.315319Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 855,
+  "created_at": "2026-11-30T09:23:07.940436Z",
+  "voter": "16155"
+ },
+ {
+  "comment_id": 868,
+  "created_at": "2026-12-05T17:07:28.950269Z",
+  "voter": "10049"
+ },
+ {
+  "comment_id": 868,
+  "created_at": "2026-12-06T17:07:13.830650Z",
+  "voter": "21543"
+ },
+ {
+  "comment_id": 869,
+  "created_at": "2026-12-08T15:36:53.460672Z",
+  "voter": "18880"
+ },
+ {
+  "comment_id": 870,
+  "created_at": "2026-11-30T15:04:49.373696Z",
+  "voter": "10370"
+ },
+ {
+  "comment_id": 875,
+  "created_at": "2026-12-04T17:27:58.703072Z",
+  "voter": "18948"
+ },
+ {
+  "comment_id": 88,
+  "created_at": "2026-11-24T01:02:32.316501Z",
+  "voter": "12257"
+ },
+ {
+  "comment_id": 881,
+  "created_at": "2026-11-29T09:40:51.730988Z",
+  "voter": "10840"
+ },
+ {
+  "comment_id": 884,
+  "created_at": "2026-12-02T10:14:02.522970Z",
+  "voter": "13478"
+ },
+ {
+  "comment_id": 896,
+  "created_at": "2026-12-02T02:32:04.148690Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 896,
+  "created_at": "2026-12-03T00:40:13.451572Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 896,
+  "created_at": "2026-12-04T17:59:01.453997Z",
+  "voter": "20050"
+ },
+ {
+  "comment_id": 897,
+  "created_at": "2026-11-29T17:08:49.440602Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 909,
+  "created_at": "2026-12-07T06:26:28.171114Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 916,
+  "created_at": "2026-11-30T20:23:53.841309Z",
+  "voter": "10457"
+ },
+ {
+  "comment_id": 92,
+  "created_at": "2026-12-01T13:58:31.531081Z",
+  "voter": "18189"
+ },
+ {
+  "comment_id": 922,
+  "created_at": "2026-12-02T02:37:39.493316Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 925,
+  "created_at": "2026-11-30T08:26:55.434882Z",
+  "voter": "13963"
+ },
+ {
+  "comment_id": 926,
+  "created_at": "2026-11-30T08:29:46.628769Z",
+  "voter": "13963"
+ },
+ {
+  "comment_id": 928,
+  "created_at": "2026-12-02T02:36:54.788445Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 932,
+  "created_at": "2026-12-01T17:23:55.172154Z",
+  "voter": "18402"
+ },
+ {
+  "comment_id": 935,
+  "created_at": "2026-12-09T13:09:14.923051Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 935,
+  "created_at": "2026-12-09T16:42:59.075821Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 94,
+  "created_at": "2026-11-22T01:20:02.287121Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 94,
+  "created_at": "2026-11-24T05:23:06.943549Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 94,
+  "created_at": "2026-11-24T05:10:14.063229Z",
+  "voter": "10840"
+ },
+ {
+  "comment_id": 94,
+  "created_at": "2026-11-22T03:51:20.469065Z",
+  "voter": "11063"
+ },
+ {
+  "comment_id": 94,
+  "created_at": "2026-11-24T08:14:11.754994Z",
+  "voter": "12613"
+ },
+ {
+  "comment_id": 94,
+  "created_at": "2026-11-28T00:14:55.520684Z",
+  "voter": "15692"
+ },
+ {
+  "comment_id": 94,
+  "created_at": "2026-12-03T00:41:20.031658Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 941,
+  "created_at": "2026-12-07T14:34:37.306472Z",
+  "voter": "10970"
+ },
+ {
+  "comment_id": 956,
+  "created_at": "2026-12-03T04:01:22.335511Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 958,
+  "created_at": "2026-11-30T23:33:06.900555Z",
+  "voter": "17654"
+ },
+ {
+  "comment_id": 958,
+  "created_at": "2026-12-02T19:52:03.075497Z",
+  "voter": "18880"
+ },
+ {
+  "comment_id": 959,
+  "created_at": "2026-12-03T04:06:18.134497Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 965,
+  "created_at": "2026-12-08T16:00:35.083664Z",
+  "voter": "17704"
+ },
+ {
+  "comment_id": 968,
+  "created_at": "2026-12-03T04:01:21.568759Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 969,
+  "created_at": "2026-12-05T13:42:10.861314Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 971,
+  "created_at": "2026-12-02T03:14:48.110669Z",
+  "voter": "10003"
+ },
+ {
+  "comment_id": 971,
+  "created_at": "2026-12-02T03:10:53.999039Z",
+  "voter": "18558"
+ },
+ {
+  "comment_id": 977,
+  "created_at": "2026-12-10T14:35:11.938676Z",
+  "voter": "18860"
+ },
+ {
+  "comment_id": 982,
+  "created_at": "2026-12-05T18:15:44.079138Z",
+  "voter": "11242"
+ },
+ {
+  "comment_id": 988,
+  "created_at": "2026-12-07T12:21:16.440693Z",
+  "voter": "10600"
+ },
+ {
+  "comment_id": 988,
+  "created_at": "2026-12-01T06:45:19.920004Z",
+  "voter": "17719"
+ },
+ {
+  "comment_id": 988,
+  "created_at": "2026-12-03T00:59:58.355427Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 991,
+  "created_at": "2026-12-03T18:11:02.822614Z",
+  "voter": "16566"
+ },
+ {
+  "comment_id": 991,
+  "created_at": "2026-12-03T01:00:01.067537Z",
+  "voter": "19114"
+ },
+ {
+  "comment_id": 992,
+  "created_at": "2026-12-01T15:11:39.361728Z",
+  "voter": "13814"
+ },
+ {
+  "comment_id": 993,
+  "created_at": "2026-12-04T13:57:13.566886Z",
+  "voter": "12879"
+ },
+ {
+  "comment_id": 993,
+  "created_at": "2026-12-02T02:36:55.047235Z",
+  "voter": "18558"
+ }
+]

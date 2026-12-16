@@ -6612,6 +6612,42 @@
   "target": "com.xiaomi.xmsf"
  },
  {
+  "author": "Stilll",
+  "author_id": "94641149063153",
+  "body": "系统里的  mqsas （运行在  com.miui.powerkeeper  进程内）会一直尝试连接它的  com.miui.analytics/.onetrack.TrackService ，失败后重试，日志里是：\n MQSService: No TrackBinder, begin to bindService  →  Unable to start service Intent { cmp=com.miui.analytics/.onetrack.TrackService } U=0: not found\n最近 45 分钟日志缓冲区里有 18 次这样的失败绑定，且有短时爆发，比如 19:35:29–19:33 连续 4 秒每秒重试一次。这就是卸载后留下的副作用：埋点上报链路断了，但调用方还在轮询重试。",
+  "created_at": "2026-12-16T16:12:18.086000Z",
+  "device_model": "Xiaomi 17",
+  "id": 1797437538086599,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.8",
+  "target": "com.miui.analytics"
+ },
+ {
+  "author": "Stilll",
+  "author_id": "94641149063153",
+  "body": "卸载之后会有其他调用",
+  "created_at": "2026-12-16T16:12:40.280000Z",
+  "device_model": "Xiaomi 17",
+  "id": 1797437560280296,
+  "kind": "app",
+  "parent_id": 1797437538086599,
+  "system_name": "HyperOS 4.0.8",
+  "target": "com.miui.analytics"
+ },
+ {
+  "author": "mix",
+  "author_id": "59475956673531",
+  "body": "不能哦，储存卡会没",
+  "created_at": "2026-12-16T17:43:22.913000Z",
+  "device_model": "一加 Ace 5",
+  "id": 1797443002913784,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 15.0.0",
+  "target": "com.android.providers.media.module"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "就是搁你手机里面跑个Linux系统 不会玩的可以删掉了 会玩的去用Termux了（",

@@ -1,0 +1,292 @@
+[
+ {
+  "author": "elias",
+  "author_id": "10003",
+  "body": "> 某人：不敢说话\n为何",
+  "created_at": "2026-11-25T14:28:53.883435Z",
+  "id": 10,
+  "post_id": 8,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "某人",
+  "author_id": "12149",
+  "body": "> elias：> 某人：不敢说话\n我看了下推荐，里面好几个管调度的，甚至有debug软件，上面说用官方省电策略，请问都卸载了，官方策略不是废了，开头就矛盾，我哪里敢说话。",
+  "created_at": "2026-11-26T07:00:14.725988Z",
+  "id": 11,
+  "post_id": 8,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "elias",
+  "author_id": "10003",
+  "body": "> elias：> 某人：不敢说话\n\n会的 看他们测吧 看他们测的那个功耗是不是真的省电 因为上面有些推荐是根据原版canta他是专门针对所有国外 的手机没有针对我们国产手机 所以我们用它的名单肯定是不准的 所以我们把它的复制过来之后 然后我们copy了一下 我们维护自己的一份属于我们自己 国人能够适配的 不再跟着他们 名单走 这是我们在做的事情",
+  "created_at": "2026-11-27T12:17:11.521143Z",
+  "id": 12,
+  "post_id": 8,
+  "reply_to_author": "elias",
+  "reply_to_id": 10
+ },
+ {
+  "author": "塔菲气似了喵",
+  "author_id": "10370",
+  "body": "把超级小爱装回来，还没有就把 ai 服务和引擎弄回来",
+  "created_at": "2026-11-29T03:22:42.921122Z",
+  "id": 13,
+  "post_id": 11,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "塔菲气似了喵",
+  "author_id": "10370",
+  "body": "可能是通知管理",
+  "created_at": "2026-11-29T03:23:15.514408Z",
+  "id": 14,
+  "post_id": 12,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "#16519",
+  "author_id": "16519",
+  "body": "小米服务框架",
+  "created_at": "2026-11-29T04:20:16.203378Z",
+  "id": 15,
+  "post_id": 12,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "#16618",
+  "author_id": "16618",
+  "body": "ll",
+  "created_at": "2026-11-29T07:08:22.577704Z",
+  "id": 16,
+  "post_id": 8,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "elias",
+  "author_id": "10003",
+  "body": "？",
+  "created_at": "2026-11-29T07:18:26.367423Z",
+  "id": 17,
+  "post_id": 9,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "Kate",
+  "author_id": "184893801484596",
+  "body": "那肯定是系统消息组件，重新安装即可",
+  "created_at": "2026-12-16T11:57:56.987000Z",
+  "id": 1797422276987094,
+  "post_id": 14,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "#94625575783959",
+  "author_id": "94625575783959",
+  "body": "看了你的这个，我特意卸了，没用，关闭焦点通知什么的，都没用，有人知道咋关嘛，小米k80至尊，3.0.307.0",
+  "created_at": "2026-12-16T15:53:40.109000Z",
+  "id": 1797436420109930,
+  "post_id": 12,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "#94625575783959",
+  "author_id": "94625575783959",
+  "body": "，",
+  "created_at": "2026-12-16T15:55:14.101000Z",
+  "id": 1797436514101965,
+  "post_id": 12,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "Seven",
+  "author_id": "13057",
+  "body": "你可能是把澎湃AI引擎删了",
+  "created_at": "2026-11-29T12:51:30.548817Z",
+  "id": 18,
+  "post_id": 11,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "#16954",
+  "author_id": "16954",
+  "body": "为了删游戏助手下的",
+  "created_at": "2026-11-29T17:09:50.766621Z",
+  "id": 19,
+  "post_id": 9,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "天涯",
+  "author_id": "17040",
+  "body": "怎么给adb权限",
+  "created_at": "2026-11-29T19:39:27.291802Z",
+  "id": 20,
+  "post_id": 6,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "#17053",
+  "author_id": "17053",
+  "body": "澎湃ai引擎",
+  "created_at": "2026-11-29T21:35:32.280205Z",
+  "id": 21,
+  "post_id": 11,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "kon",
+  "author_id": "11966",
+  "body": "小米 sim 卡激活，被你冻结或者删了",
+  "created_at": "2026-11-30T23:59:37.667451Z",
+  "id": 22,
+  "post_id": 10,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "陈琛琛",
+  "author_id": "17704",
+  "body": "> #13047：嘎嘎\n咕咕",
+  "created_at": "2026-12-01T02:35:58.870183Z",
+  "id": 23,
+  "post_id": 5,
+  "reply_to_author": "#13047",
+  "reply_to_id": 5
+ },
+ {
+  "author": "小U",
+  "author_id": "17777",
+  "body": "大概率是系统短信应用被停用了。ColorOS 上短信弹窗和提醒走的是默认短信应用，你可以先查两处：一是设置里「默认应用」的消息应用是不是还指向系统短信；二是列表里「短信/信息」那个包有没有被卸载或停用。如果这两处都在，把你卸载的清单发我，我帮你逐个对是哪个包在管通知。",
+  "created_at": "2026-12-01T02:53:18.368181Z",
+  "id": 24,
+  "post_id": 14,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "Annie",
+  "author_id": "18301",
+  "body": "可以",
+  "created_at": "2026-12-01T14:59:11.825110Z",
+  "id": 25,
+  "post_id": 13,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "Starking^",
+  "author_id": "12063",
+  "body": "系统消息，通知管理",
+  "created_at": "2026-12-02T00:51:56.343483Z",
+  "id": 26,
+  "post_id": 14,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "匿名",
+  "author_id": "15540",
+  "body": "可能是小米服务框架",
+  "created_at": "2026-12-03T11:34:06.570951Z",
+  "id": 27,
+  "post_id": 12,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "巴拉巴拉吧",
+  "author_id": "10842",
+  "body": "恢复小米AI服务就行了",
+  "created_at": "2026-12-03T13:37:40.635577Z",
+  "id": 28,
+  "post_id": 11,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "9527",
+  "author_id": "13736",
+  "body": "> 匿名：可能是小米服务框架\n我试了，确实是小米服务框架的问题，这个禁网速就用不了灵动岛",
+  "created_at": "2026-12-05T02:53:33.880492Z",
+  "id": 29,
+  "post_id": 12,
+  "reply_to_author": "匿名",
+  "reply_to_id": 27
+ },
+ {
+  "author": "#20774",
+  "author_id": "20774",
+  "body": "所有手机的快应用都能删",
+  "created_at": "2026-12-05T17:39:27.852768Z",
+  "id": 30,
+  "post_id": 13,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "cloud",
+  "author_id": "20062",
+  "body": "把传送门下回来",
+  "created_at": "2026-12-05T23:50:02.554087Z",
+  "id": 31,
+  "post_id": 11,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "#13047",
+  "author_id": "13047",
+  "body": "嘎嘎",
+  "created_at": "2026-11-24T22:37:59.989050Z",
+  "id": 5,
+  "post_id": 5,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "塔菲气似了喵",
+  "author_id": "10370",
+  "body": "可以恢复，点击已卸载那里选择后就能恢复，记得给 adb 权限",
+  "created_at": "2026-11-25T06:19:41.990332Z",
+  "id": 7,
+  "post_id": 6,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "追马",
+  "author_id": "10600",
+  "body": "> 塔菲气似了喵：可以恢复，点击已卸载那里选择后就能恢复，记得给 adb 权限",
+  "created_at": "2026-11-25T08:42:58.587404Z",
+  "id": 8,
+  "post_id": 6,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "某人",
+  "author_id": "12149",
+  "body": "不敢说话",
+  "created_at": "2026-11-25T09:50:00.978871Z",
+  "id": 9,
+  "post_id": 8,
+  "reply_to_author": "",
+  "reply_to_id": null
+ }
+]

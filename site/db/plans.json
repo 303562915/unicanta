@@ -42,7 +42,7 @@
   "rom_version": 0,
   "sdk": 0,
   "title": "遥测组件",
-  "votes": 178
+  "votes": 356
  },
  {
   "brand": "Xiaomi",
@@ -79,7 +79,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "小米17max三大运营商遥测卸载",
-  "votes": 140
+  "votes": 280
  },
  {
   "brand": "Xiaomi",
@@ -209,7 +209,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "再一次精简",
-  "votes": 101
+  "votes": 202
  },
  {
   "brand": "Xiaomi",
@@ -332,7 +332,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "k90u  4.0.8  安全不卡屏",
-  "votes": 82
+  "votes": 164
  },
  {
   "brand": "Xiaomi",
@@ -373,7 +373,7 @@
   "rom_version": 14,
   "sdk": 31,
   "title": "初步精简",
-  "votes": 80
+  "votes": 160
  },
  {
   "brand": "Xiaomi",
@@ -417,7 +417,7 @@
   "rom_version": 14,
   "sdk": 33,
   "title": "正常重启note10p方案",
-  "votes": 76
+  "votes": 152
  },
  {
   "brand": "Xiaomi",
@@ -462,7 +462,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "k70版本o3卸载后开机都变快了",
-  "votes": 72
+  "votes": 140
  },
  {
   "brand": "OnePlus",
@@ -519,7 +519,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "Coloros17 功能全正常但省电",
-  "votes": 60
+  "votes": 122
  },
  {
   "brand": "OnePlus",
@@ -579,7 +579,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "C17省电",
-  "votes": 60
+  "votes": 120
  },
  {
   "brand": "Xiaomi",
@@ -651,7 +651,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常使用便利",
-  "votes": 60
+  "votes": 120
  },
  {
   "brand": "Vivo",
@@ -677,7 +677,7 @@
   "rom_version": 14,
   "sdk": 34,
   "title": "隐私提升",
-  "votes": 58
+  "votes": 116
  },
  {
   "brand": "Xiaomi",
@@ -733,7 +733,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "没毛病，不卡米",
-  "votes": 57
+  "votes": 114
  },
  {
   "brand": "Xiaomi",
@@ -876,7 +876,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "红米k100promax重启不卡米",
-  "votes": 56
+  "votes": 112
  },
  {
   "brand": "Redmi",
@@ -1013,7 +1013,7 @@
   "rom_version": 14,
   "sdk": 33,
   "title": "k60p省电",
-  "votes": 55
+  "votes": 110
  },
  {
   "brand": "Xiaomi",
@@ -1137,7 +1137,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "k90 max",
-  "votes": 54
+  "votes": 108
  },
  {
   "brand": "Xiaomi",
@@ -1179,7 +1179,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净安全",
-  "votes": 54
+  "votes": 108
  },
  {
   "brand": "HONOR",
@@ -1227,7 +1227,7 @@
   "rom_version": 10,
   "sdk": 36,
   "title": "荣耀magicos10日常",
-  "votes": 54
+  "votes": 108
  },
  {
   "brand": "Xiaomi",
@@ -1257,7 +1257,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "基础测试",
-  "votes": 53
+  "votes": 106
  },
  {
   "brand": "OnePlus",
@@ -1316,7 +1316,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "安全",
-  "votes": 53
+  "votes": 106
  },
  {
   "brand": "Vivo",
@@ -1386,7 +1386,7 @@
   "rom_version": 15,
   "sdk": 35,
   "title": "vivo X Fold3 Pro",
-  "votes": 53
+  "votes": 106
  },
  {
   "brand": "Xiaomi",
@@ -1513,7 +1513,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "更新一下，上次把指纹支付搞掉了，现在重新搞回来",
-  "votes": 53
+  "votes": 106
  },
  {
   "brand": "Xiaomi",
@@ -1645,7 +1645,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日用无影响，os4系统",
-  "votes": 53
+  "votes": 106
  },
  {
   "brand": "Xiaomi",
@@ -1766,7 +1766,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "江南 4.03 正式版",
-  "votes": 53
+  "votes": 106
  },
  {
   "brand": "Xiaomi",
@@ -1808,7 +1808,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "小米15精简 不卡开机",
-  "votes": 52
+  "votes": 104
  },
  {
   "brand": "Samsung",
@@ -1865,7 +1865,7 @@
   "rom_version": 9,
   "sdk": 37,
   "title": "fold8",
-  "votes": 52
+  "votes": 104
  },
  {
   "brand": "Vivo",
@@ -1936,7 +1936,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "极简",
-  "votes": 52
+  "votes": 104
  },
  {
   "brand": "Xiaomi",
@@ -2110,7 +2110,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "极简 · Redmi K70E",
-  "votes": 52
+  "votes": 104
  },
  {
   "brand": "HONOR",
@@ -2143,7 +2143,7 @@
   "rom_version": 9,
   "sdk": 35,
   "title": "荣耀",
-  "votes": 51
+  "votes": 102
  },
  {
   "brand": "Xiaomi",
@@ -2196,7 +2196,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "clear",
-  "votes": 51
+  "votes": 102
  },
  {
   "brand": "Xiaomi",
@@ -2251,7 +2251,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "干净",
-  "votes": 51
+  "votes": 102
  },
  {
   "brand": "Xiaomi",
@@ -2287,7 +2287,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常",
-  "votes": 51
+  "votes": 102
  },
  {
   "brand": "Xiaomi",
@@ -2349,7 +2349,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "k90pm冠军版   删除一些没用的",
-  "votes": 51
+  "votes": 102
  },
  {
   "brand": "Samsung",
@@ -2405,7 +2405,7 @@
   "rom_version": 8,
   "sdk": 36,
   "title": "fold7",
-  "votes": 51
+  "votes": 102
  },
  {
   "brand": "HONOR",
@@ -2516,7 +2516,7 @@
   "rom_version": 11,
   "sdk": 37,
   "title": "极简",
-  "votes": 51
+  "votes": 102
  },
  {
   "brand": "OPPO",
@@ -2571,7 +2571,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "opad省电增强",
-  "votes": 51
+  "votes": 102
  },
  {
   "brand": "Xiaomi",
@@ -2655,7 +2655,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "k90pm冠军版v2",
-  "votes": 51
+  "votes": 102
  },
  {
   "brand": "HONOR",
@@ -2760,7 +2760,7 @@
   "rom_version": 11,
   "sdk": 37,
   "title": "日常",
-  "votes": 51
+  "votes": 102
  },
  {
   "brand": "OPPO",
@@ -2826,7 +2826,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "C17",
-  "votes": 51
+  "votes": 102
  },
  {
   "brand": "Xiaomi",
@@ -2942,7 +2942,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "完美验证",
-  "votes": 51
+  "votes": 102
  },
  {
   "brand": "OnePlus",
@@ -3074,51 +3074,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "省电 · 一加 15",
-  "votes": 51
- },
- {
-  "brand": "Xiaomi",
-  "comments": 0,
-  "created_at": "2026-12-02T14:13:11.922103Z",
-  "id": 844,
-  "is_test": false,
-  "market_name": "Xiaomi 15",
-  "model": "24129PN74C",
-  "note": "重启通过",
-  "owner": "10214",
-  "owner_name": "",
-  "packages": [
-   "com.mobiletools.systemhelper",
-   "com.android.quicksearchbox",
-   "com.xiaomi.minigame",
-   "com.miui.dmregservice",
-   "com.miui.hybrid",
-   "com.xiaomi.registration",
-   "com.android.privatespace",
-   "com.android.packageinstaller",
-   "com.miui.misightservice",
-   "com.android.captiveportallogin",
-   "com.xiaomi.gamecenter.sdk.service",
-   "com.android.healthconnect.controller",
-   "com.xiaomi.migameservice",
-   "com.xiaomi.healthkit",
-   "com.android.traceur",
-   "com.xiaomi.macro",
-   "com.xiaomi.payment",
-   "com.xiaomi.aireco",
-   "com.miui.carlink",
-   "com.xiaomi.mis",
-   "com.xiaomi.digitalkey",
-   "com.xiaomi.mirror",
-   "com.miui.analytics"
-  ],
-  "rebooted_at": "2026-12-02T14:13:10.935909Z",
-  "rom": "hyperos",
-  "rom_build": "OS4.0.5.0.XOCCNXM",
-  "rom_version": 4,
-  "sdk": 37,
-  "title": "正常重启不会卡米",
-  "votes": 51
+  "votes": 102
  },
  {
   "brand": "Xiaomi",
@@ -3184,7 +3140,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "17max",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Xiaomi",
@@ -3221,7 +3177,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "已卸载",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Xiaomi",
@@ -3279,7 +3235,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "自用删除",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Xiaomi",
@@ -3306,7 +3262,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "HyperOS 3 基础云控移除",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Xiaomi",
@@ -3359,7 +3315,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "自用",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Realme",
@@ -3414,7 +3370,7 @@
   "rom_version": 7,
   "sdk": 36,
   "title": "Coloros17备份",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Vivo",
@@ -3486,7 +3442,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "日常",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Xiaomi",
@@ -3570,7 +3526,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "不卡米",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Xiaomi",
@@ -3611,7 +3567,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Samsung",
@@ -3667,7 +3623,7 @@
   "rom_version": 9,
   "sdk": 37,
   "title": "fold8u",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "OnePlus",
@@ -3787,7 +3743,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "极简",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Xiaomi",
@@ -3894,7 +3850,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Redmi",
@@ -4068,7 +4024,7 @@
   "rom_version": 14,
   "sdk": 33,
   "title": "极简",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "OnePlus",
@@ -4192,7 +4148,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "增强",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Samsung",
@@ -4246,7 +4202,7 @@
   "rom_version": 8,
   "sdk": 36,
   "title": "三星S24+国行oneui8.5干净版本",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "OPPO",
@@ -4295,7 +4251,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "oppo pad省电",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Xiaomi",
@@ -4393,7 +4349,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "省电",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Redmi",
@@ -4559,50 +4515,7 @@
   "rom_version": 14,
   "sdk": 33,
   "title": "日常",
-  "votes": 50
- },
- {
-  "brand": "Xiaomi",
-  "comments": 0,
-  "created_at": "2026-11-29T01:00:06.047990Z",
-  "id": 574,
-  "is_test": false,
-  "market_name": "REDMI K100 Pro Max",
-  "model": "M098FE",
-  "note": "精简列表：\n◆运营商隐私收集：SystemHelper、RegService、运营商服务\n◆快应用、智能服务、搜索、家人守护（未成年模式）、密码管理\n◆汽车（3）、游戏（3）、小爱建议（弃用）、系统跟踪\n◈卸载黄页导致标记拦截问题，移出列表\n◈卸载智能服务导致浏览器和商店卡启动页3s，可用UniCanta工具\n◈私密空间和软件包安装程序为系统默认禁用",
-  "owner": "14979",
-  "owner_name": "",
-  "packages": [
-   "com.miui.dmregservice",
-   "com.mobiletools.systemhelper",
-   "com.xiaomi.gamecenter.sdk.service",
-   "com.android.quicksearchbox",
-   "com.xiaomi.payment",
-   "com.miui.systemAdSolution",
-   "com.xiaomi.ab",
-   "com.xiaomi.migameservice",
-   "com.miui.hybrid",
-   "com.miui.carlink",
-   "com.xiaomi.registration",
-   "com.android.privatespace",
-   "com.xiaomi.minigame",
-   "com.xiaomi.type",
-   "com.android.packageinstaller",
-   "com.xiaomi.mis",
-   "com.miui.misightservice",
-   "com.miui.greenguard",
-   "com.miui.passwords",
-   "com.xiaomi.digitalkey",
-   "com.xiaomi.aireco",
-   "com.android.traceur"
-  ],
-  "rebooted_at": "2026-12-09T01:30:41.565995Z",
-  "rom": "hyperos",
-  "rom_build": "OS4.0.9.0.XGNCNXM",
-  "rom_version": 4,
-  "sdk": 37,
-  "title": "REDMI K100 Pro Max 日常 保守",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Xiaomi",
@@ -4647,7 +4560,7 @@
   "rom_version": 6,
   "sdk": 37,
   "title": "省电 · Xiaomi 15",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Xiaomi",
@@ -4700,7 +4613,51 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "k80u自测版本",
-  "votes": 50
+  "votes": 100
+ },
+ {
+  "brand": "Xiaomi",
+  "comments": 0,
+  "created_at": "2026-12-02T14:13:11.922103Z",
+  "id": 844,
+  "is_test": false,
+  "market_name": "Xiaomi 15",
+  "model": "24129PN74C",
+  "note": "重启通过",
+  "owner": "10214",
+  "owner_name": "",
+  "packages": [
+   "com.mobiletools.systemhelper",
+   "com.android.quicksearchbox",
+   "com.xiaomi.minigame",
+   "com.miui.dmregservice",
+   "com.miui.hybrid",
+   "com.xiaomi.registration",
+   "com.android.privatespace",
+   "com.android.packageinstaller",
+   "com.miui.misightservice",
+   "com.android.captiveportallogin",
+   "com.xiaomi.gamecenter.sdk.service",
+   "com.android.healthconnect.controller",
+   "com.xiaomi.migameservice",
+   "com.xiaomi.healthkit",
+   "com.android.traceur",
+   "com.xiaomi.macro",
+   "com.xiaomi.payment",
+   "com.xiaomi.aireco",
+   "com.miui.carlink",
+   "com.xiaomi.mis",
+   "com.xiaomi.digitalkey",
+   "com.xiaomi.mirror",
+   "com.miui.analytics"
+  ],
+  "rebooted_at": "2026-12-02T14:13:10.935909Z",
+  "rom": "hyperos",
+  "rom_build": "OS4.0.5.0.XOCCNXM",
+  "rom_version": 4,
+  "sdk": 37,
+  "title": "正常重启不会卡米",
+  "votes": 100
  },
  {
   "brand": "Xiaomi",
@@ -4737,7 +4694,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常 · Xiaomi 17 Max",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Xiaomi",
@@ -4832,7 +4789,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常 · Xiaomi 14 Ultra",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Xiaomi",
@@ -4878,7 +4835,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "Redmi K70 Pro",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "HONOR",
@@ -4946,7 +4903,7 @@
   "rom_version": 11,
   "sdk": 37,
   "title": "极简 · 荣耀Magic9",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Samsung",
@@ -5015,7 +4972,7 @@
   "rom_version": 9,
   "sdk": 37,
   "title": "fold8",
-  "votes": 50
+  "votes": 100
  },
  {
   "brand": "Redmi",
@@ -5125,7 +5082,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "自用k90",
-  "votes": 49
+  "votes": 98
  },
  {
   "brand": "Xiaomi",
@@ -5177,7 +5134,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "REDMI K90",
-  "votes": 49
+  "votes": 98
  },
  {
   "brand": "Xiaomi",
@@ -5352,7 +5309,50 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "可以开机，安全",
-  "votes": 49
+  "votes": 98
+ },
+ {
+  "brand": "Xiaomi",
+  "comments": 0,
+  "created_at": "2026-11-29T01:00:06.047990Z",
+  "id": 574,
+  "is_test": false,
+  "market_name": "REDMI K100 Pro Max",
+  "model": "M098FE",
+  "note": "精简列表：\n◆运营商隐私收集：SystemHelper、RegService、运营商服务\n◆快应用、智能服务、搜索、家人守护（未成年模式）、密码管理\n◆汽车（3）、游戏（3）、小爱建议（弃用）、系统跟踪\n◈卸载黄页导致标记拦截问题，移出列表\n◈卸载智能服务导致浏览器和商店卡启动页3s，可用UniCanta工具\n◈私密空间和软件包安装程序为系统默认禁用",
+  "owner": "14979",
+  "owner_name": "",
+  "packages": [
+   "com.miui.dmregservice",
+   "com.mobiletools.systemhelper",
+   "com.xiaomi.gamecenter.sdk.service",
+   "com.android.quicksearchbox",
+   "com.xiaomi.payment",
+   "com.miui.systemAdSolution",
+   "com.xiaomi.ab",
+   "com.xiaomi.migameservice",
+   "com.miui.hybrid",
+   "com.miui.carlink",
+   "com.xiaomi.registration",
+   "com.android.privatespace",
+   "com.xiaomi.minigame",
+   "com.xiaomi.type",
+   "com.android.packageinstaller",
+   "com.xiaomi.mis",
+   "com.miui.misightservice",
+   "com.miui.greenguard",
+   "com.miui.passwords",
+   "com.xiaomi.digitalkey",
+   "com.xiaomi.aireco",
+   "com.android.traceur"
+  ],
+  "rebooted_at": "2026-12-09T01:30:41.565995Z",
+  "rom": "hyperos",
+  "rom_build": "OS4.0.9.0.XGNCNXM",
+  "rom_version": 4,
+  "sdk": 37,
+  "title": "REDMI K100 Pro Max 日常 保守",
+  "votes": 98
  },
  {
   "brand": "Xiaomi",
@@ -5393,70 +5393,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "REDMI K100 Pro Max",
-  "votes": 49
- },
- {
-  "brand": "Xiaomi",
-  "comments": 0,
-  "created_at": "2026-11-30T12:46:50.821552Z",
-  "id": 652,
-  "is_test": false,
-  "market_name": "Xiaomi 17",
-  "model": "25113PN0EC",
-  "note": "",
-  "owner": "17209",
-  "owner_name": "",
-  "packages": [
-   "com.miui.greenguard",
-   "com.android.adservices.api",
-   "com.mobiletools.systemhelper",
-   "com.xiaomi.gamecenter.sdk.service",
-   "com.miui.thirdappassistant",
-   "com.miui.systemAdSolution",
-   "com.xiaomi.ab",
-   "com.xiaomi.migameservice",
-   "com.miui.hybrid",
-   "com.miui.carlink",
-   "com.xiaomi.registration",
-   "com.miui.bugreport",
-   "com.android.privatespace",
-   "com.xiaomi.macro",
-   "com.xiaomi.minigame",
-   "com.sohu.inputmethod.sogou.xiaomi",
-   "com.android.apps.tag",
-   "com.android.emergency",
-   "com.bsp.catchlog",
-   "com.google.android.gms.location.history",
-   "com.xiaomi.metoknlp",
-   "com.xiaomi.mis",
-   "com.xiaomi.type",
-   "com.miui.cloudbackup",
-   "com.miui.mishare.connectivity",
-   "com.xiaomi.healthkit",
-   "com.android.printspooler",
-   "com.android.bips",
-   "com.milink.service",
-   "com.xiaomi.mirror",
-   "com.android.browser",
-   "com.google.android.printservice.recommendation",
-   "com.android.healthconnect.controller",
-   "com.miui.touchassistant",
-   "com.miui.contentextension",
-   "com.xiaomi.digitalkey",
-   "com.google.android.accessibility.switchaccess",
-   "com.android.egg",
-   "com.android.systemui.accessibility.accessibilitymenu",
-   "com.google.android.marvin.talkback",
-   "com.miui.misightservice",
-   "com.android.traceur"
-  ],
-  "rebooted_at": "2026-12-09T09:33:44.700772Z",
-  "rom": "hyperos",
-  "rom_build": "OS4.0.8.0.XPCCNXM",
-  "rom_version": 4,
-  "sdk": 37,
-  "title": "日常 · Xiaomi 17",
-  "votes": 49
+  "votes": 98
  },
  {
   "brand": "OnePlus",
@@ -5519,7 +5456,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "日常 · 一加 Ace 2",
-  "votes": 49
+  "votes": 98
  },
  {
   "brand": "Xiaomi",
@@ -5545,7 +5482,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干掉遥测 · REDMI K90 Ultra",
-  "votes": 49
+  "votes": 98
  },
  {
   "brand": "Xiaomi",
@@ -5578,7 +5515,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "REDMI Turbo 5 Max",
-  "votes": 49
+  "votes": 98
  },
  {
   "brand": "Redmi",
@@ -5655,7 +5592,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "初步精简",
-  "votes": 49
+  "votes": 98
  },
  {
   "brand": "Xiaomi",
@@ -5684,7 +5621,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "包开机",
-  "votes": 49
+  "votes": 98
  },
  {
   "brand": "Xiaomi",
@@ -5820,7 +5757,7 @@
   "rom_version": 3,
   "sdk": 35,
   "title": "1",
-  "votes": 49
+  "votes": 98
  },
  {
   "brand": "Samsung",
@@ -5928,7 +5865,7 @@
   "rom_version": 8,
   "sdk": 36,
   "title": "Galaxy S23 Ultra",
-  "votes": 49
+  "votes": 98
  },
  {
   "brand": "Xiaomi",
@@ -6066,7 +6003,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "干净 · Xiaomi 14 Ultra",
-  "votes": 49
+  "votes": 98
  },
  {
   "brand": "Xiaomi",
@@ -6269,7 +6206,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "Xiaomi Civi 4 Pro 极简",
-  "votes": 49
+  "votes": 98
  },
  {
   "brand": "OnePlus",
@@ -6333,7 +6270,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "ACE5Pro可删 · 一加 Ace 5 Pro",
-  "votes": 49
+  "votes": 98
  },
  {
   "brand": "Xiaomi",
@@ -6429,7 +6366,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "重启不卡米",
-  "votes": 48
+  "votes": 96
  },
  {
   "brand": "Vivo",
@@ -6499,7 +6436,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "日常",
-  "votes": 48
+  "votes": 96
  },
  {
   "brand": "Xiaomi",
@@ -6528,7 +6465,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常小测试",
-  "votes": 48
+  "votes": 96
  },
  {
   "brand": "Xiaomi",
@@ -6577,7 +6514,7 @@
   "rom_version": 1,
   "sdk": 33,
   "title": "日常",
-  "votes": 48
+  "votes": 96
  },
  {
   "brand": "Xiaomi",
@@ -6756,7 +6693,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "极简 · REDMI K80 Pro",
-  "votes": 48
+  "votes": 96
  },
  {
   "brand": "Xiaomi",
@@ -6792,7 +6729,70 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "海外自用",
-  "votes": 48
+  "votes": 96
+ },
+ {
+  "brand": "Xiaomi",
+  "comments": 0,
+  "created_at": "2026-11-30T12:46:50.821552Z",
+  "id": 652,
+  "is_test": false,
+  "market_name": "Xiaomi 17",
+  "model": "25113PN0EC",
+  "note": "",
+  "owner": "17209",
+  "owner_name": "",
+  "packages": [
+   "com.miui.greenguard",
+   "com.android.adservices.api",
+   "com.mobiletools.systemhelper",
+   "com.xiaomi.gamecenter.sdk.service",
+   "com.miui.thirdappassistant",
+   "com.miui.systemAdSolution",
+   "com.xiaomi.ab",
+   "com.xiaomi.migameservice",
+   "com.miui.hybrid",
+   "com.miui.carlink",
+   "com.xiaomi.registration",
+   "com.miui.bugreport",
+   "com.android.privatespace",
+   "com.xiaomi.macro",
+   "com.xiaomi.minigame",
+   "com.sohu.inputmethod.sogou.xiaomi",
+   "com.android.apps.tag",
+   "com.android.emergency",
+   "com.bsp.catchlog",
+   "com.google.android.gms.location.history",
+   "com.xiaomi.metoknlp",
+   "com.xiaomi.mis",
+   "com.xiaomi.type",
+   "com.miui.cloudbackup",
+   "com.miui.mishare.connectivity",
+   "com.xiaomi.healthkit",
+   "com.android.printspooler",
+   "com.android.bips",
+   "com.milink.service",
+   "com.xiaomi.mirror",
+   "com.android.browser",
+   "com.google.android.printservice.recommendation",
+   "com.android.healthconnect.controller",
+   "com.miui.touchassistant",
+   "com.miui.contentextension",
+   "com.xiaomi.digitalkey",
+   "com.google.android.accessibility.switchaccess",
+   "com.android.egg",
+   "com.android.systemui.accessibility.accessibilitymenu",
+   "com.google.android.marvin.talkback",
+   "com.miui.misightservice",
+   "com.android.traceur"
+  ],
+  "rebooted_at": "2026-12-09T09:33:44.700772Z",
+  "rom": "hyperos",
+  "rom_build": "OS4.0.8.0.XPCCNXM",
+  "rom_version": 4,
+  "sdk": 37,
+  "title": "日常 · Xiaomi 17",
+  "votes": 96
  },
  {
   "brand": "Xiaomi",
@@ -6885,7 +6885,7 @@
   "rom_version": 6,
   "sdk": 37,
   "title": "Xiaomi 14",
-  "votes": 48
+  "votes": 96
  },
  {
   "brand": "Xiaomi",
@@ -6990,7 +6990,7 @@
   "rom_version": 1,
   "sdk": 33,
   "title": "澎湃1.0.3.0精简系统组件· Xiaomi Pad 5",
-  "votes": 48
+  "votes": 96
  },
  {
   "brand": "Redmi",
@@ -7025,7 +7025,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "无任何代价，所有功能可用",
-  "votes": 48
+  "votes": 96
  },
  {
   "brand": "Xiaomi",
@@ -7053,7 +7053,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "REDMI Turbo 5 Max",
-  "votes": 48
+  "votes": 96
  },
  {
   "brand": "Xiaomi",
@@ -7151,7 +7151,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "我的",
-  "votes": 48
+  "votes": 96
  },
  {
   "brand": "OnePlus",
@@ -7362,7 +7362,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "极简 · 一加 13",
-  "votes": 48
+  "votes": 96
  },
  {
   "brand": "Xiaomi",
@@ -7528,7 +7528,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "极简 · REDMI K80",
-  "votes": 48
+  "votes": 96
  },
  {
   "brand": "Xiaomi",
@@ -7649,7 +7649,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "Xiaomi",
@@ -7695,7 +7695,7 @@
   "rom_version": 6,
   "sdk": 37,
   "title": "日常 · Xiaomi 15 Pro",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "Xiaomi",
@@ -7793,7 +7793,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "k100pm 不卡机",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "OPPO",
@@ -7839,7 +7839,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "日常 · OPPO Find X8 Ultra",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "Redmi",
@@ -8000,7 +8000,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净 · REDMI K80 Ultra",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "Xiaomi",
@@ -8111,7 +8111,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "极简",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "OPPO",
@@ -8137,7 +8137,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "OPPO Find X9 Pro",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "Vivo",
@@ -8180,7 +8180,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "iQOO 15",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "Vivo",
@@ -8218,7 +8218,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "输入法语音 · vivo X200 Pro mini",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "Xiaomi",
@@ -8358,7 +8358,7 @@
   "rom_version": 3,
   "sdk": 35,
   "title": "Redmi Note 12 Turbo",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "HONOR",
@@ -8503,7 +8503,7 @@
   "rom_version": 11,
   "sdk": 37,
   "title": "不卡机",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "OPPO",
@@ -8545,7 +8545,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "findx8简化 · OPPO Find X8",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "Xiaomi",
@@ -8744,7 +8744,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "k70u自用配置",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "Xiaomi",
@@ -8816,7 +8816,7 @@
   "rom_version": 14,
   "sdk": 33,
   "title": "Mi 10S",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "Redmi",
@@ -8851,7 +8851,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "大超自用精简",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "Xiaomi",
@@ -8884,7 +8884,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "Xiaomi 18 Fold个人精简方案",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "Xiaomi",
@@ -8944,7 +8944,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "省电 · Xiaomi 18 Pro Max",
-  "votes": 47
+  "votes": 94
  },
  {
   "brand": "Xiaomi",
@@ -9023,7 +9023,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常 · Xiaomi 17 Max",
-  "votes": 46
+  "votes": 92
  },
  {
   "brand": "Xiaomi",
@@ -9195,7 +9195,7 @@
   "rom_version": 3,
   "sdk": 35,
   "title": "极简 · Redmi Note 12T Pro",
-  "votes": 46
+  "votes": 92
  },
  {
   "brand": "Vivo",
@@ -9271,7 +9271,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "日常 · iQOO 13",
-  "votes": 46
+  "votes": 92
  },
  {
   "brand": "Xiaomi",
@@ -9306,7 +9306,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "澎湃OS4卸载不影响日常使用的APP",
-  "votes": 46
+  "votes": 92
  },
  {
   "brand": "Xiaomi",
@@ -9378,7 +9378,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "个人测试",
-  "votes": 46
+  "votes": 92
  },
  {
   "brand": "Xiaomi",
@@ -9409,7 +9409,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "redmi turbo5max",
-  "votes": 45
+  "votes": 90
  },
  {
   "brand": "Realme",
@@ -9456,7 +9456,7 @@
   "rom_version": 7,
   "sdk": 36,
   "title": "省电 · 真我GT6",
-  "votes": 45
+  "votes": 90
  },
  {
   "brand": "Realme",
@@ -9516,7 +9516,7 @@
   "rom_version": 7,
   "sdk": 36,
   "title": "极简 · 真我GT6",
-  "votes": 45
+  "votes": 90
  },
  {
   "brand": "OPPO",
@@ -9582,7 +9582,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "ColorOS17精减版",
-  "votes": 45
+  "votes": 90
  },
  {
   "brand": "Xiaomi",
@@ -9625,7 +9625,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净 · REDMI K80 Pro",
-  "votes": 45
+  "votes": 90
  },
  {
   "brand": "Realme",
@@ -9676,7 +9676,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "真我GT8 Pro",
-  "votes": 45
+  "votes": 90
  },
  {
   "brand": "OnePlus",
@@ -9761,7 +9761,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "日常 · 一加 15",
-  "votes": 45
+  "votes": 90
  },
  {
   "brand": "Xiaomi",
@@ -9803,7 +9803,7 @@
   "rom_version": 1,
   "sdk": 34,
   "title": "Xiaomi 14",
-  "votes": 45
+  "votes": 90
  },
  {
   "brand": "HONOR",
@@ -9919,7 +9919,7 @@
   "rom_version": 11,
   "sdk": 37,
   "title": "长辈机",
-  "votes": 44
+  "votes": 88
  },
  {
   "brand": "HONOR",
@@ -9946,7 +9946,7 @@
   "rom_version": 11,
   "sdk": 37,
   "title": "日常 · 荣耀Magic9 Pro Max",
-  "votes": 44
+  "votes": 88
  },
  {
   "brand": "Xiaomi",
@@ -10121,7 +10121,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "px2211日常使用14U",
-  "votes": 44
+  "votes": 88
  },
  {
   "brand": "Redmi",
@@ -10231,7 +10231,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "1111 自用",
-  "votes": 44
+  "votes": 88
  },
  {
   "brand": "Redmi",
@@ -10341,7 +10341,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "自用 123456 · REDMI K90 Pro Max",
-  "votes": 44
+  "votes": 88
  },
  {
   "brand": "OnePlus",
@@ -10446,7 +10446,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "Ace2临时root以重启验证",
-  "votes": 44
+  "votes": 88
  },
  {
   "brand": "Vivo",
@@ -10637,7 +10637,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "广告追踪 · iQOO Neo7 竞速版",
-  "votes": 44
+  "votes": 88
  },
  {
   "brand": "Xiaomi",
@@ -10704,75 +10704,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常 · REDMI K80 Ultra",
-  "votes": 44
- },
- {
-  "brand": "Xiaomi",
-  "comments": 0,
-  "created_at": "2026-12-02T01:17:16.318294Z",
-  "id": 768,
-  "is_test": false,
-  "market_name": "Redmi K70",
-  "model": "23113RKC6C",
-  "note": "",
-  "owner": "10003",
-  "owner_name": "",
-  "packages": [
-   "com.miui.contentextension",
-   "com.android.adservices.api",
-   "com.unionpay.tsmservice.mi",
-   "com.android.healthconnect.controller",
-   "com.milink.service",
-   "com.miui.dmregservice",
-   "com.mobiletools.systemhelper",
-   "com.xiaomi.gamecenter.sdk.service",
-   "com.android.quicksearchbox",
-   "com.xiaomi.payment",
-   "com.android.browser",
-   "com.miui.systemAdSolution",
-   "com.xiaomi.aiasst.vision",
-   "com.miui.guardprovider",
-   "com.xiaomi.barrage",
-   "com.xiaomi.ab",
-   "com.miui.hybrid",
-   "com.miui.vsimcore",
-   "com.miui.carlink",
-   "com.android.egg",
-   "com.xiaomi.simactivate.service",
-   "com.xiaomi.registration",
-   "com.miui.phrase",
-   "com.xiaomi.macro",
-   "com.xiaomi.aiservice",
-   "com.xiaomi.minigame",
-   "com.xiaomi.aireco",
-   "com.xiaomi.aicr",
-   "com.android.packageinstaller",
-   "com.xiaomi.joyose",
-   "com.xiaomi.market",
-   "com.xiaomi.mirror",
-   "com.miui.cloudservice",
-   "com.sohu.inputmethod.sogou.xiaomi",
-   "com.miui.touchassistant",
-   "com.xiaomi.mis",
-   "com.miui.analytics",
-   "com.miui.misightservice",
-   "com.miui.yellowpage",
-   "com.miui.accessibility",
-   "com.miui.voiceassist",
-   "com.miui.greenguard",
-   "com.google.android.gms.location.history",
-   "com.android.traceur",
-   "com.xiaomi.security.onetrack",
-   "com.xiaomi.aiasst.service",
-   "com.xiaomi.digitalkey"
-  ],
-  "rebooted_at": "2026-12-03T16:35:05.740650Z",
-  "rom": "hyperos",
-  "rom_build": "OS3.0.308.0.WNKCNXM",
-  "rom_version": 3,
-  "sdk": 36,
-  "title": "干净 · Redmi K70",
-  "votes": 44
+  "votes": 88
  },
  {
   "brand": "Realme",
@@ -10832,7 +10764,7 @@
   "rom_version": 7,
   "sdk": 36,
   "title": "日常 · 真我GT8 Pro",
-  "votes": 44
+  "votes": 88
  },
  {
   "brand": "OnePlus",
@@ -10989,7 +10921,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "广告追踪 · 一加 13T",
-  "votes": 44
+  "votes": 88
  },
  {
   "brand": "HONOR",
@@ -11026,7 +10958,7 @@
   "rom_version": 11,
   "sdk": 37,
   "title": "自用 · 荣耀Magic8 Pro",
-  "votes": 43
+  "votes": 86
  },
  {
   "brand": "Xiaomi",
@@ -11188,7 +11120,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "省电 · Xiaomi Pad 7S Pro 12.5",
-  "votes": 43
+  "votes": 86
  },
  {
   "brand": "Xiaomi",
@@ -11314,7 +11246,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "重启成功",
-  "votes": 43
+  "votes": 86
  },
  {
   "brand": "Xiaomi",
@@ -11376,7 +11308,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日用省心",
-  "votes": 43
+  "votes": 86
  },
  {
   "brand": "Xiaomi",
@@ -11412,7 +11344,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "遥测诊断和部分系统应用",
-  "votes": 43
+  "votes": 86
  },
  {
   "brand": "Xiaomi",
@@ -11564,7 +11496,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "极简 · Redmi K70E",
-  "votes": 43
+  "votes": 86
  },
  {
   "brand": "OPPO",
@@ -11705,7 +11637,7 @@
   "rom_version": 12,
   "sdk": 31,
   "title": "OPPO Reno3 5G",
-  "votes": 43
+  "votes": 86
  },
  {
   "brand": "Realme",
@@ -11848,7 +11780,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "真我Neo8",
-  "votes": 43
+  "votes": 86
  },
  {
   "brand": "Xiaomi",
@@ -11911,7 +11843,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "遥测诊断 · REDMI Turbo 5 Max",
-  "votes": 43
+  "votes": 86
  },
  {
   "brand": "OnePlus",
@@ -11933,7 +11865,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "省电 · 一加 Ace 5",
-  "votes": 43
+  "votes": 86
  },
  {
   "brand": "Xiaomi",
@@ -12026,7 +11958,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "极简 · Xiaomi 17 Max",
-  "votes": 43
+  "votes": 86
  },
  {
   "brand": "Xiaomi",
@@ -12093,7 +12025,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "无用app",
-  "votes": 42
+  "votes": 84
  },
  {
   "brand": "Xiaomi",
@@ -12133,7 +12065,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "省电",
-  "votes": 42
+  "votes": 84
  },
  {
   "brand": "Xiaomi",
@@ -12176,7 +12108,7 @@
   "rom_version": 1,
   "sdk": 33,
   "title": "日常",
-  "votes": 42
+  "votes": 84
  },
  {
   "brand": "Redmi",
@@ -12295,7 +12227,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "广告追踪 · REDMI K90 Pro Max",
-  "votes": 42
+  "votes": 84
  },
  {
   "brand": "Redmi",
@@ -12362,7 +12294,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "自用 · REDMI K80 Ultra",
-  "votes": 42
+  "votes": 84
  },
  {
   "brand": "Vivo",
@@ -12450,7 +12382,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "精简AI · iQOO Z9 Turbo+",
-  "votes": 42
+  "votes": 84
  },
  {
   "brand": "Xiaomi",
@@ -12499,7 +12431,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "Xiaomi 17 Pro去遥测精简不玩游戏",
-  "votes": 42
+  "votes": 84
  },
  {
   "brand": "Vivo",
@@ -12537,7 +12469,75 @@
   "rom_version": 15,
   "sdk": 35,
   "title": "日常流畅使用 · iQOO Z10 Turbo+",
-  "votes": 42
+  "votes": 84
+ },
+ {
+  "brand": "Xiaomi",
+  "comments": 0,
+  "created_at": "2026-12-02T01:17:16.318294Z",
+  "id": 768,
+  "is_test": false,
+  "market_name": "Redmi K70",
+  "model": "23113RKC6C",
+  "note": "",
+  "owner": "10003",
+  "owner_name": "",
+  "packages": [
+   "com.miui.contentextension",
+   "com.android.adservices.api",
+   "com.unionpay.tsmservice.mi",
+   "com.android.healthconnect.controller",
+   "com.milink.service",
+   "com.miui.dmregservice",
+   "com.mobiletools.systemhelper",
+   "com.xiaomi.gamecenter.sdk.service",
+   "com.android.quicksearchbox",
+   "com.xiaomi.payment",
+   "com.android.browser",
+   "com.miui.systemAdSolution",
+   "com.xiaomi.aiasst.vision",
+   "com.miui.guardprovider",
+   "com.xiaomi.barrage",
+   "com.xiaomi.ab",
+   "com.miui.hybrid",
+   "com.miui.vsimcore",
+   "com.miui.carlink",
+   "com.android.egg",
+   "com.xiaomi.simactivate.service",
+   "com.xiaomi.registration",
+   "com.miui.phrase",
+   "com.xiaomi.macro",
+   "com.xiaomi.aiservice",
+   "com.xiaomi.minigame",
+   "com.xiaomi.aireco",
+   "com.xiaomi.aicr",
+   "com.android.packageinstaller",
+   "com.xiaomi.joyose",
+   "com.xiaomi.market",
+   "com.xiaomi.mirror",
+   "com.miui.cloudservice",
+   "com.sohu.inputmethod.sogou.xiaomi",
+   "com.miui.touchassistant",
+   "com.xiaomi.mis",
+   "com.miui.analytics",
+   "com.miui.misightservice",
+   "com.miui.yellowpage",
+   "com.miui.accessibility",
+   "com.miui.voiceassist",
+   "com.miui.greenguard",
+   "com.google.android.gms.location.history",
+   "com.android.traceur",
+   "com.xiaomi.security.onetrack",
+   "com.xiaomi.aiasst.service",
+   "com.xiaomi.digitalkey"
+  ],
+  "rebooted_at": "2026-12-03T16:35:05.740650Z",
+  "rom": "hyperos",
+  "rom_build": "OS3.0.308.0.WNKCNXM",
+  "rom_version": 3,
+  "sdk": 36,
+  "title": "干净 · Redmi K70",
+  "votes": 84
  },
  {
   "brand": "Realme",
@@ -12570,7 +12570,7 @@
   "rom_version": 7,
   "sdk": 36,
   "title": "干净 · 真我GT6",
-  "votes": 42
+  "votes": 84
  },
  {
   "brand": "Xiaomi",
@@ -12623,7 +12623,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "k90pm自用轻度精简",
-  "votes": 42
+  "votes": 84
  },
  {
   "brand": "Vivo",
@@ -12838,7 +12838,7 @@
   "rom_version": 15,
   "sdk": 35,
   "title": "vivo Y300 GT 小c",
-  "votes": 42
+  "votes": 84
  },
  {
   "brand": "Xiaomi",
@@ -12960,7 +12960,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "极简 · Redmi K60 Ultra",
-  "votes": 42
+  "votes": 84
  },
  {
   "brand": "Xiaomi",
@@ -13048,7 +13048,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "K80_自用备份",
-  "votes": 42
+  "votes": 84
  },
  {
   "brand": "Xiaomi",
@@ -13092,7 +13092,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "个人自用",
-  "votes": 41
+  "votes": 82
  },
  {
   "brand": "Xiaomi",
@@ -13209,7 +13209,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "HyperOS2+卸载应用列表冒险版2.0",
-  "votes": 41
+  "votes": 82
  },
  {
   "brand": "Xiaomi",
@@ -13262,7 +13262,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "省电 · Xiaomi MIX Flip 2",
-  "votes": 41
+  "votes": 82
  },
  {
   "brand": "Redmi",
@@ -13292,7 +13292,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常 · REDMI K90 Max",
-  "votes": 41
+  "votes": 82
  },
  {
   "brand": "Xiaomi",
@@ -13471,7 +13471,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "REDMI K90 Ultra",
-  "votes": 41
+  "votes": 82
  },
  {
   "brand": "HONOR",
@@ -13503,7 +13503,7 @@
   "rom_version": 10,
   "sdk": 36,
   "title": "卸载遥测和hiview日记套件，可正常开机重启。 · HONOR GT",
-  "votes": 41
+  "votes": 82
  },
  {
   "brand": "OPPO",
@@ -13532,7 +13532,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "OPPO Find X9 Pro",
-  "votes": 41
+  "votes": 82
  },
  {
   "brand": "Vivo",
@@ -13603,7 +13603,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "iQOO Neo9 Pro  ·",
-  "votes": 41
+  "votes": 82
  },
  {
   "brand": "Xiaomi",
@@ -13641,7 +13641,7 @@
   "rom_version": 3,
   "sdk": 35,
   "title": "长辈机 · Redmi Note 12T Pro",
-  "votes": 41
+  "votes": 82
  },
  {
   "brand": "Redmi",
@@ -13775,7 +13775,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净 · REDMI K80 Pro",
-  "votes": 41
+  "votes": 82
  },
  {
   "brand": "OnePlus",
@@ -13944,7 +13944,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "省电 · 一加 Ace 6",
-  "votes": 41
+  "votes": 82
  },
  {
   "brand": "Xiaomi",
@@ -14076,7 +14076,7 @@
   "rom_version": 3,
   "sdk": 35,
   "title": "极简 · REDMI K30S Ultra",
-  "votes": 41
+  "votes": 82
  },
  {
   "brand": "OnePlus",
@@ -14216,7 +14216,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "极简 · 一加 16",
-  "votes": 41
+  "votes": 82
  },
  {
   "brand": "Samsung",
@@ -14273,7 +14273,7 @@
   "rom_version": 9,
   "sdk": 37,
   "title": "flip8",
-  "votes": 40
+  "votes": 80
  },
  {
   "brand": "Vivo",
@@ -14307,7 +14307,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "iQOO15U",
-  "votes": 40
+  "votes": 80
  },
  {
   "brand": "OPPO",
@@ -14332,7 +14332,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "无所谓都可删",
-  "votes": 40
+  "votes": 80
  },
  {
   "brand": "Xiaomi",
@@ -14375,7 +14375,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净 · REDMI K90 Ultra",
-  "votes": 40
+  "votes": 80
  },
  {
   "brand": "Realme",
@@ -14481,7 +14481,7 @@
   "rom_version": 7,
   "sdk": 36,
   "title": "极简",
-  "votes": 40
+  "votes": 80
  },
  {
   "brand": "Vivo",
@@ -14540,7 +14540,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "极简 · iQOO 13",
-  "votes": 40
+  "votes": 80
  },
  {
   "brand": "Vivo",
@@ -14659,7 +14659,7 @@
   "rom_version": 15,
   "sdk": 35,
   "title": "iQOO Z10x",
-  "votes": 40
+  "votes": 80
  },
  {
   "brand": "Xiaomi",
@@ -14707,7 +14707,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "省电 · REDMI K90 Pro Max ALSC",
-  "votes": 40
+  "votes": 80
  },
  {
   "brand": "Xiaomi",
@@ -14788,7 +14788,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "广告追踪 · Xiaomi 15",
-  "votes": 40
+  "votes": 80
  },
  {
   "brand": "Xiaomi",
@@ -14816,7 +14816,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "小米15 Pro去广告、遥测",
-  "votes": 40
+  "votes": 80
  },
  {
   "brand": "Xiaomi",
@@ -14858,7 +14858,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常 · REDMI K80 Ultra",
-  "votes": 40
+  "votes": 80
  },
  {
   "brand": "OPPO",
@@ -14931,7 +14931,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "再次精简C17",
-  "votes": 40
+  "votes": 80
  },
  {
   "brand": "Xiaomi",
@@ -14969,64 +14969,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "长辈机 · Redmi Turbo 3",
-  "votes": 40
- },
- {
-  "brand": "OnePlus",
-  "comments": 1,
-  "created_at": "2026-12-03T01:17:42.149196Z",
-  "id": 867,
-  "is_test": false,
-  "market_name": "一加 13T",
-  "model": "PKX110",
-  "note": "",
-  "owner": "11286",
-  "owner_name": "",
-  "packages": [
-   "com.oppo.ctautoregist",
-   "com.oplus.olc",
-   "com.oplus.onetrace",
-   "com.baidu.input_oppo",
-   "com.android.calllogbackup",
-   "com.android.healthconnect.controller",
-   "com.android.traceur",
-   "com.oplus.aiwriter",
-   "com.coloros.colordirectservice",
-   "com.coloros.operationManual",
-   "com.coloros.remoteguardservice",
-   "com.coloros.scenemode",
-   "com.google.android.accessibility.switchaccess",
-   "com.heytap.speechassist",
-   "com.oplus.aimemory",
-   "com.microsoft.appmanager",
-   "com.newcall",
-   "com.oplus.acc.gac",
-   "com.oplus.apprecover",
-   "com.oplus.contentportal",
-   "com.oplus.customize.coreapp",
-   "com.oplus.devicehub",
-   "com.oplus.logtrial",
-   "com.oplus.obrain",
-   "com.oplus.qualityprotect",
-   "com.oplus.thirdkit",
-   "com.coloros.smartsidebar",
-   "com.oplus.metis",
-   "com.oplus.ohome",
-   "com.oplus.omoji",
-   "com.android.egg",
-   "com.google.ar.core",
-   "com.oplus.statistics.rom",
-   "com.oplus.beaconlink",
-   "com.coloros.childrenspace",
-   "com.coloros.floatassistant"
-  ],
-  "rebooted_at": "2026-12-03T01:17:41.393369Z",
-  "rom": "coloros",
-  "rom_build": "V17.0.0",
-  "rom_version": 17,
-  "sdk": 37,
-  "title": "日常 · 一加 13T",
-  "votes": 40
+  "votes": 80
  },
  {
   "brand": "Xiaomi",
@@ -15152,7 +15095,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "极简",
-  "votes": 39
+  "votes": 78
  },
  {
   "brand": "OnePlus",
@@ -15193,7 +15136,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "日常",
-  "votes": 39
+  "votes": 78
  },
  {
   "brand": "Xiaomi",
@@ -15312,7 +15255,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "省电 · REDMI K90 Pro Max",
-  "votes": 39
+  "votes": 78
  },
  {
   "brand": "Xiaomi",
@@ -15456,7 +15399,7 @@
   "rom_version": 1,
   "sdk": 33,
   "title": "极简 · Redmi K40",
-  "votes": 39
+  "votes": 78
  },
  {
   "brand": "Samsung",
@@ -15521,7 +15464,7 @@
   "rom_version": 8,
   "sdk": 36,
   "title": "省电 · S25Ultra",
-  "votes": 39
+  "votes": 78
  },
  {
   "brand": "Xiaomi",
@@ -15596,7 +15539,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净 · REDMI K80 Pro",
-  "votes": 39
+  "votes": 78
  },
  {
   "brand": "Xiaomi",
@@ -15663,7 +15606,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "游戏 · REDMI K100 Pro Max",
-  "votes": 39
+  "votes": 78
  },
  {
   "brand": "HONOR",
@@ -15715,7 +15658,7 @@
   "rom_version": 11,
   "sdk": 37,
   "title": "日常 · 荣耀Magic5",
-  "votes": 39
+  "votes": 78
  },
  {
   "brand": "Xiaomi",
@@ -15772,7 +15715,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "极简 · REDMI Turbo 5 Max",
-  "votes": 39
+  "votes": 78
  },
  {
   "brand": "Xiaomi",
@@ -15880,7 +15823,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "Redmi K70 Ultra",
-  "votes": 39
+  "votes": 78
  },
  {
   "brand": "Xiaomi",
@@ -15998,7 +15941,7 @@
   "rom_version": 1,
   "sdk": 33,
   "title": "Mi 10 Pro",
-  "votes": 39
+  "votes": 78
  },
  {
   "brand": "Xiaomi",
@@ -16047,7 +15990,7 @@
   "rom_version": 1,
   "sdk": 34,
   "title": "Xiaomi 14 Pro",
-  "votes": 39
+  "votes": 78
  },
  {
   "brand": "Xiaomi",
@@ -16120,7 +16063,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "REDMI K80 Ultra",
-  "votes": 39
+  "votes": 78
  },
  {
   "brand": "Realme",
@@ -16272,63 +16215,7 @@
   "rom_version": 5,
   "sdk": 34,
   "title": "广告追踪 · 真我Q5",
-  "votes": 39
- },
- {
-  "brand": "HONOR",
-  "comments": 1,
-  "created_at": "2026-12-04T05:01:10.000576Z",
-  "id": 913,
-  "is_test": false,
-  "market_name": "荣耀WIN",
-  "model": "AAP-AN00",
-  "note": "",
-  "owner": "16512",
-  "owner_name": "",
-  "packages": [
-   "com.hihonor.searchservice",
-   "com.android.adservices.api",
-   "com.baidu.swan",
-   "com.hihonor.hnstartupguide",
-   "com.hihonor.browserhomepage",
-   "com.hihonor.detectrepair",
-   "com.android.federatedcompute.services",
-   "com.honor.browser",
-   "com.hihonor.iconnect",
-   "com.hihonor.remotepassword",
-   "com.hihonor.regservice",
-   "com.hihonor.hiboard",
-   "com.hihonor.mmitest",
-   "com.hihonor.magazine",
-   "com.hihonor.android.FloatTasks",
-   "com.hihonor.android.projectmenu",
-   "com.hihonor.android.AutoRegSms",
-   "com.microsoft.deviceintegrationservice",
-   "com.hihonor.quickengine",
-   "com.android.providers.partnerbookmarks",
-   "com.hihonor.hiview",
-   "com.hihonor.android.UEInfoCheck",
-   "com.hihonor.awareness",
-   "com.hihonor.magicavatar",
-   "com.hihonor.quickgame",
-   "com.hihonor.search",
-   "com.android.microdroid.empty_payload",
-   "com.google.android.gms.location.history",
-   "com.android.ondevicepersonalization.services",
-   "com.hihonor.securitypluginbase",
-   "com.hihonor.gameassistant",
-   "com.microsoftsdk.crossdeviceservicebroker",
-   "com.android.healthconnect.controller",
-   "com.hihonor.collectcenter",
-   "com.hihonor.imedia.sws"
-  ],
-  "rebooted_at": "2026-12-10T07:23:28.214235Z",
-  "rom": "magicos",
-  "rom_build": "MagicOS_11.0.0",
-  "rom_version": 11,
-  "sdk": 37,
-  "title": "荣耀WIN游戏少后台",
-  "votes": 39
+  "votes": 78
  },
  {
   "brand": "Realme",
@@ -16379,7 +16266,7 @@
   "rom_version": 7,
   "sdk": 36,
   "title": "极简",
-  "votes": 38
+  "votes": 76
  },
  {
   "brand": "Xiaomi",
@@ -16514,7 +16401,7 @@
   "rom_version": 3,
   "sdk": 35,
   "title": "可以卸载",
-  "votes": 38
+  "votes": 76
  },
  {
   "brand": "Xiaomi",
@@ -16560,7 +16447,7 @@
   "rom_version": 6,
   "sdk": 37,
   "title": "极简 · Xiaomi 15 Pro",
-  "votes": 38
+  "votes": 76
  },
  {
   "brand": "Vivo",
@@ -16634,7 +16521,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "干净 · vivo X500 Pro Max",
-  "votes": 38
+  "votes": 76
  },
  {
   "brand": "Xiaomi",
@@ -16728,7 +16615,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "REDMI Turbo 5 Max保留日常，省电",
-  "votes": 38
+  "votes": 76
  },
  {
   "brand": "Redmi",
@@ -16841,7 +16728,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "k90u 艇长4.0.8.0方案",
-  "votes": 38
+  "votes": 76
  },
  {
   "brand": "Xiaomi",
@@ -16892,7 +16779,7 @@
   "rom_version": 1,
   "sdk": 33,
   "title": "日常 · Mi 10S",
-  "votes": 38
+  "votes": 76
  },
  {
   "brand": "OnePlus",
@@ -16934,7 +16821,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "一加 13T",
-  "votes": 38
+  "votes": 76
  },
  {
   "brand": "Xiaomi",
@@ -17003,7 +16890,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "小米 14U 卸载方案不影响个人已知功能 · Xiaomi 14 Ultra",
-  "votes": 38
+  "votes": 76
  },
  {
   "brand": "Xiaomi",
@@ -17042,7 +16929,64 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "Xiaomi 17",
-  "votes": 38
+  "votes": 76
+ },
+ {
+  "brand": "OnePlus",
+  "comments": 1,
+  "created_at": "2026-12-03T01:17:42.149196Z",
+  "id": 867,
+  "is_test": false,
+  "market_name": "一加 13T",
+  "model": "PKX110",
+  "note": "",
+  "owner": "11286",
+  "owner_name": "",
+  "packages": [
+   "com.oppo.ctautoregist",
+   "com.oplus.olc",
+   "com.oplus.onetrace",
+   "com.baidu.input_oppo",
+   "com.android.calllogbackup",
+   "com.android.healthconnect.controller",
+   "com.android.traceur",
+   "com.oplus.aiwriter",
+   "com.coloros.colordirectservice",
+   "com.coloros.operationManual",
+   "com.coloros.remoteguardservice",
+   "com.coloros.scenemode",
+   "com.google.android.accessibility.switchaccess",
+   "com.heytap.speechassist",
+   "com.oplus.aimemory",
+   "com.microsoft.appmanager",
+   "com.newcall",
+   "com.oplus.acc.gac",
+   "com.oplus.apprecover",
+   "com.oplus.contentportal",
+   "com.oplus.customize.coreapp",
+   "com.oplus.devicehub",
+   "com.oplus.logtrial",
+   "com.oplus.obrain",
+   "com.oplus.qualityprotect",
+   "com.oplus.thirdkit",
+   "com.coloros.smartsidebar",
+   "com.oplus.metis",
+   "com.oplus.ohome",
+   "com.oplus.omoji",
+   "com.android.egg",
+   "com.google.ar.core",
+   "com.oplus.statistics.rom",
+   "com.oplus.beaconlink",
+   "com.coloros.childrenspace",
+   "com.coloros.floatassistant"
+  ],
+  "rebooted_at": "2026-12-03T01:17:41.393369Z",
+  "rom": "coloros",
+  "rom_build": "V17.0.0",
+  "rom_version": 17,
+  "sdk": 37,
+  "title": "日常 · 一加 13T",
+  "votes": 76
  },
  {
   "brand": "Xiaomi",
@@ -17078,7 +17022,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "k70p轻量化不卡米不烧心",
-  "votes": 38
+  "votes": 76
  },
  {
   "brand": "Xiaomi",
@@ -17126,7 +17070,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净",
-  "votes": 37
+  "votes": 74
  },
  {
   "brand": "REDMAGIC",
@@ -17258,7 +17202,7 @@
   "rom_version": 0,
   "sdk": 36,
   "title": "省电 · NX809J",
-  "votes": 37
+  "votes": 74
  },
  {
   "brand": "Xiaomi",
@@ -17284,7 +17228,7 @@
   "rom_version": 2,
   "sdk": 35,
   "title": "自己测试 · Redmi K70 Pro",
-  "votes": 37
+  "votes": 74
  },
  {
   "brand": "Xiaomi",
@@ -17346,7 +17290,7 @@
   "rom_version": 14,
   "sdk": 33,
   "title": "Xiaomi 12S",
-  "votes": 37
+  "votes": 74
  },
  {
   "brand": "Xiaomi",
@@ -17434,7 +17378,7 @@
   "rom_version": 6,
   "sdk": 37,
   "title": "日常 · Xiaomi 15",
-  "votes": 37
+  "votes": 74
  },
  {
   "brand": "OnePlus",
@@ -17539,7 +17483,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "Ace2验证过了",
-  "votes": 37
+  "votes": 74
  },
  {
   "brand": "Vivo",
@@ -17569,7 +17513,7 @@
   "rom_version": 13,
   "sdk": 33,
   "title": "vivo X90 Pro+OS3 25.4",
-  "votes": 37
+  "votes": 74
  },
  {
   "brand": "Xiaomi",
@@ -17700,7 +17644,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "极简 · Xiaomi 15",
-  "votes": 37
+  "votes": 74
  },
  {
   "brand": "Xiaomi",
@@ -17843,7 +17787,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "OS3保守日用 · Xiaomi 14",
-  "votes": 37
+  "votes": 74
  },
  {
   "brand": "OnePlus",
@@ -17899,7 +17843,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "省电 · 一加平板 Pro",
-  "votes": 37
+  "votes": 74
  },
  {
   "brand": "Xiaomi",
@@ -18102,7 +18046,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "Xiaomi Civi 4 Pro 极简",
-  "votes": 37
+  "votes": 74
  },
  {
   "brand": "Xiaomi",
@@ -18305,7 +18249,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "Xiaomi Civi 4 Pro AA",
-  "votes": 37
+  "votes": 74
  },
  {
   "brand": "Xiaomi",
@@ -18364,7 +18308,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "游戏 · REDMI K100 Pro Max",
-  "votes": 37
+  "votes": 74
  },
  {
   "brand": "Redmi",
@@ -18491,7 +18435,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "遥测诊断 · REDMI K90 Max",
-  "votes": 37
+  "votes": 74
  },
  {
   "brand": "Xiaomi",
@@ -18552,7 +18496,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常",
-  "votes": 36
+  "votes": 72
  },
  {
   "brand": "Xiaomi",
@@ -18586,7 +18530,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "REDMI K100 Pro Max",
-  "votes": 36
+  "votes": 72
  },
  {
   "brand": "Xiaomi",
@@ -18628,7 +18572,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "Xiaomi 17 Max",
-  "votes": 36
+  "votes": 72
  },
  {
   "brand": "Xiaomi",
@@ -18698,7 +18642,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "杨斯托洛夫斯基",
-  "votes": 36
+  "votes": 72
  },
  {
   "brand": "HONOR",
@@ -18761,7 +18705,7 @@
   "rom_version": 11,
   "sdk": 37,
   "title": "荣耀GT Pro",
-  "votes": 36
+  "votes": 72
  },
  {
   "brand": "Realme",
@@ -18815,7 +18759,7 @@
   "rom_version": 7,
   "sdk": 36,
   "title": "极简 · 真我GT7",
-  "votes": 36
+  "votes": 72
  },
  {
   "brand": "Xiaomi",
@@ -18881,7 +18825,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "通过",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "Vivo",
@@ -19000,7 +18944,7 @@
   "rom_version": 15,
   "sdk": 35,
   "title": "iQOO Z10x",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "Redmi",
@@ -19174,7 +19118,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净 · REDMI K90",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "OnePlus",
@@ -19290,7 +19234,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "极简 · 一加 Ace",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "Xiaomi",
@@ -19355,7 +19299,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "极简 · Redmi K70 Pro",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "Vivo",
@@ -19429,7 +19373,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "省电 · vivo X500 Pro Max",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "Xiaomi",
@@ -19483,7 +19427,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净 · REDMI Turbo 5 Max",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "Xiaomi",
@@ -19629,7 +19573,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "三国杀启动",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "Xiaomi",
@@ -19756,7 +19700,7 @@
   "rom_version": 14,
   "sdk": 33,
   "title": "续航",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "Xiaomi",
@@ -19814,7 +19758,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "极简 · REDMI Turbo 5 Max",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "OnePlus",
@@ -19919,7 +19863,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "干净 · 一加 15T",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "Xiaomi",
@@ -20078,7 +20022,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "极简 · Redmi K70E",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "Xiaomi",
@@ -20112,7 +20056,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "毒瘤子 · REDMI K100 Pro Max",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "Xiaomi",
@@ -20269,7 +20213,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "hyperOS3 · Xiaomi 14",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "OPPO",
@@ -20337,7 +20281,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "自用测试，目前正常。 · OPPO Find X8s",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "Redmi",
@@ -20366,7 +20310,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "REDMI K80 Pro",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "OPPO",
@@ -20586,7 +20530,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "不烧心",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "Xiaomi",
@@ -20789,7 +20733,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "Xiaomi Civi 4 Pro 极简",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "Xiaomi",
@@ -20851,7 +20795,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "REDMI K90",
-  "votes": 35
+  "votes": 70
  },
  {
   "brand": "OnePlus",
@@ -20914,7 +20858,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "日常",
-  "votes": 34
+  "votes": 68
  },
  {
   "brand": "Redmi",
@@ -21031,7 +20975,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "极简省电",
-  "votes": 34
+  "votes": 68
  },
  {
   "brand": "OnePlus",
@@ -21073,7 +21017,7 @@
   "rom_version": 0,
   "sdk": 33,
   "title": "成",
-  "votes": 34
+  "votes": 68
  },
  {
   "brand": "Xiaomi",
@@ -21137,7 +21081,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "K100 Pro Max简单删，重启通过",
-  "votes": 34
+  "votes": 68
  },
  {
   "brand": "Xiaomi",
@@ -21164,7 +21108,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "遥测诊断 · Redmi Turbo 3",
-  "votes": 34
+  "votes": 68
  },
  {
   "brand": "Xiaomi",
@@ -21284,7 +21228,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "Xiaomi 13",
-  "votes": 34
+  "votes": 68
  },
  {
   "brand": "Xiaomi",
@@ -21341,7 +21285,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "小米 14U 4.0.2.0 卸载方案",
-  "votes": 34
+  "votes": 68
  },
  {
   "brand": "Vivo",
@@ -21418,7 +21362,7 @@
   "rom_version": 13,
   "sdk": 33,
   "title": "爱哭蛋蛋精简方案",
-  "votes": 34
+  "votes": 68
  },
  {
   "brand": "Xiaomi",
@@ -21577,7 +21521,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "极简 · Redmi K70E",
-  "votes": 34
+  "votes": 68
  },
  {
   "brand": "Xiaomi",
@@ -21640,7 +21584,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常 · REDMI Note 15 Pro+ Edition",
-  "votes": 34
+  "votes": 68
  },
  {
   "brand": "OnePlus",
@@ -21750,7 +21694,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "保留流体云小布 不游戏 不更新 · 一加 15",
-  "votes": 34
+  "votes": 68
  },
  {
   "brand": "Vivo",
@@ -21776,7 +21720,7 @@
   "rom_version": 13,
   "sdk": 33,
   "title": "vivo Y100t",
-  "votes": 34
+  "votes": 68
  },
  {
   "brand": "Xiaomi",
@@ -21837,7 +21781,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常 · REDMI Note 15 Pro+ Edition",
-  "votes": 34
+  "votes": 68
  },
  {
   "brand": "Redmi",
@@ -21918,7 +21862,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "OnePlus",
@@ -22009,7 +21953,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "省电 · 一加 Ace",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Xiaomi",
@@ -22059,7 +22003,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "中度精简",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Xiaomi",
@@ -22245,7 +22189,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "云同步备份 · REDMI K80 Pro",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Xiaomi",
@@ -22304,7 +22248,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常 · Xiaomi 15S Pro",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Xiaomi",
@@ -22366,7 +22310,7 @@
   "rom_version": 14,
   "sdk": 33,
   "title": "Xiaomi 12S 不卡米",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Xiaomi",
@@ -22484,7 +22428,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "主力机，自用",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Xiaomi",
@@ -22635,7 +22579,7 @@
   "rom_version": 3,
   "sdk": 35,
   "title": "云同步备份 · Redmi Note 12T Pro",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Realme",
@@ -22693,7 +22637,7 @@
   "rom_version": 7,
   "sdk": 36,
   "title": "真我gt7精简方案。",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Xiaomi",
@@ -22820,7 +22764,7 @@
   "rom_version": 14,
   "sdk": 33,
   "title": "续航，日常",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Xiaomi",
@@ -22873,7 +22817,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "主力机 · Xiaomi 15精简版OS4",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Redmi",
@@ -22943,7 +22887,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "自用 · REDMI K80 Ultra",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Xiaomi",
@@ -22989,7 +22933,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净 · REDMI Note 15 Pro+ Edition",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Xiaomi",
@@ -23126,7 +23070,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "极简 · REDMI Turbo 4 Pro",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Xiaomi",
@@ -23217,7 +23161,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "亲测不卡米无任何异常 REDMI Turbo 5 Max",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Xiaomi",
@@ -23311,7 +23255,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "米系直接删",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Xiaomi",
@@ -23344,7 +23288,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常 · REDMI K Pad",
-  "votes": 33
+  "votes": 66
  },
  {
   "brand": "Xiaomi",
@@ -23415,7 +23359,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "目前没发现问题",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "OnePlus",
@@ -23488,7 +23432,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "省电",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Xiaomi",
@@ -23709,7 +23653,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "极简",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Xiaomi",
@@ -23846,7 +23790,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "HONOR",
@@ -23924,7 +23868,7 @@
   "rom_version": 11,
   "sdk": 37,
   "title": "极简",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Realme",
@@ -23987,7 +23931,7 @@
   "rom_version": 7,
   "sdk": 36,
   "title": "真我Gt7",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Xiaomi",
@@ -24032,7 +23976,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "REDMI K90",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Xiaomi",
@@ -24078,7 +24022,7 @@
   "rom_version": 6,
   "sdk": 37,
   "title": "极简 · Xiaomi 15 Pro",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Xiaomi",
@@ -24110,7 +24054,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "遥测诊断 · Xiaomi 17 Ultra by Leica",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Xiaomi",
@@ -24152,7 +24096,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "日常 · Xiaomi 14",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Xiaomi",
@@ -24282,7 +24226,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "澎湃三不卡",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Xiaomi",
@@ -24346,7 +24290,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "Xiaomi 17 Pro Max",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Xiaomi",
@@ -24466,7 +24410,7 @@
   "rom_version": 1,
   "sdk": 33,
   "title": "Mi 10",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Realme",
@@ -24514,7 +24458,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "真我GT8 Pro",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Xiaomi",
@@ -24568,55 +24512,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净 · REDMI Turbo 5 Max",
-  "votes": 32
- },
- {
-  "brand": "Xiaomi",
-  "comments": 0,
-  "created_at": "2026-11-30T06:46:57.727814Z",
-  "id": 634,
-  "is_test": false,
-  "market_name": "Redmi K70",
-  "model": "23113RKC6C",
-  "note": "",
-  "owner": "10529",
-  "owner_name": "",
-  "packages": [
-   "com.miui.dmregservice",
-   "com.mobiletools.systemhelper",
-   "com.xiaomi.gamecenter.sdk.service",
-   "com.xiaomi.payment",
-   "com.miui.systemAdSolution",
-   "com.xiaomi.aiasst.vision",
-   "com.xiaomi.barrage",
-   "com.xiaomi.ab",
-   "com.xiaomi.migameservice",
-   "com.miui.hybrid",
-   "com.miui.carlink",
-   "com.xiaomi.registration",
-   "com.miui.personalassistant",
-   "com.miui.bugreport",
-   "com.xiaomi.macro",
-   "com.miui.cloudbackup",
-   "com.xiaomi.aireco",
-   "com.xiaomi.xaee",
-   "com.android.packageinstaller",
-   "com.miui.cloudservice",
-   "com.xiaomi.mis",
-   "com.miui.analytics",
-   "com.miui.misightservice",
-   "com.miui.voiceassist",
-   "com.miui.greenguard",
-   "com.xiaomi.security.onetrack",
-   "com.xiaomi.aiasst.service"
-  ],
-  "rebooted_at": "2026-11-30T06:46:56.357003Z",
-  "rom": "hyperos",
-  "rom_build": "OS1.0.8.0.UNKCNXM",
-  "rom_version": 1,
-  "sdk": 34,
-  "title": "完美方案",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Vivo",
@@ -24725,7 +24621,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "iQOO 12 Pro精简",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Xiaomi",
@@ -24770,7 +24666,7 @@
   "rom_version": 1,
   "sdk": 34,
   "title": "Xiaomi 14",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Xiaomi",
@@ -24833,7 +24729,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净 · REDMI Note 15 Pro+ Edition",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "Xiaomi",
@@ -25036,7 +24932,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "Xiaomi Civi 4 Pro AA极简",
-  "votes": 32
+  "votes": 64
  },
  {
   "brand": "OPPO",
@@ -25069,7 +24965,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "OPPO Find X9 Pro",
-  "votes": 31
+  "votes": 62
  },
  {
   "brand": "Xiaomi",
@@ -25115,7 +25011,7 @@
   "rom_version": 6,
   "sdk": 37,
   "title": "极简 · Xiaomi 15 Pro",
-  "votes": 31
+  "votes": 62
  },
  {
   "brand": "OPPO",
@@ -25212,7 +25108,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "遥测诊断 · OPPO Find X9 Pro",
-  "votes": 31
+  "votes": 62
  },
  {
   "brand": "Xiaomi",
@@ -25337,7 +25233,55 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "小米11 hyperOs 4.0.0.26刷机包方案",
-  "votes": 31
+  "votes": 62
+ },
+ {
+  "brand": "Xiaomi",
+  "comments": 0,
+  "created_at": "2026-11-30T06:46:57.727814Z",
+  "id": 634,
+  "is_test": false,
+  "market_name": "Redmi K70",
+  "model": "23113RKC6C",
+  "note": "",
+  "owner": "10529",
+  "owner_name": "",
+  "packages": [
+   "com.miui.dmregservice",
+   "com.mobiletools.systemhelper",
+   "com.xiaomi.gamecenter.sdk.service",
+   "com.xiaomi.payment",
+   "com.miui.systemAdSolution",
+   "com.xiaomi.aiasst.vision",
+   "com.xiaomi.barrage",
+   "com.xiaomi.ab",
+   "com.xiaomi.migameservice",
+   "com.miui.hybrid",
+   "com.miui.carlink",
+   "com.xiaomi.registration",
+   "com.miui.personalassistant",
+   "com.miui.bugreport",
+   "com.xiaomi.macro",
+   "com.miui.cloudbackup",
+   "com.xiaomi.aireco",
+   "com.xiaomi.xaee",
+   "com.android.packageinstaller",
+   "com.miui.cloudservice",
+   "com.xiaomi.mis",
+   "com.miui.analytics",
+   "com.miui.misightservice",
+   "com.miui.voiceassist",
+   "com.miui.greenguard",
+   "com.xiaomi.security.onetrack",
+   "com.xiaomi.aiasst.service"
+  ],
+  "rebooted_at": "2026-11-30T06:46:56.357003Z",
+  "rom": "hyperos",
+  "rom_build": "OS1.0.8.0.UNKCNXM",
+  "rom_version": 1,
+  "sdk": 34,
+  "title": "完美方案",
+  "votes": 62
  },
  {
   "brand": "Xiaomi",
@@ -25400,7 +25344,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常 · REDMI Turbo 5 Max",
-  "votes": 31
+  "votes": 62
  },
  {
   "brand": "OnePlus",
@@ -25505,7 +25449,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "极简 c17· 一加 15T",
-  "votes": 31
+  "votes": 62
  },
  {
   "brand": "Xiaomi",
@@ -25562,7 +25506,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净 · Xiaomi 14 Pro",
-  "votes": 31
+  "votes": 62
  },
  {
   "brand": "Xiaomi",
@@ -25690,7 +25634,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "REDMI K90 Ultra",
-  "votes": 31
+  "votes": 62
  },
  {
   "brand": "Xiaomi",
@@ -25742,7 +25686,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "小米15轻度精简方案 · Xiaomi 15",
-  "votes": 31
+  "votes": 62
  },
  {
   "brand": "Xiaomi",
@@ -25945,7 +25889,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "Xiaomi Civi 4 Pro AA极简",
-  "votes": 31
+  "votes": 62
  },
  {
   "brand": "Xiaomi",
@@ -26038,7 +25982,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "Redmi K60",
-  "votes": 31
+  "votes": 62
  },
  {
   "brand": "Xiaomi",
@@ -26071,7 +26015,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "比较稳定的",
-  "votes": 30
+  "votes": 60
  },
  {
   "brand": "HONOR",
@@ -26132,7 +26076,7 @@
   "rom_version": 10,
   "sdk": 36,
   "title": "极简 · 荣耀X70i",
-  "votes": 30
+  "votes": 60
  },
  {
   "brand": "Xiaomi",
@@ -26224,7 +26168,7 @@
   "rom_version": 6,
   "sdk": 37,
   "title": "Xiaomi 17 Pro",
-  "votes": 30
+  "votes": 60
  },
  {
   "brand": "Xiaomi",
@@ -26346,7 +26290,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "精简AI · Xiaomi Pad 7 Ultra",
-  "votes": 30
+  "votes": 60
  },
  {
   "brand": "Redmi",
@@ -26484,7 +26428,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "k90max",
-  "votes": 30
+  "votes": 60
  },
  {
   "brand": "Redmi",
@@ -26594,7 +26538,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "自用 REDMI K90 Pro Max",
-  "votes": 30
+  "votes": 60
  },
  {
   "brand": "Xiaomi",
@@ -26668,7 +26612,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常 · REDMI Turbo 4 Pro",
-  "votes": 30
+  "votes": 60
  },
  {
   "brand": "Vivo",
@@ -26777,7 +26721,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "iQOO 12 Pro精简",
-  "votes": 30
+  "votes": 60
  },
  {
   "brand": "Samsung",
@@ -26868,7 +26812,7 @@
   "rom_version": 8,
   "sdk": 36,
   "title": "三星S24+国行8.5 · 稳定12.06",
-  "votes": 30
+  "votes": 60
  },
  {
   "brand": "Xiaomi",
@@ -27015,7 +26959,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "自用留存 · REDMI K80 Ultra",
-  "votes": 30
+  "votes": 60
  },
  {
   "brand": "Xiaomi",
@@ -27108,7 +27052,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "自用备份",
-  "votes": 30
+  "votes": 60
  },
  {
   "brand": "Xiaomi",
@@ -27289,7 +27233,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "极度精简",
-  "votes": 25
+  "votes": 50
  },
  {
   "brand": "OnePlus",
@@ -27400,76 +27344,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "干净",
-  "votes": 24
- },
- {
-  "brand": "Redmi",
-  "comments": 0,
-  "created_at": "2026-11-25T10:01:10.946281Z",
-  "id": 160,
-  "is_test": false,
-  "market_name": "Redmi K70",
-  "model": "23113RKC6C",
-  "note": "",
-  "owner": "13594",
-  "owner_name": "",
-  "packages": [
-   "com.android.privatespace",
-   "com.android.packageinstaller",
-   "com.mobiletools.systemhelper",
-   "com.android.adservices.api",
-   "com.xiaomi.gamecenter.sdk.service",
-   "com.xiaomi.macro",
-   "com.android.traceur",
-   "com.xiaomi.aireco",
-   "com.android.egg",
-   "com.xiaomi.aiasst.service",
-   "com.xiaomi.migameservice",
-   "com.android.quicksearchbox",
-   "com.miui.misightservice",
-   "com.xiaomi.registration",
-   "com.miui.carlink",
-   "com.sohu.inputmethod.sogou.xiaomi",
-   "com.xiaomi.ab",
-   "com.xiaomi.digitalkey",
-   "com.xiaomi.mirror",
-   "com.google.android.gms.location.history",
-   "com.xiaomi.mis",
-   "com.android.ondevicepersonalization.services",
-   "com.bsp.catchlog",
-   "com.android.healthconnect.controller",
-   "com.miui.touchassistant",
-   "com.android.printspooler",
-   "com.android.microdroid.empty_payload",
-   "com.android.emergency",
-   "com.android.bips",
-   "com.miui.guardprovider",
-   "com.miui.thirdappassistant",
-   "com.miui.personalassistant",
-   "com.xiaomi.aiservice",
-   "com.android.systemui.overlay.miui",
-   "com.miui.nextpay",
-   "com.miui.tsmclient",
-   "com.miui.cit",
-   "com.android.federatedcompute.services",
-   "com.miui.securityinputmethod",
-   "com.unionpay.tsmservice.mi",
-   "com.miui.wmsvc",
-   "com.android.managedprovisioning.overlay",
-   "com.miui.system.overlay",
-   "com.xiaomi.mtb",
-   "com.qti.dcf",
-   "com.android.providers.partnerbookmarks",
-   "com.google.android.accessibility.switchaccess",
-   "com.xiaomi.xmsfkeeper"
-  ],
-  "rebooted_at": "2026-11-25T10:01:09.814935Z",
-  "rom": "hyperos",
-  "rom_build": "OS4.0.8.0.XGNCNXM",
-  "rom_version": 4,
-  "sdk": 37,
-  "title": "干净",
-  "votes": 24
+  "votes": 48
  },
  {
   "brand": "Redmi",
@@ -27558,7 +27433,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "k90pm4.0.8假回锁保留小爱",
-  "votes": 23
+  "votes": 46
  },
  {
   "brand": "Samsung",
@@ -27684,7 +27559,7 @@
   "rom_version": 8,
   "sdk": 36,
   "title": "国行三星s24ultra",
-  "votes": 23
+  "votes": 46
  },
  {
   "brand": "Xiaomi",
@@ -27791,7 +27666,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "k90pm 自用",
-  "votes": 22
+  "votes": 44
  },
  {
   "brand": "Xiaomi",
@@ -27826,7 +27701,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "小米15u加运营商卸载",
-  "votes": 22
+  "votes": 44
  },
  {
   "brand": "Xiaomi",
@@ -27888,7 +27763,76 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常",
-  "votes": 22
+  "votes": 44
+ },
+ {
+  "brand": "Redmi",
+  "comments": 0,
+  "created_at": "2026-11-25T10:01:10.946281Z",
+  "id": 160,
+  "is_test": false,
+  "market_name": "Redmi K70",
+  "model": "23113RKC6C",
+  "note": "",
+  "owner": "13594",
+  "owner_name": "",
+  "packages": [
+   "com.android.privatespace",
+   "com.android.packageinstaller",
+   "com.mobiletools.systemhelper",
+   "com.android.adservices.api",
+   "com.xiaomi.gamecenter.sdk.service",
+   "com.xiaomi.macro",
+   "com.android.traceur",
+   "com.xiaomi.aireco",
+   "com.android.egg",
+   "com.xiaomi.aiasst.service",
+   "com.xiaomi.migameservice",
+   "com.android.quicksearchbox",
+   "com.miui.misightservice",
+   "com.xiaomi.registration",
+   "com.miui.carlink",
+   "com.sohu.inputmethod.sogou.xiaomi",
+   "com.xiaomi.ab",
+   "com.xiaomi.digitalkey",
+   "com.xiaomi.mirror",
+   "com.google.android.gms.location.history",
+   "com.xiaomi.mis",
+   "com.android.ondevicepersonalization.services",
+   "com.bsp.catchlog",
+   "com.android.healthconnect.controller",
+   "com.miui.touchassistant",
+   "com.android.printspooler",
+   "com.android.microdroid.empty_payload",
+   "com.android.emergency",
+   "com.android.bips",
+   "com.miui.guardprovider",
+   "com.miui.thirdappassistant",
+   "com.miui.personalassistant",
+   "com.xiaomi.aiservice",
+   "com.android.systemui.overlay.miui",
+   "com.miui.nextpay",
+   "com.miui.tsmclient",
+   "com.miui.cit",
+   "com.android.federatedcompute.services",
+   "com.miui.securityinputmethod",
+   "com.unionpay.tsmservice.mi",
+   "com.miui.wmsvc",
+   "com.android.managedprovisioning.overlay",
+   "com.miui.system.overlay",
+   "com.xiaomi.mtb",
+   "com.qti.dcf",
+   "com.android.providers.partnerbookmarks",
+   "com.google.android.accessibility.switchaccess",
+   "com.xiaomi.xmsfkeeper"
+  ],
+  "rebooted_at": "2026-11-25T10:01:09.814935Z",
+  "rom": "hyperos",
+  "rom_build": "OS4.0.8.0.XGNCNXM",
+  "rom_version": 4,
+  "sdk": 37,
+  "title": "干净",
+  "votes": 44
  },
  {
   "brand": "Xiaomi",
@@ -27969,7 +27913,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "红米OS4精简60个 重启无任何影响。",
-  "votes": 21
+  "votes": 42
  },
  {
   "brand": "Nubia",
@@ -28063,7 +28007,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "z80ultra星云2",
-  "votes": 21
+  "votes": 42
  },
  {
   "brand": "Xiaomi",
@@ -28097,7 +28041,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "没啥影响",
-  "votes": 21
+  "votes": 42
  },
  {
   "brand": "Redmi",
@@ -28156,7 +28100,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "kuku HyperOS 4.0.3.0 轻精简",
-  "votes": 21
+  "votes": 42
  },
  {
   "brand": "Vivo",
@@ -28199,7 +28143,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "日常",
-  "votes": 21
+  "votes": 42
  },
  {
   "brand": "Xiaomi",
@@ -28259,7 +28203,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "小米17",
-  "votes": 21
+  "votes": 42
  },
  {
   "brand": "Xiaomi",
@@ -28292,7 +28236,7 @@
   "rom_version": 1,
   "sdk": 33,
   "title": "小米10S  1.0.4  2026.11.24",
-  "votes": 21
+  "votes": 42
  },
  {
   "brand": "Meizu",
@@ -28324,7 +28268,7 @@
   "rom_version": 13,
   "sdk": 33,
   "title": "魅族17",
-  "votes": 21
+  "votes": 42
  },
  {
   "brand": "OPPO",
@@ -28381,7 +28325,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "干净",
-  "votes": 21
+  "votes": 42
  },
  {
   "brand": "Xiaomi",
@@ -28445,7 +28389,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常",
-  "votes": 21
+  "votes": 42
  },
  {
   "brand": "OnePlus",
@@ -28590,7 +28534,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "1",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "HONOR",
@@ -28652,7 +28596,7 @@
   "rom_version": 11,
   "sdk": 37,
   "title": "荣耀Magic6Pro，magicOS11系统优化",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Xiaomi",
@@ -28738,7 +28682,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "HONOR",
@@ -28861,7 +28805,7 @@
   "rom_version": 11,
   "sdk": 37,
   "title": "长辈机",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Xiaomi",
@@ -28910,7 +28854,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "我的",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Xiaomi",
@@ -29070,7 +29014,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "长辈机拍照也删掉了几个因为总是自启动",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Xiaomi",
@@ -29143,7 +29087,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "极简",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Xiaomi",
@@ -29194,7 +29138,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Xiaomi",
@@ -29271,7 +29215,7 @@
   "rom_version": 2,
   "sdk": 35,
   "title": "Redmi 12 5g",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Redmi",
@@ -29335,7 +29279,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "HONOR",
@@ -29388,7 +29332,7 @@
   "rom_version": 11,
   "sdk": 37,
   "title": "荣耀magicOS11adb卸载",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "HONOR",
@@ -29493,7 +29437,7 @@
   "rom_version": 8,
   "sdk": 34,
   "title": "日常",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Xiaomi",
@@ -29539,7 +29483,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "k100pro max4.08 自用安全",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Xiaomi",
@@ -29585,7 +29529,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "红米K90 Pro Max冠军版，澎湃3.0",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Xiaomi",
@@ -29627,7 +29571,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Xiaomi",
@@ -29674,7 +29618,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "k100Promax日常",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Xiaomi",
@@ -29728,7 +29672,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "小米13u日常",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Samsung",
@@ -29756,7 +29700,7 @@
   "rom_version": 8,
   "sdk": 36,
   "title": "三星zfould6国行",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "OPPO",
@@ -29780,7 +29724,7 @@
   "rom_version": 16,
   "sdk": 36,
   "title": "省电",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Redmi",
@@ -29816,7 +29760,7 @@
   "rom_version": 12,
   "sdk": 30,
   "title": "干净",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Xiaomi",
@@ -29894,7 +29838,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Xiaomi",
@@ -29970,7 +29914,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "小米15 OS4.0.4",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Redmi",
@@ -30001,7 +29945,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "无用的东西",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Redmi",
@@ -30137,7 +30081,7 @@
   "rom_version": 2,
   "sdk": 35,
   "title": "极简",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Samsung",
@@ -30166,7 +30110,7 @@
   "rom_version": 8,
   "sdk": 36,
   "title": "三星zfould6",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Xiaomi",
@@ -30282,7 +30226,7 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "干净",
-  "votes": 20
+  "votes": 40
  },
  {
   "brand": "Xiaomi",
@@ -30402,62 +30346,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "干净",
-  "votes": 19
- },
- {
-  "brand": "Xiaomi",
-  "comments": 0,
-  "created_at": "2026-12-10T08:17:51.721024Z",
-  "id": 1171,
-  "is_test": false,
-  "market_name": "Redmi K70",
-  "model": "23113RKC6C",
-  "note": "",
-  "owner": "22259",
-  "owner_name": "",
-  "packages": [
-   "com.xiaomi.registration",
-   "com.android.privatespace",
-   "com.android.packageinstaller",
-   "com.miui.analytics",
-   "com.android.microdroid.empty_payload",
-   "com.android.managedprovisioning.overlay",
-   "com.android.federatedcompute.services",
-   "com.android.ondevicepersonalization.services",
-   "com.android.providers.partnerbookmarks",
-   "com.google.android.accessibility.switchaccess",
-   "com.miui.misightservice",
-   "com.miui.system.overlay",
-   "com.sohu.inputmethod.sogou.xiaomi",
-   "com.xiaomi.gamecenter.sdk.service",
-   "com.xiaomi.macro",
-   "com.xiaomi.payment",
-   "com.miui.accessibility",
-   "com.android.adservices.api",
-   "com.android.bips",
-   "com.android.egg",
-   "com.android.healthconnect.controller",
-   "com.android.traceur",
-   "com.miui.securityinputmethod",
-   "com.miui.thirdappassistant",
-   "com.xiaomi.aireco",
-   "com.xiaomi.mis",
-   "com.xiaomi.aiasst.service",
-   "com.xiaomi.digitalkey",
-   "com.xiaomi.ab",
-   "com.miui.systemAdSolution",
-   "com.google.android.gms.location.history",
-   "com.android.quicksearchbox",
-   "com.xiaomi.minigame",
-   "com.miui.touchassistant"
-  ],
-  "rebooted_at": "2026-12-10T08:17:51.320140Z",
-  "rom": "hyperos",
-  "rom_build": "OS4.0.2.0.XNKCNXM",
-  "rom_version": 4,
-  "sdk": 37,
-  "title": "Redmi K70",
-  "votes": 3
+  "votes": 38
  },
  {
   "brand": "Vivo",
@@ -30501,7 +30390,7 @@
   "rom_version": 14,
   "sdk": 34,
   "title": "日常 · iQOO Neo5",
-  "votes": 2
+  "votes": 4
  },
  {
   "brand": "Xiaomi",
@@ -30568,217 +30457,62 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "日常 · REDMI K90",
-  "votes": 2
- },
- {
-  "brand": "Vivo",
-  "comments": 0,
-  "created_at": "2026-12-08T07:08:00.655269Z",
-  "id": 1045,
-  "is_test": false,
-  "market_name": "iQOO Z10x",
-  "model": "V2445A",
-  "note": "",
-  "owner": "18520",
-  "owner_name": "",
-  "packages": [
-   "com.vivo.accessibilityenhance",
-   "com.vivo.aiservice",
-   "com.vivo.multinlp",
-   "com.vivo.pcsuite",
-   "com.vivo.sdkplugin",
-   "com.vivo.vms",
-   "com.vivo.familycare.local",
-   "com.vivo.globalanimation",
-   "com.vivo.globalsearch",
-   "com.vivo.pay",
-   "com.vivo.connbase",
-   "com.vivo.weather.provider",
-   "com.vivo.safecenter",
-   "com.vivo.screenreader",
-   "com.vivo.assistant",
-   "com.vivo.favorite",
-   "com.vivo.doubleinstance",
-   "com.vivo.setupwizard",
-   "com.vivo.hybrid",
-   "com.vivo.upnpserver",
-   "com.vivo.globaldragdrop",
-   "com.vivo.aiengine",
-   "com.vivo.hiboard",
-   "com.vivo.ai.gptagent",
-   "com.vivo.agent",
-   "com.vivo.findphone",
-   "com.vivo.gamecube",
-   "com.bbk.iqoo.logsystem",
-   "com.bbk.lite.theme",
-   "com.vivo.sos",
-   "com.vivo.voicewakeup",
-   "com.vivo.vdfs",
-   "com.vivo.magazine",
-   "com.vivo.appfilter",
-   "com.vivo.singularity",
-   "com.vivo.healthservice",
-   "com.google.android.onetimeinitializer",
-   "com.mobiletools.systemhelper",
-   "com.vivo.epm",
-   "com.vivo.nps",
-   "com.vos.user.vit",
-   "com.vivo.backuprestore",
-   "com.vivo.smartanswer",
-   "com.vivo.screenagent",
-   "com.android.federatedcompute.services",
-   "com.nt36xxxtouchscreen.deltadiff",
-   "com.vivo.fingerprintvit",
-   "com.vivo.iotserver",
-   "com.google.ar.core",
-   "com.vivo.visionaid.builtin",
-   "com.vivo.smartLife",
-   "com.vivo.smartunlock",
-   "com.rongcard.eid",
-   "com.vivo.vhomeguide",
-   "com.vivo.fileobserver",
-   "com.mediatek.mdmlsample",
-   "com.android.systemui.accessibility.accessibilitymenu",
-   "com.vivo.e2ee",
-   "org.ifaa.aidl.manager",
-   "com.vivo.alphacamera",
-   "com.bbk.photoframewidget",
-   "com.android.bbklog",
-   "com.mediatek.magtapp",
-   "com.mediatek.atmwifimeta",
-   "com.vivo.networkstate",
-   "com.android.theme.font.notoserifsource",
-   "com.vivo.devicereg",
-   "com.vivo.vibrator4d",
-   "com.nttouchscreen.getdata",
-   "com.google.android.accessibility.switchaccess",
-   "com.mediatek.gnssdebugreport",
-   "com.vivo.networkimprove",
-   "com.baidu.map.location",
-   "com.vivo.video.floating",
-   "com.mediatek.mdmconfig",
-   "com.mediatek.lbs.em2.ui",
-   "com.android.microdroid.empty_payload",
-   "com.vivo.connbase.connectcenter",
-   "com.vivo.gamespace",
-   "com.vivo.share",
-   "com.android.emergency",
-   "android.overlay.vivoresrro",
-   "com.vivo.dr",
-   "com.amap.android.location",
-   "com.vivo.browser",
-   "com.android.traceur",
-   "com.vivo.ai.base.copilot",
-   "com.vivo.voicerecognition",
-   "com.android.ondevicepersonalization.services",
-   "com.android.adservices.api",
-   "com.vivo.pushservice",
-   "com.vivo.motionrecognition",
-   "com.vivo.gamewatch",
-   "com.bbk.cloud",
-   "com.vivo.pie",
-   "com.vivo.numbermark",
-   "com.sohu.inputmethod.sogou.vivo",
-   "com.mediatek.ygps",
-   "com.mediatek.miravision.ui",
-   "com.vivo.base.gallery",
-   "com.android.captiveportallogin",
-   "com.vivo.phonehandoff",
-   "com.bbk.theme.resources",
-   "com.android.healthconnect.controller",
-   "com.android.dynsystem",
-   "com.bbk.appstore",
-   "com.vivo.pem"
-  ],
-  "rebooted_at": "2026-12-08T07:07:59.056621Z",
-  "rom": "funtouch",
-  "rom_build": "15.0",
-  "rom_version": 15,
-  "sdk": 35,
-  "title": "极简 · iQOO Z10x",
-  "votes": 2
+  "votes": 4
  },
  {
   "brand": "Xiaomi",
   "comments": 0,
-  "created_at": "2026-12-10T15:30:44.016775Z",
-  "id": 1210,
+  "created_at": "2026-12-10T08:17:51.721024Z",
+  "id": 1171,
   "is_test": false,
-  "market_name": "Xiaomi 15",
-  "model": "24129PN74C",
+  "market_name": "Redmi K70",
+  "model": "23113RKC6C",
   "note": "",
-  "owner": "21933",
+  "owner": "22259",
   "owner_name": "",
   "packages": [
-   "com.miui.contentextension",
-   "com.android.adservices.api",
-   "com.android.healthconnect.controller",
-   "com.miui.contentcatcher",
-   "com.milink.service",
-   "com.miui.dmregservice",
-   "com.mobiletools.systemhelper",
-   "com.xiaomi.mi_connect_service",
-   "com.xiaomi.gamecenter.sdk.service",
-   "com.android.quicksearchbox",
-   "com.xiaomi.payment",
-   "com.miui.thirdappassistant",
-   "com.android.browser",
-   "com.miui.systemAdSolution",
-   "com.xiaomi.aiasst.vision",
-   "com.miui.system.overlay",
-   "com.miui.micloudsync",
-   "com.xiaomi.barrage",
-   "com.xiaomi.ab",
-   "com.xiaomi.healthkit",
-   "com.google.android.marvin.talkback",
-   "com.xiaomi.migameservice",
-   "com.miui.hybrid",
-   "com.miui.carlink",
-   "com.android.egg",
    "com.xiaomi.registration",
-   "com.miui.phrase",
-   "com.android.managedprovisioning.overlay",
-   "com.android.printspooler",
-   "com.miui.bugreport",
-   "com.android.bips",
    "com.android.privatespace",
-   "com.miui.voicetrigger",
-   "com.xiaomi.macro",
-   "com.miui.cloudbackup",
-   "com.xiaomi.aiservice",
-   "com.xiaomi.minigame",
-   "com.xiaomi.aireco",
-   "com.xiaomi.aicr",
-   "com.xiaomi.type",
-   "com.xiaomi.xmsfkeeper",
-   "com.qualcomm.qti.remoteSimlockAuth",
-   "com.miui.nextpay",
-   "com.xiaomi.mirror",
-   "com.sohu.inputmethod.sogou.xiaomi",
-   "com.miui.touchassistant",
-   "com.xiaomi.mis",
-   "com.miui.securityinputmethod",
+   "com.android.packageinstaller",
    "com.miui.analytics",
-   "com.miui.misightservice",
-   "com.miui.yellowpage",
-   "com.miui.accessibility",
    "com.android.microdroid.empty_payload",
-   "com.miui.voiceassist",
-   "com.android.providers.userdictionary",
-   "com.android.emergency",
-   "com.miui.greenguard",
-   "com.miui.passwords",
+   "com.android.managedprovisioning.overlay",
+   "com.android.federatedcompute.services",
    "com.android.ondevicepersonalization.services",
+   "com.android.providers.partnerbookmarks",
+   "com.google.android.accessibility.switchaccess",
+   "com.miui.misightservice",
+   "com.miui.system.overlay",
+   "com.sohu.inputmethod.sogou.xiaomi",
+   "com.xiaomi.gamecenter.sdk.service",
+   "com.xiaomi.macro",
+   "com.xiaomi.payment",
+   "com.miui.accessibility",
+   "com.android.adservices.api",
+   "com.android.bips",
+   "com.android.egg",
+   "com.android.healthconnect.controller",
+   "com.android.traceur",
+   "com.miui.securityinputmethod",
+   "com.miui.thirdappassistant",
+   "com.xiaomi.aireco",
+   "com.xiaomi.mis",
    "com.xiaomi.aiasst.service",
-   "com.xiaomi.digitalkey"
+   "com.xiaomi.digitalkey",
+   "com.xiaomi.ab",
+   "com.miui.systemAdSolution",
+   "com.google.android.gms.location.history",
+   "com.android.quicksearchbox",
+   "com.xiaomi.minigame",
+   "com.miui.touchassistant"
   ],
-  "rebooted_at": "2026-12-10T15:30:43.358397Z",
+  "rebooted_at": "2026-12-10T08:17:51.320140Z",
   "rom": "hyperos",
-  "rom_build": "OS4.0.5.0.XOCCNXM",
+  "rom_build": "OS4.0.2.0.XNKCNXM",
   "rom_version": 4,
   "sdk": 37,
-  "title": "Xiaomi 15",
-  "votes": 2
+  "title": "Redmi K70",
+  "votes": 4
  },
  {
   "brand": "OPPO",
@@ -30848,7 +30582,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "干净 · OPPO Find X8s+",
-  "votes": 1
+  "votes": 2
  },
  {
   "brand": "OPPO",
@@ -30953,7 +30687,7 @@
   "rom_version": 14,
   "sdk": 34,
   "title": "没问题",
-  "votes": 1
+  "votes": 2
  },
  {
   "brand": "Realme",
@@ -31089,7 +30823,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "真我Neo7 SE",
-  "votes": 1
+  "votes": 2
  },
  {
   "brand": "Xiaomi",
@@ -31133,7 +30867,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "自用精简 · Xiaomi 15",
-  "votes": 1
+  "votes": 2
  },
  {
   "brand": "Xiaomi",
@@ -31233,7 +30967,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "cool xwide",
-  "votes": 1
+  "votes": 2
  },
  {
   "brand": "Xiaomi",
@@ -31364,7 +31098,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "广告追踪 · Xiaomi Pad 7 Pro",
-  "votes": 1
+  "votes": 2
  },
  {
   "brand": "Xiaomi",
@@ -31393,7 +31127,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "广告、遥测服务清理 · REDMI K80",
-  "votes": 1
+  "votes": 2
  },
  {
   "brand": "Xiaomi",
@@ -31501,7 +31235,7 @@
   "rom_version": 1,
   "sdk": 33,
   "title": "手机很流畅",
-  "votes": 1
+  "votes": 2
  },
  {
   "brand": "Redmi",
@@ -31628,7 +31362,135 @@
   "rom_version": 3,
   "sdk": 36,
   "title": "自用精简 · REDMI Turbo 5 Max",
-  "votes": 1
+  "votes": 2
+ },
+ {
+  "brand": "Vivo",
+  "comments": 0,
+  "created_at": "2026-12-08T07:08:00.655269Z",
+  "id": 1045,
+  "is_test": false,
+  "market_name": "iQOO Z10x",
+  "model": "V2445A",
+  "note": "",
+  "owner": "18520",
+  "owner_name": "",
+  "packages": [
+   "com.vivo.accessibilityenhance",
+   "com.vivo.aiservice",
+   "com.vivo.multinlp",
+   "com.vivo.pcsuite",
+   "com.vivo.sdkplugin",
+   "com.vivo.vms",
+   "com.vivo.familycare.local",
+   "com.vivo.globalanimation",
+   "com.vivo.globalsearch",
+   "com.vivo.pay",
+   "com.vivo.connbase",
+   "com.vivo.weather.provider",
+   "com.vivo.safecenter",
+   "com.vivo.screenreader",
+   "com.vivo.assistant",
+   "com.vivo.favorite",
+   "com.vivo.doubleinstance",
+   "com.vivo.setupwizard",
+   "com.vivo.hybrid",
+   "com.vivo.upnpserver",
+   "com.vivo.globaldragdrop",
+   "com.vivo.aiengine",
+   "com.vivo.hiboard",
+   "com.vivo.ai.gptagent",
+   "com.vivo.agent",
+   "com.vivo.findphone",
+   "com.vivo.gamecube",
+   "com.bbk.iqoo.logsystem",
+   "com.bbk.lite.theme",
+   "com.vivo.sos",
+   "com.vivo.voicewakeup",
+   "com.vivo.vdfs",
+   "com.vivo.magazine",
+   "com.vivo.appfilter",
+   "com.vivo.singularity",
+   "com.vivo.healthservice",
+   "com.google.android.onetimeinitializer",
+   "com.mobiletools.systemhelper",
+   "com.vivo.epm",
+   "com.vivo.nps",
+   "com.vos.user.vit",
+   "com.vivo.backuprestore",
+   "com.vivo.smartanswer",
+   "com.vivo.screenagent",
+   "com.android.federatedcompute.services",
+   "com.nt36xxxtouchscreen.deltadiff",
+   "com.vivo.fingerprintvit",
+   "com.vivo.iotserver",
+   "com.google.ar.core",
+   "com.vivo.visionaid.builtin",
+   "com.vivo.smartLife",
+   "com.vivo.smartunlock",
+   "com.rongcard.eid",
+   "com.vivo.vhomeguide",
+   "com.vivo.fileobserver",
+   "com.mediatek.mdmlsample",
+   "com.android.systemui.accessibility.accessibilitymenu",
+   "com.vivo.e2ee",
+   "org.ifaa.aidl.manager",
+   "com.vivo.alphacamera",
+   "com.bbk.photoframewidget",
+   "com.android.bbklog",
+   "com.mediatek.magtapp",
+   "com.mediatek.atmwifimeta",
+   "com.vivo.networkstate",
+   "com.android.theme.font.notoserifsource",
+   "com.vivo.devicereg",
+   "com.vivo.vibrator4d",
+   "com.nttouchscreen.getdata",
+   "com.google.android.accessibility.switchaccess",
+   "com.mediatek.gnssdebugreport",
+   "com.vivo.networkimprove",
+   "com.baidu.map.location",
+   "com.vivo.video.floating",
+   "com.mediatek.mdmconfig",
+   "com.mediatek.lbs.em2.ui",
+   "com.android.microdroid.empty_payload",
+   "com.vivo.connbase.connectcenter",
+   "com.vivo.gamespace",
+   "com.vivo.share",
+   "com.android.emergency",
+   "android.overlay.vivoresrro",
+   "com.vivo.dr",
+   "com.amap.android.location",
+   "com.vivo.browser",
+   "com.android.traceur",
+   "com.vivo.ai.base.copilot",
+   "com.vivo.voicerecognition",
+   "com.android.ondevicepersonalization.services",
+   "com.android.adservices.api",
+   "com.vivo.pushservice",
+   "com.vivo.motionrecognition",
+   "com.vivo.gamewatch",
+   "com.bbk.cloud",
+   "com.vivo.pie",
+   "com.vivo.numbermark",
+   "com.sohu.inputmethod.sogou.vivo",
+   "com.mediatek.ygps",
+   "com.mediatek.miravision.ui",
+   "com.vivo.base.gallery",
+   "com.android.captiveportallogin",
+   "com.vivo.phonehandoff",
+   "com.bbk.theme.resources",
+   "com.android.healthconnect.controller",
+   "com.android.dynsystem",
+   "com.bbk.appstore",
+   "com.vivo.pem"
+  ],
+  "rebooted_at": "2026-12-08T07:07:59.056621Z",
+  "rom": "funtouch",
+  "rom_build": "15.0",
+  "rom_version": 15,
+  "sdk": 35,
+  "title": "极简 · iQOO Z10x",
+  "votes": 2
  },
  {
   "brand": "Xiaomi",
@@ -31687,7 +31549,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "REDMI K80 Ultra",
-  "votes": 1
+  "votes": 2
  },
  {
   "brand": "Xiaomi",
@@ -31792,7 +31654,7 @@
   "rom_version": 1,
   "sdk": 33,
   "title": "Mi 10S",
-  "votes": 1
+  "votes": 2
  },
  {
   "brand": "Xiaomi",
@@ -31858,7 +31720,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "REDMI K80 精简之后已全部验证完全无影响",
-  "votes": 1
+  "votes": 2
  },
  {
   "brand": "OnePlus",
@@ -31981,7 +31843,7 @@
   "rom_version": 17,
   "sdk": 37,
   "title": "日常 · 一加 15",
-  "votes": 1
+  "votes": 2
  },
  {
   "brand": "Xiaomi",
@@ -32042,7 +31904,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "精简游戏 · Xiaomi 17 Pro Max",
-  "votes": 1
+  "votes": 2
  },
  {
   "brand": "Xiaomi",
@@ -32103,7 +31965,7 @@
   "rom_version": 4,
   "sdk": 37,
   "title": "REDMI K90 Ultra 日用",
-  "votes": 1
+  "votes": 2
  },
  {
   "brand": "Realme",
@@ -32143,7 +32005,89 @@
   "rom_version": 0,
   "sdk": 37,
   "title": "真我GT 8 Pro",
-  "votes": 1
+  "votes": 2
+ },
+ {
+  "brand": "Xiaomi",
+  "comments": 0,
+  "created_at": "2026-12-10T15:30:44.016775Z",
+  "id": 1210,
+  "is_test": false,
+  "market_name": "Xiaomi 15",
+  "model": "24129PN74C",
+  "note": "",
+  "owner": "21933",
+  "owner_name": "",
+  "packages": [
+   "com.miui.contentextension",
+   "com.android.adservices.api",
+   "com.android.healthconnect.controller",
+   "com.miui.contentcatcher",
+   "com.milink.service",
+   "com.miui.dmregservice",
+   "com.mobiletools.systemhelper",
+   "com.xiaomi.mi_connect_service",
+   "com.xiaomi.gamecenter.sdk.service",
+   "com.android.quicksearchbox",
+   "com.xiaomi.payment",
+   "com.miui.thirdappassistant",
+   "com.android.browser",
+   "com.miui.systemAdSolution",
+   "com.xiaomi.aiasst.vision",
+   "com.miui.system.overlay",
+   "com.miui.micloudsync",
+   "com.xiaomi.barrage",
+   "com.xiaomi.ab",
+   "com.xiaomi.healthkit",
+   "com.google.android.marvin.talkback",
+   "com.xiaomi.migameservice",
+   "com.miui.hybrid",
+   "com.miui.carlink",
+   "com.android.egg",
+   "com.xiaomi.registration",
+   "com.miui.phrase",
+   "com.android.managedprovisioning.overlay",
+   "com.android.printspooler",
+   "com.miui.bugreport",
+   "com.android.bips",
+   "com.android.privatespace",
+   "com.miui.voicetrigger",
+   "com.xiaomi.macro",
+   "com.miui.cloudbackup",
+   "com.xiaomi.aiservice",
+   "com.xiaomi.minigame",
+   "com.xiaomi.aireco",
+   "com.xiaomi.aicr",
+   "com.xiaomi.type",
+   "com.xiaomi.xmsfkeeper",
+   "com.qualcomm.qti.remoteSimlockAuth",
+   "com.miui.nextpay",
+   "com.xiaomi.mirror",
+   "com.sohu.inputmethod.sogou.xiaomi",
+   "com.miui.touchassistant",
+   "com.xiaomi.mis",
+   "com.miui.securityinputmethod",
+   "com.miui.analytics",
+   "com.miui.misightservice",
+   "com.miui.yellowpage",
+   "com.miui.accessibility",
+   "com.android.microdroid.empty_payload",
+   "com.miui.voiceassist",
+   "com.android.providers.userdictionary",
+   "com.android.emergency",
+   "com.miui.greenguard",
+   "com.miui.passwords",
+   "com.android.ondevicepersonalization.services",
+   "com.xiaomi.aiasst.service",
+   "com.xiaomi.digitalkey"
+  ],
+  "rebooted_at": "2026-12-10T15:30:43.358397Z",
+  "rom": "hyperos",
+  "rom_build": "OS4.0.5.0.XOCCNXM",
+  "rom_version": 4,
+  "sdk": 37,
+  "title": "Xiaomi 15",
+  "votes": 2
  },
  {
   "brand": "Xiaomi",
@@ -39061,59 +39005,191 @@
   "votes": 0
  },
  {
-  "brand": "Xiaomi",
+  "brand": "Redmi",
   "comments": 0,
-  "created_at": "2026-12-16T15:26:53.351000Z",
-  "id": 1797434813351514,
+  "created_at": "2026-12-16T16:13:40.028000Z",
+  "id": 1797437620028423,
   "is_test": false,
-  "market_name": "REDMI K80",
-  "model": "24117RK2CC",
+  "market_name": "REDMI K100 Pro Max",
+  "model": "M098FE",
   "note": "",
-  "owner": "22164",
+  "owner": "15820",
   "owner_name": "",
   "packages": [
-   "com.milink.service",
-   "com.miui.dmregservice",
+   "com.android.healthconnect.controller",
    "com.mobiletools.systemhelper",
+   "com.bsp.catchlog",
    "com.xiaomi.gamecenter.sdk.service",
-   "com.android.quicksearchbox",
    "com.xiaomi.payment",
+   "com.android.federatedcompute.services",
    "com.miui.thirdappassistant",
-   "com.miui.systemAdSolution",
+   "com.android.browser",
+   "com.xiaomi.aiasst.vision",
+   "com.miui.guardprovider",
+   "com.miui.backup",
+   "com.xiaomi.barrage",
    "com.xiaomi.ab",
    "com.xiaomi.healthkit",
+   "com.google.android.marvin.talkback",
    "com.xiaomi.migameservice",
    "com.miui.hybrid",
-   "com.miui.carlink",
+   "com.qti.qualcomm.deviceinfo",
    "com.android.egg",
    "com.xiaomi.registration",
-   "com.miui.bugreport",
+   "com.xiaomi.touchservice",
+   "com.android.systemui.accessibility.accessibilitymenu",
    "com.android.privatespace",
+   "com.miui.voicetrigger",
+   "com.xiaomi.macro",
    "com.xiaomi.minigame",
    "com.xiaomi.aireco",
+   "com.xiaomi.type",
+   "com.xiaomi.xmsfkeeper",
+   "com.xiaomi.market",
+   "com.xiaomi.mirror",
+   "com.google.android.accessibility.switchaccess",
+   "com.miui.touchassistant",
+   "com.xiaomi.mis",
+   "com.qualcomm.qti.uim",
+   "com.miui.misightservice",
+   "com.miui.accessibility",
+   "com.miui.voiceassist",
+   "com.android.emergency",
+   "com.miui.greenguard",
+   "com.google.android.gms.location.history",
+   "com.android.traceur",
+   "com.xiaomi.aiasst.service"
+  ],
+  "rebooted_at": "2026-12-16T16:13:38.786000Z",
+  "rom": "hyperos",
+  "rom_build": "OS4.0.9.0.XGNCNXM",
+  "rom_version": 4,
+  "sdk": 37,
+  "title": "广告追踪 · REDMI K100 Pro Max",
+  "votes": 0
+ },
+ {
+  "brand": "Xiaomi",
+  "comments": 0,
+  "created_at": "2026-12-16T16:41:57.809000Z",
+  "id": 1797439317809817,
+  "is_test": false,
+  "market_name": "REDMI K100 Pro Max",
+  "model": "M098FE",
+  "note": "除了游戏加速类，其它能用的上的功能无任何阉割，包括小爱也能正常使用，主要删除了遥测和反复后台自启动的ai引擎，系统遥测未删除，可手动删除，删除后可能出现功率异常耗电量增加",
+  "owner": "278689296263887",
+  "owner_name": "",
+  "packages": [
+   "com.android.adservices.api",
+   "com.miui.dmregservice",
+   "com.mobiletools.systemhelper",
+   "com.xiaomi.payment",
+   "com.xiaomi.migameservice",
+   "com.miui.hybrid",
+   "com.xiaomi.registration",
+   "com.android.privatespace",
+   "com.xiaomi.aiservice",
+   "com.xiaomi.minigame",
    "com.xiaomi.aicr",
    "com.android.packageinstaller",
-   "com.xiaomi.mirror",
+   "com.miui.misightservice",
+   "com.miui.greenguard",
+   "com.xiaomi.aiasst.service"
+  ],
+  "rebooted_at": "2026-12-16T16:41:53.775000Z",
+  "rom": "hyperos",
+  "rom_build": "OS4.0.9.0.XGNCNXM",
+  "rom_version": 4,
+  "sdk": 37,
+  "title": "使用无感内存+1G",
+  "votes": 0
+ },
+ {
+  "brand": "REDMI",
+  "comments": 0,
+  "created_at": "2026-12-16T17:21:50.120000Z",
+  "id": 1797441710120300,
+  "is_test": false,
+  "market_name": "REDMI K30S Ultra",
+  "model": "M2007J3SC",
+  "note": "",
+  "owner": "254298347390406",
+  "owner_name": "",
+  "packages": [
+   "com.miui.contentextension",
+   "com.qualcomm.qti.qcolor",
+   "com.android.adservices.api",
+   "com.android.healthconnect.controller",
+   "com.qualcomm.qti.server.qtiwifi",
+   "com.mobiletools.systemhelper",
+   "com.bsp.catchlog",
+   "com.xiaomi.gamecenter.sdk.service",
+   "com.miui.extraphoto",
+   "com.xiaomi.payment",
+   "com.android.federatedcompute.services",
+   "com.miui.thirdappassistant",
+   "com.android.browser",
+   "com.miui.systemAdSolution",
+   "com.xiaomi.aiasst.vision",
+   "com.qualcomm.qti.ridemodeaudio",
+   "com.android.vending",
+   "com.miui.system.overlay",
+   "com.xiaomi.barrage",
+   "com.xiaomi.ab",
+   "com.google.android.marvin.talkback",
+   "com.wapi.wapicertmanage",
+   "com.miui.settings.rro.device.hide.statusbar.overlay",
+   "com.miui.hybrid",
+   "com.miui.vsimcore",
+   "com.miui.carlink",
+   "com.miui.uireporter",
+   "com.qti.qualcomm.deviceinfo",
+   "com.android.egg",
+   "com.xiaomi.registration",
+   "com.android.managedprovisioning.overlay",
+   "com.android.systemui.accessibility.accessibilitymenu",
+   "com.miui.cit",
+   "com.miuix.editor",
+   "com.qualcomm.qti.xrvd.service",
+   "com.android.printspooler",
+   "com.miui.personalassistant",
+   "com.miui.bugreport",
+   "com.miui.voicetrigger",
+   "com.xiaomi.macro",
+   "com.android.systemui.overlay.miui",
+   "com.android.inputsettings.overlay.miui",
+   "com.xiaomi.aireco",
+   "com.xiaomi.aicr",
+   "com.xiaomi.xmsfkeeper",
+   "com.android.packageinstaller",
+   "com.xiaomi.joyose",
+   "com.miui.wmsvc",
    "com.sohu.inputmethod.sogou.xiaomi",
    "com.miui.touchassistant",
    "com.xiaomi.mis",
+   "com.xiaomi.mtb",
+   "com.android.providers.partnerbookmarks",
+   "org.mipay.android.manager",
    "com.miui.misightservice",
+   "com.miui.accessibility",
+   "com.android.microdroid.empty_payload",
+   "com.miui.voiceassist",
    "com.miui.greenguard",
-   "com.android.traceur",
-   "com.miui.analytics",
-   "com.miui.wmsvc",
-   "com.android.adservices.api",
    "com.google.android.gms.location.history",
-   "com.xiaomi.aiasst.service",
-   "com.qti.qualcomm.deviceinfo",
-   "com.miui.securityinputmethod"
+   "com.android.traceur",
+   "com.miui.mediaviewer",
+   "com.xiaomi.security.onetrack",
+   "com.qti.dcf",
+   "com.qti.qcc",
+   "com.android.ondevicepersonalization.services",
+   "com.xiaomi.aiasst.service"
   ],
-  "rebooted_at": "2026-12-16T15:26:52.559000Z",
+  "rebooted_at": "2026-12-16T17:21:42.732000Z",
   "rom": "hyperos",
-  "rom_build": "OS4.0.5.0.XOKCNXM",
-  "rom_version": 4,
-  "sdk": 37,
-  "title": "遥测诊断 · REDMI K80",
+  "rom_build": "OS2.0.105.0.VOBCNXM By:Ming_Official",
+  "rom_version": 2,
+  "sdk": 35,
+  "title": "REDMI K30S Ultra",
   "votes": 0
  }
 ]
