@@ -95,6 +95,7 @@ import io.github.samolego.canta.data.recommend.githubOwnerOf
 import io.github.samolego.canta.data.recommend.githubProjectUrl
 import io.github.samolego.canta.data.recommend.githubRepoOf
 import io.github.samolego.canta.data.recommend.mirrorSizeLabel
+import io.github.samolego.canta.data.recommend.recommendProjectKey
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.about_check_update
 import io.github.samolego.canta.generated.resources.about_up_to_date
@@ -166,6 +167,8 @@ import io.github.samolego.canta.generated.resources.recommend_detail_back
 import io.github.samolego.canta.generated.resources.recommend_detail_loading
 import io.github.samolego.canta.generated.resources.recommend_detail_missing
 import io.github.samolego.canta.generated.resources.recommend_detail_title
+import io.github.samolego.canta.generated.resources.recommend_detail_rank
+import io.github.samolego.canta.generated.resources.recommend_detail_rank_value
 import io.github.samolego.canta.generated.resources.recommend_open_browser
 import io.github.samolego.canta.generated.resources.common_more
 import io.github.samolego.canta.generated.resources.rd_agree
@@ -316,6 +319,9 @@ private data class DetailEntry(
     val suggestion: SuggestedApp? = null,
 )
 
+/** 当前条目在推荐页同一分类里的展示顺位。 */
+private data class RecommendRank(val position: Int, val total: Int)
+
 /** 目录条目 → 详情页那一份。 */
 private fun detailOf(app: RecommendedApp): DetailEntry = DetailEntry(
     name = app.name,
@@ -444,6 +450,8 @@ fun RecommendDetailScreen(
 
     var entry by remember(source, key) { mutableStateOf<DetailEntry?>(null) }
     var loading by remember(source, key) { mutableStateOf(true) }
+    /** 分类推荐名次；只在当前条目确实出现在推荐页列表里时才有值。 */
+    var listRank by remember(source, key) { mutableStateOf<RecommendRank?>(null) }
     /** 这一趟没拿到（网络 / 后端），和"回答里没有这一条"是两件事，说法也不同。 */
     var loadError by remember(source, key) { mutableStateOf<String?>(null) }
     /** 正在投的那一票：同一时刻只发一趟。 */
@@ -535,6 +543,27 @@ fun RecommendDetailScreen(
         // 失败时上面已经写好了原因，两者不会同时出现。
         entry = found
         loading = false
+    }
+
+    // 与推荐页同源：先目录条目，再接已上榜的社区条目，同一个项目只留第一次出现的那条。
+    // 名次只说明“在本分类推荐列表里排第几”，不把展示顺位伪装成下载量或评分。
+    LaunchedEffect(entry?.url, entry?.category, repository, me) {
+        val current = entry
+        if (current == null) {
+            listRank = null
+            return@LaunchedEffect
+        }
+        val shipped = Recommendations.bundled().apps.map {
+            it.category to recommendProjectKey(it.url)
+        }
+        val community = repository?.suggestedApps(me).orEmpty()
+            .filter { it.applied }
+            .map { it.category to recommendProjectKey(it.url) }
+        val ordered = (shipped + community).distinctBy { it.second }
+        val inCategory = ordered.filter { it.first == current.category }
+        val wanted = recommendProjectKey(current.url)
+        val index = inCategory.indexOfFirst { it.second == wanted }
+        listRank = if (index >= 0) RecommendRank(index + 1, inCategory.size) else null
     }
 
     val target = remember(entry) { entry?.let { recommendCommentTarget(it.url) }.orEmpty() }
@@ -1259,6 +1288,7 @@ fun RecommendDetailScreen(
                             RecommendHero(
                                 entry = loaded,
                                 accent = remember(loaded.accent, key) { accentOf(loaded.accent, key) },
+                                rank = listRank,
                                 // 「从 GitHub 直接装」那一段要的同一份平台与后端：取 release、下载、安装都在这两个上。
                                 platform = platform,
                                 repository = repository,
@@ -1270,7 +1300,7 @@ fun RecommendDetailScreen(
                                 voting = voting,
                                 onVote = voted,
                             )
-                            // 下载区：版本横幅 + 稳定版 / 开发版两张卡。版本列表**不在这里**——
+                            // 下载区：版本横幅 + 稳定版 / 开发版通道选择。版本列表**不在这里**——
                             // 它在下面 tab 行那格「历史版本」里，和更新日志 / 评论 / 应用信息同一层。
                             if (loaded.openSource && githubProjectUrl(loaded.url) != null) {
                                 HorizontalDivider(
@@ -1613,6 +1643,8 @@ private fun CenteredNote(text: String) {
 private fun RecommendHero(
     entry: DetailEntry,
     accent: Color,
+    /** 本分类推荐列表里的展示名次；列表外或尚未加载时为 null。 */
+    rank: RecommendRank? = null,
     /** 下载 / 安装用的平台能力（下载目录、`pm install`）。 */
     platform: CantaPlatform,
     /** 取这个仓库的最新 APK（[PlanRepository.githubApk]）；没连上后端时是 null。 */
@@ -1685,6 +1717,16 @@ private fun RecommendHero(
                         )
                     }
                 }
+                if (rank != null) {
+                    val rankText = stringResource(Res.string.recommend_detail_rank) + " " +
+                        stringResource(Res.string.recommend_detail_rank_value, rank.position, rank.total)
+                    Text(
+                        text = rankText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.primary,
+                    )
+                }
             }
         }
 
@@ -1750,7 +1792,7 @@ private fun RecommendHero(
             }
         }
 
-        // 开源条目不再写「下面的下载按钮会…」那一段提示：上面两张卡已经把"从 GitHub 取最新包"说清了，
+        // 开源条目不再写「下面的下载按钮会…」那一段提示：上面的版本卡已经把"从 GitHub 取最新包"说清了，
         // 多一段小字只是把下载区往下推。闭源条目仍然留一句说明，否则页面上没有任何"为什么不能下载"。
         if (!entry.openSource) {
             Text(
@@ -2199,8 +2241,8 @@ private fun launchVersionPick(
  *
  * 1. **版本横幅**（[VersionBanner]）：本机是不是最新（绿勾 / 可更新到 X）+ 最新版号与发布时间，
  *    右边一个「检查更新」。它只说状态，不下东西。
- * 2. **两张通道卡**（[DownloadCard]）：稳定版 / 开发版并排，各带一句说明和一颗整宽的下载按钮。
- *    点之前就看得到"还有没有别的通道"，不用先点一颗「下载并安装」再猜里面藏着什么。
+ * 2. **一张版本卡**：稳定版 / 开发版做成一行的通道选择，选中项带一句说明，下面只留一颗主按钮。
+ *    没有渠道被藏起来，也不再让两张同样响的卡片互相争主次。
  *
  * 3. **版本列表**不在这里：它和「更新日志 / 评论 / 应用信息」一样画在下面 tab 行那格
  *    「历史版本」（[RecommendVersionsBox]）——一页里只留一套"下载动作"，上下不再各摆一遍。
@@ -2219,7 +2261,7 @@ private fun RecommendApkBox(
     platform: CantaPlatform,
     repository: PlanRepository?,
     apk: ApkSlot,
-    /** 下载卡那两颗按钮按下的「点一下装最新」主路径（稳定版 / 开发版各一个）。 */
+    /** 当前选中通道的「点一下装最新」主路径（稳定版 / 开发版各一个）。 */
     quickDownload: (ApkChannel) -> Unit,
     /** 这一条应用的国内镜像；null = 清单里没有或还没读到（镜像在页面那一层加载）。 */
     mirror: MirrorApp?,
@@ -2254,7 +2296,7 @@ private fun RecommendApkBox(
      * 判据是 [sameVersionAs]；第二次点击跳过这一步真的装（`reinstalling`），不会被这个分支拦住第二遍。
      */
     // 版本横幅：标题回答"本机是不是最新"，副标题摆最新版号与发布时间。
-    // 与下面两张下载卡分开：这一块只说状态 + 一个「检查更新」，下不下载由卡片决定——
+    // 与下面那张版本卡分开：这一块只说状态 + 一个「检查更新」，下不下载由卡片决定——
     // 这正是应用商店详情页的写法：状态在上、动作（下载）在下。
     val localInstalled = apk.installed
     val localRemembered = apk.remembered
@@ -2345,9 +2387,23 @@ private fun RecommendApkBox(
                 latestTag == null || newerThan(latestTag, mine) != true
             }
 
+    // 一个下载区只保留一颗主按钮：上面选通道，下面按同一个通道下载。
+    // 这样稳定版 / 开发版仍可直达，又不会像两张并排大卡那样把页面压成一片蓝。
+    var selectedChannel by remember(entry.url) { mutableStateOf(ApkChannel.STABLE) }
+    val stableSelected = selectedChannel == ApkChannel.STABLE
+    val selectedChannelNote = stringResource(
+        if (stableSelected) Res.string.recommend_apk_stable_note else Res.string.recommend_apk_dev_note
+    )
+    val selectedActionLabel = when {
+        !stableSelected -> stringResource(Res.string.recommend_apk_download_dev)
+        openInstead -> stringResource(Res.string.recommend_apk_open)
+        upToDate == false -> stringResource(Res.string.recommend_apk_update_to, latestTag.orEmpty())
+        else -> stringResource(Res.string.recommend_apk_download_stable)
+    }
+
     Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
         // 版本横幅：左边一枚状态圆标（确实是最新才亮绿），中间两行（状态 / 最新版号 + 发布时间），
-        // 右边「检查更新」。它只回答"本机是不是最新"，不动下载——下载在下面两张通道卡上。
+        // 右边「检查更新」。它只回答"本机是不是最新"，不动下载——下载在下面那张版本卡上。
         VersionBanner(
             title = bannerTitle,
             subtitle = bannerSubtitle,
@@ -2356,47 +2412,72 @@ private fun RecommendApkBox(
             onCheck = checkLatestUpdate,
         )
 
-        // 两张并排的通道卡：稳定版 / 开发版。点之前就看得到"还有没有别的通道"，
-        // 不用先点一颗「下载并安装」再猜里面藏着什么。版本列表在下面 tab 行那格，两块互不挤占。
-        Row(
+        // 一张版本卡：通道选择收成同一行，说明跟随选中项，主按钮只留一颗。
+        Surface(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = scheme.primaryContainer,
         ) {
-                // 稳定版：主路径。本机装着而且就是最新版时，这一格改说「打开」。
-                DownloadCard(
-                    modifier = Modifier.weight(1f),
-                    title = stringResource(Res.string.recommend_apk_channel_stable),
-                    note = stringResource(Res.string.recommend_apk_stable_note),
-                    buttonLabel = when {
-                        openInstead -> stringResource(Res.string.recommend_apk_open)
-                        upToDate == false -> stringResource(Res.string.recommend_apk_update_to, latestTag.orEmpty())
-                        else -> stringResource(Res.string.recommend_apk_download_stable)
-                    },
-                    enabled = !busy,
-                    icon = { ShieldCheckGlyph(size = 22.dp, tint = scheme.primary) },
+            Column(modifier = Modifier.padding(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DownloadChannelOption(
+                        modifier = Modifier.weight(1f),
+                        selected = stableSelected,
+                        title = stringResource(Res.string.recommend_apk_channel_stable),
+                        enabled = !busy,
+                        onClick = { selectedChannel = ApkChannel.STABLE },
+                        icon = { ShieldCheckGlyph(size = 18.dp, tint = if (stableSelected) scheme.onPrimary else scheme.primary) },
+                    )
+                    DownloadChannelOption(
+                        modifier = Modifier.weight(1f),
+                        selected = !stableSelected,
+                        title = stringResource(Res.string.recommend_apk_channel_dev),
+                        enabled = !busy,
+                        onClick = { selectedChannel = ApkChannel.DEVELOPMENT },
+                        icon = { FlaskGlyph(size = 18.dp, tint = if (!stableSelected) scheme.onPrimary else scheme.primary) },
+                    )
+                }
+                Text(
+                    text = selectedChannelNote,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    color = scheme.onPrimaryContainer.copy(alpha = 0.72f),
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                Button(
                     onClick = {
-                        val pkg = localInstalled?.packageName
-                        if (openInstead && pkg != null) {
-                            if (!platform.launchApp(pkg)) platform.showMessage(openFailedLabel)
+                        if (stableSelected && openInstead) {
+                            val pkg = localInstalled?.packageName
+                            if (pkg != null && !platform.launchApp(pkg)) {
+                                platform.showMessage(openFailedLabel)
+                            }
                         } else {
-                            quickDownload(ApkChannel.STABLE)
+                            quickDownload(selectedChannel)
                         }
                     },
-                )
-                // 开发版：整仓只有预发布时也能从这里直接拿到最新那一版。
-                DownloadCard(
-                    modifier = Modifier.weight(1f),
-                    title = stringResource(Res.string.recommend_apk_channel_dev),
-                    note = stringResource(Res.string.recommend_apk_dev_note),
-                    buttonLabel = stringResource(Res.string.recommend_apk_download_dev),
                     enabled = !busy,
-                    icon = { FlaskGlyph(size = 22.dp, tint = scheme.primary) },
-                    onClick = { quickDownload(ApkChannel.DEVELOPMENT) },
-                )
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Download,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = selectedActionLabel,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+        }
 
         // 版本列表（ReleasePicker / 安装包选择 / 确认下载）已整体移到下面 tab 行那格「历史版本」里，
-        // 见 [RecommendVersionsBox]：下载卡这一块只留横幅、两张卡和进度状态。
+        // 见 [RecommendVersionsBox]：下载区只留横幅、一张版本卡和进度状态。
 
         // 走图床时只挂一个小标签（`图床 · 12.3 MiB`），没有镜像就什么都不写——"国内源暂无"那类
         // 提示对使用者没有动作价值。真正选源的判断在 [downloadUrlsFor] 里，日志页「路线」能查。
@@ -2541,81 +2622,38 @@ private fun VersionBanner(
 }
 
 /**
- * 一张通道下载卡：图标 + 名称 + 一句说明 + 一颗整宽的下载按钮。
- *
- * 两张并排（稳定版 / 开发版）而不是一颗「下载并安装」：点之前就看得到"还有没有别的通道"，
- * "选哪一条"是这一块唯一要回答的问题。版本身份（哪个版本、哪条包）在下方摊开时再说。
- *
- * 颜色照应用商店那套卡片：**整卡铺主色的容器色**（浅蓝底），图标与按钮用主色，
- * 标题/说明用 `onPrimaryContainer`——不是灰卡片上点一颗蓝图标，那样看起来像设置项。
- *
- * @param icon 左上的通道图标（稳定版盾牌+勾 / 开发版烧瓶），由调用方画。
+ * 版本下载卡里的通道选项：图标 + 名称。稳定版 / 开发版不再各占一张大卡，
+ * 选中态只负责切换下面那颗主按钮的通道。
  */
 @Composable
-private fun DownloadCard(
+private fun DownloadChannelOption(
     modifier: Modifier,
+    selected: Boolean,
     title: String,
-    note: String,
-    buttonLabel: String,
     enabled: Boolean,
     onClick: () -> Unit,
     icon: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = scheme.primaryContainer,
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) scheme.primary else scheme.surface.copy(alpha = 0.65f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                icon()
-                Spacer(modifier = Modifier.width(7.dp))
-                Text(
-                    text = title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.onPrimaryContainer,
-                    maxLines = 1,
-                )
-            }
-            Text(
-                text = note,
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
-                color = scheme.onPrimaryContainer.copy(alpha = 0.72f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                // 两张卡高度对齐：说明只占一行时也留出两行的位置，按钮不会被顶得高低不齐。
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .heightIn(min = 30.dp),
-            )
-            Button(
-                onClick = onClick,
-                enabled = enabled,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                // 参考图的按钮是圆角矩形（≈10dp），不是 Material 默认的胶囊：胶囊在两并排的小卡里
-                // 两端弧得太厉害，看起来像两颗糖。
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Download,
-                    contentDescription = null,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = buttonLabel,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        icon()
+        Spacer(modifier = Modifier.width(5.dp))
+        Text(
+            text = title,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) scheme.onPrimary else scheme.onPrimaryContainer,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

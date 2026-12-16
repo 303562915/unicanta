@@ -798,6 +798,8 @@
     <string name="recommend_uninstall_hint">Still on this phone — open one to remove it:</string>
     <string name="recommend_uninstall_short">Remove</string>
     <string name="recommend_detail_title">Recommendation</string>
+    <string name="recommend_detail_rank">Category pick</string>
+    <string name="recommend_detail_rank_value">No. %1$d · %2$d apps</string>
     <string name="recommend_detail_loading">Reading the entry…</string>
     <string name="recommend_detail_missing">This entry is not on the list any more.</string>
     <string name="recommend_detail_back">Back to the list</string>

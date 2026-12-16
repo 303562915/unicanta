@@ -737,6 +737,8 @@
     <string name="recommend_uninstall_hint">这台手机还装着这些，点开就能处理：</string>
     <string name="recommend_uninstall_short">去卸载</string>
     <string name="recommend_detail_title">推荐详情</string>
+    <string name="recommend_detail_rank">分类推荐</string>
+    <string name="recommend_detail_rank_value">No.%1$d · 共 %2$d 款</string>
     <string name="recommend_detail_loading">正在读取…</string>
     <string name="recommend_detail_missing">这条推荐没找到。可能已经从列表里下掉了。</string>
     <string name="recommend_detail_back">返回列表</string>
