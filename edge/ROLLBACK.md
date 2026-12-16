@@ -95,3 +95,33 @@
    并区分 `QUOTA`（额度）与真失败。
 4. `🧬 Real SQLite write path` —— 真实引擎上 82 条断言，证明 SQL/约束/视图本身没坏。
 5. 到这一步还定位不到，就用 `EDGE_WRITE_KILL` 关掉可疑的那个域，把影响面缩到最小，再慢慢查。
+
+---
+
+## 5. 线上验证记录（2026-12-16 实测）
+
+总闸**在线上真的验过一次**，不是只有单测：
+
+```powershell
+cd edge
+# 1) 只关 sharedplans 这个域（挑一个当时没有真实写入的域，窗口约 60 秒）
+npx wrangler deploy --config wrangler.jsonc --var EDGE_WRITE_KILL:sharedplans
+
+# 2) 验：写被挡、读照旧、健康检查正常
+curl -s -x $env:HTTPS_PROXY -X POST https://unicanta-edge.303562915.workers.dev/api/v1/shared-plans/add `
+  -H 'Content-Type: application/json' -d '{"p_title":"x","p_apps":[]}'
+# → {"error":"write_disabled","domain":"sharedplans"}     （503）
+curl -s -x $env:HTTPS_PROXY -X POST .../api/v1/shared-plans -d '{}'
+# → []                                                      （读口不受影响）
+
+# 3) 撤掉（用回配置里的 vars，别再带 --var）
+npx wrangler deploy --config wrangler.jsonc
+# → 写口恢复成正常的 401 identity_required / 200
+```
+
+三条要记住：
+
+1. **`--var` 只在这一次部署生效**，撤回必须用「不带 `--var` 的配置部署」，不是「填个空值」。
+2. 总闸只挡**非 GET/HEAD**：读口一律放行（全站一起关 = 所有人白屏）。
+3. 挑域时挑当下没有真实写入的（这次选了 `sharedplans`，刚上线、还没有真实用户内容），
+   把窗口压到一分钟内。
