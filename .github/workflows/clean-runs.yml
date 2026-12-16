@@ -17,11 +17,23 @@ name: 🧹 Clean up finished runs
 #   body {"ref":"master"}，成功返回 204。
 # cron-job.org 的任务定义见 `ops/cron-job-clean-runs.json`（改频率只改那一份 + 面板）。
 
+# ⛔ 2026-12-16：**定时已经关掉，只留手动**（用户要求）。
+#
+# 两条自动触发都断掉了：
+#   1. 这份文件里的 `schedule` 已删 —— 原来那份 `'7,37 * * * *'` 只是兜底；
+#   2. 真正的触发器是外部 cron 打 dispatch（见上面第 15–18 行），所以光删 `schedule` 没用，
+#      这个工作流在 GitHub 上已被 `gh workflow disable` 置成 `disabled_manually` ——
+#      外部那一发会拿到 404，不会再跑。
+#
+# 代价要认：**已结束的 run 不再自动清**，Actions 列表会慢慢堆长。真要清就手动：
+#   gh workflow run clean-runs.yml
+#
+# 要恢复定时：先把 `ops/cron-job-clean-runs.json` 那个 cron-job.org 任务重新开起来，
+# 再 `gh workflow enable "🧹 Clean up finished runs"`，然后把下面的 `schedule` 加回来。
+#
+# 关掉的理由：它每 30 分钟把**所有终态 run** 删掉，包括刚跑完的 CI —— 出了红想回头看日志、
+# 想复核「上一轮到底是不是 855 用例」，API 已经 404 了。排查成本远大于列表变长的成本。
 on:
-  schedule:
-    # 每 30 分钟（+7 分避开整点：整点是 GitHub 调度负载最高、最容易被丢的时间，
-    # 与 backend-watchdog.yml 的 '7,27,47' 同一个考虑）。**只作兜底**，别指望它。
-    - cron: '7,37 * * * *'
   workflow_dispatch:
 
 permissions:
