@@ -89,7 +89,8 @@ class FakeD1 {
   }
 
   /** 直接种一行（排序 / 票数这类断言要能控制时间与票，不必绕着端点走）。 */
-  seed({ id, title = "t", createdAt, recommends = 0, authorId = USER_ID }) {
+  seed({ id, title = "t", createdAt, updatedAt, recommends = 0, authorId = USER_ID }) {
+    const stamp = createdAt ?? utcMicros(Date.now());
     this.plans.set(String(id), {
       id: String(id),
       title,
@@ -99,8 +100,8 @@ class FakeD1 {
       author_id: authorId,
       model: "",
       rom: "",
-      created_at: createdAt ?? utcMicros(Date.now()),
-      updated_at: createdAt ?? utcMicros(Date.now()),
+      created_at: stamp,
+      updated_at: updatedAt ?? stamp,
       origin: "local",
     });
     for (let index = 0; index < recommends; index += 1) {
@@ -422,6 +423,42 @@ describe("shared-plan-write add (shared_plan_add)", () => {
     expect(stored[2].version).toBe("");
   });
 
+  it("keeps the installer source per app as the raw package name, and empties it when absent", async () => {
+    const env = makeEnv(new FakeD1());
+    await call(env, ADD_PATH, {
+      token: TOKEN,
+      body: addBody({
+        p_apps: [
+          { package: "com.aistra.hail", name: "Hail", source: "com.android.vending" },
+          { package: "com.termux", name: "Termux", source: "com.coolapk.market" },
+          { package: "com.none", name: "None" },
+        ],
+      }),
+    });
+    const stored = JSON.parse([...env.DB.plans.values()][0].apps_json);
+    // 按包名原样存：不翻译成「Google Play」，翻译是客户端的事。
+    expect(stored[0].source).toBe("com.android.vending");
+    expect(stored[1].source).toBe("com.coolapk.market");
+    expect(stored[2].source).toBe("");
+  });
+
+  it("truncates source at 60 characters, like the other text fields", async () => {
+    const env = makeEnv(new FakeD1());
+    await call(env, ADD_PATH, {
+      token: TOKEN,
+      body: addBody({
+        p_apps: [
+          { package: "com.long", name: "Long", source: "x".repeat(200) },
+          { package: "com.pad", name: "Pad", source: `  ${"y".repeat(60)}  ` },
+        ],
+      }),
+    });
+    const stored = JSON.parse([...env.DB.plans.values()][0].apps_json);
+    expect(Array.from(stored[0].source)).toHaveLength(60);
+    // 两头空白先去掉再截断（与 `left(btrim(…), n)` 同口径，正好 60 字符不被切）。
+    expect(stored[1].source).toBe("y".repeat(60));
+  });
+
   it("stops carrying icons past the total budget so one INSERT stays inside D1's statement limit", async () => {
     const env = makeEnv(new FakeD1());
     const icon = budgetIcon();
@@ -590,8 +627,43 @@ describe("shared-plan-write list (shared_plans)", () => {
     expect(listed.json[0].apps.map((app) => app.package)).toEqual(["com.aistra.hail", "com.termux"]);
     expect(typeof listed.json[0].created_at).toBe("string");
     expect(listed.json[0].created_at).toHaveLength(27);
+    // `updated_at` 与 `created_at` 同形：发布那一刻两格写的是同一枚时间戳。
+    expect(typeof listed.json[0].updated_at).toBe("string");
+    expect(listed.json[0].updated_at).toHaveLength(27);
+    expect(listed.json[0].updated_at).toBe(listed.json[0].created_at);
     // 客户端那一格是 Kotlin Boolean：0/1 不行，必须是 JSON 布尔。
     expect(typeof listed.json[0].mine).toBe("boolean");
+  });
+
+  it("carries updated_at on every list row, seeded or just published", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({
+      id: "1",
+      title: "更新过的",
+      createdAt: utcMicros(Date.UTC(2026, 0, 1)),
+      updatedAt: utcMicros(Date.UTC(2026, 2, 3)),
+    });
+    env.DB.seed({ id: "2", title: "刚发布" });
+    await call(env, ADD_PATH, { token: TOKEN, body: addBody() });
+    const listed = await call(env, LIST_PATH, { token: TOKEN, body: {} });
+    expect(listed.json).toHaveLength(3);
+    for (const plan of listed.json) {
+      expect(typeof plan.updated_at).toBe("string");
+      expect(plan.updated_at).toHaveLength(27);
+    }
+    const seeded = listed.json.find((plan) => plan.title === "更新过的");
+    // 种进去的那一格就是读出来那一格，不会被 created_at 顶替。
+    expect(seeded.updated_at).toBe(utcMicros(Date.UTC(2026, 2, 3)));
+    expect(seeded.created_at).toBe(utcMicros(Date.UTC(2026, 0, 1)));
+  });
+
+  it("returns the installer source of each app through the list too", async () => {
+    const env = makeEnv(new FakeD1());
+    await call(env, ADD_PATH, { token: TOKEN, body: addBody({
+      p_apps: [{ package: "com.aistra.hail", name: "Hail", source: "com.android.vending" }],
+    }) });
+    const listed = await call(env, LIST_PATH, { token: TOKEN, body: {} });
+    expect(listed.json[0].apps[0].source).toBe("com.android.vending");
   });
 
   it("answers without a token too, and then mine is false", async () => {

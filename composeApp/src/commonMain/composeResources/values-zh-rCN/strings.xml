@@ -1571,6 +1571,10 @@
     <string name="share_tab_likes">点赞 (%1$d)</string>
     <string name="share_created_by">创建者：%1$s</string>
     <string name="share_created_at">创建 %1$s</string>
+    <string name="share_updated_at">更新 %1$s</string>
+    <string name="share_follow">关注</string>
+    <string name="share_following">已关注</string>
+    <string name="share_source">来源 %1$s</string>
     <string name="share_comments_empty">还没有评论</string>
     <string name="share_comment_hint">说两句…</string>
     <string name="share_comment_send">发送</string>

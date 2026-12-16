@@ -1636,6 +1636,10 @@
     <string name="share_tab_likes">Likes (%1$d)</string>
     <string name="share_created_by">By %1$s</string>
     <string name="share_created_at">Created %1$s</string>
+    <string name="share_updated_at">updated %1$s</string>
+    <string name="share_follow">Follow</string>
+    <string name="share_following">Following</string>
+    <string name="share_source">Source %1$s</string>
     <string name="share_comments_empty">No comments yet</string>
     <string name="share_comment_hint">Write something…</string>
     <string name="share_comment_send">Send</string>

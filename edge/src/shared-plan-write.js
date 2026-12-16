@@ -30,7 +30,10 @@
 //    48×48×2 = 4608 字节 → base64 6144 字符（整串 6155）。比原来的 `icon64:`（64×64 ARGB，
 //    base64 后约 21.8 KB）小 3.5 倍，同样的 D1 语句预算能多放三个图标。
 //  - **清单每项多一个 `version`**：形如 `2.4.0 (261126)`，详情页照着显示；上限 40 字符，缺省空串。
+//  - **清单每项多一个 `source`**：安装来源包名（`com.android.vending` / `com.coolapk.market`），
+//    按包名原样存、不翻译，上限 60 字符，缺省空串。
 //  - **评论**：`shared_plan_comments`（0035）一张表 + 两条端点，清单行上带 `comments` 计数。
+//  - **清单行上的 `updated_at`**：与 `created_at` 同形（27 位），详情页要显示「最后更新」。
 //
 // 清单字段照原文存一个 JSON 数组（`apps_json`），并额外加了「整份清单的图标总预算」——见 ICON_BUDGET
 // 那段注释：D1 的单条 SQL 语句有长度上限，几十个应用 × 6 KB 图标的 JSON 一条语句塞不进去。
@@ -75,6 +78,10 @@ const MAX_PACKAGE_LENGTH = 120;
 const MAX_APP_NAME_LENGTH = 60;
 // 清单每项带的版本号，形如 `2.4.0 (261126)`（versionName + 括号里的 versionCode）：详情页照着显示。
 const MAX_APP_VERSION_LENGTH = 40;
+// 清单每项带的**安装来源包名**（`com.android.vending` / `com.coolapk.market` 这类），客户端从
+// `AppInfo.installerPackage` 取。按包名原样存，**不翻译成中文名** —— 翻译放客户端，后端不该维护
+// 一张应用商店名表（新增商店要改后端 + 迁移，客户端就地加一条映射就行）。
+const MAX_APP_SOURCE_LENGTH = 60;
 // 单个图标串的长度上限。客户端发的是 `icon565:48:<base64>`：11 字符前缀 + 6144 字符 base64 = 6155，
 // 留到 7000 是为了将来 side 涨到 64（64×64×2 = 8192 字节 → base64 10924，那时再调这个数）。
 // 旧的 `icon64:`（64×64 ARGB，base64 后约 21.8 KB）现在会被这一道挡掉 —— 老客户端的图标会变空，
@@ -141,7 +148,7 @@ const BAN_SQL = `SELECT user_id FROM identity_ban WHERE user_id = ?`;
 const LIST_SQL = `
   SELECT s.id AS id, s.title AS title, s.summary AS summary, s.apps_json AS apps_json,
          s.author AS author, s.author_id AS author_id, s.model AS model, s.rom AS rom,
-         s.created_at AS created_at,
+         s.created_at AS created_at, s.updated_at AS updated_at,
          (SELECT count(*) FROM shared_plan_votes v WHERE v.plan_id = s.id) AS recommends,
          (SELECT count(*) FROM shared_plan_comments c
            WHERE c.plan_id = s.id AND c.hidden = 0) AS comments,
@@ -332,8 +339,13 @@ function normalizePayload(payload) {
 }
 
 /**
- * 清单：只认数组；每项取 `package` / `name` / `version` / `icon`，包名空的丢掉，最多 300 项 —— 逐条照
- * 原文那段 `jsonb_agg(jsonb_build_object(...) … limit 300)`，只多一个 `version`（原文没有这一格）。
+ * 清单：只认数组；每项取 `package` / `name` / `version` / `source` / `icon`，包名空的丢掉，最多 300 项
+ * —— 逐条照原文那段 `jsonb_agg(jsonb_build_object(...) … limit 300)`，多出来的 `version` 与 `source`
+ * 原文没有这两格（客户端 4.3.x 详情页要用）。
+ *
+ * `source` 是**安装来源包名**（`com.android.vending` / `com.coolapk.market` 这类，客户端从
+ * `AppInfo.installerPackage` 取），按包名原样存、不翻译成中文名 —— 翻译放客户端，后端不该维护一张
+ * 应用商店名表。
  *
  * 与原文的另一处差别是图标预算：见 ICON_BUDGET。
  */
@@ -360,6 +372,7 @@ function cleanApps(rawApps) {
       package: pkg,
       name: text(entry.name, MAX_APP_NAME_LENGTH),
       version: text(entry.version, MAX_APP_VERSION_LENGTH),
+      source: text(entry.source, MAX_APP_SOURCE_LENGTH),
       icon,
     });
   }
@@ -465,6 +478,9 @@ function planJson(row) {
     model: String(row.model ?? ""),
     rom: String(row.rom ?? ""),
     created_at: String(row.created_at ?? ""),
+    // 与 `created_at` 同形（27 位 UTC 微秒）：客户端详情页要显示「最后更新」。0029 建表时就有这一列，
+    // 本轮的 INSERT 也把同一枚时间戳写进两格，所以老行与新建行都有值。
+    updated_at: String(row.updated_at ?? ""),
     recommends: Number(row.recommends ?? 0),
     // 评论数（0035）：详情页三个 tab 上那个角标。现算的相关子查询，只数 hidden = 0 的。
     comments: Number(row.comments ?? 0),

@@ -3,8 +3,16 @@ package io.github.samolego.canta.data.community
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import io.github.samolego.canta.data.app.AppInfo
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.isSuccess
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -20,6 +28,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -63,6 +73,14 @@ const val SHARED_PLAN_ICON_SIDE = 48
 const val SHARED_PLAN_ICON_MAX_APPS = 12
 
 /**
+ * 「我关注了谁」这条边缘读最多等这么久（与 `TitleStore` 的边缘读同值、同理由）。
+ *
+ * 边缘是**候选快源**：等不到就退回 Supabase 的 `following_of`。反过来让它卡 30 秒，一个只是
+ * 拼一下「关注」按钮状态的调用会白白拖住整屏。
+ */
+private const val FOLLOWING_READ_TIMEOUT_MS = 12_000L
+
+/**
  * `mine` 的宽松读法：布尔读不出来就按数字读（`0` / `1`）。
  *
  * 边缘那份是从 SQLite 读的，`mine` 可能落成 `0` / `1`；`Boolean` 硬读一个 `0` 会抛，整条数组
@@ -97,7 +115,7 @@ class SharedPlanIcon(val side: Int, val pixels: IntArray) {
 /**
  * 一份分享出去的方案里的一行：装的是什么。
  *
- * 只留包名、当时看到的显示名与版本号——读的人照着装，名字变了也不会认错包。
+ * 只留包名、当时看到的显示名、版本号与安装来源——读的人照着装，名字变了也不会认错包。
  */
 @Serializable
 data class SharedPlanApp(
@@ -112,6 +130,8 @@ data class SharedPlanApp(
     val icon: String = "",
     /** 分享那一刻的版本名（最多 40 字符）；老数据没有这个字段，读出来就是空串。 */
     val version: String = "",
+    /** 安装来源包名，例如 `com.android.vending`；空串表示不知道。 */
+    val source: String = "",
 ) {
     /** 界面上怎么叫它：有名字用名字，没有就退回包名。 */
     val label: String get() = name.ifBlank { packageName }
@@ -156,6 +176,12 @@ data class SharedPlan(
     val model: String = "",
     val rom: String = "",
     @SerialName("created_at") val createdAt: String = "",
+    /**
+     * 这份清单最后一次被改动的时间（后端下一轮才回这个字段）。
+     *
+     * 缺省空串时界面只显示 [createdAt]——「不知道改过没有」不该画成「刚刚改过」。
+     */
+    @SerialName("updated_at") val updatedAt: String = "",
     /** 有多少人点过「推荐」。 */
     val recommends: Int = 0,
     /** 有多少条评论（后端 `comments` 列，与 [recommends] 一样是聚合出来的数）。 */
@@ -192,7 +218,8 @@ data class SharedPlanComment(
  * 里挤——那个类已经四千多行，再加一块必然撞车。
  *
  * 每个调用各自对应一个 Postgres 函数：`shared_plans` / `shared_plan_add` / `shared_plan_vote`
- * / `shared_plan_comments` / `shared_plan_comment`。
+ * / `shared_plan_comments` / `shared_plan_comment`，关注那两个是社交侧的 `following_of` / `follow_set`
+ * （边缘那两条 `GET /api/v1/following` / `POST /api/v1/follow` 先手）。
  * 老后端没有这几个函数时 [functionMissing] 为真，页面据此说「这个版本的服务端还不支持」而不是
  * 报一个红字。
  */
@@ -292,6 +319,10 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
      * 图标只给**前 [SHARED_PLAN_ICON_MAX_APPS] 个**：后端单条 SQL 语句约 100 KB、图标总预算
      * 80000 字符，再多就整条写不进去（老版本的后果是后几个图标被静默丢光）。第 13 个起写
      * `icon = ""`，界面退回显示首字母。
+     *
+     * 每项的 `version` 是**拼好的标签**（`2.4.0 (261126)`，只按 40 字符截断），`source` 是安装
+     * 来源包名（`AppInfo.installerPackage`，平台不说就是空串）——读的人靠这两项判断「是不是同一
+     * 个包、是不是官方渠道」。
      */
     suspend fun add(
         title: String,
@@ -315,7 +346,12 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
                             buildJsonObject {
                                 put("package", app.packageName)
                                 put("name", app.name)
-                                put("version", app.versionName.take(40))
+                                // 参考设计里版本显示成 `2.4.0 (261126)`：name 与 code 缺一不可，
+                                // 所以拼好再发，后端只按 40 字符截断，不解析。
+                                val label = app.versionName + " (" + app.versionCode + ")"
+                                put("version", label.take(40))
+                                // 谁装的（应用商店的包名）：读的人据此判断这一项是不是官方渠道来的。
+                                put("source", app.installerPackage.take(60))
                                 put(
                                     "icon",
                                     if (index < SHARED_PLAN_ICON_MAX_APPS) iconPayload(app.icon) else "",
@@ -409,6 +445,137 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
         if (text.trim() == "null") return null
         return runCatching {
             json.parseToJsonElement(text).jsonObject["comments"]?.jsonPrimitive?.longOrNull?.toInt()
+        }.getOrNull()
+    }
+
+    /**
+     * 我关注了谁：一次读回一串身份号。
+     *
+     * 读不到返回 **null**（调用方按「不知道」处理），**不是**空集合——把「不知道」说成「一个都没
+     * 关注」，界面就会把已经关注过的人重新画成「关注」按钮，人一点就变成了两次写入。
+     *
+     * 读口是边缘的 `GET /api/v1/following?owner=…`：`EdgeWrite` 只有 `postJson`，所以这一条直接
+     * 用 [CommunityRpc.httpClient] 自己发（**同一个 client**，不新开连接池）。边缘拿不到就退回
+     * Supabase 的 `following_of`（同一份 `p_owner`）；两边回包逐键同形（一个数组，每行
+     * `owner` / `name` / `created_at` / `i_follow` / `follows_me`），所以下面只有一份解析。
+     */
+    suspend fun followingIds(owner: String): Set<String>? {
+        val who = owner.trim()
+        if (who.isEmpty()) return null
+        val proof = rpc.token()
+        val edgeText = followingViaEdge(who, proof)
+        if (edgeText != null) {
+            // 边缘成功要清掉残留的失败痕迹：`lastError` / `functionMissing` 直接转发
+            // `CommunityRpc` 的同名成员，留着旧值会让一个刚拿到手的名单被当成「后端还没这一版」。
+            rpc.clearFailure()
+            return parseFollowingIds(edgeText)
+        }
+        val body = buildJsonObject { put("p_owner", who) }.toString()
+        val text = rpc.post("following_of", body) ?: return null
+        return parseFollowingIds(text)
+    }
+
+    /**
+     * 关注 / 取关 [target]（对方身份号）。
+     *
+     * 成功（后端答 `following: true`）返回 true；失败 false，调用方说一句 toast。
+     *
+     * 写口是边缘的 `POST /api/v1/follow`，正文 `{"p_target": …, "p_follow": …}`，**身份靠请求头**：
+     * 边缘那条分支要求认得出 token，认不出时回 200 + `following:false`（与 Supabase 原文同形），
+     * 那是「这次没关注上」，不是通讯失败。边缘没答（4xx / 5xx / 超时 / 连不上）再退回
+     * `follow_set`——它的签名里 `p_actor` 没有默认值，必须显式给，所以传空串把身份交给 token。
+     */
+    suspend fun setFollow(target: String, follow: Boolean): Boolean {
+        val who = target.trim()
+        if (who.isEmpty()) return false
+        val proof = rpc.token()
+        val payload = buildJsonObject {
+            put("p_target", who)
+            put("p_follow", follow)
+        }.toString()
+        val edgeText = if (EDGE_WRITE_ENABLED) edgeWrite.postJson("/api/v1/follow", payload, proof) else null
+        if (edgeText != null) {
+            val following = parseFollowingFlag(edgeText)
+            if (following != null) {
+                rpc.clearFailure()
+                return following
+            }
+        }
+        val body = buildJsonObject {
+            put("p_actor", "")
+            put("p_target", who)
+            put("p_follow", follow)
+            if (proof.isNotEmpty()) put("p_token", proof)
+        }.toString()
+        val text = rpc.post("follow_set", body) ?: return false
+        return parseFollowingFlag(text) == true
+    }
+
+    /**
+     * 边缘的关注名单读口：`GET /api/v1/following?owner=…`，2xx 才答正文，别的都答 null。
+     *
+     * null 只有一个含义 —— 这次没拿到，请走原来那条 `following_of`。`owner` 交给 ktor 的
+     * [parameter] 拼（它自己按 URL 规则转义），不手拼 `?owner=`：手拼时容易对已经是 `%xx` 的
+     * 串二次编码，也容易漏掉 `&` / `#` 这类字符。`owner` 为空就不发（边缘对这种请求只回 `[]`，
+     * 那是「这个号没人关注」，和「读不到」混在一起会误判）。
+     */
+    private suspend fun followingViaEdge(owner: String, token: String): String? {
+        if (!EDGE_WRITE_ENABLED) return null
+        if (owner.isEmpty()) return null
+        return try {
+            // 超时（TimeoutCancellationException）由 withTimeoutOrNull 自己收掉，这里拿到 null。
+            withTimeoutOrNull(FOLLOWING_READ_TIMEOUT_MS) {
+                val response = rpc.httpClient.get("$EDGE_API_BASE_URL/api/v1/following") {
+                    // 只发边缘认识的那一个参数：多一个未知参数它整条判 400。
+                    parameter("owner", owner)
+                    // token 为空就不带：那种请求边缘必然 401，正好落回 `following_of` 那趟。
+                    if (token.isNotEmpty()) {
+                        header(HttpHeaders.Authorization, "Bearer $token")
+                        header("X-Canta-Token", token)
+                    }
+                }
+                if (response.status.isSuccess()) response.bodyAsText() else null
+            }
+        } catch (e: CancellationException) {
+            // 调用方取消（页面关掉、协程被替掉）不是「边缘没答」，得照原样往上传。
+            throw e
+        } catch (_: Exception) {
+            // 连不上、被挡、读响应体出错：都算「这次没拿到」。
+            null
+        }
+    }
+
+    /**
+     * 关注名单的解析：`[{owner, name, created_at, i_follow, follows_me}, …]` → 身份号集合。
+     *
+     * 边缘与 `following_of` 逐键同形，所以只有这一份解析。三种形状都认：元素是对象（取 `owner`，
+     * 老数据可能只有 `id`）、元素直接是字符串（一串身份号）、以及 `[]`。正文是字面量 `null`
+     * 或根本不是数组时答 **null**（「读不到」，不是「没关注」）。
+     */
+    private fun parseFollowingIds(text: String): Set<String>? {
+        if (text.trim() == "null") return null
+        val root = runCatching { json.parseToJsonElement(text) }.getOrNull() ?: return null
+        val rows = runCatching { root.jsonArray }.getOrNull() ?: return null
+        return rows.mapNotNull { element ->
+            runCatching {
+                (element as? JsonPrimitive)?.contentOrNull
+                    ?: element.jsonObject.let { row ->
+                        row["owner"]?.jsonPrimitive?.contentOrNull
+                            ?: row["id"]?.jsonPrimitive?.contentOrNull
+                    }
+            }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+        }.toSet()
+    }
+
+    /** `follow` 的答案：对象里的 `following`，或者直接就是一个布尔；都认不出算 null。 */
+    private fun parseFollowingFlag(text: String): Boolean? {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || trimmed == "null") return null
+        val root = runCatching { json.parseToJsonElement(trimmed) }.getOrNull() ?: return null
+        val direct = runCatching { root.jsonPrimitive.booleanOrNull }.getOrNull()
+        if (direct != null) return direct
+        return runCatching {
+            root.jsonObject["following"]?.jsonPrimitive?.booleanOrNull
         }.getOrNull()
     }
 }

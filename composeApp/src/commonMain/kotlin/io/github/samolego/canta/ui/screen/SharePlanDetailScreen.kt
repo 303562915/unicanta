@@ -60,6 +60,10 @@ import io.github.samolego.canta.generated.resources.share_comments_empty
 import io.github.samolego.canta.generated.resources.share_created_at
 import io.github.samolego.canta.generated.resources.share_created_by
 import io.github.samolego.canta.generated.resources.share_detail_title
+import io.github.samolego.canta.generated.resources.share_follow
+import io.github.samolego.canta.generated.resources.share_following
+import io.github.samolego.canta.generated.resources.share_source
+import io.github.samolego.canta.generated.resources.share_updated_at
 import io.github.samolego.canta.generated.resources.share_download
 import io.github.samolego.canta.generated.resources.share_empty
 import io.github.samolego.canta.generated.resources.share_icon_fallback
@@ -135,6 +139,10 @@ fun SharedPlanDetailScreen(
     var comments by remember(planId) { mutableStateOf<List<SharedPlanComment>>(emptyList()) }
     var draft by remember(planId) { mutableStateOf("") }
     var sending by remember(planId) { mutableStateOf(false) }
+    // 分享者身份号（关注按钮的目标）与「我关注了没有」：null = 还不知道 / 不适用，按钮不出现。
+    var followTarget by remember(planId) { mutableStateOf("") }
+    var following by remember(planId) { mutableStateOf<Boolean?>(null) }
+    var followBusy by remember(planId) { mutableStateOf(false) }
 
     LaunchedEffect(planId, voter, reloads) {
         loading = true
@@ -142,6 +150,18 @@ fun SharedPlanDetailScreen(
         plan = rows?.firstOrNull { it.id == planId }
         loadError = if (rows == null) store.lastError else null
         loading = false
+    }
+
+    // 关注的是**分享者**（`/api/v1/follow` 的 p_target 是身份号）：自己分享的那份没有可关注对象，
+    // 身份读不出来时也不显示按钮 —— 显示一个点了没反应的「关注」比没有更糟。
+    LaunchedEffect(planId, voter, plan?.authorId) {
+        val target = plan?.authorId.orEmpty()
+        followTarget = if (target.isEmpty() || voter.isEmpty() || target == voter) "" else target
+        if (followTarget.isEmpty()) {
+            following = null
+            return@LaunchedEffect
+        }
+        following = store.followingIds(voter)?.contains(followTarget)
     }
 
     // 评论按需拉：先看「应用」那一栏的人不必多等一次往返；点开「评论」或刚发完一条才读。
@@ -156,6 +176,43 @@ fun SharedPlanDetailScreen(
                 title = stringResource(Res.string.share_detail_title),
                 centered = true,
                 onBack = onNavigateBack,
+                actions = {
+                    if (followTarget.isNotBlank()) {
+                        val on = following == true
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(if (on) scheme.surfaceContainerHigh else scheme.primary)
+                                .clickable(enabled = !followBusy) {
+                                    followBusy = true
+                                    scope.launch {
+                                        val next = !on
+                                        val ok = store.setFollow(followTarget, next)
+                                        followBusy = false
+                                        if (ok) {
+                                            following = next
+                                        } else {
+                                            platform.showMessage(txtFailed.replace("%1\$s", store.lastError ?: ""))
+                                        }
+                                    }
+                                }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (followBusy) {
+                                CircularProgressIndicator(modifier = Modifier.size(13.dp), strokeWidth = 2.dp)
+                            } else {
+                                Text(
+                                    text = stringResource(
+                                        if (on) Res.string.share_following else Res.string.share_follow,
+                                    ),
+                                    style = FlText.footnote,
+                                    color = if (on) scheme.onSurfaceVariant else scheme.onPrimary,
+                                )
+                            }
+                        }
+                    }
+                },
             )
         },
     ) { padding ->
@@ -310,6 +367,18 @@ private fun SharedPlanHeader(
     val authorName = plan.author.ifBlank { stringResource(Res.string.share_sender_none) }
     // 标题后面跟机型（装机清单这种东西，机型就是它的一半信息）；机型空就退 ROM。
     val suffix = plan.model.ifBlank { plan.rom }
+    // 「创建 … · 更新 …」：参考设计两个时间并列。`updated_at` 是这一轮新加的字段，老数据没有就只显示创建。
+    val createdText = if (plan.createdAt.isNotBlank()) {
+        stringResource(Res.string.share_created_at, shortStamp(plan.createdAt))
+    } else {
+        ""
+    }
+    val updatedText = if (plan.updatedAt.isNotBlank()) {
+        stringResource(Res.string.share_updated_at, shortStamp(plan.updatedAt))
+    } else {
+        ""
+    }
+    val stampText = listOf(createdText, updatedText).filter { it.isNotBlank() }.joinToString(" · ")
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -336,9 +405,9 @@ private fun SharedPlanHeader(
                     style = FlText.footnote,
                     color = scheme.onSurfaceVariant,
                 )
-                if (plan.createdAt.isNotBlank()) {
+                if (stampText.isNotBlank()) {
                     Text(
-                        text = stringResource(Res.string.share_created_at, shortStamp(plan.createdAt)),
+                        text = stampText,
                         style = FlText.footnote,
                         color = scheme.outline,
                     )
@@ -493,6 +562,17 @@ private fun SharedPlanAppRow(app: SharedPlanApp, onOpen: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                // 来源：安装器包名 → 人认得的名字。参考设计每一行都有一行「来源 xxx」。
+                val sourceLabel = installerLabel(app.source)
+                if (sourceLabel.isNotBlank()) {
+                    Text(
+                        text = stringResource(Res.string.share_source, sourceLabel),
+                        style = FlText.caption2,
+                        color = scheme.outline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Spacer(Modifier.size(8.dp))
             OutlinedButton(
@@ -507,8 +587,32 @@ private fun SharedPlanAppRow(app: SharedPlanApp, onOpen: () -> Unit) {
     }
 }
 
-/** 一条评论：名字与时间一行，正文一行。 */
-@Composable
+/**
+ * 安装器包名 → 人认得的来源名。
+ *
+ * 只列国内真会遇到的几家；认不出来的原样显示包名 —— 编一个假名字比显示 `com.xxx` 更误导。
+ * 品牌名不翻译（「酷安」「F-Droid」就是它们的名字），所以这些字面量不进 string 资源。
+ */
+private fun installerLabel(source: String): String {
+    val pkg = source.trim()
+    if (pkg.isEmpty()) return ""
+    return when (pkg) {
+        "com.android.vending" -> "Google Play"
+        "com.coolapk.market" -> "酷安"
+        "org.fdroid.fdroid" -> "F-Droid"
+        "com.tencent.android.qqdownloader" -> "应用宝"
+        "com.huawei.appmarket" -> "华为应用市场"
+        "com.xiaomi.market" -> "小米应用商店"
+        "com.heytap.market", "com.oppo.market" -> "OPPO 软件商店"
+        "com.bbk.appstore", "com.vivo.appstore" -> "vivo 应用商店"
+        "com.sec.android.app.samsungapps" -> "三星应用商店"
+        "com.meizu.mstore" -> "魅族应用商店"
+        "com.android.packageinstaller", "com.google.android.packageinstaller" -> "本地安装"
+        else -> pkg
+    }
+}
+
+/** 一条评论：名字与时间一行，正文一行。 */@Composable
 private fun SharedPlanCommentRow(comment: SharedPlanComment) {
     val scheme = MaterialTheme.colorScheme
     Column(
