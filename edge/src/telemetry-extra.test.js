@@ -4,7 +4,7 @@
 // 它只证明 Worker 的分支与参数绑定，不证明真实 D1 的 SQL 语法、约束或视图 —— 那一层由
 // `edge/scripts/verify-writes-sqlite.mjs`（真 node:sqlite）与 0027 的 CHECK 负责。
 import { createHash, hash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { telemetryExtraWrite } from "./telemetry-extra.js";
 
@@ -1019,6 +1019,11 @@ describe("rate limiting", () => {
   }
 
   it("answers 429 on the 31st batch in the same minute from one IP", async () => {
+    // **冻结时钟**：这条测的是「同一分钟内第 31 批被拒」。以前它读真实 `Date.now()`，
+    // 只要那 30 次循环跨过一次分钟边界，计数器就重置、第 31 次得到 200 —— 2026-12-16 在 CI 上真的红过一次。
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-16T00:00:00.000Z"));
+    try {
     const db = new FakeD1();
     const batch = await solvedBatch(db);
     // 同一份正文重复发：PoW 只在挑战那一步被烧，这里只量限速。
@@ -1029,6 +1034,9 @@ describe("rate limiting", () => {
     const limited = await call(db, { path: EVENTS, body: batch });
     expect(limited.status).toBe(429);
     expect((await limited.json()).error).toBe("rate_limited");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
