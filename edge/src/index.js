@@ -85,6 +85,7 @@ function domainOfPath(pathname) {
     || pathname === "/api/v1/post-comments"
     || pathname === "/api/v1/post-boosts"
     || pathname === "/api/v1/sponsor-entries"
+    || pathname === "/api/v1/sponsor-entries/mine" || pathname === "/api/v1/sponsor-entries/hide"
   ) return "posts";
   if (
     pathname === "/api/v1/package-additions"
@@ -263,6 +264,8 @@ export default {
       || url.pathname === "/api/v1/post-comments"
       || url.pathname === "/api/v1/post-boosts"
       || url.pathname === "/api/v1/sponsor-entries"
+      || url.pathname === "/api/v1/sponsor-entries/mine"
+      || url.pathname === "/api/v1/sponsor-entries/hide"
       // 0025：点赞帖子、删帖、删回帖。
       || url.pathname === "/api/v1/post-likes"
       || url.pathname === "/api/v1/post-deletes"

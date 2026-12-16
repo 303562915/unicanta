@@ -620,6 +620,31 @@ async function main() {
   check("2001 条被拒且 body 带 max", tooBig.status === 400 && tooBig.json?.max === 2000, `${tooBig.status} ${JSON.stringify(tooBig.json ?? null).slice(0, 60)}`);
   const bigLeft = db.rawOne("select json_array_length(uninstall_json) as n from deletion_records where owner = ?", userId);
   check("被拒那次没有覆盖已存的 2000 条", Number(bigLeft?.n) === 2000, `n=${bigLeft?.n}`);
+  // ---------- 赞助墙：自己的记录 / 隐藏（0029 之后补的两条边缘落点） ----------
+  const sponsorAdd = await send(env, "/api/v1/sponsor-entries", {
+    method: "POST", token: TOKEN,
+    body: { p_amount_yuan: 8.8, p_kind: "money", p_name: "探针", p_note: "探针备注", p_anonymous: false },
+  });
+  const sponsorId = sponsorAdd.json?.id ?? null;
+  check("sponsor_add 落库（回 {id,duplicate}）", sponsorAdd.status === 200 && sponsorId !== null && sponsorAdd.json?.duplicate === false,
+    `id=${sponsorId}`);
+  if (sponsorId !== null) {
+    const sponsorMine = await send(env, "/api/v1/sponsor-entries/mine", { method: "POST", token: TOKEN, body: {} });
+    check("sponsor_mine 回数组且含刚记的那笔",
+      Array.isArray(sponsorMine.json) && sponsorMine.json.some((row) => String(row.id) === String(sponsorId)),
+      `len=${Array.isArray(sponsorMine.json) ? sponsorMine.json.length : "-"}`);
+    const hideMine = await send(env, "/api/v1/sponsor-entries/hide", { method: "POST", token: TOKEN, body: { p_id: sponsorId } });
+    check("sponsor_hide 自己的那笔回 true", hideMine.json === true, `body=${JSON.stringify(hideMine.json)}`);
+    const hideAgain = await send(env, "/api/v1/sponsor-entries/hide", { method: "POST", token: TOKEN, body: { p_id: sponsorId } });
+    check("重复 hide 幂等（仍是 true）", hideAgain.json === true, `body=${JSON.stringify(hideAgain.json)}`);
+    const wallAfter = await send(env, "/api/v1/sponsor-entries");
+    check("隐藏后墙上不再出现那笔",
+      !(wallAfter.json?.items ?? []).some((row) => String(row.id) === String(sponsorId)),
+      `items=${wallAfter.json?.items?.length ?? "-"}`);
+  }
+  const hideForeign = await send(env, "/api/v1/sponsor-entries/hide", { method: "POST", token: TOKEN, body: { p_id: "1" } });
+  check("hide 别人的/不存在的 → false（不是 403）", hideForeign.status === 200 && hideForeign.json === false,
+    `${hideForeign.status} ${JSON.stringify(hideForeign.json)}`);
   // ---------- 读侧：视图与清单自洽 ----------
   for (const kind of ["plans", "posts", "postComments", "sponsorEntries", "packageAdditions"]) {
     const route = kind;

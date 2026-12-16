@@ -468,6 +468,26 @@ async function main() {
     // 空 events 是**业务拒绝**（不烧挑战），所以判据是 `ok === false` 而不是 2xx 就好。
     record("write", "telemetry-events（匿名，空批次被拒）", event.json?.ok === false, `reason=${event.json?.reason ?? "-"}`);
   }
+  // ---------- 17.5 赞助墙：记一笔 → 我的记录 → 隐藏 ----------
+  const sponsorAdd = await call("/api/v1/sponsor-entries", {
+    method: "POST", token: tokenB,
+    body: { p_amount_yuan: 8.8, p_kind: "money", p_name: `${PROBE} 赞助`, p_note: `${PROBE} 备注`, p_anonymous: false },
+  });
+  const sponsorId = sponsorAdd.json?.id ?? null;
+  record("write", "sponsor_add", classify(sponsorAdd) === "pass" && sponsorId !== null && sponsorAdd.json?.duplicate === false,
+    `id=${sponsorId ?? "-"}`);
+  if (sponsorId !== null) {
+    const sponsorMine = await call("/api/v1/sponsor-entries/mine", { method: "POST", token: tokenB, body: {} });
+    record("read", "sponsor_mine", classify(sponsorMine) === "pass"
+      && Array.isArray(sponsorMine.json)
+      && sponsorMine.json.some((row) => String(row.id) === String(sponsorId)),
+      `len=${Array.isArray(sponsorMine.json) ? sponsorMine.json.length : "-"}`);
+    const hideMine = await call("/api/v1/sponsor-entries/hide", { method: "POST", token: tokenB, body: { p_id: sponsorId } });
+    record("write", "sponsor_hide（自己的）", classify(hideMine) === "pass" && hideMine.json === true, `body=${JSON.stringify(hideMine.json)}`);
+    const hideForeign = await call("/api/v1/sponsor-entries/hide", { method: "POST", token: tokenB, body: { p_id: "1" } });
+    record("write", "sponsor_hide（别人的 → false 不是 403）",
+      hideForeign.status === 200 && hideForeign.json === false, `${hideForeign.status} ${JSON.stringify(hideForeign.json)}`);
+  }
   // ---------- 18. 分享方案（0029）与操作失败（0027）：最后 4 条没点过名的路由 ----------
   const sharedAdd = await call("/api/v1/shared-plans/add", {
     method: "POST", token: tokenB,
@@ -519,7 +539,7 @@ function cleanupStatements(userId) {
     `delete from community_posts where title like '${PROBE}%';`,
     `delete from post_comments where body like '${PROBE}%';`,
     `delete from post_boosts where body like '${PROBE}%';`,
-    `delete from sponsor_entries where name like '${PROBE}%';`,
+    `delete from sponsor_entries where name like '${PROBE}%' or note like '${PROBE}%' or anonymous = 1 and amount_yuan = 8;`,
     `delete from package_additions where pkg like '${PROBE}%' or pkg = 'com.probe.canta.missing';`,
     `delete from plans where title like '${PROBE}%';`,
     `delete from update_reports where code like '${PROBE}%';`,

@@ -15,6 +15,8 @@
 //   POST   /api/v1/post-deletes         ← `post_delete`
 //   DELETE /api/v1/post-deletes         ← `post_delete`（同一条，动词换一下罢了）
 //   POST   /api/v1/sponsor-entries      ← `sponsor_add`
+//   POST   /api/v1/sponsor-entries/mine ← `sponsor_mine`
+//   POST   /api/v1/sponsor-entries/hide ← `sponsor_hide`
 //
 // 为什么 `post_delete` 不落在 `DELETE /api/v1/posts`：那条动词在既有套件里被钉成 405
 // （`answers 405 on a method it does not serve` 断言 `Allow: GET, POST`），本轮不许改既有断言；
@@ -71,17 +73,30 @@ const ROUTES = new Map([
     allow: "GET, POST",
     post: { action: "sponsor", bucket: "sponsor_add" },
   }],
+  // 赞助墙的两个用户动作（原文 `sponsor_mine` / `sponsor_hide`）：都是 POST，都只认请求头 token。
+  [`${SPONSOR_PATH}/mine`, {
+    allow: "POST",
+    post: { action: "sponsorMine", bucket: "sponsor_mine" },
+  }],
+  [`${SPONSOR_PATH}/hide`, {
+    allow: "POST",
+    post: { action: "sponsorHide", bucket: "sponsor_hide" },
+  }],
 ]);
 
 // 额度照 Supabase 原函数：`post_add` 3、`post_comment_add` 20、`sponsor_add` 6、`post_like` 40、
 // `post_update` / `post_delete` 各 10、`post_comment_delete` 20，每分钟；
 // 「顶一下」的 `post_boost_add` 原文不在本地，取与 `post_like` 同档的 40。
+// `sponsor_mine` 原文是 `stable` 读口、没有闸，这里按任务口径给 20；`sponsor_hide` 原文是 20，
+// 本轮按任务口径收到 10（摘一笔比读一次更该防抖，误点两次是幂等的，不吃亏）。
 const WINDOW_SECONDS = 60;
 const QUOTA = new Map([
   ["post_add", 3],
   ["post_comment_add", 20],
   ["post_boost_add", 40],
   ["sponsor_add", 6],
+  ["sponsor_mine", 20],
+  ["sponsor_hide", 10],
   ["post_like", 40],
   ["post_update", 10],
   ["post_delete", 10],
@@ -101,6 +116,8 @@ const MAX_BOOST_LENGTH = 40;
 const MAX_SPONSOR_NAME_LENGTH = 40;
 const MAX_SPONSOR_NOTE_LENGTH = 200;
 const MAX_SPONSOR_AMOUNT = 100000;
+// `sponsor_mine` 原文的 `limit 50`：页面只要"最近记的几条"，账本身不设上限。
+const SPONSOR_MINE_LIMIT = 50;
 const MAX_ID_LENGTH = 20;
 const MAX_BODY_BYTES = 8 * 1024;
 const ID_ATTEMPTS = 3;
@@ -170,6 +187,24 @@ const SPONSOR_INSERT_SQL = `
   INSERT INTO sponsor_entries (id, owner, name, amount_yuan, token_count, kind, note, anonymous, hidden, source, created_at)
   VALUES (?, ?, ?, ?, 0, ?, ?, ?, 0, 'edge', ?)
 `;
+
+// `sponsor_mine` 原文：`where e.owner = who order by e.created_at desc limit 50`，**含已撤掉的行**
+// （页面要回答"我到底记上了没有"，藏掉的那笔也得在）。所以这里读本机权威表（不过滤 hidden），
+// 而不是 0015 那个 `hidden = 0` 的 `sponsor_entries_visible` 视图。
+const SPONSOR_MINE_LOCAL_SQL = `
+  SELECT id, amount_yuan, kind, hidden, created_at FROM sponsor_entries
+   WHERE owner = ? ORDER BY created_at DESC LIMIT ?
+`;
+// 投影里没有 `hidden` 列（0006 的刷新脚本已把隐藏行滤掉），这一路一律按未隐藏算。
+const SPONSOR_MINE_SNAPSHOT_SQL = `
+  SELECT id, amount_yuan, amount_exact, kind, created_at FROM sponsor_entries_snapshot
+   WHERE owner = ? ORDER BY created_at DESC LIMIT ?
+`;
+// `sponsor_hide` 原文是 `update … set hidden = true where id = p_id and owner = who`：账只标"不显示"，
+// 不抹行。owner 不符时一行都不动 —— 这就是"这一笔不归你摘"。
+const SPONSOR_HIDE_SQL = `UPDATE sponsor_entries SET hidden = 1 WHERE id = ? AND owner = ?`;
+// 幂等的第二半：行已经在榜外（hidden = 1）时，再摘一次也该回 true，不是失败。
+const SPONSOR_OWNED_HIDDEN_SQL = `SELECT hidden FROM sponsor_entries WHERE id = ? AND owner = ?`;
 
 // ---------------------------------------------------------------- 0025：自己的内容
 // 存在性、作者、锁与赞数一律从并集视图读：那一条 `WHERE NOT EXISTS 墓碑` 就在视图里，
@@ -346,6 +381,16 @@ async function baselineFirst(env, sql, params) {
     return await env.DB.prepare(sql).bind(...params).first();
   } catch {
     return null;
+  }
+}
+
+/** 一次读多行，失败同样当空表（投影表可能还没建）。 */
+async function baselineAll(env, sql, params) {
+  try {
+    const result = await env.DB.prepare(sql).bind(...params).all();
+    return Array.isArray(result?.results) ? result.results : [];
+  } catch {
+    return [];
   }
 }
 
@@ -688,6 +733,68 @@ async function addSponsorEntry(env, identity, parsed, now) {
 }
 
 /**
+ * 我提交过的赞助：数组，每项 `{id, amount_yuan, amount_exact, kind, hidden, created_at}`，最近的在前。
+ *
+ * 逐条照 `sponsor_mine`（20261128100000 那一版）：只认 token 解析出来的身份（客户端自报的 `p_owner`
+ * 一律不看），`amount_yuan` 是向下取整的整数给旧客户端，`amount_exact` 才是带小数的那一份。
+ * 两支合起来才是原文那一张表：本机权威表（含已撤掉的）+ 投影（Supabase 时代记的，刷新时已滤掉隐藏行）。
+ */
+async function listMySponsorEntries(env, identity) {
+  const local = await baselineAll(env, SPONSOR_MINE_LOCAL_SQL, [identity.userId, SPONSOR_MINE_LIMIT]);
+  const snapshot = local.length >= SPONSOR_MINE_LIMIT
+    ? []
+    : await baselineAll(env, SPONSOR_MINE_SNAPSHOT_SQL, [identity.userId, SPONSOR_MINE_LIMIT]);
+
+  // 同一个 id 两边都在时以本机为准（本机是权威写入点，投影只是它的过去）。
+  const byId = new Map();
+  for (const row of local) {
+    byId.set(String(row.id), mineRow(row, Number(row.hidden ?? 0) === 1));
+  }
+  for (const row of snapshot) {
+    const id = String(row.id);
+    if (byId.has(id)) continue;
+    byId.set(id, mineRow(row, false));
+  }
+
+  const rows = [...byId.values()]
+    // 原文 `order by t.created_at desc`：created_at 是定长 UTC，字符串比较就是时间比较。
+    .sort((a, b) => (a.created_at === b.created_at ? 0 : a.created_at < b.created_at ? 1 : -1))
+    .slice(0, SPONSOR_MINE_LIMIT);
+  return reply(rows, 200);
+}
+
+/** 一行 `mine` 的回包形状（原文 `jsonb_build_object` 的五个键，一个不多一个不少）。 */
+function mineRow(row, hidden) {
+  const amount = Number(row.amount_yuan ?? 0);
+  return {
+    id: Number(row.id),
+    // 原文 `floor(amount_yuan)::bigint`：旧客户端把这一格读成 Int。
+    amount_yuan: Math.floor(amount),
+    // 投影表的 amount_exact 单独存了小数；本机表的 amount_yuan 本身就是两位小数。
+    amount_exact: Number(row.amount_exact ?? amount),
+    kind: String(row.kind ?? "money"),
+    hidden,
+    created_at: String(row.created_at ?? ""),
+  };
+}
+
+/**
+ * 摘掉我自己的那一笔：回 JSON 布尔，`true` = 这一笔现在不显示了。
+ *
+ * 只翻 `hidden`（账只标"不显示"，不抹行），owner 不符就一行都不动、回 `false` —— 照原文
+ * `update … where id = p_id and owner = who; return found;`。这里**不是** 403：与「改别人的帖子」
+ * 不同，摘一笔的答案本来就是一个布尔，客户端读的也是 `jsonPrimitive.booleanOrNull`。
+ * 已经在榜外（hidden = 1）的行再摘一次回 `true`：重复点击不该变成失败。
+ */
+async function hideSponsorEntry(env, identity, parsed) {
+  const result = await env.DB.prepare(SPONSOR_HIDE_SQL).bind(parsed.id, identity.userId).run();
+  if (Number(result?.meta?.changes ?? 0) > 0) return literalReply("true");
+
+  const owned = await baselineFirst(env, SPONSOR_OWNED_HIDDEN_SQL, [parsed.id, identity.userId]);
+  return literalReply(owned && Number(owned.hidden ?? 0) === 1 ? "true" : "false");
+}
+
+/**
  * 点赞 / 取消点赞：`{likes, mine_like}`；认不出身份、帖子不在了都是 `{ok:false,error}`。
  *
  * 一次性还是可取消：**两边都行** —— 原表主键是 (post_id, actor)，`p_like = true` 是 INSERT … DO
@@ -850,7 +957,10 @@ export async function postWrite(request, env) {
           ? parseLikePayload(payload)
           : route.action === "sponsor"
             ? parseSponsorPayload(payload)
-            : parseDeletePayload(payload);
+            : route.action === "sponsorMine"
+              // `sponsor_mine` 没有入参：原文只有 `p_token`，而身份只认请求头，正文可以整个是 `{}`。
+              ? { value: {} }
+              : parseDeletePayload(payload);
   if (validated.field) return invalid(validated.field);
 
   const now = Date.now();
@@ -879,6 +989,9 @@ export async function postWrite(request, env) {
     if (route.action === "like") return await likePost(env, identity, validated.value, now);
     if (route.action === "postDelete") return await deletePost(env, identity, validated.value, now);
     if (route.action === "commentDelete") return await deletePostComment(env, identity, validated.value, now);
+    // 赞助墙的两个用户动作：`mine` 只读、`hide` 只翻 `hidden` 那一列（都不碰别人的行）。
+    if (route.action === "sponsorMine") return await listMySponsorEntries(env, identity);
+    if (route.action === "sponsorHide") return await hideSponsorEntry(env, identity, validated.value);
     return await addSponsorEntry(env, identity, validated.value, now);
   } catch {
     return reply({ error: "write_failed" }, 503);

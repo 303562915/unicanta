@@ -296,6 +296,38 @@ class FakeD1 {
       });
       return { rows: [], changes: 1 };
     }
+    // ------------------------------------------------ sponsor_mine / sponsor_hide
+    // 这几支必须排在下面的通用 `FROM sponsor_entries` 分支**之前**：那几支认的是 24 小时去重那套参数。
+    if (sql.includes("UPDATE sponsor_entries SET hidden")) {
+      const [id, owner] = args;
+      const row = this.sponsors.get(id);
+      // SQLite 的 changes() 认「匹配到并写了这一行」，值没变也算：重复摘一次同样是 1。
+      if (!row || row.owner !== owner) return { rows: [], changes: 0 };
+      row.hidden = 1;
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("SELECT hidden FROM sponsor_entries")) {
+      const [id, owner] = args;
+      const row = this.sponsors.get(id);
+      if (!row || row.owner !== owner) return { rows: [], changes: 0 };
+      return { rows: [{ hidden: row.hidden }], changes: 0 };
+    }
+    if (sql.includes("kind, hidden, created_at FROM sponsor_entries")) {
+      const [owner, limit] = args;
+      const rows = [...this.sponsors.values()]
+        .filter((row) => row.owner === owner)
+        .sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0))
+        .slice(0, Number(limit));
+      return { rows, changes: 0 };
+    }
+    if (sql.includes("amount_exact, kind, created_at FROM sponsor_entries_snapshot")) {
+      const [owner, limit] = args;
+      const rows = [...this.sponsorsSnapshot.values()]
+        .filter((row) => row.owner === owner)
+        .sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0))
+        .slice(0, Number(limit));
+      return { rows, changes: 0 };
+    }
     if (sql.includes("FROM sponsor_entries_snapshot")) {
       const [owner, kind, amount, since] = args;
       const rows = [...this.sponsorsSnapshot.values()].filter((row) => row.owner === owner
@@ -358,6 +390,17 @@ class FakeD1 {
     });
     return id;
   }
+
+  /** 指定 id / 主人 / 时间铺一行本机赞助：`sponsor_mine` 与 `sponsor_hide` 的用例用。 */
+  seedOwnedSponsor({
+    id = "1800000000000101", owner = USER_ID, kind = "money", amount = 8.8, hidden = 0, createdAt = Date.now(),
+  } = {}) {
+    this.sponsors.set(id, {
+      id, owner, name: "", amount_yuan: amount, token_count: 0, kind, note: "",
+      anonymous: 0, hidden, source: "edge", created_at: utcMicros(createdAt),
+    });
+    return id;
+  }
 }
 
 function env(db, overrides = {}) {
@@ -381,6 +424,8 @@ const POSTS = "/api/v1/posts";
 const COMMENTS = "/api/v1/post-comments";
 const BOOSTS = "/api/v1/post-boosts";
 const SPONSORS = "/api/v1/sponsor-entries";
+const SPONSOR_MINES = "/api/v1/sponsor-entries/mine";
+const SPONSOR_HIDES = "/api/v1/sponsor-entries/hide";
 const LIKES = "/api/v1/post-likes";
 const POST_DELETES = "/api/v1/post-deletes";
 const COMMENT_DELETES = "/api/v1/post-comment-deletes";
@@ -1294,6 +1339,189 @@ describe("0025 路由边界", () => {
     const db = new FakeD1();
     for (const path of ["/api/v1/post-likes/1", "/api/v1/post-likes2", "/api/v1/post-delete"]) {
       expect(await postWrite(new Request(`https://edge.test${path}`, { method: "POST" }), env(db))).toBeNull();
+    }
+  });
+});
+
+// ---------------------------------------------------------------- 赞助墙：我的赞助 / 摘掉自己那一笔
+// 原文口径：`server/supabase/migrations/20261128100000_sponsor_amount_decimal.sql`（金额改小数那一版），
+// 建档原文在 `.github/sql/sponsor_wall.sql`（`sponsor_mine` / `sponsor_hide` 两个函数体都在里面）。
+describe("我的赞助（sponsor_mine）", () => {
+  it("refuses an unauthenticated read before touching D1", async () => {
+    const db = new FakeD1();
+    db.seedOwnedSponsor();
+    const response = await call(db, SPONSOR_MINES, { token: null, body: {} });
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "identity_required" });
+  });
+
+  it("refuses a banned principal", async () => {
+    const db = new FakeD1({ banned: true });
+    const response = await call(db, SPONSOR_MINES, { body: {} });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "banned" });
+  });
+
+  it("answers a bare [] for someone who never sponsored anything", async () => {
+    const db = new FakeD1();
+    const response = await call(db, SPONSOR_MINES, { body: {} });
+
+    expect(response.status).toBe(200);
+    // 原文回的是 `'[]'::jsonb`：空数组，不是 `null`，也不是 `{ok:false}`。
+    expect(await response.text()).toBe("[]");
+  });
+
+  it("只回自己的：自报的 p_owner 不算，别人的行一条都不进来", async () => {
+    const db = new FakeD1();
+    const mine = db.seedOwnedSponsor({ id: "1800000000000201", amount: 6.66 });
+    db.seedOwnedSponsor({ id: "1800000000000202", owner: OTHER_ID, amount: 9.99 });
+
+    const response = await call(db, SPONSOR_MINES, { body: { p_owner: OTHER_ID } });
+    const rows = await response.json();
+
+    expect(rows).toHaveLength(1);
+    // 五个键、一个不多一个不少（客户端按 `jsonObject` 逐格读）。
+    expect(Object.keys(rows[0]).sort()).toEqual(
+      ["amount_exact", "amount_yuan", "created_at", "hidden", "id", "kind"],
+    );
+    expect(rows[0]).toMatchObject({
+      id: Number(mine),
+      // 原文 `floor(amount_yuan)::bigint` + `amount_exact`：6.66 记成 ¥6 与 6.66 两栏。
+      amount_yuan: 6,
+      amount_exact: 6.66,
+      kind: "money",
+      hidden: false,
+    });
+  });
+
+  it("含已经撤掉的行（hidden = true），本地与投影合起来按时间倒序", async () => {
+    const db = new FakeD1();
+    const older = Date.now() - 60_000;
+    db.seedOwnedSponsor({ id: "1800000000000301", amount: 3, createdAt: older });
+    db.seedOwnedSponsor({ id: "1800000000000302", amount: 8.8, hidden: 1 });
+    db.seedSnapshotSponsor("77", { owner: USER_ID, amount: 6.66, createdAt: older - 60_000 });
+
+    const rows = await (await call(db, SPONSOR_MINES, { body: {} })).json();
+    expect(rows.map((row) => row.id)).toEqual([1800000000000302, 1800000000000301, 77]);
+    // 摘掉的那一笔照样在表里，只是带 hidden = true —— 页面据此回答"我到底记上了没有"。
+    expect(rows[0].hidden).toBe(true);
+    expect(rows[1].hidden).toBe(false);
+    // 投影里的 amount_exact 是它自己那一列（Supabase 时代的小数金额）。
+    expect(rows[2].amount_exact).toBe(6.66);
+  });
+
+  it("同一个 id 两边都有时以本机为准（投影只是它的过去）", async () => {
+    const db = new FakeD1();
+    const id = "1800000000000401";
+    db.seedOwnedSponsor({ id, amount: 1.5, hidden: 1 });
+    db.sponsorsSnapshot.set(id, {
+      id, owner: USER_ID, kind: "money", amount_yuan: 1, amount_exact: 1.5, created_at: utcMicros(Date.now()),
+    });
+
+    const rows = await (await call(db, SPONSOR_MINES, { body: {} })).json();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: Number(id), hidden: true });
+  });
+
+  it("rate limits the 21st read in the same minute", async () => {
+    const db = new FakeD1();
+    for (let index = 0; index < 20; index += 1) {
+      const ok = await call(db, SPONSOR_MINES, { body: {} });
+      expect(ok.status).toBe(200);
+    }
+
+    const limited = await call(db, SPONSOR_MINES, { body: {} });
+    expect(limited.status).toBe(429);
+    expect((await limited.json()).error).toBe("rate_limited");
+  });
+});
+
+describe("摘掉自己那一笔（sponsor_hide）", () => {
+  it("refuses an unauthenticated hide and a banned principal", async () => {
+    const anonymousDb = new FakeD1();
+    const id = anonymousDb.seedOwnedSponsor();
+    const anonymous = await call(anonymousDb, SPONSOR_HIDES, { token: null, body: { p_id: Number(id) } });
+    expect(anonymous.status).toBe(401);
+    expect(anonymousDb.sponsors.get(id).hidden).toBe(0);
+
+    const bannedDb = new FakeD1({ banned: true });
+    const bannedId = bannedDb.seedOwnedSponsor();
+    const banned = await call(bannedDb, SPONSOR_HIDES, { body: { p_id: Number(bannedId) } });
+    expect(banned.status).toBe(403);
+    expect(bannedDb.sponsors.get(bannedId).hidden).toBe(0);
+  });
+
+  it("rejects a missing or malformed p_id and names the field", async () => {
+    const db = new FakeD1();
+    for (const body of [{}, { p_id: "0" }, { p_id: "abc" }]) {
+      const response = await call(db, SPONSOR_HIDES, { body });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "invalid_body", field: "id" });
+    }
+  });
+
+  it("摘自己的那一笔：只翻 hidden，行还在（账不抹行）", async () => {
+    const db = new FakeD1();
+    const id = db.seedOwnedSponsor({ id: "1800000000000501", amount: 8.8 });
+
+    const response = await call(db, SPONSOR_HIDES, { body: { p_id: Number(id), p_owner: "" } });
+    expect(response.status).toBe(200);
+    // 原文回布尔：客户端读的是 `jsonPrimitive.booleanOrNull`。
+    expect(await response.text()).toBe("true");
+    expect(db.sponsors.get(id).hidden).toBe(1);
+    expect(db.sponsors.size).toBe(1);
+  });
+
+  it("摘别人的那一笔：回 false，行一个字都不动（原文 found = false，不是 403）", async () => {
+    const db = new FakeD1();
+    const theirs = db.seedOwnedSponsor({ id: "1800000000000601", owner: OTHER_ID });
+
+    const response = await call(db, SPONSOR_HIDES, { body: { p_id: Number(theirs) } });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("false");
+    expect(db.sponsors.get(theirs).hidden).toBe(0);
+  });
+
+  it("重复摘同一笔是幂等的：第二次仍然回 true", async () => {
+    const db = new FakeD1();
+    const id = db.seedOwnedSponsor();
+
+    expect(await (await call(db, SPONSOR_HIDES, { body: { p_id: Number(id) } })).text()).toBe("true");
+    expect(await (await call(db, SPONSOR_HIDES, { body: { p_id: Number(id) } })).text()).toBe("true");
+    expect(db.sponsors.get(id).hidden).toBe(1);
+  });
+
+  it("摘一个不存在的 id 回 false", async () => {
+    const db = new FakeD1();
+    const response = await call(db, SPONSOR_HIDES, { body: { p_id: 1800000000000999 } });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("false");
+  });
+
+  it("rate limits the 11th hide in the same minute", async () => {
+    const db = new FakeD1();
+    const id = db.seedOwnedSponsor();
+    for (let index = 0; index < 10; index += 1) {
+      const ok = await call(db, SPONSOR_HIDES, { body: { p_id: Number(id) } });
+      expect(ok.status).toBe(200);
+    }
+
+    const limited = await call(db, SPONSOR_HIDES, { body: { p_id: Number(id) } });
+    expect(limited.status).toBe(429);
+    expect((await limited.json()).error).toBe("rate_limited");
+  });
+
+  it("两条新路由也只吃 POST：GET 交回快照读侧，别的动词 405 且 Allow: POST", async () => {
+    const db = new FakeD1();
+    for (const path of [SPONSOR_MINES, SPONSOR_HIDES]) {
+      expect(await postWrite(new Request(`https://edge.test${path}`, { method: "GET" }), env(db))).toBeNull();
+
+      const response = await postWrite(new Request(`https://edge.test${path}`, { method: "DELETE" }), env(db));
+      expect(response.status).toBe(405);
+      expect(response.headers.get("Allow")).toBe("POST");
     }
   });
 });
