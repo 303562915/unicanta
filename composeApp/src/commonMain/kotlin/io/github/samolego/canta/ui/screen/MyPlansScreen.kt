@@ -293,9 +293,10 @@ fun MyPlansScreen(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
                 )
             }
-            // 失败原因挪到顶上这一行：列表有缓存时会继续画着（不再走下面的空态），只写在空态里
-            // 就等于断网时什么都不说。
-            loadError?.let { reason ->
+            // 已有缓存/列表时不显示加载错误：边缘成功与并行 RPC 会共享仓库状态，另一个请求可能
+            // 在本次 plansByOwner 命中并清错之后重新写 lastError。此时列表已经有效，展示过时的
+            // Supabase 失败提示会与列表矛盾；只在没有任何可展示方案时提示错误。
+            if (myPlans.isEmpty()) loadError?.let { reason ->
                 Text(
                     text = stringResource(Res.string.mp_backend_none, reason ?: ""),
                     fontSize = 10.sp,
