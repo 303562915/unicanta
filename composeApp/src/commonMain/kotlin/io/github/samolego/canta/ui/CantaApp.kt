@@ -2134,7 +2134,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 }
                 StoreScreen(
                     platform = platform,
-                    repository = communityRepository,
                     cdk = cdkStore,
                     author = storeAuthor,
                     authorId = storeIdentity,

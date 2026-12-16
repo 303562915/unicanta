@@ -6,20 +6,30 @@
 // （`Authorization: Bearer` / `X-Canta-Token`），`identity_ban` 命中就 403，限速走 0007 的
 // `write_throttle`（principal + IP 双 key 各记一次）。identity.js 只 import，不改。
 //
-// 三条路由（都是 POST；GET/HEAD 一律返回 null，好让 index.js 把读请求继续交给快照读侧）：
-//   POST /api/v1/level-fixes/vote       ← `level_fix_vote`（按单条提案计票的老路径）
-//   POST /api/v1/level-fix-ballots      ← `level_fix_ballot_vote_v2`（三维度选票，当前客户端走这条）
+// 四条路由（都是 POST；GET/HEAD 一律返回 null，好让 index.js 把读请求继续交给快照读侧）：
+//   POST /api/v1/level-fixes        ← `level_fix_add`（提一条级别修正；与它同名的 GET 归快照读侧）
+//   POST /api/v1/level-fixes/vote   ← `level_fix_vote`（按单条提案计票的老路径）
+//   POST /api/v1/level-fix-ballots  ← `level_fix_ballot_vote_v2`（三维度选票，当前客户端走这条）
 //   POST /api/v1/package-addition-votes ← `package_addition_vote`
 //
-// **`POST /api/v1/level-fixes`（提一条级别修正 / `level_fix_add`）故意没做**：客户端的
-// `LevelFixRepository.propose()` 在仓库里没有任何调用点（UI 只投三维度 ballot 与印章），做一条
-// 没人发的写入口只会多一份要维护的别名表和校验。这条路径返回 null，落到快照读侧的 405。
+// `POST /api/v1/level-fixes`（提一条级别修正 / `level_fix_add`）以前**故意没做**：那时
+// `LevelFixRepository.propose()` 在仓库里没有任何调用点，做一条没人发的写入口只会多维护一份校验。
+// 现在它接上了（应用详情页「级别有异议？」那一行），而且 Supabase 402 之后这条 RPC 写不进去 ——
+// 用户能点的功能不能只剩一句「提交失败」，所以补上。口径逐条照原函数：
+//   * 同一 (包, 身份) 已有一条悬空提案（未通过、未被顶掉）时**改写**它，不新建；
+//   * 入参不成立（包名为空 / 档位不在那五个里）时照原函数回字面量 `null`；
+//   * 限速桶 `level_fix_add`，5 次 / 60 秒（与 `private.throttle_write('level_fix_add', 5, 60)` 对得上）。
+//
+// 没搬的是原函数末尾那句 `private.level_fix_settle(pkg)`（按档位合并等价提案、够票就 applied）：
+// 那条结算在边缘由三维度选票那一支的 `settleBallots` 负责，本机悬空提案的票数在
+// `level_fixes_visible` / `writeFixVote` 里现算，`applied` 仍只有结算才会翻。
 //
 // 兜底：本文件只负责 POST。路径上的 GET 由 index.js 交给 snapshot-read.js（level-fix-ballots /
 // level-fixes 都是已有投影），这里绝不接管读。
 
 import { identityConfigured, resolveIdentity } from "./identity.js";
 
+const ADD_PATH = "/api/v1/level-fixes";
 const FIX_VOTE_PATH = "/api/v1/level-fixes/vote";
 const BALLOT_PATH = "/api/v1/level-fix-ballots";
 const ADDITION_VOTE_PATH = "/api/v1/package-addition-votes";
@@ -27,14 +37,16 @@ const ADDITION_VOTE_PATH = "/api/v1/package-addition-votes";
 // 路径 → 动作 + 限速桶。桶名沿用 Supabase 的 `private.throttle_write('<bucket>', max, 60)`，
 // 端口和额度对得上，客户端不需要知道自己在被哪个桶计数。
 const ROUTES = new Map([
+  [ADD_PATH, { action: "add", bucket: "level_fix_add" }],
   [FIX_VOTE_PATH, { action: "fix", bucket: "level_fix_vote" }],
   [BALLOT_PATH, { action: "ballot", bucket: "level_fix_ballot" }],
   [ADDITION_VOTE_PATH, { action: "addition", bucket: "package_addition_vote" }],
 ]);
 
-// 额度照原函数：level_fix_vote 20、level_fix_ballot 30、package_addition_vote 20，每分钟。
+// 额度照原函数：level_fix_add 5、level_fix_vote 20、level_fix_ballot 30、package_addition_vote 20，每分钟。
 const WINDOW_SECONDS = 60;
 const QUOTA = new Map([
+  ["level_fix_add", 5],
   ["level_fix_vote", 20],
   ["level_fix_ballot", 30],
   ["package_addition_vote", 20],
@@ -52,13 +64,18 @@ const DIMENSIONS = new Map([
   ["system", SYSTEM_CHOICES],
 ]);
 
-// 长度口径照原函数的 left()：pkg 200、note 300、显示名 40。
+// 长度口径照原函数的 left()：pkg 200、note 300、显示名 40、署名 60。
 const MAX_PKG_LENGTH = 200;
 const MAX_NOTE_LENGTH = 300;
 const MAX_NAME_LENGTH = 40;
+const MAX_AUTHOR_LENGTH = 60;
 const MAX_ID_LENGTH = 20;
 const MAX_BODY_BYTES = 8 * 1024;
 const ID_ATTEMPTS = 3;
+
+// `level_fix_add` 收的档位是名单那五个词。**不含 `unknown`**：那只是三维度选票里的一句弃权，
+// 不是一条提案（原函数的 `removal_text not in (…)` 里同样没有它）。
+const REMOVAL_CHOICES = new Set(["Recommended", "Advanced", "Expert", "Unsafe", "System"]);
 
 // 门槛照 `private.level_fix_needed` / `private.level_fix_share_needed`：30 票起，同包每通过一次
 // +10；认同票要占本维度**已决**票（不含 unknown）的 70%。整数比较，不用 0.7 乘，避免浮点尾巴
@@ -162,6 +179,26 @@ const SNAPSHOT_FIX_APPLIED_SQL = `
 `;
 const LOCAL_FIX_APPLIED_SQL = `
   SELECT applied FROM level_fixes WHERE pkg = ? AND applied = 1 LIMIT 1
+`;
+
+// ---------------------------------------------------------------- 提一条级别修正（`level_fix_add`）
+// 原函数的「同一 (包, 身份) 已有悬空提案就改写它」照抄：未通过（`applied = 0`）且没被顶掉
+// （`superseded_at IS NULL`）的那一条，改档位与依据；没有再插一条新的。
+const LOCAL_PENDING_FIX_SQL = `
+  SELECT id FROM level_fixes
+   WHERE pkg = ? AND author_id = ? AND applied = 0 AND superseded_at IS NULL
+   ORDER BY created_at DESC LIMIT 1
+`;
+const LOCAL_FIX_REWRITE_SQL = `
+  UPDATE level_fixes SET removal = ?, note = ?, updated_at = ? WHERE id = ?
+`;
+// `impact` / `system_app` 留 NULL：它们由三维度选票的结算填，提案本身不表态
+// （「没判过」与「判过不是系统应用」是两件事，见 0003 的列注释）。
+const LOCAL_FIX_PROPOSAL_INSERT_SQL = `
+  INSERT INTO level_fixes (
+    id, pkg, removal, impact, system_app, note, author, author_id, applied, applied_at, superseded_at,
+    created_at, updated_at
+  ) VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, 0, NULL, NULL, ?, ?)
 `;
 
 // 包新增：档案本体只在 0006 的投影里（本轮不建本地档案表），投票记在 0013 的票表。
@@ -306,10 +343,13 @@ function newLocalFixId(now = Date.now()) {
 const PARAM_ALIASES = {
   id: ["p_id", "fixId", "additionId"],
   pkg: ["p_pkg", "packageName"],
+  removal: ["p_removal"],
   dimension: ["p_dimension"],
   choice: ["p_choice"],
   note: ["p_note"],
   name: ["p_name", "voterName"],
+  author: ["p_author"],
+  authorId: ["p_author_id"],
   agree: ["p_agree"],
 };
 
@@ -362,6 +402,42 @@ function parseBallotPayload(payload) {
       // 「不知道」没有依据可挂：留了会被结算当成下发依据。
       note: choice === UNKNOWN ? "" : (payload.note ?? "").trim().slice(0, MAX_NOTE_LENGTH),
       name: (payload.name ?? "").trim().slice(0, MAX_NAME_LENGTH),
+    },
+  };
+}
+
+/**
+ * `level_fix_add` 的参数：包名 + 档位 + 一句依据 + 署名。
+ *
+ * 与原函数一样，**入参不成立回字面量 `null` 而不是 400**（包名为空 / 档位不在那五个词里）：
+ * 客户端 `LevelFixRepository.propose` 对 `null` 已经有一句专门的文案（「后端没接受这条
+ * （档位不合法或被限速）」）；换成 400 只会让它退回 Supabase（那边 402），把那句话变成一句网络失败。
+ *
+ * `p_voter` / `p_token` / `p_author_id` 也照旧允许出现：身份只认请求头 token（见文件头），
+ * `p_author_id` 只作为署名兜底，不参与认人。
+ */
+function parseProposalPayload(payload) {
+  if (typeof payload.pkg !== "string") return { invalid: true };
+  const pkg = payload.pkg.trim();
+  if (pkg.length === 0 || pkg.length > MAX_PKG_LENGTH) return { invalid: true };
+
+  if (typeof payload.removal !== "string") return { invalid: true };
+  const removal = payload.removal.trim();
+  if (!REMOVAL_CHOICES.has(removal)) return { invalid: true };
+
+  // 署名与依据都是自报的展示字段：截断，与 Supabase 的 left() 一致，不报错。
+  if (payload.note !== undefined && payload.note !== null && typeof payload.note !== "string") {
+    return { field: "note" };
+  }
+  if (payload.author !== undefined && payload.author !== null && typeof payload.author !== "string") {
+    return { field: "author" };
+  }
+  return {
+    value: {
+      pkg,
+      removal,
+      note: (payload.note ?? "").trim().slice(0, MAX_NOTE_LENGTH),
+      author: (payload.author ?? "").trim().slice(0, MAX_AUTHOR_LENGTH),
     },
   };
 }
@@ -499,6 +575,44 @@ async function appliedFor(env, pkg) {
 }
 
 /**
+ * 提一条级别修正（`level_fix_add`）：写 D1 的 `level_fixes`（0013 的权威表），回 `{"id": "…"}`。
+ *
+ * 为什么 `applied` 恒 0：这是一条**提案**，通过与否由三维度选票结算（`settleBallots`）或上游
+ * 工作流说了算；原函数同样先写一条未通过的行再交给 `level_fix_settle`。
+ *
+ * 回包形状与 RPC 一致（`{id}`）：客户端 `propose` 读的就是 `jsonObject["id"]`。
+ */
+async function writeProposal(env, identity, parsed, now) {
+  const stamp = canonicalUtc(now);
+  // 「同一 (包, 身份) 已有悬空提案就改写它」——照原函数，不新建第二条。
+  try {
+    const existing = await env.DB.prepare(LOCAL_PENDING_FIX_SQL)
+      .bind(parsed.pkg, identity.userId).first();
+    if (existing && existing.id !== undefined && existing.id !== null) {
+      const id = String(existing.id);
+      await env.DB.prepare(LOCAL_FIX_REWRITE_SQL)
+        .bind(parsed.removal, parsed.note, stamp, id).run();
+      return reply({ id }, 200);
+    }
+  } catch {
+    // 0013 还没应用（表不存在）：当作「没有悬空提案」，下面那条 INSERT 会明确失败并回 503。
+  }
+
+  for (let attempt = 0; attempt < ID_ATTEMPTS; attempt += 1) {
+    const id = newLocalFixId(now);
+    try {
+      const inserted = await env.DB.prepare(LOCAL_FIX_PROPOSAL_INSERT_SQL).bind(
+        id, parsed.pkg, parsed.removal, parsed.note, parsed.author, identity.userId, stamp, stamp,
+      ).run();
+      if (Number(inserted?.meta?.changes ?? 0) === 1) return reply({ id }, 200);
+    } catch {
+      // id 撞了：换个随机尾巴重试（与结算那条同一做法）。
+    }
+  }
+  return reply({ error: "write_failed" }, 503);
+}
+
+/**
  * 提案票（`level_fix_vote`）：提案不存在时照原函数回 JSON `null`。
  * 回包是 `{agrees, disagrees, applied, needed}`——客户端 `LevelFixRepository.vote` 就按这四个键解析。
  *
@@ -627,10 +741,11 @@ async function writeAdditionVote(env, identity, parsed, now) {
 }
 
 /**
- * 三条写路由的入口。
+ * 四条写路由的入口。
  *
- * 返回 null 表示「这条请求不归我」：这三个路径上的 GET/HEAD 会这样（读请求继续交给快照读侧），
- * 未知路径也这样。`/api/v1/level-fixes` 的 POST 同样落在这里（本轮没做，见文件头）。
+ * 返回 null 表示「这条请求不归我」：这四条路径上的 GET/HEAD 会这样（读请求继续交给快照读侧），
+ * 未知路径也这样。`/api/v1/level-fixes` 是读写同路：POST 归这里（提一条提案），
+ * GET 归 `snapshot-read.js`（0033 的 `level_fixes_visible`）。
  */
 export async function levelfixWrite(request, env) {
   const { pathname } = new URL(request.url);
@@ -668,7 +783,16 @@ export async function levelfixWrite(request, env) {
     // 封禁表读不出来就当没封：写侧不该因为一张附表挂掉而全站投不了票。
   }
 
-  const validated = route.action === "ballot" ? parseBallotPayload(payload) : parseAgreePayload(payload);
+  // 三条动作各有自己的入参：`add` 是「包 + 档位 + 依据 + 署名」，`ballot` 是「包 + 维度 + 选项」，
+  // 提案票 / 上报票是「id + 同意与否」。
+  const validated = route.action === "ballot"
+    ? parseBallotPayload(payload)
+    : route.action === "add"
+      ? parseProposalPayload(payload)
+      : parseAgreePayload(payload);
+  // `invalid` 是「入参不成立」：原函数 `level_fix_add` 对它回字面量 `null`（客户端有一句专门的
+  // 文案），所以这里也回 `null`，而不是 400 —— 400 只会让它退回 Supabase（那边 402）。
+  if (validated.invalid) return literalReply("null");
   if (validated.field) return invalid(validated.field);
 
   const now = Date.now();
@@ -683,6 +807,7 @@ export async function levelfixWrite(request, env) {
   }
 
   try {
+    if (route.action === "add") return await writeProposal(env, identity, validated.value, now);
     if (route.action === "fix") return await writeFixVote(env, identity, validated.value, now);
     if (route.action === "ballot") return await writeBallot(env, identity, validated.value, now);
     return await writeAdditionVote(env, identity, validated.value, now);

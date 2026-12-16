@@ -66,7 +66,15 @@ class PublicSnapshotAdapter<T>(
 
     fun cached(): List<T>? = readCache()
 
-    suspend fun refresh(limit: Int = 100): List<T>? {
+    /**
+     * 把这份投影的每一页读回来，合并进 [writeCache]。
+     *
+     * [extraParams] 是**这一次刷新**额外要带的查询参数（例：方案域的 `owner=10003`，见
+     * `PlanRepository.plansByOwner`）。之所以是参数而不是构造参数：同一份投影既有人读全量、也有人读
+     * 一条过滤过的，实例还是那一个（锁、缓存、超时都不必各来一份）。服务端对每一条路由有各自的参数
+     * 白名单，认不出来的键会答 `400`，这里就照「这次没读到」处理。
+     */
+    suspend fun refresh(limit: Int = 100, extraParams: Map<String, String> = emptyMap()): List<T>? {
         if (!enabled()) return null
         val base = baseUrl.trim().trimEnd('/')
         if (base.isEmpty() || limit !in 1..100) return null
@@ -76,7 +84,7 @@ class PublicSnapshotAdapter<T>(
         // `try` 整体要当返回值：块体函数的末尾没有别的 return，写成 `try { return … }` 会被判
         // 「Missing return statement」（2026-12-15 上过 master 一次）。
         return try {
-            withTimeoutOrNull(totalBudgetMs) { fetchAll(base, limit) }
+            withTimeoutOrNull(totalBudgetMs) { fetchAll(base, limit, extraParams) }
         } catch (e: CancellationException) {
             // 调用方取消（离开屏幕 / 换机型）必须照原样抛出去，不能当成「读失败」。
             throw e
@@ -88,7 +96,7 @@ class PublicSnapshotAdapter<T>(
     }
 
     /** 走完所有游标页并落缓存；null 表示这一轮什么都没读到，调用方保留手上那份。 */
-    private suspend fun fetchAll(base: String, limit: Int): List<T>? {
+    private suspend fun fetchAll(base: String, limit: Int, extraParams: Map<String, String> = emptyMap()): List<T>? {
         var before: String? = null
         val collected = mutableListOf<T>()
         var pageCount = 0
@@ -98,6 +106,8 @@ class PublicSnapshotAdapter<T>(
                 val response = client.get("$base$route") {
                     parameter("limit", limit)
                     if (before != null) parameter("before", before)
+                    // 每一页都带：翻页只挪 `before`，过滤条件不能丢，否则第二页会把整表都倒出来。
+                    extraParams.forEach { (name, value) -> parameter(name, value) }
                 }
                 if (response.status.value != 200) {
                     null

@@ -1313,6 +1313,21 @@ class PlanRepository(
     suspend fun callerTokenForLevelFix(): String = callerToken()
 
     /**
+     * 边缘的一次**公开读**（`GET`，只带查询串）：给别的仓储用的薄包装。
+     *
+     * 为什么放在这里而不是让 `LevelFixRepository` 自己发请求：它手上那个 [HttpClient] 是一次性的
+     * （`EdgeWrite(HttpClient(), …)`），而读侧要的是本仓储这套已经配好的客户端与同一套超时 /
+     * 「拿不到就答 null」的约定（见 [edgeGet]）。null 的含义照旧只有一个：这次没拿到，请走 RPC。
+     *
+     * `token` 默认空 = 匿名读；「我投过哪一档」那种要认人的读自己把凭据传进来。
+     */
+    internal suspend fun edgeReadJson(
+        path: String,
+        query: List<Pair<String, String>>,
+        token: String = "",
+    ): String? = edgeGet(path = path, query = query, token = token)
+
+    /**
      * 一个包的级别修正（`level_fixes_for`），原样返回 JSON。
      *
      * 级别修正放在 [io.github.samolego.canta.data.community.LevelFixRepository] 里解析，这里只管
@@ -2111,9 +2126,33 @@ class PlanRepository(
      * "Manage my plans" needs this: after an OS update the plan no longer matches this phone's
      * `plans_for` row, so a list built from that call would lose the very plans the user wants to
      * delete. Empty when the backend cannot be reached or predates the call.
+     *
+     * **先问边缘，再问 Supabase。** 2026-12-16 Supabase 整体 402 时 `plans_by_owner` 整条不通，
+     * 「我的方案」于是只剩一句「后端没有返回列表」（`mp_backend_none`），而 D1 里那份投影本来就有
+     * `owner` 这一列（`plans_visible.owner`，投影行与本机写行在视图里统一过），`GET /api/v1/plans`
+     * 加个 `?owner=` 就能把这份列表答出来 —— 不必新开一条路径，也不必等 Supabase 恢复。
+     *
+     * 失败语义与以前**逐字相同**：边缘拿不到（开关关着 / 超时 / 400 / 503 / 比 12 小时还旧 / 这个人
+     * 确实还没传过）就照旧 `rpc("plans_by_owner")`；两边都拿不到才 `emptyList()`，`lastError` 由
+     * [rpc] 自己保留，页面那句文案不用改。
+     *
+     * 刚写过方案的那 [PLAN_WRITE_FRESH_MS] 里跳过快照，与 [plansFor] 同一条规矩：投影是十几分钟
+     * 一轮的导入，刚提交的那条根本还不在里面，读它等于让用户看不到自己刚传的方案。
      */
     suspend fun plansByOwner(owner: String): List<CommunityPlan> {
         if (owner.isEmpty()) return emptyList()
+        if (PLAN_SNAPSHOT_READ_ENABLED && !planWrittenRecently) {
+            // 适配器把整份缓存与这次读到的行合并后交回来；这里只留这一个人的行。
+            val fromEdge = edgePlansByOwnerSnapshot
+                .refresh(limit = SNAPSHOT_ROWS_PER_PAGE, extraParams = mapOf("owner" to owner))
+                ?.filter { it.owner == owner }
+                .orEmpty()
+            if (fromEdge.isNotEmpty()) {
+                // 这条路一个 Supabase 请求都没发，残留的错误状态会把「拿到了」判成「没拿到」。
+                markAnswered()
+                return fromEdge
+            }
+        }
         val text = rpc("plans_by_owner", buildJsonObject { put("p_owner", owner) }.toString())
             ?: return emptyList()
         return runCatching {
@@ -2928,8 +2967,25 @@ class PlanRepository(
     /**
      * What people say about removing [pkg]: this device's votes and everybody's, in one call.
      * Null when the backend cannot be reached (or the table is not there yet).
+     *
+     * **先读边缘，再读 Supabase**（[PACKAGE_VOTES_SNAPSHOT_READ_ENABLED]）：`package_vote_counts`
+     * 在 Supabase 402 之后一条都答不上来，这一块于是永远是空的 —— 应用详情页那个「可以删 / 不可以删」
+     * 的计数加载就是失败。D1 里本来就有同样这三个数（0003 的投影 + 0010 的本机票，0033 之后由
+     * `package_votes_visible` 并集起来）。
+     *
+     * 三条口径差异，都写在这里以免以后被当成 bug：
+     *  * 投影**没有设备列**（0003 有意不收，连 token 都没有），所以设备作用域那三格
+     *    （[PackageVotes.canRemove] / [PackageVotes.cannotRemove] / [PackageVotes.unknown]）只能
+     *    按全机型合计填 —— 页面上「本机同型」与「全部机型」会显示同一个数。这比「一个数都没有」
+     *    更接近真话：机器上确实有这么多票，只是拆不出「跟你同机型的那几票」；
+     *  * [PackageVotes.bySystem] 是空表（投影没有按系统版本拆开的明细）；
+     *  * 「我投过哪一档」不在这里，走 [myPackageVote]（带 token 的 `my_choice`）。
      */
     suspend fun packageVotes(pkg: String, profile: DeviceProfile?): PackageVotes? {
+        // 拿不到（开关关着 / 超时 / 400 / 503 / 正文形状不对）就落回下面那条 RPC。
+        if (PACKAGE_VOTES_SNAPSHOT_READ_ENABLED && pkg.isNotEmpty()) {
+            packageVotesFromEdge(pkg)?.let { return it }
+        }
         val body = buildJsonObject {
             put("p_pkg", pkg)
             put("p_model", profile?.model.orEmpty())
@@ -2939,6 +2995,40 @@ class PlanRepository(
         }.toString()
         val text = rpc("package_vote_counts", body) ?: return null
         return parseVotes(text)
+    }
+
+    /**
+     * 边缘那条 `GET /api/v1/package-votes?package=…` → [PackageVotes]；拿不到答 null。
+     *
+     * 两种「没有那一行」要分开：
+     *  * 正文根本读不动（超时 / 400 / 503 / 形状不对）→ `null`，调用方回落 RPC；
+     *  * 正文是一份合法的空列表 → 这个包**还没人投过**，就是 0 票（[PackageVotes.EMPTY]），
+     *    不再回落：那边只会再慢一趟问出同一个「零票」。
+     */
+    private suspend fun packageVotesFromEdge(pkg: String): PackageVotes? {
+        val text = edgeGet(
+            path = "/api/v1/package-votes",
+            query = listOf("package" to pkg),
+            token = "",
+        ) ?: return null
+        val items = snapshotItems(text) ?: return null
+        // 边缘答了话 = 这台手机到社区服务是通的：顺手把「Supabase 402 → 社区暂停」那张卡片清掉，
+        // 并且清掉上一次调用留下的错误状态（见 [markAnswered]）。
+        BackendHealth.reportReachable()
+        markAnswered()
+        // `?package=` 已经在服务端筛过，所以这里筛出来的就是唯一那一行。
+        val row = items.firstOrNull { it.snapshotText("pkg") == pkg } ?: return PackageVotes.EMPTY
+        val yes = row.snapshotInt("yes_votes")
+        val no = row.snapshotInt("no_votes")
+        val unknown = row.snapshotInt("unknown_votes")
+        return PackageVotes(
+            canRemove = yes,
+            cannotRemove = no,
+            allCanRemove = yes,
+            allCannotRemove = no,
+            unknown = unknown,
+            allUnknown = unknown,
+        )
     }
 
     /**
@@ -3146,6 +3236,34 @@ class PlanRepository(
     }.getOrNull()
 
     // ---------------------------------------------------------------- public snapshot reads (plans)
+
+    /**
+     * 「我的方案」的公开快照快源：同一条 `GET /api/v1/plans`，只多带一个 `?owner=<十进制 id>`。
+     *
+     * 为什么**另起一个实例**而不是复用 [edgeSnapshot]：那个实例的 `Mutex` 是「同一个同时只允许一次
+     * `refresh`」，而「我的」那一页会同时算方案数与「我的方案」；撞在一起的那一次直接答 null 并退回
+     * Supabase —— 可这条路存在的唯一理由就是 Supabase 不通，撞一下等于没修。
+     *
+     * 落盘键也另立（[PLANS_BY_OWNER_SNAPSHOT_CACHE_KEY]）：那个键装的是整表投影（[plansFor] /
+     * [plansAll] 用来筛「这台机器的方案」），这个键装的是按 owner 取回来的那几行，合成一个键会让
+     * 两边互相截断。
+     *
+     * `combine` 是**整份替换**而不是 [mergeById]：这一趟读到的就是「这个人现在的方案」的全部行，
+     * 合并会把已经删掉的那条永远留在盘上（[mergeById] 只按 id 覆盖，从不删行），删完再打开这一页
+     * 又会看见它。
+     */
+    private val edgePlansByOwnerSnapshot: PublicSnapshotAdapter<CommunityPlan> by lazy {
+        PublicSnapshotAdapter(
+            client = client,
+            baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
+            route = "/api/v1/plans",
+            enabled = { PLAN_SNAPSHOT_READ_ENABLED },
+            readCache = { ScreenCache.get(PLANS_BY_OWNER_SNAPSHOT_CACHE_KEY) },
+            writeCache = { plans -> ScreenCache.put(PLANS_BY_OWNER_SNAPSHOT_CACHE_KEY, plans) },
+            decodePage = ::decodePlanSnapshotPage,
+            combine = { _, newer -> newer },
+        )
+    }
 
     /**
      * 「这台机器的方案」的公开快照快源：Cloudflare Pages 上的 D1 投影（`GET /api/v1/plans`）。
@@ -3745,9 +3863,26 @@ class PlanRepository(
      * Asked of the backend rather than remembered locally, so the page agrees with the count after a
      * reinstall or a second device. Null also comes back when the call fails; the page keeps its
      * local memory in that case instead of clearing a vote it knows about.
+     *
+     * **先读边缘，再回 RPC**（[PACKAGE_VOTES_SNAPSHOT_READ_ENABLED]）：`package_my_vote_choice` 也
+     * 在 Supabase，402 之后这一格永远拿不到 —— 应用详情页那个投票按钮于是永远不点亮。边缘那条路
+     * （`GET /api/v1/package-votes?package=…`）带 token 时每行多一个 `my_choice`
+     * （`yes` / `no` / `unknown` / `null`），正是这一格要的答案。
+     *
+     * 三条边界：
+     *  * **只认请求头 token**：没有凭据（或边缘认不出这个 token）时那一格**缺席**，这里照旧问 RPC，
+     *    而不是把「没问到」读成「你还没投」；
+     *  * `my_choice = null` 是**真答案**（这个身份在本机票表里没有这一票），不再回 RPC ——
+     *    那边只会再慢一趟问出同一个「没投过」；
+     *  * 边缘票表只装边缘收下的票：Supabase 时代投的那一票没有逐人记录（投影里连 voter 都没有），
+     *    所以它在边缘也是 `null`。那正是「重装/换设备后要点一次」的那一类，界面上的待办一样。
      */
     suspend fun myPackageVote(pkg: String, voter: String): PackageVerdict? {
-        if (pkg.isEmpty() || voter.isEmpty()) return null
+        if (pkg.isEmpty()) return null
+        if (PACKAGE_VOTES_SNAPSHOT_READ_ENABLED) {
+            myPackageVoteFromEdge(pkg)?.let { return it.verdict }
+        }
+        if (voter.isEmpty()) return null
         val body = buildJsonObject {
             put("p_pkg", pkg)
             put("p_voter", voter)
@@ -3757,6 +3892,38 @@ class PlanRepository(
             json.parseToJsonElement(text).jsonPrimitive.contentOrNull
         }.getOrNull())
     }
+
+    /**
+     * 边缘带 token 的那条读 → 「我投过哪一档」。
+     *
+     * 返回值有两层含义，别混：`null` = 这一趟没答上来（没凭据 / 开关关着 / 超时 / 那一格缺席），
+     * 调用方该回落 RPC；而「答上来了、就是没投过」是 [MyVoteAnswer.verdict] 的 `null` ——
+     * 用那个包装把「没答上来」与「答上来了但没投」分开，否则两种都会变成界面上同一个「没投过」。
+     */
+    private suspend fun myPackageVoteFromEdge(pkg: String): MyVoteAnswer? {
+        val proof = callerToken()
+        if (proof.isEmpty()) return null
+        val text = edgeGet(
+            path = "/api/v1/package-votes",
+            query = listOf("package" to pkg),
+            token = proof,
+        ) ?: return null
+        val items = snapshotItems(text) ?: return null
+        BackendHealth.reportReachable()
+        markAnswered()
+        // 一份合法的空列表 = 这个包一条票都没有，那当然也没有「我的那一票」。
+        val row = items.firstOrNull { it.snapshotText("pkg") == pkg } ?: return MyVoteAnswer(null)
+        // 有这一行但没有 `my_choice` 这一格 = 边缘比这一版旧（或这一趟没认出身份）：
+        // 交给 RPC，别把「没问到」当成「没投过」。
+        if (!row.containsKey("my_choice")) return null
+        return MyVoteAnswer(PackageVerdict.ofWire(row.snapshotText("my_choice")))
+    }
+
+    /**
+     * [myPackageVoteFromEdge] 的答案：`verdict = null` 是「答上来了，没投过」，
+     * 与「这次没答上来」（那个函数自己返回 null）是两件事。
+     */
+    private class MyVoteAnswer(val verdict: PackageVerdict?)
 
     /**
      * Everything [owner] wrote — comments and answers alike — newest first, one page at a time.
@@ -3989,9 +4156,19 @@ class PlanRepository(
      *
      * [viewer] is the identity whose votes are marked, so the page can light up the side this
      * install already picked.
+     *
+     * **先读边缘，再读 Supabase**（[DESCRIPTION_FIX_SNAPSHOT_READ_ENABLED]）：`description_fixes_for`
+     * 也在 402 那一侧，修正列表因此在应用详情页加载不出来。D1 里那份投影（0023 起带并集视图，
+     * 本机刚提交的也在里面）字段与这个模型逐项对得上，所以直接复用 [parseDescriptionFix]。
+     *
+     * [viewer] 那一格（`mine`）边缘答不出来（公开投影里没有投票人），走这条路时它保持 `null` ——
+     * 与 [DescriptionFix.mine] 的「不知道」同义，按钮不点亮，而不是画成「投了反对」。
      */
     suspend fun descriptionFixes(packageName: String, viewer: String = ""): List<DescriptionFix>? {
         if (packageName.isEmpty()) return emptyList()
+        if (DESCRIPTION_FIX_SNAPSHOT_READ_ENABLED) {
+            descriptionFixesFromEdge(packageName)?.let { return it }
+        }
         val body = buildJsonObject {
             put("p_pkg", packageName)
             put("p_voter", viewer)
@@ -4000,6 +4177,29 @@ class PlanRepository(
         return runCatching {
             json.parseToJsonElement(text).jsonArray.map(::parseDescriptionFix)
         }.getOrNull()
+    }
+
+    /**
+     * 边缘那条 `GET /api/v1/description-fixes?package=…` → 修正列表；拿不到答 null。
+     *
+     * 空列表是**真答案**（这个包还没有人提修正），所以它照样返回 `emptyList()`，不回落 RPC：
+     * 回落只会再问一趟 402，然后把「还没有人提」变成「读不到」。只有「这一趟没拿到」（超时 /
+     * 400 / 503 / 正文形状不对）才是 null。
+     */
+    private suspend fun descriptionFixesFromEdge(packageName: String): List<DescriptionFix>? {
+        val text = edgeGet(
+            path = "/api/v1/description-fixes",
+            query = listOf("package" to packageName),
+            token = "",
+        ) ?: return null
+        val items = snapshotItems(text) ?: return null
+        // 服务端按 `?package=` 筛选过了；这里再比一次，免得把另一条修正行的 `pkg` 当成这个包的。
+        val rows = items
+            .filter { it.snapshotText("pkg") == packageName }
+            .map(::parseDescriptionFix)
+        BackendHealth.reportReachable()
+        markAnswered()
+        return rows
     }
 
     /**
@@ -5344,12 +5544,32 @@ class PlanRepository(
     /**
      * 一条机场下面的评论，最新在前。[viewer] 决定哪些心是点亮的。
      *
-     * 先走机场专用的 `airport_comments_for`（它只收一个 id，客户端不必拼 `kind`）；后端还没有
-     * 这个函数时退回通用的 `comments_for('airport', id)`，再没有就拿空表——一个老后端的机场
-     * 页面因此是「还没有人评论」，而不是报错。
+     * **先读边缘**（`GET /api/v1/comments?kind=airport&target=<id>`，见 [CommentEdgeRead]）：机场
+     * 评论以前只走 `airport_comments_for`，Supabase 402 之后那一条答不上来，机场详情页的评论区
+     * 于是永远是空的。边缘那份影子表一直是同一张 `comments` 表的拷贝，读回来的字段与
+     * [parseComments] 吃的完全一样，所以不再分叉。
+     *
+     * 后面那两条回退原样保留：边缘没答（503 not_ready / 超时 / 连不上）时仍先问机场专用的
+     * `airport_comments_for`（它只收一个 id，客户端不必拼 `kind`），后端还没有这个函数时退回通用的
+     * `comments_for('airport', id)`。三条都没有才给空表 —— 一个老后端 / 边缘没就绪的机场页面因此是
+     * 「还没有人评论」，而不是报错。
      */
     suspend fun airportComments(airportId: Long, viewer: String = ""): List<PlanComment> {
         if (airportId <= 0L) return emptyList()
+        // 边缘那一支的缓存键与 `commentsFor` 同一套（`screen:comments:<kind>:<target>`），
+        // 空列表不落盘：一次空的 200 可能只是「这一屏确实还没有评论」。
+        if (COMMENT_EDGE_READ_ENABLED) {
+            commentEdgeRead.comments(COMMENT_KIND_AIRPORT, airportId.toString(), COMMENT_EDGE_READ_LIMIT)
+                ?.let { edge ->
+                    markAnswered()
+                    if (edge.isEmpty()) {
+                        ScreenCache.remove("screen:comments:$COMMENT_KIND_AIRPORT:$airportId")
+                    } else {
+                        ScreenCache.put("screen:comments:$COMMENT_KIND_AIRPORT:$airportId", edge)
+                    }
+                    return edge
+                }
+        }
         rpc("airport_comments_for", buildJsonObject { put("p_id", airportId) }.toString())
             ?.let { text -> return parseComments(text) }
         if (!functionMissing) return emptyList()

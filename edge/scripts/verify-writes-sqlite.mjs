@@ -303,6 +303,120 @@ async function main() {
   const stamp = await send(env, "/api/v1/stamps", { method: "POST", token: TOKEN, body: { p_pkg: "com.aistra.hail", p_title: "广告" } });
   check("stamps 落库", stamp.status === 200 && Array.isArray(stamp.json?.counts), `total=${stamp.json?.total}`);
 
+  // ---------- 0033：投票域的三个并集视图（写在本机、读也必须看得见） ----------
+  // 这一段钉的是**视图本身**在真引擎上的行为：列序、基线相加、「本机刚写的那一行真的在里面」。
+  // FakeD1 那套只证明分支，视图存在不存在、SQL 跑不跑得动，只有这里能证明。
+  //
+  // 先验三维选票（上面刚投了 level=unknown）：`unknown` 只可能来自本机 —— 上游从不收它。
+  const ballotVisible = db.rawOne(
+    "select votes, source_id_order from level_fix_ballots_visible where pkg = 'com.aistra.hail' and dimension = 'level' and choice = 'unknown'",
+  );
+  check("level_fix_ballots_visible 含本机那一票", Number(ballotVisible?.votes) === 1, JSON.stringify(ballotVisible ?? null));
+  check("本机选票行的分页键是 128 位补零数字", /^0{100,}[0-9]{1,28}$/.test(String(ballotVisible?.source_id_order ?? "")),
+    String(ballotVisible?.source_id_order ?? "").slice(0, 24) + "…");
+
+  // 包投票（上面投了 unknown）：合计就是本机那一票。
+  const packageVisible = db.rawOne(
+    "select yes_votes, no_votes, unknown_votes, total_votes from package_votes_visible where pkg = 'com.aistra.hail'",
+  );
+  check("package_votes_visible 含本机那一票（unknown 1 / total 1）",
+    Number(packageVisible?.unknown_votes) === 1 && Number(packageVisible?.total_votes) === 1,
+    JSON.stringify(packageVisible ?? null));
+  // 基线 + 本机：先插一行投影（上游历史 5 票），再投一票，视图必须给出 6 ——
+  // 这不是「多出一行同一个包」，而是同一个包一行的相加（两行就说明并集口径写错了）。
+  db.rawAll(
+    `INSERT INTO package_votes_snapshot (pkg, source_id_order, yes_votes, no_votes, unknown_votes, total_votes, snapshot_generation)
+     VALUES ('probe.baseline.pkg', ?, 5, 0, 0, 5, 'probe')`,
+    "9".repeat(128),
+  );
+  await send(env, "/api/v1/package-votes", { method: "POST", token: TOKEN, body: { p_pkg: "probe.baseline.pkg", p_choice: "yes" } });
+  const summedVotes = db.rawAll("select yes_votes, total_votes from package_votes_visible where pkg = 'probe.baseline.pkg'");
+  check("投影行与本机票合成一行（5 + 1 = 6），没有出两行",
+    summedVotes.length === 1 && Number(summedVotes[0]?.yes_votes) === 6 && Number(summedVotes[0]?.total_votes) === 6,
+    JSON.stringify(summedVotes));
+
+  // 级别修正：提交（0033 新接的 `POST /api/v1/level-fixes`）→ 读回 → 投票 → 票数动。
+  const proposal = await send(env, "/api/v1/level-fixes", {
+    method: "POST", token: TOKEN,
+    body: { p_pkg: "probe.view.pkg", p_removal: "Expert", p_note: "探针提案" },
+  });
+  const proposalId = proposal.json?.id ?? null;
+  check("level-fixes.add 落库并回 {id}", proposal.status === 200 && proposalId !== null, `id=${proposalId}`);
+  if (proposalId !== null) {
+    const visibleFix = db.rawOne(
+      "select id, pkg, removal, notes_json, applied, impact, superseded_at from level_fixes_visible where id = ?",
+      String(proposalId),
+    );
+    check("level_fixes_visible 能查到刚提的提案", visibleFix?.id === String(proposalId), JSON.stringify(visibleFix ?? null).slice(0, 90));
+    // notes_json 与 Supabase 的 `jsonb_build_object('zh', note, 'en', note)` 逐字同形：
+    // 客户端 `LevelFix.note(language)` 按界面语言取，两种语言都得有。
+    check("notes_json 是 {zh, en}（上游同形）", visibleFix?.notes_json === '{"zh":"探针提案","en":"探针提案"}', String(visibleFix?.notes_json));
+    check("提案未通过、impact 未判", Number(visibleFix?.applied) === 0 && visibleFix?.impact === null, JSON.stringify(visibleFix ?? null).slice(0, 60));
+
+    const proposalVote = await send(env, "/api/v1/level-fixes/vote", { method: "POST", token: TOKEN, body: { p_id: proposalId, p_agree: true } });
+    check("给本机提案投票", proposalVote.json?.agrees === 1, JSON.stringify(proposalVote.json ?? null).slice(0, 60));
+    const voted = db.rawOne("select agrees, disagrees from level_fixes_visible where id = ?", String(proposalId));
+    check("level_fixes_visible 的票数含本机那一票",
+      Number(voted?.agrees) === 1 && Number(voted?.disagrees) === 0, JSON.stringify(voted ?? null));
+
+    // 同一 (包, 身份) 再提一次：改写那一条，不新增（原函数口径）。
+    const again = await send(env, "/api/v1/level-fixes", {
+      method: "POST", token: TOKEN,
+      body: { p_pkg: "probe.view.pkg", p_removal: "Unsafe" },
+    });
+    check("重复提交改写同一条（同 id）", String(again.json?.id) === String(proposalId), `id=${again.json?.id}`);
+    const proposalRows = db.rawAll("select id, removal from level_fixes where pkg = 'probe.view.pkg'");
+    check("改写没有多出一行", proposalRows.length === 1 && proposalRows[0]?.removal === "Unsafe", JSON.stringify(proposalRows));
+  }
+  // 入参不成立照原函数回字面量 null（不是 400）：客户端靠这一点显示「档位不合法」那句。
+  const badProposal = await send(env, "/api/v1/level-fixes", {
+    method: "POST", token: TOKEN, body: { p_pkg: "probe.view.pkg", p_removal: "Nope" },
+  });
+  check("档位不合法回字面量 null", badProposal.status === 200 && badProposal.json === null, `status=${badProposal.status}`);
+
+  // 上面那些断言都是直接查视图；这一段走**完整 HTTP 读**再验一次「路由真的指向视图」——
+  // `ROUTES[…].view` 少写一个字段、或者 `readyManifest` 拿视图去核 row_count，都会在这里红。
+  // 清单只种这三个域（别的域保持没有清单行，它们的读照旧 503，不影响这一段）。
+  const seedManifest = (domain, table) => {
+    const live = db.rawOne(`select count(*) as n from ${table}`);
+    db.rawAll(
+      `INSERT INTO snapshot_metadata (domain, generation, row_count, source_updated_at, loaded_at)
+       VALUES (?, 'probe', ?, '2026-12-16T00:00:00.000000Z', '2026-12-16T00:00:00.000000Z')`,
+      domain, Number(live?.n ?? 0),
+    );
+  };
+  seedManifest("package_votes", "package_votes_snapshot");
+  seedManifest("level_fixes", "level_fixes_snapshot");
+  seedManifest("level_fix_ballots", "level_fix_ballots_snapshot");
+
+  const httpVotes = await send(env, "/api/v1/package-votes?package=com.aistra.hail");
+  check("HTTP 读 package-votes 走并集视图（看得见本机那一票）",
+    httpVotes.status === 200 && httpVotes.json?.items?.[0]?.unknown_votes === 1,
+    JSON.stringify(httpVotes.json ?? null).slice(0, 90));
+  check("匿名读没有 my_choice（形状与以前逐字相同）",
+    httpVotes.json?.items?.[0] !== undefined && !Object.hasOwn(httpVotes.json.items[0], "my_choice"));
+  // 带 token 的那一趟：「我投过哪一档」多一格，且这一份不进公共缓存。
+  const httpMine = await send(env, "/api/v1/package-votes?package=com.aistra.hail", { token: TOKEN });
+  check("带 token 读 package-votes 附 my_choice",
+    httpMine.status === 200 && httpMine.json?.items?.[0]?.my_choice === "unknown",
+    JSON.stringify(httpMine.json?.items?.[0] ?? null).slice(0, 90));
+
+  const httpFixes = await send(env, "/api/v1/level-fixes?package=probe.view.pkg");
+  const httpFixRow = (httpFixes.json?.items ?? [])[0] ?? null;
+  check("HTTP 读 level-fixes 走并集视图（看得见本机刚提的提案）",
+    httpFixes.status === 200 && String(httpFixRow?.id) === String(proposalId),
+    JSON.stringify(httpFixRow ?? null).slice(0, 90));
+  check("level-fixes 读回 notes 是对象、superseded_at 是空",
+    httpFixRow?.notes !== null && typeof httpFixRow?.notes === "object" && httpFixRow?.superseded_at === null,
+    JSON.stringify(httpFixRow?.notes ?? null).slice(0, 60));
+
+  const httpBallots = await send(env, "/api/v1/level-fix-ballots?package=com.aistra.hail");
+  const httpUnknown = (httpBallots.json?.items ?? [])
+    .find((row) => row.dimension === "level" && row.choice === "unknown") ?? null;
+  check("HTTP 读 level-fix-ballots 走并集视图（看得见本机那一票）",
+    httpBallots.status === 200 && Number(httpUnknown?.votes) === 1,
+    JSON.stringify(httpBallots.json?.items ?? []).slice(0, 90));
+
   const challenge = await send(env, "/api/v1/upload-challenge", { method: "POST", token: TOKEN, body: { p_kind: "plan_submit" } });
   const nonce = challenge.json?.nonce ?? null;
   check("upload-challenge 发 nonce", typeof nonce === "string" && nonce.length === 64);
@@ -429,6 +543,37 @@ async function main() {
     check("我的码里有一条", Array.isArray(mine.json) && mine.json.length === 1, `len=${Array.isArray(mine.json) ? mine.json.length : "-"}`);
     const ledger = db.rawOne("select sum(delta) as total, count(*) as rows from points_ledger where user_id = ?", buyerId);
     check("买家账本自洽（10 签到 - 5 兑换 = 5）", Number(ledger?.total) === 5, `total=${ledger?.total} rows=${ledger?.rows}`);
+
+    // 没有码池的商品（原函数 `point_offer_publish` / `has_pool = false` 那一支）：交付的是
+    // `deliverable` 那一段话，一份库存换一份。真 SQLite 这一趟要证明三件事：`stock` / `deliverable`
+    // 两列写得进去、兑换交出来的不是码、`OFFER_STOCK_RESTORE_SQL` 那类补偿语句语法是通的。
+    const deliverPublish = await send(env, "/api/v1/point-offers/publish", {
+      method: "POST", token: TOKEN,
+      body: { p_title: "probe deliverable", p_detail: "", p_price: 5, p_stock: 2, p_kind: "other", p_deliverable: "PROBE-DELIVERABLE" },
+    });
+    const deliverId = deliverPublish.json?.id ?? null;
+    check("上架交付式商品（p_stock / p_deliverable）",
+      deliverPublish.status === 200 && Number(deliverPublish.json?.stock) === 2, `stock=${deliverPublish.json?.stock}`);
+    const deliverRow = deliverId === null ? null : db.rawOne("select stock, deliverable from point_offers where id = ?", deliverId);
+    check("交付内容与库存真的落库", deliverRow?.deliverable === "PROBE-DELIVERABLE" && Number(deliverRow?.stock) === 2,
+      `deliverable=${deliverRow?.deliverable} stock=${deliverRow?.stock}`);
+    if (deliverId !== null) {
+      const deliverRedeem = await send(env, "/api/v1/point-offers/redeem", { method: "POST", token: buyerToken, body: { p_offer_id: deliverId } });
+      check("兑换交付式商品：交出 deliverable（不是码）",
+        deliverRedeem.status === 200 && deliverRedeem.json?.ok === true && deliverRedeem.json?.deliverable === "PROBE-DELIVERABLE",
+        `ok=${deliverRedeem.json?.ok} deliverable=${deliverRedeem.json?.deliverable}`);
+      const deliverAfter = db.rawOne("select stock, sold from point_offers where id = ?", deliverId);
+      check("交付式商品兑换后库存减一", Number(deliverAfter?.stock) === 1 && Number(deliverAfter?.sold) === 1,
+        `stock=${deliverAfter?.stock} sold=${deliverAfter?.sold}`);
+      // 这一栏读的是码池那一侧（`claimed_by = 我`）：码池那一笔在，非码池那一笔不在 —— 已知缺口，
+      // 写在 `myOrdersView()` 的注释里，D1 补订单表之前别指望它出现在「我的兑换」里。
+      const orders = await send(env, "/api/v1/point-my-orders", { method: "POST", token: buyerToken, body: {} });
+      check("我的订单：码池那一笔在（id / offer_id / title / code / taken_at / price 齐全）",
+        Array.isArray(orders.json) && orders.json.length === 1
+          && orders.json[0].code === "PROBE-CODE-1" && Number(orders.json[0].price) === 5
+          && typeof orders.json[0].taken_at === "string" && Number(orders.json[0].id) > 0,
+        `len=${Array.isArray(orders.json) ? orders.json.length : "-"}`);
+    }
   }
   // ---------- 提交口（0023）：提交 → 读回 → 投票 ----------
   const recAdd = await send(env, "/api/v1/recommendations", {

@@ -2,6 +2,11 @@
 //
 // These snapshots are read projections only. There is no write method here; the source of truth
 // remains Supabase. The data contains no identities or vote-owner lists, only public aggregates.
+//
+// 唯一的例外是 `packageVotes` 那个**可选**的 `my_choice` 分支（见 `viewerOf` / `MY_CHOICE_SQL`）：
+// 它只回答「发起这个请求的身份投了哪一档」，且只在请求头里带了 token 时才出现，也不进任何缓存。
+
+import { resolveIdentity } from "./identity.js";
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 30;
@@ -15,6 +20,10 @@ const SNAPSHOT_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "X-Content-Type-Options": "nosniff",
 };
+
+// 带身份的那一份**绝不能**走公共缓存：`caches.default` 是按 URL 存的，同一个 URL 下别人的票
+// 会被当成他的票发回去。所以这一支同时换头（no-store）并跳过 `cacheGet` / `cachePut` / `rememberStale`。
+const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
 
 function json(value, status = 200) {
   return new Response(JSON.stringify(value), { status, headers: SNAPSHOT_HEADERS });
@@ -183,6 +192,12 @@ function parseLimit(url) {
 // allow-list: a page that only understands `package` must not silently accept `?brand=` and answer
 // unfiltered rows. The first four are the 0002 shapes and keep the exact set they shipped with.
 const SNAPSHOT_PARAMS = ["limit", "before", "category", "brand", "model", "rom", "romVersion", "package"];
+// 方案列表也答「某个 owner 上传了哪些」（`?owner=<十进制 id>`），给「我的方案」一条不经过 Supabase 的读：
+// Supabase 402 的时候 `plans_by_owner` 整条不通，而这份投影里 `owner` 一直是公开列（页面本来就在显示它）。
+//
+// 为什么不并进 `SNAPSHOT_PARAMS`：那个数组是四条 0002 路由共用的，加进去等于让推荐 / 机场 / 众筹
+// 也「接受」`?owner=` —— 接受却忽略正是这里最不该有的行为（调用方会把「没过滤」读成「没有行」）。
+const PLAN_PARAMS = [...SNAPSHOT_PARAMS, "owner"];
 const PACKAGE_PARAMS = ["limit", "before", "package"];
 // 0006 shapes. Each one lists only the filters its table can actually answer: a post list understands
 // `category`, a reply list understands `post`, the sponsor wall understands neither, and the package
@@ -206,7 +221,8 @@ const ROUTES = {
     view: "plans_visible",
     select: `id,title,note,brand,model,codename,rom,rom_version,rom_build,sdk,market_name,packages_json,owner,owner_name,created_at,rebooted_at,is_test,votes,comments`,
     orderBy: "source_id_order DESC",
-    params: SNAPSHOT_PARAMS,
+    // 多一个 `owner`：只在这一条路由上（见 `PLAN_PARAMS`）。
+    params: PLAN_PARAMS,
   },
   recommendations: {
     domain: "recommendations",
@@ -240,10 +256,17 @@ const ROUTES = {
   packageVotes: {
     domain: "package_votes",
     table: "package_votes_snapshot",
+    // 0010 起这个包级投票也能**写**（`vote-write.js` 写 `package_votes`），0033 补了并集视图：
+    // 不换视图，本机刚投的那一票在计数里就永远看不见（投影是上游快照，整表覆盖）。
+    // 视图里仍然是「一个包一行」（基线 + 本机票），所以这段 `SELECT` 与 `?package=` 一字不用改。
+    view: "package_votes_visible",
     select: `pkg,yes_votes,no_votes,unknown_votes,total_votes`,
     orderBy: "source_id_order DESC",
     params: PACKAGE_PARAMS,
     packageColumn: "pkg",
+    // 带 token 时每行多一个 `my_choice`（yes / no / unknown / null）。只有这一条路由有这个分支：
+    // 它是客户端唯一需要「我投过哪一档」的聚合读，见 `readSnapshot` 里那段。
+    mineColumn: "pkg",
   },
   // Community rewrites of an app description, with the accept/reject tally folded in.
   descriptionFixes: {
@@ -260,6 +283,9 @@ const ROUTES = {
   levelFixes: {
     domain: "level_fixes",
     table: "level_fixes_snapshot",
+    // 0013 起三维度结算会在 D1 里写一条 applied 行（`level_fixes`），0033 的并集视图把它带回来，
+    // 同时把本机投在**历史提案**上的票（`level_fix_votes`）加进 `agrees` / `disagrees`。
+    view: "level_fixes_visible",
     select: `id,pkg,removal,impact,system_app,notes_json,author,author_id,applied,applied_at,superseded_at,created_at,updated_at,agrees,disagrees`,
     orderBy: "source_id_order DESC",
     params: PACKAGE_PARAMS,
@@ -270,6 +296,9 @@ const ROUTES = {
   levelFixBallots: {
     domain: "level_fix_ballots",
     table: "level_fix_ballots_snapshot",
+    // 0013 的三维选票写在 `level_fix_ballots`（主键 pkg + dimension + voter），投影里没有；
+    // 0033 的视图按 (pkg, dimension, choice) 把基线与本机票合成一行，一个选项仍然只出一行。
+    view: "level_fix_ballots_visible",
     select: `pkg,dimension,choice,votes`,
     orderBy: "source_id_order DESC",
     params: PACKAGE_PARAMS,
@@ -374,6 +403,61 @@ async function readyManifest(db, domain, table) {
   return verified;
 }
 
+// ---------------------------------------------------------------- 「我投过哪一档」
+//
+// 聚合投影里没有投票人（0003 有意不收 voter / 设备列），所以「这个身份投过什么」只能从写侧表
+// （0010 的 `package_votes.voter`）现查。这是整个读侧**唯一**一处身份参与的地方，规矩四条：
+//   * 只认请求头 token（`Authorization: Bearer` / `X-Canta-Token`），不认查询串里的自报 id；
+//   * 认出来的身份只用来回填 `my_choice` 一格，响应里不回显 token / userId / voter；
+//   * 这一份不进公共缓存（见 `PRIVATE_HEADERS`），否则别人的票会被同一个 URL 发回去；
+//   * 查不到（表还没建 / 读失败）时**这一格整格缺席**，客户端仍会退回原来那条 RPC ——
+//     不能把「没查到」写成 `null`，那在界面上是「你还没投」，是一句会骗人的结论。
+const MY_CHOICE_SQL = `SELECT can_remove FROM package_votes WHERE pkg = ? AND voter = ?`;
+
+/** 请求头里的凭据：`Authorization: Bearer <token>` 优先，退回 `X-Canta-Token`。空串 = 没带。 */
+function credentialOf(request) {
+  const auth = (request.headers.get("Authorization") ?? "").trim();
+  const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  return bearer || (request.headers.get("X-Canta-Token") ?? "").trim();
+}
+
+/**
+ * 这个请求代表哪个身份；null = 没带 token、token 不认识、或者这个 Worker 没配身份密钥。
+ *
+ * 不抛错：读口是公开的，一个没配好的 Worker 不该因为一条只影响「我投过没」的分支把整页读成 503。
+ */
+async function viewerOf(request, env) {
+  if (!credentialOf(request)) return null;
+  try {
+    const identity = await resolveIdentity(request, env);
+    return identity?.userId ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** `can_remove` 的三种值 → 客户端 `PackageVerdict.wire` 那一套字符串。 */
+function verdictWire(canRemove) {
+  if (canRemove === null || canRemove === undefined) return "unknown";
+  return Number(canRemove) === 1 ? "yes" : "no";
+}
+
+/**
+ * 一批包 → 这个身份在**本机**票表里的选择。
+ *
+ * 只查本机表：Supabase 时代投的票没有存过逐人记录（投影里连 voter 都没有），所以历史票答不出来。
+ * 这也是诚实的答案——那种票在边缘既读不到、也改不了，`null` 与「没投过」在界面上本来就是同一个
+ * 待办（「去投一票」）。
+ */
+async function myChoicesOf(env, pkgs, viewer) {
+  const choices = new Map();
+  for (const pkg of pkgs) {
+    const row = await env.DB.prepare(MY_CHOICE_SQL).bind(pkg, viewer).first();
+    choices.set(pkg, row ? verdictWire(row.can_remove) : null);
+  }
+  return choices;
+}
+
 export async function readSnapshot(request, env, kind) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return json({ error: "method_not_allowed" }, 405);
@@ -390,9 +474,13 @@ export async function readSnapshot(request, env, kind) {
   const before = validateCursor(url.searchParams.get("before"));
   if (before === false) return json({ error: "invalid_query" }, 400);
 
+  // 只有声明了 `mineColumn` 的路由才认身份；别的路由连请求头都不看，行为与以前逐字相同。
+  const viewer = route.mineColumn ? await viewerOf(request, env) : null;
+
   try {
     // 先看这个 colo 有没有几分钟前那份：命中就完全不碰 D1（`count(*)` 与翻页都不跑）。
-    if (request.method === "GET") {
+    // 带身份的那一份不读也不写这份缓存（见 `PRIVATE_HEADERS`）：同一 URL 下别人的答案会被当成他的。
+    if (request.method === "GET" && viewer === null) {
       const hit = await cacheGet(request);
       if (hit) return hit;
     }
@@ -422,6 +510,20 @@ export async function readSnapshot(request, env, kind) {
       }
       const pkg = url.searchParams.get("package");
       if (pkg) { filters.push("instr(packages_json, ?) > 0"); binds.push(pkg); }
+      // `?owner=` 是「这个人上传的方案」，给「我的方案」用的直读：Supabase 402 时
+      // `plans_by_owner` 整条不通，而这里 `owner` 一直是公开列。
+      //
+      // 只认十进制 id（与 `plans_by_owner(p_owner text)`、客户端自报的 owner 同一个形状）。
+      // 别的写法一律 400 而不是「照原样不过滤」：不过滤会让调用方把整张表读成「他的方案」。
+      //
+      // `owner` 走 `plans_visible` 这一列 —— 视图两支已经统一过（`plans_snapshot.owner` 与本地写表
+      // `plans.owner` 同为文本 id），所以这一句 `WHERE owner = ?` 对投影行和本机刚写的行一起生效。
+      const owner = url.searchParams.get("owner");
+      if (owner !== null) {
+        if (!/^[1-9][0-9]{0,19}$/.test(owner)) return json({ error: "invalid_query" }, 400);
+        filters.push("owner = ?");
+        binds.push(owner);
+      }
     } else if (route.packageColumn) {
       // Aggregates and per-package rows: an exact `pkg =` match, and only the configured column, so
       // no caller-supplied column name ever reaches the SQL text.
@@ -504,14 +606,42 @@ export async function readSnapshot(request, env, kind) {
       }
       return publicRow;
     });
+    // `my_choice`：带 token（且路由声明了 `mineColumn`）时给每一行补一格「我投过哪一档」。
+    // 不加进 `items` 的行里就整格缺席 —— 客户端据此仍走原来那条 RPC，而不是把「没问到」读成「没投」。
+    if (viewer !== null && route.mineColumn) {
+      try {
+        const pkgs = [...new Set(
+          items
+            .map((item) => item[route.mineColumn])
+            .filter((pkg) => typeof pkg === "string" && pkg.length > 0),
+        )];
+        const mine = await myChoicesOf(env, pkgs, viewer);
+        for (const item of items) {
+          const pkg = item[route.mineColumn];
+          if (mine.has(pkg)) item.my_choice = mine.get(pkg);
+        }
+      } catch {
+        // 票表读不出来（0010 还没应用）：这一格不加，这一趟读本身照常答 200。
+      }
+    }
     const response = new Response(
       JSON.stringify({ items, nextBefore: hasMore ? cursorOf(visibleRows.at(-1)) : null }),
-      { status: 200, headers: { ...SNAPSHOT_HEADERS, ...generatedHeaders(manifest) } },
+      {
+        status: 200,
+        headers: {
+          ...SNAPSHOT_HEADERS,
+          ...generatedHeaders(manifest),
+          ...(viewer !== null ? PRIVATE_HEADERS : {}),
+        },
+      },
     );
-    // 留一份长命的给「下一次读不出来」用（见 `unavailable`）。HEAD 不占这份缓存。
-    await rememberStale(request, response);
-    // 再留一份短的给正常的重复请求：这一份才是把 D1 读量压下去的那层。
-    if (request.method === "GET") await cachePut(request, response);
+    // 带身份的那一份不落任何缓存：留底那份是给「下次读不出来」用的**公共**副本。
+    if (viewer === null) {
+      // 留一份长命的给「下一次读不出来」用（见 `unavailable`）。HEAD 不占这份缓存。
+      await rememberStale(request, response);
+      // 再留一份短的给正常的重复请求：这一份才是把 D1 读量压下去的那层。
+      if (request.method === "GET") await cachePut(request, response);
+    }
     return response;
   } catch {
     return unavailable(request);

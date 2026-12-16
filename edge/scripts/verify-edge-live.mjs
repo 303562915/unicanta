@@ -549,6 +549,10 @@ function cleanupStatements(userId) {
     `delete from description_fixes where pkg like '${PROBE}%';`,
     `delete from crash_reports where model = '${PROBE}';`,
     `delete from deletion_records where owner = '${userId}';`,
+    // 限速表按 principal 记一行一个桶。不清的话，「plan_vote 有 22 次计数、plan_votes 却 0 行」会被
+    // 读成「投票在跑但没落库」——2026-12-16 就是这么把自己骗了一轮。探针自己投完又撤票，票本来
+    // 就该是 0 行；留着计数只会误导下一次排查。
+    `delete from write_throttle where key = 'principal:${userId}';`,
     `delete from identity_recovery_code where user_id = '${userId}';`,
     `delete from identity_credential_fingerprint where user_id = '${userId}';`,
     `delete from identity_principal where user_id = '${userId}';`,

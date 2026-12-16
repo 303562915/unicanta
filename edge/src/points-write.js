@@ -7,13 +7,19 @@
 // `identity_ban` 命中就 403，限速走 0007 的 `write_throttle`（principal + IP 双 key 各记一次）。
 // identity.js 只 import，不改。
 //
-// 六条路由（都是 POST；GET/HEAD 返回 null，好让 index.js 把读请求照旧交给后面的路由表）：
+// 七条路由（都是 POST；GET/HEAD 返回 null，好让 index.js 把读请求照旧交给后面的路由表）：
 //   POST /api/v1/points-account        ← `points_account`       （余额 + 签到状态）
 //   POST /api/v1/points-check-in       ← `points_check_in`      （每天 +10，幂等）
 //   POST /api/v1/point-offers          ← `point_offers`         （货架 + 余额）
-//   POST /api/v1/point-offers/publish  ← `point_offer_publish_codes`
+//   POST /api/v1/point-offers/publish  ← `point_offer_publish_codes` / `point_offer_publish`
 //   POST /api/v1/point-offers/redeem   ← `point_offer_redeem`
 //   POST /api/v1/point-my-codes        ← `point_my_codes`       （我取走的码，顶层是数组）
+//   POST /api/v1/point-my-orders       ← `point_orders`         （我兑换过的，顶层是数组）
+//
+// `publish` 一条路由顶两个原函数：贴一批码（`point_offer_publish_codes`）和写一段交付内容 +
+// 有几份（`point_offer_publish`）。判据是**有没有码**，见 `publishOffer()`。
+// `myOrders` 是这里新长的：D1 没有 `point_orders` 表，「我兑换过的」从码池那一侧投影出来
+// （`claimed_by = 我` 联 `point_offers` 取标题与价格），见 `myOrdersView()`。
 //
 // 签到是唯一的「从无到有」入口：没有它，新用户余额永远是 0，兑换这条路搬过来也是死的。
 //
@@ -40,12 +46,13 @@ const OFFERS_PATH = "/api/v1/point-offers";
 const PUBLISH_PATH = "/api/v1/point-offers/publish";
 const REDEEM_PATH = "/api/v1/point-offers/redeem";
 const MY_CODES_PATH = "/api/v1/point-my-codes";
+const MY_ORDERS_PATH = "/api/v1/point-my-orders";
 
 // 路径 → 动作 + 限速桶 + 是否必须认出身份。桶名沿用 Supabase 的
 // `private.throttle_write('<bucket>', max, 60)`，所以对账时两边桶名能对上。
 //
-// `identity` 为 false 的三条读路由照原函数的语义：认不出身份照样答（余额 0、`mine` 全 false、
-// 我的码空表），货架是公开的，不该因为一台还没绑定的设备就整页空白。
+// `identity` 为 false 的四条读路由照原函数的语义：认不出身份照样答（余额 0、`mine` 全 false、
+// 我的码 / 我的订单空表），货架是公开的，不该因为一台还没绑定的设备就整页空白。
 const ROUTES = new Map([
   [ACCOUNT_PATH, { action: "account", bucket: "points_account", identity: false }],
   [CHECK_IN_PATH, { action: "checkIn", bucket: "points_check_in", identity: true }],
@@ -53,9 +60,10 @@ const ROUTES = new Map([
   [PUBLISH_PATH, { action: "publish", bucket: "point_offer_publish_codes", identity: true }],
   [REDEEM_PATH, { action: "redeem", bucket: "point_offer_redeem", identity: true }],
   [MY_CODES_PATH, { action: "myCodes", bucket: "point_my_codes", identity: false }],
+  [MY_ORDERS_PATH, { action: "myOrders", bucket: "point_my_orders", identity: false }],
 ]);
 
-// 额度：publish 6、redeem 30 —— 照原函数的 `throttle_write` 原文。三条读路由原文**没有**限速
+// 额度：publish 6、redeem 30 —— 照原函数的 `throttle_write` 原文。四条读路由原文**没有**限速
 // （它们是 `stable` 函数，一个 Gate 都不带），这里按本轮口径给 20/min。
 // 签到原文是 20/min，本轮按 lead 的口径收紧到 6（与 publish 一个量级：一天只需要一次）。
 const WINDOW_SECONDS = 60;
@@ -66,6 +74,7 @@ const QUOTA = new Map([
   ["points_account", 20],
   ["point_offers", 20],
   ["point_my_codes", 20],
+  ["point_my_orders", 20],
 ]);
 
 // 长度口径逐个对齐原函数的 `left()` 与 0020 的 CHECK：标题 80、说明 400、码 600、署名 60、
@@ -75,14 +84,19 @@ const MAX_DETAIL_LENGTH = 400;
 const MAX_CODE_LENGTH = 600;
 const MAX_SELLER_LENGTH = 60;
 const MAX_CODES = 200;
-// 价格夹在 1–5000（`private.point_price_min/max`）。
+// 价格夹在 1–5000（`private.point_price_min/max`），库存夹在 0–999（`private.point_stock_max`）。
 const PRICE_MIN = 1;
 const PRICE_MAX = 5000;
+const STOCK_MIN = 0;
+const STOCK_MAX = 999;
 const MAX_ID_LENGTH = 20;
 // 200 条 × 600 字 = 120 KB 上限，留一倍余量：这是唯一一个可能很大的请求体。
 const MAX_BODY_BYTES = 256 * 1024;
 const SHELF_LIMIT = 120;
 const MY_CODES_LIMIT = 100;
+// 「我兑换过的」上限 50：原函数 `point_orders` 读的是订单表（上限 60），这一条投影的是码池
+// （`claimed_by = 我`），一个人真正常买的也就几十条，50 条足够画出「最近换过什么」。
+const MY_ORDERS_LIMIT = 50;
 const STREAK_LOOKBACK = 400;
 
 const THROTTLE_SQL = `
@@ -145,7 +159,7 @@ const SHELF_SQL = `
 const OFFER_INSERT_SQL = `
   INSERT INTO point_offers (
     title, detail, price, stock, kind, deliverable, seller, seller_id, active, sold, created_at, updated_at
-  ) VALUES (?, ?, ?, ?, ?, '', ?, ?, 1, 0, ?, ?)
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)
   RETURNING id
 `;
 // 一批码一条语句：`json_each` 把 JSON 数组展开成行，参数只有两个（D1 单条语句有 100 个绑定参数
@@ -161,8 +175,16 @@ const OFFER_STOCK_SYNC_SQL = `
      SET stock = (SELECT count(*) FROM point_offer_codes WHERE offer_id = ?), updated_at = ?
    WHERE id = ?
 `;
+// 一件商品 + 「有没有码池」。`has_pool` 是原函数 `point_offer_redeem` 里那个 `select exists(...)`
+// （20261124150000_point_cdk.sql:200）：有池就取一个码，没有池就交出 `deliverable` 那一段话。
+// 两条路都得知道池子在不在，所以跟商品行一起读回来，省一次往返。
 const OFFER_ROW_SQL = `
-  SELECT id, title, price, seller, seller_id, active, stock FROM point_offers WHERE id = ?
+  SELECT o.id AS id, o.title AS title, o.price AS price, o.seller AS seller,
+         o.seller_id AS seller_id, o.active AS active, o.stock AS stock,
+         o.deliverable AS deliverable,
+         EXISTS (SELECT 1 FROM point_offer_codes c WHERE c.offer_id = o.id) AS has_pool
+    FROM point_offers o
+   WHERE o.id = ?
 `;
 
 // 兑换三条语句的顺序与理由见 redeemOffer()。
@@ -194,6 +216,13 @@ const OFFER_STOCK_SQL = `
   UPDATE point_offers SET stock = stock - 1, sold = sold + 1, updated_at = ?
    WHERE id = ? AND stock > 0
 `;
+// 交付式商品（没有码池）兑换半途失败时的补偿：把刚占下的那一份放回去。
+// 为什么必须先占库存再扣分（不是反过来）：先扣分的话，库存被并发买空时得退一笔钱，
+// 账本上就多两条「扣了又退」的流水；先占库存时失败只需把那一份放回去，分一分没动。
+const OFFER_STOCK_RESTORE_SQL = `
+  UPDATE point_offers SET stock = stock + 1, sold = sold - 1, updated_at = ?
+   WHERE id = ?
+`;
 const MY_CODES_SQL = `
   SELECT c.id AS id, c.offer_id AS offer_id, coalesce(o.title, '') AS title,
          c.code AS code, coalesce(c.claimed_at, '') AS claimed_at
@@ -202,6 +231,19 @@ const MY_CODES_SQL = `
    WHERE c.claimed_by = ?
    ORDER BY c.claimed_at DESC, c.id DESC
    LIMIT ${MY_CODES_LIMIT}
+`;
+// 我兑换过的：D1 没有 `point_orders` 表（原函数的订单在 Supabase 那边），所以从码池那一侧投影 ——
+// 一行「我取走的码」就是一次成交，`taken_at` 与 `code` 就是原函数订单里的 `created_at` 与
+// `deliverable` 快照。少两样东西，见 `myOrdersView()` 的注释（非码池成交、卖家署名）。
+const MY_ORDERS_SQL = `
+  SELECT c.id AS id, c.offer_id AS offer_id, coalesce(o.title, '') AS title,
+         coalesce(o.price, 0) AS price, c.code AS code,
+         coalesce(c.claimed_at, '') AS taken_at
+    FROM point_offer_codes c
+    LEFT JOIN point_offers o ON o.id = c.offer_id
+   WHERE c.claimed_by = ?
+   ORDER BY c.claimed_at DESC, c.id DESC
+   LIMIT ${MY_ORDERS_LIMIT}
 `;
 
 function reply(value, status, headers = {}) {
@@ -333,8 +375,12 @@ async function baselineFirst(env, sql, params) {
 
 /**
  * 客户端发的是 Supabase 的函数式参数名（`p_title` / `p_detail` / `p_price` / `p_codes` /
- * `p_kind` / `p_owner` / `p_offer_id`），而这条端点自己用短名。做一层别名映射，端点就能直接顶替
- * 那五个 RPC：客户端只改 URL，body 一个字不用动。只在短名缺席时才看长名。
+ * `p_kind` / `p_stock` / `p_deliverable` / `p_owner` / `p_offer_id`），而这条端点自己用短名。
+ * 做一层别名映射，端点就能直接顶替那五个 RPC：客户端只改 URL，body 一个字不用动。只在短名
+ * 缺席时才看长名。
+ *
+ * `p_stock` / `p_deliverable` 是 `point_offer_publish` 那一支的参数：贴码上架用不到它们，
+ * 写一段交付内容上架时用（`p_codes` 为空的判据见 `publishOffer()`）。
  *
  * `p_owner` 在 publish 里是**署名**（`CdkStore.publish` 的 `ownerName`），不是身份；身份只认
  * 凭据。`p_owner_id` 原函数留着但不参与任何判断，这里同样忽略。
@@ -344,6 +390,8 @@ const PARAM_ALIASES = {
   detail: ["p_detail"],
   price: ["p_price"],
   codes: ["p_codes"],
+  stock: ["p_stock"],
+  deliverable: ["p_deliverable"],
   kind: ["p_kind"],
   seller: ["p_owner"],
   offerId: ["p_offer_id"],
@@ -407,13 +455,17 @@ function parseCodes(raw) {
 }
 
 function parsePublishPayload(payload) {
-  for (const field of ["title", "detail", "codes", "kind", "seller"]) {
+  for (const field of ["title", "detail", "codes", "kind", "seller", "deliverable"]) {
     if (payload[field] !== undefined && payload[field] !== null && typeof payload[field] !== "string") {
       return { field };
     }
   }
   const price = parsePrice(payload.price);
   if (price === null) return { field: "price" };
+  // 库存与价格同一个读法（数字或数字字符串）；没带就按原函数的默认值 1
+  // （`p_stock integer default 1`），读不懂就 400，而不是悄悄当成 1。
+  const stock = payload.stock === undefined || payload.stock === null ? 1 : parsePrice(payload.stock);
+  if (stock === null) return { field: "stock" };
 
   let kind = String(payload.kind ?? "").trim().toLowerCase();
   if (!["airport", "invite", "account", "other"].includes(kind)) kind = "other";
@@ -425,6 +477,11 @@ function parsePublishPayload(payload) {
       // 夹在 1–5000：手指滑到边上不该报错（原函数 `greatest(min, least(max, …))`）。
       price: Math.min(Math.max(price, PRICE_MIN), PRICE_MAX),
       codes: parseCodes(payload.codes),
+      // 交付内容（原函数 `point_offer_publish` 的 `p_deliverable`）：只在没有码池的那一支用来
+      // 上架 / 交付。截断口径与码一样是 600（0020 的 CHECK 也是 600）。
+      deliverable: leftChars((payload.deliverable ?? "").trim(), MAX_CODE_LENGTH),
+      // 有码池时库存由码条数决定，这个数不用；没有码池时它就是「有几份」，夹在 0–999。
+      stock: Math.min(Math.max(stock, STOCK_MIN), STOCK_MAX),
       kind,
       seller: leftChars((payload.seller ?? "").trim(), MAX_SELLER_LENGTH),
     },
@@ -581,17 +638,57 @@ async function myCodesView(env, userId) {
 }
 
 /**
- * 贴一批码上架：`{id, codes}`。两条语句（商品行 + 码行），顺序不能反：码要 `offer_id`。
+ * 我兑换过的（店页「我的兑换」那一栏）：顶层是**数组**，与 `point_my_codes` 同一形状 + `price`。
+ *
+ * 原函数 `point_orders` 读的是 `public.point_orders` 那张订单表，D1 这一侧没有它 —— 所以按
+ * `point_offer_codes` 里「`claimed_by` 是我」的行投影：一行就是我换到手的一个码，`taken_at` 是
+ * 取走时间，`code` 就是订单里的交付内容快照（订单表存的也是这一份）。键名照任务口径
+ * （`id / offer_id / title / code / taken_at / price`）。
+ *
+ * 两处与订单表对不上的地方，写在这里免得下一个人再猜：
+ *   * **没有码池的成交不在里面**（那是 `point_offers.deliverable` 那一支，D1 现在不写订单行，
+ *     只落一笔 `redeem` 流水）。要补就得给 D1 加一张订单表，是下一轮的事。
+ *   * **没有 `seller_id`**：码池行只记得谁取走的，卖家身份在 `point_offers` 上；客户端这一栏
+ *     本来也不显示卖家（订单是给买家的收据）。
+ */
+async function myOrdersView(env, userId) {
+  if (!userId) return [];
+  const rows = await env.DB.prepare(MY_ORDERS_SQL).bind(userId).all();
+  return (rows?.results ?? []).map((row) => ({
+    id: Number(row.id),
+    offer_id: Number(row.offer_id),
+    title: String(row.title ?? ""),
+    code: String(row.code ?? ""),
+    taken_at: String(row.taken_at ?? ""),
+    price: Number(row.price ?? 0),
+  }));
+}
+
+/**
+ * 上架一件商品：`{id, codes, stock}`。一条或两条语句（商品行，有码时再加码行），顺序不能反：
+ * 码要 `offer_id`。
+ *
+ * **一条路由顶两个原函数**，判据是「这一批里有没有码」：
+ *
+ *   * **有码**（`p_codes` 里解析出至少一条）→ `point_offer_publish_codes`：库存 = 真正入库的
+ *     条数，`deliverable` 留空，交付内容在池子里。
+ *   * **没码但有交付内容**（`p_codes` 空、`p_deliverable` 非空）→ `point_offer_publish`：
+ *     `stock` 用 `p_stock`（夹在 0–999），交付内容写进 `deliverable`，一份库存换一份那段话。
+ *     这条是本轮补的兼容：以前这里硬要 codes，非码池商品（客户端 `OfferComposerDialog` 那一支）
+ *     只能落回 Supabase 那条 402 的 RPC。
+ *   * **两样都没有** → 400（原函数是 `raise exception`，PostgREST 答 400 + `message`，客户端
+ *     靠那句 message 说话）。
  *
  * 半途失败会不会留下一个空架位：会，但只到「库存 0 的架子」为止 —— 收尾那条 `OFFER_STOCK_SYNC_SQL`
  * 把库存改成码池真实条数，页面显示「卖完了」而不是「点了兑换才发现没货」。积分一分不动（发布免费）。
  */
 async function publishOffer(env, identity, parsed, now) {
   if (parsed.title === "") return literalReply("null");
-  // 原函数这里是 `raise exception`（PostgREST 400 + message），客户端靠那句 message 说话。
-  if (parsed.codes.length === 0) {
-    return failure(400, "no_codes", "没解析出可兑换的码：一行贴一个，别只发标题");
+  const codeMode = parsed.codes.length > 0;
+  if (!codeMode && parsed.deliverable === "") {
+    return failure(400, "no_codes", "没解析出可兑换的码：一行贴一个；或者写一段交付内容 + 有几份");
   }
+  const stock = codeMode ? parsed.codes.length : parsed.stock;
 
   const createdAt = canonicalUtc(now);
   let offerId;
@@ -601,8 +698,9 @@ async function publishOffer(env, identity, parsed, now) {
         parsed.title,
         parsed.detail,
         parsed.price,
-        parsed.codes.length,
+        stock,
         parsed.kind,
+        codeMode ? "" : parsed.deliverable,
         parsed.seller,
         identity.userId,
         createdAt,
@@ -614,6 +712,9 @@ async function publishOffer(env, identity, parsed, now) {
     return failure(503, "write_failed", "上架没写成，稍后再试");
   }
   if (!offerId) return failure(503, "write_failed", "上架没写成，稍后再试");
+
+  // 交付式商品没有码行：商品行写完就是全部，库存已经是 `p_stock`。
+  if (!codeMode) return reply({ id: offerId, codes: 0, stock }, 200);
 
   try {
     await env.DB.prepare(CODES_INSERT_SQL)
@@ -629,7 +730,7 @@ async function publishOffer(env, identity, parsed, now) {
     return failure(503, "write_failed", "码没写进去，这次不算上架");
   }
 
-  return reply({ id: offerId, codes: parsed.codes.length }, 200);
+  return reply({ id: offerId, codes: parsed.codes.length, stock }, 200);
 }
 
 /**
@@ -663,6 +764,13 @@ async function publishOffer(env, identity, parsed, now) {
  *
  * 同一个人能不能重复兑换同一件商品：能，原函数没有每人限领（`point_orders` 只是全量追加），
  * 唯一的闸是库存和余额。这里照原样。
+ *
+ * **没有码池的商品**（原函数 `has_pool = false` 那一支，`point_offers.deliverable` 那一段话）：
+ * 没有码可领，于是把「领码」这一步换成「占一份库存」（同一条 `OFFER_STOCK_SQL`，`stock > 0` 是
+ * 语句自己的条件），失败（并发买走最后一份）就把那一份放回去（`OFFER_STOCK_RESTORE_SQL`）。
+ * 顺序仍是**先占、后扣分**：先扣分的话，库存被并发买空时得退一笔钱，账本上多两条「扣了又退」的
+ * 流水；先占库存时失败只需放回那一份，分一分没动。ref 写成 `offer:<id>:<时间>`；有码池那一支
+ * 还是 `code:<码行 id>`，对账各按各的键找得到。
  */
 async function redeemOffer(env, identity, parsed, now) {
   const buyer = identity.userId;
@@ -674,6 +782,12 @@ async function redeemOffer(env, identity, parsed, now) {
 
   const price = Number(offer.price ?? 0);
   const title = String(offer.title ?? "");
+  // 池子在不在决定交付什么（原函数第 200 行那个 `select exists(...)`）：有池取一个码，
+  // 没池交 `deliverable`。没有池又没写交付内容的架位不给成交 —— 原函数那样做会把分扣掉、
+  // 回一段空字符串，那种「扣了分什么也没拿到」这里不做。
+  const hasPool = Number(offer.has_pool ?? 0) === 1;
+  const giveaway = String(offer.deliverable ?? "");
+  if (!hasPool && giveaway === "") return refusal({ error: "码已经发完了" });
 
   // 这一步的余额只用来拼「还差 N 分」那句话，不当判断依据（真正的判断在下面那条带条件的 INSERT）。
   const wallet = await baselineFirst(env, BALANCE_SQL, [buyer]);
@@ -683,18 +797,30 @@ async function redeemOffer(env, identity, parsed, now) {
   }
 
   const claimedAt = canonicalUtc(now);
-  let claimed;
-  try {
-    const result = await env.DB.prepare(CODE_CLAIM_SQL).bind(buyer, claimedAt, parsed.offerId).all();
-    claimed = result?.results?.[0] ?? null;
-  } catch {
-    return failure(503, "write_failed", "兑换没写成，稍后再试");
+  let claimed = null;
+  /** 交付式商品已经占下一份库存：失败路径要放回去（有码池那一支放回的是码）。 */
+  let reserved = false;
+  if (hasPool) {
+    try {
+      const result = await env.DB.prepare(CODE_CLAIM_SQL).bind(buyer, claimedAt, parsed.offerId).all();
+      claimed = result?.results?.[0] ?? null;
+    } catch {
+      return failure(503, "write_failed", "兑换没写成，稍后再试");
+    }
+    if (!claimed) return refusal({ error: "码已经发完了", balance: before });
+  } else {
+    try {
+      const stocked = await env.DB.prepare(OFFER_STOCK_SQL).bind(claimedAt, parsed.offerId).run();
+      if (Number(stocked?.meta?.changes ?? 0) !== 1) return refusal({ error: "卖完了", balance: before });
+    } catch {
+      return failure(503, "write_failed", "兑换没写成，稍后再试");
+    }
+    reserved = true;
   }
-  if (!claimed) return refusal({ error: "码已经发完了", balance: before });
 
-  const codeId = Number(claimed.id);
-  const code = String(claimed.code ?? "");
-  const ref = `code:${codeId}`;
+  const codeId = claimed ? Number(claimed.id) : 0;
+  const code = hasPool ? String(claimed.code ?? "") : giveaway;
+  const ref = hasPool ? `code:${codeId}` : `offer:${parsed.offerId}:${claimedAt}`;
 
   let debited = false;
   try {
@@ -707,14 +833,18 @@ async function redeemOffer(env, identity, parsed, now) {
   }
 
   if (!debited) {
-    // 余额在领码与扣分之间被别处花掉了（同一件商品的两次并发兑换）：把码放回池子，分不动。
-    await releaseCode(env, codeId, buyer);
+    // 余额在占位与扣分之间被别处花掉了（同一件商品的两次并发兑换）：把占下的东西放回去，分不动。
+    if (reserved) {
+      await restoreStock(env, parsed.offerId, Date.now());
+    } else {
+      await releaseCode(env, codeId, buyer);
+    }
     const latest = await baselineFirst(env, BALANCE_SQL, [buyer]);
     const balance = Number(latest?.balance ?? 0);
     return refusal({ error: `积分不够：还差 ${Math.max(price - balance, 0)} 分`, balance });
   }
 
-  // 到这里钱已经动了。后面任何一步失败都要退：退款流水 + 放回码（顺序无所谓，都要做完）。
+  // 到这里钱已经动了。后面任何一步失败都要退：退款流水 + 把码/那一份库存放回去（顺序无所谓，都要做完）。
   try {
     // **顺序是有意的：先扣库存，再把钱给卖家。**
     //
@@ -722,8 +852,11 @@ async function redeemOffer(env, identity, parsed, now) {
     // 走到下面的退款分支，那里只把买家的钱退回，**没有人把卖家那笔收回来** → 账本上平白多出 price 分。
     // 连退款也救不了，因为 `refundRedeem` 只认买家。
     // 换成先扣库存：库存这步失败时卖家还没被记账，退款 + 放回码就把两边都还原了。
-    const stocked = await env.DB.prepare(OFFER_STOCK_SQL).bind(claimedAt, parsed.offerId).run();
-    if (Number(stocked?.meta?.changes ?? 0) !== 1) throw new Error("stock race");
+    // 交付式商品在领码那一步已经占过库存了（`reserved`），这里不再扣第二次。
+    if (!reserved) {
+      const stocked = await env.DB.prepare(OFFER_STOCK_SQL).bind(claimedAt, parsed.offerId).run();
+      if (Number(stocked?.meta?.changes ?? 0) !== 1) throw new Error("stock race");
+    }
     const sellerId = String(offer.seller_id ?? "");
     // 卖家拿全款：这套积分只在用户之间转，平台不抽成（原函数同一句注释）。
     if (sellerId !== "" && sellerId !== buyer) {
@@ -733,7 +866,11 @@ async function redeemOffer(env, identity, parsed, now) {
     }
   } catch {
     await refundRedeem(env, { buyer, price, ref, now: Date.now() });
-    await releaseCode(env, codeId, buyer);
+    if (reserved) {
+      await restoreStock(env, parsed.offerId, Date.now());
+    } else {
+      await releaseCode(env, codeId, buyer);
+    }
     return failure(503, "write_failed", "兑换没写成，分已经退回");
   }
 
@@ -744,10 +881,13 @@ async function redeemOffer(env, identity, parsed, now) {
     ok: true,
     balance,
     // 有码池的商品把码放在 `code` 里，`deliverable` 是同一份（老客户端读它，新页面读 `code`）。
+    // 没有码池的商品两者都是 `point_offers.deliverable` 那一段话（原函数同一口径）。
     deliverable: code,
     code,
     title,
     price,
+    // 有码池：码行 id（原函数的订单 id 用在 `code:<id>` 这个 ref 上）；交付式：0
+    // （D1 没有订单表，见 `myOrdersView()`）。
     order_id: codeId,
   }, 200);
 }
@@ -758,6 +898,15 @@ async function releaseCode(env, codeId, buyer) {
     await env.DB.prepare(CODE_RELEASE_SQL).bind(codeId, buyer).run();
   } catch {
     // 放不回去就留一条「已领未付」的码，对账时按 ref 找得到（档案里记了这个残留）。
+  }
+}
+
+/** 把交付式商品占下的那一份库存放回去（它没有码可放回）。 */
+async function restoreStock(env, offerId, now) {
+  try {
+    await env.DB.prepare(OFFER_STOCK_RESTORE_SQL).bind(canonicalUtc(now), offerId).run();
+  } catch {
+    // 放不回去就少一份可卖的：对账时 `sold` 会比账本里 `redeem` 的笔数多一。
   }
 }
 
@@ -773,9 +922,9 @@ async function refundRedeem(env, { buyer, price, ref, now }) {
 }
 
 /**
- * 五条路由的入口。
+ * 七条路由的入口。
  *
- * 返回 null 表示「这条请求不归我」：只有这五个路径上的 GET/HEAD 会这样，好让 index.js 把读请求
+ * 返回 null 表示「这条请求不归我」：只有这七个路径上的 GET/HEAD 会这样，好让 index.js 把读请求
  * 照旧交给后面的路由表。
  */
 export async function pointsWrite(request, env) {
@@ -856,6 +1005,9 @@ export async function pointsWrite(request, env) {
     if (route.action === "myCodes") {
       return reply(await myCodesView(env, identity?.userId ?? ""), 200);
     }
+    if (route.action === "myOrders") {
+      return reply(await myOrdersView(env, identity?.userId ?? ""), 200);
+    }
     if (route.action === "publish") {
       return await publishOffer(env, identity, validated.value, now);
     }
@@ -873,6 +1025,7 @@ export const POINTS_ROUTES = Object.freeze({
   PUBLISH_PATH,
   REDEEM_PATH,
   MY_CODES_PATH,
+  MY_ORDERS_PATH,
   WINDOW_SECONDS,
   MAX_CODES,
   MAX_CODE_LENGTH,
@@ -880,6 +1033,9 @@ export const POINTS_ROUTES = Object.freeze({
   MAX_DETAIL_LENGTH,
   PRICE_MIN,
   PRICE_MAX,
+  STOCK_MIN,
+  STOCK_MAX,
   SHELF_LIMIT,
   MY_CODES_LIMIT,
+  MY_ORDERS_LIMIT,
 });

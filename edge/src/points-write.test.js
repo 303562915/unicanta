@@ -156,10 +156,10 @@ class FakeD1 {
       return { rows, changes: 0 };
     }
     if (sql.includes("INSERT INTO point_offers")) {
-      const [title, detail, price, stock, kind, seller, sellerId, createdAt, updatedAt] = args;
+      const [title, detail, price, stock, kind, deliverable, seller, sellerId, createdAt, updatedAt] = args;
       const id = this.nextOfferId++;
       this.offers.set(id, {
-        id, title, detail, price, stock, kind, deliverable: "", seller, seller_id: sellerId,
+        id, title, detail, price, stock, kind, deliverable, seller, seller_id: sellerId,
         active: 1, sold: 0, created_at: createdAt, updated_at: updatedAt,
       });
       return { rows: [{ id }], changes: 1 };
@@ -184,9 +184,13 @@ class FakeD1 {
       offer.updated_at = updatedAt;
       return { rows: [], changes: 1 };
     }
-    if (sql.includes("FROM point_offers") && sql.includes("WHERE id = ?")) {
+    // 一件商品 + 「有没有码池」（`OFFER_ROW_SQL`）：`has_pool` 就是原函数那个 `select exists(...)`，
+    // 有池取码、没池交 `deliverable`。
+    if (sql.includes("FROM point_offers o") && sql.includes("WHERE o.id = ?")) {
       const offer = this.offers.get(Number(args[0]));
-      return { rows: offer ? [{ ...offer }] : [], changes: 0 };
+      if (!offer) return { rows: [], changes: 0 };
+      const hasPool = [...this.codes.values()].some((row) => row.offer_id === offer.id) ? 1 : 0;
+      return { rows: [{ ...offer, has_pool: hasPool }], changes: 0 };
     }
     if (sql.includes("FROM point_offers") && sql.includes("WHERE active = 1")) {
       const rows = [...this.offers.values()]
@@ -242,6 +246,32 @@ class FakeD1 {
       offer.sold += 1;
       offer.updated_at = updatedAt;
       return { rows: [], changes: 1 };
+    }
+    // 交付式商品兑换半途失败时的补偿（`OFFER_STOCK_RESTORE_SQL`）。
+    if (sql.includes("SET stock = stock + 1")) {
+      const [updatedAt, offerId] = args;
+      const offer = this.offers.get(Number(offerId));
+      if (!offer) return { rows: [], changes: 0 };
+      offer.stock += 1;
+      offer.sold = Math.max(0, offer.sold - 1);
+      offer.updated_at = updatedAt;
+      return { rows: [], changes: 1 };
+    }
+    // 「我兑换过的」（`MY_ORDERS_SQL`）：码池行 + 商品标题/价格，与 `MY_CODES_SQL` 只差 `price`。
+    if (sql.includes("FROM point_offer_codes c") && sql.includes("coalesce(o.price, 0) AS price")) {
+      const buyer = args[0];
+      const rows = [...this.codes.values()]
+        .filter((row) => row.claimed_by === buyer)
+        .sort((left, right) => (left.claimed_at < right.claimed_at ? 1 : -1) || (right.id - left.id))
+        .map((row) => ({
+          id: row.id,
+          offer_id: row.offer_id,
+          title: this.offers.get(row.offer_id)?.title ?? "",
+          price: this.offers.get(row.offer_id)?.price ?? 0,
+          code: row.code,
+          taken_at: row.claimed_at ?? "",
+        }));
+      return { rows, changes: 0 };
     }
     if (sql.includes("FROM point_offer_codes c")) {
       const buyer = args[0];
@@ -735,5 +765,158 @@ describe("point-my-codes", () => {
     expect(mine.json.map((row) => row.code).sort()).toEqual(["A1", "A2"]);
     const others = await send(db, "/api/v1/point-my-codes", { body: { p_token: OTHER_TOKEN } });
     expect(others.json).toEqual([]);
+  });
+});
+
+// 「我的订单」是这一轮新长的：D1 没有 `point_orders` 表，它从码池那一侧投影出来
+// （`claimed_by = 我` 联 `point_offers` 取标题与价格）。客户端「我的兑换」那一栏读的就是它。
+describe("point-my-orders", () => {
+  it("认不出身份回空数组（顶层是数组，不是对象）", async () => {
+    const db = new FakeD1();
+    const result = await send(db, "/api/v1/point-my-orders", { body: {} });
+    expect(result.status).toBe(200);
+    expect(result.text).toBe("[]");
+  });
+
+  it("只出自己换到的：id / offer_id / title / code / taken_at / price，最近的在前", async () => {
+    const db = new FakeD1();
+    const first = db.seedOffer({ title: "机场一个月", price: 100, codes: ["AAA"] });
+    const second = db.seedOffer({ title: "邀请码", price: 30, codes: ["BBB"] });
+    db.grant(USER_ID, 200);
+    await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: first }, token: TOKEN });
+    await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: second }, token: TOKEN });
+
+    const mine = await send(db, "/api/v1/point-my-orders", { body: { p_token: TOKEN } });
+    expect(mine.status).toBe(200);
+    // 同一毫秒成交时按码行 id 倒序 → 后换的那件在前
+    expect(mine.json.map((row) => row.title)).toEqual(["邀请码", "机场一个月"]);
+    expect(mine.json[0]).toMatchObject({ offer_id: second, title: "邀请码", code: "BBB", price: 30 });
+    expect(mine.json[0].id).toBeGreaterThan(0);
+    expect(mine.json[0].taken_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+
+    // 别人的订单不在里面
+    const others = await send(db, "/api/v1/point-my-orders", { body: { p_token: OTHER_TOKEN } });
+    expect(others.json).toEqual([]);
+  });
+
+  it("兑换失败（分不够）不产生订单行", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ price: 100, codes: ["AAA"] });
+    const denied = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(denied.json.ok).toBe(false);
+    const mine = await send(db, "/api/v1/point-my-orders", { body: { p_token: TOKEN } });
+    expect(mine.json).toEqual([]);
+  });
+});
+
+// 没有码池的商品（原函数 `point_offer_publish` / `redeem` 的 `has_pool = false` 那一支）：
+// 客户端 `OfferComposerDialog` 走的就是这一支（一段交付内容 + 有几份）。本轮之前这里只顶得了
+// `point_offer_publish_codes`，非码池商品只能落回 402 的那条 RPC。
+describe("没有码池的商品（交付内容 + 库存）", () => {
+  const body = (overrides = {}) => ({
+    p_title: "一段订阅链接",
+    p_detail: "",
+    p_price: 60,
+    p_stock: 2,
+    p_kind: "airport",
+    p_deliverable: "vless://fixture",
+    p_owner: "署名",
+    ...overrides,
+  });
+
+  it("上架：p_stock / p_deliverable 都吃，库存就是 p_stock，不往码池写东西", async () => {
+    const db = new FakeD1();
+    const result = await send(db, "/api/v1/point-offers/publish", { body: body(), token: TOKEN });
+    expect(result.status).toBe(200);
+    expect(result.json.stock).toBe(2);
+    expect(result.json.codes).toBe(0);
+    const offer = db.offers.get(result.json.id);
+    expect(offer.stock).toBe(2);
+    expect(offer.deliverable).toBe("vless://fixture");
+    expect(offer.seller).toBe("署名");
+    expect(offer.seller_id).toBe(USER_ID);
+    expect([...db.codes.values()].filter((row) => row.offer_id === result.json.id)).toHaveLength(0);
+  });
+
+  it("库存夹在 0–999（照 private.point_stock_max）", async () => {
+    const db = new FakeD1();
+    const zero = await send(db, "/api/v1/point-offers/publish", { body: body({ p_stock: -5 }), token: TOKEN });
+    expect(db.offers.get(zero.json.id).stock).toBe(0);
+    const huge = await send(db, "/api/v1/point-offers/publish", { body: body({ p_stock: 100000 }), token: TOKEN });
+    expect(db.offers.get(huge.json.id).stock).toBe(999);
+  });
+
+  it("既没码也没交付内容 → 400 no_codes，不留空架位", async () => {
+    const db = new FakeD1();
+    const result = await send(db, "/api/v1/point-offers/publish", {
+      body: body({ p_deliverable: "   " }), token: TOKEN,
+    });
+    expect(result.status).toBe(400);
+    expect(result.json.error).toBe("no_codes");
+    expect(db.offers.size).toBe(0);
+  });
+
+  it("兑换：交出 deliverable、扣分、卖家全额到账、库存减一", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ title: "一段订阅", price: 60, codes: [] });
+    db.offers.get(id).deliverable = "vless://fixture";
+    db.offers.get(id).stock = 2;
+    db.grant(USER_ID, 100);
+
+    const result = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(result.status).toBe(200);
+    expect(result.json.ok).toBe(true);
+    expect(result.json.code).toBe("vless://fixture");
+    expect(result.json.deliverable).toBe("vless://fixture");
+    expect(result.json.title).toBe("一段订阅");
+    expect(result.json.balance).toBe(40);
+    expect(db.balanceOf(SELLER_ID)).toBe(60);
+    expect(db.offers.get(id).stock).toBe(1);
+    expect(db.offers.get(id).sold).toBe(1);
+    // 没有码行可记：这一支的成交只在账本里（ref 按 offer 走）
+    expect([...db.codes.values()].filter((row) => row.offer_id === id)).toHaveLength(0);
+    const debit = db.ledger.find((row) => row.reason === "redeem" && row.user_id === USER_ID);
+    expect(debit.ref.startsWith(`offer:${id}:`)).toBe(true);
+  });
+
+  it("一份库存换一份交付内容：卖完之后「卖完了」，第二个人的分不动", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ price: 60, codes: [] });
+    db.offers.get(id).deliverable = "vless://fixture";
+    db.offers.get(id).stock = 1;
+    db.grant(USER_ID, 100);
+    db.grant(OTHER_ID, 100);
+
+    const first = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(first.json.ok).toBe(true);
+    const second = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: OTHER_TOKEN });
+    expect(second.json.ok).toBe(false);
+    expect(second.json.error).toBe("卖完了");
+    // 第二个人的分一分没动，库存也没被扣成 -1
+    expect(db.balanceOf(OTHER_ID)).toBe(100);
+    expect(db.offers.get(id).stock).toBe(0);
+  });
+
+  it("分不够时库存不动（先算余额再占库存）", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ price: 60, codes: [] });
+    db.offers.get(id).deliverable = "vless://fixture";
+    db.offers.get(id).stock = 2;
+    db.grant(USER_ID, 10);
+
+    const poor = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(poor.json.ok).toBe(false);
+    expect(poor.json.error).toContain("积分不够");
+    expect(db.offers.get(id).stock).toBe(2);
+    expect(db.balanceOf(USER_ID)).toBe(10);
+  });
+
+  it("有码池的商品仍走码池（deliverable 是空的，交付的是码）", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ price: 10, codes: ["POOL-1"] });
+    db.grant(USER_ID, 10);
+    const result = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(result.json.ok).toBe(true);
+    expect(result.json.code).toBe("POOL-1");
   });
 });

@@ -88,10 +88,20 @@ const VIEWS = {
   // 0023：推荐的**提交**与描述修正的**提交**也搬到 D1 了，这两条读路由同样走并集视图。
   recommendations_visible: "recommendations_snapshot",
   description_fixes_visible: "description_fixes_snapshot",
+  // 0033：投票域（包投票 / 级别修正行 / 三维选票）写在本机、读也必须看得见本机那一票。
+  package_votes_visible: "package_votes_snapshot",
+  level_fixes_visible: "level_fixes_snapshot",
+  level_fix_ballots_visible: "level_fix_ballots_snapshot",
 };
 
 class FakeD1 {
-  constructor({ rows = rowsByTable, rowCountMismatch = false, emptyTables = [], localRows = {} } = {}) { this.rows = rows; this.rowCountMismatch = rowCountMismatch; this.emptyTables = new Set(emptyTables); this.localRows = localRows; this.calls = []; }
+  constructor({ rows = rowsByTable, rowCountMismatch = false, emptyTables = [], localRows = {}, userId = null, myChoice = undefined } = {}) { this.rows = rows; this.rowCountMismatch = rowCountMismatch; this.emptyTables = new Set(emptyTables); this.localRows = localRows; this.userId = userId; this.myChoice = myChoice; this.calls = []; }
+
+  /**
+   * `identity.js` 的 `hasD1` 也看 `batch`：读侧一条批处理都不发，但替身得像个 D1，
+   * 否则 `resolveIdentity` 直接答 null（「不是 D1」），`my_choice` 那一条永远测不到。
+   */
+  async batch() { return []; }
   tableForDomain(domain) {
     return ({
       plans: "plans_snapshot",
@@ -126,6 +136,15 @@ class FakeD1 {
           const count = db.emptyTables.has(table) ? 0 : (db.rows[table]?.length ?? 0);
           return { n: db.rowCountMismatch ? count - 1 : count };
         }
+        // 身份解析（`identity.js` 的 `RESOLVE_SQL`）：只有这个用例需要「带 token 认出了谁」。
+        if (sql.includes("FROM identity_credential_fingerprint")) {
+          return db.userId === null ? null : { user_id: db.userId, display_name: "" };
+        }
+        // 「我投过哪一档」：`snapshot-read.js` 的 `MY_CHOICE_SQL`。
+        // `myChoice` 为 undefined = 票表里没有这一行（没投过）；null = 那一行存在但 `can_remove IS NULL`。
+        if (sql.includes("can_remove FROM package_votes")) {
+          return db.myChoice === undefined ? null : { can_remove: db.myChoice };
+        }
         return null;
       },
       async all() {
@@ -154,6 +173,12 @@ class FakeD1 {
         if (sql.includes("instr(packages_json, ?)")) {
           const wanted = takeArg();
           rows = rows.filter((row) => row.packages_json.includes(wanted));
+        }
+        // `?owner=`（方案域）：位置必须排在 `instr(...)` 之后、`source_id_order < ?` 之前 ——
+        // 与 `snapshot-read.js` 里 push 过滤条件的顺序逐条对齐，否则绑定值会错位一格。
+        if (sql.includes("owner = ?")) {
+          const wanted = takeArg();
+          rows = rows.filter((row) => row.owner === wanted);
         }
         if (sql.includes("source_id_order < ?")) {
           const before = takeArg();
@@ -306,6 +331,50 @@ describe("public snapshot read routes", () => {
     const plans = await (await request("/api/v1/plans?brand=X&model=M&rom=hyperos&romVersion=4&package=pkg.a", "GET", db)).json();
     expect(plans.items).toHaveLength(2);
     expect(plans.items.every((row) => row.model === "M" && row.brand === "X")).toBe(true);
+  });
+
+  // 「我的方案」直读（`?owner=`）。Supabase 402 时 `plans_by_owner` 整条不通，页面只剩
+  // 「后端没有返回列表」；这条过滤让**已经存在的**这份投影答出「某个人上传了哪些」，不新开路径。
+  it("filters plans by owner and keeps the page shape identical", async () => {
+    const db = new FakeD1();
+    const response = await request("/api/v1/plans?owner=10003&limit=100", "GET", db);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.items.map((row) => row.id)).toEqual(["10"]);
+    expect(body.items[0]).toMatchObject({ owner: "10003", packages: ["pkg.a"], votes: 3, isTest: false });
+    expect(body.nextBefore).toBeNull();
+    // 年龄头照旧：客户端仍然能按「这份多旧」决定用不用它。
+    expect(Number(response.headers.get("X-Snapshot-Age-Seconds"))).toBeGreaterThanOrEqual(0);
+    // 数据查询走并集视图，`WHERE owner = ?` 真的进了 SQL，绑定值是那个十进制 id，不多一格。
+    const data = db.calls.filter((call) => call.sql.includes("LIMIT ?"));
+    expect(data).toHaveLength(1);
+    expect(data[0].sql).toContain("FROM plans_visible");
+    expect(data[0].sql).toContain("WHERE owner = ?");
+    // 第二个绑定是 `limit + 1`：多要一行只为判断「后面还有没有」。
+    expect(data[0].args).toEqual(["10003", 101]);
+    // 同一条路由不带 owner 时一行都不少：加参数没有改变原来的默认行为。
+    const all = await (await request("/api/v1/plans?limit=10", "GET", new FakeD1())).json();
+    expect(all.items.map((row) => row.id)).toEqual(["10", "9", "8"]);
+  });
+
+  it("answers an owner with no rows as an empty list, not as an error", async () => {
+    // 「这个人还没传过方案」≠「读不到」：空列表 + nextBefore null，客户端据此才敢显示「还没有」。
+    const body = await (await request("/api/v1/plans?owner=99999", "GET", new FakeD1())).json();
+    expect(body).toEqual({ items: [], nextBefore: null });
+  });
+
+  it("rejects a malformed owner and keeps every other route's whitelist tight", async () => {
+    for (const bad of ["owner=0", "owner=abc", "owner=-1", "owner=", "owner=10003abc", "owner=123456789012345678901"]) {
+      const response = await request(`/api/v1/plans?${bad}`, "GET");
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "invalid_query" });
+    }
+    // 白名单是逐路由的：`?owner=` 只在方案那条路上有意义，别处必须 400 ——
+    // 「接受却忽略」会让调用方把一张没过滤的表读成过滤过的结果。
+    expect((await request("/api/v1/recommendations?owner=10003", "GET")).status).toBe(400);
+    expect((await request("/api/v1/airport-entries?owner=10003", "GET")).status).toBe(400);
+    expect((await request("/api/v1/crowd-airports?owner=10003", "GET")).status).toBe(400);
+    expect((await request("/api/v1/plans?owner=10003", "GET")).status).toBe(200);
   });
 
   it("applies the package filter to the aggregate and fix routes, and only that", async () => {
@@ -500,11 +569,9 @@ describe("public snapshot read routes", () => {
     // `/api/v1/crowd-airports`（0016 机场域）都不在这张表里：它们的 POST 由各自的写模块接管。
     // 这里要证明的是「纯读的快照路由不接写」。
     // 0023 之后 `recommendations` / `description-fixes` 的 POST 由 `submit-write.js` 接管，
-    // 所以它们不在这张表里（写语义在 `submit-write.test.js`）。
-    for (const path of [
-      "/api/v1/plans",
-      "/api/v1/level-fixes",
-    ]) {
+    // 0033 之后 `level-fixes` 的 POST 由 `levelfix-write.js` 接管（提一条提案），
+    // 所以它们都不在这张表里（写语义在各自的写侧套件里）。
+    for (const path of ["/api/v1/plans"]) {
       expect((await request(path, "POST")).status).toBe(405);
     }
   });
@@ -664,6 +731,14 @@ describe("write-readback union (0015)", () => {
     const byPkg = await (await request("/api/v1/package-additions?package=pkg.local", "GET", db)).json();
     expect(byPkg.items.map((row) => row.id)).toEqual([LOCAL_ADDITION]);
     expect(byPkg.items[0]).toMatchObject({ applied: false, published: false, agrees: 1, disagrees: 0 });
+
+    // `?owner=` 也走并集：刚在本机写下的那条方案（`plans` 表）必须跟着出现，
+    // 否则「我的方案」在 Supabase 不通时又只剩投影里那几条。
+    const mine = await (await request("/api/v1/plans?owner=10007", "GET", db)).json();
+    expect(mine.items.map((row) => row.id)).toEqual([LOCAL_PLAN_ID]);
+    // 别人（投影里的 10003）不能混进来。
+    const somebodyElse = await (await request("/api/v1/plans?owner=10003", "GET", db)).json();
+    expect(somebodyElse.items.map((row) => row.id)).toEqual(["10"]);
   });
 
   it("keeps the local sponsor row anonymous and never widens it", async () => {
@@ -691,22 +766,76 @@ describe("write-readback union (0015)", () => {
   });
 
   it("routes every writable domain through its union view and the rest through the projection", async () => {
-    // 有视图的六 + 二条（0015 六条、0016 两条、0023 两条）：数据查询走视图，清单校验仍走投影。
+    // 有视图的一批（0015 六条、0016 两条、0023 两条、0025 的三条重定义、0033 的三条投票域）：
+    // 数据查询走视图，清单校验仍走投影。
     for (const path of ["/api/v1/recommendations", "/api/v1/description-fixes",
-      "/api/v1/plans", "/api/v1/posts", "/api/v1/airport-entries"]) {
+      "/api/v1/plans", "/api/v1/posts", "/api/v1/airport-entries",
+      // 0033：这三条以前是纯投影（本机票看不见），现在写侧落在 D1，读侧必须跟着走视图。
+      "/api/v1/package-votes", "/api/v1/level-fixes", "/api/v1/level-fix-ballots"]) {
       const db = new FakeD1();
       expect((await request(path, "GET", db)).status).toBe(200);
       const dataSql = db.calls.filter((call) => call.sql.includes("LIMIT ?")).map((call) => call.sql);
       expect(dataSql).toHaveLength(1);
       expect(dataSql[0]).toMatch(/_visible/);
+      // 清单的 count(*) 仍然只对投影表跑：拿视图去核 row_count 会让整域 fail-closed。
+      const counts = db.calls.filter((call) => call.sql.includes("count(*) AS n")).map((call) => call.sql);
+      expect(counts).toHaveLength(1);
+      expect(counts[0]).toMatch(/_snapshot/);
+      expect(counts[0]).not.toMatch(/_visible/);
     }
-    // 还是纯投影的几条（投票聚合 / 级别修正）：它们没有本地写行，不该跟着一起换。
-    for (const path of ["/api/v1/package-votes", "/api/v1/level-fixes", "/api/v1/level-fix-ballots"]) {
-      const db = new FakeD1();
-      expect((await request(path, "GET", db)).status).toBe(200);
-      const dataSql = db.calls.filter((call) => call.sql.includes("LIMIT ?")).map((call) => call.sql);
-      expect(dataSql.every((sql) => sql.includes("_snapshot") && !sql.includes("_visible"))).toBe(true);
-    }
+  });
+});
+
+// 0033 之后的「我投过哪一档」：只有**带 token** 的那一次读才多出 `my_choice` 一格，
+// 而且这一份不进任何公共缓存（缓存按 URL 存，带身份的那份进去就等于把别人的票发光）。
+describe("package votes: my_choice on a token-bearing read", () => {
+  const SECRET = "fixture-identity-hmac-secret-at-least-32-chars";
+  const TOKEN = "probe0123456789abcdef0123456789abcdef";
+
+  function tokenRequest(path, db) {
+    return worker.fetch(new Request(`https://edge.test${path}`, {
+      headers: { Authorization: `Bearer ${TOKEN}`, "X-Canta-Token": TOKEN },
+    }), { DB: db, IDENTITY_HMAC_SECRET: SECRET });
+  }
+
+  it("attaches my_choice per row and keeps the answer out of the shared cache", async () => {
+    const response = await tokenRequest("/api/v1/package-votes?package=pkg.a", new FakeD1({ userId: "10007", myChoice: 1 }));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0].my_choice).toBe("yes");
+    expect(body.items[0].yes_votes).toBe(5);
+    // `public, max-age=…` 在这里是错的：同一 URL 下别人的答案会被当成他的。
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("keeps the anonymous shape byte-for-byte: no my_choice, still publicly cacheable", async () => {
+    const response = await request("/api/v1/package-votes?package=pkg.a", "GET", new FakeD1({ userId: "10007", myChoice: 1 }));
+    const body = await response.json();
+    expect(body.items[0]).not.toHaveProperty("my_choice");
+    expect(response.headers.get("Cache-Control")).toMatch(/^public/);
+  });
+
+  it("distinguishes 不知道 from 没投过", async () => {
+    // 票表里有那一行、但 `can_remove` 是 NULL（投了「不知道」）。
+    const undecided = await (await tokenRequest("/api/v1/package-votes?package=pkg.a", new FakeD1({ userId: "10007", myChoice: null }))).json();
+    expect(undecided.items[0].my_choice).toBe("unknown");
+    // 票表里没有这一行：`null`，与「投了不知道」是两件事。
+    const never = await (await tokenRequest("/api/v1/package-votes?package=pkg.a", new FakeD1({ userId: "10007" }))).json();
+    expect(never.items[0].my_choice).toBeNull();
+  });
+
+  it("leaves the field out entirely when the token is unknown or the secret is missing", async () => {
+    // 认不出的 token：解析回 null，这一趟照常答 200，只是没有 `my_choice`（客户端会退回 RPC）。
+    const unknownToken = await (await tokenRequest("/api/v1/package-votes?package=pkg.a", new FakeD1({ userId: null, myChoice: 1 }))).json();
+    expect(unknownToken.items[0]).not.toHaveProperty("my_choice");
+    // 没配身份密钥的 Worker：不能因为一条只影响「我投过没」的分支把整页读成 503。
+    const unconfigured = await worker.fetch(
+      new Request("https://edge.test/api/v1/package-votes?package=pkg.a", { headers: { Authorization: `Bearer ${TOKEN}` } }),
+      { DB: new FakeD1({ userId: "10007", myChoice: 1 }) },
+    );
+    expect(unconfigured.status).toBe(200);
+    expect((await unconfigured.json()).items[0]).not.toHaveProperty("my_choice");
   });
 });
 

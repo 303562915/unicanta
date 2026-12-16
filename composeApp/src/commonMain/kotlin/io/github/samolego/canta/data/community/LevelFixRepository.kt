@@ -3,6 +3,7 @@ package io.github.samolego.canta.data.community
 import io.ktor.client.HttpClient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -43,9 +44,17 @@ class LevelFixRepository(private val repository: PlanRepository) {
      * 这个包的级别修正，通过的排前面；null = 这次没问到（断网、后端还没有这个函数）。
      *
      * [viewer] 是本机身份号：答复里 `mine` 按它标出本机投过哪边。
+     *
+     * **先读边缘，再读 Supabase**（[LEVEL_FIX_SNAPSHOT_READ_ENABLED]）：`level_fixes_for` 也在 402
+     * 那一侧，这一页因此加载不出来。D1 里那份投影（0033 起带并集视图，本机刚提的提案也在里面）
+     * 有同一个模型的每一格 —— 只有 `mine`（投影没有投票人）、`needed` / `share`（投影不算门槛）
+     * 三格答不出来，见 [parseSnapshotLevelFix]。
      */
     suspend fun fixes(packageName: String, viewer: String = ""): List<LevelFix>? {
         if (packageName.isEmpty()) return null
+        if (LEVEL_FIX_SNAPSHOT_READ_ENABLED) {
+            fixesFromEdge(packageName)?.let { return it }
+        }
         val body = buildJsonObject {
             put("p_pkg", packageName)
             put("p_voter", viewer)
@@ -56,6 +65,61 @@ class LevelFixRepository(private val repository: PlanRepository) {
             if (element is JsonNull) emptyList()
             else element.jsonArray.map(::parseLevelFix)
         }.getOrNull()
+    }
+
+    /**
+     * 边缘那条 `GET /api/v1/level-fixes?package=…` → 列表；拿不到答 null。
+     *
+     * 空列表是**真答案**（这个包还没有人提修正），所以照样返回 `emptyList()`，不回落 RPC ——
+     * 回落只会再问一趟 402，把「还没有人提」变成「读不到」。
+     */
+    private suspend fun fixesFromEdge(packageName: String): List<LevelFix>? {
+        val text = repository.edgeReadJson(
+            path = "/api/v1/level-fixes",
+            query = listOf("package" to packageName),
+        ) ?: return null
+        val items = snapshotItems(text) ?: return null
+        // 服务端已经按 `?package=` 筛过，这里再比一次 `pkg`：别把另一条提案当成这个包的。
+        return items
+            .filter { it.snapshotText("pkg") == packageName }
+            .map(::parseSnapshotLevelFix)
+    }
+
+    /**
+     * 一行 `level-fixes` 投影 → [LevelFix]。
+     *
+     * 投影（`edge/src/snapshot-read.js` 的 `ROUTES.levelFixes`）给的是
+     * `id,pkg,removal,impact,system_app,notes,author,author_id,applied,applied_at,superseded_at,
+     * created_at,updated_at,agrees,disagrees`。落不进模型的三格**不编造**：
+     *
+     *  * `mine`：投影没有投票人（0003 有意不收），所以是 `null` = 「不知道」，按钮不点亮 ——
+     *    不是「投了反对」；
+     *  * `needed` / `shareNeeded`：投影不算门槛，用 [LevelFix.VOTES_NEEDED] / [LevelFix.SHARE_NEEDED]
+     *    （后端此刻就是 30 与 70%）。包已经通过过几条时真实门槛是 `30 + 10 × 条数`，这里会偏低
+     *    一点，只影响「还差几票」那行字，不影响票数本身；
+     *  * `superseded`：投影给的是时间列 `superseded_at`，非空即「被顶掉了」。
+     */
+    private fun parseSnapshotLevelFix(row: JsonObject): LevelFix {
+        val notes = row["notes"]?.let { element ->
+            runCatching {
+                element.jsonObject.mapValues { (_, value) -> value.jsonPrimitive.contentOrNull.orEmpty() }
+            }.getOrDefault(emptyMap())
+        }.orEmpty()
+        return LevelFix(
+            id = row.snapshotLong("id"),
+            removal = row.snapshotText("removal"),
+            notes = notes,
+            author = row.snapshotText("author"),
+            authorId = row.snapshotText("author_id"),
+            createdAt = row.snapshotText("created_at"),
+            agrees = row.snapshotInt("agrees"),
+            disagrees = row.snapshotInt("disagrees"),
+            mine = null,
+            applied = row.snapshotBool("applied"),
+            superseded = row.snapshotText("superseded_at").isNotEmpty(),
+            needed = LevelFix.VOTES_NEEDED,
+            shareNeeded = LevelFix.SHARE_NEEDED,
+        )
     }
 
     /**
@@ -95,6 +159,20 @@ class LevelFixRepository(private val repository: PlanRepository) {
             put("p_author_id", authorId)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：`level_fix_add` 在 Supabase，402 之后提不上去 ——
+        // 而这是用户能点的那颗按钮。回包 `{"id": …}` 与 RPC 同一形状，下面那段解析原样复用。
+        //
+        // 边缘照原函数对「包名为空 / 档位不在那五个词里」回**字面量 `null`**（读不出 id），
+        // 于是它落回下面那条 RPC，再拿不到就是那句「后端没接受这条（档位不合法或被限速）」。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeId = edgeWrite.postJson("/api/v1/level-fixes", payload, proof)
+                ?.let { text ->
+                    runCatching {
+                        JSON.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
+                    }.getOrNull()
+                }
+            if (edgeId != null && edgeId > 0L) return LevelFixResult.Ok(edgeId)
+        }
         val text = repository.addLevelFix(payload) ?: return repository.failureReason()
         val id = runCatching {
             JSON.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
@@ -144,9 +222,17 @@ class LevelFixRepository(private val repository: PlanRepository) {
      *
      * 与 [fixes] 分开一趟：那一趟是历史记录（谁提过什么），这一趟才是页面上百分比的数据。
      * 两者同样只在打开这一页时才请求。
+     *
+     * **先读边缘，再读 Supabase**（[LEVEL_FIX_SNAPSHOT_READ_ENABLED]）：`level_fix_ballots_for`
+     * 也在 402 那一侧，三维度的百分比因此永远是 0。边缘那条 `GET /api/v1/level-fix-ballots?package=…`
+     * 给的是「(包, 维度, 选项) → 票数」的平表（0033 起等于基线 + 本机票），本方法把它折成
+     * `dimension → (choice → votes)`。
      */
     suspend fun ballots(packageName: String, viewer: String = ""): LevelBallots? {
         if (packageName.isEmpty()) return null
+        if (LEVEL_FIX_SNAPSHOT_READ_ENABLED) {
+            ballotsFromEdge(packageName)?.let { return it }
+        }
         val body = buildJsonObject {
             put("p_pkg", packageName)
             put("p_voter", viewer)
@@ -156,6 +242,40 @@ class LevelFixRepository(private val repository: PlanRepository) {
             val element = JSON.parseToJsonElement(text)
             if (element is JsonNull) null else parseBallots(element)
         }.getOrNull()
+    }
+
+    /**
+     * 边缘那条 `GET /api/v1/level-fix-ballots?package=…` → [LevelBallots]；拿不到答 null。
+     *
+     * 投影**只给计数**，所以另外三格按下面的口径填，一个都不编造：
+     *  * `mine`：空表。公开投影里没有「谁投了哪一档」，页面因此不点亮任何选项 ——
+     *    这是「本机没记录」，不是「投了不知道」（后者在票数里能看见）；
+     *  * `needed` / `shareNeeded`：模型默认值（后端此刻就是 30 与 70%）；
+     *  * `applied`：从本机刚读到的那份 [cachedLevelFixes] 推（同一页先读 fixes 再读 ballots）——
+     *    有 applied 行就是「已经通过」。还没读过 fixes 时是 `false`，只影响那句「已生效」的话。
+     */
+    private suspend fun ballotsFromEdge(packageName: String): LevelBallots? {
+        val text = repository.edgeReadJson(
+            path = "/api/v1/level-fix-ballots",
+            query = listOf("package" to packageName),
+        ) ?: return null
+        val items = snapshotItems(text) ?: return null
+        val votes = mutableMapOf<String, MutableMap<String, Int>>()
+        for (row in items) {
+            if (row.snapshotText("pkg") != packageName) continue
+            val dimension = row.snapshotText("dimension")
+            val choice = row.snapshotText("choice")
+            // 维度 / 选项都是后端约束过的枚举；空串只可能是形状不对的行，跳过而不是画一格 0 票。
+            if (dimension.isEmpty() || choice.isEmpty()) continue
+            votes.getOrPut(dimension) { mutableMapOf() }[choice] = row.snapshotInt("votes")
+        }
+        return LevelBallots(
+            votes = votes,
+            mine = emptyMap(),
+            needed = LevelFix.VOTES_NEEDED,
+            shareNeeded = LevelFix.SHARE_NEEDED,
+            applied = cachedLevelFixes(packageName).any { it.applied },
+        )
     }
 
     /**

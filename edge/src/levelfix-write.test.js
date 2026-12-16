@@ -157,11 +157,30 @@ class FakeD1 {
     }
 
     if (sql.includes("INSERT INTO level_fixes")) {
+      // 两条插入语句共用这个前缀，靠绑定个数分开：结算那条 9 个（含 impact / applied_at），
+      // 0033 的提案那条 8 个（`LOCAL_FIX_PROPOSAL_INSERT_SQL`，applied 恒 0）。
+      if (args.length === 8) {
+        const [id, pkg, removal, note, author, authorId, createdAt, updatedAt] = args;
+        this.localFixes.set(id, {
+          id, pkg, removal, impact: null, system_app: null, note, author, author_id: authorId,
+          applied: 0, applied_at: null, superseded_at: null, created_at: createdAt, updated_at: updatedAt,
+        });
+        return { rows: [], changes: 1 };
+      }
       const [id, pkg, removal, impact, systemApp, note, appliedAt, createdAt, updatedAt] = args;
       this.localFixes.set(id, {
         id, pkg, removal, impact, system_app: systemApp, note, applied: 1,
         applied_at: appliedAt, superseded_at: null, created_at: createdAt, updated_at: updatedAt,
       });
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("UPDATE level_fixes SET removal")) {
+      const [removal, note, updatedAt, id] = args;
+      const row = this.localFixes.get(id);
+      if (!row) return { rows: [], changes: 0 };
+      row.removal = removal;
+      row.note = note;
+      row.updated_at = updatedAt;
       return { rows: [], changes: 1 };
     }
     if (sql.includes("UPDATE level_fixes SET impact")) {
@@ -205,6 +224,15 @@ class FakeD1 {
       if (sql.includes("count(*) AS applied")) {
         const applied = [...this.localFixes.values()].filter((row) => row.pkg === args[0] && row.applied === 1).length;
         return { rows: [{ applied }], changes: 0 };
+      }
+      // 0033：`level_fix_add` 的「同一 (包, 身份) 已有悬空提案」查询。
+      if (sql.includes("author_id = ?")) {
+        const [pkg, authorId] = args;
+        const row = [...this.localFixes.values()]
+          .filter((entry) => entry.pkg === pkg && entry.author_id === authorId
+            && entry.applied === 0 && entry.superseded_at === null)
+          .sort((left, right) => (left.created_at < right.created_at ? 1 : -1))[0];
+        return { rows: row ? [{ id: row.id }] : [], changes: 0 };
       }
       if (sql.includes("WHERE id = ?")) {
         const row = this.localFixes.get(args[0]);
@@ -294,6 +322,7 @@ function call(db, path, { method = "POST", token = TOKEN, body, ip = IP, opts = 
   return levelfixWrite(request, env(db, opts));
 }
 
+const ADD = "/api/v1/level-fixes";
 const FIX_VOTE = "/api/v1/level-fixes/vote";
 const BALLOT = "/api/v1/level-fix-ballots";
 const ADDITION_VOTE = "/api/v1/package-addition-votes";
@@ -719,29 +748,146 @@ describe("package addition votes", () => {
   });
 });
 
+describe("level fix proposals (0033)", () => {
+  it("refuses an unauthenticated submission before touching D1", async () => {
+    const db = new FakeD1();
+    const response = await call(db, ADD, { token: null, body: { p_pkg: "com.example.app", p_removal: "Expert" } });
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "identity_required" });
+    expect(db.localFixes.size).toBe(0);
+  });
+
+  it("stores a pending proposal and answers {id}", async () => {
+    const db = new FakeD1();
+    const response = await call(db, ADD, {
+      body: { p_pkg: "com.example.app", p_removal: "Expert", p_note: "这里其实可以删", p_author: "tester" },
+    });
+
+    expect(response.status).toBe(200);
+    const answered = await response.json();
+    // 16 位十进制：客户端当 long 读得动，又远高于上游 bigserial 的量级。
+    expect(typeof answered.id).toBe("string");
+    expect(answered.id).toMatch(/^[1-9][0-9]{15}$/);
+    const stored = db.localFixes.get(answered.id);
+    expect(stored).toMatchObject({
+      pkg: "com.example.app",
+      removal: "Expert",
+      note: "这里其实可以删",
+      author: "tester",
+      // 身份只认请求头：`p_author_id` 不参与认人。
+      author_id: USER_ID,
+      // 提案还没通过：能不能通过由三维度选票结算说了算。
+      applied: 0,
+      impact: null,
+      system_app: null,
+    });
+  });
+
+  it("rewrites the pending proposal of the same package and identity instead of adding a second one", async () => {
+    const db = new FakeD1();
+    const first = await (await call(db, ADD, { body: { p_pkg: "com.example.app", p_removal: "Expert" } })).json();
+    const second = await (await call(db, ADD, {
+      body: { p_pkg: "com.example.app", p_removal: "Unsafe", p_note: "会 bootloop" },
+    })).json();
+
+    expect(second.id).toBe(first.id);
+    expect(db.localFixes.size).toBe(1);
+    expect(db.localFixes.get(first.id)).toMatchObject({ removal: "Unsafe", note: "会 bootloop" });
+  });
+
+  it("lets another identity file its own proposal for the same package", async () => {
+    const db = new FakeD1();
+    const mine = await (await call(db, ADD, { body: { p_pkg: "com.example.app", p_removal: "Expert" } })).json();
+    const theirs = await (await call(db, ADD, {
+      token: OTHER_TOKEN,
+      body: { p_pkg: "com.example.app", p_removal: "Unsafe" },
+    })).json();
+
+    expect(theirs.id).not.toBe(mine.id);
+    expect(db.localFixes.size).toBe(2);
+  });
+
+  it("answers a literal null for an unusable package or level, writing nothing", async () => {
+    const db = new FakeD1();
+    // 照原函数：`level_fix_add` 对这两种入参回 JSON `null`，不是 400 ——
+    // 客户端对 null 有一句专门的文案（「档位不合法或被限速」）。
+    const bodies = [
+      { p_pkg: "", p_removal: "Expert" },
+      { p_pkg: "com.example.app", p_removal: "" },
+      { p_pkg: "com.example.app", p_removal: "unknown" },
+      { p_pkg: "com.example.app", p_removal: "Nope" },
+      { p_pkg: "a".repeat(201), p_removal: "Expert" },
+    ];
+    for (const body of bodies) {
+      const response = await call(db, ADD, { body });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toBeNull();
+    }
+    expect(db.localFixes.size).toBe(0);
+  });
+
+  it("rejects a non-string note or author with the field name", async () => {
+    const db = new FakeD1();
+    const badNote = await call(db, ADD, { body: { p_pkg: "com.example.app", p_removal: "Expert", p_note: 5 } });
+    expect(badNote.status).toBe(400);
+    expect(await badNote.json()).toEqual({ error: "invalid_body", field: "note" });
+
+    const badAuthor = await call(db, ADD, { body: { p_pkg: "com.example.app", p_removal: "Expert", p_author: [] } });
+    expect(badAuthor.status).toBe(400);
+    expect(await badAuthor.json()).toEqual({ error: "invalid_body", field: "author" });
+    expect(db.localFixes.size).toBe(0);
+  });
+
+  it("accepts the short parameter names too", async () => {
+    const db = new FakeD1();
+    const response = await call(db, ADD, { body: { pkg: "pkg.short", removal: "Advanced" } });
+
+    expect(response.status).toBe(200);
+    const answered = await response.json();
+    expect(db.localFixes.get(answered.id)).toMatchObject({ pkg: "pkg.short", removal: "Advanced" });
+  });
+
+  it("throttles at the original 5 per minute", async () => {
+    const db = new FakeD1();
+    for (let i = 0; i < 5; i += 1) {
+      const ok = await call(db, ADD, { body: { p_pkg: `pkg.throttle.${i}`, p_removal: "Expert" } });
+      expect(ok.status).toBe(200);
+    }
+    const limited = await call(db, ADD, { body: { p_pkg: "pkg.throttle.5", p_removal: "Expert" } });
+
+    expect(limited.status).toBe(429);
+    const body = await limited.json();
+    expect(body.error).toBe("rate_limited");
+    expect(body.retryAfter).toBeGreaterThan(0);
+    expect(db.localFixes.size).toBe(5);
+  });
+});
+
 describe("dispatch", () => {
   it("does not claim a path it does not serve", async () => {
     const db = new FakeD1();
-    // `/api/v1/level-fixes` 的提交（level_fix_add）本轮没做：必须返回 null，读侧照旧。
-    expect(await call(db, "/api/v1/level-fixes", { body: { p_pkg: "com.example.app" } })).toBeNull();
+    // 0023 的推荐 / 描述修正提交口与评论口都不归这里。
     expect(await call(db, "/api/v1/comments", { body: {} })).toBeNull();
     expect(await call(db, "/api/v1/level-fix-ballots/extra", { body: {} })).toBeNull();
   });
 
   it("leaves GET and HEAD to the snapshot reader", async () => {
     const db = new FakeD1();
-    for (const path of [FIX_VOTE, BALLOT, ADDITION_VOTE]) {
+    // `level-fixes` 现在是读写同路（POST 提交提案、GET 读 0033 的并集视图），两条都要让出去。
+    for (const path of [ADD, FIX_VOTE, BALLOT, ADDITION_VOTE]) {
       expect(await call(db, path, { method: "GET", body: undefined })).toBeNull();
       expect(await call(db, path, { method: "HEAD", body: undefined })).toBeNull();
     }
     expect(db.ballots.size).toBe(0);
     expect(db.fixVotes.size).toBe(0);
     expect(db.additionVotes.size).toBe(0);
+    expect(db.localFixes.size).toBe(0);
   });
 
   it("rejects other methods with 405 and an Allow header", async () => {
     const db = new FakeD1();
-    for (const path of [FIX_VOTE, BALLOT, ADDITION_VOTE]) {
+    for (const path of [ADD, FIX_VOTE, BALLOT, ADDITION_VOTE]) {
       const response = await call(db, path, { method: "PUT", body: {} });
       expect(response.status).toBe(405);
       expect(response.headers.get("Allow")).toBe("POST");

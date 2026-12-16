@@ -35,6 +35,8 @@ class FakeD1 {
     this.postsSnapshot = new Map();
     this.commentsSnapshot = new Map();
     this.boostsSnapshot = new Set();
+    // 撤 boost 要按 id 认主人：投影那一支有一份「id → {post_id, author_id}」的索引（`seedSnapshotBoostRow`）。
+    this.boostRowsSnapshot = new Map();
     this.sponsorsSnapshot = new Map();
     // 0031：投影旧账的「按住」记录（source_system + source_id → 一行）。
     this.overlay = new Map();
@@ -184,6 +186,24 @@ class FakeD1 {
       const key = `${postId}\u0000${actor}`;
       if (!this.likes.has(key)) return { rows: [], changes: 0 };
       this.likes.delete(key);
+      return { rows: [], changes: 1 };
+    }
+    // ------------------------------------------------ 撤 boost（post_boost_delete）
+    // 认主人（本机优先、其次投影）与按 id 删本机行。三支都必须排在下面那条「按 post_id 整帖清
+    // boost」之前：它的 `includes("DELETE FROM post_boosts")` 会把按 id 的那条一起吞掉。
+    if (sql.includes("post_id, author_id FROM post_boosts WHERE id")) {
+      const row = [...this.boosts.values()].find((boost) => boost.id === args[0]);
+      return { rows: row ? [{ post_id: row.post_id, author_id: row.author_id }] : [], changes: 0 };
+    }
+    if (sql.includes("post_id, author_id FROM post_boosts_snapshot WHERE id")) {
+      const row = this.boostRowsSnapshot.get(args[0]);
+      return { rows: row ? [{ post_id: row.post_id, author_id: row.author_id }] : [], changes: 0 };
+    }
+    if (sql.includes("DELETE FROM post_boosts WHERE id")) {
+      const [id, authorId] = args;
+      const entry = [...this.boosts.entries()].find(([, row]) => row.id === id && row.author_id === authorId);
+      if (!entry) return { rows: [], changes: 0 };
+      this.boosts.delete(entry[0]);
       return { rows: [], changes: 1 };
     }
     if (sql.includes("DELETE FROM post_boosts")) {
@@ -400,6 +420,21 @@ class FakeD1 {
     this.boostsSnapshot.add(`${postId}\u0000${authorId}`);
   }
 
+  /** 本机的一条 boost（带 id）：撤 boost 的用例要按 id 认主人、再按 id 删。 */
+  seedLocalBoost({ id = "1800000000000201", postId = "7", authorId = USER_ID } = {}) {
+    this.boosts.set(`${postId}\u0000${authorId}`, {
+      id, post_id: postId, body: "顶", author: "某人", author_id: authorId,
+      origin: "local", created_at: utcMicros(Date.now()),
+    });
+    return id;
+  }
+
+  /** 投影里的一条 boost（带 id）：历史 boost 撤不掉那一支用它。 */
+  seedSnapshotBoostRow({ id = "51", postId = "7", authorId = USER_ID } = {}) {
+    this.boostRowsSnapshot.set(id, { id, post_id: postId, author_id: authorId });
+    return id;
+  }
+
   seedSnapshotSponsor(id, { owner = USER_ID, kind = "money", amount = 8.8, createdAt = Date.now() } = {}) {
     this.sponsorsSnapshot.set(id, { id, owner, kind, amount_exact: amount, created_at: utcMicros(createdAt) });
   }
@@ -446,6 +481,7 @@ function call(db, path, { method = "POST", token = TOKEN, body, ip = IP, opts = 
 const POSTS = "/api/v1/posts";
 const COMMENTS = "/api/v1/post-comments";
 const BOOSTS = "/api/v1/post-boosts";
+const BOOST_DELETES = "/api/v1/post-boost-deletes";
 const SPONSORS = "/api/v1/sponsor-entries";
 const SPONSOR_MINES = "/api/v1/sponsor-entries/mine";
 const SPONSOR_HIDES = "/api/v1/sponsor-entries/hide";
@@ -847,6 +883,143 @@ describe("boosting a thread", () => {
     const limited = await call(db, BOOSTS, { body: { p_post_id: 7, p_body: "顶" } });
     expect(limited.status).toBe(429);
     expect((await limited.json()).error).toBe("rate_limited");
+  });
+});
+
+// ---------------------------------------------------------------- 撤 boost（post_boost_delete）
+// 客户端 `PostStore.deleteBoost` 以前只打 Supabase 的 `post_boost_delete`，而数据面整体 402 ——
+// 「撤掉自己那条」一直是转圈然后失败。这条路由就是它现在的落点：只认 token 认出来的身份
+// （自报的 `p_author_id` 不看），撤不动别人的回 403，重复撤幂等。
+describe("撤掉自己发的那条 boost（post_boost_delete）", () => {
+  it("refuses an unauthenticated delete before touching D1", async () => {
+    const db = new FakeD1();
+    const id = db.seedLocalBoost();
+    const response = await call(db, BOOST_DELETES, { token: null, body: { p_boost_id: Number(id) } });
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "identity_required" });
+    expect(db.boosts.size).toBe(1);
+  });
+
+  it("refuses a banned principal", async () => {
+    const db = new FakeD1({ banned: true });
+    const id = db.seedLocalBoost();
+    const response = await call(db, BOOST_DELETES, { body: { p_boost_id: Number(id) } });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "banned" });
+    expect(db.boosts.size).toBe(1);
+  });
+
+  it("rejects a missing or malformed boost id and names the field", async () => {
+    const db = new FakeD1();
+    for (const body of [{}, { p_boost_id: 0 }, { p_boost_id: "０" }, { p_boost_id: 3.14 }]) {
+      const response = await call(db, BOOST_DELETES, { body });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "invalid_body", field: "boostId" });
+    }
+  });
+
+  it("撤自己那一条：本机行没了，回 {ok:true}", async () => {
+    const db = new FakeD1();
+    const id = db.seedLocalBoost({ postId: "7", authorId: USER_ID });
+
+    const response = await call(db, BOOST_DELETES, { body: { p_boost_id: Number(id) } });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(db.boosts.size).toBe(0);
+  });
+
+  it("id 用十进制字符串发也一样（客户端两种写法都可能有）", async () => {
+    const db = new FakeD1();
+    const id = db.seedLocalBoost();
+
+    const response = await call(db, BOOST_DELETES, { body: { p_boost_id: id } });
+    expect(await response.json()).toEqual({ ok: true });
+    expect(db.boosts.size).toBe(0);
+  });
+
+  it("撤别人的那一条：403 + 一句话，行一个字都不动", async () => {
+    const db = new FakeD1();
+    const id = db.seedLocalBoost({ authorId: OTHER_ID });
+
+    const response = await call(db, BOOST_DELETES, { body: { p_boost_id: Number(id) } });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ ok: false, error: "只能撤掉自己发的 boost" });
+    expect(db.boosts.size).toBe(1);
+  });
+
+  it("自报的 p_author_id 不算：身份只认请求头里的 token", async () => {
+    const db = new FakeD1();
+    const id = db.seedLocalBoost({ authorId: OTHER_ID });
+
+    const response = await call(db, BOOST_DELETES, {
+      body: { p_boost_id: Number(id), p_author_id: OTHER_ID },
+    });
+    expect(response.status).toBe(403);
+    expect(db.boosts.size).toBe(1);
+  });
+
+  it("重复撤同一条是幂等的：第二次仍然回 true", async () => {
+    const db = new FakeD1();
+    const id = db.seedLocalBoost();
+
+    expect(await (await call(db, BOOST_DELETES, { body: { p_boost_id: Number(id) } })).json()).toEqual({ ok: true });
+    expect(await (await call(db, BOOST_DELETES, { body: { p_boost_id: Number(id) } })).json()).toEqual({ ok: true });
+    expect(db.boosts.size).toBe(0);
+  });
+
+  it("谁都不认识的 id 也回 true（与「刚撤过」是同一种终态，不是失败）", async () => {
+    const db = new FakeD1();
+    const response = await call(db, BOOST_DELETES, { body: { p_boost_id: 999 } });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+  });
+
+  it("投影里的历史 boost 撤不掉：回 not_found + 一句人话，不假装删掉", async () => {
+    const db = new FakeD1();
+    const id = db.seedSnapshotBoostRow({ authorId: USER_ID });
+
+    const response = await call(db, BOOST_DELETES, { body: { p_boost_id: Number(id) } });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: false, reason: "not_found", error: "这条 boost 是历史投影，撤不了" });
+    // 投影行本来就不是我们删得动的：表和索引一个字都不动。
+    expect(db.boostRowsSnapshot.size).toBe(1);
+  });
+
+  it("发一条再撤一条：从端点发出去的那条也能按 id 撤掉", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7");
+    expect(await (await call(db, BOOSTS, { body: { p_post_id: 7, p_body: "顶" } })).json()).toEqual({ ok: true });
+
+    // boost_add 只回 `{ok:true}`，id 是详情页从投影里读回来的那一格（`GET /api/v1/post-boosts`）。
+    const [row] = [...db.boosts.values()];
+    const response = await call(db, BOOST_DELETES, { body: { p_boost_id: Number(row.id) } });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(db.boosts.size).toBe(0);
+  });
+
+  it("rate limits the 41st delete in the same minute（与顶一下同一档）", async () => {
+    const db = new FakeD1();
+    for (let index = 0; index < 40; index += 1) {
+      const ok = await call(db, BOOST_DELETES, { body: { p_boost_id: 999 } });
+      expect(ok.status).toBe(200);
+    }
+
+    const limited = await call(db, BOOST_DELETES, { body: { p_boost_id: 999 } });
+    expect(limited.status).toBe(429);
+    expect((await limited.json()).error).toBe("rate_limited");
+  });
+
+  it("这条新路由也只吃 POST：GET 交回快照读侧，别的动词 405 且 Allow: POST", async () => {
+    const db = new FakeD1();
+    expect(await postWrite(new Request(`https://edge.test${BOOST_DELETES}`, { method: "GET" }), env(db))).toBeNull();
+
+    const response = await postWrite(new Request(`https://edge.test${BOOST_DELETES}`, { method: "DELETE" }), env(db));
+    expect(response.status).toBe(405);
+    expect(response.headers.get("Allow")).toBe("POST");
   });
 });
 

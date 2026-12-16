@@ -1,5 +1,8 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.data.recommend.PointOffer
+import io.github.samolego.canta.data.recommend.PointOrder
+import io.github.samolego.canta.data.recommend.PointShelf
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -26,9 +29,9 @@ private const val CDK_EDGE_TIMEOUT_MS = 10_000L
 private const val CDK_CHECK_IN_REWARD = 10
 
 /**
- * 边缘那六条路由（全部 `POST`、body 与 Supabase 函数同一份 `p_*` 键）。
+ * 边缘那七条路由（全部 `POST`、body 与 Supabase 函数同一份 `p_*` 键）。
  *
- * 常量摆在这里而不是散在六个方法里：路径写错不会有编译错误，只会静默落回 402 的那条 RPC。
+ * 常量摆在这里而不是散在七个方法里：路径写错不会有编译错误，只会静默落回 402 的那条 RPC。
  */
 private const val ACCOUNT_PATH = "/api/v1/points-account"
 private const val CHECK_IN_PATH = "/api/v1/points-check-in"
@@ -36,6 +39,7 @@ private const val OFFERS_PATH = "/api/v1/point-offers"
 private const val PUBLISH_PATH = "/api/v1/point-offers/publish"
 private const val REDEEM_PATH = "/api/v1/point-offers/redeem"
 private const val MY_CODES_PATH = "/api/v1/point-my-codes"
+private const val MY_ORDERS_PATH = "/api/v1/point-my-orders"
 
 /**
  * 我取走的一个码：哪件商品、什么标题、码本身、什么时候取的。
@@ -129,17 +133,21 @@ data class CdkCheckIn(
 )
 
 /**
- * CDK 兑换中心的数据层：一个 [CommunityRpc] 加六个 RPC，没有本地缓存。
+ * CDK 兑换中心的数据层：一个 [CommunityRpc] 加七条边缘路由，没有本地缓存。
  *
  * 为什么不塞进 `PlanRepository`：那个类一千七百多行，推荐页的新块各自成文件各自有自己的仓储，
  * 两个文件同时改它必然撞车（`CommunityRpc` 的注释里也是这么说的）。
  *
  * **每一个方法都是「先打边缘、拿不到就原样落回 Supabase RPC」**（见 [fetch]）：Supabase 数据面
- * 整体 402，边缘那六条线上验过；但边缘挂了 / 限速 / 超时 / 正文解析不动时，行为与今天一个字不差。
+ * 整体 402，边缘那几条线上验过；但边缘挂了 / 限速 / 超时 / 正文解析不动时，行为与今天一个字不差。
+ *
+ * 商城整页现在都从这里读：[account] / [checkIn] 是钱包，[shelf] 是货架，[myOrders] 是「我兑换的」，
+ * [publish] / [publishDeliverable] 是两种上架，[redeem] 是兑换，[myCodes] 是我取走的码。
  *
  * 失败语义与 `PlanRepository` 一致：被拒或根本没通，写方法返回 null，理由留在 [lastError]
  * （后端自己的一句话）或 [lastFailureWasNetwork]（没答过，多半是代理 / 网络）。读方法返回空表，
- * 因为"没有码"和"没拉到"在这一块是同一件可显示的事，页面不该为此转圈。
+ * 因为"没有码"和"没拉到"在这一块是同一件可显示的事，页面不该为此转圈 —— 唯一的例外是 [myOrders]，
+ * 它答 null 表示"这一趟没拿到"，好让页面留着已经画出来的那份。
  */
 class CdkStore(private val rpc: CommunityRpc) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -328,6 +336,91 @@ class CdkStore(private val rpc: CommunityRpc) {
     }
 
     /**
+     * 货架 + 余额：商城顶部「积分商城」那一栏读的就是它。
+     *
+     * 边缘 `offersView` 的键名与 `point_offers` 逐字相同（`{balance, offers}`），所以这里直接出
+     * [PointShelf] —— 页面顶部那几张商品卡、以及本地缓存 `StoreSnapshot`（`@Serializable`）存的
+     * 都是这一套模型；换成 [CdkOffer] 会让已经落盘的旧货架解不出来。
+     *
+     * 拿不到（边缘没答、RPC 也还是 402）返回 null，理由留在 [lastError]：页面据此留一句
+     * 「货架没读到」，而不是把空列表画成「还没有人挂东西」。
+     */
+    suspend fun shelf(): PointShelf? {
+        val proof = rpc.token()
+        val body = buildJsonObject {
+            put("p_owner", "")
+            if (proof.isNotEmpty()) put("p_token", proof)
+        }.toString()
+        return fetch(OFFERS_PATH, "point_offers", body, proof) { text ->
+            val o = json.parseToJsonElement(text).jsonObject
+            PointShelf(
+                balance = o["balance"]?.jsonPrimitive?.longOrNull ?: 0L,
+                offers = o["offers"]?.jsonArray?.map(::parseShelfOffer).orEmpty(),
+            )
+        }
+    }
+
+    /**
+     * 我兑换过的（店页「我的兑换」那一栏），最近的在前，最多 50 条。
+     *
+     * 边缘那条读的是码池（`claimed_by = 我` 联 `point_offers`），键名是 `code` / `taken_at`；
+     * RPC `point_orders` 那边是 `deliverable` / `created_at`。[parseOrder] 两套都认，所以这一趟
+     * 落到哪边都画得出来。
+     *
+     * **null 与空表不是一回事**：null = 这一趟没拿到（网络没通或两边都拒绝），调用方该留着已经
+     * 画出来的那份；空表 = 后端真答了「没有」。以前 `myPointOrders` 两种都给空表，页面因此会在
+     * 一次断网后把「我兑换的」清空。
+     */
+    suspend fun myOrders(): List<PointOrder>? {
+        val proof = rpc.token()
+        val body = buildJsonObject {
+            put("p_owner", "")
+            if (proof.isNotEmpty()) put("p_token", proof)
+        }.toString()
+        return fetch(MY_ORDERS_PATH, "point_orders", body, proof) { text ->
+            json.parseToJsonElement(text).jsonArray.map(::parseOrder)
+        }
+    }
+
+    /**
+     * 挂一件**没有码池**的商品：写一段交付内容、有几份（`point_offer_publish` 那条）。
+     *
+     * 与 [publish]（贴一批码，`point_offer_publish_codes`）走同一条边缘路由，差别只在 body：
+     * 这条路发 `p_stock` / `p_deliverable`、不发 `p_codes`。边缘那边按「有没有码」自己分两支，
+     * 所以两条客户端方法共用一个端点、一个限速桶。
+     */
+    suspend fun publishDeliverable(
+        title: String,
+        detail: String,
+        price: Int,
+        stock: Int,
+        kind: String,
+        deliverable: String,
+        ownerName: String,
+    ): CdkPublishResult? {
+        if (title.isBlank() || deliverable.isBlank()) return null
+        val proof = rpc.token()
+        val body = buildJsonObject {
+            put("p_title", title)
+            put("p_detail", detail)
+            put("p_price", price)
+            put("p_stock", stock)
+            put("p_kind", kind)
+            put("p_deliverable", deliverable)
+            // 署名，不是身份：身份只认 token（与 [publish] 同一口径）。
+            put("p_owner", ownerName)
+            if (proof.isNotEmpty()) put("p_token", proof)
+        }.toString()
+        return fetch(PUBLISH_PATH, "point_offer_publish", body, proof) { text ->
+            val o = json.parseToJsonElement(text).jsonObject
+            CdkPublishResult(
+                id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
+                codes = o["codes"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            )
+        }
+    }
+
+    /**
      * 先打边缘，拿不到（null / 非 2xx / 超时 / 正文解析不动）再原样落回 Supabase 那条 RPC。
      *
      * [parse] 答 null 就是「这份正文解析不动」，也算没拿到，照样回落。两趟都没成答 null，
@@ -409,6 +502,48 @@ class CdkStore(private val rpc: CommunityRpc) {
             sold = o["sold"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
             mine = o["mine"]?.jsonPrimitive?.booleanOrNull == true,
             available = active && !soldOut && stock > 0,
+        )
+    }
+
+    /**
+     * 货架上的一件商品，页面上那一套模型（[PointOffer]）：与 [parseOffer] 读的是同一份 JSON，
+     * 只是把 `active` / `sold_out` 分开留着 —— 商品卡要区分「下架」与「卖完」两种不能按的理由。
+     */
+    private fun parseShelfOffer(element: kotlinx.serialization.json.JsonElement): PointOffer {
+        val o = element.jsonObject
+        return PointOffer(
+            id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
+            title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            detail = o["detail"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            price = o["price"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            stock = o["stock"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            kind = o["kind"]?.jsonPrimitive?.contentOrNull.orEmpty().ifBlank { "other" },
+            sellerId = o["seller_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            seller = o["seller"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            active = o["active"]?.jsonPrimitive?.booleanOrNull != false,
+            sold = o["sold"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            mine = o["mine"]?.jsonPrimitive?.booleanOrNull == true,
+            soldOut = o["sold_out"]?.jsonPrimitive?.booleanOrNull == true,
+            createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+        )
+    }
+
+    /**
+     * 我兑换过的一件：[myOrders] 走的两条路键名不同（边缘 `code` / `taken_at`，RPC
+     * `deliverable` / `created_at`），这里两套都认，谁缺就退回另一套的默认值。
+     */
+    private fun parseOrder(element: kotlinx.serialization.json.JsonElement): PointOrder {
+        val o = element.jsonObject
+        return PointOrder(
+            id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
+            offerId = o["offer_id"]?.jsonPrimitive?.longOrNull ?: 0L,
+            title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            price = o["price"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            sellerId = o["seller_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            deliverable = o["deliverable"]?.jsonPrimitive?.contentOrNull
+                ?: o["code"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull
+                ?: o["taken_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
         )
     }
 }

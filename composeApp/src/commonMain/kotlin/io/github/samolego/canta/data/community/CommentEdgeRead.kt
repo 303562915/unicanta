@@ -87,6 +87,27 @@ const val POST_BOOSTS_SNAPSHOT_READ_ENABLED: Boolean = true
 const val SPONSOR_SNAPSHOT_READ_ENABLED: Boolean = true
 const val PACKAGE_ADDITIONS_SNAPSHOT_READ_ENABLED: Boolean = true
 
+/**
+ * 投票域那三条「读也要走边缘」的开关：包投票计数（`GET /api/v1/package-votes`）、
+ * 级别修正列表与三维票（`GET /api/v1/level-fixes` / `GET /api/v1/level-fix-ballots`）、
+ * 描述修正列表（`GET /api/v1/description-fixes`）。默认全开。
+ *
+ * 为什么现在开：这几条读以前只有 Supabase 一条路（`package_vote_counts` /
+ * `level_fixes_for` / `level_fix_ballots_for` / `description_fixes_for`），那五个 RPC 在 402 之后
+ * 一条都答不上来 —— 页面加载就是失败或空。写侧 0010 / 0013 / 0023 早就搬到 D1 了，
+ * 边缘那份投影（0033 起带并集视图）本来就有同样这几个数。
+ *
+ * **口径差异**（读这一层写在各自的调用点上，这里只提醒一次）：这几条投影都是**匿名公开视图**，
+ * 只有全机型合计，没有「我这台机器」与「我投过哪一档」——
+ *   * 设备作用域：`package_vote_counts` 的 `yes`/`no` 是「本机型 + 本 ROM 版本」的票，
+ *     投影里没有设备列（0003 有意不收），所以走边缘时那一格只能用全机型合计填；
+ *   * `mine` / `my_stars` 这类「我」的格子：包投票那一格由 `my_choice`（带 token 的那条读）补，
+ *     其余几格保持中性值（不点亮），空白不等于「投了反对」。
+ */
+const val PACKAGE_VOTES_SNAPSHOT_READ_ENABLED: Boolean = true
+const val LEVEL_FIX_SNAPSHOT_READ_ENABLED: Boolean = true
+const val DESCRIPTION_FIX_SNAPSHOT_READ_ENABLED: Boolean = true
+
 /** Pages endpoint for public snapshot projections. */
 const val COMMUNITY_SNAPSHOT_BASE_URL: String = "https://unicanta-edge.pages.dev"
 
@@ -97,6 +118,17 @@ const val COMMUNITY_SNAPSHOT_BASE_URL: String = "https://unicanta-edge.pages.dev
  * 开关关着时这个键只会被读，不会写。
  */
 const val PLAN_SNAPSHOT_CACHE_KEY: String = "community:snapshot:plans"
+
+/**
+ * 「我的方案」直读（`GET /api/v1/plans?owner=<id>`）的落盘键。
+ *
+ * 与 [PLAN_SNAPSHOT_CACHE_KEY] 分开：那个键装的是**整表投影**（`plansFor` / `plansAll` 拿它筛
+ * 「这台机器的方案」），这个键装的是**按 owner 取回来的那几行**。合成一个键会让两边互相截断。
+ *
+ * 键里同样不带身份：`plans_visible.owner` 本来就是公开列，这份数据也是匿名公开投影；读出来的行在
+ * `plansByOwner` 里还会按 `owner` 再筛一次，所以同一个键里躺着几个人的行也不会串。
+ */
+const val PLANS_BY_OWNER_SNAPSHOT_CACHE_KEY: String = "community:snapshot:plans-by-owner"
 
 /** 机场列表（`airport-entries`）快照的落盘键；键里同样不带身份，规矩与 [PLAN_SNAPSHOT_CACHE_KEY] 一致。 */
 const val AIRPORT_SNAPSHOT_CACHE_KEY: String = "community:snapshot:airports"

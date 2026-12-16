@@ -108,7 +108,9 @@ function domainOfPath(pathname) {
   if (pathname === "/api/v1/recommendations" || pathname === "/api/v1/description-fixes") return "submit";
   // 0025：改/删自己的内容。
   if (pathname === "/api/v1/post-likes" || pathname === "/api/v1/post-deletes"
-    || pathname === "/api/v1/post-comment-deletes") return "posts";
+    || pathname === "/api/v1/post-comment-deletes"
+    // 撤 boost 与 `post_boost_add` 同一个域：`EDGE_WRITE_KILL=posts` 应该把它们一起关掉。
+    || pathname === "/api/v1/post-boost-deletes") return "posts";
   if (pathname === "/api/v1/shared-plans" || pathname === "/api/v1/shared-plans/add"
     || pathname === "/api/v1/shared-plans/vote") return "sharedplans";
   if (pathname === "/api/v1/plans" || pathname === "/api/v1/plan-note" || pathname === "/api/v1/plan-deletes"
@@ -234,10 +236,12 @@ export default {
       if (written) return written;
     }
 
-    // 级别修正与包新增投票（0013）。`level-fix-ballots` 是读写同路：POST 归写侧，
-    // GET/HEAD 返回 null（不接管），照旧落到下面的快照路由表。
+    // 级别修正与包新增投票（0013 / 0033）。`level-fixes` 与 `level-fix-ballots` 都是读写同路：
+    // POST 归写侧（提一条提案 / 投三维度票），GET/HEAD 返回 null（不接管），照旧落到下面的快照路由表
+    // —— 0033 之后那两条读走 `level_fixes_visible` / `level_fix_ballots_visible`。
     if (
-      url.pathname === "/api/v1/level-fixes/vote"
+      url.pathname === "/api/v1/level-fixes"
+      || url.pathname === "/api/v1/level-fixes/vote"
       || url.pathname === "/api/v1/level-fix-ballots"
       || url.pathname === "/api/v1/package-addition-votes"
     ) {
@@ -270,6 +274,8 @@ export default {
       || url.pathname === "/api/v1/post-likes"
       || url.pathname === "/api/v1/post-deletes"
       || url.pathname === "/api/v1/post-comment-deletes"
+      // 撤自己发的那条 boost（`post_boost_delete`）。
+      || url.pathname === "/api/v1/post-boost-deletes"
     ) {
       const written = await postWrite(request, env);
       if (written) return written;

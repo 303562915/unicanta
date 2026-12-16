@@ -2,6 +2,12 @@ package io.github.samolego.canta.data.community
 
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.util.currentTimeMillis
+import io.ktor.client.request.get
+import io.ktor.client.request.parameter
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -281,6 +287,17 @@ class PostStore(private val rpc: CommunityRpc) {
     }
 
     /**
+     * 列表的排序：照 `posts_list` 的 `order by pinned desc, created_at desc`（投影只按 id 倒序发，
+     * 置顶帖不会自己浮上来）。`created_at` 在投影里是定宽 UTC（`...Z`），字典序即时间序。
+     *
+     * 第一页与翻页共用这一份：两处各写一遍迟早会有一个不一样，那时翻页会让置顶帖换位置。
+     */
+    private val postPageOrder: Comparator<CommunityPost> =
+        compareByDescending<CommunityPost> { it.pinned }
+            .thenByDescending { it.createdAt }
+            .thenByDescending { it.id }
+
+    /**
      * 帖子列表这一步的快照：本机那份（刚读过才直接用）→ CF 刷新 → 刷不到就退回本机那份。
      *
      * 三个出口都可能答 null，null 的意思是「这一层没给东西，往上走原来的路」。**空表也一路 null**
@@ -333,9 +350,14 @@ class PostStore(private val rpc: CommunityRpc) {
      *
      * 排序与条数照 `post_get` 的 SQL：`order by created_at asc, id asc limit 200` —— 快照按 id 倒序
      * 发（`source_id_order DESC`），不重排的话楼层会整个倒过来。
+     *
+     * [ignoreWriteWindow]：详情页那一趟传 `true`。写窗口（[SNAPSHOT_WRITE_FRESH_MS]）是给「投影
+     * 30 分钟才导一次」那个年代立的；边缘写进的是同一张 D1，`post_comments_visible` 立刻含本机新行，
+     * 而绕开投影就只能去问 402 的 `post_get`——用户刚回完帖反而看不到自己那一楼。
      */
-    private suspend fun commentsFromSnapshot(postId: Long): List<PostComment>? {
-        if (!POST_COMMENTS_SNAPSHOT_READ_ENABLED || snapshotWrittenRecently(commentWrittenAt)) return null
+    private suspend fun commentsFromSnapshot(postId: Long, ignoreWriteWindow: Boolean = false): List<PostComment>? {
+        if (!POST_COMMENTS_SNAPSHOT_READ_ENABLED) return null
+        if (!ignoreWriteWindow && snapshotWrittenRecently(commentWrittenAt)) return null
         val rows = commentSnapshotRows() ?: return null
         return rows.filter { it.postId == postId }
             .sortedWith(compareBy<PostComment>({ it.createdAt }, { it.id }))
@@ -344,12 +366,71 @@ class PostStore(private val rpc: CommunityRpc) {
     }
 
     /** 一条帖子的 boost，从快照里筛；规矩与 [commentsFromSnapshot] 相同（只不过 boost 没有条数上限）。 */
-    private suspend fun boostsFromSnapshot(postId: Long): List<PostBoost>? {
-        if (!POST_BOOSTS_SNAPSHOT_READ_ENABLED || snapshotWrittenRecently(boostWrittenAt)) return null
+    private suspend fun boostsFromSnapshot(postId: Long, ignoreWriteWindow: Boolean = false): List<PostBoost>? {
+        if (!POST_BOOSTS_SNAPSHOT_READ_ENABLED) return null
+        if (!ignoreWriteWindow && snapshotWrittenRecently(boostWrittenAt)) return null
         val rows = boostSnapshotRows() ?: return null
         return rows.filter { it.postId == postId }
             .sortedWith(compareBy<PostBoost>({ it.createdAt }, { it.id }))
             .takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * 一条帖子从投影里读（详情页那条路的先手）。
+     *
+     * 两步取数，都不新写解析：
+     *  1. 精确一条：`limit=1&before=id+1` —— 投影按 `source_id_order` 倒序（帖子就是 id），
+     *     紧挨着 `id+1` 的前一行就是这一条；线上实测 `?limit=2&before=14` 回 200。
+     *  2. 拿不到再退 [postSnapshotRows]（本机那份 → CF 一页 → 本机那份，与 [list] 同一套），
+     *     在这一页里按 id 找。
+     *
+     * 两条都没给就答 null，调用方照旧走 `post_get`。
+     *
+     * 命中时叠 [withMyVotes]：投影里没有 `mine` / `mine_like`，不叠的话作者点进自己的帖看不到
+     * 删除入口（本机写过的由 [MyPostVotes] 记着）。**不看写窗口**，理由见 [commentsFromSnapshot]。
+     */
+    private suspend fun postFromSnapshot(id: Long): CommunityPost? {
+        if (!POSTS_SNAPSHOT_READ_ENABLED) return null
+        // id + 1 可能越过 Long 上限（本机 id 是「毫秒 ×1000 + 随机」），越界就当这条路没给。
+        if (id < Long.MAX_VALUE) {
+            postSnapshotPage(limit = 1, before = id + 1)
+                ?.firstOrNull { it.id == id }
+                ?.let { return withMyVotes(it) }
+        }
+        return postSnapshotRows()?.firstOrNull { it.id == id }?.let(::withMyVotes)
+    }
+
+    /**
+     * 边缘帖子投影的一页（`GET /api/v1/posts`）：[before] 是游标（投影的 `source_id_order`，
+     * 帖子这一个域就是 id 的十进制写法），**不传就是最新那一页**。
+     *
+     * 与 [edgePostSnapshot] 的分工：那个是「整份读 + 落盘」，走的是 [PublicSnapshotAdapter]；
+     * 这里只借它同一个端点、同一个 [decodePostSnapshotPage]，多的能力只有一条——按游标取一页。
+     * 2xx 之外的任何答复（400 / 503 / 超时 / 连不上 / 解析不动）一律答 null：调用方据此回落到
+     * `posts_list` / `post_get`，不会把「没拿到」当成「这里没有帖子」。
+     */
+    private suspend fun postSnapshotPage(limit: Int, before: Long? = null): List<CommunityPost>? {
+        if (!POSTS_SNAPSHOT_READ_ENABLED) return null
+        val base = COMMUNITY_SNAPSHOT_BASE_URL.trim().trimEnd('/')
+        if (base.isEmpty()) return null
+        val text: String? = try {
+            // 超时（TimeoutCancellationException）由 withTimeoutOrNull 自己收掉，这里拿到 null。
+            withTimeoutOrNull(POST_SNAPSHOT_PAGE_TIMEOUT_MS) {
+                val response = rpc.httpClient.get("$base/api/v1/posts") {
+                    // 用 `parameter()` 让 Ktor 自己编码；边缘对不认识的参数回 400。
+                    parameter("limit", limit.coerceIn(1, SNAPSHOT_ROWS_PER_PAGE))
+                    if (before != null) parameter("before", before.toString())
+                }
+                if (response.status.isSuccess()) response.bodyAsText() else null
+            }
+        } catch (cancelled: CancellationException) {
+            // 调用方取消（页面关掉、协程被替掉）不是「边缘没答」，得照原样往上传。
+            throw cancelled
+        } catch (_: Exception) {
+            // 连不上、被挡、读正文出错：都算「这次没拿到」。
+            null
+        }
+        return text?.let(::decodePostSnapshotPage)
     }
 
     /**
@@ -384,8 +465,8 @@ class PostStore(private val rpc: CommunityRpc) {
         // 公开快照快源（开关 [POSTS_SNAPSHOT_READ_ENABLED] 打开）：本机 ScreenCache → CF 刷新 →
         // 都拿不到才走原来的 `posts_list`。
         //
-        // **只在第一页用**：投影按 id 倒序发一份完整列表，没有 offset 语义；拿它硬凑第 2 页会在
-        // 「快照里少一条 / 多一条」时与第 1 页错位（同一帖画两次、或漏一条）。翻页一律回后端。
+        // 第一页：整份读（一页 100 行，投影现在是 10 行，一趟就完）。
+        // 翻页：见下面那一段，按游标取一页再切。
         // 拿不到 ≠ 没有帖子：`postSnapshotRows()` 在超时、非 200、太旧、解析不动、空表时都答 null，
         // 于是这一趟继续走 `posts_list`，页面不会因为这一层变成空的。
         if (POSTS_SNAPSHOT_READ_ENABLED && offset <= 0 && !snapshotWrittenRecently(postWrittenAt)) {
@@ -394,14 +475,29 @@ class PostStore(private val rpc: CommunityRpc) {
                 // 排序照 `posts_list` 的 `order by pinned desc, created_at desc`：投影只按 id 倒序发，
                 // 置顶帖不会自己浮上来。`created_at` 在投影里是定宽 UTC（`...Z`），字典序即时间序。
                 // 先叠本机记忆再排序：两格观察者状态不参与排序，但这样一律只走一遍列表。
-                val page = rows.map(::withMyVotes).sortedWith(
-                    compareByDescending<CommunityPost> { it.pinned }
-                        .thenByDescending { it.createdAt }
-                        .thenByDescending { it.id },
-                ).take(limit.coerceIn(1, 50))
+                val page = rows.map(::withMyVotes).sortedWith(postPageOrder).take(limit.coerceIn(1, 50))
                 if (page.isNotEmpty()) {
                     // 快照路径不发 rpc：不主动清掉上一次的失败痕迹，页面会拿旧理由把这份列表判成
                     // 「没读到」（与 `PlanRepository.markAnswered()` 同一个理由）。
+                    rpc.clearFailure()
+                    lastError = null
+                    return page
+                }
+            }
+        }
+        // 翻页也先问边缘（`posts_list` 那边整体 402，不接这一条就永远是「翻不动」）：
+        // `offset` 是页号而不是游标，所以这一趟一次要 `offset + limit` 行再切掉前 `offset` 行
+        // —— 等价于沿着 `before` 游标把前几页走一遍，但只花一次请求。边缘的 `limit` 上限是 100，
+        // 越过就不发这一趟，直接回 `posts_list`。排序用与第一页同一个比较器，置顶帖不会因为
+        // 翻页换位置。
+        val size = limit.coerceIn(1, 50)
+        if (POSTS_SNAPSHOT_READ_ENABLED && offset > 0 && offset + size <= SNAPSHOT_ROWS_PER_PAGE &&
+            !snapshotWrittenRecently(postWrittenAt)
+        ) {
+            val rows = postSnapshotPage(limit = offset + size)
+            if (rows != null) {
+                val page = rows.map(::withMyVotes).sortedWith(postPageOrder).drop(offset).take(size)
+                if (page.isNotEmpty()) {
                     rpc.clearFailure()
                     lastError = null
                     return page
@@ -423,10 +519,22 @@ class PostStore(private val rpc: CommunityRpc) {
     /**
      * 一条帖子的详情：[PostThread.post] 带正文全文，[PostThread.comments] 是回帖。
      * 帖子不在了（或后端还没这个函数）返回 null。
+     *
+     * 顺序：**先边缘投影，拿不到再 `post_get`**。`post_get` 那条路走 Supabase，而数据面整体 402
+     * ——不先试边缘，详情页就永远是「打不开这条帖子」。三份（帖子行 / 回帖 / boost）都从投影那一份
+     * 并集视图里取（本机刚写的行立刻在里面），所以这一支**不看写窗口**（[SNAPSHOT_WRITE_FRESH_MS]）：
+     * 那个窗口是给「投影 30 分钟才导一次」立的，在这里只会把「刚发完帖立刻点进去」变成 402。
      */
     suspend fun get(id: Long): PostThread? {
         if (id <= 0L) return null
         lastError = null
+        postFromSnapshot(id)?.let { post ->
+            return PostThread(
+                post = post,
+                comments = commentsFromSnapshot(id, ignoreWriteWindow = true).orEmpty(),
+                boosts = boostsFromSnapshot(id, ignoreWriteWindow = true).orEmpty(),
+            )
+        }
         val proof = rpc.token()
         val payload = buildJsonObject {
             put("p_id", id)
@@ -438,9 +546,8 @@ class PostStore(private val rpc: CommunityRpc) {
             val post = answer["post"]?.jsonObject?.let(::parsePost) ?: return@runCatching null
             // 后端顺手带回来的那一份（`post_get` 的 `comments`），快照拿不到时就用它。
             val liveComments = answer["comments"]?.jsonArray?.map(::parseComment).orEmpty()
-            // 回帖域：本机 ScreenCache → CF 刷新 → 上面那份。这一格**帖子行本身不走投影**：详情页
-            // 的「删自己的帖 / 点赞状态」靠 `mine` / `mine_like`，投影里没有也推不出来，用投影顶替
-            // 会让作者看不到自己的删除入口。
+            // 回帖域：本机 ScreenCache → CF 刷新 → 上面那份。走到这一行说明投影那一支没给东西
+            // （没开开关 / 刚写过 / 没读到 / 这条帖子一行都没有），才轮到后端这份。
             val comments = commentsFromSnapshot(id) ?: liveComments
             // Boost 单独拉一次：它挂在另一张表上，塞进 `post_get` 就得改那个已经在线上跑的
             // 函数（返回结构一变，老客户端全得跟着动）。这里多一次很小的请求，换的是
@@ -499,7 +606,15 @@ class PostStore(private val rpc: CommunityRpc) {
             putJsonArray("p_tags") { tags.forEach { tag -> add(JsonPrimitive(tag)) } }
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc.post("post_add", payload) ?: return null
+        // 先试边缘（`POST /api/v1/posts` **不带 `p_id`** 就是发帖，回 `{id}`）：Supabase 那条
+        // `post_add` 整体 402，不接这一条就一帖都发不出去。形状照 [like]：2xx 就用它的正文，
+        // 其余（4xx / 5xx / 超时 / 连不上）答 null，于是下一行原样还是那句 `rpc.post`。
+        val edgeText = if (EDGE_WRITE_ENABLED) {
+            edgeWrite.postJson("/api/v1/posts", payload, proof)
+        } else {
+            null
+        }
+        val text = edgeText ?: rpc.post("post_add", payload) ?: return null
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
         val newId = answer["id"]?.jsonPrimitive?.longOrNull ?: return null
@@ -542,7 +657,15 @@ class PostStore(private val rpc: CommunityRpc) {
             // 见上面注释：只在真有引用时发这个键，老后端才不会被一个陌生参数绊倒。
             if (replyToId > 0L) put("p_reply_to_id", replyToId)
         }.toString()
-        val text = rpc.post("post_comment_add", payload) ?: return null
+        // 先试边缘（`POST /api/v1/post-comments`，回 `{id, comments, reply_to_id, reply_to_author}`
+        // 与 `post_comment_add` 同形）：Supabase 那条 402，回帖现在只能从这一条出去。业务拒绝
+        // （帖子不在了 / 锁了 / 空回帖）是 200 + `{ok:false,error}`，下面那段解析同一条都认。
+        val edgeText = if (EDGE_WRITE_ENABLED) {
+            edgeWrite.postJson("/api/v1/post-comments", payload, proof)
+        } else {
+            null
+        }
+        val text = edgeText ?: rpc.post("post_comment_add", payload) ?: return null
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
         if (answer["ok"]?.jsonPrimitive?.booleanOrNull == false) return null
@@ -602,7 +725,14 @@ class PostStore(private val rpc: CommunityRpc) {
             put("p_author", author)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc.post("post_boost_add", payload) ?: return false
+        // 先试边缘（`POST /api/v1/post-boosts`，回 `{ok:true}` / `{ok:false,reason}` 与 RPC 同形，
+        // 下面那串 `reason` 映射一个字都不用改）：Supabase 那条 `post_boost_add` 402。
+        val edgeText = if (EDGE_WRITE_ENABLED) {
+            edgeWrite.postJson("/api/v1/post-boosts", payload, proof)
+        } else {
+            null
+        }
+        val text = edgeText ?: rpc.post("post_boost_add", payload) ?: return false
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
         when (answer["reason"]?.jsonPrimitive?.contentOrNull) {
@@ -638,6 +768,17 @@ class PostStore(private val rpc: CommunityRpc) {
             put("p_boost_id", boostId)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
+        // 先试边缘（`POST /api/v1/post-boost-deletes`，回 `{ok:true}`）。撤别人的那条是 403 + 一句话：
+        // [edgeWroteOwnContent] 已经把那句写进 [lastError] 并落定，这里不再退回 Supabase（那边 402，
+        // 只会把「只能撤掉自己发的 boost」吞掉）。与 [delete] / [deleteComment] 同一套形状。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeOk = edgeWroteOwnContent("/api/v1/post-boost-deletes", payload, proof)
+            if (edgeOk != null) {
+                // 撤掉的这条在投影里还会挂到下一轮导入，这一小段时间 boost 域的读直接问后端。
+                if (edgeOk) markBoostWritten()
+                return edgeOk
+            }
+        }
         val text = rpc.post("post_boost_delete", payload) ?: return false
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
@@ -934,3 +1075,12 @@ class PostStore(private val rpc: CommunityRpc) {
  * 画几千行，而那 200 条是后端定下的口径。
  */
 private const val POST_COMMENT_PAGE_LIMIT = 200
+
+/**
+ * 一次「按游标取一页帖子投影」最多等这么久（`GET /api/v1/posts`）。
+ *
+ * 与 `PublicSnapshotAdapter` 里的单页超时同值（6 秒），但**另立一份**：那个是文件私有常量，而这一条
+ * 只在详情页与翻页时各打一次请求。它比 Supabase 的 30 秒短得多：边缘是候选快源，等不到就回落
+ * `post_get` / `posts_list`，用户最多晚一点看到，不会卡在「打不开」上。
+ */
+private const val POST_SNAPSHOT_PAGE_TIMEOUT_MS = 6_000L

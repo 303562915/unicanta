@@ -46,7 +46,6 @@ import io.github.samolego.canta.data.cache.stableMerge
 import io.github.samolego.canta.data.community.CdkAccount
 import io.github.samolego.canta.data.community.CdkCheckIn
 import io.github.samolego.canta.data.community.CdkStore
-import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.recommend.PointOffer
 import io.github.samolego.canta.data.recommend.PointOrder
 import io.github.samolego.canta.data.recommend.PointRedeemResult
@@ -191,14 +190,13 @@ private fun storeCacheKey(who: String): String = "screen:store:$who"
  * 账号），兑换的人扣分、挂的人全额得分；CDK 码池一次贴一批码，兑换时取一个没用过的，取到的码在
  * 「我的码」里随时回看、复制。
  *
- * @param repository 社区后端，商城的商品与订单都走它；null 时页面只说明、不装作有数据。
- * @param cdk 码池那一套（发布一批码 / 兑换 / 我的码）；null 时那一块不画。
+ * @param cdk 兑换中心的数据层（钱包、货架、我的订单、上架、兑换、我的码都在这一条上，走边缘）；
+ *   null 时页面只说明、不装作有数据。
  * @param author 署名，[authorId] 为空时当身份用。
  */
 @Composable
 internal fun StoreScreen(
     platform: CantaPlatform,
-    repository: PlanRepository?,
     cdk: CdkStore?,
     author: String,
     authorId: String,
@@ -312,28 +310,32 @@ internal fun StoreScreen(
         }
     }
 
-    LaunchedEffect(repository, who, reloadKey) {
-        val repo = repository
-        if (repo == null) {
+    LaunchedEffect(cdk, who, reloadKey) {
+        val store = cdk
+        if (store == null) {
             loading = false
+            error = txtOffline
             return@LaunchedEffect
         }
         // 身份还没认出来就先去请求，只会拿一个空 `who` 换回一份空货架，白跑一趟。
         if (who.isEmpty()) return@LaunchedEffect
         if (offers.isEmpty()) loading = true
-        repo.pointShelf(who)?.let { shelf ->
+        // 货架走边缘（`point_offers` 那条整体 402 的 RPC 只在边缘没答时才兜底，见 `CdkStore.shelf`）。
+        // 回包同时带余额：`balance` 与 WalletCard 那份是同一个数（都出自账本求和）。
+        val shelf = store.shelf()
+        if (shelf != null) {
             balance = shelf.balance
             // 就地合并：价格、库存没变的商品沿用旧实例，货架不整块重画。
             val merged = stableMerge(offers, shelf.offers) { it.id }
             if (merged !== offers) offers = merged
             error = null
-        } ?: run {
+        } else {
             // 这一趟挂了要留一句话：空货架照画就成了「还没有人挂东西」，那是假话（与 CDK 那块同一个口径）。
-            error = repo.lastError ?: txtErrShelf
+            error = store.lastError ?: txtErrShelf
         }
-        // 订单那趟挂了给的是空列表：照着画就等于因为一次断网把「我兑换的」清空，
-        // 缓存里那份也白留了，所以只在后端真答了的时候替换。
-        if (repository.lastError == null) orders = repo.myPointOrders(who)
+        // 订单那趟没拿到时是 null：照着画就等于因为一次断网把「我兑换的」清空，缓存里那份也白留了，
+        // 所以只在真答了的时候替换。
+        store.myOrders()?.let { orders = it }
         loading = false
         // 存回本地：下次进来先画这一份，再等网络顶上去。
         // 空货架不写：一次失败/空响应不该把已经看到的商品从本地抹掉。
@@ -369,22 +371,36 @@ internal fun StoreScreen(
     }
 
     val redeem: (PointOffer) -> Unit = buy@{ offer ->
-        val repo = repository ?: run {
+        val store = cdk ?: run {
             platform.showMessage(txtOffline)
             return@buy
         }
         if (busyKey != null) return@buy
         busyKey = "offer:${offer.id}"
         scope.launch {
-            val result = repo.redeemPointOffer(offer.id, who)
+            // 边缘那条会按商品自己判断交付方式：有码池取一个码、没有码池交 `deliverable` 那一段话
+            // （判断在 `points-write.js` 的 `redeemOffer`，客户端不必知道是哪一种）。
+            val result = store.redeem(offer.id)
             busyKey = null
-            if (result == null) {
-                platform.showMessage(txtRedeemFailed.replace("%1\$s", repo.lastError ?: txtCheckNetworkRetry))
-            } else if (result.ok) {
-                redeemed = result
-                reloadKey++
-            } else {
-                platform.showMessage(result.error.ifBlank { txtRedeemFailedShort })
+            when {
+                result == null ->
+                    platform.showMessage(txtRedeemFailed.replace("%1\$s", store.lastError ?: txtCheckNetworkRetry))
+
+                !result.ok -> platform.showMessage(result.error.ifBlank { txtRedeemFailedShort })
+
+                else -> {
+                    // 成功：交付内容摆进弹窗（`code` 与 `deliverable` 是同一份，见 `CdkRedeemResult`）。
+                    redeemed = PointRedeemResult(
+                        ok = true,
+                        balance = result.balance,
+                        deliverable = result.code,
+                        title = result.title,
+                        price = result.price,
+                    )
+                    // 扣完分余额条要跟着动：与 CDK 那一块同一个口径（它先重读钱包，这里只加一个计数）。
+                    walletKey++
+                    reloadKey++
+                }
             }
         }
     }
@@ -604,35 +620,36 @@ internal fun StoreScreen(
                 offerError = null
             },
             onSubmit = submit@{ title, kind, price, stock, detail, deliverable ->
-                val repo = repository
+                val store = cdk
                 if (!setupGate.ready) {
                     offerError = setupGate.refusal
                     return@submit
                 }
-                if (repo == null) {
+                if (store == null) {
                     offerError = txtOfferOffline
                     return@submit
                 }
                 scope.launch {
                     offerBusy = true
                     offerError = null
-                    val id = repo.publishPointOffer(
+                    // 这一支没有码池：交付的是 `deliverable` 那一段话，一份库存换一份
+                    // （`point_offer_publish`；贴码上架在下面 CDK 那一块走 `CdkStore.publish`）。
+                    val listed = store.publishDeliverable(
                         title = title,
                         detail = detail,
                         price = price,
                         stock = stock,
                         kind = kind,
                         deliverable = deliverable,
-                        owner = author,
-                        ownerId = who,
+                        ownerName = author,
                     )
                     offerBusy = false
-                    if (id != null) {
+                    if (listed != null) {
                         offerComposer = false
                         reloadKey++
                         platform.showMessage(txtListed)
                     } else {
-                        offerError = repo.lastError ?: txtOfferFailed
+                        offerError = store.lastError ?: txtOfferFailed
                     }
                 }
             },

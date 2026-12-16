@@ -11,6 +11,7 @@
 //   DELETE /api/v1/post-comments        ← `post_comment_delete`（与评论那条同形：id 在正文里）
 //   POST   /api/v1/post-comment-deletes ← `post_comment_delete`（客户端今天只会 POST，见下）
 //   POST   /api/v1/post-boosts          ← `post_boost_add`
+//   POST   /api/v1/post-boost-deletes   ← `post_boost_delete`（撤掉自己发的那一条 boost）
 //   POST   /api/v1/post-likes           ← `post_like`（一次性：再点还是那一个赞；`p_like=false` 取消）
 //   POST   /api/v1/post-deletes         ← `post_delete`
 //   DELETE /api/v1/post-deletes         ← `post_delete`（同一条，动词换一下罢了）
@@ -39,6 +40,9 @@ const SPONSOR_PATH = "/api/v1/sponsor-entries";
 const POST_LIKES_PATH = "/api/v1/post-likes";
 const POST_DELETES_PATH = "/api/v1/post-deletes";
 const POST_COMMENT_DELETES_PATH = "/api/v1/post-comment-deletes";
+// 撤 boost 单独一条路径（`post_delete` 的同一手法）：`/api/v1/post-boosts` 那条 GET 属于快照读侧，
+// 不在这条动词上开新动作；客户端也只会 POST。
+const POST_BOOST_DELETES_PATH = "/api/v1/post-boost-deletes";
 
 // 路径 → 动词 → 动作 + 限速桶。桶名沿用 Supabase 的 `private.throttle_write('<bucket>', max, 60)`。
 // `allow` 是 405 时回的 `Allow` 头：POSTS / POST_COMMENTS 同时是读路径，所以要带上 GET。
@@ -59,6 +63,12 @@ const ROUTES = new Map([
   [POST_BOOSTS_PATH, {
     allow: "GET, POST",
     post: { action: "boost", bucket: "post_boost_add" },
+  }],
+  // 撤自己的 boost（原文 `post_boost_delete`）：只认请求头里的 token，额度与「顶一下」同一档
+  // （40/分钟）—— 发与撤是同一种动作的两个方向，分开算反而给了「撤了再发」翻倍的机会。
+  [POST_BOOST_DELETES_PATH, {
+    allow: "POST",
+    post: { action: "boostDelete", bucket: "post_boost_add" },
   }],
   [POST_LIKES_PATH, {
     allow: "POST",
@@ -172,6 +182,14 @@ const BOOST_INSERT_SQL = `
   ON CONFLICT(post_id, author_id) DO NOTHING
 `;
 const BOOST_SNAPSHOT_SQL = `SELECT 1 AS one FROM post_boosts_snapshot WHERE post_id = ? AND author_id = ?`;
+
+// 撤 boost：先按 id 认这一行归谁（本机权威表优先，其次投影），再删自己那一行。
+// 投影里的历史 boost 删不掉 —— `content_deletions.kind` 的 CHECK 只有 post / post_comment / plan，
+// 没有 post_boost 这一档；要真删得先加一次迁移，而迁移不在本轮的改动面里。
+const BOOST_LOCAL_OWNER_SQL = `SELECT post_id, author_id FROM post_boosts WHERE id = ?`;
+const BOOST_SNAPSHOT_OWNER_SQL = `SELECT post_id, author_id FROM post_boosts_snapshot WHERE id = ?`;
+// `AND author_id = ?` 是第二道闸：认主人那一步已经判过，这里再绑一次，删的只会是自己的行。
+const BOOST_LOCAL_DELETE_SQL = `DELETE FROM post_boosts WHERE id = ? AND author_id = ?`;
 
 const SPONSOR_DUPLICATE_LOCAL_SQL = `
   SELECT id FROM sponsor_entries
@@ -425,6 +443,8 @@ const PARAM_ALIASES = {
   replyToId: ["p_reply_to_id"],
   // 0025：改帖 / 删帖 / 删回帖都按 `p_id` 认目标；`p_like` 只有点赞那条用。
   id: ["p_id"],
+  // 撤 boost 认的是 boost 自己的 id（原文签名 `(p_boost_id, p_token)`），不是帖子 id。
+  boostId: ["p_boost_id"],
   like: ["p_like"],
   amount: ["p_amount_yuan", "p_amount"],
   kind: ["p_kind"],
@@ -574,6 +594,13 @@ function parseBoostPayload(payload) {
   };
 }
 
+/** 撤 boost：只认目标 boost 的 id（原文签名就是 `(p_boost_id, p_token)`）。 */
+function parseBoostDeletePayload(payload) {
+  const boostId = parseId(payload.boostId);
+  if (!boostId) return { field: "boostId" };
+  return { value: { boostId } };
+}
+
 function parseSponsorPayload(payload) {
   const amount = parseAmount(payload.amount);
   if (amount === null) return { field: "amount" };
@@ -716,6 +743,36 @@ async function addPostBoost(env, identity, parsed, now) {
     }
   }
   return reply({ error: "write_failed" }, 503);
+}
+
+/**
+ * 撤掉自己发的那条 boost（`post_boost_delete`）：`{ok:true}` / 越权 403 / `{ok:false,reason:'not_found'}`。
+ *
+ * 与「改帖 / 删帖」同一套鉴权口径：**只认 token 解析出来的身份**（客户端自报的 `p_author_id` 一概不看），
+ * 行不归我就 403 + 一句话（客户端那一支靠 `edgeWroteOwnContent` 把这句话显示出来）。
+ *
+ * 幂等：「这条 boost 已经不在了」与「本来就是我的、刚撤过」在这一次删除之后长得一模一样，所以
+ * 两边都查不到就回 `ok: true` —— 重复点两下不该给用户看一个失败。
+ *
+ * 投影（`post_boosts_snapshot`）里的历史 boost 删不掉：`content_deletions.kind` 的 CHECK 只有
+ * post / post_comment / plan，没有 post_boost 一档，投影表又是整表覆盖。这一支回 `not_found`
+ * 加上一句人话，而不是假装删掉了（下一轮投影读回来它还在）。
+ */
+async function deletePostBoost(env, identity, parsed) {
+  const local = await baselineFirst(env, BOOST_LOCAL_OWNER_SQL, [parsed.boostId]);
+  const target = local ?? (await baselineFirst(env, BOOST_SNAPSHOT_OWNER_SQL, [parsed.boostId]));
+  if (target && String(target.author_id ?? "") !== String(identity.userId)) {
+    return forbidden("只能撤掉自己发的 boost");
+  }
+  if (local) {
+    await env.DB.prepare(BOOST_LOCAL_DELETE_SQL).bind(parsed.boostId, identity.userId).run();
+    return reply({ ok: true }, 200);
+  }
+  if (target) {
+    return refusal({ reason: "not_found", error: "这条 boost 是历史投影，撤不了" });
+  }
+  // 两边都没有：刚撤过、或者本来就不在 —— 同一种终态，回 ok。
+  return reply({ ok: true }, 200);
 }
 
 /** 记一笔赞助：`{id, duplicate}` / `null`（金额记成 0 的 money 那一笔）。 */
@@ -992,7 +1049,10 @@ export async function postWrite(request, env) {
             : route.action === "sponsorMine"
               // `sponsor_mine` 没有入参：原文只有 `p_token`，而身份只认请求头，正文可以整个是 `{}`。
               ? { value: {} }
-              : parseDeletePayload(payload);
+              // 撤 boost 认的是 boost 自己的 id（`p_boost_id`），不是帖子 id。
+              : route.action === "boostDelete"
+                ? parseBoostDeletePayload(payload)
+                : parseDeletePayload(payload);
   if (validated.field) return invalid(validated.field);
 
   const now = Date.now();
@@ -1018,6 +1078,7 @@ export async function postWrite(request, env) {
     }
     if (route.action === "comment") return await addPostComment(env, identity, validated.value, now);
     if (route.action === "boost") return await addPostBoost(env, identity, validated.value, now);
+    if (route.action === "boostDelete") return await deletePostBoost(env, identity, validated.value);
     if (route.action === "like") return await likePost(env, identity, validated.value, now);
     if (route.action === "postDelete") return await deletePost(env, identity, validated.value, now);
     if (route.action === "commentDelete") return await deletePostComment(env, identity, validated.value, now);
