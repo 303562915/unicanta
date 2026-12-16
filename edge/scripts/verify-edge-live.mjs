@@ -375,6 +375,125 @@ async function main() {
   record("write", "crash-reports（匿名）", classify(crash) === "pass" && crash.json?.ok === true, `ok=${crash.json?.ok ?? "-"}`);
   const liveChallenge = await call("/api/v1/telemetry-challenges", { method: "POST", body: {} });
   record("write", "telemetry-challenges（匿名）", classify(liveChallenge) === "pass" && typeof liveChallenge.json?.challenge === "string", `len=${String(liveChallenge.json?.challenge ?? "").length}`);
+  // ---------- 17. 剩下这些路由以前只有本地真 SQLite 覆盖，线上没打过 ----------
+  // 目的很直白：`COVERAGE.md` 说「每域都有线上证据」，那就得真的有 —— 这一节把 19 条补齐。
+  const login = await call("/api/v1/user-login", { method: "POST", token: tokenB, body: { p_model: `${PROBE}Phone`, p_codename: PROBE } });
+  record("write", "user-login", classify(login) === "pass" && Number(login.json) === Number(userId), `id=${login.text.slice(0, 20)}`);
+
+  const rename = await call("/api/v1/profile-name", { method: "POST", token: tokenB, body: { p_name: `${PROBE}名` } });
+  record("write", "profile-name", classify(rename) === "pass" && rename.json?.name === `${PROBE}名`, `name=${rename.json?.name ?? "-"}`);
+
+  const banStatus = await call("/api/v1/ban-status", { token: tokenB });
+  record("read", "ban-status", classify(banStatus) === "pass" && typeof banStatus.json === "object", `banned=${JSON.stringify(banStatus.json?.banned ?? null)}`);
+
+  const seenIso = new Date().toISOString();
+  const seenStamp = seenIso.slice(0, 19) + seenIso.slice(19, 23) + "000Z"; // `inbox_seen.seen_at` 要 27 位
+  const inboxSeen = await call("/api/v1/inbox-seen", { method: "POST", token: tokenB, body: { seenAt: seenStamp } });
+  record("write", "inbox-seen", classify(inboxSeen) === "pass" && inboxSeen.json?.ok === true, `ok=${inboxSeen.json?.ok ?? "-"}`);
+
+  const following = await call(`/api/v1/following?owner=${encodeURIComponent(userId)}`);
+  record("read", "following", classify(following) === "pass" && Array.isArray(following.json), `len=${Array.isArray(following.json) ? following.json.length : "-"}`);
+
+  // 积分：账户 → 签到 → 挂单 → 我的码 → 兑换（自己挂的自己兑不了，正好当业务拒绝的证据）
+  const wallet = await call("/api/v1/points-account", { method: "POST", token: tokenB, body: {} });
+  record("write", "points-account", classify(wallet) === "pass" && wallet.json !== null, `balance=${wallet.json?.balance ?? "-"}`);
+  const checkIn = await call("/api/v1/points-check-in", { method: "POST", token: tokenB, body: {} });
+  record("write", "points-check-in", classify(checkIn) === "pass" && checkIn.json?.checked_in_today === true, `awarded=${checkIn.json?.awarded ?? "-"}`);
+  const publish = await call("/api/v1/point-offers/publish", {
+    method: "POST", token: tokenB,
+    body: { p_title: `${PROBE} offer`, p_detail: `${PROBE} 商品`, p_price: 5, p_codes: `${PROBE}-CODE-A,${PROBE}-CODE-B`, p_kind: "other" },
+  });
+  const offerId = publish.json?.id ?? null;
+  record("write", "point-offers/publish", classify(publish) === "pass" && offerId !== null, `id=${offerId ?? "-"}`);
+  const shelf = await call("/api/v1/point-offers", { method: "POST", token: tokenB, body: {} });
+  record("read", "point-offers", classify(shelf) === "pass" && Array.isArray(shelf.json?.offers), `offers=${shelf.json?.offers?.length ?? "-"}`);
+  const mineCodes = await call("/api/v1/point-my-codes", { method: "POST", token: tokenB, body: {} });
+  record("write", "point-my-codes", classify(mineCodes) === "pass" && Array.isArray(mineCodes.json?.codes ?? mineCodes.json), `body=${JSON.stringify(mineCodes.json)?.slice(0, 40)}`);
+  if (offerId !== null) {
+    const selfRedeem = await call("/api/v1/point-offers/redeem", { method: "POST", token: tokenB, body: { p_offer_id: offerId } });
+    record("write", "point-offers/redeem（自己挂的自己兑不了）",
+      classify(selfRedeem) === "pass" && selfRedeem.json?.ok === false, `error=${selfRedeem.json?.error ?? "-"}`);
+  }
+
+  // 机场：投票 / 打分 / 订阅 / 评论 / 众筹 / 认购，全挂在一条真实条目上
+  const airportList = await call("/api/v1/airport-entries?limit=1");
+  const airportId = airportList.json?.items?.[0]?.id ?? null;
+  if (airportId !== null) {
+    const aVote = await call("/api/v1/airport-votes", { method: "POST", token: tokenB, body: { p_id: airportId, p_agree: true } });
+    record("write", "airport-votes", classify(aVote) === "pass", `status=${aVote.status}`);
+    const aRate = await call("/api/v1/airport-ratings", { method: "POST", token: tokenB, body: { p_id: airportId, p_stars: 4 } });
+    record("write", "airport-ratings", classify(aRate) === "pass", `status=${aRate.status}`);
+    const aSub = await call("/api/v1/airport-subscriptions", { method: "POST", token: tokenB, body: { p_id: airportId } });
+    record("write", "airport-subscriptions", classify(aSub) === "pass" && aSub.json?.unlocked === true, `unlocked=${aSub.json?.unlocked ?? "-"}`);
+    const aComment = await call("/api/v1/airport-comments", { method: "POST", token: tokenB, body: { p_target: String(airportId), p_body: `${PROBE} 机场评论正文` } });
+    record("write", "airport-comments", classify(aComment) === "pass", `status=${aComment.status}`);
+  }
+  const crowd = await call("/api/v1/crowd-airports", {
+    method: "POST", token: tokenB,
+    body: { p_name: `${PROBE} crowd`, p_target: 5, p_period: "month", p_total: 30 },
+  });
+  const crowdId = crowd.json?.id ?? null;
+  record("write", "crowd-airports", classify(crowd) === "pass" && crowdId !== null, `id=${crowdId ?? "-"}`);
+  if (crowdId !== null) {
+    const pledge = await call("/api/v1/crowd-airport-pledges", { method: "POST", token: tokenB, body: { p_id: crowdId } });
+    record("write", "crowd-airport-pledges", classify(pledge) === "pass", `status=${pledge.status}`);
+  }
+
+  // 删除自己刚建的东西（幂等：删两次都是成功）
+  if (planId !== null) {
+    const planDel = await call("/api/v1/plan-deletes", { method: "POST", token: tokenB, body: { p_id: planId } });
+    // 这条方案不是 tokenB 的，所以**正确行为是拒绝**（403 + 「只有作者本人能删」），不是删掉。
+    record("write", "plan-deletes（不是作者 → 拒绝才对）",
+      planDel.status === 403 && planDel.json?.ok === false, `status=${planDel.status} error=${planDel.json?.error ?? "-"}`);
+  }
+  if (postId !== null) {
+    const postDel = await call("/api/v1/post-deletes", { method: "POST", token: tokenB, body: { p_id: postId } });
+    record("write", "post-deletes", classify(postDel) === "pass" && postDel.json?.ok === true, `ok=${postDel.json?.ok ?? "-"}`);
+    const commentDel = await call("/api/v1/post-comment-deletes", { method: "POST", token: tokenB, body: { p_id: postId } });
+    record("write", "post-comment-deletes", classify(commentDel) === "pass", `status=${commentDel.status}`);
+  }
+
+  const tweak = await call("/api/v1/tweak-reports", {
+    method: "POST",
+    body: { payload: JSON.stringify({ v: 1, stage: "run", outcome: "failed", code: PROBE, tweak: PROBE, level: "root", diagnostics: PROBE, output: PROBE, cantaVersion: "0.0.0", model: PROBE, codename: PROBE }) },
+  });
+  record("write", "tweak-reports（匿名）", classify(tweak) === "pass" && tweak.json?.ok !== false, `ok=${tweak.json?.ok ?? "-"}`);
+
+  const challenge2 = await call("/api/v1/telemetry-challenges", { method: "POST", body: {} });
+  if (typeof challenge2.json?.challenge === "string") {
+    const event = await call("/api/v1/telemetry-events", {
+      method: "POST",
+      body: { payload: JSON.stringify({ v: 1, events: [] }), challenge: challenge2.json.challenge, sig: challenge2.json.sig, x: 0 },
+    });
+    // 空 events 是**业务拒绝**（不烧挑战），所以判据是 `ok === false` 而不是 2xx 就好。
+    record("write", "telemetry-events（匿名，空批次被拒）", event.json?.ok === false, `reason=${event.json?.reason ?? "-"}`);
+  }
+  // ---------- 18. 分享方案（0029）与操作失败（0027）：最后 4 条没点过名的路由 ----------
+  const sharedAdd = await call("/api/v1/shared-plans/add", {
+    method: "POST", token: tokenB,
+    body: {
+      p_title: `${PROBE} share`, p_summary: `${PROBE} 清单`,
+      p_apps: [{ package: "probe.one", name: "Probe One", icon: "" }, { package: "probe.two", name: "Probe Two", icon: "" }],
+    },
+  });
+  const sharedId = sharedAdd.json?.id ?? null;
+  record("write", "shared-plans/add", classify(sharedAdd) === "pass" && sharedId !== null, `id=${sharedId ?? "-"}`);
+  const sharedList = await call("/api/v1/shared-plans", { method: "POST", token: tokenB, body: {} });
+  const sharedMine = Array.isArray(sharedList.json)
+    ? sharedList.json.find((row) => String(row.id) === String(sharedId))
+    : null;
+  record("read", "shared-plans", Array.isArray(sharedList.json) && sharedMine !== null,
+    `len=${Array.isArray(sharedList.json) ? sharedList.json.length : "-"} mine=${sharedMine?.mine ?? "-"}`);
+  if (sharedId !== null) {
+    const sharedVote = await call("/api/v1/shared-plans/vote", { method: "POST", token: tokenB, body: { p_id: sharedId } });
+    record("write", "shared-plans/vote", classify(sharedVote) === "pass" && Number(sharedVote.json?.recommends) >= 1,
+      `recommends=${sharedVote.json?.recommends ?? "-"}`);
+  }
+  const opFail = await call("/api/v1/operation-failures", {
+    method: "POST",
+    body: { payload: JSON.stringify({ v: 1, kind: "uninstall", pkg: `${PROBE}.pkg`, message: `${PROBE} 失败`, reason: PROBE, advice: PROBE, appVersion: "0.0.0", codename: PROBE }) },
+  });
+  record("write", "operation-failures（匿名）", classify(opFail) === "pass" && opFail.json?.ok === true, `ok=${opFail.json?.ok ?? "-"}`);
   report();
   // `--clean` 时顺手把探针行删掉：这段 SQL 以前只印给人抄，而抄错一次就会伤到真实数据
   // （上一版里有两句 `delete from content_deletions; delete from content_edits;` 是整表删除 —— 那两张表存的是
