@@ -9,10 +9,12 @@ on:
   push:
     paths:
       - "edge/**"
+      - ".github/scripts/**"
       - ".github/workflows/edge-d1-test.yml"
   pull_request:
     paths:
       - "edge/**"
+      - ".github/scripts/**"
       - ".github/workflows/edge-d1-test.yml"
   workflow_dispatch:
 
@@ -434,6 +436,10 @@ jobs:
 
       - name: Worker unit tests (FakeD1 protocol suite)
         run: npm test
+
+      - name: Backup export script tests
+        working-directory: .
+        run: python3 .github/scripts/test_d1_backup_export.py
 
       - name: Real D1 HTTP integration
         # Runs the Worker on the local Miniflare/SQLite D1 shim and drives it over HTTP, so the
