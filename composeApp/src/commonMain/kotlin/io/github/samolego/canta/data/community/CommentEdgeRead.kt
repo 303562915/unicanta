@@ -72,6 +72,11 @@ const val CROWD_AIRPORT_SNAPSHOT_READ_ENABLED: Boolean = true
  * 直接问后端，投影只在前端空闲的时候才用。写窗口只解决**本机**刚做的事；别人刚做的事仍然要等下一轮
  * 导入——这是可以接受的（用户看不到「别人刚发的帖」不会以为自己失败）。
  *
+ * **帖子列表是例外**（2026-12-16）：它的写与读落在同一张 D1 —— `posts_visible` 是「投影 ∪ 本机
+ * 写行」的并集视图，刚发的那条立刻读得到，于是 `PostStore.list` **不再看**这个写窗口。以前那 90 秒
+ * 窗口等于「发完帖回列表先绕开投影、去问 402 的 `posts_list`」，界面就是一片空白。
+ * `post_boost_hidden_overlay`（0034）同理：撤掉的历史 boost 由视图滤掉，不必再靠窗口躲开投影。
+ *
  * 第 3 条靠 [MyPostVotes]（这台设备的**本机**记录）解决：[PostStore] / `PackageAdditionsRepository`
  * 在写操作成功之后记一笔，快照读回来时叠到每一行上，没记录的行保持投影原样。两条规矩：
  *
@@ -129,6 +134,19 @@ const val PLAN_SNAPSHOT_CACHE_KEY: String = "community:snapshot:plans"
  * `plansByOwner` 里还会按 `owner` 再筛一次，所以同一个键里躺着几个人的行也不会串。
  */
 const val PLANS_BY_OWNER_SNAPSHOT_CACHE_KEY: String = "community:snapshot:plans-by-owner"
+
+/**
+ * 「某台机型的方案」直读（`GET /api/v1/plans?brand=&model=&rom=&romVersion=`）的落盘键。
+ *
+ * 与 [PLAN_SNAPSHOT_CACHE_KEY] 分开：那个键装的是**整表投影**（[PlanRepository.plansAll] 拿它当
+ * 「全部机型的完整数据集」用），而这一条是按机型 / ROM 版本筛过的**一小片**。写进同一个键，下一次
+ * `plansAll` 就会把这份「只有这个机型」的列表当成整表交出去 —— 那正是「换了机型范围，方案就少了一半」
+ * 这类 bug 的形状。与 [PLANS_BY_OWNER_SNAPSHOT_CACHE_KEY] 同一个理由。
+ *
+ * 键里不带机型：`PlanRepository.plansForModel` 每次刷新都整份替换（[PublicSnapshotAdapter.combine] 用
+ * `newer`），而且只认这一次 `refresh` 的返回、不回读 `cached()`，所以同一个键被几个机型轮流写也不会串。
+ */
+const val PLANS_FOR_MODEL_SNAPSHOT_CACHE_KEY: String = "community:snapshot:plans-for-model"
 
 /** 机场列表（`airport-entries`）快照的落盘键；键里同样不带身份，规矩与 [PLAN_SNAPSHOT_CACHE_KEY] 一致。 */
 const val AIRPORT_SNAPSHOT_CACHE_KEY: String = "community:snapshot:airports"

@@ -16,6 +16,7 @@ import { pointsWrite } from "./points-write.js";
 import { profileWrite } from "./profile-write.js";
 import { postWrite } from "./post-write.js";
 import { readSnapshot } from "./snapshot-read.js";
+import { readSponsorOwner } from "./sponsor-read.js";
 import { sharedPlanWrite } from "./shared-plan-write.js";
 import { submitWrite } from "./submit-write.js";
 import { telemetryExtraWrite } from "./telemetry-extra.js";
@@ -376,6 +377,13 @@ export default {
     if (url.pathname === "/api/v1/titles" || url.pathname === "/api/v1/title-progress") {
       const titled = await readTitles(request, env);
       if (titled) return titled;
+    }
+
+    // 称号「赞助者」的逐笔明细（`sponsor_by_owner` 的读口）。与 `/api/v1/sponsor-entries` 那条
+    // 赞助墙同源：同一张本机表、同一份投影、同一个 overlay，只是按 owner 收窄。
+    if (url.pathname === "/api/v1/sponsor-owner") {
+      const sponsor = await readSponsorOwner(request, env);
+      if (sponsor) return sponsor;
     }
 
     // 兑换中心（0020）：积分账本 / 货架 / 发布兑换码 / 兑换 / 我的码 / 签到。

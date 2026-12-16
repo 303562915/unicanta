@@ -183,13 +183,22 @@ const BOOST_INSERT_SQL = `
 `;
 const BOOST_SNAPSHOT_SQL = `SELECT 1 AS one FROM post_boosts_snapshot WHERE post_id = ? AND author_id = ?`;
 
-// 撤 boost：先按 id 认这一行归谁（本机权威表优先，其次投影），再删自己那一行。
-// 投影里的历史 boost 删不掉 —— `content_deletions.kind` 的 CHECK 只有 post / post_comment / plan，
-// 没有 post_boost 这一档；要真删得先加一次迁移，而迁移不在本轮的改动面里。
+// 撤 boost：先按 id 认这一行归谁（本机权威表优先，其次投影），再撤掉自己那一行。
+// 本机行是硬删；投影里的历史 boost 删不掉（`content_deletions.kind` 的 CHECK 只有
+// post / post_comment / plan，没有 post_boost 一档，而 SQLite 改不了既有表的 CHECK），
+// 所以 0034 给了一张 overlay：只记「谁把哪一条按住了」，`post_boosts_visible` 据此滤掉。
 const BOOST_LOCAL_OWNER_SQL = `SELECT post_id, author_id FROM post_boosts WHERE id = ?`;
 const BOOST_SNAPSHOT_OWNER_SQL = `SELECT post_id, author_id FROM post_boosts_snapshot WHERE id = ?`;
 // `AND author_id = ?` 是第二道闸：认主人那一步已经判过，这里再绑一次，删的只会是自己的行。
 const BOOST_LOCAL_DELETE_SQL = `DELETE FROM post_boosts WHERE id = ? AND author_id = ?`;
+// 0034 的 overlay（照 0031 的 `SPONSOR_OVERLAY_INSERT_SQL`）：投影行按不住，只能另记一行
+// 「这一条被谁撤了」，视图据此滤掉。`DO NOTHING` 就是幂等点：撤两次只留一行，第二次
+// changes = 0 也照样回 200 `{ok:true}`。
+const BOOST_OVERLAY_INSERT_SQL = `
+  INSERT INTO post_boost_hidden_overlay (source_system, source_id, owner_id, created_at)
+  VALUES ('supabase', ?, ?, ?)
+  ON CONFLICT(source_system, source_id) DO NOTHING
+`;
 
 const SPONSOR_DUPLICATE_LOCAL_SQL = `
   SELECT id FROM sponsor_entries
@@ -754,11 +763,12 @@ async function addPostBoost(env, identity, parsed, now) {
  * 幂等：「这条 boost 已经不在了」与「本来就是我的、刚撤过」在这一次删除之后长得一模一样，所以
  * 两边都查不到就回 `ok: true` —— 重复点两下不该给用户看一个失败。
  *
- * 投影（`post_boosts_snapshot`）里的历史 boost 删不掉：`content_deletions.kind` 的 CHECK 只有
- * post / post_comment / plan，没有 post_boost 一档，投影表又是整表覆盖。这一支回 `not_found`
- * 加上一句人话，而不是假装删掉了（下一轮投影读回来它还在）。
+ * 投影（`post_boosts_snapshot`）里的历史 boost（0034 起）：投影表是整表覆盖的，删不动，所以
+ * 按主人的身份在 `post_boost_hidden_overlay` 里按一行，`post_boosts_visible` 据此滤掉它 ——
+ * 与本机行一样立刻从详情里消失，下一轮投影导回来也不会复活。归属校验照旧：投影行的
+ * `author_id` 必须就是当前身份，否则 403（那一步在写 overlay 之前，越权的一行都不会落下）。
  */
-async function deletePostBoost(env, identity, parsed) {
+async function deletePostBoost(env, identity, parsed, now) {
   const local = await baselineFirst(env, BOOST_LOCAL_OWNER_SQL, [parsed.boostId]);
   const target = local ?? (await baselineFirst(env, BOOST_SNAPSHOT_OWNER_SQL, [parsed.boostId]));
   if (target && String(target.author_id ?? "") !== String(identity.userId)) {
@@ -769,7 +779,11 @@ async function deletePostBoost(env, identity, parsed) {
     return reply({ ok: true }, 200);
   }
   if (target) {
-    return refusal({ reason: "not_found", error: "这条 boost 是历史投影，撤不了" });
+    // 投影里的历史 boost：写一行 overlay，视图那边就不再有它了。
+    await env.DB.prepare(BOOST_OVERLAY_INSERT_SQL)
+      .bind(parsed.boostId, identity.userId, canonicalUtc(now))
+      .run();
+    return reply({ ok: true }, 200);
   }
   // 两边都没有：刚撤过、或者本来就不在 —— 同一种终态，回 ok。
   return reply({ ok: true }, 200);
@@ -1078,7 +1092,7 @@ export async function postWrite(request, env) {
     }
     if (route.action === "comment") return await addPostComment(env, identity, validated.value, now);
     if (route.action === "boost") return await addPostBoost(env, identity, validated.value, now);
-    if (route.action === "boostDelete") return await deletePostBoost(env, identity, validated.value);
+    if (route.action === "boostDelete") return await deletePostBoost(env, identity, validated.value, now);
     if (route.action === "like") return await likePost(env, identity, validated.value, now);
     if (route.action === "postDelete") return await deletePost(env, identity, validated.value, now);
     if (route.action === "commentDelete") return await deletePostComment(env, identity, validated.value, now);

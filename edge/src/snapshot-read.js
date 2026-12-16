@@ -202,7 +202,14 @@ const PACKAGE_PARAMS = ["limit", "before", "package"];
 // 0006 shapes. Each one lists only the filters its table can actually answer: a post list understands
 // `category`, a reply list understands `post`, the sponsor wall understands neither, and the package
 // addition list understands `package`. An unknown key is a 400 rather than a silently ignored filter.
-const POSTS_PARAMS = ["limit", "before", "category"];
+//
+// `author` 只挂在帖子列表上（`?author=<十进制 id>` = 「这个人发过哪些帖」）。理由与方案域的
+// `?owner=` 一样：「我的发布」原来是把列表第一页拿回来在本机按 `post.authorId` 筛（客户端
+// `PostStore` / `PostsSection`），帖子一多，自己的帖子滑出第一页就永远在界面上消失了。
+// 投影里 `posts_visible.author_id` 一直是公开列（页面本来就在显示署名背后的身份），所以这一条
+// 不需要新表、也不需要新路径。**只有 posts 这一条放宽**：其余路由的参数白名单一个字不动 ——
+// 「接受却忽略」会让调用方把一张没过滤的表读成过滤过的结果。
+const POSTS_PARAMS = ["limit", "before", "category", "author"];
 const REPLY_PARAMS = ["limit", "before", "post"];
 const BOOST_PARAMS = ["limit", "before", "post"];
 const SPONSOR_PARAMS = ["limit", "before"];
@@ -314,7 +321,10 @@ const ROUTES = {
     select: `id,title,body,substr(body,1,200) AS excerpt,author,author_id,pinned,locked,category,tags_json,created_at,updated_at,comments,likes`,
     orderBy: "source_id_order DESC",
     params: POSTS_PARAMS,
-    filters: { category: "category" },
+    // `author` → `author_id`：「我的发布」直读（`?author=<我的 id>`）。视图两支都带这一列
+    // （`posts_snapshot.author_id` 与本地写表 `community_posts.author_id`），所以这一句
+    // `WHERE author_id = ?` 对投影行和本机刚写的行一起生效。
+    filters: { category: "category", author: "author_id" },
   },
   // Replies to a post. `reply_to_id` is null for a top-level reply and is published as null, never 0.
   postComments: {
@@ -534,6 +544,16 @@ export async function readSnapshot(request, env, kind) {
       // from this file and never from the query string. Values are bound as parameters.
       for (const [param, column] of Object.entries(route.filters)) {
         const value = url.searchParams.get(param);
+        // `author` 是个「按身份筛」的过滤：只认十进制 id（与 `plans?owner=` 同一条尺子）。
+        // 空串也**不能**当「没过滤」放过去 —— 那会让调用方把整张列表读成「他的帖子」，
+        // 而这正是这一条要避免的误读。没带这个键（`null`）才跳过。
+        if (param === "author") {
+          if (value === null) continue;
+          if (!/^[1-9][0-9]{0,19}$/.test(value)) return json({ error: "invalid_query" }, 400);
+          filters.push(`${column} = ?`);
+          binds.push(value);
+          continue;
+        }
         if (!value) continue;
         // `post` addresses a row by upstream id; anything non-numeric cannot match and is a 400 so the
         // caller does not read "no rows" as "that post has no replies".

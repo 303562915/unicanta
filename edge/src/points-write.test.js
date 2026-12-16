@@ -42,11 +42,24 @@ class FakeD1 {
     this.throttle = new Map();
     this.nextOfferId = 1;
     this.nextCodeId = 1;
+    this.nextLedgerId = 1;
+  }
+
+  /**
+   * 账本夹具：一行一个自增 id。
+   *
+   * `points_ledger.id` 是真表里的 `INTEGER PRIMARY KEY AUTOINCREMENT`，积分明细按它倒序，
+   * 「我兑换过的」里账本行还用 `-id` 当行 id —— 所以替身里的账本行必须带 id。
+   */
+  pushLedger(row) {
+    const id = this.nextLedgerId++;
+    this.ledger.push({ id, ...row });
+    return id;
   }
 
   /** 测试夹具：直接记一笔分，模拟签到 / 卖出 / 管理员发放。 */
   grant(userId, delta) {
-    this.ledger.push({ user_id: userId, delta, reason: "fixture", ref: "", created_at: utcMicros(Date.now()) });
+    this.pushLedger({ user_id: userId, delta, reason: "fixture", ref: "", created_at: utcMicros(Date.now()) });
   }
 
   /** 测试夹具：挂一件商品并塞码。 */
@@ -134,6 +147,24 @@ class FakeD1 {
     }
     if (sql.includes("AS balance FROM points_ledger")) {
       return { rows: [{ balance: this.balanceOf(args[0]) }], changes: 0 };
+    }
+    // 积分明细（`LEDGER_SQL`）：按 id 倒序，最多 100 条。用 `ORDER BY id DESC` 认这一条 ——
+    // 钱包那两个聚合没有 ORDER BY，扣分那条 `INSERT INTO points_ledger` 里虽然也有
+    // `FROM points_ledger WHERE user_id = ?`，但没有 ORDER BY，不会撞。
+    if (sql.includes("FROM points_ledger") && sql.includes("ORDER BY id DESC")) {
+      const userId = args[0];
+      const rows = this.ledger
+        .filter((row) => row.user_id === userId)
+        .sort((left, right) => Number(right.id) - Number(left.id))
+        .slice(0, 100)
+        .map((row) => ({
+          id: row.id,
+          delta: row.delta,
+          reason: row.reason,
+          ref: row.ref,
+          created_at: row.created_at,
+        }));
+      return { rows, changes: 0 };
     }
     if (sql.includes("INSERT INTO points_checkins")) {
       const [userId, day, points, createdAt] = args;
@@ -224,18 +255,18 @@ class FakeD1 {
       const [userId, delta, ref, createdAt] = args;
       const duplicate = this.ledger.some((row) => row.reason === "check_in" && row.ref === ref);
       if (duplicate) return { rows: [], changes: 0 };
-      this.ledger.push({ user_id: userId, delta: Number(delta), reason: "check_in", ref, created_at: createdAt });
+      this.pushLedger({ user_id: userId, delta: Number(delta), reason: "check_in", ref, created_at: createdAt });
       return { rows: [], changes: 1 };
     }
     if (sql.includes("INSERT INTO points_ledger") && sql.includes("FROM (SELECT 1 AS one)")) {
       const [userId, delta, ref, createdAt, guardUser, required] = args;
       if (this.balanceOf(guardUser) < Number(required)) return { rows: [], changes: 0 };
-      this.ledger.push({ user_id: userId, delta: Number(delta), reason: "redeem", ref, created_at: createdAt });
+      this.pushLedger({ user_id: userId, delta: Number(delta), reason: "redeem", ref, created_at: createdAt });
       return { rows: [], changes: 1 };
     }
     if (sql.includes("INSERT INTO points_ledger")) {
       const [userId, delta, reason, ref, createdAt] = args;
-      this.ledger.push({ user_id: userId, delta: Number(delta), reason, ref, created_at: createdAt });
+      this.pushLedger({ user_id: userId, delta: Number(delta), reason, ref, created_at: createdAt });
       return { rows: [], changes: 1 };
     }
     if (sql.includes("SET stock = stock - 1")) {
@@ -257,12 +288,14 @@ class FakeD1 {
       offer.updated_at = updatedAt;
       return { rows: [], changes: 1 };
     }
-    // 「我兑换过的」（`MY_ORDERS_SQL`）：码池行 + 商品标题/价格，与 `MY_CODES_SQL` 只差 `price`。
-    if (sql.includes("FROM point_offer_codes c") && sql.includes("coalesce(o.price, 0) AS price")) {
-      const buyer = args[0];
-      const rows = [...this.codes.values()]
-        .filter((row) => row.claimed_by === buyer)
-        .sort((left, right) => (left.claimed_at < right.claimed_at ? 1 : -1) || (right.id - left.id))
+    // 「我兑换过的」（`MY_ORDERS_SQL`）：码池行 ∪ 账本里的非码池成交。
+    //
+    // 两支的 id 口径不同：码池行用码行 id（正数），账本行用 `-账本行 id`（负数），撞不上。
+    // 排序照 SQL 那一句：`taken_at` 倒序，同一毫秒再按 id 倒序。
+    if (sql.includes("FROM point_offer_codes c") && sql.includes("UNION ALL")) {
+      const [claimedBy, ledgerUser] = args;
+      const poolRows = [...this.codes.values()]
+        .filter((row) => row.claimed_by === claimedBy)
         .map((row) => ({
           id: row.id,
           offer_id: row.offer_id,
@@ -271,6 +304,30 @@ class FakeD1 {
           code: row.code,
           taken_at: row.claimed_at ?? "",
         }));
+      const ledgerRows = this.ledger
+        .filter((row) => row.user_id === ledgerUser
+          && row.reason === "redeem"
+          && String(row.ref ?? "").startsWith("offer:"))
+        .map((row) => {
+          // ref 是 `offer:<商品 id>:<时间戳>`：第 2 段就是商品 id（与 SQL 里 `substr(ref, 7, …)` 同一个意思）。
+          const offerId = Number(String(row.ref).split(":")[1] ?? 0);
+          const offer = this.offers.get(offerId);
+          return {
+            id: -Number(row.id),
+            offer_id: offerId,
+            title: offer?.title ?? "",
+            price: offer?.price ?? 0,
+            code: offer?.deliverable ?? "",
+            taken_at: row.created_at,
+          };
+        });
+      const rows = poolRows
+        .concat(ledgerRows)
+        .sort((left, right) => {
+          if (left.taken_at !== right.taken_at) return left.taken_at < right.taken_at ? 1 : -1;
+          return right.id - left.id;
+        })
+        .slice(0, 50);
       return { rows, changes: 0 };
     }
     if (sql.includes("FROM point_offer_codes c")) {
@@ -698,6 +755,7 @@ describe("points-check-in", () => {
     // 昨天的记录：签到表一行 + 账本一行（ref 里带日期，所以今天这个键是新的）
     db.checkins.push({ user_id: USER_ID, day: yesterday, points: 10, created_at: utcMicros(Date.now() - 86400000) });
     db.ledger.push({
+      id: db.nextLedgerId++,
       user_id: USER_ID, delta: 10, reason: "check_in",
       ref: `checkin:${USER_ID}:${yesterday}`, created_at: utcMicros(Date.now() - 86400000),
     });
@@ -806,6 +864,132 @@ describe("point-my-orders", () => {
     expect(denied.json.ok).toBe(false);
     const mine = await send(db, "/api/v1/point-my-orders", { body: { p_token: TOKEN } });
     expect(mine.json).toEqual([]);
+  });
+
+  // 非码池的成交没有码行，只在账本上留一笔 `redeem`（`ref = offer:<id>:<时间戳>`）。以前「我兑换的」
+  // 只从码池投影，这种成交在页面上是空的；现在把账本那一支 UNION 进去。
+  it("非码池成交也在里面：code 是交付内容、id 是负数（与码行 id 分开）", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ title: "一段订阅", price: 60, codes: [] });
+    db.offers.get(id).deliverable = "vless://fixture";
+    db.offers.get(id).stock = 2;
+    db.grant(USER_ID, 100);
+    const redeemed = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(redeemed.json.ok).toBe(true);
+
+    const mine = await send(db, "/api/v1/point-my-orders", { body: { p_token: TOKEN } });
+    expect(mine.status).toBe(200);
+    expect(mine.json).toHaveLength(1);
+    expect(mine.json[0]).toMatchObject({
+      offer_id: id,
+      title: "一段订阅",
+      price: 60,
+      code: "vless://fixture",
+    });
+    // 账本行的 id 取负：与码行 id（正数）分开，客户端拿它当列表 key。
+    expect(mine.json[0].id).toBeLessThan(0);
+    expect(mine.json[0].taken_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it("码池与非码池混着：两类都在，最近的在前，id 不撞", async () => {
+    const db = new FakeD1();
+    const pool = db.seedOffer({ title: "机场一个月", price: 100, codes: ["AAA"] });
+    const deliver = db.seedOffer({ title: "邀请链接", price: 30, codes: [] });
+    db.offers.get(deliver).deliverable = "https://example.test/invite";
+    db.offers.get(deliver).stock = 1;
+    db.grant(USER_ID, 200);
+    await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: pool }, token: TOKEN });
+    await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: deliver }, token: TOKEN });
+
+    const mine = await send(db, "/api/v1/point-my-orders", { body: { p_token: TOKEN } });
+    expect(mine.json.map((row) => row.title).sort()).toEqual(["机场一个月", "邀请链接"]);
+    const ids = mine.json.map((row) => row.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.filter((id) => id > 0)).toHaveLength(1);
+    expect(ids.filter((id) => id < 0)).toHaveLength(1);
+    // 不带交付内容参数的那件：账本行的 code 就是 `deliverable`
+    expect(mine.json.find((row) => row.title === "邀请链接").code).toBe("https://example.test/invite");
+  });
+
+  it("只认 reason=redeem 且 ref 以 offer: 开头的那几笔，别的账本行不进来", async () => {
+    const db = new FakeD1();
+    // 签到 / 卖出 / 退款：都不是买家侧的成交（退款是 +price 的回流，见 `refundRedeem`）
+    db.grant(USER_ID, 10);
+    db.pushLedger({ user_id: USER_ID, delta: 50, reason: "refund", ref: "offer:7:2026-12-16T00:00:00.000000Z", created_at: utcMicros(Date.now()) });
+    // 码池那一笔的 ref 是 `code:<id>`：它在码池那一支里出现，不该在账本那一支再出现一次
+    db.pushLedger({ user_id: USER_ID, delta: -50, reason: "redeem", ref: "code:1", created_at: utcMicros(Date.now()) });
+    const id = db.seedOffer({ price: 10, codes: ["ONLY"] });
+    db.grant(USER_ID, 20);
+    await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+
+    const mine = await send(db, "/api/v1/point-my-orders", { body: { p_token: TOKEN } });
+    expect(mine.json).toHaveLength(1);
+    expect(mine.json[0].code).toBe("ONLY");
+  });
+});
+
+// 积分明细（`POST /api/v1/point-ledger`）：余额只有 `sum(delta)` 一个数，用户问「分怎么少了」
+// 时只有这一份答得出来。它要身份（账本行全是钱），认不出就 401。
+describe("point-ledger", () => {
+  it("认不出身份 → 401（与 points-account 的空表不同：账本不去猜）", async () => {
+    const db = new FakeD1();
+    db.grant(USER_ID, 300);
+    const result = await send(db, "/api/v1/point-ledger", { body: {} });
+    expect(result.status).toBe(401);
+    expect(result.json.error).toBe("identity_required");
+    expect(result.json.message).toBe("没认出身份，登录一下再来");
+  });
+
+  it("空账本答空数组（顶层是数组，不是对象）", async () => {
+    const db = new FakeD1();
+    const result = await send(db, "/api/v1/point-ledger", { body: { p_token: TOKEN } });
+    expect(result.status).toBe(200);
+    expect(result.text).toBe("[]");
+  });
+
+  it("只出自己的流水，最近的在前，五栏齐全、不带 user_id", async () => {
+    const db = new FakeD1();
+    db.grant(USER_ID, 300);
+    db.grant(USER_ID, -120);
+    db.grant(OTHER_ID, 999);
+    const result = await send(db, "/api/v1/point-ledger", { body: { p_token: TOKEN } });
+    expect(result.status).toBe(200);
+    expect(result.json).toHaveLength(2);
+    // id 倒序：后记的那一笔（-120）在前
+    expect(result.json[0].delta).toBe(-120);
+    expect(result.json[1].delta).toBe(300);
+    expect(result.json[0]).toHaveProperty("id");
+    expect(result.json[0]).toHaveProperty("reason");
+    expect(result.json[0]).toHaveProperty("ref");
+    expect(result.json[0].created_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    // 谁的账是请求的人，回包里不多送一份
+    expect(result.json[0].user_id).toBeUndefined();
+    const others = await send(db, "/api/v1/point-ledger", { body: { p_token: OTHER_TOKEN } });
+    expect(others.json.map((row) => row.delta)).toEqual([999]);
+  });
+
+  it("签到与兑换按真实写的顺序排：兑换那一笔在签到之前（后写的在前）", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ price: 10, codes: ["AAA"] });
+    await send(db, "/api/v1/points-check-in", { body: { p_token: TOKEN } });
+    await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+
+    const result = await send(db, "/api/v1/point-ledger", { body: { p_token: TOKEN } });
+    expect(result.json.map((row) => [row.reason, row.delta])).toEqual([["redeem", -10], ["check_in", 10]]);
+    // ref 指回那一笔关联的东西，对账靠它
+    expect(result.json[0].ref).toBe("code:1");
+    expect(result.json[1].ref.startsWith(`checkin:${USER_ID}:`)).toBe(true);
+  });
+
+  it("超过 20 次 / 分钟 → 429", async () => {
+    const db = new FakeD1();
+    for (let index = 0; index < 20; index += 1) {
+      const ok = await send(db, "/api/v1/point-ledger", { body: { p_token: TOKEN } });
+      expect(ok.status).toBe(200);
+    }
+    const limited = await send(db, "/api/v1/point-ledger", { body: { p_token: TOKEN } });
+    expect(limited.status).toBe(429);
+    expect(limited.json.error).toBe("rate_limited");
   });
 });
 

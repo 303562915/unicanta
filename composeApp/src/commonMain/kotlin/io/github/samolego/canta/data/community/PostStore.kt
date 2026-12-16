@@ -210,12 +210,15 @@ class PostStore(private val rpc: CommunityRpc) {
     // -------------------------------------------------- 公开快照（读）
 
     /**
-     * 三个域各自「刚写过」的时刻，0 = 这次运行还没写过。
+     * 两个域各自「刚写过」的时刻，0 = 这次运行还没写过。
      *
-     * 为什么分三个而不是一个：[POSTS_SNAPSHOT_READ_ENABLED] 那三个开关是按域给的，写窗口也得按域算
-     * —— 刚点赞一次不该让回帖列表也绕开投影，那等于白白多问后端一次。
+     * 为什么分域而不是一个：[POST_COMMENTS_SNAPSHOT_READ_ENABLED] 那几个开关是按域给的，写窗口也得
+     * 按域算 —— 刚点赞一次不该让回帖列表也绕开投影，那等于白白多问后端一次。
+     *
+     * 帖子域**没有**这一格了：`list` 不再看写窗口（发完帖回列表那 90 秒空窗就是这么来的，
+     * 见 [list] 里的注释）。`posts_visible` 是「投影 ∪ 本机写行」的并集视图，刚写的那条立刻
+     * 就在里面，绕开它只剩坏处。
      */
-    private var postWrittenAt: Long = 0L
     private var commentWrittenAt: Long = 0L
     private var boostWrittenAt: Long = 0L
 
@@ -223,11 +226,6 @@ class PostStore(private val rpc: CommunityRpc) {
     private var postSnapshotReadAt: Long = 0L
     private var commentSnapshotReadAt: Long = 0L
     private var boostSnapshotReadAt: Long = 0L
-
-    /** 记下「刚写过帖子域」（发帖 / 改帖 / 删帖 / 点赞成功之后），见 [snapshotWrittenRecently]。 */
-    private fun markPostWritten() {
-        postWrittenAt = currentTimeMillis()
-    }
 
     /** 记下「刚写过回帖域」（回帖 / 删回帖成功之后）。 */
     private fun markCommentWritten() {
@@ -404,12 +402,16 @@ class PostStore(private val rpc: CommunityRpc) {
      * 边缘帖子投影的一页（`GET /api/v1/posts`）：[before] 是游标（投影的 `source_id_order`，
      * 帖子这一个域就是 id 的十进制写法），**不传就是最新那一页**。
      *
+     * [author] 是「只要这个人发的」（`?author=<十进制 id>`，0034）：边缘按 `posts_visible.author_id`
+     * 在 SQL 里筛，本机刚写的那条也在并集视图里，所以同一趟就把它带回来了。不传就是整表一页 ——
+     * 与没有这个参数时逐字相同。
+     *
      * 与 [edgePostSnapshot] 的分工：那个是「整份读 + 落盘」，走的是 [PublicSnapshotAdapter]；
      * 这里只借它同一个端点、同一个 [decodePostSnapshotPage]，多的能力只有一条——按游标取一页。
      * 2xx 之外的任何答复（400 / 503 / 超时 / 连不上 / 解析不动）一律答 null：调用方据此回落到
      * `posts_list` / `post_get`，不会把「没拿到」当成「这里没有帖子」。
      */
-    private suspend fun postSnapshotPage(limit: Int, before: Long? = null): List<CommunityPost>? {
+    private suspend fun postSnapshotPage(limit: Int, before: Long? = null, author: String? = null): List<CommunityPost>? {
         if (!POSTS_SNAPSHOT_READ_ENABLED) return null
         val base = COMMUNITY_SNAPSHOT_BASE_URL.trim().trimEnd('/')
         if (base.isEmpty()) return null
@@ -420,6 +422,7 @@ class PostStore(private val rpc: CommunityRpc) {
                     // 用 `parameter()` 让 Ktor 自己编码；边缘对不认识的参数回 400。
                     parameter("limit", limit.coerceIn(1, SNAPSHOT_ROWS_PER_PAGE))
                     if (before != null) parameter("before", before.toString())
+                    if (!author.isNullOrBlank()) parameter("author", author)
                 }
                 if (response.status.isSuccess()) response.bodyAsText() else null
             }
@@ -431,6 +434,35 @@ class PostStore(private val rpc: CommunityRpc) {
             null
         }
         return text?.let(::decodePostSnapshotPage)
+    }
+
+    /**
+     * 「我的发布」：边缘按 `author` 服务端筛一页回来（`GET /api/v1/posts?author=<我的 id>`）。
+     *
+     * 为什么要有它：这一板以前是把列表第一页（20 条）拿回来在本机按 `post.authorId == 我` 筛，
+     * 投影里又没有「这条是不是我发的」这一列 —— 帖子一多，自己的帖子滑出第一页就在界面上永远
+     * 消失了（不是没写进去，是根本没读到）。0034 给 `GET /api/v1/posts` 加了 `author`，这一条
+     * 就是它的读法：**筛在 SQL 里**，翻多少页都只回自己的。
+     *
+     * null = 这一层没答上来（开关关着 / 边缘 4xx、5xx / 超时 / 连不上 / 这一页解析不动）。
+     * 调用方据此退回**本机过滤**那条老路（`PostsSection` 的 `byFilter`），所以一次读失败只会让
+     * 列表退回原来的口径，不会变成一块空板。
+     *
+     * [offset] 与 [list] 同一个口径：页号而不是游标，所以一次要 `offset + limit` 行再切掉前面那些
+     * ——边缘的 `limit` 上限是 [SNAPSHOT_ROWS_PER_PAGE]，越界就不发这一趟（答 null）。
+     */
+    suspend fun mine(author: String, offset: Int = 0, limit: Int = 20): List<CommunityPost>? {
+        if (author.isBlank()) return null
+        // 边缘只认十进制 id（不认就 400 `invalid_query`）。这边先照同一条尺子挡一下：认不出的形状
+        // 直接答 null，让调用方退回本机过滤，而不是打一趟注定 400 的请求。
+        if (!DECIMAL_ID.matches(author)) return null
+        val size = limit.coerceIn(1, 50)
+        if (offset < 0 || offset + size > SNAPSHOT_ROWS_PER_PAGE) return null
+        val rows = postSnapshotPage(limit = offset + size, author = author) ?: return null
+        val page = rows.map(::withMyVotes).sortedWith(postPageOrder).drop(offset).take(size)
+        // 空页（这个人确实一条都没发）同样走 null：解码那一层把「零行」当成「这一层没答上来」
+        // （见 [decodePostSnapshotPage]），调用方退回本机过滤时口径一致 —— 那边的答案也是空板。
+        return page.ifEmpty { null }
     }
 
     /**
@@ -469,7 +501,13 @@ class PostStore(private val rpc: CommunityRpc) {
         // 翻页：见下面那一段，按游标取一页再切。
         // 拿不到 ≠ 没有帖子：`postSnapshotRows()` 在超时、非 200、太旧、解析不动、空表时都答 null，
         // 于是这一趟继续走 `posts_list`，页面不会因为这一层变成空的。
-        if (POSTS_SNAPSHOT_READ_ENABLED && offset <= 0 && !snapshotWrittenRecently(postWrittenAt)) {
+        //
+        // **不再看写窗口**（[SNAPSHOT_WRITE_FRESH_MS]）。这一条以前是 `!snapshotWrittenRecently(postWrittenAt)`：
+        // 刚发完帖的 90 秒里绕开投影、直接问 `posts_list`（Supabase），而那边数据面整体 402 ——
+        // 于是「发完帖回列表」是一片空白。而现在的写路径落在**同一张 D1**：`posts_visible` 是
+        // 投影 ∪ 本机写行的并集视图，刚发的那条本来就在里面。绕开它只剩坏处，所以这里根本不看
+        // 那个窗口；写窗口留给「投影还没有、只有 Supabase 知道」的那种回落路径（本项目已经没有）。
+        if (POSTS_SNAPSHOT_READ_ENABLED && offset <= 0) {
             val rows = postSnapshotRows()
             if (rows != null) {
                 // 排序照 `posts_list` 的 `order by pinned desc, created_at desc`：投影只按 id 倒序发，
@@ -490,10 +528,10 @@ class PostStore(private val rpc: CommunityRpc) {
         // —— 等价于沿着 `before` 游标把前几页走一遍，但只花一次请求。边缘的 `limit` 上限是 100，
         // 越过就不发这一趟，直接回 `posts_list`。排序用与第一页同一个比较器，置顶帖不会因为
         // 翻页换位置。
+        //
+        // 与第一页同一条规矩：**不看写窗口** —— 翻的也是那个并集视图，本机刚写的行一样在里面。
         val size = limit.coerceIn(1, 50)
-        if (POSTS_SNAPSHOT_READ_ENABLED && offset > 0 && offset + size <= SNAPSHOT_ROWS_PER_PAGE &&
-            !snapshotWrittenRecently(postWrittenAt)
-        ) {
+        if (POSTS_SNAPSHOT_READ_ENABLED && offset > 0 && offset + size <= SNAPSHOT_ROWS_PER_PAGE) {
             val rows = postSnapshotPage(limit = offset + size)
             if (rows != null) {
                 val page = rows.map(::withMyVotes).sortedWith(postPageOrder).drop(offset).take(size)
@@ -618,9 +656,8 @@ class PostStore(private val rpc: CommunityRpc) {
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
         val newId = answer["id"]?.jsonPrimitive?.longOrNull ?: return null
-        // 写成功才记：投影要等下一轮导入才有这一帖，接下来这一小段时间的列表读直接问后端，
-        // 用户发完帖回列表才看得到自己的帖子（见 [SNAPSHOT_WRITE_FRESH_MS]）。
-        markPostWritten()
+        // 不再记写窗口：`posts_visible` 是「投影 ∪ 本机写行」的并集视图，这一条立刻就在里面，
+        // 列表读它就能看到（见 [list] 的注释；以前那 90 秒空窗就是绕开投影换来的）。
         // 投影里没有 `mine`：这一笔记在本机，快照读回来时由 [withMyVotes] 贴回去。
         MyPostVotes.markPostMine(newId)
         return newId
@@ -701,9 +738,8 @@ class PostStore(private val rpc: CommunityRpc) {
         if (answer["ok"]?.jsonPrimitive?.booleanOrNull == false) return null
         val likes = answer["likes"]?.jsonPrimitive?.longOrNull?.toInt() ?: return null
         val mineLike = answer["mine_like"]?.jsonPrimitive?.booleanOrNull == true
-        // 赞数变了：投影里那两格（`likes` / `mine_like`）要等下一轮导入，这一小段时间列表读直接
-        // 问后端，刚点的赞立刻亮（见 [SNAPSHOT_WRITE_FRESH_MS]）。
-        markPostWritten()
+        // 赞数变了也不再记写窗口：`posts_visible` 的 `likes` 是「投影基线 + 本机 `post_likes` 行数」，
+        // 刚点的这一票下一读就在里面（见 [list] 的注释）。
         // 后端刚给出的 `mine_like` 就是这台手机的答案：记一笔，投影那一路（没有这一格）靠它。
         MyPostVotes.markPostLiked(postId, mineLike)
         return likes to mineLike
@@ -757,6 +793,10 @@ class PostStore(private val rpc: CommunityRpc) {
      * 撤掉自己发的那条 boost（[boost] 的逆操作）。只有发的人本人能撤 —— 后端按身份码判断，
      * 认不出来就拒绝，不看署名。
      *
+     * **历史（Supabase 时代）的那条也撤得掉**（0034）：投影表删不了，边缘就按主人的身份在一张
+     * overlay 里记一行，`post_boosts_visible` 据此滤掉它 —— 与本机行一样立刻从详情里消失。
+     * 所以再没有「历史投影，撤不了」这一支；只有后端还是老版本时才会落到 `not_found`。
+     *
      * 成功 true；boost 已经被撤/不在了、不是自己发的、认不出身份都是 false，理由写进 [lastError]。
      * 与 [boost] 同一套口径：只带 [CommunityRpc.token]，不发"我是谁"。
      */
@@ -809,8 +849,7 @@ class PostStore(private val rpc: CommunityRpc) {
         if (EDGE_WRITE_ENABLED) {
             val edgeOk = edgeWroteOwnContent("/api/v1/post-deletes", payload, proof)
             if (edgeOk != null) {
-                // 删掉的那条在投影里还会挂到下一轮导入，这一小段时间列表读直接问后端。
-                if (edgeOk) markPostWritten()
+                // 删掉的那条立刻从 `posts_visible` 消失（本机行硬删 + 投影行有墓碑），不用再记写窗口。
                 return edgeOk
             }
         }
@@ -818,9 +857,6 @@ class PostStore(private val rpc: CommunityRpc) {
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
         val ok = answer["ok"]?.jsonPrimitive?.booleanOrNull == true
-        // 删掉的那条在投影里还会挂到下一轮导入，这一小段时间列表读直接问后端，
-        // 用户删完回列表就看不到它了（见 [SNAPSHOT_WRITE_FRESH_MS]）。
-        if (ok) markPostWritten()
         return ok
     }
 
@@ -893,8 +929,7 @@ class PostStore(private val rpc: CommunityRpc) {
         if (EDGE_WRITE_ENABLED) {
             val edgeOk = edgeWroteOwnContent("/api/v1/posts", payload, proof)
             if (edgeOk != null) {
-                // 改过的标题/正文在投影里还是旧的，这一小段时间列表读直接问后端。
-                if (edgeOk) markPostWritten()
+                // 改过的标题/正文立刻反映在 `posts_visible` 里（本机行 UPDATE / 投影行走覆盖表）。
                 return edgeOk
             }
         }
@@ -902,8 +937,6 @@ class PostStore(private val rpc: CommunityRpc) {
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
         val ok = answer["ok"]?.jsonPrimitive?.booleanOrNull == true
-        // 改过的标题/正文在投影里还是旧的，这一小段时间列表读直接问后端。
-        if (ok) markPostWritten()
         return ok
     }
 
@@ -1075,6 +1108,14 @@ class PostStore(private val rpc: CommunityRpc) {
  * 画几千行，而那 200 条是后端定下的口径。
  */
 private const val POST_COMMENT_PAGE_LIMIT = 200
+
+/**
+ * 身份 id 的形状：十进制、首字符不为 0、最多 20 位。
+ *
+ * 与边缘的 `?author=` / `?owner=` 校验逐字同形（`snapshot-read.js` 里那条 `^[1-9][0-9]{0,19}$`）：
+ * 客户端先按同一条尺子挡一下，认不出的形状就不发那一趟注定 400 的请求。
+ */
+private val DECIMAL_ID = Regex("^[1-9][0-9]{0,19}$")
 
 /**
  * 一次「按游标取一页帖子投影」最多等这么久（`GET /api/v1/posts`）。

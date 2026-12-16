@@ -1700,6 +1700,35 @@ class PlanRepository(
         romBuild: String = "",
     ): List<CommunityPlan>? {
         if (model.isBlank()) return null
+        // **先读边缘**（`GET /api/v1/plans?brand=&model=&rom=&romVersion=`，`limit` 一页 100）：
+        // `plans_for_model` 在 Supabase 402 之后每次都要先白等两轮重试才退到离线快照，而 D1 投影本来
+        // 就有这四个过滤（`edge/src/snapshot-read.js` 的 `plans` 分支）。拿不到（开关关着 / 超时 / 400 /
+        // 503 / 比 12 小时还旧 / 这个范围确实没有行）就照旧走下面的 `plans_for_model` → 离线快照，
+        // 顺序与失败语义都不变 —— 唯一的差别是「边缘有这一片」时一个 Supabase 请求都不发。
+        //
+        // 空结果**不算**拿到了：这份投影是十几分钟一轮的导入，答空可能只是导入还没带上新方案；
+        // 那种情况下把页面定成空列表，用户会以为自己刚传的方案没了。
+        if (PLAN_SNAPSHOT_READ_ENABLED) {
+            val params = mutableMapOf<String, String>()
+            if (brand.isNotBlank()) params["brand"] = brand
+            params["model"] = model
+            // 空 `rom` 是「全部」那一档：不能带 `rom` / `romVersion`，否则会把整台机器的方案
+            // 筛成「某个 ROM 版本」的那几条。
+            if (rom.isNotBlank()) {
+                params["rom"] = rom
+                // 边缘那条只认 1..3 位十进制（`/^\d{1,3}$/`），越界会 400；那种值就当没给。
+                if (romVersion in 1..999) params["romVersion"] = romVersion.toString()
+            }
+            val fromEdge = edgePlansForModelSnapshot
+                .refresh(limit = SNAPSHOT_ROWS_PER_PAGE, extraParams = params)
+                ?.filter { plan -> inModelScope(plan, model, rom, romVersion, romBuild) }
+                .orEmpty()
+            if (fromEdge.isNotEmpty()) {
+                // 这条路一个 Supabase 请求都没发：残留的错误状态会把「拿到了」判成「没拿到」。
+                markAnswered()
+                return fromEdge
+            }
+        }
         // This query's result belongs to a model/build, not to the viewer's phone. Reuse the
         // shared community snapshot when the live RPC is down, then keep only rows for this scope.
         val body = buildJsonObject {
@@ -1738,21 +1767,37 @@ class PlanRepository(
         // never let an old snapshot overwrite a legitimate empty result after a plan was removed.
         val snapshot = offlinePlans()
         if (snapshot.isEmpty()) return null
-        val selected = snapshot.filter { plan ->
-            if (plan.model.isNotBlank() && !plan.model.equals(model, ignoreCase = true)) return@filter false
-            if (rom.isNotBlank() && plan.rom.isNotBlank()) {
-                if (!plan.rom.equals(rom, ignoreCase = true) || plan.romVersion != romVersion) return@filter false
-            }
-            if (romBuild.isNotBlank() && plan.romBuild.isNotBlank() &&
-                !plan.romBuild.equals(romBuild, ignoreCase = true)
-            ) return@filter false
-            true
-        }
+        val selected = snapshot.filter { plan -> inModelScope(plan, model, rom, romVersion, romBuild) }
         // This endpoint is allowed to return rows for a device other than the viewer's. A live
         // snapshot is the complete shared plans_all dataset: if this scope has no match, that is a
         // successful empty answer, not evidence that the transport failed.
         markAnswered()
         return selected
+    }
+
+    /**
+     * 一条方案行是不是这次机型范围要的那台机器 —— 边缘那条读（[plansForModel] 的 `extraParams`）
+     * 与离线快照那条分支共用同一把尺子。
+     *
+     * 尺子与后端那句 `where model = ... and rom = ... and rom_version = ...` 对齐：型号、ROM、主版本
+     * 三项相同即算；`romBuild` 是边缘投影里**没有**的过滤，只在本地收窄，而且只收窄「两边都写了
+     * build」的行 —— 否则刚打了一个点更新的人会看到空页面。
+     */
+    private fun inModelScope(
+        plan: CommunityPlan,
+        model: String,
+        rom: String,
+        romVersion: Int,
+        romBuild: String,
+    ): Boolean {
+        if (plan.model.isNotBlank() && !plan.model.equals(model, ignoreCase = true)) return false
+        if (rom.isNotBlank() && plan.rom.isNotBlank()) {
+            if (!plan.rom.equals(rom, ignoreCase = true) || plan.romVersion != romVersion) return false
+        }
+        if (romBuild.isNotBlank() && plan.romBuild.isNotBlank() &&
+            !plan.romBuild.equals(romBuild, ignoreCase = true)
+        ) return false
+        return true
     }
 
     /**
@@ -2747,13 +2792,32 @@ class PlanRepository(
      * 撤掉再挂回来。
      */
     suspend fun bannedIdentities(): Set<String>? {
+        // 先试边缘（`GET /api/v1/banned-identities`）：Supabase 的 `banned_identities` 现在整体 402，
+        // 这份名单拉不下来时「全站头像画红圈 + 评论/方案码住」整个失效，只剩本机那份封禁可见。
+        // D1 里 `identity_ban`（0005）就是它的数据源（`edge/scripts/import-identity.mjs` 从
+        // `private.canta_bans` 搬过来），隐私口径与原文一致：只有身份号、理由、时间。
+        if (EDGE_WRITE_ENABLED) {
+            val fromEdge = edgeReadJson(path = "/api/v1/banned-identities", query = emptyList())
+                ?.let(::parseBannedIdentities)
+            if (fromEdge != null) return fromEdge
+        }
         val text = rpc("banned_identities", "{}") ?: return null
-        return runCatching {
-            json.parseToJsonElement(text).jsonArray.mapNotNull { row ->
-                row.jsonObject["id"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
-            }.toSet()
-        }.getOrNull()
+        return parseBannedIdentities(text)
     }
+
+    /**
+     * 一段正文 → 被封的身份号集合；读不懂（不是 JSON 数组）答 null。
+     *
+     * 两套形状都要认：RPC `banned_identities()` 的键是 `id`（原文 `{id,reason,at}`），边缘那篇投影
+     * 按 D1 的列名给 `user_id`（`{user_id,reason,created_at}`）。**不**因为多一个键就换一套解析：
+     * 这里只认「哪一个键是身份号」，别的列（理由、时间）客户端本来就不用。
+     */
+    private fun parseBannedIdentities(text: String): Set<String>? = runCatching {
+        json.parseToJsonElement(text).jsonArray.mapNotNull { row ->
+            val o = row.jsonObject
+            (o["id"] ?: o["user_id"])?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+        }.toSet()
+    }.getOrNull()
 
     /**
      * This install's number and display name, creating the row on first use. The name is the one
@@ -3281,6 +3345,31 @@ class PlanRepository(
             writeCache = { plans -> ScreenCache.put(PLAN_SNAPSHOT_CACHE_KEY, plans) },
             decodePage = ::decodePlanSnapshotPage,
             combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
+        )
+    }
+
+    /**
+     * 「某台机型的方案」的公开快照快源：同一条 `GET /api/v1/plans`，多带
+     * `brand` / `model` / `rom` / `romVersion` 四个过滤（`edge/src/snapshot-read.js` 的 `plans` 分支）。
+     *
+     * 为什么又另起一个实例（[edgeSnapshot] / [edgePlansByOwnerSnapshot] 之外）：三个用途各自的
+     * `Mutex` 与落盘键。`plansForModel` 在「换机型范围」时会与「我的方案」同时算，撞在一起的那次
+     * 直接答 null 并退回 Supabase —— 而这条路存在的理由正是 Supabase 不通。
+     *
+     * `combine` 是**整份替换**：这一趟读到的就是「这个范围现在的全部行」，与已有的整表缓存合并只会
+     * 把别的机型的行带进来（[decodePlanSnapshotPage] 不带身份，看不出哪些是这次的）。落盘键见
+     * [PLANS_FOR_MODEL_SNAPSHOT_CACHE_KEY]：绝不能写进整表那个键。
+     */
+    private val edgePlansForModelSnapshot: PublicSnapshotAdapter<CommunityPlan> by lazy {
+        PublicSnapshotAdapter(
+            client = client,
+            baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
+            route = "/api/v1/plans",
+            enabled = { PLAN_SNAPSHOT_READ_ENABLED },
+            readCache = { ScreenCache.get(PLANS_FOR_MODEL_SNAPSHOT_CACHE_KEY) },
+            writeCache = { plans -> ScreenCache.put(PLANS_FOR_MODEL_SNAPSHOT_CACHE_KEY, plans) },
+            decodePage = ::decodePlanSnapshotPage,
+            combine = { _, newer -> newer },
         )
     }
 

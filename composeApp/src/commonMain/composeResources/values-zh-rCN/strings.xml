@@ -1916,6 +1916,13 @@
     <string name="lf_recording">正在记录…</string>
     <string name="lf_rule">级别票到 %1$d 票、占比到 %2$d%% 才通过（不知道不算票）</string>
     <string name="lf_submit_reason">提交依据</string>
+    <string name="lf_propose">提交我的判断</string>
+    <string name="lf_propose_submit">提交</string>
+    <string name="lf_propose_saved">已提交，就是下面「提案」里的第一条</string>
+    <string name="lf_propose_need_level">先选一个级别</string>
+    <string name="lf_proposals">提案</string>
+    <string name="lf_proposals_empty">这个包还没有别人提过别的级别</string>
+    <string name="lf_proposal_votes">%1$d 认同 · %2$d 不认同</string>
     <string name="lf_history">修正历史</string>
     <string name="lf_history_empty">还没有人投过。投完就会出现在这里（待通过的也在）。</string>
     <string name="lf_refresh_failed">这次没刷新成功：%1$s</string>
@@ -2018,6 +2025,13 @@
     <string name="cdk_section_offers">可兑换的码</string>
     <string name="cdk_section_mine_codes">我的码</string>
     <string name="cdk_codes_empty">还没换到过码。换到一个，它就会留在这里，随时能复制。</string>
+    <string name="cdk_ledger_title">积分明细</string>
+    <string name="cdk_ledger_empty">还没有积分流水。每天签一次到，就有了。</string>
+    <string name="cdk_ledger_check_in">每日签到</string>
+    <string name="cdk_ledger_redeem">兑换</string>
+    <string name="cdk_ledger_sold">卖出</string>
+    <string name="cdk_ledger_refund">退回</string>
+    <string name="cdk_ledger_other">积分</string>
     <string name="cdk_code_copied">码已复制</string>
     <string name="cdk_section_mine_offers">我挂的码</string>
     <string name="cdk_mine_empty">还没挂过码。手里闲着的订阅链接或邀请码，贴一批上来换积分。</string>

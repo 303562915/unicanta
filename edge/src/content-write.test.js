@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import { hmacFingerprint } from "./identity.js";
-import { contentWrite } from "./content-write.js";
+import { contentWrite, readStamps } from "./content-write.js";
 
 const SECRET = "fixture-identity-hmac-secret-with-more-than-32-characters";
 const TOKEN = "fixture-token-0123456789";
@@ -862,7 +862,8 @@ describe("content write — 路由边界", () => {
     const response = await contentWrite(new Request(`https://edge.test${STAMPS}`, { method: "PUT" }), env(db));
 
     expect(response.status).toBe(405);
-    expect(response.headers.get("Allow")).toBe("POST");
+    // `/api/v1/stamps` 上 GET/HEAD 归 `readStamps`（`stamp_votes_for` 的 D1 版），所以 Allow 三个动词全写。
+    expect(response.headers.get("Allow")).toBe("GET, HEAD, POST");
   });
 
   it("fails closed when the identity secret is missing", async () => {
@@ -1082,5 +1083,128 @@ describe("0025 路由边界（方案侧）", () => {
     const response = await contentWrite(new Request(`https://edge.test${PLAN_NOTE}`, { method: "PUT" }), env(db));
     expect(response.status).toBe(405);
     expect(response.headers.get("Allow")).toBe("POST");
+  });
+});
+
+// ---------------------------------------------------------------- 印章读数（`stamp_votes_for` 的 D1 版）
+describe("content write — 印章读（GET /api/v1/stamps）", () => {
+  /** 一次读：`path` 后面的查询串由调用方拼，`token = null` 表示匿名。 */
+  function read(db, { query = "?package=com.example.bloat", method = "GET", token = null, opts = {} } = {}) {
+    const headers = {};
+    if (token !== null) headers.Authorization = `Bearer ${token}`;
+    return readStamps(new Request(`https://edge.test${STAMPS}${query}`, { method, headers }), env(db, opts));
+  }
+
+  it("answers every word in fixed order with the votes others cast", async () => {
+    const db = new FakeD1();
+    db.seedStampVotes("com.example.bloat", "毒瘤", 3);
+
+    const body = await (await read(db)).json();
+
+    expect(body.counts.map((row) => row.title)).toEqual(["毒瘤", "病毒", "远控", "木马", "广告", "弹窗"]);
+    expect(body.counts.find((row) => row.title === "毒瘤")).toEqual({ title: "毒瘤", votes: 3, share: 1, mine: false });
+    expect(body.counts.find((row) => row.title === "广告")).toEqual({ title: "广告", votes: 0, share: 0, mine: false });
+    expect(body).toMatchObject({ applied: "", applied_votes: 0, needed: 12, share: 0.55, share_needed: 0.55, total: 3 });
+  });
+
+  it("computes `mine` from the token", async () => {
+    const db = new FakeD1();
+    db.seedStampVotes("com.example.bloat", "毒瘤", 2);
+    db.stampVotes.set(`com.example.bloat\u0000${USER_ID}`, { title: "病毒", voter_name: "" });
+
+    const body = await (await read(db, { token: TOKEN })).json();
+
+    // 三个票里「病毒」是本机投的，另外两枚「毒瘤」不是。
+    expect(body.total).toBe(3);
+    expect(body.counts.filter((row) => row.mine).map((row) => row.title)).toEqual(["病毒"]);
+    expect(body.counts.find((row) => row.title === "病毒")).toMatchObject({ votes: 1, mine: true });
+  });
+
+  it("keeps `mine` false on an anonymous read instead of answering 401", async () => {
+    const db = new FakeD1();
+    db.seedStampVotes("com.example.bloat", "广告", 1);
+
+    const response = await read(db);
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.counts.every((row) => row.mine === false)).toBe(true);
+    expect(body.total).toBe(1);
+  });
+
+  it("treats a token it cannot resolve as anonymous, not as an error", async () => {
+    const db = new FakeD1();
+    db.seedStampVotes("com.example.bloat", "木马", 2);
+
+    const response = await read(db, { token: "unknown-token-0123456789" });
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).counts.every((row) => row.mine === false)).toBe(true);
+  });
+
+  it("answers an empty summary when nobody voted", async () => {
+    const db = new FakeD1();
+
+    const body = await (await read(db)).json();
+
+    expect(body.total).toBe(0);
+    expect(body.counts).toHaveLength(6);
+    expect(body.counts.every((row) => row.votes === 0 && row.share === 0 && row.mine === false)).toBe(true);
+    expect(body.applied).toBe("");
+  });
+
+  it("carries the applied stamp with its vote count", async () => {
+    const db = new FakeD1();
+    db.seedStampVotes("com.example.bloat", "毒瘤", 12);
+    db.stamps.set("com.example.bloat", { title: "毒瘤", votes: 12, applied_at: utcMicros(Date.now()) });
+
+    const body = await (await read(db)).json();
+
+    expect(body.applied).toBe("毒瘤");
+    expect(body.applied_votes).toBe(12);
+    expect(body.total).toBe(12);
+  });
+
+  it("rejects a missing or malformed package instead of reading the whole table", async () => {
+    const db = new FakeD1();
+
+    const missing = await read(db, { query: "" });
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toEqual({ error: "invalid_query", field: "package" });
+
+    for (const bad of ["?package=", "?package=bloat", "?package=com.example. bloat", `?package=${"a".repeat(220)}`]) {
+      const response = await read(db, { query: bad });
+      expect(response.status).toBe(400);
+    }
+  });
+
+  it("leaves POST to the write side and answers HEAD without a body", async () => {
+    const db = new FakeD1();
+
+    expect(await read(db, { method: "POST" })).toBeNull();
+    expect(await read(db, { method: "PUT" })).toBeNull();
+
+    const head = await read(db, { method: "HEAD" });
+    expect(head.status).toBe(200);
+    expect(await head.text()).toBe("");
+  });
+
+  it("answers 503 when there is no D1 to read", async () => {
+    const response = await readStamps(
+      new Request(`https://edge.test${STAMPS}?package=com.example.bloat`, { method: "GET" }),
+      {},
+    );
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "service_unavailable" });
+  });
+
+  it("is not served on another path", async () => {
+    const db = new FakeD1();
+    const response = await readStamps(
+      new Request("https://edge.test/api/v1/package-additions?package=com.example.bloat", { method: "GET" }),
+      env(db),
+    );
+    expect(response).toBeNull();
   });
 });

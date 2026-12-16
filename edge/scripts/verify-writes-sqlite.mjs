@@ -376,7 +376,7 @@ async function main() {
 
   // 上面那些断言都是直接查视图；这一段走**完整 HTTP 读**再验一次「路由真的指向视图」——
   // `ROUTES[…].view` 少写一个字段、或者 `readyManifest` 拿视图去核 row_count，都会在这里红。
-  // 清单只种这三个域（别的域保持没有清单行，它们的读照旧 503，不影响这一段）。
+  // 清单只种这四个域（别的域保持没有清单行，它们的读照旧 503，不影响这一段）。
   const seedManifest = (domain, table) => {
     const live = db.rawOne(`select count(*) as n from ${table}`);
     db.rawAll(
@@ -388,6 +388,33 @@ async function main() {
   seedManifest("package_votes", "package_votes_snapshot");
   seedManifest("level_fixes", "level_fixes_snapshot");
   seedManifest("level_fix_ballots", "level_fix_ballots_snapshot");
+  // 0034：`?author=`（「我的发布」从客户端本机筛改成服务端 `WHERE author_id = ?`）。
+  // 这一条要有 `posts` 的清单行才读得动 —— 种的是 `posts_snapshot` 的**投影**行数（本机写的帖不算，
+  // 与 `readyManifest` 的口径一致），所以本机那条帖仍然只从并集视图里来。
+  seedManifest("posts", "posts_snapshot");
+
+  const mineHttp = await send(env, `/api/v1/posts?author=${encodeURIComponent(userId)}&limit=100`);
+  const mineItems = Array.isArray(mineHttp.json?.items) ? mineHttp.json.items : [];
+  check("posts?author= 只回这个人的帖，且含本机刚写的那条",
+    mineHttp.status === 200 && postId !== null
+      && mineItems.some((row) => String(row.id) === String(postId))
+      && mineItems.every((row) => String(row.author_id) === String(userId)),
+    `status=${mineHttp.status} n=${mineItems.length}`);
+  // 「这个人还没发过帖」≠「读不到」：空表 + `nextBefore: null`，客户端据此才敢说「你还没发过」。
+  const nobodyHttp = await send(env, "/api/v1/posts?author=999999");
+  check("posts?author= 没有行时回空表（不是 4xx/5xx）",
+    nobodyHttp.status === 200 && Array.isArray(nobodyHttp.json?.items) && nobodyHttp.json.items.length === 0
+      && nobodyHttp.json?.nextBefore === null, `${nobodyHttp.status}`);
+  // 非法 id 一律 400：认不出的形状不能当「没过滤」放过去，否则整张表会被读成「他的帖子」。
+  const badAuthorHttp = await send(env, "/api/v1/posts?author=abc");
+  check("posts?author= 非法参数 400 invalid_query（空串同样 400）",
+    badAuthorHttp.status === 400 && badAuthorHttp.json?.error === "invalid_query"
+      && (await send(env, "/api/v1/posts?author=")).status === 400, `${badAuthorHttp.status}`);
+  // 只有帖子列表放宽了这一条：其余 0006 路由的白名单一个字不动。
+  check("别的路由不接受 ?author=（400）",
+    (await send(env, "/api/v1/post-comments?author=1")).status === 400
+      && (await send(env, "/api/v1/post-boosts?author=1")).status === 400
+      && (await send(env, "/api/v1/sponsor-entries?author=1")).status === 400);
 
   const httpVotes = await send(env, "/api/v1/package-votes?package=com.aistra.hail");
   check("HTTP 读 package-votes 走并集视图（看得见本机那一票）",
@@ -565,14 +592,31 @@ async function main() {
       const deliverAfter = db.rawOne("select stock, sold from point_offers where id = ?", deliverId);
       check("交付式商品兑换后库存减一", Number(deliverAfter?.stock) === 1 && Number(deliverAfter?.sold) === 1,
         `stock=${deliverAfter?.stock} sold=${deliverAfter?.sold}`);
-      // 这一栏读的是码池那一侧（`claimed_by = 我`）：码池那一笔在，非码池那一笔不在 —— 已知缺口，
-      // 写在 `myOrdersView()` 的注释里，D1 补订单表之前别指望它出现在「我的兑换」里。
+      // 这一栏现在读「码池 ∪ 账本」两支（`MY_ORDERS_SQL` 的 `UNION ALL`）：码池那一笔有码行，
+      // 非码池那一笔只有账本里 `reason = 'redeem'`、`ref LIKE 'offer:%'` 的那一行。真 SQLite 这一趟
+      // 要证明的是：`UNION ALL` 能跑、两支的 `id` 口径不同（码行正数 / 账本行负数）、
+      // `point_offers.deliverable` 真的落进了 `code`、统一排序与上限 50 都成立。
       const orders = await send(env, "/api/v1/point-my-orders", { method: "POST", token: buyerToken, body: {} });
-      check("我的订单：码池那一笔在（id / offer_id / title / code / taken_at / price 齐全）",
-        Array.isArray(orders.json) && orders.json.length === 1
-          && orders.json[0].code === "PROBE-CODE-1" && Number(orders.json[0].price) === 5
-          && typeof orders.json[0].taken_at === "string" && Number(orders.json[0].id) > 0,
-        `len=${Array.isArray(orders.json) ? orders.json.length : "-"}`);
+      check("我的订单：码池那一笔与账本那一笔都在（id 正负分开、字段齐全）",
+        Array.isArray(orders.json) && orders.json.length === 2
+          && orders.json.some((row) => row.code === "PROBE-CODE-1" && Number(row.price) === 5 && Number(row.id) > 0)
+          && orders.json.some((row) => row.code === "PROBE-DELIVERABLE" && Number(row.price) === 5 && Number(row.id) < 0)
+          && orders.json.every((row) => typeof row.taken_at === "string" && row.taken_at.length === 27),
+        `len=${Array.isArray(orders.json) ? orders.json.length : "-"} rows=${JSON.stringify(orders.json ?? []).slice(0, 200)}`);
+
+      // 积分明细（`/api/v1/point-ledger`）：买家一共三笔 —— 签到 +10、兑换码 -5、兑换交付内容 -5。
+      const ledger = await send(env, "/api/v1/point-ledger", { method: "POST", token: buyerToken, body: {} });
+      check("积分明细：只出买家的流水，最近的在前（三笔）",
+        Array.isArray(ledger.json) && ledger.json.length === 3
+          && Number(ledger.json[0].delta) === -5 && Number(ledger.json[2].delta) === 10,
+        `len=${Array.isArray(ledger.json) ? ledger.json.length : "-"} deltas=${JSON.stringify((ledger.json ?? []).map((row) => row.delta))}`);
+      check("积分明细：五栏齐全、不带 user_id",
+        Array.isArray(ledger.json) && ledger.json.every((row) => "id" in row && "delta" in row && "reason" in row
+          && "ref" in row && "created_at" in row && !("user_id" in row))
+          && Array.isArray(ledger.json) && /^\d{4}-\d{2}-\d{2}T/.test(String(ledger.json[0]?.created_at ?? "")),
+        JSON.stringify(ledger.json?.[0] ?? null).slice(0, 120));
+      const ledgerAnon = await send(env, "/api/v1/point-ledger", { method: "POST", body: {} });
+      check("积分明细：无 token → 401（账本行不去猜）", ledgerAnon.status === 401, `status=${ledgerAnon.status}`);
     }
   }
   // ---------- 提交口（0023）：提交 → 读回 → 投票 ----------
@@ -847,6 +891,140 @@ async function main() {
   check("别人的投影旧账 hide 回 false 且不写 overlay、墙上还在",
     hideForeignLegacy.json === false && Number(foreignOverlay?.n) === 0 && Number(foreignOnWall?.n) === 1,
     `json=${JSON.stringify(hideForeignLegacy.json)} overlay=${foreignOverlay?.n} wall=${foreignOnWall?.n}`);
+  // ---------- 0034：历史的 boost 也能撤（overlay + 视图重定义） ----------
+  // `post_boosts_snapshot` 是整表覆盖的，删不掉；`content_deletions.kind` 的 CHECK 没有 post_boost
+  // 一档，SQLite 又改不了既有表的 CHECK。所以落点是一张 overlay，`post_boosts_visible` 加一条
+  // `NOT EXISTS` 把它滤掉。这一段同时钉住**视图的列名列序**（改列序不报错，只会让字段错位）。
+  if (postId !== null) {
+    const legacyBoostId = "5353";
+    db.rawAll(
+      `INSERT INTO post_boosts_snapshot (
+         id, source_id_order, post_id, body, author, author_id, created_at, snapshot_generation
+       ) VALUES (?, substr(hex(zeroblob(64)), 1, 128 - length(?)) || ?, ?, '历史顶一下', '投影旧人', ?,
+         '2026-12-16T02:00:00.000000Z', 'probe')`,
+      legacyBoostId, legacyBoostId, legacyBoostId, String(postId), userId,
+    );
+    const legacyBoostCols = Object.keys(db.rawOne("select * from post_boosts_visible limit 1") ?? {});
+    check("post_boosts_visible 的列名列序照 0015（逐字）",
+      JSON.stringify(legacyBoostCols) === JSON.stringify([
+        "id", "source_id_order", "post_id", "body", "author", "author_id", "created_at", "snapshot_generation",
+      ]), legacyBoostCols.join(","));
+    const legacyBefore = db.rawOne("select count(*) as n from post_boosts_visible where id = ?", legacyBoostId);
+    check("历史 boost 先在视图里", Number(legacyBefore?.n) === 1, `n=${legacyBefore?.n}`);
+
+    const boostDelete = await send(env, "/api/v1/post-boost-deletes", {
+      method: "POST", token: TOKEN, body: { p_boost_id: legacyBoostId },
+    });
+    check("撤自己的历史 boost 回 {ok:true}", boostDelete.status === 200 && boostDelete.json?.ok === true,
+      `${boostDelete.status} ${JSON.stringify(boostDelete.json)}`);
+    const legacyAfter = db.rawOne("select count(*) as n from post_boosts_visible where id = ?", legacyBoostId);
+    check("撤掉之后 post_boosts_visible 里真的没了（投影表本身不动）",
+      Number(legacyAfter?.n) === 0
+        && Number(db.rawOne("select count(*) as n from post_boosts_snapshot where id = ?", legacyBoostId)?.n) === 1,
+      `view=${legacyAfter?.n}`);
+    const legacyOverlay = db.rawOne(
+      "select source_system, source_id, owner_id from post_boost_hidden_overlay where source_system = 'supabase' and source_id = ?",
+      legacyBoostId,
+    );
+    check("overlay 落了一行（supabase + 那一条 + 我的 id）",
+      legacyOverlay?.source_system === "supabase" && String(legacyOverlay?.owner_id) === String(userId),
+      JSON.stringify(legacyOverlay ?? null));
+    const boostDeleteAgain = await send(env, "/api/v1/post-boost-deletes", {
+      method: "POST", token: TOKEN, body: { p_boost_id: legacyBoostId },
+    });
+    const overlayRows = db.rawOne("select count(*) as n from post_boost_hidden_overlay where source_id = ?", legacyBoostId);
+    check("重复撤幂等（仍 {ok:true}，overlay 仍只有一行）",
+      boostDeleteAgain.json?.ok === true && Number(overlayRows?.n) === 1,
+      `json=${JSON.stringify(boostDeleteAgain.json)} n=${overlayRows?.n}`);
+
+    // 别人的历史 boost：归属校验照旧在写 overlay 之前，403 且一行都不落。
+    const foreignBoostId = "5454";
+    db.rawAll(
+      `INSERT INTO post_boosts_snapshot (
+         id, source_id_order, post_id, body, author, author_id, created_at, snapshot_generation
+       ) VALUES (?, substr(hex(zeroblob(64)), 1, 128 - length(?)) || ?, ?, '别人的历史顶一下', '别人', '999999',
+         '2026-12-16T02:00:01.000000Z', 'probe')`,
+      foreignBoostId, foreignBoostId, foreignBoostId, String(postId),
+    );
+    const foreignDelete = await send(env, "/api/v1/post-boost-deletes", {
+      method: "POST", token: TOKEN, body: { p_boost_id: foreignBoostId },
+    });
+    check("撤别人的历史 boost 回 403，overlay 不写、视图里还在",
+      foreignDelete.status === 403
+        && Number(db.rawOne("select count(*) as n from post_boost_hidden_overlay where source_id = ?", foreignBoostId)?.n) === 0
+        && Number(db.rawOne("select count(*) as n from post_boosts_visible where id = ?", foreignBoostId)?.n) === 1,
+      `${foreignDelete.status}`);
+  }
+
+  // ---------- 称号「赞助者」的逐笔明细（`GET /api/v1/sponsor-owner`） ----------
+  // 这一段要证明的是**那条 UNION 真的能在引擎上跑**：`sponsor_entries_snapshot` 没有 `note` 列，
+  // `sponsor_hidden_overlay` 只作用于投影那一支，`anonymous = 0` 同时出现在两支里，而合计是
+  // `sum(CASE WHEN kind = 'money' …)`。FakeD1 一条都证明不了。
+  //
+  // 用一个**专用 owner**（不是 TOKEN 那个 userId）：上面几条赞助路径已经在 userId 名下留下
+  // 几笔（含已隐藏的），混在一起会让断言变成在赌执行顺序。
+  const ownerProbe = "770077";
+  const insertLocalSponsor = (id, amount, anonymous, hidden, kind = "money", tokenCount = 0, note = "") =>
+    db.rawAll(
+      `INSERT INTO sponsor_entries (id, owner, name, amount_yuan, token_count, kind, note, anonymous, hidden, source, created_at)
+       VALUES (?, ?, '明细探针', ?, ?, ?, ?, ?, ?, 'probe', ?)`,
+      id, ownerProbe, amount, tokenCount, kind, note, anonymous, hidden, "2026-12-16T03:00:00.000000Z",
+    );
+  const insertSnapshotSponsor = (id, amount, anonymous, createdAt) =>
+    db.rawAll(
+      `INSERT INTO sponsor_entries_snapshot (
+         id, source_id_order, owner, name, amount_yuan, amount_exact, token_count, kind, anonymous,
+         created_at, snapshot_generation
+       ) VALUES (?, substr(hex(zeroblob(64)), 1, 128 - length(?)) || ?, ?, '投影明细', cast(? as integer), ?, 0, 'money', ?,
+         ?, 'probe')`,
+      id, id, id, ownerProbe, amount, amount, anonymous, createdAt,
+    );
+  insertLocalSponsor("9001", 8.8, 0, 0, "money", 0, "明细留言");
+  insertLocalSponsor("9002", 5, 1, 0); // 匿名：不算
+  insertLocalSponsor("9005", 3, 0, 1); // 自己撤掉：不算
+  insertLocalSponsor("9007", 0, 0, 0, "ai", 300); // token 赞助：进笔数、不进金额
+  insertSnapshotSponsor("9003", 6.66, 0, "2026-12-16T02:00:00.000000Z");
+  insertSnapshotSponsor("9004", 2, 0, "2026-12-16T02:00:01.000000Z"); // 下面用 overlay 按住
+  insertSnapshotSponsor("9006", 1, 1, "2026-12-16T02:00:02.000000Z"); // 匿名：不算
+  db.rawAll(
+    `INSERT INTO sponsor_hidden_overlay (source_system, source_id, owner_id, created_at)
+     VALUES ('supabase', '9004', ?, '2026-12-16T03:00:00.000000Z')`,
+    ownerProbe,
+  );
+
+  const ownerDetail = await send(env, `/api/v1/sponsor-owner?owner=${ownerProbe}`);
+  const detailIds = Array.isArray(ownerDetail.json?.entries)
+    ? ownerDetail.json.entries.map((row) => String(row.id)).sort() : [];
+  check("sponsor-owner 200 且只回本机 + 投影里「未隐藏未匿名」的那几笔",
+    ownerDetail.status === 200 && JSON.stringify(detailIds) === JSON.stringify(["9001", "9003", "9007"]),
+    `${ownerDetail.status} ids=${JSON.stringify(detailIds)}`);
+  check("sponsor-owner 的合计只加 kind = 'money'，笔数算全部",
+    ownerDetail.json?.total_exact === 15.46 && ownerDetail.json?.count === 3,
+    `total=${ownerDetail.json?.total_exact} count=${ownerDetail.json?.count}`);
+  const detailLocalRow = (ownerDetail.json?.entries ?? []).find((row) => String(row.id) === "9001");
+  const detailSnapshotRow = (ownerDetail.json?.entries ?? []).find((row) => String(row.id) === "9003");
+  check("sponsor-owner 逐笔形状：字符串 id / 布尔 anonymous / 本机带留言",
+    typeof detailLocalRow?.id === "string" && typeof detailLocalRow?.anonymous === "boolean"
+      && detailLocalRow?.note === "明细留言" && detailLocalRow?.amount_exact === 8.8,
+    JSON.stringify(detailLocalRow ?? null));
+  check("投影那一笔的留言是空串（0006 没有 note 列），且不带 owner / name",
+    detailSnapshotRow?.note === "" && detailSnapshotRow?.amount_exact === 6.66
+      && !("owner" in (detailSnapshotRow ?? {})) && !("name" in (detailSnapshotRow ?? {})),
+    JSON.stringify(detailSnapshotRow ?? null));
+  const ownerDetailForeign = await send(env, "/api/v1/sponsor-owner?owner=880088");
+  check("sponsor-owner 别人的（没有任何赞助）回空表，不是 404/500",
+    ownerDetailForeign.status === 200 && ownerDetailForeign.json?.count === 0
+      && Array.isArray(ownerDetailForeign.json?.entries) && ownerDetailForeign.json.entries.length === 0,
+    `${ownerDetailForeign.status} ${JSON.stringify(ownerDetailForeign.json ?? null)}`);
+  const ownerDetailBad = await send(env, "/api/v1/sponsor-owner?owner=1%20or%201=1");
+  const ownerDetailMissing = await send(env, "/api/v1/sponsor-owner");
+  check("sponsor-owner 非法/缺 owner → 400 invalid_query",
+    ownerDetailBad.status === 400 && ownerDetailBad.json?.error === "invalid_query"
+      && ownerDetailMissing.status === 400 && ownerDetailMissing.json?.error === "invalid_query",
+    `${ownerDetailBad.status}/${ownerDetailMissing.status}`);
+  const ownerDetailMethod = await send(env, `/api/v1/sponsor-owner?owner=${ownerProbe}`, { method: "POST", body: {} });
+  check("sponsor-owner 非 GET 回 405（Pages 那边也是这条）", ownerDetailMethod.status === 405, `${ownerDetailMethod.status}`);
+
   // ---------- 读侧：视图与清单自洽 ----------
   for (const kind of ["plans", "posts", "postComments", "sponsorEntries", "packageAdditions"]) {
     const route = kind;

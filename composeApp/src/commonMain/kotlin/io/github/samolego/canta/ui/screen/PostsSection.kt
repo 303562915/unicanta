@@ -1568,6 +1568,16 @@ internal fun PostsScreen(
 
     // ---- 列表筛选 ----
     var board by remember { mutableStateOf(PostBoard.Latest) }
+    /**
+     * 「我的发布」那一板的服务端结果（`GET /api/v1/posts?author=<我的 id>`，见 `PostStore.mine`）。
+     *
+     * `null` = 这一层没答上来（开关关着 / 边缘 4xx、5xx / 超时 / 我这个身份还没有 id），
+     * 这时退回**本机过滤**那条老路：拿列表里已有的那些按 `post.authorId == 我` 筛。
+     *
+     * 为什么要把筛子挪到服务端：以前只有本机过滤，而列表第一页只有 20 条 —— 帖子一多，自己的帖子
+     * 滑出第一页，这一板就永远是空的（不是没发成功，是根本没读到）。
+     */
+    var minePosts by remember { mutableStateOf<List<CommunityPost>?>(null) }
     var categoryPick by remember { mutableStateOf("") }
     /** 按标签筛：空串表示不按标签。标签页在分类侧栏里（见 [PostCategoryDrawer]）。 */
     var tagPick by remember { mutableStateOf("") }
@@ -1771,6 +1781,19 @@ internal fun PostsScreen(
         }
         loading = false
         refreshing = false
+    }
+
+    // 「我的发布」那一板：服务端按 author 筛一页（`?author=<我的 id>`）。读得到就用它，
+    // 读不到（null）就让 `shown` 退回本机过滤 —— 两条口径都不丢，一次读失败只会退回老行为，
+    // 不会把这一板变成空的。离开这一板时清掉，切回来重新问一遍（不缓存：刚删过帖就该少一条）。
+    LaunchedEffect(store, reloadKey, board, authorId) {
+        val current = store
+        if (current == null) return@LaunchedEffect
+        if (board != PostBoard.Mine || authorId.isBlank()) {
+            minePosts = null
+            return@LaunchedEffect
+        }
+        minePosts = current.mine(authorId, 0, POSTS_PAGE)
     }
 
     // 详情：打开哪条拉哪条；回帖/点赞之后 reloadKey 变了也跟着刷一遍，数字与后端一致。
@@ -2117,6 +2140,25 @@ internal fun PostsScreen(
         if (loadingMore || busyKey != null) return@more
         loadingMore = true
         scope.launch {
+            // 「我的发布」那一板翻的也是同一条服务端过滤：按 `author` 往后翻，
+            // 否则第二页会把别人的帖子倒进这一板（本机过滤那条老路只在 `minePosts` 为 null 时用）。
+            if (board == PostBoard.Mine && authorId.isNotBlank()) {
+                val nextMine = current.mine(authorId, minePosts?.size ?: 0, POSTS_PAGE)
+                loadingMore = false
+                when {
+                    nextMine == null ->
+                        platform.showMessage(txtLoadMoreFailed.replace("%1\$s", current.reason ?: txtCheckNetwork))
+                    nextMine.isEmpty() -> {
+                        hasMore = false
+                        platform.showMessage(txtReachedEnd)
+                    }
+                    else -> {
+                        hasMore = nextMine.size >= POSTS_PAGE
+                        minePosts = stableMerge(minePosts.orEmpty(), nextMine) { it.id }
+                    }
+                }
+                return@launch
+            }
             val fresh = current.list(posts.size, POSTS_PAGE)
             loadingMore = false
             when {
@@ -2370,11 +2412,15 @@ internal fun PostsScreen(
         }
 
     /** 当前这一屏的口径算出来的列表：分类、标签、搜索词、排序都只在这一层做，不动网络。 */
-    val shown = remember(posts, board, categoryPick, tagPick, query, authorId, reads, readsVersion) {
+    val shown = remember(posts, minePosts, board, categoryPick, tagPick, query, authorId, reads, readsVersion) {
         val keyword = query.trim()
         // 收藏用到的是**顺序**（最近收的在前），所以要 List 而不是 Set。
         val savedOrder = if (board == PostBoard.Saved) reads?.savedIds().orEmpty() else emptyList()
-        val byFilter = posts.filter { post ->
+        // 「我的发布」优先用服务端按 `author` 筛回来的那一份（`?author=<我的 id>`）：
+        // 那一份已经只剩自己的帖子，翻多少页都不会漏。`minePosts` 为 null（边缘没答上来 /
+        // 开关关着 / 我还没有身份 id）才回到下面那条本机过滤 —— 也就是改这一版之前的行为。
+        val source = if (board == PostBoard.Mine && minePosts != null) minePosts.orEmpty() else posts
+        val byFilter = source.filter { post ->
             (categoryPick.isBlank() || post.category == categoryPick) &&
                 (tagPick.isBlank() || post.tags.any { it.equals(tagPick, ignoreCase = true) }) &&
                 (keyword.isEmpty() ||
@@ -3224,7 +3270,10 @@ private fun PostListPane(
                     }
                 }
 
-                if (posts.isEmpty() && !loading && error == null) {
+                // `shown.isEmpty()` 也要一起判：`posts` 是整表那一页，而「我的发布」用的是
+                // 服务端按 author 筛回来的另一份（`minePosts`）—— 只判 `posts` 会在「整表那一页
+                // 恰好没有我的帖子、但我的板上有几条」时，一边画卡片一边画一句「还没有人发帖」。
+                if (posts.isEmpty() && shown.isEmpty() && !loading && error == null) {
                     item(key = "posts-empty") {
                         PostNote(
                             text = if (hasBackend) {

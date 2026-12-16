@@ -1981,6 +1981,13 @@
     <string name="lf_recording">Recording…</string>
     <string name="lf_rule">%1$d level votes and a %2$d%% share pass it (Don't know doesn't count)</string>
     <string name="lf_submit_reason">Submit reason</string>
+    <string name="lf_propose">Submit my own call</string>
+    <string name="lf_propose_submit">Submit</string>
+    <string name="lf_propose_saved">Submitted — it's the first row under Proposals</string>
+    <string name="lf_propose_need_level">Pick a level first</string>
+    <string name="lf_proposals">Proposals</string>
+    <string name="lf_proposals_empty">No one has proposed a different level for this package yet</string>
+    <string name="lf_proposal_votes">%1$d agree · %2$d disagree</string>
     <string name="lf_history">Fix history</string>
     <string name="lf_history_empty">No one has voted yet. Votes show up here once cast (pending ones too).</string>
     <string name="lf_refresh_failed">Refresh failed: %1$s</string>
@@ -2083,6 +2090,13 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="cdk_section_offers">Codes to redeem</string>
     <string name="cdk_section_mine_codes">My codes</string>
     <string name="cdk_codes_empty">Nothing redeemed yet. Once you redeem a code it stays here, ready to copy.</string>
+    <string name="cdk_ledger_title">Points history</string>
+    <string name="cdk_ledger_empty">No points history yet. A daily check-in is the easiest way to start one.</string>
+    <string name="cdk_ledger_check_in">Daily check-in</string>
+    <string name="cdk_ledger_redeem">Redeemed</string>
+    <string name="cdk_ledger_sold">Sold</string>
+    <string name="cdk_ledger_refund">Refunded</string>
+    <string name="cdk_ledger_other">Points</string>
     <string name="cdk_code_copied">Code copied</string>
     <string name="cdk_section_mine_offers">My listings</string>
     <string name="cdk_mine_empty">Nothing listed yet. Extra subscription links or invite codes can be listed for points.</string>

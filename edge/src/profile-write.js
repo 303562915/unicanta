@@ -49,6 +49,7 @@ import { readTitles } from "./title-read.js";
 
 const PROFILE_PATH = "/api/v1/profile";
 const USER_PROFILE_PATH = "/api/v1/user-profile";
+const BANNED_IDENTITIES_PATH = "/api/v1/banned-identities";
 const AVATAR_PATH = "/api/v1/profile-avatar";
 const BIO_PATH = "/api/v1/profile-bio";
 const FOLLOW_PATH = "/api/v1/follow";
@@ -100,6 +101,18 @@ const THROTTLE_SQL = `
 // 0021 那种「只填 token / device_key」的封禁走指纹表，由 identity-bind 挡在登录口；这里判的是
 // 0005 按身份号记的封禁 —— 与 account-write.js / title-read.js 同一个口径。
 const BAN_SELECT_SQL = `SELECT user_id FROM identity_ban WHERE user_id = ?`;
+
+// 公开封禁名单（`public.banned_identities()` 的 D1 版，20261207010000 那条迁移）。
+// 原文只出三列 `id / reason / at`，这篇投影同样只出三列 —— 但它用 D1 自己的列名
+// （`user_id / reason / created_at`），客户端两套形状都读（`PlanRepository.parseBannedIdentities`）。
+// `token` / `device_key` / 指纹一个字节都不在这张表里（0005 的硬红线），所以这里也没有可漏的东西。
+// 排序与上限：`created_at desc`（原文 `order by at desc`），2000 行封顶（原文没有 limit，但这份名单
+// 要整份发给每台手机，无界查询会让一次读变成几百 KB）。
+const BANNED_IDENTITIES_SQL = `
+  SELECT user_id, reason, created_at FROM identity_ban
+   ORDER BY created_at DESC, user_id ASC LIMIT ?
+`;
+const MAX_BANNED_IDENTITIES = 2000;
 const PRINCIPAL_SELECT_SQL = `SELECT display_name, created_at FROM identity_principal WHERE user_id = ?`;
 const DEVICE_SELECT_SQL = `SELECT model, codename FROM identity_profile WHERE user_id = ?`;
 const EXTRA_SELECT_SQL = `SELECT bio, has_avatar FROM identity_profile_extra WHERE user_id = ?`;
@@ -921,6 +934,39 @@ async function followList(request, env, direction) {
     }
     return entry;
   }), 200);
+}
+
+// ---------------------------------------------------------------------------------------------
+// GET /api/v1/banned-identities —— `banned_identities()`
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * 社区的公开封禁名单：`[{ user_id, reason, created_at }]`，按 `created_at` 倒序、最多 2000 行。
+ *
+ * 这是**全站头像画红圈、评论与方案码住**的数据源（客户端 `PlanRepository.bannedIdentities` 启动拉一次、
+ * 缓存 10 分钟）。以前只有 `rpc("banned_identities")` 一条路，Supabase 402 之后这个功能整个失效，
+ * 只剩本机那份封禁可见。
+ *
+ * 这条读没有投影表、没有分页游标、也不需要按身份筛，一条 `SELECT` 就是全部，所以这个函数**只出数据**：
+ * 拿不到 D1（或表还没应用）答 `null`，路由文件据此回 503、并决定 GET/HEAD 与 405。
+ *
+ * 隐私口径与 `account-write.js` / `identity.js` 逐字一致：只出这三列，列名写死 —— 以后 `identity_ban`
+ * 加列也不会跟着漏出去（`token` / `device_key` / 指纹本来就不在这张表里，见 0005）。
+ */
+export async function readBannedIdentities(env) {
+  if (!hasD1(env)) return null;
+  try {
+    const result = await env.DB.prepare(BANNED_IDENTITIES_SQL).bind(MAX_BANNED_IDENTITIES).all();
+    const rows = Array.isArray(result?.results) ? result.results : [];
+    return rows.map((row) => ({
+      user_id: String(row.user_id ?? ""),
+      reason: String(row.reason ?? ""),
+      created_at: String(row.created_at ?? ""),
+    }));
+  } catch {
+    // 表还不存在 / 读不出来：答 null，让客户端回落 RPC 并保留手上市那份名单（不清空）。
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

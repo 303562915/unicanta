@@ -40,6 +40,8 @@ class FakeD1 {
     this.sponsorsSnapshot = new Map();
     // 0031：投影旧账的「按住」记录（source_system + source_id → 一行）。
     this.overlay = new Map();
+    // 0034：历史 boost 的「撤掉」记录，与赞助墙那张 overlay 分开存（各自的表）。
+    this.boostOverlay = new Map();
     this.throttle = new Map();
     // 0025：点赞行、删除墓碑、投影行的编辑覆盖值。
     this.likes = new Map();
@@ -197,7 +199,17 @@ class FakeD1 {
     }
     if (sql.includes("post_id, author_id FROM post_boosts_snapshot WHERE id")) {
       const row = this.boostRowsSnapshot.get(args[0]);
-      return { rows: row ? [{ post_id: row.post_id, author_id: row.author_id }] : [], changes: 0 };
+      // 0034 之后：被 overlay 撤掉的那一条对写侧也当「不在了」—— 与 `post_boosts_visible` 一致，
+      // 不然第二次撤同一行会落进「投影行」那一支，又把 overlay 写一遍。
+      if (!row || this.boostOverlay.has(`supabase\u0000${row.id}`)) return { rows: [], changes: 0 };
+      return { rows: [{ post_id: row.post_id, author_id: row.author_id }], changes: 0 };
+    }
+    if (sql.includes("INSERT INTO post_boost_hidden_overlay")) {
+      const [sourceId, ownerId, createdAt] = args;
+      const key = `supabase\u0000${sourceId}`;
+      if (this.boostOverlay.has(key)) return { rows: [], changes: 0 };
+      this.boostOverlay.set(key, { source_system: "supabase", source_id: sourceId, owner_id: ownerId, created_at: createdAt });
+      return { rows: [], changes: 1 };
     }
     if (sql.includes("DELETE FROM post_boosts WHERE id")) {
       const [id, authorId] = args;
@@ -890,6 +902,7 @@ describe("boosting a thread", () => {
 // 客户端 `PostStore.deleteBoost` 以前只打 Supabase 的 `post_boost_delete`，而数据面整体 402 ——
 // 「撤掉自己那条」一直是转圈然后失败。这条路由就是它现在的落点：只认 token 认出来的身份
 // （自报的 `p_author_id` 不看），撤不动别人的回 403，重复撤幂等。
+// 0034 起**历史投影里的那条也撤得掉**（overlay + 视图重定义），不再回「这条 boost 是历史投影，撤不了」。
 describe("撤掉自己发的那条 boost（post_boost_delete）", () => {
   it("refuses an unauthenticated delete before touching D1", async () => {
     const db = new FakeD1();
@@ -977,14 +990,42 @@ describe("撤掉自己发的那条 boost（post_boost_delete）", () => {
     expect(await response.json()).toEqual({ ok: true });
   });
 
-  it("投影里的历史 boost 撤不掉：回 not_found + 一句人话，不假装删掉", async () => {
+  // 0034：历史投影里的 boost（Supabase 时代顶的那条）也能撤。
+  // 投影表整表覆盖、删不动，`content_deletions.kind` 的 CHECK 又没有 post_boost 一档，
+  // 所以落点是一张 overlay：写一行「谁撤了哪一条」，`post_boosts_visible` 据此滤掉。
+  it("撤自己的历史 boost（投影行）：写 overlay，回 {ok:true}", async () => {
     const db = new FakeD1();
     const id = db.seedSnapshotBoostRow({ authorId: USER_ID });
 
     const response = await call(db, BOOST_DELETES, { body: { p_boost_id: Number(id) } });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: false, reason: "not_found", error: "这条 boost 是历史投影，撤不了" });
-    // 投影行本来就不是我们删得动的：表和索引一个字都不动。
+    expect(await response.json()).toEqual({ ok: true });
+    // 投影表本身一行不动（它是整表覆盖的）：「撤掉」这件事记在 overlay 里。
+    expect(db.boostRowsSnapshot.size).toBe(1);
+    const row = db.boostOverlay.get(`supabase\u0000${id}`);
+    expect(row).toMatchObject({ source_system: "supabase", source_id: id, owner_id: USER_ID });
+    // 时间是定长 UTC（`canonicalUtc`）：overlay 的 CHECK 就是按这个形状写的。
+    expect(row.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}000Z$/);
+  });
+
+  it("撤别人的历史 boost：403 + 一句话，overlay 一个字都不写", async () => {
+    const db = new FakeD1();
+    const id = db.seedSnapshotBoostRow({ authorId: OTHER_ID });
+
+    const response = await call(db, BOOST_DELETES, { body: { p_boost_id: Number(id) } });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ ok: false, error: "只能撤掉自己发的 boost" });
+    expect(db.boostOverlay.size).toBe(0);
+    expect(db.boostRowsSnapshot.size).toBe(1);
+  });
+
+  it("重复撤同一条历史 boost 是幂等的：第二次仍回 true，overlay 仍只有一行", async () => {
+    const db = new FakeD1();
+    const id = db.seedSnapshotBoostRow({ authorId: USER_ID });
+
+    expect(await (await call(db, BOOST_DELETES, { body: { p_boost_id: Number(id) } })).json()).toEqual({ ok: true });
+    expect(await (await call(db, BOOST_DELETES, { body: { p_boost_id: Number(id) } })).json()).toEqual({ ok: true });
+    expect(db.boostOverlay.size).toBe(1);
     expect(db.boostRowsSnapshot.size).toBe(1);
   });
 

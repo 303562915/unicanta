@@ -95,6 +95,13 @@ import io.github.samolego.canta.generated.resources.lf_opt_unsafe
 import io.github.samolego.canta.generated.resources.lf_opt_yes
 import io.github.samolego.canta.generated.resources.lf_optional
 import io.github.samolego.canta.generated.resources.lf_pick_level_first
+import io.github.samolego.canta.generated.resources.lf_proposal_votes
+import io.github.samolego.canta.generated.resources.lf_proposals
+import io.github.samolego.canta.generated.resources.lf_proposals_empty
+import io.github.samolego.canta.generated.resources.lf_propose
+import io.github.samolego.canta.generated.resources.lf_propose_need_level
+import io.github.samolego.canta.generated.resources.lf_propose_saved
+import io.github.samolego.canta.generated.resources.lf_propose_submit
 import io.github.samolego.canta.generated.resources.lf_reason_empty
 import io.github.samolego.canta.generated.resources.lf_reason_failed
 import io.github.samolego.canta.generated.resources.lf_reason_label
@@ -173,12 +180,24 @@ fun LevelFixScreen(
     val txtReasonEmpty = stringResource(Res.string.lf_reason_empty)
     val txtReasonSubmitted = stringResource(Res.string.lf_reason_submitted)
     val txtReasonFailed = stringResource(Res.string.lf_reason_failed)
+    val txtProposeSaved = stringResource(Res.string.lf_propose_saved)
+    val txtProposeNeedLevel = stringResource(Res.string.lf_propose_need_level)
 
     val scheme = MaterialTheme.colorScheme
     var ballots by remember(packageName) { mutableStateOf<LevelBallots?>(null) }
     // 印章那一路：与三组投票分开一趟（后端也是两张表），失败不影响上面三组正常画。
     var stamps by remember(packageName) { mutableStateOf<StampSummary?>(null) }
     var history by remember(packageName) { mutableStateOf<List<LevelBallotEntry>>(emptyList()) }
+    // 「提案」（`level_fixes`：谁提过什么）。先用手上那份缓存画，进页面再真去拿一次。
+    var proposals by remember(packageName) {
+        mutableStateOf(repository.cachedLevelFixes(packageName))
+    }
+    // 自己提交的那一条：档位 + 依据。与上面三组投票的 `note` 分开 —— 那两个框是两件事
+    // （那个是给级别那一票挂依据，这个是一条独立的提案）。
+    var proposalLevel by remember(packageName) { mutableStateOf("") }
+    var proposalNote by remember { mutableStateOf("") }
+    var proposalNotice by remember { mutableStateOf<String?>(null) }
+    var proposalNoticeError by remember { mutableStateOf(false) }
     var loading by remember(packageName) { mutableStateOf(true) }
     var reloads by remember { mutableIntStateOf(0) }
     var note by remember { mutableStateOf("") }
@@ -200,6 +219,12 @@ fun LevelFixScreen(
         history = repository.history(packageName) ?: history
         // 印章这一路失败就保持上一次的样子（没投过就是全 0）：它只是标签，不该把整页拖成"没拉到"。
         stamps = repository.stamps(packageName, authorId) ?: stamps
+        // 提案那一趟：读不到就保留手上那份（缓存 / 刚提交后补上的那条），不把整页判成失败。
+        // 「刚提交完立刻读回来」这件事不能只靠这一趟 —— 见 [mergeOwnProposal]。
+        repository.fixes(packageName, authorId)?.let { fresh ->
+            proposals = mergeOwnProposal(fresh, proposals, authorId)
+            repository.remember(packageName, proposals)
+        }
         loading = false
     }
 
@@ -347,6 +372,79 @@ fun LevelFixScreen(
                         notice = txtReasonFailed.replace("%1\$s", result.reason)
                         noticeError = true
                     }
+            }
+            votingBallot = false
+        }
+    }
+
+    /**
+     * 提交一条**自己的提案**（`level_fix_add` / 边缘 `POST /api/v1/level-fixes`）。
+     *
+     * 与上面三组的 `pick(dimension, choice)` 是两件事：那三票进 `level_fix_ballots`（算百分比、够票
+     * 就直接结算），这一条进 `level_fixes`（一条带署名与依据的提案记录，显示在下面的「提案」里）。
+     * 以前 `LevelFixRepository.propose` 在整仓没有一个调用点 —— 也就是这件功能用户点不到。
+     *
+     * 身份门槛照 [pick] / [pickStamp]：名字与头像没设完就提不了（后端按 token 认人，署名只是展示）。
+     */
+    fun submitProposal() {
+        if (votingBallot) return
+        if (!setupGate.ready) {
+            proposalNotice = setupGate.refusal
+            proposalNoticeError = true
+            return
+        }
+        if (authorId.isEmpty()) {
+            proposalNotice = txtNoIdentity
+            proposalNoticeError = true
+            return
+        }
+        val level = proposalLevel
+        if (level.isEmpty()) {
+            proposalNotice = txtProposeNeedLevel
+            proposalNoticeError = true
+            return
+        }
+        votingBallot = true
+        proposalNotice = null
+        scope.launch {
+            when (val result = repository.propose(
+                packageName = packageName,
+                removal = level,
+                note = proposalNote.trim(),
+                author = author,
+                authorId = authorId,
+            )) {
+                is LevelFixResult.Ok -> {
+                    // 先本地补上这一条，再重新读一遍（`reloads++`）：读回来的那一趟可能还是边缘缓存里
+                    // 几分钟前那份，用户不该看到「提交了但列表没变」。同一个人同一个包，后端是**改写**
+                    // 那条悬空提案而不是新增，所以这里也把旧的悬空那条换掉，不留两条。
+                    val submitted = LevelFix(
+                        id = result.value,
+                        removal = level,
+                        author = author,
+                        authorId = authorId,
+                        agrees = 0,
+                        disagrees = 0,
+                        mine = true,
+                        applied = false,
+                        superseded = false,
+                        needed = needed,
+                        shareNeeded = shareNeeded,
+                    )
+                    proposals = listOf(submitted) + proposals.filter {
+                        it.id != submitted.id && !(it.authorId == authorId && !it.applied)
+                    }
+                    repository.remember(packageName, proposals)
+                    proposalNote = ""
+                    proposalNotice = txtProposeSaved
+                    proposalNoticeError = false
+                    reloads++
+                }
+                // 原因原样显示：档位不合法 / 被限速 / 网络没通，必须是不同的字。
+                is LevelFixResult.Failed -> {
+                    proposalNotice = txtNotRecorded.replace("%1\$s", result.reason)
+                    proposalNoticeError = true
+                }
             }
             votingBallot = false
         }
@@ -570,6 +668,116 @@ fun LevelFixScreen(
                             }
                         }
                     }
+                }
+
+                // 一张独立的卡：**提交自己的判断**。上面三组是投票（算百分比、够票就结算），
+                // 这一张是一条带署名与依据的提案（`level_fixes`）；提交完立刻挂在下面的「提案」里。
+                item {
+                    Card {
+                        Text(
+                            text = stringResource(Res.string.lf_propose),
+                            style = FlText.caption1.copy(fontWeight = FlText.emphasized),
+                            color = scheme.onSurface,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        ProposalLevelPicker(
+                            selected = proposalLevel,
+                            enabled = authorId.isNotEmpty() && !votingBallot,
+                            onPick = { proposalLevel = it },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = proposalNote,
+                            onValueChange = { proposalNote = it.take(300) },
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = FlText.caption1,
+                            minLines = 2,
+                            maxLines = 4,
+                            // 与上面那个「依据」框是两件事：那个挂在级别那一票上，这个是提案自己的。
+                            label = {
+                                Text(text = stringResource(Res.string.lf_reason_label), style = FlText.caption2)
+                            },
+                            placeholder = {
+                                Text(
+                                    text = stringResource(Res.string.lf_optional),
+                                    style = FlText.caption1,
+                                    color = scheme.outline,
+                                )
+                            },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = proposalNotice ?: if (votingBallot) {
+                                    stringResource(Res.string.lf_recording)
+                                } else {
+                                    stringResource(Res.string.lf_rule, needed, (shareNeeded * 100).toInt())
+                                },
+                                style = FlText.caption2,
+                                color = if (proposalNotice != null && proposalNoticeError) {
+                                    scheme.error
+                                } else {
+                                    scheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            val canSubmitProposal = proposalLevel.isNotEmpty() && !votingBallot
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(
+                                        if (canSubmitProposal) scheme.primary
+                                        else FlSurfaceLevel.Inset.colorOf(scheme),
+                                    )
+                                    .clickable(enabled = canSubmitProposal) { submitProposal() }
+                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.lf_propose_submit),
+                                    style = FlText.caption2.copy(fontWeight = FlText.emphasized),
+                                    color = if (canSubmitProposal) scheme.onPrimary else scheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 提案列表：小标题 + 计数胶囊，与「修正历史」那一行同一个层级。
+                item {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(start = 2.dp, top = 4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.lf_proposals),
+                            style = FlText.caption1.copy(fontWeight = FlText.emphasized),
+                            color = scheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "${proposals.size}",
+                            style = FlText.caption2,
+                            color = scheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(FlSurfaceLevel.Inset.colorOf(scheme))
+                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+                if (proposals.isEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(Res.string.lf_proposals_empty),
+                            style = FlText.footnote,
+                            color = scheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 6.dp),
+                        )
+                    }
+                } else {
+                    // 待通过的、已经通过的都在里面，顺序由后端给（新的在前）。
+                    items(proposals) { fix -> ProposalRow(fix) }
                 }
             }
 
@@ -951,4 +1159,128 @@ private fun Card(content: @Composable ColumnScope.() -> Unit) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
         content = content,
     )
+}
+
+/**
+ * 「提交我的判断」那四个档位：级别那四档（`System` 不在这里，它回答的是「是不是系统应用」）。
+ *
+ * 与 [BallotGroup] 的区别只有一处：右边没有百分比 —— 这里选的是**我要提哪一档**，不是别人已经投了
+ * 多少。所以它只标出自己选中了哪一档。
+ */
+@Composable
+private fun ProposalLevelPicker(selected: String, enabled: Boolean, onPick: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    // 「不知道」不是一档，提案里没有它（后端 `level_fix_add` 的档位名单同样没有）。
+    val options = levelOptions().filter { it.choice != LevelBallotChoices.UNKNOWN }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                pair.forEach { option ->
+                    val picked = selected == option.choice
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (picked) scheme.primary.copy(alpha = 0.12f)
+                                else FlSurfaceLevel.Inset.colorOf(scheme),
+                            )
+                            .border(
+                                width = if (picked) 1.5.dp else 1.dp,
+                                color = if (picked) scheme.primary else Color.Transparent,
+                                shape = RoundedCornerShape(10.dp),
+                            )
+                            .clickable(enabled = enabled) { onPick(option.choice) }
+                            .padding(horizontal = 9.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        when (val badge = option.badge) {
+                            is BallotBadge.Level -> AppBadge(badge.level)
+                            is BallotBadge.Impact -> BadgeImpactTag(badge.impact)
+                            BallotBadge.SystemApp -> SystemBadge()
+                            BallotBadge.None -> Unit
+                        }
+                        if (option.badge !is BallotBadge.None) Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = option.label,
+                            style = FlText.caption2.copy(
+                                fontWeight = if (picked) FlText.emphasized else null,
+                            ),
+                            color = if (picked) scheme.primary else scheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** 一条提案：提成什么样、谁提的、票数，以及（级别那条）写下的依据。 */
+@Composable
+private fun ProposalRow(fix: LevelFix) {
+    val scheme = MaterialTheme.colorScheme
+    val badge = AppBadgeInfo.byNameIgnoreCaseOrNull(fix.removal)
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (badge != null) {
+                AppBadge(badge)
+                Spacer(Modifier.width(5.dp))
+            }
+            Text(
+                text = stringResource(
+                    Res.string.lf_entry_label,
+                    badge?.let { stringResource(it.nameRes) } ?: fix.removal,
+                    fix.author.ifBlank { stringResource(Res.string.lf_anon) },
+                ),
+                style = FlText.caption1.copy(fontWeight = FlText.emphasized),
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = stringResource(Res.string.lf_proposal_votes, fix.agrees, fix.disagrees),
+                style = FlText.caption2,
+                color = scheme.outline,
+                maxLines = 1,
+            )
+        }
+        // 依据按界面语言挑一条（边缘投影给的是 `notes` 这个 map）。
+        val reason = fix.notes.values.firstOrNull { it.isNotBlank() }.orEmpty()
+        if (reason.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = reason,
+                style = FlText.caption2,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * 「刚提交的那条」与「刚读回来的那份」合并。
+ *
+ * 为什么需要它：边缘的 `GET /api/v1/level-fixes` 外面还有一层边缘缓存（`snapshot-read.js` 的
+ * `cachePut`，只对匿名读生效，最长 5 分钟），所以提交完立刻读回来的那份**可能还没有自己那条**——
+ * 用户就会看到「提交成功了，可列表里没有」，与抽屉里那句「已提交」自相矛盾。
+ *
+ * 规则只有一条：新鲜那份为准；如果本机刚提的那条不在里面，就留着它。同一个人同一个包，后端是
+ * **改写**那条悬空提案而不是新增，所以最多留一条，不会无限堆。
+ */
+private fun mergeOwnProposal(
+    fresh: List<LevelFix>,
+    known: List<LevelFix>,
+    authorId: String,
+): List<LevelFix> {
+    if (authorId.isEmpty()) return fresh
+    val freshIds = fresh.mapTo(mutableSetOf()) { it.id }
+    val pending = known.firstOrNull { it.authorId == authorId && !it.applied && it.id !in freshIds }
+        ?: return fresh
+    return listOf(pending) + fresh
 }

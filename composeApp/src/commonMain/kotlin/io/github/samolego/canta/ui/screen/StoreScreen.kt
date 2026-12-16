@@ -48,7 +48,6 @@ import io.github.samolego.canta.data.community.CdkCheckIn
 import io.github.samolego.canta.data.community.CdkStore
 import io.github.samolego.canta.data.recommend.PointOffer
 import io.github.samolego.canta.data.recommend.PointOrder
-import io.github.samolego.canta.data.recommend.PointRedeemResult
 import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
@@ -69,7 +68,6 @@ import kotlinx.coroutines.launch
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.store_check_network
-import io.github.samolego.canta.generated.resources.store_check_network_retry
 import io.github.samolego.canta.generated.resources.store_checkin_awarded
 import io.github.samolego.canta.generated.resources.store_checkin_failed
 import io.github.samolego.canta.generated.resources.store_copied
@@ -78,7 +76,6 @@ import io.github.samolego.canta.generated.resources.store_err_shelf
 import io.github.samolego.canta.generated.resources.store_listed
 import io.github.samolego.canta.generated.resources.store_loading_mine
 import io.github.samolego.canta.generated.resources.store_loading_orders
-import io.github.samolego.canta.generated.resources.store_loading_shelf
 import io.github.samolego.canta.generated.resources.store_mine_empty
 import io.github.samolego.canta.generated.resources.store_no_identity_checkin
 import io.github.samolego.canta.generated.resources.store_offer_failed
@@ -89,19 +86,14 @@ import io.github.samolego.canta.generated.resources.store_publish_free
 import io.github.samolego.canta.generated.resources.store_publish_hint
 import io.github.samolego.canta.generated.resources.store_publish_title
 import io.github.samolego.canta.generated.resources.store_publish_where
-import io.github.samolego.canta.generated.resources.store_redeem_failed
-import io.github.samolego.canta.generated.resources.store_redeem_failed_short
 import io.github.samolego.canta.generated.resources.store_rules
 import io.github.samolego.canta.generated.resources.store_rules_seller
 import io.github.samolego.canta.generated.resources.store_section_mine
 import io.github.samolego.canta.generated.resources.store_section_orders
-import io.github.samolego.canta.generated.resources.store_section_shop
-import io.github.samolego.canta.generated.resources.store_shelf_empty
 import io.github.samolego.canta.generated.resources.store_tab_mine
 import io.github.samolego.canta.generated.resources.store_tab_offers
 import io.github.samolego.canta.generated.resources.store_tab_redeemed
 import io.github.samolego.canta.generated.resources.store_title
-import io.github.samolego.canta.generated.resources.chat_got_it
 import io.github.samolego.canta.generated.resources.cdk_checkin_button
 import io.github.samolego.canta.generated.resources.store_composer_note
 import io.github.samolego.canta.generated.resources.store_copy_content
@@ -118,22 +110,13 @@ import io.github.samolego.canta.generated.resources.store_kind_invite
 import io.github.samolego.canta.generated.resources.store_kind_other
 import io.github.samolego.canta.generated.resources.store_kind_subscription
 import io.github.samolego.canta.generated.resources.store_list_button
-import io.github.samolego.canta.generated.resources.store_mine_label
-import io.github.samolego.canta.generated.resources.store_no_content
 import io.github.samolego.canta.generated.resources.store_offer_meta
-import io.github.samolego.canta.generated.resources.store_offer_price
-import io.github.samolego.canta.generated.resources.store_offer_sold
 import io.github.samolego.canta.generated.resources.store_offer_sold_units
-import io.github.samolego.canta.generated.resources.store_offer_stock
 import io.github.samolego.canta.generated.resources.store_order_fallback
 import io.github.samolego.canta.generated.resources.store_order_price
 import io.github.samolego.canta.generated.resources.store_points
 import io.github.samolego.canta.generated.resources.store_publish_dialog_title
 import io.github.samolego.canta.generated.resources.store_publishing
-import io.github.samolego.canta.generated.resources.store_redeem
-import io.github.samolego.canta.generated.resources.store_redeem_success
-import io.github.samolego.canta.generated.resources.store_redeem_success_body
-import io.github.samolego.canta.generated.resources.store_sold_out
 import io.github.samolego.canta.generated.resources.store_wallet_checked_in
 import io.github.samolego.canta.generated.resources.store_wallet_claimed
 import io.github.samolego.canta.generated.resources.store_wallet_flow
@@ -141,7 +124,6 @@ import io.github.samolego.canta.generated.resources.store_wallet_not_checked_in
 import io.github.samolego.canta.generated.resources.store_wallet_retry
 import io.github.samolego.canta.generated.resources.store_wallet_streak
 import io.github.samolego.canta.generated.resources.store_wallet_unavailable
-import io.github.samolego.canta.generated.resources.store_yours
 import org.jetbrains.compose.resources.stringResource
 
 /** 商品类型：值 → 页面上的名字。 */
@@ -179,8 +161,10 @@ private fun storeCacheKey(who: String): String = "screen:store:$who"
  * 一页分三个 tab，底部一条胶囊栏（和主底栏同款）：买家逛货架、买家看自己换到的东西、卖家看自己挂的。
  * 以前它是顶部两个 tab，而且「我兑换的」埋在「商城商品」长列表最下面，要看自己换过什么得往下翻。
  *
- *  1. **商城商品**——钱包、积分商城（只列别人挂的）、兑换 CDK（可兑换的码）。
- *  2. **我的兑换**——钱包、我兑换的（订单 + 交付内容）、CDK 我的码。
+ *  1. **商城商品**——钱包（余额 / 连签 / 签到），下面是 `CdkCenterSection` 的货架：可兑换的码。
+ *     **货架只画这一遍**：以前这一栏上面还有一个「商城商品」分区标题 + 一排 `OfferCard`，画的是
+ *     同一批商品；那时顶部是 402 空的，所以收不到后面那栏时看不出重复。现在商品列表整体归下面那块。
+ *  2. **我的兑换**——钱包、我兑换的（订单 + 交付内容）、CDK 我的码、积分明细。
  *  3. **我发布的**——钱包、发布入口、我挂的商品（卖出去几份、进账多少）、自己发布的 CDK。
  *
  * **钱包三个 tab 都在最上面，状态只有一份**：切 tab 不该把余额和签到重来一遍。这一份也只从一个地方读
@@ -242,12 +226,11 @@ internal fun StoreScreen(
     var loading by remember(who) { mutableStateOf(cached == null) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
-    /** 正在进行的那一件事：`checkin` / `offer:3`。 */
+    /** 正在进行的那一件事：`checkin`（兑换那一件事归 `CdkCenterSection`，它自己有 `busyKey`）。 */
     var busyKey by remember { mutableStateOf<String?>(null) }
     var offerComposer by remember { mutableStateOf(false) }
     var offerBusy by remember { mutableStateOf(false) }
     var offerError by remember { mutableStateOf<String?>(null) }
-    var redeemed by remember { mutableStateOf<PointRedeemResult?>(null) }
     // 0 商城商品、1 我的兑换、2 我发布的。默认停在商城商品：进商城第一件事是看能换什么。
     var tab by remember { mutableIntStateOf(0) }
     // 三个 tab 共用一条列表状态，所以切过去要回顶部，否则落点还是上一份货架的滚动位置。
@@ -261,9 +244,9 @@ internal fun StoreScreen(
         // 切过去回顶部后，底栏该露出来，别停在上一 tab 藏起来的状态。
         dock.show()
     }
-    // 货架要按「谁挂的」分成两份列表，各画一块：在 LazyColumn 里现 filter 会每次重组都新建一份。
+    // 货架按「谁挂的」分出一份自己挂的（卖家视角，只在「我发布的」那一栏画）：在 LazyColumn 里
+    // 现 filter 会每次重组都新建一份。买家侧那一份不再由这一屏画，归下面 `CdkCenterSection(SHOP)`。
     val mineOffers = remember(offers) { offers.filter { it.mine } }
-    val shopOffers = remember(offers) { offers.filter { !it.mine } }
 
     // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
     val txtDailyLogin = stringResource(Res.string.store_daily_login)
@@ -273,9 +256,6 @@ internal fun StoreScreen(
     val txtCheckinFailed = stringResource(Res.string.store_checkin_failed)
     val txtCheckinAwarded = stringResource(Res.string.store_checkin_awarded)
     val txtCheckNetwork = stringResource(Res.string.store_check_network)
-    val txtCheckNetworkRetry = stringResource(Res.string.store_check_network_retry)
-    val txtRedeemFailed = stringResource(Res.string.store_redeem_failed)
-    val txtRedeemFailedShort = stringResource(Res.string.store_redeem_failed_short)
     val txtCopied = stringResource(Res.string.store_copied)
     val txtOfferOffline = stringResource(Res.string.store_offer_offline)
     val txtListed = stringResource(Res.string.store_listed)
@@ -370,40 +350,9 @@ internal fun StoreScreen(
         }
     }
 
-    val redeem: (PointOffer) -> Unit = buy@{ offer ->
-        val store = cdk ?: run {
-            platform.showMessage(txtOffline)
-            return@buy
-        }
-        if (busyKey != null) return@buy
-        busyKey = "offer:${offer.id}"
-        scope.launch {
-            // 边缘那条会按商品自己判断交付方式：有码池取一个码、没有码池交 `deliverable` 那一段话
-            // （判断在 `points-write.js` 的 `redeemOffer`，客户端不必知道是哪一种）。
-            val result = store.redeem(offer.id)
-            busyKey = null
-            when {
-                result == null ->
-                    platform.showMessage(txtRedeemFailed.replace("%1\$s", store.lastError ?: txtCheckNetworkRetry))
-
-                !result.ok -> platform.showMessage(result.error.ifBlank { txtRedeemFailedShort })
-
-                else -> {
-                    // 成功：交付内容摆进弹窗（`code` 与 `deliverable` 是同一份，见 `CdkRedeemResult`）。
-                    redeemed = PointRedeemResult(
-                        ok = true,
-                        balance = result.balance,
-                        deliverable = result.code,
-                        title = result.title,
-                        price = result.price,
-                    )
-                    // 扣完分余额条要跟着动：与 CDK 那一块同一个口径（它先重读钱包，这里只加一个计数）。
-                    walletKey++
-                    reloadKey++
-                }
-            }
-        }
-    }
+    // 兑换键只在下面 `CdkCenterSection(pane = SHOP)` 那张商品卡上（它自己走 `CdkStore.redeem`，
+    // 成功后用 `onWalletChanged` 把这一份钱包刷一遍）。这一屏以前自己也有一份兑换入口，是同一批
+    // 商品画两遍留下的第二份，已随顶部那一栏一起去掉。
 
     Scaffold(
         topBar = {
@@ -436,31 +385,10 @@ internal fun StoreScreen(
                 // 0 = 商城商品、1 = 我的兑换、2 = 我发布的。三份内容互斥，各写一组 item。
                 when (tab) {
                     0 -> {
-                        item(key = "store-head") {
-                            StoreSectionHeader(label = stringResource(Res.string.store_section_shop), count = shopOffers.size)
-                        }
-
-                        if (shopOffers.isEmpty()) {
-                            item(key = "store-empty") {
-                                Note(
-                                    text = when {
-                                        loading -> stringResource(Res.string.store_loading_shelf)
-                                        else -> error ?: stringResource(Res.string.store_shelf_empty)
-                                    },
-                                    inset = 16.dp,
-                                )
-                            }
-                        }
-
-                        items(shopOffers, key = { "offer-${it.id}" }) { offer ->
-                            OfferCard(
-                                offer = offer,
-                                balance = balance,
-                                busy = busyKey == "offer:${offer.id}",
-                                inset = 16.dp,
-                                onRedeem = { redeem(offer) },
-                            )
-                        }
+                        // 货架只画一次：下面 `CdkCenterSection(pane = SHOP)` 那一块画的就是这一批商品
+                        // （价格、库存、卖家、兑换键全在 `CdkOfferCard` 上）。以前这里还多画了一栏
+                        // 「商城商品」的 `OfferCard` 列表，同一页两遍同一份数据；那时顶部是 402 空的，
+                        // 所以收不到后面那栏时看不出来。余额 / 连签 / 签到都在上面的 `WalletCard` 里。
 
                         item(key = "cdk") {
                             // 货架侧：池子里有什么可以换（可兑换的码）。
@@ -654,17 +582,6 @@ internal fun StoreScreen(
                 }
             },
             setupGate = setupGate,
-        )
-    }
-
-    redeemed?.let { result ->
-        RedeemDialog(
-            result = result,
-            onDismiss = { redeemed = null },
-            onCopy = {
-                platform.copyToClipboard(result.deliverable)
-                platform.showMessage(txtCopied)
-            },
         )
     }
 }
@@ -873,107 +790,11 @@ private fun Note(text: String, inset: Dp) {
     )
 }
 
-/** 货架上的一件商品：标题、价格、库存，和兑换按钮。 */
-@Composable
-private fun OfferCard(
-    offer: PointOffer,
-    balance: Long,
-    busy: Boolean,
-    inset: Dp,
-    onRedeem: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val short = balance < offer.price
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = inset, end = inset, top = 6.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(scheme.surfaceContainerLow)
-            .padding(horizontal = 11.dp, vertical = 9.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = offer.title,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = offer.kindLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSecondaryContainer,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(scheme.secondaryContainer)
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
-                    )
-                    if (offer.mine) {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(Res.string.store_mine_label),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = scheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Text(
-                    text = buildString {
-                        append(stringResource(Res.string.store_offer_price, offer.price))
-                        append(stringResource(Res.string.store_offer_stock, offer.stock))
-                        if (offer.sold > 0) append(stringResource(Res.string.store_offer_sold, offer.sold))
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (short && !offer.mine) scheme.error else scheme.onSurfaceVariant,
-                )
-                if (offer.detail.isNotBlank()) {
-                    Text(
-                        text = offer.detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            if (offer.mine) {
-                Text(
-                text = stringResource(Res.string.store_yours),
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-            )
-            } else {
-                Button(
-                    onClick = onRedeem,
-                    enabled = offer.buyable && !busy,
-                    modifier = Modifier.height(32.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                ) {
-                    Text(
-                        when {
-                            busy -> "…"
-                            offer.soldOut -> stringResource(Res.string.store_sold_out)
-                            else -> stringResource(Res.string.store_redeem)
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-            }
-        }
-    }
-}
-
 /**
  * 自己挂的一件：卖家视角。
  *
- * 排版和 [OfferCard] 一样，但右边没有兑换键——自己挂的自己兑不了（`PointOffer.buyable` 就把它挡掉了），
+ * 排版照买家那一张商品卡（`CdkOfferCard`），但右边没有兑换键——自己挂的自己兑不了
+ * （`PointOffer.buyable` 就把它挡掉了），
  * 换成一行「已进账」：挂上去之后能一眼看出这件东西值不值得补货。
  */
 @Composable
@@ -1209,52 +1030,6 @@ private fun OfferComposerDialog(
         if (error != null) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(text = error, style = MaterialTheme.typography.labelSmall, color = scheme.error)
-        }
-    }
-}
-
-/** 兑换成功：把交付内容摆出来，能直接复制走。 */
-@Composable
-private fun RedeemDialog(
-    result: PointRedeemResult,
-    onDismiss: () -> Unit,
-    onCopy: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    CantaDialog(
-        onDismissRequest = onDismiss,
-        title = stringResource(Res.string.store_redeem_success),
-        widthFraction = WIDE_DIALOG_WIDTH,
-        scrollable = true,
-        buttons = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.chat_got_it)) }
-            if (result.deliverable.isNotBlank()) {
-                Button(onClick = onCopy) { Text(stringResource(Res.string.store_copy_content)) }
-            }
-        },
-    ) {
-        Text(
-            text = stringResource(Res.string.store_redeem_success_body, result.title, result.price, result.balance),
-            style = MaterialTheme.typography.labelMedium,
-            color = scheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        if (result.deliverable.isNotBlank()) {
-            Text(
-                text = result.deliverable,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
-                    .padding(10.dp),
-            )
-        } else {
-            Text(
-                text = stringResource(Res.string.store_no_content),
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-            )
         }
     }
 }

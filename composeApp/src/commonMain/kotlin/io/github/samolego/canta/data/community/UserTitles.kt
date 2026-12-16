@@ -186,39 +186,93 @@ class TitleStore(private val rpc: CommunityRpc) {
     }
 
     /**
+     * 边缘的一份赞助明细（`GET /api/v1/sponsor-owner?owner=…`）：2xx 才答正文，别的都答 null。
+     *
+     * null 只有一个含义 —— 这次没拿到，请走原来那条 `sponsor_by_owner`。所以 [sponsorByOwner] 的
+     * 回落分支可以原样保留。鉴权与 [edgeTitles] 同一套两个头（边缘这条读口其实不认身份，带上无害：
+     * 将来它若按身份收窄，客户端不用再改一次）。
+     */
+    private suspend fun edgeSponsorOwner(owner: String): String? {
+        // owner 为空就别发了：边缘对「缺 owner」回 400，发出去只是白跑一趟。
+        if (owner.isBlank()) return null
+        return try {
+            withTimeoutOrNull(TITLE_EDGE_TIMEOUT_MS) {
+                val proof = rpc.token()
+                val response = rpc.httpClient.get("$EDGE_API_BASE_URL/api/v1/sponsor-owner") {
+                    // 只发这一个参数：边缘对未知 / 重复参数整条判 400。
+                    parameter("owner", owner)
+                    if (proof.isNotEmpty()) {
+                        header(HttpHeaders.Authorization, "Bearer $proof")
+                        header("X-Canta-Token", proof)
+                    }
+                }
+                if (response.status.isSuccess()) response.bodyAsText() else null
+            }
+        } catch (e: CancellationException) {
+            // 调用方被取消（页面关掉）不是「边缘没答」，照原样往上传。
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
      * 某人的赞助明细（点「赞助者」那枚称号时用）。
+     *
+     * **先试边缘，再试 RPC**：`sponsor_by_owner` 在 Supabase，数据面 402 之后整条不通，于是点开
+     * 「赞助者」永远是空的。边缘那条 `GET /api/v1/sponsor-owner` 与它**逐键同形**（`owner /
+     * total_exact / count / entries[]`），所以下面只有一份解析（见 [parseSponsorOwner]）。
      *
      * 失败返回 null，与 `titlesFor` 同一套语义；空对象（后端认不出这个人）也当 null。
      */
     suspend fun sponsorByOwner(owner: String): SponsorOwnerDetail? {
-        val body = buildJsonObject { put("p_owner", owner) }.toString()
-        val text = rpc.post("sponsor_by_owner", body) ?: return null
-        return runCatching {
-            val o = json.parseToJsonElement(text).jsonObject
-            val who = o.str("owner")
-            if (who.isEmpty()) return null
-            SponsorOwnerDetail(
-                owner = who,
-                totalExact = o["total_exact"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() ?: 0.0,
-                count = o.num("count"),
-                entries = o["entries"]?.jsonArray?.mapNotNull { el ->
-                    runCatching {
-                        val row = el.jsonObject
-                        SponsorDetailEntry(
-                            id = row["id"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L,
-                            kind = row.str("kind").ifBlank { "money" },
-                            amountExact = row["amount_exact"]?.jsonPrimitive?.contentOrNull
-                                ?.toDoubleOrNull() ?: 0.0,
-                            tokenCount = row.num("token_count"),
-                            note = row.str("note"),
-                            anonymous = row["anonymous"]?.jsonPrimitive?.booleanOrNull == true,
-                            createdAt = row.str("created_at"),
-                        )
-                    }.getOrNull()
-                }.orEmpty(),
-            )
-        }.getOrNull()
+        val edgeText = edgeSponsorOwner(owner)
+        // 边缘成功要清掉残留的失败痕迹（`functionMissing` / `lastError` 直接转发 `CommunityRpc`），
+        // 否则一个刚拿到手的明细会被页面当成「后端还没这一版」。
+        if (edgeText != null) rpc.clearFailure()
+        val text = edgeText ?: run {
+            val body = buildJsonObject { put("p_owner", owner) }.toString()
+            rpc.post("sponsor_by_owner", body)
+        } ?: return null
+        return parseSponsorOwner(text)
     }
+
+    /**
+     * 一段正文 → [SponsorOwnerDetail]：`sponsor_by_owner` 与边缘那条读口共用。
+     *
+     * 两套形状的差别只有「数字是怎么来的」：
+     *   * RPC 的 `id` / `amount_exact` 是 JSON 数字，边缘的 `id` 是**字符串**（本机 id 是 16 位十进制，
+     *     超过 2^53，发成数字会被截）；两者都按「数字或数字字符串」读；
+     *   * `anonymous` 认真布尔，也认 1 / 0 与 "true"（老答复里出现过这几种写法）。
+     *
+     * `owner` 为空（原文在 `p_owner` 为空时回 `{}`）当「没拿到」：返回 null。
+     */
+    private fun parseSponsorOwner(text: String): SponsorOwnerDetail? = runCatching {
+        val o = json.parseToJsonElement(text).jsonObject
+        val who = o.str("owner")
+        if (who.isEmpty()) return null
+        val rows = o["entries"]?.let { element -> runCatching { element.jsonArray }.getOrNull() }.orEmpty()
+        SponsorOwnerDetail(
+            owner = who,
+            totalExact = o["total_exact"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() ?: 0.0,
+            count = o.num("count"),
+            entries = rows.mapNotNull { el ->
+                runCatching {
+                    val row = el.jsonObject
+                    SponsorDetailEntry(
+                        id = row["id"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L,
+                        kind = row.str("kind").ifBlank { "money" },
+                        amountExact = row["amount_exact"]?.jsonPrimitive?.contentOrNull
+                            ?.toDoubleOrNull() ?: 0.0,
+                        tokenCount = row.num("token_count"),
+                        note = row.str("note"),
+                        anonymous = row.flag("anonymous"),
+                        createdAt = row.str("created_at"),
+                    )
+                }.getOrNull()
+            },
+        )
+    }.getOrNull()
 }
 
 /** 字符串字段；缺字段、类型不对、`null` 都算空串。 */
@@ -230,3 +284,16 @@ private fun kotlinx.serialization.json.JsonObject.num(key: String): Int =
     runCatching { get(key)?.jsonPrimitive?.intOrNull }.getOrNull()
         ?: runCatching { get(key)?.jsonPrimitive?.contentOrNull?.toIntOrNull() }.getOrNull()
         ?: 0
+
+/**
+ * 布尔字段；真布尔之外还认 1 / 0 与 "true"/"false"。
+ *
+ * 两套后端写法不一样：`sponsor_by_owner` 的 jsonb 给的是真布尔，边缘那条读口给的也是布尔，但
+ * D1 里那一列是 0/1 —— 多认两种写法，将来换一边发都不用再改一次解析。
+ */
+private fun kotlinx.serialization.json.JsonObject.flag(key: String): Boolean {
+    val primitive = runCatching { get(key)?.jsonPrimitive }.getOrNull() ?: return false
+    primitive.booleanOrNull?.let { return it }
+    val text = primitive.contentOrNull?.trim()?.lowercase() ?: return false
+    return text == "true" || text == "1"
+}

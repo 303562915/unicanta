@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.community.CdkAccount
 import io.github.samolego.canta.data.community.CdkCode
+import io.github.samolego.canta.data.community.CdkLedgerEntry
 import io.github.samolego.canta.data.community.CdkOffer
 import io.github.samolego.canta.data.community.CdkRedeemResult
 import io.github.samolego.canta.data.community.CdkStore
@@ -75,6 +76,13 @@ import io.github.samolego.canta.generated.resources.cdk_kind_account
 import io.github.samolego.canta.generated.resources.cdk_kind_invite
 import io.github.samolego.canta.generated.resources.cdk_kind_other
 import io.github.samolego.canta.generated.resources.cdk_kind_sub
+import io.github.samolego.canta.generated.resources.cdk_ledger_check_in
+import io.github.samolego.canta.generated.resources.cdk_ledger_empty
+import io.github.samolego.canta.generated.resources.cdk_ledger_other
+import io.github.samolego.canta.generated.resources.cdk_ledger_redeem
+import io.github.samolego.canta.generated.resources.cdk_ledger_refund
+import io.github.samolego.canta.generated.resources.cdk_ledger_sold
+import io.github.samolego.canta.generated.resources.cdk_ledger_title
 import io.github.samolego.canta.generated.resources.cdk_list
 import io.github.samolego.canta.generated.resources.cdk_listed_n
 import io.github.samolego.canta.generated.resources.cdk_loading
@@ -160,8 +168,10 @@ internal enum class CdkPane {
  *     自己挂的归「我发布的」那一栏，不在两处重复出现。
  *  4. **我挂的码**（卖家视角，`CdkOfferCard` 会显示「你的」和「剩 N 个 · 已兑 M」）——只看 [CdkPane.MINE]。
  *  5. **我的码**——`ALL` 与 [CdkPane.REDEEMED]（换到手的码是买家侧的东西）；[CdkPane.MINE] 不画。
+ *  6. **积分明细** [CdkLedgerRow]——`ALL` 与 [CdkPane.REDEEMED]，紧跟在「我的码」后面：余额只是
+ *     `sum(delta)` 一个数，这一栏给的是那些 delta 本身（签到 +10、兑换 -N、卖出 +N、退回 +N）。
  *
- * 数据拉取**不分侧**：三个接口（余额 / 货架 / 我的码）照旧一次都拉。商城页两个 tab 里的这一块用
+ * 数据拉取**不分侧**：四个接口（余额 / 货架 / 我的码 / 积分明细）照旧一次都拉。商城页两个 tab 里的这一块用
  * 的是同一个 item key（`cdk`），切 tab 时组合被复用、`remember` 与这段 `LaunchedEffect` 都不会重跑；
  * 真按 pane 做条件拉取，切过去的那一侧就只剩一份没拉过的空表。
  *
@@ -222,6 +232,8 @@ internal fun CdkCenterSection(
     var checkInBusy by remember { mutableStateOf(false) }
     var offers by remember(store) { mutableStateOf<List<CdkOffer>>(emptyList()) }
     var codes by remember(store) { mutableStateOf<List<CdkCode>>(emptyList()) }
+    /** 积分流水（`/api/v1/point-ledger`）：余额下面那一段明细，最近的在前面。 */
+    var ledgerEntries by remember(store) { mutableStateOf<List<CdkLedgerEntry>>(emptyList()) }
     var loading by remember(store) { mutableStateOf(true) }
     var error by remember(store) { mutableStateOf<String?>(null) }
     /** 换一次、贴一批之后 +1：只有它变了才重新拉。 */
@@ -262,6 +274,9 @@ internal fun CdkCenterSection(
         // 码只增不减（后端不会把取走的码收回去），所以这一趟没拉到东西时不要把已经画出来的擦掉。
         val mine = s.myCodes()
         if (mine.isNotEmpty()) codes = mine
+        // 积分明细（这一轮新加的读路由）：同一个口径 —— 空表不改已经画出来的那份。
+        val history = s.ledger()
+        if (history.isNotEmpty()) ledgerEntries = history
         loading = false
     }
 
@@ -405,6 +420,19 @@ internal fun CdkCenterSection(
                         },
                     )
                 }
+            }
+        }
+
+        // 积分明细：余额只是 `sum(delta)` 一个数，这一栏给的是那些 delta 本身（签到 / 兑换 / 卖出 /
+        // 退回）。和「我的码」同一侧（买家视角）：换到了什么、扣了多少，一屏里对得上。
+        // 这一段是这一轮新接的读路由（`/api/v1/point-ledger`），最多 100 条，最近的在前面。
+        if (pane == CdkPane.ALL || pane == CdkPane.REDEEMED) {
+            CdkSectionHeader(label = stringResource(Res.string.cdk_ledger_title), count = ledgerEntries.size)
+
+            if (ledgerEntries.isEmpty()) {
+                CdkNote(text = stringResource(Res.string.cdk_ledger_empty))
+            } else {
+                ledgerEntries.forEach { entry -> CdkLedgerRow(entry = entry) }
             }
         }
 
@@ -743,6 +771,62 @@ private fun CdkOfferCard(
             }
         }
     }
+}
+
+/** 积分明细的一行：原因 + 日期在左，进账 / 花出去的数字在右（进账用主色，花出去用报错色）。 */
+@Composable
+private fun CdkLedgerRow(entry: CdkLedgerEntry) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(scheme.surfaceContainerLow)
+            .padding(horizontal = 11.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = ledgerReasonLabel(entry.reason),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = if (entry.delta > 0) "+${entry.delta}" else entry.delta.toString(),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = if (entry.delta > 0) scheme.primary else scheme.error,
+            )
+        }
+        if (entry.createdAt.isNotBlank()) {
+            Text(
+                // 后端盖的是 UTC 的时间戳，只取日期：到秒的 UTC 在中文界面上会被读成本地时间
+                // （与 `CdkCodeRow` 同一口径）。
+                text = entry.createdAt.take(10),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * 原因码 → 页面上的一句话。
+ *
+ * 认不出来的码**原样显示**：后端以后加了新原因（比如运营发放），页面不该只剩一行空白 ——
+ * 明文的 `gift_xxx` 至少能让人对上账。
+ */
+@Composable
+private fun ledgerReasonLabel(reason: String): String = when (reason) {
+    "check_in" -> stringResource(Res.string.cdk_ledger_check_in)
+    "redeem" -> stringResource(Res.string.cdk_ledger_redeem)
+    "sold" -> stringResource(Res.string.cdk_ledger_sold)
+    "refund" -> stringResource(Res.string.cdk_ledger_refund)
+    "grant" -> stringResource(Res.string.cdk_ledger_other)
+    else -> reason.ifBlank { stringResource(Res.string.cdk_ledger_other) }
 }
 
 /** 我的一个码：标题 + 取走的日子，码文本本身点一下就复制。 */

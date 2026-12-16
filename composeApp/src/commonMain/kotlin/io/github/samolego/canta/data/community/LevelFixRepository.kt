@@ -345,6 +345,27 @@ class LevelFixRepository(private val repository: PlanRepository) {
     ): StampSummary? {
         if (packageName.isEmpty()) return null
         if (!force) StampCache.get(packageName)?.let { return it }
+        // **先读边缘**（`GET /api/v1/stamps?package=…`，`stamp_votes_for` 的 D1 版）：Supabase 那条 RPC
+        // 现在整体 402，「这枚章几票、我投了哪一枚」于是永远是空的。回包与写侧 `stamp_vote` 是**同一份
+        // 形状**（`{counts,applied,applied_votes,needed,share_needed,total}`），所以复用
+        // [parseStampsReply]，页面拿到的 [StampSummary] 语义不变。
+        //
+        // 凭据要传：`mine` 那一格只有认得出身份才能算（边缘按 `package_stamp_votes.voter = <身份号>`
+        // 现算，**没 token 一律 false**，不会把匿名读变成 401）。拿不到（401 / 400 / 超时 / 解析不动，
+        // 含边缘答字面量 `null`）就往下走原来那条 RPC，行为与以前逐字相同。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeSummary = repository.edgeReadJson(
+                path = "/api/v1/stamps",
+                query = listOf("package" to packageName),
+                token = repository.callerTokenForLevelFix(),
+            )
+                ?.let(::parseStampsReply)
+            if (edgeSummary != null) {
+                // 与下面成功分支一样塞进缓存：详情页不用再问一趟。
+                StampCache.put(packageName, edgeSummary)
+                return edgeSummary
+            }
+        }
         val body = buildJsonObject {
             put("p_pkg", packageName)
             put("p_voter", viewer)

@@ -8,7 +8,7 @@
 //
 // 四条路由（GET/HEAD 一律返回 null，好让 index.js 把读请求继续交给快照读侧）：
 //   POST /api/v1/package-additions  ← `package_addition_add`（与快照读同路径，POST 归这里）
-//   POST /api/v1/stamps             ← `stamp_vote`（新路径，没有读侧）
+//   POST /api/v1/stamps             ← `stamp_vote`（同路径上 `readStamps` 接 GET/HEAD，见下）
 //   POST /api/v1/plan-submits       ← `plan_submit`（新路径：`/api/v1/plans` 是快照读）
 //   POST /api/v1/upload-challenge   ← `upload_challenge`（上面那条的前置，签发一次性挑战）
 //
@@ -34,10 +34,12 @@ const PLANS_PATH = "/api/v1/plans";
 const PLAN_DELETES_PATH = "/api/v1/plan-deletes";
 
 // 路径 → 动词 → 动作 + 限速桶。桶名沿用 Supabase 的 `private.throttle_write('<bucket>', max, 60)`。
-// `allow` 是 405 时回的 `Allow` 头：`/api/v1/plans` 同时是快照读路径，DELETE 归这里、GET 归读侧。
+// `allow` 是 405 时回的 `Allow` 头：`/api/v1/plans` 同时是快照读路径，DELETE 归这里、GET 归读侧；
+// `/api/v1/stamps` 同理 —— GET/HEAD 归本文件的 `readStamps`（`stamp_votes_for` 的 D1 版），
+// 所以那一条的 `allow` 把 GET/HEAD 一起写上。
 const ROUTES = new Map([
   [ADDITION_PATH, { allow: "POST", post: { action: "addition", bucket: "package_addition_add" } }],
-  [STAMP_PATH, { allow: "POST", post: { action: "stamp", bucket: "stamp_vote" } }],
+  [STAMP_PATH, { allow: "GET, HEAD, POST", post: { action: "stamp", bucket: "stamp_vote" } }],
   [PLAN_PATH, { allow: "POST", post: { action: "plan", bucket: "plan_submit" } }],
   [CHALLENGE_PATH, { allow: "POST", post: { action: "challenge", bucket: "upload_challenge" } }],
   [PLAN_NOTE_PATH, { allow: "POST", post: { action: "planNote", bucket: "plan_set_note" } }],
@@ -769,6 +771,37 @@ function topStamp(counts) {
   return best;
 }
 
+/**
+ * `stamp_votes_for` 的答复形状。**写侧与读侧共用这一份**：字段名不能改（客户端
+ * `LevelFixRepository.parseStamps` 按这些键读），两支各写一份迟早会走样。
+ *
+ *  * `counts`：六个词固定顺序，没票的也带一行 0，页面不必自己补空行；
+ *  * `share`：`round(votes / total, 4)`（原文口径），`total = 0` 时是 0；
+ *  * `mine`：这个身份投的是不是这一枚（匿名读一律 false，见 `readStamps`）；
+ *  * `applied` / `applied_votes`：`package_stamps` 里已经盖上去的那一枚（没有就是空串 + 0）；
+ *  * `needed` / `share` / `share_needed` / `total`：门槛与合计。
+ */
+function stampSummaryBody({ counts, total, appliedRow, mineRow }) {
+  return {
+    counts: STAMP_TITLES.map((title) => {
+      const votes = counts.get(title) ?? 0;
+      return {
+        title,
+        votes,
+        // 原函数 `round(votes / total, 4)`；total = 0 时是 0。
+        share: total === 0 ? 0 : Math.round((votes / total) * 10000) / 10000,
+        mine: mineRow ? String(mineRow.title) === title : false,
+      };
+    }),
+    applied: appliedRow ? String(appliedRow.title) : "",
+    applied_votes: Number(appliedRow?.votes ?? 0),
+    needed: STAMP_NEEDED,
+    share: STAMP_SHARE_VALUE,
+    share_needed: STAMP_SHARE_VALUE,
+    total,
+  };
+}
+
 async function writeStamp(env, identity, parsed, now) {
   const stamp = canonicalUtc(now);
   await env.DB.prepare(STAMP_UPSERT_SQL).bind(
@@ -795,24 +828,67 @@ async function writeStamp(env, identity, parsed, now) {
   const mineRow = await env.DB.prepare(STAMP_MINE_SQL).bind(parsed.pkg, identity.userId).first();
 
   // 答复形状照 `stamp_votes_for`：字段名不能改（客户端 `parseStamps` 按这些键读）。
-  return reply({
-    counts: STAMP_TITLES.map((title) => {
-      const votes = counts.get(title) ?? 0;
-      return {
-        title,
-        votes,
-        // 原函数 `round(votes / total, 4)`；total = 0 时是 0。
-        share: total === 0 ? 0 : Math.round((votes / total) * 10000) / 10000,
-        mine: mineRow ? String(mineRow.title) === title : false,
-      };
-    }),
-    applied: appliedRow ? String(appliedRow.title) : "",
-    applied_votes: Number(appliedRow?.votes ?? 0),
-    needed: STAMP_NEEDED,
-    share: STAMP_SHARE_VALUE,
-    share_needed: STAMP_SHARE_VALUE,
-    total,
-  }, 200);
+  return reply(stampSummaryBody({ counts, total, appliedRow, mineRow }), 200);
+}
+
+/**
+ * `GET` / `HEAD /api/v1/stamps?package=…` —— `stamp_votes_for` 的 D1 版（印章票数读）。
+ *
+ * 返回 `null` = 「这条请求不归我」：别的路径、以及 POST（写侧 `stamp_vote` 走 `contentWrite`）。
+ * 于是 pages 那个文件可以「先试读 → 再试写 → 都不接手就 405」。
+ *
+ * 答复与写侧**同一份** [stampSummaryBody]：客户端 `parseStamps` 读的键一个不少，所以读回来与写完
+ * 回来是同一份 [StampSummary]，页面不用分两种情况。
+ *
+ * `mine` 需要身份：带 token 且认得出人时按 `package_stamp_votes.voter = <身份号>` 现算（与写侧
+ * 同一个 voter 口径），**没带 token 一律 false** —— 不为了这一格把匿名读变成 401，匿名页面上票数
+ * 本来也该看得见。认不出的 token 同样按匿名处理：读侧没有副作用，不必像写侧那样拒。
+ *
+ * `package` 是必填且必须是合法包名：不合法回 400，而不是「不过滤」—— 那会让调用方把六个章的全站票数
+ * 读成这个包的。
+ */
+export async function readStamps(request, env) {
+  const url = new URL(request.url);
+  if (url.pathname !== STAMP_PATH) return null;
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+
+  const pkg = (url.searchParams.get("package") ?? "").trim();
+  if (pkg === "" || pkg.length > MAX_PACKAGE_NAME_LENGTH || !PACKAGE_PATTERN.test(pkg)) {
+    return reply({ error: "invalid_query", field: "package" }, 400);
+  }
+  if (!hasD1(env)) return reply({ error: "service_unavailable" }, 503);
+
+  let viewer = null;
+  if (identityConfigured(env)) {
+    try {
+      const resolved = await resolveIdentity(request, env);
+      if (resolved) viewer = String(resolved.userId);
+    } catch {
+      // 认人失败就是「匿名」：这一格 false，票数照常给。
+      viewer = null;
+    }
+  }
+
+  let rows;
+  let appliedRow = null;
+  let mineRow = null;
+  try {
+    rows = await env.DB.prepare(STAMP_COUNTS_SQL).bind(pkg).all();
+    appliedRow = await env.DB.prepare(STAMP_APPLIED_SQL).bind(pkg).first();
+    if (viewer !== null) {
+      mineRow = await env.DB.prepare(STAMP_MINE_SQL).bind(pkg, viewer).first();
+    }
+  } catch {
+    // 0014 还没应用 / 表读不出来：503 让客户端回落 RPC（那条 402，页面于是画「没人盖过」）。
+    return reply({ error: "service_unavailable" }, 503);
+  }
+
+  const counts = stampCounts(rows?.results ?? []);
+  let total = 0;
+  for (const votes of counts.values()) total += votes;
+
+  if (request.method === "HEAD") return reply(null, 200);
+  return reply(stampSummaryBody({ counts, total, appliedRow, mineRow }), 200);
 }
 
 // ---------------------------------------------------------------- 上传挑战

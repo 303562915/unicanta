@@ -160,7 +160,9 @@ class FakeD1 {
         // in the callback advances the cursor for every candidate row, so a multi-row table would
         // compare row 2 against the LIMIT bind and silently filter everything out.
         const takeArg = () => args[argIndex++];
-        for (const field of ["category", "brand", "model", "rom", "pkg", "post_id"]) {
+        // 顺序照 `snapshot-read.js` 里 push 过滤条件的顺序：帖子域的 `filters` 是
+        // `{category, author}`（→ `category = ?` 然后 `author_id = ?`），这里必须按同一次序取绑定值。
+        for (const field of ["category", "brand", "model", "rom", "pkg", "post_id", "author_id"]) {
           if (sql.includes(`${field} = ?`)) {
             const wanted = takeArg();
             rows = rows.filter((row) => row[field] === wanted);
@@ -530,6 +532,71 @@ describe("public snapshot read routes", () => {
 
     expect((await request("/api/v1/package-additions?package=pkg.new", "GET")).status).toBe(200);
     expect((await request("/api/v1/package-additions?author=10003", "GET")).status).toBe(400);
+  });
+
+  // ---------------------------------------------------------------- 0034 之前的那条缝
+  // 「我的发布」原来是客户端把列表第一页拿回来按 `post.authorId` 本机筛：帖子一多，自己的帖子滑出
+  // 第一页就在界面上永远消失了（不是没写进去，是根本没读到）。`?author=` 把这道筛子挪到 SQL 里。
+  it("filters posts by author and keeps the page shape identical", async () => {
+    const db = new FakeD1();
+    const response = await request("/api/v1/posts?author=10003&limit=100", "GET", db);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.items.map((row) => row.id)).toEqual(["30"]);
+    expect(body.items[0]).toMatchObject({ author_id: "10003", author: "A", pinned: true });
+    expect(body.nextBefore).toBeNull();
+    expect(Number(response.headers.get("X-Snapshot-Age-Seconds"))).toBeGreaterThanOrEqual(0);
+
+    // 数据查询走并集视图，`WHERE author_id = ?` 真的进了 SQL；绑定值是那个十进制 id + `limit + 1`。
+    const data = db.calls.filter((call) => call.sql.includes("LIMIT ?"));
+    expect(data).toHaveLength(1);
+    expect(data[0].sql).toContain("FROM posts_visible");
+    expect(data[0].sql).toContain("WHERE author_id = ?");
+    expect(data[0].args).toEqual(["10003", 101]);
+
+    // 不带这个参数时一行都不少：加过滤没有改变原来的默认行为。
+    const all = await (await request("/api/v1/posts?limit=10", "GET", new FakeD1())).json();
+    expect(all.items.map((row) => row.id)).toEqual(["30", "20", "10"]);
+  });
+
+  it("answers an author with no posts as an empty list, not as an error", async () => {
+    // 「这个人还没发过帖」≠「读不到」：空列表 + `nextBefore: null`，客户端据此才敢说「你还没发过」。
+    const body = await (await request("/api/v1/posts?author=99999", "GET", new FakeD1())).json();
+    expect(body).toEqual({ items: [], nextBefore: null });
+  });
+
+  it("combines ?author= with ?category= and stays inside the union view", async () => {
+    // 两个过滤都写进同一条 `WHERE`，绑定顺序与 `POSTS_PARAMS` / `filters` 的声明顺序一致。
+    const db = new FakeD1({ localRows });
+    const body = await (await request(`/api/v1/posts?author=10007&category=${encodeURIComponent("求助")}`, "GET", db)).json();
+    // 本机写的那两条同属一个身份（10007），其中按分类只剩「求助」那一条。
+    expect(body.items.map((row) => row.id)).toEqual([LOCAL_POST_A]);
+    const data = db.calls.filter((call) => call.sql.includes("LIMIT ?"));
+    expect(data).toHaveLength(1);
+    expect(data[0].sql).toContain("category = ?");
+    expect(data[0].sql).toContain("author_id = ?");
+    expect(data[0].args).toEqual(["求助", "10007", 31]);
+
+    // 投影行同样按身份筛得动：10003 只有 30 这一条。
+    const projected = await (await request("/api/v1/posts?author=10003", "GET", db)).json();
+    expect(projected.items.map((row) => row.id)).toEqual(["30"]);
+  });
+
+  it("rejects a malformed author and keeps every other route's whitelist tight", async () => {
+    for (const bad of ["author=0", "author=abc", "author=-1", "author=", "author=10003abc", "author=123456789012345678901"]) {
+      const response = await request(`/api/v1/posts?${bad}`, "GET");
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "invalid_query" });
+    }
+    // 白名单是逐路由的：`?author=` 只在帖子列表上有意义，别处必须 400 ——
+    // 「接受却忽略」会让调用方把一张没过滤的表读成「这个人没发过」。
+    expect((await request("/api/v1/post-comments?author=10003", "GET")).status).toBe(400);
+    expect((await request("/api/v1/post-boosts?author=10003", "GET")).status).toBe(400);
+    expect((await request("/api/v1/sponsor-entries?author=10003", "GET")).status).toBe(400);
+    expect((await request("/api/v1/package-additions?author=10003", "GET")).status).toBe(400);
+    expect((await request("/api/v1/plans?author=10003", "GET")).status).toBe(400);
+    expect((await request("/api/v1/recommendations?author=10003", "GET")).status).toBe(400);
+    expect((await request("/api/v1/posts?author=10003", "GET")).status).toBe(200);
   });
 
   it("fails closed on every new kind when the manifest is missing or disagrees", async () => {

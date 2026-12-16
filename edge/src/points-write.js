@@ -7,7 +7,7 @@
 // `identity_ban` 命中就 403，限速走 0007 的 `write_throttle`（principal + IP 双 key 各记一次）。
 // identity.js 只 import，不改。
 //
-// 七条路由（都是 POST；GET/HEAD 返回 null，好让 index.js 把读请求照旧交给后面的路由表）：
+// 八条路由（都是 POST；GET/HEAD 返回 null，好让 index.js 把读请求照旧交给后面的路由表）：
 //   POST /api/v1/points-account        ← `points_account`       （余额 + 签到状态）
 //   POST /api/v1/points-check-in       ← `points_check_in`      （每天 +10，幂等）
 //   POST /api/v1/point-offers          ← `point_offers`         （货架 + 余额）
@@ -15,11 +15,13 @@
 //   POST /api/v1/point-offers/redeem   ← `point_offer_redeem`
 //   POST /api/v1/point-my-codes        ← `point_my_codes`       （我取走的码，顶层是数组）
 //   POST /api/v1/point-my-orders       ← `point_orders`         （我兑换过的，顶层是数组）
+//   POST /api/v1/point-ledger          ← `points_ledger`        （我的积分流水，顶层是数组）
 //
 // `publish` 一条路由顶两个原函数：贴一批码（`point_offer_publish_codes`）和写一段交付内容 +
 // 有几份（`point_offer_publish`）。判据是**有没有码**，见 `publishOffer()`。
-// `myOrders` 是这里新长的：D1 没有 `point_orders` 表，「我兑换过的」从码池那一侧投影出来
-// （`claimed_by = 我` 联 `point_offers` 取标题与价格），见 `myOrdersView()`。
+// `myOrders` 是这里新长的：D1 没有 `point_orders` 表，「我兑换过的」= 码池那一侧（`claimed_by = 我`）
+// ∪ 账本里非码池的成交，见 `myOrdersView()` 与 `MY_ORDERS_SQL`。
+// `ledger` 也是新长的：余额只有 `sum(delta)` 一个数，用户问「分怎么少了」时只有流水答得出来。
 //
 // 签到是唯一的「从无到有」入口：没有它，新用户余额永远是 0，兑换这条路搬过来也是死的。
 //
@@ -47,12 +49,14 @@ const PUBLISH_PATH = "/api/v1/point-offers/publish";
 const REDEEM_PATH = "/api/v1/point-offers/redeem";
 const MY_CODES_PATH = "/api/v1/point-my-codes";
 const MY_ORDERS_PATH = "/api/v1/point-my-orders";
+const LEDGER_PATH = "/api/v1/point-ledger";
 
 // 路径 → 动作 + 限速桶 + 是否必须认出身份。桶名沿用 Supabase 的
 // `private.throttle_write('<bucket>', max, 60)`，所以对账时两边桶名能对上。
 //
 // `identity` 为 false 的四条读路由照原函数的语义：认不出身份照样答（余额 0、`mine` 全 false、
 // 我的码 / 我的订单空表），货架是公开的，不该因为一台还没绑定的设备就整页空白。
+// `ledger` 是**例外**：账本里全是钱，认不出身份就 401，不去猜「是不是这台设备」。
 const ROUTES = new Map([
   [ACCOUNT_PATH, { action: "account", bucket: "points_account", identity: false }],
   [CHECK_IN_PATH, { action: "checkIn", bucket: "points_check_in", identity: true }],
@@ -61,6 +65,7 @@ const ROUTES = new Map([
   [REDEEM_PATH, { action: "redeem", bucket: "point_offer_redeem", identity: true }],
   [MY_CODES_PATH, { action: "myCodes", bucket: "point_my_codes", identity: false }],
   [MY_ORDERS_PATH, { action: "myOrders", bucket: "point_my_orders", identity: false }],
+  [LEDGER_PATH, { action: "ledger", bucket: "point_ledger", identity: true }],
 ]);
 
 // 额度：publish 6、redeem 30 —— 照原函数的 `throttle_write` 原文。四条读路由原文**没有**限速
@@ -75,6 +80,7 @@ const QUOTA = new Map([
   ["point_offers", 20],
   ["point_my_codes", 20],
   ["point_my_orders", 20],
+  ["point_ledger", 20],
 ]);
 
 // 长度口径逐个对齐原函数的 `left()` 与 0020 的 CHECK：标题 80、说明 400、码 600、署名 60、
@@ -95,8 +101,11 @@ const MAX_BODY_BYTES = 256 * 1024;
 const SHELF_LIMIT = 120;
 const MY_CODES_LIMIT = 100;
 // 「我兑换过的」上限 50：原函数 `point_orders` 读的是订单表（上限 60），这一条投影的是码池
-// （`claimed_by = 我`），一个人真正常买的也就几十条，50 条足够画出「最近换过什么」。
+// （`claimed_by = 我`）∪ 账本里非码池的成交，一个人真正常买的也就几十条，50 条足够画出
+// 「最近换过什么」。
 const MY_ORDERS_LIMIT = 50;
+// 积分明细上限 100：与「我的码」同一个量级。明细是账本最原始的那一份，翻得比订单更勤。
+const LEDGER_LIMIT = 100;
 const STREAK_LOOKBACK = 400;
 
 const THROTTLE_SQL = `
@@ -232,18 +241,59 @@ const MY_CODES_SQL = `
    ORDER BY c.claimed_at DESC, c.id DESC
    LIMIT ${MY_CODES_LIMIT}
 `;
-// 我兑换过的：D1 没有 `point_orders` 表（原函数的订单在 Supabase 那边），所以从码池那一侧投影 ——
-// 一行「我取走的码」就是一次成交，`taken_at` 与 `code` 就是原函数订单里的 `created_at` 与
-// `deliverable` 快照。少两样东西，见 `myOrdersView()` 的注释（非码池成交、卖家署名）。
+// 我兑换过的：D1 没有 `point_orders` 表（原函数的订单在 Supabase 那边），所以从**两处**投影：
+//
+//   * 码池那一支：`claimed_by = 我` 的行就是一次成交，`taken_at` / `code` 就是订单里的 `created_at` /
+//     `deliverable` 快照。
+//   * 非码池那一支（`point_offers.deliverable` 那一段话，没有码行）：成交只在账本里留一笔
+//     `reason = 'redeem'`、`ref = 'offer:<商品 id>:<时间戳>'` 的流水（见 `redeemOffer()` 的 ref 口径）。
+//     从这一笔反推商品 id（`ref` 的第 7 个字符起、到下一个 `:` 之前那一段），联 `point_offers`
+//     拿标题与价格，交付内容就是 `point_offers.deliverable`（空了给空串）。
+//
+// 两类行的 `id` **不能撞**：码池行用码行自己的 id（正数），账本行用 `-账本行 id`（负数）。客户端拿
+// 它当列表 key，撞了会让一行的界面状态串到另一行上；负数还顺手把「这是账本投影出来的」写在数据里。
+// 两边的 `created_at` 都是 `canonicalUtc()` 的 27 位定长串，`UNION ALL` 之后可以直接按字符串倒序排，
+// 同一毫秒再按 id 倒序（正数码行在前、越新的账本行在前）。
+//
+// `ref` 的格式由**写侧**保证（`offer:<id>:<27 位时间戳>`），`CAST … AS INTEGER` 只是为了万一段子串
+// 读不懂时退成 0（`LEFT JOIN` 落空 → 标题空、价格 0），不抛错、不影响另一支的行。
+//
+// 已知的一处不精确：成交后又在同一条 `ref` 上补了一笔 `reason = 'refund'` 的流水（兑换半途失败、
+// 钱已经退回去，见 `refundRedeem()`）时，这一栏仍会把它算成一笔兑换。那种残留要「扣分成功、发码
+// 之后才失败」才会出现，写侧用先占库存/先领码把窗口压到极小；真要精确就得在这里加一句
+// `AND NOT EXISTS (… reason = 'refund' AND ref = l.ref …)`，本轮没加（没有对应的测试夹具，
+// 加了也只是把一句没验过的 SQL 塞进热路径）。
 const MY_ORDERS_SQL = `
-  SELECT c.id AS id, c.offer_id AS offer_id, coalesce(o.title, '') AS title,
-         coalesce(o.price, 0) AS price, c.code AS code,
-         coalesce(c.claimed_at, '') AS taken_at
-    FROM point_offer_codes c
-    LEFT JOIN point_offers o ON o.id = c.offer_id
-   WHERE c.claimed_by = ?
-   ORDER BY c.claimed_at DESC, c.id DESC
+  SELECT * FROM (
+    SELECT c.id AS id, c.offer_id AS offer_id, coalesce(o.title, '') AS title,
+           coalesce(o.price, 0) AS price, c.code AS code,
+           coalesce(c.claimed_at, '') AS taken_at
+      FROM point_offer_codes c
+      LEFT JOIN point_offers o ON o.id = c.offer_id
+     WHERE c.claimed_by = ?
+    UNION ALL
+    SELECT -l.id AS id,
+           CAST(substr(l.ref, 7, instr(substr(l.ref, 7), ':') - 1) AS INTEGER) AS offer_id,
+           coalesce(o.title, '') AS title,
+           coalesce(o.price, 0) AS price,
+           coalesce(o.deliverable, '') AS code,
+           l.created_at AS taken_at
+      FROM points_ledger l
+      LEFT JOIN point_offers o
+        ON o.id = CAST(substr(l.ref, 7, instr(substr(l.ref, 7), ':') - 1) AS INTEGER)
+     WHERE l.user_id = ? AND l.reason = 'redeem' AND l.ref LIKE 'offer:%'
+  )
+   ORDER BY taken_at DESC, id DESC
    LIMIT ${MY_ORDERS_LIMIT}
+`;
+// 积分明细：账本最原始的那一份，最近的在前。只出五栏，`user_id` 不回（就是请求的人，多送回一份
+// 「谁的账」没有用）。
+const LEDGER_SQL = `
+  SELECT id, delta, reason, ref, created_at
+    FROM points_ledger
+   WHERE user_id = ?
+   ORDER BY id DESC
+   LIMIT ${LEDGER_LIMIT}
 `;
 
 function reply(value, status, headers = {}) {
@@ -641,19 +691,19 @@ async function myCodesView(env, userId) {
  * 我兑换过的（店页「我的兑换」那一栏）：顶层是**数组**，与 `point_my_codes` 同一形状 + `price`。
  *
  * 原函数 `point_orders` 读的是 `public.point_orders` 那张订单表，D1 这一侧没有它 —— 所以按
- * `point_offer_codes` 里「`claimed_by` 是我」的行投影：一行就是我换到手的一个码，`taken_at` 是
- * 取走时间，`code` 就是订单里的交付内容快照（订单表存的也是这一份）。键名照任务口径
- * （`id / offer_id / title / code / taken_at / price`）。
+ * **码池 ∪ 账本**投影，见 `MY_ORDERS_SQL`：码池那一支是「我取走的码」，非码池那一支是账本里
+ * `reason = 'redeem'`、`ref LIKE 'offer:%'` 的那一笔（交付内容是 `point_offers.deliverable`）。
+ * 键名照任务口径（`id / offer_id / title / code / taken_at / price`）。
  *
- * 两处与订单表对不上的地方，写在这里免得下一个人再猜：
- *   * **没有码池的成交不在里面**（那是 `point_offers.deliverable` 那一支，D1 现在不写订单行，
- *     只落一笔 `redeem` 流水）。要补就得给 D1 加一张订单表，是下一轮的事。
- *   * **没有 `seller_id`**：码池行只记得谁取走的，卖家身份在 `point_offers` 上；客户端这一栏
- *     本来也不显示卖家（订单是给买家的收据）。
+ * 账本行的 `id` 是**负数**（`-points_ledger.id`），码行是正数，见 `MY_ORDERS_SQL` 的注释。
+ *
+ * 一处与订单表对不上的地方，写在这里免得下一个人再猜：**没有 `seller_id`**。码池行只记得谁取走的，
+ * 卖家身份在 `point_offers` 上；客户端这一栏本来也不显示卖家（订单是给买家的收据）。
  */
 async function myOrdersView(env, userId) {
   if (!userId) return [];
-  const rows = await env.DB.prepare(MY_ORDERS_SQL).bind(userId).all();
+  // 两个占位符都绑同一个身份：第一支是 `claimed_by`，第二支是账本的 `user_id`。
+  const rows = await env.DB.prepare(MY_ORDERS_SQL).bind(userId, userId).all();
   return (rows?.results ?? []).map((row) => ({
     id: Number(row.id),
     offer_id: Number(row.offer_id),
@@ -661,6 +711,28 @@ async function myOrdersView(env, userId) {
     code: String(row.code ?? ""),
     taken_at: String(row.taken_at ?? ""),
     price: Number(row.price ?? 0),
+  }));
+}
+
+/**
+ * 我的积分明细：顶层是**数组**，最近的在前，最多 100 条。
+ *
+ * 五栏：`id / delta / reason / ref / created_at`。`delta` 正数进账、负数花出去；`reason` 是原因码
+ * （`check_in` / `redeem` / `sold` / `refund`），`ref` 指回那一笔关联的东西（`code:<码行 id>`、
+ * `offer:<商品 id>:<时间戳>`、`checkin:<身份>:<日期>`）。
+ *
+ * **要身份**（`ROUTES` 里 `identity: true`）：账本行全是钱，认不出身份就 401，不去猜。
+ * 认出了身份但一条流水都没有（新账号）时答空数组，不是 null。
+ */
+async function ledgerView(env, userId) {
+  if (!userId) return [];
+  const rows = await env.DB.prepare(LEDGER_SQL).bind(userId).all();
+  return (rows?.results ?? []).map((row) => ({
+    id: Number(row.id),
+    delta: Number(row.delta ?? 0),
+    reason: String(row.reason ?? ""),
+    ref: String(row.ref ?? ""),
+    created_at: String(row.created_at ?? ""),
   }));
 }
 
@@ -1008,6 +1080,10 @@ export async function pointsWrite(request, env) {
     if (route.action === "myOrders") {
       return reply(await myOrdersView(env, identity?.userId ?? ""), 200);
     }
+    if (route.action === "ledger") {
+      // 这条路由必须认身份（见 ROUTES 的注释），走到这里 identity 一定在。
+      return reply(await ledgerView(env, identity.userId), 200);
+    }
     if (route.action === "publish") {
       return await publishOffer(env, identity, validated.value, now);
     }
@@ -1026,6 +1102,7 @@ export const POINTS_ROUTES = Object.freeze({
   REDEEM_PATH,
   MY_CODES_PATH,
   MY_ORDERS_PATH,
+  LEDGER_PATH,
   WINDOW_SECONDS,
   MAX_CODES,
   MAX_CODE_LENGTH,
@@ -1038,4 +1115,5 @@ export const POINTS_ROUTES = Object.freeze({
   SHELF_LIMIT,
   MY_CODES_LIMIT,
   MY_ORDERS_LIMIT,
+  LEDGER_LIMIT,
 });

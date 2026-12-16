@@ -29,9 +29,9 @@ private const val CDK_EDGE_TIMEOUT_MS = 10_000L
 private const val CDK_CHECK_IN_REWARD = 10
 
 /**
- * 边缘那七条路由（全部 `POST`、body 与 Supabase 函数同一份 `p_*` 键）。
+ * 边缘那八条路由（全部 `POST`、body 与 Supabase 函数同一份 `p_*` 键）。
  *
- * 常量摆在这里而不是散在七个方法里：路径写错不会有编译错误，只会静默落回 402 的那条 RPC。
+ * 常量摆在这里而不是散在八个方法里：路径写错不会有编译错误，只会静默落回 402 的那条 RPC。
  */
 private const val ACCOUNT_PATH = "/api/v1/points-account"
 private const val CHECK_IN_PATH = "/api/v1/points-check-in"
@@ -40,6 +40,7 @@ private const val PUBLISH_PATH = "/api/v1/point-offers/publish"
 private const val REDEEM_PATH = "/api/v1/point-offers/redeem"
 private const val MY_CODES_PATH = "/api/v1/point-my-codes"
 private const val MY_ORDERS_PATH = "/api/v1/point-my-orders"
+private const val LEDGER_PATH = "/api/v1/point-ledger"
 
 /**
  * 我取走的一个码：哪件商品、什么标题、码本身、什么时候取的。
@@ -133,7 +134,23 @@ data class CdkCheckIn(
 )
 
 /**
- * CDK 兑换中心的数据层：一个 [CommunityRpc] 加七条边缘路由，没有本地缓存。
+ * 账本里的一笔：进账 / 花出去多少、为什么、指回哪一件东西、什么时候。
+ *
+ * 余额只是 `sum(delta)` 一个数；用户问「我的分怎么少了 30」时，只有这一份答得出来。
+ * [reason] 是原因码（`check_in` / `redeem` / `sold` / `refund`），页面上翻成人话再显示。
+ */
+data class CdkLedgerEntry(
+    val id: Long,
+    /** 正数进账、负数花出去。 */
+    val delta: Long,
+    val reason: String,
+    /** 关联的东西：`code:<码行 id>` / `offer:<商品 id>:<时间戳>` / `checkin:<身份>:<日期>`。 */
+    val ref: String,
+    val createdAt: String,
+)
+
+/**
+ * CDK 兑换中心的数据层：一个 [CommunityRpc] 加八条边缘路由，没有本地缓存。
  *
  * 为什么不塞进 `PlanRepository`：那个类一千七百多行，推荐页的新块各自成文件各自有自己的仓储，
  * 两个文件同时改它必然撞车（`CommunityRpc` 的注释里也是这么说的）。
@@ -363,7 +380,8 @@ class CdkStore(private val rpc: CommunityRpc) {
     /**
      * 我兑换过的（店页「我的兑换」那一栏），最近的在前，最多 50 条。
      *
-     * 边缘那条读的是码池（`claimed_by = 我` 联 `point_offers`），键名是 `code` / `taken_at`；
+     * 边缘那条读的是**码池 ∪ 账本**（`claimed_by = 我` 的那几行，加上账本里 `reason = 'redeem'`、
+     * `ref LIKE 'offer:%'` 的非码池成交），键名是 `code` / `taken_at`，账本行的 `id` 是负数；
      * RPC `point_orders` 那边是 `deliverable` / `created_at`。[parseOrder] 两套都认，所以这一趟
      * 落到哪边都画得出来。
      *
@@ -380,6 +398,35 @@ class CdkStore(private val rpc: CommunityRpc) {
         return fetch(MY_ORDERS_PATH, "point_orders", body, proof) { text ->
             json.parseToJsonElement(text).jsonArray.map(::parseOrder)
         }
+    }
+
+    /**
+     * 我的积分流水（店页「积分明细」那一栏），最近的在前，最多 100 条。
+     *
+     * 边缘 `POST /api/v1/point-ledger` 要身份（401 就落回 RPC `points_ledger`）；键名与 RPC 那份
+     * 完全一致（`id / delta / reason / ref / created_at`），所以解析只写一遍。
+     *
+     * 失败时是空表而不是 null：这一块「一笔都没有」和「没拉到」都只能画成一句提示，与 [myCodes]
+     * 同一个口径（[myOrders] 那个 null 是给「留着已经画出来的那份」用的，这里列表本身就是明细，
+     * 空了也只是少几行字）。
+     */
+    suspend fun ledger(): List<CdkLedgerEntry> {
+        val proof = rpc.token()
+        val body = buildJsonObject {
+            if (proof.isNotEmpty()) put("p_token", proof)
+        }.toString()
+        return fetch(LEDGER_PATH, "points_ledger", body, proof) { text ->
+            json.parseToJsonElement(text).jsonArray.map { element ->
+                val o = element.jsonObject
+                CdkLedgerEntry(
+                    id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
+                    delta = o["delta"]?.jsonPrimitive?.longOrNull ?: 0L,
+                    reason = o["reason"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    ref = o["ref"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                )
+            }
+        }.orEmpty()
     }
 
     /**
