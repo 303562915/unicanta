@@ -1,0 +1,198 @@
+// 0045 `identity_device_meta` 的持续同步。
+//
+// 字段来源（只收真实值，不编造）：
+//   * `rom` / `rom_version` / `rom_build` / `market_name`：客户端 `identity-bind` / `user-login`
+//     上报的 DeviceProfile 字段；`market_name` 没带时，按 `model` / `codename` 从 D1 已有的
+//     `plans` / `plans_snapshot` 行里查（对应 Supabase `private.social_market_name` 的本地口径）。
+//   * `ip_region`：只取 Cloudflare 在 Worker 请求上给出的真实地区（`request.cf.region`，没有就
+//     退到 `request.cf.country` / `CF-IPCountry` 头）；都没有就空着，不按 IP 猜。
+//
+// 兼容旧客户端：缺字段 = 这次不知道。upsert 只覆盖本次带来的非空/正数新值，未带的字段保留
+// D1 里已有的值，不会清空；没有任何新值时连语句都不发。写入失败（例如 0045 还没应用到某个库）
+// 由调用方吞掉，不能影响登录 / 改名主路径。
+//
+// 隐私：这里只写 0045 表已有的公开可展示字段，token / device_key / 指纹不会经过这个模块。
+
+export const DEVICE_META_MAX = Object.freeze({
+  rom: 80,
+  romBuild: 60,
+  marketName: 80,
+  ipRegion: 60,
+  model: 80,
+  codename: 80,
+  brand: 80,
+});
+
+const UPSERT_DEVICE_META_SQL = `
+  INSERT INTO identity_device_meta (user_id, rom, rom_version, rom_build, ip_region, market_name, updated_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT(user_id) DO UPDATE SET
+    rom = CASE WHEN excluded.rom <> '' THEN excluded.rom ELSE identity_device_meta.rom END,
+    rom_version = CASE WHEN excluded.rom_version > 0 THEN excluded.rom_version ELSE identity_device_meta.rom_version END,
+    rom_build = CASE WHEN excluded.rom_build <> '' THEN excluded.rom_build ELSE identity_device_meta.rom_build END,
+    ip_region = CASE WHEN excluded.ip_region <> '' THEN excluded.ip_region ELSE identity_device_meta.ip_region END,
+    market_name = CASE WHEN excluded.market_name <> '' THEN excluded.market_name ELSE identity_device_meta.market_name END,
+    updated_at = excluded.updated_at
+  WHERE (excluded.rom <> '' AND excluded.rom <> identity_device_meta.rom)
+     OR (excluded.rom_version > 0 AND excluded.rom_version <> identity_device_meta.rom_version)
+     OR (excluded.rom_build <> '' AND excluded.rom_build <> identity_device_meta.rom_build)
+     OR (excluded.ip_region <> '' AND excluded.ip_region <> identity_device_meta.ip_region)
+     OR (excluded.market_name <> '' AND excluded.market_name <> identity_device_meta.market_name)
+`;
+
+const MARKET_BY_MODEL_SQL = `
+  SELECT market_name FROM (
+    SELECT market_name, 0 AS ord FROM plans
+     WHERE lower(model) = lower(?) AND trim(market_name) <> ''
+    UNION ALL
+    SELECT market_name, 1 AS ord FROM plans_snapshot
+     WHERE lower(model) = lower(?) AND trim(market_name) <> ''
+  )
+  ORDER BY ord
+  LIMIT 1
+`;
+
+const MARKET_BY_CODENAME_SQL = `
+  SELECT market_name FROM (
+    SELECT market_name, 0 AS ord FROM plans
+     WHERE lower(codename) = lower(?) AND trim(market_name) <> ''
+    UNION ALL
+    SELECT market_name, 1 AS ord FROM plans_snapshot
+     WHERE lower(codename) = lower(?) AND trim(market_name) <> ''
+  )
+  ORDER BY ord
+  LIMIT 1
+`;
+
+function hasD1(env) {
+  return Boolean(env) && typeof env.DB?.prepare === "function" && typeof env.DB?.batch === "function";
+}
+
+/** 客户端在缺属性时会报字面量 `unknown`；它和空串一样表示「这次没拿到」。 */
+function cleanText(value, max) {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  if (trimmed === "" || trimmed.toLowerCase() === "unknown") return "";
+  return trimmed.slice(0, max);
+}
+
+function pickText(payload, names, max) {
+  if (payload === null || typeof payload !== "object") return "";
+  for (const name of names) {
+    const cleaned = cleanText(payload[name], max);
+    if (cleaned !== "") return cleaned;
+  }
+  return "";
+}
+
+function pickVersion(payload) {
+  if (payload === null || typeof payload !== "object") return 0;
+  for (const name of ["rom_version", "romVersion", "p_rom_version"]) {
+    const raw = payload[name];
+    if (raw === undefined || raw === null || raw === "") continue;
+    const value = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw.trim()) : NaN;
+    if (Number.isSafeInteger(value) && value > 0) return value;
+  }
+  return 0;
+}
+
+/**
+ * 把 `identity-bind` / `user-login` 的 body 折成 0045 需要的字段。
+ * 缺省或 `unknown` 一律返回空串 / 0，由 upsert 保留已有值（不清空）。
+ */
+export function normalizeDeviceMeta(payload) {
+  return {
+    model: pickText(payload, ["model", "p_model"], DEVICE_META_MAX.model),
+    codename: pickText(payload, ["codename", "p_codename", "device"], DEVICE_META_MAX.codename),
+    brand: pickText(payload, ["brand", "p_brand"], DEVICE_META_MAX.brand),
+    rom: pickText(payload, ["rom", "p_rom"], DEVICE_META_MAX.rom),
+    romVersion: pickVersion(payload),
+    romBuild: pickText(payload, ["rom_build", "romBuild", "p_rom_build"], DEVICE_META_MAX.romBuild),
+    marketName: pickText(payload, ["market_name", "marketName", "p_market_name"], DEVICE_META_MAX.marketName),
+  };
+}
+
+/**
+ * Cloudflare 请求上的真实属地（省/州优先，没有就国家）。都没有返回空串：
+ * 宁可让页面显示「未知」，也不拿 IP 去猜一个地区写进公开资料。
+ */
+export function regionOf(request) {
+  const cf = request && typeof request === "object" ? request.cf : undefined;
+  const candidates = [cf?.region, cf?.country];
+  for (const candidate of candidates) {
+    const region = cleanText(candidate, DEVICE_META_MAX.ipRegion);
+    if (region !== "" && region.toLowerCase() !== "xx") return region;
+  }
+  const header = request?.headers?.get?.("CF-IPCountry");
+  const fromHeader = cleanText(header, DEVICE_META_MAX.ipRegion);
+  if (fromHeader !== "" && fromHeader.toLowerCase() !== "xx") return fromHeader;
+  return "";
+}
+
+/** 从 D1 已有方案行解析市场名；查不到就空串，绝不拿 model 充当 market_name。 */
+export async function resolveMarketName(env, model, codename) {
+  if (!hasD1(env)) return "";
+  try {
+    if (model !== "") {
+      const row = await env.DB.prepare(MARKET_BY_MODEL_SQL).bind(model, model).first();
+      const found = cleanText(row?.market_name, DEVICE_META_MAX.marketName);
+      if (found !== "") return found;
+    }
+    if (codename !== "") {
+      const row = await env.DB.prepare(MARKET_BY_CODENAME_SQL).bind(codename, codename).first();
+      const found = cleanText(row?.market_name, DEVICE_META_MAX.marketName);
+      if (found !== "") return found;
+    }
+  } catch {
+    // plans / plans_snapshot 在极老的库上读不出来时只当「解析不到」。
+  }
+  return "";
+}
+
+function canonicalUtc(now = Date.now()) {
+  const iso = new Date(now).toISOString();
+  return `${iso.slice(0, 19)}${iso.slice(19, 23)}000Z`;
+}
+
+/**
+ * 幂等 upsert 一行 0045 元数据。字段缺省 / 为 0 时保留旧值，不覆盖、不清空；
+ * 没有任何可写新值时返回 `false` 且不发 SQL。
+ */
+export async function upsertDeviceMeta(env, userId, meta, now = Date.now()) {
+  if (!hasD1(env)) return false;
+  const id = String(userId ?? "");
+  if (!/^[0-9]{1,20}$/.test(id)) return false;
+  const rom = cleanText(meta?.rom, DEVICE_META_MAX.rom);
+  const romVersionRaw = Number(meta?.romVersion ?? 0);
+  const romVersion = Number.isSafeInteger(romVersionRaw) && romVersionRaw > 0 ? romVersionRaw : 0;
+  const romBuild = cleanText(meta?.romBuild, DEVICE_META_MAX.romBuild);
+  const ipRegion = cleanText(meta?.ipRegion, DEVICE_META_MAX.ipRegion);
+  const marketName = cleanText(meta?.marketName, DEVICE_META_MAX.marketName);
+  if (rom === "" && romVersion === 0 && romBuild === "" && ipRegion === "" && marketName === "") return false;
+
+  await env.DB.prepare(UPSERT_DEVICE_META_SQL)
+    .bind(id, rom, romVersion, romBuild, ipRegion, marketName, canonicalUtc(now))
+    .run();
+  return true;
+}
+
+/**
+ * 写入口共用的同步函数：客户端字段 + Cloudflare 属地 + 可解析的市场名 → identity_device_meta。
+ * 返回 `{ written, values }`，方便调用方只做 best-effort 处理。
+ */
+export async function syncIdentityDeviceMeta(env, userId, payload, request, now = Date.now()) {
+  const meta = normalizeDeviceMeta(payload);
+  const ipRegion = regionOf(request);
+  const marketName = meta.marketName !== ""
+    ? meta.marketName
+    : await resolveMarketName(env, meta.model, meta.codename);
+  const values = {
+    rom: meta.rom,
+    romVersion: meta.romVersion,
+    romBuild: meta.romBuild,
+    ipRegion,
+    marketName,
+  };
+  const written = await upsertDeviceMeta(env, userId, values, now);
+  return { written, values };
+}

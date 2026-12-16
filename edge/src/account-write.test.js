@@ -25,12 +25,15 @@ function windowStartOf(now = Date.now()) {
 }
 
 class FakeD1 {
-  constructor({ banned = false } = {}) {
+  constructor({ banned = false, failDeviceMeta = false } = {}) {
     this.fingerprints = new Map();
     this.principals = new Map();
     this.profiles = new Map();
     this.bans = new Map();
     this.throttle = new Map();
+    this.deviceMeta = new Map();
+    this.planMarketNames = new Map();
+    this.failDeviceMeta = failDeviceMeta;
     if (banned) {
       this.bans.set(USER_ID, { user_id: USER_ID, reason: "社区违规：探针", created_at: "2026-12-15T00:00:00.000Z" });
     }
@@ -67,6 +70,27 @@ class FakeD1 {
   }
 
   exec(sql, args) {
+    if (sql.includes("identity_device_meta")) {
+      if (this.failDeviceMeta) throw new Error("no such table: identity_device_meta");
+      const [userId, rom, romVersion, romBuild, ipRegion, marketName, updatedAt] = args;
+      const previous = this.deviceMeta.get(userId) ?? {
+        user_id: userId, rom: "", rom_version: 0, rom_build: "", ip_region: "", market_name: "", updated_at: "",
+      };
+      this.deviceMeta.set(userId, {
+        user_id: userId,
+        rom: rom !== "" ? rom : previous.rom,
+        rom_version: Number(romVersion) > 0 ? Number(romVersion) : previous.rom_version,
+        rom_build: romBuild !== "" ? romBuild : previous.rom_build,
+        ip_region: ipRegion !== "" ? ipRegion : previous.ip_region,
+        market_name: marketName !== "" ? marketName : previous.market_name,
+        updated_at: updatedAt,
+      });
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("trim(market_name)")) {
+      const marketName = this.planMarketNames.get(String(args[0]).toLowerCase());
+      return { rows: marketName ? [{ market_name: marketName }] : [], changes: 0 };
+    }
     // 别名表必须排在 identity_principal 之前判断：`identity_principal_alias` 含同一段子串。
     if (sql.includes("identity_principal_alias")) return { rows: [], changes: 0 };
 
@@ -298,6 +322,58 @@ describe("user login", () => {
     await call(db, USER_LOGIN, { body: { p_name: "只改名" } });
 
     expect(db.profiles.get(USER_ID)).toMatchObject({ model: "Pixel 9", codename: "tokay" });
+  });
+
+  it("syncs identity_device_meta from user_login and keeps old fields when an older client omits them", async () => {
+    const db = new FakeD1();
+    db.seedIdentity();
+    const first = await call(db, USER_LOGIN, {
+      body: {
+        p_model: "SM-F9710",
+        p_codename: "b5q",
+        p_brand: "Samsung",
+        p_rom: "oneui",
+        p_rom_version: 8,
+        p_rom_build: "UP1A.231005.007",
+        p_market_name: "Galaxy Z Fold8",
+      },
+    });
+    expect(first.status).toBe(200);
+    expect(db.deviceMeta.get(USER_ID)).toMatchObject({
+      rom: "oneui",
+      rom_version: 8,
+      rom_build: "UP1A.231005.007",
+      market_name: "Galaxy Z Fold8",
+    });
+
+    // 旧客户端只报 model/codename：meta 里已有的 rom/版本/市场名不能被清空。
+    const second = await call(db, USER_LOGIN, { body: { p_model: "SM-F9710", p_codename: "b5q" } });
+    expect(second.status).toBe(200);
+    expect(db.deviceMeta.get(USER_ID)).toMatchObject({
+      rom: "oneui",
+      rom_version: 8,
+      rom_build: "UP1A.231005.007",
+      market_name: "Galaxy Z Fold8",
+    });
+  });
+
+  it("resolves market_name from existing D1 plans when an older client only sends the model", async () => {
+    const db = new FakeD1();
+    db.seedIdentity();
+    db.planMarketNames.set("sm-f9710", "Galaxy Z Fold8");
+    const response = await call(db, USER_LOGIN, { body: { p_model: "SM-F9710", p_codename: "b5q" } });
+    expect(response.status).toBe(200);
+    expect(db.deviceMeta.get(USER_ID)).toMatchObject({ market_name: "Galaxy Z Fold8" });
+  });
+
+  it("keeps login successful when 0045 identity_device_meta is not applied yet", async () => {
+    const db = new FakeD1({ failDeviceMeta: true });
+    db.seedIdentity();
+    const response = await call(db, USER_LOGIN, {
+      body: { p_model: "Pixel 9", p_rom: "hyperos", p_rom_version: 2 },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(USER_ID);
   });
 
   it("creates the identity on first sight like the original, from the token alone", async () => {

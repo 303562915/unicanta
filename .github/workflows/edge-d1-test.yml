@@ -171,9 +171,10 @@ jobs:
                            'recommend_suggestions','description_fixes',
                            'recommendations_visible','description_fixes_visible',
                            'identity_profile_extra','identity_follow',
-                           -- 0025 自己的内容 + 0026 恢复码（只存指纹）。
+                           -- 0025 自己的内容 + 0026 恢复码（只存指纹）+ 0051 旧 bcrypt 恢复码。
                            'post_likes','content_deletions','content_edits',
                            'identity_recovery_code','identity_recovery_attempt',
+                           'identity_recovery_code_legacy',
                            -- 0027 诊断遥测。
                            'crash_reports','tweak_reports','operation_failures',
                            'telemetry_challenges','telemetry_events',
@@ -280,6 +281,7 @@ jobs:
               "content_edits",
               "identity_recovery_code",
               "identity_recovery_attempt",
+              "identity_recovery_code_legacy",
               "crash_reports",
               "tweak_reports",
               "operation_failures",

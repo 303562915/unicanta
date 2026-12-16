@@ -23,6 +23,7 @@ import {
   resolveIdentity,
   TOKEN_MIN_LENGTH,
 } from "./identity.js";
+import { syncIdentityDeviceMeta } from "./identity-device-meta.js";
 
 const USER_LOGIN_PATH = "/api/v1/user-login";
 const PROFILE_NAME_PATH = "/api/v1/profile-name";
@@ -329,6 +330,14 @@ async function accountWriteCore(request, env, { bucket, nameRequired }) {
     await env.DB.batch(statements);
   } catch {
     return reply({ error: "write_failed" }, 503);
+  }
+
+  // 0045 设备 / 属地元数据的持续同步（best-effort）：账号写成功之后单独跑；表缺失或失败
+  // 不回头把登录 / 改名判成 503，下次请求再补。
+  try {
+    await syncIdentityDeviceMeta(env, userId, payload, request, now);
+  } catch {
+    // 元数据是附属投影，主写已经成功。
   }
 
   return { userId, name };

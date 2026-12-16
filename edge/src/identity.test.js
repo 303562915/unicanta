@@ -27,8 +27,67 @@ class FakeD1 {
   fingerprints = new Map();
   statements = [];
   failNextBatch = false;
+  deviceMeta = new Map();
+  planMarketNames = new Map();
 
   prepare(sql) {
+    const db = this;
+    let args = [];
+    if (sql.includes("INSERT INTO identity_device_meta")) {
+      const statement = {
+        bind(...values) {
+          args = values;
+          return statement;
+        },
+        async run() {
+          db.statements.push({ sql, args });
+          const [userId, rom, romVersion, romBuild, ipRegion, marketName, updatedAt] = args;
+          const previous = db.deviceMeta.get(userId) ?? {
+            user_id: userId, rom: "", rom_version: 0, rom_build: "", ip_region: "", market_name: "", updated_at: "",
+          };
+          const changed = (rom !== "" && rom !== previous.rom)
+            || (Number(romVersion) > 0 && Number(romVersion) !== previous.rom_version)
+            || (romBuild !== "" && romBuild !== previous.rom_build)
+            || (ipRegion !== "" && ipRegion !== previous.ip_region)
+            || (marketName !== "" && marketName !== previous.market_name);
+          if (!changed) return { success: true, meta: { changes: 0 } };
+          db.deviceMeta.set(userId, {
+            user_id: userId,
+            rom: rom !== "" ? rom : previous.rom,
+            rom_version: Number(romVersion) > 0 ? Number(romVersion) : previous.rom_version,
+            rom_build: romBuild !== "" ? romBuild : previous.rom_build,
+            ip_region: ipRegion !== "" ? ipRegion : previous.ip_region,
+            market_name: marketName !== "" ? marketName : previous.market_name,
+            updated_at: updatedAt,
+          });
+          return { success: true, meta: { changes: 1 } };
+        },
+        _sql: sql,
+        _args: () => args,
+      };
+      return statement;
+    }
+    if (sql.includes("trim(market_name)")) {
+      const statement = {
+        bind(...values) {
+          args = values;
+          return statement;
+        },
+        async first() {
+          db.statements.push({ sql, args });
+          const key = String(args[0]).toLowerCase();
+          const marketName = db.planMarketNames.get(key);
+          return marketName ? { market_name: marketName } : null;
+        },
+        _sql: sql,
+        _args: () => args,
+      };
+      return statement;
+    }
+    return this.prepareRest(sql);
+  }
+
+  prepareRest(sql) {
     const db = this;
     let args = [];
     return {
@@ -523,12 +582,14 @@ class PublicD1 extends AliasD1 {
 
 const PUBLIC_IP = "203.0.113.7";
 
-function publicBindRequest(body, { ip = PUBLIC_IP, headers = {} } = {}) {
-  return new Request("https://edge.test/api/v1/identity-bind", {
+function publicBindRequest(body, { ip = PUBLIC_IP, headers = {}, cf } = {}) {
+  const request = new Request("https://edge.test/api/v1/identity-bind", {
     method: "POST",
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": ip, ...headers },
     body: JSON.stringify(body),
   });
+  if (cf !== undefined) Object.defineProperty(request, "cf", { value: cf });
+  return request;
 }
 
 function publicResolveRequest(token, { ip = PUBLIC_IP, header = "Authorization" } = {}) {
@@ -645,6 +706,96 @@ describe("public identity routes", () => {
     expect(text).toMatch(
       /^\{"userId":"[0-9]+","displayName":"","source":"cloudflare","via":"(token|device)","derived":(true|false)\}$/,
     );
+  });
+
+  it("writes identity_device_meta on public bind and keeps old fields when an older client omits them", async () => {
+    const db = new PublicD1();
+    const first = await publicBind({
+      token: TOKEN_A,
+      deviceKey: DEVICE_KEY,
+      model: "23013RK75C",
+      codename: "marble",
+      brand: "Xiaomi",
+      rom: "hyperos",
+      rom_version: 2,
+      rom_build: "OS2.0.1.0.VMNCNXM",
+      market_name: "Redmi Note 12 Turbo",
+    }, configured(db), { cf: { region: "Guangdong", country: "CN" } });
+    expect(first.status).toBe(200);
+    const { userId } = await first.json();
+
+    expect(db.deviceMeta.get(userId)).toMatchObject({
+      rom: "hyperos",
+      rom_version: 2,
+      rom_build: "OS2.0.1.0.VMNCNXM",
+      ip_region: "Guangdong",
+      market_name: "Redmi Note 12 Turbo",
+    });
+
+    // 旧客户端只发 token/deviceKey（没有 CF 地区）：全部旧值保留，不清空。
+    const second = await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db));
+    expect(second.status).toBe(200);
+    expect(db.deviceMeta.get(userId)).toMatchObject({
+      rom: "hyperos",
+      rom_version: 2,
+      rom_build: "OS2.0.1.0.VMNCNXM",
+      ip_region: "Guangdong",
+      market_name: "Redmi Note 12 Turbo",
+    });
+
+    // 新上报只覆盖带来的字段，其余保持。
+    const third = await publicBind({
+      token: TOKEN_A,
+      deviceKey: DEVICE_KEY,
+      rom: "oneui",
+      rom_version: 3,
+    }, configured(db), { cf: { country: "JP" } });
+    expect(third.status).toBe(200);
+    expect(db.deviceMeta.get(userId)).toMatchObject({
+      rom: "oneui",
+      rom_version: 3,
+      rom_build: "OS2.0.1.0.VMNCNXM",
+      ip_region: "JP",
+      market_name: "Redmi Note 12 Turbo",
+    });
+  });
+
+  it("resolves market_name from existing plans and accepts CF country header fallback", async () => {
+    const db = new PublicD1();
+    db.planMarketNames.set("sm-f9710", "Galaxy Z Fold8");
+    const response = await publicBind({
+      token: TOKEN_A,
+      model: "SM-F9710",
+      codename: "b5q",
+      rom: "oneui",
+      rom_version: 8,
+    }, configured(db), { headers: { "CF-IPCountry": "KR" } });
+    expect(response.status).toBe(200);
+    const { userId } = await response.json();
+    expect(db.deviceMeta.get(userId)).toMatchObject({
+      rom: "oneui",
+      rom_version: 8,
+      ip_region: "KR",
+      market_name: "Galaxy Z Fold8",
+    });
+  });
+
+  it("keeps binding when 0045 identity_device_meta is not applied yet", async () => {
+    class DeviceMetaPendingD1 extends PublicD1 {
+      prepare(sql) {
+        if (sql.includes("identity_device_meta")) throw new Error("no such table: identity_device_meta");
+        return super.prepare(sql);
+      }
+    }
+    const db = new DeviceMetaPendingD1();
+    const response = await publicBind({
+      token: TOKEN_A,
+      deviceKey: DEVICE_KEY,
+      rom: "hyperos",
+      rom_version: 2,
+    }, configured(db), { cf: { region: "Guangdong" } });
+    expect(response.status).toBe(200);
+    expect((await response.json()).via).toBe("device");
   });
 
   it("still binds while 0008 / 0007 are not applied yet", async () => {
@@ -906,9 +1057,19 @@ class RecoveryD1 extends FingerprintBanD1 {
   codes = new Map();
   /** subject -> 一行 `identity_recovery_attempt`。 */
   attempts = new Map();
+  /** code_hash -> 一行 `identity_recovery_code_legacy`（0051 的旧 bcrypt 记录）。 */
+  legacy = new Map();
+  /** 0051 表尚未应用时的降级模拟。 */
+  legacyMissing = false;
+  /** 记录所有打到旧码表的语句（验证「带 token 先按 user_id 收窄」等分支）。 */
+  legacyQueries = [];
 
   prepare(sql) {
-    if (sql.includes("identity_recovery_code") || sql.includes("identity_recovery_attempt")) {
+    if (
+      sql.includes("identity_recovery_code") ||
+      sql.includes("identity_recovery_attempt") ||
+      sql.includes("SELECT user_id FROM identity_credential_fingerprint WHERE fingerprint = ? AND kind = 'token'")
+    ) {
       return this.recoveryStatement(sql);
     }
     return super.prepare(sql);
@@ -926,8 +1087,28 @@ class RecoveryD1 extends FingerprintBanD1 {
         db.statements.push({ sql, args });
         return db.selectRecovery(sql, args);
       },
+      async all() {
+        db.statements.push({ sql, args });
+        if (sql.includes("FROM identity_recovery_code_legacy")) {
+          db.legacyQueries.push({ sql, args });
+          if (db.legacyMissing) throw new Error("no such table: identity_recovery_code_legacy");
+          let rows = [...db.legacy.values()];
+          if (sql.includes("WHERE user_id = ?")) {
+            rows = rows.filter((row) => row.user_id === String(args[0]));
+          }
+          rows.sort((left, right) => String(right.created_at).localeCompare(String(left.created_at)));
+          const limit = Number(args[args.length - 1]);
+          if (Number.isFinite(limit) && limit >= 0) rows = rows.slice(0, limit);
+          return { results: rows };
+        }
+        return { results: [] };
+      },
       async run() {
         db.statements.push({ sql, args });
+        if (sql.includes("identity_recovery_code_legacy")) {
+          db.legacyQueries.push({ sql, args });
+          if (db.legacyMissing) throw new Error("no such table: identity_recovery_code_legacy");
+        }
         db.apply(sql, args);
         return { success: true, meta: { changes: 1 } };
       },
@@ -938,6 +1119,10 @@ class RecoveryD1 extends FingerprintBanD1 {
   }
 
   selectRecovery(sql, args) {
+    if (sql.includes("SELECT user_id FROM identity_credential_fingerprint WHERE fingerprint = ? AND kind = 'token'")) {
+      const row = this.fingerprints.get(args[0]);
+      return row && row.kind === "token" ? { user_id: row.user_id } : null;
+    }
     if (sql.includes("SELECT user_id FROM identity_recovery_code")) {
       for (const row of this.codes.values()) {
         if (row.code_fingerprint === args[0]) return { user_id: row.user_id };
@@ -952,22 +1137,55 @@ class RecoveryD1 extends FingerprintBanD1 {
   }
 
   apply(sql, args) {
-    if (sql.includes("INSERT INTO identity_recovery_code")) {
-      const [userId, codeFingerprint, createdAt, updatedAt] = args;
-      this.codes.set(userId, {
-        user_id: userId,
-        code_fingerprint: codeFingerprint,
-        created_at: createdAt,
-        updated_at: updatedAt,
-        last_used_at: null,
-        use_count: 0,
-      });
+    if (sql.includes("DELETE FROM identity_recovery_code_legacy")) {
+      for (const [codeHash, row] of this.legacy) {
+        if (row.user_id === String(args[0])) this.legacy.delete(codeHash);
+      }
       return;
     }
-    if (sql.includes("UPDATE identity_recovery_code")) {
-      const [stamp, userId] = args;
+    if (sql.includes("INSERT INTO identity_recovery_code")) {
+      const [userId, codeFingerprint, createdAt, updatedAt] = args;
+      const existing = this.codes.get(userId);
+      const guarded = sql.includes("WHERE identity_recovery_code.code_fingerprint = excluded.code_fingerprint");
+      if (guarded) {
+        // 0051 旧码升级：目标行不存在才插入；已存在时只在同指纹时刷新 updated_at，
+        // 并发写入的另一把新码（不同指纹）保持原样。
+        if (!existing) {
+          this.codes.set(userId, {
+            user_id: userId,
+            code_fingerprint: codeFingerprint,
+            created_at: createdAt,
+            updated_at: updatedAt,
+            last_used_at: null,
+            use_count: 0,
+          });
+        } else if (existing.code_fingerprint === codeFingerprint) {
+          existing.updated_at = updatedAt;
+        }
+        return;
+      }
+      // 0026 设/换码：覆盖指纹并清计数 / last_used_at，但**不覆盖 created_at**（真实 SQL 同样不更新它）。
+      if (existing) {
+        existing.code_fingerprint = codeFingerprint;
+        existing.updated_at = updatedAt;
+        existing.last_used_at = null;
+        existing.use_count = 0;
+      } else {
+        this.codes.set(userId, {
+          user_id: userId,
+          code_fingerprint: codeFingerprint,
+          created_at: createdAt,
+          updated_at: updatedAt,
+          last_used_at: null,
+          use_count: 0,
+        });
+      }
+      return;
+    }
+    if (sql.includes("UPDATE identity_recovery_code SET last_used_at")) {
+      const [stamp, userId, fingerprint] = args;
       const row = this.codes.get(userId);
-      if (row) {
+      if (row && row.code_fingerprint === fingerprint) {
         row.last_used_at = stamp;
         row.use_count += 1;
       }
@@ -1021,6 +1239,13 @@ class RecoveryD1 extends FingerprintBanD1 {
       return;
     }
     super.apply(sql, args);
+  }
+}
+
+class LegacyMissingD1 extends RecoveryD1 {
+  constructor() {
+    super();
+    this.legacyMissing = true;
   }
 }
 
@@ -1252,5 +1477,410 @@ describe("recovery codes (0026)", () => {
     const get = await identityCodeWrite(new Request("https://edge.test/api/v1/identity-code", { method: "GET" }), env);
     expect(get.status).toBe(405);
     expect(get.headers.get("Allow")).toBe("POST");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// 旧恢复码兼容（migrations/0051）：Supabase `private.identity_codes` 的历史 bcrypt 记录。
+//
+// 旧表是 `(code_hash = bcrypt($2a$06$...), token, created_at, last_used_at)`，一个 token 可以有
+// 多条旧码。导入时已经用 HMAC(token) 换成 user_id（token 不进 D1）。校验成功后必须：消费旧行
+// （不能重放）→ 升级为 0026 的 HMAC 指纹行 → 走既有 token 收养 / 设备键改指 / 计数语义。
+// ---------------------------------------------------------------------------------------------
+
+const LEGACY_CODE_A = "fixture-legacy-code-old-0001";
+const LEGACY_CODE_B = "fixture-legacy-code-old-0002";
+// 用固定盐生成的真实 $2a$06$ bcrypt 验证器（仅测试夹具，不是任何真实用户的码）。
+const LEGACY_HASH_A = "$2a$06$abcdefghijklmnopqrstuuGu6V1jpeKq4DPNDtuic2uxfHADkpGK.";
+const LEGACY_HASH_B = "$2a$06$abcdefghijklmnopqrstuu7G36ZGEEofAIgiWLQhjd7r6Csjgan52";
+const LEGACY_STAMP = "2026-12-08T01:02:03.000000Z";
+// 边缘 tab 的旧码（Supabase `btrim` 只去空格，tab 属于码本身）与超过 200 字符的旧码。
+const LEGACY_CODE_TAB = "\tfixture-legacy-tab-code-0001\t";
+const LEGACY_HASH_TAB = "$2a$04$abcdefghijklmnopqrstuuoC0n7U3hJRzBBJUtedzRpEuCjwTSLW6";
+const LEGACY_CODE_LONG = "fixture-legacy-long-" + "x".repeat(201);
+const LEGACY_HASH_LONG = "$2a$04$abcdefghijklmnopqrstuuDaL83x/R1xZ672U3knn/VCt0GMEKJG6";
+
+async function seedLegacy(
+  db,
+  { token = TOKEN_A, deviceKey = DEVICE_KEY, codeHash = LEGACY_HASH_A, createdAt = LEGACY_STAMP } = {},
+) {
+  const owner = await (await publicBind({ token, deviceKey }, configured(db))).json();
+  const userId = String(owner.userId);
+  db.legacy.set(codeHash, {
+    code_hash: codeHash,
+    user_id: userId,
+    created_at: createdAt,
+    last_used_at: null,
+  });
+  return userId;
+}
+
+describe("legacy recovery codes (0051)", () => {
+  it("旧 bcrypt 码成功：消费旧行、升级为 0026 指纹、新设备 token / 设备键改指", async () => {
+    const db = new RecoveryD1();
+    const ownerId = await seedLegacy(db);
+
+    // 换机：新 token 先绑成另一个影子号。
+    const fresh = await (await publicBind({ token: TOKEN_C, deviceKey: OTHER_DEVICE_KEY }, configured(db))).json();
+    expect(String(fresh.userId)).not.toBe(ownerId);
+
+    const response = await recoverCode(
+      { p_code: LEGACY_CODE_A, p_device_key: OTHER_DEVICE_KEY },
+      configured(db),
+      { token: TOKEN_C },
+    );
+    const text = await response.text();
+    expect(response.status).toBe(200);
+    const body = JSON.parse(text);
+    expect(String(body.userId)).toBe(ownerId);
+    expect(body.via).toBe("recovery");
+    expect(body.has_password).toBe(true);
+    // 回包里没有明文、没有 bcrypt 哈希。
+    expect(text).not.toContain(LEGACY_CODE_A);
+    expect(text).not.toContain(LEGACY_HASH_A);
+
+    // 旧行被消费；升级出来的新行是同一个明文的 HMAC 指纹。
+    expect(db.legacy.size).toBe(0);
+    const row = db.codes.get(ownerId);
+    expect(row.code_fingerprint).toBe(await hmacFingerprint(HMAC_SECRET, "recovery", LEGACY_CODE_A));
+    expect(row.created_at).toBe(LEGACY_STAMP);
+    expect(row.use_count).toBe(1);
+    expect(row.last_used_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
+
+    // 新 token / 设备键都指向老号。
+    const tokenFingerprint = await hmacFingerprint(HMAC_SECRET, "token", TOKEN_C);
+    expect(db.fingerprints.get(tokenFingerprint).user_id).toBe(ownerId);
+    const deviceFingerprint = await hmacFingerprint(HMAC_SECRET, "device_key", OTHER_DEVICE_KEY);
+    expect(db.fingerprints.get(deviceFingerprint).user_id).toBe(ownerId);
+    const reboot = await (await publicBind({ token: TOKEN_C, deviceKey: OTHER_DEVICE_KEY }, configured(db))).json();
+    expect(String(reboot.userId)).toBe(ownerId);
+
+    // 绑定参数里也没有明文或 bcrypt 哈希（哈希只从库里读出来做比较）。
+    for (const value of db.boundStrings()) {
+      expect(value).not.toContain(LEGACY_CODE_A);
+      expect(value).not.toContain(LEGACY_HASH_A);
+    }
+  });
+
+  it("旧码错：404、计一次失败，旧行不被消费", async () => {
+    const db = new RecoveryD1();
+    await seedLegacy(db);
+
+    const response = await recoverCode(
+      { p_code: WRONG_CODE, p_device_key: OTHER_DEVICE_KEY },
+      configured(db),
+      { token: TOKEN_C },
+    );
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "code_not_found", attemptsLeft: 4 });
+    expect(db.legacy.size).toBe(1);
+    expect(db.codes.size).toBe(0);
+    const subject = `req:${(await hmacFingerprint(HMAC_SECRET, "token", TOKEN_C)).slice(0, 16)}`;
+    expect(db.attempts.get(subject).failures).toBe(1);
+    for (const value of db.boundStrings()) {
+      expect(value).not.toContain(WRONG_CODE);
+      expect(value).not.toContain(LEGACY_HASH_A);
+    }
+  });
+
+  it("已消费：升级后删掉新行，旧 bcrypt 码不能重放", async () => {
+    const db = new RecoveryD1();
+    const ownerId = await seedLegacy(db);
+
+    const first = await recoverCode({ p_code: LEGACY_CODE_A }, configured(db), { token: TOKEN_C });
+    expect(first.status).toBe(200);
+    expect(db.legacy.size).toBe(0);
+
+    // 模拟新行也不存在了（例如身份被改码覆盖）——旧 bcrypt 记录已经被消费，不能再认回。
+    db.codes.delete(ownerId);
+    const replay = await recoverCode(
+      { p_code: LEGACY_CODE_A },
+      configured(db),
+      { token: TOKEN_B, ip: "198.51.100.66" },
+    );
+    expect(replay.status).toBe(404);
+    expect((await replay.json()).error).toBe("code_not_found");
+    expect(db.codes.size).toBe(0);
+  });
+
+  it("升级后再次使用走 0026 新码语义：不查旧 bcrypt，use_count 递增", async () => {
+    const db = new RecoveryD1();
+    const ownerId = await seedLegacy(db);
+
+    const first = await recoverCode({ p_code: LEGACY_CODE_A }, configured(db), { token: TOKEN_C });
+    expect(first.status).toBe(200);
+    expect(db.legacy.size).toBe(0);
+
+    const second = await recoverCode({ p_code: LEGACY_CODE_A }, configured(db), { token: TOKEN_B });
+    expect(second.status).toBe(200);
+    expect(String((await second.json()).userId)).toBe(ownerId);
+    expect(db.codes.get(ownerId).use_count).toBe(2);
+    expect(db.legacy.size).toBe(0);
+  });
+
+  it("旧码同样受 5 次失败 / 15 分钟锁定约束：第 6 次正确旧码也 429", async () => {
+    const db = new RecoveryD1();
+    await seedLegacy(db);
+
+    for (let index = 0; index < 5; index += 1) {
+      const wrong = await recoverCode({ p_code: `${WRONG_CODE}-${index}` }, configured(db), { token: TOKEN_C });
+      expect(wrong.status).toBe(404);
+    }
+    const locked = await recoverCode({ p_code: LEGACY_CODE_A }, configured(db), { token: TOKEN_C });
+    expect(locked.status).toBe(429);
+    const body = await locked.json();
+    expect(body.error).toBe("too_many_attempts");
+    expect(body.retryAfter).toBeGreaterThan(0);
+    // 锁着期间旧行不能被消费。
+    expect(db.legacy.size).toBe(1);
+    expect(db.codes.size).toBe(0);
+  });
+
+  it("旧码路径仍受 IP 限速 20/min 约束", async () => {
+    const db = new RecoveryD1();
+    await seedLegacy(db);
+    const ip = "198.51.100.77";
+    for (let index = 0; index < 20; index += 1) {
+      const token = `fixture-ip-throttle-token-0000${String(index).padStart(2, "0")}`;
+      const response = await recoverCode({ p_code: WRONG_CODE }, configured(db), { token, ip });
+      expect(response.status).toBe(404);
+    }
+    const limited = await recoverCode(
+      { p_code: LEGACY_CODE_A },
+      configured(db),
+      { token: "fixture-ip-throttle-token-last", ip },
+    );
+    expect(limited.status).toBe(429);
+    expect((await limited.json()).error).toBe("rate_limited");
+    expect(db.legacy.size).toBe(1);
+  });
+
+  it("一个身份有多条旧码：任一旧码成功会清光该身份的全部旧行", async () => {
+    const db = new RecoveryD1();
+    const ownerId = await seedLegacy(db);
+    db.legacy.set(LEGACY_HASH_B, {
+      code_hash: LEGACY_HASH_B,
+      user_id: ownerId,
+      created_at: "2026-12-09T01:02:03.000000Z",
+      last_used_at: null,
+    });
+
+    const recovered = await recoverCode({ p_code: LEGACY_CODE_B }, configured(db), { token: TOKEN_C });
+    expect(recovered.status).toBe(200);
+    expect(db.legacy.size).toBe(0);
+    expect(db.codes.get(ownerId).code_fingerprint).toBe(
+      await hmacFingerprint(HMAC_SECRET, "recovery", LEGACY_CODE_B),
+    );
+
+    // 另一个旧码随旧行一起失效（一个身份只有一个活码，与 0026 口径一致）。
+    const stale = await recoverCode({ p_code: LEGACY_CODE_A }, configured(db), { token: TOKEN_B, ip: "198.51.100.88" });
+    expect(stale.status).toBe(404);
+  });
+
+  it("设了新码：旧 bcrypt 行立即清掉，旧码失效，新码成功", async () => {
+    const db = new RecoveryD1();
+    const ownerId = await seedLegacy(db);
+
+    const changed = await setCode({ p_code: CODE_B }, configured(db), { token: TOKEN_A });
+    expect(changed.status).toBe(200);
+    expect(db.legacy.size).toBe(0);
+
+    const old = await recoverCode(
+      { p_code: LEGACY_CODE_A },
+      configured(db),
+      { token: TOKEN_C, ip: "198.51.100.89" },
+    );
+    expect(old.status).toBe(404);
+
+    const fresh = await recoverCode(
+      { p_code: CODE_B },
+      configured(db),
+      { token: TOKEN_C, ip: "198.51.100.90" },
+    );
+    expect(fresh.status).toBe(200);
+    expect(String((await fresh.json()).userId)).toBe(ownerId);
+  });
+
+  it("带 token 恢复：先按 token 当前 user_id 只扫该用户的旧行", async () => {
+    const db = new RecoveryD1();
+    await seedLegacy(db);
+    // 另一个用户的旧行也在表里；带 token A 时应该直接命中 A 的行、不做全局扫描。
+    const other = await (await publicBind({ token: TOKEN_B, deviceKey: OTHER_DEVICE_KEY }, configured(db))).json();
+    db.legacy.set(LEGACY_HASH_B, {
+      code_hash: LEGACY_HASH_B,
+      user_id: String(other.userId),
+      created_at: "2026-12-09T01:02:03.000000Z",
+      last_used_at: null,
+    });
+
+    const response = await recoverCode({ p_code: LEGACY_CODE_A }, configured(db), { token: TOKEN_A });
+    expect(response.status).toBe(200);
+    expect(db.legacyQueries.some((query) => query.sql.includes("WHERE user_id = ?"))).toBe(true);
+    const globalQueries = db.legacyQueries.filter(
+      (query) => query.sql.includes("ORDER BY created_at DESC LIMIT ?") && !query.sql.includes("WHERE user_id = ?"),
+    );
+    expect(globalQueries).toHaveLength(0);
+  });
+
+  it("旧码表超过扫描上限：旧码路径 503、不记失败，新码路径不受影响", async () => {
+    const db = new RecoveryD1();
+    await seedLegacy(db);
+    // 再塞 129 行（与已有 1 行合计 > 128 上限）。fake 不校验 CHECK，只需唯一 code_hash。
+    for (let index = 0; index < 129; index += 1) {
+      const hash = "$2a$06$" + String(index).padStart(53, "0");
+      db.legacy.set(hash, {
+        code_hash: hash,
+        user_id: "10001",
+        created_at: `2026-12-08T01:02:03.${String(index).padStart(6, "0")}Z`,
+        last_used_at: null,
+      });
+    }
+    const overflow = await recoverCode({ p_code: LEGACY_CODE_A }, configured(db), { ip: "198.51.100.120" });
+    expect(overflow.status).toBe(503);
+    expect((await overflow.json()).error).toBe("recovery_unavailable");
+    expect(db.attempts.size).toBe(0);
+
+    // 设码在旧表过大时 fail-closed（避免跳过的碰撞检查）。
+    const set = await setCode({ p_code: CODE_B }, configured(db), { token: TOKEN_A });
+    expect(set.status).toBe(503);
+    expect((await set.json()).error).toBe("write_failed");
+
+    // 另一份库里只有新码、旧表也过大：新码恢复应先命中新指纹，不触碰旧表上限。
+    const fresh = new RecoveryD1();
+    const newOwner = await seededCode(fresh, { code: CODE_B });
+    for (let index = 0; index < 129; index += 1) {
+      const hash = "$2a$06$" + String(index).padStart(53, "0");
+      fresh.legacy.set(hash, {
+        code_hash: hash,
+        user_id: "10002",
+        created_at: `2026-12-08T01:02:03.${String(index).padStart(6, "0")}Z`,
+        last_used_at: null,
+      });
+    }
+    const ok = await recoverCode({ p_code: CODE_B }, configured(fresh), { token: TOKEN_C, ip: "198.51.100.121" });
+    expect(ok.status).toBe(200);
+    expect(String((await ok.json()).userId)).toBe(String(newOwner));
+  });
+
+  it("设新码撞上别人的旧 bcrypt 明文：409 code_taken，不泄露、不改行；撞自己的旧码允许", async () => {
+    const db = new RecoveryD1();
+    const ownerId = await seedLegacy(db);
+    await publicBind({ token: TOKEN_B, deviceKey: OTHER_DEVICE_KEY }, configured(db));
+
+    const taken = await setCode({ p_code: LEGACY_CODE_A }, configured(db), { token: TOKEN_B });
+    expect(taken.status).toBe(409);
+    expect(await taken.json()).toEqual({ error: "code_taken" });
+    expect(db.legacy.size).toBe(1);
+    expect(db.codes.size).toBe(0);
+
+    // 同一个身份把自己的旧码重新设一遍：允许，并顺手消费旧行。
+    const own = await setCode({ p_code: LEGACY_CODE_A }, configured(db), { token: TOKEN_A });
+    expect(own.status).toBe(200);
+    expect(db.legacy.size).toBe(0);
+    expect(db.codes.get(ownerId).code_fingerprint).toBe(
+      await hmacFingerprint(HMAC_SECRET, "recovery", LEGACY_CODE_A),
+    );
+  });
+
+  it("0051 表缺失：新码设置 / 恢复照常，旧码按未命中 404", async () => {
+    const db = new LegacyMissingD1();
+    const ownerId = await seedLegacy(db);
+    const fresh = await (await publicBind({ token: TOKEN_C, deviceKey: OTHER_DEVICE_KEY }, configured(db))).json();
+    expect(String(fresh.userId)).not.toBe(ownerId);
+
+    const old = await recoverCode({ p_code: LEGACY_CODE_A }, configured(db), { token: TOKEN_C });
+    expect(old.status).toBe(404);
+    expect((await old.json()).error).toBe("code_not_found");
+
+    const set = await setCode({ p_code: CODE_B }, configured(db), { token: TOKEN_A });
+    expect(set.status).toBe(200);
+    const recovered = await recoverCode({ p_code: CODE_B }, configured(db), { token: TOKEN_C });
+    expect(recovered.status).toBe(200);
+    expect(String((await recovered.json()).userId)).toBe(ownerId);
+  });
+
+  it("旧码边缘 tab 空白：raw 候选也能匹配（btrim 只去空格）", async () => {
+    const db = new RecoveryD1();
+    const owner = await (await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db))).json();
+    db.legacy.set(LEGACY_HASH_TAB, {
+      code_hash: LEGACY_HASH_TAB,
+      user_id: String(owner.userId),
+      created_at: LEGACY_STAMP,
+      last_used_at: null,
+    });
+    const response = await recoverCode({ p_code: LEGACY_CODE_TAB }, configured(db), { token: TOKEN_C });
+    expect(response.status).toBe(200);
+    expect(String((await response.json()).userId)).toBe(String(owner.userId));
+  });
+
+  it("旧码超过 200 字符：recover 兼容并可升级复用；新码设置仍拒绝", async () => {
+    const db = new RecoveryD1();
+    const ownerId = await seedLegacy(db, { codeHash: LEGACY_HASH_LONG });
+
+    const tooLong = await setCode({ p_code: LEGACY_CODE_LONG }, configured(db), { token: TOKEN_A });
+    expect(tooLong.status).toBe(400);
+    expect((await tooLong.json()).error).toBe("code_too_long");
+
+    const first = await recoverCode({ p_code: LEGACY_CODE_LONG }, configured(db), { token: TOKEN_C });
+    expect(first.status).toBe(200);
+    const second = await recoverCode({ p_code: LEGACY_CODE_LONG }, configured(db), { token: TOKEN_B });
+    expect(second.status).toBe(200);
+    expect(db.codes.get(ownerId).use_count).toBe(2);
+  });
+
+  it("并发：新码已写入后旧码恢复不覆盖新指纹、也不把使用计到新码上", async () => {
+    const db = new RecoveryD1();
+    const ownerId = await seedLegacy(db);
+    const changed = await setCode({ p_code: CODE_B }, configured(db), { token: TOKEN_A });
+    expect(changed.status).toBe(200);
+    // 模拟旧码恢复在 codeSet 提交前就读到了旧行、之后才落 batch 的竞态。
+    db.legacy.set(LEGACY_HASH_A, {
+      code_hash: LEGACY_HASH_A,
+      user_id: ownerId,
+      created_at: LEGACY_STAMP,
+      last_used_at: null,
+    });
+
+    const recovered = await recoverCode({ p_code: LEGACY_CODE_A }, configured(db), { token: TOKEN_C });
+    expect(recovered.status).toBe(200);
+    expect(db.legacy.size).toBe(0);
+    const row = db.codes.get(ownerId);
+    expect(row.code_fingerprint).toBe(await hmacFingerprint(HMAC_SECRET, "recovery", CODE_B));
+    expect(row.use_count).toBe(0);
+  });
+
+  it("换码不覆盖 created_at（fake 与真实 ON CONFLICT 语义一致）", async () => {
+    const db = new RecoveryD1();
+    const ownerId = await seedLegacy(db);
+    await setCode({ p_code: CODE_A }, configured(db), { token: TOKEN_A });
+    const created = db.codes.get(ownerId).created_at;
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await setCode({ p_code: CODE_B }, configured(db), { token: TOKEN_A });
+    const row = db.codes.get(ownerId);
+    expect(row.created_at).toBe(created);
+    expect(row.code_fingerprint).toBe(await hmacFingerprint(HMAC_SECRET, "recovery", CODE_B));
+  });
+
+  it("旧码明文与 bcrypt 哈希都不经控制台 / 回包泄漏", async () => {
+    const db = new RecoveryD1();
+    await seedLegacy(db);
+    const written = [];
+    const originals = { log: console.log, warn: console.warn, error: console.error, info: console.info };
+    for (const key of Object.keys(originals)) {
+      console[key] = (...parts) => { written.push(parts.map((part) => String(part)).join(" ")); };
+    }
+    let texts = "";
+    try {
+      const wrong = await recoverCode({ p_code: WRONG_CODE }, configured(db), { token: TOKEN_C });
+      texts += await wrong.text();
+      const right = await recoverCode({ p_code: LEGACY_CODE_A }, configured(db), { token: TOKEN_C });
+      texts += await right.text();
+    } finally {
+      Object.assign(console, originals);
+    }
+    expect(written.join("\n")).not.toContain(LEGACY_CODE_A);
+    expect(written.join("\n")).not.toContain(LEGACY_HASH_A);
+    expect(texts).not.toContain(LEGACY_CODE_A);
+    expect(texts).not.toContain(LEGACY_HASH_A);
   });
 });

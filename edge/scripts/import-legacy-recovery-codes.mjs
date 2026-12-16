@@ -30,6 +30,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hmacFingerprint } from "../src/identity.js";
+import { LEGACY_IMPORT_UPSERT_SQL } from "../src/legacy-recovery-import.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../..");
@@ -162,22 +163,10 @@ for (const row of sourceRows) {
 }
 console.log(`mappable rows: ${rows.length}, skipped: ${skipped}`);
 
-const INSERT_SQL = `
-  INSERT INTO identity_recovery_code_legacy (code_hash, user_id, created_at, last_used_at)
-  VALUES (?, ?, ?, ?)
-  ON CONFLICT(code_hash) DO UPDATE SET
-    user_id = excluded.user_id,
-    created_at = excluded.created_at,
-    last_used_at = excluded.last_used_at
-  WHERE identity_recovery_code_legacy.user_id <> excluded.user_id
-     OR identity_recovery_code_legacy.created_at <> excluded.created_at
-     OR coalesce(identity_recovery_code_legacy.last_used_at, '') <> coalesce(excluded.last_used_at, '')
-`;
-
 let changes = 0;
 if (mode === "import") {
   for (const row of rows) {
-    const result = await d1Query(INSERT_SQL, [row.codeHash, row.userId, row.createdAt, row.lastUsedAt]);
+    const result = await d1Query(LEGACY_IMPORT_UPSERT_SQL, [row.codeHash, row.userId, row.createdAt, row.lastUsedAt]);
     changes += Number(result.meta?.changes ?? 0);
   }
 }

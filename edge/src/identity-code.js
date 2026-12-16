@@ -78,7 +78,7 @@ const THROTTLE_SQL = `
 `;
 
 // 设 / 换口令。user_id 是主键：一个身份同时只有一个活口令，换口令顺手把计数与锁定清干净。
-const CODE_UPSERT_SQL = `
+export const CODE_UPSERT_SQL = `
   INSERT INTO identity_recovery_code (user_id, code_fingerprint, created_at, updated_at, last_used_at, use_count)
   VALUES (?, ?, ?, ?, NULL, 0)
   ON CONFLICT(user_id) DO UPDATE SET
@@ -91,18 +91,47 @@ const CODE_UPSERT_SQL = `
 const CODE_OWNER_SQL = `
   SELECT user_id FROM identity_recovery_code WHERE code_fingerprint = ?
 `;
-const CODE_TOUCH_SQL = `
-  UPDATE identity_recovery_code SET last_used_at = ?, use_count = use_count + 1 WHERE user_id = ?
+export const CODE_TOUCH_SQL = `
+  UPDATE identity_recovery_code SET last_used_at = ?, use_count = use_count + 1
+   WHERE user_id = ? AND code_fingerprint = ?
 `;
+
+/**
+ * 0051：历史 bcrypt 恢复码扫描的上限。
+ *
+ * 每次最多比较这么多行（当前线上 89 行）。表超过上限时旧码路径显式拒绝（503），
+ * 新码路径不受影响；这样表再大也不会把一次请求的 CPU 拖成无界。
+ * 一个身份有多条旧码时也受同一上限约束。
+ */
+const MAX_LEGACY_SCAN_ROWS = 128;
+/** 旧恢复码输入上限：兼容 Supabase 无长度上限的历史码；新码设置仍受 200 上限约束。 */
+const MAX_RECOVER_CODE_LENGTH = 4096;
 
 // 0051：旧 bcrypt 记录（来自 Supabase private.identity_codes）。只在 0026 指纹查不到时读；
 // 逐行 bcrypt 校验（盐不同，没有可等值索引的等价键）。表里只有哈希 + user_id + 时间，没有明文 / token。
 const LEGACY_ROWS_SQL = `
-  SELECT code_hash, user_id, created_at FROM identity_recovery_code_legacy ORDER BY created_at DESC
+  SELECT code_hash, user_id, created_at FROM identity_recovery_code_legacy
+   ORDER BY created_at DESC LIMIT ?
 `;
-// 旧码校验成功 → 同批事务里删掉这个身份的全部旧 bcrypt 行，并 upsert 0026 的新指纹行。
-// 旧行一旦被消费，同一条 bcrypt 记录不可能再被消费第二次；之后走 0026 的新码语义（可重复用、计数）。
-const LEGACY_DELETE_USER_SQL = `DELETE FROM identity_recovery_code_legacy WHERE user_id = ?`;
+const LEGACY_ROWS_FOR_USER_SQL = `
+  SELECT code_hash, user_id, created_at FROM identity_recovery_code_legacy
+   WHERE user_id = ? ORDER BY created_at DESC LIMIT ?
+`;
+const TOKEN_USER_SQL = `
+  SELECT user_id FROM identity_credential_fingerprint WHERE fingerprint = ? AND kind = 'token'
+`;
+// 旧码校验成功 → 事务里删掉这个身份的全部旧 bcrypt 行，再 upsert 0026 的新指纹行。
+// `WHERE code_fingerprint = excluded.code_fingerprint` 是并发保护：如果同时有新码设置写入了
+// 另一把新指纹，旧码**不许**把它覆盖回去（DO UPDATE 直接不生效）；同指纹的再次升级只刷新
+// updated_at。旧行一旦删除，同一条 bcrypt 记录不可能再被消费第二次。
+export const LEGACY_CODE_UPGRADE_SQL = `
+  INSERT INTO identity_recovery_code (user_id, code_fingerprint, created_at, updated_at, last_used_at, use_count)
+  VALUES (?, ?, ?, ?, NULL, 0)
+  ON CONFLICT(user_id) DO UPDATE SET
+    updated_at = excluded.updated_at
+  WHERE identity_recovery_code.code_fingerprint = excluded.code_fingerprint
+`;
+export const LEGACY_DELETE_USER_SQL = `DELETE FROM identity_recovery_code_legacy WHERE user_id = ?`;
 
 const ATTEMPT_SELECT_SQL = `
   SELECT failures, locked_until FROM identity_recovery_attempt WHERE subject = ?
@@ -221,31 +250,102 @@ function normalizeCode(value) {
 }
 
 /**
- * 历史 bcrypt 恢复码校验（0051）。
- *
- * 返回命中行的 `{ userId, createdAt }`，没命中 / 表不存在 / 查询失败都返回 null —— 0051 没应用时
- * 不能把现有 0026 的恢复路径一起打挂。明文 code 只在这个请求的内存里交给 bcrypt 比较，
- * 不落库、不写日志、不进任何回包与错误消息。
+ * 历史码的输入规范化（recover 专用）：
+ *   * 最小 8 位与新码一致；
+ *   * 上限放宽到 MAX_RECOVER_CODE_LENGTH：旧 Supabase 函数只 `btrim`、没有长度上限，而 bcrypt
+ *     只使用前 72 字节；新码设置仍走严格的 8..200 上限，不放宽新码语义；
+ *   * 除了 trim 后的值，再保留一份原始输入作为 legacy 校验候选 —— Supabase 的 `btrim` 只去
+ *     空格，tab/换行等边缘空白可能属于旧码本身；新指纹查询只用 trim 后的值。
  */
-async function findLegacyOwner(env, code) {
+function normalizeRecoverCode(value) {
+  if (typeof value !== "string") return { invalid: true };
+  const trimmed = value.trim();
+  if (trimmed.length < CODE_MIN_LENGTH) return { tooShort: true };
+  if (trimmed.length > MAX_RECOVER_CODE_LENGTH) return { tooLong: true };
+  const candidates = [trimmed];
+  if (value !== trimmed && value.length >= CODE_MIN_LENGTH && value.length <= MAX_RECOVER_CODE_LENGTH) {
+    candidates.push(value);
+  }
+  return { value: trimmed, candidates };
+}
+
+/**
+ * 历史 bcrypt 恢复码校验（0051），有界扫描。
+ *
+ * 返回：
+ *   * `{ status: "match", owner }` —— 命中；
+ *   * `{ status: "miss" }` —— 没命中；
+ *   * `{ status: "unavailable" }` —— 0051 表不存在 / 查询失败（按没命中处理，不拖垮 0026）；
+ *   * `{ status: "overflow" }` —— 表（或该用户的旧行）超过 MAX_LEGACY_SCAN_ROWS，拒绝旧码路径。
+ *
+ * 有 token 时先把它当前绑定的 user_id 的旧行扫一遍（常见于旧设备本身仍绑在旧号上）；
+ * 主恢复场景是「新设备 token 绑在派生影子号上」，影子号没有旧行，所以随后仍要扫全局表。
+ * 全局扫描按 created_at 倒序 `LIMIT MAX+1`，一次请求最多比较 MAX_LEGACY_SCAN_ROWS 行，
+ * 表再大也不会无界消耗 CPU。明文只在这个请求的内存里交给 bcrypt，不落库 / 日志 / 回包。
+ */
+async function scanLegacy(env, candidates, { tokenFingerprint = null } = {}) {
+  const checked = new Set();
+  let checks = 0;
+
+  const tryRows = (rows) => {
+    for (const row of rows) {
+      if (typeof row?.code_hash !== "string" || typeof row?.user_id !== "string") continue;
+      if (checked.has(row.code_hash)) continue;
+      if (checks >= MAX_LEGACY_SCAN_ROWS) return undefined;
+      checked.add(row.code_hash);
+      checks += 1;
+      for (const candidate of candidates) {
+        let matches = false;
+        try {
+          matches = compareSync(candidate, row.code_hash);
+        } catch {
+          matches = false;
+        }
+        if (matches) return row;
+      }
+    }
+    return undefined;
+  };
+
+  // 1) 带 token 时先按 token 当前归属收窄（仅当该 user 有旧行；命中即返回）。
+  if (tokenFingerprint) {
+    let tokenUserId = null;
+    try {
+      const row = await env.DB.prepare(TOKEN_USER_SQL).bind(tokenFingerprint).first();
+      tokenUserId = row?.user_id ?? null;
+    } catch {
+      tokenUserId = null;
+    }
+    if (tokenUserId) {
+      let rows;
+      try {
+        const result = await env.DB.prepare(LEGACY_ROWS_FOR_USER_SQL)
+          .bind(tokenUserId, MAX_LEGACY_SCAN_ROWS + 1)
+          .all();
+        rows = result?.results ?? [];
+      } catch {
+        return { status: "unavailable" };
+      }
+      if (rows.length > MAX_LEGACY_SCAN_ROWS) return { status: "overflow" };
+      const hit = tryRows(rows);
+      if (hit) return { status: "match", owner: hit };
+    }
+  }
+
+  // 2) 全局有界扫描。表超过上限 → 拒绝旧码路径（不记失败、不消费任何行）。
   let rows;
   try {
-    const result = await env.DB.prepare(LEGACY_ROWS_SQL).all();
+    const result = await env.DB.prepare(LEGACY_ROWS_SQL)
+      .bind(MAX_LEGACY_SCAN_ROWS + 1)
+      .all();
     rows = result?.results ?? [];
   } catch {
-    return null;
+    return { status: "unavailable" };
   }
-  for (const row of rows) {
-    if (typeof row?.code_hash !== "string" || typeof row?.user_id !== "string") continue;
-    let matches = false;
-    try {
-      matches = compareSync(code, row.code_hash);
-    } catch {
-      matches = false;
-    }
-    if (matches) return { userId: row.user_id, createdAt: String(row.created_at ?? "") };
-  }
-  return null;
+  if (rows.length > MAX_LEGACY_SCAN_ROWS) return { status: "overflow" };
+  const hit = tryRows(rows);
+  if (hit) return { status: "match", owner: hit };
+  return { status: "miss" };
 }
 
 /**
@@ -389,14 +489,24 @@ async function codeSet(request, env) {
     const owner = await env.DB.prepare(CODE_OWNER_SQL).bind(codeFingerprint).first();
     if (owner && String(owner.user_id) !== userId) return reply({ error: "code_taken" }, 409);
 
-    await env.DB.prepare(CODE_UPSERT_SQL).bind(userId, codeFingerprint, stamp, stamp).run();
+    // 新码也不能撞上别人历史 bcrypt 码的明文（旧表对新指纹表不可见，只查新表会漏）。
+    // 与旧码同一个身份时允许（这是本人把旧码重新设一遍）；命中别人就与 code_taken 同一答案，
+    // 不透露对方是谁。旧表太大 / 旧码路径不可用时宁可不设，也不留下可被预测的碰撞窗口。
+    const legacy = await scanLegacy(env, [code.value]);
+    if (legacy.status === "overflow") return reply({ error: "write_failed" }, 503);
+    if (legacy.status === "match" && String(legacy.owner.user_id) !== userId) {
+      return reply({ error: "code_taken" }, 409);
+    }
 
-    // 换口令 = 覆盖：新码设好后，这个身份的旧 bcrypt 记录也立即失效（0026 的「一个身份只有一个
-    // 活口令」口径）。0051 未应用 / 清理失败都不影响设码本身：下次设码或旧码成功恢复会再清。
-    try {
-      await env.DB.prepare(LEGACY_DELETE_USER_SQL).bind(userId).run();
-    } catch {
-      // 老库还没有 identity_recovery_code_legacy。
+    // 设码与清旧行必须是一个事务：否则并发中的旧码恢复可能在两者之间把新指纹覆盖回去。
+    // 0051 未应用（unavailable）时退回只写新表，保持既有设码路径可用。
+    if (legacy.status === "unavailable") {
+      await env.DB.prepare(CODE_UPSERT_SQL).bind(userId, codeFingerprint, stamp, stamp).run();
+    } else {
+      await env.DB.batch([
+        env.DB.prepare(CODE_UPSERT_SQL).bind(userId, codeFingerprint, stamp, stamp),
+        env.DB.prepare(LEGACY_DELETE_USER_SQL).bind(userId),
+      ]);
     }
 
     // 原文顺手把设备键也绑上：设了口令之后，同一台手机即使锚点丢了，device_key 还在就能认回。
@@ -450,7 +560,7 @@ async function codeRecover(request, env) {
   if (parsed.response) return parsed.response;
   const { payload } = parsed;
 
-  const code = normalizeCode(paramOf(payload, ["p_code", "code"]));
+  const code = normalizeRecoverCode(paramOf(payload, ["p_code", "code"]));
   if (code.invalid) return reply({ error: "invalid_body", field: "p_code" }, 400);
   if (code.tooShort) return reply({ error: "code_too_short" }, 400);
   if (code.tooLong) return reply({ error: "code_too_long" }, 400);
@@ -502,26 +612,30 @@ async function codeRecover(request, env) {
     let owner = await env.DB.prepare(CODE_OWNER_SQL).bind(codeFingerprint).first();
     if (!owner) {
       // 新指纹查不到 → 再认历史 bcrypt（0051）。只有旧用户会走到这里，新码路径零变化。
-      const legacy = await findLegacyOwner(env, code.value);
-      if (legacy) {
+      // 扫描有上限（MAX_LEGACY_SCAN_ROWS）：表太大时直接拒绝旧码路径，不记失败、不消费任何行。
+      const legacy = await scanLegacy(env, code.candidates, { tokenFingerprint });
+      if (legacy.status === "overflow") return reply({ error: "recovery_unavailable" }, 503);
+      if (legacy.status === "match") {
+        const legacyUserId = String(legacy.owner.user_id);
         // 这个旧码的 HMAC 指纹已经属于别的身份（别人在 D1 设了同一把新码）：绝不抢过来。
         const fingerprintOwner = await env.DB.prepare(CODE_OWNER_SQL).bind(codeFingerprint).first();
-        if (fingerprintOwner && String(fingerprintOwner.user_id) !== legacy.userId) {
+        if (fingerprintOwner && String(fingerprintOwner.user_id) !== legacyUserId) {
           return reply({ error: "code_taken" }, 409);
         }
-        // 原子消费 + 升级：同一个事务里删掉该身份的所有旧 bcrypt 行，并 upsert 0026 的新指纹行。
-        // 旧行从此不存在（不能重放）；之后的请求走新指纹行，沿用 0026 的「可重复用、use_count 记账」。
+        // 原子消费 + 升级：同一个事务里删掉该身份的所有旧 bcrypt 行，并在没有新行（或新行就是
+        // 这把旧码升级出来的同指纹行）时写入 0026 的新指纹。并发中新码先落库时，守卫 WHERE 让
+        // 这次旧码升级变成 no-op，新指纹不会被旧码覆盖回去；旧行照样被消费。
         // 旧行没有 created_at 时退回本次时间（迁移 CHECK 保证导入行一定有合法时间）。
         await env.DB.batch([
-          env.DB.prepare(LEGACY_DELETE_USER_SQL).bind(legacy.userId),
-          env.DB.prepare(CODE_UPSERT_SQL).bind(
-            legacy.userId,
+          env.DB.prepare(LEGACY_DELETE_USER_SQL).bind(legacyUserId),
+          env.DB.prepare(LEGACY_CODE_UPGRADE_SQL).bind(
+            legacyUserId,
             codeFingerprint,
-            legacy.createdAt || stamp,
+            String(legacy.owner.created_at ?? "") || stamp,
             stamp,
           ),
         ]);
-        owner = { user_id: legacy.userId };
+        owner = { user_id: legacyUserId };
       }
     }
     if (!owner) {
@@ -548,8 +662,9 @@ async function codeRecover(request, env) {
         .bind(deviceFingerprint, userId, fingerprintStamp, fingerprintStamp)
         .run();
     }
-    // ③ 记账并把失败计数清干净。
-    await env.DB.prepare(CODE_TOUCH_SQL).bind(stamp, userId).run();
+    // ③ 记账并把失败计数清干净。只给真正被使用的那把指纹计数：旧码恢复撞上并发写入的新码时，
+    //    升级语句按守卫不覆盖新指纹，这里也因指纹不匹配而 0 行更新（不把旧码使用记到新码头上）。
+    await env.DB.prepare(CODE_TOUCH_SQL).bind(stamp, userId, codeFingerprint).run();
     await env.DB.prepare(ATTEMPT_RESET_SQL).bind(subject).run();
 
     return await answer(env, { userId, via: "recovery" });

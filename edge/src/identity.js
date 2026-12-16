@@ -22,6 +22,7 @@
 // re-reads the winner, so a repeated call cannot create a second row or a second user id.
 
 import { mirrorIdentityToSupabase } from "./identity-mirror.js";
+import { syncIdentityDeviceMeta } from "./identity-device-meta.js";
 
 /** Supabase refuses tokens shorter than 8 (`identity_bind`, `user_login`, `identity_code_set`). */
 export const TOKEN_MIN_LENGTH = 8;
@@ -36,6 +37,22 @@ export const IDENTITY_SECRET_MIN_LENGTH = 32;
 /** How many fingerprint hex characters the derived shadow user id is built from. */
 export const DERIVED_ID_HEX_LENGTH = 12;
 const MAX_BODY_BYTES = 8 * 1024;
+
+const INTERNAL_BIND_KEYS = new Set(["token", "deviceKey"]);
+// 公开 bind 额外收客户端的设备字段（0045 持续同步）；内部 bind 的契约保持原样。
+const PUBLIC_BIND_KEYS = new Set([
+  ...INTERNAL_BIND_KEYS,
+  "model",
+  "codename",
+  "brand",
+  "rom",
+  "rom_version",
+  "rom_build",
+  "market_name",
+  "romVersion",
+  "romBuild",
+  "marketName",
+]);
 
 const KIND_LENGTHS = new Map([
   ["token", TOKEN_STORED_LENGTH],
@@ -504,7 +521,8 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
     return replyJson({ error: "invalid_body" }, 400);
   }
   const keys = Object.keys(payload);
-  if (keys.some((key) => key !== "token" && key !== "deviceKey")) {
+  const allowedKeys = allowHeaderCredential ? PUBLIC_BIND_KEYS : INTERNAL_BIND_KEYS;
+  if (keys.some((key) => !allowedKeys.has(key))) {
     return replyJson({ error: "invalid_body" }, 400);
   }
   const bodyToken = typeof payload.token === "string" ? payload.token : "";
@@ -539,6 +557,13 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
   const answer = async (userId, via, derived, tokenAdopted) => {
     const response = await answerIdentity(env, userId, via, derived, tokenAdopted);
     if (!allowHeaderCredential || response.status !== 200) return response;
+    // 0045 设备 / 属地元数据的持续同步：老客户端只带 token/deviceKey 时，本次缺的字段保留旧值；
+    // 带了的字段（含 CF 地区）更新。表缺失 / 写失败不改变 bind 结果。
+    try {
+      await syncIdentityDeviceMeta(env, String(userId), payload, request, now);
+    } catch {
+      // 元数据是附属投影，不能把一次建号 / 登录变成 503。
+    }
     // 每次成功的公开 bind 都镜像一次。**试过按「新 token 才镜像」收窄，收不了**，理由记在这里：
     // `derived` 是「这个号是从指纹派生的影子号」——只在边缘建过号的人**每次**都是 true，不是「刚建的号」；
     // `tokenAdopted` 只在「往已有 principal 上挂新 token」时为 true，而**新建号那次根本不走收养**。
