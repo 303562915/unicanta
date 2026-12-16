@@ -85,6 +85,7 @@ import io.github.samolego.canta.generated.resources.share_recommended_n
 import io.github.samolego.canta.generated.resources.share_send
 import io.github.samolego.canta.generated.resources.share_sender_none
 import io.github.samolego.canta.generated.resources.share_send_failed
+import io.github.samolego.canta.generated.resources.share_title
 import io.github.samolego.canta.generated.resources.share_sent
 import io.github.samolego.canta.generated.resources.share_share_mine
 import io.github.samolego.canta.ui.component.shortStamp
@@ -828,7 +829,14 @@ fun SharedPlanDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 item(key = "detail-head") {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(scheme.surfaceContainerLow)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SharePlanIconCollage(current.apps.take(4), stringResource(Res.string.share_icon_fallback))
                             Spacer(Modifier.size(12.dp))
@@ -882,7 +890,7 @@ fun SharedPlanDetailScreen(
                                             val fresh = store.vote(current.id, voter)
                                             voting = false
                                             if (fresh == null) {
-                                                platform.showMessage(txtFailed.replace("%1$s", store.lastError ?: ""))
+                                                platform.showMessage(txtFailed.replace("%1\$s", store.lastError ?: ""))
                                             } else {
                                                 reloads++
                                             }
