@@ -2867,7 +2867,13 @@
   {
    "name": "超实惠机场",
    "slug": "chaoshihuijichang",
-   "signupUrl": "https://cshjc.net/register?code=KjKWSGUY"
+   "signupUrl": "https://cshjc.net/register?code=KjKWSGUY",
+   "trafficGb": 160,
+   "speed": "无限速",
+   "devices": "",
+   "price": 63,
+   "period": "year",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/chaoshihuijichang.png"
   },
   {
    "name": "百变小樱",
@@ -2877,7 +2883,8 @@
    "speed": "",
    "devices": "5 台",
    "price": 188,
-   "period": "year"
+   "period": "year",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/baibianxiaoying.png"
   },
   {
    "name": "白嫖机场",
@@ -2910,55 +2917,133 @@
   },
   {
    "name": "ASH 微斯人",
-   "slug": "ash"
+   "slug": "ash",
+   "trafficGb": 60,
+   "speed": "不限速",
+   "devices": "最多3台设备",
+   "price": 98,
+   "period": "year",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/ash.png"
   },
   {
    "name": "ByWave",
-   "slug": "bywave"
+   "slug": "bywave",
+   "trafficGb": 150,
+   "speed": "",
+   "devices": "10 台",
+   "price": 140,
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/bywave.png"
   },
   {
    "name": "聚盟云",
-   "slug": "jmycos"
+   "slug": "jmycos",
+   "trafficGb": 200,
+   "speed": "",
+   "devices": "",
+   "price": 25,
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/jmycos.png"
   },
   {
    "name": "KTM Cloud",
-   "slug": "ktmcloud"
+   "slug": "ktmcloud",
+   "trafficGb": 10,
+   "speed": "",
+   "devices": "",
+   "price": 1,
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/ktmcloud.png"
   },
   {
    "name": "秒连云",
-   "slug": "miaolianyun"
+   "slug": "miaolianyun",
+   "trafficGb": 120,
+   "speed": "",
+   "devices": "",
+   "price": 8,
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/miaolianyun.png"
   },
   {
    "name": "OuO Network",
-   "slug": "ouonetwork"
+   "slug": "ouonetwork",
+   "trafficGb": 100,
+   "speed": "200Mbps",
+   "devices": "无限制设备",
+   "price": 13,
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/ouonetwork.png"
   },
   {
    "name": "忍者云",
-   "slug": "renzheyun"
+   "slug": "renzheyun",
+   "trafficGb": 100,
+   "speed": "200",
+   "devices": "2 台",
+   "price": 12,
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/renzheyun.png"
   },
   {
    "name": "拼好连",
-   "slug": "runway"
+   "slug": "runway",
+   "trafficGb": 50,
+   "speed": "200 Mbps",
+   "devices": "不限设备",
+   "price": 19.9,
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/runway.png"
   },
   {
    "name": "TaiShan Net",
-   "slug": "taishannet"
+   "slug": "taishannet",
+   "trafficGb": 64,
+   "speed": "200M",
+   "devices": "",
+   "price": 29,
+   "period": "quarter",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/taishannet.png"
   },
   {
    "name": "万达云",
-   "slug": "wandayun"
+   "slug": "wandayun",
+   "trafficGb": 150,
+   "speed": "1000Mbps",
+   "devices": "5台",
+   "price": 16.8,
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/wandayun.png"
   },
   {
    "name": "维云云",
-   "slug": "weiyunyun"
+   "slug": "weiyunyun",
+   "trafficGb": 100,
+   "speed": "不限速",
+   "devices": "不限制",
+   "price": 23.8,
+   "period": "year",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/weiyunyun.png"
   },
   {
    "name": "星链机场",
-   "slug": "xinglianjichang"
+   "slug": "xinglianjichang",
+   "trafficGb": 150,
+   "speed": "",
+   "devices": "2 台",
+   "price": 9.9,
+   "period": "year",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/xinglianjichang.png"
   },
   {
    "name": "雪山机场",
-   "slug": "xueshanjichang"
+   "slug": "xueshanjichang",
+   "trafficGb": 200,
+   "speed": "高峰带宽保障",
+   "devices": "",
+   "price": 39.9,
+   "period": "year",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/xueshanjichang.png"
   },
   {
    "name": "桃花源",

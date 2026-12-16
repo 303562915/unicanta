@@ -248,7 +248,8 @@
    "speed": "不限速",
    "devices": "最多3台设备",
    "price": 98,
-   "period": "year"
+   "period": "year",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/ash.png"
   },
   {
    "name": "百变小樱",
@@ -260,7 +261,8 @@
    "speed": "",
    "devices": "5 台",
    "price": 188,
-   "period": "year"
+   "period": "year",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/baibianxiaoying.png"
   },
   {
    "name": "白嫖机场",
@@ -701,7 +703,12 @@
    "slug": "bywave",
    "plans": [],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 150,
+   "devices": "10 台",
+   "price": 140,
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/bywave.png"
   },
   {
    "name": "超实惠机场",
@@ -778,7 +785,8 @@
    "speed": "无限速",
    "devices": "",
    "price": 63,
-   "period": "year"
+   "period": "year",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/chaoshihuijichang.png"
   },
   {
    "name": "吹雪云",
@@ -1029,7 +1037,8 @@
    "slug": "falali",
    "plans": [],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/falali.png"
   },
   {
    "name": "飞喵云",
@@ -1339,7 +1348,8 @@
    "speed": "3000 Mbps",
    "devices": "不限设备",
    "price": 168,
-   "period": "year"
+   "period": "year",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/guga.png"
   },
   {
    "name": "红杏云机场",
@@ -1592,7 +1602,8 @@
    "speed": "",
    "devices": "",
    "price": 25,
-   "period": "month"
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/jmycos.png"
   },
   {
    "name": "kittynetwork",
@@ -1701,7 +1712,8 @@
    "speed": "",
    "devices": "",
    "price": 24,
-   "period": "year"
+   "period": "year",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/kittynetwork.png"
   },
   {
    "name": "KTM Cloud",
@@ -1766,7 +1778,8 @@
    "speed": "",
    "devices": "",
    "price": 1,
-   "period": "month"
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/ktmcloud.png"
   },
   {
    "name": "快雷GO",
@@ -2345,7 +2358,8 @@
    "speed": "",
    "devices": "",
    "price": 8,
-   "period": "month"
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/miaolianyun.png"
   },
   {
    "name": "Mitce",
@@ -2850,7 +2864,8 @@
    "speed": "200Mbps",
    "devices": "无限制设备",
    "price": 13,
-   "period": "month"
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/ouonetwork.png"
   },
   {
    "name": "泡泡狗",
@@ -2975,7 +2990,8 @@
    "speed": "200",
    "devices": "2 台",
    "price": 12,
-   "period": "month"
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/renzheyun.png"
   },
   {
    "name": "拼好连",
@@ -3036,7 +3052,8 @@
    "speed": "200 Mbps",
    "devices": "不限设备",
    "price": 19.9,
-   "period": "month"
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/runway.png"
   },
   {
    "name": "三分机场",
@@ -3255,7 +3272,8 @@
    "speed": "",
    "devices": "",
    "price": 3,
-   "period": "year"
+   "period": "year",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/smjc2.png"
   },
   {
    "name": "Superbiu",
@@ -3410,7 +3428,8 @@
    "speed": "200M",
    "devices": "",
    "price": 29,
-   "period": "quarter"
+   "period": "quarter",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/taishannet.png"
   },
   {
    "name": "桃花源",
@@ -3549,7 +3568,8 @@
    "speed": "1000Mbps",
    "devices": "5台",
    "price": 16.8,
-   "period": "month"
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/wandayun.png"
   },
   {
    "name": "维云云",
@@ -3658,7 +3678,8 @@
    "speed": "不限速",
    "devices": "不限制",
    "price": 23.8,
-   "period": "year"
+   "period": "year",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/weiyunyun.png"
   },
   {
    "name": "WestData 西部数据",
@@ -3678,7 +3699,12 @@
    "slug": "xinglianjichang",
    "plans": [],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 150,
+   "devices": "2 台",
+   "price": 9.9,
+   "period": "year",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/xinglianjichang.png"
   },
   {
    "name": "XSUS",
@@ -3889,7 +3915,8 @@
    "speed": "高峰带宽保障",
    "devices": "",
    "price": 39.9,
-   "period": "year"
+   "period": "year",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/xueshanjichang.png"
   },
   {
    "name": "夜煞云",
