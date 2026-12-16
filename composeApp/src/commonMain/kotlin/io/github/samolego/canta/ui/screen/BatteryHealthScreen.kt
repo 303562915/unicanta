@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.battery.BatteryHealthStore
@@ -322,7 +323,7 @@ private fun ReportsTab(
                         text = title,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f))
                             .padding(vertical = 12.dp, horizontal = 14.dp),
                         style = MaterialTheme.typography.titleSmall,
@@ -357,7 +358,7 @@ private fun ReportCard(row: BatteryHistoryRow, onClick: () -> Unit) {
     val cycleUnit = stringResource(Res.string.battery_cycle_unit)
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(3.dp),
+        shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerHighest.copy(alpha = 0.72f)),
     ) {
         Column(
@@ -373,14 +374,20 @@ private fun ReportCard(row: BatteryHistoryRow, onClick: () -> Unit) {
                 )
                 Text(
                     text = formatEpoch(row.log_capture_time),
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.weight(0.12f))
                 Text(
                     text = row.system_version,
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -392,13 +399,15 @@ private fun ReportCard(row: BatteryHistoryRow, onClick: () -> Unit) {
                 )
                 CardMetric(
                     stringResource(Res.string.battery_hardware),
-                    "${row.hardware_capacity} mAh",
+                    row.hardware_capacity.toString(),
                     Modifier.weight(1f),
+                    unit = "mAh",
                 )
                 CardMetric(
                     stringResource(Res.string.battery_cycles),
-                    "${row.cycle_count} $cycleUnit",
+                    row.cycle_count.toString(),
                     Modifier.weight(1f),
+                    unit = cycleUnit,
                     alignEnd = true,
                 )
             }
@@ -413,24 +422,42 @@ private fun CardMetric(
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
     alignEnd: Boolean = false,
+    unit: String = "",
 ) {
     Column(
         modifier = modifier,
         horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(
-            text = value,
-            style = if (emphasized) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-        )
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                text = value,
+                style = if (emphasized) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (unit.isNotBlank()) {
+                Text(
+                    text = unit,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -456,7 +483,7 @@ private fun RankingTab(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f))
                         .padding(horizontal = 18.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -541,13 +568,13 @@ private fun BatteryReportDetail(row: BatteryHistoryRow, onNavigateBack: () -> Un
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.48f))
-                    .padding(vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Column(
                     modifier = Modifier
                         .weight(2.1f)
+                        .clip(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(horizontal = 18.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -556,15 +583,17 @@ private fun BatteryReportDetail(row: BatteryHistoryRow, onNavigateBack: () -> Un
                         text = row.system_version,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = modelLabel(row),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = stringResource(Res.string.battery_report_title),
-                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = formatEpoch(row.log_capture_time),
@@ -575,12 +604,20 @@ private fun BatteryReportDetail(row: BatteryHistoryRow, onNavigateBack: () -> Un
                 Column(
                     modifier = Modifier
                         .weight(0.9f)
+                        .clip(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(horizontal = 14.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Text(text = "▱", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-                    Text(text = design.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = design.toString(),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Text(
                         text = stringResource(Res.string.battery_design),
                         style = MaterialTheme.typography.bodyMedium,
@@ -595,13 +632,16 @@ private fun BatteryReportDetail(row: BatteryHistoryRow, onNavigateBack: () -> Un
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(stringResource(Res.string.battery_hardware), style = MaterialTheme.typography.titleMedium)
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             row.hardware_capacity.toString(),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(percentOf(row.hardware_capacity, design), style = MaterialTheme.typography.bodyMedium)
                     }
@@ -611,13 +651,16 @@ private fun BatteryReportDetail(row: BatteryHistoryRow, onNavigateBack: () -> Un
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(Modifier.weight(1f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(stringResource(Res.string.battery_charging_cycles), style = MaterialTheme.typography.titleMedium)
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
                             row.cycle_count.toString(),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(stringResource(Res.string.battery_cycle_unit), style = MaterialTheme.typography.bodyMedium)
                     }
@@ -629,43 +672,40 @@ private fun BatteryReportDetail(row: BatteryHistoryRow, onNavigateBack: () -> Un
                 }
             }
 
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                CapacityColumn(
-                    label = stringResource(Res.string.battery_estimated),
-                    value = row.estimated_battery_capacity,
-                    design = design,
-                    modifier = Modifier.weight(1f),
-                )
-                CapacityColumn(
-                    label = stringResource(Res.string.battery_last_learned),
-                    value = row.last_learned_battery_capacity,
-                    design = design,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                CapacityColumn(
-                    label = stringResource(Res.string.battery_min_learned),
-                    value = row.min_learned_battery_capacity,
-                    design = design,
-                    modifier = Modifier.weight(1f),
-                )
-                CapacityColumn(
-                    label = stringResource(Res.string.battery_max_learned),
-                    value = row.max_learned_battery_capacity,
-                    design = design,
-                    modifier = Modifier.weight(1f),
-                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    CapacityColumn(
+                        label = stringResource(Res.string.battery_estimated),
+                        value = row.estimated_battery_capacity,
+                        design = design,
+                        modifier = Modifier.weight(1f),
+                    )
+                    CapacityColumn(
+                        label = stringResource(Res.string.battery_last_learned),
+                        value = row.last_learned_battery_capacity,
+                        design = design,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    CapacityColumn(
+                        label = stringResource(Res.string.battery_min_learned),
+                        value = row.min_learned_battery_capacity,
+                        design = design,
+                        modifier = Modifier.weight(1f),
+                    )
+                    CapacityColumn(
+                        label = stringResource(Res.string.battery_max_learned),
+                        value = row.max_learned_battery_capacity,
+                        design = design,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
 
             Spacer(
@@ -709,10 +749,22 @@ private fun BatteryReportDetail(row: BatteryHistoryRow, onNavigateBack: () -> Un
 @Composable
 private fun CapacityColumn(label: String, value: Int, design: Int, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text(text = label, style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(text = value.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-            Text(text = percentOf(value, design), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = value.toString(),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(text = percentOf(value, design), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
         }
         Text(
             text = "$value mAh",
@@ -726,11 +778,18 @@ private fun CapacityColumn(label: String, value: Int, design: Int, modifier: Mod
 private fun DetailRow(label: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        Text(text = value, style = MaterialTheme.typography.bodyLarge)
+        Text(text = label, modifier = Modifier.weight(0.8f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = value,
+            modifier = Modifier.weight(1.2f),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.End,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
