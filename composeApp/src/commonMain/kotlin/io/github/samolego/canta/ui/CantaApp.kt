@@ -673,6 +673,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                         sponsorStore = sponsorStore,
                         titleStore = titleStore,
                         sharedPlanStore = sharedPlanStore,
+                        batteryHealthStore = batteryHealthStore,
                         writtenIdentity = writtenIdentity,
                     )
                     // The lock is a cover rather than a replacement. Drawn over the pages, it
@@ -713,6 +714,8 @@ private fun CantaNavigation(
     titleStore: TitleStore,
     /** 分享方案页的数据层：构造理由与 [cdkStore] 相同（在 [CantaApp] 里 remember，这个函数看不到）。 */
     sharedPlanStore: SharedPlanStore,
+    /** 电池健康页的数据层：构造理由与 [cdkStore] 相同。 */
+    batteryHealthStore: BatteryHealthStore,
     /**
      * 预热出来的身份，给「我的头像」兜底用（见那边的 `shownAvatarUrl`）。
      *
