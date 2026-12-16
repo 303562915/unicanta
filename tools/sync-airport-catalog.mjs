@@ -45,7 +45,7 @@ const RETRIES = 2
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /** 列表页里混进来的非机场链接。 */
-const NON_AIRPORT_SLUGS = new Set(['page', 'buy', 'jichang'])
+const NON_AIRPORT_SLUGS = new Set(['page', 'tag', 'buy', 'jichang'])
 
 async function readViaReader(path) {
   const url = READER + BASE + path
@@ -216,7 +216,9 @@ async function main() {
   }
   console.log(`[list] ${listed.size} slugs on the first screen, ${known.size} known from last run`)
 
-  const slugs = [...new Set([...listed.keys(), ...known.keys()])].sort()
+  const slugs = [...new Set([...listed.keys(), ...known.keys()])]
+    .filter((s) => !NON_AIRPORT_SLUGS.has(s))
+    .sort()
   const targets = LIMIT > 0 ? slugs.slice(0, LIMIT) : slugs
   console.log(`[plan] fetching ${targets.length} detail pages`)
 
