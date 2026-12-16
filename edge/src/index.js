@@ -17,7 +17,7 @@ import { levelfixWrite } from "./levelfix-write.js";
 import { pointsWrite } from "./points-write.js";
 import { profileWrite } from "./profile-write.js";
 import { postWrite } from "./post-write.js";
-import { readSnapshot } from "./snapshot-read.js";
+import { readPackageScores, readSnapshot } from "./snapshot-read.js";
 import { readSponsorOwner } from "./sponsor-read.js";
 import { sharedPlanWrite } from "./shared-plan-write.js";
 import { submitWrite } from "./submit-write.js";
@@ -415,6 +415,8 @@ export default {
       const spent = await pointsWrite(request, env);
       if (spent) return spent;
     }
+
+    if (url.pathname === "/api/v1/package-scores") return readPackageScores(request, env);
 
     const snapshotRoutes = new Map([
       ["/api/v1/plans", "plans"],

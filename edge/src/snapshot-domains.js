@@ -627,6 +627,34 @@ export const DOMAINS = [
       updated_at: text(r.updated_at),
     }),
   },
+  {
+    // `package_scores()` 是全局聚合（不分 ROM），与按 ROM 分组的
+    // `package_scores_for` 快照（site/db/package_scores.json）不是同一份数据：
+    // 前者只有全局 verdict / uninstalls / small_batch / updated_at / main_rom，
+    // 不含 main_rom_share / main_version*（那是旧版 RPC 才有的列）。
+    domain: "package_scores",
+    table: "package_scores_snapshot",
+    key: ["pkg"],
+    columns: [
+      "pkg", "source_id_order", "uninstalls", "small_batch", "verdict", "updated_at",
+      "main_rom", "snapshot_generation",
+    ],
+    sourceSql: `
+      select s.pkg, s.uninstalls, s.small_batch, s.verdict,
+             ${utc("s.updated_at")} as updated_at,
+             s.main_rom
+        from public.package_scores() s
+       order by s.pkg`,
+    map: (r) => ({
+      pkg: text(r.pkg),
+      source_id_order: hashOrder(`package_scores\u0000${text(r.pkg)}`),
+      uninstalls: int(r.uninstalls),
+      small_batch: bit(r.small_batch),
+      verdict: text(r.verdict),
+      updated_at: text(r.updated_at),
+      main_rom: optText(r.main_rom),
+    }),
+  },
 ];
 
 /** `snapshot_metadata` 的合法 domain 值（0006 的 CHECK 列表），顺序与 DOMAINS 一致。 */

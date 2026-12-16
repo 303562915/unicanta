@@ -26,6 +26,7 @@ const FIXTURES = {
   post_boosts: { id: 5, post_id: 3, body: "顶", author: "a", author_id: "8", created_at: "2026-05-02T00:00:00.000000Z" },
   sponsor_entries: { id: 6, owner: "10003", name: "", amount_yuan: 10, amount_exact: 10.5, token_count: 2, kind: "money", anonymous: true, created_at: "2026-04-01T00:00:00.000000Z" },
   package_additions: { id: 12, pkg: "com.d", name: "n", removal: "r", notes: "", author: "a", author_id: "9", applied: false, published: true, applied_at: null, published_at: "2026-03-01T00:00:00.000000Z", agrees: 1, disagrees: 1, created_at: "2026-03-01T00:00:00.000000Z", updated_at: "2026-03-02T00:00:00.000000Z" },
+  package_scores: { pkg: "com.example.应用", uninstalls: 40, small_batch: true, verdict: "safe", updated_at: "2026-03-02T00:00:00.000000Z", main_rom: "coloros" },
 };
 
 const domainOf = (name) => {
@@ -167,14 +168,14 @@ function envWith(db) {
 // ---------------------------------------------------------------------------------------------
 
 describe("snapshot refresh in the Worker", () => {
-  it("正常一轮：13 个域都写进去，然后才推进 loaded_at", async () => {
+  it("正常一轮：14 个域都写进去，然后才推进 loaded_at", async () => {
     const db = fakeD1();
     const source = fakeSupabase();
     const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
 
     expect(result.ok, JSON.stringify(result)).toBe(true);
     expect(result.failed).toBe(0);
-    expect(result.domains).toHaveLength(13);
+    expect(result.domains).toHaveLength(14);
     expect(result.generation).toMatch(/^sync-\d{8}T\d{6}Z$/);
     expect(result.loadedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 
@@ -187,8 +188,8 @@ describe("snapshot refresh in the Worker", () => {
       expect(entry.durationMs).toBeGreaterThanOrEqual(0);
     }
 
-    // 清单：13 行，且只有这一处写入 loaded_at
-    expect(db.manifest.size).toBe(13);
+    // 清单：14 行，且只有这一处写入 loaded_at
+    expect(db.manifest.size).toBe(14);
     for (const domain of DOMAINS) {
       const meta = db.manifest.get(domain.domain);
       expect(meta, `${domain.domain} 缺清单行`).toBeTruthy();
@@ -243,12 +244,12 @@ describe("snapshot refresh in the Worker", () => {
     expect(result.error).toBeNull();
   });
 
-  it("13 个域都被尝试，顺序与 DOMAINS 一致", async () => {
+  it("14 个域都被尝试，顺序与 DOMAINS 一致", async () => {
     const db = fakeD1();
     const source = fakeSupabase();
     const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
 
-    expect(source.calls).toHaveLength(13);
+    expect(source.calls).toHaveLength(14);
     expect(source.calls.map((call) => call.domain)).toEqual(DOMAINS.map((domain) => domain.domain));
     expect(result.domains.map((entry) => entry.domain)).toEqual(DOMAINS.map((domain) => domain.domain));
   });

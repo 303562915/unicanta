@@ -374,6 +374,51 @@ const ROUTES = {
 };
 
 /**
+ * 全局包分数（`package_scores()`）：返回扁平行数组，形状与 Supabase RPC 逐列一致。
+ *
+ * 与 `readSnapshot` 不同，这条一次返回整张表（~1500 行、几百 KB），客户端 `Telemetry` 的
+ * `cachedOverallScores()` 直接按 JSON 数组解析；分页反而会让「读到了没有」变得模糊。
+ * 仍然走同一套 manifest 校验 / 边缘缓存 / stale 兜底，失败一律 503 让客户端回落 Supabase。
+ */
+export async function readPackageScores(request, env) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return json({ error: "method_not_allowed" }, 405);
+  }
+  if (!env.DB?.prepare) return unavailable(request);
+  try {
+    if (request.method === "GET") {
+      const hit = await cacheGet(request);
+      if (hit) return hit;
+    }
+    const manifest = await readyManifest(env.DB, "package_scores", "package_scores_snapshot");
+    if (!manifest) return unavailable(request);
+    if (request.method === "HEAD") {
+      return new Response(null, { status: 200, headers: { ...SNAPSHOT_HEADERS, ...generatedHeaders(manifest) } });
+    }
+    const result = await env.DB.prepare(
+      `SELECT pkg, uninstalls, small_batch, verdict, updated_at, main_rom
+         FROM package_scores_snapshot ORDER BY pkg`,
+    ).all();
+    if (!result || !Array.isArray(result.results)) return unavailable(request);
+    // SQLite 把布尔存成 0/1；RPC 返回的是 JSON boolean，这里还原成客户端 parseScoreRow 认的形状。
+    const items = result.results.map((row) => ({
+      ...row,
+      small_batch: Boolean(row.small_batch),
+      main_rom: row.main_rom ?? null,
+    }));
+    const response = new Response(JSON.stringify(items), {
+      status: 200,
+      headers: { ...SNAPSHOT_HEADERS, ...generatedHeaders(manifest) },
+    });
+    await rememberStale(request, response);
+    await cachePut(request, response);
+    return response;
+  } catch {
+    return unavailable(request);
+  }
+}
+
+/**
  * The page cursor for a row, derived from the same column the `before` filter compares against.
  *
  * This used to read `row.id`, which only works while the entity id *is* the sort key (0002's

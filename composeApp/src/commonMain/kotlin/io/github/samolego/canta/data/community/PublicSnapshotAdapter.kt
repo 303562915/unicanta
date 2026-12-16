@@ -15,11 +15,24 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 /**
+ * [PublicSnapshotAdapter.refreshResult] 的结果。
+ *
+ * [Success] 是整轮读取成功，[Success.rows] 允许为空列表（服务端 200 + 合法空页 = 真的没有数据）；
+ * [Unavailable] 才是这一轮没答上来（开关关着 / 非 200 / 超时 / 太旧 / 解析失败 / 并发刷新没抢到锁），
+ * 调用方只有在这种情况下才该继续走后面的回落路径。
+ */
+sealed interface SnapshotRefreshResult<out T> {
+    data class Success<T>(val rows: List<T>) : SnapshotRefreshResult<T>
+    data object Unavailable : SnapshotRefreshResult<Nothing>
+}
+
+/**
  * Cache-first reader for public CF Pages projection endpoints.
  *
  * Each domain has its own opt-in. [readCache] hands back the last persisted page so a screen can paint
  * immediately; [refresh] walks every cursor page and only then hands the merged list to [writeCache].
  * Any failure returns null, so the caller keeps the snapshot it already had instead of drawing an empty list.
+ * 需要区分「成功空列表」与「读取失败」时用 [refreshResult]。
  *
  * Cache access is injected rather than reached through a reified helper: this class is generic, and
  * `ScreenCache.get`/`put` are reified, so only the concrete call site can bind them.
@@ -73,29 +86,46 @@ class PublicSnapshotAdapter<T>(
      * `PlanRepository.plansByOwner`）。之所以是参数而不是构造参数：同一份投影既有人读全量、也有人读
      * 一条过滤过的，实例还是那一个（锁、缓存、超时都不必各来一份）。服务端对每一条路由有各自的参数
      * 白名单，认不出来的键会答 `400`，这里就照「这次没读到」处理。
+     *
+     * 兼容旧调用方：成功返回列表（可能为空），失败返回 null；
+     * 需要把「成功空列表」与「失败」分开时用 [refreshResult]。
      */
-    suspend fun refresh(limit: Int = 100, extraParams: Map<String, String> = emptyMap()): List<T>? {
-        if (!enabled()) return null
+    suspend fun refresh(limit: Int = 100, extraParams: Map<String, String> = emptyMap()): List<T>? =
+        when (val result = refreshResult(limit, extraParams)) {
+            is SnapshotRefreshResult.Success -> result.rows
+            SnapshotRefreshResult.Unavailable -> null
+        }
+
+    /**
+     * 与 [refresh] 走同一条读取/翻页/落缓存逻辑，只是把结果显式分成
+     * [SnapshotRefreshResult.Success]（整轮成功，行数可能为 0）与 [SnapshotRefreshResult.Unavailable]。
+     */
+    suspend fun refreshResult(
+        limit: Int = 100,
+        extraParams: Map<String, String> = emptyMap(),
+    ): SnapshotRefreshResult<T> {
+        if (!enabled()) return SnapshotRefreshResult.Unavailable
         val base = baseUrl.trim().trimEnd('/')
-        if (base.isEmpty() || limit !in 1..100) return null
+        if (base.isEmpty() || limit !in 1..100) return SnapshotRefreshResult.Unavailable
 
         // 抢不到就是「这一轮已经有别人在读了」：当成没读到，不排队、不覆盖缓存。
-        if (!refreshLock.tryLock()) return null
+        if (!refreshLock.tryLock()) return SnapshotRefreshResult.Unavailable
         // `try` 整体要当返回值：块体函数的末尾没有别的 return，写成 `try { return … }` 会被判
         // 「Missing return statement」（2026-12-15 上过 master 一次）。
         return try {
-            withTimeoutOrNull(totalBudgetMs) { fetchAll(base, limit, extraParams) }
+            val rows = withTimeoutOrNull(totalBudgetMs) { fetchAll(base, limit, extraParams) }
+            if (rows == null) SnapshotRefreshResult.Unavailable else SnapshotRefreshResult.Success(rows)
         } catch (e: CancellationException) {
             // 调用方取消（离开屏幕 / 换机型）必须照原样抛出去，不能当成「读失败」。
             throw e
         } catch (_: Exception) {
-            null
+            SnapshotRefreshResult.Unavailable
         } finally {
             refreshLock.unlock()
         }
     }
 
-    /** 走完所有游标页并落缓存；null 表示这一轮什么都没读到，调用方保留手上那份。 */
+    /** 走完所有游标页并落缓存；null 表示这一轮什么都没读到，调用方保留手上那份。非 null 可以是空列表。 */
     private suspend fun fetchAll(base: String, limit: Int, extraParams: Map<String, String> = emptyMap()): List<T>? {
         var before: String? = null
         val collected = mutableListOf<T>()

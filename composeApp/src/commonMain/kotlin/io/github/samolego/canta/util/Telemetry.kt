@@ -380,6 +380,15 @@ private const val EDGE_TELEMETRY_CHALLENGE_URL: String = EDGE_API_BASE_URL + "/a
 private const val EDGE_TELEMETRY_EVENTS_URL: String = EDGE_API_BASE_URL + "/api/v1/telemetry-events"
 
 /**
+ * 全局包分数（`package_scores()`）的 Cloudflare 读口：D1 的 `package_scores_snapshot` 投影，
+ * GET 返回与 Supabase RPC 同形的扁平行数组。读不到（超时/非 2xx/坏 JSON）才回落 Supabase。
+ */
+private const val EDGE_PACKAGE_SCORES_URL: String = EDGE_API_BASE_URL + "/api/v1/package-scores"
+
+/** 全局包分数边缘快照的超时；等不到就回 Supabase，不能把进应用列表卡住。 */
+private const val EDGE_PACKAGE_SCORES_TIMEOUT_MS = 8_000L
+
+/**
  * Opt-in anonymous package-safety telemetry: fire-and-forget, no identifiers,
  * no retries, nothing persisted. Events are queued in memory and sent
  * [TelemetryConfig.DEBOUNCE] after the last one, or on [flush].
@@ -428,6 +437,13 @@ class Telemetry(
     private val scoresSnapshotBedUrl: String =
         if (scoresSnapshotUrl.isBlank() && scoresSnapshotMirrorUrl.isBlank()) ""
         else SCORES_SNAPSHOT_BED_URL,
+    /**
+     * 全局包分数的 Cloudflare 读口（[EDGE_PACKAGE_SCORES_URL]）。
+     *
+     * 空串或三个网络快照源都空 = 「这一趟完全不读快照」，直接问 Supabase：
+     * 现有测试用两个空串量后端路径时，不该凭空多打一条 edge 请求。
+     */
+    private val overallScoresEdgeUrl: String = EDGE_PACKAGE_SCORES_URL,
 ) {
     /**
      * 这一趟要不要读随包内置的那份分数快照。
@@ -438,6 +454,12 @@ class Telemetry(
     private val readBundledSnapshot: Boolean =
         allowBundledSnapshot
             ?: (scoresSnapshotBedUrl.isNotBlank() ||
+                scoresSnapshotUrl.isNotBlank() || scoresSnapshotMirrorUrl.isNotBlank())
+
+    /** 是否尝试 edge 全局包分数：与快照源同一道「这趟读不读快照」的闸。 */
+    private val readEdgeOverallScores: Boolean =
+        overallScoresEdgeUrl.isNotBlank() &&
+            (scoresSnapshotBedUrl.isNotBlank() ||
                 scoresSnapshotUrl.isNotBlank() || scoresSnapshotMirrorUrl.isNotBlank())
     private companion object {
         const val TAG = "Telemetry"
@@ -922,11 +944,47 @@ class Telemetry(
     private suspend fun cachedOverallScores(): Map<String, PackageScore>? {
         val cached = overallScores
         if (cached != null && currentTimeMillis() - overallScoresAt < OVERALL_SCORES_TTL_MS) return cached
-        val fetched = fetchRows("package_scores", "{}") ?: return null
-        overallScores = fetched
-        overallScoresAt = currentTimeMillis()
-        return fetched
+        return overallScoresLock.withLock {
+            // 等锁期间可能已有别的调用拉完并写入缓存。
+            val fresh = overallScores
+            if (fresh != null && currentTimeMillis() - overallScoresAt < OVERALL_SCORES_TTL_MS) {
+                return@withLock fresh
+            }
+            // 先走 Cloudflare 的 D1 投影；拿不到（超时/非 2xx/坏 JSON）才回落 Supabase。
+            // 这里的失败只属于这一趟，不碰 deviceScoresFromSnapshot 的 snapshotFailedAt 退避。
+            val fetched = fetchOverallScoresFromEdge() ?: fetchRows("package_scores", "{}")
+                ?: return@withLock null
+            overallScores = fetched
+            overallScoresAt = currentTimeMillis()
+            fetched
+        }
     }
+
+    /**
+     * 从 Cloudflare 读全局包分数。返回 null = 这一趟没拿到（包括 200 但不是合法 JSON 数组）；
+     * 合法空数组是成功拿到（空 Map），调用方据此不再打 Supabase。
+     */
+    private suspend fun fetchOverallScoresFromEdge(): Map<String, PackageScore>? {
+        if (!readEdgeOverallScores) return null
+        val text = try {
+            withTimeoutOrNull(EDGE_PACKAGE_SCORES_TIMEOUT_MS) {
+                val response = client.get(overallScoresEdgeUrl)
+                if (response.status.isSuccess()) response.bodyAsText() else null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        return try {
+            parseScores(text)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** 全局包分数的拉取锁：并发调用只打 fetch 一次，且失败不会覆盖已缓存/新拉到的结果。 */
+    private val overallScoresLock = Mutex()
 
     /** 快照读成功过一次就记着：内容是所有人一样的，整个会话不必再拉一遍几百 KB。 */
     @Volatile

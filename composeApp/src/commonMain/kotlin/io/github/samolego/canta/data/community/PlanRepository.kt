@@ -1604,12 +1604,13 @@ class PlanRepository(
                     return matching
                 }
             }
-            edgeSnapshot.refresh(limit = 100)?.let { loaded ->
-                val matching = mineFor(loaded, profile)
-                if (matching.isNotEmpty()) {
+            when (val edge = edgeSnapshot.refreshResult(limit = 100)) {
+                is SnapshotRefreshResult.Success -> {
+                    // 200 空列表也是成功答案：直接交出去，不再落回旧快照 / Supabase。
                     markAnswered()
-                    return matching
+                    return mineFor(edge.rows, profile)
                 }
+                SnapshotRefreshResult.Unavailable -> Unit
             }
         }
         // **先在 GitHub 快照里本地筛**，筛不出来才问后端。方向与 [plansAll] 同一个理由：
@@ -1729,12 +1730,9 @@ class PlanRepository(
         if (model.isBlank()) return null
         // **先读边缘**（`GET /api/v1/plans?brand=&model=&rom=&romVersion=`，`limit` 一页 100）：
         // `plans_for_model` 在 Supabase 402 之后每次都要先白等两轮重试才退到离线快照，而 D1 投影本来
-        // 就有这四个过滤（`edge/src/snapshot-read.js` 的 `plans` 分支）。拿不到（开关关着 / 超时 / 400 /
-        // 503 / 比 12 小时还旧 / 这个范围确实没有行）就照旧走下面的 `plans_for_model` → 离线快照，
-        // 顺序与失败语义都不变 —— 唯一的差别是「边缘有这一片」时一个 Supabase 请求都不发。
-        //
-        // 空结果**不算**拿到了：这份投影是十几分钟一轮的导入，答空可能只是导入还没带上新方案；
-        // 那种情况下把页面定成空列表，用户会以为自己刚传的方案没了。
+        // 就有这四个过滤（`edge/src/snapshot-read.js` 的 `plans` 分支）。边缘整轮成功（包括 200 +
+        // 空列表）就是答案，直接返回；只有这一轮没拿到（开关关着 / 超时 / 400 / 503 / 比 12 小时还旧 /
+        // 解析失败）才照旧走下面的 `plans_for_model` → 离线快照。
         if (PLAN_SNAPSHOT_READ_ENABLED) {
             val params = mutableMapOf<String, String>()
             if (brand.isNotBlank()) params["brand"] = brand
@@ -1746,14 +1744,13 @@ class PlanRepository(
                 // 边缘那条只认 1..3 位十进制（`/^\d{1,3}$/`），越界会 400；那种值就当没给。
                 if (romVersion in 1..999) params["romVersion"] = romVersion.toString()
             }
-            val fromEdge = edgePlansForModelSnapshot
-                .refresh(limit = SNAPSHOT_ROWS_PER_PAGE, extraParams = params)
-                ?.filter { plan -> inModelScope(plan, model, rom, romVersion, romBuild) }
-                .orEmpty()
-            if (fromEdge.isNotEmpty()) {
-                // 这条路一个 Supabase 请求都没发：残留的错误状态会把「拿到了」判成「没拿到」。
-                markAnswered()
-                return fromEdge
+            when (val edge = edgePlansForModelSnapshot.refreshResult(limit = SNAPSHOT_ROWS_PER_PAGE, extraParams = params)) {
+                is SnapshotRefreshResult.Success -> {
+                    val plans = edge.rows.filter { plan -> inModelScope(plan, model, rom, romVersion, romBuild) }
+                    markAnswered()
+                    return plans
+                }
+                SnapshotRefreshResult.Unavailable -> Unit
             }
         }
         // This query's result belongs to a model/build, not to the viewer's phone. Reuse the
@@ -2232,9 +2229,9 @@ class PlanRepository(
      * `owner` 这一列（`plans_visible.owner`，投影行与本机写行在视图里统一过），`GET /api/v1/plans`
      * 加个 `?owner=` 就能把这份列表答出来 —— 不必新开一条路径，也不必等 Supabase 恢复。
      *
-     * 失败语义与以前**逐字相同**：边缘拿不到（开关关着 / 超时 / 400 / 503 / 比 12 小时还旧 / 这个人
-     * 确实还没传过）就照旧 `rpc("plans_by_owner")`；两边都拿不到才 `emptyList()`，`lastError` 由
-     * [rpc] 自己保留，页面那句文案不用改。
+     * 失败语义：边缘整轮成功（包括 200 空列表）直接返回；只有没拿到（开关关着 / 超时 / 400 / 503 /
+     * 比 12 小时还旧 / 解析失败）才照旧 `rpc("plans_by_owner")`；两边都拿不到才 `emptyList()`，
+     * `lastError` 由 [rpc] 自己保留，页面那句文案不用改。
      *
      * 刚写过方案时**也要读快照**：`plans_visible` 从 `0025` 起就把本机新写的 `plans` 行 UNION
      * 进来了，刚提交的那条立刻读得到。反过来给这条加 `PLAN_WRITE_FRESH_MS` 会出事 ——
@@ -2254,14 +2251,20 @@ class PlanRepository(
         if (owner.isEmpty()) return PlansByOwnerResult.Success(emptyList())
         if (PLAN_SNAPSHOT_READ_ENABLED) {
             // 适配器把整份缓存与这次读到的行合并后交回来；这里只留这一个人的行。
-            val fromEdge = edgePlansByOwnerSnapshot
-                .refresh(limit = SNAPSHOT_ROWS_PER_PAGE, extraParams = mapOf("owner" to owner))
-                ?.filter { it.owner == owner }
-                .orEmpty()
-            if (fromEdge.isNotEmpty()) {
-                // 这条路一个 Supabase 请求都没发，残留的错误状态会把「拿到了」判成「没拿到」。
-                markAnswered()
-                return PlansByOwnerResult.Success(fromEdge)
+            // 边缘整轮成功（包括 200 + 空列表）就是答案：Success(emptyList()) 不再回落 Supabase。
+            when (
+                val edge = edgePlansByOwnerSnapshot.refreshResult(
+                    limit = SNAPSHOT_ROWS_PER_PAGE,
+                    extraParams = mapOf("owner" to owner),
+                )
+            ) {
+                is SnapshotRefreshResult.Success -> {
+                    val plans = edge.rows.filter { it.owner == owner }
+                    // 这条路一个 Supabase 请求都没发，残留的错误状态会把「拿到了」判成「没拿到」。
+                    markAnswered()
+                    return PlansByOwnerResult.Success(plans)
+                }
+                SnapshotRefreshResult.Unavailable -> Unit
             }
         }
         val body = buildJsonObject { put("p_owner", owner) }.toString()
@@ -3428,10 +3431,11 @@ class PlanRepository(
      *    这里留 `null`（= 「不知道」），按钮不点亮，而不是画成「投了反对」。
      *
      * `author_id` / `applied_at` / `published_at` / `updated_at` 模型里没有对位字段，丢掉。
-     * 没有 id 的行既不能合并也不能投票，跳过；整页一行可用的都没有时答 null。
+     * 没有 id 的行既不能合并也不能投票，跳过；`items: []` 是合法的空页，返回空列表（区别于解析失败）。
      */
     private fun decodePackageAdditionSnapshotPage(text: String): List<PackageAddition>? = runCatching {
-        snapshotItems(text)?.mapNotNull { row ->
+        val items = snapshotItems(text) ?: return@runCatching null
+        val rows = items.mapNotNull { row ->
             val id = row.snapshotLong("id")
             if (id <= 0L) return@mapNotNull null
             PackageAddition(
@@ -3449,7 +3453,8 @@ class PlanRepository(
                 needed = PackageAddition.VOTES_NEEDED,
                 mine = null,
             )
-        }?.takeIf { it.isNotEmpty() }
+        }
+        if (items.isEmpty()) emptyList() else rows.ifEmpty { null }
     }.getOrNull()
 
     // ---------------------------------------------------------------- public snapshot reads (plans)
@@ -4653,11 +4658,12 @@ class PlanRepository(
      *  - `updated_at`：模型里没有对位字段，丢掉。
      *
      * `id` 在投影里是 JSON 字符串（边缘把大整数当字符串发），[snapshotLong] 两种形状都吃得下；
-     * 没有 id 的行既不能按 id 合并也不能投票，直接跳过。整页一行可用都没有时答 null：
-     * 空列表不是一次成功的读取，交给调用方会把页面画成空的。
+     * 没有 id 的行既不能按 id 合并也不能投票，直接跳过。`items: []` 是合法的空页，返回空列表
+     * （区别于解析失败）。
      */
     private fun decodeRecommendationSnapshotPage(text: String): List<SuggestedApp>? = runCatching {
-        snapshotItems(text)?.mapNotNull { row ->
+        val items = snapshotItems(text) ?: return@runCatching null
+        val rows = items.mapNotNull { row ->
             val id = row.snapshotLong("id")
             if (id <= 0L) return@mapNotNull null
             SuggestedApp(
@@ -4676,7 +4682,8 @@ class PlanRepository(
                 mine = null,
                 applied = row.snapshotBool("applied"),
             )
-        }?.takeIf { it.isNotEmpty() }
+        }
+        if (items.isEmpty()) emptyList() else rows.ifEmpty { null }
     }.getOrNull()
 
     /**
@@ -4713,18 +4720,20 @@ class PlanRepository(
     suspend fun suggestedApps(viewer: String = ""): List<SuggestedApp>? {
         if (RECOMMENDATION_SNAPSHOT_READ_ENABLED && !suggestionWrittenRecently) {
             if (currentTimeMillis() - suggestionSnapshotReadAt < SNAPSHOT_CACHE_TTL_MS) {
-                edgeSuggestionSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
+                edgeSuggestionSnapshot.cached()?.let { cached ->
                     markAnswered()
                     return overlayMyRecommendVotes(viewer, cached)
                 }
             }
-            edgeSuggestionSnapshot.refresh(limit = SNAPSHOT_PAGE_LIMIT)
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { loaded ->
+            when (val edge = edgeSuggestionSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT)) {
+                is SnapshotRefreshResult.Success -> {
+                    // 边缘整轮成功（包括空列表）就是答案，不再回落离线快照 / Supabase。
                     suggestionSnapshotReadAt = currentTimeMillis()
                     markAnswered()
-                    return overlayMyRecommendVotes(viewer, loaded)
+                    return overlayMyRecommendVotes(viewer, edge.rows)
                 }
+                SnapshotRefreshResult.Unavailable -> Unit
+            }
         }
         val snapshot = offlineSuggestions()
         val body = buildJsonObject { put("p_voter", viewer) }.toString()
@@ -5392,15 +5401,19 @@ class PlanRepository(
             // 这一路拿到的行里没有「我投过什么 / 我打了几星」（投影是匿名公开的），所以每一条出口
             // 都先过 [overlayMyAirportVotes]：本机记过的那几笔贴上去，没记过的保持投影原样。
             if (snapshotFresh(airportSnapshotReadAt)) {
-                edgeAirportSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
+                edgeAirportSnapshot.cached()?.let { cached ->
                     markAnswered()
                     return overlayMyAirportVotes(viewer, cached)
                 }
             }
-            edgeAirportSnapshot.refresh(limit = SNAPSHOT_PAGE_LIMIT)?.takeIf { it.isNotEmpty() }?.let { loaded ->
-                airportSnapshotReadAt = currentTimeMillis()
-                markAnswered()
-                return overlayMyAirportVotes(viewer, loaded)
+            when (val edge = edgeAirportSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT)) {
+                is SnapshotRefreshResult.Success -> {
+                    // 边缘整轮成功（包括空列表）就是答案，不再回落后端 / 离线快照链。
+                    airportSnapshotReadAt = currentTimeMillis()
+                    markAnswered()
+                    return overlayMyAirportVotes(viewer, edge.rows)
+                }
+                SnapshotRefreshResult.Unavailable -> Unit
             }
             // 刷新没成功（这条路不报错，只答 null）仍然退回本机那份：它不是空的，比让这一趟白跑好。
             edgeAirportSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
@@ -5650,15 +5663,19 @@ class PlanRepository(
         if (CROWD_AIRPORT_SNAPSHOT_READ_ENABLED && !crowdWrittenRecently) {
             // 出口同样先过 [overlayMyCrowdVotes]：投影里没有「认没认过、是不是我发起的」。
             if (snapshotFresh(crowdSnapshotReadAt)) {
-                edgeCrowdAirportSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
+                edgeCrowdAirportSnapshot.cached()?.let { cached ->
                     markAnswered()
                     return overlayMyCrowdVotes(viewer, cached)
                 }
             }
-            edgeCrowdAirportSnapshot.refresh(limit = SNAPSHOT_PAGE_LIMIT)?.takeIf { it.isNotEmpty() }?.let { loaded ->
-                crowdSnapshotReadAt = currentTimeMillis()
-                markAnswered()
-                return overlayMyCrowdVotes(viewer, loaded)
+            when (val edge = edgeCrowdAirportSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT)) {
+                is SnapshotRefreshResult.Success -> {
+                    // 边缘整轮成功（包括空列表）就是答案，不再回落后端 / 离线快照链。
+                    crowdSnapshotReadAt = currentTimeMillis()
+                    markAnswered()
+                    return overlayMyCrowdVotes(viewer, edge.rows)
+                }
+                SnapshotRefreshResult.Unavailable -> Unit
             }
             edgeCrowdAirportSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
                 markAnswered()

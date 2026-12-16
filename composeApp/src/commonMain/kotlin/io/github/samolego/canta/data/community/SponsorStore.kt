@@ -167,21 +167,22 @@ class SponsorStore(private val rpc: CommunityRpc) {
     }
 
     /**
-     * 榜的快照：本机那份（刚读过才直接用）→ CF 刷新 → 刷不到就退回本机那份。
+     * 榜的快照：本机那份（刚读过才直接用）→ CF 刷新 → 刷新失败才退回本机那份（非空）。
      *
-     * 三个出口都可能答 null，「没答上来」一律让调用方继续问后端；空表也一路 null
-     * （`.takeIf { it.isNotEmpty() }`）—— 一份空的投影不是「还没人赞助」。
+     * 边缘整轮成功（包括 200 空列表）会返回对应列表（可能为空），不再被当成 miss；
+     * 只有刷新失败且没有可用的非空本机缓存时才答 null，让调用方继续问后端。
      */
     private suspend fun sponsorSnapshotRows(): List<SponsorEntry>? {
         if (snapshotReadIsFresh(sponsorSnapshotReadAt)) {
-            edgeSponsorSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { return it }
+            edgeSponsorSnapshot.cached()?.let { return it }
         }
-        edgeSponsorSnapshot.refresh(limit = SNAPSHOT_ROWS_PER_PAGE)
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { loaded ->
+        when (val edge = edgeSponsorSnapshot.refreshResult(limit = SNAPSHOT_ROWS_PER_PAGE)) {
+            is SnapshotRefreshResult.Success -> {
                 sponsorSnapshotReadAt = currentTimeMillis()
-                return loaded
+                return edge.rows
             }
+            SnapshotRefreshResult.Unavailable -> Unit
+        }
         return edgeSponsorSnapshot.cached()?.takeIf { it.isNotEmpty() }
     }
 
@@ -223,7 +224,8 @@ class SponsorStore(private val rpc: CommunityRpc) {
      * [parseEntry] 同一把尺子），没有 id 的行跳过。
      */
     private fun decodeSponsorSnapshotPage(text: String): List<SponsorEntry>? = runCatching {
-        snapshotItems(text)?.mapNotNull { row ->
+        val items = snapshotItems(text) ?: return@runCatching null
+        val rows = items.mapNotNull { row ->
             val id = row.snapshotLong("id")
             if (id <= 0L) return@mapNotNull null
             val amountYuan = row.snapshotInt("amount_yuan")
@@ -238,7 +240,8 @@ class SponsorStore(private val rpc: CommunityRpc) {
                 anonymous = row.snapshotBool("anonymous"),
                 createdAt = row.snapshotText("created_at"),
             )
-        }?.takeIf { it.isNotEmpty() }
+        }
+        if (items.isEmpty()) emptyList() else rows.ifEmpty { null }
     }.getOrNull()
 
     /**
@@ -248,18 +251,15 @@ class SponsorStore(private val rpc: CommunityRpc) {
         // 公开快照快源（开关 [SPONSOR_SNAPSHOT_READ_ENABLED] 打开）：本机 ScreenCache → CF 刷新 →
         // 都拿不到才走原来的 `sponsor_wall`。刚记过一笔就跳过这一层（见 [SNAPSHOT_WRITE_FRESH_MS]）。
         //
-        // 拿不到 ≠ 还没人赞助：`sponsorSnapshotRows()` 在超时、非 200、太旧、解析不动、空表时都答
-        // null，于是这一趟继续问后端，页面不会因为这一层变成空的。
+        // 拿不到 ≠ 还没人赞助：`sponsorSnapshotRows()` 只有在超时、非 200、太旧、解析不动（且没有可用
+        // 的非空本机缓存）时才答 null；边缘 200 空列表是成功答案，返回空榜、不再回落 Supabase。
         if (SPONSOR_SNAPSHOT_READ_ENABLED && !snapshotWrittenRecently(sponsorWrittenAt)) {
             val rows = sponsorSnapshotRows()
             if (rows != null) {
-                val wall = wallFromSnapshot(rows)
-                if (wall.entries.isNotEmpty()) {
-                    // 快照路径不发 rpc：不主动清掉上一次的失败痕迹，页面会拿旧理由把这份榜判成
-                    // 「没拉到」（与 `PlanRepository.markAnswered()` 同一个理由）。
-                    rpc.clearFailure()
-                    return wall
-                }
+                // 快照路径不发 rpc：不主动清掉上一次的失败痕迹，页面会拿旧理由把这份榜判成
+                // 「没拉到」（与 `PlanRepository.markAnswered()` 同一个理由）。
+                rpc.clearFailure()
+                return wallFromSnapshot(rows)
             }
         }
         val text = rpc.post("sponsor_wall", "{}") ?: return null

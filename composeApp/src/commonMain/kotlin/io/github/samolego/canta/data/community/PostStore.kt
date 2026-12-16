@@ -296,55 +296,58 @@ class PostStore(private val rpc: CommunityRpc) {
             .thenByDescending { it.id }
 
     /**
-     * 帖子列表这一步的快照：本机那份（刚读过才直接用）→ CF 刷新 → 刷不到就退回本机那份。
+     * 帖子列表这一步的快照：本机那份（刚读过才直接用）→ CF 刷新 → 刷新失败才退回本机那份（非空）。
      *
-     * 三个出口都可能答 null，null 的意思是「这一层没给东西，往上走原来的路」。**空表也一路 null**
-     * （`.takeIf { it.isNotEmpty() }`）：一份空的投影不是「社区里没有帖子」，是这一层没答上来。
+     * null 只表示「这一层没给东西，往上走原来的路」。边缘整轮成功（包括 200 空列表）会返回
+     * 对应列表（可能为空），不再被当成 miss；只有刷新失败且没有可用的非空本机缓存时才答 null。
      */
     private suspend fun postSnapshotRows(): List<CommunityPost>? {
         if (snapshotReadIsFresh(postSnapshotReadAt)) {
-            edgePostSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { return it }
+            edgePostSnapshot.cached()?.let { return it }
         }
-        edgePostSnapshot.refresh(limit = SNAPSHOT_ROWS_PER_PAGE)
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { loaded ->
+        when (val edge = edgePostSnapshot.refreshResult(limit = SNAPSHOT_ROWS_PER_PAGE)) {
+            is SnapshotRefreshResult.Success -> {
                 postSnapshotReadAt = currentTimeMillis()
-                return loaded
+                return edge.rows
             }
-        // 刷新没成功（这条路不报错，只答 null）仍然退回本机那份：它不是空的，比让这一趟白跑好。
+            SnapshotRefreshResult.Unavailable -> Unit
+        }
+        // 刷新失败（这条路不报错，只答 Unavailable）仍然退回本机那份：它不是空的，比让这一趟白跑好。
         return edgePostSnapshot.cached()?.takeIf { it.isNotEmpty() }
     }
 
     /** 回帖快照的整表读；规矩与 [postSnapshotRows] 相同，只是多记一个自己的 `readAt`。 */
     private suspend fun commentSnapshotRows(): List<PostComment>? {
         if (snapshotReadIsFresh(commentSnapshotReadAt)) {
-            edgePostCommentSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { return it }
+            edgePostCommentSnapshot.cached()?.let { return it }
         }
-        edgePostCommentSnapshot.refresh(limit = SNAPSHOT_ROWS_PER_PAGE)
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { loaded ->
+        when (val edge = edgePostCommentSnapshot.refreshResult(limit = SNAPSHOT_ROWS_PER_PAGE)) {
+            is SnapshotRefreshResult.Success -> {
                 commentSnapshotReadAt = currentTimeMillis()
-                return loaded
+                return edge.rows
             }
+            SnapshotRefreshResult.Unavailable -> Unit
+        }
         return edgePostCommentSnapshot.cached()?.takeIf { it.isNotEmpty() }
     }
 
     /** boost 快照的整表读；同上。 */
     private suspend fun boostSnapshotRows(): List<PostBoost>? {
         if (snapshotReadIsFresh(boostSnapshotReadAt)) {
-            edgePostBoostSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { return it }
+            edgePostBoostSnapshot.cached()?.let { return it }
         }
-        edgePostBoostSnapshot.refresh(limit = SNAPSHOT_ROWS_PER_PAGE)
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { loaded ->
+        when (val edge = edgePostBoostSnapshot.refreshResult(limit = SNAPSHOT_ROWS_PER_PAGE)) {
+            is SnapshotRefreshResult.Success -> {
                 boostSnapshotReadAt = currentTimeMillis()
-                return loaded
+                return edge.rows
             }
+            SnapshotRefreshResult.Unavailable -> Unit
+        }
         return edgePostBoostSnapshot.cached()?.takeIf { it.isNotEmpty() }
     }
 
     /**
-     * 一条帖子的回帖，从快照里筛；没开开关 / 刚写过 / 没拿到 / 这条帖子一行都没有 → null。
+     * 一条帖子的回帖，从快照里筛；没开开关 / 刚写过 / 没拿到 → null，拿到但这条帖子一行都没有 → 空列表。
      *
      * 排序与条数照 `post_get` 的 SQL：`order by created_at asc, id asc limit 200` —— 快照按 id 倒序
      * 发（`source_id_order DESC`），不重排的话楼层会整个倒过来。
@@ -360,7 +363,6 @@ class PostStore(private val rpc: CommunityRpc) {
         return rows.filter { it.postId == postId }
             .sortedWith(compareBy<PostComment>({ it.createdAt }, { it.id }))
             .take(POST_COMMENT_PAGE_LIMIT)
-            .takeIf { it.isNotEmpty() }
     }
 
     /** 一条帖子的 boost，从快照里筛；规矩与 [commentsFromSnapshot] 相同（只不过 boost 没有条数上限）。 */
@@ -370,7 +372,6 @@ class PostStore(private val rpc: CommunityRpc) {
         val rows = boostSnapshotRows() ?: return null
         return rows.filter { it.postId == postId }
             .sortedWith(compareBy<PostBoost>({ it.createdAt }, { it.id }))
-            .takeIf { it.isNotEmpty() }
     }
 
     /**
@@ -445,8 +446,7 @@ class PostStore(private val rpc: CommunityRpc) {
      * 就是它的读法：**筛在 SQL 里**，翻多少页都只回自己的。
      *
      * null = 这一层没答上来（开关关着 / 边缘 4xx、5xx / 超时 / 连不上 / 这一页解析不动）。
-     * 调用方据此退回**本机过滤**那条老路（`PostsSection` 的 `byFilter`），所以一次读失败只会让
-     * 列表退回原来的口径，不会变成一块空板。
+     * 边缘 200 + 空页是成功答案：返回空列表，不再回落本机过滤 / Supabase。
      *
      * [offset] 与 [list] 同一个口径：页号而不是游标，所以一次要 `offset + limit` 行再切掉前面那些
      * ——边缘的 `limit` 上限是 [SNAPSHOT_ROWS_PER_PAGE]，越界就不发这一趟（答 null）。
@@ -459,10 +459,7 @@ class PostStore(private val rpc: CommunityRpc) {
         val size = limit.coerceIn(1, 50)
         if (offset < 0 || offset + size > SNAPSHOT_ROWS_PER_PAGE) return null
         val rows = postSnapshotPage(limit = offset + size, author = author) ?: return null
-        val page = rows.map(::withMyVotes).sortedWith(postPageOrder).drop(offset).take(size)
-        // 空页（这个人确实一条都没发）同样走 null：解码那一层把「零行」当成「这一层没答上来」
-        // （见 [decodePostSnapshotPage]），调用方退回本机过滤时口径一致 —— 那边的答案也是空板。
-        return page.ifEmpty { null }
+        return rows.map(::withMyVotes).sortedWith(postPageOrder).drop(offset).take(size)
     }
 
     /**
@@ -499,8 +496,8 @@ class PostStore(private val rpc: CommunityRpc) {
         //
         // 第一页：整份读（一页 100 行，投影现在是 10 行，一趟就完）。
         // 翻页：见下面那一段，按游标取一页再切。
-        // 拿不到 ≠ 没有帖子：`postSnapshotRows()` 在超时、非 200、太旧、解析不动、空表时都答 null，
-        // 于是这一趟继续走 `posts_list`，页面不会因为这一层变成空的。
+        // 拿不到 ≠ 没有帖子：`postSnapshotRows()` 只有在超时、非 200、太旧、解析不动（且没有可用的
+        // 非空本机缓存）时才答 null；边缘 200 空列表是成功答案，直接返回空列表、不再回落 Supabase。
         //
         // **不再看写窗口**（[SNAPSHOT_WRITE_FRESH_MS]）。这一条以前是 `!snapshotWrittenRecently(postWrittenAt)`：
         // 刚发完帖的 90 秒里绕开投影、直接问 `posts_list`（Supabase），而那边数据面整体 402 ——
@@ -514,13 +511,11 @@ class PostStore(private val rpc: CommunityRpc) {
                 // 置顶帖不会自己浮上来。`created_at` 在投影里是定宽 UTC（`...Z`），字典序即时间序。
                 // 先叠本机记忆再排序：两格观察者状态不参与排序，但这样一律只走一遍列表。
                 val page = rows.map(::withMyVotes).sortedWith(postPageOrder).take(limit.coerceIn(1, 50))
-                if (page.isNotEmpty()) {
-                    // 快照路径不发 rpc：不主动清掉上一次的失败痕迹，页面会拿旧理由把这份列表判成
-                    // 「没读到」（与 `PlanRepository.markAnswered()` 同一个理由）。
-                    rpc.clearFailure()
-                    lastError = null
-                    return page
-                }
+                // 快照路径不发 rpc：不主动清掉上一次的失败痕迹，页面会拿旧理由把这份列表判成
+                // 「没读到」（与 `PlanRepository.markAnswered()` 同一个理由）。
+                rpc.clearFailure()
+                lastError = null
+                return page
             }
         }
         // 翻页也先问边缘（`posts_list` 那边整体 402，不接这一条就永远是「翻不动」）：
@@ -535,11 +530,9 @@ class PostStore(private val rpc: CommunityRpc) {
             val rows = postSnapshotPage(limit = offset + size)
             if (rows != null) {
                 val page = rows.map(::withMyVotes).sortedWith(postPageOrder).drop(offset).take(size)
-                if (page.isNotEmpty()) {
-                    rpc.clearFailure()
-                    lastError = null
-                    return page
-                }
+                rpc.clearFailure()
+                lastError = null
+                return page
             }
         }
         val proof = rpc.token()
@@ -585,7 +578,7 @@ class PostStore(private val rpc: CommunityRpc) {
             // 后端顺手带回来的那一份（`post_get` 的 `comments`），快照拿不到时就用它。
             val liveComments = answer["comments"]?.jsonArray?.map(::parseComment).orEmpty()
             // 回帖域：本机 ScreenCache → CF 刷新 → 上面那份。走到这一行说明投影那一支没给东西
-            // （没开开关 / 刚写过 / 没读到 / 这条帖子一行都没有），才轮到后端这份。
+            // （没开开关 / 刚写过 / 没读到），才轮到后端这份；边缘成功空列表会直接交出空列表。
             val comments = commentsFromSnapshot(id) ?: liveComments
             // Boost 单独拉一次：它挂在另一张表上，塞进 `post_get` 就得改那个已经在线上跑的
             // 函数（返回结构一变，老客户端全得跟着动）。这里多一次很小的请求，换的是
@@ -1025,11 +1018,12 @@ class PostStore(private val rpc: CommunityRpc) {
      *  - `category_color`：投影里没有，`posts_list` 也不发；空串 → 页面按分类名哈希取兜底色。
      *
      * `tags` 边缘已经 `JSON.parse(tags_json)` 成真数组；形状不对就退回空表（与 [parsePost] 同一把尺子）。
-     * 没有 id 的行既不能按 id 合并也不能翻页，直接跳过；整页一行可用的都没有时答 null —— 空列表
-     * 不是一次成功的读取，交给调用方会把页面画成空的。
+     * 没有 id 的行既不能按 id 合并也不能翻页，直接跳过；`items: []` 是合法的空页，返回空列表
+     * （200 成功空结果，区别于解析失败）。
      */
     private fun decodePostSnapshotPage(text: String): List<CommunityPost>? = runCatching {
-        snapshotItems(text)?.mapNotNull { row ->
+        val items = snapshotItems(text) ?: return@runCatching null
+        val rows = items.mapNotNull { row ->
             val id = row.snapshotLong("id")
             if (id <= 0L) return@mapNotNull null
             CommunityPost(
@@ -1053,7 +1047,8 @@ class PostStore(private val rpc: CommunityRpc) {
                     ?.filter { it.isNotBlank() }
                     .orEmpty(),
             )
-        }?.takeIf { it.isNotEmpty() }
+        }
+        if (items.isEmpty()) emptyList() else rows.ifEmpty { null }
     }.getOrNull()
 
     /**
@@ -1064,7 +1059,8 @@ class PostStore(private val rpc: CommunityRpc) {
      * 「字符串或 null」，`snapshotLong` 把 null 落成 0L，与后端那条路的 `longOrNull` 一致。
      */
     private fun decodePostCommentSnapshotPage(text: String): List<PostComment>? = runCatching {
-        snapshotItems(text)?.mapNotNull { row ->
+        val items = snapshotItems(text) ?: return@runCatching null
+        val rows = items.mapNotNull { row ->
             val id = row.snapshotLong("id")
             if (id <= 0L) return@mapNotNull null
             PostComment(
@@ -1077,7 +1073,8 @@ class PostStore(private val rpc: CommunityRpc) {
                 replyToId = row.snapshotLong("reply_to_id"),
                 replyToAuthor = row.snapshotText("reply_to_author"),
             )
-        }?.takeIf { it.isNotEmpty() }
+        }
+        if (items.isEmpty()) emptyList() else rows.ifEmpty { null }
     }.getOrNull()
 
     /**
@@ -1086,7 +1083,8 @@ class PostStore(private val rpc: CommunityRpc) {
      * 投影带 `id,post_id,body,author,author_id,created_at`，与 [PostBoost] 逐格对齐，没有落不进的格子。
      */
     private fun decodePostBoostSnapshotPage(text: String): List<PostBoost>? = runCatching {
-        snapshotItems(text)?.mapNotNull { row ->
+        val items = snapshotItems(text) ?: return@runCatching null
+        val rows = items.mapNotNull { row ->
             val id = row.snapshotLong("id")
             if (id <= 0L) return@mapNotNull null
             PostBoost(
@@ -1097,7 +1095,8 @@ class PostStore(private val rpc: CommunityRpc) {
                 body = row.snapshotText("body"),
                 createdAt = row.snapshotText("created_at"),
             )
-        }?.takeIf { it.isNotEmpty() }
+        }
+        if (items.isEmpty()) emptyList() else rows.ifEmpty { null }
     }.getOrNull()
 }
 

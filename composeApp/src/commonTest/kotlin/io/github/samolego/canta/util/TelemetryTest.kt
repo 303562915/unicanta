@@ -457,6 +457,98 @@ class TelemetryTest {
         assertEquals(Verdict.BOOTLOOP, groups["hyperos"]!![2]!!["a.b"]!!.verdict)
     }
 
+    // ---- 全局包分数优先走 Cloudflare（/api/v1/package-scores），失败才回 Supabase ----
+
+    private fun edgeScoresTelemetry(engine: MockEngine) = Telemetry(
+        HttpClient(engine), "web", CoroutineScope(Job()), { true },
+        "https://snapshot.test/package_scores.json", "", false, "",
+        "https://edge.test/api/v1/package-scores",
+    )
+
+    @Test
+    fun overallScoresComeFromEdgeFirst() = runTest {
+        val paths = mutableListOf<String>()
+        val engine = MockEngine { request ->
+            paths += request.url.toString()
+            val json = headersOf(HttpHeaders.ContentType, "application/json")
+            if (request.url.encodedPath.endsWith("/api/v1/package-scores")) {
+                respond(
+                    """[{"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"safe","updated_at":"x","main_rom":"coloros"}]""",
+                    HttpStatusCode.OK, json,
+                )
+            } else {
+                respondError(HttpStatusCode.InternalServerError)
+            }
+        }
+        val scores = assertNotNull(edgeScoresTelemetry(engine).fetchScores())
+        assertEquals(Verdict.SAFE, scores["a.b"]!!.overall!!.verdict)
+        assertEquals("coloros", scores["a.b"]!!.overall!!.mainRom)
+        assertEquals(1, paths.size)
+        assertTrue(paths.single().endsWith("/api/v1/package-scores"))
+    }
+
+    @Test
+    fun emptyEdgeScoresIsSuccessAndSkipsSupabase() = runTest {
+        val paths = mutableListOf<String>()
+        val engine = MockEngine { request ->
+            paths += request.url.toString()
+            if (request.url.encodedPath.endsWith("/api/v1/package-scores")) {
+                respond("[]", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+            } else {
+                respond(
+                    """[{"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"safe","updated_at":"x"}]""",
+                    HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"),
+                )
+            }
+        }
+        val scores = assertNotNull(edgeScoresTelemetry(engine).fetchScores())
+        assertTrue(scores.isEmpty())
+        assertEquals(1, paths.size)
+        assertTrue(paths.single().endsWith("/api/v1/package-scores"))
+    }
+
+    @Test
+    fun edgeScoresFailureFallsBackToSupabase() = runTest {
+        val paths = mutableListOf<String>()
+        val engine = MockEngine { request ->
+            paths += request.url.toString()
+            val json = headersOf(HttpHeaders.ContentType, "application/json")
+            if (request.url.encodedPath.endsWith("/api/v1/package-scores")) {
+                respondError(HttpStatusCode.ServiceUnavailable)
+            } else {
+                respond(
+                    """[{"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"breaks","updated_at":"x"}]""",
+                    HttpStatusCode.OK, json,
+                )
+            }
+        }
+        val scores = assertNotNull(edgeScoresTelemetry(engine).fetchScores())
+        assertEquals(Verdict.BREAKS, scores["a.b"]!!.overall!!.verdict)
+        assertTrue(paths.any { it.endsWith("/api/v1/package-scores") })
+        assertTrue(paths.any { it.endsWith("package_scores") })
+    }
+
+    @Test
+    fun malformedEdgeScoresFallsBackToSupabase() = runTest {
+        val paths = mutableListOf<String>()
+        val engine = MockEngine { request ->
+            paths += request.url.toString()
+            val json = headersOf(HttpHeaders.ContentType, "application/json")
+            if (request.url.encodedPath.endsWith("/api/v1/package-scores")) {
+                respond("""{"error":"not_ready"}""", HttpStatusCode.OK, json)
+            } else {
+                respond(
+                    """[{"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"safe","updated_at":"x"}]""",
+                    HttpStatusCode.OK, json,
+                )
+            }
+        }
+        val scores = assertNotNull(edgeScoresTelemetry(engine).fetchScores())
+        assertEquals(Verdict.SAFE, scores["a.b"]!!.overall!!.verdict)
+        assertTrue(paths.any { it.endsWith("/api/v1/package-scores") })
+        assertTrue(paths.any { it.endsWith("package_scores") })
+    }
+
     /** Hands out [challenge]; an easy-to-solve one is not possible, so the real PoW runs. */
     private fun client(
         records: MutableList<HttpRequestData> = mutableListOf(),
