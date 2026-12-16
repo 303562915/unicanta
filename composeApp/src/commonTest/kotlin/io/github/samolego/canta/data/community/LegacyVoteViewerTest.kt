@@ -8,7 +8,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -61,7 +61,7 @@ class LegacyVoteViewerTest {
     }
 
     @Test
-    fun plansSnapshotSendsTokenParsesMyVoteAndIsolatesViewerCache() = runTest {
+    fun plansSnapshotSendsTokenParsesMyVoteAndIsolatesViewerCache() = runBlocking {
         invalidateSnapshotCache(PLAN_SNAPSHOT_CACHE_KEY)
         var viewer = "10001"
         var token = "token-a"
@@ -126,7 +126,7 @@ class LegacyVoteViewerTest {
     }
 
     @Test
-    fun recommendationSnapshotParsesMineAndKeepsLocalOverlayOnlyWhenFieldAbsent() = runTest {
+    fun recommendationSnapshotParsesMineAndKeepsLocalOverlayOnlyWhenFieldAbsent() = runBlocking {
         invalidateSnapshotCache(RECOMMENDATION_SNAPSHOT_CACHE_KEY)
         val viewer = "rec-viewer-legacy"
         MySnapshotVotes.markRecommendVote(viewer, 910002L, false)
@@ -160,7 +160,7 @@ class LegacyVoteViewerTest {
     }
 
     @Test
-    fun postSnapshotSendsTokenParsesMineLikeAndIsolatesViewerCache() = runTest {
+    fun postSnapshotSendsTokenParsesMineLikeAndIsolatesViewerCache() = runBlocking {
         invalidateSnapshotCache(POSTS_SNAPSHOT_CACHE_KEY)
         var viewer = "post-viewer-a"
         var token = "post-token-a"
@@ -221,7 +221,7 @@ class LegacyVoteViewerTest {
     }
 
     @Test
-    fun packageAdditionSnapshotParsesMineAndSendsToken() = runTest {
+    fun packageAdditionSnapshotParsesMineAndSendsToken() = runBlocking {
         invalidateSnapshotCache(PACKAGE_ADDITIONS_SNAPSHOT_CACHE_KEY)
         val engine = MockEngine { request ->
             assertEquals("Bearer pkg-token", request.headers[HttpHeaders.Authorization])
@@ -257,7 +257,7 @@ class LegacyVoteViewerTest {
     }
 
     @Test
-    fun planDiskCacheStripsViewerVoteState() = runTest {
+    fun planDiskCacheStripsViewerVoteState() = runBlocking {
         val cache = PlanCache(MemoryStorage())
         val plan = CommunityPlan(
             id = 1L,
@@ -275,7 +275,7 @@ class LegacyVoteViewerTest {
     }
 
     @Test
-    fun planVoteEdgeSuccessInvalidatesEveryViewerVariant() = runTest {
+    fun planVoteEdgeSuccessInvalidatesEveryViewerVariant() = runBlocking {
         val engine = MockEngine { request ->
             if (request.method.value == "POST") {
                 respond("5", HttpStatusCode.OK, jsonHeaders)

@@ -8,7 +8,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -27,7 +27,7 @@ class WriteAfterEdgeReadTest {
     // ---------------------------------------------------------------- 赞助墙
 
     @Test
-    fun sponsorWallRefreshesFromEdgeAfterWriteEvenWithWarmCache() = runTest {
+    fun sponsorWallRefreshesFromEdgeAfterWriteEvenWithWarmCache() = runBlocking {
         invalidateSnapshotCache(SPONSOR_SNAPSHOT_CACHE_KEY)
         var written = false
         var getCalls = 0
@@ -77,7 +77,7 @@ class WriteAfterEdgeReadTest {
     // ---------------------------------------------------------------- 帖子列表
 
     @Test
-    fun postListRefreshesFromEdgeAfterAddEvenWithWarmCache() = runTest {
+    fun postListRefreshesFromEdgeAfterAddEvenWithWarmCache() = runBlocking {
         invalidateSnapshotCache(POSTS_SNAPSHOT_CACHE_KEY)
         var added = false
         var getCalls = 0
@@ -122,7 +122,7 @@ class WriteAfterEdgeReadTest {
     // ---------------------------------------------------------------- 回帖详情回落
 
     @Test
-    fun postDetailFallbackRefreshesCommentsFromEdgeAfterWriteWithWarmCache() = runTest {
+    fun postDetailFallbackRefreshesCommentsFromEdgeAfterWriteWithWarmCache() = runBlocking {
         invalidateSnapshotCache(POSTS_SNAPSHOT_CACHE_KEY)
         invalidateSnapshotCache(POST_COMMENTS_SNAPSHOT_CACHE_KEY)
         invalidateSnapshotCache(POST_BOOSTS_SNAPSHOT_CACHE_KEY)
@@ -189,7 +189,7 @@ class WriteAfterEdgeReadTest {
     // ---------------------------------------------------------------- 推荐条目
 
     @Test
-    fun suggestedAppsRefreshesFromEdgeAfterVoteEvenWithWarmCache() = runTest {
+    fun suggestedAppsRefreshesFromEdgeAfterVoteEvenWithWarmCache() = runBlocking {
         invalidateSnapshotCache(RECOMMENDATION_SNAPSHOT_CACHE_KEY)
         var voted = false
         var getCalls = 0
