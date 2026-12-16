@@ -36,6 +36,8 @@ class FakeD1 {
     this.commentsSnapshot = new Map();
     this.boostsSnapshot = new Set();
     this.sponsorsSnapshot = new Map();
+    // 0031：投影旧账的「按住」记录（source_system + source_id → 一行）。
+    this.overlay = new Map();
     this.throttle = new Map();
     // 0025：点赞行、删除墓碑、投影行的编辑覆盖值。
     this.likes = new Map();
@@ -295,6 +297,27 @@ class FakeD1 {
         anonymous, hidden: 0, source: "edge", created_at: createdAt,
       });
       return { rows: [], changes: 1 };
+    }
+    // ------------------------------------------------ 0031：投影旧账的 overlay
+    // 排在下面那些表分支之前：`FROM sponsor_entries_snapshot` 也匹配「查主人」那条。
+    if (sql.includes("INSERT INTO sponsor_hidden_overlay")) {
+      const [sourceId, ownerId, createdAt] = args;
+      const key = `supabase\u0000${sourceId}`;
+      if (this.overlay.has(key)) return { rows: [], changes: 0 };
+      this.overlay.set(key, { source_system: "supabase", source_id: sourceId, owner_id: ownerId, created_at: createdAt });
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("FROM sponsor_hidden_overlay")) {
+      const [ownerId] = args;
+      const rows = [...this.overlay.values()]
+        .filter((row) => row.owner_id === ownerId)
+        .map((row) => ({ source_id: row.source_id }));
+      return { rows, changes: 0 };
+    }
+    if (sql.includes("SELECT owner FROM sponsor_entries_snapshot")) {
+      const [id] = args;
+      const row = this.sponsorsSnapshot.get(id);
+      return { rows: row ? [{ owner: row.owner }] : [], changes: 0 };
     }
     // ------------------------------------------------ sponsor_mine / sponsor_hide
     // 这几支必须排在下面的通用 `FROM sponsor_entries` 分支**之前**：那几支认的是 24 小时去重那套参数。
@@ -1523,5 +1546,60 @@ describe("摘掉自己那一笔（sponsor_hide）", () => {
       expect(response.status).toBe(405);
       expect(response.headers.get("Allow")).toBe("POST");
     }
+  });
+});
+// ---------------------------------------------------------------- 0031：投影旧账也能摘掉
+// 背景：Supabase 时代的赞助落在 `sponsor_entries_snapshot`（整表覆盖），本机 `UPDATE` 碰不到它。
+// 所以 `hidden` 这一列对投影行永远无效，摘一笔得靠 overlay 记一行、视图据此滤掉。
+describe("投影旧账也能摘掉（0031 sponsor_hidden_overlay）", () => {
+  it("摘投影里自己那一笔：回 true，overlay 记一行，投影表本身一个字不动", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotSponsor("77", { owner: USER_ID, amount: 6.66 });
+
+    const response = await call(db, SPONSOR_HIDES, { body: { p_id: 77 } });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("true");
+    expect(db.overlay.get("supabase\u000077")).toMatchObject({
+      source_system: "supabase", source_id: "77", owner_id: USER_ID,
+    });
+    // 摘是叠加，不是改写：投影行原样留着（下一轮导入也不该被我们改过）。
+    expect(db.sponsorsSnapshot.get("77")).toMatchObject({ owner: USER_ID, amount_exact: 6.66 });
+  });
+
+  it("摘投影里别人的那一笔：回 false，overlay 一个字都不写", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotSponsor("78", { owner: OTHER_ID });
+
+    const response = await call(db, SPONSOR_HIDES, { body: { p_id: 78 } });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("false");
+    expect(db.overlay.size).toBe(0);
+  });
+
+  it("重复摘同一笔投影行：幂等，overlay 只有一行", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotSponsor("79", { owner: USER_ID });
+
+    expect(await (await call(db, SPONSOR_HIDES, { body: { p_id: 79 } })).text()).toBe("true");
+    expect(await (await call(db, SPONSOR_HIDES, { body: { p_id: 79 } })).text()).toBe("true");
+    expect(db.overlay.size).toBe(1);
+  });
+
+  it("我的记录：本机行 + 投影行合起来，同一 id 只留一条（本机优先），被按住的投影行仍看得见", async () => {
+    const db = new FakeD1();
+    const shared = "1800000000000701";
+    db.seedOwnedSponsor({ id: shared, amount: 1.5, hidden: 1 });
+    db.sponsorsSnapshot.set(shared, {
+      id: shared, owner: USER_ID, kind: "money", amount_exact: 1.5, created_at: utcMicros(Date.now()),
+    });
+    db.seedSnapshotSponsor("80", { owner: USER_ID, amount: 6.66 });
+    db.seedSnapshotSponsor("81", { owner: OTHER_ID, amount: 9.99 });
+    // 投影里那一笔先被摘掉：它仍在「我的记录」里，只是 hidden 报 true。
+    expect(await (await call(db, SPONSOR_HIDES, { body: { p_id: 80 } })).text()).toBe("true");
+
+    const rows = await (await call(db, SPONSOR_MINES, { body: {} })).json();
+    expect(rows.map((row) => row.id).sort((a, b) => a - b)).toEqual([80, Number(shared)]);
+    expect(rows.find((row) => row.id === 80)).toMatchObject({ hidden: true, amount_exact: 6.66 });
+    expect(rows.find((row) => row.id === Number(shared))).toMatchObject({ hidden: true });
   });
 });

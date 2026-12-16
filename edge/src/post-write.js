@@ -205,6 +205,20 @@ const SPONSOR_MINE_SNAPSHOT_SQL = `
 const SPONSOR_HIDE_SQL = `UPDATE sponsor_entries SET hidden = 1 WHERE id = ? AND owner = ?`;
 // 幂等的第二半：行已经在榜外（hidden = 1）时，再摘一次也该回 true，不是失败。
 const SPONSOR_OWNED_HIDDEN_SQL = `SELECT hidden FROM sponsor_entries WHERE id = ? AND owner = ?`;
+// 投影里那一行归谁：Supabase 时代记的赞助本机 UPDATE 碰不到，摘之前先认主人（不认就不写）。
+const SPONSOR_SNAPSHOT_OWNER_SQL = `SELECT owner FROM sponsor_entries_snapshot WHERE id = ?`;
+// 0031 的 overlay：投影行按不住（整表覆盖），只能另记一行"这一笔被谁按下了"，视图据此滤掉。
+// `DO NOTHING` 就是幂等点：同一笔摘两次只留一行，第二次 changes = 0 也照样回 true。
+const SPONSOR_OVERLAY_INSERT_SQL = `
+  INSERT INTO sponsor_hidden_overlay (source_system, source_id, owner_id, created_at)
+  VALUES ('supabase', ?, ?, ?)
+  ON CONFLICT(source_system, source_id) DO NOTHING
+`;
+// 「我的记录」要看见被按住的投影行（页面要回答"我到底记上了没有"），所以单独取一遍被按住的 id。
+const SPONSOR_OVERLAY_OWNER_SQL = `
+  SELECT source_id FROM sponsor_hidden_overlay
+   WHERE source_system = 'supabase' AND owner_id = ?
+`;
 
 // ---------------------------------------------------------------- 0025：自己的内容
 // 存在性、作者、锁与赞数一律从并集视图读：那一条 `WHERE NOT EXISTS 墓碑` 就在视图里，
@@ -744,6 +758,10 @@ async function listMySponsorEntries(env, identity) {
   const snapshot = local.length >= SPONSOR_MINE_LIMIT
     ? []
     : await baselineAll(env, SPONSOR_MINE_SNAPSHOT_SQL, [identity.userId, SPONSOR_MINE_LIMIT]);
+  // 投影里被 overlay 按住的那些：0031 之后 hide 能真的生效，但它们仍属于我，要带着 hidden = true 出现。
+  const suppressed = new Set(snapshot.length === 0
+    ? []
+    : (await baselineAll(env, SPONSOR_OVERLAY_OWNER_SQL, [identity.userId])).map((row) => String(row.source_id)));
 
   // 同一个 id 两边都在时以本机为准（本机是权威写入点，投影只是它的过去）。
   const byId = new Map();
@@ -753,7 +771,7 @@ async function listMySponsorEntries(env, identity) {
   for (const row of snapshot) {
     const id = String(row.id);
     if (byId.has(id)) continue;
-    byId.set(id, mineRow(row, false));
+    byId.set(id, mineRow(row, suppressed.has(id)));
   }
 
   const rows = [...byId.values()]
@@ -785,10 +803,24 @@ function mineRow(row, hidden) {
  * `update … where id = p_id and owner = who; return found;`。这里**不是** 403：与「改别人的帖子」
  * 不同，摘一笔的答案本来就是一个布尔，客户端读的也是 `jsonPrimitive.booleanOrNull`。
  * 已经在榜外（hidden = 1）的行再摘一次回 `true`：重复点击不该变成失败。
+ *
+ * 三段（0031）：本机 UPDATE 命中 → true；否则查投影里这一笔归谁，归我就在 overlay 里按一行 → true；
+ * 都不是（别人的账 / 根本没有这一笔）→ false。投影那一半必须走 overlay：投影表是整表覆盖，
+ * 本机 UPDATE 一行都碰不到，视图也不会自己知道"这一笔被谁摘了"。
  */
-async function hideSponsorEntry(env, identity, parsed) {
+async function hideSponsorEntry(env, identity, parsed, now) {
   const result = await env.DB.prepare(SPONSOR_HIDE_SQL).bind(parsed.id, identity.userId).run();
   if (Number(result?.meta?.changes ?? 0) > 0) return literalReply("true");
+
+  // 投影里那一笔：认主人，认领才写 overlay。不是我的账就照原文回 false（原函数 found = false）。
+  const legacy = await baselineFirst(env, SPONSOR_SNAPSHOT_OWNER_SQL, [parsed.id]);
+  if (legacy) {
+    if (String(legacy.owner ?? "") !== String(identity.userId)) return literalReply("false");
+    await env.DB.prepare(SPONSOR_OVERLAY_INSERT_SQL)
+      .bind(parsed.id, identity.userId, canonicalUtc(now))
+      .run();
+    return literalReply("true");
+  }
 
   const owned = await baselineFirst(env, SPONSOR_OWNED_HIDDEN_SQL, [parsed.id, identity.userId]);
   return literalReply(owned && Number(owned.hidden ?? 0) === 1 ? "true" : "false");
@@ -991,7 +1023,7 @@ export async function postWrite(request, env) {
     if (route.action === "commentDelete") return await deletePostComment(env, identity, validated.value, now);
     // 赞助墙的两个用户动作：`mine` 只读、`hide` 只翻 `hidden` 那一列（都不碰别人的行）。
     if (route.action === "sponsorMine") return await listMySponsorEntries(env, identity);
-    if (route.action === "sponsorHide") return await hideSponsorEntry(env, identity, validated.value);
+    if (route.action === "sponsorHide") return await hideSponsorEntry(env, identity, validated.value, now);
     return await addSponsorEntry(env, identity, validated.value, now);
   } catch {
     return reply({ error: "write_failed" }, 503);

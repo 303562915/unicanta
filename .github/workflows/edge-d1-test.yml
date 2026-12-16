@@ -176,7 +176,9 @@ jobs:
                            -- 0028 卸载清单同步。
                            'deletion_records',
                            -- 0029 分享方案。
-                           'shared_plans','shared_plan_votes');
+                           'shared_plans','shared_plan_votes',
+                           -- 0031 赞助墙投影旧账的按住记录（视图 sponsor_entries_visible 靠它滤行）。
+                           'sponsor_hidden_overlay');
           " > "$RUNNER_TEMP/schema.json"
           npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command '
             SELECT count(*) AS n FROM comment_readiness_metadata;
@@ -282,6 +284,7 @@ jobs:
               "deletion_records",
               "shared_plans",
               "shared_plan_votes",
+              "sponsor_hidden_overlay",
             ];
             const present = new Set(rows(`${process.env.RUNNER_TEMP}/schema.json`).map((row) => row.name));
             const missing = required.filter((name) => !present.has(name));

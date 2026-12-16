@@ -645,6 +645,63 @@ async function main() {
   const hideForeign = await send(env, "/api/v1/sponsor-entries/hide", { method: "POST", token: TOKEN, body: { p_id: "1" } });
   check("hide 别人的/不存在的 → false（不是 403）", hideForeign.status === 200 && hideForeign.json === false,
     `${hideForeign.status} ${JSON.stringify(hideForeign.json)}`);
+
+  // ---------- 0031：投影旧账的 hide（overlay 才是它的落点） ----------
+  // 投影行不在本机表里，`UPDATE sponsor_entries … SET hidden = 1` 一行都碰不到它；0031 之前这里摘不掉
+  // （回 false、墙上照旧显示）。这一段的四步就是那条旧账的完整闭环：
+  // 插一行投影 → hide 回 true → `sponsor_entries_visible` 里没了 → `sponsor_mine` 仍看得到（hidden = true）。
+  const legacyId = "4242";
+  db.rawAll(
+    `INSERT INTO sponsor_entries_snapshot (
+       id, source_id_order, owner, name, amount_yuan, amount_exact, token_count, kind, anonymous,
+       created_at, snapshot_generation
+     ) VALUES (?, substr(hex(zeroblob(64)), 1, 128 - length(?)) || ?, ?, '投影旧账', 6, 6.66, 0, 'money', 0,
+       '2026-12-16T00:00:00.000000Z', 'probe')`,
+    legacyId, legacyId, legacyId, userId,
+  );
+  const legacyOnWall = db.rawOne("select count(*) as n from sponsor_entries_visible where id = ?", legacyId);
+  check("投影旧账先真的在墙上", Number(legacyOnWall?.n) === 1, `n=${legacyOnWall?.n}`);
+  const legacyMineBefore = await send(env, "/api/v1/sponsor-entries/mine", { method: "POST", token: TOKEN, body: {} });
+  const legacyBeforeRow = Array.isArray(legacyMineBefore.json)
+    ? legacyMineBefore.json.find((row) => String(row.id) === legacyId) : null;
+  check("mine 先看得到那一笔（hidden = false）", legacyBeforeRow?.hidden === false, JSON.stringify(legacyBeforeRow ?? null));
+  const hideLegacy = await send(env, "/api/v1/sponsor-entries/hide", { method: "POST", token: TOKEN, body: { p_id: legacyId } });
+  check("投影旧账 hide 回 true（视图不再无条件放行）", hideLegacy.status === 200 && hideLegacy.json === true,
+    `${hideLegacy.status} ${JSON.stringify(hideLegacy.json)}`);
+  const legacyGone = db.rawOne("select count(*) as n from sponsor_entries_visible where id = ?", legacyId);
+  check("hide 之后 sponsor_entries_visible 里真的没了", Number(legacyGone?.n) === 0, `n=${legacyGone?.n}`);
+  const legacyMineAfter = await send(env, "/api/v1/sponsor-entries/mine", { method: "POST", token: TOKEN, body: {} });
+  const legacyAfterRow = Array.isArray(legacyMineAfter.json)
+    ? legacyMineAfter.json.find((row) => String(row.id) === legacyId) : null;
+  check("mine 仍看得到那一笔，只是 hidden = true",
+    legacyAfterRow !== null && legacyAfterRow !== undefined && legacyAfterRow.hidden === true,
+    JSON.stringify(legacyAfterRow ?? null));
+  const legacyRow = db.rawOne(
+    "select source_system, source_id, owner_id from sponsor_hidden_overlay where source_system = 'supabase' and source_id = ?",
+    legacyId,
+  );
+  check("overlay 落了一行（source_system = supabase，owner = 我）",
+    legacyRow?.source_system === "supabase" && String(legacyRow?.owner_id) === String(userId), JSON.stringify(legacyRow ?? null));
+  const hideLegacyAgain = await send(env, "/api/v1/sponsor-entries/hide", { method: "POST", token: TOKEN, body: { p_id: legacyId } });
+  const overlayRows = db.rawOne("select count(*) as n from sponsor_hidden_overlay where source_id = ?", legacyId);
+  check("重复 hide 幂等（仍 true，overlay 仍只有一行）",
+    hideLegacyAgain.json === true && Number(overlayRows?.n) === 1, `json=${JSON.stringify(hideLegacyAgain.json)} n=${overlayRows?.n}`);
+  // 别人的投影旧账：认不出主人就照原文回 false，overlay 不写、墙上照旧在。
+  const foreignLegacyId = "4343";
+  db.rawAll(
+    `INSERT INTO sponsor_entries_snapshot (
+       id, source_id_order, owner, name, amount_yuan, amount_exact, token_count, kind, anonymous,
+       created_at, snapshot_generation
+     ) VALUES (?, substr(hex(zeroblob(64)), 1, 128 - length(?)) || ?, '999999', '别人的旧账', 3, 3, 0, 'money', 0,
+       '2026-12-16T00:00:01.000000Z', 'probe')`,
+    foreignLegacyId, foreignLegacyId, foreignLegacyId,
+  );
+  const hideForeignLegacy = await send(env, "/api/v1/sponsor-entries/hide", { method: "POST", token: TOKEN, body: { p_id: foreignLegacyId } });
+  const foreignOverlay = db.rawOne("select count(*) as n from sponsor_hidden_overlay where source_id = ?", foreignLegacyId);
+  const foreignOnWall = db.rawOne("select count(*) as n from sponsor_entries_visible where id = ?", foreignLegacyId);
+  check("别人的投影旧账 hide 回 false 且不写 overlay、墙上还在",
+    hideForeignLegacy.json === false && Number(foreignOverlay?.n) === 0 && Number(foreignOnWall?.n) === 1,
+    `json=${JSON.stringify(hideForeignLegacy.json)} overlay=${foreignOverlay?.n} wall=${foreignOnWall?.n}`);
   // ---------- 读侧：视图与清单自洽 ----------
   for (const kind of ["plans", "posts", "postComments", "sponsorEntries", "packageAdditions"]) {
     const route = kind;
