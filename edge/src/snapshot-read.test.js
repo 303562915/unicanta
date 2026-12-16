@@ -182,6 +182,13 @@ class FakeD1 {
           const wanted = takeArg();
           rows = rows.filter((row) => row.owner === wanted);
         }
+        // `?id=`（方案域单条读）：判定用 `" id = ?"` 而不是 `"id = ?"` —— 后者的子串也会命中
+        // `post_id = ?` / `author_id = ?`，那会让绑定值错位一格。过滤位置与 `snapshot-read.js`
+        // 里 push 的顺序一致（owner 之后、`source_id_order < ?` 之前）。
+        if (sql.includes("WHERE id = ?") || sql.includes(" id = ?")) {
+          const wanted = takeArg();
+          rows = rows.filter((row) => row.id === wanted);
+        }
         if (sql.includes("source_id_order < ?")) {
           const before = takeArg();
           rows = rows.filter((row) => row.source_id_order < before);
@@ -377,6 +384,54 @@ describe("public snapshot read routes", () => {
     expect((await request("/api/v1/airport-entries?owner=10003", "GET")).status).toBe(400);
     expect((await request("/api/v1/crowd-airports?owner=10003", "GET")).status).toBe(400);
     expect((await request("/api/v1/plans?owner=10003", "GET")).status).toBe(200);
+  });
+
+  // 单条方案读（`?id=`）：从评论 / 通知点进方案详情时，那条方案可能不在本机这份列表里，
+  // 以前只能靠 12 小时前那份离线快照。这条过滤让投影直接答那一行（= Supabase 的 `plan_get`）。
+  it("answers one plan by id with the same row shape as the list", async () => {
+    const db = new FakeD1();
+    const response = await request("/api/v1/plans?id=9&limit=100", "GET", db);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.items.map((row) => row.id)).toEqual(["9"]);
+    // 与列表同一份行形状：`packages` 是数组、`isTest` 是布尔、`nextBefore` 为 null（单条没有下一页）。
+    expect(body.items[0]).toMatchObject({ id: "9", title: "nine", packages: ["pkg.a"], votes: 2, isTest: false });
+    expect(body.nextBefore).toBeNull();
+    expect(Number(response.headers.get("X-Snapshot-Age-Seconds"))).toBeGreaterThanOrEqual(0);
+
+    const data = db.calls.filter((call) => call.sql.includes("LIMIT ?"));
+    expect(data).toHaveLength(1);
+    expect(data[0].sql).toContain("FROM plans_visible");
+    expect(data[0].sql).toContain("WHERE id = ?");
+    // 绑定值：十进制 id 原样（`plans_visible.id` 是文本），第二个是 `limit + 1`。
+    expect(data[0].args).toEqual(["9", 101]);
+  });
+
+  it("answers an id that is not here as an empty list, and stacks with owner", async () => {
+    expect(await (await request("/api/v1/plans?id=99999", "GET", new FakeD1())).json())
+      .toEqual({ items: [], nextBefore: null });
+    // 叠加是 AND：id 存在但主人不是这个人 → 空。两格都进 SQL、都绑定，顺序 id 在 owner 之后。
+    const db = new FakeD1();
+    expect(await (await request("/api/v1/plans?id=10&owner=10004", "GET", db)).json())
+      .toEqual({ items: [], nextBefore: null });
+    const data = db.calls.filter((call) => call.sql.includes("LIMIT ?"));
+    expect(data[0].sql).toContain("WHERE owner = ? AND id = ?");
+    expect(data[0].args).toEqual(["10004", "10", 31]);
+    expect((await (await request("/api/v1/plans?id=10&owner=10003", "GET", new FakeD1())).json())
+      .items.map((row) => row.id)).toEqual(["10"]);
+  });
+
+  it("rejects a malformed plan id and keeps the other routes' whitelists tight", async () => {
+    for (const bad of ["id=0", "id=abc", "id=-1", "id=", "id=10abc", "id=0123", "id=123456789012345678901"]) {
+      const response = await request(`/api/v1/plans?${bad}`, "GET");
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "invalid_query" });
+    }
+    // `?id=` 只挂在方案这一条路由上：别的投影表没有这一列，必须 400 而不是「接受却忽略」。
+    for (const path of ["/api/v1/recommendations", "/api/v1/airport-entries", "/api/v1/crowd-airports",
+      "/api/v1/posts", "/api/v1/post-comments", "/api/v1/sponsor-entries"]) {
+      expect((await request(`${path}?id=10`, "GET")).status).toBe(400);
+    }
   });
 
   it("applies the package filter to the aggregate and fix routes, and only that", async () => {

@@ -444,6 +444,32 @@ async function main() {
     httpBallots.status === 200 && Number(httpUnknown?.votes) === 1,
     JSON.stringify(httpBallots.json?.items ?? []).slice(0, 90));
 
+  // ---------- 修正历史（`level_fix_ballot_history` 的 D1 版） ----------
+  // 只认本机明细表 `level_fix_ballots`：投影侧（0003 的 `level_fix_ballots_snapshot` 与 0033 的
+  // `level_fix_ballots_visible`）都只有聚合票数、没有逐人记录 —— 这一条读口是真的查明细表，
+  // 所以「刚投的那一票能不能在历史里看见、`voter` 会不会漏出去」只有这里能证明。
+  const httpHistory = await send(env, "/api/v1/level-fix-history?package=com.aistra.hail");
+  const historyRow = (httpHistory.json?.items ?? [])
+    .find((row) => row.dimension === "level" && row.choice === "unknown") ?? null;
+  check("HTTP 读 level-fix-history 看得见本机刚投的那一票",
+    httpHistory.status === 200 && historyRow !== null,
+    JSON.stringify(httpHistory.json?.items ?? []).slice(0, 90));
+  check("历史行的键与 RPC 逐字相同（dimension/choice/name/note/at）",
+    historyRow !== null && Object.keys(historyRow).sort().join(",") === "at,choice,dimension,name,note",
+    JSON.stringify(historyRow ?? null).slice(0, 90));
+  check("历史里没有身份号（voter 不外露）", !httpHistory.text.includes(String(userId)));
+  const httpHistoryOther = await send(env, "/api/v1/level-fix-history?package=com.probe.nothere");
+  check("别的包没有历史时答空表（不是 4xx）",
+    httpHistoryOther.status === 200 && Array.isArray(httpHistoryOther.json?.items)
+      && httpHistoryOther.json.items.length === 0,
+    JSON.stringify(httpHistoryOther.json ?? null).slice(0, 60));
+  const historyBadQuery = await send(env, "/api/v1/level-fix-history?package=");
+  check("level-fix-history 缺 / 空 package → 400 invalid_query", historyBadQuery.status === 400, `${historyBadQuery.status}`);
+  const historyTooMany = await send(env, "/api/v1/level-fix-history?package=com.aistra.hail&limit=101");
+  check("level-fix-history 的 limit 封顶 100（101 → 400）", historyTooMany.status === 400, `${historyTooMany.status}`);
+  const historyMethod = await send(env, "/api/v1/level-fix-history?package=com.aistra.hail", { method: "POST", token: TOKEN });
+  check("level-fix-history 非 GET 回 405（Pages 那边也是这条）", historyMethod.status === 405, `${historyMethod.status}`);
+
   const challenge = await send(env, "/api/v1/upload-challenge", { method: "POST", token: TOKEN, body: { p_kind: "plan_submit" } });
   const nonce = challenge.json?.nonce ?? null;
   check("upload-challenge 发 nonce", typeof nonce === "string" && nonce.length === 64);

@@ -319,7 +319,14 @@ class FakeD1 {
     }
     if (sql.includes("FROM post_boosts_snapshot")) {
       const [postId, authorId] = args;
-      return { rows: this.boostsSnapshot.has(`${postId}\u0000${authorId}`) ? [{ one: 1 }] : [], changes: 0 };
+      // 0034 之后这句查重叠了 overlay（`NOT EXISTS … post_boost_hidden_overlay`）：被按住的那一条
+      // 不算「已经顶过」。所以先按 overlay 把投影里的那几行滤掉，再判有没有。
+      const visible = [...this.boostRowsSnapshot.values()].some(
+        (row) => row.post_id === postId && row.author_id === authorId &&
+          !this.boostOverlay.has(`supabase\u0000${row.id}`),
+      );
+      const seeded = this.boostsSnapshot.has(`${postId}\u0000${authorId}`);
+      return { rows: visible || seeded ? [{ one: 1 }] : [], changes: 0 };
     }
     if (sql.includes("INSERT INTO sponsor_entries")) {
       const [id, owner, name, amount, kind, note, anonymous, createdAt] = args;
@@ -882,6 +889,40 @@ describe("boosting a thread", () => {
     const response = await call(db, BOOSTS, { body: { p_post_id: 7, p_body: "顶" } });
     expect(await response.json()).toEqual({ ok: false, reason: "already" });
     expect(db.boosts.size).toBe(0);
+  });
+
+  // 0034 之前这里有个已知 bug：查重只看投影表，不看 `post_boost_hidden_overlay` —— 撤掉一条
+  // 历史 boost 之后再顶永远回 `already`。语义照原函数 `post_boost_add`（纯 INSERT，没有「恢复」分支）：
+  // 顶回来是**新的一条**本机行（新 id），overlay 那一行继续把投影里那条按住。
+  it("让撤掉的历史 boost 能重新顶回来（overlay 按住的那条不算 already）", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7");
+    const boosted = db.seedSnapshotBoostRow({ id: "51", postId: "7", authorId: USER_ID });
+
+    // 撤掉：投影行删不动 → overlay 记一行（「第二次撤同一行也回 ok」那一组用例盖过这一支）。
+    const removed = await call(db, BOOST_DELETES, { body: { p_boost_id: Number(boosted) } });
+    expect(await removed.json()).toEqual({ ok: true });
+    expect(db.boostOverlay.has(`supabase\u0000${boosted}`)).toBe(true);
+
+    // 再顶：查重叠了 overlay，所以不再是 `already`；落一条新的本机行。
+    const again = await call(db, BOOSTS, { body: { p_post_id: 7, p_body: "再顶一次" } });
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual({ ok: true });
+    expect(db.boosts.size).toBe(1);
+    expect([...db.boosts.values()][0].id).not.toBe(boosted);
+    // overlay 那一行留着：它按住的是投影里那条旧的，不该被新行挤掉。
+    expect(db.boostOverlay.has(`supabase\u0000${boosted}`)).toBe(true);
+  });
+
+  it("没撤过的投影 boost 仍然回 already", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7");
+    db.seedSnapshotBoostRow({ id: "52", postId: "7", authorId: USER_ID });
+
+    const response = await call(db, BOOSTS, { body: { p_post_id: 7, p_body: "顶" } });
+    expect(await response.json()).toEqual({ ok: false, reason: "already" });
+    expect(db.boosts.size).toBe(0);
+    expect(db.boostOverlay.size).toBe(0);
   });
 
   it("rate limits the 41st boost in the same minute", async () => {

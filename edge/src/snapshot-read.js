@@ -195,9 +195,13 @@ const SNAPSHOT_PARAMS = ["limit", "before", "category", "brand", "model", "rom",
 // 方案列表也答「某个 owner 上传了哪些」（`?owner=<十进制 id>`），给「我的方案」一条不经过 Supabase 的读：
 // Supabase 402 的时候 `plans_by_owner` 整条不通，而这份投影里 `owner` 一直是公开列（页面本来就在显示它）。
 //
+// 再加上 `?id=<十进制 id>`：单条方案读（Supabase 的 `plan_get`）。从评论 / 通知点进方案详情时，那条方案
+// 可能不在本机这份列表里（别的机型、列表没带、ROM 版本变了），以前只能靠 12 小时前那份离线快照，
+// 快照没有就是「找不到这个方案」。`plans_visible.id` 就是 `plan_get(p_id)` 的那个 id，同一行同一份行形状。
+//
 // 为什么不并进 `SNAPSHOT_PARAMS`：那个数组是四条 0002 路由共用的，加进去等于让推荐 / 机场 / 众筹
-// 也「接受」`?owner=` —— 接受却忽略正是这里最不该有的行为（调用方会把「没过滤」读成「没有行」）。
-const PLAN_PARAMS = [...SNAPSHOT_PARAMS, "owner"];
+// 也「接受」`?owner=` / `?id=` —— 接受却忽略正是这里最不该有的行为（调用方会把「没过滤」读成「没有行」）。
+const PLAN_PARAMS = [...SNAPSHOT_PARAMS, "owner", "id"];
 const PACKAGE_PARAMS = ["limit", "before", "package"];
 // 0006 shapes. Each one lists only the filters its table can actually answer: a post list understands
 // `category`, a reply list understands `post`, the sponsor wall understands neither, and the package
@@ -533,6 +537,15 @@ export async function readSnapshot(request, env, kind) {
         if (!/^[1-9][0-9]{0,19}$/.test(owner)) return json({ error: "invalid_query" }, 400);
         filters.push("owner = ?");
         binds.push(owner);
+      }
+      // `?id=` 是单条读（`plan_get` 的替代）：`plans_visible.id` 与本机写表 `plans.id` 都是十进制文本 id，
+      // 所以投影行和刚提交的那一行都能按它取到。形状校验与 `owner` 同一条尺子；`?id=` 与 `?owner=` 可以
+      // 叠加（同一条 AND），只是没有调用方会这么问。
+      const planId = url.searchParams.get("id");
+      if (planId !== null) {
+        if (!/^[1-9][0-9]{0,19}$/.test(planId)) return json({ error: "invalid_query" }, 400);
+        filters.push("id = ?");
+        binds.push(planId);
       }
     } else if (route.packageColumn) {
       // Aggregates and per-package rows: an exact `pkg =` match, and only the configured column, so

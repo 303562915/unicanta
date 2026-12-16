@@ -11,6 +11,7 @@ import { writeReadiness, renewReadiness } from "./comment-readiness.js";
 import { runCommentSync } from "./comment-sync.js";
 import { reconcileComments } from "./comment-reconcile.js";
 import { readInbox } from "./inbox-read.js";
+import { readLevelFixHistory } from "./levelfix-history.js";
 import { levelfixWrite } from "./levelfix-write.js";
 import { pointsWrite } from "./points-write.js";
 import { profileWrite } from "./profile-write.js";
@@ -248,6 +249,13 @@ export default {
     ) {
       const written = await levelfixWrite(request, env);
       if (written) return written;
+    }
+
+    // 修正历史（0013 的 `level_fix_ballots` 明细）：`level_fix_ballot_history` 也在 402 那一侧，
+    // 只走 RPC 的话「修正历史」永远是空的。读口不在上面那张写路由表里，所以要单独接一段 ——
+    // 不接就是落到最后的 501（`snapshotRoutes` 里也没有它，它不是投影路由）。
+    if (url.pathname === "/api/v1/level-fix-history") {
+      return readLevelFixHistory(request, env);
     }
 
     // 投票写侧（0010）：D1 是权威写入点。POST 归这里；GET/HEAD 返回 null（不接管），

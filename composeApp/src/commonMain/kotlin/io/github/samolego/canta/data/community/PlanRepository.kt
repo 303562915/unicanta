@@ -2210,11 +2210,18 @@ class PlanRepository(
      *
      * The page a comment or a notification links to may not be in this phone's own list: another
      * model, a plan the list did not carry, or one whose ROM version changed since. Asking for that
-     * one plan is what still lets the page open instead of "找不到这个方案". Null when it is gone —
-     * or when the deployment predates `plan_get`.
+     * one plan is what still lets the page open instead of "找不到这个方案".
+     *
+     * 三步，顺序固定：**先边缘单条读**（`GET /api/v1/plans?id=`，见 [planFromEdge]）→ `plan_get` →
+     * 本机那份离线快照。以前只有后两步：Supabase 数据面 402 时 `plan_get` 整条不通，于是从评论 /
+     * 通知点进来只能落在 12 小时前那份离线快照上，快照里没有就是「找不到」。第一步拿到就返回；
+     * 没拿到（开关关着 / 超时 / 那一行不在投影里）才往下走，语义与以前逐字相同。
+     *
+     * Null when it is gone — or when every step answered nothing.
      */
     suspend fun planById(id: Long): CommunityPlan? {
         if (id <= 0L) return null
+        planFromEdge(id)?.let { return it }
         val text = rpc("plan_get", buildJsonObject { put("p_id", id) }.toString())
         if (text == null) {
             val cached = offlinePlans().firstOrNull { it.id == id }
@@ -2224,6 +2231,34 @@ class PlanRepository(
         return runCatching {
             json.parseToJsonElement(text).jsonArray.firstNotNullOfOrNull { parsePlan(it.jsonObject) }
         }.getOrNull()
+    }
+
+    /**
+     * 单条方案的边缘读：`GET /api/v1/plans?id=<十进制 id>`（`snapshot-read.js` 的方案路由，
+     * `?id=` 是给 `plan_get` 留的那条替代路，形状与列表同一份行形状）。
+     *
+     * 返回 `null` 一律是「这一趟没拿到」：开关关着、超时、400、503、或者投影里没有这一行。
+     * 调用方据此退回 `plan_get` —— 把「没拿到」说成「这个方案不存在」，详情页就会显示「找不到」。
+     *
+     * 这里**不看快照年龄**（[edgePlansByOwnerSnapshot] 那一类适配器会拒一份 12 小时前的投影）：
+     * 单条读没有下一页，也不需要「这份多新」来决定用不用它 —— 后面那两步只会离现况更远，
+     * 而一条方案的正文（标题 / 包列表 / note）几乎不变。
+     */
+    private suspend fun planFromEdge(id: Long): CommunityPlan? {
+        if (!PLAN_SNAPSHOT_READ_ENABLED) return null
+        // token 留空：这条读是匿名的公开投影，边缘那一支连请求头都不看。
+        val text = edgeGet(
+            path = "/api/v1/plans",
+            query = listOf("id" to id.toString(), "limit" to "1"),
+            token = "",
+        ) ?: return null
+        // 用 [decodePlanSnapshotPage]（不是 `parsePlan`）：边缘那一份行形状是驼峰 + `packages` 数组，
+        // 与 Supabase 的 `plan_get` 行（`is_test` / `packages` 文本数组）不同；两者各有各的解码器。
+        val plan = decodePlanSnapshotPage(text)?.firstOrNull { it.id == id } ?: return null
+        // 边缘答了话 = 这台手机到社区服务是通的，顺手清掉「后端不可用」那张卡片（与评论那条读一致）。
+        BackendHealth.reportReachable()
+        markAnswered()
+        return plan
     }
 
     /** One row of `plans_for` / `plan_get`, or null when it carries no id. */
@@ -4025,15 +4060,18 @@ class PlanRepository(
      * scrolls to the end, so a person with a year of comments still draws the first screen at once.
      * A backend older than the paging simply ignores the limit and answers with everything it has,
      * which is why the app keeps its own page size rather than trusting the server's.
+     *
+     * **先问边缘，再问 Supabase**（`GET /api/v1/comments?author=<id>&limit=…`）：边缘那一支的行与
+     * `comments_by_author` 逐列同名（`id, kind, target, title, body, created_at, replies, likes, ref`），
+     * 所以下面同一段解析两边的正文都吃，只差一个信封（边缘是 `{items:[…]}`，RPC 是裸数组）。
+     * 拿不到（503 `not_ready` / 400 `invalid_query` / 超时 / 连不上 / 形状不对）就是 `null`，原样落到
+     * 今天那句 `rpc`，[lastError] / [lastFailureWasNetwork] 的语义一点没动。
+     *
+     * **分页只有第一页走边缘**：RPC 按 `p_offset`（已经读过多少行）翻页，边缘只有 `before`
+     * （微秒序 + 补零 id 的 keyset 游标），两者不是同一个东西 —— 手上只有一个 `offset` 时算不出
+     * `before`，硬换会把「第 2 页」悄悄读成「第一页」。所以 `offset > 0` 一律走 RPC；边缘那一页读满
+     * （`hasMore`）时下一页也落回那边，两页不会互相盖。
      */
-    suspend fun myComments(
-        owner: String,
-        token: String = "",
-        offset: Int = 0,
-        limit: Int = INBOX_PAGE_SIZE,
-    ): List<MyComment> = myCommentsPage(owner, token, offset, limit).items
-
-    /** The same, with "is there another page" alongside: what a scrolling list needs. */
     suspend fun myCommentsPage(
         owner: String,
         token: String = "",
@@ -4047,10 +4085,20 @@ class PlanRepository(
             put("p_limit", limit)
             put("p_offset", offset)
         }.toString()
-        val text = rpc("comments_by_author", body) ?: return Page.EMPTY
+        // `?author=` 只收十进制身份号：owner 空着（只有 token）时边缘必答 400，干脆不发那趟。
+        val edgeRows = if (offset == 0 && owner.isNotEmpty()) {
+            identityCommentsFromEdge("author", owner, token, limit)
+        } else {
+            null
+        }
+        val rows = edgeRows ?: run {
+            val text = rpc("comments_by_author", body) ?: return Page.EMPTY
+            runCatching {
+                json.parseToJsonElement(text).jsonArray.map { it.jsonObject }
+            }.getOrElse { emptyList() }
+        }
         val items = runCatching {
-            json.parseToJsonElement(text).jsonArray.map { element ->
-                val o = element.jsonObject
+            rows.map { o ->
                 MyComment(
                     id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
                     kind = o["kind"]?.jsonPrimitive?.contentOrNull.orEmpty(),
@@ -4077,7 +4125,14 @@ class PlanRepository(
         limit: Int = INBOX_PAGE_SIZE,
     ): List<MyComment> = repliesToMePage(owner, token, offset, limit).items
 
-    /** The same, with "is there another page" alongside. */
+    /**
+     * The same, with "is there another page" alongside.
+     *
+     * 边缘那一支（`GET /api/v1/comments?repliesTo=<id>&limit=…`）与 `comments_replies_to` 逐列同名
+     * （多出来的 `parent_id` / `author` / `parent_body` 本来就在下面这段解析里读），而且边缘**已经
+     * 排除我自己回自己**的那几条，所以它答上来时不用再筛一遍。分页与「我的评论」同一条规矩：
+     * `p_offset` 与 `before` 不等价，只有第一页走边缘，`offset > 0` 一律 RPC。
+     */
     suspend fun repliesToMePage(
         owner: String,
         token: String = "",
@@ -4091,10 +4146,19 @@ class PlanRepository(
             put("p_limit", limit)
             put("p_offset", offset)
         }.toString()
-        val text = rpc("comments_replies_to", body) ?: return Page.EMPTY
+        val edgeRows = if (offset == 0 && owner.isNotEmpty()) {
+            identityCommentsFromEdge("repliesTo", owner, token, limit)
+        } else {
+            null
+        }
+        val rows = edgeRows ?: run {
+            val text = rpc("comments_replies_to", body) ?: return Page.EMPTY
+            runCatching {
+                json.parseToJsonElement(text).jsonArray.map { it.jsonObject }
+            }.getOrElse { emptyList() }
+        }
         val items = runCatching {
-            json.parseToJsonElement(text).jsonArray.map { element ->
-                val o = element.jsonObject
+            rows.map { o ->
                 MyComment(
                     id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
                     kind = o["kind"]?.jsonPrimitive?.contentOrNull.orEmpty(),
@@ -4109,6 +4173,34 @@ class PlanRepository(
             }
         }.getOrElse { emptyList() }
         return Page(items, hasMore = items.size >= limit)
+    }
+
+    /**
+     * 边缘那条身份读的一页：`?author=`（我的评论）与 `?repliesTo=`（回复我的），拿不到答 `null`。
+     *
+     * 两条都过同一道 readiness 闸门，参数不合法一律 400；这里**不预判**这些边界，凡是非 2xx、
+     * 超时、连不上、正文不是 `{items:[…]}` 都当「这一趟没拿到」，由调用方原样回落到今天那句
+     * `rpc` —— 于是 [lastError] / [lastFailureWasNetwork] 只由那一趟写，语义与没有边缘时一致。
+     *
+     * 边缘答了话 = 这台手机到社区服务是通的：顺手清掉「Supabase 402 → 社区暂停」那张卡片和上一次
+     * 调用残留的错误状态（与 [packageVotesFromEdge] / [inboxPage] 同一手法，见 [markAnswered]）。
+     */
+    private suspend fun identityCommentsFromEdge(
+        mode: String,
+        owner: String,
+        token: String,
+        limit: Int,
+    ): List<JsonObject>? {
+        val text = edgeGet(
+            path = "/api/v1/comments",
+            query = listOf(mode to owner, "limit" to limit.toString()),
+            token = token,
+        ) ?: return null
+        // 信封是 `{items:[…]}`，不是裸数组：把数组取出来之后，行本身照 RPC 那套解析。
+        val items = snapshotItems(text) ?: return null
+        BackendHealth.reportReachable()
+        markAnswered()
+        return items
     }
 
     // ---------------------------------------------------------------- the inbox feed

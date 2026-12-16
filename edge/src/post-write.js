@@ -181,7 +181,26 @@ const BOOST_INSERT_SQL = `
   VALUES (?, ?, ?, ?, ?, ?, 'local')
   ON CONFLICT(post_id, author_id) DO NOTHING
 `;
-const BOOST_SNAPSHOT_SQL = `SELECT 1 AS one FROM post_boosts_snapshot WHERE post_id = ? AND author_id = ?`;
+// 「投影里已经顶过」的查重：0034 的 overlay **必须叠上**。
+//
+// 为什么（已知 bug）：03xx 之前这一句只查 `post_boosts_snapshot`，而撤掉一条历史 boost 走的是
+// `post_boost_hidden_overlay`（0034）—— 投影表一个字节不动，只多一行「谁把哪一条按住了」。
+// 于是「撤掉 → 再顶」永远回 `already`，界面上就是撤下去又顶不回来。
+//
+// 语义判断：**顶回来算新的一条，不是恢复原来那条。** 依据是原函数 `post_boost_add` 就是一条纯
+// `INSERT`（`post_boosts` 上的 `(post_id, author_id)` 唯一索引是幂等点，没有 "undelete" 分支），
+// 所以这里只做最小改动：被 overlay 按住的投影行**不算「已经顶过」**，后面的 INSERT 照原样落一条
+// 本机行（新 id）。overlay 那一行留在表里不动（它的作用是把投影里那条继续按住 —— 下一轮投影导回来
+// 也不会复活），本机新行 id 与它的 source_id 不同，两边不冲突。
+const BOOST_SNAPSHOT_SQL = `
+  SELECT 1 AS one FROM post_boosts_snapshot s
+   WHERE s.post_id = ? AND s.author_id = ?
+     AND NOT EXISTS (
+       SELECT 1 FROM post_boost_hidden_overlay o
+        WHERE o.source_system = 'supabase' AND o.source_id = s.id
+     )
+  LIMIT 1
+`;
 
 // 撤 boost：先按 id 认这一行归谁（本机权威表优先，其次投影），再撤掉自己那一行。
 // 本机行是硬删；投影里的历史 boost 删不掉（`content_deletions.kind` 的 CHECK 只有

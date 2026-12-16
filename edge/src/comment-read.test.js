@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readComments } from "./comment-read.js";
+import { hmacFingerprint } from "./identity.js";
 
 // 视图 `comments_visible`（迁移 0009）把「Supabase 影子」与「CF 直写的 comments」拼成一条时间线。
 // 这个 fake 只验证读侧的筛选、游标、行校验与字段形状，不证明视图 SQL 本身 ——
@@ -193,5 +194,335 @@ describe("comment read over comments_visible", () => {
       expect(body).toEqual({ error: "not_ready" });
       expect(db.calls.some((call) => call.sql.includes("ORDER BY"))).toBe(false);
     }
+  });
+});
+
+// ---------------------------------------------------------------- 「我的评论」/「回复我的」
+//
+// 这两个模式顶替 Supabase 的 `comments_by_author` / `comments_replies_to`（原函数见
+// server/supabase/migrations/20261203040000 / 20261203050000）。这里的 fake 是**协议替身**：
+// 它按那两条 SQL 的**同一套口径**在 JS 里筛（id 认人 / 名字兜底 / 别人回我 / 我自己回的不算），
+// 证明的是路由的参数白名单、互斥、游标、形状与 readiness 闸门；SQL 本身由
+// `session-tasks/comment-identity-probe.mjs` 拿原文打到线上 D1 验（2026-12-16 实测通过）。
+
+const ME = "10003";
+const MY_NAME = "elias";
+const OTHER = "10009";
+const ID_TOKEN = "fixture-token-identity-0123456789";
+const OTHER_TOKEN = "fixture-token-other-987654321";
+
+/** 一条评论：`owner` 是它的作者身份号（`''` = 影子里的老行，只有名字），`parent` 是父行。 */
+function identityRow({
+  id, owner = ME, author = MY_NAME, kind = "plan", target = "42", body = "body",
+  createdAt = "2026-12-14T12:00:00.000000Z", parent = null,
+} = {}) {
+  return {
+    id: String(id),
+    kind,
+    target,
+    author,
+    author_id: owner,
+    body,
+    created_at: createdAt,
+    created_at_order: createdAt,
+    source_id_order: String(id).padStart(128, "0"),
+    parent,
+  };
+}
+
+const TITLES = { "plan:42": "plan forty-two", "airport:72": "airport-72", "recommend:https://example.test/r": "rec-row" };
+
+const planTitle = (kind, target) => TITLES[`${kind}:${target}`] ?? "";
+const refOf = (kind, target) => {
+  if (kind === "plan" || kind === "airport") return Number(target);
+  if (kind === "recommend") return target === "https://example.test/r" ? 58 : 0;
+  return 0;
+};
+
+class FakeIdentityD1 {
+  constructor(rows = [], { readiness = readyMetadata(), tokens = {} } = {}) {
+    this.rows = rows;
+    this.readiness = readiness;
+    this.tokens = tokens;
+    this.calls = [];
+  }
+
+  /** `identity.js` 的 `hasD1` 也看 `batch`：没有它，`resolveIdentity` 一律答 null，名字兜底测不到。 */
+  async batch() {
+    return [];
+  }
+
+  /** 原函数「这条评论是不是我写的」：id 等值；老行（`author_id = ''`）按显示名等值。 */
+  mine(row, who, name) {
+    if (row.author_id === who) return true;
+    return name !== "" && row.author_id === "" && row.author === name;
+  }
+
+  page(rows, args) {
+    // 绑定顺序：`who`、`name`、[游标三格]、`limit + 1`。
+    const [, , ...rest] = args;
+    const cursor = rest.length === 4 ? { at: rest[0], id: rest[2] } : null;
+    const limit = args.at(-1);
+    const sorted = [...rows].sort((left, right) =>
+      (left.created_at_order < right.created_at_order ? 1 : left.created_at_order > right.created_at_order ? -1 : 0) ||
+      (left.source_id_order < right.source_id_order ? 1 : left.source_id_order > right.source_id_order ? -1 : 0));
+    const windowed = cursor
+      ? sorted.filter((row) => row.created_at_order < cursor.at ||
+        (row.created_at_order === cursor.at && row.source_id_order < cursor.id))
+      : sorted;
+    return windowed.slice(0, limit);
+  }
+
+  prepare(sql) {
+    const db = this;
+    let args = [];
+    return {
+      bind(...values) { args = values; return this; },
+      async first() {
+        db.calls.push({ sql, args });
+        if (sql.includes("comment_readiness_metadata")) return db.readiness;
+        if (sql.includes("identity_credential_fingerprint")) {
+          const row = db.tokens[args[0]];
+          return row ? { user_id: row.userId, display_name: row.displayName } : null;
+        }
+        throw new Error(`unexpected first(): ${sql.slice(0, 80)}`);
+      },
+      async all() {
+        db.calls.push({ sql, args });
+        const [who, name] = args;
+        if (sql.includes("parents(id, body)")) {
+          const mine = new Set(db.rows.filter((row) => db.mine(row, who, name)).map((row) => row.id));
+          // 排除我自己回自己的那几条：id 认得出按 id；影子老行（`author_id = ''`）按显示名排（见 SQL 里
+          // 的 `SHADOW_NOT_MINE_PREDICATE`）。
+          const kids = db.rows.filter((row) => row.parent !== null && mine.has(String(row.parent)) &&
+            !db.mine(row, who, name) && row.author_id !== who);
+          return {
+            results: db.page(kids, args).map((row) => ({
+              id: row.id,
+              parent_id: row.parent,
+              kind: row.kind,
+              target: row.target,
+              title: planTitle(row.kind, row.target),
+              author: row.author,
+              body: row.body,
+              created_at: row.created_at,
+              parent_body: db.rows.find((parent) => parent.id === String(row.parent))?.body ?? "",
+              ref: refOf(row.kind, row.target),
+              created_at_order: row.created_at_order,
+              source_id_order: row.source_id_order,
+            })),
+          };
+        }
+        if (sql.includes("me(who, nm) AS (VALUES (?, ?))")) {
+          const mine = db.rows.filter((row) => db.mine(row, who, name));
+          return {
+            results: db.page(mine, args).map((row) => ({
+              id: row.id,
+              kind: row.kind,
+              target: row.target,
+              title: planTitle(row.kind, row.target),
+              body: row.body,
+              created_at: row.created_at,
+              replies: db.rows.filter((child) => child.parent !== null && String(child.parent) === row.id).length,
+              likes: 0,
+              ref: refOf(row.kind, row.target),
+              created_at_order: row.created_at_order,
+              source_id_order: row.source_id_order,
+            })),
+          };
+        }
+        throw new Error(`unexpected all(): ${sql.slice(0, 80)}`);
+      },
+    };
+  }
+}
+
+const SECRET = "fixture-identity-hmac-secret-with-more-than-32-characters";
+
+async function identityDb(rows, { token, userId = ME, displayName = MY_NAME, readiness } = {}) {
+  const tokens = {};
+  if (token) tokens[await hmacFingerprint(SECRET, "token", token)] = { userId, displayName };
+  return new FakeIdentityD1(rows, { readiness, tokens });
+}
+
+async function callIdentity(db, query, { token } = {}) {
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await readComments(
+    new Request(`https://edge.test/api/v1/comments?${query}`, { headers }),
+    { DB: db, IDENTITY_HMAC_SECRET: SECRET },
+  );
+  return { status: response.status, body: await response.json() };
+}
+
+// 三行我写的（一支本机、一支影子按 id 认、一支影子里 author_id 为空的老行）+ 一条别人回我的
+// + 一条我自己回自己的（原函数 `r.author_id <> c.author_id` 要把它排除）。
+const identityFixture = () => {
+  const parent = identityRow({ id: 9001, owner: ME, body: "我写的评论", createdAt: "2026-12-14T12:00:00.000001Z" });
+  return [
+    identityRow({ id: 1797000000000001, owner: ME, body: "本机那一条", createdAt: "2026-12-14T12:00:00.000003Z" }),
+    identityRow({ id: 9002, owner: ME, target: "72", kind: "airport", body: "机场那一条", createdAt: "2026-12-14T12:00:00.000002Z" }),
+    identityRow({ id: 9003, owner: "", author: MY_NAME, body: "老行只有名字", createdAt: "2026-12-13T12:00:00.000000Z" }),
+    parent,
+    identityRow({ id: 9004, owner: OTHER, author: "bob", body: "别人回我", parent: 9001, createdAt: "2026-12-15T12:00:00.000000Z" }),
+    identityRow({ id: 9005, owner: ME, body: "我自己回的", parent: 9001, createdAt: "2026-12-15T13:00:00.000000Z" }),
+  ];
+};
+
+describe("comments?author= —— 「我的评论」", () => {
+  it("answers the columns `comments_by_author` returns", async () => {
+    const db = await identityDb(identityFixture(), { token: ID_TOKEN });
+    const { status, body } = await callIdentity(db, `author=${ME}&limit=10`, { token: ID_TOKEN });
+
+    expect(status).toBe(200);
+    expect(body.nextBefore).toBeNull();
+    expect(body.items.map((row) => row.id)).toEqual(["9005", "1797000000000001", "9002", "9001", "9003"]);
+    // 列名与列序照原函数：`id, kind, target, title, body, created_at, replies, likes, ref`。
+    expect(Object.keys(body.items[0]).sort()).toEqual(
+      ["body", "created_at", "id", "kind", "likes", "ref", "replies", "target", "title"]);
+    expect(body.items[2]).toMatchObject({ kind: "airport", target: "72", title: "airport-72", ref: 72, replies: 0 });
+    expect(body.items[3]).toMatchObject({ body: "我写的评论", replies: 2 });
+    expect(body.items[4]).toMatchObject({ body: "老行只有名字", title: "plan forty-two", ref: 42 });
+    // 自己回自己的那条也在「我写的」里（原函数不筛 parent_id），但别人回我的不在。
+    expect(body.items.map((row) => row.body)).not.toContain("别人回我");
+  });
+
+  it("walks the cursor exactly once per row", async () => {
+    const db = await identityDb(identityFixture(), { token: ID_TOKEN });
+    const ids = [];
+    let cursor = null;
+    for (let page = 0; page < 5; page += 1) {
+      const suffix = cursor ? `&before=${encodeURIComponent(cursor)}` : "";
+      const { status, body } = await callIdentity(db, `author=${ME}&limit=2${suffix}`, { token: ID_TOKEN });
+      expect(status).toBe(200);
+      ids.push(...body.items.map((row) => row.id));
+      cursor = body.nextBefore;
+      if (!cursor) break;
+    }
+    expect(ids).toEqual(["9005", "1797000000000001", "9002", "9001", "9003"]);
+  });
+
+  it("rejects a malformed identity id", async () => {
+    const db = await identityDb(identityFixture(), { token: ID_TOKEN });
+    for (const bad of ["0", "-1", "", "abc", "0123", "1e3", "123456789012345678901"]) {
+      const { status, body } = await callIdentity(db, `author=${encodeURIComponent(bad)}`, { token: ID_TOKEN });
+      expect(status).toBe(400);
+      expect(body).toEqual({ error: "invalid_query" });
+    }
+    expect(db.calls.some((call) => call.sql.includes("me(who, nm)"))).toBe(false);
+  });
+
+  it("is exclusive with kind/target and with repliesTo", async () => {
+    const db = await identityDb(identityFixture(), { token: ID_TOKEN });
+    for (const query of [
+      `author=${ME}&kind=plan&target=42`,
+      `author=${ME}&kind=plan`,
+      `author=${ME}&target=42`,
+      `author=${ME}&repliesTo=${ME}`,
+      `repliesTo=${ME}&kind=plan&target=42`,
+    ]) {
+      const { status, body } = await callIdentity(db, query, { token: ID_TOKEN });
+      expect(status).toBe(400);
+      expect(body).toEqual({ error: "invalid_query" });
+    }
+    // 线程读照旧（用能跑 `comments_visible` 的那个替身）：身份参数的互斥没有动它一个字。
+    expect((await read(new FakeViewD1(mixedRows()))).status).toBe(200);
+  });
+
+  it("only falls back to the display name when the token is that same identity", async () => {
+    const legacy = () => identityFixture().filter((row) => row.id === "9003");
+    // 同一个人：id 一支 + 名字兜底 → 老行读得到。
+    const mine = await callIdentity(await identityDb(legacy(), { token: ID_TOKEN }), `author=${ME}`, { token: ID_TOKEN });
+    expect(mine.body.items.map((row) => row.id)).toEqual(["9003"]);
+    // 没有 token：只认 author_id，老行读不到（影子表线上 1082 行 author_id 全是空串，这正是兜底存在的理由）。
+    const anonymous = await identityDb(legacy());
+    expect((await callIdentity(anonymous, `author=${ME}`)).body).toEqual({ items: [], nextBefore: null });
+    // 名字那一支整段不拼：少一条索引的代价（`SHADOW_VISIBLE_PREDICATE` 里的 overlay 谓词仍在）。
+    const anonymousSql = anonymous.calls.find((call) => call.sql.includes("me(who, nm)"))?.sql ?? "";
+    expect(anonymousSql).not.toContain("(SELECT nm FROM me)");
+    expect(anonymousSql).toContain("comment_hidden_overlay");
+    // 带 token 且认出来的那一趟才多出这一支。
+    const namedDb = await identityDb(legacy(), { token: ID_TOKEN });
+    await callIdentity(namedDb, `author=${ME}`, { token: ID_TOKEN });
+    const namedSql = namedDb.calls.find((call) => call.sql.includes("me(who, nm)"))?.sql ?? "";
+    expect(namedSql).toContain("s.author_id = '' AND s.author = (SELECT nm FROM me)");
+    expect(namedSql.split("UNION ALL").length).toBeGreaterThan(anonymousSql.split("UNION ALL").length);
+    // token 认得出来但不是这个人：名字一格不填，别把别人的老评论读成他的。
+    const other = await identityDb(legacy(), { token: OTHER_TOKEN, userId: OTHER, displayName: MY_NAME });
+    expect((await callIdentity(other, `author=${ME}`, { token: OTHER_TOKEN })).body)
+      .toEqual({ items: [], nextBefore: null });
+  });
+
+  it("goes through the same readiness gate as the thread read", async () => {
+    for (const readiness of [null, { ...readyMetadata(), outbox_caught_up: 0 }, { ...readyMetadata(), unexplained_diffs: 1 }]) {
+      const db = await identityDb(identityFixture(), { token: ID_TOKEN, readiness });
+      const { status, body } = await callIdentity(db, `author=${ME}`, { token: ID_TOKEN });
+      expect(status).toBe(503);
+      expect(body).toEqual({ error: "not_ready" });
+      expect(db.calls.some((call) => call.sql.includes("me(who, nm)"))).toBe(false);
+    }
+    // 同样的未就绪对 `repliesTo` 也一视同仁。
+    const db = await identityDb(identityFixture(), { token: ID_TOKEN, readiness: null });
+    expect((await callIdentity(db, `repliesTo=${ME}`, { token: ID_TOKEN })).status).toBe(503);
+  });
+});
+
+describe("comments?repliesTo= —— 「回复我的」", () => {
+  it("answers the columns `comments_replies_to` returns, without my own replies", async () => {
+    const db = await identityDb(identityFixture(), { token: ID_TOKEN });
+    const { status, body } = await callIdentity(db, `repliesTo=${ME}&limit=10`, { token: ID_TOKEN });
+
+    expect(status).toBe(200);
+    expect(body.nextBefore).toBeNull();
+    expect(body.items.map((row) => row.id)).toEqual(["9004"]);
+    expect(Object.keys(body.items[0]).sort()).toEqual(
+      ["author", "body", "created_at", "id", "kind", "parent_body", "parent_id", "ref", "target", "title"]);
+    expect(body.items[0]).toMatchObject({
+      parent_id: "9001",
+      parent_body: "我写的评论",
+      author: "bob",
+      title: "plan forty-two",
+      ref: 42,
+    });
+  });
+
+  it("does not answer for someone else's comments", async () => {
+    const db = await identityDb(identityFixture(), { token: ID_TOKEN });
+    expect((await callIdentity(db, `repliesTo=${OTHER}&limit=10`, { token: ID_TOKEN })).body.items)
+      .toEqual([]);
+  });
+
+  it("把影子老行里「我自己回的」也排除掉（author_id 为空时按显示名认）", async () => {
+    // 线上影子表的 author_id 全是空串，只比 id 的话我自己的回复会出现在「回复我的」里。
+    const parent = identityRow({ id: 9101, owner: "", author: MY_NAME, body: "我的老评论" });
+    const rows = [
+      parent,
+      identityRow({ id: 9102, owner: "", author: MY_NAME, body: "我自己回自己", parent: 9101 }),
+      identityRow({ id: 9103, owner: OTHER, author: "bob", body: "别人回我", parent: 9101 }),
+    ];
+    const withToken = await callIdentity(
+      await identityDb(rows, { token: ID_TOKEN }), `repliesTo=${ME}&limit=10`, { token: ID_TOKEN });
+    expect(withToken.body.items.map((row) => row.id)).toEqual(["9103"]);
+    // 没有 token 时认不出名字，那一行留在这里 —— 与 Supabase 的口径一致（那边 author_id 永远填好）。
+    const anonymous = await callIdentity(await identityDb(rows), `repliesTo=${ME}&limit=10`);
+    expect(anonymous.body.items).toEqual([]);
+  });
+
+  it("rejects a malformed identity id and unknown keys", async () => {
+    const db = await identityDb(identityFixture(), { token: ID_TOKEN });
+    for (const query of [`repliesTo=0`, `repliesTo=abc`, `repliesTo=${ME}&owner=10003`, `repliesTo=${ME}&id=10`]) {
+      const { status, body } = await callIdentity(db, query, { token: ID_TOKEN });
+      expect(status).toBe(400);
+      expect(body).toEqual({ error: "invalid_query" });
+    }
+  });
+
+  it("keeps the thread read's own whitelist closed", async () => {
+    // 线程读不接受身份参数之外的键；`?author=` / `?id=` 只在各自那条路上有意义（别的读口各有一份白名单）。
+    const db = await identityDb(identityFixture(), { token: ID_TOKEN });
+    for (const query of ["kind=plan&target=42&author=10003", "kind=plan&target=42&owner=10003", "kind=plan&target=42&id=10"]) {
+      expect((await callIdentity(db, query, { token: ID_TOKEN })).status).toBe(400);
+    }
+    expect((await read(new FakeViewD1(mixedRows()))).status).toBe(200);
   });
 });

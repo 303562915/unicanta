@@ -2,6 +2,7 @@ package io.github.samolego.canta.data.community
 
 import io.ktor.client.HttpClient
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -465,31 +466,78 @@ class LevelFixRepository(private val repository: PlanRepository) {
      *
      * 与 [ballots] 分开一趟：那个给百分比与"我投了什么"，这个给人名、时间和依据。
      * null = 这次没问到（断网、后端还没这个函数）。
+     *
+     * **先读边缘，再读 Supabase**（[LEVEL_FIX_SNAPSHOT_READ_ENABLED]）：`level_fix_ballot_history`
+     * 也在 402 那一侧，这一块因此永远是空的。边缘那条 `GET /api/v1/level-fix-history?package=…`
+     * 读的是 0013 的三维选票明细（`level_fix_ballots`），逐人记录都在里面；两边字段名逐字相同
+     * （`dimension / choice / name / note / at`），只有信封不同（RPC 裸数组 / 边缘 `{items}`），
+     * 由 [parseHistoryRows] 一处兼容。
+     *
+     * 投影（0033 的 `level_fix_ballots_visible`）答不出这一条：它是「(包, 维度, 选项) → 票数」的
+     * 聚合，没有逐人记录。所以历史只覆盖 **CF 时代之后**（票真的写进 D1 之后）的那些行，
+     * Supabase 时代的历史票只剩合计、拆不回逐个人 —— 这也是本轮之前这块的实际内容（空）。
      */
     suspend fun history(packageName: String, limit: Int = 30): List<LevelBallotEntry>? {
         if (packageName.isEmpty()) return null
+        // 空列表是**真答案**（这个包还没人投过），所以照样返回 `emptyList()`、不回落 RPC ——
+        // 回落只会再问一趟 402，把「还没人投」变成「读不到」。边缘的 `limit` 收在 1..100
+        // （服务端超过 100 答 400），RPC 那边仍用调用方原本这个数，行为不动。
+        if (LEVEL_FIX_SNAPSHOT_READ_ENABLED) {
+            historyFromEdge(packageName, limit)?.let { return it }
+        }
         val body = buildJsonObject {
             put("p_pkg", packageName)
             put("p_limit", limit)
         }.toString()
         val text = repository.levelFixBallotHistory(body) ?: return null
-        return runCatching {
-            val element = JSON.parseToJsonElement(text)
-            if (element is JsonNull) {
-                emptyList()
-            } else {
-                element.jsonArray.map { row ->
-                    val o = row.jsonObject
-                    LevelBallotEntry(
-                        dimension = o["dimension"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                        choice = o["choice"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                        name = o["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                        note = o["note"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                        at = o["at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    )
-                }
+        return runCatching { parseHistoryRows(JSON.parseToJsonElement(text)) }.getOrNull()
+    }
+
+    /** 边缘那条 `GET /api/v1/level-fix-history?package=…` → 历史列表；拿不到答 null。 */
+    private suspend fun historyFromEdge(packageName: String, limit: Int): List<LevelBallotEntry>? {
+        val text = repository.edgeReadJson(
+            path = "/api/v1/level-fix-history",
+            query = listOf(
+                "package" to packageName,
+                // 服务端 `limit` 只收 1..100，超了答 400（那样就白丢一趟、还得回落 RPC）。
+                "limit" to limit.coerceIn(1, EDGE_HISTORY_MAX_LIMIT).toString(),
+            ),
+        ) ?: return null
+        return runCatching { parseHistoryRows(JSON.parseToJsonElement(text)) }.getOrNull()
+    }
+
+    /**
+     * 两种形状 → 历史列表：Supabase 那条 RPC（`level_fix_ballot_history`）答**裸数组**，边缘那条答
+     * `{items: […]}`（本层读口的统一信封）。字段名两边逐字相同，所以只有信封这一处不同 ——
+     * 在这里一次兼容掉，RPC 的期望一个字不改。
+     *
+     * 字面量 `null` 与「信封里没有数组」都答 null（调用方据此判「这次没问到」）；`items: []` 是
+     * 空列表 = 真的还没有人投。维度 / 选项为空串的行跳过：那是形状不对，不该在历史里画一行空白。
+     */
+    private fun parseHistoryRows(element: kotlinx.serialization.json.JsonElement): List<LevelBallotEntry>? {
+        val rows: JsonArray = when (element) {
+            is JsonNull -> return emptyList()
+            is JsonArray -> element
+            is JsonObject -> when (val items = element["items"]) {
+                null, is JsonNull -> return null
+                is JsonArray -> items
+                else -> return null
             }
-        }.getOrNull()
+            else -> return null
+        }
+        return rows.mapNotNull { row ->
+            val o = row as? JsonObject ?: return@mapNotNull null
+            val dimension = o.snapshotText("dimension")
+            val choice = o.snapshotText("choice")
+            if (dimension.isEmpty() || choice.isEmpty()) return@mapNotNull null
+            LevelBallotEntry(
+                dimension = dimension,
+                choice = choice,
+                name = o.snapshotText("name"),
+                note = o.snapshotText("note"),
+                at = o.snapshotText("at"),
+            )
+        }
     }
 
     /**
@@ -584,3 +632,11 @@ internal object LevelFixCache {
     /** 本机提交或投票之后立刻让缓存变成刚拿到的样子，详情页那一行不用等下一趟网络。 */
     fun patch(packageName: String, fixes: List<LevelFix>) = put(packageName, fixes)
 }
+
+/**
+ * 边缘 `/api/v1/level-fix-history` 的 `limit` 上限（超过它服务端答 400）。
+ *
+ * 与 `edge/src/levelfix-history.js` 的 `MAX_LIMIT` / `snapshot-read.js` 的 `MAX_LIMIT` 是同一个数；
+ * 超出去的那一趟会被判 `invalid_query`、客户端只能回落 RPC（那边 402），白丢一次请求。
+ */
+private const val EDGE_HISTORY_MAX_LIMIT: Int = 100
