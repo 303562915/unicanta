@@ -1568,7 +1568,11 @@ class PlanRepository(
     suspend fun plansFor(profile: DeviceProfile?, fresh: Boolean = false): List<CommunityPlan> {
         profile ?: return emptyList()
 
-        if (PLAN_SNAPSHOT_READ_ENABLED && !fresh && !planWrittenRecently) {
+        // 写窗口（`planWrittenRecently`）在这条路上**不能要**：`plans_visible` 从 `0025` 起就把
+        // 本机新写的 `plans` 行 UNION 进来了，刚提交的那条立刻读得到。带着写窗口的后果是：刚传完的
+        // 90 秒里跳过快照去问 Supabase，那边 402，页面就出现「列表有数据」+「后端没有返回列表：
+        // exceed_egress_quota」两件事同时发生（2026-12-16 用户实录）。
+        if (PLAN_SNAPSHOT_READ_ENABLED && !fresh) {
             edgeSnapshot.cached()?.let { cached ->
                 val matching = mineFor(cached, profile)
                 if (matching.isNotEmpty()) {
@@ -1592,7 +1596,7 @@ class PlanRepository(
         // 尺子与后端那句 `where model = ... and rom = ... and rom_version = ...` 对齐：
         // 型号、ROM、主版本三项相同即算。**不能**加上 romBuild 做硬过滤 ——
         // 那会让刚打了一个点更新的人看到空页面（后端也只是把它排前面，不排除）。
-        val snapshot = if (fresh || planWrittenRecently) emptyList() else offlinePlans()
+        val snapshot = if (fresh) emptyList() else offlinePlans()
         if (snapshot.isNotEmpty()) {
             // **必须清掉错误状态**：调用方（`PlanDetailScreen` 等）靠
             // `lastError == null && !lastFailureWasNetwork` 判断「这一次的答案可不可信」。
@@ -1628,12 +1632,11 @@ class PlanRepository(
             }.toString()
             rpc("plans_for", legacy)?.let { return parsePlans(it) }
         }
-        // 为了「写完立刻看见」而跳过快照的那一趟，后端没答上时仍然退回快照：
-        // 一份旧的列表好过一片空白，下一次刷新会把刚写的那条补进来。
-        if (planWrittenRecently) {
-            val fallback = offlinePlans()
-            if (fallback.isNotEmpty()) return mineFor(fallback, profile)
-        }
+        // 后端没答上时退回快照：一份旧的列表好过一片空白，下一次刷新会把刚写的那条补进来。
+        // 以前这里带 `planWrittenRecently` 条件（只有「为了写完立刻看见而跳过快照」的那趟才兜底），
+        // 现在列表永远先读快照，于是兜底对每一趟都成立。
+        val fallback = offlinePlans()
+        if (fallback.isNotEmpty()) return mineFor(fallback, profile)
         return emptyList()
     }
 
@@ -1822,7 +1825,7 @@ class PlanRepository(
         // ——这一趟只负责"有哪些方案、各多少票"，自己的投票在本地先更新、后台再同步。
         // **自己刚写的那一条不算「别人」**：写完之后 [PLAN_WRITE_FRESH_MS] 内这一趟跳过快照直接
         // 查库，否则「提交完切到全部机型看不见自己」会一直等到下一轮快照。
-        val snapshot = if (planWrittenRecently) emptyList() else offlinePlans()
+        val snapshot = offlinePlans()
         if (snapshot.isNotEmpty()) {
             // 与 [plansFor] 同一条规矩：快照命中也要清掉错误状态，否则上一次任何一次失败
             // 都会让调用方把这份列表判成「没读到」。
@@ -1898,7 +1901,7 @@ class PlanRepository(
 
         // 刚写过方案时也躲开快照：否则「我传的方案证明了这些包能卸」在自己手机上的
         // 应用详情页要等下一轮快照才出现（见 [PLAN_WRITE_FRESH_MS]）。
-        val snapshot = if (planWrittenRecently) emptyList() else offlinePlans()
+        val snapshot = offlinePlans()
         if (snapshot.isNotEmpty()) return coverageFrom(snapshot, packages, capped)
 
         val body = buildJsonObject {
@@ -2181,12 +2184,14 @@ class PlanRepository(
      * 确实还没传过）就照旧 `rpc("plans_by_owner")`；两边都拿不到才 `emptyList()`，`lastError` 由
      * [rpc] 自己保留，页面那句文案不用改。
      *
-     * 刚写过方案的那 [PLAN_WRITE_FRESH_MS] 里跳过快照，与 [plansFor] 同一条规矩：投影是十几分钟
-     * 一轮的导入，刚提交的那条根本还不在里面，读它等于让用户看不到自己刚传的方案。
+     * 刚写过方案时**也要读快照**：`plans_visible` 从 `0025` 起就把本机新写的 `plans` 行 UNION
+     * 进来了，刚提交的那条立刻读得到。反过来给这条加 `PLAN_WRITE_FRESH_MS` 会出事 ——
+     * 刚传完的 90 秒里跳过快照去问 Supabase，那边 402，于是页面同时出现「列表有数据」和
+     * 「后端没有返回列表：exceed_egress_quota」两件事（2026-12-16 用户实录）。
      */
     suspend fun plansByOwner(owner: String): List<CommunityPlan> {
         if (owner.isEmpty()) return emptyList()
-        if (PLAN_SNAPSHOT_READ_ENABLED && !planWrittenRecently) {
+        if (PLAN_SNAPSHOT_READ_ENABLED) {
             // 适配器把整份缓存与这次读到的行合并后交回来；这里只留这一个人的行。
             val fromEdge = edgePlansByOwnerSnapshot
                 .refresh(limit = SNAPSHOT_ROWS_PER_PAGE, extraParams = mapOf("owner" to owner))
