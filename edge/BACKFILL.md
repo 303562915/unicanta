@@ -91,3 +91,56 @@ SELECT ... (snapshot.agrees + local.agrees) AS agrees FROM ...
 1. 并集视图没有双计（第 5 节）。
 2. `🩻 Edge live smoke` 与 `node edge/scripts/verify-edge-live.mjs --write` 都还绿 —— 回灌不应该改变边缘的读结果。
 3. Supabase 侧的 `plans` / `community_comments` 行数与 `supabase_id_map` 的行数对得上（逐域核对）。
+
+---
+
+## 6. 已执行：身份的设备字段（2026-12-16，不依赖 Supabase）
+
+`identity_profile(model, codename)` 原来**一行都没有** —— 只有客户端 bind 时带 model/codename 才写，
+老用户没有。后果是 `/api/v1/user-profile` 里别人的主页机型全是空串，而 Supabase 时代是有的。
+
+Supabase 读不了（数据面 402、管理 API SSL 失败），但 **D1 自己就有两个来源**：
+
+```sql
+-- 1) 提交过方案的人：model + codename 都有
+INSERT INTO identity_profile (user_id, model, codename, updated_at)
+SELECT owner, model, codename, '<27 位 canonicalUtc>'
+  FROM plans_snapshot
+ WHERE length(owner) BETWEEN 1 AND 20 AND owner NOT GLOB '*[^0-9]*' AND model <> ''
+ GROUP BY owner
+ON CONFLICT(user_id) DO UPDATE SET
+  model    = CASE WHEN identity_profile.model    = '' THEN excluded.model    ELSE identity_profile.model    END,
+  codename = CASE WHEN identity_profile.codename = '' THEN excluded.codename ELSE identity_profile.codename END,
+  updated_at = excluded.updated_at;
+
+-- 2) 评论过的人：只有 device_model
+INSERT INTO identity_profile (user_id, model, codename, updated_at)
+SELECT author, device_model, '', '<27 位 canonicalUtc>'
+  FROM community_comments_shadow
+ WHERE length(author) BETWEEN 1 AND 20 AND author NOT GLOB '*[^0-9]*'
+   AND coalesce(device_model, '') <> ''
+ GROUP BY author
+ON CONFLICT(user_id) DO NOTHING;
+```
+
+实测结果：**364 + 9 = 373 行**，全部有机型。线上验证：
+
+```
+GET /api/v1/user-profile?owner=10003  → model="23113RKC6C"  name="elias"
+GET /api/v1/user-profile?owner=10025  → model="M2006J10C"   name="行千里笑雄心"
+GET /api/v1/user-profile?owner=10034  → model="RMX5200"     name=""
+```
+
+`codename` 对**别人**依旧不下发（只有本人能看到），这是 0011 的隐私口径，回填不改它。
+
+### 两个坑
+
+1. **`updated_at` 必须 27 位**（微秒形式，`2026-12-16T00:29:42.553000Z`）。
+   `toISOString()` 只有 24 位，直接塞会被 CHECK 拒 —— 第一次跑就撞在这里。
+2. **只填空值**。`identity_profile` 也是新客户端会写的表，覆盖会把它刚写的东西打回去。
+   所以两段都是 `CASE WHEN ... = '' THEN ... ELSE ... END` / `DO NOTHING`。
+
+### 还没补的
+
+`canta_users` 里那些**既没提交过方案、也没评论过**的人（约 1 万），D1 侧没有任何来源。
+那一步必须读 Supabase，等源恢复（见第 3 节）。
