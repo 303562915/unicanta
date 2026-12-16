@@ -156,10 +156,17 @@ class FakeReadD1 {
       },
       async all() {
         db.calls.push({ sql, args });
-        const [kind, target] = args;
-        const page = args.length === 6
+        if (!sql.includes("FROM comments_visible")) return { results: [] };
+        // 线程读的 SELECT 里多了当前查看者（liked）的绑定；没有这一列的老查询按无 viewer 处理。
+        const enriched = sql.includes("AS replies") && sql.includes("AS liked");
+        const offset = enriched ? 1 : 0;
+        const kind = args[offset];
+        const target = args[offset + 1];
+        const hasCursor = args.length - offset === 6;
+        const page = hasCursor
           ? db.rows.filter((row) => row.kind === kind && row.target === target && row.deleted_at === null &&
-              (row.created_at_order < args[2] || (row.created_at_order === args[3] && row.source_id_order < args[4])))
+              (row.created_at_order < args[offset + 2] ||
+                (row.created_at_order === args[offset + 3] && row.source_id_order < args[offset + 4])))
           : db.rows.filter((row) => row.kind === kind && row.target === target && row.deleted_at === null);
         // Text order is valid only for the fixed-width numeric and canonical UTC microsecond keys.
         page.sort((a, b) => b.created_at_order.localeCompare(a.created_at_order) || b.source_id_order.localeCompare(a.source_id_order));
@@ -624,7 +631,8 @@ describe("edge worker starter", () => {
     expect(firstJson.items).toHaveLength(1);
     expect(firstJson.items[0]).toMatchObject({ id: "11", body: "eleven-later-microsecond", target: "42", createdAt: "2026-12-14T12:00:00.000003Z" });
     expect(firstJson.items[0]).not.toHaveProperty("authorId");
-    expect(firstJson.items[0]).not.toHaveProperty("liked");
+    // 匿名读（没带 token）：replies / liked 照常出现在形状里，但都是中性值。
+    expect(firstJson.items[0]).toMatchObject({ replies: 0, liked: false });
     expect(firstJson.items[0]).not.toHaveProperty("voter_vote");
     expect(firstJson.nextBefore).toBeTruthy();
     const next = await request(`/api/v1/comments?kind=plan&target=42&limit=1&before=${encodeURIComponent(firstJson.nextBefore)}`, "GET", {}, env);
