@@ -7,14 +7,14 @@
 
 | 层 | 命令 | 现在的结果 |
 |---|---|---|
-| 分支/参数 | `cd edge && npx vitest run` | **836 用例 / 26 文件** |
-| SQL / 约束 / 视图 | `node edge/scripts/verify-writes-sqlite.mjs`（真 `node:sqlite`） | **135 条断言** |
+| 分支/参数 | `cd edge && npx vitest run` | **855 用例 / 26 文件** |
+| SQL / 约束 / 视图 | `node edge/scripts/verify-writes-sqlite.mjs`（真 `node:sqlite`） | **149 条断言** |
 | 线上只读（CI 每日） | `node edge/scripts/verify-edge-live.mjs` | **29 条** |
-| 线上读写全量 | `node edge/scripts/verify-edge-live.mjs --write --clean` | **94 条，69/69 路由点名** |
+| 线上读写全量 | `node edge/scripts/verify-edge-live.mjs --write --clean` | **98 条，71/71 路由点名** |
 | 路由是否真挂上 | `node edge/scripts/verify-edge-routes.mjs` | **69 / 69，0 条 404** |
-| 迁移 | 真 D1 `d1_migrations` | **30 / 30**，dry-run 回 `nothing to apply` |
+| 迁移 | 真 D1 `d1_migrations` | **31 / 31** |
 
-真 D1 上的对象：**91**。`EDGE_WRITE_KILL` 覆盖 **12 个域**，线上实开过一次（写 503 / 读照旧）。
+真 D1 上的对象：**92**。`EDGE_WRITE_KILL` 覆盖 **12 个域**，线上实开过一次（写 503 / 读照旧）。
 
 ## 1. 逐域
 
@@ -32,7 +32,7 @@
 | **points** | `/points-account`、`/point-offers`、`/point-my-codes` | `/points-check-in`、`/point-offers/publish`、`/point-offers/redeem` | 账户 → 签到 → 挂单 → 货架能查到 → 我的码 → **自己挂的自己兑不了**（业务拒绝） | 新建域，暂无历史 |
 | **account** | `/profile`、`/user-profile`、`/followers`、`/following`、`/ban-status` | `/user-login`、`/profile-name`、`/profile-avatar`、`/profile-bio`、`/follow` | 见 identity 行；`user-profile` 里 `codename` **只给本人** | 同上 |
 | **submit** | `/recommendations`、`/description-fixes` | 同上（提交口） | 推荐条目提交（GitHub 链接格式闸）、描述修正提交 | 见 votes 行 |
-| **telemetry** | — | `/crash-reports`、`/tweak-reports`、`/operation-failures`、`/telemetry-challenges`、`/telemetry-events` | 五条全匿名跑通；空批次被拒（不烧挑战） | `crash_reports` 5、`operation_failures` 4、`telemetry_events` 3 |
+| **sponsor** | `/sponsor-entries`（墙） | `/sponsor-entries`（记一笔）、`/sponsor-entries/mine`（我的）、`/sponsor-entries/hide`（摘掉） | 记一笔 `{id,duplicate}`；`mine` 回数组且含刚记的；摘自己的 `true`、摘别人的 `false`（`found` 语义）；**投影旧账也能摘**（`0031` 覆盖表） | `sponsor_entries_snapshot` 34 |\n| **telemetry** | — | `/crash-reports`、`/tweak-reports`、`/operation-failures`、`/telemetry-challenges`、`/telemetry-events` | 五条全匿名跑通；空批次被拒（不烧挑战） | `crash_reports` 5、`operation_failures` 4、`telemetry_events` 3 |
 | **sharedplans** | `/shared-plans` | `/shared-plans/add`、`/shared-plans/vote` | 发布 → 列表里查得到（`apps` 是数组、`mine` 是布尔）→ 投票 | 新域 |
 | **deletion** | `/deletion-get` | `/deletion-sync` | 公开名单匿名可读；**私密名单匿名读不到、本人带 token 读得到**；2000 条能过、2001 条被 CHECK 拒 | — |
 | **inbox / titles** | `/inbox`、`/inbox-summary`、`/titles`、`/title-progress` | `/inbox-seen` | 水位写入；标题读取 | `title_read_cache` 1 |
@@ -61,3 +61,11 @@
    或者干脆不回灌。
 3. **聊天侧身份怎么接**：边缘建号已经 best-effort 回写 `canta_users`，但存量评论/方案仍挂在边缘派生号上。
    要不要做一次性对账，取决于你更在意「老数据归属」还是「不再碰 Supabase」。
+
+## 5. 两条操作提醒（2026-12-16 踩到的）
+
+1. **`🧪 Edge D1 Test` 的 run 会被自动清掉**：仓库里有个「每 30 分钟删掉所有终态 run」的清理工作流，
+   所以「三天前那次 855 / 149 / 92」在 API 里已经 404。要留证据得当场抓，或者看本文件这种落盘记录 ——
+   **别拿「run 列表里没有」当成「没跑过」**。
+2. **连续 push 会顶掉开发版发布**：`development-release.yml` 有 `is_head` 守卫，两次 push 间隔很近时，
+   前一次的 Publish/Prune/Mirror 三步全是 `skipped`。`d813b25c` 这轮是单次 push，发布成功，dev = **1833**。
