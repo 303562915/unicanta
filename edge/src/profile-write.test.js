@@ -39,6 +39,8 @@ class FakeD1 {
     this.principals = new Map(); // user_id -> {display_name, created_at, last_seen_at}
     this.extras = new Map(); // user_id -> {bio, has_avatar, avatar_at, updated_at}
     this.devices = new Map(); // user_id -> {model, codename}
+    this.deviceMeta = new Map(); // user_id -> {rom, rom_version, rom_build, ip_region, market_name}
+    this.failDeviceMeta = false;
     this.follows = [];
     this.throttle = new Map();
     this.bans = new Map(banned.map((id) => [id, { user_id: id }]));
@@ -152,6 +154,12 @@ class FakeD1 {
     }
     if (sql.includes("SELECT display_name, created_at FROM identity_principal")) {
       const row = this.principals.get(args[0]);
+      return { rows: row ? [row] : [], changes: 0 };
+    }
+    // ---- 设备 / 属地元数据（0045）----
+    if (sql.includes("FROM identity_device_meta")) {
+      if (this.failDeviceMeta) throw new Error("no such table: identity_device_meta");
+      const row = this.deviceMeta.get(args[0]);
       return { rows: row ? [row] : [], changes: 0 };
     }
     if (sql.includes("FROM identity_profile WHERE user_id")) {
@@ -280,6 +288,13 @@ async function seeded(overrides = {}) {
   });
   db.devices.set(ALICE, { model: "PKX110", codename: "aston" });
   db.devices.set(BOB, { model: "SM-F9710", codename: "q7q" });
+  db.deviceMeta.set(ALICE, {
+    rom: "hyperos",
+    rom_version: 3,
+    rom_build: "OS3.0.1.0.WOCCNXM",
+    ip_region: "广东",
+    market_name: "Xiaomi 17 Pro",
+  });
   return db;
 }
 
@@ -496,6 +511,35 @@ describe("profile-write / user_profile 可见性", () => {
     const asSelf = await send(db, `/api/v1/user-profile?owner=${ALICE}`, { token: ALICE_TOKEN });
     expect(asSelf.body.self).toBe(true);
     expect(asSelf.body.codename).toBe("aston");
+  });
+
+  it("设备 / 属地字段公开返回（含 market_name），隐私红线键仍然不在", async () => {
+    const db = await seeded();
+    const result = await send(db, `/api/v1/user-profile?owner=${ALICE}`, { token: BOB_TOKEN });
+    expect(result.status).toBe(200);
+    expect(result.body.model).toBe("PKX110");
+    expect(result.body.market_name).toBe("Xiaomi 17 Pro");
+    expect(result.body.rom).toBe("hyperos");
+    expect(result.body.rom_version).toBe(3);
+    expect(result.body.rom_build).toBe("OS3.0.1.0.WOCCNXM");
+    expect(result.body.ip_region).toBe("广东");
+    for (const key of ["android_id", "device_key", "token"]) {
+      expect(result.body).not.toHaveProperty(key);
+    }
+    expect(result.text).not.toContain("android_id");
+    expect(result.text).not.toContain("device_key");
+  });
+
+  it("0045 未应用（表读失败）时主页照常 200，设备 / 属地回空值", async () => {
+    const db = await seeded();
+    db.failDeviceMeta = true;
+    const result = await send(db, `/api/v1/user-profile?owner=${ALICE}`);
+    expect(result.status).toBe(200);
+    expect(result.body.market_name).toBe("");
+    expect(result.body.rom).toBe("");
+    expect(result.body.rom_version).toBe(0);
+    expect(result.body.rom_build).toBe("");
+    expect(result.body.ip_region).toBe("");
   });
 
   it("匿名也能看（原文授权给 anon），两条边恒 false", async () => {

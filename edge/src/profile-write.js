@@ -115,6 +115,12 @@ const BANNED_IDENTITIES_SQL = `
 const MAX_BANNED_IDENTITIES = 2000;
 const PRINCIPAL_SELECT_SQL = `SELECT display_name, created_at FROM identity_principal WHERE user_id = ?`;
 const DEVICE_SELECT_SQL = `SELECT model, codename FROM identity_profile WHERE user_id = ?`;
+// 0045：设备 / 属地元数据（rom / rom_version / rom_build / ip_region / market_name）。
+// 这张表只有公开可展示字段；android_id / device_key / token / 指纹一个都不在。
+const DEVICE_META_SELECT_SQL = `
+  SELECT rom, rom_version, rom_build, ip_region, market_name
+    FROM identity_device_meta WHERE user_id = ?
+`;
 const EXTRA_SELECT_SQL = `SELECT bio, has_avatar FROM identity_profile_extra WHERE user_id = ?`;
 
 // 签名写：不动 `has_avatar`（原文分开两个函数，改签名不该把头像标志抹掉）。
@@ -583,14 +589,17 @@ async function profileGet(request, env) {
 /**
  * 一行主页。差异只有一处：`self` 为真时多 `codename` 与 `self` 标记（见文件头隐私口径）。
  *
- * **不下发** `android_id` / `device_key` / `ip_region`：前两个是设备指纹（硬红线），第三个 D1 没有地理库。
+ * **不下发** `android_id` / `device_key`：这两个是设备指纹（硬红线），任何人的任何一次请求都不带。
+ * 公开的设备 / 属地字段（与旧 `user_profile` 公开口径一致）：`model`、`market_name`、`rom`、
+ * `rom_version`、`rom_build`、`ip_region`；数据来自 `identity_device_meta`（0045，缺表时按空串答）。
+ * `ip_region` 只到省/州一级，原 RPC 也是对所有人公开的。
  *
  * `has_password` = 「这个人设过恢复码没有」（`identity_recovery_code` 里有没有他，0026）。
  * 口径：真的设过 → 恒带 `true`（本人与别人都带，客户端 `UserProfileScreen` 那枚「设过」标就靠它）；
  * 没设过 → 只在本人档案里显式带 `false`，别人的档案干脆不带这个键（读不到 = false）。
  * 为什么别人那份不带 false：既有口径是「别人的主页不给这一项」，不带键既不放宽也不说假话。
  */
-function publicProfileBody({ owner, name, createdAt, bio, hasAvatar, counts, edges, titles, device, self, hasPassword }) {
+function publicProfileBody({ owner, name, createdAt, bio, hasAvatar, counts, edges, titles, device, deviceMeta, self, hasPassword }) {
   const body = {
     owner,
     name,
@@ -607,6 +616,13 @@ function publicProfileBody({ owner, name, createdAt, bio, hasAvatar, counts, edg
     titles,
     created_at: createdAt,
     model: String(device?.model ?? ""),
+    // 0045 的设备 / 属地投影。缺表 / 没回填 / 字段为空一律回空串（rom_version 回 0），
+    // 客户端 `SocialRepository.userProfileOf` 对这些键有空值兜底，页面照旧画「未知」。
+    market_name: String(deviceMeta?.market_name ?? ""),
+    rom: String(deviceMeta?.rom ?? ""),
+    rom_version: Math.max(0, Number(deviceMeta?.rom_version ?? 0) || 0),
+    rom_build: String(deviceMeta?.rom_build ?? ""),
+    ip_region: String(deviceMeta?.ip_region ?? ""),
     self,
   };
   if (self) body.codename = String(device?.codename ?? "");
@@ -680,6 +696,14 @@ async function userProfile(request, env) {
     shadowComments = 0;
   }
 
+  // 设备 / 属地元数据单独跑：0045 还没应用时退化成空串，不该让整页主页 503。
+  let deviceMeta = null;
+  try {
+    deviceMeta = await env.DB.prepare(DEVICE_META_SELECT_SQL).bind(who).first();
+  } catch {
+    deviceMeta = null;
+  }
+
   // 「设过恢复码没有」。同样单独跑：0026 还没应用时退化成「没设过」（不带这个键），
   // 一次漏跑的迁移不该让整页主页 503。
   let hasPassword = false;
@@ -710,6 +734,7 @@ async function userProfile(request, env) {
     },
     titles,
     device,
+    deviceMeta,
     self: isSelf,
     hasPassword,
   }), 200);

@@ -151,7 +151,7 @@ class FakeD1 {
     // 积分明细（`LEDGER_SQL`）：按 id 倒序，最多 100 条。用 `ORDER BY id DESC` 认这一条 ——
     // 钱包那两个聚合没有 ORDER BY，扣分那条 `INSERT INTO points_ledger` 里虽然也有
     // `FROM points_ledger WHERE user_id = ?`，但没有 ORDER BY，不会撞。
-    if (sql.includes("FROM points_ledger") && sql.includes("ORDER BY id DESC")) {
+    if (sql.includes("FROM points_ledger") && sql.includes("ORDER BY created_at DESC, id DESC")) {
       const userId = args[0];
       const rows = this.ledger
         .filter((row) => row.user_id === userId)
