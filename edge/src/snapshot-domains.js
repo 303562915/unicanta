@@ -628,10 +628,25 @@ export const DOMAINS = [
     }),
   },
   {
-    // `package_scores()` 是全局聚合（不分 ROM），与按 ROM 分组的
-    // `package_scores_for` 快照（site/db/package_scores.json）不是同一份数据：
-    // 前者只有全局 verdict / uninstalls / small_batch / updated_at / main_rom，
-    // 不含 main_rom_share / main_version*（那是旧版 RPC 才有的列）。
+    // 全局包分数：口径与 Supabase `public.package_scores()` 一致（见
+    // backups/db-local-only/functions-before-cache/package_scores.sql）——
+    //   * uninstalls / survived / reinstalled / restored 按 kind 计数，small_batch_uninstalls 只算
+    //     `batch_bucket <> '11+'` 的 uninstalled；
+    //   * small_batch = small_batch_uninstalls * 2 >= uninstalls；
+    //   * verdict 用 verdict_of() 的同一套阈值（u < 5 → INSUFFICIENT；rescue >= 15% 或
+    //     back >= 30% → BOOTLOOP；back >= 10% → BREAKS；survived >= 50% 且 back <= 2% → SAFE；
+    //     其余 UNCLEAR）；
+    //   * main_rom 按「该 ROM 的 uninstalls 最多」取，平票时 rom 字典序小的赢；
+    //   * updated_at = max(received_at)。
+    //
+    // 新遥测已只写 D1 `telemetry_events`，所以这个域的源不再是 Supabase，而是 D1 本地聚合
+    // （`source: "d1"` + `localSql`；两个 runner 都直接对 D1 执行这条 SQL）。
+    // 迁移期间 D1 的历史可能不完整，因此 SQL 最后与现有 `package_scores_snapshot` 做保留式合并：
+    //   - 聚合里没有的基线包：原样保留，不删；
+    //   - 聚合里 uninstalls 比基线小、或 updated_at 比基线旧的包：判定为历史不足，保留基线行；
+    //   - 其余（新包，或聚合证据不比基线弱）：用聚合结果覆盖。
+    // 这样 D1 事件为空时源行集 = 现有基线行集（整域 no-op），不会把已有评分清空，也不会让整轮
+    // 刷新因「源 0 行」失败。
     domain: "package_scores",
     table: "package_scores_snapshot",
     key: ["pkg"],
@@ -639,12 +654,68 @@ export const DOMAINS = [
       "pkg", "source_id_order", "uninstalls", "small_batch", "verdict", "updated_at",
       "main_rom", "snapshot_generation",
     ],
-    sourceSql: `
-      select s.pkg, s.uninstalls, s.small_batch, s.verdict,
-             ${utc("s.updated_at")} as updated_at,
-             s.main_rom
-        from public.package_scores() s
-       order by s.pkg`,
+    source: "d1",
+    localSql: `
+      with agg as (
+        select pkg,
+               sum(case when kind = 'uninstalled' then 1 else 0 end) as uninstalls,
+               sum(case when kind = 'survived_reboot' then 1 else 0 end) as survived,
+               sum(case when kind = 'reinstalled' then 1 else 0 end) as reinstalled,
+               sum(case when kind = 'restored' then 1 else 0 end) as restored,
+               sum(case when kind = 'uninstalled' and batch_bucket <> '11+' then 1 else 0 end)
+                 as small_batch_uninstalls,
+               max(received_at) as updated_at
+          from telemetry_events
+         group by pkg
+      ),
+      rom_agg as (
+        select pkg, rom,
+               sum(case when kind = 'uninstalled' then 1 else 0 end) as rom_uninstalls
+          from telemetry_events
+         group by pkg, rom
+      ),
+      rom_rank as (
+        select pkg, rom,
+               row_number() over (partition by pkg order by rom_uninstalls desc, rom asc) as rn
+          from rom_agg
+      ),
+      scored as (
+        select a.pkg,
+               a.uninstalls,
+               case when a.small_batch_uninstalls * 2 >= a.uninstalls then 1 else 0 end as small_batch,
+               case
+                 when a.uninstalls < 5 then 'INSUFFICIENT'
+                 when a.restored * 100 / a.uninstalls >= 15 then 'BOOTLOOP'
+                 when (a.reinstalled + a.restored) * 100 / a.uninstalls >= 30 then 'BOOTLOOP'
+                 when (a.reinstalled + a.restored) * 100 / a.uninstalls >= 10 then 'BREAKS'
+                 when a.survived * 100 / a.uninstalls >= 50
+                  and (a.reinstalled + a.restored) * 100 / a.uninstalls <= 2 then 'SAFE'
+                 else 'UNCLEAR'
+               end as verdict,
+               a.updated_at,
+               r.rom as main_rom
+          from agg a
+          left join rom_rank r on r.pkg = a.pkg and r.rn = 1
+      )
+      select s.pkg, s.uninstalls, s.small_batch, s.verdict, s.updated_at, s.main_rom
+        from scored s
+       where not exists (
+         select 1
+           from package_scores_snapshot b
+          where b.pkg = s.pkg
+            and (s.uninstalls < b.uninstalls or s.updated_at < b.updated_at)
+       )
+      union all
+      select b.pkg, b.uninstalls, b.small_batch, b.verdict, b.updated_at, b.main_rom
+        from package_scores_snapshot b
+       where not exists (select 1 from scored s where s.pkg = b.pkg)
+          or exists (
+            select 1
+              from scored s
+             where s.pkg = b.pkg
+               and (s.uninstalls < b.uninstalls or s.updated_at < b.updated_at)
+          )
+      order by pkg`,
     map: (r) => ({
       pkg: text(r.pkg),
       source_id_order: hashOrder(`package_scores\u0000${text(r.pkg)}`),

@@ -22,12 +22,14 @@
  *
  * Invariants (deliberate, do not relax)
  * -------------------------------------
- * 1. **Read Supabase, write D1, nothing else.** Every statement is either a `select` against the
- *    public projection surface (or the public content tables plus their vote counts) or a write
- *    against one of the fourteen D1 tables (thirteen domains plus the manifest). No chat table, no
- *    `canta_users`, no `canta_device_keys`, no token, no `voter`, no `voter_name`, no like `actor`,
- *    no device fingerprint column is ever selected — every source query is an explicit column
- *    list, never `select *`.
+ * 1. **Read Supabase, write D1 (plus one D1-local source).** Every Supabase statement is either a
+ *    `select` against the public projection surface (or the public content tables plus their vote
+ *    counts) or a write against one of the fourteen D1 tables (thirteen domains plus the manifest).
+ *    `package_scores` is the exception: it is aggregated locally from D1 `telemetry_events` with
+ *    `snapshot-domains.js`'s `localSql` (and never calls Supabase). No chat table, no `canta_users`,
+ *    no `canta_device_keys`, no token, no `voter`, no `voter_name`, no like `actor`, no device
+ *    fingerprint column is ever selected — every source query is an explicit column list, never
+ *    `select *`.
  * 2. **`loaded_at` is the commit marker.** Nothing is written to `snapshot_metadata` until all thirteen
  *    domains have been applied *and* every live row count has been re-read and matches the source.
  *    A failure halfway leaves the old `loaded_at` in place, so the published age keeps growing and
@@ -172,8 +174,22 @@ async function readD1Rows(domain) {
   return d1Query(`SELECT ${domain.columns.join(", ")} FROM ${domain.table}`, []);
 }
 
+async function readSourceRows(domain) {
+  // package_scores 的源在 D1 本地（telemetry_events 聚合 + 基线保留），不经过 Supabase。
+  if (domain.source === "d1") {
+    if (typeof domain.localSql !== "string" || domain.localSql === "") {
+      throw new Error(`${domain.domain}: source is d1 but localSql is missing`);
+    }
+    return d1Query(domain.localSql, []);
+  }
+  if (typeof domain.sourceSql !== "string" || domain.sourceSql === "") {
+    throw new Error(`${domain.domain}: sourceSql is missing`);
+  }
+  return supabaseQuery(domain.sourceSql);
+}
+
 async function planDomain(domain) {
-  const sourceRows = await supabaseQuery(domain.sourceSql);
+  const sourceRows = await readSourceRows(domain);
   if (domain.sourceLimit && sourceRows.length >= domain.sourceLimit) {
     throw new Error(
       `${domain.domain}: source returned ${sourceRows.length} rows, at the projection's ` +

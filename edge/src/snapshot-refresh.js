@@ -6,6 +6,7 @@
 //
 // 语义与 `edge/scripts/refresh-snapshots.mjs` 一致（域规格共用 `snapshot-domains.js`，没有第二份）：
 //   1. 源侧只读 Supabase 管理 SQL 通道（PostgREST 数据面 402，不用它），写侧只用 D1 binding；
+//      `package_scores` 例外：它从 D1 本地 `telemetry_events` 聚合（见 snapshot-domains.js）；
 //   2. 先把 13 个域全部规划完，任一域失败就一个字节都不写；
 //   3. 每域分批 upsert + 删幽灵行，语句按 100 参数 / 50 行 / 100 KB 切；
 //   4. 回读每张表的 `count(*)`，与源行数不一致就整轮失败；
@@ -64,6 +65,16 @@ function sourceUrl(env) {
  * token 只在 header 里，永远不进日志、不进摘要、不进错误文本。
  */
 async function readSource(env, domain, fetchImpl) {
+  // package_scores 的源在 D1 本地（telemetry_events 聚合 + 基线保留），不经过 Supabase。
+  if (domain.source === "d1") {
+    if (typeof domain.localSql !== "string" || domain.localSql === "") {
+      throw new Error(`domain ${domain.domain}: source is d1 but localSql is missing`);
+    }
+    return selectRows(env, domain.localSql);
+  }
+  if (typeof domain.sourceSql !== "string" || domain.sourceSql === "") {
+    throw new Error(`domain ${domain.domain}: sourceSql is missing`);
+  }
   const response = await fetchImpl(sourceUrl(env), {
     method: "POST",
     headers: {

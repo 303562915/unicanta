@@ -35,6 +35,9 @@ const domainOf = (name) => {
   return found;
 };
 
+// package_scores 的源是 D1 本地聚合（不再是 Supabase `sourceSql`），FakeD1 按这条 SQL 精确认它。
+const PACKAGE_SCORES_SQL = domainOf("package_scores").localSql.replace(/\s+/g, " ").trim();
+
 // ---------------------------------------------------------------------------------------------
 // FakeD1：协议级替身。认得出本模块会发的四类语句：整表 select、count(*)、upsert、delete、
 // 以及清单 upsert。行存在内存里，所以 count(*) 读的是"写完之后"的真实条数。
@@ -59,6 +62,11 @@ function fakeD1(seed = {}, options = {}) {
 
   const handle = (sql, args) => {
     const compact = sql.replace(/\s+/g, " ").trim();
+
+    // package_scores 的本地聚合源：真实环境是 D1 上的 SQL，这里直接给出已聚合好的源行。
+    if (compact === PACKAGE_SCORES_SQL) {
+      return (options.localPackageScores ?? [FIXTURES.package_scores]).map((row) => ({ ...row }));
+    }
 
     const counted = compact.match(COUNT_ALL);
     if (counted) return [{ n: rowsOf(counted[1]).length + (options.countOffset?.[counted[1]] ?? 0) }];
@@ -149,10 +157,11 @@ function fakeD1(seed = {}, options = {}) {
 
 function fakeSupabase(overrides = {}) {
   const calls = [];
-  const bySql = new Map(DOMAINS.map((domain) => [domain.sourceSql, domain.domain]));
+  const bySql = new Map(DOMAINS.filter((domain) => domain.sourceSql).map((domain) => [domain.sourceSql, domain.domain]));
   const impl = async (url, init) => {
     const { query } = JSON.parse(init.body);
     const domain = bySql.get(query);
+    if (!domain) throw new Error("fakeSupabase: unexpected query");
     calls.push({ url: String(url), domain, authorization: init.headers.Authorization });
     const override = overrides[domain];
     if (override?.status) return new Response(JSON.stringify({ message: "upstream failed" }), { status: override.status });
@@ -248,10 +257,26 @@ describe("snapshot refresh in the Worker", () => {
     const db = fakeD1();
     const source = fakeSupabase();
     const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
+    const remoteDomains = DOMAINS.filter((domain) => domain.source !== "d1");
 
-    expect(source.calls).toHaveLength(14);
-    expect(source.calls.map((call) => call.domain)).toEqual(DOMAINS.map((domain) => domain.domain));
+    expect(source.calls).toHaveLength(13);
+    expect(source.calls.map((call) => call.domain)).toEqual(remoteDomains.map((domain) => domain.domain));
+    expect(source.calls.some((call) => call.domain === "package_scores")).toBe(false);
     expect(result.domains.map((entry) => entry.domain)).toEqual(DOMAINS.map((domain) => domain.domain));
+  });
+
+  it("package_scores 只从 D1 本地源读取，不请求 Supabase", async () => {
+    const db = fakeD1();
+    const source = fakeSupabase();
+    const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
+
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    const entry = result.domains.find((candidate) => candidate.domain === "package_scores");
+    expect(entry).toMatchObject({ ok: true, sourceCount: 1, inserted: 1 });
+    expect(source.calls.map((call) => call.domain)).not.toContain("package_scores");
+    expect(domainOf("package_scores").source).toBe("d1");
+    expect(domainOf("package_scores").sourceSql).toBeUndefined();
+    expect(domainOf("package_scores").localSql).toContain("telemetry_events");
   });
 
   it("D1 行数与源对不上：失败且不发清单", async () => {
