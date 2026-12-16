@@ -454,26 +454,29 @@ fun UserProfileScreen(
         problem = null
         val fetched = social.userProfile(owner, viewer)
         val uploaded = repository.plansByOwner(owner)
-        // 失败时**不覆盖**屏幕上这一份：`userProfile` / `plansByOwner` 拉挂了给的是 null 与空列表，
-        // 照着它画就等于因为一次断网把人看过的主页清空，人还得再等一次往返才看得回来。
-        // 看的是那两位错误标志，而不是返回值——返回空本来就是"他真的没有作品"。
-        val failed = social.lastError != null ||
-            repository.lastError != null ||
-            social.lastFailureWasNetwork
-        if (!failed) {
-            val nextFollowing = fetched?.iFollow == true
+        // 只看这一页自己的结果，不拿共享仓库的 lastError 当「主页没拉到」：
+        // 启动时的 chat_purge_images、后台会话轮询等还在走 Supabase（整体 402），它们和这里
+        // 并行跑时会往同一个 SocialRepository.lastError 里写旧错误。边缘这边其实已经把人
+        // 和数字拿回来了（fetched 非空），却被那份旧错误判成失败，整页于是退成名字=编号、
+        // 统计全 0 并挂出 402 红字。
+        val profileFailed = fetched == null && (social.lastError != null || social.lastFailureWasNetwork)
+        val worksFailed = uploaded.isEmpty() &&
+            (repository.lastError != null || repository.lastFailureWasNetwork)
+        if (!profileFailed) {
             profile = fetched
-            plans = uploaded
-            following = nextFollowing
+            following = fetched?.iFollow == true
+        }
+        if (!worksFailed) plans = uploaded
+        if (!profileFailed && !worksFailed) {
             cacheKey?.let { key ->
-                ScreenCache.put(key, UserProfileSnapshot(fetched, uploaded, nextFollowing))
+                ScreenCache.put(key, UserProfileSnapshot(fetched, uploaded, fetched?.iFollow == true))
             }
         }
         problem = when {
-            social.lastError != null -> txtSocialIncomplete.replace("%1\$s", social.lastError ?: "")
-            repository.lastError != null -> txtWorksFailed.replace("%1\$s", repository.lastError ?: "")
+            profileFailed && social.lastError != null -> txtSocialIncomplete.replace("%1\$s", social.lastError ?: "")
+            worksFailed && repository.lastError != null -> txtWorksFailed.replace("%1\$s", repository.lastError ?: "")
             // 网络那一侧没有 error 文案，只有这一位布尔值说得清是不是请求没出去。
-            social.lastFailureWasNetwork -> txtOffline
+            profileFailed && social.lastFailureWasNetwork -> txtOffline
             else -> null
         }
         loading = false
