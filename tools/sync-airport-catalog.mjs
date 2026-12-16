@@ -235,6 +235,11 @@ async function main() {
       .filter((e) => e.slug && e.name && e.name !== e.slug)
       .map((e) => [e.slug, e.name]),
   )
+  const bundledIcons = new Map(
+    (bundled.entries || [])
+      .filter((e) => e.slug && e.icon)
+      .map((e) => [e.slug, e.icon]),
+  )
   if (known.size === 0) {
     for (const e of bundled.entries || []) {
       if (e.slug) known.set(e.slug, { name: e.name, slug: e.slug, plans: [], promo: null })
@@ -297,6 +302,7 @@ async function main() {
           name,
           slug,
           ...summary,
+          icon: prev?.icon || bundledIcons.get(slug) || '',
           plans: effectivePlans,
           promo: promo || prev?.promo || null,
           signupUrl: prev?.signupUrl || bundledSignup.get(slug) || '',

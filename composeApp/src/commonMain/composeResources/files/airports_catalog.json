@@ -2861,7 +2861,8 @@
    "speed": "1Gbps",
    "devices": "8 台",
    "price": 2,
-   "period": "month"
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/liangxinyun.png"
   },
   {
    "name": "超实惠机场",
@@ -2886,22 +2887,26 @@
    "speed": "",
    "devices": "",
    "price": 6.5,
-   "period": "month"
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/baipiaojichang.png"
   },
   {
    "name": "水车",
    "slug": "shuiche",
-   "signupUrl": "https://waterwheel.cloud/#/register?code=PB140Dxg"
+   "signupUrl": "https://waterwheel.cloud/#/register?code=PB140Dxg",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/shuiche.png"
   },
   {
    "name": "奶云机场",
    "slug": "naiyunjichang",
-   "signupUrl": "https://www.naiyun.vip/i/ri6BKD0Z"
+   "signupUrl": "https://www.naiyun.vip/i/ri6BKD0Z",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/naiyunjichang.png"
   },
   {
    "name": "TTCLOUD",
    "slug": "ttcloud",
-   "signupUrl": "https://x1.ttcttc.net/#/register?code=dP6CnrQP"
+   "signupUrl": "https://x1.ttcttc.net/#/register?code=dP6CnrQP",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/ttcloud.png"
   },
   {
    "name": "ASH 微斯人",
@@ -2958,7 +2963,8 @@
   {
    "name": "桃花源",
    "slug": "taohuayuan",
-   "signupUrl": "https://ph.xn--7xv510d.xyz/#/register?code=M8gvPtz7"
+   "signupUrl": "https://ph.xn--7xv510d.xyz/#/register?code=M8gvPtz7",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/taohuayuan.png"
   },
   {
    "name": "Flybit",
@@ -2968,7 +2974,8 @@
    "speed": "",
    "devices": "",
    "price": 13.5,
-   "period": "month"
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/flybit.png"
   },
   {
    "name": "飞喵云",
@@ -2978,7 +2985,8 @@
    "speed": "",
    "devices": "",
    "price": 9.9,
-   "period": "month"
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/feimiaoyun.png"
   },
   {
    "name": "特朗普云",
@@ -2988,7 +2996,8 @@
    "speed": "",
    "devices": "",
    "price": 15,
-   "period": "month"
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/telangpuyun.png"
   },
   {
    "name": "快雷GO",
@@ -2998,7 +3007,8 @@
    "speed": "",
    "devices": "",
    "price": 20,
-   "period": "month"
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/kuaileigo.png"
   },
   {
    "name": "念云",
@@ -3008,7 +3018,8 @@
    "speed": "",
    "devices": "",
    "price": 12,
-   "period": "month"
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/nianyun.png"
   }
  ]
 }
