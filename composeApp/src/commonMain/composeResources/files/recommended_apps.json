@@ -1,5 +1,5 @@
 {
-  "version": 17,
+  "version": 18,
   "updated": "2026-12-16",
   "apps": [
     {
@@ -951,6 +951,43 @@
       "url": "https://github.com/bmax121/APatch",
       "icon": "files/recommend_icons/apatch.png",
       "summary": "基于 KernelPatch 的内核 Root 方案：支持类 Magisk 的 APM 模块和内核级 KPM 模块，只支持 ARM64 与 3.18–6.12 内核；SuperKey 权限高于 root，务必保管好。"
+    },
+    {
+      "id": "freewall",
+      "packageName": "com.renyaa.freewall_and",
+      "name": "FreeWall",
+      "author": "re0nyaa",
+      "category": "vpn",
+      "mark": "FW",
+      "accent": "#111827",
+      "url": "https://github.com/re0nyaa/freewall-and",
+      "icon": "files/recommend_icons/freewall.png",
+      "summary": "把 freewall / SpoofDPI 的 DPI 绕过思路搬到 Android 的本地 VPN 客户端：拆分 TLS ClientHello 并乱序发送，支持分应用代理、DNS 模式与端口调整、自动启动和实时日志；不用 root。"
+    },
+    {
+      "id": "sharkode",
+      "name": "Sharkode",
+      "author": "皓迟",
+      "category": "ai",
+      "mark": "SK",
+      "accent": "#0F172A",
+      "openSource": false,
+      "url": "https://sharkode.cn/zh-cn",
+      "icon": "files/recommend_icons/sharkode.png",
+      "summary": "用手机远程控制电脑上的 Codex 和 Claude Code：扫码配对 Mac / Windows 后，可以固定查看 Codex 或 Cursor 窗口、按住说话发送指令、接收锁屏提醒，电脑端关掉远程连接即暂停共享；Android 9+。"
+    },
+    {
+      "id": "dsha",
+      "packageName": "dsh.android.client",
+      "name": "DSHA",
+      "author": "DSH-APP",
+      "category": "ai",
+      "license": "MIT",
+      "mark": "DS",
+      "accent": "#1D4ED8",
+      "url": "https://github.com/DSH-APP/DSHA",
+      "icon": "files/recommend_icons/dsha.png",
+      "summary": "免 Root、免 Termux 的 DeepSeek Harness 安卓启动器：APK 内置 Ubuntu 24.04、Node.js、pnpm 和 DSH，装完就能在手机上跑完整环境，支持 proot / proroot 与 Web UI；Android 11+、arm64。"
     }
   ]
 }
