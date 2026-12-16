@@ -1114,11 +1114,11 @@
   {
    "name": "猫熊网络加速器",
    "slug": "maoxiongwangluojiasuqi",
-   "trafficGb": 2,
+   "trafficGb": 50,
    "speed": "",
-   "devices": "1 台",
-   "price": 0,
-   "period": "once",
+   "devices": "2 台",
+   "price": 11,
+   "period": "month",
    "plans": [
     {
      "name": "新用户试用",
@@ -2871,12 +2871,22 @@
   {
    "name": "百变小樱",
    "slug": "baibianxiaoying",
-   "signupUrl": "https://www.bbxy01.net/v2/register?code=ekh8wvjY"
+   "signupUrl": "https://www.bbxy01.net/v2/register?code=ekh8wvjY",
+   "trafficGb": 100,
+   "speed": "",
+   "devices": "5 台",
+   "price": 188,
+   "period": "year"
   },
   {
    "name": "白嫖机场",
    "slug": "baipiaojichang",
-   "signupUrl": "https://yes.xn--mesv7f5toqlp.xyz/register?code=gVwAtq4g"
+   "signupUrl": "https://yes.xn--mesv7f5toqlp.xyz/register?code=gVwAtq4g",
+   "trafficGb": 0,
+   "speed": "",
+   "devices": "",
+   "price": 6.5,
+   "period": "month"
   },
   {
    "name": "水车",
@@ -2953,27 +2963,52 @@
   {
    "name": "Flybit",
    "slug": "flybit",
-   "signupUrl": "https://goflybit.com/register?code=hLwwykpF4z"
+   "signupUrl": "https://goflybit.com/register?code=hLwwykpF4z",
+   "trafficGb": 0,
+   "speed": "",
+   "devices": "",
+   "price": 13.5,
+   "period": "month"
   },
   {
    "name": "飞喵云",
    "slug": "feimiaoyun",
-   "signupUrl": "https://feimiaoyun.xyz/#/register?code=d6BwB4fz"
+   "signupUrl": "https://feimiaoyun.xyz/#/register?code=d6BwB4fz",
+   "trafficGb": 0,
+   "speed": "",
+   "devices": "",
+   "price": 9.9,
+   "period": "month"
   },
   {
    "name": "特朗普云",
    "slug": "telangpuyun",
-   "signupUrl": "https://4uhlhl.alinode.top/index.php/#/register?code=A9NUEBNI"
+   "signupUrl": "https://4uhlhl.alinode.top/index.php/#/register?code=A9NUEBNI",
+   "trafficGb": 0,
+   "speed": "",
+   "devices": "",
+   "price": 15,
+   "period": "month"
   },
   {
    "name": "快雷GO",
    "slug": "kuaileigo",
-   "signupUrl": "https://www.kuaileigo.top/register?code=lzcqIIzs"
+   "signupUrl": "https://www.kuaileigo.top/register?code=lzcqIIzs",
+   "trafficGb": 0,
+   "speed": "",
+   "devices": "",
+   "price": 20,
+   "period": "month"
   },
   {
    "name": "念云",
    "slug": "nianyun",
-   "signupUrl": "https://xnyun.wiki/#register?code=D6Cc4RiM"
+   "signupUrl": "https://xnyun.wiki/#register?code=D6Cc4RiM",
+   "trafficGb": 0,
+   "speed": "",
+   "devices": "",
+   "price": 12,
+   "period": "month"
   }
  ]
 }

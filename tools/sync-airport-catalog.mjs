@@ -120,6 +120,49 @@ export function parsePlans(text) {
   return plans
 }
 
+function monthlyPriceOf(plan) {
+  const price = Number(plan?.price) || 0
+  switch (plan?.period) {
+    case 'month': return price
+    case 'quarter': return price / 3
+    case 'half': return price / 6
+    case 'year': return price / 12
+    case 'week': return price * 52 / 12
+    default: return Infinity
+  }
+}
+
+/** 顶层摘要格（客户端列表/详情读 price / period / trafficGb / speed / devices，不读 plans）。 */
+function summarizePlans(plans) {
+  if (!Array.isArray(plans) || plans.length === 0) return null
+  const cheapest = [...plans].sort((a, b) =>
+    monthlyPriceOf(a) - monthlyPriceOf(b) || (Number(a.price) || 0) - (Number(b.price) || 0)
+  )[0]
+  if (!cheapest || !(Number(cheapest.price) > 0)) return null
+  return {
+    trafficGb: Number(cheapest.trafficGb) || 0,
+    speed: cheapest.speed || '',
+    devices: cheapest.devices || '',
+    price: Number(cheapest.price) || 0,
+    period: cheapest.period || 'unknown',
+  }
+}
+
+/** 沿用上一份里的摘要格（这一轮抓不到套餐时，别把已经补上的价格/周期抹掉）。 */
+function summaryOf(entry) {
+  if (!entry) return null
+  if (Number(entry.price) > 0) {
+    return {
+      trafficGb: Number(entry.trafficGb) || 0,
+      speed: entry.speed || '',
+      devices: entry.devices || '',
+      price: Number(entry.price),
+      period: entry.period || 'unknown',
+    }
+  }
+  return summarizePlans(entry.plans) || null
+}
+
 /** 活动：只从「套餐」之前的公告里取折扣与截止日，摘要里砍掉链接与优惠码。 */
 export function parsePromo(text) {
   const head = text.split('\n## 套餐')[0] || ''
@@ -248,10 +291,13 @@ async function main() {
           console.log(`[debug] ${slug}: 0 plans, head:\n${text.slice(0, 900)}\n---`)
         }
         // 抓不到套餐就沿用上一次的数据，别把好数据刷成空。
+        const effectivePlans = plans.length > 0 ? plans : prev?.plans || []
+        const summary = summarizePlans(effectivePlans) || summaryOf(prev) || {}
         entries.push({
           name,
           slug,
-          plans: plans.length > 0 ? plans : prev?.plans || [],
+          ...summary,
+          plans: effectivePlans,
           promo: promo || prev?.promo || null,
           signupUrl: prev?.signupUrl || bundledSignup.get(slug) || '',
         })

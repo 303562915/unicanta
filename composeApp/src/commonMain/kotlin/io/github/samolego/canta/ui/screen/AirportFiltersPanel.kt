@@ -78,17 +78,17 @@ import org.jetbrains.compose.resources.stringResource
  * @param period `all` 或 `month` / `quarter` / `half` / `year` / `once`。
  * @param bandIndex [AirportPriceBands] 的下标，0 是「不限」。
  * @param minTraffic 月流量下限（GB），0 = 不限。
- * @param sort `price`（月价低，默认——最便宜的排最前）/ `votes`（点赞多）/ `traffic`（流量多）/ `name`。
+ * @param sort `votes`（点赞多，默认）/ `price`（月价低）/ `traffic`（流量多）/ `name`。
  */
 data class AirportFilters(
     val period: String = "all",
     val bandIndex: Int = 0,
     val minTraffic: Int = 0,
-    val sort: String = "price",
+    val sort: String = "votes",
 ) {
     /** 有没有动过条件：右上角那颗按钮据此点一个小点。 */
     val active: Boolean
-        get() = period != "all" || bandIndex != 0 || minTraffic != 0 || sort != "price"
+        get() = period != "all" || bandIndex != 0 || minTraffic != 0 || sort != "votes"
 }
 
 /** 价格档：下标 0 是「不限」，其余是左闭右开区间。 */

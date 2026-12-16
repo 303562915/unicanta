@@ -73,7 +73,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://china.69yun69.net/auth/register?code=Q94R8X"
+   "signupUrl": "https://china.69yun69.net/auth/register?code=Q94R8X",
+   "trafficGb": 100,
+   "speed": "不限速",
+   "devices": "10 台",
+   "price": 13.36,
+   "period": "month"
   },
   {
    "name": "9527yun",
@@ -129,7 +134,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://www.9527.bot/?code=BTvXgktY"
+   "signupUrl": "https://www.9527.bot/?code=BTvXgktY",
+   "trafficGb": 50,
+   "speed": "",
+   "devices": "",
+   "price": 9.9,
+   "period": "month"
   },
   {
    "name": "AmyTelecom",
@@ -169,7 +179,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 50,
+   "speed": "",
+   "devices": "",
+   "price": 273,
+   "period": "year"
   },
   {
    "name": "ASH 微斯人",
@@ -225,21 +240,36 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 60,
+   "speed": "不限速",
+   "devices": "最多3台设备",
+   "price": 98,
+   "period": "year"
   },
   {
    "name": "百变小樱",
    "slug": "baibianxiaoying",
    "plans": [],
    "promo": null,
-   "signupUrl": "https://www.bbxy01.net/v2/register?code=ekh8wvjY"
+   "signupUrl": "https://www.bbxy01.net/v2/register?code=ekh8wvjY",
+   "trafficGb": 100,
+   "speed": "",
+   "devices": "5 台",
+   "price": 188,
+   "period": "year"
   },
   {
    "name": "白嫖机场",
    "slug": "baipiaojichang",
    "plans": [],
    "promo": null,
-   "signupUrl": "https://yes.xn--mesv7f5toqlp.xyz/register?code=gVwAtq4g"
+   "signupUrl": "https://yes.xn--mesv7f5toqlp.xyz/register?code=gVwAtq4g",
+   "trafficGb": 0,
+   "speed": "",
+   "devices": "",
+   "price": 6.5,
+   "period": "month"
   },
   {
    "name": "白月光机场",
@@ -250,7 +280,12 @@
     "until": null,
     "note": "🌙 白月光周年庆 × 国庆特惠 又一年相伴，感谢一路支持！连续五天节日优惠： 🎂 10.1 8 折 🇨🇳 10.2 8.5 折 🏖 10.3–10.5 9 折"
    },
-   "signupUrl": "https://www.sibker.com/register?invite_code=sfu8yN3N"
+   "signupUrl": "https://www.sibker.com/register?invite_code=sfu8yN3N",
+   "trafficGb": 100,
+   "speed": "",
+   "devices": "5 台",
+   "price": 99,
+   "period": "quarter"
   },
   {
    "name": "八戒机场",
@@ -510,7 +545,12 @@
     "until": "2026/11/18",
     "note": "双十一活动开启 不限时套餐 9折 月付套餐 8 折 结束时间 2026/11/18 23:59 请注意最新续费规则"
    },
-   "signupUrl": "https://bajie.la/register?aff=nfoJuCis"
+   "signupUrl": "https://bajie.la/register?aff=nfoJuCis",
+   "trafficGb": 1,
+   "speed": "不限速",
+   "devices": "",
+   "price": 1,
+   "period": "month"
   },
   {
    "name": "Best",
@@ -566,7 +606,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 100,
+   "speed": "",
+   "devices": "",
+   "price": 13.8,
+   "period": "month"
   },
   {
    "name": "大机场 Big Airport",
@@ -598,7 +643,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://xn--mesr8b36x.net/#/register?code=KqHDXHGU"
+   "signupUrl": "https://xn--mesr8b36x.net/#/register?code=KqHDXHGU",
+   "trafficGb": 1024,
+   "speed": "",
+   "devices": "",
+   "price": 4.99,
+   "period": "month"
   },
   {
    "name": "Bitz Net",
@@ -630,7 +680,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 80,
+   "speed": "100 Mbps 峰值",
+   "devices": "不限制",
+   "price": 69.99,
+   "period": "quarter"
   },
   {
    "name": "ByWave",
@@ -709,7 +764,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://cshjc.net/register?code=KjKWSGUY"
+   "signupUrl": "https://cshjc.net/register?code=KjKWSGUY",
+   "trafficGb": 160,
+   "speed": "无限速",
+   "devices": "",
+   "price": 63,
+   "period": "year"
   },
   {
    "name": "吹雪云",
@@ -720,7 +780,12 @@
     "until": "2026.11.8",
     "note": "📢 双十一活动Go📢 🎟️ 优惠券：双十一 💥活动内容：全场 75 折 ⏰ 活动时间：2026.11.8 00:00 — 2026.11.14 23:59 ━━━━━━━━━━━━━━ ⚠️ 套餐叠加规则，再说第 N 遍： • 月付"
    },
-   "signupUrl": "https://xn--9kqs1lo79d.com/#/register?code=CwChUeoB"
+   "signupUrl": "https://xn--9kqs1lo79d.com/#/register?code=CwChUeoB",
+   "trafficGb": 512,
+   "speed": "",
+   "devices": "10 台",
+   "price": 4,
+   "period": "month"
   },
   {
    "name": "渔云机场",
@@ -776,14 +841,24 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 148,
+   "speed": "",
+   "devices": "",
+   "price": 60,
+   "period": "year"
   },
   {
    "name": "顶级机场",
    "slug": "dingjijichang",
    "plans": [],
    "promo": null,
-   "signupUrl": "https://xn--mes358a9urctx.com/#/register?code=JIhDoAJH"
+   "signupUrl": "https://xn--mes358a9urctx.com/#/register?code=JIhDoAJH",
+   "trafficGb": 200,
+   "speed": "",
+   "devices": "10 台",
+   "price": 15.6,
+   "period": "unknown"
   },
   {
    "name": "哆啦A梦",
@@ -867,7 +942,12 @@
     "until": "2026.11.01",
     "note": "🎉 哆啦 A 梦 VPN｜2026 双 11 抽奖活动 双 11 狂欢，好运加倍！🎁 💰 累计充值每满 ¥100，即得 1 次抽奖机会 + 积分 🎯 100% 中奖，多充多抽，次数不限 🎁 最高可得 ¥111.11 余额 / V5"
    },
-   "signupUrl": "https://web1.yyds2-doraemon.site/login/register?invite_code=RFd4ZWTT"
+   "signupUrl": "https://web1.yyds2-doraemon.site/login/register?invite_code=RFd4ZWTT",
+   "trafficGb": 135,
+   "speed": "不限制",
+   "devices": "2 台",
+   "price": 23,
+   "period": "month"
   },
   {
    "name": "毒蜘蛛",
@@ -923,7 +1003,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://spiderapp.cc/#/register?code=mSQEyDaP"
+   "signupUrl": "https://spiderapp.cc/#/register?code=mSQEyDaP",
+   "trafficGb": 100,
+   "speed": "未说明",
+   "devices": "3 台",
+   "price": 15,
+   "period": "month"
   },
   {
    "name": "falali",
@@ -1002,7 +1087,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://feimiaoyun.xyz/#/register?code=d6BwB4fz"
+   "signupUrl": "https://feimiaoyun.xyz/#/register?code=d6BwB4fz",
+   "trafficGb": 100,
+   "speed": "",
+   "devices": "",
+   "price": 9.88,
+   "period": "month"
   },
   {
    "name": "FlyingBird 飞鸟机场",
@@ -1070,7 +1160,12 @@
     "until": "2026年9月30日",
     "note": "我们开活动啦！飞鸟庆中秋活动开启！！！提前祝大家中秋快乐！阖家团圆！ 1: 月/季/半年付 85折 , 可重复使用5次 2: 年付8折（站内折上折，高达64折 ） 可重复使用5次 活动时间：即日至2026年9月30日23点59分 防止失联，"
    },
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 50,
+   "speed": "",
+   "devices": "",
+   "price": 8,
+   "period": "month"
   },
   {
    "name": "FlowerCloud 花云",
@@ -1110,14 +1205,24 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 20,
+   "speed": "1000Mbps",
+   "devices": "1 台",
+   "price": 128,
+   "period": "year"
   },
   {
    "name": "Flybit",
    "slug": "flybit",
    "plans": [],
    "promo": null,
-   "signupUrl": "https://goflybit.com/register?code=hLwwykpF4z"
+   "signupUrl": "https://goflybit.com/register?code=hLwwykpF4z",
+   "trafficGb": 0,
+   "speed": "",
+   "devices": "",
+   "price": 13.5,
+   "period": "month"
   },
   {
    "name": "FSCloud",
@@ -1157,7 +1262,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://dash.fscloud.cc/#/register?code=xMRcsDEU"
+   "signupUrl": "https://dash.fscloud.cc/#/register?code=xMRcsDEU",
+   "trafficGb": 100,
+   "speed": "不限速",
+   "devices": "不限制",
+   "price": 13,
+   "period": "year"
   },
   {
    "name": "guga",
@@ -1205,7 +1315,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 180,
+   "speed": "3000 Mbps",
+   "devices": "不限设备",
+   "price": 168,
+   "period": "year"
   },
   {
    "name": "红杏云机场",
@@ -1277,7 +1392,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 200,
+   "speed": "300 Mbps",
+   "devices": "5 台",
+   "price": 28.8,
+   "period": "month"
   },
   {
    "name": "iKuuu",
@@ -1301,7 +1421,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 300,
+   "speed": "",
+   "devices": "",
+   "price": 12,
+   "period": "month"
   },
   {
    "name": "Imm Telecom",
@@ -1325,7 +1450,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 200,
+   "speed": "2.5Gbps 速率",
+   "devices": "",
+   "price": 129.99,
+   "period": "quarter"
   },
   {
    "name": "极速机场",
@@ -1381,7 +1511,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://xn--mes358acgm99l.com/#/register?code=i8TaG24Q"
+   "signupUrl": "https://xn--mes358acgm99l.com/#/register?code=i8TaG24Q",
+   "trafficGb": 200,
+   "speed": "20000 Mbps",
+   "devices": "10 台",
+   "price": 12,
+   "period": "year"
   },
   {
    "name": "聚盟云",
@@ -1429,7 +1564,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 200,
+   "speed": "",
+   "devices": "",
+   "price": 25,
+   "period": "month"
   },
   {
    "name": "kittynetwork",
@@ -1533,7 +1673,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 128,
+   "speed": "",
+   "devices": "",
+   "price": 24,
+   "period": "year"
   },
   {
    "name": "KTM Cloud",
@@ -1593,7 +1738,12 @@
     "until": null,
     "note": "🔥 KTM双十一限时特惠！ 一年一度双十一优惠来袭，感谢大家一直以来的支持！ 🎁 专属 💰 IEPL 套餐专享 8 折优惠！ 下单时输入 20% 优惠！ 📌 活动详情 • 优惠内容：8 折优惠 • 适用范围：仅限 IEPL 套餐 •"
    },
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 10,
+   "speed": "",
+   "devices": "",
+   "price": 1,
+   "period": "month"
   },
   {
    "name": "快雷GO",
@@ -1649,7 +1799,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://www.kuaileigo.top/register?code=lzcqIIzs"
+   "signupUrl": "https://www.kuaileigo.top/register?code=lzcqIIzs",
+   "trafficGb": 150,
+   "speed": "200Mbps",
+   "devices": "2 台",
+   "price": 20,
+   "period": "month"
   },
   {
    "name": "Kuromis 库洛米机场",
@@ -1745,7 +1900,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 50,
+   "speed": "按时段限速规则",
+   "devices": "2 台",
+   "price": 34,
+   "period": "month"
   },
   {
    "name": "良心云",
@@ -1857,7 +2017,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://xn--9kqz23b19z.com/#/register?code=cf3kbbma"
+   "signupUrl": "https://xn--9kqz23b19z.com/#/register?code=cf3kbbma",
+   "trafficGb": 100,
+   "speed": "1Gbps",
+   "devices": "8 台",
+   "price": 2,
+   "period": "month"
   },
   {
    "name": "linkcube 绿叶",
@@ -1889,7 +2054,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 100,
+   "speed": "1000 Mbps",
+   "devices": "",
+   "price": 15,
+   "period": "month"
   },
   {
    "name": "猫熊网络加速器",
@@ -1913,7 +2083,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 200,
+   "speed": "",
+   "devices": "",
+   "price": 500,
+   "period": "month"
   },
   {
    "name": "魅影极速",
@@ -1953,7 +2128,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 500,
+   "speed": "",
+   "devices": "",
+   "price": 600,
+   "period": "year"
   },
   {
    "name": "MESL Cloud",
@@ -2041,7 +2221,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 50,
+   "speed": "10Gbps",
+   "devices": "5 台",
+   "price": 155,
+   "period": "year"
   },
   {
    "name": "秒连云",
@@ -2125,14 +2310,24 @@
     "until": null,
     "note": "🛍 活动：使用优惠券 2026MLY68 ，全场套餐享68折！ 优惠不容错过，立即行动！ 🎉 购买官网： mly518.com ⏰ 不要等到错过！抓住机会，享受年度最大优惠！"
    },
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 120,
+   "speed": "",
+   "devices": "",
+   "price": 8,
+   "period": "month"
   },
   {
    "name": "Mitce",
    "slug": "mitce",
    "plans": [],
    "promo": null,
-   "signupUrl": "https://mitce.io/aff.php?aff=56760"
+   "signupUrl": "https://mitce.io/aff.php?aff=56760",
+   "trafficGb": 100,
+   "speed": "1000Mbps",
+   "devices": "",
+   "price": 4,
+   "period": "month"
   },
   {
    "name": "魔戒机场",
@@ -2212,7 +2407,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://mojie.app/register?aff=KEeZ4TZa"
+   "signupUrl": "https://mojie.app/register?aff=KEeZ4TZa",
+   "trafficGb": 1,
+   "speed": "不限速",
+   "devices": "不限制",
+   "price": 1,
+   "period": "once"
   },
   {
    "name": "Nexitally 奶昔",
@@ -2284,7 +2484,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 0,
+   "speed": "2000Mbps",
+   "devices": "5 台",
+   "price": 47.41,
+   "period": "month"
   },
   {
    "name": "CreamData 奶油",
@@ -2372,7 +2577,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 200,
+   "speed": "200 Mbps",
+   "devices": "2 台",
+   "price": 298,
+   "period": "year"
   },
   {
    "name": "奶云机场",
@@ -2386,7 +2596,12 @@
    "slug": "nanoport",
    "plans": [],
    "promo": null,
-   "signupUrl": "https://v2.nanoport.xyz/app#/register?code=LPslMroN"
+   "signupUrl": "https://v2.nanoport.xyz/app#/register?code=LPslMroN",
+   "trafficGb": 888,
+   "speed": "",
+   "devices": "3 台",
+   "price": 4,
+   "period": "month"
   },
   {
    "name": "念云",
@@ -2442,7 +2657,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://xnyun.wiki/#register?code=D6Cc4RiM"
+   "signupUrl": "https://xnyun.wiki/#register?code=D6Cc4RiM",
+   "trafficGb": 10,
+   "speed": "500 Mbps",
+   "devices": "2 台",
+   "price": 3,
+   "period": "month"
   },
   {
    "name": "NIVA Network",
@@ -2522,7 +2742,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://niva.sh/r/3at5"
+   "signupUrl": "https://niva.sh/r/3at5",
+   "trafficGb": 100,
+   "speed": "150 Mbps",
+   "devices": "5 台",
+   "price": 8.8,
+   "period": "month"
   },
   {
    "name": "OuO Network",
@@ -2582,7 +2807,12 @@
     "until": null,
     "note": "OuO Network 预祝您 11.11 快乐！ 85折 活动时间： UTC+0800 11/05/2026 00:00 - 11/11/2026 23:59 ⚠️ 仅限月/季/半年付"
    },
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 100,
+   "speed": "200Mbps",
+   "devices": "无限制设备",
+   "price": 13,
+   "period": "month"
   },
   {
    "name": "泡泡狗",
@@ -2598,7 +2828,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 888,
+   "speed": "",
+   "devices": "",
+   "price": 116.6,
+   "period": "year"
   },
   {
    "name": "赔钱机场",
@@ -2658,7 +2893,12 @@
     "until": "2026年11月15日",
     "note": "【优惠活动】无人在意的角落，1111光棍节不知何时变成了购物节，甚至还把1212也挑出来再开一遍购物节，连个名头都没有，就叫双十二。不过也无可奈何，大势所趋是这样，大家可能也喜闻乐见了，既然如此，我们的优惠购买活动也就这样即刻响起了发令枪，"
    },
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 100,
+   "speed": "",
+   "devices": "",
+   "price": 1.5,
+   "period": "month"
   },
   {
    "name": "忍者云",
@@ -2690,7 +2930,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 100,
+   "speed": "200",
+   "devices": "2 台",
+   "price": 12,
+   "period": "month"
   },
   {
    "name": "拼好连",
@@ -2746,7 +2991,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 50,
+   "speed": "200 Mbps",
+   "devices": "不限设备",
+   "price": 19.9,
+   "period": "month"
   },
   {
    "name": "三分机场",
@@ -2794,7 +3044,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://sanfen.gonghailin.xin/register?code=uA0Gdq7u"
+   "signupUrl": "https://sanfen.gonghailin.xin/register?code=uA0Gdq7u",
+   "trafficGb": 180,
+   "speed": "专线节点/三网优化",
+   "devices": "5 台",
+   "price": 119,
+   "period": "year"
   },
   {
    "name": "守候网络",
@@ -2846,7 +3101,12 @@
     "until": null,
     "note": "守候网络 | “双十二、双旦跨年”特别活动 2026 已进入倒计时，我们踩着双十二的年末福利节点，迎着圣诞与新年的暖意，为你准备了特别活动。 一：“充值赠金限时上架” 余额充值可获得 10% 赠金！ 时间：2026/12/11--2027/"
    },
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 100,
+   "speed": "300Mbps",
+   "devices": "2 台",
+   "price": 18,
+   "period": "month"
   },
   {
    "name": "水车",
@@ -2877,7 +3137,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 100,
+   "speed": "",
+   "devices": "",
+   "price": 99,
+   "period": "once"
   },
   {
    "name": "三 三毛2",
@@ -2941,7 +3206,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 5,
+   "speed": "",
+   "devices": "",
+   "price": 3,
+   "period": "year"
   },
   {
    "name": "Superbiu",
@@ -3029,7 +3299,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 30,
+   "speed": "",
+   "devices": "",
+   "price": 45,
+   "period": "quarter"
   },
   {
    "name": "TaiShan Net",
@@ -3085,7 +3360,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 64,
+   "speed": "200M",
+   "devices": "",
+   "price": 29,
+   "period": "quarter"
   },
   {
    "name": "桃花源",
@@ -3132,7 +3412,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://4uhlhl.alinode.top/index.php/#/register?code=A9NUEBNI"
+   "signupUrl": "https://4uhlhl.alinode.top/index.php/#/register?code=A9NUEBNI",
+   "trafficGb": 110,
+   "speed": "1Gbps，高峰不限速",
+   "devices": "",
+   "price": 15,
+   "period": "month"
   },
   {
    "name": "TTCLOUD",
@@ -3211,7 +3496,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 150,
+   "speed": "1000Mbps",
+   "devices": "5台",
+   "price": 16.8,
+   "period": "month"
   },
   {
    "name": "维云云",
@@ -3315,14 +3605,24 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 100,
+   "speed": "不限速",
+   "devices": "不限制",
+   "price": 23.8,
+   "period": "year"
   },
   {
    "name": "WestData 西部数据",
    "slug": "westdata",
    "plans": [],
    "promo": null,
-   "signupUrl": "https://st2.hosbb.com/#/register?code=4M6hOujT"
+   "signupUrl": "https://st2.hosbb.com/#/register?code=4M6hOujT",
+   "trafficGb": 150,
+   "speed": "",
+   "devices": "",
+   "price": 105,
+   "period": "quarter"
   },
   {
    "name": "星链机场",
@@ -3417,7 +3717,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 168,
+   "speed": "",
+   "devices": "",
+   "price": 12,
+   "period": "month"
   },
   {
    "name": "雪山机场",
@@ -3529,7 +3834,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 200,
+   "speed": "高峰带宽保障",
+   "devices": "",
+   "price": 39.9,
+   "period": "year"
   },
   {
    "name": "夜煞云",
@@ -3577,7 +3887,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://portal.loveyesha.com/#/register?code=aVPCqLNQ"
+   "signupUrl": "https://portal.loveyesha.com/#/register?code=aVPCqLNQ",
+   "trafficGb": 50,
+   "speed": "2000Mbps",
+   "devices": "不限客户端数",
+   "price": 58,
+   "period": "year"
   },
   {
    "name": "一分机场",
@@ -3641,7 +3956,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://xn--4gqx1hgtfdmt.com/#/register?code=fAkZoq76"
+   "signupUrl": "https://xn--4gqx1hgtfdmt.com/#/register?code=fAkZoq76",
+   "trafficGb": 100,
+   "speed": "20000Mbps",
+   "devices": "10 台",
+   "price": 2,
+   "period": "month"
   },
   {
    "name": "一元机场",
@@ -3673,7 +3993,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 500,
+   "speed": "",
+   "devices": "",
+   "price": 12,
+   "period": "year"
   },
   {
    "name": "最萌的云",
@@ -3745,7 +4070,12 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "",
+   "trafficGb": 100,
+   "speed": "",
+   "devices": "",
+   "price": 10,
+   "period": "month"
   }
  ]
 }
