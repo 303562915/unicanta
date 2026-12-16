@@ -113,8 +113,11 @@ function domainOfPath(pathname) {
     || pathname === "/api/v1/post-comment-deletes"
     // 撤 boost 与 `post_boost_add` 同一个域：`EDGE_WRITE_KILL=posts` 应该把它们一起关掉。
     || pathname === "/api/v1/post-boost-deletes") return "posts";
+  // 0029 + 0035：分享方案与它下面的评论。评论读写归同一个域：关掉 `sharedplans` 就该一起关掉。
   if (pathname === "/api/v1/shared-plans" || pathname === "/api/v1/shared-plans/add"
-    || pathname === "/api/v1/shared-plans/vote") return "sharedplans";
+    || pathname === "/api/v1/shared-plans/vote"
+    || pathname === "/api/v1/shared-plans/comments"
+    || pathname === "/api/v1/shared-plans/comment") return "sharedplans";
   if (pathname === "/api/v1/plans" || pathname === "/api/v1/plan-note" || pathname === "/api/v1/plan-deletes"
     || pathname === "/api/v1/deletion-sync" || pathname === "/api/v1/deletion-get") return "content";
   // 0026：恢复码走身份域，与 bind/resolve 一起关。
@@ -356,10 +359,13 @@ export default {
     }
 
     // 分享方案（0029）：列表 / 发布 / 投票。读口允许匿名（`mine` 恒 false），写口要身份。
+    // 评论两条（0035）：`/comments` 读（匿名可读）、`/comment` 写（要身份）。
     if (
       url.pathname === "/api/v1/shared-plans"
       || url.pathname === "/api/v1/shared-plans/add"
       || url.pathname === "/api/v1/shared-plans/vote"
+      || url.pathname === "/api/v1/shared-plans/comments"
+      || url.pathname === "/api/v1/shared-plans/comment"
     ) {
       const shared = await sharedPlanWrite(request, env);
       if (shared) return shared;

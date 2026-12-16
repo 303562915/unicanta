@@ -26,14 +26,41 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /**
- * 清单里 `icon` 的格式：`icon64:<边长>:<base64>`，内容是 `边长²` 个 ARGB 字节（每像素 4 字节：
- * A、R、G、B）。写在这里而不是 UI 里，是因为**写入端**（[SharedPlanStore.add]）与**读取端**
- * （方案卡上的拼图）必须用同一个约定，改一处忘了另一处就会静默崩成色块。
+ * 清单里 `icon` 的格式：`icon565:<边长>:<base64>`，内容是 `边长²` 个**大端 RGB565** 像素
+ * （每像素 2 字节，先高字节后低字节）。写在这里而不是 UI 里，是因为**写入端**（[SharedPlanStore.add]）
+ * 与**读取端**（方案卡上的拼图）必须用同一个约定，改一处忘了另一处就会静默崩成色块。
+ *
+ * 为什么从 `icon64:`（每像素 4 字节 ARGB）换成 RGB565：旧的 64×64 × 4 字节 = 16384 字节，
+ * base64 后约 21848 字符；后端一条清单最多放 300 项，而整条 RPC 正文只有约 100 KB（单条 SQL
+ * 语句的上限），于是**只装得下两个图标**，第三、第四个图标在写进去的时候就被后端丢掉了 ——
+ * 用户看到的就是「4 个图标只显示 2 个」。48×48 × 2 字节 = 4608 字节 → base64 6144 字符，
+ * 一份四图的清单才 24576 字符，一屏几份都不再顶预算。
  */
-const val SHARED_PLAN_ICON_PREFIX = "icon64:"
+const val SHARED_PLAN_ICON_PREFIX = "icon565:"
 
-/** 图标边长（像素）：64 足够 30dp 的格子用，再大就是白白放大 RPC。 */
-const val SHARED_PLAN_ICON_SIDE = 64
+/**
+ * 旧格式的前缀：`icon64:<边长>:<base64>`，每像素 4 字节、顺序 A、R、G、B，边长 64。
+ *
+ * 只留在解码这一侧：库里已经写进去的行还是这个格式，读的时候必须还认得出来，否则老清单的图标
+ * 会整片变回首字母。新写入一律用 [SHARED_PLAN_ICON_PREFIX]。
+ */
+private const val LEGACY_ICON_PREFIX = "icon64:"
+
+/**
+ * 图标边长（像素）。48 在 30dp 的格子里仍然清晰（Density 3 时是 90px 显示区），而 RGB565 的
+ * 字节数只有 4608 —— 够小，才放得下「一份清单十来个图标」。
+ */
+const val SHARED_PLAN_ICON_SIDE = 48
+
+/**
+ * 最多给**前 12 个**应用编码图标，第 13 个起写空串（格子退回首字母）。
+ *
+ * 算一下：一份清单的图标总预算按 80000 字符算，单个图标 base64 是 6144 字符，13 个就是 79872 ——
+ * 再加上每项的 `"icon"` 键、`icon565:48:` 头部、包名与显示名，必然越过 80000，也必然把后端那条
+ * 单条 SQL 语句（约 100 KB）顶爆，结果就是**后几个图标被静默丢弃**。12 个 = 73728 字符，留出
+ * 约 6 KB 给清单本身的文字与前缀，正好卡在预算内。要改这个数，先按上面这两条预算重算一遍。
+ */
+const val SHARED_PLAN_ICON_MAX_APPS = 12
 
 /**
  * `mine` 的宽松读法：布尔读不出来就按数字读（`0` / `1`）。
@@ -54,57 +81,67 @@ internal object LooseBooleanSerializer : KSerializer<Boolean> {
     override fun serialize(encoder: Encoder, value: Boolean) = encoder.encodeBoolean(value)
 }
 
+/** 解码好的一张图标：边长（像素）+ 每像素一个 ARGB Int（0xAARRGGBB）。 */
+class SharedPlanIcon(val side: Int, val pixels: IntArray) {
+
+    /**
+     * 纯识别用的一句话。不把 [pixels] 展开（2304 / 4096 个数字没有人想看，日志里会刷屏）。
+     *
+     * 这个类**故意**不是 `data class`：[pixels] 是 `IntArray`，放进 data class 的构造参数后
+     * `equals` 会退化成引用比较（数组没有结构化 `equals`），两个「长得一样」的图标会被判不等，
+     * `remember(icon)` 之类就会反复重算。这里只当载体用，不参与相等性判断。
+     */
+    override fun toString(): String = "SharedPlanIcon(side=$side, pixels=${pixels.size})"
+}
+
 /**
  * 一份分享出去的方案里的一行：装的是什么。
  *
- * 只留包名与当时看到的显示名——读的人照着装，名字变了也不会认错包。
+ * 只留包名、当时看到的显示名与版本号——读的人照着装，名字变了也不会认错包。
  */
 @Serializable
 data class SharedPlanApp(
     @SerialName("package") val packageName: String = "",
     val name: String = "",
     /**
-     * 图标：`icon64:<边长>:<base64>`，内容是原始 ARGB 字节（见 [SHARED_PLAN_ICON_PREFIX]）。
-     * 方案卡左边按这个拼成 2×2 小图；空串表示分享时没拿到图标，格子退回首字母。
+     * 图标：新格式 `icon565:<边长>:<base64>`（大端 RGB565），旧格式 `icon64:<边长>:<base64>`
+     * （ARGB，见 [SHARED_PLAN_ICON_PREFIX] 与 [LEGACY_ICON_PREFIX]）。方案卡左边按这个拼成
+     * 2×2 小图；空串表示分享时没拿到图标（或这一项排在第 [SHARED_PLAN_ICON_MAX_APPS] 个之后），
+     * 格子退回首字母。
      */
     val icon: String = "",
+    /** 分享那一刻的版本名（最多 40 字符）；老数据没有这个字段，读出来就是空串。 */
+    val version: String = "",
 ) {
     /** 界面上怎么叫它：有名字用名字，没有就退回包名。 */
     val label: String get() = name.ifBlank { packageName }
 
     /**
-     * 图标解码后的 ARGB 像素（[SHARED_PLAN_ICON_SIDE]²，每像素一个 Int）；没有图标或格式不对时
-     * 为 null，格子退回首字母。
+     * 图标解码后的 ARGB 像素（`iconSide`² 个，每像素一个 Int）；没有图标或格式不对时为 null，
+     * 格子退回首字母。
      *
      * 解码放在这里而不是 composable 里：卡片每次重组都要用它，放在数据类上就能 `remember(icon)`
-     * 只算一次。
+     * 只算一次。**画图请配合 [iconSide] 用**（或者直接用 [decodedIcon]）：旧数据是 64 边长、
+     * 新数据是 48，写死一个边长会把老图标画歪。
      */
-    @OptIn(ExperimentalEncodingApi::class)
-    val iconPixels: IntArray?
-        get() {
-            if (!icon.startsWith(SHARED_PLAN_ICON_PREFIX)) return null
-            val rest = icon.removePrefix(SHARED_PLAN_ICON_PREFIX)
-            val side = rest.substringBefore(':').toIntOrNull() ?: return null
-            if (side != SHARED_PLAN_ICON_SIDE) return null
-            val bytes = runCatching { Base64.decode(rest.substringAfter(':')) }.getOrNull() ?: return null
-            val expected = side * side * 4
-            if (bytes.size != expected) return null
-            return IntArray(side * side) { index ->
-                val i = index * 4
-                val a = bytes[i].toInt() and 0xff
-                val r = bytes[i + 1].toInt() and 0xff
-                val g = bytes[i + 2].toInt() and 0xff
-                val b = bytes[i + 3].toInt() and 0xff
-                (a shl 24) or (r shl 16) or (g shl 8) or b
-            }
-        }
+    val iconPixels: IntArray? get() = decodedIcon?.pixels
+
+    /** 这张图标的边长（像素）：有图标就是它自己的边长，没有图标时是 [SHARED_PLAN_ICON_SIDE]。 */
+    val iconSide: Int get() = decodedIcon?.side ?: SHARED_PLAN_ICON_SIDE
+
+    /**
+     * 解好的图标：`icon565:` 与旧的 `icon64:` 都认；前缀不对、边长不对、字节数不足都答 null。
+     *
+     * 交给 UI 直接用，不必自己判断格式 —— 两种格式的边长不同，只有这里知道该按几个字节一个像素读。
+     */
+    val decodedIcon: SharedPlanIcon? get() = decodeSharedPlanIcon(icon)
 }
 
 /**
  * 别人分享出来的一份「我这台手机装了哪些软件」。
  *
  * 和方案（`plans`，那是**要卸掉哪些**）不是一回事：这一份是**留着用哪些**，看的人照着装。
- * 后端那边是 `shared_plans` 一张表 + 三个函数（见 `server/supabase/migrations/20261215160000_shared_plans.sql`）。
+ * 后端那边是 `shared_plans` 一张表 + 五个函数（见 `server/supabase/migrations/20261215160000_shared_plans.sql`）。
  */
 @Serializable
 data class SharedPlan(
@@ -121,6 +158,8 @@ data class SharedPlan(
     @SerialName("created_at") val createdAt: String = "",
     /** 有多少人点过「推荐」。 */
     val recommends: Int = 0,
+    /** 有多少条评论（后端 `comments` 列，与 [recommends] 一样是聚合出来的数）。 */
+    val comments: Int = 0,
     /** 这台手机投过没有：灯亮着的那一颗就是「推荐过了」。 */
     @Serializable(with = LooseBooleanSerializer::class)
     val mine: Boolean = false,
@@ -129,12 +168,31 @@ data class SharedPlan(
 }
 
 /**
+ * 一份清单下面的一条评论。
+ *
+ * 与 `CommunityComments.kt` 那套（帖子评论、`community_comments`）是分开的两组表：这里的
+ * `planId` 指的是 [SharedPlan.id]，不是方案（`plans`）的 id。字段名与后端 `shared_plan_comments` 的列一一对应，所以除了驼峰
+ * 与下划线的差别，不需要额外映射。
+ */
+@Serializable
+data class SharedPlanComment(
+    val id: Long = 0L,
+    val author: String = "",
+    @SerialName("author_id") val authorId: String = "",
+    val body: String = "",
+    /** 发评论那台机器的机型（后端截断后的字符串，可能是空串）。 */
+    val model: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+)
+
+/**
  * 「分享方案」那一页的后端：一份清单的读写。
  *
  * 与帖子/兑换那些一样走 [CommunityRpc]（同一个后台、同一份身份凭据），不再往 `PlanRepository`
  * 里挤——那个类已经四千多行，再加一块必然撞车。
  *
- * 三个调用各自对应一个 Postgres 函数：`shared_plans` / `shared_plan_add` / `shared_plan_vote`。
+ * 每个调用各自对应一个 Postgres 函数：`shared_plans` / `shared_plan_add` / `shared_plan_vote`
+ * / `shared_plan_comments` / `shared_plan_comment`。
  * 老后端没有这几个函数时 [functionMissing] 为真，页面据此说「这个版本的服务端还不支持」而不是
  * 报一个红字。
  */
@@ -143,7 +201,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
-     * 边缘那三条（见 [EdgeWrite] / [EDGE_WRITE_ENABLED]）：与 RPC 同一个 client，不多开连接。
+     * 边缘那几条（见 [EdgeWrite] / [EDGE_WRITE_ENABLED]）：与 RPC 同一个 client，不多开连接。
      *
      * 只认 2xx，其余一律答 null —— 正好是「这次没拿到，走原来那趟」的意思；`lazy` 是为了
      * 开关关着时一行都不碰它。
@@ -153,12 +211,16 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
     }
 
     /**
-     * 把 `AppInfo.icon` 缩成 64×64 的 ARGB×4096 像素并 base64。
+     * 把 `AppInfo.icon` 缩成 [SHARED_PLAN_ICON_SIDE]² 的大端 RGB565 像素并 base64。
      *
      * 为什么自己定格式而不是 PNG：commonMain 里**没有**图片编码器（只有
      * `decodeToImageBitmap()` 解码），Android / desktop 各要一套 `expect/actual`；而这份数据只要
-     * 自家客户端读得回来。64×64 ARGB 原始像素 16 KB，base64 后约 22 KB，一屏几份不算贵；后端
-     * `shared_plan_add` 会把超过 24 KB 的 `icon` 丢掉（见迁移）。
+     * 自家客户端读得回来。48×48 RGB565 是 4608 字节，base64 6144 字符——比旧的 64×64 ARGB
+     * （21848 字符）小 3.5 倍，正是「4 个图标只显示 2 个」的解法（见 [SHARED_PLAN_ICON_PREFIX]）。
+     *
+     * 每像素两个字节、**先高后低**：
+     * `hi = ((r shr 3) shl 3) or (g shr 5)`，`lo = ((g and 0x1c) shl 3) or (b shr 3)`。
+     * 也就是 `v = ((r and 0xF8) shl 8) or ((g and 0xFC) shl 3) or (b shr 3)` 的高字节在前。
      *
      * 采样是自己做的最近邻缩放：`toPixelMap()` 在 commonMain 可用，`drawImage` 缩放要按平台
      * 各写一遍，不值当。
@@ -166,22 +228,25 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
     @OptIn(ExperimentalEncodingApi::class)
     private fun iconPayload(bitmap: ImageBitmap?): String {
         if (bitmap == null) return ""
-        val side = 64
+        val side = SHARED_PLAN_ICON_SIDE
         val pixels = bitmap.toPixelMap()
-        val argb = ByteArray(side * side * 4)
+        val rgb565 = ByteArray(side * side * 2)
         for (y in 0 until side) {
             val sy = (y * bitmap.height / side).coerceIn(0, bitmap.height - 1)
             for (x in 0 until side) {
                 val sx = (x * bitmap.width / side).coerceIn(0, bitmap.width - 1)
                 val color = pixels[sx, sy]
-                val i = (y * side + x) * 4
-                argb[i] = (color.alpha * 255).toInt().toByte()
-                argb[i + 1] = (color.red * 255).toInt().toByte()
-                argb[i + 2] = (color.green * 255).toInt().toByte()
-                argb[i + 3] = (color.blue * 255).toInt().toByte()
+                val r = (color.red * 255f).toInt().coerceIn(0, 255)
+                val g = (color.green * 255f).toInt().coerceIn(0, 255)
+                val b = (color.blue * 255f).toInt().coerceIn(0, 255)
+                val hi = ((r shr 3) shl 3) or (g shr 5)
+                val lo = ((g and 0x1c) shl 3) or (b shr 3)
+                val i = (y * side + x) * 2
+                rgb565[i] = hi.toByte()
+                rgb565[i + 1] = lo.toByte()
             }
         }
-        return "$SHARED_PLAN_ICON_PREFIX$side:${Base64.encode(argb)}"
+        return "$SHARED_PLAN_ICON_PREFIX$side:${Base64.encode(rgb565)}"
     }
 
     /** 上一次为什么没成：后端的一句话，或 null（网络没通）。 */
@@ -223,6 +288,10 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
      *
      * 后端会再校验一遍（标题非空、清单非空、最多 300 项），并把这台机器记在 [authorId] 名下；
      * 答回来的是这一份的编号，没发出去就是 null。
+     *
+     * 图标只给**前 [SHARED_PLAN_ICON_MAX_APPS] 个**：后端单条 SQL 语句约 100 KB、图标总预算
+     * 80000 字符，再多就整条写不进去（老版本的后果是后几个图标被静默丢光）。第 13 个起写
+     * `icon = ""`，界面退回显示首字母。
      */
     suspend fun add(
         title: String,
@@ -241,12 +310,16 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             put(
                 "p_apps",
                 buildJsonArray {
-                    apps.forEach { app ->
+                    apps.forEachIndexed { index, app ->
                         add(
                             buildJsonObject {
                                 put("package", app.packageName)
                                 put("name", app.name)
-                                put("icon", iconPayload(app.icon))
+                                put("version", app.versionName.take(40))
+                                put(
+                                    "icon",
+                                    if (index < SHARED_PLAN_ICON_MAX_APPS) iconPayload(app.icon) else "",
+                                )
                             },
                         )
                     }
@@ -291,4 +364,121 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             json.parseToJsonElement(text).jsonObject["recommends"]?.jsonPrimitive?.longOrNull?.toInt()
         }.getOrNull()
     }
+
+    /**
+     * 读清单 [planId] 下的评论（新的在前，顺序由后端定）；清单不存在、或这次没拿到，都答 null。
+     *
+     * 读口不要身份：评论列表对谁都一样，`token` 只是照 [list] 那样带上（边缘用它认机器，读并不需要）。
+     * 正文里字面量 `null` 表示「这份清单已经不在了」，与「网络没通」都是 null —— 调用方按
+     * [lastError] 区分要不要说一句。
+     */
+    suspend fun comments(planId: Long): List<SharedPlanComment>? {
+        if (planId <= 0L) return null
+        val token = rpc.token()
+        val body = buildJsonObject { put("p_id", planId) }.toString()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：与 `list` 同一个套路，边缘不通就回 Supabase RPC。
+        val text = (if (EDGE_WRITE_ENABLED) edgeWrite.postJson("/api/v1/shared-plans/comments", body, token) else null)
+            ?: rpc.post("shared_plan_comments", body)
+            ?: return null
+        if (text.trim() == "null") return null
+        return runCatching {
+            json.decodeFromString(ListSerializer(SharedPlanComment.serializer()), text)
+        }.getOrNull()
+    }
+
+    /**
+     * 在清单 [planId] 下写一条评论，答回来的是**这条清单现在的评论数**；没写上（清单没了、正文空、
+     * 被限速）就是 null。
+     *
+     * [model] 是发评论那台机器的机型，后端会自己截断；调用方不知道就留空，不影响写入。
+     */
+    suspend fun addComment(planId: Long, body: String, model: String = ""): Int? {
+        if (planId <= 0L) return null
+        val token = rpc.token()
+        // 形参叫 `body`（调用方按名字传），所以这里的正文变量不能再叫 body，免得遮蔽。
+        val payload = buildJsonObject {
+            put("p_id", planId)
+            put("p_body", body)
+            put("p_model", model)
+        }.toString()
+        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：原 `shared_plan_comment` 这阵子整体 402，一贴也发不出去。
+        // **200 + 字面量 `null` 是业务拒绝**（清单不存在 / 正文空），不是没打通：拿到正文就不再回退。
+        val text = (if (EDGE_WRITE_ENABLED) edgeWrite.postJson("/api/v1/shared-plans/comment", payload, token) else null)
+            ?: rpc.post("shared_plan_comment", payload)
+            ?: return null
+        if (text.trim() == "null") return null
+        return runCatching {
+            json.parseToJsonElement(text).jsonObject["comments"]?.jsonPrimitive?.longOrNull?.toInt()
+        }.getOrNull()
+    }
+}
+
+/**
+ * 按前缀认格式，把 `icon` 解成 [SharedPlanIcon]：
+ *
+ * - `icon565:` → 大端 RGB565，每像素 2 字节（[SHARED_PLAN_ICON_PREFIX]）；
+ * - `icon64:` → 旧数据，ARGB 每像素 4 字节、顺序 A、R、G、B（[LEGACY_ICON_PREFIX]）；
+ * - 其它前缀：null。
+ */
+private fun decodeSharedPlanIcon(icon: String): SharedPlanIcon? = when {
+    icon.startsWith(SHARED_PLAN_ICON_PREFIX) -> decodeRgb565Icon(icon.removePrefix(SHARED_PLAN_ICON_PREFIX))
+    icon.startsWith(LEGACY_ICON_PREFIX) -> decodeLegacyIcon(icon.removePrefix(LEGACY_ICON_PREFIX))
+    else -> null
+}
+
+/**
+ * 解新格式：`rest` 形如 `<边长>:<base64>`，每像素 2 字节大端 RGB565。
+ *
+ * 解回 ARGB 用位扩展（把 5/6/5 位的最高位往低位补，`x * 255 / 31` 就是这件事的精确写法），
+ * alpha 恒 255：当代的应用图标有透明边，但清单卡片下面是纯底色，半透明会让边缘发脏。
+ */
+@OptIn(ExperimentalEncodingApi::class)
+private fun decodeRgb565Icon(rest: String): SharedPlanIcon? {
+    val side = rest.substringBefore(':').toIntOrNull() ?: return null
+    // 边长上限只是个保险：边长一旦被写坏（比如 100000），`IntArray(side * side)` 会直接 OOM。
+    if (side !in 1..512) return null
+    val bytes = decodeIconBytes(rest, side * side * 2) ?: return null
+    val pixels = IntArray(side * side) { index ->
+        val i = index * 2
+        val hi = bytes[i].toInt() and 0xff
+        val lo = bytes[i + 1].toInt() and 0xff
+        val v = (hi shl 8) or lo
+        val r = ((v shr 11) and 0x1f) * 255 / 31
+        val g = ((v shr 5) and 0x3f) * 255 / 63
+        val b = (v and 0x1f) * 255 / 31
+        (0xff shl 24) or (r shl 16) or (g shl 8) or b
+    }
+    return SharedPlanIcon(side, pixels)
+}
+
+/** 解旧数据：`rest` 形如 `<边长>:<base64>`，每像素 4 字节、顺序 A、R、G、B（边长 64）。 */
+@OptIn(ExperimentalEncodingApi::class)
+private fun decodeLegacyIcon(rest: String): SharedPlanIcon? {
+    val side = rest.substringBefore(':').toIntOrNull() ?: return null
+    if (side !in 1..512) return null
+    val bytes = decodeIconBytes(rest, side * side * 4) ?: return null
+    val pixels = IntArray(side * side) { index ->
+        val i = index * 4
+        val a = bytes[i].toInt() and 0xff
+        val r = bytes[i + 1].toInt() and 0xff
+        val g = bytes[i + 2].toInt() and 0xff
+        val b = bytes[i + 3].toInt() and 0xff
+        (a shl 24) or (r shl 16) or (g shl 8) or b
+    }
+    return SharedPlanIcon(side, pixels)
+}
+
+/**
+ * 取 `<边长>:<base64>` 里冒号后那段的字节，并要求长度正好等于 [expectedBytes]；否则 null。
+ *
+ * 长度必须严格相等：base64 解出来的长度不对，说明这段数据不是按这个格式写的（旧格式套新前缀、
+ * 或者被后端截断过），这时候按 `side` 硬切出来的图只会是雪花。
+ */
+@OptIn(ExperimentalEncodingApi::class)
+private fun decodeIconBytes(rest: String, expectedBytes: Int): ByteArray? {
+    if (expectedBytes <= 0) return null
+    val encoded = rest.substringAfter(':', "")
+    if (encoded.isEmpty()) return null
+    val bytes = runCatching { Base64.decode(encoded) }.getOrNull() ?: return null
+    return bytes.takeIf { it.size == expectedBytes }
 }

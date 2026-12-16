@@ -21,15 +21,32 @@ const OTHER_FINGERPRINT = await hmacFingerprint(SECRET, "token", OTHER_TOKEN);
 const LIST_PATH = "/api/v1/shared-plans";
 const ADD_PATH = "/api/v1/shared-plans/add";
 const VOTE_PATH = "/api/v1/shared-plans/vote";
+// 复数读、单数写，两个不同路径。
+const COMMENTS_PATH = "/api/v1/shared-plans/comments";
+const COMMENT_PATH = "/api/v1/shared-plans/comment";
 
 function utcMicros(ms) {
   const iso = new Date(ms).toISOString();
   return `${iso.slice(0, 19)}${iso.slice(19, 23)}000Z`;
 }
 
-/** 客户端真正发的图标：`icon64:64:<base64>`，64×64 ARGB 后约 21.8 KB。 */
-function iconPayload(padding = 0) {
-  return `icon64:64:${"A".repeat(21800 + padding)}`;
+/** 客户端真正发的图标：`icon565:48:<base64>`（48×48 RGB565 大端），base64 6144 字符，整串 6155。 */
+function iconPayload() {
+  return `icon565:48:${"A".repeat(6144)}`;
+}
+
+/** 预算用例用：整串正好 6144 字符（11 字符前缀 + 6133 字符 base64），80000 / 6144 ≈ 13 个。 */
+function budgetIcon(padding = 0) {
+  return `icon565:48:${"B".repeat(6144 - 11 + padding)}`;
+}
+
+/**
+ * 限速窗口是「对齐到整分钟的 60 秒」，所以 21 次连发如果正好跨过分钟边界，计数会被清零、永远打不满。
+ * 只剩不到半秒就等到下一分钟再开始 —— 21 次调用只要几十毫秒，这样就不会偶发红。
+ */
+async function waitForFreshWindow() {
+  const remaining = 60_000 - (Date.now() % 60_000);
+  if (remaining < 500) await new Promise((resolve) => setTimeout(resolve, remaining + 20));
 }
 
 class FakeD1 {
@@ -37,6 +54,7 @@ class FakeD1 {
     this.banned = banned;
     this.plans = new Map();
     this.votes = new Map();
+    this.comments = new Map();
     this.throttle = new Map();
   }
 
@@ -90,6 +108,20 @@ class FakeD1 {
     }
   }
 
+  /** 直接种一条评论（hidden / 时间这类断言要能控制，不必绕着端点走）。 */
+  seedComment({ id, planId, body = "某条评论", hidden = 0, createdAt, authorId = OTHER_ID }) {
+    this.comments.set(String(id), {
+      id: String(id),
+      plan_id: String(planId),
+      author: "",
+      author_id: authorId,
+      body,
+      model: "",
+      created_at: createdAt ?? utcMicros(Date.now()),
+      hidden,
+    });
+  }
+
   exec(sql, args) {
     if (sql.includes("FROM identity_ban")) {
       return { rows: this.banned ? [{ user_id: USER_ID }] : [], changes: 0 };
@@ -115,8 +147,10 @@ class FakeD1 {
       const voter = String(args[0] ?? "");
       const rows = [...this.plans.values()].map((row) => {
         const recommends = [...this.votes.values()].filter((vote) => vote.plan_id === row.id).length;
+        const comments = [...this.comments.values()]
+          .filter((comment) => comment.plan_id === row.id && Number(comment.hidden) === 0).length;
         const mine = voter !== "" && this.votes.has(`${row.id}\u0000${voter}`) ? 1 : 0;
-        return { ...row, recommends, mine };
+        return { ...row, recommends, comments, mine };
       });
       rows.sort((left, right) => {
         if (right.recommends !== left.recommends) return right.recommends - left.recommends;
@@ -145,6 +179,31 @@ class FakeD1 {
     if (sql.includes("SELECT count(*) AS recommends FROM shared_plan_votes")) {
       const total = [...this.votes.values()].filter((vote) => vote.plan_id === String(args[0])).length;
       return { rows: [{ recommends: total }], changes: 0 };
+    }
+    // 评论（0035）。计数的分支必须排在读之前：两条都含 `FROM shared_plan_comments`。
+    if (sql.includes("SELECT count(*) AS comments FROM shared_plan_comments")) {
+      const total = [...this.comments.values()]
+        .filter((comment) => comment.plan_id === String(args[0]) && Number(comment.hidden) === 0).length;
+      return { rows: [{ comments: total }], changes: 0 };
+    }
+    if (sql.includes("FROM shared_plan_comments")) {
+      const rows = [...this.comments.values()]
+        .filter((comment) => comment.plan_id === String(args[0]) && Number(comment.hidden) === 0)
+        .map(({ hidden, ...rest }) => rest);
+      rows.sort((left, right) => {
+        if (left.created_at !== right.created_at) return String(left.created_at) < String(right.created_at) ? -1 : 1;
+        return Number(left.id) - Number(right.id);
+      });
+      return { rows, changes: 0 };
+    }
+    if (sql.includes("INSERT INTO shared_plan_comments")) {
+      const [id, planId, authorId, body, model, createdAt] = args;
+      if (this.comments.has(String(id))) return { rows: [], changes: 0 };
+      this.comments.set(String(id), {
+        id: String(id), plan_id: String(planId), author: "", author_id: authorId,
+        body, model, created_at: createdAt, hidden: 0,
+      });
+      return { rows: [], changes: 1 };
     }
     throw new Error(`unexpected SQL: ${sql.replace(/\s+/g, " ").slice(0, 120)}`);
   }
@@ -305,7 +364,7 @@ describe("shared-plan-write add (shared_plan_add)", () => {
     expect(JSON.parse(stored.apps_json).map((app) => app.package)).toEqual(["com.one", "com.two"]);
   });
 
-  it("keeps the icon in the format the client actually sends", async () => {
+  it("keeps the icon565 icon in the format the client actually sends", async () => {
     const env = makeEnv(new FakeD1());
     const icon = iconPayload();
     await call(env, ADD_PATH, {
@@ -316,41 +375,83 @@ describe("shared-plan-write add (shared_plan_add)", () => {
     expect(JSON.parse(stored.apps_json)[0].icon).toBe(icon);
   });
 
-  it("drops an icon with an unknown prefix or of an oversize length, like the original case", async () => {
+  it("still accepts the older icon64 icon, so an old client does not lose every icon", async () => {
+    const env = makeEnv(new FakeD1());
+    const icon = `icon64:64:${"A".repeat(6144)}`;
+    await call(env, ADD_PATH, {
+      token: TOKEN,
+      body: addBody({ p_apps: [{ package: "com.old", name: "Old", icon }] }),
+    });
+    const stored = [...env.DB.plans.values()][0];
+    expect(JSON.parse(stored.apps_json)[0].icon).toBe(icon);
+  });
+
+  it("drops an unknown data: prefix and an oversize icon, like the original case", async () => {
     const env = makeEnv(new FakeD1());
     await call(env, ADD_PATH, {
       token: TOKEN,
       body: addBody({
         p_apps: [
           { package: "com.a", name: "A", icon: "png:AAAA" },
-          { package: "com.b", name: "B", icon: `icon64:64:${"A".repeat(24001)}` },
+          { package: "com.b", name: "B", icon: "data:image/png;base64,AAAA" },
+          { package: "com.c", name: "C", icon: `icon64:64:${"A".repeat(24001)}` },
+          { package: "com.d", name: "D", icon: `icon565:48:${"A".repeat(7000)}` },
         ],
       }),
     });
     const stored = [...env.DB.plans.values()][0];
-    expect(JSON.parse(stored.apps_json).map((app) => app.icon)).toEqual(["", ""]);
+    expect(JSON.parse(stored.apps_json).map((app) => app.icon)).toEqual(["", "", "", ""]);
+  });
+
+  it("keeps version per app and truncates it at 40 characters", async () => {
+    const env = makeEnv(new FakeD1());
+    await call(env, ADD_PATH, {
+      token: TOKEN,
+      body: addBody({
+        p_apps: [
+          { package: "com.aistra.hail", name: "Hail", version: "2.4.0 (261126)" },
+          { package: "com.termux", name: "Termux", version: "0".repeat(80) },
+          { package: "com.none", name: "None" },
+        ],
+      }),
+    });
+    const stored = JSON.parse([...env.DB.plans.values()][0].apps_json);
+    expect(stored[0].version).toBe("2.4.0 (261126)");
+    expect(Array.from(stored[1].version)).toHaveLength(40);
+    // 没带版本号的就是空串，客户端那一格回落成「未知」。
+    expect(stored[2].version).toBe("");
   });
 
   it("stops carrying icons past the total budget so one INSERT stays inside D1's statement limit", async () => {
+    const env = makeEnv(new FakeD1());
+    const icon = budgetIcon();
+    expect(icon).toHaveLength(6144);
+    const apps = Array.from({ length: 14 }, (_, index) => ({
+      package: `com.p${index}`, name: `P${index}`, icon,
+    }));
+    await call(env, ADD_PATH, { token: TOKEN, body: addBody({ p_apps: apps }) });
+    const stored = [...env.DB.plans.values()][0];
+    const icons = JSON.parse(stored.apps_json).map((app) => app.icon);
+    // 80000 / 6144 = 13.02：前 13 个进得去，第 14 个留给空串（清单本身照常入库）。
+    expect(icons.slice(0, 13)).toEqual(Array.from({ length: 13 }, () => icon));
+    expect(icons[13]).toBe("");
+    // 单条语句的正文（含绑定参数）稳定落在 100 KB 以下。
+    expect(stored.apps_json.length).toBeLessThan(90_000);
+  });
+
+  it("keeps all four icons of a four-app list filled, which is what the 2x2 collage needs", async () => {
     const env = makeEnv(new FakeD1());
     const icon = iconPayload();
     await call(env, ADD_PATH, {
       token: TOKEN,
       body: addBody({
-        p_apps: [
-          { package: "com.one", name: "One", icon },
-          { package: "com.two", name: "Two", icon },
-          { package: "com.three", name: "Three", icon },
-        ],
+        p_apps: Array.from({ length: 4 }, (_, index) => ({
+          package: `com.q${index}`, name: `Q${index}`, icon,
+        })),
       }),
     });
     const stored = [...env.DB.plans.values()][0];
-    const icons = JSON.parse(stored.apps_json).map((app) => app.icon);
-    expect(icons[0]).toBe(icon);
-    expect(icons[1]).toBe(icon);
-    expect(icons[2]).toBe("");
-    // 单条语句的正文（含绑定参数）稳定落在 100 KB 以下。
-    expect(stored.apps_json.length).toBeLessThan(90_000);
+    expect(JSON.parse(stored.apps_json).map((app) => app.icon)).toEqual([icon, icon, icon, icon]);
   });
 
   it("keeps at most 300 entries, like the original limit 300", async () => {
@@ -482,6 +583,8 @@ describe("shared-plan-write list (shared_plans)", () => {
       model: "Galaxy Z Fold8",
       rom: "One UI",
       recommends: 0,
+      // 评论数（0035）：没人评论时是数字 0，不是 null（客户端那一格是 Kotlin Int）。
+      comments: 0,
       mine: false,
     });
     expect(listed.json[0].apps.map((app) => app.package)).toEqual(["com.aistra.hail", "com.termux"]);
@@ -534,5 +637,174 @@ describe("shared-plan-write list (shared_plans)", () => {
     }
     const limited = await call(env, LIST_PATH, { token: TOKEN, body: {} });
     expect(limited.status).toBe(429);
+  });
+
+  it("counts the comments of each plan in the list", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "20" });
+    env.DB.seed({ id: "21" });
+    env.DB.seedComment({ id: "c1", planId: "20" });
+    env.DB.seedComment({ id: "c2", planId: "20" });
+    env.DB.seedComment({ id: "c3", planId: "20", hidden: 1 });
+    const listed = await call(env, LIST_PATH, { token: TOKEN, body: {} });
+    const byId = new Map(listed.json.map((plan) => [plan.id, plan.comments]));
+    // 按住的那条不计数。
+    expect(byId.get(20)).toBe(2);
+    expect(byId.get(21)).toBe(0);
+  });
+});
+
+describe("shared-plan-write comments read (/shared-plans/comments)", () => {
+  it("answers an empty array for a plan nobody commented on yet", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "30" });
+    const result = await call(env, COMMENTS_PATH, { token: TOKEN, body: { p_id: 30 } });
+    expect(result.status).toBe(200);
+    expect(result.json).toEqual([]);
+  });
+
+  it("reads without a token too, the plan detail page is public", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "31" });
+    env.DB.seedComment({ id: "71", planId: "31", body: "匿名也看得到" });
+    const result = await call(env, COMMENTS_PATH, { body: { p_id: 31 } });
+    expect(result.status).toBe(200);
+    expect(result.json).toHaveLength(1);
+    expect(result.json[0].body).toBe("匿名也看得到");
+    // 客户端按这几个键反序列化，一个都不能少。
+    expect(Object.keys(result.json[0]).sort()).toEqual(
+      ["author", "author_id", "body", "created_at", "id", "model"],
+    );
+  });
+
+  it("answers JSON null when the plan does not exist, like the original", async () => {
+    const env = makeEnv(new FakeD1());
+    const result = await call(env, COMMENTS_PATH, { token: TOKEN, body: { p_id: 404 } });
+    expect(result.status).toBe(200);
+    expect(result.text).toBe("null");
+  });
+
+  it("answers 400 when the plan id is not an id", async () => {
+    const env = makeEnv(new FakeD1());
+    const result = await call(env, COMMENTS_PATH, { token: TOKEN, body: { p_id: "1 OR 1=1" } });
+    expect(result.status).toBe(400);
+    expect(result.json).toMatchObject({ error: "invalid_body", field: "id" });
+  });
+
+  it("returns two written comments oldest first", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "32" });
+    const first = await call(env, COMMENT_PATH, { token: TOKEN, body: { p_id: 32, p_body: "第一条" } });
+    // 时间戳只到毫秒：两次写落在同一毫秒时次序无意义，隔开几毫秒才是在验「升序」而不是运气。
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const second = await call(env, COMMENT_PATH, { token: OTHER_TOKEN, body: { p_id: 32, p_body: "第二条" } });
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    const read = await call(env, COMMENTS_PATH, { token: TOKEN, body: { p_id: 32 } });
+    expect(read.json).toHaveLength(2);
+    expect(read.json.map((comment) => comment.body)).toEqual(["第一条", "第二条"]);
+    expect(read.json.map((comment) => comment.id)).toEqual([first.json.id, second.json.id]);
+    expect(read.json[0].created_at).toHaveLength(27);
+    expect(read.json[0].author).toBe("");
+    expect(read.json[0].author_id).toBe(USER_ID);
+  });
+});
+
+describe("shared-plan-write comment (/shared-plans/comment)", () => {
+  it("answers 401 without a header token", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "40" });
+    const result = await call(env, COMMENT_PATH, { body: { p_id: 40, p_body: "没身份" } });
+    expect(result.status).toBe(401);
+    expect(result.json.error).toBe("identity_required");
+    expect(env.DB.comments.size).toBe(0);
+  });
+
+  it("answers 403 when the identity is banned", async () => {
+    const env = makeEnv(new FakeD1({ banned: true }));
+    env.DB.seed({ id: "41" });
+    const result = await call(env, COMMENT_PATH, { token: TOKEN, body: { p_id: 41, p_body: "被封了" } });
+    expect(result.status).toBe(403);
+    expect(env.DB.comments.size).toBe(0);
+  });
+
+  it("answers JSON null for a blank body and for a missing plan", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "42" });
+    const blank = await call(env, COMMENT_PATH, { token: TOKEN, body: { p_id: 42, p_body: "   " } });
+    expect(blank.status).toBe(200);
+    expect(blank.text).toBe("null");
+    const missing = await call(env, COMMENT_PATH, { token: TOKEN, body: { p_id: 43, p_body: "有正文" } });
+    expect(missing.status).toBe(200);
+    expect(missing.text).toBe("null");
+    expect(env.DB.comments.size).toBe(0);
+  });
+
+  it("answers 400 when the body is absurdly long instead of silently truncating", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "44" });
+    const result = await call(env, COMMENT_PATH, {
+      token: TOKEN,
+      body: { p_id: 44, p_body: "长".repeat(2001) },
+    });
+    expect(result.status).toBe(400);
+    expect(result.json).toMatchObject({ error: "invalid_body", field: "body" });
+    expect(env.DB.comments.size).toBe(0);
+  });
+
+  it("truncates a merely long body to 200 characters, like left(btrim(…), 200)", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "45" });
+    const result = await call(env, COMMENT_PATH, {
+      token: TOKEN,
+      body: { p_id: 45, p_body: `  ${"字".repeat(300)}  ` },
+    });
+    expect(result.status).toBe(200);
+    expect(Array.from([...env.DB.comments.values()][0].body)).toHaveLength(200);
+  });
+
+  it("answers {id, comments} and counts up on every write", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "46" });
+    const first = await call(env, COMMENT_PATH, {
+      token: TOKEN, body: { p_id: 46, p_body: "第一条", p_model: "Galaxy Z Fold8" },
+    });
+    expect(first.status).toBe(200);
+    expect(first.json).toEqual({ id: expect.any(Number), comments: 1 });
+    const second = await call(env, COMMENT_PATH, { token: OTHER_TOKEN, body: { p_id: 46, p_body: "第二条" } });
+    expect(second.json.comments).toBe(2);
+    expect(second.json.id).not.toBe(first.json.id);
+    // 机型照客户端自报的 p_model 存；作者只认 token，没有显示名就留空串。
+    const stored = [...env.DB.comments.values()][0];
+    expect(stored.model).toBe("Galaxy Z Fold8");
+    expect(stored.author).toBe("");
+    expect(stored.author_id).toBe(USER_ID);
+  });
+
+  it("leaves hidden rows out of both the read and the count", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "47" });
+    env.DB.seedComment({ id: "80", planId: "47", body: "看得见" });
+    env.DB.seedComment({ id: "81", planId: "47", body: "按住了", hidden: 1 });
+    const read = await call(env, COMMENTS_PATH, { token: TOKEN, body: { p_id: 47 } });
+    expect(read.json.map((comment) => comment.body)).toEqual(["看得见"]);
+    const written = await call(env, COMMENT_PATH, { token: TOKEN, body: { p_id: 47, p_body: "新的" } });
+    expect(written.json.comments).toBe(2);
+    const listed = await call(env, LIST_PATH, { token: TOKEN, body: {} });
+    expect(listed.json[0].comments).toBe(2);
+  });
+
+  it("answers 429 on the 21st comment inside one minute", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "48" });
+    await waitForFreshWindow();
+    for (let index = 0; index < 20; index += 1) {
+      const ok = await call(env, COMMENT_PATH, { token: TOKEN, body: { p_id: 48, p_body: `第 ${index} 条` } });
+      expect(ok.status).toBe(200);
+    }
+    const limited = await call(env, COMMENT_PATH, { token: TOKEN, body: { p_id: 48, p_body: "第 21 条" } });
+    expect(limited.status).toBe(429);
+    expect(limited.json.retryAfter).toBeGreaterThan(0);
+    expect(env.DB.comments.size).toBe(20);
   });
 });

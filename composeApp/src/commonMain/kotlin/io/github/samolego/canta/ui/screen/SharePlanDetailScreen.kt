@@ -1,0 +1,642 @@
+package io.github.samolego.canta.ui.screen
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.data.community.SharedPlan
+import io.github.samolego.canta.data.community.SharedPlanApp
+import io.github.samolego.canta.data.community.SharedPlanComment
+import io.github.samolego.canta.data.community.SharedPlanStore
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.share_app_installed
+import io.github.samolego.canta.generated.resources.share_apps_n
+import io.github.samolego.canta.generated.resources.share_comment_failed
+import io.github.samolego.canta.generated.resources.share_comment_hint
+import io.github.samolego.canta.generated.resources.share_comment_send
+import io.github.samolego.canta.generated.resources.share_comments_empty
+import io.github.samolego.canta.generated.resources.share_created_at
+import io.github.samolego.canta.generated.resources.share_created_by
+import io.github.samolego.canta.generated.resources.share_detail_title
+import io.github.samolego.canta.generated.resources.share_download
+import io.github.samolego.canta.generated.resources.share_empty
+import io.github.samolego.canta.generated.resources.share_icon_fallback
+import io.github.samolego.canta.generated.resources.share_liked_mine
+import io.github.samolego.canta.generated.resources.share_liked_n
+import io.github.samolego.canta.generated.resources.share_likes_empty
+import io.github.samolego.canta.generated.resources.share_recommend
+import io.github.samolego.canta.generated.resources.share_send_failed
+import io.github.samolego.canta.generated.resources.share_sender_none
+import io.github.samolego.canta.generated.resources.share_tab_apps
+import io.github.samolego.canta.generated.resources.share_tab_comments
+import io.github.samolego.canta.generated.resources.share_tab_likes
+import io.github.samolego.canta.ui.component.shortStamp
+import io.github.samolego.canta.ui.fl.FlGlyphIcon
+import io.github.samolego.canta.ui.fl.FlGlyphs
+import io.github.samolego.canta.ui.fl.FlSurfaceLevel
+import io.github.samolego.canta.ui.fl.FlText
+import io.github.samolego.canta.ui.fl.FlTopBar
+import io.github.samolego.canta.ui.fl.colorOf
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+
+/** 详情页三栏的编号：应用 / 评论 / 点赞。 */
+private const val TAB_APPS = 0
+private const val TAB_COMMENTS = 1
+private const val TAB_LIKES = 2
+
+/**
+ * 一份分享方案的整页，照「应用集详情」那个形态排：
+ *
+ * ```
+ * ┌───────────────────────────────┐
+ * │ [3×3 应用拼图]  我的装机清单 · PKB110 │
+ * │                 创建者：掩日         │
+ * │                 创建 12-16 10:27    │
+ * │                 4 个软件            │
+ * │ 👍 2   评论 0                       │
+ * ├───────────────────────────────┤
+ * │ 应用 (4)   评论 (0)   点赞 (2)       │  ← 选中项下面一条短线
+ * ├───────────────────────────────┤
+ * │ [图标] Dhizuku  v2.0       [下载]   │
+ * │        com.rosan.dhizuku           │
+ * └───────────────────────────────┘
+ * ```
+ *
+ * 为什么有这一页：列表卡上塞不下一百多个软件，而每行都摆一排按钮又没人看得懂点哪个。
+ * 与机场那一格同一个规矩——列表只说"有哪几份"，点进去才是这份的全部内容与投票。
+ */
+@Composable
+fun SharedPlanDetailScreen(
+    planId: Long,
+    store: SharedPlanStore,
+    platform: CantaPlatform,
+    /** 这台手机的显示名（没有身份号时用它投票）。 */
+    author: String,
+    /** 这台手机的身份号：「我投过没有」按它算，评论也记在它名下。 */
+    authorId: String,
+    onNavigateBack: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val scheme = MaterialTheme.colorScheme
+    val voter = authorId.ifEmpty { author }
+    val txtFailed = stringResource(Res.string.share_send_failed)
+    val txtCommentFailed = stringResource(Res.string.share_comment_failed)
+    val txtInstalled = stringResource(Res.string.share_app_installed)
+
+    var plan by remember(planId) { mutableStateOf<SharedPlan?>(null) }
+    var loading by remember(planId) { mutableStateOf(true) }
+    var loadError by remember(planId) { mutableStateOf<String?>(null) }
+    var reloads by remember(planId) { mutableIntStateOf(0) }
+    var voting by remember(planId) { mutableStateOf(false) }
+    var tab by remember(planId) { mutableIntStateOf(TAB_APPS) }
+    var comments by remember(planId) { mutableStateOf<List<SharedPlanComment>>(emptyList()) }
+    var draft by remember(planId) { mutableStateOf("") }
+    var sending by remember(planId) { mutableStateOf(false) }
+
+    LaunchedEffect(planId, voter, reloads) {
+        loading = true
+        val rows = store.list(voter)
+        plan = rows?.firstOrNull { it.id == planId }
+        loadError = if (rows == null) store.lastError else null
+        loading = false
+    }
+
+    // 评论按需拉：先看「应用」那一栏的人不必多等一次往返；点开「评论」或刚发完一条才读。
+    LaunchedEffect(planId, tab, reloads) {
+        if (tab != TAB_COMMENTS) return@LaunchedEffect
+        store.comments(planId)?.let { comments = it }
+    }
+
+    Scaffold(
+        topBar = {
+            FlTopBar(
+                title = stringResource(Res.string.share_detail_title),
+                centered = true,
+                onBack = onNavigateBack,
+            )
+        },
+    ) { padding ->
+        val current = plan
+        when {
+            current == null && loading -> Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center,
+            ) { CircularProgressIndicator() }
+
+            current == null -> Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = loadError ?: stringResource(Res.string.share_empty),
+                    style = FlText.footnote,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item(key = "detail-head") {
+                    SharedPlanHeader(
+                        plan = current,
+                        busy = voting,
+                        canVote = voter.isNotEmpty() && !current.mine,
+                        onVote = {
+                            if (!voting) {
+                                voting = true
+                                scope.launch {
+                                    val fresh = store.vote(current.id, voter)
+                                    voting = false
+                                    if (fresh == null) {
+                                        platform.showMessage(txtFailed.replace("%1\$s", store.lastError ?: ""))
+                                    } else {
+                                        reloads++
+                                    }
+                                }
+                            }
+                        },
+                        onOpenComments = { tab = TAB_COMMENTS },
+                    )
+                }
+                item(key = "detail-tabs") {
+                    SharedPlanTabs(
+                        selected = tab,
+                        apps = current.appCount,
+                        comments = current.comments,
+                        likes = current.recommends,
+                        onSelect = { tab = it },
+                    )
+                }
+                when (tab) {
+                    TAB_APPS -> items(current.apps, key = { "detail-app-${it.packageName}" }) { app ->
+                        SharedPlanAppRow(
+                            app = app,
+                            onOpen = {
+                                if (platform.installedApp(app.packageName) != null) {
+                                    platform.showMessage(txtInstalled)
+                                } else {
+                                    // 国内没有可用的 Play 链接，退到酷安按包名搜：那是最可能找到这
+                                    // 个包的公开来源，也省得客户端内置一份应用市场清单。
+                                    platform.openUrl("https://www.coolapk.com/search?q=" + app.packageName)
+                                }
+                            },
+                        )
+                    }
+
+                    TAB_COMMENTS -> {
+                        if (comments.isEmpty()) {
+                            item(key = "detail-comments-empty") {
+                                Text(
+                                    text = stringResource(Res.string.share_comments_empty),
+                                    style = FlText.footnote,
+                                    color = scheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = 12.dp),
+                                )
+                            }
+                        }
+                        items(comments, key = { "detail-comment-${it.id}" }) { comment ->
+                            SharedPlanCommentRow(comment)
+                        }
+                        item(key = "detail-comment-box") {
+                            SharedPlanCommentBox(
+                                value = draft,
+                                onValueChange = { draft = it },
+                                sending = sending,
+                                onSubmit = {
+                                    val body = draft.trim()
+                                    if (body.isNotEmpty() && !sending) {
+                                        sending = true
+                                        scope.launch {
+                                            val count = store.addComment(planId, body, current.model)
+                                            sending = false
+                                            if (count == null) {
+                                                platform.showMessage(
+                                                    txtCommentFailed.replace("%1\$s", store.lastError ?: ""),
+                                                )
+                                            } else {
+                                                draft = ""
+                                                reloads++
+                                            }
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
+
+                    else -> item(key = "detail-likes") {
+                        SharedPlanLikes(
+                            plan = current,
+                            canVote = voter.isNotEmpty() && !current.mine,
+                            busy = voting,
+                            onVote = {
+                                if (!voting) {
+                                    voting = true
+                                    scope.launch {
+                                        val fresh = store.vote(current.id, voter)
+                                        voting = false
+                                        if (fresh == null) {
+                                            platform.showMessage(txtFailed.replace("%1\$s", store.lastError ?: ""))
+                                        } else {
+                                            reloads++
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 顶上那张大卡：拼图 + 标题 + 创建者/时间/数量 + 点赞与评论两颗胶囊。 */
+@Composable
+private fun SharedPlanHeader(
+    plan: SharedPlan,
+    busy: Boolean,
+    canVote: Boolean,
+    onVote: () -> Unit,
+    onOpenComments: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val authorName = plan.author.ifBlank { stringResource(Res.string.share_sender_none) }
+    // 标题后面跟机型（装机清单这种东西，机型就是它的一半信息）；机型空就退 ROM。
+    val suffix = plan.model.ifBlank { plan.rom }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(scheme.surfaceContainerLow)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            SharePlanIconCollage(
+                apps = plan.apps.take(9),
+                fallback = stringResource(Res.string.share_icon_fallback),
+                cell = 30.dp,
+            )
+            Spacer(Modifier.size(14.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = if (suffix.isBlank()) plan.title else plan.title + " · " + suffix,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = stringResource(Res.string.share_created_by, authorName),
+                    style = FlText.footnote,
+                    color = scheme.onSurfaceVariant,
+                )
+                if (plan.createdAt.isNotBlank()) {
+                    Text(
+                        text = stringResource(Res.string.share_created_at, shortStamp(plan.createdAt)),
+                        style = FlText.footnote,
+                        color = scheme.outline,
+                    )
+                }
+                Text(
+                    text = stringResource(Res.string.share_apps_n, plan.appCount),
+                    style = FlText.footnote,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (plan.summary.isNotBlank()) {
+            Text(
+                text = plan.summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurface,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // 点赞：拇指 + 数字，整颗可点。一个人一份清单只算一票（后端主键管住），点第二下不变两票。
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .clickable(enabled = canVote && !busy, onClick = onVote)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(
+                        imageVector = Icons.Filled.ThumbUp,
+                        contentDescription = stringResource(Res.string.share_recommend),
+                        modifier = Modifier.size(15.dp),
+                        tint = if (plan.mine) scheme.primary else scheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = plan.recommends.toString(),
+                    style = FlText.footnote,
+                    color = if (plan.mine) scheme.primary else scheme.onSurfaceVariant,
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .clickable(onClick = onOpenComments)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                FlGlyphIcon(
+                    glyph = FlGlyphs.reply,
+                    size = 15.dp,
+                    tint = scheme.onSurfaceVariant,
+                )
+                Text(
+                    text = plan.comments.toString(),
+                    style = FlText.footnote,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** 「应用 / 评论 / 点赞」三栏，选中项下面一条 2dp 的主色短线。 */
+@Composable
+private fun SharedPlanTabs(
+    selected: Int,
+    apps: Int,
+    comments: Int,
+    likes: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val labels = listOf(
+        stringResource(Res.string.share_tab_apps, apps),
+        stringResource(Res.string.share_tab_comments, comments),
+        stringResource(Res.string.share_tab_likes, likes),
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        labels.forEachIndexed { index, label ->
+            val active = index == selected
+            Column(
+                modifier = Modifier.clickable { onSelect(index) },
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = FlText.subheadline,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (active) scheme.onSurface else scheme.onSurfaceVariant,
+                )
+                Box(
+                    modifier = Modifier
+                        .width(18.dp)
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(if (active) scheme.primary else Color.Transparent),
+                )
+            }
+        }
+    }
+}
+
+/** 清单里的一行：图标 + 名字 + 版本 + 包名，右边一颗「下载」。 */
+@Composable
+private fun SharedPlanAppRow(app: SharedPlanApp, onOpen: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = scheme.surfaceContainerLow,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SharedPlanAppIcon(app = app, fallback = app.label, size = 40.dp)
+            Spacer(Modifier.size(10.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = app.label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (app.version.isNotBlank()) {
+                        Spacer(Modifier.size(6.dp))
+                        Text(
+                            text = app.version,
+                            style = FlText.caption2,
+                            color = scheme.outline,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Text(
+                    text = app.packageName,
+                    style = FlText.caption2,
+                    color = scheme.outline,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.size(8.dp))
+            OutlinedButton(
+                onClick = onOpen,
+                shape = RoundedCornerShape(percent = 50),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                modifier = Modifier.height(32.dp),
+            ) {
+                Text(text = stringResource(Res.string.share_download), style = FlText.footnote)
+            }
+        }
+    }
+}
+
+/** 一条评论：名字与时间一行，正文一行。 */
+@Composable
+private fun SharedPlanCommentRow(comment: SharedPlanComment) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = comment.author.ifBlank { stringResource(Res.string.share_sender_none) },
+                style = FlText.footnote,
+                fontWeight = FontWeight.Medium,
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (comment.createdAt.isNotBlank()) {
+                Text(
+                    text = shortStamp(comment.createdAt),
+                    style = FlText.caption2,
+                    color = scheme.outline,
+                )
+            }
+        }
+        Text(
+            text = comment.body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = scheme.onSurface,
+        )
+    }
+}
+
+/** 评论输入框 + 发送键，贴在评论列表最后。 */
+@Composable
+private fun SharedPlanCommentBox(
+    value: String,
+    onValueChange: (String) -> Unit,
+    sending: Boolean,
+    onSubmit: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .clip(shape)
+                .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
+                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.7f), shape)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (value.isEmpty()) {
+                Text(
+                    text = stringResource(Res.string.share_comment_hint),
+                    style = FlText.subheadline,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = { onValueChange(it.take(200)) },
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = FlText.subheadline.copy(color = scheme.onSurface),
+                cursorBrush = SolidColor(scheme.primary),
+            )
+        }
+        Button(
+            onClick = onSubmit,
+            enabled = value.isNotBlank() && !sending,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            if (sending) {
+                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+            } else {
+                Text(text = stringResource(Res.string.share_comment_send), style = FlText.footnote)
+            }
+        }
+    }
+}
+
+/** 点赞栏：多少人推荐、自己推没推、没推就给一颗按钮。 */
+@Composable
+private fun SharedPlanLikes(
+    plan: SharedPlan,
+    canVote: Boolean,
+    busy: Boolean,
+    onVote: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Filled.ThumbUp,
+            contentDescription = null,
+            modifier = Modifier.size(30.dp),
+            tint = if (plan.mine) scheme.primary else scheme.onSurfaceVariant,
+        )
+        Text(
+            text = if (plan.recommends == 0) {
+                stringResource(Res.string.share_likes_empty)
+            } else {
+                stringResource(Res.string.share_liked_n, plan.recommends)
+            },
+            style = FlText.subheadline,
+            color = scheme.onSurface,
+        )
+        if (plan.mine) {
+            Text(
+                text = stringResource(Res.string.share_liked_mine),
+                style = FlText.footnote,
+                color = scheme.primary,
+            )
+        } else if (canVote) {
+            Button(onClick = onVote, enabled = !busy) {
+                if (busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(text = stringResource(Res.string.share_recommend), style = FlText.footnote)
+                }
+            }
+        }
+    }
+}

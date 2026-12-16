@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,11 +63,28 @@ import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.community.SharedPlan
+import io.github.samolego.canta.data.community.SharedPlanComment
 import io.github.samolego.canta.data.community.SHARED_PLAN_ICON_SIDE
 import io.github.samolego.canta.data.community.SharedPlanApp
 import io.github.samolego.canta.data.community.SharedPlanStore
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.share_app_installed
+import io.github.samolego.canta.generated.resources.share_apps_n
+import io.github.samolego.canta.generated.resources.share_comment_failed
+import io.github.samolego.canta.generated.resources.share_comment_hint
+import io.github.samolego.canta.generated.resources.share_comment_send
+import io.github.samolego.canta.generated.resources.share_comments_empty
+import io.github.samolego.canta.generated.resources.share_created_at
+import io.github.samolego.canta.generated.resources.share_created_by
+import io.github.samolego.canta.generated.resources.share_detail_title
+import io.github.samolego.canta.generated.resources.share_download
+import io.github.samolego.canta.generated.resources.share_liked_mine
+import io.github.samolego.canta.generated.resources.share_liked_n
+import io.github.samolego.canta.generated.resources.share_likes_empty
+import io.github.samolego.canta.generated.resources.share_tab_apps
+import io.github.samolego.canta.generated.resources.share_tab_comments
+import io.github.samolego.canta.generated.resources.share_tab_likes
 import io.github.samolego.canta.generated.resources.share_apps_n
 import io.github.samolego.canta.generated.resources.share_empty
 import io.github.samolego.canta.generated.resources.share_field_summary
@@ -435,27 +454,35 @@ private fun SharedPlanCard(
     }
 }
 
-/** 2×2 应用图标拼图：每格圆角，方案只有一两个应用时自动居中在左上。 */
+/**
+ * 应用图标拼图：≤4 个排 2×2，更多排 3×3（最多 9 格）。每格圆角，缺的位置留一块底色占位。
+ *
+ * 为什么格子数跟着数量走：固定 2×2 时 5 个以上只画得出 4 个，固定 3×3 时 3 个应用会留 6 个空框
+ * —— 两种都像是"图标丢了"。这里按数量选列数，格子刚好填满。
+ */
 @Composable
-private fun SharePlanIconCollage(apps: List<SharedPlanApp>, fallback: String) {
-    val imageSize = 30.dp
+internal fun SharePlanIconCollage(
+    apps: List<SharedPlanApp>,
+    fallback: String,
+    cell: Dp = 30.dp,
+) {
     val gap = 2.dp
-    val all = apps.take(4)
+    val columns = if (apps.size <= 4) 2 else 3
+    val rows = if (apps.isEmpty()) 0 else (apps.size + columns - 1) / columns
     Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-        for (row in 0 until 2) {
+        for (row in 0 until rows) {
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                for (column in 0 until 2) {
-                    val index = row * 2 + column
-                    val app = all.getOrNull(index)
+                for (column in 0 until columns) {
+                    val app = apps.getOrNull(row * columns + column)
                     if (app == null) {
                         Box(
                             modifier = Modifier
-                                .size(imageSize)
+                                .size(cell)
                                 .clip(RoundedCornerShape(7.dp))
                                 .background(MaterialTheme.colorScheme.surfaceContainer),
                         )
                     } else {
-                        SharedPlanAppIcon(app = app, fallback = fallback, size = imageSize)
+                        SharedPlanAppIcon(app = app, fallback = fallback, size = cell)
                     }
                 }
             }
@@ -464,16 +491,16 @@ private fun SharePlanIconCollage(apps: List<SharedPlanApp>, fallback: String) {
 }
 
 /**
- * 把 [SharedPlanApp.iconPixels] 的 ARGB 像素画进一张 64×64 的 [ImageBitmap]。
+ * 把 [SharedPlanApp.decodedIcon] 的 ARGB 像素画进一张 `side × side` 的 [ImageBitmap]。
  *
  * common 的 `ImageBitmap` 只有 `readPixels` / `toPixelMap`，**没有** `writePixels`（那是 Android 侧
  * 扩展，desktop 编译直接 Unresolved reference），所以走 `Canvas(bitmap)` 逐像素 `drawRect`。
  *
- * 4096 次绘制只发生在 `remember(app.icon)` 的首次计算里，不在每帧路径上；同一行相邻且同色的像素
- * 合并成一个 run 再画——应用图标底色大片相同，实际调用数能砍掉一大半。
+ * 边长由调用方给（新数据 48×48，旧的 `icon64:` 数据 64×64）：写死常量的话旧数据会被画成
+ * 半张图。同一行相邻且同色的像素合并成一个 run 再画——应用图标底色大片相同，实际调用数能砍掉
+ * 一大半。
  */
-private fun pixelsToIconBitmap(pixels: IntArray): ImageBitmap {
-    val side = SHARED_PLAN_ICON_SIDE
+private fun pixelsToIconBitmap(pixels: IntArray, side: Int): ImageBitmap {
     val bitmap = ImageBitmap(side, side)
     val canvas = Canvas(bitmap)
     val paint = Paint()
@@ -492,9 +519,11 @@ private fun pixelsToIconBitmap(pixels: IntArray): ImageBitmap {
 }
 
 @Composable
-private fun SharedPlanAppIcon(app: SharedPlanApp, fallback: String, size: Dp) {
+internal fun SharedPlanAppIcon(app: SharedPlanApp, fallback: String, size: Dp) {
     val bitmap = remember(app.icon) {
-        runCatching { app.iconPixels?.let { pixelsToIconBitmap(it) } }.getOrNull()
+        runCatching { app.decodedIcon }.getOrNull()?.let { icon ->
+            runCatching { pixelsToIconBitmap(icon.pixels, icon.side) }.getOrNull()
+        }
     }
     Box(
         modifier = Modifier
@@ -755,203 +784,6 @@ private fun SharePlanSheet(
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(Res.string.share_send))
-                }
-            }
-        }
-    }
-}
-
-/**
- * 一份分享方案的整页：清单里的每个软件（带图标）、分享者与机型、以及推荐。
- *
- * 为什么有这一页：列表卡上塞不下一百多个软件，而每行都摆一排按钮又没人看得懂点哪个。
- * 与机场那一格同一个规矩——列表只说"有哪几份"，点进去才是这份的全部内容与投票。
- */
-@Composable
-fun SharedPlanDetailScreen(
-    planId: Long,
-    store: SharedPlanStore,
-    platform: CantaPlatform,
-    /** 这台手机的显示名（没有身份号时用它投票）。 */
-    author: String,
-    /** 这台手机的身份号：「我投过没有」按它算。 */
-    authorId: String,
-    onNavigateBack: () -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    val scheme = MaterialTheme.colorScheme
-    val voter = authorId.ifEmpty { author }
-    val txtFailed = stringResource(Res.string.share_send_failed)
-    var plan by remember(planId) { mutableStateOf<SharedPlan?>(null) }
-    var loading by remember(planId) { mutableStateOf(true) }
-    var loadError by remember(planId) { mutableStateOf<String?>(null) }
-    var voting by remember(planId) { mutableStateOf(false) }
-    var reloads by remember(planId) { mutableIntStateOf(0) }
-
-    LaunchedEffect(planId, voter, reloads) {
-        loading = true
-        val rows = store.list(voter)
-        plan = rows?.firstOrNull { it.id == planId }
-        loadError = if (rows == null) store.lastError else null
-        loading = false
-    }
-
-    Scaffold(
-        topBar = {
-            FlTopBar(
-                title = plan?.title?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.share_title),
-                centered = true,
-                onBack = onNavigateBack,
-            )
-        },
-    ) { padding ->
-        val current = plan
-        when {
-            current == null && loading -> Box(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center,
-            ) { CircularProgressIndicator() }
-
-            current == null -> Box(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = loadError ?: stringResource(Res.string.share_empty),
-                    style = FlText.footnote,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
-
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                item(key = "detail-head") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(scheme.surfaceContainerLow)
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            SharePlanIconCollage(current.apps.take(4), stringResource(Res.string.share_icon_fallback))
-                            Spacer(Modifier.size(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = current.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text = listOf(
-                                        current.author.ifBlank { stringResource(Res.string.share_sender_none) },
-                                        current.model,
-                                        current.rom,
-                                    ).filter { it.isNotBlank() }.joinToString(" · "),
-                                    style = FlText.footnote,
-                                    color = scheme.onSurfaceVariant,
-                                )
-                                if (current.createdAt.isNotBlank()) {
-                                    Text(
-                                        text = shortStamp(current.createdAt),
-                                        style = FlText.footnote,
-                                        color = scheme.outline,
-                                    )
-                                }
-                            }
-                        }
-                        if (current.summary.isNotBlank()) {
-                            Text(
-                                text = current.summary,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = scheme.onSurface,
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = stringResource(Res.string.share_apps_n, current.appCount),
-                                style = FlText.footnote,
-                                color = scheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.weight(1f))
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(percent = 50))
-                                    .background(
-                                        if (current.mine) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceContainerLow,
-                                    )
-                                    .clickable(enabled = voter.isNotEmpty() && !current.mine && !voting) {
-                                        voting = true
-                                        scope.launch {
-                                            val fresh = store.vote(current.id, voter)
-                                            voting = false
-                                            if (fresh == null) {
-                                                platform.showMessage(txtFailed.replace("%1\$s", store.lastError ?: ""))
-                                            } else {
-                                                reloads++
-                                            }
-                                        }
-                                    }
-                                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                if (voting) {
-                                    CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp)
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Filled.ThumbUp,
-                                        contentDescription = stringResource(Res.string.share_recommend),
-                                        modifier = Modifier.size(15.dp),
-                                        tint = if (current.mine) scheme.primary else scheme.onSurfaceVariant,
-                                    )
-                                }
-                                Text(
-                                    text = current.recommends.toString(),
-                                    style = FlText.subheadline,
-                                    color = if (current.mine) scheme.primary else scheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-                item(key = "detail-divider") {
-                    HorizontalDivider(
-                        color = scheme.outlineVariant.copy(alpha = 0.4f),
-                        modifier = Modifier.padding(vertical = 6.dp),
-                    )
-                }
-                items(current.apps, key = { "detail-${it.packageName}" }) { app ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SharedPlanAppIcon(
-                            app = app,
-                            fallback = app.label,
-                            size = 32.dp,
-                        )
-                        Spacer(Modifier.size(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = app.label,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = app.packageName,
-                                style = FlText.footnote,
-                                color = scheme.outline,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
                 }
             }
         }

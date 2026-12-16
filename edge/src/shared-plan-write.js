@@ -5,10 +5,12 @@
 // 身份只认请求头里的 token（`Authorization: Bearer` / `X-Canta-Token`），`identity_ban` 命中就 403，
 // 限速走 0007 的 `write_throttle`（principal + IP 双 key 各记一次）。`identity.js` 只 import，不改。
 //
-// 三条路由（都是 POST；GET/HEAD 返回 null，把「这条路径上的读」让回去）：
-//   POST /api/v1/shared-plans       ← `shared_plans`（读整张榜；客户端本来就是 POST + 正文）
-//   POST /api/v1/shared-plans/add   ← `shared_plan_add`（发布一份清单）
-//   POST /api/v1/shared-plans/vote  ← `shared_plan_vote`（投一票「推荐」）
+// 五条路由（都是 POST；GET/HEAD 返回 null，把「这条路径上的读」让回去）：
+//   POST /api/v1/shared-plans           ← `shared_plans`（读整张榜；客户端本来就是 POST + 正文）
+//   POST /api/v1/shared-plans/add       ← `shared_plan_add`（发布一份清单）
+//   POST /api/v1/shared-plans/vote      ← `shared_plan_vote`（投一票「推荐」）
+//   POST /api/v1/shared-plans/comments  ← 读一份清单的评论（匿名可读，按时间升序）
+//   POST /api/v1/shared-plans/comment   ← 发一条评论（要身份）
 //
 // 原文：`server/supabase/migrations/20261215160000_shared_plans.sql`。字段、截断口径、排序、
 // 可见性、返回形状逐条照它，差别只有三处（都写在下面各自的注释里）：
@@ -17,34 +19,50 @@
 //     `identity_of`，所以只认请求头 token，正文里的 `p_voter` / `p_author_id` / `p_token` 一律不采用。
 //  2. **列表不强制身份**：原文 `p_voter` 是客户端自报（只影响 `mine` 那一格）。边缘这条允许匿名读，
 //     `mine` 只在带了 token 时才可能为真 —— 强制 401 会把「列表拉不到」这个正在修的问题原样留着。
-//     发布与投票照原文必须是认得出的身份（401）。
+//     发布、投票、发评论照原文必须是认得出的身份（401）。
 //  3. **图标前缀**：原文只收 `RGBA64:64x64:%`，而客户端发的是 `icon64:64:`（`SharedPlans.kt` 的
-//     `SHARED_PLAN_ICON_PREFIX`），所以线上 Supabase 那边**每一份清单的图标都被丢掉了**。这里两个
+//     `SHARED_PLAN_ICON_PREFIX`），所以线上 Supabase 那边**每一份清单的图标都被丢掉了**。这里三个
 //     前缀都收，客户端真正发的那个才画得出来。
 //
+// 相对原文**多出来**的三样（客户端 4.3.x 的详情页要用，原文那份契约里没有）：
+//
+//  - **图标格式换成 `icon565:<side>:<base64>`**：side=48，每像素 2 字节 RGB565 大端，
+//    48×48×2 = 4608 字节 → base64 6144 字符（整串 6155）。比原来的 `icon64:`（64×64 ARGB，
+//    base64 后约 21.8 KB）小 3.5 倍，同样的 D1 语句预算能多放三个图标。
+//  - **清单每项多一个 `version`**：形如 `2.4.0 (261126)`，详情页照着显示；上限 40 字符，缺省空串。
+//  - **评论**：`shared_plan_comments`（0035）一张表 + 两条端点，清单行上带 `comments` 计数。
+//
 // 清单字段照原文存一个 JSON 数组（`apps_json`），并额外加了「整份清单的图标总预算」——见 ICON_BUDGET
-// 那段注释：D1 的单条 SQL 语句有长度上限，40 个应用 × 22 KB 图标的 JSON 一条语句塞不进去。
+// 那段注释：D1 的单条 SQL 语句有长度上限，几十个应用 × 6 KB 图标的 JSON 一条语句塞不进去。
 
 import { identityConfigured, resolveIdentity } from "./identity.js";
 
 const LIST_PATH = "/api/v1/shared-plans";
 const ADD_PATH = "/api/v1/shared-plans/add";
 const VOTE_PATH = "/api/v1/shared-plans/vote";
+// 注意这两条是**两个不同字符串**：复数（`comments`）是读，单数（`comment`）是写。
+const COMMENTS_PATH = "/api/v1/shared-plans/comments";
+const COMMENT_PATH = "/api/v1/shared-plans/comment";
 
 // 路径 → 动作 + 限速桶 + 要不要身份。桶名沿用 Supabase 的 `private.throttle_write('<bucket>', max, 60)`。
 // `shared_plans`（读）在原文里不限速；这条端点是个 POST，所以按读口给 20/min（见任务口径）。
+// 评论两个桶都 20/min（与 `comment_add` 同口径），读写分开计：翻详情页评论不该吃掉发评论的额度。
 const ROUTES = new Map([
   [LIST_PATH, { action: "list", bucket: "shared_plans", identityRequired: false }],
   [ADD_PATH, { action: "add", bucket: "shared_plan_add", identityRequired: true }],
   [VOTE_PATH, { action: "vote", bucket: "shared_plan_vote", identityRequired: true }],
+  [COMMENTS_PATH, { action: "comments", bucket: "shared_plans_comments", identityRequired: false }],
+  [COMMENT_PATH, { action: "comment", bucket: "shared_plan_comment", identityRequired: true }],
 ]);
 
 const WINDOW_SECONDS = 60;
-// 额度照原文：`shared_plan_add` 5、`shared_plan_vote` 30，每分钟；读口 20。
+// 额度照原文：`shared_plan_add` 5、`shared_plan_vote` 30，每分钟；两个读口 20，评论写口 20。
 const QUOTA = new Map([
   ["shared_plans", 20],
   ["shared_plan_add", 5],
   ["shared_plan_vote", 30],
+  ["shared_plans_comments", 20],
+  ["shared_plan_comment", 20],
 ]);
 
 // 长度口径逐条对齐原文的 `left(btrim(...), n)`：超长是**截断**（不是拒绝），空标题 / 空清单才是拒绝。
@@ -55,14 +73,22 @@ const MAX_MODEL_LENGTH = 60;
 const MAX_ROM_LENGTH = 60;
 const MAX_PACKAGE_LENGTH = 120;
 const MAX_APP_NAME_LENGTH = 60;
-// 原文 `length(icon) <= 24000`：64×64 ARGB 原始像素 base64 后约 21.8 KB，留一点余量。
-const MAX_APP_ICON_LENGTH = 24000;
+// 清单每项带的版本号，形如 `2.4.0 (261126)`（versionName + 括号里的 versionCode）：详情页照着显示。
+const MAX_APP_VERSION_LENGTH = 40;
+// 单个图标串的长度上限。客户端发的是 `icon565:48:<base64>`：11 字符前缀 + 6144 字符 base64 = 6155，
+// 留到 7000 是为了将来 side 涨到 64（64×64×2 = 8192 字节 → base64 10924，那时再调这个数）。
+// 旧的 `icon64:`（64×64 ARGB，base64 后约 21.8 KB）现在会被这一道挡掉 —— 老客户端的图标会变空，
+// 但清单本身照常入库，不是拒绝整份清单。
+const MAX_APP_ICON_LENGTH = 7000;
 const MAX_APPS = 300;
+// 评论正文上限，与 Supabase `comment_add` 的 `left(btrim(p_body), 200)` 同口径。
+const MAX_COMMENT_BODY_LENGTH = 200;
 // 原文 `limit 60`：一屏能读完的份数。
 const MAX_PLANS = 60;
 const MAX_ID_LENGTH = 20;
 const ID_ATTEMPTS = 3;
-// 正文上限：40 个应用 × 22 KB 图标 ≈ 900 KB，所以给到 4 MB（其余写侧只有几 KB，别照抄它们的 8 KB）。
+// 正文上限：清单最多 300 项，每项图标 6155 字符（`icon565:48:`），最坏 ≈ 1.8 MB，所以给到 4 MB
+// （其余写侧只有几 KB，别照抄它们的 8 KB）。
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 // 「超长」与「截断」的分界：10 倍上限以内按原文截断（客户端表单可能只是没数清），超过就是别的东西
@@ -70,23 +96,33 @@ const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const HARD_TITLE_LENGTH = MAX_TITLE_LENGTH * 10;
 const HARD_SUMMARY_LENGTH = MAX_SUMMARY_LENGTH * 10;
 const HARD_AUTHOR_LENGTH = MAX_AUTHOR_LENGTH * 10;
+// 评论正文超过 10 倍上限（2000 字符）当畸形请求回 400，2000 以内按 200 截断。
+const HARD_COMMENT_BODY_LENGTH = MAX_COMMENT_BODY_LENGTH * 10;
 
 /**
  * 整份清单的图标总预算（字符数）。
  *
  * 为什么需要：D1 的单条 SQL 语句有长度上限（约 100 KB），而这条端点把整份清单当一个 JSON 参数绑进
- * 一条 INSERT。客户端每个图标约 21.8 KB，10 个应用就是 218 KB —— 不设预算的话「发布」在真实数据上
- * 必然 500/503，而 FakeD1 与单元测试看不出来。
+ * 一条 INSERT。不设预算的话「发布」在真实数据上必然 500/503，而 FakeD1 与单元测试看不出来。
  *
- * 为什么是 48 KB：方案卡只画 `apps.take(4)` 的四宫格（`SharePlansScreen.kt` 的 `SharePlanIconCollage`），
- * 48 KB 刚好放得下两个图标，四宫格不会整块退回首字母；剩下的应用照常入库，只是图标记空串 ——
- * 与原文「超限图标丢掉」同一个处理（`case when … else '' end`）。
+ * 为什么是 80000：新图标格式 `icon565:48:<base64>` 整串 6155 字符（6144 字符 base64 + 11 字符前缀），
+ * 80000 / 6155 ≈ 13 个图标，JSON 外壳（包名、名字、版本号）再占几 KB，一条 INSERT 稳定落在 100 KB
+ * 以下。方案卡只画 `apps.take(4)` 的四宫格（`SharePlansScreen.kt` 的 `SharePlanIconCollage`），
+ * 13 个图标足够让 2×2 宫格在任何一份清单上都填满 —— 这正是这次要修的问题。
+ *
+ * 历史：这个值原来是 48000，配的是旧图标 `icon64:64:<base64>`（每个约 21848 字符）—— 48000/21848 = 2.19，
+ * 所以**用户选 4 个软件时后两个图标全是空串**，界面上的 2×2 宫格缺两格。换 `icon565` 之后每个图标
+ * 降到 6155 字符，同样的预算口径下面才够用；如果哪天图标格式再变大，这个数要跟着重算，
+ * 判据是「预算 / 单个图标长度 ≥ 4，且总 JSON < 100 KB」。
+ *
+ * 超预算的项照常入库，只是图标记空串（与原文「超限图标丢掉」同一个处理 `case when … else '' end`）。
  */
-const ICON_BUDGET = 48000;
+const ICON_BUDGET = 80000;
 
-// 客户端真正发的图标格式（`SharedPlans.kt` 的 `SHARED_PLAN_ICON_PREFIX` = `icon64:`，后面跟边长），
-// 以及原文那个从未匹配上的老前缀（留着，免得别的端真发过）。
-const ICON_PREFIXES = ["icon64:", "RGBA64:64x64:"];
+// 客户端真正发的图标格式：`icon565:` 是现在这个（`SharedPlans.kt` 的 `SHARED_PLAN_ICON_PREFIX`，
+// 后面跟边长与 base64 的 RGB565 像素）；`icon64:` 是上一版客户端发的（64×64 ARGB），留着免得老包
+// 一夜之间全丢图标；`RGBA64:64x64:` 是原文那条从未匹配上的老前缀（留着，别的端可能真发过）。
+const ICON_PREFIXES = ["icon565:", "icon64:", "RGBA64:64x64:"];
 
 const THROTTLE_SQL = `
   INSERT INTO write_throttle (bucket, key, window_start, count)
@@ -107,6 +143,8 @@ const LIST_SQL = `
          s.author AS author, s.author_id AS author_id, s.model AS model, s.rom AS rom,
          s.created_at AS created_at,
          (SELECT count(*) FROM shared_plan_votes v WHERE v.plan_id = s.id) AS recommends,
+         (SELECT count(*) FROM shared_plan_comments c
+           WHERE c.plan_id = s.id AND c.hidden = 0) AS comments,
          CASE WHEN ? = '' THEN 0 ELSE EXISTS (
            SELECT 1 FROM shared_plan_votes v WHERE v.plan_id = s.id AND v.voter = ?
          ) END AS mine
@@ -129,6 +167,28 @@ const VOTE_INSERT_SQL = `
   ON CONFLICT(plan_id, voter) DO NOTHING
 `;
 const VOTE_COUNT_SQL = `SELECT count(*) AS recommends FROM shared_plan_votes WHERE plan_id = ?`;
+
+// 评论（0035）。读法固定「这一份、没被按住、从旧到新」：`(plan_id, created_at)` 那条复合索引正好
+// 覆盖等值 + 排序；`id` 再排一次是为了同一毫秒发的两条有稳定顺序（时间串一样时 SQLite 不保证次序，
+// 客户端翻页会看到评论跳来跳去）。
+const COMMENT_LIST_SQL = `
+  SELECT id AS id, author AS author, author_id AS author_id, body AS body, model AS model,
+         created_at AS created_at
+    FROM shared_plan_comments
+   WHERE plan_id = ? AND hidden = 0
+   ORDER BY created_at ASC, id ASC
+`;
+// `author` 留空串：边缘的 identity 只有 userId，没有显示名（不要去 identity 表再查一次，那是多一次往返）。
+// `hidden` 写 0：目前没有把某条按住的端点，要封某条得手工 update（见 0035 文件头）。
+const COMMENT_INSERT_SQL = `
+  INSERT INTO shared_plan_comments (
+    id, plan_id, author_id, author, body, model, created_at, hidden
+  ) VALUES (?, ?, ?, '', ?, ?, ?, 0)
+`;
+// 写口回包里的 `comments`：与列表那一列同一个口径（hidden = 0 才算）。
+const COMMENT_COUNT_SQL = `
+  SELECT count(*) AS comments FROM shared_plan_comments WHERE plan_id = ? AND hidden = 0
+`;
 
 function reply(value, status, headers = {}) {
   return new Response(value === null ? null : JSON.stringify(value), {
@@ -257,6 +317,7 @@ const PARAM_ALIASES = {
   rom: ["p_rom"],
   id: ["p_id"],
   voter: ["p_voter"],
+  body: ["p_body"],
 };
 
 function normalizePayload(payload) {
@@ -271,10 +332,10 @@ function normalizePayload(payload) {
 }
 
 /**
- * 清单：只认数组；每项取 `package` / `name` / `icon`，包名空的丢掉，最多 300 项 —— 逐条照原文
- * 那段 `jsonb_agg(jsonb_build_object(...) … limit 300)`。
+ * 清单：只认数组；每项取 `package` / `name` / `version` / `icon`，包名空的丢掉，最多 300 项 —— 逐条照
+ * 原文那段 `jsonb_agg(jsonb_build_object(...) … limit 300)`，只多一个 `version`（原文没有这一格）。
  *
- * 与原文唯一的差别是图标预算：见 ICON_BUDGET。
+ * 与原文的另一处差别是图标预算：见 ICON_BUDGET。
  */
 function cleanApps(rawApps) {
   if (rawApps !== undefined && rawApps !== null && !Array.isArray(rawApps)) return { field: "apps" };
@@ -295,7 +356,12 @@ function cleanApps(rawApps) {
       icon = rawIcon;
       budget -= rawIcon.length;
     }
-    items.push({ package: pkg, name: text(entry.name, MAX_APP_NAME_LENGTH), icon });
+    items.push({
+      package: pkg,
+      name: text(entry.name, MAX_APP_NAME_LENGTH),
+      version: text(entry.version, MAX_APP_VERSION_LENGTH),
+      icon,
+    });
   }
   return { value: items };
 }
@@ -339,6 +405,47 @@ function parseVotePayload(payload) {
   return { value: { id } };
 }
 
+/** 读评论的入参：只认清单 id（`p_id` / `id`），没有别的字段。 */
+function parseCommentsPayload(payload) {
+  const id = parseId(payload.id);
+  if (!id) return { field: "id" };
+  return { value: { id } };
+}
+
+/**
+ * 发评论的入参：清单 id + 正文 + 机型。
+ *
+ * 正文照 `left(btrim(p_body), 200)`：两头空白去掉、超长截断（不拒绝）；去掉空白后是空的就交给
+ * `addComment` 回 SQL null（客户端那一支是「没发出去」）。超过 10 倍上限（2000 字符）才当畸形请求：
+ * 那种长度不像一句评论，更像把整份 JSON 塞进了 `p_body`，静默截成 200 字反而更难查。
+ */
+function parseCommentPayload(payload) {
+  const id = parseId(payload.id);
+  if (!id) return { field: "id" };
+  for (const key of ["body", "model"]) {
+    if (payload[key] !== undefined && payload[key] !== null && typeof payload[key] !== "string") {
+      return { field: key };
+    }
+  }
+  const body = String(payload.body ?? "");
+  if (charCount(body.trim()) > HARD_COMMENT_BODY_LENGTH) return { field: "body" };
+  return {
+    value: {
+      id,
+      body: text(body, MAX_COMMENT_BODY_LENGTH),
+      model: text(payload.model, MAX_MODEL_LENGTH),
+    },
+  };
+}
+
+/** action → 入参解析器。`list` 不需要参数（客户端可能只发一坨 `{p_voter}`），所以不入表。 */
+const PARSERS = {
+  add: parseAddPayload,
+  vote: parseVotePayload,
+  comments: parseCommentsPayload,
+  comment: parseCommentPayload,
+};
+
 /** 一行 → 客户端 `SharedPlan` 的形状（键名逐条对齐 `SharedPlans.kt` 的 `@SerialName`）。 */
 function planJson(row) {
   let apps = [];
@@ -359,8 +466,22 @@ function planJson(row) {
     rom: String(row.rom ?? ""),
     created_at: String(row.created_at ?? ""),
     recommends: Number(row.recommends ?? 0),
+    // 评论数（0035）：详情页三个 tab 上那个角标。现算的相关子查询，只数 hidden = 0 的。
+    comments: Number(row.comments ?? 0),
     // 客户端这一格是 Kotlin `Boolean`：SQLite 给的是 0/1，直接照搬会被反序列化成 `false` 或报错。
     mine: Number(row.mine ?? 0) === 1,
+  };
+}
+
+/** 一行评论 → 客户端形状（键名与 `SharedPlanComment` 对齐；`id` 与清单一样按数字回）。 */
+function commentJson(row) {
+  return {
+    id: Number(row.id),
+    author: String(row.author ?? ""),
+    author_id: String(row.author_id ?? ""),
+    body: String(row.body ?? ""),
+    model: String(row.model ?? ""),
+    created_at: String(row.created_at ?? ""),
   };
 }
 
@@ -416,9 +537,55 @@ async function votePlan(env, identity, parsed, now) {
 }
 
 /**
- * 三条路由的入口。
+ * 读一份清单的评论：`[{…}]`（从旧到新）/ `null`（清单不存在）。
  *
- * 返回 null 表示「这条请求不归我」：不认识的路径，以及这三条路径上的 GET/HEAD（好让 index.js
+ * 没有评论回 `[]`（不是 null）：清单在、只是没人说话，客户端那一支是「空列表」而不是「拉不到」。
+ * 清单不存在回 null 是照原文那套「目标不存在就是 SQL null」的口径 —— 顺带挡住「拿一个瞎编的 id
+ * 反复扫表」：那种请求连评论表都不碰。
+ */
+async function listComments(env, parsed) {
+  const target = await env.DB.prepare(PLAN_EXISTS_SQL).bind(parsed.id).first();
+  if (!target) return literalReply("null");
+  const result = await env.DB.prepare(COMMENT_LIST_SQL).bind(parsed.id).all();
+  const rows = result?.results ?? [];
+  return reply(rows.map(commentJson), 200);
+}
+
+/**
+ * 发一条评论：`{id, comments}`（新评论 id + 这一份现在的评论数）/ `null`（正文空、清单不存在）。
+ *
+ * 去重语义照原文：**不去重**，同一个人连发三条就是三条。`author` 写空串（边缘的 identity 只有 userId）；
+ * 机型取客户端自报的 `p_model`，与发布清单那一格同口径。
+ *
+ * id 撞号按 `addPlan` 的做法重试（`ID_ATTEMPTS` 次）；主键冲突被约束拒绝，换一个随机尾巴再来。
+ */
+async function addComment(env, identity, parsed, now) {
+  if (parsed.body === "") return literalReply("null");
+
+  const target = await env.DB.prepare(PLAN_EXISTS_SQL).bind(parsed.id).first();
+  if (!target) return literalReply("null");
+
+  const stamp = canonicalUtc(now);
+  for (let attempt = 0; attempt < ID_ATTEMPTS; attempt += 1) {
+    const id = newLocalId(now);
+    try {
+      const result = await env.DB.prepare(COMMENT_INSERT_SQL)
+        .bind(id, parsed.id, identity.userId, parsed.body, parsed.model, stamp).run();
+      if (Number(result?.meta?.changes ?? 0) === 1) {
+        const total = await env.DB.prepare(COMMENT_COUNT_SQL).bind(parsed.id).first();
+        return reply({ id: Number(id), comments: Number(total?.comments ?? 0) }, 200);
+      }
+    } catch {
+      // id 撞了或约束拒绝：换个随机尾巴重试，超次数就报失败（不吞成 200）。
+    }
+  }
+  return reply({ error: "write_failed" }, 503);
+}
+
+/**
+ * 五条路由的入口。
+ *
+ * 返回 null 表示「这条请求不归我」：不认识的路径，以及这五条路径上的 GET/HEAD（好让 index.js
  * 把读请求照旧交给后面的分支处理）。
  */
 export async function sharedPlanWrite(request, env) {
@@ -462,11 +629,9 @@ export async function sharedPlanWrite(request, env) {
     }
   }
 
-  const validated = route.action === "add"
-    ? parseAddPayload(payload)
-    : route.action === "vote"
-      ? parseVotePayload(payload)
-      : { value: {} };
+  const validated = PARSERS[route.action]
+    ? PARSERS[route.action](payload)
+    : { value: {} };
   if (validated.field) return invalid(validated.field);
 
   const now = Date.now();
@@ -483,9 +648,12 @@ export async function sharedPlanWrite(request, env) {
   try {
     if (route.action === "list") return await listPlans(env, identity);
     if (route.action === "add") return await addPlan(env, identity, validated.value, now);
-    return await votePlan(env, identity, validated.value, now);
+    if (route.action === "vote") return await votePlan(env, identity, validated.value, now);
+    if (route.action === "comments") return await listComments(env, validated.value);
+    return await addComment(env, identity, validated.value, now);
   } catch {
     // 读口失败说「服务不可用」，写口才说「写失败」：读侧那句话别让用户以为自己在发布。
-    return reply({ error: route.action === "list" ? "service_unavailable" : "write_failed" }, 503);
+    const reading = route.action === "list" || route.action === "comments";
+    return reply({ error: reading ? "service_unavailable" : "write_failed" }, 503);
   }
 }
