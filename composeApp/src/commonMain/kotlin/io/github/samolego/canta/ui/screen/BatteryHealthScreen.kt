@@ -196,7 +196,7 @@ fun BatteryHealthScreen(
 
     val report = selected
     if (report != null) {
-        BatteryReportDetail(report = report, onNavigateBack = { selected = null })
+        BatteryReportDetail(row = report, onNavigateBack = { selected = null })
         return
     }
 
